@@ -258,6 +258,9 @@ const searchValueWidth = 56.0;
 /// this leaves out Played.
 const searchMoveWidth = 64.0;
 
+/// The value before the search's line over the table: room for `+12.34`.
+const searchLineScoreWidth = 52.0;
+
 /// The Replies table: a row per move the model expects, as tall as an
 /// engine row, with its share in a gutter as wide as an engine score.
 const replyRowHeight = engineRowHeight;

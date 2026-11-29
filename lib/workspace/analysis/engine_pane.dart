@@ -11,7 +11,7 @@ import '../../ui/engine_switch.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/theme.dart';
 import '../board/line_preview.dart';
-import '../board/preview_target.dart';
+import '../board/move_line_row.dart';
 import '../document/document_session.dart';
 import 'engine_analysis.dart';
 import 'engine_settings.dart';
@@ -163,11 +163,11 @@ class _EnginePaneState extends State<EnginePane>
       return const SizedBox(height: engineRowHeight);
     }
     final moves = pvMoves(snapshot.fen, line.pv);
-    return _LineRow(
+    return MoveLineRow(
       key: ValueKey('${snapshot.fen.value}:$multiPv'),
       score: line.score.text,
-      moves: moves,
-      onHover: _hover,
+      moves: [for (final move in moves) (label: move.label, san: move.san)],
+      onHover: (index, anchor) => _hover(moves[index], anchor),
       onLeave: _leave,
       onTap: (index) => _play(moves, index),
     );
@@ -329,107 +329,6 @@ class _HeaderToggle extends StatelessWidget {
       selectedIcon: Icon(icon, size: IconSize.menu, color: scheme.primary),
       visualDensity: VisualDensity.compact,
       onPressed: onPressed,
-    );
-  }
-}
-
-/// One line: the score in its gutter, the moves clipped to a row, and a
-/// chevron that opens the row out when the line is longer than a move.
-class _LineRow extends StatefulWidget {
-  const _LineRow({
-    super.key,
-    required this.score,
-    required this.moves,
-    required this.onHover,
-    required this.onLeave,
-    required this.onTap,
-  });
-
-  final String score;
-  final List<PvMove> moves;
-  final void Function(PvMove move, Offset anchor) onHover;
-  final VoidCallback onLeave;
-  final ValueChanged<int> onTap;
-
-  @override
-  State<_LineRow> createState() => _LineRowState();
-}
-
-class _LineRowState extends State<_LineRow> {
-  bool _expanded = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final moves = Wrap(
-      children: [
-        for (final (index, move) in widget.moves.indexed)
-          LineMoveToken(
-            label: move.label,
-            san: move.san,
-            height: engineRowHeight,
-            onHover: (anchor) => widget.onHover(move, anchor),
-            onLeave: widget.onLeave,
-            onTap: () => widget.onTap(index),
-          ),
-      ],
-    );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: scheme.outlineVariant, width: 0.5),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: engineScoreWidth,
-            height: engineRowHeight,
-            child: Center(
-              child: Text(
-                widget.score,
-                style: monoText.copyWith(color: scheme.onSurface),
-                maxLines: 1,
-              ),
-            ),
-          ),
-          Expanded(
-            child: SizedBox(
-              height: engineRowHeight * (_expanded ? engineExpandedRows : 1),
-              child: _expanded
-                  ? SingleChildScrollView(child: moves)
-                  : ClipRect(child: moves),
-            ),
-          ),
-          _chevron(),
-        ],
-      ),
-    );
-  }
-
-  /// Held even when the line is a single move, so the moves column is the
-  /// same width in every row.
-  Widget _chevron() {
-    final long = _expanded || widget.moves.length > 1;
-    return SizedBox(
-      width: engineRowHeight,
-      height: engineRowHeight,
-      child: long
-          ? IconButton(
-              tooltip: _expanded ? 'Collapse line' : 'Show full line',
-              icon: Icon(
-                _expanded ? AppIcons.showLess : AppIcons.showMore,
-                size: IconSize.menu,
-              ),
-              padding: EdgeInsets.zero,
-              onPressed: () {
-                if (!mounted) return;
-                widget.onLeave();
-                setState(() => _expanded = !_expanded);
-              },
-            )
-          : null,
     );
   }
 }

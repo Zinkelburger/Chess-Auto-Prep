@@ -225,7 +225,9 @@ made while the copy is still on its way is not taken, so it never lands on
 the source. While that tab is up, paste and set-up fill it instead. In
 the builder `Save to repertoire…` and in Study `Add game to study…` ask where,
 then a chapter name; `Save to repertoire…` also offers `New repertoire…`,
-which asks its name and makes the board's lines its first chapter; the chapter
+which asks its name and makes the board's lines its first chapter, and a name
+typed into its list that no repertoire has is offered as `New repertoire
+“<name>”`, made at once; the chapter
 opens at the move the board was on. Closing the window forgets analysis boards.
 
 **Edit position** — Actions ▸ `Edit position…` → the

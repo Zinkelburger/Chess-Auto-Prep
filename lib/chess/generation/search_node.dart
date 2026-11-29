@@ -321,6 +321,56 @@ int nodesIn(SearchNode node) => switch (node) {
   _ => 1,
 };
 
+/// One move of [expectedLine]: the position it is played [from], where it
+/// leads, and how often it is played where it is a reply.
+typedef ExpectedMove = ({
+  SearchNode from,
+  MoveRef move,
+  SearchNode child,
+  double? share,
+});
+
+/// The line the search expects from [node]: at our turn the move it plays,
+/// at theirs the reply players make most often, until the tree ends. It is
+/// one path through the tree, the one a game is likeliest to take.
+///
+/// Two replies played equally often are told apart by UCI, so the line is
+/// the same on every run.
+List<ExpectedMove> expectedLine(SearchNode node) {
+  final line = <ExpectedMove>[];
+  var at = node;
+  while (true) {
+    switch (at) {
+      case OurNode(:final chosen):
+        line.add((
+          from: at,
+          move: chosen.move,
+          child: chosen.child,
+          share: null,
+        ));
+        at = chosen.child;
+      case OpponentNode(:final replies) when replies.isNotEmpty:
+        final likeliest = replies.reduce(
+          (a, b) =>
+              b.probability > a.probability ||
+                  b.probability == a.probability &&
+                      b.move.uci.compareTo(a.move.uci) < 0
+              ? b
+              : a,
+        );
+        line.add((
+          from: at,
+          move: likeliest.move,
+          child: likeliest.child,
+          share: likeliest.probability,
+        ));
+        at = likeliest.child;
+      default:
+        return line;
+    }
+  }
+}
+
 /// Whether [node] is searched [plies] half-moves deep: no position nearer
 /// than that is left unexpanded or cut off at a horizon, and none at that
 /// depth is left unscored by a search stopped before reaching it, so going

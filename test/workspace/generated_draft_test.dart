@@ -159,6 +159,18 @@ void main() {
       expect(draftsBeside(source, chapters), [chapters.last]);
     });
 
+    test('a draft names the chapter it was made for, while that is there', () {
+      final draft = inMain('Line (draft 2)');
+      final other = inMain('Line of mine', heading: ChapterHeading.none);
+      final chapters = [source, other, inMain('Line (draft)'), draft];
+      expect(chapterDraftedFor(draft, chapters), source);
+      expect(chapterDraftedFor(draft, [other, draft]), isNull);
+      expect(
+        chapterDraftedFor(inMain('Line of mine (draft)'), chapters),
+        other,
+      );
+    });
+
     test('an existing one is used as it is', () async {
       final store = ScriptedDocumentStore();
       final draft = inMain('Line (draft 3)');

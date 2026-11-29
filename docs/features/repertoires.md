@@ -157,7 +157,10 @@ and clock times. An incoming arrow or circle keeps its colour unless the host
 already has that drawing. An incoming evaluation fills a missing one. If a
 review supplied it, clearing the review also clears that evaluation.
 `Move to chapter…` does the first by name, and also
-offers `New chapter…` (made with the open chapter's side). Picks last through
+offers `New chapter…` (made with the open chapter's side); a name typed into
+its list that no chapter has is offered as `New chapter “<name>”`, made
+without a second question. A draft's lines all move at once from the
+Expectimax tab's `Add to <chapter>` ([generation.md](generation.md)). Picks last through
 moves, comments and the side changing, and go when another chapter opens or
 is read again, on an undo, or when a line is deleted, put back, moved or
 reordered, even among lines whose headers are alike. A cross-file move

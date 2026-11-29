@@ -214,14 +214,18 @@ Future<void> saveBoardToRepertoire(
       for (final folder in library.repertoires) _Existing(folder),
     ],
     label: (target) => switch (target) {
-      _NewRepertoire() => 'New repertoire…',
+      _NewRepertoire(name: null) => 'New repertoire…',
+      _NewRepertoire(:final name?) => 'New repertoire “$name”',
       _Existing(:final folder) => folder.name,
     },
     hint: 'Type a repertoire',
     empty: 'No repertoire by that name',
+    // A name no repertoire has is a new repertoire by that name.
+    typed: _NewRepertoire.new,
   );
   if (into == null || !context.mounted) return;
   final name = await switch (into) {
+    _NewRepertoire(:final name?) => Future.value(name),
     _NewRepertoire() => showNameDialog(
       context,
       title: 'Create repertoire',
@@ -256,7 +260,10 @@ sealed class _SaveInto {
 }
 
 final class _NewRepertoire extends _SaveInto {
-  const _NewRepertoire();
+  const _NewRepertoire([this.name]);
+
+  /// What it is to be called, when typed into the list; else asked for.
+  final String? name;
 }
 
 final class _Existing extends _SaveInto {

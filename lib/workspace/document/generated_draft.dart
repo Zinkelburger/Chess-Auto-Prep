@@ -82,6 +82,19 @@ Iterable<ChapterRef> draftsBeside(
   );
 }
 
+/// The chapter [draft] proposes lines for: the one in its folder, no draft
+/// itself, that [draft] is named after ([draftsBeside]); null when that
+/// chapter has gone or been renamed. Of two that fit, the longer name is
+/// the closer one.
+ChapterRef? chapterDraftedFor(ChapterRef draft, Iterable<ChapterRef> chapters) {
+  ChapterRef? found;
+  for (final ref in chapters) {
+    if (ref.heading.draft || draftsBeside(ref, [draft]).isEmpty) continue;
+    if (found == null || ref.name.length > found.name.length) found = ref;
+  }
+  return found;
+}
+
 /// A new draft of [source] under the first [draftName] no file in its
 /// folder has, compared without case; null when every one is taken.
 NewDraft? newDraftBeside(ChapterRef source, Iterable<ChapterRef> chapters) {

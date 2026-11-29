@@ -49,7 +49,7 @@ class SearchStatusLine extends StatelessWidget {
     // is a problem. The short wording drops the count, never the reason.
     final (words, brief, error) = switch (state) {
       _ when problem != null => (problem, problem, true),
-      FillIdle() => (_summary, _summary, false),
+      FillIdle() => (_summary(), _summary(brief: true), false),
       FillRunning(:final lastPly?, :final nodes, stopping: false) => (
         'Pausing after depth $lastPly · ${_positions(nodes)}',
         'Pausing after depth $lastPly',
@@ -93,7 +93,7 @@ class SearchStatusLine extends StatelessWidget {
             // The line is one line; resting on it says the rest.
             Expanded(
               child: Tooltip(
-                message: words,
+                message: state is FillIdle && problem == null ? _plan : words,
                 child: LayoutBuilder(
                   builder: (context, room) => Text(
                     _fits(context, words, style, room.maxWidth) ? words : brief,
@@ -138,22 +138,59 @@ class SearchStatusLine extends StatelessWidget {
     return fits;
   }
 
-  /// What the next search will be.
-  String get _summary {
+  /// What the next search will be, in the fewest words that say it: who
+  /// replies and how many of our moves it compares. [brief] is shorter
+  /// still, for a narrow pane; [_plan] says it in full on hover.
+  ///
+  /// Example: `Maia 2200 · best 4 moves`, or briefly `Maia 2200 · best 4`.
+  String _summary({bool brief = false}) {
     if (_options.method == SearchMethod.mainline) {
-      return 'ChessDB\'s best moves, master replies';
+      return brief
+          ? 'ChessDB best, master replies'
+          : 'ChessDB\'s best moves, master replies';
     }
     final e = _options;
     final maia = 'Maia ${settings.value.opponentElo}';
+    final best = 'best ${e.rootMoves}';
     return [
       if (e.replies == ReplySource.maia)
         maia
       else if (e.maiaFallback)
-        '$maia under ${e.fallbackUnder} games',
-      'best ${e.rootMoves}, then ${e.candidateMoves}',
+        brief ? maia : '$maia under ${e.fallbackUnder} games',
+      if (brief)
+        best
+      else if (e.candidateMoves == 1)
+        '$best ${e.rootMoves == 1 ? 'move' : 'moves'}'
+      else
+        '$best ${e.rootMoves == 1 ? 'move' : 'moves'}, '
+            'then ${e.candidateMoves}',
       if (e.bothSides) 'both sides',
       if (e.source != EvaluationSource.stockfish) e.source.label,
     ].join(' · ');
+  }
+
+  /// [_summary] as a sentence, for the line's tooltip.
+  ///
+  /// Example: `Compares your best 4 moves here, then 1 at each later move,
+  /// against replies from Maia 2200.`
+  String get _plan {
+    if (_options.method == SearchMethod.mainline) {
+      return 'Plays ChessDB\'s best move for you against the replies '
+          'masters played.';
+    }
+    final e = _options;
+    final maia = 'Maia ${settings.value.opponentElo}';
+    final first = e.rootMoves == 1 ? 'move' : '${e.rootMoves} moves';
+    final from = e.replies == ReplySource.maia
+        ? maia
+        : e.maiaFallback
+        ? '${e.replies.label}, or $maia where those have under '
+              '${e.fallbackUnder}'
+        : e.replies.label;
+    return 'Compares your best $first here, then ${e.candidateMoves} at '
+        'each later move, against replies from $from'
+        '${e.bothSides ? '; the same for the other side' : ''}.'
+        '${e.source == EvaluationSource.stockfish ? '' : ' Positions are scored by ${e.source.label}.'}';
   }
 
   /// The side the search prepares, which is the bottom of the board, as a

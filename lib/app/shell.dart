@@ -22,6 +22,7 @@ import '../workspace/board/board_claim.dart';
 import '../workspace/board/move_field.dart';
 import '../workspace/book/book_chip.dart';
 import '../workspace/search/finds_panel.dart';
+import '../workspace/search/search_results.dart' show DraftOffer;
 import '../workspace/workspace.dart';
 import '../workspace/workspace_hooks.dart';
 import '../workspace/workspace_keys.dart';
@@ -29,6 +30,7 @@ import '../workspace/workspace_tabs.dart';
 import '../workspace/workspace_view.dart';
 import 'board_doors.dart';
 import 'document_views.dart';
+import 'draft_lines.dart';
 import 'full_screen.dart';
 import 'job_door.dart';
 import 'layout_memory.dart';
@@ -584,6 +586,17 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     onOpen: (ref) => unawaited(_requests.open(ref)),
   );
 
+  /// What a draft chapter on the board offers in the Expectimax tab, in
+  /// the mode that keeps repertoires.
+  DraftOffer? _draftOffer() => _requests.mode != Mode.repertoires
+      ? null
+      : draftOffer(
+          session: _ws.session,
+          library: _docs.library,
+          requests: _requests,
+          fill: _ws.fill,
+        );
+
   Widget _pane(BuildContext context, Area area) => switch (area.data) {
     // The mode's list or the Positions, with the `«` that hides the
     // column in its top right corner.
@@ -647,6 +660,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
             : () => unawaited(
                 saveBoardToRepertoire(context, _doors, _docs.library),
               ),
+        draftOffer: _inspecting ? null : _draftOffer,
         onShowPositions: _columns.showPositions,
         onTogglePositions: _columns.togglePositions,
         // The chapter a book move was found in: in the builder, at the
