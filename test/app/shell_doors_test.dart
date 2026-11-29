@@ -1,6 +1,8 @@
+import 'package:chess_auto_prep/chess/pgn/chapter_heading.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/features/library/library_panel.dart';
 import 'package:chess_auto_prep/features/pgn_viewer/pgn_viewer_panel.dart';
+import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/ui/pane_tabs.dart';
@@ -11,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/scripted_explorer.dart';
+import '../support/scripted_files.dart';
 import '../support/scripted_store.dart';
 import '../support/window_fixture.dart';
 
@@ -175,6 +178,82 @@ void main() {
       'e4',
       reason: 'the line explored on the board came along',
     );
+  });
+
+  testWidgets('a name typed into Save to repertoire is a new repertoire by '
+      'that name, with no second question', (tester) async {
+    await pump(tester);
+    clipboardHolds(tester, pasted);
+    await pressCtrl(tester, LogicalKeyboardKey.keyV);
+    await tester.tap(find.text('Actions'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Save to repertoire…'));
+    await tester.tap(find.text('Save to repertoire…'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'Italian',
+    );
+    await tester.pump();
+    expect(find.textContaining('Nothing matches'), findsNothing);
+    await tester.tap(find.text('New repertoire “Italian”'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create repertoire'), findsNothing);
+    expect(w.session.source?.path, '/repertoires/Italian/Main.pgn');
+    expect(w.session.chapter?.tree.children.first.san, 'e4');
+  });
+
+  testWidgets('a draft on the board gives all its lines to the chapter it '
+      'was made for in one step, and goes', (tester) async {
+    const proposed =
+        '// Color: Black\n// Draft\n\n'
+        '[Event "A"]\n[Result "*"]\n'
+        '[FEN "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"]\n'
+        '[SetUp "1"]\n\n1... e5 2. Nf3 Nc6 *\n\n'
+        '[Event "B"]\n[Result "*"]\n'
+        '[FEN "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"]\n'
+        '[SetUp "1"]\n\n1... e6 2. d4 d5 *\n';
+    final draft = ChapterRef.at(
+      '/repertoires/KID/Main (draft).pgn',
+      heading: const ChapterHeading(draft: true),
+    );
+    w.store.documents[draft] = Opened(proposed, scriptedRevision(proposed));
+    w.chapterFiles.listing = Repertoires([
+      folder('benko', ['Main']),
+      RepertoireFolder(
+        name: 'KID',
+        path: '/repertoires/KID',
+        modified: DateTime(2026),
+        chapters: [kid, draft],
+      ),
+    ]);
+    await pump(tester);
+    await w.library.refresh();
+    await tester.tap(inLibrary(find.text('Main')).last);
+    await tester.pumpAndSettle();
+    final before = w.session.chapter!.lines.length;
+    expect(find.textContaining('proposed'), findsNothing);
+    await w.requests.readInBuilder(draft, const []);
+    await tester.pumpAndSettle();
+    expect(w.session.source?.path, draft.path);
+    expect(find.text('2 lines proposed'), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Add to Main'));
+    await tester.pumpAndSettle();
+    expect(w.session.source, kid);
+    expect(w.session.chapter?.lines.length, before + 2);
+    expect(find.text('2 lines added to Main'), findsOneWidget);
+    expect(w.store.documents.containsKey(draft), isFalse);
+    expect(
+      w.requests.documents.tabs.open.whereType<ChapterRef>().map(
+        (ref) => ref.path,
+      ),
+      isNot(contains(draft.path)),
+      reason: 'the draft\'s tab went with it',
+    );
+    expect(find.textContaining('Add to'), findsNothing);
   });
 
   testWidgets('Ctrl+N makes a new analysis board from the chapter line', (

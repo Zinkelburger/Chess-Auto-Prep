@@ -373,6 +373,12 @@ final class LinesWritten extends LinesState {
   final int lines;
 }
 
+/// The draft's lines were added to the chapter they were made for, and
+/// the draft is gone: nothing is left to open, or to make again.
+final class LinesAdded extends LinesState {
+  const LinesAdded();
+}
+
 final class LinesFailed extends LinesState {
   const LinesFailed(this.reason);
 

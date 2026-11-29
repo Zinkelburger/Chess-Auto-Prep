@@ -11,6 +11,11 @@ import 'theme.dart';
 /// labels as they are typed, and the enter key takes the one thing left when
 /// only one is left. Nothing is preselected — a list that opens with a
 /// highlight invites the enter key to pick whatever happens to be first.
+///
+/// Where the list may also take a new thing, [typed] makes an option of
+/// the name typed: it is listed after the matches whenever no option is
+/// called exactly that, so a name the list does not hold is a choice and
+/// never a dead end.
 Future<T?> showChoiceDialog<T extends Object>(
   BuildContext context, {
   required String title,
@@ -18,6 +23,7 @@ Future<T?> showChoiceDialog<T extends Object>(
   required String Function(T option) label,
   required String hint,
   required String empty,
+  T Function(String name)? typed,
 }) => showDialog<T>(
   context: context,
   builder: (context) => _ChoiceDialog<T>(
@@ -26,6 +32,7 @@ Future<T?> showChoiceDialog<T extends Object>(
     label: label,
     hint: hint,
     empty: empty,
+    typed: typed,
   ),
 );
 
@@ -36,6 +43,7 @@ class _ChoiceDialog<T extends Object> extends StatefulWidget {
     required this.label,
     required this.hint,
     required this.empty,
+    this.typed,
   });
 
   final String title;
@@ -45,6 +53,9 @@ class _ChoiceDialog<T extends Object> extends StatefulWidget {
 
   /// What to say when there is nothing to pick from at all.
   final String empty;
+
+  /// An option made of the name typed, offered where no option has it.
+  final T Function(String name)? typed;
 
   @override
   State<_ChoiceDialog<T>> createState() => _ChoiceDialogState<T>();
@@ -61,11 +72,17 @@ class _ChoiceDialogState<T extends Object> extends State<_ChoiceDialog<T>> {
   }
 
   List<T> get _matches {
-    final needle = _query.trim().toLowerCase();
+    final name = _query.trim();
+    final needle = name.toLowerCase();
     if (needle.isEmpty) return widget.options;
+    final labels = [
+      for (final option in widget.options) widget.label(option).toLowerCase(),
+    ];
     return [
-      for (final option in widget.options)
-        if (widget.label(option).toLowerCase().contains(needle)) option,
+      for (final (index, option) in widget.options.indexed)
+        if (labels[index].contains(needle)) option,
+      if (widget.typed case final typed? when !labels.contains(needle))
+        typed(name),
     ];
   }
 

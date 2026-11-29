@@ -300,7 +300,21 @@ final class FillGaps extends ChangeNotifier {
       _state is FillDone &&
       _draftsBeside != null &&
       _lines is! LinesWriting &&
-      _lines is! LinesWritten;
+      _lines is! LinesWritten &&
+      _lines is! LinesAdded;
+
+  /// The draft [draft] gave its lines to their chapter and is gone: the
+  /// row that offered to open it has nothing to open, and the same lines
+  /// are not made a second time from the same search.
+  void draftAdded(ChapterRef draft) {
+    if (_disposed) return;
+    if (_lines case LinesWritten(
+      draft: final written,
+    ) when written.path == draft.path && written.section == draft.section) {
+      _lines = const LinesAdded();
+      notifyListeners();
+    }
+  }
 
   /// The chapter the last run's lines are drafted beside: the repertoire
   /// chapter it was started on, for the chapter's side, when this app may

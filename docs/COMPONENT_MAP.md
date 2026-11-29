@@ -138,7 +138,12 @@ Bughouse mode is offered when its engine assets are present.
   other side's beside it; `FillGaps.nodeAtBoard(side:)` reads either, and
   `workspace/search/search_table.dart` turns them into the Expectimax table's
   value and Engine columns, each row with the traps below it
-  (`chess/generation/trap_scent.dart`, kept by subtree). A run stays where it
+  (`chess/generation/trap_scent.dart`, kept by subtree); over the table
+  `workspace/search/search_line.dart` writes the search's line from the board
+  (`expectedLine` in `chess/generation/search_node.dart`) on the row the
+  engine pane uses (`workspace/board/move_line_row.dart`). On a draft chapter
+  `app/draft_lines.dart` offers its lines to the chapter it was made for
+  (`chapterDraftedFor`, `Library.moveLines`). A run stays where it
   was started while the board moves. Saved-tree loading shares one start
   generation: navigation, a newer accepted start/resume, or any stop command
   invalidates earlier pending starts, including an away-and-back navigation.

@@ -13,6 +13,7 @@ import '../board/line_preview.dart';
 import '../document/document_session.dart';
 import 'fill_gaps.dart';
 import 'fill_states.dart';
+import 'search_line.dart';
 import 'search_results.dart';
 import 'search_run_bar.dart';
 import 'search_settings.dart';
@@ -27,7 +28,8 @@ import 'search_status.dart';
 /// the search prepares, on a button that turns the board to the other, and
 /// says what the search is doing.
 ///
-/// Then, for the position on the board, every move the search looked at
+/// Then, for the position on the board, the search's line from it, written
+/// as an engine line is and played by a click, and every move the search looked at
 /// with what it is worth when White is the prepared side and Black replies
 /// as the model predicts (White), what it is worth the other way round
 /// (Black), and what the engine alone says (Engine), all from White's side:
@@ -50,6 +52,7 @@ class SearchPane extends StatefulWidget {
     required this.settings,
     this.onOpenChapter,
     this.onSaveBoard,
+    this.draftOffer,
     this.onShowPositions,
     this.onTogglePositions,
   });
@@ -67,6 +70,10 @@ class SearchPane extends StatefulWidget {
   /// Saves the analysis board into a repertoire: offered after a search of
   /// one, whose lines are made in the chapter it becomes.
   final VoidCallback? onSaveBoard;
+
+  /// What the draft chapter on the board offers: its lines added to the
+  /// chapter they are for. Asked as the pane is drawn; null on other boards.
+  final DraftOffer? Function()? draftOffer;
 
   /// Shows the Positions, where what a search found is listed.
   final VoidCallback? onShowPositions;
@@ -190,10 +197,16 @@ class _SearchPaneState extends State<SearchPane>
     if (resting != null) _preview.rest(resting);
   }
 
-  void _play(String uci) {
+  /// Plays [steps] from the board in order: a row's move, or the line as
+  /// far as the move clicked. A move that does not land, because the
+  /// document refused it, ends the walk there.
+  void _play(List<SearchStep> steps) {
     _leave();
     _pointerStill = true;
-    widget.session.playMove(uci);
+    for (final step in steps) {
+      widget.session.playMove(step.uci);
+      if (!widget.session.cursor.fen.isAt(step.after.position)) return;
+    }
   }
 
   /// The way to a chapter for the lines of a search made on the analysis
@@ -264,37 +277,20 @@ class _SearchPaneState extends State<SearchPane>
                   fill: widget.fill,
                   session: widget.session,
                   book: _book,
-                  onHover: (row, anchor) =>
-                      _hover(row.after, row.move.uci, anchor),
+                  onHover: (step, anchor) =>
+                      _hover(step.after, step.uci, anchor),
                   onLeave: _leave,
-                  onPlay: (row) => _play(row.move.uci),
+                  onPlay: _play,
                 ),
               ),
       ),
-      if (widget.fill.treeSaveProblem case final problem?)
-        Padding(
-          padding: const EdgeInsets.all(Space.m),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(problem),
-              Wrap(
-                spacing: Space.s,
-                children: [
-                  OutlinedButton(
-                    onPressed: () => unawaited(widget.fill.retryTree()),
-                    child: const Text('Retry save'),
-                  ),
-                  TextButton(
-                    onPressed: widget.fill.discardTreeSave,
-                    child: const Text('Discard tree save'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      if (SearchLinesRow.shows(widget.fill, savesBoard: _saveBoard != null))
+      if (widget.fill.treeSaveProblem case final problem?) _treeSave(problem),
+      if (widget.draftOffer?.call() case final offer?)
+        SearchLinesRow(fill: widget.fill, offer: offer)
+      else if (SearchLinesRow.shows(
+        widget.fill,
+        savesBoard: _saveBoard != null,
+      ))
         SearchLinesRow(
           fill: widget.fill,
           onOpenChapter: widget.onOpenChapter,
@@ -306,6 +302,30 @@ class _SearchPaneState extends State<SearchPane>
           child: const Text('Discard draft save'),
         ),
     ],
+  );
+
+  /// A search tree that could not be saved: why, and the two ways on.
+  Widget _treeSave(String problem) => Padding(
+    padding: const EdgeInsets.all(Space.m),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(problem),
+        Wrap(
+          spacing: Space.s,
+          children: [
+            OutlinedButton(
+              onPressed: () => unawaited(widget.fill.retryTree()),
+              child: const Text('Retry save'),
+            ),
+            TextButton(
+              onPressed: widget.fill.discardTreeSave,
+              child: const Text('Discard tree save'),
+            ),
+          ],
+        ),
+      ],
+    ),
   );
 
   bool get _book =>

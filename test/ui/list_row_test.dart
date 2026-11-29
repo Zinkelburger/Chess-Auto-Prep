@@ -186,7 +186,11 @@ void main() {
   group('the choice dialog', () {
     late List<String?> answers;
 
-    Future<void> ask(WidgetTester tester, List<String> options) async {
+    Future<void> ask(
+      WidgetTester tester,
+      List<String> options, {
+      String Function(String name)? typed,
+    }) async {
       answers = [];
       await tester.pumpWidget(
         MaterialApp(
@@ -201,6 +205,7 @@ void main() {
                   label: (option) => option,
                   hint: 'Search repertoires',
                   empty: 'No repertoires yet.',
+                  typed: typed,
                 ),
               ),
               child: const Text('Ask'),
@@ -240,6 +245,33 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(answers, ['Nimzo-Indian']);
+    });
+
+    testWidgets('a list that takes new things offers the name typed, unless '
+        'an option is called that', (tester) async {
+      String fresh(String name) => 'New “$name”';
+      await ask(tester, options, typed: fresh);
+      expect(find.textContaining('New “'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'najdorf');
+      await tester.pump();
+      expect(find.text('Najdorf'), findsOneWidget);
+      expect(find.text('New “najdorf”'), findsNothing, reason: 'it exists');
+      await tester.enterText(find.byType(TextField), ' Grob ');
+      await tester.pump();
+      expect(find.textContaining('Nothing matches'), findsNothing);
+      expect(find.text('New “Grob”'), findsOneWidget);
+      // The only thing left, so Enter takes it.
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(answers, ['New “Grob”']);
+      // Beside the options the letters match, it is the last one.
+      await ask(tester, options, typed: fresh);
+      await tester.enterText(find.byType(TextField), 'indian');
+      await tester.pump();
+      expect(
+        tester.getTopLeft(find.text('New “indian”')).dy,
+        greaterThan(tester.getTopLeft(find.text('Nimzo-Indian')).dy),
+      );
     });
 
     testWidgets('says why the list is empty: nothing at all, or nothing that '

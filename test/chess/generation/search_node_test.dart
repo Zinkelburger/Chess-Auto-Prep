@@ -46,6 +46,28 @@ SearchNode _theirs(String name, double share, SearchNode child) =>
     );
 
 void main() {
+  group('the expected line', () {
+    test('plays our move, then the reply made most often, to the end', () {
+      final tree = _ours('a', _theirs('b', 0.7, _ours('c', _horizon('d'))));
+      final line = expectedLine(tree);
+      expect([for (final step in line) step.move.san], ['a', 'rare', 'c']);
+      expect([for (final step in line) step.share], [null, 0.7, null]);
+      expect(line.last.child.fen, _board('d'));
+    });
+
+    test('follows the usual reply where the other is rare', () {
+      final tree = _ours('a', _theirs('b', 0.2, _ours('c', _horizon('d'))));
+      expect(
+        [for (final step in expectedLine(tree)) step.move.san],
+        ['a', 'usual'],
+      );
+    });
+
+    test('a position with nothing under it has no line', () {
+      expect(expectedLine(_horizon('a')), isEmpty);
+    });
+  });
+
   group('searched to a depth', () {
     test('a tree whose horizon is that deep is searched to it, not past', () {
       final tree = _ours('a', _ours('b', _horizon('c')));

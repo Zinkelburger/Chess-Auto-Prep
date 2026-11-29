@@ -9,6 +9,7 @@ import 'board/board_claim.dart';
 import 'book/repertoire_tree.dart' show TreePlace;
 import 'document/game_ordering.dart';
 import 'reading/move_tree_view.dart';
+import 'search/search_results.dart' show DraftOffer;
 import 'workspace_tabs.dart';
 
 /// What the window around the workspace adds to it: the mode's own tabs
@@ -39,6 +40,7 @@ final class WorkspaceHooks {
     this.onDownloadTwic,
     this.onOpenChapter,
     this.onSaveBoard,
+    this.draftOffer,
     this.onShowPositions,
     this.onTogglePositions,
     this.onOpenPlace,
@@ -113,6 +115,10 @@ final class WorkspaceHooks {
 
   /// Saves the analysis board into a repertoire, in the mode that has them.
   final VoidCallback? onSaveBoard;
+
+  /// What a draft chapter on the board offers in the Expectimax tab: its
+  /// lines added to the chapter they are proposed for.
+  final DraftOffer? Function()? draftOffer;
 
   /// Shows the Positions in the list column: where a search's finds are.
   final VoidCallback? onShowPositions;
