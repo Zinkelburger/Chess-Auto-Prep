@@ -11,7 +11,15 @@ import 'uci_process.dart';
 sealed class HypeBeastBudget {
   const HypeBeastBudget();
 
-  String get go;
+  /// The limit as UCI writes it after `go`: `nodes 20000`, `movetime 3000`.
+  String get limit;
+
+  String get go => 'go $limit';
+
+  /// The engine's own command to measure what one more piece in hand is
+  /// worth on [board], deepening while this budget lasts.
+  String measure(BoardNumber board) =>
+      'hbvalues board ${board == BoardNumber.one ? 'A' : 'B'} $limit';
 
   /// How long the engine may say nothing new before it is taken for
   /// wedged: more nodes reported starts the wait again.
@@ -24,7 +32,7 @@ final class NodeBudget extends HypeBeastBudget {
   final int nodes;
 
   @override
-  String get go => 'go nodes $nodes';
+  String get limit => 'nodes $nodes';
 
   @override
   Duration get patience => const Duration(minutes: 10);
@@ -36,7 +44,7 @@ final class TimeBudget extends HypeBeastBudget {
   final Duration time;
 
   @override
-  String get go => 'go movetime ${time.inMilliseconds}';
+  String get limit => 'movetime ${time.inMilliseconds}';
 
   /// Also the latest the answer may come, however busy the engine looks.
   @override
@@ -119,6 +127,16 @@ abstract interface class HypeBeast {
   /// time it changes. Questions are answered one at a time, in the order
   /// asked.
   Future<HypeBeastAnswer> search(
+    HypeBeastQuestion question, {
+    HypeBeastReports? onReport,
+  });
+
+  /// Measures what one more piece in hand is worth on [question]'s board,
+  /// to each colour, for its budget (`hbvalues`): deeper tables as they
+  /// come, through [onReport] as [SeatReport.values], and the deepest in the
+  /// answer, whose decision is null. Queued with the searches, and cut
+  /// short by [stop] like one.
+  Future<HypeBeastAnswer> measure(
     HypeBeastQuestion question, {
     HypeBeastReports? onReport,
   });
@@ -224,14 +242,28 @@ final class HypeBeastProcess implements HypeBeast, EngineProcess {
   Future<HypeBeastAnswer> search(
     HypeBeastQuestion question, {
     HypeBeastReports? onReport,
-  }) {
-    final answer = _queue.then((_) => _search(question, onReport));
+  }) => _queued(question, question.budget.go, onReport);
+
+  @override
+  Future<HypeBeastAnswer> measure(
+    HypeBeastQuestion question, {
+    HypeBeastReports? onReport,
+  }) => _queued(question, question.budget.measure(question.board), onReport);
+
+  Future<HypeBeastAnswer> _queued(
+    HypeBeastQuestion question,
+    String command,
+    HypeBeastReports? onReport,
+  ) {
+    final answer = _queue.then((_) => _run(question, command, onReport));
     _queue = answer.then((_) {});
     return answer;
   }
 
-  Future<HypeBeastAnswer> _search(
+  /// [question]'s table, then [command]: a `go`, or `hbvalues`.
+  Future<HypeBeastAnswer> _run(
     HypeBeastQuestion question,
+    String command,
     HypeBeastReports? onReport,
   ) async {
     if (_exited.isCompleted || _unresponsive) {
@@ -252,7 +284,7 @@ final class HypeBeastProcess implements HypeBeast, EngineProcess {
         budget: question.budget,
         onReport: onReport,
       );
-      _send(question.budget.go);
+      _send(command);
       if (_cut) _stopCollecting(collecting);
       return await collecting.done.future;
     } on TimeoutException {

@@ -771,6 +771,16 @@ const labHandStepInk = Color(0xFFFFFFFF);
 /// A bughouse engine line's score gutter.
 const labScoreWidth = 60.0;
 
+/// The Bughouse table of what one more piece in hand is worth: a gap over
+/// it, its title, a header of piece images and a row each for White and
+/// Black, the side's name in a gutter before five value columns. It keeps
+/// its whole height while the engine is on, values or not.
+const labValuesTitleHeight = 20.0;
+const labValuesRowHeight = 24.0;
+const labValuesPiece = 20.0;
+const labValuesSideWidth = 44.0;
+const labValuesHeight = Space.s + labValuesTitleHeight + 3 * labValuesRowHeight;
+
 /// The engine's score beside its switch, in mono at the title size.
 const labPearlWidth = 72.0;
 const labPearlText = TextStyle(

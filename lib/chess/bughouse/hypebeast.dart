@@ -20,6 +20,8 @@ library;
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:dartchess/dartchess.dart' show Role, Side;
+
 import 'table.dart';
 
 /// One search line of the board searched: its MultiPV rank, how deep, its
@@ -207,6 +209,102 @@ Map<String, String> parseSummary(String text) => {
 /// (the engine's largest is about 15000), its mates above 99000.
 const _summaryMate = 50000;
 
+/// What one more piece in a colour's hand gains it on a board: centipawns
+/// from that colour's side ([cp]), or a mate the piece makes possible.
+final class PieceGain {
+  const PieceGain(int this.cp) : mate = false;
+  const PieceGain.mate() : cp = null, mate = true;
+
+  final int? cp;
+  final bool mate;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PieceGain && other.cp == cp && other.mate == mate;
+
+  @override
+  int get hashCode => Object.hash(cp, mate);
+
+  @override
+  String toString() => mate ? 'mate' : '$cp';
+}
+
+/// The pieces a hand holds, pawn to queen, as the hands show them.
+const handRoles = [Role.pawn, Role.knight, Role.bishop, Role.rook, Role.queen];
+
+/// What one more piece in hand is worth on [board], to each colour: the
+/// engine's `hb_values` table, measured to [depth], either on the board
+/// itself ([onBoard], by `hbvalues`) or by the partner board's search,
+/// which measures it to price what captures there send here.
+final class PieceValues {
+  const PieceValues({
+    required this.board,
+    required this.onBoard,
+    required this.depth,
+    required this.gains,
+  });
+
+  final BoardNumber board;
+  final bool onBoard;
+  final int depth;
+
+  /// Each colour's gain for each piece; a piece left out was not measured.
+  final Map<(Side, Role), PieceGain> gains;
+
+  PieceGain? gain(Side side, Role role) => gains[(side, role)];
+
+  /// The table to show of two for one board: the deeper, and at equal
+  /// depth the one measured on the board itself.
+  static PieceValues? deeper(PieceValues? a, PieceValues? b) {
+    if (a == null || b == null) return a ?? b;
+    if (a.depth != b.depth) return a.depth > b.depth ? a : b;
+    return b.onBoard && !a.onBoard ? b : a;
+  }
+}
+
+/// The JSON of an `info string hb_values` line, or null when it does not
+/// read: `board` A or B (the board the values are for), `source`
+/// (`partner` or `board`), `depth`, and `white` and `black` with `P N B R
+/// Q` each a gain in centipawns, `"mate"`, or null for one not measured.
+PieceValues? parsePieceValues(String json) {
+  final Object? raw;
+  try {
+    raw = jsonDecode(json);
+  } on FormatException {
+    return null;
+  }
+  if (raw is! Map<String, Object?>) return null;
+  final board = switch (raw['board']) {
+    'A' => BoardNumber.one,
+    'B' => BoardNumber.two,
+    _ => null,
+  };
+  final depth = raw['depth'];
+  if (board == null || depth is! num) return null;
+  const letters = {
+    Role.pawn: 'P',
+    Role.knight: 'N',
+    Role.bishop: 'B',
+    Role.rook: 'R',
+    Role.queen: 'Q',
+  };
+  return PieceValues(
+    board: board,
+    onBoard: raw['source'] == 'board',
+    depth: depth.round(),
+    gains: Map.unmodifiable({
+      for (final side in Side.values)
+        if (raw[side.name] case final Map<String, Object?> colour)
+          for (final role in handRoles)
+            (side, role): ?switch (colour[letters[role]]) {
+              final num cp => PieceGain(cp.round()),
+              'mate' => const PieceGain.mate(),
+              _ => null,
+            },
+    }),
+  );
+}
+
 /// What a seat chose on its board: a move, or to sit ([move] null).
 final class SeatDecision {
   const SeatDecision(this.move);
@@ -257,7 +355,13 @@ final class SeatReport {
     this.nodes = 0,
     this.summary = const {},
     this.error,
+    this.values,
   });
+
+  /// The last table of what one more piece in hand is worth that the
+  /// search printed (`hb_values`): for the partner board in a coordinated
+  /// search, for the board measured in `hbvalues`.
+  final PieceValues? values;
 
   final List<SeatLine> lines;
   final Coordination? coordination;
@@ -312,6 +416,7 @@ final class SeatReader {
   int? _totalNodes;
   Map<String, String> _summary = const {};
   String? _error;
+  PieceValues? _values;
 
   SeatReport get report => SeatReport(
     lines: List.unmodifiable(
@@ -321,6 +426,7 @@ final class SeatReader {
     nodes: _totalNodes ?? _nodes,
     summary: _summary,
     error: _error,
+    values: _values,
   );
 
   /// Reads [line]; true when the report changed.
@@ -369,6 +475,11 @@ final class SeatReader {
         return true;
       case 'hb_error':
         _error ??= body;
+        return true;
+      case 'hb_values':
+        final values = parsePieceValues(body);
+        if (values == null) return false;
+        _values = values;
         return true;
       case 'hb_summary':
         _summary = Map.unmodifiable(parseSummary(body));

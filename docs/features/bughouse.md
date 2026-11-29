@@ -107,6 +107,19 @@ panel on the right: 440–640 px beside board 1 alone, 440–480 px beside both.
   is its own board's, A + B's in pawns (`+0.25`, `-1.40`, `#3`, `#-2`),
   converted from the side to move there; the tooltip says whose side `+`
   is.
+- **One more piece in hand** — while the engine is on, a table per board
+  shown: with one board in the panel under the lines, with two in the panel
+  under each board's name, over its moves. It is titled `One more piece in
+  hand`, has a column per piece under the hands' pawn to queen and a row
+  for White and one for Black, and each cell is how much better that side
+  stands on that board with one more of the piece, in pawns with a sign and
+  one decimal (`+1.6`, `0.0` for what rounds to nothing), `Mate` when the
+  piece makes a mate possible, `…` while the first values are awaited and a
+  muted `—` when the engine gave none. On hover a cell says it in words
+  (`White stands 1.6 pawns better on board 1 with one more knight in hand.
+  Measured to depth 12.`). The table has its full height from the moment
+  the engine is switched on, so neither the boards nor the rows move when
+  values arrive; switched off, it is gone. It does nothing on a click.
 - **Problem line** — one fixed line saying why a move, step or paste was
   refused.
 - **Game row** — only with a game read from a BPGN that has tags: who won
@@ -221,14 +234,22 @@ game read from a BPGN), each search is also sent the four clocks the hands
 show, so the engine may sit by its rules for sitting, which need all four;
 otherwise none are sent and it never sits by them. A process that was sent
 clocks is quit and a fresh one started before a search without them, since
-the engine cannot be told to forget its clocks. A new position, board
-count or switch cuts the searches short and drops their answers. A search
+the engine cannot be told to forget its clocks. Once a table's searches rest, what one more piece in hand is worth is
+measured on each board shown that has a move (`hbvalues board A movetime
+3000`, three seconds, deeper as it goes), one board per process, and never
+before: the lines always come first. With two boards each board's table
+first comes from the other board's search, which measures it to price what
+captures send across; of that and the board's own, the deeper is shown, at
+equal depth the one measured on the board. A new position, board
+count or switch cuts the searches and measures short and drops their
+answers. A search
 in which the engine reports an error (`info string hb_error`, as for a move
 of the game it cannot play), or that sits without searching where there are
 moves, turns the switch off and says so (`Analysis failed: The bughouse
 engine could not play the moves that led here.`). Finished searches are
 remembered for the session (by table, moves played, board count, board and
-clocks). Leaving the mode quits the engines.
+clocks), and the tables measured with them. Leaving the mode quits the
+engines.
 **Actions menu** — `Engine on` / `Engine off`, `Play best move`, `New game` (start position),
 `Flip board(s)`, `Copy dual FEN`, `Paste FEN or dual FEN` (one board's FEN
 sets board 1 and starts board 2 afresh), `Copy moves`, `Paste moves`. A FEN
@@ -311,6 +332,14 @@ paste commands are refused here with
   level block at that depth or less. The
   bundle check (`tools/test_bughouse_engine.py run`) keeps out a build that
   does not search every line.
+- **Piece values** — `info string hb_values {…}`: `board` (`A` or `B`, the
+  board the values are for; a coordinated search prints its partner
+  board's), `source` (`partner` or `board`), `depth`, and `white` and
+  `black` with `P N B R Q` each a gain in centipawns from that colour's
+  side, `"mate"`, or null for one not measured. `hbvalues` prints a table
+  per depth it completes and ends with `bestmove (none)`. A board the side
+  to move is mated on reads `0.0` throughout: its score is already at the
+  engine's limit.
 - **BPGN** — a file is split into games where a tag follows movetext. Read
   from a game: `WhiteA`, `BlackA`, `WhiteB`, `BlackB` (A, C, D and B) and
   their `…Elo`, `TimeControl` (`120+0` or `120`, the seconds each clock

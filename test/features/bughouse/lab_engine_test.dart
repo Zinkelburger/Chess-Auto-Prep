@@ -272,6 +272,124 @@ void main() {
     expect(shown().score.text, '+0.50');
   });
 
+  group('one more piece in hand', () {
+    test('one board: measured on board 1 for three seconds once the '
+        'analysis rests, never before', () async {
+      hypebeast.hold = true;
+      await on();
+      expect(hypebeast.measured, isEmpty);
+      expect(shown().measuring, isTrue);
+      expect(engine.valuesOn(BoardNumber.one).awaiting, isTrue);
+      hypebeast.release();
+      await settle();
+      final asked = hypebeast.measured.single;
+      expect(asked.board, BoardNumber.one);
+      expect((asked.budget as TimeBudget).time, const Duration(seconds: 3));
+      expect(asked.position, lab.position);
+      expect(asked.clocks, isNull);
+      final values = shown().values[BoardNumber.one]!;
+      expect((values.depth, values.onBoard), (9, true));
+      expect(shown().measuring, isFalse);
+      expect(engine.valuesOn(BoardNumber.one), (
+        values: values,
+        awaiting: false,
+      ));
+    });
+
+    test('two boards: each board\'s table from the other board\'s search as '
+        'it comes, then measured on each board by its own process', () async {
+      lab.showBoards(LabBoards.two);
+      hypebeast.hold = true;
+      await on();
+      // Board 1's search prints board 2's table and board 2's board 1's.
+      var lines = shown();
+      expect(lines.values[BoardNumber.one]?.depth, 3);
+      expect(lines.values[BoardNumber.one]?.onBoard, isFalse);
+      expect(lines.values[BoardNumber.two]?.depth, 3);
+      expect(hypebeast.measured, isEmpty);
+      hypebeast
+        ..holdMeasures = true
+        ..release();
+      await settle();
+      expect(hypebeast.measured.map((q) => q.board), BoardNumber.values);
+      expect(hypebeast.measured.map((q) => q.threads), [4, 4]);
+      // The first depth measured on the board is deeper than the partner's.
+      lines = shown();
+      expect(lines.values[BoardNumber.one]?.depth, 5);
+      expect(lines.measuring, isTrue);
+      hypebeast.releaseMeasures();
+      await settle();
+      lines = shown();
+      expect(lines.values.values.map((v) => (v.depth, v.onBoard)), [
+        (9, true),
+        (9, true),
+      ]);
+      expect(lines.measuring, isFalse);
+    });
+
+    test(
+      'a measure that gives a shallower table keeps the deeper one',
+      () async {
+        lab.showBoards(LabBoards.two);
+        hypebeast.values = (question) =>
+            scriptedValues(question.board, depth: 2, onBoard: true);
+        await on();
+        // Depth 5 was reported first; the answer's depth 2 does not replace
+        // it, nor does the partner's depth 3.
+        expect(shown().values[BoardNumber.one]?.depth, 5);
+        expect(shown().values[BoardNumber.one]?.onBoard, isTrue);
+      },
+    );
+
+    test('finished tables are remembered with their search', () async {
+      await on();
+      lab.play(BoardNumber.one, 'e2e4');
+      await settle();
+      lab.step(-1);
+      await settle();
+      expect(hypebeast.measured, hasLength(2));
+      expect(shown().values[BoardNumber.one]?.depth, 9);
+      expect(shown().measuring, isFalse);
+    });
+
+    test('a new table cuts the measure short and forgets it', () async {
+      hypebeast.holdMeasures = true;
+      await on();
+      expect(hypebeast.measuresWaiting, 1);
+      final stops = hypebeast.stops;
+      lab.play(BoardNumber.one, 'e2e4');
+      expect(hypebeast.stops, greaterThan(stops));
+      await settle();
+      hypebeast.releaseMeasures();
+      await settle();
+      lab.step(-1);
+      await settle();
+      // The start position is measured again: its first measure was cut.
+      final afterE4 = lab.position.play(BoardNumber.one, 'e2e4')!.after;
+      expect(hypebeast.measured.map((q) => q.position.dualFen), [
+        TablePosition.initial.dualFen,
+        afterE4.dualFen,
+        TablePosition.initial.dualFen,
+      ]);
+    });
+
+    test('switched off, nothing is measured and no table is shown', () async {
+      hypebeast.holdMeasures = true;
+      await on();
+      engine.toggle();
+      await settle();
+      expect(engine.lines, isA<LinesOff>());
+      expect(engine.valuesOn(BoardNumber.one), (values: null, awaiting: false));
+    });
+
+    test('an engine that gives no table leaves a dash, not a wait', () async {
+      hypebeast.values = (_) => null;
+      await on();
+      expect(hypebeast.measured, hasLength(1));
+      expect(engine.valuesOn(BoardNumber.one), (values: null, awaiting: false));
+    });
+  });
+
   group('clocks', () {
     /// Every seat has moved once, its clock noted after the move.
     const game = '''

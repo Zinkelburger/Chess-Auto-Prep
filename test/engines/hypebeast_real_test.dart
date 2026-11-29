@@ -9,6 +9,7 @@ import 'package:chess_auto_prep/chess/bughouse/table_setup.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/engines/hypebeast_engine.dart';
 import 'package:chess_auto_prep/engines/hypebeast_install.dart';
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -225,6 +226,66 @@ void main() {
               as HypeBeastSearched;
       expect(moved.decision!.sits, isFalse);
       expect(moved.report.summary['wait'], 'skip_no_clocks');
+    },
+    skip: _skip,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test(
+    'what one more piece in hand is worth: from a coordinated search for '
+    'the partner board, and measured on a board, deeper as it goes',
+    () async {
+      final engines = EngineSupervisor();
+      addTearDown(engines.dispose);
+      final engine = await _start(engines);
+      final (table, moves) = _game();
+      final played = (root: TablePosition.initial, moves: moves);
+      final searched =
+          await engine.search(
+                _ask(
+                  table,
+                  BoardNumber.one,
+                  coordination: true,
+                  played: played,
+                ),
+              )
+              as HypeBeastSearched;
+      final partner = searched.report.values!;
+      expect(partner.board, BoardNumber.two);
+      expect(partner.onBoard, isFalse);
+      expect(partner.gains, isNotEmpty);
+
+      final reports = <SeatReport>[];
+      final measured =
+          await engine.measure(
+                _ask(
+                  table,
+                  BoardNumber.two,
+                  lines: 1,
+                  played: played,
+                  budget: const TimeBudget(Duration(seconds: 2)),
+                ),
+                onReport: reports.add,
+              )
+              as HypeBeastSearched;
+      expect(measured.decision, isNull);
+      final depths = [for (final r in reports) ?r.values?.depth];
+      expect(depths, isNotEmpty);
+      expect(depths, orderedEquals([...depths]..sort()));
+      final values = measured.report.values!;
+      expect(values.board, BoardNumber.two);
+      expect(values.onBoard, isTrue);
+      expect(values.depth, depths.last);
+      for (final side in Side.values) {
+        for (final role in handRoles) {
+          expect(values.gain(side, role), isNotNull, reason: '$side $role');
+        }
+      }
+      // The process still searches after measuring.
+      final again =
+          await engine.search(_ask(table, BoardNumber.one, played: played))
+              as HypeBeastSearched;
+      expect(again.decision?.move, isNotNull);
     },
     skip: _skip,
     timeout: const Timeout(Duration(minutes: 2)),

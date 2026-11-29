@@ -44,6 +44,18 @@ final class _Kept implements HypeBeast {
   }
 
   @override
+  Future<HypeBeastAnswer> measure(
+    HypeBeastQuestion question, {
+    HypeBeastReports? onReport,
+  }) async {
+    final answer = await _engine.measure(question, onReport: onReport);
+    measures.add((question, answer));
+    return answer;
+  }
+
+  final measures = <(HypeBeastQuestion, HypeBeastAnswer)>[];
+
+  @override
   void stop() => _engine.stop();
 
   @override
@@ -68,6 +80,7 @@ void main() {
         lab: lab,
         cores: 3,
         searchTime: const Duration(seconds: 3),
+        valuesTime: const Duration(seconds: 1),
         startEngine: () async {
           final start = await engines.startHypeBeast((
             executable: p.absolute(_bin),
@@ -84,13 +97,16 @@ void main() {
       );
       addTearDown(engine.dispose);
 
-      Future<LinesOn> rested() async {
+      /// The lines once the searches rest, or with [measured] once the
+      /// piece values are measured too.
+      Future<LinesOn> rested({bool measured = false}) async {
         final done = Completer<void>();
         void check() {
-          if (engine.lines case LinesOn(
-            thinking: false,
-            :final position,
-          ) when position == lab.position && !done.isCompleted) {
+          if (engine.lines
+              case LinesOn(thinking: false, :final measuring, :final position)
+              when position == lab.position &&
+                  !(measured && measuring) &&
+                  !done.isCompleted) {
             done.complete();
           }
           if (engine.lines case LinesStopped(:final reason)) fail(reason);
@@ -118,6 +134,18 @@ void main() {
       expect(lines.score.mate, isNegative);
       expect(started, hasLength(2));
       expect(started.every((e) => e.clocked), isTrue);
+
+      // Then what one more piece in hand is worth, measured on each board.
+      lines = await rested(measured: true);
+      for (final board in BoardNumber.values) {
+        final values = lines.values[board];
+        expect(values, isNotNull, reason: '$board');
+        expect(values!.board, board);
+        expect(values.gains, isNotEmpty);
+      }
+      expect([
+        for (final kept in started) ...kept.measures.map((m) => m.$1.board),
+      ], unorderedEquals(BoardNumber.values));
 
       // The same table set up afresh has no game, so no clocks.
       lab.loadDualFen(lab.position.dualFen);

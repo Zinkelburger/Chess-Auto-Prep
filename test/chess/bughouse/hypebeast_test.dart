@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:chess_auto_prep/chess/bughouse/hypebeast.dart';
 import 'package:chess_auto_prep/chess/bughouse/table.dart';
+import 'package:dartchess/dartchess.dart' show Role, Side;
 import 'package:flutter_test/flutter_test.dart';
 
 /// HypeBeast v1.1.2 searching board 1 alone for Black with MultiPV 3
@@ -23,6 +24,12 @@ final _sit = File(
 /// it printed it, the same reports and its `currmove` lines left out.
 final _coordinatedV112 = File(
   'test/fixtures/bughouse/hypebeast_v112_coordinated.txt',
+).readAsLinesSync();
+
+/// HypeBeast v1.1.2 measuring board 2 of the sit's table for three seconds
+/// (`hbvalues board B movetime 3000`), as it printed it.
+final _hbvalues = File(
+  'test/fixtures/bughouse/hypebeast_v112_hbvalues.txt',
 ).readAsLinesSync();
 
 /// The coordinator searching board 1 for Black (seat `Ablack`), as v1.1.1
@@ -525,6 +532,71 @@ void main() {
         count: 3,
       );
       expect(rows.single.move, isNull);
+    });
+  });
+
+  group('one more piece in hand', () {
+    test('hbvalues: each deeper table of the board measured, the last kept, '
+        'and no decision', () {
+      final tables = [
+        for (final line in _hbvalues)
+          if (line.startsWith('info string hb_values '))
+            parsePieceValues(line.substring('info string hb_values '.length))!,
+      ];
+      expect(tables.map((t) => t.depth), [3, 5, 7, 9]);
+      final last = tables.last;
+      expect(last.board, BoardNumber.two);
+      expect(last.onBoard, isTrue);
+      expect(last.gain(Side.white, Role.knight), const PieceGain(317));
+      expect(last.gain(Side.black, Role.bishop), const PieceGain(-3));
+      expect(last.gain(Side.black, Role.queen), const PieceGain(1318));
+      final report = read(_hbvalues);
+      expect(report.values?.depth, 9);
+      expect(parseBestMove(_hbvalues.last, BoardNumber.two), isNull);
+    });
+
+    test('a coordinated search prints the partner board\'s table', () {
+      final values = read(_coordinatedV112).values!;
+      // Searching board 1, the coordinator priced board 2.
+      expect(values.board, BoardNumber.two);
+      expect(values.onBoard, isFalse);
+      expect(values.depth, 3);
+      expect(values.gain(Side.white, Role.queen), const PieceGain(291));
+      expect(values.gain(Side.white, Role.pawn), const PieceGain(-274));
+      expect(values.gain(Side.black, Role.knight), const PieceGain(872));
+    });
+
+    test('a piece that makes a mate possible, and one not measured', () {
+      // v1.1.2 at depth 11 on the same board 2.
+      final values = parsePieceValues(
+        '{"board":"B","source":"board","stm":"w","depth":11,"base":-256,'
+        '"white":{"Q":256,"R":266,"B":116,"N":123,"P":-78},'
+        '"black":{"Q":"mate","R":1433,"B":368,"N":948,"P":null}}',
+      )!;
+      expect(values.gain(Side.black, Role.queen), const PieceGain.mate());
+      expect(values.gain(Side.black, Role.pawn), isNull);
+      expect(values.gain(Side.white, Role.pawn), const PieceGain(-78));
+      expect(parsePieceValues('{"board":"C","depth":3}'), isNull);
+      expect(parsePieceValues('{"board":"A"}'), isNull);
+      expect(parsePieceValues('nope'), isNull);
+    });
+
+    test('of two tables for a board the deeper is kept, at equal depth the '
+        'one measured on the board', () {
+      PieceValues table(int depth, {required bool onBoard}) => PieceValues(
+        board: BoardNumber.one,
+        onBoard: onBoard,
+        depth: depth,
+        gains: const {},
+      );
+      final partner3 = table(3, onBoard: false);
+      final board3 = table(3, onBoard: true);
+      final partner5 = table(5, onBoard: false);
+      expect(PieceValues.deeper(partner3, board3), same(board3));
+      expect(PieceValues.deeper(board3, partner3), same(board3));
+      expect(PieceValues.deeper(board3, partner5), same(partner5));
+      expect(PieceValues.deeper(null, partner3), same(partner3));
+      expect(PieceValues.deeper(null, null), isNull);
     });
   });
 

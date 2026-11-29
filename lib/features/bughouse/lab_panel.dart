@@ -14,13 +14,17 @@ import 'board_moves.dart';
 import 'bughouse_lab.dart';
 import 'lab_engine.dart';
 import 'lab_lines.dart';
+import 'piece_values.dart';
 
 /// The column beside the boards: how many boards, the engine switch with
-/// its score, then the moves: with one board its best moves and
-/// its move list; with two, both boards' move lists side by side in the
-/// boards' order, each board's best moves staying under that board. A game
-/// read from a BPGN has a row over the moves saying which it is. Every
-/// row keeps its height whether the engine is on or off.
+/// its score, then the moves: with one board its best moves, what one more
+/// piece in hand is worth there, and its move list; with two, both boards'
+/// move lists side by side in the boards' order, each under its board's
+/// name and that board's table of piece values, each board's best moves
+/// staying under that board. A game read from a BPGN has a row over the
+/// moves saying which it is. Every row keeps its height whether the engine
+/// is on or off; the tables of piece values are there only while it is on,
+/// at their full height from the start.
 class LabPanel extends StatelessWidget {
   const LabPanel({super.key, required this.lab, required this.engine});
 
@@ -44,12 +48,15 @@ class LabPanel extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _EngineBar(engine: engine, single: lab.single),
-                if (lab.single)
+                if (lab.single) ...[
                   BoardLineRows(
                     lab: lab,
                     lines: engine.lines,
                     board: BoardNumber.one,
                   ),
+                  if (engine.on)
+                    _Values(engine: engine, board: BoardNumber.one),
+                ],
               ],
             ),
           ),
@@ -58,7 +65,7 @@ class LabPanel extends StatelessWidget {
           Expanded(
             child: lab.single
                 ? BoardMoves(lab: lab, board: BoardNumber.one)
-                : _BothMoves(lab: lab),
+                : _BothMoves(lab: lab, engine: engine),
           ),
         ],
       ),
@@ -167,12 +174,29 @@ class _GameRow extends StatelessWidget {
   }
 }
 
-/// Both boards' move lists side by side, each under its board's name, in
-/// the order the boards stand.
+/// [board]'s table of what one more piece in hand is worth, as the engine
+/// has it for the table shown.
+class _Values extends StatelessWidget {
+  const _Values({required this.engine, required this.board});
+
+  final LabEngine engine;
+  final BoardNumber board;
+
+  @override
+  Widget build(BuildContext context) {
+    final (:values, :awaiting) = engine.valuesOn(board);
+    return PieceValuesTable(board: board, values: values, awaiting: awaiting);
+  }
+}
+
+/// Both boards' move lists side by side, each under its board's name and,
+/// while the engine is on, its table of piece values, in the order the
+/// boards stand.
 class _BothMoves extends StatelessWidget {
-  const _BothMoves({required this.lab});
+  const _BothMoves({required this.lab, required this.engine});
 
   final BughouseLab lab;
+  final LabEngine engine;
 
   @override
   Widget build(BuildContext context) {
@@ -192,6 +216,12 @@ class _BothMoves extends StatelessWidget {
                     board.label,
                     style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
+                ),
+                ListenableBuilder(
+                  listenable: engine,
+                  builder: (context, _) => engine.on
+                      ? _Values(engine: engine, board: board)
+                      : const SizedBox.shrink(),
                 ),
                 Expanded(
                   child: BoardMoves(lab: lab, board: board),

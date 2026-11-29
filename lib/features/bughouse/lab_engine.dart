@@ -31,6 +31,8 @@ final class LinesOn extends LabLines {
     this.nodes,
     this.thinking = true,
     this.progress,
+    this.values = const {},
+    this.measuring = false,
   });
 
   final TablePosition position;
@@ -51,6 +53,14 @@ final class LinesOn extends LabLines {
   /// How much of the search time has gone, 0 to 1; null while the engine
   /// is still starting.
   final double? progress;
+
+  /// What one more piece in hand is worth on each board shown, as far as
+  /// it is known: from the other board's search as it comes, then measured
+  /// on the board once the analysis rests, the deeper kept.
+  final Map<BoardNumber, PieceValues> values;
+
+  /// Whether more values are still to come for a board shown.
+  final bool measuring;
 }
 
 /// The engine is on but could not answer; it stays off until switched on
@@ -81,6 +91,10 @@ typedef EngineRow = ({
 /// website's default.
 const labSearchTime = Duration(seconds: 10);
 
+/// How long one more piece in hand is measured on a board once the
+/// analysis rests.
+const labValuesTime = Duration(seconds: 3);
+
 /// Rows shown per board.
 const labLineCount = 3;
 
@@ -97,7 +111,10 @@ const labLineCount = 3;
 /// without them: the engine cannot be told to forget its clocks.
 ///
 /// Each search runs for [labSearchTime], shown as it reports, and rests
-/// until the table changes. The engine processes share the machine's cores
+/// until the table changes. Then what one more piece in hand is worth is
+/// measured on each board shown for [labValuesTime] (one process per
+/// board), the deeper of that table and the one the other board's search
+/// printed kept; tables are remembered with their searches. The engine processes share the machine's cores
 /// but one. A new position, board count or switch makes whatever the
 /// engines were doing stale: their searches are cut short and their
 /// answers dropped. Finished searches are remembered for the session. The
@@ -108,6 +125,7 @@ final class LabEngine extends ChangeNotifier {
     required this._startEngine,
     required this.cores,
     this.searchTime = labSearchTime,
+    this.valuesTime = labValuesTime,
   }) {
     lab.addListener(_labChanged);
   }
@@ -118,6 +136,7 @@ final class LabEngine extends ChangeNotifier {
   /// The cores the app's engines may use; one is left for the app.
   final int cores;
   final Duration searchTime;
+  final Duration valuesTime;
 
   LabLines _lines = const LinesOff();
   bool _on = false;
@@ -139,6 +158,10 @@ final class LabEngine extends ChangeNotifier {
   final _busy = <Future<void>>[Future.value(), Future.value()];
 
   final _searches = <_SearchKey, _Found>{};
+
+  /// Tables measured on a board, by the search they belong to; null when
+  /// the engine gave none.
+  final _tables = <_TableKey, PieceValues?>{};
 
   /// Moves the progress line on while a search runs.
   Timer? _ticker;
@@ -230,6 +253,10 @@ final class LabEngine extends ChangeNotifier {
     }
     final threads = math.max(1, (cores - 1) ~/ questions.length);
     final found = <BoardNumber, _Found>{};
+    // What one more piece in hand is worth on each board shown, measured on
+    // the board itself (null: measured, and the engine gave none).
+    final measured = <BoardNumber, PieceValues?>{};
+    var measuring = false;
     // Started by the first search sent, not by the engine's install.
     final clock = Stopwatch();
     void show() {
@@ -267,6 +294,11 @@ final class LabEngine extends ChangeNotifier {
                   1.0,
                 )
               : null,
+          values: {
+            for (final board in _shown(boards))
+              board: ?_tableFor(board, found, measured),
+          },
+          measuring: measuring,
         ),
       );
     }
@@ -279,17 +311,132 @@ final class LabEngine extends ChangeNotifier {
         searching.add(question);
       }
     }
+    final toMeasure = <BoardNumber>[];
+    for (final board in _shown(boards)) {
+      if (position.legalMoves(board).isEmpty) continue;
+      final key = _tableKey(position, boards, board, clocks);
+      if (_tables.containsKey(key)) {
+        measured[board] = _tables[key];
+      } else {
+        toMeasure.add(board);
+      }
+    }
+    // Values are measured once the analysis rests, so they never delay it.
+    measuring = toMeasure.isNotEmpty;
     show();
-    if (searching.isEmpty) return;
-    _ticker = Timer.periodic(const Duration(milliseconds: 200), (_) => show());
+    if (searching.isNotEmpty) {
+      _ticker = Timer.periodic(
+        const Duration(milliseconds: 200),
+        (_) => show(),
+      );
+      await Future.wait([
+        for (final (seat, question) in searching.indexed)
+          _stream(seat, question, threads, wanted, clock, (f) {
+            found[question.board] = f;
+            if (f.done) _remember(_key(question, boards), f);
+            show();
+          }),
+      ]);
+    }
+    if (!wanted() || toMeasure.isEmpty) return;
     await Future.wait([
-      for (final (seat, question) in searching.indexed)
-        _stream(seat, question, threads, wanted, clock, (f) {
-          found[question.board] = f;
-          if (f.done) _remember(_key(question, boards), f);
-          show();
-        }),
+      for (final (seat, board) in toMeasure.indexed)
+        _measure(
+          seat,
+          board,
+          (
+            position: position,
+            played: _played(position),
+            board: board,
+            lines: 1,
+            coordination: false,
+            clocks: null,
+            threads: math.max(1, (cores - 1) ~/ toMeasure.length),
+            budget: TimeBudget(valuesTime),
+          ),
+          wanted,
+          (values) {
+            measured[board] = PieceValues.deeper(measured[board], values);
+            show();
+          },
+          () => _rememberTable(
+            _tableKey(position, boards, board, clocks),
+            measured[board],
+          ),
+        ),
     ]);
+    if (!wanted()) return;
+    measuring = false;
+    show();
+  }
+
+  /// The boards on screen.
+  static List<BoardNumber> _shown(LabBoards boards) =>
+      boards == LabBoards.one ? const [BoardNumber.one] : BoardNumber.values;
+
+  /// The table to show for [board]: of the one the other board's search
+  /// printed and the one measured on [board] itself, the deeper.
+  static PieceValues? _tableFor(
+    BoardNumber board,
+    Map<BoardNumber, _Found> found,
+    Map<BoardNumber, PieceValues?> measured,
+  ) {
+    PieceValues? table = measured[board];
+    for (final f in found.values) {
+      if (f.report.values case final partner? when partner.board == board) {
+        table = PieceValues.deeper(table, partner);
+      }
+    }
+    return table;
+  }
+
+  /// What one more piece in hand is worth on [board], measured there by
+  /// engine [seat], one board per process: each deeper table handed to
+  /// [update], and [done] called once the measure finished for the table
+  /// still shown.
+  /// An engine that will not start, or fails, leaves the table as it was;
+  /// the lines are not touched.
+  Future<void> _measure(
+    int seat,
+    BoardNumber board,
+    HypeBeastQuestion question,
+    bool Function() wanted,
+    void Function(PieceValues? values) update,
+    void Function() done,
+  ) async {
+    // Any process will do: measuring needs no clocks.
+    final start = await _acquire(seat, clocked: true);
+    if (!wanted()) return;
+    final HypeBeast engine;
+    switch (start) {
+      case HypeBeastStarted(engine: final started):
+        engine = started;
+      case HypeBeastStartFailed(:final reason):
+        log.w('measure piece values on ${board.label}', reason);
+        return;
+      case null:
+        return;
+    }
+    await _busy[seat];
+    if (!wanted()) return;
+    final measuring = engine.measure(
+      question,
+      onReport: (report) {
+        if (wanted() && report.values?.board == board) update(report.values);
+      },
+    );
+    _busy[seat] = measuring.then((_) {}, onError: (Object _) {});
+    final answer = await measuring;
+    if (!wanted()) return;
+    switch (answer) {
+      case HypeBeastSearched(:final report):
+        if (report.values case final values? when values.board == board) {
+          update(values);
+        }
+        done();
+      case HypeBeastFailed(:final reason):
+        log.w('measure piece values on ${board.label}', reason);
+    }
   }
 
   /// [question] searched on engine [seat], every report handed to
@@ -383,6 +530,26 @@ final class LabEngine extends ChangeNotifier {
     _searches[key] = found;
   }
 
+  void _rememberTable(_TableKey key, PieceValues? values) {
+    if (_tables.length > _rememberedSearches) _tables.clear();
+    _tables[key] = values;
+  }
+
+  /// The table measured on [board], remembered alongside the searches of
+  /// the same table, board count and clocks.
+  _TableKey _tableKey(
+    TablePosition position,
+    LabBoards boards,
+    BoardNumber board,
+    TableClocks? clocks,
+  ) => (
+    position.dualFen,
+    _played(position)?.moves.join(' '),
+    boards,
+    board,
+    clocks?.option,
+  );
+
   static _SearchKey _key(_Question question, LabBoards boards) => (
     question.table.dualFen,
     // The same table reached another way is another search.
@@ -452,6 +619,26 @@ final class LabEngine extends ChangeNotifier {
       rows[board] ?? const [],
     _ => const [],
   };
+
+  /// What one more piece in hand is worth on [board] for the table shown,
+  /// as far as it is known, and whether a table is still to come.
+  ({PieceValues? values, bool awaiting}) valuesOn(BoardNumber board) =>
+      switch (_lines) {
+        LinesOn(
+          :final position,
+          :final boards,
+          :final values,
+          :final thinking,
+          :final measuring,
+        )
+            when position == lab.position && boards == lab.boards =>
+          (
+            values: values[board],
+            awaiting: values[board] == null && (thinking || measuring),
+          ),
+        LinesOn() => (values: null, awaiting: true),
+        _ => (values: null, awaiting: false),
+      };
 
   /// The first row's move on [board] played there; nothing when it would
   /// sit or has not reported.
@@ -539,6 +726,9 @@ const _rememberedSearches = 4000;
 /// A search: the table, the moves that led to it, the board count, the
 /// board, and the clocks sent with it.
 typedef _SearchKey = (String, String?, LabBoards, BoardNumber, String?);
+
+/// A table measured on a board, keyed as the search on it is.
+typedef _TableKey = _SearchKey;
 
 /// What the engine is asked about: the table, how many boards, and the
 /// four clocks when there are all four.

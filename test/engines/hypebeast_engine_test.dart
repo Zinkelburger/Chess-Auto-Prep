@@ -5,6 +5,7 @@ import 'package:chess_auto_prep/chess/bughouse/table.dart';
 import 'package:chess_auto_prep/engines/engine.dart';
 import 'package:chess_auto_prep/engines/hypebeast_engine.dart';
 import 'package:chess_auto_prep/engines/uci_process.dart';
+import 'package:dartchess/dartchess.dart' show Role, Side;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -78,7 +79,7 @@ final class AnsweringProcess implements UciProcess {
           say('info string ERROR: The engine will be terminated now.');
           scheduleMicrotask(() => scheduleMicrotask(crash));
       }
-    } else if (line.startsWith('go')) {
+    } else if (line.startsWith('go') || line.startsWith('hbvalues')) {
       final printed = next;
       next = null;
       printed?.forEach(say);
@@ -413,6 +414,68 @@ void main() {
       (answer as HypeBeastFailed).reason,
       'The bughouse engine did not search the table.',
     );
+  });
+
+  test('measuring a board: its table, then hbvalues for the budget; each '
+      'deeper table reported, the last in the answer', () async {
+    final (engine, process) = await started();
+    final table = TablePosition.initial.play(BoardNumber.two, 'd2d4')!.after;
+    const line =
+        'info string hb_values {"board":"B","source":"board","stm":"b",'
+        '"depth":DEPTH,"base":20,"white":{"Q":900,"R":500,"B":300,"N":300,'
+        '"P":100},"black":{"Q":"mate","R":480,"B":310,"N":290,"P":95}}';
+    process.next = [
+      line.replaceAll('DEPTH', '3'),
+      line.replaceAll('DEPTH', '5'),
+      'info string hb_values_done depths=2 nodes=9000 elapsed_ms=3000',
+      'bestmove (none)',
+    ];
+    final reports = <SeatReport>[];
+    final answer =
+        await engine.measure(
+              question(
+                position: table,
+                board: BoardNumber.two,
+                lines: 1,
+                budget: const TimeBudget(Duration(seconds: 3)),
+              ),
+              onReport: reports.add,
+            )
+            as HypeBeastSearched;
+    expect(process.asked, contains('setoption name Seat value Bblack'));
+    expect(process.asked.last, 'hbvalues board B movetime 3000');
+    expect(
+      process.asked[process.asked.length - 2],
+      'position fen ${table.dualFen}',
+    );
+    expect(reports.map((r) => r.values?.depth), [3, 5]);
+    expect(answer.decision, isNull);
+    expect(answer.report.values?.depth, 5);
+    expect(
+      answer.report.values?.gain(Side.black, Role.queen),
+      const PieceGain.mate(),
+    );
+    expect(
+      const NodeBudget(500).measure(BoardNumber.one),
+      'hbvalues board A nodes 500',
+    );
+  });
+
+  test('a measure is queued behind the search and cut short by stop', () async {
+    final (engine, process) = await started();
+    process.next = coordinatedSearch;
+    final searched = engine.search(question(coordination: true));
+    final measured = engine.measure(
+      question(budget: const TimeBudget(Duration(seconds: 3))),
+    );
+    await searched;
+    // The measure's hbvalues waits for no lines: it runs until stopped.
+    await Future<void>.delayed(Duration.zero);
+    expect(process.sent.last, 'hbvalues board A movetime 3000');
+    engine.stop();
+    expect(process.sent.last, 'stop');
+    process.say('bestmove (none)');
+    expect((await measured as HypeBeastSearched).report.values, isNull);
   });
 
   test('a sit is a decision to pass', () async {

@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:chess_auto_prep/app/environment.dart';
 import 'package:chess_auto_prep/chess/bughouse/hypebeast.dart';
+import 'package:chess_auto_prep/chess/bughouse/table.dart';
 import 'package:chess_auto_prep/engines/engine.dart';
 import 'package:chess_auto_prep/engines/hypebeast_engine.dart';
+import 'package:dartchess/dartchess.dart' show Role, Side;
 
 /// A HypeBeast the test drives. Each search answers [answer] — by default
 /// lines of the side to move's first legal moves on the board asked — at
@@ -77,6 +79,7 @@ final class ScriptedHypeBeast implements HypeBeast {
               ),
           ],
           nodes: report.nodes ~/ part,
+          values: report.values,
         ),
       );
     }
@@ -92,10 +95,61 @@ final class ScriptedHypeBeast implements HypeBeast {
 
   int get waiting => _held.length;
 
+  /// What each `hbvalues` was asked, and what it answers: by default
+  /// [scriptedValues] for the board, measured on it to depth 9. One that
+  /// answers a table reports one at depth 5 first.
+  final measured = <HypeBeastQuestion>[];
+  PieceValues? Function(HypeBeastQuestion question) values = (question) =>
+      scriptedValues(question.board, depth: 9, onBoard: true);
+
+  /// While on, measures wait for [releaseMeasures] (or a stop).
+  bool holdMeasures = false;
+  final _measuring = <(HypeBeastQuestion, Completer<HypeBeastAnswer>)>[];
+
+  @override
+  Future<HypeBeastAnswer> measure(
+    HypeBeastQuestion question, {
+    HypeBeastReports? onReport,
+  }) {
+    measured.add(question);
+    if (_exited.isCompleted) {
+      return Future.value(
+        const HypeBeastFailed('The bughouse engine stopped.'),
+      );
+    }
+    if (values(question) != null) {
+      onReport?.call(
+        SeatReport(
+          values: scriptedValues(question.board, depth: 5, onBoard: true),
+        ),
+      );
+    }
+    final done = Completer<HypeBeastAnswer>();
+    _measuring.add((question, done));
+    if (!holdMeasures) releaseMeasures();
+    return done.future;
+  }
+
+  /// Answers every measure waiting.
+  void releaseMeasures() {
+    for (final (question, done) in _measuring) {
+      done.complete(
+        HypeBeastSearched(
+          decision: null,
+          report: SeatReport(values: values(question)),
+        ),
+      );
+    }
+    _measuring.clear();
+  }
+
+  int get measuresWaiting => _measuring.length;
+
   @override
   void stop() {
     stops++;
     if (_held.isNotEmpty) release();
+    if (_measuring.isNotEmpty) releaseMeasures();
   }
 
   /// The process goes: every search waiting fails.
@@ -104,6 +158,10 @@ final class ScriptedHypeBeast implements HypeBeast {
       done.complete(const HypeBeastFailed('The bughouse engine stopped.'));
     }
     _held.clear();
+    for (final (_, done) in _measuring) {
+      done.complete(const HypeBeastFailed('The bughouse engine stopped.'));
+    }
+    _measuring.clear();
     if (!_exited.isCompleted) _exited.complete(EngineExit.ended);
   }
 
@@ -121,11 +179,33 @@ final class ScriptedHypeBeast implements HypeBeast {
   }
 }
 
+/// A table of what one more piece in hand is worth on [board]: White
+/// gains 20 centipawns a step from pawn (+0.2) to queen (+1.0) plus the
+/// depth, Black loses as much, and a queen gives Black a mate.
+PieceValues scriptedValues(
+  BoardNumber board, {
+  required int depth,
+  required bool onBoard,
+}) => PieceValues(
+  board: board,
+  onBoard: onBoard,
+  depth: depth,
+  gains: {
+    for (final (i, role) in handRoles.indexed) ...{
+      (Side.white, role): PieceGain(20 * (i + 1) + depth),
+      (Side.black, role): role == Role.queen
+          ? const PieceGain.mate()
+          : PieceGain(-20 * (i + 1) - depth),
+    },
+  },
+);
+
 /// The side to move's first three legal moves on the board asked, the first
 /// scoring cp −200 from the side to move and each next one 30 worse, over
 /// 200 nodes. Alone they are three lines; with the coordinator the first
-/// is the main line and all three the moves it compared. The first is the
-/// decision; no move, no lines and no decision.
+/// is the main line and all three the moves it compared, and the search
+/// prints the partner board's table to depth 3. The first is the decision;
+/// no move, no lines and no decision.
 HypeBeastAnswer firstMoves(HypeBeastQuestion question) {
   final moves = question.position.legalMoves(question.board).take(3).toList();
   if (moves.isEmpty) {
@@ -149,6 +229,11 @@ HypeBeastAnswer firstMoves(HypeBeastQuestion question) {
                 Candidate(move.uci, l: -200 - 30 * i, s: -200 - 30 * i),
             ]),
             nodes: 200,
+            values: scriptedValues(
+              question.board.other,
+              depth: 3,
+              onBoard: false,
+            ),
           )
         : SeatReport(
             lines: [for (var i = 0; i < moves.length; i++) line(i)],
