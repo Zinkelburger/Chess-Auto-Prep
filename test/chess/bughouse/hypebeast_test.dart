@@ -117,7 +117,7 @@ void main() {
     test('hb_coord without candidates, or not JSON', () {
       final win = parseCoordination('{"reason":"team_win_main","team_wins":1}');
       expect(win!.candidates, isEmpty);
-      expect(parseCoordination('{"reason":'), isNull);
+      expect(parseCoordination('{"reason":}'), isNull);
       expect(parseCoordination('[1]'), isNull);
     });
 
