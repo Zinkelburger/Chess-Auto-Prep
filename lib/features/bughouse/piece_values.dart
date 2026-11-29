@@ -35,59 +35,84 @@ class PieceValuesTable extends StatelessWidget {
       height: labValuesHeight,
       child: Padding(
         padding: const EdgeInsets.only(top: Space.s),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              height: labValuesTitleHeight,
-              child: Text(
-                'One more piece in hand',
-                style: label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: labValuesMaxWidth),
+            child: LayoutBuilder(
+              builder: (context, room) => _rows(
+                label: label,
+                muted: muted,
+                words: room.maxWidth >= labValuesWordsWidth,
               ),
             ),
-            SizedBox(
-              height: labValuesRowHeight,
-              child: Row(
-                children: [
-                  const SizedBox(width: labValuesSideWidth),
-                  for (final role in handRoles)
-                    Expanded(
-                      child: Semantics(
-                        label: _name(role),
-                        child: ExcludeSemantics(
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: PieceWidget(
-                              piece: Piece(color: Side.white, role: role),
-                              size: labValuesPiece,
-                              pieceAssets: PieceSet.cburnettAssets,
-                            ),
-                          ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The title, the pieces and a row per colour, the colour named in
+  /// [words] when there is room, else by its dot.
+  Widget _rows({
+    required TextStyle? label,
+    required Color muted,
+    required bool words,
+  }) {
+    final side = words ? labValuesSideWidth : labValuesDotWidth;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: labValuesTitleHeight,
+          child: Text(
+            'One more piece in hand',
+            style: label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        SizedBox(
+          height: labValuesRowHeight,
+          child: Row(
+            children: [
+              SizedBox(width: side),
+              for (final role in handRoles)
+                Expanded(
+                  child: Semantics(
+                    label: _name(role),
+                    child: ExcludeSemantics(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: PieceWidget(
+                          piece: Piece(color: Side.white, role: role),
+                          size: labValuesPiece,
+                          pieceAssets: PieceSet.cburnettAssets,
                         ),
                       ),
                     ),
-                ],
-              ),
-            ),
-            for (final side in Side.values)
-              SizedBox(
-                height: labValuesRowHeight,
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: labValuesSideWidth,
-                      child: Text(_side(side), style: label, maxLines: 1),
-                    ),
-                    for (final role in handRoles)
-                      Expanded(child: _cell(side, role, muted)),
-                  ],
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
-      ),
+        for (final colour in Side.values)
+          SizedBox(
+            height: labValuesRowHeight,
+            child: Row(
+              children: [
+                SizedBox(
+                  width: side,
+                  child: words
+                      ? Text(_side(colour), style: label, maxLines: 1)
+                      : _ColourDot(colour),
+                ),
+                for (final role in handRoles)
+                  Expanded(child: _cell(colour, role, muted)),
+              ],
+            ),
+          ),
+      ],
     );
   }
 
@@ -100,18 +125,21 @@ class PieceValuesTable extends StatelessWidget {
       _ when values == null && awaiting => '…',
       _ => '—',
     };
-    final shown = Align(
-      alignment: Alignment.centerRight,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
+    final shown = Padding(
+      padding: const EdgeInsets.only(left: tightInset),
+      child: Align(
         alignment: Alignment.centerRight,
-        child: Text(
-          text,
-          style: monoText.copyWith(
-            color: gain == null ? muted : null,
-            fontWeight: gain?.mate ?? false ? FontWeight.w600 : null,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerRight,
+          child: Text(
+            text,
+            style: labValuesText.copyWith(
+              color: gain == null ? muted : null,
+              fontWeight: gain?.mate ?? false ? FontWeight.w600 : null,
+            ),
+            maxLines: 1,
           ),
-          maxLines: 1,
         ),
       ),
     );
@@ -162,6 +190,33 @@ String valueHint(
   final way = tenths > 0 ? 'better' : 'worse';
   return '$who stands $pawns $unit $way on $where with one more $piece '
       'in hand.$measured';
+}
+
+/// A colour by its dot, as the hands mark the player on move: white, or
+/// black in a grey ring.
+class _ColourDot extends StatelessWidget {
+  const _ColourDot(this.side);
+
+  final Side side;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: _side(side),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        width: labTurnDot,
+        height: labTurnDot,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: side == Side.white ? labWhiteDot : labBlackDot,
+          border: side == Side.black
+              ? Border.all(color: labBlackDotRing)
+              : null,
+        ),
+      ),
+    ),
+  );
 }
 
 String _side(Side side) => side == Side.white ? 'White' : 'Black';

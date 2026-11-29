@@ -110,8 +110,9 @@ panel on the right: 440–640 px beside board 1 alone, 440–480 px beside both.
 - **One more piece in hand** — while the engine is on, a table per board
   shown: with one board in the panel under the lines, with two in the panel
   under each board's name, over its moves. It is titled `One more piece in
-  hand`, has a column per piece under the hands' pawn to queen and a row
-  for White and one for Black, and each cell is how much better that side
+  hand`, at most 300 px wide, has a column per piece under the hands' pawn
+  to queen and a row for White and one for Black (named by the hands' turn
+  dots where the panel's half is under 260 px), and each cell is how much better that side
   stands on that board with one more of the piece, in pawns with a sign and
   one decimal (`+1.6`, `0.0` for what rounds to nothing), `Mate` when the
   piece makes a mate possible, `…` while the first values are awaited and a

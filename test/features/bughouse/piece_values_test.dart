@@ -23,6 +23,7 @@ void main() {
       WidgetTester tester, {
       PieceValues? values,
       bool awaiting = false,
+      double width = 300,
     }) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -31,7 +32,7 @@ void main() {
             body: Align(
               alignment: Alignment.topLeft,
               child: SizedBox(
-                width: 232,
+                width: width,
                 child: PieceValuesTable(
                   board: BoardNumber.two,
                   values: values,
@@ -74,6 +75,17 @@ void main() {
       expect(find.text('—'), findsOneWidget, reason: 'Black\'s rook');
       expect(find.text('White'), findsOneWidget);
       expect(find.text('Black'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('too narrow for the colours\' names, the rows name them by '
+        'their dots', (tester) async {
+      // Two boards in the narrowest panel: half of 440 less the gap.
+      await pumpTable(tester, values: measured, width: 212);
+      expect(find.text('White'), findsNothing);
+      expect(find.bySemanticsLabel('White'), findsOneWidget);
+      expect(find.bySemanticsLabel('Black'), findsOneWidget);
+      expect(find.text('+13.2'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

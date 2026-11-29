@@ -241,9 +241,9 @@ final class LabEngine extends ChangeNotifier {
     return TableClocks(a: a, b: b, c: c, d: d);
   }
 
-  Future<void> _analyse(Ticket run, _Asked asked) async {
+  Future<void> _analyse(Ticket ticket, _Asked asked) async {
     final (position, boards, clocks) = asked;
-    bool wanted() => _on && _open && run.current;
+    bool wanted() => _on && _open && ticket.current;
     final questions = boards == LabBoards.one
         ? _oneBoard(position)
         : _twoBoards(position, clocks);
@@ -252,61 +252,20 @@ final class LabEngine extends ChangeNotifier {
       return;
     }
     final threads = math.max(1, (cores - 1) ~/ questions.length);
-    final found = <BoardNumber, _Found>{};
-    // What one more piece in hand is worth on each board shown, measured on
-    // the board itself (null: measured, and the engine gave none).
-    final measured = <BoardNumber, PieceValues?>{};
-    var measuring = false;
-    // Started by the first search sent, not by the engine's install.
-    final clock = Stopwatch();
+    final run = _Run(position, boards, questions);
     void show() {
       if (!wanted()) return;
-      final thinking =
-          found.values.where((f) => f.done).length < questions.length;
-      if (!thinking) {
+      if (!run.thinking) {
         _ticker?.cancel();
         _ticker = null;
       }
-      final rows = {
-        for (final question in questions)
-          if (found[question.board] case final f?)
-            question.board: _rows(position, question, f),
-      };
-      _set(
-        LinesOn(
-          position: position,
-          boards: boards,
-          rows: rows,
-          score: TableScore.sum([
-            for (final question in questions)
-              if (found[question.board] case final f?)
-                ?_standing(position, question, f, rows[question.board]!),
-          ]),
-          nodes: found.isEmpty
-              ? null
-              : found.values.fold<int>(0, (sum, f) => sum + f.report.nodes),
-          thinking: thinking,
-          progress: !thinking
-              ? 1.0
-              : clock.isRunning
-              ? (clock.elapsedMilliseconds / searchTime.inMilliseconds).clamp(
-                  0.0,
-                  1.0,
-                )
-              : null,
-          values: {
-            for (final board in _shown(boards))
-              board: ?_tableFor(board, found, measured),
-          },
-          measuring: measuring,
-        ),
-      );
+      _set(_linesOf(run));
     }
 
     final searching = <_Question>[];
     for (final question in questions) {
       if (_searches[_key(question, boards)] case final known?) {
-        found[question.board] = known;
+        run.found[question.board] = known;
       } else {
         searching.add(question);
       }
@@ -316,13 +275,13 @@ final class LabEngine extends ChangeNotifier {
       if (position.legalMoves(board).isEmpty) continue;
       final key = _tableKey(position, boards, board, clocks);
       if (_tables.containsKey(key)) {
-        measured[board] = _tables[key];
+        run.measured[board] = _tables[key];
       } else {
         toMeasure.add(board);
       }
     }
     // Values are measured once the analysis rests, so they never delay it.
-    measuring = toMeasure.isNotEmpty;
+    run.measuring = toMeasure.isNotEmpty;
     show();
     if (searching.isNotEmpty) {
       _ticker = Timer.periodic(
@@ -331,44 +290,92 @@ final class LabEngine extends ChangeNotifier {
       );
       await Future.wait([
         for (final (seat, question) in searching.indexed)
-          _stream(seat, question, threads, wanted, clock, (f) {
-            found[question.board] = f;
+          _stream(seat, question, threads, wanted, run.clock, (f) {
+            run.found[question.board] = f;
             if (f.done) _remember(_key(question, boards), f);
             show();
           }),
       ]);
     }
     if (!wanted() || toMeasure.isEmpty) return;
-    await Future.wait([
-      for (final (seat, board) in toMeasure.indexed)
-        _measure(
-          seat,
-          board,
-          (
-            position: position,
-            played: _played(position),
-            board: board,
-            lines: 1,
-            coordination: false,
-            clocks: null,
-            threads: math.max(1, (cores - 1) ~/ toMeasure.length),
-            budget: TimeBudget(valuesTime),
-          ),
-          wanted,
-          (values) {
-            measured[board] = PieceValues.deeper(measured[board], values);
-            show();
-          },
-          () => _rememberTable(
-            _tableKey(position, boards, board, clocks),
-            measured[board],
-          ),
-        ),
-    ]);
+    await _measureAll(run, toMeasure, clocks, wanted, show);
     if (!wanted()) return;
-    measuring = false;
+    run.measuring = false;
     show();
   }
+
+  /// What [run] shows now.
+  LinesOn _linesOf(_Run run) {
+    final _Run(:position, :boards, :questions, :found, :clock) = run;
+    final thinking = run.thinking;
+    final rows = {
+      for (final question in questions)
+        if (found[question.board] case final f?)
+          question.board: _rows(position, question, f),
+    };
+    return LinesOn(
+      position: position,
+      boards: boards,
+      rows: rows,
+      score: TableScore.sum([
+        for (final question in questions)
+          if (found[question.board] case final f?)
+            ?_standing(position, question, f, rows[question.board]!),
+      ]),
+      nodes: found.isEmpty
+          ? null
+          : found.values.fold<int>(0, (sum, f) => sum + f.report.nodes),
+      thinking: thinking,
+      progress: !thinking
+          ? 1.0
+          : clock.isRunning
+          ? (clock.elapsedMilliseconds / searchTime.inMilliseconds).clamp(
+              0.0,
+              1.0,
+            )
+          : null,
+      values: {
+        for (final board in _shown(boards))
+          board: ?_tableFor(board, found, run.measured),
+      },
+      measuring: run.measuring,
+    );
+  }
+
+  /// [boards] of [run]'s table measured for [valuesTime], each on its own
+  /// process, every deeper table shown and the finished ones remembered.
+  Future<void> _measureAll(
+    _Run run,
+    List<BoardNumber> boards,
+    TableClocks? clocks,
+    bool Function() wanted,
+    void Function() show,
+  ) => Future.wait([
+    for (final (seat, board) in boards.indexed)
+      _measure(
+        seat,
+        board,
+        (
+          position: run.position,
+          played: _played(run.position),
+          board: board,
+          lines: 1,
+          coordination: false,
+          clocks: null,
+          threads: math.max(1, (cores - 1) ~/ boards.length),
+          budget: TimeBudget(valuesTime),
+        ),
+        wanted,
+        (values) {
+          run.measured[board] = PieceValues.deeper(run.measured[board], values);
+          show();
+        },
+        () => _rememberTable(
+          _tableKey(run.position, run.boards, board, clocks),
+          run.measured[board],
+        ),
+      ),
+  ]);
 
   /// The boards on screen.
   static List<BoardNumber> _shown(LabBoards boards) =>
@@ -733,6 +740,27 @@ typedef _TableKey = _SearchKey;
 /// What the engine is asked about: the table, how many boards, and the
 /// four clocks when there are all four.
 typedef _Asked = (TablePosition, LabBoards, TableClocks?);
+
+/// One analysis of a table: its searches as far as they have gone, the
+/// piece values measured on its boards (null: measured, and the engine gave
+/// none), whether more are to come, and the time since the first search
+/// went out.
+final class _Run {
+  _Run(this.position, this.boards, this.questions);
+
+  final TablePosition position;
+  final LabBoards boards;
+  final List<_Question> questions;
+  final found = <BoardNumber, _Found>{};
+  final measured = <BoardNumber, PieceValues?>{};
+  bool measuring = false;
+
+  /// Started by the first search sent, not by the engine's install.
+  final clock = Stopwatch();
+
+  bool get thinking =>
+      found.values.where((f) => f.done).length < questions.length;
+}
 
 /// What a board's search has shown, its decision, and whether it ended.
 typedef _Found = ({SeatReport report, SeatDecision? decision, bool done});

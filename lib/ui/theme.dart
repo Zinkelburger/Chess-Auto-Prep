@@ -779,6 +779,21 @@ const labValuesTitleHeight = 20.0;
 const labValuesRowHeight = 24.0;
 const labValuesPiece = 20.0;
 const labValuesSideWidth = 44.0;
+
+/// Narrower than [labValuesWordsWidth] (two boards in the panel), the
+/// rows name their colour by its dot in [labValuesDotWidth], leaving the
+/// values room at [labValuesText], the label size in mono.
+const labValuesWordsWidth = 260.0;
+const labValuesDotWidth = 16.0;
+const labValuesText = TextStyle(
+  fontFamily: 'SourceCodePro',
+  fontFamilyFallback: figurineFont,
+  fontSize: 12,
+);
+
+/// The widest the table grows: compact beside the lines, as lila's own
+/// tables are, rather than spread across the panel.
+const labValuesMaxWidth = 300.0;
 const labValuesHeight = Space.s + labValuesTitleHeight + 3 * labValuesRowHeight;
 
 /// The engine's score beside its switch, in mono at the title size.
