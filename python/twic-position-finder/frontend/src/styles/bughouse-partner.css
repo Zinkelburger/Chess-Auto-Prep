@@ -54,9 +54,11 @@
 .bs-partner[hidden] { display: none; }
 .ch-analysis.practising .bs-partner { display: none; }
 
-.bs-values-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 10px 2px; }
+.bs-values-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 10px 0; white-space: nowrap; }
+.bs-values-head > .bs-values-title { flex: none; }
+.bs-values-caption { margin: 0; padding: 0 10px 2px; overflow: hidden; color: var(--text-dim); font-size: 0.78rem; white-space: nowrap; text-overflow: ellipsis; }
 .bs-values-title { color: var(--text-dim); font-size: 0.78rem; font-weight: 600; }
-.bs-values-note { color: var(--text-faint); font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bs-values-note { min-width: 0; color: var(--text-faint); font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bs-values-note .ch-spinner { width: 12px; height: 12px; vertical-align: middle; }
 
 .bs-values-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }

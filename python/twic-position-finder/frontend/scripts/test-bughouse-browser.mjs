@@ -90,7 +90,7 @@ try {
   const before = await page.$eval('#ch-pearl', (el) => el.textContent);
   console.log('eval without hands:', before, await page.$eval('#ch-engine-info', (el) => el.textContent));
   assert.match(await page.$eval('#ch-engine-info', (el) => el.textContent), /^This board only · Depth \d+/, 'one board names its score the board’s');
-  assert.match(await text(page, '#bs-partner .bs-values-title'), /what each side gains, in pawns/, 'the piece table says what its numbers are');
+  assert.match(await text(page, '#bs-partner .bs-values-caption'), /What each side gains, in pawns/, 'the piece table says what its numbers are');
   assert.match(await text(page, '#ch-eval-live'), /from White’s side/, 'the spoken evaluation names its side');
 
   // The keyboard. A focused engine move shows its board and keeps the focus while HypeBeast redraws the lines.
@@ -450,6 +450,8 @@ try {
   assert.ok(await fresh.$eval('#ch-engine-info', (el) => el.scrollWidth <= el.clientWidth + 1), 'the download size is not cut off');
   assert.equal(await fresh.$eval('#ch-engine-info', (el) => el.getBoundingClientRect().height > 0), true);
   assert.equal(await fresh.$$eval('#bs-partner .ch-spinner', (s) => s.length), 0, 'no spinners while the engine waits');
+  // A piece sliding in while the page loads once widened the phone's layout and left the page zoomed out.
+  assert.equal(await fresh.evaluate(() => innerWidth), 390, 'the first visit on a phone is not zoomed out');
   await fresh.click('#ch-engine-action');
   await evaluated(fresh);
   await phone.close();

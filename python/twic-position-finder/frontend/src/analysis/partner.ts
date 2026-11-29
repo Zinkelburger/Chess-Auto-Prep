@@ -124,7 +124,7 @@ export class PartnerPanel {
     const values = host.values();
     const section = el('div', 'bs-values');
     const head = el('div', 'bs-values-head');
-    head.append(el('span', 'bs-values-title', 'One more piece in hand: what each side gains, in pawns'));
+    head.append(el('span', 'bs-values-title', 'One more piece in hand'));
     const note = el('span', 'bs-values-note num');
     if (values) {
       note.textContent = `depth ${values.depth}${values.source === 'partner' ? ` · from ${host.partnerName}’s search` : ''}`;
@@ -157,7 +157,8 @@ export class PartnerPanel {
       body.append(row);
     }
     table.append(thead, body);
-    section.append(head, table);
+    // What the numbers are, on a line of its own so the note beside the title never wraps it.
+    section.append(head, el('p', 'bs-values-caption', 'What each side gains, in pawns; click to add the piece'), table);
     return section;
   }
 

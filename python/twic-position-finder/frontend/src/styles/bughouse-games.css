@@ -5,6 +5,8 @@
    bughouse-board.css, the skeleton from bughouse-puzzles.css. */
 
 .bg[data-view="list"] .bg-game-view, .bg[data-view="game"] .bg-list-view { display: none; }
+/* As on /bughouse: a piece sliding in from stale bounds never widens a phone's layout. */
+main:has(> .bg) { overflow-x: clip; }
 
 /* ── The list ──────────────────────────────────────────────────── */
 .bg-list-view { max-width: 860px; margin: 0 auto; }
@@ -100,6 +102,8 @@
 .bg-moves-label { padding: 6px 8px 2px; color: var(--text-faint); font-size: 0.75rem; }
 .bg-mv { width: 100%; height: 28px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .bg-mv:hover { background: var(--bg-raised); }
+/* On the raised row the faint text takes the dim ink (a tapped row keeps its hover on a phone). */
+.bg-mv:hover .bg-mv-time, .bg-mv:hover .bg-mv-num { color: var(--text-dim); }
 .bg-mv:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .bg-mv.active { background: var(--accent-bg); }
 .bg-mv.active .bg-mv-san { color: var(--pick); }
