@@ -175,6 +175,53 @@ void main() {
       expect(mate.decisionLine?.cp, isNull);
     });
 
+    test('decision_line as HypeBeast main (059d54d) prints it: its source and '
+        'anything else it adds are passed over', () {
+      final c = parseCoordination(
+        '{"reason":"kept_main","candidates":[{"move":"g1f3","L":-7,"S":-12}],'
+        '"decision_line":{"move":"g1f3","cp":-7,"depth":18,"pv":["g1f3",'
+        '"g8f6","f3e5","d8e7"],"source":"extension","future":{"x":1}}}',
+      )!;
+      final line = c.decisionLine!;
+      expect(
+        (line.move, line.cp, line.mate, line.depth),
+        ('g1f3', -7, null, 18),
+      );
+      expect(line.pv, ['g1f3', 'g8f6', 'f3e5', 'd8e7']);
+    });
+
+    test('two hb_coord lines in one go (the draw policy replaced the move): '
+        'the last is read, and its decision_line only for the move shown', () {
+      final report = read([
+        ..._coordinated.take(3),
+        'info string hb_coord {"reason":"kept_main","candidates":['
+            '{"move":"e7e6","L":262,"S":176}],"decision_line":{"move":"e7e6",'
+            '"cp":262,"depth":17,"pv":["e7e6","b1c3"],"source":"main"}}',
+        'info string hb_coord {"reason":"avoid_draw","candidates":['
+            '{"move":"c7c6","L":146,"S":null}],"decision_line":{"move":"c7c6",'
+            '"mate":-9,"depth":245,"pv":["c7c6","d2d4"],"source":"avoid_draw"}}',
+      ]);
+      expect(report.coordination!.reason, 'avoid_draw');
+      expect(report.coordination!.decisionLine!.move, 'c7c6');
+      // The decision shown is c7c6: its coordinator score, the engine's line.
+      var first = seatRows(
+        report,
+        coordinated: true,
+        decision: const SeatDecision('c7c6'),
+        count: 3,
+      ).first;
+      expect((first.move, first.cp, first.mate), ('c7c6', 146, null));
+      expect(first.pv, ['c7c6', 'd2d4']);
+      // A decision line for another move than the one shown is not used.
+      first = seatRows(
+        report,
+        coordinated: true,
+        decision: const SeatDecision('e7e6'),
+        count: 3,
+      ).first;
+      expect(first.pv, ['e7e6']);
+    });
+
     test('decision_line: one without a score, or whose line starts with '
         'another move, is read as far as it holds', () {
       expect(
