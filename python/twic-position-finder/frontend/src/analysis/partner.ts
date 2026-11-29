@@ -92,12 +92,21 @@ export class PartnerPanel {
    * in a block of fixed height, so nothing moves when they come.
    */
   constructor(private readonly host: PartnerHost, private readonly box: HTMLElement, private readonly notes?: HTMLElement) {
-    box.addEventListener('click', (e) => {
+    const give = (e: Event) => {
       const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-give]');
       if (!cell) return;
       const [color, role] = cell.dataset.give!.split('-') as [Color, HandRole];
       host.give(color, role);
+    };
+    // A mouse gives on its press, as the engine lines play: a deeper measure can redraw the
+    // cells between a press and its release, and the click would be lost. A finger gives on
+    // its tap (a touch may start a scroll), the keyboard on its click.
+    let touched = false;
+    box.addEventListener('pointerdown', (e) => {
+      touched = e.pointerType === 'touch';
+      if (e.button === 0 && !touched && (e.target as HTMLElement).closest('[data-give]')) { e.preventDefault(); give(e); }
     });
+    box.addEventListener('click', (e) => { if (e.detail === 0 || touched) give(e); });
   }
 
   update() {

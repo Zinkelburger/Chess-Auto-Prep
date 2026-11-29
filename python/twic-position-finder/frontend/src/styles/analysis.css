@@ -381,3 +381,7 @@ main:has(> .ch) { max-width: 1680px; padding: 14px 24px 40px;
   .ch-controls { flex-wrap: wrap; row-gap: 4px; }
   .ch-controls .ch-nav { order: -1; flex: 1 0 22%; min-width: 44px; }
 }
+/* Phones: the engine's status gets two fixed lines, so "This board only" or "White's team" is never cut. */
+@media (max-width: 560px) {
+  .ch-engine-info { height: 2.5em; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+}
