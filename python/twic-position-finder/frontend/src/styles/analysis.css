@@ -355,16 +355,25 @@ main:has(> .ch) { max-width: 1680px; padding: 14px 24px 40px; }
    Coarse pointers, narrow windows and portrait tablets, as on the puzzle
    page. The engine switch keeps its look inside a 44px target. */
 @media (pointer: coarse), (max-width: 860px), (max-width: 1100px) and (orientation: portrait) {
-  .ch-step { height: 44px; }
+  .ch-step { flex-basis: calc(var(--ch-slot) - 4px); height: 44px; margin: 0 2px; }
   .ch-icon { width: 44px; height: 44px; }
   .ch-controls .ch-nav { height: 44px; }
   .ch-switch { width: 44px; height: 44px; }
   .ch-switch span { inset: 13px 5px; }
-  .ch-pv { height: 44px; }
+  .ch-pv { height: 45px; }
   .ch-pv-move { align-self: stretch; min-width: 44px; }
   .bs-values-give { height: 44px; }
   .ch-move { min-height: 44px; }
   .ch-range { height: 44px; }
   .ch-ceval .btn, .ch-under .btn, .ch-editor .btn, .ch-partner-switch, .ch-fen-row input,
   .ch-choice button, .ch-menu-tool, .ch-menu-choice, .ch-menu-switch, .ch-menu button { min-height: 44px; }
+}
+/* Narrow screens: the hands' slots a sixth of the board, so each + and − is 44px wide;
+   on a phone the move arrows take a row of their own above the tools. */
+@media (max-width: 860px) {
+  .ch { --ch-slot: min(60px, calc(var(--ch-board) / 6)); }
+}
+@media (max-width: 560px) {
+  .ch-controls { flex-wrap: wrap; row-gap: 4px; }
+  .ch-controls .ch-nav { order: -1; flex: 1 0 22%; min-width: 44px; }
 }

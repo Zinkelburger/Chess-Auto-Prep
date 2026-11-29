@@ -321,7 +321,9 @@ try {
   assert.equal(await text(page, '#bs-partner [data-give="white-knight"]'), 'Mate');
   await page.screenshot({ path: path.join(output, 'values-knight-mates.png') });
   // Clicking the cell gives White the knight; the engine then mates.
-  await page.click('#bs-partner [data-give="white-knight"]');
+  // Measured and clicked in one go, as a player's press.
+  const cell = await page.$eval('#bs-partner [data-give="white-knight"]', (el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await page.mouse.click(cell.x, cell.y);
   assert.match(await fen(page), /\/N w/);
   await page.waitForFunction(() => document.querySelector('#ch-pearl').textContent.startsWith('#'), { timeout: 120_000 });
 

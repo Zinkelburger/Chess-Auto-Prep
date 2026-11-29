@@ -78,7 +78,7 @@
 /* What may arrive from the partner board and why HypeBeast chose its move:
    under the partner board, in a block of fixed height that scrolls when long,
    so its arrival moves nothing. The chances are text, not buttons. */
-.bs-partner-notes { height: 10.5em; margin-top: 4px; overflow-y: auto; border-top: 1px solid var(--border); font-size: 0.85rem; line-height: 1.4; }
+.bs-partner-notes { height: 13em; margin-top: 4px; overflow-y: auto; border-top: 1px solid var(--border); font-size: 0.85rem; line-height: 1.4; }
 .bs-arrivals { margin: 0; padding: 6px 0 2px; }
 .bs-arrivals > .bs-values-title { display: block; }
 .bs-arrival-list { display: inline; }
@@ -92,6 +92,7 @@
   .bs-values-give { height: 1.8em; }
   .bs-values-give img { width: 16px; height: 16px; }
 }
-@media (max-width: 860px) {
-  .bs-values-give { height: 2.8em; }
+/* Touch: 44px cells (after the laptop rule above, which they outrank on a touch screen). */
+@media (pointer: coarse), (max-width: 860px), (max-width: 1100px) and (orientation: portrait) {
+  .bs-values-give { height: 44px; }
 }

@@ -191,7 +191,8 @@ try {
       await evaluated();
       await page.keyboard.press('l');
       await page.waitForFunction(() => document.querySelector('#bg-engine-info').textContent.startsWith('Off'));
-      assert.equal(await page.$$eval('#bg-pvs .ch-pv', (r) => r.length), 0, 'off shows no lines');
+      assert.equal(await page.$$eval('#bg-pvs .ch-pv[data-uci]', (r) => r.length), 0, 'off shows no lines');
+      assert.ok(await page.$$eval('#bg-pvs .ch-pv', (r) => r.length) > 0, 'and keeps their rows, blank');
     }
     // Flip turns both boards; partners stay side by side.
     await page.click('#bg-flip');

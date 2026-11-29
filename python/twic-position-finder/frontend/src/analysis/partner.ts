@@ -84,6 +84,8 @@ export function reasonText(result: EngineResult, partnerName: string, moveSan: s
 }
 
 export class PartnerPanel {
+  /** What each box shows, as HTML, so an unchanged update draws nothing. */
+  private readonly drawn = new Map<HTMLElement, string>();
   /**
    * `box` holds the piece values, under the engine lines; `notes`, under the
    * partner board, what may arrive from it and why HypeBeast chose its move,
@@ -101,9 +103,20 @@ export class PartnerPanel {
   update() {
     const { host } = this;
     this.box.hidden = !host.active;
-    if (this.notes) this.notes.replaceChildren(...(host.active && host.twoBoards ? this.partnerNotes() : []));
-    if (!host.active) { this.box.replaceChildren(); return; }
-    keepFocus(this.box, () => this.box.replaceChildren(this.valuesTable()));
+    if (this.notes) this.redraw(this.notes, host.active && host.twoBoards ? this.partnerNotes() : []);
+    this.redraw(this.box, host.active ? [this.valuesTable()] : []);
+  }
+
+  /**
+   * Puts `parts` in `box` only when they differ from what it shows: the panel is
+   * asked to update on every engine report, and a cell drawn again between a
+   * press and its release would lose the click.
+   */
+  private redraw(box: HTMLElement, parts: HTMLElement[]) {
+    const html = parts.map((p) => p.outerHTML).join('');
+    if (this.drawn.get(box) === html) return;
+    this.drawn.set(box, html);
+    keepFocus(box, () => box.replaceChildren(...parts));
   }
 
   private valuesTable(): HTMLElement {
