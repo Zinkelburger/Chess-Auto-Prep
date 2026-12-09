@@ -14,6 +14,14 @@ https://github.com/Zinkelburger/hivemind at tag ``engine-v0.2.0``):
 * Draws are the engine's: fifty moves or threefold repetition of the on-board
   position (pockets ignored) on either board.
 
+Hivemind 3 (https://github.com/aminwoo/hivemind, checked at v3.0.3) added one
+case to ``Board::is_checkmate``, the frozen board: a team that is not up on
+time and is on turn on both boards loses at once when one board has no legal
+move and no capture on the other would give it one. ``rules="hivemind-3"``
+adds that case; the default ``"hivemind-0.2"`` is the older rule set. A match
+against Hivemind 3 needs its rules, because that engine answers ``bestmove
+(none)`` wherever it holds the game to be over.
+
 Teams use the engine's names. Team WHITE plays white on board A and black on
 board B; team BLACK plays the other two seats.
 """
@@ -31,6 +39,10 @@ BOARD_B = 1
 BOARDS = (BOARD_A, BOARD_B)
 
 STARTING_FEN = CrazyhouseBoard.starting_fen
+
+RULES_HIVEMIND_02 = "hivemind-0.2"
+RULES_HIVEMIND_3 = "hivemind-3"
+RULES = (RULES_HIVEMIND_02, RULES_HIVEMIND_3)
 
 
 def team_color(team: chess.Color, board: int) -> chess.Color:
@@ -64,7 +76,11 @@ class PlayedMove:
 class Bughouse:
     """Two linked crazyhouse boards plus the history the rules need."""
 
-    def __init__(self, fen_a: str = STARTING_FEN, fen_b: str = STARTING_FEN):
+    def __init__(self, fen_a: str = STARTING_FEN, fen_b: str = STARTING_FEN,
+                 rules: str = RULES_HIVEMIND_02):
+        if rules not in RULES:
+            raise ValueError(f"unknown rules {rules!r} (expected one of {RULES})")
+        self.rules = rules
         self.boards = [CrazyhouseBoard(fen_a.strip()),
                        CrazyhouseBoard(fen_b.strip())]
         self.start_fens = (self.boards[0].fen(), self.boards[1].fen())
@@ -74,14 +90,15 @@ class Bughouse:
             self._repetitions[board][self._board_key(board)] += 1
 
     @classmethod
-    def from_dual_fen(cls, dual_fen: str) -> "Bughouse":
+    def from_dual_fen(cls, dual_fen: str, rules: str = RULES_HIVEMIND_02) -> "Bughouse":
         if dual_fen.count("|") != 1:
             raise ValueError(f"dual FEN needs exactly one '|': {dual_fen!r}")
         fen_a, fen_b = dual_fen.split("|")
-        return cls(fen_a, fen_b)
+        return cls(fen_a, fen_b, rules)
 
     def copy(self) -> "Bughouse":
         clone = Bughouse.__new__(Bughouse)
+        clone.rules = self.rules
         clone.boards = [self.boards[0].copy(), self.boards[1].copy()]
         clone.start_fens = self.start_fens
         clone.moves = list(self.moves)
@@ -173,7 +190,8 @@ class Bughouse:
         return False
 
     def is_checkmate(self, team: chess.Color, time_advantage: bool) -> bool:
-        """Port of ``Board::is_checkmate`` (Hivemind engine/src/environment/board.cc)."""
+        """Port of ``Board::is_checkmate`` (Hivemind engine/src/environment/board.cc),
+        with Hivemind 3's frozen-board case under ``rules="hivemind-3"``."""
         on_a = self.on_turn(team, BOARD_A)
         on_b = self.on_turn(team, BOARD_B)
         legal = {}
@@ -193,8 +211,29 @@ class Bughouse:
         if on_a or on_b:
             moves_on_a = on_a and has_legal(BOARD_A)
             moves_on_b = on_b and has_legal(BOARD_B)
+            if self.rules == RULES_HIVEMIND_3 and not time_advantage:
+                if (on_a and not moves_on_a and moves_on_b
+                        and not self._partner_capture_unfreezes(BOARD_A)):
+                    return True
+                if (on_b and not moves_on_b and moves_on_a
+                        and not self._partner_capture_unfreezes(BOARD_B)):
+                    return True
             if (not moves_on_a and not moves_on_b
                     and (not time_advantage or (on_a and on_b))):
+                return True
+        return False
+
+    def _partner_capture_unfreezes(self, stuck_board: int) -> bool:
+        """Hivemind 3's ``partner_capture_unfreezes``: whether some capture on
+        the partner board gives ``stuck_board`` a legal move."""
+        partner_board = 1 - stuck_board
+        partner = self.boards[partner_board]
+        for move in list(partner.legal_moves):
+            if not partner.is_capture(move):
+                continue
+            after = self.copy()
+            after.push(partner_board, move.uci())
+            if after.has_legal_move(stuck_board):
                 return True
         return False
 

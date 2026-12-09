@@ -32,7 +32,7 @@ from typing import Any, Callable, overload
 import chess
 
 from .players import EngineSpec, RandomPlayer, make_seat
-from .referee import BOARDS, Bughouse, team_color, team_name
+from .referee import BOARDS, RULES_HIVEMIND_02, Bughouse, team_color, team_name
 from .sim import SEAT_NAMES, ClockConfig, GameResult, SeatView, play_game, seat_index
 from .stats import summarize
 
@@ -45,8 +45,9 @@ class Opening:
     moves: tuple[str, ...]
     source: str = ""
 
-    def build(self) -> Bughouse:
-        game = Bughouse.from_dual_fen(self.dual_fen) if self.dual_fen else Bughouse()
+    def build(self, rules: str = RULES_HIVEMIND_02) -> Bughouse:
+        game = (Bughouse.from_dual_fen(self.dual_fen, rules) if self.dual_fen
+                else Bughouse(rules=rules))
         for token in self.moves:
             game.push(int(token[0]) - 1, token[1:])
         return game
@@ -230,6 +231,7 @@ class MatchConfig:
     ort_threads: int | None = None
     argv: list[str] = field(default_factory=list)
     probe_engines: bool = True
+    rules: str = RULES_HIVEMIND_02
 
 
 def game_plan(config: MatchConfig) -> list[tuple[int, int, chess.Color, Opening]]:
@@ -422,8 +424,13 @@ def build_manifest(config: MatchConfig, contender: PlayerFactory,
     openings = None
     if config.openings_path:
         openings = {**file_record(config.openings_path), "count": len(config.openings or [])}
+    # Pinned only when it is not the default, so matches from before the
+    # option still resume.
+    rules = {"rules": config.rules} if config.rules != RULES_HIVEMIND_02 else {}
     return {
+        "rules": config.rules,
         "pins": {
+            **rules,
             "contender": {k: sides["contender"][k] for k in ("kind", "name", "spec", "files")},
             "baseline": {k: sides["baseline"][k] for k in ("kind", "name", "spec", "files")},
             "openings": ({k: openings[k] for k in ("sha256", "count")} if openings
@@ -514,7 +521,7 @@ def run_match(config: MatchConfig, contender: PlayerFactory, baseline: PlayerFac
     suspended_at_start = suspend_clock()
     meta = {"contender": contender.describe(), "baseline": baseline.describe(),
             "clock": vars(config.clock) | {"move_cost_ms": list(config.clock.move_cost_ms)},
-            "pairs": config.pairs, "seed": config.seed,
+            "pairs": config.pairs, "seed": config.seed, "rules": config.rules,
             "fixed_sample_mode": config.fixed_sample,
             "openings_sha256": (manifest.get("openings") or {}).get("sha256")}
 
@@ -556,7 +563,7 @@ def run_match(config: MatchConfig, contender: PlayerFactory, baseline: PlayerFac
 
                 on_event = log_event if config.verbose else None
                 game_start = time.monotonic()
-                result = play_game(opening.build(), seating, config.clock,
+                result = play_game(opening.build(config.rules), seating, config.clock,
                                    cost_key=f"{config.seed}:{pair}", on_event=on_event)
                 record = {
                     "game": game_index, "pair": pair,

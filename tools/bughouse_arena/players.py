@@ -8,7 +8,12 @@ Engine kinds (the first item of an engine spec):
     the tool-only ``fetch_assets.py --only hivemind`` fetch. It is launched with
     ``--model``, takes ``Team``/``TimeAdvantage``, gets the dual-FEN
     ``position`` command and answers a joint ``bestmove (moveA,moveB)``. A
-    spec without a kind is a Hivemind spec, as before.
+    spec without a kind is a Hivemind spec, as before. ``model=builtin`` is
+    for Hivemind 3's single-file release, which carries its network: no
+    ``--model`` is passed. A build that advertises ``TimeModel`` (Hivemind 3)
+    reads the clock, not the ``TimeAdvantage`` flag, so before every search it
+    is also sent its clock options (see ``TeamEngineSeat._send_clock``);
+    ``TimeModel=flag`` in the spec keeps it on the flag.
 ``hypebeast``
     The HypeBeast Fairy-Stockfish fork in arena mode (``HypeBeast=true``). Same
     position format and joint answer as Hivemind, plus ``Seat`` and ``Clocks``
@@ -49,7 +54,7 @@ import chess
 from chess.variant import CrazyhouseBoard
 
 from .referee import STARTING_FEN, team_name
-from .sim import SeatView
+from .sim import SeatView, time_lead
 
 KINDS = ("hivemind", "hypebeast", "fsf")
 FSF_LABEL = "unmodified FSF bughouse via UCI snapshot adapter"
@@ -63,6 +68,7 @@ NODES_TIMEOUT = 120.0
 WAKE_RE = re.compile(r"\bhb_wake_after_ms=(\d+)\b")
 TELL_PREFIX = "info string hb_tell "
 NO_TELL = "none"
+BUILTIN_MODEL = "builtin"
 
 
 class EngineError(RuntimeError):
@@ -140,7 +146,8 @@ class EngineSpec:
     ``model`` and ``lib`` (directory holding the ONNX Runtime library); for
     the Fairy-Stockfish kinds, ``net`` (sent as ``EvalFile``). Anything else is
     sent as ``setoption name <key> value <value>``. Whatever ``bin``/``model``/
-    ``lib`` leave out of a Hivemind spec comes from the bundled engine;
+    ``lib`` leave out of a Hivemind spec comes from the bundled engine
+    (``model=builtin``: the binary carries its network, ``model`` is None);
     ``hypebeast``/``fsf`` default to ``$HYPEBEAST_HOME/bin/{hypebeast,fsf-ref}``
     and ``$HYPEBEAST_HOME/nets/bughouse-cd8cceab93fe.nnue``.
     """
@@ -180,12 +187,17 @@ class EngineSpec:
             binary = values.pop("bin", None) or default_binary
             model = values.pop("model", None)
             library = values.pop("lib", None)
-            if binary is None or model is None:
+            if model == BUILTIN_MODEL:
+                if binary is None:
+                    raise ValueError("model=builtin needs bin=: a Hivemind build that "
+                                     "carries its network")
+                model = None
+            elif binary is None or model is None:
                 files = bundled_hivemind()
                 binary = binary or files.binary
                 model = model or files.model
                 library = library or files.library_dir
-            spec = cls(Path(binary), Path(model),
+            spec = cls(Path(binary), Path(model) if model else None,
                        nodes=int(nodes) if nodes else (None if movetime else 800),
                        movetime_ms=int(movetime) if movetime else None,
                        name=name, options=values,
@@ -218,8 +230,7 @@ class EngineSpec:
         if not spec.name:
             budget = f"n{spec.nodes}" if spec.nodes else f"t{spec.movetime_ms}"
             if kind == "hivemind":
-                assert spec.model is not None  # a Hivemind spec always has one
-                spec.name = f"{spec.model.stem}-{budget}"
+                spec.name = f"{(spec.model or spec.binary).stem}-{budget}"
             elif kind == "hypebeast":
                 mode = "coord" if spec.options["Coordination"] == "true" else "nocoord"
                 spec.name = f"hypebeast-{mode}-{budget}"
@@ -237,7 +248,7 @@ class EngineSpec:
                 "nodes": self.nodes, "movetime_ms": self.movetime_ms,
                 "options": dict(self.options)}
         if self.kind == "hivemind":
-            info["model"] = str(self.model)
+            info["model"] = str(self.model) if self.model else BUILTIN_MODEL
             info["library_dir"] = str(self.library_dir) if self.library_dir else None
         else:
             info["net"] = str(self.net)
@@ -531,10 +542,13 @@ class TeamEngineSeat(UciSeat):
                     p for p in (str(spec.library_dir), env.get(library_key)) if p)
             if ort_threads:
                 env["HIVEMIND_ORT_THREADS"] = str(ort_threads)
-            command = [str(spec.binary), "--model", str(spec.model)]
+            command = [str(spec.binary)]
+            if spec.model:
+                command += ["--model", str(spec.model)]
         else:
             command = [str(spec.binary)]
         self.advantage: bool | None = None
+        self.clock_model = False
         self.heard = NO_TELL
         super().__init__(spec, command, env, search_timeout, log_path)
 
@@ -549,6 +563,15 @@ class TeamEngineSeat(UciSeat):
             self._setoption("Ponder", "false")
             if not self.stop_after_bestmove:
                 self._setoption("PermanentBrain", "false")
+            # Hivemind 3 searches on the clock when its network reads one, and
+            # then ignores TimeAdvantage: it has to be told the clock.
+            self.clock_model = ("TimeModel" in advertised
+                                and spec.options.get("TimeModel", "clock") == "clock")
+            if self.clock_model:
+                for name in ("TimeLeadMs", "TeamMoveTimeMs", "OpponentMoveTimeMs",
+                             "RootMoveTimeMs"):
+                    self._require(name)
+                self._setoption("TimeModel", "clock")
         else:
             # HypeBeast computes nothing between calls and answers each go once.
             self.stop_after_bestmove = False
@@ -587,12 +610,28 @@ class TeamEngineSeat(UciSeat):
             base = f"position fen {game.start_fens[0]}|{game.start_fens[1]}"
         return f"{base} moves {moves}" if moves else base
 
-    def decide(self, view: SeatView) -> str | None:
-        self.requested_wake_ms = None
-        self.last_eval = None
+    def _send_clock(self, view: SeatView) -> None:
+        """Hivemind 3's clock model (engine/src/environment/time_state.h).
+
+        ``TimeLeadMs`` is the team's lead over its diagonal opponents as the
+        clocks stand. ``TeamMoveTimeMs`` and ``OpponentMoveTimeMs`` are what a
+        move costs either team, the middle of the arena's move cost. The
+        arena charges a seat its thinking before it asks, so the move being
+        searched costs nothing more: ``RootMoveTimeMs`` 1, the least the
+        option can say (0 would mean a whole move time still to pay)."""
+        self._setoption("TimeLeadMs", str(time_lead(view.clocks_ms, view.team)))
+        move_time = str(max(1, view.move_time_ms))
+        self._setoption("TeamMoveTimeMs", move_time)
+        self._setoption("OpponentMoveTimeMs", move_time)
+        self._setoption("RootMoveTimeMs", "1")
+
+    def _ask(self, view: SeatView) -> list[str]:
+        """Tell the engine what this seat sees and search once."""
         if view.time_advantage != self.advantage:
             self._setoption("TimeAdvantage", "true" if view.time_advantage else "false")
             self.advantage = view.time_advantage
+        if self.clock_model:
+            self._send_clock(view)
         if self.sends_clocks:
             self._setoption("Clocks", ",".join(str(int(c)) for c in view.clocks_ms))
         if self.sends_tell and (view.partner_tell or NO_TELL) != self.heard:
@@ -600,13 +639,39 @@ class TeamEngineSeat(UciSeat):
             self._setoption("HBPartnerTell", self.heard)
         self.uci.send(self.position_command(view))
         lines, _ = self._search(self.spec.go_command)
+        if self.stop_after_bestmove:
+            self.uci.send("stop")
+        return lines
+
+    def decide(self, view: SeatView) -> str | None:
+        self.requested_wake_ms = None
+        self.last_eval = None
+        lines = self._ask(view)
+        if self.spec.kind == "hivemind" and self.is_null(lines[-1]):
+            # Hivemind answers (none) where it holds the game to be over;
+            # engine-v0.2.0 also did after reusing its tree. The referee says
+            # play goes on, so ask once more from a fresh tree. A second
+            # (none) means engine and referee disagree about the game: the
+            # game is voided as an engine failure, since sitting the seat
+            # until its flag fell would hand the other side a win nobody
+            # played for.
+            self.game_stats["null_outputs"] += 1
+            self.uci.send("ucinewgame")
+            self._setoption("Team", team_name(view.team))
+            self.advantage = None
+            self._sync()
+            lines = self._ask(view)
+            if self.is_null(lines[-1]):
+                self.game_stats["null_outputs"] += 1
+                raise EngineError(
+                    f"{self.name}: bestmove (none) twice while the referee says play "
+                    f"goes on, at {view.game.dual_fen()} (team {team_name(view.team)}, "
+                    f"lead {time_lead(view.clocks_ms, view.team)} ms)")
         # The last thing this search said to the partner; None if nothing.
         self.tell = None
         for line in lines:
             if line.startswith(TELL_PREFIX):
                 self.tell = line[len(TELL_PREFIX):].strip() or None
-        if self.stop_after_bestmove:
-            self.uci.send("stop")
         if self.spec.kind != "hivemind" and not self.nnue_lines:
             self.nnue_lines = [line for line in lines if "NNUE evaluation using" in line]
         move = self.parse_bestmove(lines[-1], self.board)
@@ -622,6 +687,11 @@ class TeamEngineSeat(UciSeat):
             if self.requested_wake_ms is not None:
                 self.game_stats["wake_requests"] += 1
         return move
+
+    @staticmethod
+    def is_null(line: str) -> bool:
+        """``bestmove (none)``: no move and no pass."""
+        return line.split()[1:2] == ["(none)"]
 
     @staticmethod
     def parse_bestmove(line: str, board: int) -> str | None:

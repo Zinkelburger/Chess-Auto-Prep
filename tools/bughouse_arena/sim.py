@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import random
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Protocol, Sequence
 
 import chess
 
@@ -79,6 +79,8 @@ class SeatView:
     sitting: bool
     # What this seat's partner last said (``info string hb_tell ...``), or None.
     partner_tell: str | None = None
+    # What a move costs on this clock, on average (the middle of move_cost).
+    move_time_ms: int = 0
 
 
 class Player(Protocol):
@@ -140,8 +142,15 @@ class MoveCosts:
         return random.Random(f"{self.key}:{seat}:{move_number}").randint(low, high)
 
 
-def time_advantage(clocks: list[int], team: chess.Color) -> bool:
-    return clocks[seat_index(BOARD_A, team)] > clocks[seat_index(BOARD_B, team)]
+def time_lead(clocks: Sequence[int], team: chess.Color) -> int:
+    """A team's lead over its diagonal opponents in ms, negative when behind:
+    its board-A clock minus the same-colour clock on board B. Exactly one
+    clock runs on each board, so the other diagonal gives the same number."""
+    return clocks[seat_index(BOARD_A, team)] - clocks[seat_index(BOARD_B, team)]
+
+
+def time_advantage(clocks: Sequence[int], team: chess.Color) -> bool:
+    return time_lead(clocks, team) > 0
 
 
 def play_game(game: Bughouse,
@@ -153,6 +162,7 @@ def play_game(game: Bughouse,
               on_event=None) -> GameResult:
     """Play ``game`` to a result. ``players`` maps seat index to player."""
     costs = MoveCosts(config, cost_key)
+    mean_cost = sum(config.move_cost_ms) // 2
     clocks = [config.initial_ms] * 4
     now = 0
     moves_made = [0] * 4
@@ -278,7 +288,7 @@ def play_game(game: Bughouse,
         result.advantage_decisions[team] += int(advantage)
         view = SeatView(game.copy(), board, color, team, advantage,
                         tuple(clocks), now, sitting[board],
-                        tells.get(seat_index(1 - board, not color)))
+                        tells.get(seat_index(1 - board, not color)), mean_cost)
         try:
             uci = players[seat].decide(view)
         except (RuntimeError, OSError, ValueError) as error:  # engine crash: no result, not a loss
