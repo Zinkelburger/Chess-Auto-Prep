@@ -43,7 +43,7 @@ and is quarantined if unreadable; *derived* may be discarded and rebuilt.
 | Books | Support `books.json` | JSON, written whole | Kept |
 | Settings | Support `settings.json` | JSON; unknown keys kept ([settings](ARCHITECTURE.md#settings-and-credentials)) | Defaults always valid |
 | Unsaved viewer edits | Support `viewer-drafts/<sha256 of path>.json` | JSON | Kept |
-| Master games | Support `master_games.db` | SQLite, written by `master_games_import.dart`, also read by the Python MCP tools | Derived (re-importable) |
+| Master games | Support `master_games.db` | SQLite, written by `master_games_import.dart` (and its `shapes` index by `master_shapes.dart`), also read by the Python MCP tools | Derived (re-importable) |
 | Engine evaluations | Support `eval_cache.db` | SQLite `evals`; other tables in the file are ignored | Derived |
 | Search finds | Support `finds.db` | SQLite | Derived |
 | Chapter audits | Support `audit.db` | SQLite | Derived |

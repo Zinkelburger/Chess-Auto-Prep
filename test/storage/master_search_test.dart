@@ -153,6 +153,11 @@ const values = [
   'e4 e5 Nf3',
   '1. e4 e5 … O-O',
   'Qh5',
+  // Played with a check and a mate mark, typed without and with.
+  'Bxb5 Nbd7',
+  'Qxf7#',
+  'O-O-O',
+  '0-0 … Nb3',
   '8',
   '13',
   '1',
@@ -261,6 +266,55 @@ void main() {
     ]);
   });
 
+  test('rules are asked cheapest first, whatever order they were typed in, '
+      'and each keeps its own value', () async {
+    // The move rules are functions, the rest SQL with values of their own:
+    // typed first, the functions still come last in the condition.
+    const sicilian = HeaderRule(
+      field: movesField,
+      rule: FilterRule.startsWith,
+      value: '1. e4 e5 2. Nf3',
+    );
+    const noCheck = HeaderRule(
+      field: movesField,
+      rule: FilterRule.excludes,
+      value: 'Bxb5',
+    );
+    const rated = HeaderRule(
+      field: ratingField,
+      rule: FilterRule.atLeast,
+      value: '2600',
+    );
+    const eco = HeaderRule(
+      field: 'ECO',
+      rule: FilterRule.startsWith,
+      value: 'C5',
+    );
+    const regex = HeaderRule(
+      field: 'Event',
+      rule: FilterRule.regex,
+      value: r'champ|chess$',
+    );
+    const short = HeaderRule(
+      field: castlingField,
+      rule: FilterRule.equals,
+      value: castlingBothShort,
+    );
+    for (final any in [false, true]) {
+      for (final rules in [
+        [sicilian, rated],
+        [rated, sicilian],
+        [sicilian, eco, rated],
+        [noCheck, regex, short, eco, rated],
+        [regex, noCheck, eco],
+      ]) {
+        final filter = GameFilter(rules: rules, any: any);
+        expect(await found(filter), inAFile(filter), reason: '$filter');
+      }
+    }
+    expect(await found(const GameFilter(rules: [sicilian, rated])), isNotEmpty);
+  });
+
   test('material, imbalance, bishops and castling read the shapes', () async {
     expect(await one(castlingField, castlingOpposite), [2]);
     expect(await one(castlingField, castlingBothShort), [3, 5]);
@@ -346,6 +400,15 @@ void main() {
     expect(shape.plies, 24);
     expect(shape.castling, castledShort | castledLong << 2);
     expect(shapeOfMovetext('1. e4 e5 2. Ke3'), isNull);
+    // What old imports kept where a move should be: unreadable, not thrown.
+    for (final junk in [
+      '1. +/- +/-',
+      '1. -/+ -/+',
+      '1. e4 e5 2. -- 1',
+      '1. 1',
+    ]) {
+      expect(shapeOfMovetext(junk), isNull, reason: junk);
+    }
     expect(
       mainLineSans(readGame(games.first).tree),
       MoveSequence.parse(opera).groups.single,

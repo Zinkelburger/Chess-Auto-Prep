@@ -187,7 +187,15 @@ GameShape? shapeOfMovetext(String movetext) {
   Iterable<String> played() sync* {
     for (final token in movetext.split(' ')) {
       if (token.isEmpty || token.endsWith('.')) continue;
-      final move = position.parseSan(token);
+      final Move? move;
+      try {
+        move = position.parseSan(token);
+      } on RangeError {
+        // The parser indexes past the end of a token that is no move, such
+        // as the `+/-` or `--` an old import kept: one unreadable game,
+        // not a failed batch.
+        throw FormatException('Unreadable move', token);
+      }
       if (move == null) throw FormatException('Unreadable move', token);
       position = position.playUnchecked(move);
       yield token;

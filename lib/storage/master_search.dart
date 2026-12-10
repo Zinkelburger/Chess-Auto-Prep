@@ -51,15 +51,32 @@ final class GameQuery {
     final conditions = [
       for (final (index, rule) in rules.indexed)
         if (rule.readsShape)
-          rule.shapeTest == null
-              ? '0'
-              : _bits('rule$index', hits!.hits[shape++])
+          (
+            _Cost.bits,
+            rule.shapeTest == null
+                ? '0'
+                : _bits('rule$index', hits!.hits[shape++]),
+          )
+        else if (_sql(rule) case final sql?)
+          (_Cost.sql, sql)
         else
-          _sql(rule) ?? _asked('rule$index', rule),
+          (
+            rule.field == movesField ? _Cost.moves : _Cost.headers,
+            _asked('rule$index', rule),
+          ),
     ];
-    where = conditions.isEmpty
+    // SQLite asks the conditions of a row in the order written and stops at
+    // the first that settles it, so the cheap ones go first: a rating
+    // beside a move sequence unpacks the moves of the rated games only.
+    // Only SQL conditions carry [args], and they keep their order.
+    final ordered = [
+      for (final cost in _Cost.values)
+        for (final (of, sql) in conditions)
+          if (of == cost) sql,
+    ];
+    where = ordered.isEmpty
         ? '1'
-        : conditions.map((c) => '($c)').join(filter.any ? ' OR ' : ' AND ');
+        : ordered.map((c) => '($c)').join(filter.any ? ' OR ' : ' AND ');
   }
 
   final Database _db;
@@ -225,21 +242,27 @@ final class GameQuery {
   String _asked(String name, HeaderRule rule) {
     if (rule.field == movesField) {
       final zlib = ZLibDecoder(dictionary: _dictionary);
+      final needed = _movesNeeded(rule);
       _db.createFunction(
         functionName: name,
         argumentCount: const AllowedArgumentCount(1),
         deterministic: true,
         function: (row) {
-          final List<String> moves;
+          final String text;
           try {
-            moves = [
-              for (final token
-                  in utf8.decode(zlib.convert(row[0]! as List<int>)).split(' '))
-                if (token.isNotEmpty && !token.endsWith('.')) normalSan(token),
-            ];
+            text = utf8.decode(zlib.convert(row[0]! as List<int>));
           } on FormatException {
             return 0;
           }
+          // Most games play none of a typed sequence: one that lacks any of
+          // its moves is settled without reading it move by move.
+          if (needed != null && !needed.every(text.contains)) {
+            return rule.rule == FilterRule.excludes ? 1 : 0;
+          }
+          final moves = [
+            for (final token in text.split(' '))
+              if (token.isNotEmpty && !token.endsWith('.')) normalSan(token),
+          ];
           return rule.keeps((_) => null, moves: moves) ? 1 : 0;
         },
       );
@@ -266,6 +289,22 @@ final class GameQuery {
     return '$name(${columns.join(', ')})';
   }
 
+  /// The moves a game must hold, as text, for [rule]'s sequence to be in
+  /// it; null when the rule is no sequence. A stored move is the SAN with
+  /// at most a check mark after it, so it holds the bare SAN typed;
+  /// castling, which files spell two ways, is left to the full reading.
+  static List<String>? _movesNeeded(HeaderRule rule) => switch (rule.rule) {
+    FilterRule.contains ||
+    FilterRule.excludes ||
+    FilterRule.equals ||
+    FilterRule.startsWith => [
+      for (final group in MoveSequence.parse(rule.value).groups)
+        for (final move in group)
+          if (!move.startsWith('O-O')) move,
+    ],
+    _ => null,
+  };
+
   /// A function that looks a game's id up in [bits].
   String _bits(String name, Uint8List bits) {
     _db.createFunction(
@@ -289,3 +328,8 @@ final class GameQuery {
     return value is List<int> && value.isNotEmpty ? value : null;
   }();
 }
+
+/// What a condition costs to ask of one row, cheapest first: SQL over the
+/// row's own columns, a look in the shape bits, a function over its
+/// headers, and one that unpacks its moves.
+enum _Cost { sql, bits, headers, moves }
