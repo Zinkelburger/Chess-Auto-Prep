@@ -312,23 +312,26 @@ void main() {
     );
     await settle();
     expect(first.gone, isTrue);
-    // The answer for the table is remembered; the next search starts the
-    // engine now named.
-    expect(starts, 1);
-    expect(shown().rows[BoardNumber.one], hasLength(3));
-    lab.play(BoardNumber.one, 'e2e4');
-    await settle();
+    // The engine now named is asked about the table on screen: what the
+    // other found is not its answer.
     expect(starts, 2);
     final second = hivemind;
     expect(identical(second, first), isFalse);
     expect(second.asked, hasLength(1));
+    expect(second.asked.single.position, lab.position);
+    expect(shown().rows[BoardNumber.one], hasLength(3));
     options.value = options.value.copyWith(runOn: HivemindRunOn.cpu);
-    await settle();
-    lab.play(BoardNumber.one, 'e7e5');
     await settle();
     expect(second.gone, isTrue);
     expect(starts, 3);
     expect(hivemind.asked, hasLength(1));
+    // Its own answers are remembered as before.
+    lab.play(BoardNumber.one, 'e2e4');
+    await settle();
+    lab.stepOn(BoardNumber.one, -1);
+    await settle();
+    expect(starts, 3);
+    expect(hivemind.asked, hasLength(2));
   });
 
   test(

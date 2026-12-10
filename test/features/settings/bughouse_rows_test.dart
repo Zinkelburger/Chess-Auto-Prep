@@ -4,9 +4,12 @@ import 'dart:io';
 
 import 'package:chess_auto_prep/chess/bughouse/hivemind_options.dart';
 import 'package:chess_auto_prep/features/settings/bughouse_rows.dart';
+import 'package:chess_auto_prep/features/settings/setting_controls.dart';
 import 'package:chess_auto_prep/features/settings/setting_rows.dart';
 import 'package:chess_auto_prep/storage/hivemind_gpu.dart';
 import 'package:chess_auto_prep/storage/settings.dart';
+import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -64,7 +67,7 @@ void main() {
       expect(choice.options.map((option) => option.$2), [
         'CPU (built in)',
         'NVIDIA GPU',
-        'Another Hivemind executable',
+        'Other executable',
       ]);
       expect(where.hint, 'Works on any computer; no download');
       expect(where.warn, isFalse);
@@ -88,7 +91,7 @@ void main() {
         row(all, 'Run Hivemind on').control as ChoiceSetting<HivemindRunOn>;
     expect(choice.options.map((option) => option.$2), [
       'Built in',
-      'Another Hivemind executable',
+      'Other executable',
     ]);
     expect(choice.value, HivemindRunOn.cpu);
     expect(all.map((row) => row.label), isNot(contains('NVIDIA build')));
@@ -271,5 +274,39 @@ void main() {
         'Thinking time',
       ]);
     });
+  });
+
+  testWidgets('where Hivemind runs fits the Settings page: its three choices '
+      'sit under the label and its longest hint', (tester) async {
+    run(HivemindRunOn.nvidia);
+    final all = rows(nvidia: 'GPU 0: NVIDIA GeForce RTX 4070 Laptop GPU');
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Scaffold(
+          body: Center(
+            // The width the Settings dialog leaves its rows.
+            child: SizedBox(
+              width: 547,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [for (final row in all) SettingRowView(row: row)],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull, reason: 'nothing overflows');
+    final label = tester.getRect(find.text('Run Hivemind on'));
+    for (final choice in ['CPU (built in)', 'NVIDIA GPU', 'Other executable']) {
+      final at = tester.getRect(find.text(choice));
+      expect(at.top, greaterThan(label.bottom), reason: choice);
+      expect(at.right, lessThanOrEqualTo(label.left + 547), reason: choice);
+    }
+    // A button stays beside its label.
+    final build = tester.getRect(find.text('NVIDIA build'));
+    final button = tester.getRect(find.text('Download 2.0 GB'));
+    expect(button.left, greaterThan(build.right));
   });
 }

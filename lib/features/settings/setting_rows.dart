@@ -15,13 +15,23 @@ import 'update_rows.dart';
 /// One row of the settings page: what it is called, one line more when the
 /// name cannot carry it, and the one control that changes it.
 final class SettingRow {
-  const SettingRow(this.label, this.control, {this.hint, this.warn = false});
+  const SettingRow(
+    this.label,
+    this.control, {
+    this.hint,
+    this.warn = false,
+    this.below = false,
+  });
 
   final String label;
   final String? hint;
 
   /// The hint is a problem, and is drawn as one.
   final bool warn;
+
+  /// The control goes under the label instead of beside it: three choices
+  /// with long names leave no room for a hint.
+  final bool below;
   final SettingControl control;
 
   /// Whether [query] finds this row.

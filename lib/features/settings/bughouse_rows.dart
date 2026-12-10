@@ -41,13 +41,14 @@ List<SettingRow> bughouseRows(
         options: [
           (HivemindRunOn.cpu, gpu == null ? 'Built in' : 'CPU (built in)'),
           if (gpu != null) (HivemindRunOn.nvidia, 'NVIDIA GPU'),
-          (HivemindRunOn.custom, 'Another Hivemind executable'),
+          (HivemindRunOn.custom, 'Other executable'),
         ],
         value: runOn,
         onChanged: (picked) => set((now) => now.copyWith(runOn: picked)),
       ),
       hint: hint,
       warn: warn,
+      below: true,
     ),
     if (runOn == HivemindRunOn.nvidia && gpu != null)
       ...gpuRows(
@@ -105,7 +106,7 @@ List<SettingRow> bughouseRows(
         ),
       },
       HivemindRunOn.custom => (
-        'A Hivemind 3 executable of your own, started as it is',
+        'a Hivemind 3 executable of your own, started as it is',
         false,
       ),
     };

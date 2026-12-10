@@ -48,9 +48,10 @@ class SettingRowView extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: Space.s),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            if (constraints.maxWidth <
-                settingInlineWidth *
-                    MediaQuery.textScalerOf(context).scale(1)) {
+            if (row.below ||
+                constraints.maxWidth <
+                    settingInlineWidth *
+                        MediaQuery.textScalerOf(context).scale(1)) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

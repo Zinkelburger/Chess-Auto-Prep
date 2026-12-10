@@ -49,10 +49,10 @@ Places, in order:
   this computer; half by default`), `Memory` (16–4096 MB, step 64, default
   256), `Lines shown` (1–8, default 3).
 - **Bughouse** — how the [Bughouse](bughouse.md) mode runs Hivemind 3. `Run
-  Hivemind on`: `CPU (built in)` (the default; hint `ships with the app;
+  Hivemind on`, its choices under the label: `CPU (built in)` (the default; hint `ships with the app;
   runs on the CPU`, on an Apple silicon Mac `…uses Core ML on this Mac`, or
   why it cannot run here as a problem), `NVIDIA GPU` (Linux and Windows) or
-  `Another Hivemind executable`; on a Mac the first reads `Built in` and
+  `Other executable`; on a Mac the first reads `Built in` and
   there is no NVIDIA choice. With `NVIDIA GPU`, the hint names what
   `nvidia-smi` found (`GPU 0: NVIDIA GeForce RTX 4070. Needs a Turing or
   newer GPU and driver R580 or newer.`), `Looking for an NVIDIA GPU…` until
@@ -66,7 +66,7 @@ Places, in order:
   builds an engine for this GPU, which takes several minutes.`). A download
   cut short keeps what it has: the button reads `Resume` (`512 MB of 2.0 GB
   downloaded`) and an `Unfinished download` row offers `Discard`. A failure
-  is the hint, as a problem. With `Another Hivemind executable`, a
+  is the hint, as a problem. With `Other executable`, a
   `Hivemind executable` row with `Choose…` shows the chosen path, or `None
   chosen` as a problem. `Thinking time` (1–120 s, default 10; `per
   analysis; with both teams on move, their searches share it`).

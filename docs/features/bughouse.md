@@ -231,7 +231,8 @@ wait on the mated board. A search that fails turns the switch off and says
 so (`Analysis failed: Hivemind stopped.`). Finished searches are remembered
 for the session (by table, team, clocks and thinking time). Leaving the
 mode quits the engine; so does a change of `Run Hivemind on` or of the
-chosen executable in Settings, and the next search starts the new one.
+chosen executable in Settings, which starts the engine now named on the
+table on screen and forgets what the other found.
 **Actions menu** — `Engine on` / `Engine off`, `Play best move`, `New game` (start position),
 `Flip board(s)`, `Copy dual FEN`, `Paste FEN or dual FEN` (one board's FEN
 sets board 1 and starts board 2 afresh), `Copy moves`, `Paste moves`. A FEN

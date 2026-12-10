@@ -107,7 +107,8 @@ const labLineCount = 3;
 /// switch makes whatever the engine was doing stale: its search is cut
 /// short and its answer dropped. Finished searches are remembered for the
 /// session. The engine is quit when the mode is left, and when the
-/// settings come to name another engine: the next search starts that one.
+/// settings come to name another engine: that one is started and asked
+/// about the table on screen, and what the other found is forgotten.
 final class LabEngine extends ChangeNotifier {
   LabEngine({
     required this.lab,
@@ -191,6 +192,9 @@ final class LabEngine extends ChangeNotifier {
     final same = now.sameEngine(_running);
     _running = now;
     if (!same) {
+      // Another engine is asked afresh: its answer, or why it cannot give
+      // one, is what choosing it was for.
+      _searches.clear();
       restart();
     } else {
       // A new thinking time is a new question.
@@ -198,8 +202,8 @@ final class LabEngine extends ChangeNotifier {
     }
   }
 
-  /// The settings name another engine: the one running is quit and the
-  /// next search starts the new one. What was found stays.
+  /// The engine running is quit and the next search starts one. What was
+  /// found stays.
   void restart() {
     _cancelRuns();
     _quit();
@@ -472,7 +476,11 @@ final class LabEngine extends ChangeNotifier {
   /// and the next one tries again.
   Future<Hivemind?> _acquire() async {
     if (_engine case final running?) return running;
-    final starting = _starting ??= _startEngine(_preparing);
+    // One process at a time: an engine that is quitting has gone before
+    // the next starts, as two on one GPU may not both fit.
+    final starting = _starting ??= _busy
+        .then((_) {}, onError: (Object _) {})
+        .then((_) => _startEngine(_preparing));
     HivemindStart start;
     try {
       start = await starting;
