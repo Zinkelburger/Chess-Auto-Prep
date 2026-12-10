@@ -6,6 +6,7 @@ library;
 import 'package:collection/collection.dart';
 
 import 'fen.dart';
+import 'game_shape.dart';
 import 'move_sequence.dart';
 
 /// How a rule compares a header with the value typed. `≥` and `≤` compare
@@ -37,6 +38,31 @@ const playerField = 'Player';
 /// out for `regex`, and a number of moves for `≥` and `≤`.
 const movesField = 'Moves';
 
+/// Not a header: a rule on this field asks it of both players' ratings,
+/// so `≥ 2600` keeps games between two players of at least 2600.
+const ratingField = 'Rating';
+
+/// Not a header: where and how fast the game was played, one of
+/// [gameTypes], told from the `Site` and `Event` headers.
+const gameTypeField = 'GameType';
+
+/// Not headers: rules on these read the game's shape (`game_shape.dart`).
+/// [materialField] is the pieces on the whole board (`RP vs R`),
+/// [imbalanceField] what each side has that the other has not (`R vs BN`),
+/// [bishopsField] one bishop each on [bishopChoices], and [castlingField]
+/// one of [castlingChoices]. `excludes` keeps the games without it; every
+/// other rule keeps the games with it.
+const materialField = 'Material';
+const imbalanceField = 'Imbalance';
+const bishopsField = 'Bishops';
+const castlingField = 'Castling';
+const shapeFields = {
+  materialField,
+  imbalanceField,
+  bishopsField,
+  castlingField,
+};
+
 /// The fields a rule is usually about, with what a person calls each; a
 /// rule may name any other header as it is spelled in the file.
 const filterFields = {
@@ -44,6 +70,7 @@ const filterFields = {
   movesField: 'Moves',
   'White': 'White',
   'Black': 'Black',
+  ratingField: 'Both ratings',
   'WhiteElo': 'White rating',
   'BlackElo': 'Black rating',
   'Date': 'Date',
@@ -52,6 +79,69 @@ const filterFields = {
   'Result': 'Result',
   'ECO': 'ECO',
   'Opening': 'Opening',
+  gameTypeField: 'Game type',
+  materialField: 'Material',
+  imbalanceField: 'Imbalance',
+  bishopsField: 'Bishops',
+  castlingField: 'Castling',
+};
+
+/// What [gameTypeField] calls a game: over the board at a classical time
+/// control, over the board faster, or on the internet.
+const gameTypes = ['Classical', 'Rapid or blitz', 'Online'];
+
+/// Which of [gameTypes] a game with these headers is. TWIC marks internet
+/// games with a site ending in `INT`; a fast game says so in its event.
+int gameTypeOf(String site, String event) {
+  if (site.trimRight().toUpperCase().endsWith('INT')) return 2;
+  return _fastEvent.hasMatch(event) ? 1 : 0;
+}
+
+final _fastEvent = RegExp(
+  'blitz|rapid|bullet|armageddon|titled tue|esports',
+  caseSensitive: false,
+);
+
+/// The rules that say something of [field]: a shape either is in a game or
+/// is not; every other field takes them all.
+List<FilterRule> rulesOf(String field) => shapeFields.contains(field)
+    ? const [FilterRule.equals, FilterRule.excludes]
+    : FilterRule.values;
+
+/// The rule a row starts with once [field] is picked: a rating is compared,
+/// a value from a short list is matched whole, anything else is searched.
+FilterRule defaultRuleOf(String field) => switch (field) {
+  ratingField || 'WhiteElo' || 'BlackElo' => FilterRule.atLeast,
+  'Result' || gameTypeField => FilterRule.equals,
+  _ when shapeFields.contains(field) => FilterRule.equals,
+  _ => FilterRule.contains,
+};
+
+/// How to write [field]'s value, where that is a notation; said on hover.
+String? valueHelpOf(String field) => switch (field) {
+  materialField =>
+    'All the pieces on the board, each side by letter: RP vs R. '
+        'M is a bishop or a knight. Pawns count only when one is typed.',
+  imbalanceField =>
+    'What each side has that the other has not: R vs BN. '
+        'M is a bishop or a knight. Pawns count only when one is typed.',
+  bishopsField => 'One bishop each, on squares of these colours.',
+  movesField =>
+    'A move sequence: 1.e4 c5 2.Nf3. Write … between moves that may be '
+        'any distance apart. With ≥ or ≤, a number of moves.',
+  _ => null,
+};
+
+/// What a value box suggests for [field] whatever the games hold; null for
+/// a field whose values come from the games.
+List<String>? fixedValuesOf(String field) => switch (field) {
+  'Result' => const ['1-0', '1/2-1/2', '0-1'],
+  gameTypeField => gameTypes,
+  materialField => materialExamples,
+  imbalanceField => imbalanceExamples,
+  bishopsField => bishopChoices,
+  castlingField => castlingChoices,
+  _ => null,
 };
 
 /// What a person calls [field]: its name in [filterFields], else the header
@@ -74,6 +164,25 @@ final class HeaderRule {
 
   bool get isBlank => value.trim().isEmpty;
 
+  /// Whether the rule reads the game's shape rather than its headers.
+  bool get readsShape => shapeFields.contains(field);
+
+  /// What the rule asks of a shape; null when it is not a shape rule or
+  /// its value names nothing, which keeps no game.
+  ShapeTest? get shapeTest {
+    if (_shapeTests.length > 32) _shapeTests.clear();
+    return _shapeTests.putIfAbsent(
+      (field, value),
+      () => switch (field) {
+        materialField => materialTest(value),
+        imbalanceField => imbalanceTest(value),
+        bishopsField => bishopsTest(value),
+        castlingField => castlingTest(value),
+        _ => null,
+      },
+    );
+  }
+
   HeaderRule copyWith({String? field, FilterRule? rule, String? value}) =>
       HeaderRule(
         field: field ?? this.field,
@@ -83,14 +192,29 @@ final class HeaderRule {
 
   /// Whether a game whose header values are [headers] and whose main line
   /// is [moves] (normalised SANs, see [normalSan]) passes. A rule on
-  /// [movesField] keeps nothing when it is not given the moves.
+  /// [movesField] keeps nothing when it is not given the moves, and a shape
+  /// rule nothing when it is not given the [shape].
   ///
   /// On [playerField] a game passes when any name typed matches either
   /// player — except for `excludes`, where every name must be missing from
   /// both, which is what "player excludes X" means.
-  bool keeps(String? Function(String header) headers, {List<String>? moves}) {
+  bool keeps(
+    String? Function(String header) headers, {
+    List<String>? moves,
+    GameShape? shape,
+  }) {
     if (isBlank) return true;
     if (field == movesField) return moves != null && _playsMoves(moves);
+    if (readsShape) return shape != null && keepsShape(shape);
+    if (field == ratingField) {
+      return _matches(headers('WhiteElo') ?? '', value) &&
+          _matches(headers('BlackElo') ?? '', value);
+    }
+    if (field == gameTypeField) {
+      return keepsText(
+        gameTypes[gameTypeOf(headers('Site') ?? '', headers('Event') ?? '')],
+      );
+    }
     if (field != playerField) return _matches(headers(field) ?? '', value);
     final names = [
       for (final name in value.split(';'))
@@ -102,6 +226,16 @@ final class HeaderRule {
     bool both(String name) => _matches(white, name) && _matches(black, name);
     return rule == FilterRule.excludes ? names.every(both) : names.any(either);
   }
+
+  /// Whether a game of this [shape] passes a shape rule.
+  bool keepsShape(GameShape shape) {
+    final test = shapeTest;
+    if (test == null) return false;
+    return test.passes(shape) != (rule == FilterRule.excludes);
+  }
+
+  /// Whether [text], standing for a header's value, passes the rule.
+  bool keepsText(String text) => _matches(text, value);
 
   bool _playsMoves(List<String> line) {
     final sequence = MoveSequence.parse(value);
@@ -143,9 +277,17 @@ final class HeaderRule {
       ),
       FilterRule.regex => _pattern(want)?.hasMatch(have) ?? false,
       FilterRule.atLeast => !_unknown(have) && _ordered(have, want) >= 0,
-      FilterRule.atMost => !_unknown(have) && _ordered(have, want) <= 0,
+      FilterRule.atMost =>
+        !_unknown(have) && _ordered(_upTo(have, want), want) <= 0,
     };
   }
+
+  /// A date no longer than the one typed, so `Date ≤ 2023` keeps the whole
+  /// of 2023 rather than stopping before `2023.01.01`.
+  String _upTo(String have, String want) =>
+      dateFields.contains(field) && have.length > want.length
+      ? have.substring(0, want.length)
+      : have;
 
   @override
   bool operator ==(Object other) =>
@@ -173,6 +315,12 @@ RegExp? _pattern(String source) {
 }
 
 final _patterns = <String, RegExp?>{};
+
+/// Each shape rule's value is read once, not once a game.
+final _shapeTests = <(String, String), ShapeTest?>{};
+
+/// The headers that hold a `YYYY.MM.DD` date.
+const dateFields = {'Date', 'EventDate', 'UTCDate'};
 
 /// Whether a header says nothing: empty, or `?` / `????.??.??` as PGN
 /// writes an unknown rating or date. Such a game fails both `≥` and `≤`:
@@ -227,12 +375,20 @@ final class GameFilter {
   /// given to [keeps].
   bool get readsMoves => active.any((rule) => rule.field == movesField);
 
-  bool keeps(String? Function(String header) headers, {List<String>? moves}) {
+  /// Whether some rule reads the games' shapes, which then have to be
+  /// given to [keeps].
+  bool get readsShape => active.any((rule) => rule.readsShape);
+
+  bool keeps(
+    String? Function(String header) headers, {
+    List<String>? moves,
+    GameShape? shape,
+  }) {
     final rules = active;
     if (rules.isEmpty) return true;
-    return any
-        ? rules.any((rule) => rule.keeps(headers, moves: moves))
-        : rules.every((rule) => rule.keeps(headers, moves: moves));
+    bool keeps(HeaderRule rule) =>
+        rule.keeps(headers, moves: moves, shape: shape);
+    return any ? rules.any(keeps) : rules.every(keeps);
   }
 
   /// Where a game whose main line is [line] should open: after the first

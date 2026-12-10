@@ -873,8 +873,13 @@ const personRowBreak = 720.0;
 /// width a typeable choice takes at its end, which is a number stepper's.
 const fieldRowHeight = 36.0;
 
-/// The master games' Minimum Elo: its name and its stepper on one line.
-const eloFilterWidth = 260.0;
+/// The Databases page's rules column: a rule's field, rule and value on
+/// one line ([filterRowWidth]) with room to spare.
+const databaseFiltersWidth = 460.0;
+
+/// The narrowest Databases page that puts the rules beside the games;
+/// under it they stack.
+const databaseColumnsWidth = 900.0;
 const fieldControlWidth = 144.0;
 
 /// The bar that says a download or an engine pass is running: a line, not

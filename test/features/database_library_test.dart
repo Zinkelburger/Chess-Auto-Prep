@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chess_auto_prep/chess/game_filter.dart';
 import 'package:chess_auto_prep/features/databases/database_library.dart';
 import 'package:chess_auto_prep/features/databases/twic_download.dart';
 import 'package:chess_auto_prep/storage/master_corpus.dart';
@@ -9,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:path/path.dart' as p;
 
+import '../support/scripted_corpus.dart';
 import '../support/scripted_store.dart';
 import '../support/viewer_fixture.dart';
 
@@ -24,12 +26,13 @@ const alice = (
   blackElo: 2300,
 );
 
-class DelayedCorpus implements MasterCorpus {
+class DelayedCorpus extends ScriptedCorpus {
   Completer<CorpusResult<CorpusPage>>? delayed;
   final entered = Completer<void>();
   @override
   Future<CorpusResult<CorpusSize>> size(String path) async => const CorpusRead((
     games: 1,
+    unindexed: 0,
     bytes: 100,
     firstDate: '2026.09.27',
     lastDate: '2026.09.27',
@@ -40,9 +43,10 @@ class DelayedCorpus implements MasterCorpus {
   @override
   Future<CorpusResult<CorpusPage>> search(
     String path,
-    CorpusFilter filter,
-  ) async {
-    if (filter.player.isEmpty && delayed != null) {
+    CorpusFilter filter, {
+    Future<void>? cancel,
+  }) async {
+    if (filter.rules.isEmpty && delayed != null) {
       if (!entered.isCompleted) entered.complete();
       return delayed!.future;
     }
@@ -61,6 +65,10 @@ class DelayedCorpus implements MasterCorpus {
     return const CorpusRead((1, 0));
   }
 }
+
+CorpusFilter _player(String name) => CorpusFilter(
+  rules: GameFilter(rules: [HeaderRule(value: name)]),
+);
 
 void main() {
   late DatabaseLibrary library;
@@ -84,10 +92,10 @@ void main() {
     corpus.delayed = Completer();
     final reading = library.refresh();
     await corpus.entered.future;
-    unawaited(library.search(const CorpusFilter(player: 'Alice')));
+    unawaited(library.search(_player('Alice')));
     corpus.delayed!.complete(const CorpusFailure('old filters failed'));
     await reading;
-    expect(library.filter.player, 'Alice');
+    expect(ruleValue(library.filter, playerField), 'Alice');
     expect(library.page.games.single.white, 'Alice');
     expect(library.problem, isNull);
     expect(library.activity, DatabaseActivity.idle);

@@ -3,19 +3,18 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../chess/game_filter.dart';
 import '../../storage/disk_usage.dart';
 import '../../storage/master_corpus.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/confirm_dialog.dart';
-import '../../ui/field_row.dart';
 import '../../ui/list_message.dart';
-import '../../ui/listening_state.dart';
-import '../../ui/number_field.dart';
 import '../../ui/problem_line.dart';
 import '../../ui/progress_line.dart';
 import '../../ui/theme.dart';
 import '../../ui/toggle_chip.dart';
 import '../../ui/tool_button.dart';
+import '../../workspace/explorer/filter_rules.dart';
 import 'database_library.dart';
 import 'twic_download_dialog.dart';
 
@@ -52,14 +51,52 @@ class DatabasesScreen extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: Space.l),
-          _CorpusFilters(library: library),
           const SizedBox(height: Space.m),
-          ProgressLine(active: library.activity != DatabaseActivity.idle),
+          ProgressLine(
+            active:
+                library.activity != DatabaseActivity.idle || library.indexing,
+          ),
           _status(context),
           const Divider(),
-          Expanded(child: _games(context)),
-          _pages(),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final filters = _CorpusFilters(library: library);
+                final games = Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: _games(context)),
+                    _pages(),
+                  ],
+                );
+                // Rules beside the games they narrow, so adding a rule
+                // never moves the list; a narrow window stacks them.
+                if (constraints.maxWidth < databaseColumnsWidth) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: constraints.maxHeight / 2,
+                        ),
+                        child: filters,
+                      ),
+                      const Divider(),
+                      Expanded(child: games),
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(width: databaseFiltersWidth, child: filters),
+                    const VerticalDivider(width: Space.xl),
+                    Expanded(child: games),
+                  ],
+                );
+              },
+            ),
+          ),
         ],
       ),
     ),
@@ -114,6 +151,8 @@ class DatabasesScreen extends StatelessWidget {
     final problem = library.problem;
     final message = switch (library.activity) {
       DatabaseActivity.importing => 'Importing games…',
+      _ when library.indexing =>
+        'Indexing games · ${_count(library.size.unindexed)} left',
       DatabaseActivity.reading => 'Reading games…',
       DatabaseActivity.idle => '',
     };
@@ -123,7 +162,7 @@ class DatabasesScreen extends StatelessWidget {
       child: Align(
         alignment: Alignment.centerLeft,
         child: Text(
-          library.message ?? message,
+          library.indexing ? message : library.message ?? message,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
@@ -175,191 +214,157 @@ class DatabasesScreen extends StatelessWidget {
 
   Widget _pages() => Row(
     children: [
-      Text('Page ${library.filter.offset ~/ 100 + 1}'),
+      Text(_page()),
       const Spacer(),
       TextButton(
         onPressed:
             library.filter.offset == 0 ||
                 library.activity != DatabaseActivity.idle
             ? null
-            : () => _page(-100),
+            : () => _turn(-corpusPageGames),
         child: const Text('Previous'),
       ),
       TextButton(
         onPressed:
             !library.page.more || library.activity != DatabaseActivity.idle
             ? null
-            : () => _page(100),
+            : () => _turn(corpusPageGames),
         child: const Text('Next'),
       ),
     ],
   );
 
-  void _page(int by) {
-    final f = library.filter;
-    unawaited(
-      library.search(
-        CorpusFilter(
-          player: f.player,
-          event: f.event,
-          eco: f.eco,
-          minimumElo: f.minimumElo,
-          since: f.since,
-          strongestFirst: f.strongestFirst,
-          offset: f.offset + by,
-        ),
-      ),
-    );
+  /// `Page 2 of 13` once the games are counted, `Page 2` until then.
+  String _page() {
+    final page = library.filter.offset ~/ corpusPageGames + 1;
+    final total = library.total;
+    if (total == null || total == 0) return 'Page $page';
+    final pages = (total + corpusPageGames - 1) ~/ corpusPageGames;
+    return 'Page $page of ${_count(pages)}';
   }
+
+  void _turn(int by) => unawaited(
+    library.search(library.filter.copyWith(offset: library.filter.offset + by)),
+  );
 }
 
-class _CorpusFilters extends StatefulWidget {
+/// Which games the list shows: how many the rules keep, the rules, the
+/// order, and the way to index the games a material or castling rule
+/// cannot read yet.
+class _CorpusFilters extends StatelessWidget {
   const _CorpusFilters({required this.library});
   final DatabaseLibrary library;
 
   @override
-  State<_CorpusFilters> createState() => _CorpusFiltersState();
+  Widget build(BuildContext context) {
+    final filter = library.filter;
+    final theme = Theme.of(context);
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: filterCountHeight,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _kept(),
+                    key: const ValueKey('corpus-count'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+                if (!filter.rules.isEmpty || filter.strongestFirst)
+                  TextButton(
+                    onPressed: () =>
+                        unawaited(library.search(const CorpusFilter())),
+                    child: const Text('Clear filters'),
+                  ),
+              ],
+            ),
+          ),
+          FilterRules(
+            filter: filter.rules,
+            fields: [
+              for (final MapEntry(:key, :value) in filterFields.entries)
+                if (!_unkept.contains(key)) value,
+            ],
+            valuesOf: (_) => const [],
+            onEdit: library.editRules,
+            onApply: (rules) => unawaited(library.applyRules(rules)),
+            between: [
+              ToggleChip(
+                label: 'Strongest first',
+                selected: filter.strongestFirst,
+                onSelected: (value) => unawaited(
+                  library.search(
+                    filter.copyWith(strongestFirst: value, offset: 0),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_indexable) _IndexPrompt(library: library),
+        ],
+      ),
+    );
+  }
+
+  /// The headers the database does not keep.
+  static const _unkept = {'Opening'};
+
+  /// Whether a rule reads shapes some games do not have yet.
+  bool get _indexable =>
+      library.size.unindexed > 0 &&
+      (library.indexing || library.filter.rules.readsShape);
+
+  /// `1,204 of 1,944,320 games`, or all of them when no rule narrows.
+  String _kept() {
+    final games = library.size.games;
+    final all = games == 1 ? '1 game' : '${_count(games)} games';
+    if (library.filter.rules.isEmpty) return all;
+    final total = library.total;
+    return total == null ? 'Counting games…' : '${_count(total)} of $all';
+  }
 }
 
-class _CorpusFiltersState extends State<_CorpusFilters>
-    with ListeningState<_CorpusFilters> {
-  late final _player = TextEditingController(
-    text: widget.library.filter.player,
-  );
-  late final _event = TextEditingController(text: widget.library.filter.event);
-  late final _eco = TextEditingController(text: widget.library.filter.eco);
-  late final _since = TextEditingController(text: widget.library.filter.since);
-  int _elo = 0;
-  bool _strongest = false;
+/// Says how many games a material or castling rule cannot read yet, with
+/// the button that indexes them, or stops the indexing under way.
+class _IndexPrompt extends StatelessWidget {
+  const _IndexPrompt({required this.library});
+  final DatabaseLibrary library;
 
   @override
-  void initState() {
-    super.initState();
-    _elo = widget.library.filter.minimumElo;
-    _strongest = widget.library.filter.strongestFirst;
-  }
-
-  Timer? _timer;
-
-  @override
-  Listenable listenableOf(_CorpusFilters widget) => widget.library;
-
-  /// Shows the library's filter when it changed from outside, as an import
-  /// clearing it does; never while an edit here waits to be applied.
-  @override
-  void changed() {
-    if (_timer?.isActive ?? false) return;
-    final f = widget.library.filter;
-    for (final (box, text) in [
-      (_player, f.player),
-      (_event, f.event),
-      (_eco, f.eco),
-      (_since, f.since),
-    ]) {
-      if (box.text != text) box.text = text;
-    }
-    if (_elo != f.minimumElo || _strongest != f.strongestFirst) {
-      setState(() {
-        _elo = f.minimumElo;
-        _strongest = f.strongestFirst;
-      });
-    }
-  }
-
-  void _changed([String? _]) {
-    _timer?.cancel();
-    _timer = Timer(const Duration(milliseconds: 300), () {
-      if (!mounted) return;
-      unawaited(
-        widget.library.search(
-          CorpusFilter(
-            player: _player.text,
-            event: _event.text,
-            eco: _eco.text,
-            since: _since.text,
-            minimumElo: _elo,
-            strongestFirst: _strongest,
-          ),
-        ),
-      );
-    });
-  }
-
-  @override
-  void dispose() {
-    stopListening();
-    _timer?.cancel();
-    for (final controller in [_player, _event, _eco, _since]) {
-      controller.dispose();
-    }
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: Space.m,
-    runSpacing: Space.s,
-    crossAxisAlignment: WrapCrossAlignment.center,
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _field(_player, 'Player', 186),
-      _field(_event, 'Event', 180),
-      _field(_eco, 'ECO', 90),
-      _field(_since, 'From date', 214),
-      SizedBox(
-        width: eloFilterWidth,
-        child: FieldRow(
-          label: 'Minimum Elo',
-          child: NumberField(
-            label: 'Minimum Elo',
-            value: _elo,
-            min: 0,
-            max: 3500,
-            onChanged: (value) {
-              if (!mounted) return;
-              setState(() => _elo = value);
-              _changed();
-            },
-          ),
-        ),
+      const SizedBox(height: Space.m),
+      Text(
+        '${_count(library.size.unindexed)} games are not indexed for '
+        'the material and castling rules, which skip them.',
+        style: Theme.of(context).textTheme.bodySmall,
       ),
-      ToggleChip(
-        label: 'Strongest first',
-        selected: _strongest,
-        onSelected: (value) {
-          if (!mounted) return;
-          setState(() => _strongest = value);
-          _changed();
-        },
-      ),
-      TextButton(
-        onPressed: () {
-          for (final c in [_player, _event, _eco, _since]) {
-            c.clear();
-          }
-          if (!mounted) return;
-          setState(() {
-            _elo = 0;
-            _strongest = false;
-          });
-          _changed();
-        },
-        child: const Text('Clear filters'),
+      const SizedBox(height: Space.xs),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: library.indexing
+            ? OutlinedButton.icon(
+                icon: const Icon(AppIcons.stop, size: IconSize.action),
+                onPressed: library.stoppingIndex ? null : library.stopIndexing,
+                label: const Text('Stop'),
+              )
+            : OutlinedButton.icon(
+                icon: const Icon(AppIcons.run, size: IconSize.action),
+                onPressed: library.busy
+                    ? null
+                    : () => unawaited(library.indexGames()),
+                label: const Text('Index games'),
+              ),
       ),
     ],
   );
-
-  Widget _field(TextEditingController controller, String label, double width) =>
-      SizedBox(
-        width: width,
-        child: TextField(
-          key: ValueKey(label),
-          controller: controller,
-          decoration: InputDecoration(
-            labelText: controller == _since ? '$label (YYYY.MM.DD)' : label,
-          ),
-          onChanged: _changed,
-        ),
-      );
 }
 
 /// `Master games · 1,944,320 games · 2.0 GB · Sep 2020 – Sep 2026 · TWIC
