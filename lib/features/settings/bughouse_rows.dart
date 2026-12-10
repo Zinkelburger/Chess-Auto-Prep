@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../chess/bughouse/hivemind_options.dart';
 import '../../storage/hivemind_gpu.dart';
 import '../../storage/settings.dart';
@@ -47,7 +49,15 @@ List<SettingRow> bughouseRows(
       hint: hint,
       warn: warn,
     ),
-    if (runOn == HivemindRunOn.nvidia && gpu != null) ..._gpuRows(gpu),
+    if (runOn == HivemindRunOn.nvidia && gpu != null)
+      ...gpuRows(
+        gpu.state,
+        gpu.bundle.bytes,
+        download: gpu.download,
+        cancel: gpu.cancel,
+        discard: gpu.discard,
+        remove: gpu.remove,
+      ),
     if (runOn == HivemindRunOn.custom)
       SettingRow(
         'Hivemind executable',
@@ -100,20 +110,28 @@ List<SettingRow> bughouseRows(
       ),
     };
 
-/// The NVIDIA build's rows: download it, follow it, resume or discard what
+/// The NVIDIA build's rows when its download stands at [state] and the
+/// whole of it is [bytes]: download it, follow it, resume or discard what
 /// came of an unfinished one, or remove it.
-List<SettingRow> _gpuRows(HivemindGpu gpu) {
-  final size = gigabytes(gpu.bundle.bytes);
-  SettingRow discard(int partial) => SettingRow(
+List<SettingRow> gpuRows(
+  GpuState state,
+  int bytes, {
+  required VoidCallback download,
+  required VoidCallback cancel,
+  required VoidCallback discard,
+  required VoidCallback remove,
+}) {
+  final size = gigabytes(bytes);
+  SettingRow unfinished(int partial) => SettingRow(
     'Unfinished download',
-    ActionSetting('Discard', gpu.discard),
+    ActionSetting('Discard', discard),
     hint: '${gigabytes(partial)} kept; discard to start again from nothing',
   );
-  return switch (gpu.state) {
+  return switch (state) {
     GpuAbsent(partial: 0) => [
       SettingRow(
         'NVIDIA build',
-        ActionSetting('Download $size', gpu.download),
+        ActionSetting('Download $size', download),
         hint:
             'Hivemind with TensorRT, from its GitHub release; needs about '
             '6 GB free. Its first start builds an engine for this GPU, which '
@@ -123,15 +141,15 @@ List<SettingRow> _gpuRows(HivemindGpu gpu) {
     GpuAbsent(:final partial) => [
       SettingRow(
         'NVIDIA build',
-        ActionSetting('Resume', gpu.download),
+        ActionSetting('Resume', download),
         hint: '${gigabytes(partial)} of $size downloaded',
       ),
-      discard(partial),
+      unfinished(partial),
     ],
     GpuDownloading(:final received, :final total) => [
       SettingRow(
         'NVIDIA build',
-        ActionSetting('Cancel', gpu.cancel),
+        ActionSetting('Cancel', cancel),
         hint:
             'Downloading ${gigabytes(received)} of ${gigabytes(total)} '
             '(${(received * 100 / total).floor()}%)',
@@ -154,7 +172,7 @@ List<SettingRow> _gpuRows(HivemindGpu gpu) {
     GpuInstalled() => [
       SettingRow(
         'NVIDIA build',
-        ActionSetting('Remove', gpu.remove),
+        ActionSetting('Remove', remove),
         hint:
             'Downloaded. Its first start builds an engine for this GPU, '
             'which takes several minutes.',
@@ -163,11 +181,11 @@ List<SettingRow> _gpuRows(HivemindGpu gpu) {
     GpuFailed(:final reason, :final partial) => [
       SettingRow(
         'NVIDIA build',
-        ActionSetting(partial > 0 ? 'Resume' : 'Download $size', gpu.download),
+        ActionSetting(partial > 0 ? 'Resume' : 'Download $size', download),
         hint: reason,
         warn: true,
       ),
-      if (partial > 0) discard(partial),
+      if (partial > 0) unfinished(partial),
     ],
   };
 }

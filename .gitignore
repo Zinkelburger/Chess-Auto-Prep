@@ -135,9 +135,9 @@ tools/experiments/benko_master/
 .claude/settings.local.json
 .claude/RESUME.md
 
-# Bughouse engine bundle: HypeBeast (one static binary + the bughouse NNUE,
-# ~30 MB gzipped). Downloaded by tools/fetch_assets.py alongside Stockfish
-# rather than tracked.
+# Bughouse engine bundle: Hivemind 3 (one executable per platform with its
+# network inside, ~20 MB gzipped). Downloaded by tools/fetch_assets.py
+# alongside Stockfish rather than tracked.
 #
 # .gitkeep is tracked on purpose, exactly as it is under assets/executables.
 # pubspec.yaml declares this whole directory as an asset, and a *missing*

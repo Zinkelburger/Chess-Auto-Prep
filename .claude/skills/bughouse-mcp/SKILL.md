@@ -117,8 +117,8 @@ unpacks `tools/hivemind-engine/*.gz` from the checkout into
 `~/.local/share/chess-prep/bughouse/`, then uses the copy already there.
 `python3 tools/fetch_assets.py --only hivemind` downloads it (a tool-only
 fetch, never bundled); for a local Hivemind build set the variables. The
-app's Bughouse mode runs a different engine (HypeBeast) and shares nothing
-with this server.
+app's Bughouse mode runs its own Hivemind 3 and shares nothing with this
+server.
 
 ## Editing the server
 

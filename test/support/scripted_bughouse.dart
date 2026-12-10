@@ -9,6 +9,9 @@ import 'package:chess_auto_prep/engines/hivemind_engine.dart';
 import 'package:chess_auto_prep/features/bughouse/bughouse_lab.dart';
 import 'package:chess_auto_prep/features/bughouse/lab_engine.dart';
 
+/// A search that reported nothing.
+const emptyReport = (lines: <JointLine>[], nodes: 0, depth: 0);
+
 /// A Hivemind the test drives. Each search answers [answer] — by default
 /// [firstMoves] — at once, or when the test calls [release] while [hold]
 /// is on. Every search first reports what it will answer at a quarter of

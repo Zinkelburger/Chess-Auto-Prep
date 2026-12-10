@@ -122,8 +122,7 @@ jobs:
           )
           if ($proc.ExitCode -ne 0) { Get-Content $log -Tail 80; exit $proc.ExitCode }
           foreach ($f in @('chess_auto_prep.exe',
-                           'data\flutter_assets\assets\bughouse\hypebeast-windows.exe.gz',
-                           'data\flutter_assets\assets\bughouse\bughouse-cd8cceab93fe.nnue.gz',
+                           'data\flutter_assets\assets\bughouse\hivemind3-windows.exe.gz',
                            'data\flutter_assets\assets\bughouse\manifest.json')) {
             if (-not (Test-Path (Join-Path $installDir $f))) { throw "Setup did not install $f" }
           }

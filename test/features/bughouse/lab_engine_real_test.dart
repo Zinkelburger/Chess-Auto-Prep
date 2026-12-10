@@ -138,7 +138,7 @@ void main() {
         expect(best, isNotNull, reason: '$board: no wait at the first move');
         final before = lab.line.of(board).length;
         lab.play(board, best!);
-        expect(lab.line.of(board), hasLength(before + 1), reason: '$best');
+        expect(lab.line.of(board), hasLength(before + 1), reason: best);
       }
       expect(started, hasLength(1), reason: 'one process for both teams');
     },

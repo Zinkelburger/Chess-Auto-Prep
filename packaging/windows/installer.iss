@@ -87,14 +87,17 @@ Type: files; Name: "{app}\msvcp140_atomic_wait.dll"
 Type: files; Name: "{app}\msvcp140_codecvt_ids.dll"
 Type: files; Name: "{app}\vcruntime140.dll"
 Type: files; Name: "{app}\vcruntime140_1.dll"
-; The Hivemind bughouse engine older versions shipped: its private VC++
-; archives and its bundled files, which a new install no longer overwrites.
+; The bughouse engines older versions shipped (the first Hivemind with its
+; private VC++ archives, then HypeBeast and its network): bundled files a
+; new install no longer overwrites.
 Type: filesandordirs; Name: "{app}\data\bughouse-runtime"
 Type: files; Name: "{app}\data\flutter_assets\assets\bughouse\hivemind-windows.exe.gz"
 Type: files; Name: "{app}\data\flutter_assets\assets\bughouse\hivemind_ort.dll.gz"
 Type: files; Name: "{app}\data\flutter_assets\assets\bughouse\hivemind.onnx.gz"
 Type: files; Name: "{app}\data\flutter_assets\assets\bughouse\hivemind-windows-source.tar.gz"
 Type: files; Name: "{app}\data\flutter_assets\assets\bughouse\onnxruntime.dll.gz"
+Type: files; Name: "{app}\data\flutter_assets\assets\bughouse\hypebeast-windows.exe.gz"
+Type: files; Name: "{app}\data\flutter_assets\assets\bughouse\bughouse-cd8cceab93fe.nnue.gz"
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"

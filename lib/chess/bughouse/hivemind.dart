@@ -105,8 +105,6 @@ JointLine? parseJointInfo(String line) {
 /// What a search shows at a moment: its lines in rank order and its size.
 typedef HivemindReport = ({List<JointLine> lines, int nodes, int depth});
 
-const emptyReport = (lines: <JointLine>[], nodes: 0, depth: 0);
-
 /// Reads a search's lines as they come. Each report interval prints the
 /// whole set again from line 1; until the new set is complete its later
 /// lines are the previous set's, so a row never blinks out.

@@ -1,14 +1,15 @@
 # Hivemind, end to end
 
-The two-board engine behind the `bughouse` MCP server, and the arena's
-`hivemind` opponent (`tools/bughouse_arena/`). The app does not ship it: the
-desktop Bughouse mode runs
-[HypeBeast](https://github.com/Zinkelburger/HypeBeast) (see
-[Bughouse](features/bughouse.md)), and the tools fetch Hivemind for
-themselves with `python3 tools/fetch_assets.py --only hivemind`, into the
-git-ignored `tools/hivemind-engine/`. `tools/bughouse_web/` also builds it for the browser (one board, the
-partner board held still, on the GPU through WebGPU), but no website page
-loads that build: the site's `/bughouse` board runs
+The two-board engine behind the app's Bughouse mode, the `bughouse` MCP
+server, and the arena's `hivemind` opponent (`tools/bughouse_arena/`). The
+app ships Hivemind 3.0.3, one executable per platform with its network
+inside, and runs it as [Bughouse](features/bughouse.md) describes. The MCP
+server and the arena by default run the older fork build this document
+measures, which the tools fetch for themselves with `python3 tools/fetch_assets.py --only hivemind`, into the
+git-ignored `tools/hivemind-engine/`. `tools/bughouse_web/` also builds that
+older engine for the browser (one board, the partner board held still, on
+the GPU through WebGPU), but no website page loads that build: the site's
+`/bughouse` board runs
 [HypeBeast](https://github.com/Zinkelburger/HypeBeast), a bughouse engine
 that plays one board knowing the other. This document
 is the one place that explains *how it works* rather than how to call it:

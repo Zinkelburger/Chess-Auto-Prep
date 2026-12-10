@@ -66,7 +66,8 @@ Future<Never> runBughouseSelfTest({
             report['failure'] = reason;
           case HivemindSearched(:final best):
             report['best'] = switch (best) {
-              JointPlay(:final action) => '(${action.one},${action.two})',
+              JointPlay(:final action) =>
+                '(${action.one ?? 'pass'},${action.two ?? 'pass'})',
               JointOver() => '(none)',
             };
             ok = best is JointPlay && best.action.one != null;
