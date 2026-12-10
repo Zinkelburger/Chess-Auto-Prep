@@ -14,17 +14,14 @@ import 'board_moves.dart';
 import 'bughouse_lab.dart';
 import 'lab_engine.dart';
 import 'lab_lines.dart';
-import 'piece_values.dart';
 
 /// The column beside the boards: how many boards, the engine switch with
-/// its score, then the moves: with one board its best moves, what one more
-/// piece in hand is worth there, and its move list; with two, both boards'
-/// move lists side by side in the boards' order, each under its board's
-/// name and that board's table of piece values, each board's best moves
-/// staying under that board. A game read from a BPGN has a row over the
-/// moves saying which it is. Every row keeps its height whether the engine
-/// is on or off; the tables of piece values are there only while it is on,
-/// at their full height from the start.
+/// its score, then the moves: with one board its best moves and its move
+/// list; with two, both boards' move lists side by side in the boards'
+/// order, each under its board's name, each board's best moves staying
+/// under that board. A game read from a BPGN has a row over the moves
+/// saying which it is. Every row keeps its height whether the engine is on
+/// or off.
 class LabPanel extends StatelessWidget {
   const LabPanel({super.key, required this.lab, required this.engine});
 
@@ -48,15 +45,12 @@ class LabPanel extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _EngineBar(engine: engine, single: lab.single),
-                if (lab.single) ...[
+                if (lab.single)
                   BoardLineRows(
                     lab: lab,
                     lines: engine.lines,
                     board: BoardNumber.one,
                   ),
-                  if (engine.on)
-                    _Values(engine: engine, board: BoardNumber.one),
-                ],
               ],
             ),
           ),
@@ -65,7 +59,7 @@ class LabPanel extends StatelessWidget {
           Expanded(
             child: lab.single
                 ? BoardMoves(lab: lab, board: BoardNumber.one)
-                : _BothMoves(lab: lab, engine: engine),
+                : _BothMoves(lab: lab),
           ),
         ],
       ),
@@ -174,29 +168,12 @@ class _GameRow extends StatelessWidget {
   }
 }
 
-/// [board]'s table of what one more piece in hand is worth, as the engine
-/// has it for the table shown.
-class _Values extends StatelessWidget {
-  const _Values({required this.engine, required this.board});
-
-  final LabEngine engine;
-  final BoardNumber board;
-
-  @override
-  Widget build(BuildContext context) {
-    final (:values, :awaiting) = engine.valuesOn(board);
-    return PieceValuesTable(board: board, values: values, awaiting: awaiting);
-  }
-}
-
-/// Both boards' move lists side by side, each under its board's name and,
-/// while the engine is on, its table of piece values, in the order the
-/// boards stand.
+/// Both boards' move lists side by side, each under its board's name, in
+/// the order the boards stand.
 class _BothMoves extends StatelessWidget {
-  const _BothMoves({required this.lab, required this.engine});
+  const _BothMoves({required this.lab});
 
   final BughouseLab lab;
-  final LabEngine engine;
 
   @override
   Widget build(BuildContext context) {
@@ -217,12 +194,6 @@ class _BothMoves extends StatelessWidget {
                     style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
                 ),
-                ListenableBuilder(
-                  listenable: engine,
-                  builder: (context, _) => engine.on
-                      ? _Values(engine: engine, board: board)
-                      : const SizedBox.shrink(),
-                ),
                 Expanded(
                   child: BoardMoves(lab: lab, board: board),
                 ),
@@ -239,8 +210,11 @@ class _BothMoves extends StatelessWidget {
 String _withoutHands(String fen) =>
     fen.replaceFirst(RegExp(r'\[[^\]]*\]'), '').replaceAll('~', '');
 
-/// The switch, the score, the engine's name with the size of the search
-/// shown, and a thin bar while it runs that fills as its time goes.
+/// The switch, the score, the engine's name with what it runs on and the
+/// size of the search shown, and a thin bar while it runs that fills as
+/// its time goes. A first GPU start says it is building its TensorRT
+/// engine; a stop says why, with a way on to the CPU build when there is
+/// one.
 class _EngineBar extends StatelessWidget {
   const _EngineBar({required this.engine, required this.single});
 
@@ -253,11 +227,24 @@ class _EngineBar extends StatelessWidget {
     final lines = engine.lines;
     final (String status, Color colour) = switch (lines) {
       LinesStopped(:final reason) => (reason, scheme.error),
-      LinesOn(nodes: final nodes?) => (
-        'HypeBeast · ${_thousands(nodes)} ${nodes == 1 ? 'node' : 'nodes'}',
+      LinesOn(over: true) => (
+        'Hivemind 3 · game over',
         scheme.onSurfaceVariant,
       ),
-      _ => ('HypeBeast', scheme.onSurfaceVariant),
+      LinesOn(nodes: null, note: final note?) => (
+        note,
+        scheme.onSurfaceVariant,
+      ),
+      LinesOn(:final backend, :final nodes) => (
+        [
+          'Hivemind 3',
+          ?backend,
+          if (nodes != null)
+            '${_thousands(nodes)} ${nodes == 1 ? 'node' : 'nodes'}',
+        ].join(' · '),
+        scheme.onSurfaceVariant,
+      ),
+      LinesOff() => ('Hivemind 3', scheme.onSurfaceVariant),
     };
     final score = lines is LinesOn && lines.nodes != null
         ? lines.score.text
@@ -285,13 +272,21 @@ class _EngineBar extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: Text(
-                  status,
-                  style: TextStyle(color: colour),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: Tooltip(
+                  message: status,
+                  child: Text(
+                    status,
+                    style: TextStyle(color: colour),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
+              if (lines case LinesStopped(offerCpu: true))
+                TextButton(
+                  onPressed: engine.useCpu,
+                  child: const Text('Run on CPU'),
+                ),
             ],
           ),
         ),

@@ -3,6 +3,7 @@ import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart' show setEquals, mapEquals;
 
+import '../chess/bughouse/hivemind_options.dart';
 import '../chess/explorer_choice.dart';
 import '../chess/generation/expectimax_options.dart';
 import '../chess/tactics/game_ids.dart' show GameSpeed;
@@ -41,6 +42,7 @@ final class Settings {
     this.workspaceLayouts = const {},
     this.lastPlace,
     this.engineOn = false,
+    this.hivemind = HivemindOptions.defaults,
     this._extra = const {},
   });
 
@@ -128,6 +130,9 @@ final class Settings {
   /// Whether the engine switch under the board was left on.
   final bool engineOn;
 
+  /// How the Bughouse mode runs Hivemind: Settings ▸ Bughouse.
+  final HivemindOptions hivemind;
+
   /// The file's keys this build does not read, written back as they were
   /// so a newer build's choices survive an older build saving. Not part of
   /// equality: nothing on screen can change them.
@@ -190,6 +195,7 @@ final class Settings {
     Map<String, String>? workspaceLayouts,
     SavedPlace? lastPlace,
     bool? engineOn,
+    HivemindOptions? hivemind,
   }) => Settings(
     boardCoordinates: boardCoordinates ?? this.boardCoordinates,
     figurines: figurines ?? this.figurines,
@@ -216,6 +222,7 @@ final class Settings {
     workspaceLayouts: workspaceLayouts ?? this.workspaceLayouts,
     lastPlace: lastPlace ?? this.lastPlace,
     engineOn: engineOn ?? this.engineOn,
+    hivemind: hivemind ?? this.hivemind,
     extra: _extra,
   );
 
@@ -248,6 +255,7 @@ final class Settings {
     'workspaceLayouts': workspaceLayouts,
     'lastPlace': ?lastPlace?.toJson(),
     'engineOn': engineOn,
+    'hivemind': hivemind.toJson(),
   });
 
   /// Reads [text]; a field that is missing or of the wrong type keeps its
@@ -305,6 +313,7 @@ final class Settings {
       },
       lastPlace: SavedPlace.fromJson(decoded['lastPlace']),
       engineOn: pick('engineOn', defaults.engineOn),
+      hivemind: HivemindOptions.fromJson(decoded['hivemind']),
       extra: {
         for (final MapEntry(:key, :value) in decoded.entries)
           if (!_keys.contains(key)) key: value,
@@ -336,6 +345,7 @@ final class Settings {
     'workspaceLayouts',
     'lastPlace',
     'engineOn',
+    'hivemind',
   };
 
   /// The speeds [value] names; every speed when it names none, since no
@@ -375,7 +385,8 @@ final class Settings {
       other.updates == updates &&
       mapEquals(other.workspaceLayouts, workspaceLayouts) &&
       other.lastPlace == lastPlace &&
-      other.engineOn == engineOn;
+      other.engineOn == engineOn &&
+      other.hivemind == hivemind;
 
   @override
   int get hashCode => Object.hash(
@@ -404,6 +415,7 @@ final class Settings {
       ),
       lastPlace,
       engineOn,
+      hivemind,
     ),
   );
 }

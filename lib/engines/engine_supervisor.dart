@@ -1,13 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import '../diagnostics/log.dart';
 import 'engine.dart';
-import 'hypebeast_engine.dart';
-import 'hypebeast_install.dart';
+import 'hivemind_engine.dart';
+import 'hivemind_install.dart';
 import 'uci_engine.dart';
 import 'uci_process.dart';
 
@@ -190,92 +189,78 @@ final class EngineSupervisor {
     }
   }
 
-  /// HypeBeast from its installed [files], its net loaded and proved.
-  /// Threads are set per search; the process starts on one.
-  Future<HypeBeastStart> startHypeBeast(
-    HypeBeastFiles files, {
+  /// Hivemind from [launch]. A GPU build waits up to [gpuPatience] for its
+  /// first answer, since its first start builds a TensorRT engine for the
+  /// GPU; [onPreparing] hears it say so.
+  Future<HivemindStart> startHivemind(
+    HivemindLaunch launch, {
     Duration patience = const Duration(seconds: 90),
+    Duration gpuPatience = const Duration(minutes: 30),
+    void Function(String note)? onPreparing,
   }) => _disposed
-      ? Future.value(const HypeBeastStartFailed('The app is closing.'))
-      : _own(_startHypeBeast(files, patience));
+      ? Future.value(const HivemindStartFailed('The app is closing.'))
+      : _own(
+          _startHivemind(
+            launch,
+            launch.gpu ? gpuPatience : patience,
+            onPreparing,
+          ),
+        );
 
-  Future<HypeBeastStart> _startHypeBeast(
-    HypeBeastFiles files,
+  Future<HivemindStart> _startHivemind(
+    HivemindLaunch launch,
     Duration patience,
+    void Function(String note)? onPreparing,
   ) async {
     final SpawnedProcess process;
-    final identity = {
-      'engine_sha256': await fileSha256(files.executable),
-      'net_sha256': await fileSha256(files.net),
-    };
     try {
-      if (_disposed) return const HypeBeastStartFailed('The app is closing.');
+      if (_disposed) return const HivemindStartFailed('The app is closing.');
       process = await SpawnedProcess.start(
-        files.executable,
-        workingDirectory: files.directory,
+        launch.executable,
+        workingDirectory: launch.directory,
         startProcess: startProcess,
       );
     } on Object catch (e) {
-      log.e('start the bughouse engine', '$e');
-      return HypeBeastStartFailed('Could not start the bughouse engine: $e');
+      log.e('start Hivemind', '$e');
+      return HivemindStartFailed('Could not start Hivemind: $e');
     }
     _trackHandshake(process);
     try {
       if (_disposed) {
         await process.kill();
-        return const HypeBeastStartFailed('The app is closing.');
+        return const HivemindStartFailed('The app is closing.');
       }
-      final HypeBeastProcess? engine;
-      try {
-        engine = await HypeBeastProcess.start(
-          process,
-          // From the folder it runs in: the net's name alone when it is
-          // there, as installed, whatever the folder's own path holds.
-          net: p.relative(files.net, from: files.directory),
-          options: const {'Hash': '$hypeBeastHashMb', 'Threads': '1'},
-          provenance: identity,
-          patience: patience,
-        );
-      } on EngineFailure catch (failure) {
-        log.e(
-          'start the bughouse engine',
-          '${failure.message} stderr: ${process.recentErrors.join(' ')}',
-        );
-        return HypeBeastStartFailed(
-          'The bughouse engine did not start: ${failure.message}',
-        );
-      }
+      final engine = await HivemindProcess.start(
+        process,
+        patience: patience,
+        onPreparing: onPreparing,
+      );
       if (engine == null) {
-        if (_disposed) return const HypeBeastStartFailed('The app is closing.');
-        final said = process.recentErrors.join(' ');
+        if (_disposed) return const HivemindStartFailed('The app is closing.');
         // Killed already, but a process stuck in the kernel may never end:
         // the exit code is worth a second, not the start's answer.
         final code = await process.exitCode
             .then<int?>((code) => code)
             .timeout(const Duration(seconds: 1), onTimeout: () => null);
-        log.e(
-          'start the bughouse engine',
-          'no uciok; exit $code; stderr: $said',
-        );
-        return HypeBeastStartFailed(
+        final said = process.recentErrors.join(' ');
+        log.e('start Hivemind', 'no uciok; exit $code; stderr: $said');
+        return HivemindStartFailed(
           [
-            'The bughouse engine did not start.',
+            'Hivemind did not start.',
             ?engineExitReason(code),
-            said,
+            _tail(said),
           ].where((part) => part.isNotEmpty).join(' '),
         );
       }
       if (!_keep(engine, process)) {
         await engine.quit();
-        return const HypeBeastStartFailed('The app is closing.');
+        return const HivemindStartFailed('The app is closing.');
       }
-      return HypeBeastStarted(engine);
+      return HivemindStarted(engine);
     } on Object catch (error) {
       await process.kill();
-      log.e('start the bughouse engine', error);
-      return HypeBeastStartFailed(
-        'Could not start the bughouse engine: $error',
-      );
+      log.e('start Hivemind', error);
+      return HivemindStartFailed('Could not start Hivemind: $error');
     }
   }
 
@@ -328,32 +313,9 @@ final class EngineSupervisor {
   }
 }
 
-/// The hash table of each bughouse engine process, in MB.
-const hypeBeastHashMb = 128;
-
-final _hashes = <String, ({int size, DateTime modified, String hash})>{};
-
-/// The SHA-256 of the file at [path], recorded with saved bughouse analysis
-/// so it says which engine and network made it. Worked out once per file
-/// version (size and modification time) rather than on every start. Null
-/// when the file cannot be read: provenance is never a reason not to start.
-Future<String?> fileSha256(String path) async {
-  try {
-    final stat = await File(path).stat();
-    final known = _hashes[path];
-    if (known != null &&
-        known.size == stat.size &&
-        known.modified == stat.modified) {
-      return known.hash;
-    }
-    final hash = (await sha256.bind(File(path).openRead()).first).toString();
-    _hashes[path] = (size: stat.size, modified: stat.modified, hash: hash);
-    return hash;
-  } on Object catch (error) {
-    log.w('hash ${p.basename(path)}', error);
-    return null;
-  }
-}
+/// The end of what an engine wrote to stderr, short enough for one line.
+String _tail(String said) =>
+    said.length <= 300 ? said : '…${said.substring(said.length - 300)}';
 
 /// What a Windows loader failure means, in words, for an engine that exited
 /// with [code] before it could say anything; null for any other exit.

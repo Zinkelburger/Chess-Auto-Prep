@@ -8,6 +8,7 @@ import '../../ui/move_notation.dart';
 import '../../workspace/analysis/engine_settings.dart';
 import '../../workspace/search/search_settings.dart';
 import 'app_updates.dart';
+import 'bughouse_rows.dart';
 import 'lichess_account.dart';
 import 'update_rows.dart';
 
@@ -178,6 +179,7 @@ List<SettingGroup> settingGroups({
   VoidCallback? copyDiagnostics,
   DiagnosticCopyState diagnostics = DiagnosticCopyState.idle,
   AppUpdates? updates,
+  BughouseFacts? bughouse,
 }) {
   final s = store.value;
   void change(Settings Function(Settings now) edit) =>
@@ -200,6 +202,8 @@ List<SettingGroup> settingGroups({
       'Engine',
       _engineRows(s, change, coresAvailable, analysisEngines),
     ),
+    if (bughouse != null)
+      SettingGroup('Bughouse', bughouseRows(s, change, bughouse)),
     SettingGroup('Repertoire', _repertoireRows(s, change)),
     SettingGroup('Expectimax', _expectimaxRows(s, change)),
     SettingGroup('Files', [
@@ -431,7 +435,7 @@ List<SettingRow> _appRows({
   SettingRow(
     'Licences',
     ActionSetting('View', openLicences),
-    hint: 'Stockfish, HypeBeast, Maia, fonts and every package',
+    hint: 'Stockfish, Hivemind, Maia, fonts and every package',
   ),
   if (copyDiagnostics != null)
     SettingRow(

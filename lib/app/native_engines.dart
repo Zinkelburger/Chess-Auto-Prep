@@ -3,15 +3,18 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
 
+import '../chess/bughouse/hivemind_options.dart';
 import '../chess/fen.dart';
 import '../diagnostics/log.dart';
 import '../engines/engine_supervisor.dart';
-import '../engines/hypebeast_engine.dart';
-import '../engines/hypebeast_install.dart';
+import '../engines/hivemind_engine.dart';
+import '../engines/hivemind_install.dart';
 import '../engines/maia/maia_model.dart';
 import '../engines/maia/move_policy.dart';
 import '../engines/stockfish_install.dart';
+import '../storage/hivemind_gpu.dart';
 
 /// Where the workspace's opponent model comes from: the bundled Maia-3
 /// network and its move table, loaded once, the first time anything asks.
@@ -100,30 +103,83 @@ Future<Uint8List?> readBundledAsset(String asset) async {
   }
 }
 
-/// The bughouse engine: installed from the bundle into the support folder,
-/// checked against its manifest, then started under [engines].
-Future<HypeBeastStart> launchHypeBeast({
+/// Hivemind as [options] say to run it, started under [engines]: the
+/// bundled CPU build, installed into the support folder and checked against
+/// its manifest; the NVIDIA build [gpu] downloaded; or the executable the
+/// user chose. A GPU build or a chosen executable that does not start says
+/// why and offers the CPU build. [preparing] hears a first GPU start
+/// building its TensorRT engine.
+Future<HivemindStart> launchHivemind({
   required Directory support,
   required EngineSupervisor engines,
+  required HivemindOptions options,
+  HivemindGpu? gpu,
+  void Function(String note)? preparing,
 }) async {
-  final install = HypeBeastInstall(
-    supportDirectory: support,
-    readAsset: readBundledAsset,
-  );
-  return switch (await install.locate()) {
-    HypeBeastMissing(:final reason) => HypeBeastStartFailed(reason),
-    HypeBeastReady(:final files) => engines.startHypeBeast(files),
+  final HivemindLaunch launch;
+  switch (options.runOn) {
+    case HivemindRunOn.cpu:
+      final install = HivemindInstall(
+        supportDirectory: support,
+        readAsset: readBundledAsset,
+      );
+      switch (await install.locate()) {
+        case HivemindMissing(:final reason):
+          return HivemindStartFailed(reason);
+        case HivemindReady(launch: final ready):
+          launch = ready;
+      }
+    case HivemindRunOn.nvidia:
+      await gpu?.refresh();
+      final launcher = gpu?.launcher;
+      if (launcher == null) {
+        return const HivemindStartFailed(
+          'The NVIDIA build is not downloaded. Download it in Settings ▸ '
+          'Bughouse.',
+          offerCpu: true,
+        );
+      }
+      launch = (
+        executable: launcher,
+        directory: p.dirname(launcher),
+        gpu: true,
+      );
+    case HivemindRunOn.custom:
+      final path = options.executable;
+      if (path.isEmpty || !await File(path).exists()) {
+        return HivemindStartFailed(
+          path.isEmpty
+              ? 'No Hivemind executable is chosen. Choose one in Settings ▸ '
+                    'Bughouse.'
+              : '$path is not there. Choose another in Settings ▸ Bughouse.',
+          offerCpu: true,
+        );
+      }
+      launch = (executable: path, directory: p.dirname(path), gpu: false);
+  }
+  final started = await engines.startHivemind(launch, onPreparing: preparing);
+  return switch (started) {
+    HivemindStartFailed(:final reason)
+        when options.runOn != HivemindRunOn.cpu =>
+      HivemindStartFailed(reason, offerCpu: true),
+    _ => started,
   };
 }
 
-/// Whether this build carries the bughouse engine, from the asset list the
-/// build ships: the bundle is fetched separately and may be missing.
-Future<bool> bughouseBundled() async {
+/// What `nvidia-smi -L` names (`GPU 0: NVIDIA GeForce RTX 4070 …`), or null
+/// when it does not answer: no NVIDIA driver, or no NVIDIA GPU. Only to
+/// recommend the NVIDIA build or warn that it will not run; nothing is
+/// downloaded on its word.
+Future<String?> nvidiaGpu() async {
+  if (!Platform.isLinux && !Platform.isWindows) return null;
   try {
-    final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
-    return HypeBeastInstall.bundledIn(manifest.listAssets());
-  } on Object catch (error) {
-    log.w('read the asset list for the bughouse engine', error);
-    return false;
+    final result = await Process.run('nvidia-smi', [
+      '-L',
+    ]).timeout(const Duration(seconds: 5));
+    final first = '${result.stdout}'.trim().split('\n').first.trim();
+    if (result.exitCode != 0 || !first.startsWith('GPU')) return null;
+    return first.replaceFirst(RegExp(r'\s*\(UUID:.*\)$'), '');
+  } on Object {
+    return null;
   }
 }

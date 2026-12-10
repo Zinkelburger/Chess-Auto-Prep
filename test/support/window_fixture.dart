@@ -335,7 +335,6 @@ final class WindowFixture {
       ),
     );
     await library.refresh();
-    await parts.labs.offer(parts.env.bughouse.bundled);
     await tester.pumpAndSettle();
     if (!openFolders) return;
     // An already-open chapter selects Chapters in compact navigation.

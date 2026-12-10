@@ -42,7 +42,6 @@ void main() {
             forwardTo: forwardTo,
             onBack: () => did.add('back'),
             onForward: () => did.add('forward'),
-            offered: (_) => true,
             onSettings: () {},
             listShown: listShown,
             onToggleList: () {},

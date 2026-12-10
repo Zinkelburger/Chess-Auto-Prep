@@ -1,9 +1,7 @@
 // The Bughouse screen's ↓ and ↑: the next and the previous game of the file
 // open.
-import 'package:chess_auto_prep/engines/hypebeast_engine.dart';
 import 'package:chess_auto_prep/features/bughouse/bughouse_lab.dart';
 import 'package:chess_auto_prep/features/bughouse/bughouse_screen.dart';
-import 'package:chess_auto_prep/features/bughouse/lab_engine.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,11 +12,7 @@ import '../../support/scripted_bughouse.dart';
 void main() {
   testWidgets('↓ and ↑ walk the games of the file', (tester) async {
     final lab = BughouseLab();
-    final engine = LabEngine(
-      lab: lab,
-      cores: 4,
-      startEngine: () async => HypeBeastStarted(ScriptedHypeBeast()),
-    );
+    final engine = scriptedLabEngine(lab);
     addTearDown(() {
       engine.dispose();
       lab.dispose();

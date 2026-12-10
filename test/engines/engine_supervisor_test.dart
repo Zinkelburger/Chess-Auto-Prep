@@ -3,9 +3,7 @@ import 'dart:io';
 
 import 'package:chess_auto_prep/diagnostics/log.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
-import 'package:chess_auto_prep/engines/hypebeast_engine.dart';
-import 'package:chess_auto_prep/engines/hypebeast_install.dart'
-    show HypeBeastFiles;
+import 'package:chess_auto_prep/engines/hivemind_engine.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -104,28 +102,25 @@ void main() {
   test(
     'closing does not wait without limit for a start that never returns',
     () async {
-      // Reading a pipe nobody writes blocks like an engine on a hung network
-      // mount: hashing the "engine" before its spawn never finishes.
-      final dir = await Directory.systemTemp.createTemp('v2-engine-');
-      final fifo = p.join(dir.path, 'hung');
-      await Process.run('mkfifo', [fifo]);
+      // A spawn that never comes back, as one from a hung network mount.
+      final never = Completer<Process>();
       final engines = EngineSupervisor(
         closingPatience: const Duration(milliseconds: 200),
+        startProcess: (_, _, {workingDirectory, environment}) => never.future,
       );
-      final start = engines.startHypeBeast((
-        executable: fifo,
-        net: p.join(dir.path, 'net'),
-        directory: dir.path,
+      final start = engines.startHivemind((
+        executable: 'hivemind',
+        directory: '.',
+        gpu: false,
       ));
       addTearDown(() async {
-        // Lets the blocked read end, and the start with it, so nothing
-        // outlives the test.
-        await Process.run('timeout', ['5', 'sh', '-c', ': > "\$0"', fifo]);
+        // Lets the spawn end, and the start with it, so nothing outlives
+        // the test.
+        never.complete(StuckProcess());
         expect(
-          await start.timeout(const Duration(seconds: 5)),
-          isA<HypeBeastStartFailed>(),
+          await start.timeout(const Duration(seconds: 10)),
+          isA<HivemindStartFailed>(),
         );
-        await dir.delete(recursive: true);
       });
       await Future<void>.delayed(const Duration(milliseconds: 100));
       final clock = Stopwatch()..start();
@@ -133,8 +128,7 @@ void main() {
       expect(clock.elapsed, lessThan(const Duration(seconds: 5)));
       expect(entries.map((entry) => entry.action), contains('close engines'));
     },
-    skip: !Platform.isLinux,
-    timeout: const Timeout(Duration(seconds: 20)),
+    timeout: const Timeout(Duration(seconds: 30)),
   );
 
   test('a failed handshake stays supervised until the process exits', () {
@@ -161,81 +155,91 @@ void main() {
     });
   });
 
-  test('engine hashes are worked out once per file version and a missing '
-      'file is no hash, not a failed start', () async {
-    final dir = await Directory.systemTemp.createTemp('hash-');
-    addTearDown(() => dir.delete(recursive: true));
-    final file = File(p.join(dir.path, 'engine'));
-    await file.writeAsString('one');
-    final first = await fileSha256(file.path);
-    expect(first, hasLength(64));
-    expect(await fileSha256(file.path), first);
-    await file.writeAsString('two, longer');
-    expect(await fileSha256(file.path), isNot(first));
-    expect(await fileSha256(p.join(dir.path, 'missing')), isNull);
-  });
-
-  test('a bughouse engine that failed to start and outlives its kill still '
-      'answers that it did not start', () async {
-    final dir = await Directory.systemTemp.createTemp('hypebeast-');
-    addTearDown(() => dir.delete(recursive: true));
-    final HypeBeastFiles files = (
-      executable: p.join(dir.path, 'hypebeast'),
-      net: p.join(dir.path, 'net'),
-      directory: dir.path,
-    );
-    await File(files.executable).writeAsString('');
-    await File(files.net).writeAsString('');
+  test('a Hivemind that failed to start and outlives its kill still answers '
+      'that it did not start', () async {
     final engines = EngineSupervisor(
       startProcess: (_, _, {workingDirectory, environment}) async =>
           StuckProcess(),
     );
     // The kill waits five seconds and the exit code one more.
     final start = await engines
-        .startHypeBeast(files, patience: const Duration(milliseconds: 100))
+        .startHivemind((
+          executable: 'hivemind',
+          directory: '.',
+          gpu: false,
+        ), patience: const Duration(milliseconds: 100))
         .timeout(const Duration(seconds: 10));
     expect(
-      (start as HypeBeastStartFailed).reason,
-      startsWith('The bughouse engine did not start.'),
+      (start as HivemindStartFailed).reason,
+      startsWith('Hivemind did not start.'),
     );
   }, timeout: const Timeout(Duration(seconds: 30)));
 
-  test('the bughouse engine runs in its folder and is told its net by name '
-      'there, whatever the folder\'s path holds', () async {
-    final root = await Directory.systemTemp.createTemp('hypebeast-');
+  test('a GPU build is given its own, longer wait for its first answer', () {
+    fakeAsync((time) {
+      final engines = EngineSupervisor(
+        startProcess: (_, _, {workingDirectory, environment}) async =>
+            _SurvivesFirstKill(),
+      );
+      HivemindStart? cpu;
+      HivemindStart? gpu;
+      for (final onGpu in [false, true]) {
+        unawaited(
+          engines
+              .startHivemind(
+                (executable: 'hivemind', directory: '.', gpu: onGpu),
+                patience: const Duration(seconds: 2),
+                gpuPatience: const Duration(minutes: 20),
+              )
+              .then((start) => onGpu ? gpu = start : cpu = start),
+        );
+      }
+      time.elapse(const Duration(seconds: 30));
+      expect(cpu, isA<HivemindStartFailed>());
+      expect(gpu, isNull, reason: 'still building its TensorRT engine');
+      time.elapse(const Duration(minutes: 21));
+      expect(gpu, isA<HivemindStartFailed>());
+      unawaited(engines.dispose());
+      time.flushMicrotasks();
+    });
+  });
+
+  test('Hivemind runs in its folder, whatever the folder\'s path holds, is '
+      'set up once and says what it runs on', () async {
+    final root = await Directory.systemTemp.createTemp('hivemind-');
     addTearDown(() => root.delete(recursive: true));
     final dir = Directory(p.join(root.path, 'Chess  Auto Prép'))..createSync();
     final heard = p.join(root.path, 'heard');
-    final script = File(p.join(dir.path, 'hypebeast'))
+    final script = File(p.join(dir.path, 'hivemind'))
       ..writeAsStringSync('''#!/bin/sh
 while read -r line; do
   echo "\$line" >> "$heard"
   case "\$line" in
-    uci) echo "id name Fairy-Stockfish"; echo "uciok" ;;
-    isready) echo "readyok" ;;
-    go*) echo "info string NNUE evaluation using \$(pwd)/net enabled";
-         echo "bestmove (e2e4,pass)" ;;
+    uci) echo "id name Hivemind 3.0.3"; echo "uciok" ;;
+    isready) echo "info string backend TensorRT model \$(pwd)/model.onnx";
+             echo "readyok" ;;
     quit) exit 0 ;;
   esac
 done
 ''');
     await Process.run('chmod', ['+x', script.path]);
-    File(p.join(dir.path, 'net')).writeAsStringSync('net');
     final engines = EngineSupervisor();
     addTearDown(engines.dispose);
-    final start = await engines.startHypeBeast((
+    final start = await engines.startHivemind((
       executable: script.path,
-      net: p.join(dir.path, 'net'),
       directory: dir.path,
+      gpu: false,
     ));
-    expect(start, isA<HypeBeastStarted>());
+    final engine = (start as HivemindStarted).engine;
+    expect(engine.backend, 'TensorRT');
     final lines = File(heard).readAsLinesSync();
-    expect(lines, contains('setoption name EvalFile value net'));
-    // The engine said it reads the net in the folder it was started in.
-    expect(
-      (start as HypeBeastStarted).engine.provenance['net'],
-      p.join(dir.path, 'net'),
-    );
+    expect(lines.first, 'uci');
+    expect(lines, [
+      'uci',
+      for (final MapEntry(:key, :value) in hivemindOptions.entries)
+        'setoption name $key value $value',
+      'isready',
+    ]);
   }, skip: !Platform.isLinux);
 
   test('a Windows loader failure is said in words; another exit is not', () {

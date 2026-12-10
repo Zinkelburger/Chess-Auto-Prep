@@ -252,7 +252,6 @@ final class AppParts {
     unawaited(training.myGames.load());
     unawaited(account.load());
     unawaited(tournaments?.listen());
-    unawaited(labs.offer(env.bughouse.bundled));
     unawaited(_startUpdates());
     await _workspace.start();
     if (_disposed) return;
@@ -348,7 +347,7 @@ final class AppParts {
   bool _sittingPaused = false;
 
   /// The window stays open: the puzzle's delayed turn and the Train tab's
-  /// sitting carry on where they were, and HypeBeast starts again while
+  /// sitting carry on where they were, and Hivemind starts again while
   /// Bughouse is the mode on screen.
   void resumeAfterClose() {
     if (_disposed) return;
