@@ -58,8 +58,9 @@ fallbacks, blends, probability-temperature changes, or hidden reply caps.
 For Stockfish expectimax, `main.c` forces `maia_only` on and master games off,
 whatever `--masters`, `--lichess` or a `--resume`d setting says; those flags
 apply only to the database build modes. The app's Search tab uses Maia by
-default and can instead take replies from a game database
-([Where the replies come from](#where-the-replies-come-from)).
+default and can instead take replies from DSC or from a game database
+([The app's two models](#the-apps-two-models),
+[Where the replies come from](#where-the-replies-come-from)).
 
 The C builder can apply the app's reply cut when asked: `--reply-mass <share>`
 keeps the likeliest replies until they cover that share and `--max-replies <N>`
@@ -126,6 +127,42 @@ terminals and evaluated horizon leaves have equal bounds. Bounds propagate by
 max at our nodes and probability-weighted sum at opponent nodes. They bound
 the defined finite model, not Stockfish error or real-world playing strength.
 An incomplete result is labeled as such and does not claim its leader is solved.
+
+### The app's two models
+
+The app bundles two networks and one setting, `Opponent model`
+(`Settings.opponentModel`, `chess/opponent_model.dart`), chooses between them
+for everything that asks one: the Replies table, the gaps, the audit, the
+search and Player analysis. The C builder, the MCP tools and the website use
+Maia only.
+
+- **Maia** (the default) is Maia 3, trained on Lichess games at every
+  rating. Inference is `lib/engines/maia/`.
+- **DSC** is ChessDS's DSC-23M-FEN: the same Chessformer architecture,
+  trained on games between players rated 2200 and up and fine-tuned on
+  classical over-the-board games at 2400 and up, where its makers measured it
+  about four points of move-matching accuracy above Maia 3. Below that level
+  it is unmeasured. It reads one position (pieces, castling rights, a legal
+  en-passant square, the half-move clock), never the moves before it, and is
+  always told the game is classical, FIDE-rated and over the board, with both
+  players at the opponent rating. Inference is `lib/engines/dsc/`.
+
+Both run on one ONNX session each (`lib/engines/onnx_move_session.dart`),
+loaded the first time that model is asked. `assets/dsc_23m_fen.onnx` is
+`tools/export_dsc_onnx.py`'s export of the published safetensors weights:
+move logits only, one position, weights stored as 16-bit floats, which moves
+a move's share by at most two hundredths of a percentage point from the
+published model's. `tools/dsc_model.lock.json` records the published files'
+checksums and that measured difference; `tools/verify_dsc_model.py` checks
+the bundled file against it. `scripts/ci.sh test test/engines/dsc` checks the
+Dart encoder byte for byte against the encoder of the `chessds-dsc` package,
+and the shares against what that encoder gets from the bundled file, to five
+decimals.
+
+Every caller names its model: a search keeps the one it started with
+(`FillRequest.model`), the Replies cache keeps each model's answers apart, and
+a saved tree records it (`v2_reply_source`: `dsc`, or `masters+dsc<10`), so a
+tree is never continued under the other model.
 
 The C builder resumes only with the same root, repertoire side, engine depth,
 engine-loss limit, Maia rating, book source (`none`), search method and reply
@@ -218,7 +255,8 @@ chess benchmark or a wall-clock claim.
   `eval.dart`, `sources.dart` (`likeliestReplies`), `tree_wire_v4.dart` and
   `tree_wire_v4_reader.dart`. The Search tab drives it from
   `lib/workspace/search/fill_gaps.dart`, `fill_states.dart` and
-  `search_opponents.dart`; Maia inference is `lib/engines/maia/`.
+  `search_opponents.dart`; Maia inference is `lib/engines/maia/`, DSC's
+  `lib/engines/dsc/`.
 - C: `tree_builder/src/pure_search.c` (Pure and Fast); chesslib adapter in
   `san_convert.c`; `tree.c` dispatches the default build mode to
   `pure_tree_build`.
@@ -255,7 +293,7 @@ later one 0.92059, with no concurrent Maia call. Turning ONNX Runtime's memory
 patterns off (they reuse the first run's allocation pattern) made first and
 repeated results agree; the internal cause was not established. Both
 implementations still disable them: Dart calls `DisableMemPattern` through the
-ORT C API in `createOnnxSession` (`lib/engines/maia/maia_model.dart`), because
+ORT C API in `createOnnxSession` (`lib/engines/onnx_move_session.dart`), because
 the Dart wrapper lacks the option, and C does the same in `maia.c`. Both also
 request one intra-op thread, since the runtime's pool otherwise sums partial
 results in thread-finish order. Trees built this way record
@@ -286,7 +324,7 @@ ten or more half-moves down. The shortlist of a position is asked once a run
 of ours. A failed or incomplete shortlist stops with a visible error.
 Callers without a ranking source score all candidates before retaining the best
 N. The Search tab's Expectimax bar and gear, mirrored in Settings ▸ Expectimax,
-set the Maia rating, First move, Later moves, Depth in half-moves (blank for no
+set the model's rating, First move, Later moves, Depth in half-moves (blank for no
 limit), Engine depth, evaluation source and `Search replies met once in N`
 games (default 100; zero searches every reply). Settings apply to the next
 search and are shown but locked during a run.
@@ -329,14 +367,16 @@ orders into one position could be drafted with two different moves.
 
 ### Where the replies come from
 
-The bar's `Replies from` choice: Maia (the default), Lichess
+The bar's `Replies from` choice: an opponent model (Maia, the default, or
+DSC; picking one makes it the app's model), Lichess
 masters, Lichess players at the speeds and
 ratings the Explorer tab is set to, or the TWIC games on this machine
 (`DatabaseOpponent` in `workspace/search/search_opponents.dart`). A database answers a
 position with each legal reply weighted by its games (`playedPolicy`); a move
 not legal there takes no weight and the two spellings of castling are one move.
-With `Fall back to Maia under N games` ticked (the default, N = 10), a position
-where the database has fewer than N games is answered by Maia instead. One
+With `Fall back to Maia under N games` ticked (the default, N = 10; the row
+names the chosen model), a position
+where the database has fewer than N games is answered by the model instead. One
 position has one source: the two are never blended, and whichever answers is
 turned into shares of one over the legal moves (`Policy.sharesOver`) before the
 cut below renormalizes what is kept, so every opponent position's replies sum
@@ -344,17 +384,18 @@ to one whatever scale its source counted in. Unticked, the database answers
 wherever it has a game and the run stops where it has none. A database that
 cannot be asked (no login, no connection, a rate limit, no TWIC import) stops
 the run with its own sentence on the status line and keeps the tree; it never
-turns into a Maia search. A saved tree records the choice
-(`v2_reply_source`, such as `masters+maia<10` or
+turns into a model search. A saved tree records the choice
+(`v2_reply_source`, such as `dsc`, `masters+maia<10` or
 `lichess:Blitz,Rapid:2200,2500`; absent means Maia), and Resume only continues
-a tree whose source, narrowing and fallback match.
+a tree whose model, source, narrowing and fallback match.
 
 Each opponent position also keeps who answered it (`PolicyFound.from`,
 `OpponentNode.repliesFrom`, written per node as `v2_replies_from`: `games` or
-`maia`), so a resumed or reopened tree still knows. The Expectimax table shows
-it on the Played share only: a database share is plain, a Maia stand-in reads
+`maia`, which means the model stood in, whichever model it was), so a resumed
+or reopened tree still knows. The Expectimax table shows
+it on the Played share only: a database share is plain, a model stand-in reads
 `~38%`, and the share's tooltip names the source (`From Lichess masters`, or
-`Maia 2200; Lichess masters has under 10 games here`). A Maia-only search and a
+`Maia 2200; Lichess masters has under 10 games here`). A model-only search and a
 tree saved before sources were kept show neither marker nor tooltip.
 
 ### Reply cut, reach floor and saved settings

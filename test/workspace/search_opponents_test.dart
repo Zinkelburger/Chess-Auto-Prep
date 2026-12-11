@@ -5,6 +5,7 @@ import 'package:chess_auto_prep/chess/generation/legal_moves.dart';
 import 'package:chess_auto_prep/chess/generation/played_policy.dart';
 import 'package:chess_auto_prep/chess/generation/search_node.dart';
 import 'package:chess_auto_prep/chess/generation/sources.dart';
+import 'package:chess_auto_prep/chess/opponent_model.dart';
 import 'package:chess_auto_prep/chess/pgn/analysis_board.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/engines/move_policy.dart';
@@ -20,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../chess/generation/scripted_sources.dart';
 import '../support/scripted_engine.dart';
 import '../support/scripted_explorer.dart';
+import '../support/scripted_policy.dart';
 import '../support/session_fixture.dart';
 
 /// White king and pawn against a bare king: few moves, so a run is small.
@@ -274,6 +276,26 @@ void main() {
     expect(maia.replyKey, 'maia');
     expect(masters.replyKey, 'masters+maia<10');
     expect(strict.replyKey, 'masters');
+    const dsc = FillRequest(elo: 2200, model: OpponentModel.dsc);
+    const mastersDsc = FillRequest(
+      elo: 2200,
+      model: OpponentModel.dsc,
+      replies: ReplySource.masters,
+      fallbackUnder: 10,
+    );
+    expect(dsc.replyKey, 'dsc');
+    expect(mastersDsc.replyKey, 'masters+dsc<10');
+    expect(dsc.compatibleWith(maia), isFalse);
+    expect(mastersDsc.compatibleWith(masters), isFalse);
+    expect(
+      const FillRequest(
+        elo: 2200,
+        model: OpponentModel.dsc,
+        replies: ReplySource.masters,
+      ).compatibleWith(strict),
+      isTrue,
+      reason: 'with no fallback the model is never asked',
+    );
     expect(
       const FillRequest(elo: 2200, replies: ReplySource.lichess).replyKey,
       startsWith('lichess:Blitz,Rapid,Classical:'),
@@ -322,6 +344,44 @@ void main() {
       final enough = await twicWith(300).policyFor(start);
       expect((enough as PolicyFound).from, RepliesFrom.games);
     });
+
+    test(
+      'asks the model the request names, alone or behind the games',
+      () async {
+        const models = EachModel(
+          maia: _Maia({'g1f3': 1}),
+          dsc: _Maia({'c2c4': 1}),
+        );
+        Future<Iterable<String>> replies(FillRequest request) async {
+          final found =
+              await opponentFor(
+                    request,
+                    models: models,
+                    explorer: ScriptedExplorerApi(),
+                    book: book,
+                  ).policyFor(start)
+                  as PolicyFound;
+          return found.policy.weights.keys;
+        }
+
+        expect(await replies(const FillRequest(elo: 1500)), ['g1f3']);
+        expect(
+          await replies(const FillRequest(elo: 1500, model: OpponentModel.dsc)),
+          ['c2c4'],
+        );
+        expect(
+          await replies(
+            const FillRequest(
+              elo: 1500,
+              model: OpponentModel.dsc,
+              replies: ReplySource.twic,
+              fallbackUnder: 301,
+            ),
+          ),
+          ['c2c4'],
+        );
+      },
+    );
 
     test(
       'with no fallback asked for, stops where the games have none',

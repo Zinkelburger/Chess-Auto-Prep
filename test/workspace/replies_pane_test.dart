@@ -116,7 +116,7 @@ void main() {
       'chapter plays and the word gap for the one it does not', (tester) async {
     fixture.session.cursor.forward();
     await show(tester);
-    expect(find.textContaining('Their replies · 2200'), findsOneWidget);
+    expect(find.textContaining('Their replies · Maia 2200'), findsOneWidget);
     // c5 is unanswered, and after 1. e4 e5 the chapter stops: two gaps.
     expect(find.textContaining('2 gaps · 0% covered'), findsOneWidget);
     expect(find.text('60%'), findsOneWidget);
@@ -147,7 +147,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('covered'), findsNothing);
     expect(
-      find.text('Their replies · 2200 · could not find gaps'),
+      find.text('Their replies · Maia 2200 · could not find gaps'),
       findsOneWidget,
     );
   });
@@ -155,7 +155,7 @@ void main() {
   testWidgets('a model that answered nothing finds no gaps and claims no '
       'coverage', (tester) async {
     await show(tester, policy: const NoOpinion());
-    expect(find.text('Their replies · 2200'), findsOneWidget);
+    expect(find.text('Their replies · Maia 2200'), findsOneWidget);
     expect(find.textContaining('covered'), findsNothing);
   });
 
@@ -165,7 +165,7 @@ void main() {
     fixture = await openSession(longerChapter);
     fixture.session.cursor.forward();
     await show(tester, policy: FirstReplyOnly());
-    expect(find.text('Their replies · 2200 · 1 gap'), findsOneWidget);
+    expect(find.text('Their replies · Maia 2200 · 1 gap'), findsOneWidget);
   });
 
   testWidgets('the floated board goes when the table changes under the '

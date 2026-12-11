@@ -189,7 +189,7 @@ void main() {
     expect(find.text('Depth'), findsNothing);
   });
 
-  testWidgets('without the Maia model, practical chances say why they are '
+  testWidgets('without an opponent model, practical chances say why they are '
       'not offered', (tester) async {
     final hunt = PlayerHunt(
       w.parts.players.analysis,
@@ -202,7 +202,7 @@ void main() {
     await tester.pump();
     expect(
       find.text(
-        'Practical chances need the Maia model, which is not installed.',
+        'Practical chances need the opponent model, which is not installed.',
       ),
       findsOneWidget,
     );

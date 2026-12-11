@@ -2,7 +2,7 @@
 
 A desktop chess app for building and practicing opening repertoires, reviewing
 PGN games, analyzing positions, and training tactics. Runs on Windows, Linux,
-and macOS. Stockfish and Maia are included.
+and macOS. Stockfish and the Maia and DSC opponent models are included.
 
 ## Install
 

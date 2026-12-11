@@ -1,4 +1,5 @@
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/opponent_model.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
@@ -162,6 +163,18 @@ void main() {
     await pumpEventQueue();
     final first = gaps.walk;
     await settings.update(settings.value.copyWith(opponentElo: 1500));
+    expect(gaps.walking, isTrue);
+    await pumpEventQueue();
+    expect(gaps.walk, isNot(same(first)));
+    expect(gaps.walking, isFalse);
+  });
+
+  test('another opponent model walks the chapter again', () async {
+    await pumpEventQueue();
+    final first = gaps.walk;
+    await settings.update(
+      settings.value.copyWith(opponentModel: OpponentModel.dsc),
+    );
     expect(gaps.walking, isTrue);
     await pumpEventQueue();
     expect(gaps.walk, isNot(same(first)));

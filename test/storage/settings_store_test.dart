@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:chess_auto_prep/chess/generation/evaluation_source.dart';
 import 'package:chess_auto_prep/chess/generation/expectimax_options.dart';
+import 'package:chess_auto_prep/chess/opponent_model.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/chess/training/training_options.dart';
 import 'package:chess_auto_prep/storage/atomic_write.dart';
@@ -85,6 +86,25 @@ void main() {
       expect(odd.depth, isNull, reason: 'no limit');
     },
   );
+
+  test('the opponent model is Maia until chosen, is saved by name, and a '
+      'name this version does not know reads as Maia', () {
+    expect(const Settings().opponentModel, OpponentModel.maia);
+    final chosen = const Settings().copyWith(opponentModel: OpponentModel.dsc);
+    expect(chosen, isNot(const Settings()));
+    expect(chosen.hashCode, isNot(const Settings().hashCode));
+    expect(chosen.toJson(), contains('"opponentModel": "dsc"'));
+    expect(Settings.fromJson(chosen.toJson()), chosen);
+    expect(Settings.fromJson('{}').opponentModel, OpponentModel.maia);
+    expect(
+      Settings.fromJson('{"opponentModel": "leela"}').opponentModel,
+      OpponentModel.maia,
+    );
+    expect(
+      Settings.fromJson('{"opponentModel": 7}').opponentModel,
+      OpponentModel.maia,
+    );
+  });
 
   test('a search goes deep by default: one later move, one side; the four '
       'later moves older settings always saved are not read', () {

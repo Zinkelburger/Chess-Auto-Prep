@@ -69,6 +69,8 @@ fi
 # No upstream to re-fetch this one from: git is the only copy.
 [[ -f assets/maia3_simplified.onnx ]] && ok "maia3_simplified.onnx present" \
   || bad "assets/maia3_simplified.onnx missing — it has no upstream, restore it from git"
+[[ -f assets/dsc_23m_fen.onnx ]] && ok "dsc_23m_fen.onnx present" \
+  || bad "assets/dsc_23m_fen.onnx missing — restore it from git (tools/export_dsc_onnx.py remakes it)"
 
 # The bughouse engine is optional: the app hides Bughouse Lab when it is not
 # bundled, so a checkout without it is fine and only worth a note. What is NOT

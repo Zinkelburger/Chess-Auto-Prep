@@ -13,7 +13,7 @@ and release builds. Use [the architecture contracts](ARCHITECTURE.md),
 - [`app/app.dart`](../lib/app/app.dart) owns the Flutter app lifetime.
   [`app/environment.dart`](../lib/app/environment.dart) wires filesystem,
   engine and network boundaries; the native engine launches (Stockfish,
-  Hivemind, Maia) are in [`app/native_engines.dart`](../lib/app/native_engines.dart)
+  Hivemind, the Maia and DSC opponent models) are in [`app/native_engines.dart`](../lib/app/native_engines.dart)
   and the desktop's browser, file manager, full screen and updates in
   [`app/native_desktop.dart`](../lib/app/native_desktop.dart). App
   composition passes concrete owners.
@@ -246,10 +246,11 @@ Bughouse mode is offered when its engine assets are present.
   (`chess/generation/expectimax_options.dart`), and every way of starting a
   search reads `FillRequest.of(settings)`. `opponentFor` in
   `workspace/search/search_opponents.dart` turns the request's reply source into the
-  search's opponent: Maia, or a games database (Lichess explorer, local master
-  book) with Maia behind it. Each opponent node keeps who answered it
+  search's opponent: the request's opponent model (Maia or DSC,
+  `Settings.opponentModel`), or a games database (Lichess explorer, local master
+  book) with the model behind it. Each opponent node keeps who answered it
   (`OpponentNode.repliesFrom`, saved as `v2_replies_from`), and the table's
-  Played share marks a Maia stand-in `~` with a tooltip naming the source
+  Played share marks a model stand-in `~` with a tooltip naming the source
   and a visible legend explaining the marker.
 
 

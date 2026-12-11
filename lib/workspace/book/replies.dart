@@ -156,6 +156,9 @@ final class Replies extends ChangeNotifier {
   /// The rating the shares are predicted for.
   int get elo => _settings.value.opponentElo;
 
+  /// Who predicts them, as the status line names it: `Maia 2200`.
+  String get opponent => _settings.value.opponentModel.at(elo);
+
   void _follow() {
     if (_session.chapter == null) {
       if (_table is RepliesEmpty) return;

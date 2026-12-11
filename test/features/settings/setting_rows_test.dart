@@ -1,4 +1,5 @@
 import 'package:chess_auto_prep/chess/generation/expectimax_options.dart';
+import 'package:chess_auto_prep/chess/opponent_model.dart';
 import 'package:chess_auto_prep/features/settings/lichess_account.dart';
 import 'package:chess_auto_prep/features/settings/setting_rows.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
@@ -69,5 +70,61 @@ void main() {
     expect(store.value.expectimax.maiaFallback, isTrue, reason: 'the default');
     number('Depth').onChanged(0);
     expect(store.value.expectimax.depth, isNull, reason: '0 is no limit');
+  });
+
+  test('Opponent model chooses the network, and the rows that name it '
+      'follow', () {
+    final store = SettingsStore();
+    final account = LichessAccountState(
+      login: ScriptedLogin(),
+      read: () async => null,
+      write: (_) async => true,
+    );
+    addTearDown(store.dispose);
+    addTearDown(account.dispose);
+    List<SettingRow> rows() => [
+      for (final group in settingGroups(
+        store: store,
+        coresAvailable: 8,
+        account: account,
+        openLogFolder: () {},
+        openLicences: () {},
+        copyDiagnostics: () {},
+      ))
+        ...group.rows,
+    ];
+    List<String> labels() => [for (final row in rows()) row.label];
+    final model = rows().firstWhere((row) => row.label == 'Opponent model');
+    final choice = model.control as ChoiceSetting<OpponentModel>;
+    expect(choice.value, OpponentModel.maia, reason: 'the default');
+    expect([for (final (_, name) in choice.options) name], ['Maia', 'DSC']);
+    expect(
+      labels().indexOf('Opponent model'),
+      labels().indexOf('Opponent rating') - 1,
+      reason: 'beside the rating it is asked at',
+    );
+    expect(
+      labels(),
+      containsAll(['Fall back to Maia', 'Fall back to Maia under']),
+    );
+
+    choice.onChanged(OpponentModel.dsc);
+    expect(store.value.opponentModel, OpponentModel.dsc);
+    expect(
+      labels(),
+      containsAll(['Fall back to DSC', 'Fall back to DSC under']),
+    );
+    expect(labels(), isNot(contains('Fall back to Maia')));
+    final method =
+        rows().firstWhere((row) => row.label == 'Method').control
+            as ChoiceSetting<SearchMethod>;
+    expect(
+      [for (final (_, name) in method.options) name],
+      ['DSC practical', 'ChessDB mainline'],
+    );
+    final replies =
+        rows().firstWhere((row) => row.label == 'Replies from').control
+            as ChoiceSetting<ReplySource>;
+    expect([for (final (_, name) in replies.options) name].first, 'DSC');
   });
 }

@@ -66,8 +66,9 @@ for both, the list and the outline share one column as two pages.
   button under the moves opens the Explorer there, shut at first. Also
   available from a pane's `+`: `Notes`, `Replies`, `Train`, `Audit`,
   `Analysis`, `Game review`.
-- **Replies tab** — status line `Their replies · 2200 · 4 gaps · 87%
-  covered` (`Our candidates` at our move), a `Next gap` button, then one row
+- **Replies tab** — status line `Their replies · Maia 2200 · 4 gaps · 87%
+  covered` (`Our candidates` at our move; the opponent model and its
+  rating, `DSC 2200` with DSC), a `Next gap` button, then one row
   per move, most likely first: share (`<1%` below one), move, a tick when the
   chapter plays it, and `gap`, or the name of the sibling chapter that answers
   it (`Petroff`, `this chapter`). At our move, once any move there has a
@@ -79,7 +80,8 @@ for both, the list and the outline share one column as two pages.
   Audit again to finish`, `ChessDB stopped answering · Audit again to
   finish`), then one row per finding: `12.Nxd5?  Mistake` over `loses 3.2 ·
   best e3 · 1 in 4`, or `3…e6  Strong reply` over `Engine · their best · Maia
-  4% · no answer · always`; `Dismiss` per row and `n dismissed` / `Restore`
+  4% · no answer · always` (the share under the opponent model's name,
+  `DSC 4%` with DSC); `Dismiss` per row and `n dismissed` / `Restore`
   under the list. Before a run: `Audit checks your moves and the good replies
   the chapter misses.`; nothing found: `Nothing found.`
 

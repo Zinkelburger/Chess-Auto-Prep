@@ -62,7 +62,7 @@ const int unboundedLossWire = 100000;
 /// continues a saved build plays it back to place its board, and without it
 /// a build can only be resumed from a board that already stands on the root.
 ///
-/// [evalDepth] and [opponentRating] are the engine depth and the Maia rating
+/// [evalDepth] and [opponentRating] are the engine depth and the model's rating
 /// this tree was built with. The search itself is handed an evaluator and a
 /// policy rather than the numbers behind them, so whoever owns those numbers
 /// passes them here. A tree written without them stays readable everywhere —
@@ -142,8 +142,9 @@ const maiaReplySource = 'maia';
 /// The flat snapshot a build's settings are restored from.
 ///
 /// The constants are what this search is: pure expectimax against a Maia
-/// policy alone unless [maiaOnly] says a database of games answered for the
-/// opponent, which `v2_reply_source` then names. Snapshots in existing tree
+/// policy alone unless [maiaOnly] says another model or a database of games
+/// answered for the opponent, which `v2_reply_source` then names (`dsc`,
+/// `masters+maia<10`). Snapshots in existing tree
 /// files carry some seventy further keys, for modes this search does not
 /// have; every one of them defaults when it is absent, so they are left out
 /// rather than invented. The two the

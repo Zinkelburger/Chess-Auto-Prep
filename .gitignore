@@ -112,7 +112,8 @@ maia-platform-frontend/
 # Stockfish engines -- fetched by `python3 tools/fetch_assets.py`, never committed.
 # These are bundled by pubspec.yaml and must exist before `flutter build`.
 # assets/maia3_simplified.onnx is deliberately NOT here: it has no upstream to
-# fetch from, so git is the only copy.
+# fetch from, so git is the only copy. assets/dsc_23m_fen.onnx is tracked too:
+# it is this repository's export (tools/export_dsc_onnx.py), not a download.
 assets/executables/*.gz
 
 # Regenerable scrape caches (see scripts/chesscom_titled_analysis/fetch_data.py).

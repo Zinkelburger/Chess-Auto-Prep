@@ -35,11 +35,13 @@ search.
   `Resume` or `Deeper` (`Build` for the mainline book) in the same place;
   `Depth` (empty is `No limit`; 1–64); a Positions button; a gear
   (`Expectimax settings` / `Show results`); and the typeable `Replies from`
-  field (`Maia`, `Masters`, `Lichess`, `TWIC`, as the Explorer names them), beside
-  the depth when the pane is wide enough, else on its own line.
+  field (`Maia`, `DSC`, `Lichess masters`, `Lichess players`, `TWIC games`),
+  beside the depth when the pane is wide enough, else on its own line.
+  Picking `Maia` or `DSC` also makes it the app's opponent model
+  ([settings](settings.md)); a database leaves the model as it is.
 - **Status line** — the side being prepared (`White` / `Black`) as a text
   button that turns the board (as F does; held while running), then what will
-  run (`Maia 2200 · best 4 moves`: who replies and how many of our moves are
+  run (`Maia 2200 · best 4 moves`, or `DSC 2500 · …`: who replies and how many of our moves are
   compared; `best 4 moves, then 2` when later moves compare more than one,
   `· both sides` when asked; on hover the same as a sentence, `Compares your
   best 4 moves here, then 1 at each later move, against replies from Maia
@@ -67,8 +69,8 @@ search.
   dropped first when the pane is too narrow for all of them. A move with traps in the lines after it says
   how many beside its name (`Nf6  2 traps`; on hover `2 traps in the lines
   after this move. The likeliest comes up in 1 of 12 games from here.`). A
-  Maia stand-in share reads `~38%` with `~ Estimated by Maia where database
-  games are sparse.`; a trap reply is marked `?` (`Trap: Played 34%, loses 1.8
+  model stand-in share reads `~38%` with `~ Estimated by Maia where database
+  games are sparse.` (the model named is the one the search used); a trap reply is marked `?` (`Trap: Played 34%, loses 1.8
   against their best`). Hovering an Engine value names its depth (`Depth 22`,
   or `Depth unknown (saved or database result)`). The mainline book shows one
   `Value` column. Clicking a row plays the move; hovering floats the position,
@@ -90,9 +92,12 @@ search.
   which has no chapter to draft beside, the foot offers `Save to
   repertoire…` instead. Save failures show `Retry save` / `Discard tree save` and
   `Discard draft save`.
-- **Gear** — `Method`: `Maia practical` | `ChessDB mainline`. For Maia
-  practical: `Maia rating` (hidden when Maia is never asked), `Fall back to
-  Maia under` N `games at a position` (database sources only), the Lichess
+- **Gear** — `Method`: `Maia practical` | `ChessDB mainline`. Every `Maia`
+  here reads `DSC` when DSC is the opponent model. For Maia
+  practical: `Maia rating` (hidden when the model is never asked), `Fall back to
+  Maia under` N `games at a position` (database sources only) and, under a
+  ticked fallback, `Opponent model` (`Maia` | `DSC`: the one place the gear
+  chooses it, since with a model in `Replies from` the bar already does), the Lichess
   speeds and ratings from the Explorer tab (Lichess players only), `First
   move` (our best engine moves compared where the search starts, default 4),
   `Later moves` (how many at every move of ours after; default 1, which goes
@@ -240,7 +245,9 @@ the chapter's draft and trained there.
   tree: what was built is saved, offered to `Make lines` and resumable. Only a
   board that cannot be scored at all fails the run.
 - A database reply source that cannot be asked stops the run with its own
-  sentence; it never silently becomes a Maia search.
+  sentence; it never silently becomes a model search.
+- A search keeps the opponent model it started with, and a saved tree is
+  resumed only under the model that built it.
 - Find kinds and thresholds: trap (reply played ≥ 20% losing ≥ 50 cp against
   their best, leaving us ≥ 0 and ≥ 50 cp above our best at our last turn),
   only move (others lose ≥ 150 cp, our best between −150 and +300, and not a
