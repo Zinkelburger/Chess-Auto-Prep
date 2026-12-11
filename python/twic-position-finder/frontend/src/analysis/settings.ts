@@ -15,8 +15,13 @@ export const BUGHOUSE_SEARCH_TICKS = SEARCH_TICKS.filter((s) => s > 0);
 /** The gear's times for measuring piece values, in seconds. */
 export const VALUES_TICKS = [1, 2, 3, 5, 10, 20, 30];
 
+/** The bughouse board's engines: HypeBeast, or Hivemind 3 once the player picks it (hivemind.ts). */
+export type EngineChoice = 'hypebeast' | 'hivemind';
+
 export interface Settings {
   engineOn: boolean;
+  /** The bughouse board's engine. */
+  engine: EngineChoice;
   /** Engine lines, 1 to 5. */
   multiPv: number;
   /** Search time for each new position, one of SEARCH_TICKS; 0 is infinite. */
@@ -50,7 +55,7 @@ export const TOGGLES: { key: Toggle; label: string; hotkey?: string; group: 'Mov
 ];
 
 const DEFAULTS: Settings = {
-  engineOn: true, multiPv: 2, searchSeconds: 10, threads: null, valuesSeconds: null, boards: 1,
+  engineOn: true, engine: 'hypebeast', multiPv: 2, searchSeconds: 10, threads: null, valuesSeconds: null, boards: 1,
   inline: false, disclosure: false, liveGlyphs: false, glyphsOnBoard: true,
   bestArrows: true, maneuverArrows: false, variationArrows: true,
 };
@@ -97,6 +102,7 @@ export function loadSettings(key = KEY, oldKeys = OLD_KEYS): Settings {
     if (typeof saved.threads === 'number') out.threads = clamp(saved.threads, 1, 32, 1);
     if (current && typeof saved.valuesSeconds === 'number' && VALUES_TICKS.includes(saved.valuesSeconds)) out.valuesSeconds = saved.valuesSeconds;
     if (saved.boards === 2) out.boards = 2;
+    if (current && saved.engine === 'hivemind') out.engine = 'hivemind';
   } catch { /* Defaults. */ }
   return out;
 }

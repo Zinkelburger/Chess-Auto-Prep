@@ -129,8 +129,12 @@ Bughouse mode is offered when its engine assets are present.
   statistics; its game and move collections are read-only to consumers. Filtering
   chooses the included games once per statistics calculation before aggregating
   their positions. Cross-mode wiring lives in `app/`, not panel imports.
-- Databases browses/imports/downloads master games and reports storage usage.
-  Cleanup is limited to explicitly selected derived data.
+- Databases searches/imports/downloads master games and reports storage usage.
+  Its rules are the PGN Viewer's (`chess/game_filter.dart`, shown by
+  `workspace/explorer/filter_rules.dart`); `storage/master_search.dart` turns
+  them into a query and `storage/master_shapes.dart` keeps the per-game
+  material and castling index they read. Cleanup is limited to explicitly
+  selected derived data.
 - Generation owns search trees and draft publication; Replies/gaps and Audit
   use the current workspace and chapter revision. A practical search from the
   board (`workspace/search/fill_gaps.dart`) builds the board's side's tree,
@@ -138,7 +142,12 @@ Bughouse mode is offered when its engine assets are present.
   other side's beside it; `FillGaps.nodeAtBoard(side:)` reads either, and
   `workspace/search/search_table.dart` turns them into the Expectimax table's
   value and Engine columns, each row with the traps below it
-  (`chess/generation/trap_scent.dart`, kept by subtree). A run stays where it
+  (`chess/generation/trap_scent.dart`, kept by subtree); over the table
+  `workspace/search/search_line.dart` writes the search's line from the board
+  (`expectedLine` in `chess/generation/search_node.dart`) on the row the
+  engine pane uses (`workspace/board/move_line_row.dart`). On a draft chapter
+  `app/draft_lines.dart` offers its lines to the chapter it was made for
+  (`chapterDraftedFor`, `Library.moveLines`). A run stays where it
   was started while the board moves. Saved-tree loading shares one start
   generation: navigation, a newer accepted start/resume, or any stop command
   invalidates earlier pending starts, including an away-and-back navigation.

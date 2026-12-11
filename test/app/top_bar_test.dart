@@ -42,7 +42,6 @@ void main() {
             forwardTo: forwardTo,
             onBack: () => did.add('back'),
             onForward: () => did.add('forward'),
-            offered: (_) => true,
             onSettings: () {},
             listShown: listShown,
             onToggleList: () {},
@@ -95,6 +94,17 @@ void main() {
     await bar(tester, activity: 'Search');
     await tester.tap(find.text('Search · running'));
     expect(did, ['activity']);
+  });
+
+  testWidgets('the gear keeps its place while something runs', (tester) async {
+    await bar(tester);
+    final gear = tester.getRect(find.byTooltip('Settings (Ctrl+,)'));
+    await bar(tester, activity: 'Expectimax search');
+    expect(tester.getRect(find.byTooltip('Settings (Ctrl+,)')), gear);
+    expect(
+      tester.getRect(find.text('Expectimax search · running')).right,
+      lessThan(gear.left),
+    );
   });
 
   testWidgets('the mode menu ticks the mode on, and lines every name up', (

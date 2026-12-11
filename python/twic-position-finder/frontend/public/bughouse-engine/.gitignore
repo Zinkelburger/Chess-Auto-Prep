@@ -1,5 +1,6 @@
-# Model chunks and ORT runtime are reproducibly prepared at build time.
-# The small compiled Hivemind module and build provenance are committed.
+# The network's parts, model.json, ONNX Runtime and the licence copies are
+# prepared at build time by tools/bughouse_web/prepare_assets.py.
+# The compiled Hivemind module, its source archive and build.json are committed.
 model-*.bin
 model.json
 ort-wasm-*

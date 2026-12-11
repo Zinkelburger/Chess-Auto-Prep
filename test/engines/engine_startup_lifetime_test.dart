@@ -147,38 +147,15 @@ for line in sys.stdin:
   }, skip: !Platform.isLinux);
   test('dispose owns Hivemind through its native handshake', () async {
     await writeEngine();
-    final model = await File(p.join(root.path, 'model')).writeAsString('model');
     bughouseStarting = supervisor.startHivemind((
       executable: executable.path,
-      model: model.path,
       directory: root.path,
-    ), cores: 1);
+      gpu: false,
+    ));
     final child = await pid();
     await supervisor.dispose();
     expect(await bughouseStarting, isA<HivemindStartFailed>());
     expect(await Directory('/proc/$child').exists(), isFalse);
     expect(supervisor.pids, isEmpty);
   }, skip: !Platform.isLinux);
-
-  test(
-    'dispose during Hivemind hashing prevents a later native spawn',
-    () async {
-      await writeEngine();
-      final model = await File(
-        p.join(root.path, 'model'),
-      ).writeAsString('model');
-      bughouseStarting = supervisor.startHivemind((
-        executable: executable.path,
-        model: model.path,
-        directory: root.path,
-      ), cores: 1);
-      await supervisor.dispose();
-      expect(
-        await bughouseStarting!.timeout(Duration.zero),
-        isA<HivemindStartFailed>(),
-      );
-      expect(await announced.exists(), isFalse);
-    },
-    skip: !Platform.isLinux,
-  );
 }

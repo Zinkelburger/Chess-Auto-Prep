@@ -10,11 +10,12 @@ choices).
 
 Code: `lib/workspace/search/fill_gaps.dart` (`FillGaps`, the one run at a time),
 `search_pane.dart` (with its `search_run_bar.dart`, `search_status.dart`
-and `search_results.dart`), `search_settings.dart`, `search_table.dart`,
+and `search_results.dart`), `search_settings.dart`, `search_line.dart`,
+`search_table.dart`,
 `fill_states.dart`, `fill_lines.dart` (a run's draft lines),
 `search_opponents.dart`, `generated_draft.dart`,
-`finds.dart`, `finds_panel.dart`, `engine_jobs.dart`; `lib/app/search_door.dart`
-and `lib/app/trap_training.dart`; the pure core in
+`finds.dart`, `finds_panel.dart`, `engine_jobs.dart`; `lib/app/search_door.dart`,
+`lib/app/draft_lines.dart` and `lib/app/trap_training.dart`; the pure core in
 `lib/chess/generation/` (`search.dart`, `mainline_book.dart`, `finds.dart`,
 `traps.dart`, `trap_scent.dart`, `draft_lines.dart`, `draft_chapter.dart`,
 `tree_wire_v4*.dart`);
@@ -38,18 +39,32 @@ search.
   the depth when the pane is wide enough, else on its own line.
 - **Status line** — the side being prepared (`White` / `Black`) as a text
   button that turns the board (as F does; held while running), then what will
-  run (`Maia 2200 · best 4, then 1`, with `· both sides` when asked), or
+  run (`Maia 2200 · best 4 moves`: who replies and how many of our moves are
+  compared; `best 4 moves, then 2` when later moves compare more than one,
+  `· both sides` when asked; on hover the same as a sentence, `Compares your
+  best 4 moves here, then 1 at each later move, against replies from Maia
+  2200.`), or
   progress with how much of the depth under way is done (`Depth 3 of 8 (40%)
-  · 95 positions`), the outcome (`Finished depth 8 · 412 positions`, `Stopped
-  at depth 3 · … · ChessDB stopped answering`), or the failure in the error
-  colour. At its end: `Finish depth N` while a search with no depth runs;
+  · 95 positions`), the outcome (`Finished depth 8 · 412 positions`, `Paused
+  at depth 5 · …` after Pause, `Stopped at depth 3 · … · ChessDB stopped
+  answering` when something else ended it), or the failure in the error
+  colour. Where the line is too narrow for all of it the count of positions
+  is left out (`Finished depth 8`) and resting on the line says the rest. At
+  its end: `Finish depth N` while a search with no depth runs;
   `N found` after a run that found positions (opens the Positions list).
+- **Line** — one row over the table, written as an engine line is: what the
+  position is worth, then the search's line from the board (`+0.25  5.Nbd2 d6
+  6.c3`): our best move, the reply played most, and so on to where the search
+  ends, a trap reply marked `?`. Clicking a move plays the line up to it, which
+  on a repertoire chapter adds it to the chapter; hovering floats the
+  position; the chevron opens a long line out.
 - **Table** — at our move `Your move`, at theirs `Their reply`, then
   `Played`, `Value`, `Engine`, all from White's side. `Value` is the move's
   worth when the board's side plays its best and the other replies as players
   do. With `Other side too` the one column is two, `White` and `Black`: each
-  side's search of the same board; `Played` is dropped first when the pane is
-  too narrow for all of them. A move with traps in the lines after it says
+  side's search of the same board. `Played` is a column only where a move has
+  a share (their replies; our moves too with `Other side too`), and is
+  dropped first when the pane is too narrow for all of them. A move with traps in the lines after it says
   how many beside its name (`Nf6  2 traps`; on hover `2 traps in the lines
   after this move. The likeliest comes up in 1 of 12 games from here.`). A
   Maia stand-in share reads `~38%` with `~ Estimated by Maia where database
@@ -61,14 +76,19 @@ search.
   the pointer moves.
 - **Table states** — `Press ▶ Expectimax to evaluate moves from this
   position.`, `Evaluating the first moves…`, `The game is over here.`,
-  `Not reached yet.` / `The search stopped before this position.`,
-  `No saved results here yet.`, with `Go to where it started` when that line
-  is still in the document; where a search with other settings covers the
+  `Not reached yet.` / `The search ended before this position. Expectimax
+  goes on from here.`,
+  `No saved results here yet.`, or `This position is outside the last
+  search.` with `Go to where it started` when that line is in the document;
+  where a search with other settings covers the
   board, `The results here are from a search with other settings. Expectimax
   searches again with these.`
 - **Foot** — `Make lines` (`Write the best moves as lines in a draft chapter
   beside this one, traps marked ?`), then `8 lines in Main (draft)` with
-  `Open`. Save failures show `Retry save` / `Discard tree save` and
+  `Open`. While a draft chapter is on the board: `8 lines proposed` with
+  `Add to Main` (the chapter the draft was made for). After a search of the analysis board in the Repertoire builder,
+  which has no chapter to draft beside, the foot offers `Save to
+  repertoire…` instead. Save failures show `Retry save` / `Discard tree save` and
   `Discard draft save`.
 - **Gear** — `Method`: `Maia practical` | `ChessDB mainline`. For Maia
   practical: `Maia rating` (hidden when Maia is never asked), `Fall back to
@@ -120,7 +140,9 @@ leaves the search running.
 **Resume / Deeper** — `Resume` shows where a tree with the same settings
 covers the board (in memory, else the newest saved tree for this board) and
 continues from the board; `Deeper` shows where that tree already reaches the
-asked depth and raises `Depth` by one. A saved tree that cannot be read is
+asked depth and raises `Depth` by one; replies rarer than `Search replies
+met once in` are valued where they stand at any depth and never hold
+`Deeper` back. A saved tree that cannot be read is
 passed over for an older match → `No saved search is available for this
 board.`
 
@@ -143,8 +165,9 @@ when chosen, one request at a time, at most 1,000 per run; misses fall back to
 Stockfish and an outage hands the rest of the run to Stockfish. Remote scores
 never enter `eval_cache.db`.
 
-**Make lines** — on a writable repertoire chapter, for its side, after a run →
-a draft chapter `<chapter> (draft)` (then `(draft 2)`…; a `/` in a course
+**Make lines** — on a writable repertoire chapter, for its side, after a run
+(started there, or on the analysis board since saved as that chapter and
+still holding the line searched) → a draft chapter `<chapter> (draft)` (then `(draft 2)`…; a `/` in a course
 section's name becomes `_`) beside it: one game
 per line the search answered, at most 100, the lines that start with the same
 reply together and the reply games take most often first; near-copies fold
@@ -157,6 +180,14 @@ line, unvalued (not for the mainline book). Refusals: `The search found no
 line the chapter does not already have.`, `The chapter was moved, renamed or
 deleted since …`. A write with an uncertain outcome is retried with the same
 path and bytes, never written twice.
+
+**Add a draft's lines** — `Add to <chapter>` on a draft → every line of the
+draft moves into the chapter it was made for (the one in its folder it is
+named after), that chapter opens, the draft's tab closes and the emptied
+draft goes to Deleted chapters; the bar says `8 lines added to Main`. Lines
+deleted from the draft first are left out. A draft whose chapter was renamed
+or deleted has no such button: its lines move from the outline (`Move to
+chapter…`). A refusal says why and moves nothing.
 
 **Open a position** — click a Positions row (or ↑/↓ while the list is up) →
 the position in the open chapter when it plays the line that far, else the
@@ -217,32 +248,3 @@ the chapter's draft and trained there.
   more than the piece taking it), their only move, practical (≥ 30 cp worse for the engine, ≥ 0.02 better in expected
   score); a line whose own moves give up more than 300 cp is left out
   (`lib/chess/generation/finds.dart`, `traps.dart`).
-
-## Owner decisions
-
-- **A search gets the values; lines are asked for** (2026-09-23). No launch
-  dialog; `Make lines` is a separate step after a run.
-- **Explore, don't prune** (2026-09-23): the finds are kept globally and
-  browsed in the Positions column, not per run. The shortlist of our moves
-  (`First move` / `Later moves`) replaced exhaustive search on 2026-09-27; see
-  ALGORITHM.md.
-- **A run never writes into the chapter** (2026-09-21): it writes a draft
-  chapter beside it; deleting the draft discards the run; near-copies fold
-  into their host (the line-diversity bar).
-- **One button, one bar** (2026-10-01): Expectimax/Pause/Resume/Deeper in one
-  place; the side is a flip button, never a White/Black switch.
-- **Both sides on request** (2026-11-10): one press searches the board's
-  side; `Other side too` adds the second tree and its column (it was three
-  quarters of a default run). Status, Positions, traps and `Make lines`
-  belong to the board's side.
-- **Deep and narrow by default** (2026-11-10): four of our moves compared
-  where the search starts, one after it, so a run reaches the moves where
-  opponents go wrong instead of spending itself on the first two.
-- **A search stays where it was started** (2026-11-10): browsing its results
-  never restarts it.
-- **The chapter's moves are kept** (2026-11-10): a search of a chapter plays
-  what the chapter plays, and a draft answers each position with one move.
-- **Replies from Maia or a database, one source per position** (2026-10-01),
-  with Maia as fallback under N games.
-- **Nothing is computed while browsing** (2026-08-21): stored values only;
-  a missing one reads `not in tree`.

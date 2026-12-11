@@ -45,11 +45,14 @@ class SearchStatusLine extends StatelessWidget {
     final theme = Theme.of(context);
     final state = fill.state;
     final problem = this.problem;
-    final (words, error) = switch (state) {
-      _ when problem != null => (problem, true),
-      FillIdle() => (_summary, false),
+    // What is said, what is said when that does not fit, and whether it
+    // is a problem. The short wording drops the count, never the reason.
+    final (words, brief, error) = switch (state) {
+      _ when problem != null => (problem, problem, true),
+      FillIdle() => (_summary(), _summary(brief: true), false),
       FillRunning(:final lastPly?, :final nodes, stopping: false) => (
         'Pausing after depth $lastPly · ${_positions(nodes)}',
+        'Pausing after depth $lastPly',
         false,
       ),
       FillRunning(
@@ -59,29 +62,26 @@ class SearchStatusLine extends StatelessWidget {
         :final stopping,
         :final levelShare,
       ) =>
-        (
-          '${stopping ? 'Pausing at depth' : 'Depth'} $depth'
+        () {
+          final progress =
+              '${stopping ? 'Pausing at depth' : 'Depth'} $depth'
               '${of == null || stopping ? '' : ' of $of'}'
-              '${levelShare == null || stopping ? '' : ' (${(levelShare * 100).floor()}%)'}'
-              ' · ${_positions(nodes)}',
-          false,
-        ),
-      FillDone(
-        :final depth,
-        :final nodes,
-        :final complete,
-        :final sourceLost,
-        :final stoppedBy,
-      ) =>
-        (
-          '${complete ? 'Finished depth' : 'Stopped at depth'} $depth · '
-              '${_positions(nodes)}'
-              '${sourceLost ? ' · ChessDB stopped answering' : ''}'
-              '${stoppedBy == null ? '' : ' · $stoppedBy'}${_findsWords()}',
-          false,
-        ),
-      FillFailed(:final reason) => (reason, true),
+              '${levelShare == null || stopping ? '' : ' (${(levelShare * 100).floor()}%)'}';
+          return ('$progress · ${_positions(nodes)}', progress, false);
+        }(),
+      FillDone(:final depth, :final nodes) => () {
+        final outcome = '${_ended(state)} $depth';
+        final rest =
+            '${state.sourceLost ? ' · ChessDB stopped answering' : ''}'
+            '${state.stoppedBy == null ? '' : ' · ${state.stoppedBy}'}'
+            '${_findsWords()}';
+        return ('$outcome · ${_positions(nodes)}$rest', '$outcome$rest', false);
+      }(),
+      FillFailed(:final reason) => (reason, reason, true),
     };
+    final style = theme.textTheme.bodySmall?.copyWith(
+      color: error ? theme.colorScheme.error : null,
+    );
     return SizedBox(
       height: searchStatusHeight,
       child: Padding(
@@ -93,14 +93,14 @@ class SearchStatusLine extends StatelessWidget {
             // The line is one line; resting on it says the rest.
             Expanded(
               child: Tooltip(
-                message: words,
-                child: Text(
-                  words,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: error ? theme.colorScheme.error : null,
+                message: state is FillIdle && problem == null ? _plan : words,
+                child: LayoutBuilder(
+                  builder: (context, room) => Text(
+                    _fits(context, words, style, room.maxWidth) ? words : brief,
+                    style: style,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ),
@@ -111,22 +111,86 @@ class SearchStatusLine extends StatelessWidget {
     );
   }
 
-  /// What the next search will be.
-  String get _summary {
+  /// How a run that is over ended: at its depth, by the player's Pause, or
+  /// cut short by something else.
+  static String _ended(FillDone done) {
+    if (done.complete) return 'Finished depth';
+    final paused =
+        !done.budgetReached && !done.sourceLost && done.stoppedBy == null;
+    return paused ? 'Paused at depth' : 'Stopped at depth';
+  }
+
+  /// Whether [words] can be read whole in [width] on the one line.
+  static bool _fits(
+    BuildContext context,
+    String words,
+    TextStyle? style,
+    double width,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(text: words, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final fits = painter.width <= width;
+    painter.dispose();
+    return fits;
+  }
+
+  /// What the next search will be, in the fewest words that say it: who
+  /// replies and how many of our moves it compares. [brief] is shorter
+  /// still, for a narrow pane; [_plan] says it in full on hover.
+  ///
+  /// Example: `Maia 2200 · best 4 moves`, or briefly `Maia 2200 · best 4`.
+  String _summary({bool brief = false}) {
     if (_options.method == SearchMethod.mainline) {
-      return 'ChessDB\'s best moves, master replies';
+      return brief
+          ? 'ChessDB best, master replies'
+          : 'ChessDB\'s best moves, master replies';
     }
     final e = _options;
     final maia = 'Maia ${settings.value.opponentElo}';
+    final best = 'best ${e.rootMoves}';
     return [
       if (e.replies == ReplySource.maia)
         maia
       else if (e.maiaFallback)
-        '$maia under ${e.fallbackUnder} games',
-      'best ${e.rootMoves}, then ${e.candidateMoves}',
+        brief ? maia : '$maia under ${e.fallbackUnder} games',
+      if (brief)
+        best
+      else if (e.candidateMoves == 1)
+        '$best ${e.rootMoves == 1 ? 'move' : 'moves'}'
+      else
+        '$best ${e.rootMoves == 1 ? 'move' : 'moves'}, '
+            'then ${e.candidateMoves}',
       if (e.bothSides) 'both sides',
       if (e.source != EvaluationSource.stockfish) e.source.label,
     ].join(' · ');
+  }
+
+  /// [_summary] as a sentence, for the line's tooltip.
+  ///
+  /// Example: `Compares your best 4 moves here, then 1 at each later move,
+  /// against replies from Maia 2200.`
+  String get _plan {
+    if (_options.method == SearchMethod.mainline) {
+      return 'Plays ChessDB\'s best move for you against the replies '
+          'masters played.';
+    }
+    final e = _options;
+    final maia = 'Maia ${settings.value.opponentElo}';
+    final first = e.rootMoves == 1 ? 'move' : '${e.rootMoves} moves';
+    final from = e.replies == ReplySource.maia
+        ? maia
+        : e.maiaFallback
+        ? '${e.replies.label}, or $maia where those have under '
+              '${e.fallbackUnder}'
+        : e.replies.label;
+    return 'Compares your best $first here, then ${e.candidateMoves} at '
+        'each later move, against replies from $from'
+        '${e.bothSides ? '; the same for the other side' : ''}.'
+        '${e.source == EvaluationSource.stockfish ? '' : ' Positions are scored by ${e.source.label}.'}';
   }
 
   /// The side the search prepares, which is the bottom of the board, as a

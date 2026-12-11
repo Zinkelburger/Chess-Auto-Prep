@@ -1,6 +1,3 @@
-import 'package:flutter/foundation.dart';
-
-import '../diagnostics/log.dart';
 import '../features/bughouse/bughouse_lab.dart';
 import '../features/bughouse/lab_engine.dart';
 import '../features/library/chapter_outline.dart';
@@ -146,8 +143,7 @@ final class TrainingModes {
 
 /// The owners behind the labs, the modes with a screen of their own: the
 /// Bughouse mode's table and what Hivemind makes of it, and the file dialog
-/// and reader its moves are opened through. [offered] says whether this
-/// build has the engine, which is what puts the mode in the mode menu at all.
+/// and reader its moves are opened through.
 final class LabModes {
   LabModes({
     required this.lab,
@@ -160,26 +156,13 @@ final class LabModes {
   final LabEngine engine;
   final PgnFilePicker picker;
   final PgnFileImport files;
-  final offered = ValueNotifier(false);
   bool _disposed = false;
 
   /// Whether the parts have closed, so late file reads drop their result.
   bool get disposed => _disposed;
 
-  /// Asks whether the build carries the engine, and offers the Bughouse
-  /// mode if so.
-  Future<void> offer(Future<bool> Function() bundled) async {
-    try {
-      final yes = await bundled();
-      if (!_disposed) offered.value = yes;
-    } on Object catch (error) {
-      log.w('ask whether this build has the bughouse engine', error);
-    }
-  }
-
   void dispose() {
     _disposed = true;
-    offered.dispose();
     engine.dispose();
     lab.dispose();
   }

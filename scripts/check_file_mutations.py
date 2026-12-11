@@ -28,10 +28,11 @@ APPROVED: dict[str, tuple[int, str]] = {
         ".part write, rename, stamp",
     ),
     "lib/engines/hivemind_install.dart": (
-        4,
+        5,
         "reproducible bughouse engine bundle: verified .part write, "
         "rename into place, removal of its own leftover .part and of an "
-        "hour-old one a killed install left",
+        "hour-old one a killed install left, and of the known HypeBeast and "
+        "first-Hivemind files older versions installed in the same folder",
     ),
     "lib/storage/tournament_inbox.dart": (1, "disposable cross-process request: atomically claim the public name; delete only the private claim, never a newer request"),
     "lib/storage/tournaments.dart": (
@@ -54,6 +55,7 @@ APPROVED: dict[str, tuple[int, str]] = {
     "lib/storage/backups.dart": (4, "kept versions under Support; creates folders and sets aside unreadable indexes; explicit retention cleanup removes only archived versions beyond the newest 100 and older than 90 days; an owed history merged into its document's newer one leaves an index already copied there and an emptied folder, which are removed"),
     "lib/storage/viewer_drafts.dart": (1, "unsaved viewer edits under Support: the one mutation takes a checkpoint away once its edits were saved or discarded; one edited past or unreadable is moved aside, never deleted"),
     "lib/storage/update_files.dart": (4, "update downloads under the cache folder: stream into a private attempt folder's .part, rename it only once size and SHA-256 match, delete a failed/cancelled or superseded attempt folder (never one an armed helper uses), and remove the helper's one-shot last-error.txt once read; all derived data"),
+    "lib/storage/hivemind_gpu.dart": (16, "Hivemind's NVIDIA build under Support/bughouse/gpu, all derived from a pinned download: the resumable .part (append or rewrite, delete when too large, refused or failing its SHA-256), its rename to the checked zip and back when an unzip fails, the staging folder deleted and its top folder renamed into place over an older install, the install marker written last, the zip deleted after, an unfinished download discarded on request, and the whole folder removed on request"),
     "lib/storage/update_install.dart": (5, "update helper hand-off: write the disposable armed marker, reopen marker, helper script and Windows request into the verified payload's private attempt folder; delete the armed marker to cancel"),
 }
 

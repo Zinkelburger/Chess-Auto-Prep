@@ -247,7 +247,7 @@
 #   lib/app/layout_memory.dart:55 the write's 250 ms delay: timing only.
 #   lib/app/top_bar.dart:214 `||` -> `&&` (the menu is heard once, before
 #     any rebuild could take it down).
-#   lib/app/bughouse_view.dart:141 the open counter's start (only compared
+#   lib/app/bughouse_view.dart:153 the open counter's start (only compared
 #     with itself).
 #   lib/app/workspace_requests.dart:773 `chapter ?? 0` (a study chapters
 #     were added to always names the first of them).
@@ -280,9 +280,6 @@
 #   lib/features/bughouse/bughouse_lab.dart:163-164 the `-1` for a board at
 #     its start: node numbers are never negative, so any negative orders the
 #     same.
-#   lib/features/bughouse/lab_engine.dart:81, :85, :100, :614 the search
-#     budgets, the lines asked and the memory's size: how long and how
-#     widely it looks, not what it shows.
 #   lib/features/books/books_screen.dart:557 `value ?? false`: the box has no
 #     third state.
 #   lib/features/databases/twic_download.dart:148, :171 the request
@@ -470,17 +467,11 @@
 #     asked for one line.
 #   lib/engines/fixed_depth.dart:103 `legalCount < count` -> `<=`: the
 #     smaller of two equal numbers is either.
-#   lib/engines/hivemind_engine.dart:30 the 10 min patience and :289 the 5 s
-#     quit (timing), :251 `_searching` left set (the next search clears the
-#     stop it would allow, and none is sent with no search out).
 #   lib/engines/maia/maia_vocabulary.dart:23 the first highest index and :27
 #     its `>` (an empty table is refused first; every index is at least 0).
 #   lib/engines/engine_supervisor.dart:178 the 1 s wait and :200 the 90 s
 #     patience (timing), :286 `_keep` after closing (dispose kills every
 #     handshake in flight, so no start reaches it after).
-#   lib/engines/hivemind_install.dart:150 the hour a part file is left (timing);
-#     :206 and :220-240, the Visual C++ runtime copy, run only on Windows and
-#     never reached by a Linux sweep.
 #   lib/engines/maia/maia_input.dart:64 `<` -> `<=` (eight ranks either way),
 #     :130, :131 the `'-'` fallbacks turned `'+'` (no rights and no square
 #     read the same: both come back `-`).
@@ -674,11 +665,6 @@
 #   lib/features/bughouse/board_moves.dart:35 the worked-on board's border
 #     colour, :75 the Last move icon, :158 a hand edit's muted ink, :367
 #     `softWrap`: the look; :330 the reveal's 100 ms scroll: timing.
-#   lib/features/bughouse/lab_lines.dart:243 the first move in bold, :130
-#     the rows' reserved height, :223 the sit word's width: the look; :29
-#     the eight moves a row shows (a default); :170 the copied line's step
-#     limit (a joint move holds at most two board moves, so it is never
-#     reached).
 #   lib/features/bughouse/pocket.dart:86 `skipTraversal` (the wrapper
 #     cannot take focus, so traversal never lands on it); :172, :176 `by > 0`
 #     -> `>=` (a step is 1 or -1); :319 `&&` -> `||` (a setState of the same
@@ -693,8 +679,8 @@
 #     (only the best arrow takes it, and its width ignores it), :618 `&&` ->
 #     `||` (only a middle press, which means nothing here, would clear the
 #     drawn shapes), :127, :469, :471 gaps and a width: the look.
-#   lib/features/bughouse/lab_panel.dart:59, :143 `gameCount > 1` -> `>= 1`
-#     (a file's count is 0 or at least 2), :161, :309 line counts: the look.
+#   lib/features/bughouse/lab_panel.dart:58, :142 `gameCount > 1` -> `>= 1`
+#     (a file's count is 0 or at least 2).
 # lib/features/settings, with equivalent mutants a --max 30 sample can draw:
 #   lib/features/settings/update_offer.dart:71 the 4 GiB cap's factors (a
 #     default constant; the cap's boundary is asserted at its value).
@@ -713,9 +699,10 @@ lib/chess/book/book_check.dart|test/chess/book/book_check_test.dart|test/app/vie
 lib/chess/book/played_game.dart|test/workspace/book_verdict_view_test.dart test/chess/book/book_check_test.dart|
 lib/chess/bughouse/bpgn_moves.dart|test/chess/bughouse/bpgn_moves_test.dart|test/features/bughouse/bughouse_lab_test.dart
 lib/chess/bughouse/crazyhouse_pgn.dart|test/chess/bughouse/crazyhouse_pgn_test.dart|
-lib/chess/bughouse/hivemind.dart|test/chess/bughouse/hivemind_test.dart|test/app/shell_bughouse_test.dart test/chess/bughouse/pv_steps_test.dart test/engines/hivemind_engine_test.dart test/engines/hivemind_real_test.dart test/features/bughouse/bughouse_screen_test.dart test/features/bughouse/lab_engine_test.dart
+lib/chess/bughouse/hivemind.dart|test/chess/bughouse/hivemind_test.dart|test/app/shell_bughouse_test.dart test/chess/bughouse/pv_steps_test.dart test/engines/hivemind_engine_test.dart test/features/bughouse/lab_engine_real_test.dart test/features/bughouse/bughouse_screen_test.dart test/features/bughouse/lab_engine_test.dart
+lib/chess/bughouse/hivemind_options.dart|test/chess/bughouse/hivemind_options_test.dart|test/features/settings/bughouse_rows_test.dart test/features/bughouse/lab_engine_test.dart
 lib/chess/bughouse/pv_steps.dart|test/chess/bughouse/pv_steps_test.dart|
-lib/chess/bughouse/table.dart|test/chess/bughouse/table_test.dart|test/app/shell_bughouse_test.dart test/chess/bughouse/bpgn_moves_test.dart test/chess/bughouse/crazyhouse_pgn_test.dart test/chess/bughouse/hivemind_test.dart test/chess/bughouse/pv_steps_test.dart test/chess/bughouse/table_line_test.dart test/chess/bughouse/table_setup_test.dart test/engines/hivemind_engine_test.dart test/engines/hivemind_real_test.dart test/features/bughouse/bughouse_lab_test.dart test/features/bughouse/bughouse_screen_test.dart test/features/bughouse/lab_engine_test.dart
+lib/chess/bughouse/table.dart|test/chess/bughouse/table_test.dart|test/app/shell_bughouse_test.dart test/chess/bughouse/bpgn_moves_test.dart test/chess/bughouse/crazyhouse_pgn_test.dart test/chess/bughouse/hivemind_test.dart test/chess/bughouse/pv_steps_test.dart test/chess/bughouse/table_line_test.dart test/chess/bughouse/table_setup_test.dart test/engines/hivemind_engine_test.dart test/features/bughouse/lab_engine_real_test.dart test/features/bughouse/bughouse_lab_test.dart test/features/bughouse/bughouse_screen_test.dart test/features/bughouse/lab_engine_test.dart
 lib/chess/bughouse/table_game.dart|test/chess/bughouse/table_game_test.dart test/chess/bughouse/bpgn_moves_test.dart|
 lib/chess/bughouse/table_setup.dart|test/chess/bughouse/table_setup_test.dart|test/chess/bughouse/crazyhouse_pgn_test.dart test/chess/bughouse/table_test.dart
 lib/chess/explorer_choice.dart|test/chess/explorer_answer_test.dart test/workspace/explorer_databases_test.dart|test/net/lichess_explorer_test.dart test/workspace
@@ -855,10 +842,11 @@ lib/storage/generation_trees.dart|test/storage/generation_trees_test.dart|test/s
 lib/storage/edit_scope.dart|test/storage/edit_scope_test.dart test/storage/edit_scope_laws_test.dart|test/storage/reorder_scope_test.dart test/storage/outside_root_test.dart test/storage/compound_write_test.dart test/storage/faults/save_faults_test.dart
 lib/storage/journal_records.dart|test/storage/journal_records_test.dart|test/storage/faults/faulty_disk_test.dart test/storage/operation_journal_test.dart
 lib/engines/fixed_depth.dart|test/engines/fixed_depth_test.dart|
-lib/engines/hivemind_engine.dart|test/engines/hivemind_engine_test.dart|test/engines/engine_startup_lifetime_test.dart test/engines/engine_supervisor_test.dart test/engines/hivemind_real_test.dart test/features/bughouse/bughouse_screen_test.dart test/features/bughouse/lab_engine_test.dart
+lib/engines/hivemind_engine.dart|test/engines/hivemind_engine_test.dart|test/engines/engine_startup_lifetime_test.dart test/engines/engine_supervisor_test.dart test/features/bughouse/lab_engine_real_test.dart test/features/bughouse/bughouse_screen_test.dart test/features/bughouse/lab_engine_test.dart
 lib/engines/maia/maia_vocabulary.dart|test/engines/maia/maia_vocabulary_test.dart|test/engines/maia/maia_input_test.dart test/engines/maia/move_shares_test.dart
-lib/engines/engine_supervisor.dart|test/engines/engine_supervisor_test.dart test/engines/tournament_launch_test.dart|test/app/app_parts_test.dart test/app/shell_tournaments_test.dart test/engines/engine_startup_lifetime_test.dart test/engines/hivemind_real_test.dart test/engines/solitaire_evaluator_test.dart test/engines/stockfish_exit_test.dart test/features/players/player_hunt_test.dart test/features/tactics/account_persistence_test.dart test/features/tactics/alternative_answers_test.dart test/features/tactics/my_games_test.dart test/features/tournaments/engine_check_test.dart test/features/tournaments/game_runner_test.dart test/features/tournaments/tournament_dialogs_test.dart test/features/tournaments/tournament_run_test.dart test/features/trainer/lesson_fit_test.dart test/features/trainer/train_pane_test.dart test/features/trainer/trainer_scope_test.dart test/features/trainer/trainer_test.dart test/features/trainer/training_workspace_test.dart test/workspace/audit_pane_test.dart test/workspace/board_column_test.dart test/workspace/chapter_audit_test.dart test/workspace/document_actions_test.dart test/workspace/engine_analysis_test.dart test/workspace/engine_jobs_test.dart test/workspace/engine_lines_test.dart test/workspace/engine_pane_test.dart test/workspace/fill_anchored_test.dart test/workspace/fill_gaps_test.dart test/workspace/fill_lines_test.dart test/workspace/fill_mirror_test.dart test/workspace/fill_resume_test.dart test/workspace/fill_stops_test.dart test/workspace/game_review_test.dart test/workspace/repertoire_tree_test.dart test/workspace/search_opponents_test.dart test/workspace/search_pane_test.dart test/workspace/solitaire_engine_test.dart test/workspace/solitaire_pane_test.dart
-lib/engines/hivemind_install.dart|test/engines/hivemind_install_test.dart|test/engines/engine_supervisor_test.dart test/engines/hivemind_real_test.dart
+lib/engines/engine_supervisor.dart|test/engines/engine_supervisor_test.dart test/engines/tournament_launch_test.dart|test/app/app_parts_test.dart test/app/shell_tournaments_test.dart test/engines/engine_startup_lifetime_test.dart test/features/bughouse/lab_engine_real_test.dart test/engines/solitaire_evaluator_test.dart test/engines/stockfish_exit_test.dart test/features/players/player_hunt_test.dart test/features/tactics/account_persistence_test.dart test/features/tactics/alternative_answers_test.dart test/features/tactics/my_games_test.dart test/features/tournaments/engine_check_test.dart test/features/tournaments/game_runner_test.dart test/features/tournaments/tournament_dialogs_test.dart test/features/tournaments/tournament_run_test.dart test/features/trainer/lesson_fit_test.dart test/features/trainer/train_pane_test.dart test/features/trainer/trainer_scope_test.dart test/features/trainer/trainer_test.dart test/features/trainer/training_workspace_test.dart test/workspace/audit_pane_test.dart test/workspace/board_column_test.dart test/workspace/chapter_audit_test.dart test/workspace/document_actions_test.dart test/workspace/engine_analysis_test.dart test/workspace/engine_jobs_test.dart test/workspace/engine_lines_test.dart test/workspace/engine_pane_test.dart test/workspace/fill_anchored_test.dart test/workspace/fill_gaps_test.dart test/workspace/fill_lines_test.dart test/workspace/fill_mirror_test.dart test/workspace/fill_resume_test.dart test/workspace/fill_stops_test.dart test/workspace/game_review_test.dart test/workspace/repertoire_tree_test.dart test/workspace/search_opponents_test.dart test/workspace/search_pane_test.dart test/workspace/solitaire_engine_test.dart test/workspace/solitaire_pane_test.dart
+lib/engines/hivemind_install.dart|test/engines/hivemind_install_test.dart|test/engines/engine_supervisor_test.dart test/features/bughouse/lab_engine_real_test.dart
+lib/storage/hivemind_gpu.dart|test/storage/hivemind_gpu_test.dart|test/features/settings/bughouse_rows_test.dart
 lib/engines/maia/maia_input.dart|test/engines/maia/maia_input_test.dart|
 lib/engines/playing_engine.dart|test/engines/playing_engine_test.dart|test/engines/uci_engine_test.dart
 lib/engines/stockfish_install.dart|test/engines/stockfish_install_test.dart|test/engines/stockfish_exit_test.dart
@@ -1017,6 +1005,7 @@ lib/features/players/saved_games.dart|test/features/players/saved_games_more_tes
 lib/features/settings/lichess_account.dart|test/features/settings/lichess_account_outcomes_test.dart test/features/settings/lichess_account_test.dart|
 lib/features/settings/app_updates.dart|test/features/settings/app_updates_more_test.dart test/features/settings/app_updates_test.dart|test/features/settings/update_prompt_test.dart
 lib/features/settings/lichess_login_dialog.dart|test/features/settings/lichess_login_dialog_more_test.dart test/features/settings/lichess_login_dialog_test.dart|
+lib/features/settings/bughouse_rows.dart|test/features/settings/bughouse_rows_test.dart|
 lib/features/settings/setting_rows.dart|test/features/settings/setting_rows_bounds_test.dart test/features/settings/setting_rows_test.dart|test/features/settings/app_updates_test.dart test/features/settings/lichess_account_test.dart test/features/settings/lichess_login_dialog_test.dart test/features/settings/setting_rows_test.dart test/features/settings/settings_dialog_test.dart test/features/settings/update_offer_test.dart test/features/settings/update_prompt_test.dart
 lib/features/settings/settings_dialog.dart|test/features/settings/settings_dialog_places_test.dart test/features/settings/settings_dialog_test.dart|
 lib/features/settings/update_prompt.dart|test/features/settings/update_prompt_answers_test.dart test/features/settings/update_prompt_test.dart|

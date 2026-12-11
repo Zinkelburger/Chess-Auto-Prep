@@ -22,6 +22,7 @@ import '../workspace/board/board_claim.dart';
 import '../workspace/board/move_field.dart';
 import '../workspace/book/book_chip.dart';
 import '../workspace/search/finds_panel.dart';
+import '../workspace/search/search_results.dart' show DraftOffer;
 import '../workspace/workspace.dart';
 import '../workspace/workspace_hooks.dart';
 import '../workspace/workspace_keys.dart';
@@ -29,6 +30,7 @@ import '../workspace/workspace_tabs.dart';
 import '../workspace/workspace_view.dart';
 import 'board_doors.dart';
 import 'document_views.dart';
+import 'draft_lines.dart';
 import 'full_screen.dart';
 import 'job_door.dart';
 import 'layout_memory.dart';
@@ -449,12 +451,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
             key: _statusContext,
             // Reading quiets the board and editing gives it its tools back;
             // the columns redraw what they hold.
-            listenable: Listenable.merge([
-              _requests,
-              widget.labs.offered,
-              _boardEditing,
-              _columns,
-            ]),
+            listenable: Listenable.merge([_requests, _boardEditing, _columns]),
             builder: (context, _) => _requests.mode == Mode.repertoires
                 ? PgnDropRegion(
                     library: _docs.library,
@@ -486,7 +483,6 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         forwardTo: _requests.forwardTo?.label,
         onBack: _keys.back,
         onForward: _keys.forward,
-        offered: (mode) => mode != Mode.bughouse || widget.labs.offered.value,
         onSettings: () => unawaited(_actions.settings(context)),
         // A mode with a screen of its own has no list to show or hide.
         listShown: _columns.listShown || screen != null,
@@ -584,6 +580,17 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     onOpen: (ref) => unawaited(_requests.open(ref)),
   );
 
+  /// What a draft chapter on the board offers in the Expectimax tab, in
+  /// the mode that keeps repertoires.
+  DraftOffer? _draftOffer() => _requests.mode != Mode.repertoires
+      ? null
+      : draftOffer(
+          session: _ws.session,
+          library: _docs.library,
+          requests: _requests,
+          fill: _ws.fill,
+        );
+
   Widget _pane(BuildContext context, Area area) => switch (area.data) {
     // The mode's list or the Positions, with the `«` that hides the
     // column in its top right corner.
@@ -642,6 +649,12 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
           _requests.openExplorerGame(game, source: source, ply: ply),
         ),
         onOpenChapter: (ref) => unawaited(_requests.readInBuilder(ref, [])),
+        onSaveBoard: _inspecting || _requests.mode != Mode.repertoires
+            ? null
+            : () => unawaited(
+                saveBoardToRepertoire(context, _doors, _docs.library),
+              ),
+        draftOffer: _inspecting ? null : _draftOffer,
         onShowPositions: _columns.showPositions,
         onTogglePositions: _columns.togglePositions,
         // The chapter a book move was found in: in the builder, at the

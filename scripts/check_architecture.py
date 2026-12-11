@@ -97,8 +97,10 @@ RAW_CONTROL_ALLOWED = {
     "features/players/player_dialogs.dart": "AlertDialog(",
     # lila's pocket +/- chips, drawn on the board.
     "features/bughouse/pocket.dart": "IconButton(",
-    # The engine header's coloured toggles and the line chevron in its gutter.
+    # The engine header's coloured toggles.
     "workspace/analysis/engine_pane.dart": "IconButton(",
+    # A line's chevron, flush in a gutter as tall as the row.
+    "workspace/board/move_line_row.dart": "IconButton(",
 }
 
 

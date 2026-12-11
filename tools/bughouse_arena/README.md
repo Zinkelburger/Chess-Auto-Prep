@@ -28,7 +28,7 @@ the side, and any other `Option=value` is sent with `setoption`.
 
 | Kind | Engine | Files |
 |---|---|---|
-| `hivemind` (or no kind) | the engine the app ships, found as the bughouse MCP server finds it (`HIVEMIND_BIN`/`HIVEMIND_MODEL`, the app's unpacked bundle, or `assets/bughouse`) | `bin=`, `model=`, `lib=` (the ONNX Runtime directory); `--engine PATH` sets `bin=` |
+| `hivemind` (or no kind) | the ONNX team engine, found as the bughouse MCP server finds it (`HIVEMIND_BIN`/`HIVEMIND_MODEL`, or the tool-only `python3 tools/fetch_assets.py --only hivemind` in `tools/hivemind-engine/`) | `bin=`, `model=`, `lib=` (the ONNX Runtime directory); `--engine PATH` sets `bin=`. `model=builtin` with `bin=` is Hivemind 3's single-file release, which carries its network |
 | `hypebeast` | the HypeBeast Fairy-Stockfish fork, sent `HypeBeast=true`; `Coordination=false` gives the ablation (default `true`) | `bin=` (default `$HYPEBEAST_HOME/bin/hypebeast`), `net=` |
 | `fsf` | **unmodified FSF bughouse via UCI snapshot adapter** | `bin=` (default `$HYPEBEAST_HOME/bin/fsf-ref`), `net=` |
 
@@ -84,13 +84,19 @@ into play. With 1.5–2.5 s about a third of decisions are taken up on time.
 
 `referee.py` uses python-chess, not Fairy-Stockfish, so a rules bug on either
 side shows up as a disagreement instead of being shared. Its terminal rules
-port Hivemind's `engine/src/environment/board.cc` (unpack
-`tools/bughouse_windows/hivemind-source.tar.gz` to read it):
+port Hivemind's `engine/src/environment/board.cc`. `--rules` picks the
+version: `hivemind-0.2` (the default; https://github.com/Zinkelburger/hivemind
+at tag `engine-v0.2.0`) or `hivemind-3` (https://github.com/aminwoo/hivemind
+at `v3.0.3`), which adds the frozen board below. The manifest records it.
 
 * **Mate** is `Board::is_checkmate`: no escape, *and* the partner cannot supply
   a blocking piece (now if on turn, or after any opponent reply when up on
   time). A team with no legal move anywhere it is on turn loses unless it is up
   on time. The tests port the engine's mate tests case by case.
+* **The frozen board** (`hivemind-3` only): a team that is not up on time and
+  is on turn on both boards loses at once when one of them has no legal move
+  and no capture on the other would give it one. Under `hivemind-0.2` that
+  seat sits and the game goes on.
 * **Draws** are fifty moves or threefold repetition of the on-board position
   (pockets ignored) on either board.
 * An illegal move loses for its team; an engine crash voids the game, and
@@ -124,6 +130,28 @@ Hivemind and HypeBeast get `Team`, `TimeAdvantage` and the dual-FEN position
 to engines whose `uci` output advertises them, so Hivemind never receives
 them. The `hypebeast` kind refuses an engine that does not advertise
 `HypeBeast`, `Coordination`, `Seat`, `Team` and `TimeAdvantage`.
+
+Hivemind 3 searches on a clock model and ignores `TimeAdvantage` when its
+network reads the clock, which the released one does. A Hivemind build that
+advertises `TimeModel` is therefore sent, before every `go`:
+
+| Option | Value |
+|---|---|
+| `TimeLeadMs` | the team's lead over its diagonal opponents on the arena's clocks: its board-A clock minus the same-colour clock on board B, negative when behind |
+| `TeamMoveTimeMs`, `OpponentMoveTimeMs` | the middle of `--move-cost` (2000 by default), for both teams |
+| `RootMoveTimeMs` | 1: the arena charges a seat its thinking before it asks, so the move being searched costs nothing more (0 would mean a whole move time still to pay) |
+
+Without them it takes the clocks to be level and never sits. `TimeModel=flag`
+in the spec keeps such a build on the `TimeAdvantage` flag. Play Hivemind 3
+with `--rules hivemind-3`: it answers `bestmove (none)` wherever its own
+rules say the game is over.
+
+A Hivemind seat that answers `bestmove (none)` while the referee says play
+goes on is asked once more after `ucinewgame` (engine-v0.2.0 does this now
+and then after reusing its tree). A second `(none)` voids the game as an
+engine failure, with the position in `result.error`: sitting the seat until
+its flag fell would give the other side a win nobody played for. Both are
+counted as `null_outputs` in the seat's statistics.
 
 The `fsf` kind is labelled **unmodified FSF bughouse via UCI snapshot
 adapter**. Each decision sends the seat's own board as one FEN with the real
@@ -272,20 +300,29 @@ the latency.
 ## Pinned Hivemind
 
 The arena's `hivemind` is whatever `tools/mcp/bughouse/paths.py` finds; on
-the measuring machine that is the app's unpacked bundle in
-`~/.local/share/com.example.chess_auto_prep/bughouse/`, which matches
-`tools/assets.lock.json` (release `engine-v0.2.0`):
+the measuring machine that was the app's unpacked bundle when the app still
+shipped Hivemind, and is now the tool-only fetch (`fetch_assets.py --only
+hivemind`). Both match `tools/assets.lock.json` (release `engine-v0.2.0`):
 
 | File | SHA-256 | Lock entry |
 |---|---|---|
-| `hivemind-linux` (3,721,512 bytes) | `2d8c6cdb1183c0ef0105368524bea98e03cace3dd5df0a6a1f0f0a4efa97cfe5` | `bughouse-linux:engine` payload |
-| `hivemind.onnx` (54,415,625 bytes) | `61f74ba7d9a79868b565d51ece450519a4dc6b38d697aabd117fc5b843281a2f` | `bughouse-network` payload (fp32) |
-| `libonnxruntime.so.1` | `5715f06d8992ca8eeeddcce43df3a7d38f97d537052126f558e912cb312460ca` | `bughouse-linux:runtime` payload |
+| `hivemind-linux` (3,721,512 bytes) | `2d8c6cdb1183c0ef0105368524bea98e03cace3dd5df0a6a1f0f0a4efa97cfe5` | `hivemind-linux:engine` payload |
+| `hivemind.onnx` (54,415,625 bytes) | `61f74ba7d9a79868b565d51ece450519a4dc6b38d697aabd117fc5b843281a2f` | `hivemind-network` payload (fp32) |
+| `libonnxruntime.so.1` | `5715f06d8992ca8eeeddcce43df3a7d38f97d537052126f558e912cb312460ca` | `hivemind-linux:runtime` payload |
 
 It reports `Hivemind 1.0`, backend ONNX Runtime (CPU), batch 8, 4 search
 workers and intra-op threads = cores / 4. It has no `PermanentBrain` option
 (the arena sends `stop` after each `bestmove`) and ignores
 `HIVEMIND_ORT_THREADS`. Every run's manifest records these hashes again.
+
+That build is upstream as of September 2026. The current upstream release
+is seated with `hivemind,bin=PATH,model=builtin` and `--rules hivemind-3`:
+`hivemind-v3.0.3-linux-x86_64` from
+https://github.com/aminwoo/hivemind/releases (SHA-256 `5cdf90ab...ef63fa`,
+network twin-s-clock built in) reports `Hivemind 3.0.3`, the same backend,
+batch and workers, and has no `PermanentBrain` option either. It searches
+every core, so play it at `--concurrency 1`; with `movetime=` both sides get
+the same real time and a busy machine weakens it.
 
 The source checkout at `~/Projects/hivemind` is not that build: on
 2026-11-06 it was branch `portable-desktop-builds` at `5508ba9` (tag

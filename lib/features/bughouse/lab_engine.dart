@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:dartchess/dartchess.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../chess/bughouse/hivemind.dart';
+import '../../chess/bughouse/hivemind_options.dart';
 import '../../chess/bughouse/table.dart';
 import '../../diagnostics/log.dart';
 import '../../engines/hivemind_engine.dart';
@@ -19,10 +19,9 @@ final class LinesOff extends LabLines {
   const LinesOff();
 }
 
-/// On, over [position] as [boards] shows it: each board's best moves for
-/// the player on move there as the engine has them now — none before its
-/// team's first report — the score both teams' searches agree on, and
-/// whether the engine is still searching.
+/// On, over [position] as [boards] shows it: each board's rows for the
+/// player on move there as the engine has them now — none before its first
+/// report — the score, and whether the engine is still searching.
 final class LinesOn extends LabLines {
   const LinesOn({
     required this.position,
@@ -32,108 +31,114 @@ final class LinesOn extends LabLines {
     this.nodes,
     this.thinking = true,
     this.progress,
+    this.backend,
+    this.note,
+    this.over = false,
   });
 
   final TablePosition position;
   final LabBoards boards;
   final Map<BoardNumber, List<EngineRow>> rows;
 
-  /// A + B's advantage — White's on board 1 — on Hivemind's scale.
+  /// A + B's chance: the first line's of each search, and with two teams
+  /// on move, their mean (a mate either proves is the score).
   final TableScore score;
 
-  /// The size of the search the rows come from — with two teams shown,
-  /// both searches together; null before there are rows.
+  /// The size of the searches the rows come from, together; null before
+  /// there are rows.
   final int? nodes;
   final bool thinking;
 
-  /// How far the rows' searches are towards the size they rest at, 0 to 1;
-  /// null when that is not known (an engine searching in passes).
+  /// How much of the thinking time has gone, 0 to 1; null while the engine
+  /// is still starting.
   final double? progress;
+
+  /// What the engine runs on, in a word or two: `CPU`, `NVIDIA GPU`.
+  final String? backend;
+
+  /// What the engine is doing while it has nothing to show: building its
+  /// TensorRT engine on a first GPU start.
+  final String? note;
+
+  /// Whether the engine holds the game over: a board is mated or drawn.
+  final bool over;
 }
 
 /// The engine is on but could not answer; it stays off until switched on
-/// again.
+/// again. [offerCpu] when the built-in CPU build is the way on.
 final class LinesStopped extends LabLines {
-  const LinesStopped(this.reason);
+  const LinesStopped(this.reason, {this.offerCpu = false});
 
   /// A sentence for the user.
   final String reason;
+  final bool offerCpu;
 }
 
-/// One of a board's best moves: the move as UCI — null when the player
-/// would rather sit there — A + B's score after it, the whole line from
-/// [table], the table it was searched on (with one board, the partner
-/// board given the other team's turn), and how far it falls behind the
+/// One of a board's rows: the move as UCI — null when the team would rather
+/// wait there — A + B's score for its line, that board's moves along the
+/// line, the table it was searched on, and how far it falls behind the
 /// board's first row, 0 to 1, for the width of its arrow.
 typedef EngineRow = ({
   String? move,
   TableScore score,
-  List<JointMove> pv,
+  List<String> pv,
   TablePosition table,
   double shift,
 });
 
-/// The size a search of the team shown rests at, at which the engine
-/// stops until the table changes. Its lines are reported as it goes. At
-/// about 350 nodes a second this is a minute and a half, the deepest of
-/// the budgets in `docs/HIVEMIND.md`: enough to decide between the top two
-/// or three moves, where a deeper search seldom changes the choice.
-const labLiveNodes = 30000;
-
-/// The other team's search with one board only measures the score's zero,
-/// so it rests sooner and leaves the cores to the search shown.
-const labZeroNodes = 8000;
-
-/// An engine that reports nothing while it searches (a build without
-/// `live-search.patch`) is asked in passes instead, deeper each time; the
-/// switch rests after the last until the table changes. At about 350 nodes
-/// a second the first answers in two seconds and the last in about a
-/// minute.
-const labPasses = [800, 4000, 20000];
-
 /// Rows shown per board.
 const labLineCount = 3;
 
-/// Lines asked of a search whose rows are shown. The engine ranks joint
-/// actions over both boards, so it takes several to find [labLineCount]
-/// different moves on each board.
-const labSearchLines = 16;
-
-/// Hivemind over the table on screen while its switch is on.
+/// Hivemind 3 over the table on screen while its switch is on.
 ///
-/// One board: board 1 is searched with its partner board held as it
-/// stands, the team on move there required to move on board 1 unless the
-/// chosen clock case lets it sit. The partner board is given the other
-/// team's turn so both teams can be searched, which measures the score's
-/// zero (see `hivemind.dart`). Two boards: each team with a move is
-/// searched, and may sit when the chosen clock case says so.
+/// Hivemind searches for a team, on both boards at once. Two boards: each
+/// team with a player on move is searched, and its rows go to the boards
+/// where it is on move; with both players to move on one team, one search
+/// serves both boards. One board: the team on move on board 1 is searched,
+/// with board 2 as the table has it, and board 1's half of each line is
+/// shown. Hivemind has no sound one-board mode: its crazyhouse variant
+/// plays by crazyhouse's capture rules on a fixed partner board.
 ///
-/// Each team's search is one continuous search on its own engine process
-/// (two processes share the engine's cores), shown as it reports and
-/// resting at [labLiveNodes]; until the other team's first report the
-/// score is the shown team's own. An engine that cannot report as it goes
-/// is asked in [labPasses] on one process instead.
-///
-/// A new position, board count or clock makes whatever the engines were
-/// doing stale: their searches are cut short and their answers dropped.
-/// Finished searches are remembered for the session. The engines are quit
-/// when the mode is left and started again on return.
+/// The four clocks are sent when two boards show all of them; otherwise the
+/// clocks are level. The searches of one analysis share the thinking time
+/// the settings give on one
+/// engine process, one after the other, shown as they report; then the
+/// analysis rests until the table changes. A new position, board count or
+/// switch makes whatever the engine was doing stale: its search is cut
+/// short and its answer dropped. Finished searches are remembered for the
+/// session. The engine is quit when the mode is left, and when the
+/// settings come to name another engine: that one is started and asked
+/// about the table on screen, and what the other found is forgotten.
 final class LabEngine extends ChangeNotifier {
   LabEngine({
     required this.lab,
     required this._startEngine,
-    this._passes = labPasses,
-    this._liveNodes = labLiveNodes,
-    this._zeroNodes = labZeroNodes,
-  }) {
+    required this.options,
+    this.settingsChanged,
+    this.onUseCpu,
+  }) : _running = options() {
     lab.addListener(_labChanged);
+    settingsChanged?.addListener(_settingsChanged);
   }
 
   final BughouseLab lab;
-  final Future<HivemindStart> Function() _startEngine;
-  final List<int> _passes;
-  final int _liveNodes;
-  final int _zeroNodes;
+
+  /// Starts one engine process; the start's notes on the way, as a GPU
+  /// build's first start building its TensorRT engine, go to the callback.
+  final Future<HivemindStart> Function(void Function(String note) preparing)
+  _startEngine;
+
+  /// How Hivemind runs, as the settings say now; [settingsChanged] tells
+  /// when that may have changed.
+  final HivemindOptions Function() options;
+  final Listenable? settingsChanged;
+
+  /// The options the engine was last started under.
+  HivemindOptions _running;
+
+  /// Switches the settings to the built-in CPU build; null where there is
+  /// no such switch.
+  final VoidCallback? onUseCpu;
 
   LabLines _lines = const LinesOff();
   bool _on = false;
@@ -141,21 +146,25 @@ final class LabEngine extends ChangeNotifier {
   bool _disposed = false;
 
   /// What the lines were last asked for; a hover or a flip changes nothing.
-  (TablePosition, LabBoards, ClockCase)? _asked;
+  _Asked? _asked;
 
   /// The engine's runs: everything that makes its work stale overtakes
   /// the one under way.
   final _runs = Latest();
 
-  /// The engine processes, one per team searched at once; the first also
-  /// answers the passes of an engine that cannot report as it goes.
-  final _engines = <Hivemind?>[null, null];
-  final _starting = <Future<HivemindStart>?>[null, null];
+  Hivemind? _engine;
+  Future<HivemindStart>? _starting;
 
-  /// The search each engine is on, which its next one waits for.
-  final _busy = <Future<void>>[Future.value(), Future.value()];
+  /// What the engine is on, which its next search waits for.
+  Future<void> _busy = Future.value();
 
-  final _searches = <_SearchKey, HivemindSearched>{};
+  /// What the starting engine last said about itself.
+  String? _note;
+
+  final _searches = <_SearchKey, _Found>{};
+
+  /// Moves the progress line on while a search runs.
+  Timer? _ticker;
 
   LabLines get lines => _lines;
 
@@ -174,21 +183,51 @@ final class LabEngine extends ChangeNotifier {
   /// the switch stays as it was for the return.
   void close() {
     _open = false;
+    _cancelRuns();
+    _quit();
+  }
+
+  void _settingsChanged() {
+    final now = options();
+    final same = now.sameEngine(_running);
+    _running = now;
+    if (!same) {
+      // Another engine is asked afresh: its answer, or why it cannot give
+      // one, is what choosing it was for.
+      _searches.clear();
+      restart();
+    } else {
+      // A new thinking time is a new question.
+      _labChanged();
+    }
+  }
+
+  /// The engine running is quit and the next search starts one. What was
+  /// found stays.
+  void restart() {
+    _cancelRuns();
+    _quit();
+    _asked = null;
+    _labChanged();
+  }
+
+  /// Runs on the built-in CPU build from now on, and switches on.
+  void useCpu() {
+    onUseCpu?.call();
+    if (!_on) toggle();
+  }
+
+  void _quit() {
+    final engine = _engine;
+    _engine = null;
+    _note = null;
+    if (engine != null) _busy = engine.quit();
+  }
+
+  void _cancelRuns() {
     _runs.cancel();
-    _quitAll();
-  }
-
-  void _quitAll() {
-    for (final (seat, engine) in _engines.indexed) {
-      _engines[seat] = null;
-      if (engine != null) _busy[seat] = engine.quit();
-    }
-  }
-
-  void _stopAll() {
-    for (final engine in _engines) {
-      engine?.stop();
-    }
+    _ticker?.cancel();
+    _ticker = null;
   }
 
   /// The engine switch: on, the engine runs over the table on screen; off,
@@ -199,332 +238,223 @@ final class LabEngine extends ChangeNotifier {
     if (_on) {
       _labChanged();
     } else {
-      _runs.cancel();
-      _stopAll();
+      _cancelRuns();
+      _engine?.stop();
       _set(const LinesOff());
     }
   }
 
   void _labChanged() {
     if (!_on || !_open) return;
-    final asked = (lab.position, lab.boards, lab.clock);
+    final asked = (lab.position, lab.boards, _clocks(), options().thinkTime);
     if (asked == _asked) return;
     _asked = asked;
+    _cancelRuns();
     final run = _runs.begin();
-    _stopAll();
-    _set(LinesOn(position: lab.position, boards: lab.boards));
+    _engine?.stop();
+    _set(LinesOn(position: lab.position, boards: lab.boards, note: _note));
     unawaited(_analyse(run, asked));
   }
 
-  Future<void> _analyse(
-    Ticket run,
-    (TablePosition, LabBoards, ClockCase) asked,
-  ) async {
-    final (position, boards, clock) = asked;
-    bool wanted() => _on && _open && run.current;
-    final questions = _questions(position, boards, clock);
-    if (questions.isEmpty) {
-      _set(LinesOn(position: position, boards: boards, thinking: false));
-      return;
-    }
-    final first = await _acquire(0);
-    if (!wanted()) return;
-    if (first == null) {
-      _stopped(_startFailure ?? 'The bughouse engine did not start.');
-      return;
-    }
-    if (first.streams) {
-      await _live(questions, asked, wanted);
-    } else {
-      await _passesOver(questions, asked, wanted);
-    }
+  /// The four clocks the boards show: with two boards, when every seat has
+  /// one.
+  TableClocks? _clocks() {
+    if (lab.single) return null;
+    final [a, b, c, d] = [for (final seat in Seat.values) lab.timeLeft(seat)];
+    if (a == null || b == null || c == null || d == null) return null;
+    return TableClocks(a: a, b: b, c: c, d: d);
   }
 
-  List<_Question> _questions(
-    TablePosition position,
-    LabBoards boards,
-    ClockCase clock,
-  ) => boards == LabBoards.one
-      ? _oneBoard(position, clock)
-      : _twoBoards(position, clock);
-
-  /// One continuous search per team, each on its own engine, the rows
-  /// following every report.
-  Future<void> _live(
-    List<_Question> questions,
-    (TablePosition, LabBoards, ClockCase) asked,
-    bool Function() wanted,
-  ) async {
-    final (position, boards, _) = asked;
-    final latest = <Team, HivemindSearched>{};
-    final done = <Team>{};
-    int cap(_Question question) => question.shown ? _liveNodes : _zeroNodes;
+  Future<void> _analyse(Ticket ticket, _Asked asked) async {
+    final (position, boards, clocks, time) = asked;
+    bool wanted() => _on && _open && ticket.current;
+    final questions = _questions(position, boards);
+    final run = _Run(position, boards, questions, time);
     void show() {
       if (!wanted()) return;
-      // Question order, so the team shown comes first for the score.
-      final found = {
-        for (final question in questions) question.team: ?latest[question.team],
-      };
-      final offset = _offset(found);
-      final shown = [
-        for (final question in questions)
-          if (question.shown && found.containsKey(question.team)) question,
-      ];
-      final nodes = shown.fold(
-        0,
-        (sum, q) => sum + (found[q.team]!.top?.nodes ?? 0),
-      );
-      final size = shown.fold(0, (sum, q) => sum + cap(q));
-      _set(
-        LinesOn(
-          position: position,
-          boards: boards,
-          rows: _boardRows(position, boards, questions, found, offset),
-          score: _score(found, offset),
-          nodes: shown.isEmpty ? null : nodes,
-          thinking: done.length < questions.length,
-          progress: size == 0 ? null : (nodes / size).clamp(0.0, 1.0),
-        ),
-      );
+      if (!run.thinking) {
+        _ticker?.cancel();
+        _ticker = null;
+      }
+      _set(_linesOf(run));
     }
 
     final searching = <_Question>[];
     for (final question in questions) {
-      if (_searches[_key(question, cap(question))] case final known?) {
-        latest[question.team] = known;
-        done.add(question.team);
+      final known = _searches[_key(position, question.team, clocks, time)];
+      if (known != null) {
+        run.found[question.team] = known;
       } else {
         searching.add(question);
       }
     }
     show();
-    await Future.wait([
-      for (final (seat, question) in searching.indexed)
-        _stream(seat, question, cap(question), wanted, (answer, finished) {
-          latest[question.team] = answer;
-          if (finished) done.add(question.team);
+    if (searching.isEmpty) return;
+    _ticker = Timer.periodic(const Duration(milliseconds: 200), (_) => show());
+    final each = time ~/ searching.length;
+    for (final question in searching) {
+      final ok = await _stream(
+        position,
+        question,
+        clocks,
+        each,
+        wanted,
+        run.clock,
+        (f) {
+          run.found[question.team] = f;
+          if (f.done) _remember(_key(position, question.team, clocks, time), f);
           show();
-        }),
-    ]);
+        },
+      );
+      if (!ok || !wanted()) return;
+    }
   }
 
-  /// [question] searched on engine [seat] to [nodes], every report handed
-  /// to [update]; the finished search is remembered.
-  Future<void> _stream(
-    int seat,
-    _Question question,
-    int nodes,
-    bool Function() wanted,
-    void Function(HivemindSearched answer, bool finished) update,
-  ) async {
-    final engine = await _acquire(seat);
-    if (!wanted()) return;
-    if (engine == null) {
-      _stopped(_startFailure ?? 'The bughouse engine did not start.');
-      return;
+  /// The teams to search and the boards each one's rows go to.
+  static List<_Question> _questions(TablePosition position, LabBoards boards) {
+    if (boards == LabBoards.one) {
+      return [
+        (
+          team: position.mover(BoardNumber.one).team,
+          boards: const [BoardNumber.one],
+        ),
+      ];
     }
-    await _busy[seat];
-    if (!wanted()) return;
+    return [
+      for (final team in Team.values)
+        if (position.hasMove(team))
+          (
+            team: team,
+            boards: [
+              for (final board in BoardNumber.values)
+                if (position.mover(board).team == team) board,
+            ],
+          ),
+    ];
+  }
+
+  /// What [run] shows now.
+  LinesOn _linesOf(_Run run) {
+    final _Run(:position, :boards, :questions, :found, :clock) = run;
+    final thinking = run.thinking;
+    final rows = <BoardNumber, List<EngineRow>>{};
+    final firsts = <TableScore>[];
+    for (final question in questions) {
+      final f = found[question.team];
+      if (f == null) continue;
+      for (final board in question.boards) {
+        rows[board] = _rows(position, question.team, board, f);
+      }
+      if (f.report.lines.firstOrNull case final line?) {
+        firsts.add(
+          TableScore.forTeam(cp: line.cp, mate: line.mate, team: question.team),
+        );
+      }
+    }
+    final over = found.values.any((f) => f.best is JointOver);
+    return LinesOn(
+      position: position,
+      boards: boards,
+      rows: over ? const {} : rows,
+      score: over ? const TableScore() : TableScore.combined(firsts),
+      nodes: found.isEmpty
+          ? null
+          : found.values.fold<int>(0, (sum, f) => sum + f.report.nodes),
+      thinking: thinking && !over,
+      progress: !thinking || over
+          ? 1.0
+          : clock.isRunning
+          ? (clock.elapsedMilliseconds / run.time.inMilliseconds).clamp(
+              0.0,
+              1.0,
+            )
+          : null,
+      backend: _engine == null ? null : backendWord(_engine!.backend),
+      note: clock.isRunning ? null : _note,
+      over: over,
+    );
+  }
+
+  /// [found]'s rows for [board], whose player on move is of [team].
+  static List<EngineRow> _rows(
+    TablePosition position,
+    Team team,
+    BoardNumber board,
+    _Found found,
+  ) {
+    final decision = switch (found.best) {
+      JointPlay(:final action) => action,
+      _ => null,
+    };
+    final rows = boardRows(found.report, board, decision: decision);
+    final scores = [
+      for (final row in rows)
+        TableScore.forTeam(cp: row.cp, mate: row.mate, team: team),
+    ];
+    final shifts = rowShifts([for (final s in scores) s.chanceFor(team)]);
+    return [
+      for (final (i, row) in rows.indexed)
+        (
+          move: row.move,
+          score: scores[i],
+          pv: row.pv,
+          table: position,
+          shift: shifts[i],
+        ),
+    ];
+  }
+
+  /// [question] on [position] searched for [time], every report handed to [update]; the
+  /// finished search last. False when the engine could not answer.
+  Future<bool> _stream(
+    TablePosition position,
+    _Question question,
+    TableClocks? clocks,
+    Duration time,
+    bool Function() wanted,
+    Stopwatch clock,
+    void Function(_Found found) update,
+  ) async {
+    final engine = await _acquire();
+    if (engine == null || !wanted()) return false;
+    await _busy;
+    if (!wanted()) return false;
+    if (!clock.isRunning) clock.start();
     final searching = engine.search(
-      _toAsk(question, nodes),
-      onLines: (lines) {
-        if (wanted()) update(HivemindSearched(best: null, lines: lines), false);
+      (
+        position: position,
+        team: question.team,
+        clocks: clocks ?? const TableClocks.level(Duration.zero),
+        time: time,
+      ),
+      onReport: (report) {
+        if (wanted()) update((report: report, best: null, done: false));
       },
     );
-    _busy[seat] = searching.then((_) {}, onError: (Object _) {});
+    _busy = searching.then((_) {}, onError: (Object _) {});
     final answer = await searching;
-    if (!wanted()) return;
+    if (!wanted()) return false;
     switch (answer) {
       case HivemindFailed(:final reason):
         _stopped('Analysis failed: $reason');
-      case final HivemindSearched found:
-        _remember(_key(question, nodes), found);
-        update(found, true);
+        return false;
+      case HivemindSearched(:final report, :final best):
+        update((report: report, best: best, done: true));
+        return true;
     }
   }
 
-  Future<void> _passesOver(
-    List<_Question> questions,
-    (TablePosition, LabBoards, ClockCase) asked,
-    bool Function() wanted,
-  ) async {
-    final (position, boards, _) = asked;
-    for (final (i, nodes) in _passes.indexed) {
-      final found = <Team, HivemindSearched>{};
-      for (final question in questions) {
-        final answer = await _ask(question, nodes, wanted);
-        if (answer == null) return;
-        found[question.team] = answer;
-      }
-      final offset = _offset(found);
-      _set(
-        LinesOn(
-          position: position,
-          boards: boards,
-          rows: _boardRows(position, boards, questions, found, offset),
-          score: _score(found, offset),
-          nodes: nodes,
-          thinking: i + 1 < _passes.length,
-        ),
-      );
-    }
-  }
-
-  /// Board 1 with its partner board held still: the team on move there
-  /// moves on it, or may sit there when [clock] says so, and the other team
-  /// is searched on the partner board only to measure the zero.
-  List<_Question> _oneBoard(TablePosition position, ClockCase clock) {
-    if (position.legalMoves(BoardNumber.one).isEmpty) return const [];
-    final mover = position.mover(BoardNumber.one).team;
-    final table = TablePosition(
-      position.one,
-      _partnerFor(position, mover.other),
-    );
-    return [
-      (
-        table: table,
-        played: null,
-        team: mover,
-        mustMove: clock.maySit(mover) ? MustMove.either : MustMove.one,
-        maySit: clock.maySit(mover),
-        lines: labSearchLines,
-        shown: true,
-      ),
-      (
-        table: table,
-        played: null,
-        team: mover.other,
-        mustMove: MustMove.either,
-        maySit: clock.maySit(mover.other),
-        lines: 1,
-        shown: false,
-      ),
-    ];
-  }
-
-  List<_Question> _twoBoards(TablePosition position, ClockCase clock) => [
-    for (final team in Team.values)
-      if (position.hasMove(team))
-        (
-          table: position,
-          played: _played(position),
-          team: team,
-          mustMove: MustMove.either,
-          maySit: clock.maySit(team),
-          lines: labSearchLines,
-          shown: true,
-        ),
-  ];
-
-  /// The game that led to [position], when it is the table on screen and
-  /// moves alone led to it: the engine then sees a repeated position as one.
-  ({TablePosition root, List<String> moves})? _played(TablePosition position) {
-    final moves = position == lab.position ? lab.line.engineMoves : null;
-    return moves == null ? null : (root: lab.line.root, moves: moves);
-  }
-
-  /// The search of [question] at [nodes] on the first engine, from memory when
-  /// it was made before; null when it is no longer [wanted] or could not be
-  /// made, the trouble shown.
-  Future<HivemindSearched?> _ask(
-    _Question question,
-    int nodes,
-    bool Function() wanted,
-  ) async {
-    final key = _key(question, nodes);
-    if (_searches[key] case final known?) return known;
-    final engine = await _acquire(0);
-    if (!wanted()) return null;
-    if (engine == null) {
-      _stopped(_startFailure ?? 'The bughouse engine did not start.');
-      return null;
-    }
-    await _busy[0];
-    if (!wanted()) return null;
-    final searching = engine.search(_toAsk(question, nodes));
-    _busy[0] = searching.then((_) {}, onError: (Object _) {});
-    final answer = await searching;
-    if (!wanted()) return null;
-    switch (answer) {
-      case HivemindFailed(:final reason):
-        _stopped('Analysis failed: $reason');
-        return null;
-      case final HivemindSearched found:
-        return _remember(key, found);
-    }
-  }
-
-  HivemindSearched _remember(_SearchKey key, HivemindSearched found) {
+  void _remember(_SearchKey key, _Found found) {
     if (_searches.length > _rememberedSearches) _searches.clear();
-    return _searches[key] = found;
+    _searches[key] = found;
   }
 
-  static _SearchKey _key(_Question question, int nodes) => (
-    question.table.dualFen,
-    // The same table reached another way is another search.
-    question.played?.moves.join(' '),
-    question.team,
-    question.mustMove,
-    question.maySit,
-    question.lines,
-    nodes,
-  );
-
-  static HivemindQuestion _toAsk(_Question question, int nodes) => (
-    position: question.table,
-    played: question.played,
-    team: question.team,
-    maySit: question.maySit,
-    mustMove: question.mustMove,
-    lines: question.lines,
-    budget: NodeBudget(nodes),
-  );
-
-  /// Each board's rows, from the search of the team on move there.
-  Map<BoardNumber, List<EngineRow>> _boardRows(
+  static _SearchKey _key(
     TablePosition position,
-    LabBoards boards,
-    List<_Question> questions,
-    Map<Team, HivemindSearched> found,
-    double offset,
-  ) {
-    final rows = <BoardNumber, List<EngineRow>>{};
-    final shown = boards == LabBoards.one
-        ? const [BoardNumber.one]
-        : BoardNumber.values;
-    for (final board in shown) {
-      final team = position.mover(board).team;
-      for (final question in questions) {
-        if (!question.shown || question.team != team) continue;
-        if (found[team] case final answer?) {
-          rows[board] = _rows(answer, question, offset, board);
-        }
-      }
-    }
-    return rows;
-  }
-
-  /// [answer]'s best moves on [board], one row each, A + B's side.
-  List<EngineRow> _rows(
-    HivemindSearched answer,
-    _Question question,
-    double offset,
-    BoardNumber board,
-  ) {
-    // The lab's count, which only happens to equal the default today.
-    // ignore: avoid_redundant_argument_values
-    final choices = boardChoices(answer.lines, board, count: labLineCount);
-    return [
-      for (final line in choices)
-        (
-          move: line.pv.first.on(board),
-          score: TableScore.of(line, question.team, offset),
-          pv: line.pv,
-          table: question.table,
-          shift: shiftFrom(choices.first, line),
-        ),
-    ];
-  }
+    Team team,
+    TableClocks? clocks,
+    Duration time,
+  ) => (position.dualFen, team, clocks?.toString(), time);
 
   /// The rows on screen for [board], when they are for the table shown.
   List<EngineRow> rowsOn(BoardNumber board) => switch (_lines) {
@@ -534,73 +464,71 @@ final class LabEngine extends ChangeNotifier {
     _ => const [],
   };
 
-  /// The top row's move on [board], the best-scoring, played there; nothing
-  /// when it would sit or has not reported.
+  /// The first row's move on [board] played there; nothing when it would
+  /// wait or has not reported.
   void playBest(BoardNumber board) {
     if (rowsOn(board).firstOrNull?.move case final uci?) lab.play(board, uci);
   }
 
-  /// A + B's advantage. With the zero measured both teams' best lines give
-  /// the same number; a mate found by either wins.
-  TableScore _score(Map<Team, HivemindSearched> found, double offset) {
-    final scores = [
-      for (final MapEntry(key: team, value: answer) in found.entries)
-        if (answer.top case final top?) TableScore.of(top, team, offset),
-    ];
-    return scores.where((s) => s.mate != null).firstOrNull ??
-        scores.firstOrNull ??
-        const TableScore();
-  }
-
-  /// The offset both teams' searches agree on, or none when a team had no
-  /// move or a mate stands in for a value.
-  double _offset(Map<Team, HivemindSearched> found) {
-    final ab = found[Team.ab]?.top?.q;
-    final cd = found[Team.cd]?.top?.q;
-    if (ab == null || cd == null) return 0;
-    return (ab + cd) / 2;
-  }
-
-  String? _startFailure;
-
-  /// Engine [seat], started the first time it is needed and again after
-  /// it went away; null when it will not start.
-  Future<Hivemind?> _acquire(int seat) async {
-    final running = _engines[seat];
-    if (running != null) return running;
-    final starting = _starting[seat] ??= _startEngine();
-    final start = await starting;
-    if (identical(_starting[seat], starting)) _starting[seat] = null;
+  /// The engine, started the first time it is needed and again after it
+  /// went away; null when it did not start — the switch then says why — or
+  /// nobody is asking any more. A start that throws is a start that failed,
+  /// and the next one tries again.
+  Future<Hivemind?> _acquire() async {
+    if (_engine case final running?) return running;
+    // One process at a time: an engine that is quitting has gone before
+    // the next starts, as two on one GPU may not both fit.
+    final starting = _starting ??= _busy
+        .then((_) {}, onError: (Object _) {})
+        .then((_) => _startEngine(_preparing));
+    HivemindStart start;
+    try {
+      start = await starting;
+    } on Object catch (error, stack) {
+      log.e('start Hivemind', '$error\n$stack');
+      start = const HivemindStartFailed('Hivemind did not start.');
+    } finally {
+      if (identical(_starting, starting)) _starting = null;
+    }
     switch (start) {
-      case HivemindStartFailed(:final reason):
-        _startFailure = reason;
+      case HivemindStartFailed(:final reason, :final offerCpu):
+        if (_on && _open) _stopped(reason, offerCpu: offerCpu);
         return null;
       case HivemindStarted(:final engine):
+        _note = null;
         // Left or gone while it started: nobody is asking any more.
         if (_disposed || !_open) {
           unawaited(engine.quit());
           return null;
         }
-        // Two waiting on one start share its engine.
-        if (_engines[seat] case final other?) return other;
-        _startFailure = null;
-        _engines[seat] = engine;
-        unawaited(engine.exited.then((_) => _lost(seat, engine)));
+        if (_engine case final other?) {
+          unawaited(engine.quit());
+          return other;
+        }
+        _engine = engine;
+        unawaited(engine.exited.then((_) => _lost(engine)));
         return engine;
     }
   }
 
-  /// Lets go of an engine that went away, so the next search starts one.
-  void _lost(int seat, Hivemind engine) {
-    if (identical(_engines[seat], engine)) _engines[seat] = null;
+  void _preparing(String note) {
+    _note = note;
+    if (_lines case final LinesOn lines when lines.nodes == null) {
+      _set(LinesOn(position: lines.position, boards: lines.boards, note: note));
+    }
   }
 
-  /// An engine could not answer: the switch goes off and says why.
-  void _stopped(String reason) {
+  /// Lets go of an engine that went away, so the next search starts one.
+  void _lost(Hivemind engine) {
+    if (identical(_engine, engine)) _engine = null;
+  }
+
+  /// The engine could not answer: the switch goes off and says why.
+  void _stopped(String reason, {bool offerCpu = false}) {
     _on = false;
-    _runs.cancel();
-    _quitAll();
-    _set(LinesStopped(reason));
+    _cancelRuns();
+    _quit();
+    _set(LinesStopped(reason, offerCpu: offerCpu));
   }
 
   void _set(LabLines lines) {
@@ -613,52 +541,54 @@ final class LabEngine extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _runs.close();
+    _ticker?.cancel();
     lab.removeListener(_labChanged);
-    if (_engines.any((engine) => engine != null)) {
-      log.i('quit the bughouse engine');
-    }
-    _quitAll();
+    settingsChanged?.removeListener(_settingsChanged);
+    if (_engine != null) log.i('quit Hivemind');
+    _quit();
     super.dispose();
   }
+}
+
+/// What the engine says it runs on, in a word or two for the status.
+String backendWord(String backend) {
+  final low = backend.toLowerCase();
+  if (low.contains('tensorrt')) return 'NVIDIA GPU';
+  if (low.contains('coreml') || low.contains('core ml')) return 'Core ML';
+  if (low.contains('cpu')) return 'CPU';
+  return backend;
 }
 
 /// Searches kept for the session before the memory starts over.
 const _rememberedSearches = 4000;
 
-typedef _SearchKey = (String, String?, Team, MustMove, bool, int, int);
+/// A search: the table, the team, the clocks sent and the time given.
+typedef _SearchKey = (String, Team, String?, Duration);
 
-/// One team's search, and whether its rows are shown.
-typedef _Question = ({
-  TablePosition table,
-  ({TablePosition root, List<String> moves})? played,
-  Team team,
-  MustMove mustMove,
-  bool maySit,
-  int lines,
-  bool shown,
-});
+/// What the engine is asked about: the table, how many boards, the four
+/// clocks when there are all four, and the thinking time.
+typedef _Asked = (TablePosition, LabBoards, TableClocks?, Duration);
 
-/// The partner board held still for a one-board search, with [team] on
-/// move there. When that turn would leave the other side in check, the
-/// starting position stands in, with the same hands.
-Crazyhouse _partnerFor(TablePosition position, Team team) {
-  final partner = position.two;
-  final turn = team.sideOn(BoardNumber.two);
-  if (partner.turn == turn) return partner;
-  final setup = Setup.parseFen(partner.fen);
-  try {
-    return Crazyhouse.fromSetup(
-      Setup(
-        board: setup.board,
-        pockets: setup.pockets,
-        turn: turn,
-        castlingRights: setup.castlingRights,
-        halfmoves: setup.halfmoves,
-        fullmoves: setup.fullmoves,
-      ),
-    );
-  } on PositionSetupException {
-    return Crazyhouse.initial.copyWith(turn: turn, pockets: partner.pockets)
-        as Crazyhouse;
-  }
+/// One analysis of a table: its searches as far as they have gone, and the
+/// time since the first search went out.
+final class _Run {
+  _Run(this.position, this.boards, this.questions, this.time);
+
+  final TablePosition position;
+  final LabBoards boards;
+  final List<_Question> questions;
+  final Duration time;
+  final found = <Team, _Found>{};
+
+  /// Started by the first search sent, not by the engine's start.
+  final clock = Stopwatch();
+
+  bool get thinking =>
+      found.values.where((f) => f.done).length < questions.length;
 }
+
+/// What a team's search has shown, its answer, and whether it ended.
+typedef _Found = ({HivemindReport report, JointBest? best, bool done});
+
+/// One search: the team, and the boards its rows go to.
+typedef _Question = ({Team team, List<BoardNumber> boards});

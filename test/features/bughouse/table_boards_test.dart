@@ -24,11 +24,7 @@ void main() {
   void build() {
     lab = BughouseLab();
     hivemind = ScriptedHivemind();
-    engine = LabEngine(
-      lab: lab,
-      passes: const [800],
-      startEngine: () async => HivemindStarted(hivemind),
-    );
+    engine = scriptedLabEngine(lab, hivemind: hivemind);
     addTearDown(() {
       engine.dispose();
       lab.dispose();
@@ -49,23 +45,33 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// A + B's search answers [lines], each a first move and its score.
+  /// Board 1's search answers [lines], each a first move and its score
+  /// from the side to move (none for an unscored move).
   Future<void> engineSays(
     WidgetTester tester,
-    List<(String, int)> lines,
+    List<(String, int?)> lines,
   ) async {
-    hivemind.answer = (question) => question.team == Team.ab
+    // Board 1's mover is of the team searched first; the other team's
+    // search, when there is one, answers as usual.
+    hivemind.answer = (question) =>
+        question.team == question.position.mover(BoardNumber.one).team
         ? HivemindSearched(
-            best: JointMove(lines.first.$1, null),
-            lines: [
-              for (final (i, (uci, cp)) in lines.indexed)
-                JointLine(
-                  rank: i + 1,
-                  cp: cp,
-                  nodes: 800,
-                  pv: [JointMove(uci, null)],
-                ),
-            ],
+            best: JointPlay((one: lines.first.$1, two: null)),
+            report: (
+              lines: [
+                for (final (i, (uci, cp)) in lines.indexed)
+                  (
+                    rank: i + 1,
+                    depth: 12,
+                    nodes: 800,
+                    cp: cp,
+                    mate: null,
+                    pv: [(one: uci, two: null)],
+                  ),
+              ],
+              nodes: 800,
+              depth: 12,
+            ),
           )
         : firstMoves(question);
     engine
@@ -91,6 +97,18 @@ void main() {
         .engine;
     expect(arrows.map((a) => a.to), [Square.e4, Square.d4]);
     expect(arrows.map((a) => a.colour), [engineBestArrow, engineOtherArrow]);
+    // Ten centipawns behind is all but level: an alternative's full width.
+    expect(arrows.last.width, 12);
+  });
+
+  testWidgets('a move without a score draws no arrow', (tester) async {
+    build();
+    await pump(tester);
+    await engineSays(tester, const [('e2e4', 200), ('d2d4', null)]);
+    final arrows = tester
+        .widget<BoardArrows>(find.byType(BoardArrows).first)
+        .engine;
+    expect(arrows.map((a) => a.to), [Square.e4]);
   });
 
   testWidgets('the best drop is ringed in the best arrow\'s colour', (

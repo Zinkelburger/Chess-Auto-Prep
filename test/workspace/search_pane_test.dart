@@ -12,6 +12,7 @@ import 'package:chess_auto_prep/workspace/board/preview_target.dart';
 import 'package:chess_auto_prep/workspace/search/fill_gaps.dart';
 import 'package:chess_auto_prep/workspace/search/fill_states.dart';
 import 'package:chess_auto_prep/workspace/search/search_pane.dart';
+import 'package:chess_auto_prep/workspace/search/search_results.dart';
 import 'package:chess_auto_prep/workspace/search/search_settings.dart';
 import 'package:chessground/chessground.dart' show StaticChessboard;
 import 'package:dartchess/dartchess.dart' show Side;
@@ -71,24 +72,136 @@ void main() {
     fixture.dispose();
   });
 
-  Future<void> pump(WidgetTester tester, {VoidCallback? onShowPositions}) =>
-      tester.pumpWidget(
-        MaterialApp(
-          theme: darkTheme(),
-          home: Scaffold(
-            body: SizedBox(
-              width: 560,
-              height: 480,
-              child: SearchPane(
-                fill: fill,
-                session: fixture.session,
-                settings: settings,
-                onShowPositions: onShowPositions,
-              ),
-            ),
+  Future<void> pump(
+    WidgetTester tester, {
+    VoidCallback? onShowPositions,
+    VoidCallback? onSaveBoard,
+    DraftOffer? Function()? draftOffer,
+    double width = 560,
+  }) => tester.pumpWidget(
+    MaterialApp(
+      theme: darkTheme(),
+      home: Scaffold(
+        body: SizedBox(
+          width: width,
+          height: 480,
+          child: SearchPane(
+            fill: fill,
+            session: fixture.session,
+            settings: settings,
+            onShowPositions: onShowPositions,
+            onSaveBoard: onSaveBoard,
+            draftOffer: draftOffer,
           ),
         ),
-      );
+      ),
+    ),
+  );
+
+  /// A chapter of [side] that starts where the analysis board does.
+  Future<void> openChapter(String side, {String fen = kingAndPawn}) async {
+    fixture.externalEdit(
+      '// Color: $side\n[Event "Main"]\n[Result "*"]\n[FEN "$fen"]\n'
+      '[SetUp "1"]\n\n*',
+    );
+    await fixture.session.open(fixture.ref);
+  }
+
+  testWidgets('the search\'s line heads the table and a click plays it that '
+      'far; our own moves have no Played column', (tester) async {
+    await pump(tester);
+    await tester.runAsync(
+      () => fill.start(const FillRequest(elo: 2200, depthPlies: 2)),
+    );
+    await tester.pump();
+    // Our best move, then the reply made most often, as an engine line is
+    // written; the value before it is the position's.
+    expect(find.text('1. e4', findRichText: true), findsOneWidget);
+    expect(find.text('Kd8', findRichText: true), findsOneWidget);
+    expect(find.byTooltip('Show full line'), findsOneWidget);
+    expect(find.text('Your move'), findsOneWidget);
+    expect(find.text('Played'), findsNothing, reason: 'no row has a share');
+    await tester.tap(find.text('Kd8', findRichText: true));
+    await tester.pumpAndSettle();
+    final session = fixture.session;
+    expect(
+      [for (final move in session.tree!.lineTo(session.cursor.value)) move.san],
+      ['e4', 'Kd8'],
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a draft chapter offers its lines to the chapter they are for', (
+    tester,
+  ) async {
+    var added = 0;
+    await pump(
+      tester,
+      draftOffer: () => (chapter: 'Main', lines: 3, add: () => added++),
+    );
+    expect(find.text('3 lines proposed'), findsOneWidget);
+    expect(find.text('Make lines'), findsNothing);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Add to Main'));
+    expect(added, 1);
+    // Any other board has no such row.
+    await pump(tester, draftOffer: () => null);
+    expect(find.text('Add to Main'), findsNothing);
+  });
+
+  testWidgets('a pane too narrow for the count says the outcome without it', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.runAsync(
+      () => fill.start(const FillRequest(elo: 2200, depthPlies: 2)),
+    );
+    await tester.pump();
+    final whole = tester.widget<Text>(find.textContaining('Finished depth 2'));
+    expect(whole.data, matches(r'^Finished depth 2 · \d+ positions$'));
+    await pump(tester, width: 250);
+    expect(find.text('Finished depth 2'), findsOneWidget);
+    expect(find.byTooltip(whole.data!), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a search of the analysis board offers to save the board, and '
+      'its lines are made in the chapter that becomes', (tester) async {
+    var saved = 0;
+    await pump(tester, onSaveBoard: () => saved++);
+    expect(find.text('Save to repertoire…'), findsNothing);
+    await tester.runAsync(
+      () => fill.start(const FillRequest(elo: 2200, depthPlies: 2)),
+    );
+    await tester.pump();
+    expect(fill.canMakeLines, isFalse);
+    expect(find.text('Make lines'), findsNothing);
+    await tester.tap(find.text('Save to repertoire…'));
+    expect(saved, 1);
+    // Saved: the same line, now a chapter of the side searched.
+    await tester.runAsync(() => openChapter('White'));
+    await tester.pump();
+    expect(fill.canMakeLines, isTrue);
+    expect(find.text('Save to repertoire…'), findsNothing);
+    expect(find.text('Make lines'), findsOneWidget);
+  });
+
+  testWidgets('a board search makes no lines in a chapter of the other side '
+      'or of another start', (tester) async {
+    await pump(tester, onSaveBoard: () {});
+    await tester.runAsync(
+      () => fill.start(const FillRequest(elo: 2200, depthPlies: 2)),
+    );
+    await tester.runAsync(() => openChapter('Black'));
+    await tester.pump();
+    expect(fill.canMakeLines, isFalse);
+    await tester.runAsync(
+      () => openChapter('White', fen: '4k3/8/8/8/8/8/3P4/4K3 w - - 0 1'),
+    );
+    await tester.pump();
+    expect(fill.canMakeLines, isFalse);
+    expect(find.text('Make lines'), findsNothing);
+    expect(find.text('Save to repertoire…'), findsNothing);
+  });
 
   testWidgets('the bar shows the Positions beside the gear', (tester) async {
     var shown = 0;
@@ -199,6 +312,7 @@ void main() {
     await tester.runAsync(() => run);
     await tester.pump();
     expect(fill.running, isFalse);
+    expect(find.textContaining('Stopped at depth'), findsNothing);
     expect(
       tester.getRect(find.byType(FilledButton)),
       button,
@@ -222,7 +336,14 @@ void main() {
       findsNWidgets(2),
       reason: 'the depth and where the replies are from',
     );
-    expect(find.text('Maia 2200 · best 4, then 1'), findsOne);
+    expect(find.text('Maia 2200 · best 4 moves'), findsOne);
+    expect(
+      find.byTooltip(
+        'Compares your best 4 moves here, then 1 at each later move, '
+        'against replies from Maia 2200.',
+      ),
+      findsOne,
+    );
     await tester.tap(find.byTooltip('Expectimax settings'));
     await tester.pump();
     final rows = find
@@ -262,7 +383,16 @@ void main() {
     expect(settings.value.expectimax.candidateMoves, 2);
     expect(FillRequest.of(settings.value).replyFloor, 0.02);
     expect(settings.value.expectimax.source, EvaluationSource.chessDb);
-    expect(find.text('Maia 1800 · best 4, then 2 · ChessDB'), findsOne);
+    // Too long for the line in the test's wide letters: the short words
+    // show, and the sentence on hover says the rest.
+    expect(find.text('Maia 1800 · best 4 · ChessDB'), findsOne);
+    expect(
+      find.byTooltip(
+        'Compares your best 4 moves here, then 2 at each later move, '
+        'against replies from Maia 1800. Positions are scored by ChessDB.',
+      ),
+      findsOne,
+    );
     // A number out of range is said, not taken, and nothing starts on it.
     await tester.scrollUntilVisible(
       find.text('Later moves'),
@@ -334,9 +464,14 @@ void main() {
     await tester.pump();
     expect(settings.value.expectimax.replies, ReplySource.twic);
     expect(FillRequest.of(settings.value).replyKey, 'twic+maia<10');
+    expect(find.text('Maia 2200 · best 4'), findsOneWidget);
     expect(
-      find.text('Maia 2200 under 10 games · best 4, then 1'),
-      findsOneWidget,
+      find.byTooltip(
+        'Compares your best 4 moves here, then 1 at each later move, '
+        'against replies from TWIC games, or Maia 2200 where those have '
+        'under 10.',
+      ),
+      findsOne,
     );
     await tester.tap(find.byTooltip('Expectimax settings'));
     await tester.pump();
@@ -355,7 +490,7 @@ void main() {
     expect(FillRequest.of(settings.value).fallbackUnder, isNull);
     expect(FillRequest.of(settings.value).replyKey, 'twic');
     expect(find.text('Maia rating'), findsNothing);
-    expect(find.text('best 4, then 1'), findsOneWidget);
+    expect(find.text('best 4 moves'), findsOneWidget);
   });
 
   testWidgets('the bar fits a pane at its narrowest', (tester) async {

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:chess_auto_prep/app/bundled_licences.dart';
@@ -35,11 +36,60 @@ void main() {
     }
   });
 
+  test('the Hivemind notice names the source of each release the app '
+      'fetches', () {
+    // tools/assets.lock.json pins every bughouse executable to a release:
+    // Hivemind's own for Windows and Apple silicon, the fork's portable
+    // build for Linux and Intel Macs. The notice must point at the source
+    // of each tag, so they move together.
+    final lock =
+        jsonDecode(File('tools/assets.lock.json').readAsStringSync())
+            as Map<String, Object?>;
+    final releases = {
+      for (final MapEntry(:key, :value) in lock.entries)
+        if (key.startsWith('bughouse-') &&
+            value is Map<String, Object?> &&
+            value['url'] is String)
+          ?RegExp(
+            r'github\.com/([^/]+/hivemind)/releases/download/([^/]+)/',
+          ).firstMatch(value['url']! as String)?.groups([1, 2]).join('@'),
+    };
+    expect(releases, hasLength(2), reason: 'upstream and the fork: $releases');
+    final notice = File(
+      'assets/licenses/HIVEMIND_LICENSE.txt',
+    ).readAsStringSync();
+    final named = {
+      for (final match in RegExp(
+        r'github\.com/([^/]+/hivemind)/tree/(\S+)',
+      ).allMatches(notice))
+        '${match[1]}@${match[2]}',
+    };
+    expect(named, releases);
+  });
+
+  test('the Hivemind notice carries every licence its executable is under', () {
+    final notice = File(
+      'assets/licenses/HIVEMIND_LICENSE.txt',
+    ).readAsStringSync();
+    for (final part in [
+      'Copyright (c) 2026 aminwoo',
+      'twin-s-clock',
+      'Fairy-Stockfish',
+      'GNU GENERAL PUBLIC LICENSE',
+      'Version 3, 29 June 2007',
+      'Copyright (c) Microsoft Corporation',
+      'ONNX Runtime third-party notices',
+    ]) {
+      expect(notice, contains(part));
+    }
+  });
+
   test('the engines, the model and the fonts are all on the page', () {
     final names = bundledLicences.map((l) => l.name).join(' ');
     for (final part in [
       'Stockfish',
-      'Hivemind',
+      'Hivemind 3',
+      'Fairy-Stockfish',
       'Maia',
       'Inter',
       'Source Code Pro',

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ffi' show Abi;
 import 'dart:io';
 import 'dart:ui' show AppExitResponse;
 
@@ -8,11 +9,13 @@ import 'package:flutter/services.dart';
 import '../diagnostics/log.dart';
 import '../engines/analysis_launch.dart';
 import '../features/databases/twic_download_dialog.dart';
+import '../features/settings/bughouse_rows.dart';
 import '../features/settings/lichess_login_dialog.dart';
 import '../features/settings/setting_rows.dart';
 import '../features/settings/update_prompt.dart';
 import '../storage/chapter_files.dart';
 import '../storage/diagnostic_report.dart';
+import '../storage/pgn_file_picker.dart';
 import '../ui/move_notation.dart';
 import '../ui/theme.dart';
 import '../workspace/document/document_session.dart';
@@ -128,7 +131,53 @@ class _ChessAutoPrepState extends State<ChessAutoPrep> {
     copyDiagnostics: () => unawaited(_copyDiagnostics()),
     diagnostics: _diagnostics.value,
     updates: _parts.updates,
+    bughouse: _bughouseRows(),
   );
+
+  /// Settings ▸ Bughouse's facts: the NVIDIA GPU and why the built-in
+  /// build cannot run are asked the first time the page is built, once.
+  BughouseFacts _bughouseRows() {
+    final bughouse = _parts.env.bughouse;
+    if (!_bughouseAsked) {
+      _bughouseAsked = true;
+      unawaited(() async {
+        final (nvidia, problem) = await (
+          bughouse.nvidia(),
+          bughouse.builtInProblem(),
+        ).wait;
+        if (mounted) {
+          _bughouseFacts.value = (
+            nvidia: nvidia,
+            known: true,
+            problem: problem,
+          );
+        }
+      }());
+    }
+    final facts = _bughouseFacts.value;
+    return (
+      gpu: bughouse.gpu,
+      nvidia: facts.nvidia,
+      nvidiaKnown: facts.known,
+      builtInProblem: facts.problem,
+      builtInNote: _builtInNote,
+      pickExecutable: () =>
+          pickExecutableFile(title: 'Choose a Hivemind executable'),
+    );
+  }
+
+  bool _bughouseAsked = false;
+  final _bughouseFacts =
+      ValueNotifier<({String? nvidia, bool known, String? problem})>((
+        nvidia: null,
+        known: false,
+        problem: null,
+      ));
+
+  /// What the built-in build runs on: the CPU, or Core ML on Apple Silicon.
+  static String get _builtInNote => Abi.current() == Abi.macosArm64
+      ? 'ships with the app; uses Core ML on this Mac'
+      : 'ships with the app; runs on the CPU';
 
   /// The installed version, for Settings ▸ App and the licences; null
   /// until [AppUpdates.start] has read it, and when it cannot be.
@@ -154,6 +203,8 @@ class _ChessAutoPrepState extends State<ChessAutoPrep> {
     ?_parts.tournaments,
     _diagnostics,
     ?_parts.updates,
+    _bughouseFacts,
+    ?_parts.env.bughouse.gpu,
   ]);
 
   Future<void> _copyDiagnostics() async {
@@ -200,6 +251,7 @@ class _ChessAutoPrepState extends State<ChessAutoPrep> {
     _lifecycle.dispose();
     _quit.closing.dispose();
     _diagnostics.dispose();
+    _bughouseFacts.dispose();
     _parts.dispose();
     super.dispose();
   }

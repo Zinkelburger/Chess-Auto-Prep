@@ -182,18 +182,22 @@ class _OutlinePanelState extends State<OutlinePanel> {
           if (ref != open) _Existing(ref),
       ],
       label: (to) => switch (to) {
-        _NewChapter() => 'New chapter…',
+        _NewChapter(name: null) => 'New chapter…',
+        _NewChapter(:final name?) => 'New chapter “$name”',
         _Existing(:final ref) => ref.name,
       },
       hint: 'Type a chapter',
       empty: 'This repertoire has no other chapter.',
+      // A name no chapter has is a new chapter by that name; the open
+      // chapter's own name is refused when the chapter is made.
+      typed: into == null ? null : _NewChapter.new,
     );
     if (to == null || !mounted) return;
     switch (to) {
       case _Existing(:final ref):
         await _move(drag, ref);
-      case _NewChapter():
-        if (_stillPicked(drag)) await _moveToNew(drag, into!);
+      case _NewChapter(:final name):
+        if (_stillPicked(drag)) await _moveToNew(drag, into!, named: name);
     }
   }
 
@@ -205,13 +209,21 @@ class _OutlinePanelState extends State<OutlinePanel> {
     return false;
   }
 
-  Future<void> _moveToNew(LineDrag drag, RepertoireFolder into) async {
-    final name = await showNameDialog(
-      context,
-      title: 'New chapter',
-      label: 'Chapter name',
-      confirm: 'Move',
-    );
+  /// Moves the lines into a new chapter called [named], asked for when
+  /// the name was not typed into the list.
+  Future<void> _moveToNew(
+    LineDrag drag,
+    RepertoireFolder into, {
+    String? named,
+  }) async {
+    final name =
+        named ??
+        await showNameDialog(
+          context,
+          title: 'New chapter',
+          label: 'Chapter name',
+          confirm: 'Move',
+        );
     if (name == null || !mounted || !_stillPicked(drag)) return;
     setState(() => _selected = {});
     await announce(
@@ -502,7 +514,10 @@ sealed class _Destination {
 }
 
 final class _NewChapter extends _Destination {
-  const _NewChapter();
+  const _NewChapter([this.name]);
+
+  /// What it is to be called, when typed into the list; else asked for.
+  final String? name;
 }
 
 final class _Existing extends _Destination {

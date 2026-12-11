@@ -44,8 +44,8 @@ final class BughouseView extends ModeView {
 
   @override
   void entered() {
-    // Stockfish would follow a board nobody sees, on the cores Hivemind is
-    // using.
+    // Stockfish would follow a board nobody sees, on the cores Hivemind
+    // is using.
     workspace.analysis.pause(this, _pauseReason);
     _labs.engine.open();
   }

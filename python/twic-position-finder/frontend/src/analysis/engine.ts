@@ -21,6 +21,7 @@
  * running. Every job ends with the engine's `bestmove`.
  */
 import type { Color, Role } from 'chessops/types';
+import { download, fetchChunk, sha256, type Chunk } from './download';
 
 const DIRECTORY = '/hypebeast-engine/';
 const CACHE = 'hypebeast-nnue-v1';
@@ -31,7 +32,6 @@ const DOWNLOAD_MB = 29;
 /** Sized by the device's memory, as Lichess does; a phone gets less. */
 const HASH_MB = ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) >= 8 ? 256 : 64;
 
-interface Chunk { file: string; bytes: number; sha256: string }
 interface Manifest { name: string; sha256: string; chunks: Chunk[] }
 
 interface EngineModule {
@@ -55,6 +55,13 @@ export interface EngineLine {
    * a move HypeBeast compared without a line of its own.
    */
   fed?: number;
+  /**
+   * Hivemind 3's score: the chance, 0 to 1, that White on the board searched
+   * wins the game with their partner. The line is shown by it, as a
+   * percentage; `cp` then holds the centipawns Lichess would give the same
+   * winning chances, for the move marks and practice, and is never shown.
+   */
+  win?: number;
 }
 
 /** A line's score on its board alone, when the line says how much of it is feed prices. */
@@ -147,6 +154,21 @@ export interface EngineResult {
   forecast?: Forecast;
 }
 
+/** What the page asks of a bughouse engine: HypeBeast (this file) or Hivemind 3 (hivemind.ts). */
+export interface BughouseEngine {
+  readonly current: EngineStatus;
+  configure(threads: number): void;
+  /** The player asked for the engine: download it now. */
+  allow(): void;
+  load(): Promise<void>;
+  analyse(seat: Seat, settings: SearchSettings): void;
+  stop(): void;
+  search(seat: Seat, millis: number, lines: number): Promise<EngineResult | null>;
+  /** Null from an engine that does not measure piece values. */
+  values(seat: Seat, millis: number): Promise<PieceValues | null>;
+  cancelBackground(): void;
+}
+
 export interface SearchSettings {
   multiPv: number;
   searchMs: number;
@@ -167,10 +189,6 @@ export function crossOriginReady(): boolean {
   return typeof SharedArrayBuffer !== 'undefined' && globalThis.crossOriginIsolated === true;
 }
 
-async function sha256(buffer: ArrayBuffer): Promise<string> {
-  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', buffer))].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
 /** The largest shared memory the browser grants, shrinking the maximum as lila does. */
 function sharedMemory(lo = 1024, hi = 32768): WebAssembly.Memory {
   let shrink = 4;
@@ -185,46 +203,12 @@ function sharedMemory(lo = 1024, hi = 32768): WebAssembly.Memory {
   }
 }
 
-const DOWNLOAD_FAILED = 'The engine download failed. Check your connection and try again.';
-
 /**
  * The engine's stderr lines that mean the module is dead: Emscripten's abort
  * (which out of memory and C++ terminate end in), a crashed search worker, a
  * WebAssembly trap. Other stderr (a rejected FEN, a warning) is not fatal.
  */
 const FATAL_STDERR = /^(Aborted\(|worker sent an error!)|RuntimeError|out of memory/i;
-
-/** A fetch whose network errors read as a failed download. */
-async function download(url: string): Promise<Response> {
-  const response = await fetch(url).catch(() => null);
-  if (!response?.ok || !response.body) throw new Error(DOWNLOAD_FAILED);
-  return response;
-}
-
-async function fetchChunk(chunk: Chunk, cache: Cache | null, progress: (bytes: number) => void): Promise<ArrayBuffer> {
-  const url = DIRECTORY + chunk.file;
-  const kept = await cache?.match(url).catch(() => undefined);
-  if (kept) {
-    const buffer = await kept.arrayBuffer();
-    if (buffer.byteLength === chunk.bytes && await sha256(buffer) === chunk.sha256) { progress(chunk.bytes); return buffer; }
-    await cache?.delete(url).catch(() => undefined);
-  }
-  const reader = (await download(url)).body!.getReader();
-  const parts: Uint8Array[] = [];
-  let received = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    received += value.byteLength;
-    progress(received);
-  }
-  const buffer = await new Blob(parts as BlobPart[]).arrayBuffer();
-  if (buffer.byteLength !== chunk.bytes || await sha256(buffer) !== chunk.sha256)
-    throw new Error('The engine download was incomplete. Try again.');
-  try { await cache?.put(url, new Response(buffer)); } catch { /* Private mode or quota: run from memory. */ }
-  return buffer;
-}
 
 function speed(nps: number): string {
   return nps >= 1e6 ? `${(nps / 1e6).toFixed(1)} Mn/s` : `${Math.round(nps / 1000)} kn/s`;
@@ -299,7 +283,7 @@ interface Running {
   requeue?: boolean;
 }
 
-export class Engine {
+export class Engine implements BughouseEngine {
   private module: EngineModule | null = null;
   private loading: Promise<void> | null = null;
   private status: EngineStatus = { kind: 'off' };
@@ -374,7 +358,7 @@ export class Engine {
     try { cache = await caches.open(CACHE); } catch { /* Optional download cache. */ }
     const total = manifest.chunks.reduce((sum, c) => sum + c.bytes, 0);
     const done: number[] = manifest.chunks.map(() => 0);
-    const buffers = await Promise.all(manifest.chunks.map((chunk, i) => fetchChunk(chunk, cache, (bytes) => {
+    const buffers = await Promise.all(manifest.chunks.map((chunk, i) => fetchChunk(DIRECTORY, chunk, cache, (bytes) => {
       done[i] = bytes;
       const got = done.reduce((a, b) => a + b, 0);
       if (got < total) this.setStatus({ kind: 'loading', text: `Downloading the bughouse net · ${Math.round(got / 1e6)} of ${Math.round(total / 1e6)} MB, once`, fraction: got / total });

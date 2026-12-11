@@ -90,7 +90,7 @@ elif [[ -f tools/fetch_assets.py ]]; then
       sed 's/^/    /' <<<"$deps" | tail -3
     fi
   else
-    note "bughouse engine not fetched — Bughouse Lab stays hidden. To enable: python3 tools/fetch_assets.py"
+    note "bughouse engine not fetched — Bughouse cannot start Hivemind. To enable: python3 tools/fetch_assets.py"
   fi
 fi
 

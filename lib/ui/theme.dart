@@ -258,6 +258,9 @@ const searchValueWidth = 56.0;
 /// this leaves out Played.
 const searchMoveWidth = 64.0;
 
+/// The value before the search's line over the table: room for `+12.34`.
+const searchLineScoreWidth = 52.0;
+
 /// The Replies table: a row per move the model expects, as tall as an
 /// engine row, with its share in a gutter as wide as an engine score.
 const replyRowHeight = engineRowHeight;
@@ -293,7 +296,8 @@ const engineOtherArrow = Color(0x594A4A4A);
 
 /// lila's engine arrow widths in sixty-fourths of a square: its choice
 /// 15, another move 12 when level with it down to 2, and none drawn once
-/// a move is [engineArrowCutoff] behind (half the difference in value).
+/// a move is [engineArrowCutoff] behind (half the difference in winning
+/// chances).
 const engineArrowWidth = 15.0;
 const engineArrowCutoff = 0.2;
 
@@ -770,6 +774,31 @@ const labHandStepInk = Color(0xFFFFFFFF);
 /// A bughouse engine line's score gutter.
 const labScoreWidth = 60.0;
 
+/// The Bughouse table of what one more piece in hand is worth: a gap over
+/// it, its title, a header of piece images and a row each for White and
+/// Black, the side's name in a gutter before five value columns. It keeps
+/// its whole height while the engine is on, values or not.
+const labValuesTitleHeight = 20.0;
+const labValuesRowHeight = 24.0;
+const labValuesPiece = 20.0;
+const labValuesSideWidth = 44.0;
+
+/// Narrower than [labValuesWordsWidth] (two boards in the panel), the
+/// rows name their colour by its dot in [labValuesDotWidth], leaving the
+/// values room at [labValuesText], the label size in mono.
+const labValuesWordsWidth = 260.0;
+const labValuesDotWidth = 16.0;
+const labValuesText = TextStyle(
+  fontFamily: 'SourceCodePro',
+  fontFamilyFallback: figurineFont,
+  fontSize: 12,
+);
+
+/// The widest the table grows: compact beside the lines, as lila's own
+/// tables are, rather than spread across the panel.
+const labValuesMaxWidth = 300.0;
+const labValuesHeight = Space.s + labValuesTitleHeight + 3 * labValuesRowHeight;
+
 /// The engine's score beside its switch, in mono at the title size.
 const labPearlWidth = 72.0;
 const labPearlText = TextStyle(
@@ -844,8 +873,13 @@ const personRowBreak = 720.0;
 /// width a typeable choice takes at its end, which is a number stepper's.
 const fieldRowHeight = 36.0;
 
-/// The master games' Minimum Elo: its name and its stepper on one line.
-const eloFilterWidth = 260.0;
+/// The Databases page's rules column: a rule's field, rule and value on
+/// one line ([filterRowWidth]) with room to spare.
+const databaseFiltersWidth = 460.0;
+
+/// The narrowest Databases page that puts the rules beside the games;
+/// under it they stack.
+const databaseColumnsWidth = 900.0;
 const fieldControlWidth = 144.0;
 
 /// The bar that says a download or an engine pass is running: a line, not

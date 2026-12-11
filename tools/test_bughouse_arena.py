@@ -43,10 +43,10 @@ from bughouse_arena.players import (FSF_LABEL, EngineError, EngineSpec, FsfSeat,
                                     HivemindSeat, RandomPlayer, TeamEngineSeat, fsf_fen,
                                     hypebeast_home,
                                     _last_score)
-from bughouse_arena.referee import (BOARD_A, BOARD_B, STARTING_FEN, Bughouse,  # noqa: E402
-                                    IllegalMove)
+from bughouse_arena.referee import (BOARD_A, BOARD_B, RULES_HIVEMIND_02,  # noqa: E402
+                                    RULES_HIVEMIND_3, STARTING_FEN, Bughouse, IllegalMove)
 from bughouse_arena.sim import (ClockConfig, MoveCosts, Player, SeatView, play_game,  # noqa: E402
-                                seat_index, time_advantage)
+                                seat_index, time_advantage, time_lead)
 from bughouse_arena.stats import (pair_interval, paired_sprt, score_to_elo,  # noqa: E402
                                   summarize)
 
@@ -123,6 +123,50 @@ class RefereeMateRule(unittest.TestCase):
             with self.subTest(name):
                 game = play(Bughouse(fen_a, fen_b), moves)
                 self.assertIs(game.is_checkmate(team, advantage), mated)
+
+    def test_hivemind_3_rules_change_one_older_case(self):
+        # v3.0.3's test_mate_detection.cc renamed StalemateIsNotCheckmate to
+        # StalemateDependsOnTimeAdvantageWhenPartnerCannotCapture: a loss for
+        # the team that is not up on time. Every other case stands.
+        for name, fen_a, fen_b, moves, team, advantage, mated in MATE_CASES:
+            with self.subTest(name):
+                game = play(Bughouse(fen_a, fen_b, RULES_HIVEMIND_3), moves)
+                self.assertIs(game.is_checkmate(team, advantage),
+                              True if name == "StalemateIsNotCheckmate" else mated)
+        stalemate = Bughouse("k7/8/1Q6/8/8/8/8/1K6 b - - 0 1", START, RULES_HIVEMIND_3)
+        self.assertFalse(stalemate.is_checkmate(B, True))
+
+    def test_frozen_board_loses_only_under_hivemind_3_rules(self):
+        # Board::is_checkmate at Hivemind v3.0.3: a team not up on time, on
+        # turn on both boards, with no legal move on one and no capture on the
+        # other that would give it one. White on board A is stalemated with an
+        # empty pocket; its partner (black on board B) is on turn.
+        stalemate = "7k/8/8/8/8/1q6/8/K7 w - - 0 1"
+        no_capture = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+        can_capture = "rnbqkbnr/ppp1pppp/8/3p4/4P3/2N5/PPPP1PPP/R1BQKBNR b KQkq - 0 2"
+        cases = [  # (board B, team, time advantage, mated under hivemind-3)
+            (no_capture, W, False, True),
+            (no_capture, W, True, False),     # up on time: it may wait
+            (can_capture, W, False, False),   # d5xe4 sends a pawn white can drop
+            (no_capture, B, False, False),    # the other team is not on turn at all
+        ]
+        for fen_b, team, advantage, mated in cases:
+            with self.subTest(fen_b=fen_b, team=team, advantage=advantage):
+                self.assertIs(Bughouse(stalemate, fen_b, RULES_HIVEMIND_3)
+                              .is_checkmate(team, advantage), mated)
+                self.assertFalse(Bughouse(stalemate, fen_b).is_checkmate(team, advantage))
+        # The same with the boards exchanged: the stuck seat is black on board B.
+        mirrored = Bughouse("rnbqkbnr/pppp1ppp/8/4p3/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 2",
+                            "k7/8/1Q6/8/8/8/8/7K b - - 0 1", RULES_HIVEMIND_3)
+        self.assertTrue(mirrored.is_checkmate(W, False))
+        self.assertFalse(mirrored.is_checkmate(W, True))
+
+    def test_rules_survive_a_copy_and_unknown_rules_are_refused(self):
+        self.assertEqual(Bughouse(rules=RULES_HIVEMIND_3).copy().rules, RULES_HIVEMIND_3)
+        self.assertEqual(Bughouse.from_dual_fen(f"{START}|{START}", RULES_HIVEMIND_3).rules,
+                         RULES_HIVEMIND_3)
+        with self.assertRaises(ValueError):
+            Bughouse(rules="hivemind-9")
 
     def test_only_back_rank_blocking_square_is_mate(self):
         game = Bughouse("Q6k/8/8/8/8/8/8/7K b - - 0 1", "4k3/8/8/8/8/8/4p3/4K2R w - - 0 1")
@@ -298,6 +342,26 @@ class VirtualTime(unittest.TestCase):
         clocks = [100, 50, 80, 60]
         self.assertTrue(time_advantage(clocks, W))    # A-white 100 > B-white 80
         self.assertFalse(time_advantage(clocks, B))   # A-black 50 < B-black 60
+
+    def test_time_lead_is_the_same_on_both_diagonals(self):
+        # Exactly one clock runs per board, so the boards' sums stay equal and
+        # A-white minus B-white is B-black minus A-black.
+        clocks = [100, 50, 80, 70]
+        self.assertEqual(time_lead(clocks, W), 20)
+        self.assertEqual(time_lead(clocks, B), -20)
+        self.assertEqual(time_lead(clocks, W), clocks[B_BLACK] - clocks[A_BLACK])
+
+    def test_a_seat_is_shown_the_middle_of_the_move_cost(self):
+        seen = []
+
+        class Peek(Scripted):
+            def decide(self, view):
+                seen.append(view.move_time_ms)
+                return super().decide(view)
+
+        config = ClockConfig(initial_ms=120_000, move_cost_ms=(1_000, 2_000), react_cost_ms=500)
+        play_game(Bughouse(), seats(aw=Peek()), config, max_decisions=4)
+        self.assertEqual(set(seen), {1_500})
 
     def test_advantage_flip_is_scheduled(self):
         # A-black sits for good; after B-black moves at 4000, B-white burns while
@@ -503,7 +567,13 @@ ADVERTISED = {{"hivemind": ["option name Hash type spin default 16 min 1 max 102
 ADVERTISED = [line for line in ADVERTISED
               if line.split()[2] not in BEHAVIOUR.get("hide", [])]
 TELL = ["option name HBPartnerTell type string default none"]
-ADVERTISED += [line for line in TEAM + HYPEBEAST + TELL if line.split()[2] in BEHAVIOUR.get("advertise", [])]
+CLOCK = ["option name TimeModel type combo default clock var flag var clock",
+         "option name TimeLeadMs type spin default 0 min -1073741824 max 1073741824",
+         "option name TeamMoveTimeMs type spin default 100 min 1 max 3600000",
+         "option name OpponentMoveTimeMs type spin default 100 min 1 max 3600000",
+         "option name RootMoveTimeMs type spin default 0 min 0 max 3600000"]
+ADVERTISED += [line for line in TEAM + HYPEBEAST + TELL + CLOCK
+               if line.split()[2] in BEHAVIOUR.get("advertise", [])]
 options = {{}}
 position = "position startpos"
 searches = 0
@@ -577,6 +647,9 @@ for raw in sys.stdin:
         if KIND != "hivemind" and not BEHAVIOUR.get("no_nnue"):
             say(f"info string NNUE evaluation using {{options.get('EvalFile', '')}} enabled")
         say("info depth 1 seldepth 1 multipv 1 score cp 0 nodes 42 nps 4200 time 10 pv a2a3")
+        if searches <= BEHAVIOUR.get("none_first", 0):
+            say("bestmove (none)")
+            continue
         say("bestmove " + (fsf_answer() if KIND == "fsf" else team_answer()))
     elif line == "quit":
         break
@@ -616,9 +689,15 @@ class FakeEngines:
         return EngineSpec.parse(text + extra)
 
 
-def view_of(game, board, color, advantage=False, clocks=(120_000,) * 4, now=0):
+def view_of(game, board, color, advantage=False, clocks=(120_000,) * 4, now=0,
+            move_time_ms=0):
     team = color if board == BOARD_A else not color
-    return SeatView(game, board, color, team, advantage, clocks, now, False)
+    return SeatView(game, board, color, team, advantage, clocks, now, False,
+                    move_time_ms=move_time_ms)
+
+
+CLOCK_OPTIONS = ["TimeModel", "TimeLeadMs", "TeamMoveTimeMs", "OpponentMoveTimeMs",
+                 "RootMoveTimeMs"]
 
 
 class TempDir(unittest.TestCase):
@@ -682,6 +761,90 @@ class OptionGating(TempDir):
         self.assertIn("stop", commands)   # no PermanentBrain: stop after bestmove
         assert move is not None
         self.assertTrue(game.is_legal(BOARD_B, move))
+
+    def test_hivemind_3_is_told_the_clock_before_every_search(self):
+        seat = HivemindSeat(self.fakes.spec("hivemind", "hm3", advertise=CLOCK_OPTIONS))
+        try:
+            # B-black is team white: its lead is A-white minus B-white.
+            seat.new_game(BOARD_B, B)
+            game = play(Bughouse(), "1e2e4 2e2e4")
+            seat.decide(view_of(game, BOARD_B, B, advantage=True,
+                                clocks=(90_000, 70_000, 86_500, 73_500), move_time_ms=2_000))
+            seat.decide(view_of(game, BOARD_B, B, advantage=False,
+                                clocks=(80_000, 70_000, 86_500, 63_500), move_time_ms=2_000))
+        finally:
+            seat.close()
+        commands = self.fakes.commands("hm3")
+        self.assertIn("setoption name TimeModel value clock", commands)
+        go = [i for i, c in enumerate(commands) if c.startswith("go")]
+        first, second = commands[:go[0]], commands[go[0]:go[1]]
+        self.assertIn("setoption name TimeLeadMs value 3500", first)
+        self.assertIn("setoption name TimeLeadMs value -6500", second)
+        for block in (first, second):
+            self.assertIn("setoption name TeamMoveTimeMs value 2000", block)
+            self.assertIn("setoption name OpponentMoveTimeMs value 2000", block)
+            self.assertIn("setoption name RootMoveTimeMs value 1", block)
+
+    def test_the_flag_model_and_older_builds_are_sent_no_clock(self):
+        flag = HivemindSeat(self.fakes.spec("hivemind", "hmflag", ",TimeModel=flag",
+                                            advertise=CLOCK_OPTIONS))
+        old = HivemindSeat(self.fakes.spec("hivemind", "hmold"))
+        try:
+            for seat in (flag, old):
+                seat.new_game(BOARD_A, W)
+                seat.decide(view_of(Bughouse(), BOARD_A, W, move_time_ms=2_000))
+        finally:
+            flag.close()
+            old.close()
+        self.assertIn("setoption name TimeModel value flag", self.fakes.commands("hmflag"))
+        for name in ("hmflag", "hmold"):
+            self.assertFalse([c for c in self.fakes.commands(name) if "TimeLeadMs" in c])
+
+    def test_builtin_model_starts_the_binary_without_a_model_argument(self):
+        binary = self.fakes.make("hm1file", "hivemind")
+        spec = EngineSpec.parse(f"hivemind,bin={binary},model=builtin,movetime=20")
+        self.assertIsNone(spec.model)
+        self.assertEqual((spec.name, spec.describe()["model"]), ("hm1file-t20", "builtin"))
+        seat = HivemindSeat(spec)
+        seat.close()
+        self.assertEqual(json.loads(self.fakes.commands("hm1file")[0][len("ARGV "):]),
+                         [str(binary)])
+        factory = PlayerFactory(f"hivemind,bin={binary},model=builtin,nodes=5", None, None, None)
+        self.assertIsNone(factory.files()["model"])
+        with self.assertRaises(ValueError):
+            EngineSpec.parse("hivemind,model=builtin,nodes=5")
+
+    def test_a_null_answer_is_asked_again_from_a_fresh_tree(self):
+        seat = HivemindSeat(self.fakes.spec("hivemind", "hmnone", none_first=1))
+        try:
+            seat.new_game(BOARD_A, W)
+            move = seat.decide(view_of(Bughouse(), BOARD_A, W))
+        finally:
+            seat.close()
+        commands = self.fakes.commands("hmnone")
+        assert move is not None
+        self.assertTrue(Bughouse().is_legal(BOARD_A, move))
+        self.assertEqual(seat.game_stats["null_outputs"], 1)
+        self.assertEqual(seat.game_stats["searches"], 2)
+        first_go = commands.index("go nodes 5")
+        again = commands[first_go + 1:]
+        self.assertEqual(again[:2], ["stop", "ucinewgame"])
+        self.assertIn("setoption name Team value white", again)
+        self.assertIn("position startpos", again)
+        self.assertIn("go nodes 5", again)
+
+    def test_two_null_answers_void_the_game_instead_of_sitting(self):
+        players = seats()
+        players[A_WHITE] = HivemindSeat(self.fakes.spec("hivemind", "hmnone2", none_first=2))
+        try:
+            result = play_game(Bughouse(), players, FIXED)
+        finally:
+            players[A_WHITE].close()
+        self.assertEqual(result.termination, "error")
+        assert result.error is not None
+        self.assertIn("bestmove (none) twice", result.error)
+        self.assertFalse([e for e in result.events if e["kind"] == "sit" and e["seat"] == "A-white"])
+        self.assertEqual(players[A_WHITE].game_stats["null_outputs"], 2)
 
     def test_seat_and_clocks_follow_the_advertisement_not_the_kind(self):
         seat = HivemindSeat(self.fakes.spec("hivemind", "hm2", advertise=["Seat", "Clocks"]))
@@ -1204,6 +1367,22 @@ class Manifest(TempDir):
         with self.assertRaises(RuntimeError):
             run_match(config, contender, PlayerFactory("random", None, None, None),
                       log=lambda _: None)
+
+    def test_rules_are_recorded_and_pinned_only_when_not_the_default(self):
+        clock = ClockConfig(initial_ms=8_000)
+        self.assertEqual(MatchConfig(pairs=1, clock=clock, output=self.dir).rules,
+                         RULES_HIVEMIND_02)
+        for rules, pinned in ((RULES_HIVEMIND_3, True), (RULES_HIVEMIND_02, False)):
+            with self.subTest(rules):
+                output = self.dir / f"rules-{rules}"
+                config = MatchConfig(pairs=1, clock=clock, output=output, rules=rules)
+                run_match(config, PlayerFactory("random", None, None, None),
+                          PlayerFactory("random,name=other", None, None, None), log=lambda _: None)
+                manifest = json.loads((output / "manifest.json").read_text())
+                self.assertEqual(manifest["rules"], rules)
+                self.assertEqual("rules" in manifest["pins"], pinned)
+                summary = json.loads((output / "summary.json").read_text())
+                self.assertEqual(summary["rules"], rules)
 
     def test_hivemind_side_hashes_model_and_runtime(self):
         (self.dir / "libonnxruntime.so.1").write_bytes(b"runtime")

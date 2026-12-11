@@ -1,23 +1,25 @@
 #!/usr/bin/env python3
-# A None here fails the test on its own, so pyright's None checks add nothing.
-# pyright: reportOptionalMemberAccess=false, reportOptionalSubscript=false, reportOptionalIterable=false, reportOptionalOperand=false
-"""Prove the bundled bughouse engine can actually run on this platform.
+"""Prove the bundled bughouse engine (Hivemind 3) can actually run on this platform.
 
 Two questions, deliberately separated because only one of them can be answered
 on a developer machine or on a CI runner that already has everything:
 
-  deps  -- Static. For every platform's assets that are present, read the
-           binaries' own import tables and check that nothing they need is
-           left to luck. This is the check that catches the Windows failure a
-           Windows runner cannot: `onnxruntime.dll` imports MSVCP140.dll and
-           friends, which come with the Visual C++ redistributable and are
-           installed on every CI image and on no fresh Windows install.
-           Runs on any host and audits any platform's assets.
+  deps  -- Static. For every platform's executable that is present, read its
+           own headers and require that it needs nothing but the operating
+           system: a Linux build links only glibc, and no symbol newer than
+           the version the app promises to run on (HivemindInstall.minGlibc);
+           a Windows build imports only DLLs every Windows 10/11 has; a macOS
+           build links only /usr/lib and /System. A hosted runner cannot
+           pretend to be a clean or an old machine -- every image has the
+           Visual C++ runtime and a new glibc -- but it can read what a
+           binary asks for. Pure Python, so it audits any platform's build on
+           any host.
 
-  run   -- Live. Extract this host's engine exactly the way the app does,
-           start it, and require the whole handshake: banner, backend line,
-           `uciok`, `readyok`, and a real search that returns a joint move.
-           This is the answer to "does the network load on Windows".
+  run   -- Live. Extract this host's engine exactly the way the app does
+           (manifest size and SHA-256), start it, and require the whole
+           conversation the app has with it: `uciok`, the backend it says it
+           runs on, `readyok`, and a two-board search for team A + B that
+           reports lines and answers a joint `bestmove (move,pass)`.
 
     python3 tools/test_bughouse_engine.py            # both, host platform
     python3 tools/test_bughouse_engine.py deps       # static audit only
@@ -35,7 +37,7 @@ import gzip
 import hashlib
 import json
 import os
-import platform
+import re
 import struct
 import subprocess
 import sys
@@ -49,47 +51,47 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 ASSETS = REPO_ROOT / "assets" / "bughouse"
 
 sys.path.insert(0, str(REPO_ROOT / "tools"))
-from fetch_assets import BUGHOUSE_TARGETS as TARGETS, bughouse_host_target as host_target, manifest_key  # noqa: E402
-
-NETWORK = "hivemind.onnx"
-
-# The engine's directory is the first place every platform's loader looks, so
-# a dependency is "covered" when it is one of these, or when the OS itself
-# guarantees it.
-BESIDE_THE_ENGINE = {"hivemind_ort.dll", "libonnxruntime.so.1", "libonnxruntime.dylib"}
-
-# Deployed beside the engine by HivemindInstall (lib/engines/
-# hivemind_install.dart), copied from the app's own directory where
-# windows/CMakeLists.txt puts them. Named here so the audit can say "covered,
-# but only because the app copies it" -- the day that copy is dropped, this
-# list is what the audit is measured against and the Dart test in
-# test/engines/hivemind_install_test.dart is what fails.
-WINDOWS_APP_DEPLOYED_PREFIXES = ("msvcp140", "vcruntime140", "concrt140")
+from fetch_assets import (  # noqa: E402
+    BUGHOUSE_TARGETS as TARGETS,
+    bughouse_host_target as host_target,
+    manifest_key,
+)
 
 # Present on a clean Windows 10/11. The Universal CRT (api-ms-win-crt-*) is
-# part of the OS since Windows 10; the MSVC C++ runtime (MSVCP140 etc.) is
-# emphatically not, which is the whole point of this check.
+# part of the OS since Windows 10; the MSVC C++ runtime (MSVCP140 etc.),
+# MinGW's own DLLs (libstdc++-6, libgcc_s_seh-1, libwinpthread-1) and a
+# separate onnxruntime.dll are emphatically not, which is the whole point of
+# this check.
 WINDOWS_SYSTEM_DLLS = {
     "advapi32.dll", "bcrypt.dll", "cfgmgr32.dll", "combase.dll", "crypt32.dll",
-    "d3d12.dll", "dbghelp.dll", "dxgi.dll", "gdi32.dll", "kernel32.dll",
-    "kernelbase.dll", "ktmw32.dll", "mswsock.dll", "ncrypt.dll", "netapi32.dll",
-    "ntdll.dll", "ole32.dll", "oleaut32.dll", "pdh.dll", "powrprof.dll",
-    "psapi.dll", "rpcrt4.dll", "setupapi.dll", "shell32.dll", "shlwapi.dll",
-    "user32.dll", "userenv.dll", "version.dll", "winmm.dll", "ws2_32.dll",
-    "wldap32.dll",
+    "dbghelp.dll", "dxgi.dll", "gdi32.dll", "kernel32.dll", "kernelbase.dll",
+    "ntdll.dll", "ole32.dll", "oleaut32.dll", "powrprof.dll", "psapi.dll",
+    "rpcrt4.dll", "setupapi.dll", "shell32.dll", "shlwapi.dll", "user32.dll",
+    "userenv.dll", "version.dll", "winmm.dll", "ws2_32.dll",
 }
 
-# Present on any glibc Linux desktop the app supports.
-LINUX_SYSTEM_LIBS = {
-    "libc.so.6", "libm.so.6", "libdl.so.2", "libpthread.so.0", "librt.so.1",
-    "libstdc++.so.6", "libgcc_s.so.1", "ld-linux-x86-64.so.2",
-    "libatomic.so.1", "libresolv.so.2",
+# What glibc itself is made of. A Linux build that needs anything else
+# (libstdc++, libgomp, libonnxruntime) does not start on a machine without it.
+GLIBC_LIBRARIES = {
+    "ld-linux-x86-64.so.2", "libc.so.6", "libdl.so.2", "libm.so.6",
+    "libpthread.so.0", "librt.so.1",
 }
 
-# The oldest toolchain the released binaries may require, so a build made on a
-# bleeding-edge distro cannot quietly stop running on a supported one.
-MAX_GLIBC = (2, 31)      # Ubuntu 20.04 LTS
-MAX_GLIBCXX = (3, 4, 28)  # ditto
+# The oldest glibc the app says its Linux build runs on:
+# HivemindInstall.minGlibc in lib/engines/hivemind_install.dart.
+MIN_GLIBC = (2, 28)
+
+# What each target's binary must be built for, so a mixed-up asset (the
+# Intel Mac binary in the Apple Silicon slot) fails here, not on a user's Mac.
+ELF_X86_64 = 62
+PE_AMD64 = 0x8664
+MACHO_CPU = {0x01000007: "x86_64", 0x0100000C: "arm64"}
+TARGET_ARCH = {
+    "bughouse-linux": "x86_64",
+    "bughouse-windows": "x86_64",
+    "bughouse-macos-arm64": "arm64",
+    "bughouse-macos-x86_64": "x86_64",
+}
 
 
 class Failure(Exception):
@@ -102,8 +104,10 @@ def fail(message: str) -> NoReturn:
 
 # ------------------------------------------------------------------ binaries
 
-def pe_imports(data: bytes) -> list[str]:
-    """DLL names in a PE file's import directory."""
+def _pe_sections(data: bytes) -> tuple[int, list[tuple[int, int, int]]]:
+    """(offset of the data directories, [(vaddr, size, raw offset)])."""
+    if data[:2] != b"MZ":
+        fail("not a PE file")
     pe = struct.unpack_from("<I", data, 0x3C)[0]
     if data[pe:pe + 4] != b"PE\0\0":
         fail("not a PE file")
@@ -111,14 +115,20 @@ def pe_imports(data: bytes) -> list[str]:
     opt = pe + 24
     magic = struct.unpack_from("<H", data, opt)[0]
     dirs = opt + (112 if magic == 0x20B else 96)
-    imp_rva = struct.unpack_from("<I", data, dirs + 8)[0]
-
     sections = []
     sec_off = opt + struct.unpack_from("<H", data, pe + 20)[0]
     for i in range(nsec):
         o = sec_off + 40 * i
         vsize, vaddr, rsize, raddr = struct.unpack_from("<IIII", data, o + 8)
         sections.append((vaddr, max(vsize, rsize), raddr))
+    return dirs, sections
+
+
+def _pe_names(data: bytes, directory: int, entry_size: int, name_at: int) -> list[str]:
+    dirs, sections = _pe_sections(data)
+    rva = struct.unpack_from("<I", data, dirs + 8 * directory)[0]
+    if rva == 0:
+        return []
 
     def offset(rva: int) -> int:
         for vaddr, size, raddr in sections:
@@ -126,416 +136,400 @@ def pe_imports(data: bytes) -> list[str]:
                 return raddr + (rva - vaddr)
         fail(f"unmapped RVA {rva:#x}")
 
-    names, entry = [], offset(imp_rva)
+    names, entry = [], offset(rva)
     while True:
-        chunk = data[entry:entry + 20]
-        if len(chunk) < 20 or chunk == b"\0" * 20:
+        chunk = data[entry:entry + entry_size]
+        if len(chunk) < entry_size or chunk == b"\0" * entry_size:
             break
-        name_rva = struct.unpack_from("<I", chunk, 12)[0]
+        name_rva = struct.unpack_from("<I", chunk, name_at)[0]
         if name_rva == 0:
             break
         at = offset(name_rva)
         names.append(data[at:data.index(b"\0", at)].decode())
-        entry += 20
+        entry += entry_size
     return names
 
 
-def elf_needed_and_versions(path: Path) -> tuple[list[str], list[str]]:
-    """(DT_NEEDED entries, versioned-symbol tags) via objdump."""
-    out = subprocess.run(
-        ["objdump", "-p", str(path)], capture_output=True, text=True, check=False
-    )
-    if out.returncode != 0:
-        fail(f"objdump failed on {path.name}: {out.stderr.strip()}")
-    needed, versions = [], set()
-    for line in out.stdout.splitlines():
-        parts = line.split()
-        if len(parts) >= 2 and parts[0] == "NEEDED":
-            needed.append(parts[1])
-        for token in parts:
-            if token.startswith(("GLIBC_", "GLIBCXX_", "CXXABI_")):
-                versions.add(token.rstrip(":"))
-    return needed, sorted(versions)
+def pe_imports(data: bytes) -> list[str]:
+    """DLL names in a PE file's import directory."""
+    return _pe_names(data, directory=1, entry_size=20, name_at=12)
 
 
-def macho_dylibs(path: Path) -> list[str]:
-    out = subprocess.run(
-        ["otool", "-L", str(path)], capture_output=True, text=True, check=False
-    )
-    if out.returncode != 0:
-        fail(f"otool failed on {path.name}: {out.stderr.strip()}")
-    return [
-        line.split()[0]
-        for line in out.stdout.splitlines()[1:]
-        if line.strip()
-    ]
+def pe_delay_imports(data: bytes) -> list[str]:
+    """DLL names in a PE file's delay-load import directory."""
+    return _pe_names(data, directory=13, entry_size=32, name_at=4)
 
 
-def version_tuple(tag: str) -> tuple[int, ...]:
-    return tuple(int(p) for p in tag.split("_", 1)[1].split(".") if p.isdigit())
+def pe_machine(data: bytes) -> int:
+    pe = struct.unpack_from("<I", data, 0x3C)[0]
+    return struct.unpack_from("<H", data, pe + 4)[0]
+
+
+def elf_dependencies(data: bytes) -> tuple[int, str | None, list[str]]:
+    """(e_machine, PT_INTERP path or None, DT_NEEDED names) of a 64-bit ELF."""
+    if data[:4] != b"\x7fELF":
+        fail("not an ELF file")
+    if data[4] != 2 or data[5] != 1:
+        fail("not a 64-bit little-endian ELF file")
+    machine = struct.unpack_from("<H", data, 18)[0]
+    phoff = struct.unpack_from("<Q", data, 32)[0]
+    phentsize, phnum = struct.unpack_from("<HH", data, 54)
+    interp, dynamic, loads = None, None, []
+    for i in range(phnum):
+        p_type, _flags, p_offset, p_vaddr, _paddr, p_filesz = struct.unpack_from(
+            "<IIQQQQ", data, phoff + i * phentsize)
+        if p_type == 3:  # PT_INTERP
+            interp = data[p_offset:p_offset + p_filesz].rstrip(b"\0").decode()
+        elif p_type == 2:  # PT_DYNAMIC
+            dynamic = (p_offset, p_filesz)
+        elif p_type == 1:  # PT_LOAD
+            loads.append((p_vaddr, p_filesz, p_offset))
+    needed: list[int] = []
+    strtab = None
+    if dynamic is not None:
+        offset, size = dynamic
+        for at in range(offset, offset + size, 16):
+            tag, value = struct.unpack_from("<qQ", data, at)
+            if tag == 0:
+                break
+            if tag == 1:  # DT_NEEDED
+                needed.append(value)
+            elif tag == 5:  # DT_STRTAB
+                strtab = value
+    names = []
+    for index in needed:
+        file_at = None
+        if strtab is not None:
+            for vaddr, size, offset in loads:
+                if vaddr <= strtab < vaddr + size:
+                    file_at = offset + (strtab - vaddr) + index
+        names.append(
+            data[file_at:data.index(b"\0", file_at)].decode() if file_at is not None
+            else f"<library #{index}>"
+        )
+    return machine, interp, names
+
+
+MACHO_DYLIB_COMMANDS = {
+    0x0C: "LC_LOAD_DYLIB",
+    0x20: "LC_LAZY_LOAD_DYLIB",
+    0x80000018: "LC_LOAD_WEAK_DYLIB",
+    0x8000001F: "LC_REEXPORT_DYLIB",
+    0x80000023: "LC_LOAD_UPWARD_DYLIB",
+}
+
+
+def macho_slices(data: bytes) -> list[tuple[str, list[str]]]:
+    """[(architecture, linked dylib paths)] for a thin or universal Mach-O."""
+    magic = struct.unpack_from(">I", data, 0)[0]
+    if magic in (0xCAFEBABE, 0xCAFEBABF):
+        count = struct.unpack_from(">I", data, 4)[0]
+        wide = magic == 0xCAFEBABF
+        slices = []
+        for i in range(count):
+            if wide:
+                _cpu, _sub, offset, size, _align, _res = struct.unpack_from(">IIQQII", data, 8 + 32 * i)
+            else:
+                _cpu, _sub, offset, size, _align = struct.unpack_from(">IIIII", data, 8 + 20 * i)
+            slices += macho_slices(data[offset:offset + size])
+        return slices
+    if struct.unpack_from("<I", data, 0)[0] != 0xFEEDFACF:
+        fail("not a 64-bit Mach-O file")
+    cpu, _sub, _filetype, ncmds, _sizeofcmds = struct.unpack_from("<iiIII", data, 4)
+    arch = MACHO_CPU.get(cpu & 0xFFFFFFFF, f"cpu {cpu:#x}")
+    dylibs, at = [], 32
+    for _ in range(ncmds):
+        cmd, cmdsize = struct.unpack_from("<II", data, at)
+        if cmd in MACHO_DYLIB_COMMANDS:
+            name_offset = struct.unpack_from("<I", data, at + 8)[0]
+            start = at + name_offset
+            dylibs.append(data[start:data.index(b"\0", start)].decode())
+        at += cmdsize
+    return [(arch, dylibs)]
 
 
 # --------------------------------------------------------------------- deps
 
-INSTALL_DART = REPO_ROOT / "lib/engines/hivemind_install.dart"
-CMAKE_WINDOWS = REPO_ROOT / "windows/CMakeLists.txt"
-
-
-def require_app_deploys(dll: str) -> None:
-    """Check the app really does put `dll` where the engine will find it.
-
-    Two halves have to hold, in two languages, and neither compiler can see the
-    other: windows/CMakeLists.txt deploys the Visual C++ runtime beside
-    chess_auto_prep.exe, and HivemindInstall copies it on from there into the
-    engine's own directory, because a child process resolves its imports
-    against its own directory and not its parent's. Drop either half and the
-    engine dies before `main` on any machine without the redistributable --
-    silently, with no stderr, which is exactly the bug this file exists for.
-    """
-    prefix = next(p for p in WINDOWS_APP_DEPLOYED_PREFIXES if dll.startswith(p))
-    dart = INSTALL_DART.read_text().lower()
-    if f"'{prefix}" not in dart and f'"{prefix}' not in dart:
-        fail(
-            f"{dll} has to be copied beside the engine, but "
-            f"{INSTALL_DART.relative_to(REPO_ROOT)} does not mention '{prefix}'. "
-            "See _isRuntimeDll there."
-        )
-    if "InstallRequiredSystemLibraries" not in CMAKE_WINDOWS.read_text() or "package_bughouse_runtime.py" not in CMAKE_WINDOWS.read_text():
-        fail(
-            f"{dll} has to ship with the app, but "
-            f"{CMAKE_WINDOWS.relative_to(REPO_ROOT)} no longer deploys the "
-            "Visual C++ runtime."
-        )
-
-
-def audit_target(name: str, workdir: Path) -> list[str]:
-    """Check one platform's engine + runtime. Returns human-readable notes."""
-    spec = TARGETS[name]
-    files = {}
-    for role in ("engine", "runtime"):
-        member, dest = spec[role]
-        gz = REPO_ROOT / dest
-        if not gz.exists():
-            return [f"skipped: {gz.relative_to(REPO_ROOT)} not fetched"]
-        out = workdir / manifest_key(dest)
-        out.write_bytes(gzip.decompress(gz.read_bytes()))
-        files[role] = out
-
-    notes = []
-    deployed = {p.name.lower() for p in files.values()} | {
-        n.lower() for n in BESIDE_THE_ENGINE
+def newest_glibc(data: bytes) -> tuple[int, ...] | None:
+    """The newest `GLIBC_x.y` symbol version the binary asks its loader for."""
+    found = {
+        tuple(int(part) for part in version.split(b"."))
+        for version in re.findall(rb"(?<=\x00)GLIBC_(\d+(?:\.\d+)+)(?=\x00)", data)
     }
+    return max(found) if found else None
 
+
+def audit_binary(name: str, data: bytes) -> list[str]:
+    """Check one platform's engine needs only the OS. Returns notes."""
+    want = TARGET_ARCH[name]
     if name == "bughouse-windows":
-        if "onnxruntime.dll" in [dll.lower() for dll in pe_imports(files["engine"].read_bytes())]:
-            fail("Windows engine still implicitly imports onnxruntime.dll")
-        for _role, path in files.items():
-            for dll in pe_imports(path.read_bytes()):
-                low = dll.lower()
-                if low.startswith("api-ms-win-"):
-                    continue
-                if low in WINDOWS_SYSTEM_DLLS or low in deployed:
-                    continue
-                if low.startswith(WINDOWS_APP_DEPLOYED_PREFIXES):
-                    require_app_deploys(low)
-                    notes.append(
-                        f"{path.name} needs {dll} — not part of Windows, "
-                        "covered only because the app copies it beside the engine"
-                    )
-                    continue
-                fail(
-                    f"{path.name} imports {dll}, which is neither guaranteed by "
-                    "Windows nor shipped beside the engine. A machine without it "
-                    "sees the engine start and never answer."
-                )
-        return notes
+        if pe_machine(data) != PE_AMD64:
+            fail(f"not an x86-64 Windows binary (machine {pe_machine(data):#x})")
+        dlls = pe_imports(data) + pe_delay_imports(data)
+        for dll in dlls:
+            low = dll.lower()
+            if low.startswith("api-ms-win-") or low in WINDOWS_SYSTEM_DLLS:
+                continue
+            fail(
+                f"imports {dll}, which is not part of Windows. A machine without "
+                "it sees the engine start and never answer."
+            )
+        return ["imports only Windows' own DLLs: " + ", ".join(sorted(dlls, key=str.lower))]
 
     if name.startswith("bughouse-macos"):
-        if platform.system() != "Darwin":
-            return ["skipped: needs otool (macOS host)"]
-        for _role, path in files.items():
-            for dylib in macho_dylibs(path):
-                base = os.path.basename(dylib)
-                if dylib.startswith(("/usr/lib/", "/System/")):
-                    continue
-                if dylib.startswith(("@rpath/", "@loader_path/", "@executable_path/")):
-                    if base.lower() in deployed:
-                        continue
-                fail(f"{path.name} loads {dylib}, which is not shipped beside it")
+        slices = macho_slices(data)
+        archs = [arch for arch, _ in slices]
+        if want not in archs:
+            other = next((t for t, a in TARGET_ARCH.items()
+                          if t.startswith("bughouse-macos") and a in archs), None)
+            if other:
+                return [f"skipped: {TARGETS[name]['dest']} holds the {other} build"]
+            fail(f"has no {want} code (has {', '.join(archs)})")
+        notes = []
+        for arch, dylibs in slices:
+            for dylib in dylibs:
+                if not dylib.startswith(("/usr/lib/", "/System/Library/")):
+                    fail(f"{arch} slice links {dylib}, which is not part of macOS")
+            notes.append(f"{arch}: links only " + ", ".join(dylibs))
         return notes
 
-    # Linux.
-    for _role, path in files.items():
-        needed, versions = elf_needed_and_versions(path)
-        for lib in needed:
-            if lib in LINUX_SYSTEM_LIBS or lib.lower() in deployed:
-                continue
-            fail(f"{path.name} needs {lib}, which is not shipped beside it")
-        for tag in versions:
-            got = version_tuple(tag)
-            ceiling = MAX_GLIBC if tag.startswith("GLIBC_") else (
-                MAX_GLIBCXX if tag.startswith("GLIBCXX_") else None
-            )
-            if ceiling and got > ceiling:
-                fail(
-                    f"{path.name} requires {tag}, newer than the oldest supported "
-                    f"distro provides ({'.'.join(map(str, ceiling))}). It was built "
-                    "on too new a toolchain to redistribute."
-                )
-        notes.append(
-            f"{path.name}: max "
-            + ", ".join(
-                sorted(
-                    {
-                        max((v for v in versions if v.startswith(pre)), default="", key=version_tuple)
-                        for pre in ("GLIBC_", "GLIBCXX_", "CXXABI_")
-                    }
-                    - {""}
-                )
-            )
+    machine, _interp, needed = elf_dependencies(data)
+    if machine != ELF_X86_64:
+        fail(f"not an x86-64 Linux binary (e_machine {machine})")
+    foreign = [lib for lib in needed if lib not in GLIBC_LIBRARIES]
+    if foreign:
+        fail(f"needs shared libraries that are not glibc: {', '.join(foreign)}")
+    newest = newest_glibc(data)
+    if newest is not None and newest > MIN_GLIBC:
+        fail(
+            f"needs glibc {'.'.join(map(str, newest))}; the app promises "
+            f"{'.'.join(map(str, MIN_GLIBC))} (HivemindInstall.minGlibc)"
         )
-    return notes
+    if not needed:
+        return ["static: no loader, no shared libraries"]
+    return [
+        "links only glibc: " + ", ".join(sorted(needed)),
+        "newest glibc symbol: "
+        + ("none" if newest is None else ".".join(map(str, newest)))
+        + f" (the app promises {'.'.join(map(str, MIN_GLIBC))})",
+    ]
+
+
+def audit_target(name: str) -> list[str]:
+    gz = REPO_ROOT / TARGETS[name]["dest"]
+    if not gz.exists():
+        return [f"skipped: {gz.relative_to(REPO_ROOT)} not fetched"]
+    return audit_binary(name, gzip.decompress(gz.read_bytes()))
 
 
 def cmd_deps(args) -> int:
+    """Without --all the host's platform is asked for, and a binary that is
+    not there, or is another architecture's, fails: it was not proven. With
+    --all, platforms not fetched are passed over, but at least one must be
+    checked."""
     names = sorted(TARGETS) if args.all else [host_target()]
     problems = 0
-    with tempfile.TemporaryDirectory() as td:
-        for name in names:
-            print(f"[deps] {name}")
-            work = Path(td) / name
-            work.mkdir(parents=True, exist_ok=True)
-            try:
-                notes = audit_target(name, work)
-                for note in notes:
-                    print(f"       {note}")
-                if not any(n.startswith("skipped") for n in notes):
-                    print("       ok — every dependency is guaranteed or shipped")
-            except Failure as exc:
-                print(f"  FAIL {exc}", file=sys.stderr)
-                problems += 1
+    checked = 0
+    for name in names:
+        print(f"[deps] {name}")
+        try:
+            notes = audit_target(name)
+            for note in notes:
+                print(f"       {note}")
+            if any(n.startswith("skipped") for n in notes):
+                if not args.all:
+                    raise Failure("the binary for this platform could not be checked")
+            else:
+                checked += 1
+                print("       ok — needs nothing but the operating system")
+        except Failure as exc:
+            print(f"  FAIL {name}: {exc}", file=sys.stderr)
+            problems += 1
+    if not problems and not checked:
+        print("  FAIL: no platform's binary was fetched to check", file=sys.stderr)
+        problems += 1
     return 1 if problems else 0
 
 
 # ---------------------------------------------------------------------- run
 
-def install_like_the_app(target: Path) -> tuple[Path, Path]:
-    """Extract the host engine, runtime and network the way HivemindInstall does.
+def install_like_the_app(target: Path) -> Path:
+    """Extract the host engine the way HivemindInstall does.
 
-    Same three files, same names, same size check against manifest.json, so a
-    manifest that does not describe what actually ships fails here rather than
-    on a user's machine.
+    Same file, same name, same size and SHA-256 check against manifest.json,
+    so a manifest that does not describe what actually ships fails here
+    rather than on a user's machine.
     """
-    name = host_target()
-    spec = TARGETS[name]
+    dest = TARGETS[host_target()]["dest"]
     manifest = json.loads((ASSETS / "manifest.json").read_text())
     target.mkdir(parents=True, exist_ok=True)
 
-    paths = {}
-    sources = [spec["engine"][1], spec["runtime"][1], "assets/bughouse/hivemind.onnx.gz"]
-    for dest in sources:
-        gz = REPO_ROOT / dest
-        if not gz.exists():
-            fail(f"{dest} is missing — run: python3 tools/fetch_assets.py")
-        out = target / manifest_key(dest)
-        payload = gzip.decompress(gz.read_bytes())
-        out.write_bytes(payload)
-        record = manifest.get(out.name)
-        if record is None:
-            fail(f"manifest.json does not describe {out.name}")
-        expected = record["bytes"] if isinstance(record, dict) else record
-        if expected != len(payload):
-            fail(
-                f"{out.name} is {len(payload)} bytes, manifest.json says {expected}. "
-                "The app deletes and re-extracts on every launch when these differ."
-            )
-        if isinstance(record, dict):
-            actual_hash = hashlib.sha256(payload).hexdigest()
-            if record.get("sha256") != actual_hash:
-                fail(
-                    f"{out.name} SHA-256 is {actual_hash}, "
-                    f"manifest.json says {record.get('sha256')}"
-                )
-        paths[dest] = out
-
-    engine = paths[spec["engine"][1]]
+    gz = REPO_ROOT / dest
+    if not gz.exists():
+        fail(f"{dest} is missing — run: python3 tools/fetch_assets.py --only bughouse")
+    engine = target / manifest_key(dest)
+    payload = gzip.decompress(gz.read_bytes())
+    record = manifest.get(engine.name)
+    if not isinstance(record, dict):
+        fail(f"manifest.json does not describe {engine.name}")
+    if record.get("bytes") != len(payload):
+        fail(
+            f"{engine.name} is {len(payload)} bytes, manifest.json says {record.get('bytes')}. "
+            "The app deletes and re-extracts on every launch when these differ."
+        )
+    actual_hash = hashlib.sha256(payload).hexdigest()
+    if record.get("sha256") != actual_hash:
+        fail(f"{engine.name} SHA-256 is {actual_hash}, manifest.json says {record.get('sha256')}")
+    tmp = engine.with_name(engine.name + ".part")
+    tmp.write_bytes(payload)
+    tmp.replace(engine)
     if os.name != "nt":
         engine.chmod(0o755)
-    return engine, target / NETWORK
+    return engine
 
 
-def install_windows_runtime(source: Path, target: Path) -> list[str]:
-    """Extract and verify the same private VC++ archive used by the app."""
-    from package_bughouse_runtime import package
-    package(source, check=True)
-    archive = source / "data" / "bughouse-runtime"
-    manifest = json.loads((archive / "manifest.json").read_text())
-    for name, expected in manifest.items():
-        payload = gzip.decompress((archive / f"{name}.gz").read_bytes())
-        if hashlib.sha256(payload).hexdigest() != expected["sha256"]:
-            fail(f"{archive / name}: source changed after verification")
-        destination = target / name
-        destination.write_bytes(payload)
-        if hashlib.sha256(destination.read_bytes()).hexdigest() != expected["sha256"]:
-            fail(f"{destination}: installed DLL hash mismatch")
-    return sorted(manifest)
+START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR[] w KQkq - 0 1"
+START_DUAL_FEN = f"{START_FEN}|{START_FEN}"
+
+
+def joint(text: str) -> tuple[str, str] | None:
+    """`(e2e4,pass)` as its two halves, or None when it is not a joint move."""
+    match = re.fullmatch(r"\(([^,()\s]+),([^,()\s]+)\)", text)
+    return (match[1], match[2]) if match else None
 
 
 def cmd_run(args) -> int:
     # `--install-to` leaves the extraction behind so a later step can drive the
-    # same three files through the app's own Dart client, which is the only
-    # thing that proves the *app* works on this platform rather than the engine.
+    # same file through the app's own Dart client, which is the only thing
+    # that proves the *app* works on this platform rather than the engine.
     with tempfile.TemporaryDirectory() as td:
         work = Path(args.install_to).resolve() if args.install_to else Path(td) / "bughouse"
-        engine, network = install_like_the_app(work)
-        print(f"[run]  {engine.name} + {network.name} in {work}")
-
-        if args.windows_runtime_from:
-            if os.name != "nt":
-                fail("--windows-runtime-from is only meaningful on Windows")
-            source = Path(args.windows_runtime_from).resolve()
-            if not source.is_dir():
-                fail(f"Windows runtime directory does not exist: {source}")
-            copied = install_windows_runtime(source, work)
-            print("       app-local VC++ runtime: " + ", ".join(copied))
-
-        env = dict(os.environ)
-        if sys.platform == "darwin":
-            env["DYLD_LIBRARY_PATH"] = str(work)
-        elif os.name == "nt":
-            root = env.get("SystemRoot", r"C:\Windows")
-            path_key = next((key for key in env if key.lower() == "path"), "PATH")
-            env[path_key] = ";".join(
-                [
-                    str(work),
-                    str(Path(root) / "System32"),
-                    root,
-                    str(Path(root) / "System32" / "Wbem"),
-                ]
-            )
-        else:
-            env["LD_LIBRARY_PATH"] = str(work)
+        try:
+            engine = install_like_the_app(work)
+        except Failure as exc:
+            print(f"  FAIL {exc}", file=sys.stderr)
+            return 1
+        print(f"[run]  {engine.name} in {work}")
 
         started = time.time()
         proc = subprocess.Popen(
-            [str(engine), "--model", str(network)],
+            [str(engine)],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            text=True, bufsize=1, env=env,
+            text=True, bufsize=1, cwd=work,
         )
 
         lines: list[str] = []
         errors: list[str] = []
-        done = threading.Event()
 
         def pump(stream, sink):
             for line in stream:
                 sink.append(line.rstrip())
-            done.set()
 
         threading.Thread(target=pump, args=(proc.stdout, lines), daemon=True).start()
         threading.Thread(target=pump, args=(proc.stderr, errors), daemon=True).start()
 
         def send(text: str) -> None:
+            assert proc.stdin is not None
             proc.stdin.write(text + "\n")
             proc.stdin.flush()
 
-        def wait_for(token: str, seconds: float, what: str) -> float:
+        def tail() -> str:
+            shown = [l for l in lines if not l.startswith("option ")][-8:] + errors[-4:]
+            return ("\n  " + "\n  ".join(shown)) if shown else "\n  the engine printed nothing at all"
+
+        def wait_for(token: str, seconds: float, what: str, start: int = 0) -> str:
             deadline = time.time() + seconds
             while time.time() < deadline:
-                if any(line.strip() == token or line.startswith(token) for line in lines):
-                    return time.time() - started
+                hit = next((l for l in lines[start:] if l.startswith(token)), None)
+                if hit is not None:
+                    return hit
                 if proc.poll() is not None:
-                    fail(
-                        f"engine exited ({proc.returncode}) before {what}"
-                        + ("\n  " + "\n  ".join(errors) if errors else "")
-                    )
+                    time.sleep(0.2)  # let the readers drain what it printed
+                    fail(f"engine exited ({proc.returncode}) before {what}" + tail())
                 time.sleep(0.05)
-            fail(
-                f"no {what} within {seconds:.0f}s"
-                + ("\n  " + "\n  ".join(errors) if errors else
-                   "\n  the engine printed nothing at all" if not lines else "")
-            )
+            fail(f"no {what} within {seconds:.0f}s" + tail())
 
         try:
             send("uci")
-            at = wait_for("uciok", args.timeout, "uciok")
-            print(f"       uciok after {at:.1f}s")
-
-            backend = next(
-                (l for l in lines if l.startswith("info string backend")), None
-            )
+            wait_for("uciok", args.timeout, "uciok")
+            print(f"       uciok after {time.time() - started:.1f}s")
+            banner = next((l for l in lines if l.startswith("id name")), "")
+            if "hivemind" not in banner.lower():
+                fail(f"not Hivemind: {banner or 'no id name'}")
+            if not any(l.startswith("option name Team ") for l in lines):
+                fail("the engine does not offer the Team option: not a Hivemind 3 build")
+            backend = next((l for l in lines if l.startswith("info string backend ")), None)
             if backend is None:
-                fail("the engine never reported a backend, so the network never loaded")
-            if "model" not in backend:
-                fail(f"backend line names no model: {backend}")
+                fail("the engine never said what it runs its network on" + tail())
             print(f"       {backend}")
 
-            send("isready")
-            at = wait_for("readyok", args.timeout, "readyok")
-            print(f"       readyok after {at:.1f}s")
-
+            # The app's own conversation: the team, level clocks, readiness
+            # (which comes once the network has loaded), then both boards.
             send("setoption name Team value white")
+            send("setoption name TimeLeadMs value 0")
+            send("isready")
+            wait_for("readyok", args.timeout, "readyok")
+            start = len(lines)
             send("position fen " + START_DUAL_FEN)
             send(f"go nodes {args.nodes}")
-            wait_for("bestmove", args.search_timeout, "bestmove")
-            best = next(l for l in lines if l.startswith("bestmove"))
+            best = wait_for("bestmove", args.search_timeout, "bestmove", start)
             print(f"       {best}")
-            if "(" not in best or "," not in best:
-                fail(f"bestmove is not a joint action: {best}")
-            if not any(" nodes " in l for l in lines if l.startswith("info ")):
-                fail("the search reported no nodes, so nothing was evaluated")
+            words = best.split()
+            answer = joint(words[1]) if len(words) > 1 else None
+            if answer is None:
+                fail(f"bestmove is not a joint answer: {best}")
+            if answer[1] != "pass" or answer[0] == "pass":
+                fail(f"team A + B should move on board A and pass on B: {best}")
+            reports = [l for l in lines[start:] if l.startswith("info depth") and " pv " in l]
+            if not reports:
+                fail("the search reported no line, so the app would show nothing" + tail())
+            last = reports[-1].split()
+            nodes = int(last[last.index("nodes") + 1]) if "nodes" in last[:-1] else 0
+            if nodes <= 1:
+                fail(f"the search reported {nodes} nodes, so nothing was evaluated")
+            first = last[last.index("pv") + 1]
+            if joint(first) is None:
+                fail(f"the line does not start with a joint move: {reports[-1]}")
+            print(f"       {reports[-1][:110]}")
         except Failure as exc:
             print(f"  FAIL {exc}", file=sys.stderr)
             return 1
         finally:
             try:
                 send("quit")
-                proc.wait(timeout=5)
+                proc.wait(timeout=10)
             except (OSError, ValueError, subprocess.TimeoutExpired):
                 proc.kill()
+                proc.wait()
 
-    print("\nThe bughouse engine loads its network and searches on this platform.")
+    print("\nThe bughouse engine loads its network and searches both boards on this platform.")
     if args.install_to:
         print(f"HIVEMIND_BIN={engine}")
-        print(f"HIVEMIND_MODEL={network}")
-        print(f"HIVEMIND_LIB={engine.parent}")
     return 0
 
 
-START_DUAL_FEN = (
-    "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR[] w KQkq - 0 1"
-    "|rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR[] w KQkq - 0 1"
-)
-
-
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     sub = ap.add_subparsers(dest="command")
 
     deps = sub.add_parser("deps", help="static dependency audit")
     deps.add_argument("--all", action="store_true",
-                      help="audit every platform whose assets are fetched")
+                      help="audit every platform whose binary is fetched")
     deps.set_defaults(func=cmd_deps)
 
     run = sub.add_parser("run", help="extract and drive the host engine")
-    run.add_argument("--timeout", type=float, default=90.0)
+    run.add_argument("--timeout", type=float, default=120.0)
     run.add_argument("--search-timeout", type=float, default=120.0)
     run.add_argument("--nodes", type=int, default=400)
     run.add_argument("--install-to", metavar="DIR",
                      help="extract into DIR and keep it, instead of a temp dir")
-    run.add_argument(
-        "--windows-runtime-from",
-        metavar="DIR",
-        help="copy the final app bundle's VC++ DLLs beside the engine before launch",
-    )
     run.set_defaults(func=cmd_run)
 
     args = ap.parse_args()
     if args.command:
         return args.func(args)
 
-    deps_args = ap.parse_args(["deps"])
-    rc = cmd_deps(deps_args)
+    rc = cmd_deps(ap.parse_args(["deps"]))
     if rc:
         return rc
     print()

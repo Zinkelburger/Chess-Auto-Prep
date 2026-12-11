@@ -252,7 +252,6 @@ final class AppParts {
     unawaited(training.myGames.load());
     unawaited(account.load());
     unawaited(tournaments?.listen());
-    unawaited(labs.offer(env.bughouse.bundled));
     unawaited(_startUpdates());
     await _workspace.start();
     if (_disposed) return;

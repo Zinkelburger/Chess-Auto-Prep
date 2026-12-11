@@ -157,7 +157,10 @@ and clock times. An incoming arrow or circle keeps its colour unless the host
 already has that drawing. An incoming evaluation fills a missing one. If a
 review supplied it, clearing the review also clears that evaluation.
 `Move to chapter…` does the first by name, and also
-offers `New chapter…` (made with the open chapter's side). Picks last through
+offers `New chapter…` (made with the open chapter's side); a name typed into
+its list that no chapter has is offered as `New chapter “<name>”`, made
+without a second question. A draft's lines all move at once from the
+Expectimax tab's `Add to <chapter>` ([generation.md](generation.md)). Picks last through
 moves, comments and the side changing, and go when another chapter opens or
 is read again, on an undo, or when a line is deleted, put back, moved or
 reordered, even among lines whose headers are alike. A cross-file move
@@ -255,44 +258,3 @@ time.
 - Also read by: Repertoire trainer, Opening books (`books.json` selectors
   follow renames), My games, the PGN Viewer's `My books` tab, the explorer's
   `Book` source, Player analysis.
-
-## Owner decisions
-
-- **One mode, named for the building** (2026-09-21, 2026-09-22). The library
-  and the builder are one mode, `Repertoire builder`. No Build switch: a move
-  played on a repertoire chapter is saved. Reading a file is the PGN Viewer's
-  job.
-- **Actions beside the mode menu** at the top left; the settings gear alone at
-  the top right (2026-09-22).
-- **One loop, as Chessbook does it** (2026-09-21). The Replies tab and Next gap
-  are the question loop. Maia is the only source of reply shares, gaps and
-  coverage, at the `Opponent rating` setting (default 2200); the Explorer is
-  where the user looks up what masters and Lichess play (2026-09-22).
-- **What a gap is** (2026-09-21/22). A reply reached at least once in N games
-  (`Cover replies met once in`, default 50, 5–1000) at the opponent rating with
-  no move of ours. Reach is the product of opponent shares from the chapter
-  root; our moves count as certain. Coverage takes the least-covered choice at
-  each of our turns; exclusive choices are never added together. A reply that
-  another chapter of the repertoire (or another line of this one) answers is
-  not a gap; draft chapters never count as answers.
-- **The side is asked once, never switched** (2026-09-22). No White/Black
-  control on the card; `Play as Black` / `Play as White` in Actions.
-- **Import has no form** (2026-09-22). File or paste becomes a repertoire
-  named after the file and opened; rename from the list. A course becomes one
-  file with `[ChapterName]` tags; edits splice back into it.
-- **The outline stays as it is** (2026-09-22). Repertoire list, chapter
-  column, lines under the open chapter. No folder creation, folder moves or
-  folder rows; folders already on disk are read as they are.
-- **Chapters have a visible root** (2026-09-21): `// Root:` shows under the
-  name; `New chapter` offers `From here`.
-- **A draft is a chapter** (2026-09-21): `// Draft` shows it as `Proposed`;
-  accepting lines is dragging them into the real chapter.
-- **Expectimax values ride in comments** (2026-09-22). The Replies tab shows
-  the stored `[%expectimax]` at our move or `not in tree`; nothing is computed
-  while browsing (2026-08-21).
-- **Audit scope** (2026-09-28): the chapter's own moves and the good replies
-  the Replies walk leaves out. Coherence, line metrics, coverage reports and
-  the trap tour are not ported; player-specific findings live in Player
-  analysis ([players.md](players.md)).
-- **Fail open** (2026-09-25): an unreadable folder or chapter is named and
-  skipped; it never blocks the rest of the library.

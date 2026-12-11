@@ -458,6 +458,8 @@ class _TabBody extends StatelessWidget {
         session: workspace.session,
         settings: workspace.settings,
         onOpenChapter: hooks.onOpenChapter,
+        onSaveBoard: hooks.onSaveBoard,
+        draftOffer: hooks.draftOffer,
         onShowPositions: hooks.onShowPositions,
         onTogglePositions: hooks.onTogglePositions,
       ),

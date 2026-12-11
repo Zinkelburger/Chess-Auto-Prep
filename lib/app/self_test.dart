@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../chess/bughouse/hivemind.dart';
+import '../chess/bughouse/hivemind_options.dart';
 import '../chess/bughouse/table.dart';
 import '../diagnostics/log.dart';
 import '../engines/engine_supervisor.dart';
@@ -46,29 +47,30 @@ Future<Never> runBughouseSelfTest({
     final started = await launchHivemind(
       support: support,
       engines: engines,
-      cores: 2,
+      options: HivemindOptions.defaults,
     );
     switch (started) {
       case HivemindStartFailed(:final reason):
         report['failure'] = reason;
       case HivemindStarted(:final engine):
+        report['backend'] = engine.backend;
+        // The two-board start for A + B, as the mode asks it.
         final answer = await engine.search((
           position: TablePosition.initial,
-          played: null,
           team: Team.ab,
-          maySit: false,
-          mustMove: MustMove.either,
-          lines: 1,
-          budget: const NodeBudget(64),
+          clocks: const TableClocks.level(Duration.zero),
+          time: const Duration(seconds: 3),
         ));
         switch (answer) {
           case HivemindFailed(:final reason):
             report['failure'] = reason;
           case HivemindSearched(:final best):
-            report['best'] = best == null
-                ? null
-                : '(${best.one ?? 'pass'},${best.two ?? 'pass'})';
-            ok = best != null;
+            report['best'] = switch (best) {
+              JointPlay(:final action) =>
+                '(${action.one ?? 'pass'},${action.two ?? 'pass'})',
+              JointOver() => '(none)',
+            };
+            ok = best is JointPlay && best.action.one != null;
             if (!ok) report['failure'] = 'The engine returned no move.';
         }
         await engine.quit();

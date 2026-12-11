@@ -27,7 +27,6 @@ class TopBar extends StatelessWidget {
     this.forwardTo,
     this.onBack,
     this.onForward,
-    required this.offered,
     required this.onSettings,
     required this.listShown,
     required this.onToggleList,
@@ -53,10 +52,6 @@ class TopBar extends StatelessWidget {
   final VoidCallback? onBack;
   final VoidCallback? onForward;
 
-  /// Whether this build can offer [Mode] at all: the Bughouse mode needs its
-  /// engine, which a build may not carry. A mode not offered is left out
-  /// of the menu, not greyed.
-  final bool Function(Mode mode) offered;
   final VoidCallback onSettings;
   final bool listShown;
   final VoidCallback onToggleList;
@@ -93,23 +88,36 @@ class TopBar extends StatelessWidget {
             ),
             onPressed: forwardTo == null ? null : onForward,
           ),
-          _ModeMenu(mode: mode, onMode: onMode, offered: offered),
+          _ModeMenu(mode: mode, onMode: onMode),
           const SizedBox(width: Space.s),
           _ActionsMenu(actions: actions, changes: actionsChange),
           const SizedBox(width: Space.l),
-          Expanded(child: status ?? const SizedBox.shrink()),
-          const SizedBox(width: Space.s),
-          if (activity != null)
-            Flexible(
-              child: TextButton(
-                onPressed: onActivity,
-                child: Text(
-                  '$activity · running',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+          // The running job's name takes at most half the middle and the
+          // sentence the rest, so the gear after them never moves.
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, middle) => Row(
+                children: [
+                  Expanded(child: status ?? const SizedBox.shrink()),
+                  const SizedBox(width: Space.s),
+                  if (activity != null)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: middle.maxWidth / 2,
+                      ),
+                      child: TextButton(
+                        onPressed: onActivity,
+                        child: Text(
+                          '$activity · running',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
+          ),
           ToolButton(
             icon: AppIcons.settings,
             tooltip: AppKey.settings.tip('Settings'),
@@ -124,21 +132,16 @@ class TopBar extends StatelessWidget {
 /// The modes, and nothing else: the settings are the gear at the other end
 /// of the row.
 class _ModeMenu extends StatelessWidget {
-  const _ModeMenu({
-    required this.mode,
-    required this.onMode,
-    required this.offered,
-  });
+  const _ModeMenu({required this.mode, required this.onMode});
 
   final Mode mode;
   final ValueChanged<Mode> onMode;
-  final bool Function(Mode mode) offered;
 
   Future<void> _find(BuildContext context) async {
     final chosen = await showChoiceDialog<Mode>(
       context,
       title: 'Find a mode',
-      options: Mode.values.where(offered).toList(),
+      options: Mode.values,
       label: (mode) => mode.label,
       hint: 'Type a mode name',
       empty: 'No modes available',
@@ -161,13 +164,12 @@ class _ModeMenu extends StatelessWidget {
             ),
           ),
           for (final named in group.value)
-            if (offered(named))
-              MenuEntry(
-                named.label,
-                () => onMode(named),
-                icon: named == mode ? AppIcons.tick : null,
-                slot: true,
-              ),
+            MenuEntry(
+              named.label,
+              () => onMode(named),
+              icon: named == mode ? AppIcons.tick : null,
+              slot: true,
+            ),
         ],
       ],
       builder: (context, controller, _) => TextButton.icon(

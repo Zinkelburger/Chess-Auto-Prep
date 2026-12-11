@@ -48,6 +48,28 @@ Places, in order:
   (1 – this machine's cores; half of them until the user picks; hint `of N on
   this computer; half by default`), `Memory` (16–4096 MB, step 64, default
   256), `Lines shown` (1–8, default 3).
+- **Bughouse** — how the [Bughouse](bughouse.md) mode runs Hivemind 3. `Run
+  Hivemind on`, its choices under the label: `CPU (built in)` (the default; hint `ships with the app;
+  runs on the CPU`, on an Apple silicon Mac `…uses Core ML on this Mac`, or
+  why it cannot run here as a problem), `NVIDIA GPU` (Linux and Windows) or
+  `Other executable`; on a Mac the first reads `Built in` and
+  there is no NVIDIA choice. With `NVIDIA GPU`, the hint names what
+  `nvidia-smi` found (`GPU 0: NVIDIA GeForce RTX 4070. Needs a Turing or
+  newer GPU and driver R580 or newer.`), `Looking for an NVIDIA GPU…` until
+  it has answered, or warns `nvidia-smi did not answer: no NVIDIA GPU or
+  driver was found, so this build will not run here.`, and an `NVIDIA
+  build` row follows: `Download 2.0 GB` (`Hivemind with TensorRT, from its
+  GitHub release; needs about 6 GB free. Its first start builds an engine
+  for this GPU, which takes several minutes.`), then `Cancel` beside
+  `Downloading 505 MB of 2.0 GB (25%)`, `Checking its SHA-256…` and
+  `Unzipping…`, and once there `Remove` (`Downloaded. Its first start
+  builds an engine for this GPU, which takes several minutes.`). A download
+  cut short keeps what it has: the button reads `Resume` (`512 MB of 2.0 GB
+  downloaded`) and an `Unfinished download` row offers `Discard`. A failure
+  is the hint, as a problem. With `Other executable`, a
+  `Hivemind executable` row with `Choose…` shows the chosen path, or `None
+  chosen` as a problem. `Thinking time` (1–120 s, default 10; `per
+  analysis; with both teams on move, their searches share it`).
 - **Repertoire** — `Opponent rating` (1100–2900, step 100, default 2200; the
   Elo replies, gaps and coverage are predicted for, shared with Expectimax)
   and `Cover replies met once in` (5–1000 games, step 5, default 50).
@@ -138,8 +160,9 @@ copy diagnostics. Try again.` It reads no account preferences or chess data
 and drops recognisable credential lines.
 
 **View licences** — Flutter's licence page with every Dart package plus the
-bundled components in `lib/app/bundled_licences.dart` (Stockfish, Hivemind,
-Maia 3, ONNX Runtime and its notices, Inter, Source Code Pro, Noto Sans
+bundled components in `lib/app/bundled_licences.dart` (Stockfish, Hivemind 3
+with the Fairy-Stockfish and ONNX Runtime inside it, Maia 3, ONNX Runtime
+and its notices, Inter, Source Code Pro, Noto Sans
 Symbols 2, cburnett pieces, lichess opening names). A licence file that cannot
 be read is logged and left out.
 
@@ -158,8 +181,8 @@ be read is logged and left out.
   `coverOnceIn`, `expectimax`, `explorer`, `puzzles`, `autoAdvance`,
   `acceptAlternativeAnswers`, `training`, `myGameSpeeds`, `updates` (switches,
   last check, skipped version), `workspaceLayouts`, `lastPlace` (where the
-  window was, which the next launch opens on) and `engineOn` (the board's
-  engine switch). Unknown keys are kept and written back. Several have no row
+  window was, which the next launch opens on), `engineOn` (the board's
+  engine switch) and `hivemind` (`runOn`, `executable`, `thinkSeconds`). Unknown keys are kept and written back. Several have no row
   and are set where they are used (explorer source and filters, puzzle
   filters, threat arrow, pane layouts, last place, engine switch).
 - **Fail open** — settings never block startup. A file that cannot be read is
@@ -180,21 +203,3 @@ be read is logged and left out.
   `install-requested` marker and the `reopen` marker sit beside the payload.
 - Every board, engine job, explorer, search and trainer reads `Settings`
   through the one `SettingsStore`.
-
-## Owner decisions
-
-- Shape: search box, list of places, rows; kept compact (owner, 2026-09-21:
-  "Option A is just so overwhelming to look at… make B compact"). A row exists
-  only when something reads it.
-- The gear at the right end of the top bar and Ctrl+, are the ways in; the
-  mode menu lists modes only (owner, 2026-09-22).
-- The app is dark only: no Light/System theme and no Appearance row (owner,
-  2026-09-22).
-- No dropdowns: choices are side-by-side buttons or typeable choice fields,
-  numbers are typeable steppers; one CPU-cores knob, not cores plus threads
-  (owner, 2026-09-06).
-- The engine pane's gear and the Expectimax tab's gear edit the same values as
-  their Settings places; copy is shared (`EngineSettingCopy`,
-  `SearchSettingCopy`).
-- Updates come from GitHub Releases only; `Update now` reopens the app on the
-  new version.

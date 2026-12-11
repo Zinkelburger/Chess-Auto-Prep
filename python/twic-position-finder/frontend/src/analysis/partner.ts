@@ -10,6 +10,9 @@
  *   a cell adds that piece to that hand.
  * - With both boards: what may arrive from the other board in its next two
  *   moves, and why HypeBeast chose its move.
+ *
+ * Hivemind 3 reports lines only, so with it the panel holds one thing: a
+ * word under the partner board when its best plan waits on the board shown.
  */
 import type { Color } from 'chessops/types';
 import type { EngineResult, HandRole, PieceGain, PieceValues } from './engine';
@@ -28,6 +31,8 @@ export interface PartnerHost {
   readonly active: boolean;
   /** The engine failed or waits for the player: nothing more will come. */
   readonly engineStopped: boolean;
+  /** The engine reports lines only (Hivemind 3): no piece values, arrivals or reasons. */
+  readonly plain: boolean;
   readonly twoBoards: boolean;
   /** "board 1" or "board 2": the board shown large. */
   readonly boardName: string;
@@ -111,9 +116,22 @@ export class PartnerPanel {
 
   update() {
     const { host } = this;
-    this.box.hidden = !host.active;
-    if (this.notes) this.redraw(this.notes, host.active && host.twoBoards ? this.partnerNotes() : []);
-    this.redraw(this.box, host.active ? [this.valuesTable()] : []);
+    const values = host.active && !host.plain;
+    this.box.hidden = !values;
+    if (this.notes) {
+      const notes = !host.active || !host.twoBoards ? [] : host.plain ? this.waitNote() : this.partnerNotes();
+      // HypeBeast's notes keep their block; Hivemind 3 has a block only when it has a word.
+      this.notes.hidden = host.plain && !notes.length;
+      this.redraw(this.notes, notes);
+    }
+    this.redraw(this.box, values ? [this.valuesTable()] : []);
+  }
+
+  /** Hivemind 3's best plan does not move on the board shown yet. */
+  private waitNote(): HTMLElement[] {
+    const result = this.host.result();
+    if (!result?.done || result.decision !== 'pass') return [];
+    return [el('p', 'bs-why', `Hivemind 3 would wait on ${this.host.boardName} for now and move on ${this.host.partnerName}.`)];
   }
 
   /**

@@ -4,12 +4,10 @@ import 'package:flutter/material.dart';
 import '../../chess/fen.dart';
 import '../../chess/game_filter.dart';
 import '../../ui/app_icons.dart';
-import '../../ui/choice_field.dart';
-import '../../ui/segments.dart';
 import '../../ui/theme.dart';
-import '../../ui/tool_button.dart';
 import '../../workspace/board/board_view.dart';
 import '../../workspace/explorer/file_filter.dart';
+import '../../workspace/explorer/filter_rules.dart';
 import 'export_dialog.dart';
 import 'pgn_viewer.dart';
 
@@ -56,35 +54,24 @@ class ViewerFilterPane extends StatelessWidget {
         );
       }
       final editing = filter.filter;
-      final rules = editing.rules.isEmpty
-          ? const [HeaderRule()]
-          : editing.rules;
-      final fields = [
-        ...filterFields.values,
-        for (final header in filter.fields)
-          if (!filterFields.containsKey(header)) header,
-      ];
       return SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.s, Space.m),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _Count(filter: filter),
-            for (final (index, rule) in rules.indexed)
-              _RuleRow(
-                key: ValueKey(index),
-                rule: rule,
-                fields: fields,
-                values: filter.valuesOf(rule.field),
-                onChanged: (changed) => filter.edit(
-                  editing.copyWith(rules: [...rules]..[index] = changed),
-                ),
-                onRemove: () => filter.apply(
-                  editing.copyWith(rules: [...rules]..removeAt(index)),
-                ),
-              ),
-            const SizedBox(height: Space.s),
-            _ruleActions(editing, rules),
+            FilterRules(
+              filter: editing,
+              fields: [
+                ...filterFields.values,
+                for (final header in filter.fields)
+                  if (!filterFields.containsKey(header)) header,
+              ],
+              valuesOf: filter.valuesOf,
+              onEdit: filter.edit,
+              onApply: filter.apply,
+              between: [_position()],
+            ),
             if (filter.narrowing) ...[
               const Divider(height: Space.xl),
               _matching(context),
@@ -95,43 +82,20 @@ class ViewerFilterPane extends StatelessWidget {
     },
   );
 
-  /// Another rule, the position the games must reach, and whether all the
-  /// rules must hold or any one.
-  Widget _ruleActions(GameFilter editing, List<HeaderRule> rules) => Wrap(
-    spacing: Space.s,
-    runSpacing: Space.xs,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    children: [
-      TextButton.icon(
-        onPressed: () => filter.apply(
-          editing.copyWith(rules: [...rules, const HeaderRule()]),
-        ),
-        icon: const Icon(AppIcons.add, size: IconSize.action),
-        label: const Text('Add rule'),
-      ),
-      if (filter.applied.position case final position?)
-        _PositionChip(
-          position: position,
-          onRemove: () =>
-              filter.apply(filter.applied.copyWith(clearPosition: true)),
-        )
-      else
-        TextButton.icon(
-          onPressed: onPosition ?? filter.reachingBoardPosition,
-          icon: const Icon(AppIcons.position, size: IconSize.menu),
-          label: const Text('Reaching this position'),
-        ),
-      if (rules.length > 1)
-        Segments<bool>(
-          segments: const [
-            ButtonSegment(value: false, label: Text('All')),
-            ButtonSegment(value: true, label: Text('Any')),
-          ],
-          selected: editing.any,
-          onChanged: (any) => filter.apply(editing.copyWith(any: any)),
-        ),
-    ],
-  );
+  /// The position the games must reach: the board's, taken on a click, or
+  /// the one taken, shown on hover with the way to drop it.
+  Widget _position() => switch (filter.applied.position) {
+    final position? => _PositionChip(
+      position: position,
+      onRemove: () =>
+          filter.apply(filter.applied.copyWith(clearPosition: true)),
+    ),
+    null => TextButton.icon(
+      onPressed: onPosition ?? filter.reachingBoardPosition,
+      icon: const Icon(AppIcons.position, size: IconSize.menu),
+      label: const Text('Reaching this position'),
+    ),
+  };
 
   /// What can be done with the games the filter found.
   Widget _matching(BuildContext context) {
@@ -232,117 +196,4 @@ class _PositionChip extends StatelessWidget {
     deleteButtonTooltipMessage: 'Remove position filter',
     onDeleted: onRemove,
   );
-}
-
-/// One rule: its field, how it compares and the value on one line when the
-/// pane has room for the three, else the value under the other two; and a
-/// button that removes it.
-class _RuleRow extends StatelessWidget {
-  const _RuleRow({
-    super.key,
-    required this.rule,
-    required this.fields,
-    required this.values,
-    required this.onChanged,
-    required this.onRemove,
-  });
-
-  final HeaderRule rule;
-  final List<String> fields;
-  final List<String> values;
-  final ValueChanged<HeaderRule> onChanged;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final field = ChoiceField(
-      text: fieldLabel(rule.field),
-      options: fields,
-      hint: 'Field',
-      onChanged: (typed) => onChanged(rule.copyWith(field: _fieldNamed(typed))),
-    );
-    final how = ChoiceField(
-      text: rule.rule.label,
-      options: [for (final r in FilterRule.values) r.label],
-      hint: 'Rule',
-      onChanged: (typed) {
-        if (_ruleNamed(typed) case final named?) {
-          onChanged(rule.copyWith(rule: named));
-        }
-      },
-    );
-    final value = ChoiceField(
-      text: rule.value,
-      options: values,
-      hint: 'Value',
-      onChanged: (typed) => onChanged(rule.copyWith(value: typed)),
-    );
-    final remove = ToolButton(
-      icon: AppIcons.remove,
-      tooltip: 'Remove this rule',
-      size: IconSize.menu,
-      onPressed: onRemove,
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) => Padding(
-        padding: const EdgeInsets.only(top: Space.s),
-        child: constraints.maxWidth >= filterRowWidth
-            ? Row(
-                spacing: Space.xs,
-                children: [
-                  SizedBox(width: filterFieldWidth, child: field),
-                  SizedBox(width: filterRuleWidth, child: how),
-                  Expanded(child: value),
-                  remove,
-                ],
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: Space.xs,
-                children: [
-                  Row(
-                    spacing: Space.xs,
-                    children: [
-                      Expanded(child: field),
-                      SizedBox(width: filterRuleWidth, child: how),
-                      remove,
-                    ],
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(
-                      right: IconSize.action + Space.m,
-                    ),
-                    child: value,
-                  ),
-                ],
-              ),
-      ),
-    );
-  }
-}
-
-/// The header [typed] names: a usual field by what people call it, else
-/// the header as typed.
-String _fieldNamed(String typed) {
-  final wanted = typed.trim().toLowerCase();
-  for (final MapEntry(:key, :value) in filterFields.entries) {
-    if (value.toLowerCase() == wanted || key.toLowerCase() == wanted) {
-      return key;
-    }
-  }
-  return typed.trim();
-}
-
-/// The rule [typed] names, by its label, its name or `>=` / `<=`; null
-/// while it names none.
-FilterRule? _ruleNamed(String typed) {
-  final wanted = typed.trim().toLowerCase();
-  for (final rule in FilterRule.values) {
-    if (rule.label == wanted || rule.name.toLowerCase() == wanted) return rule;
-  }
-  return switch (wanted) {
-    '>=' || 'at least' => FilterRule.atLeast,
-    '<=' || 'at most' => FilterRule.atMost,
-    _ => null,
-  };
 }

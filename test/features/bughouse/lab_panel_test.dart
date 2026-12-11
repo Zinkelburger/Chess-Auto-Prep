@@ -1,7 +1,5 @@
-// The column beside the Bughouse boards: the sit chips' words, the game row
-// of a game without tags, and the score in the engine bar.
-import 'package:chess_auto_prep/chess/bughouse/hivemind.dart';
-import 'package:chess_auto_prep/engines/hivemind_engine.dart';
+// The column beside the Bughouse boards: the game row of a game without
+// tags, and the score and search size in the engine bar.
 import 'package:chess_auto_prep/features/bughouse/bughouse_lab.dart';
 import 'package:chess_auto_prep/features/bughouse/bughouse_screen.dart';
 import 'package:chess_auto_prep/features/bughouse/lab_engine.dart';
@@ -18,11 +16,7 @@ void main() {
 
   void build() {
     lab = BughouseLab();
-    engine = LabEngine(
-      lab: lab,
-      passes: const [800],
-      startEngine: () async => HivemindStarted(ScriptedHivemind()),
-    );
+    engine = scriptedLabEngine(lab);
     addTearDown(() {
       engine.dispose();
       lab.dispose();
@@ -43,25 +37,25 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('with one board the sit chips name the colours, with two the '
-      'teams', (tester) async {
-    build();
-    await pump(tester);
-    expect(find.text('White may sit'), findsOneWidget);
-    expect(
-      find.byTooltip('White is up on the clock, so can wait rather than move'),
-      findsOneWidget,
-    );
-    expect(
-      find.byTooltip('Black is up on the clock, so can wait rather than move'),
-      findsOneWidget,
-    );
-    lab.showBoards(LabBoards.two);
-    await tester.pumpAndSettle();
-    expect(find.text(ClockCase.abMaySit.label), findsOneWidget);
-    expect(find.byTooltip(ClockCase.abMaySit.hint), findsOneWidget);
-    expect(find.byTooltip(ClockCase.cdMaySit.hint), findsOneWidget);
-  });
+  testWidgets(
+    'the bar names Hivemind 3, what it runs on and the size of the search',
+    (tester) async {
+      build();
+      await pump(tester);
+      expect(find.text('Hivemind 3'), findsOneWidget);
+      engine
+        ..open()
+        ..toggle();
+      await tester.pumpAndSettle();
+      expect(find.text('Hivemind 3 · CPU · 200 nodes'), findsOneWidget);
+      lab.showBoards(LabBoards.two);
+      await tester.pumpAndSettle();
+      expect(find.text('Hivemind 3 · CPU · 400 nodes'), findsOneWidget);
+      // Two boards, both teams on move: the bar's score is their mean, and
+      // says so.
+      expect(find.byTooltip(scoreHint(single: false)), findsOneWidget);
+    },
+  );
 
   testWidgets('a file whose first game has no tags still steps through its '
       'games', (tester) async {

@@ -148,7 +148,8 @@ List<(MoveRef, SearchNode, double?, int?)> _movesOf(SearchNode? node) {
 /// where, for the floated board.
 ///
 /// Every row and the header keep one height, and the columns their widths.
-/// A pane too narrow for all of them leaves out Played. A move with traps
+/// A pane too narrow for all of them leaves out Played, and so does a
+/// position where no move has a share. A move with traps
 /// in the lines after it says how many beside its name.
 class SearchTable extends StatelessWidget {
   const SearchTable({
@@ -189,16 +190,25 @@ class SearchTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, size) {
-      final played =
+      // Played is a column only where a row has a share to show: at our
+      // own moves a search made for one side holds none.
+      final wide =
           size.maxWidth >=
           2 * Space.m +
               searchMoveWidth +
               searchShareWidth +
               (sides.length + 1) * searchValueWidth;
+      final played = wide && rows.any((row) => row.share != null);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Header(ours: ours, sides: sides, played: played, valueTip: valueTip),
+          _Header(
+            ours: ours,
+            sides: sides,
+            wide: wide,
+            played: played,
+            valueTip: valueTip,
+          ),
           if (played && rows.any((row) => row.shareFrom == RepliesFrom.maia))
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: Space.m),
@@ -263,12 +273,17 @@ class _Header extends StatelessWidget {
   const _Header({
     required this.ours,
     required this.sides,
+    required this.wide,
     required this.played,
     this.valueTip,
   });
 
   final bool ours;
   final List<Side> sides;
+
+  /// Whether the pane has room for every column, and so for the move
+  /// column's long name.
+  final bool wide;
   final bool played;
   final String? valueTip;
 
@@ -292,7 +307,7 @@ class _Header extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              // Narrow enough to lose Played, the move column is too
+              // Too narrow for every column, the move column is too
               // narrow for the long names too.
               child: Tooltip(
                 message: ours
@@ -302,7 +317,7 @@ class _Header extends StatelessWidget {
                           'loses ${(trapMinLossCp / 100).toStringAsFixed(1)} '
                           'or more against their best',
                 child: Text(
-                  switch ((ours, played)) {
+                  switch ((ours, wide)) {
                     (true, true) => 'Your move',
                     (false, true) => 'Their reply',
                     (true, false) => 'Move',

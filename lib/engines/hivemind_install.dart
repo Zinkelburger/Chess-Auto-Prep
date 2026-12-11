@@ -8,18 +8,18 @@ import 'package:path/path.dart' as p;
 
 import '../diagnostics/log.dart';
 
-/// Where the installed engine is, and the directory that is its home: it is
-/// started there, and its runtime library is found there.
-typedef HivemindFiles = ({String executable, String model, String directory});
+/// How to start one Hivemind process: the executable, the folder it runs
+/// in, and whether it is a GPU build, whose first start may take minutes.
+typedef HivemindLaunch = ({String executable, String directory, bool gpu});
 
 sealed class HivemindLocation {
   const HivemindLocation();
 }
 
 final class HivemindReady extends HivemindLocation {
-  const HivemindReady(this.files);
+  const HivemindReady(this.launch);
 
-  final HivemindFiles files;
+  final HivemindLaunch launch;
 }
 
 final class HivemindMissing extends HivemindLocation {
@@ -29,62 +29,80 @@ final class HivemindMissing extends HivemindLocation {
   final String reason;
 }
 
-/// Puts Hivemind, the bughouse engine, where it can run: the engine, its
-/// ONNX Runtime library and its 54 MB network, shipped gzipped under
-/// `assets/bughouse/` beside a `manifest.json` of each extracted file's size
-/// and SHA-256.
+/// Puts the bundled Hivemind 3, the bughouse engine, where it can run: one
+/// executable with its network, ONNX Runtime and licence texts built in,
+/// shipped gzipped under `assets/bughouse/` beside a `manifest.json` of the
+/// extracted file's size and SHA-256.
 ///
-/// Every file is checked against the manifest before every launch, not only
+/// The file is checked against the manifest before every launch, not only
 /// the first: a file cut short by a killed install, or damaged on the disk,
-/// keeps its name and would otherwise be trusted for ever — and Windows
-/// reports a truncated library as the same opaque `0xC000007B` it gives a
-/// 32-bit one. A file that does not match is written again from the asset,
-/// under a temporary name and checked before it replaces anything.
+/// keeps its name and would otherwise be trusted for ever. A file that does
+/// not match is written again from the asset, under a temporary name and
+/// checked before it replaces anything.
 ///
-/// On Windows the build's private Visual C++ runtime, under
-/// `data/bughouse-runtime/` beside the app, is copied in the same checked
-/// way, so the engine never loads whatever `MSVCP140.dll` the machine's
-/// PATH offers first.
+/// The folder held HypeBeast and, before it, the first Hivemind: what they
+/// left is removed on install, by exact names.
 ///
-/// Hivemind is © 2026 aminwoo, MIT; the notice is bundled at
+/// Hivemind is MIT; the executable also contains Fairy-Stockfish (GPL-3.0
+/// or later) and ONNX Runtime (MIT). The notice is bundled at
 /// `assets/licenses/HIVEMIND_LICENSE.txt`.
 final class HivemindInstall {
   HivemindInstall({
     required this.supportDirectory,
     required this.readAsset,
-    Directory? appDirectory,
-  }) : appDirectory = appDirectory ?? File(Platform.resolvedExecutable).parent;
+    this.glibc = installedGlibc,
+  });
 
   final Directory supportDirectory;
 
   /// Reads a bundled asset, or null when the build has none by that name.
   final Future<Uint8List?> Function(String asset) readAsset;
 
-  /// The folder the app runs from, where a Windows build keeps its runtime.
-  final Directory appDirectory;
+  /// The C library's version on Linux, or null where it cannot be told.
+  final Future<(int, int)?> Function() glibc;
 
-  /// Whether a build whose assets are [assetKeys] carries an engine for this
-  /// platform: all three files and the manifest they are checked against.
-  /// The bughouse assets are fetched by `tools/fetch_assets.py`, not kept in
-  /// git, so a build without them is ordinary and hides the mode.
-  static bool bundledIn(Iterable<String> assetKeys) {
-    final keys = assetKeys.toSet();
-    return [
-      for (final name in installedNames) '$_assets/$name.gz',
-      '$_assets/manifest.json',
-    ].every(keys.contains);
+  /// The oldest glibc the bundled Linux build runs on: it is built against
+  /// this version (the fork's portable build, `tools/fetch_assets.py`).
+  static const minGlibc = (2, 28);
+
+  /// The name the engine is installed under.
+  static String get installedName {
+    if (Platform.isWindows) return 'hivemind3-windows.exe';
+    if (Platform.isMacOS) return 'hivemind3-macos';
+    return 'hivemind3-linux';
   }
 
-  /// The three files, by the names they are installed under.
-  static List<String> get installedNames => [_binaryName, _runtimeName, _model];
+  /// What the engines this folder held before left in it: HypeBeast and its
+  /// net, and the first Hivemind with its runtime libraries.
+  static const formerFiles = {
+    'hypebeast-linux',
+    'hypebeast-macos',
+    'hypebeast-windows.exe',
+    'bughouse-cd8cceab93fe.nnue',
+    'hivemind-linux',
+    'hivemind-macos',
+    'hivemind-windows.exe',
+    'hivemind.onnx',
+    'libonnxruntime.so.1',
+    'libonnxruntime.dylib',
+    'hivemind_ort.dll',
+    'msvcp140.dll',
+    'msvcp140_1.dll',
+    'msvcp140_2.dll',
+    'msvcp140_atomic_wait.dll',
+    'msvcp140_codecvt_ids.dll',
+    'vcruntime140.dll',
+    'vcruntime140_1.dll',
+    'concrt140.dll',
+  };
 
   /// The look, and install if needed, in flight for each support folder.
   ///
-  /// Every launch makes its own [HivemindInstall], and two launches during a
-  /// first install would write one partial file, one renaming it into place
-  /// while the other was still writing it. A launch that finds one in flight
-  /// shares its answer; another process names its partial files after its
-  /// own [pid].
+  /// Every launch makes its own [HivemindInstall], and two launches during
+  /// a first install would write one partial file, one renaming it into
+  /// place while the other was still writing it. A launch that finds one in
+  /// flight shares its answer; another process names its partial files
+  /// after its own [pid].
   static final _locating = <String, Future<HivemindLocation>>{};
 
   Future<HivemindLocation> locate() {
@@ -96,154 +114,136 @@ final class HivemindInstall {
     );
   }
 
+  /// Why the built-in build cannot run here, or null; nothing is installed.
+  Future<String?> problem() async =>
+      await _tooOld() ??
+      (await readAsset('$_assets/manifest.json') == null ? _noBuild : null);
+
+  static const _noBuild =
+      'This build has no Hivemind. Choose another Hivemind executable in '
+      'Settings ▸ Bughouse.';
+
   Future<HivemindLocation> _locate() async {
+    if (await _tooOld() case final problem?) return HivemindMissing(problem);
     final bytes = await readAsset('$_assets/manifest.json');
-    if (bytes == null) {
-      return const HivemindMissing('This build has no bughouse engine.');
-    }
-    final manifest = _Manifest.read(utf8.decode(bytes), installedNames);
-    if (manifest == null) {
-      log.e('read $_assets/manifest.json', 'a file has no size or SHA-256');
+    if (bytes == null) return const HivemindMissing(_noBuild);
+    final want = _readManifest(bytes, installedName);
+    if (want == null) {
+      log.e('read $_assets/manifest.json', 'no size or SHA-256 for Hivemind');
       return const HivemindMissing(
-        'The bughouse engine’s manifest is damaged; reinstall the app.',
+        'Hivemind’s manifest is damaged; reinstall the app.',
       );
     }
     final folder = Directory(p.join(supportDirectory.path, 'bughouse'));
     try {
-      final problem = await _installAll(folder, manifest);
+      final problem = await _install(folder, want);
       if (problem != null) {
-        log.e('install the bughouse engine', problem);
+        log.e('install Hivemind', problem);
         return HivemindMissing(problem);
       }
     } on Object catch (error) {
-      log.e('install the bughouse engine', error);
-      return const HivemindMissing('Could not install the bughouse engine.');
+      log.e('install Hivemind', error);
+      return const HivemindMissing('Could not install Hivemind.');
     }
     return HivemindReady((
-      executable: p.join(folder.path, _binaryName),
-      model: p.join(folder.path, _model),
+      executable: p.join(folder.path, installedName),
       directory: folder.path,
+      gpu: false,
     ));
   }
 
-  /// Every file in [folder] as [manifest] promises it; answers the first
-  /// problem, or null.
-  Future<String?> _installAll(Directory folder, _Manifest manifest) async {
+  /// Why the bundled Linux build cannot run here, or null: a glibc older
+  /// than it was built against, said in words before a start fails with a
+  /// loader message.
+  Future<String?> _tooOld() async {
+    if (!Platform.isLinux) return null;
+    final found = await glibc();
+    if (found == null) return null;
+    final (major, minor) = found;
+    final (needMajor, needMinor) = minGlibc;
+    if (major > needMajor || major == needMajor && minor >= needMinor) {
+      return null;
+    }
+    return 'The built-in Hivemind needs glibc $needMajor.$needMinor or newer; '
+        'this system has $major.$minor. Choose another Hivemind executable '
+        'in Settings ▸ Bughouse.';
+  }
+
+  /// The engine in [folder] as [want] promises it; answers the problem, or
+  /// null.
+  Future<String?> _install(Directory folder, _Integrity want) async {
     await folder.create(recursive: true);
-    await _sweepLeftovers(folder);
-    for (final name in installedNames) {
-      final problem = await _ensure(folder, name, manifest.files[name]!);
+    await _sweep(folder);
+    final target = p.join(folder.path, installedName);
+    if (!await _matches(File(target), want)) {
+      final asset = await readAsset('$_assets/$installedName.gz');
+      if (asset == null) return 'This build is missing $installedName.';
+      log.i('install $installedName into ${folder.path}');
+      final problem = await _unpackElsewhere(asset, want, target);
       if (problem != null) return problem;
     }
-    if (Platform.isWindows) return _windowsRuntime(folder);
-    final binary = p.join(folder.path, _binaryName);
-    final chmod = await Process.run('chmod', ['+x', binary]);
+    if (Platform.isWindows) return null;
+    final chmod = await Process.run('chmod', ['+x', target]);
     if (chmod.exitCode != 0) {
-      return 'Could not make $binary runnable: ${chmod.stderr}';
+      return 'Could not make $target runnable: ${chmod.stderr}';
     }
     return null;
   }
 
-  /// Removes a half-written `.part` an install that was killed left behind:
-  /// one an hour old is no install still running.
-  /// A sweep that fails never fails the install.
-  Future<void> _sweepLeftovers(Directory folder) async {
+  /// Removes what former engines left ([formerFiles]) and a half-written
+  /// `.part` an install that was killed left behind: one an hour old is no
+  /// install still running. A sweep that fails never fails the install.
+  Future<void> _sweep(Directory folder) async {
     final stale = DateTime.now().subtract(const Duration(hours: 1));
     try {
       await for (final entry in folder.list()) {
-        if (entry is! File || !entry.path.endsWith('.part')) continue;
-        await removeStaleLeftover(entry, stale);
+        if (entry is! File) continue;
+        final name = p.basename(entry.path);
+        if (formerFiles.contains(name.toLowerCase())) {
+          await _remove(entry);
+        } else if (name.endsWith('.part')) {
+          await removeStaleLeftover(entry, stale);
+        }
       }
     } on FileSystemException catch (error) {
       log.w('sweep ${folder.path}', error);
     }
   }
+}
 
-  /// Makes [name] in [folder] match [want]; answers the problem, or null.
-  Future<String?> _ensure(
-    Directory folder,
-    String name,
-    _Integrity want,
-  ) async {
-    final target = p.join(folder.path, name);
-    if (await _matches(File(target), want)) return null;
-    final asset = await readAsset('$_assets/$name.gz');
-    if (asset == null) return 'This build is missing $name.';
-    log.i('install $name into ${folder.path}');
-    return _unpackElsewhere(asset, want, target);
-  }
-
-  /// Copies the private VC++ runtime next to the engine, each DLL checked
-  /// against the runtime's own manifest.
-  Future<String?> _windowsRuntime(Directory folder) async {
-    final archive = Directory(
-      p.join(appDirectory.path, 'data', 'bughouse-runtime'),
-    );
-    final file = File(p.join(archive.path, 'manifest.json'));
-    if (!await file.exists()) {
-      // A build made without the packaged copy (a developer's `flutter
-      // run`) still has the DLLs the app itself loads beside its exe.
-      log.w(
-        'install the bughouse runtime',
-        'no ${file.path}; copying the app’s',
-      );
-      await _copyAppRuntime(appDirectory, folder);
-      return null;
-    }
-    final text = await file.readAsString();
-    final names = _Manifest.namesIn(text).where(_isRuntimeDll).toList();
-    final manifest = _Manifest.read(text, names);
-    if (manifest == null || names.isEmpty) {
-      return 'The Visual C++ runtime’s manifest is damaged; reinstall the app.';
-    }
-    for (final name in names) {
-      final want = manifest.files[name]!;
-      final target = p.join(folder.path, name);
-      if (await _matches(File(target), want)) continue;
-      final source = File(p.join(archive.path, '$name.gz'));
-      final bytes = await source.readAsBytes();
-      final problem = await _unpackElsewhere(bytes, want, target);
-      if (problem != null) return problem;
-    }
+/// This system's glibc version from `getconf GNU_LIBC_VERSION`
+/// (`glibc 2.39`); null off Linux, on another C library, or when it cannot
+/// be asked.
+Future<(int, int)?> installedGlibc() async {
+  if (!Platform.isLinux) return null;
+  try {
+    final result = await Process.run('getconf', ['GNU_LIBC_VERSION']);
+    if (result.exitCode != 0) return null;
+    return parseGlibcVersion('${result.stdout}');
+  } on Object catch (error) {
+    log.w('ask the glibc version', error);
     return null;
   }
 }
 
-/// Copies each Visual C++ DLL beside the app in [app] into [folder] when
-/// the copy there differs in size. The app has loaded these itself, so they
-/// are the right architecture; a failure is a log line, and the engine then
-/// finds the machine's own runtime, if any.
-Future<void> _copyAppRuntime(Directory app, Directory folder) async {
+/// `glibc 2.39` as (2, 39); null when [text] is not that.
+(int, int)? parseGlibcVersion(String text) {
+  final match = RegExp(r'glibc\s+(\d+)\.(\d+)').firstMatch(text);
+  if (match == null) return null;
+  return (int.parse(match[1]!), int.parse(match[2]!));
+}
+
+Future<void> _remove(File file) async {
   try {
-    await for (final entry in app.list()) {
-      final name = p.basename(entry.path);
-      if (entry is! File || !_isRuntimeDll(name)) continue;
-      final target = File(p.join(folder.path, name));
-      if (await target.exists() &&
-          await target.length() == await entry.length()) {
-        continue;
-      }
-      _place(await entry.readAsBytes(), target.path);
-    }
+    await file.delete();
+    log.i('remove ${file.path}, left by a former bughouse engine');
   } on FileSystemException catch (error) {
-    log.w('copy the app’s Visual C++ runtime', error);
+    log.w('remove ${file.path}', error);
   }
 }
 
-/// A DLL of the Visual C++ runtime, by the names CMake deploys.
-bool _isRuntimeDll(String name) {
-  final lower = name.toLowerCase();
-  final safe = !lower.contains(RegExp(r'[/\\:]')) && !lower.contains('..');
-  return safe &&
-      lower.endsWith('.dll') &&
-      (lower.startsWith('msvcp140') ||
-          lower.startsWith('vcruntime140') ||
-          lower.startsWith('concrt140'));
-}
-
 /// Whether [file] is there with the size and hash promised. Hashed on its
-/// own isolate and read in chunks: this runs before every launch, over
-/// 80 MB.
+/// own isolate and read in chunks: this runs before every launch.
 Future<bool> _matches(File file, _Integrity want) {
   final path = file.path;
   return Isolate.run(() async {
@@ -262,23 +262,16 @@ Future<String?> _unpackElsewhere(
   String target,
 ) => Isolate.run(() => _unpack(compressed, want, target));
 
-/// Inflates [compressed] and checks it before it replaces [target]; runs in
-/// its own isolate, since the network alone is 54 MB. Answers the problem,
-/// or null. Named after this process, so two apps installing at once never
-/// rename each other's half-written file into place.
+/// Inflates [compressed] and checks it before it replaces [target].
+/// Answers the problem, or null. Named after this process, so two apps
+/// installing at once never rename each other's half-written file into
+/// place.
 String? _unpack(Uint8List compressed, _Integrity want, String target) {
   final payload = gzip.decode(compressed);
   final digest = sha256.convert(payload).toString();
   if (payload.length != want.bytes || digest != want.sha256) {
     return 'The bundled ${p.basename(target)} does not match its manifest.';
   }
-  _place(payload, target);
-  return null;
-}
-
-/// Writes [payload] as [target] under a name of this process's own, then
-/// renames it into place, so no reader ever sees half a file.
-void _place(List<int> payload, String target) {
   final partial = File('$target.$pid.part');
   try {
     partial.writeAsBytesSync(payload, flush: true);
@@ -286,62 +279,30 @@ void _place(List<int> payload, String target) {
   } finally {
     if (partial.existsSync()) partial.deleteSync();
   }
+  return null;
 }
 
 typedef _Integrity = ({int bytes, String sha256});
 
-final class _Manifest {
-  const _Manifest(this.files);
-
-  final Map<String, _Integrity> files;
-
-  /// Every name [json] has a record for.
-  static Iterable<String> namesIn(String json) {
-    try {
-      final raw = jsonDecode(json);
-      return raw is Map<String, Object?> ? raw.keys : const [];
-    } on FormatException {
-      return const [];
-    }
+/// The record for [name] in the manifest [bytes], or null when it is
+/// missing or malformed.
+_Integrity? _readManifest(Uint8List bytes, String name) {
+  final Object? raw;
+  try {
+    raw = jsonDecode(utf8.decode(bytes));
+  } on FormatException {
+    return null;
   }
-
-  /// The records for [names] in [json], or null when one is missing or
-  /// malformed.
-  static _Manifest? read(String json, List<String> names) {
-    final Object? raw;
-    try {
-      raw = jsonDecode(json);
-    } on FormatException {
-      return null;
-    }
-    if (raw is! Map<String, Object?>) return null;
-    final files = <String, _Integrity>{};
-    for (final name in names) {
-      final record = raw[name];
-      if (record is! Map<String, Object?>) return null;
-      final (bytes, sha) = (record['bytes'], record['sha256']);
-      if (bytes is! int || bytes <= 0 || sha is! String) return null;
-      if (!RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(sha)) return null;
-      files[name] = (bytes: bytes, sha256: sha.toLowerCase());
-    }
-    return _Manifest(files);
-  }
+  if (raw is! Map<String, Object?>) return null;
+  final record = raw[name];
+  if (record is! Map<String, Object?>) return null;
+  final (size, sha) = (record['bytes'], record['sha256']);
+  if (size is! int || size <= 0 || sha is! String) return null;
+  if (!RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(sha)) return null;
+  return (bytes: size, sha256: sha.toLowerCase());
 }
 
 const _assets = 'assets/bughouse';
-const _model = 'hivemind.onnx';
-
-String get _binaryName {
-  if (Platform.isWindows) return 'hivemind-windows.exe';
-  if (Platform.isMacOS) return 'hivemind-macos';
-  return 'hivemind-linux';
-}
-
-String get _runtimeName {
-  if (Platform.isWindows) return 'hivemind_ort.dll';
-  if (Platform.isMacOS) return 'libonnxruntime.dylib';
-  return 'libonnxruntime.so.1';
-}
 
 /// Deletes [entry] when it was last written before [stale]. Another copy
 /// of the app may rename its own `.part` into place at any moment, so a

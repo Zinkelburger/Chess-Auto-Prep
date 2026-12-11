@@ -225,7 +225,10 @@ made while the copy is still on its way is not taken, so it never lands on
 the source. While that tab is up, paste and set-up fill it instead. In
 the builder `Save to repertoire…` and in Study `Add game to study…` ask where,
 then a chapter name; `Save to repertoire…` also offers `New repertoire…`,
-which asks its name and makes the board's lines its first chapter. Closing the window forgets analysis boards.
+which asks its name and makes the board's lines its first chapter, and a name
+typed into its list that no repertoire has is offered as `New repertoire
+“<name>”`, made at once; the chapter
+opens at the move the board was on. Closing the window forgets analysis boards.
 
 **Edit position** — Actions ▸ `Edit position…` → the
 board editor (`Edit position`) on the board's position, same way up:
@@ -302,42 +305,3 @@ focus: arrows, Enter/Space, Esc. A text field with focus keeps its keys.
   file read live.
 - Builder, PGN Viewer, Study, Trainer and Tactics read and write through this,
   and share the engine with jobs (`EngineJobs`).
-
-## Owner decisions
-
-- Keep the UI clean: a new capability is a tab on the reading card or a source
-  behind an existing tab, never a new dialog, dock or top-level control. A
-  dialog asks one question and closes; more than three fields is wrong. Each
-  tab owns at most one control at the strip's right edge; configuration lives
-  behind it (owner, 2026-09-22).
-- The explorer is a tab, as lila's book button swaps the move list for it; the
-  sources are one segmented row with `Filters` at its end, folded and always
-  labelled `Filters` (owner, 2026-09-22; 2026-10-01). Clicking a row plays the
-  move; on a repertoire chapter playing saves, so there is no `Add to
-  repertoire` (owner, 2026-09-22).
-- Explorer columns are move, games and the bar; no average rating, no sorting
-  (owner, 2026-09-22).
-- The Lichess databases stay online-only with an in-memory cache. Offline the
-  explorer says so, names TWIC when present, and offers `Try again`; never an
-  empty table or an endless spinner.
-- Transpositions are quiet, as on lila: a played move is added where the
-  cursor is with no notice (owner, 2026-09-22).
-- No eval bar anywhere; the score lives in the engine gutter (owner,
-  2026-09-21). One move list for reading and editing.
-- The engine pane is an inline bar under the board, not a headline
-  above the tabs (owner, 2026-09-23: "ugly above all the tabs"). The board
-  never changes size when the engine switches or opens its settings
-  (2026-10-14).
-- Legal destinations are subtle full-square tints, no dots or rings
-  (owner, 2026-09-27).
-- The top bar keeps Back / Forward, mode, Actions at the left in a fixed order
-  and the settings gear alone at the right end; the mode menu lists modes only
-  (owner, 2026-09-22). Colours follow [DESIGN.md](../../DESIGN.md).
-- The list column holds the mode's list or `Positions`; another result set
-  that wants the column becomes a second list there, not a mode or dialog
-  (owner, 2026-09-23).
-- A mode starts as one pane (the Repertoire builder as Moves beside
-  Expectimax); a tool picked from `+` while there is one pane opens under it;
-  the `+` menu offers `New pane` (owner, 2026-10-01).
-- Expectimax and similar search values are never computed while the player
-  browses; panes show stored values ([generation](generation.md)).

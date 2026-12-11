@@ -14,7 +14,7 @@ import '../diagnostics/log.dart';
 const bundledLicences = <({String name, String asset})>[
   (name: 'Stockfish engine', asset: 'assets/licenses/STOCKFISH_LICENSE.txt'),
   (
-    name: 'Hivemind bughouse engine',
+    name: 'Hivemind 3 bughouse engine (with Fairy-Stockfish and ONNX Runtime)',
     asset: 'assets/licenses/HIVEMIND_LICENSE.txt',
   ),
   (name: 'Maia 3', asset: 'assets/licenses/MAIA3_LICENSE.txt'),

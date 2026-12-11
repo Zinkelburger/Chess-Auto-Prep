@@ -9,11 +9,12 @@ import '../../ui/theme.dart';
 import '../document/document_session.dart';
 import 'fill_gaps.dart';
 import 'fill_states.dart';
+import 'search_line.dart';
 import 'search_table.dart';
 
 /// The Expectimax panel's results for the position on the board: the
-/// table of moves the search looked at, or one sentence saying why there
-/// is none here.
+/// search's line from it, over the table of moves the search looked at, or
+/// one sentence saying why there is neither here.
 class SearchResults extends StatelessWidget {
   const SearchResults({
     super.key,
@@ -32,9 +33,13 @@ class SearchResults extends StatelessWidget {
   /// expectimax.
   final bool book;
 
-  final void Function(SearchRow row, Offset anchor) onHover;
+  /// The pointer rests on a move, of a row or of the line.
+  final void Function(SearchStep step, Offset anchor) onHover;
   final VoidCallback onLeave;
-  final ValueChanged<SearchRow> onPlay;
+
+  /// Asked to play moves from the board in order: a row's one, or the line
+  /// as far as the move clicked.
+  final ValueChanged<List<SearchStep>> onPlay;
 
   String get _run => book ? 'Build' : 'Expectimax';
 
@@ -57,23 +62,43 @@ class SearchResults extends StatelessWidget {
         : null;
     final rows = searchRows(side: side, mine: mine, other: other);
     if (rows.isNotEmpty) {
-      return SearchTable(
-        rows: rows,
-        ours: session.cursor.fen.whiteToMove == (side == Side.white),
-        sides: both ? const [Side.white, Side.black] : [side],
-        valueTip: found.request.method == SearchMethod.mainline
-            ? null
-            : searchValueTip(side),
-        engineDepthAt: fill.engineDepthAt,
-        shareTip: (from) => repliesFromTip(
-          from,
-          database: found.request.replies.label,
-          elo: found.request.elo,
-          fallbackUnder: found.request.fallbackUnder,
-        ),
-        onHover: onHover,
-        onLeave: onLeave,
-        onPlay: onPlay,
+      // The line is the search made for the board's side, the other's
+      // where only that one holds the board.
+      final (shown, prepared) = mine != null
+          ? (mine, side)
+          : (other!, side.opposite);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SearchLine(
+            node: shown,
+            forWhite: prepared == Side.white,
+            onHover: onHover,
+            onLeave: onLeave,
+            onPlay: onPlay,
+          ),
+          Expanded(
+            child: SearchTable(
+              rows: rows,
+              ours: session.cursor.fen.whiteToMove == (side == Side.white),
+              sides: both ? const [Side.white, Side.black] : [side],
+              valueTip: found.request.method == SearchMethod.mainline
+                  ? null
+                  : searchValueTip(side),
+              engineDepthAt: fill.engineDepthAt,
+              shareTip: (from) => repliesFromTip(
+                from,
+                database: found.request.replies.label,
+                elo: found.request.elo,
+                fallbackUnder: found.request.fallbackUnder,
+              ),
+              onHover: (row, anchor) =>
+                  onHover((uci: row.move.uci, after: row.after), anchor),
+              onLeave: onLeave,
+              onPlay: (row) => onPlay([(uci: row.move.uci, after: row.after)]),
+            ),
+          ),
+        ],
       );
     }
     return switch (mine ?? other) {
@@ -83,7 +108,8 @@ class SearchResults extends StatelessWidget {
         context,
         fill.running
             ? 'Not reached yet.'
-            : 'The search stopped before this position.',
+            : 'The search ended before this position. $_run goes on from '
+                  'here.',
       ),
     };
   }
@@ -109,6 +135,8 @@ class SearchResults extends StatelessWidget {
             otherSettings
                 ? 'The results here are from a search with other settings. '
                       '$_run searches again with these.'
+                : canGo
+                ? 'This position is outside the last search.'
                 : 'No saved results here yet. Start $_run from this board.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
@@ -130,21 +158,50 @@ class SearchResults extends StatelessWidget {
   );
 }
 
+/// What a draft chapter on the board offers: the [chapter] its [lines] are
+/// proposed for, and [add], which moves them all there.
+typedef DraftOffer = ({String chapter, int lines, VoidCallback add});
+
 /// Under a finished search on a repertoire chapter: the way to turn it
-/// into lines, or what became of that. Nothing when neither applies.
+/// into lines, or what became of that; on a draft chapter, the way to add
+/// its lines to the chapter they are for. Nothing when none applies.
 class SearchLinesRow extends StatelessWidget {
-  const SearchLinesRow({super.key, required this.fill, this.onOpenChapter});
+  const SearchLinesRow({
+    super.key,
+    required this.fill,
+    this.offer,
+    this.onOpenChapter,
+    this.onSaveBoard,
+  });
 
   final FillGaps fill;
+
+  /// The draft on the board, when it is one whose chapter is known: said
+  /// before anything about the last search, since it is what is on screen.
+  final DraftOffer? offer;
 
   /// Opens the draft the lines were written to.
   final ValueChanged<ChapterRef>? onOpenChapter;
 
-  /// Whether [fill] has a lines row to show.
-  static bool shows(FillGaps fill) =>
+  /// Saves the analysis board into a repertoire, where the lines of the
+  /// search made on it can be written; null where the board is not one.
+  final VoidCallback? onSaveBoard;
+
+  /// Whether [fill] has a lines row to show: lines made or to make, or,
+  /// with [savesBoard], a finished search of a board that has no chapter to
+  /// make them in yet.
+  static bool shows(FillGaps fill, {bool savesBoard = false}) =>
       fill.lines is LinesWritten ||
       fill.canMakeLines ||
-      fill.lines is LinesWriting;
+      fill.lines is LinesWriting ||
+      _needsChapter(fill, savesBoard: savesBoard);
+
+  static bool _needsChapter(FillGaps fill, {required bool savesBoard}) =>
+      savesBoard &&
+      fill.state is FillDone &&
+      fill.found != null &&
+      !fill.canMakeLines &&
+      fill.lines == null;
 
   @override
   Widget build(BuildContext context) {
@@ -161,10 +218,44 @@ class SearchLinesRow extends StatelessWidget {
           horizontal: Space.m,
           vertical: Space.s,
         ),
-        child: lines is LinesWritten
+        child: offer != null
+            ? _proposed(theme, offer!)
+            : lines is LinesWritten
             ? _written(theme, lines)
+            : _needsChapter(fill, savesBoard: onSaveBoard != null)
+            ? _saveBoard()
             : _makeLines(theme, lines),
       ),
+    );
+  }
+
+  /// The count stays whole; a long chapter name is cut in the button,
+  /// and said whole on hover.
+  Widget _proposed(ThemeData theme, DraftOffer offer) {
+    final count = offer.lines == 1 ? '1 line' : '${offer.lines} lines';
+    return Row(
+      children: [
+        Text('$count proposed', style: theme.textTheme.bodySmall, maxLines: 1),
+        const SizedBox(width: Space.m),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Tooltip(
+              message:
+                  'Move these lines into ${offer.chapter} and delete this '
+                  'draft. Delete a line you do not want first.',
+              child: OutlinedButton(
+                onPressed: offer.add,
+                child: Text(
+                  'Add to ${offer.chapter}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -188,6 +279,19 @@ class SearchLinesRow extends StatelessWidget {
       ],
     );
   }
+
+  Widget _saveBoard() => Align(
+    alignment: Alignment.centerRight,
+    child: Tooltip(
+      message:
+          'Save the board as a repertoire chapter; the lines of this '
+          'search are made there',
+      child: OutlinedButton(
+        onPressed: onSaveBoard,
+        child: const Text('Save to repertoire…'),
+      ),
+    ),
+  );
 
   Widget _makeLines(ThemeData theme, LinesState? lines) => Row(
     children: [

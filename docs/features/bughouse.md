@@ -1,6 +1,6 @@
 # Bughouse
 
-A bughouse analysis board with Hivemind, the two-board engine. The player
+A bughouse analysis board with Hivemind 3, the bughouse engine. The player
 moves pieces on one board, or on both boards of a game. They put any piece in
 any hand with + and −, and switch the engine on to see its score and lines.
 They open a BPGN file, a FICS archive or an arena match, and play its games
@@ -9,16 +9,23 @@ through with the players' names and clocks beside the boards.
 Code: `lib/features/bughouse/` (`BughouseLab` table owner, `LabEngine`, screen,
 boards, hands, engine lines and panel), plus `lib/chess/bughouse/` (table, line,
 FEN reading, BPGN reading and writing, a game's tags and clocks, crazyhouse
-PGN, engine-line steps, Hivemind score scale), `lib/engines/hivemind_engine.dart`,
-`lib/engines/hivemind_install.dart`, `lib/app/bughouse_view.dart` (`BughouseView`),
-the shared board editor `lib/workspace/board/board_editor.dart` and
-`lib/app/self_test.dart`. Engine internals: [Hivemind](../HIVEMIND.md).
+PGN, engine-line steps, `hivemind.dart`: the engine's joint moves, lines,
+rows and scores read back, and `hivemind_options.dart`: how it is run),
+`lib/engines/hivemind_engine.dart`, `lib/engines/hivemind_install.dart`,
+`lib/storage/hivemind_gpu.dart` (the NVIDIA build's download),
+`lib/features/settings/bughouse_rows.dart`, `lib/app/bughouse_view.dart`
+(`BughouseView`), the shared board editor
+`lib/workspace/board/board_editor.dart` and `lib/app/self_test.dart`. The
+engine is [Hivemind](https://github.com/aminwoo/hivemind) 3.0.3, a neural
+network with a tree search that plays a team's two seats together: it
+searches both boards at once and answers with a joint move, one for each
+board, either of which may be to wait. How it works is in
+[Hivemind, end to end](../HIVEMIND.md).
 
 ## Screen
 
-`Bughouse` is in the mode menu under `Data & engines`. It is listed only when
-the build carries the engine assets. Entering the mode pauses the workspace's
-Stockfish (`Paused while Bughouse is open`). The boards are on the left and the
+`Bughouse` is in the mode menu under `Data & engines`. Entering the mode
+pauses the workspace's Stockfish (`Paused while Bughouse is open`). The boards are on the left and the
 panel on the right: 440–640 px beside board 1 alone, 440–480 px beside both.
 
 - **Boards** — `1 board` (the default) shows board 1 alone, 200–720 px.
@@ -49,49 +56,63 @@ panel on the right: 440–640 px beside board 1 alone, 440–480 px beside both.
 - **Arrows** — while the engine is on, each board shows its best moves as
   lila's analysis board does: the first in lila's pale blue (15/64 of a
   square wide), the others in pale grey, 12/64 wide when level with it down
-  to 2/64, and none once a move is 0.2 behind (half the difference in
-  Hivemind's Q). A drop is a ring on its square in the same colour, with
+  to 2/64, and none once a move is 0.2 behind (the chance of winning it
+  gives up against the first, a mate counting as the whole chance) or has
+  no score. A drop is a ring on its square in the same colour, with
   the piece inside at 0.8 of a square (60% opaque for the first, 40% for
   the others), as lila draws crazyhouse drops. A
   right-drag draws an arrow and a right-click a circle, green, or red with
   Shift, blue with Alt, yellow with Ctrl; a left click or a new position
   takes them away.
 - **Panel** — `1 board` | `2 boards`, and `Edit position…` at the right of that
-  row. Under it, in the same compact segments, who may sit: `A + B may sit`
-  | `C + D may sit`, or with one board `White may sit` | `Black may sit`
-  (the default is C + D, Black). Hivemind has no case where neither may:
-  its one clock input says whether the searched team may sit, and its
-  search gives the other team the opposite. The tooltips explain each.
+  row.
 - **Engine bar** — a switch (`Turn engine on`), the score in 18 px mono,
-  then `Hivemind · 12,400 nodes` (the size of the search the rows come from,
-  both teams' together with two boards), or why the engine stopped, in the
-  error colour. While the engine searches, a 2 px bar under it fills towards
-  the size the search rests at. With two boards the engine is told the game
-  that led to the table (`position fen … moves 1e2e4 …`), so it sees a
-  position that came up before and offers no move after a threefold
-  repetition; a table set up by FEN, or one whose hands were edited on the
-  way, is asked about as it stands.
-- **Lines** — each board's three best moves for the player on move there,
-  one row each: in the panel with one board, under the board (below its
-  bottom hand) with two. A row is its score, then the
-  move in bold and that board's moves after it, up to eight (`1. d4 d5 2.
-  Nf3`); a row whose choice is to wait there starts with a muted `sit`.
-  The engine ranks joint actions over both boards, so a team on move on
-  both repeats one board's move across its lines; the rows are the three
-  moves it visited most on that board (from 16 lines asked), each with its
-  most-visited line, best-scoring first. The engine's own choice is not
-  pinned on top, so rows swap as the scores move during a live search.
-  Each move is its own token, as in the workspace's engine lines.
-  Rows are 28 px, clip what does not fit, and keep their place and size
-  whether the engine is on or off or a move is hovered; an empty row is
-  blank. Scores are A + B's, on Hivemind's scale (tooltip `+ is good for A +
-  B: White on board 1, Black on board 2. Hivemind’s scale, not pawns.`, with
-  one board `+ is good for White on board 1 (A + B). Hivemind’s scale, not
-  pawns.`).
+  then `Hivemind 3 · CPU · 1,240 nodes`: the engine, what it runs on (`CPU`,
+  `Core ML` on an Apple silicon Mac, `NVIDIA GPU`) and the size of the
+  searches the rows come from, both teams' together. Where the engine has
+  no move for a team it was asked about, the bar reads `Hivemind 3 · game
+  over` and shows no score or rows. A first start of the NVIDIA build reads
+  `Building the TensorRT engine for this GPU. The first start takes several
+  minutes.` until the first report. A stop says why in the error colour,
+  with a `Run on CPU` button when the engine that stopped was the NVIDIA
+  build or another executable: it sets Settings ▸ Bughouse to the built-in
+  build and switches the engine on. The score is A + B's chance of winning
+  as Hivemind sees it, a whole percentage (`62%`), or a mate (`#3`, `#-2`
+  when C + D mate): the first line's of the search, and with both teams on
+  move the mean of the two searches', a mate either proves shown as the
+  mate (of two, the quicker). Tooltip, one board: `A + B’s chance of
+  winning, as Hivemind 3 sees it: White on board 1, with board 2 as it
+  stands. #n is a mate in n moves.`; two: `…White on board 1, Black on board
+  2. With both teams on move, the two searches’ mean. #n is a mate in n
+  moves.` Hivemind's value is not material, so nothing is shown in pawns.
+  While the engine searches, a 2 px bar under it fills as the thinking time
+  goes (it moves without a measure while the engine is still starting).
+- **Lines** — up to three rows per board for the player on move there: in
+  the panel with one board, under the board (below its bottom hand) with
+  two. A row is its score, then the move in bold and that board's moves
+  after it, up to eight (`1. d4 d5 2. Nf3`). Hivemind searches for a team
+  and reports up to eight joint lines, each a move for both boards at every
+  step. A board's rows are the different first moves those lines make
+  there, in the engine's order, each with its line's score and that board's
+  moves along the line; once the search ends, the joint move the engine
+  chose comes first. A line that waits on the board is a row starting with
+  a muted `sit`, with its score and the board's later moves; on hover:
+  `Hivemind 3 would have A wait here rather than move.` With two boards,
+  each team with a player on move is searched, and a team with both its
+  players on move gets one search that fills both boards' rows. With one
+  board, the team on move on board 1 is searched with board 2 as the table
+  has it (Hivemind has no one-board mode), and board 1's half of each line
+  is shown. Each
+  move is its own token, as in the workspace's engine lines. Rows are 28 px,
+  clip what does not fit, and keep their place and size whether the engine
+  is on or off or a move is hovered; an empty row is blank. Each row's score
+  is A + B's chance of winning along its line (`62%`, `#3`, `#-2`); the
+  tooltip says so (`A + B’s chance of winning along this line: White on
+  board 1, Black on board 2. #n is a mate in n moves.`).
 - **Problem line** — one fixed line saying why a move, step or paste was
   refused.
 - **Game row** — only with a game read from a BPGN that has tags: who won
-  and how, then the event, round and date (`A + B won · checkmate · Hivemind
+  and how, then the event, round and date (`A + B won · checkmate · Bughouse
   Arena · Round 3`), cut short where the panel ends and whole on hover. When
   the file holds several games the row starts with `‹ [n] of N ›`, the
   viewer's game counter: the arrows step a game, a number typed and Enter
@@ -164,9 +185,8 @@ leaves. Resting on one of its moves for
 80 ms floats a 200 px board under it: the board that move is on, after it,
 with the move highlighted and both hands. A new table takes the floated board
 away; the search's next report on the same table keeps it.
-**Play a line** — clicking a move plays the line up to and including it: with
-one board, board 1's moves; with two, every move of both boards before it in
-order. All or nothing: `That line no longer fits the position.` Clicking the
+**Play a line** — clicking a move plays its board's line up to and including
+it. All or nothing: `That line no longer fits the position.` Clicking the
 row outside its moves plays its move on that board; a `sit` row plays
 nothing. Actions ▸ `Play best move` plays the first row's move on the board
 last used. The right button
@@ -188,31 +208,39 @@ hand edit a comment where it was made, `{ +P +B }`. Lichess imports it by
 crazyhouse rules, where a piece taken stays in the taker's hand and an edit is
 only a comment, so its import stops at a drop of a piece from a hand edit.
 With two boards it is BPGN moves without a game's tags or clocks.
-**Engine switch** (or Actions ▸ `Engine on`) — Hivemind runs only while the switch
-is on and the mode is on screen. Each team searched gets one continuous search
-on its own engine process; the two processes share the mode's cores. The
-score, rows and node count follow the search about four times a second, the
-first within about a second of a position, and the search rests at 30,000
-nodes until the table changes. One board: the team on move on board 1 must
-move there unless the clock choice lets it sit, and the partner board stands as it is (the
-desktop Hivemind lacks the website's
-`tools/bughouse_web/patches/frozen-board.patch`, so its search may still weigh
-partner-board moves). The partner board is given the other team's turn, so
-that team can be searched, to 8,000 nodes, for the score's zero; until its
-first report the score is the shown team's own. Two boards: each team with a
-move is searched, and may sit as the clock choice says. A new position,
-board count or clock cuts the searches short. Finished searches are remembered for the
-session. Leaving the mode quits the engines. An engine build that cannot
-report while it searches is asked in passes of 800, 4,000 and 20,000 nodes on
-one process, the rows changing as each pass ends.
-**Actions menu** — `Engine on` / `Engine off`, `Play best move`, `New game` (start position, clock kept),
+**Engine switch** (or Actions ▸ `Engine on`) — Hivemind runs only while the
+switch is on and the mode is on screen, as one process. It searches for a
+team, on both boards at once. Two boards: each team with a player on move
+is asked, one after the other. One board: the team of board 1's player on
+move is asked, board 2 passed as the table has it. An analysis thinks for
+the time set in Settings ▸ Bughouse (`Thinking time`, 10 s by default):
+one search gets all of it (`go movetime 10000`), two share it equally. The
+score, rows and node count follow each search as it reports, twice a
+second, then the analysis rests until the table changes. Only the table is
+sent (`position fen <board 1>|<board 2>`), never the moves that led to it,
+so the engine does not know a position came up before. With two boards and
+a clock beside every hand (a game read from a BPGN), each search is told
+how far its team is ahead on time, as the arena tells it: A's clock less
+D's for A + B, C's less B's for C + D, in milliseconds (`TimeLeadMs`);
+otherwise the clocks are level. A team well ahead on time may wait where it
+would otherwise move. A new position, board count, thinking time or switch
+cuts the search short and drops its answer. A team with no move at all —
+its players mated, or not on move — ends the analysis as `game over`; a
+mated player whose partner can still move gets a mate score and rows that
+wait on the mated board. A search that fails turns the switch off and says
+so (`Analysis failed: Hivemind stopped.`). Finished searches are remembered
+for the session (by table, team, clocks and thinking time). Leaving the
+mode quits the engine; so does a change of `Run Hivemind on` or of the
+chosen executable in Settings, which starts the engine now named on the
+table on screen and forgets what the other found.
+**Actions menu** — `Engine on` / `Engine off`, `Play best move`, `New game` (start position),
 `Flip board(s)`, `Copy dual FEN`, `Paste FEN or dual FEN` (one board's FEN
 sets board 1 and starts board 2 afresh), `Copy moves`, `Paste moves`. A FEN
 is copied and saved as Lichess writes one, the hand a ninth rank after the
 board (`…/RNB1K2R/PNpnb w KQkq - 0 10`, a bare `/` when both hands are
 empty), and a dual FEN is two of them joined by `|`. A paste, a set-up box
 or a BPGN file takes that or the bracket form (`…/RNB1K2R[PNpnb] w …`);
-Hivemind is still sent brackets. Moves
+the engine is sent brackets. Moves
 are each board's line without its variations, as BPGN movetext in played order (`1A. e4 1B. d4 1a. e5`), after
 `[SetUpDualFEN "…"]` for a set-up start; a hand edit is a comment where it
 was made, `{ Hands edited on board 1: +2n }`, and pastes back. A game read
@@ -238,24 +266,56 @@ paste commands are refused here with
 
 ## Data
 
-- **Engine** — `hivemind` (~3.7 MB, release `engine-v0.2.0` of the
-  Zinkelburger/hivemind fork; Windows builds the same revision itself), ONNX
-  Runtime (~28 MB) and `hivemind.onnx` (~54 MB) from `assets/bughouse/`. They are installed into
-  `<support>/bughouse/` and checked against `manifest.json` (size, SHA-256)
-  before every launch; a mismatch is rewritten via a `.part` file. Windows:
-  the VC++ DLLs from `data/bughouse-runtime/` are copied the same way, the
-  engine's PATH is its folder plus System32, and exits `0xC0000135`,
-  `0xC000007B` and `0xC000001D` are explained. Options: half the machine's
-  cores, `Hash` 256, `BatchSize` 8. `--self-test-bughouse=<report.json>`
-  installs, starts and queries the engine as the mode does, and exits 0 on
-  success. `tools/windows_self_test.ps1` and
-  `.github/workflows/windows-check.yml` (pushes to `windows-check`, Server
-  2022 and 2025) run it.
-- **Score** — Hivemind prints `180·tan(1.56·Q)`. The mode re-centres in Q with
-  offset `(q_A+B + q_C+D) / 2` from both teams' latest reports, or none when
-  one team was not searched or has not reported yet. The right to sit stays
-  in the score: a level opening reads about +2.3 when A + B may sit and
-  −2.3 when C + D may. It is not pawns.
+- **Engine** — `hivemind3-linux`, `hivemind3-windows.exe` or
+  `hivemind3-macos` from `assets/bughouse/`: one executable of 22–32 MB with
+  its network and ONNX Runtime inside, pinned by tag and SHA-256 in
+  `tools/assets.lock.json`. Windows x64 and Apple silicon Macs get Hivemind's
+  own v3.0.3 release builds. Linux x86-64 and Intel Macs get builds of the
+  same tag from the fork release
+  [`engine-v3.0.3-portable.1`](https://github.com/Zinkelburger/hivemind/releases/tag/engine-v3.0.3-portable.1):
+  the release's Linux build needs glibc 2.38 and it has none for Intel Macs.
+  The Linux build runs on glibc 2.28 and newer; on an older system the mode
+  says so (`The built-in Hivemind needs glibc 2.28 or newer; this system has
+  2.17. Choose another Hivemind executable in Settings ▸ Bughouse.`). The
+  Intel Mac build has only been run on GitHub's Intel runners. The file is
+  installed into `<support>/bughouse/` and checked against `manifest.json`
+  (size, SHA-256) before every launch; a mismatch is rewritten via a `.part`
+  file. HypeBeast with its net, and the first Hivemind with its libraries,
+  which the folder held before, are removed from it by their files' names.
+  The process is started in that folder and has 90 seconds to answer `uci`
+  (the network loads first). It is then set `Ponder` false, `TimeModel`
+  clock, `ReportIntervalMs` 500, `MultiPV` 8, `TeamMoveTimeMs` and
+  `OpponentMoveTimeMs` 2000 and `RootMoveTimeMs` 0; each search sets `Team`
+  (`white` is A + B) and `TimeLeadMs`, sends `ucinewgame` when the team
+  changes, waits for `readyok`, and after `bestmove` sends `stop`, since
+  the engine goes on thinking by itself. A search with no `bestmove` a
+  minute past its time is killed (`Hivemind stopped answering.`). Windows
+  explains the loader exits `0xC0000135`, `0xC000007B`, `0xC000001D` and
+  `0xC0000005`. `--self-test-bughouse=<report.json>` installs, starts and
+  queries the engine as the mode does, and exits 0 on success.
+  `tools/windows_self_test.ps1` and `.github/workflows/windows-check.yml`
+  (pushes to `windows-check`, Server 2022 and 2025) run it.
+- **NVIDIA build** — Hivemind's TensorRT build for Linux and Windows,
+  downloaded only on request in [Settings ▸ Bughouse](settings.md): the
+  release's own zip (2.0 GB for Linux, 1.9 GB for Windows) into
+  `<support>/bughouse/gpu/`, as `download.zip.part`, resumed with an HTTP
+  range, checked against the pinned SHA-256 (a file that does not match is
+  deleted), unzipped into `staging/` and renamed into place, with
+  `installed.json` written last. `Remove` deletes all of it, the TensorRT
+  engine its first start builds included. That first start takes several
+  minutes and has 30 minutes to answer. `nvidia-smi -L` is asked only to
+  name the GPU or warn that none answered. A build that does not start says
+  why and offers `Run on CPU`. No machine with an NVIDIA GPU has run this
+  path: the download, check, unzip, resume, cancel and removal are tested
+  against a local server, the TensorRT start is not.
+- **Another executable** — any Hivemind 3 executable chosen in Settings is
+  started from its own folder as it is, with the same options.
+- **Score** — Hivemind prints centipawns, or moves to mate, from the
+  searched team's side. Its centipawns are its value q (−1 to 1) as
+  `180·tan(1.56·q)`, so the mode turns them back: the team's chance of
+  winning is `(1 + atan(cp / 180) / 1.56) / 2`, shown from A + B's side
+  (kept for A + B's search, `1 −` it for C + D's). A level table reads
+  about 50%.
 - **BPGN** — a file is split into games where a tag follows movetext. Read
   from a game: `WhiteA`, `BlackA`, `WhiteB`, `BlackB` (A, C, D and B) and
   their `…Elo`, `TimeControl` (`120+0` or `120`, the seconds each clock
@@ -274,24 +334,3 @@ paste commands are refused here with
   The arena writes each clock rounded to tenths (`[%clk 0:01:00.0]`).
 - Nothing is saved. Leaving the mode keeps the table for the session; quitting
   the app loses it. No database is read or written.
-
-## Owner decisions
-
-- One board and two boards, both with + and − on every hand; no precomputed
-  book, FICS archive, expectimax or matches in the app (owner, 2026-10-16).
-- One engine, behind a switch (2026-09-23).
-- Who may sit is the only clock question, with one board too, so lines can
-  be found with the opponent allowed to sit. Two choices, as Hivemind has
-  them, styled like the board count; only the chosen case is searched and
-  scored (2026-10-17).
-- Two-board lines are per board, under their board, not per team; engine
-  arrows and drawn shapes as on lila's analysis board (2026-10-17).
-- With two boards the move lists are in the panel, side by side, so the
-  boards get the height (2026-10-17).
-- No engine settings rows: Hivemind takes half the cores, 256 MB, batch 8
-  (2026-09-23).
-- The engine behaves like Stockfish elsewhere: switched on, its score, lines
-  and node count update as it searches, with no visible passes (2026-10-17).
-- No eval bar and no filler empty states (DESIGN.md).
-- Variations as in the workspace's move list, each board its own tree;
-  engine drops drawn as on lila's crazyhouse board (2026-10-24).

@@ -7,9 +7,9 @@
 
 A side is ``random[,sit=p]`` or an engine spec ``[KIND,]key=value,...``:
 
-  hivemind   the engine the app ships (also a spec with no kind); ``bin=``,
+  hivemind   the tool-only Hivemind fetch (also a spec with no kind); ``bin=``,
              ``model=`` and ``lib=`` point at another build, network or ONNX
-             Runtime directory
+             Runtime directory; ``model=builtin`` for Hivemind 3's single file
   hypebeast  the HypeBeast fork (``HypeBeast=true``; ``Coordination=false``
              for the ablation); ``bin=``, ``net=`` (EvalFile)
   fsf        unmodified Fairy-Stockfish bughouse via the UCI snapshot
@@ -31,6 +31,7 @@ import sys
 from pathlib import Path
 
 from .match import MatchConfig, PlayerFactory, default_ort_threads, load_openings, run_match
+from .referee import RULES, RULES_HIVEMIND_02
 from .sim import ClockConfig
 
 DATA = Path.home() / ".local/share/chess-prep/bughouse-arena"
@@ -61,6 +62,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                         help="virtual seconds per move, fixed or LOW:HIGH uniform (default 1.5:2.5)")
     parser.add_argument("--react-cost", type=float, default=0.5,
                         help="seconds a sitting seat needs to react to the other board (default 0.5)")
+    parser.add_argument("--rules", choices=RULES, default=RULES_HIVEMIND_02,
+                        help="terminal rules: hivemind-0.2 (default), or hivemind-3, which "
+                             "adds Hivemind 3's frozen-board loss; use it against Hivemind 3")
     parser.add_argument("--openings", type=Path, help="opening file (move lists or dual FENs)")
     parser.add_argument("--opening-plies", type=int, default=2,
                         help="random plies per board when no --openings (default 2)")
@@ -115,7 +119,8 @@ def main(argv: list[str] | None = None) -> int:
         sprt=((args.sprt_elo0, args.sprt_elo1, args.sprt_alpha, args.sprt_beta)
               if args.sprt_elo1 > args.sprt_elo0 else None),
         fixed_sample=args.fixed_sample, openings_path=args.openings,
-        ort_threads=ort_threads, argv=["python3", "-m", "bughouse_arena", *argv])
+        ort_threads=ort_threads, argv=["python3", "-m", "bughouse_arena", *argv],
+        rules=args.rules)
     try:
         summary = run_match(config, contender, baseline)
     except (RuntimeError, FileExistsError, ValueError) as error:

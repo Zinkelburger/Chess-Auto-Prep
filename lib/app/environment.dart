@@ -6,11 +6,13 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
+import '../chess/bughouse/hivemind_options.dart';
 import '../chess/tournament/config.dart';
 import '../diagnostics/log.dart';
 import '../engines/analysis_launch.dart';
 import '../engines/engine_supervisor.dart';
 import '../engines/hivemind_engine.dart';
+import '../engines/hivemind_install.dart';
 import '../engines/maia/move_policy.dart';
 import '../engines/stockfish_install.dart';
 import '../engines/tournament_launch.dart';
@@ -33,6 +35,7 @@ import '../storage/document_repository.dart';
 import '../storage/eval_cache.dart';
 import '../storage/finds_store.dart';
 import '../storage/generation_trees.dart';
+import '../storage/hivemind_gpu.dart';
 import '../storage/lichess_token.dart';
 import '../storage/master_book.dart';
 import '../storage/master_corpus.dart';
@@ -66,11 +69,19 @@ typedef AppFolders = ({
   ChapterRef tacticsSet,
 });
 
-/// What the Bughouse mode reaches outside the app: whether this build has
-/// the engine at all, and how to start it on so many cores.
+/// What the Bughouse mode reaches outside the app: how to start one
+/// Hivemind process as the settings say, the NVIDIA build's download (null
+/// where there is none), the NVIDIA GPU `nvidia-smi` names, and why the
+/// built-in build cannot run here.
 typedef BughouseOutside = ({
-  Future<bool> Function() bundled,
-  Future<HivemindStart> Function({required int cores}) launch,
+  Future<HivemindStart> Function(
+    HivemindOptions options,
+    void Function(String note) preparing,
+  )
+  launch,
+  HivemindGpu? gpu,
+  Future<String?> Function() nvidia,
+  Future<String?> Function() builtInProblem,
 });
 
 /// Starts a Stockfish with these threads and this table.
@@ -171,6 +182,14 @@ final class AppEnvironment {
   }) {
     final client = http.Client();
     final engines = EngineSupervisor();
+    final gpuBundle = gpuBundleHere();
+    final gpu = gpuBundle == null
+        ? null
+        : HivemindGpu(
+            root: Directory(p.join(support.path, 'bughouse', 'gpu')),
+            bundle: gpuBundle,
+          );
+    unawaited(gpu?.refresh());
     final maia = MaiaLaunch();
     final masterGames = p.join(support.path, 'master_games.db');
     final evalCache = EvalCacheOnDemand(support);
@@ -288,9 +307,19 @@ final class AppEnvironment {
       openingBook: _bundledOpeningBook,
       setFullScreen: setWindowFullScreen,
       bughouse: (
-        bundled: bughouseBundled,
-        launch: ({required cores}) =>
-            launchHivemind(support: support, engines: engines, cores: cores),
+        launch: (options, preparing) => launchHivemind(
+          support: support,
+          engines: engines,
+          options: options,
+          gpu: gpu,
+          preparing: preparing,
+        ),
+        gpu: gpu,
+        nvidia: nvidiaGpu,
+        builtInProblem: () => HivemindInstall(
+          supportDirectory: support,
+          readAsset: readBundledAsset,
+        ).problem(),
       ),
       updates: cache == null ? null : nativeUpdates(client, cache),
       jitter: () => dice.nextDouble() * 2 - 1,
@@ -299,6 +328,7 @@ final class AppEnvironment {
         finds.close();
         audits.close();
         maia.dispose();
+        gpu?.dispose();
         client.close();
         unawaited(engines.dispose());
       },
@@ -490,11 +520,9 @@ final class AppEnvironment {
         StartFailed(:final reason) => StartFailed('$notice. $reason'),
       };
 
-  /// Hivemind on half of this machine's cores, not the Stockfish setting,
-  /// which the user may have turned down: a network engine on one core
-  /// takes a minute over what it otherwise answers in ten seconds.
-  Future<HivemindStart> startHivemind() =>
-      bughouse.launch(cores: max(1, coresAvailable ~/ 2));
+  /// One Hivemind process, run as the settings say now.
+  Future<HivemindStart> startHivemind(void Function(String note) preparing) =>
+      bughouse.launch(settings.value.hivemind, preparing);
 }
 
 double _noJitter() => 0;

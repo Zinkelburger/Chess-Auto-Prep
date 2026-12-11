@@ -8,7 +8,7 @@ Static Astro site deployed to Cloudflare Pages. Browser preparation tools, one s
 | `/pgn`                | Analysis board on its PGN tab: lichess.org/analysis with Stockfish 18, PGN games, comments and variations | `src/components/AnalysisPage.astro`, `src/prep/*`, `src/analysis/*` |
 | `/expectimax`         | The same board on its Expectimax tab: practical moves for both sides against Maia's replies, on this device | the same |
 | `/tactics`            | Tactics Trainer — Stockfish in the browser mines puzzles from games  | `src/tactics/*`                        |
-| `/bughouse`           | Bughouse — one board or both, + and − on every piece in both hands, lila's board editor, and what one more piece is worth; HypeBeast in the browser | `src/analysis/*`, `../../../tools/prepare_hypebeast_web.py` |
+| `/bughouse`           | Bughouse — one board or both, + and − on every piece in both hands, lila's board editor, and what one more piece is worth; HypeBeast in the browser, or Hivemind 3 on request | `src/analysis/*`, `../../../tools/prepare_hypebeast_web.py`, `../../../tools/bughouse_web/` |
 | `/bughouse-puzzles`   | Bughouse Puzzles — mates and tactics mined from FICS games and engine games, reserves frozen | `src/bughouse-puzzles/*`, `public/bughouse-puzzles/` |
 | `/bughouse-games`     | Bughouse Games — engine games on both boards, with clocks, scores and HypeBeast on request | `src/bughouse-games/*`, `public/bughouse-games/` |
 | `/charles-clock`      | Charles Clock — a full-screen phone clock with its own `<html>`      | `src/pages/charles-clock.astro`, `src/lib/charles-clock.ts` |
@@ -39,10 +39,10 @@ WebAssembly build in `public/hypebeast-engine/` against its `build.json` and
 puts Fairy-Stockfish's bughouse net, pinned by checksum, in gzipped parts
 beside it (set `HYPEBEAST_NNUE` to a local copy to skip the download; the
 script's `--import` takes in a new engine build with its source);
-`tools/bughouse_web/prepare_assets.py` copies ONNX Runtime for the
-Expectimax tab's Maia under `/bughouse-engine/` (with the
-[static Hivemind build](../../../tools/bughouse_web/README.md), which no page
-loads now); and `tools/prepare_prep_web.py` splits Maia's model into
+`tools/bughouse_web/prepare_assets.py` puts
+[Hivemind 3's browser build](../../../tools/bughouse_web/README.md), its
+network and ONNX Runtime under `/bughouse-engine/` (the Expectimax tab's Maia
+runs on the same ONNX Runtime); and `tools/prepare_prep_web.py` splits Maia's model into
 checksum-verified chunks. Every file fits Cloudflare Pages' 25 MiB asset limit.
 
 ## Layout
@@ -78,7 +78,9 @@ checksum-verified chunks. Every file fits Cloudflare Pages' 25 MiB asset limit.
     analysis switches) and the keyboard help; `settings.ts` the saved
     settings;
   - for `/bughouse` only: `tree.ts` (a board's move tree by bughouse rules,
-    and hand edits), `engine.ts` (HypeBeast), `partner.ts` (the partner
+    and hand edits), `engine.ts` (HypeBeast), `hivemind.ts` with its two
+    workers (Hivemind 3) and `download.ts` (an engine's first download,
+    checked and cached), `partner.ts` (the partner
     panel), `hand.ts` (a hand with + and −), `practice.ts` (Practice with
     computer), `editor-draft.ts` (the editor's side to move, castling, en
     passant, hands and move number), `saved-boards.ts` (both trees kept in
@@ -172,15 +174,57 @@ The first download (the net, about 28 MB) shows its progress in the engine
 header and is kept in the Cache API, checked against `net.json`'s checksums;
 on a phone, tablet or data-saving connection the header asks first
 (Download). A failed download or an engine error stops the engine with a Try
-again button. The gear has sliders for Search time (2 s to 5 minutes; no ∞,
-as HypeBeast decides within a time), Multiple lines, Threads (1 to every
+again button. The gear has the engine choice, then sliders for Search time
+(2 s to 5 minutes; no ∞, as both engines decide within a time), Multiple
+lines, Threads (1 to every
 thread up to 32, with a tick on the recommended count, all but one, as lila)
 and Piece values; changing Threads restarts the running search with them.
 The hash is 256 MB, or 64 MB on a device with less than 8 GB of memory.
 
+### Hivemind 3
+
+The gear's first row is the page's one choice of engine: **HypeBeast** (the
+default) or **Hivemind 3**, kept in this browser. Hivemind 3 is the
+neural-network engine's release 3.0.3 compiled to WebAssembly
+([how it is built](../../../tools/bughouse_web/README.md)), on the CPU. A
+visitor who never picks it requests none of its files; the note under the
+choice says what picking it downloads (15 MB, once). The download shows its
+progress in the engine header, is checked against `model.json` and kept in
+the Cache API; a phone or a data-saving connection is asked first, as for
+HypeBeast. If it cannot run (no shared memory, a failed download, an engine
+error) the page says why in a message and in the gear, goes back to
+HypeBeast and remembers that.
+
+`hivemind.ts` drives it as the desktop app drives the native engine: both
+boards as `position fen A|B`, the team of the side to move on the board
+asked about (`Team`), level clocks (`TimeModel clock`, `TimeLeadMs 0`; the
+page holds no clocks) and `go movetime` for the gear's Search time. It
+answers with joint lines, `(e2e4,pass) (g8f6,d2d4)`; the page shows each as
+the moves on the board asked about, one row per first move there.
+
+- **Two boards:** one search answers for the team to move on the board
+  shown, and for the partner board as well when the same team is to move
+  there; otherwise the partner board is asked next, for the other team. A
+  best plan that does not move on the board shown yet says so under the
+  partner board.
+- **One board:** the same search with board 2 at the starting position, out
+  of sight, and a move required on board 1 (`RequireMoveOn A`). Hivemind's
+  own single-board search plays crazyhouse rules, which this board does not.
+- **Scores** are percentages: Hivemind's estimate of the chance to win for
+  White on the board searched (with their partner), named in the header
+  (`White’s team`, or `White to win` with one board). `judge.ts` gets the
+  centipawns Lichess would give the same chances, so move marks and Practice
+  work as with HypeBeast; they are never shown.
+- **What it leaves out:** Threads and Piece values (the gear hides them), the
+  "One more piece in hand" table, and HypeBeast's forecast and reasons.
+  Hivemind sets its own threads: four search threads and up to four copies
+  of the network, two on a device with less than 8 GB of memory.
+- **Speed:** about a third of the desktop engine's on the same computer;
+  see [the numbers](../../../docs/HIVEMIND.md#the-web-build).
+
 ## Cross-origin isolation
 
-HypeBeast's threads need SharedArrayBuffer, so `/bughouse`,
+HypeBeast's threads, and Hivemind 3's, need SharedArrayBuffer, so `/bughouse`,
 `/hypebeast-engine/*` and `/bughouse-engine/*` are cross-origin isolated,
 and `/_astro/*` (the bundled scripts) carries COEP too (`public/_headers`,
 and the dev server in `astro.config.mjs`). Every bundled worker is then isolated, so
@@ -489,7 +533,7 @@ build` runs all four and `astro check` first). Lichess answers non-browser
 user agents with 404, so a headless run that reaches it needs
 `page.setUserAgent(...)`.
 
-Three browser checks drive the built site in headless Chrome (`puppeteer-core`
+These browser checks drive the built site in headless Chrome (`puppeteer-core`
 is a dev dependency; Chrome must be installed, `CHROME_BIN` overrides
 `/usr/bin/google-chrome`). All serve `dist/` on loopback with
 `public/_headers` applied (`scripts/static-server.mjs`), so an isolation
@@ -499,6 +543,7 @@ mistake fails locally. From the repository root:
 scripts/ci.sh with -- npm --prefix python/twic-position-finder/frontend run build
 scripts/ci.sh with -- npm --prefix python/twic-position-finder/frontend run test:prep:browser
 scripts/ci.sh with -- npm --prefix python/twic-position-finder/frontend run test:bughouse:browser
+scripts/ci.sh with -- npm --prefix python/twic-position-finder/frontend run test:bughouse:hivemind:browser
 scripts/ci.sh with -- npm --prefix python/twic-position-finder/frontend run test:games:browser
 scripts/ci.sh with -- npm --prefix python/twic-position-finder/frontend run test:puzzles:browser
 ```
@@ -518,6 +563,15 @@ scripts/ci.sh with -- npm --prefix python/twic-position-finder/frontend run test
   arrive, the move list in view with two boards, the gear under its header,
   focus kept through redraws, a move and a drop by keyboard alone, contrast
   and 44px touch targets on a phone.
+- `test:bughouse:hivemind:browser` checks Hivemind 3 on `/bughouse`: a
+  HypeBeast visitor requests none of its files; the gear names the real
+  download size; picking it downloads, checks and caches the files with
+  progress; the starting position gets legal lines with percentages on one
+  board and on two, and the partner board its own answer; nothing moves while
+  it reports; the next visit remembers it and downloads nothing large; a
+  failed download says so and leaves HypeBeast running; a phone is asked
+  first. It writes screenshots and the speed it measured
+  (`hivemind-check.json`) to `build/bughouse-web/`.
 - `test:puzzles:browser` drives `/bughouse-puzzles`: the FICS set by default,
   Settings switching to engine games, one engine puzzle solved on the board
   and stepped back through, results kept per set, and deep links opening the

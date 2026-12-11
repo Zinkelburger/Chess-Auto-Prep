@@ -23,14 +23,15 @@ import { Material } from 'chessops/setup';
 import type { Color, Role, SquareName } from 'chessops/types';
 import { CrazyBoard, ROLE_LETTER, type Brush } from './board';
 import { CevalView, formatEval } from './ceval';
-import { boardScore, Engine, seatKey, type EngineLine, type EngineResult, type EngineStatus, type HandRole, type PieceValues, type SearchSettings, type Seat } from './engine';
+import { boardScore, Engine, seatKey, type BughouseEngine, type EngineLine, type EngineResult, type EngineStatus, type HandRole, type PieceValues, type SearchSettings, type Seat } from './engine';
 import { renderHand } from './hand';
 import { liveGlyph, type Glyph } from './judge';
 import { openHelp, renderMenu } from './menu';
 import { MoveList, el } from './moves';
 import { PRACTICE_NODES, Practice } from './practice';
 import { GearPanel } from './gear';
-import { loadSettings, maxThreads, recommendedThreads, saveSettings, threadsFor, valuesSecondsFor, type Settings, type Toggle } from './settings';
+import { HIVEMIND_DOWNLOAD_MB, HivemindEngine } from './hivemind';
+import { loadSettings, maxThreads, recommendedThreads, saveSettings, threadsFor, valuesSecondsFor, type EngineChoice, type Settings, type Toggle } from './settings';
 import { PartnerPanel } from './partner';
 import { Chessground } from '@lichess-org/chessground';
 import type { Api as CgApi } from '@lichess-org/chessground/api';
@@ -89,7 +90,12 @@ export class BughouseApp {
   private backgroundRun = 0;
   private partnerCg: CgApi | null = null;
   private engineStatus: EngineStatus = { kind: 'off' };
-  private readonly engine: Engine;
+  private readonly hypebeast: Engine;
+  /** Hivemind 3, while it is the engine chosen in the gear. */
+  private hivemind: HivemindEngine | null = null;
+  /** Why Hivemind 3 is not running after the player picked it; the gear shows it. */
+  private engineNotice = '';
+  private get engine(): BughouseEngine { return this.hivemind ?? this.hypebeast; }
   private readonly board: CrazyBoard;
   private readonly moves: MoveList<TreeNode>;
   private readonly ceval: CevalView;
@@ -139,11 +145,14 @@ export class BughouseApp {
     if (this.twoBoards && saved?.active === 1 && !fen) this.active = 1;
     if (!this.twoBoards && positionOf(this.boards[0].tree.root.fen).turn === 'black') this.teamOrientation = 'black';
 
-    const onStatus = (status: EngineStatus) => { this.engineStatus = status; this.renderCeval(); this.renderGear(); this.partner?.update(); };
-    const onResult = (result: EngineResult) => this.engineResult(result);
-    const onValues = (key: string, values: PieceValues) => this.valuesResult(key, values);
-    this.engine = new Engine(onStatus, onResult, onValues);
-    this.engine.configure(threadsFor(this.settings));
+    // HypeBeast is heard only while it is the engine chosen.
+    this.hypebeast = new Engine(
+      (status) => { if (!this.hivemind) this.showEngineStatus(status); },
+      (result) => { if (!this.hivemind) this.engineResult(result); },
+      (key, values) => { if (!this.hivemind) this.valuesResult(key, values); },
+    );
+    this.hypebeast.configure(threadsFor(this.settings));
+    if (this.settings.engine === 'hivemind') this.startHivemind();
     this.board = new CrazyBoard($('ch-board-wrap'), $('ch-board'), {
       move: (orig, dest) => void this.boardMove(orig, dest),
       drop: (role, key) => this.play(`${ROLE_LETTER[role]}@${key}`, 'user'),
@@ -196,6 +205,7 @@ export class BughouseApp {
     this.partner = new PartnerPanel({
       get active() { return app.mode === 'analysis' && !app.practice && app.settings.engineOn && !outcomeOf(app.current.fen); },
       get engineStopped() { return app.engineStopped; },
+      get plain() { return !!app.hivemind; },
       get twoBoards() { return app.twoBoards; },
       get boardName() { return BOARD_NAMES[app.active]; },
       get partnerName() { return BOARD_NAMES[app.active === 0 ? 1 : 0]; },
@@ -453,6 +463,67 @@ export class BughouseApp {
   }
 
   // ── Engine ──────────────────────────────────────────────────────
+  private showEngineStatus(status: EngineStatus) {
+    this.engineStatus = status;
+    this.renderCeval();
+    this.renderGear();
+    this.partner?.update();
+  }
+
+  /** Makes Hivemind 3 the engine; nothing is downloaded until it is first asked to search. */
+  private startHivemind() {
+    const engine: HivemindEngine = new HivemindEngine(
+      (status) => {
+        if (this.hivemind !== engine) return;
+        if (status.kind === 'failed') this.fallBack(status.text); else this.showEngineStatus(status);
+      },
+      (result) => { if (this.hivemind === engine) this.engineResult(result); },
+    );
+    this.hivemind = engine;
+    this.engineStatus = engine.current;
+  }
+
+  /** The gear's engine choice. HypeBeast stays loaded once it has been; Hivemind 3 is ended when it is left, which frees its memory. */
+  private chooseEngine(choice: EngineChoice) {
+    if (choice === this.settings.engine) return;
+    this.settings.engine = choice;
+    this.engineNotice = '';
+    saveSettings(this.settings);
+    this.cancelBackground();
+    this.engine.stop();
+    if (choice === 'hivemind') this.startHivemind();
+    else this.endHivemind();
+    this.engineChanged();
+  }
+
+  private endHivemind() {
+    this.hivemind?.dispose();
+    this.hivemind = null;
+    this.engineStatus = this.hypebeast.current;
+  }
+
+  /** Hivemind 3 cannot run here, or its download failed: say why, and carry on with HypeBeast. */
+  private fallBack(why: string) {
+    this.endHivemind();
+    this.settings.engine = 'hypebeast';
+    saveSettings(this.settings);
+    this.engineNotice = `Hivemind 3 is not running. ${why} HypeBeast is used instead.`;
+    // Long enough to read; the gear keeps it.
+    this.toast(this.engineNotice, 12_000);
+    this.engineChanged();
+  }
+
+  /** Another engine answers from now on: what the last one said is dropped, and the position is searched again. */
+  private engineChanged() {
+    this.evals.clear();
+    this.values.clear();
+    this.lastDepth.clear();
+    this.renderCeval();
+    this.renderGear();
+    this.renderShapes();
+    this.analyse();
+  }
+
   private analyse() {
     // Background work belongs to the positions it was asked for.
     this.cancelBackground();
@@ -525,7 +596,8 @@ export class BughouseApp {
         void this.engine.search(partner, this.searchSettings().searchMs, 1);
     }
     const key = seatKey(here);
-    if (this.values.get(key)?.source !== 'board') {
+    // Hivemind 3 measures no piece values.
+    if (!this.hivemind && this.values.get(key)?.source !== 'board') {
       this.measuring.add(key);
       const run = this.backgroundRun;
       void this.engine.values(here, valuesSecondsFor(this.settings) * 1000).then(() => {
@@ -606,7 +678,8 @@ export class BughouseApp {
       over: at && outcomeOf(at.fen),
       unplayable: at ? null : 'Waiting for a legal position',
       orientation: this.orientation,
-      scoreKind: this.twoBoards ? 'team' : 'board',
+      title: this.hivemind ? 'Hivemind 3' : undefined,
+      scoreKind: this.hivemind ? (this.twoBoards ? 'teamChance' : 'chance') : this.twoBoards ? 'team' : 'board',
     });
   }
 
@@ -1000,12 +1073,12 @@ export class BughouseApp {
     $('ch-fen-error').textContent = text;
   }
 
-  private toast(text: string) {
+  private toast(text: string, millis = 1800) {
     const box = $('ch-toast');
     box.textContent = text;
     box.hidden = false;
     clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => { box.hidden = true; }, 1800);
+    this.toastTimer = window.setTimeout(() => { box.hidden = true; }, millis);
   }
 
   // ── Rendering and wiring ────────────────────────────────────────
@@ -1080,7 +1153,7 @@ export class BughouseApp {
     const changed = (restart: boolean) => {
       saveSettings(this.settings);
       this.renderGear();
-      if (restart) this.engine.configure(threadsFor(this.settings));
+      if (restart) this.hypebeast.configure(threadsFor(this.settings));
       this.renderCeval();
       this.analyse();
     };
@@ -1089,6 +1162,7 @@ export class BughouseApp {
       lines: (n) => { this.settings.multiPv = n; this.evals.clear(); changed(false); },
       threads: (n) => { this.settings.threads = n; changed(true); },
       valuesSeconds: (n) => { this.settings.valuesSeconds = n; changed(false); },
+      engine: (choice) => this.chooseEngine(choice),
     });
 
     // Editor panel
@@ -1143,6 +1217,8 @@ export class BughouseApp {
       maxThreads: max,
       recommendedThreads: recommendedThreads(max),
       threads: threadsFor(this.settings),
+      hivemindMegabytes: HIVEMIND_DOWNLOAD_MB,
+      notice: this.engineNotice,
     });
   }
 

@@ -7,43 +7,59 @@ just before someone launches the app in development:
 
 * Stockfish, one gzipped binary in `assets/executables/`, from the official
   Stockfish release.
-* Hivemind, the bughouse engine: the binary, the ONNX Runtime it links
-  against and the FP32 network, each gzipped in `assets/bughouse/`, plus a
-  manifest of uncompressed sizes and SHA-256 values the app uses to spot a
-  stale or corrupt extraction. Hivemind's own release is a ~2 GB Linux/NVIDIA
-  TensorRT bundle, so the portable CPU builds come from a fork that publishes
-  them per platform: https://github.com/Zinkelburger/hivemind/releases
+* Hivemind 3, the bughouse engine (https://github.com/aminwoo/hivemind): one
+  single-file CPU executable per platform (network, ONNX Runtime and licence
+  texts built in), gzipped in `assets/bughouse/`, plus a manifest of
+  uncompressed sizes and SHA-256 values the app checks before every launch.
+  Windows and Apple Silicon take upstream's own release executables,
+  unmodified. Upstream has no Intel-Mac build and its Linux build needs a
+  recent glibc, so those two take the owner's fork's portable build of the
+  same tag (Zinkelburger/hivemind, release engine-v3.0.3-portable.1: build
+  changes only, same network). The NVIDIA (TensorRT) bundles are about 2 GB
+  and are never bundled: the app downloads one on request, pinned in
+  lib/storage/hivemind_gpu.dart.
+
+One more family is fetched only when asked for, and never into the app:
+
+* Hivemind's old fork (`--only hivemind`), the ONNX engine the bughouse MCP
+  server and the arena's `hivemind` player still run, into the git-ignored
+  `tools/hivemind-engine/`. The app does not bundle or read it.
 
 Run this from the repo root as a build prerequisite. CMake and the macOS
 Assemble script do it for you; Release CI fetches one target per job.
 
-    python3 tools/fetch_assets.py                  # host Stockfish + bughouse (~120 MB)
+    python3 tools/fetch_assets.py                  # host Stockfish + bughouse (~90 MB)
     python3 tools/fetch_assets.py --check          # verify host assets; non-zero if missing
     python3 tools/fetch_assets.py --force          # re-download and overwrite
     python3 tools/fetch_assets.py --only stockfish # one engine, host platform
     python3 tools/fetch_assets.py --only bughouse-windows
-    python3 tools/fetch_assets.py --hivemind ~/Projects/hivemind   # pack a local engine build
+    python3 tools/fetch_assets.py --only hivemind  # tool-only Hivemind, host platform
 
 Default is the current OS/arch so a Linux checkout does not pull Windows and
 macOS engines. macOS ships two app downloads (Apple Silicon vs Intel); the
 Stockfish targets share one universal binary in `stockfish-macos.gz`, and the
-two bughouse targets write the same pair of destinations from their own
-architecture's archive.
+two bughouse targets write their own architecture's engine to the same
+`hivemind3-macos.gz`.
 
 Everything is pinned in `tools/assets.lock.json`. Tracking "latest" would make
 builds non-reproducible and let an upstream release break the app with no
-commit to point at. To upgrade: bump the tag, run with --force on each
-platform, verify the app still starts and commit the regenerated lockfile
-together.
+commit to point at. To upgrade Hivemind 3: change HIVEMIND3_TAG and the asset
+names, run with --only for each bughouse target (each binary is checked against
+the release's own `<asset>.sha256`), update the TensorRT pins in
+lib/storage/hivemind_gpu.dart, verify the app still starts and commit the
+regenerated lockfile together.
 
 IMPORTANT: assets/bughouse/.gitkeep and assets/executables/.gitkeep are
 tracked on purpose. pubspec.yaml declares both directories as assets, and
 Flutter treats a *missing* asset directory as a printed warning rather than a
 build failure -- so without them a release builds green and ships no engine.
+pubspec.yaml bundles *everything* in assets/bughouse/, which is why a fetch
+removes the HypeBeast and old Hivemind files older checkouts left there and
+--check fails while any remain.
 
-Hivemind is Copyright (c) 2026 aminwoo and distributed under the MIT License.
-The complete notice shipped in the app is assets/licenses/HIVEMIND_LICENSE.txt.
-Upstream source: https://github.com/aminwoo/hivemind
+Hivemind is MIT; its executables also contain Fairy-Stockfish (GPL-3.0-or-later)
+and ONNX Runtime (MIT), and its twin-s-clock network is MIT. The notice shipped
+in the app is assets/licenses/HIVEMIND_LICENSE.txt.
 
 Standard library only, so CI needs no pip install step.
 """
@@ -58,10 +74,11 @@ import json
 import os
 import pathlib
 import platform
-import shutil
+import re
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -70,6 +87,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 LOCKFILE = REPO_ROOT / "tools" / "assets.lock.json"
+USER_AGENT = "chess-auto-prep-fetch"
 
 # --- Stockfish -------------------------------------------------------------
 
@@ -107,57 +125,131 @@ STOCKFISH_TARGETS = {
 # tensor contract, and known provenance live in tools/maia_model.lock.json. See
 # "Regenerating the Maia model" in README.md.
 
-# --- Bughouse (Hivemind) ---------------------------------------------------
+# --- Bughouse (Hivemind 3) ------------------------------------------------
 
 BUGHOUSE_ASSETS = REPO_ROOT / "assets" / "bughouse"
 BUGHOUSE_MANIFEST = BUGHOUSE_ASSETS / "manifest.json"
 
-BUGHOUSE_TAG = "engine-v0.2.0"
-BUGHOUSE_BASE = (
-    f"https://github.com/Zinkelburger/hivemind/releases/download/{BUGHOUSE_TAG}"
+# The engine release, in one place; the app's licence notice
+# (assets/licenses/HIVEMIND_LICENSE.txt) points at the same tag, and
+# test/app/bundled_licences_test.dart fails when the two disagree.
+HIVEMIND3_TAG = "v3.0.3"
+HIVEMIND3_UPSTREAM = (
+    f"https://github.com/aminwoo/hivemind/releases/download/{HIVEMIND3_TAG}"
 )
+# The fork's build of the same tag for the two platforms upstream does not
+# serve: an old-glibc Linux build and an Intel-Mac build.
+HIVEMIND3_PORTABLE_TAG = "engine-v3.0.3-portable.1"
+HIVEMIND3_PORTABLE = (
+    "https://github.com/Zinkelburger/hivemind/releases/download/"
+    f"{HIVEMIND3_PORTABLE_TAG}"
+)
+
+# Release assets are bare single-file executables, each published beside its
+# own `<asset>.sha256`. The two macOS targets write their own architecture's
+# engine to the same `hivemind3-macos.gz`.
+BUGHOUSE_TARGETS: dict[str, dict[str, str]] = {
+    "bughouse-linux": {
+        "base": HIVEMIND3_PORTABLE,
+        "asset": f"hivemind-{HIVEMIND3_TAG}-portable.1-linux-x86_64",
+        "dest": "assets/bughouse/hivemind3-linux.gz",
+    },
+    "bughouse-windows": {
+        "base": HIVEMIND3_UPSTREAM,
+        "asset": f"hivemind-{HIVEMIND3_TAG}-windows-x86_64.exe",
+        "dest": "assets/bughouse/hivemind3-windows.exe.gz",
+    },
+    "bughouse-macos-arm64": {
+        "base": HIVEMIND3_UPSTREAM,
+        "asset": f"hivemind-{HIVEMIND3_TAG}-macos-arm64",
+        "dest": "assets/bughouse/hivemind3-macos.gz",
+    },
+    "bughouse-macos-x86_64": {
+        "base": HIVEMIND3_PORTABLE,
+        "asset": f"hivemind-{HIVEMIND3_TAG}-portable.1-macos-x86_64",
+        "dest": "assets/bughouse/hivemind3-macos.gz",
+    },
+}
+
+
+def release_page(base: str) -> str:
+    return base.replace("/releases/download/", "/releases/tag/")
+
+# What older checkouts left in assets/bughouse/: HypeBeast and its net, the
+# first Hivemind engine, its ONNX Runtime under every name it shipped with,
+# its network and the Windows corresponding-source archive. Only these exact
+# names are ever removed.
+STALE_BUGHOUSE_FILES = (
+    "hypebeast-linux.gz",
+    "hypebeast-macos.gz",
+    "hypebeast-windows.exe.gz",
+    "bughouse-cd8cceab93fe.nnue.gz",
+    "hivemind-linux.gz",
+    "hivemind-macos.gz",
+    "hivemind-windows.exe.gz",
+    "hivemind-windows-source.tar.gz",
+    "hivemind.onnx.gz",
+    "hivemind_ort.dll.gz",
+    "onnxruntime.dll.gz",
+    "libonnxruntime.so.1.gz",
+    "libonnxruntime.dylib.gz",
+)
+
+# --- Hivemind, for the tools only ------------------------------------------
+
+# Git-ignored, outside assets/ so pubspec.yaml can never bundle it.
+# tools/mcp/bughouse/paths.py reads it; so does the arena through that module.
+HIVEMIND_ASSETS = REPO_ROOT / "tools" / "hivemind-engine"
+HIVEMIND_TAG = "engine-v0.2.0"
+HIVEMIND_BASE = (
+    f"https://github.com/Zinkelburger/hivemind/releases/download/{HIVEMIND_TAG}"
+)
+HIVEMIND_RELEASE_PAGE = "https://github.com/Zinkelburger/hivemind/releases"
 
 # The engine archives are flat: the binary and the runtime side by side, which
 # is the layout the RPATH baked into the binary ($ORIGIN / @loader_path) and
 # Windows' next-to-the-exe DLL search both resolve against.
-BUGHOUSE_TARGETS = {
-    "bughouse-linux": {
+HIVEMIND_TARGETS = {
+    "hivemind-linux": {
         "archive": "hivemind-linux-x64.tar.gz",
-        "engine": ("hivemind", "assets/bughouse/hivemind-linux.gz"),
-        "runtime": ("libonnxruntime.so.1", "assets/bughouse/libonnxruntime.so.1.gz"),
+        "engine": ("hivemind", "tools/hivemind-engine/hivemind-linux.gz"),
+        "runtime": ("libonnxruntime.so.1", "tools/hivemind-engine/libonnxruntime.so.1.gz"),
     },
-    "bughouse-windows": {
+    "hivemind-windows": {
         "archive": "hivemind-windows-x64.zip",
-        "engine": ("hivemind.exe", "assets/bughouse/hivemind-windows.exe.gz"),
-        "runtime": ("onnxruntime.dll", "assets/bughouse/hivemind_ort.dll.gz"),
+        "engine": ("hivemind.exe", "tools/hivemind-engine/hivemind-windows.exe.gz"),
+        "runtime": ("onnxruntime.dll", "tools/hivemind-engine/onnxruntime.dll.gz"),
     },
-    "bughouse-macos-arm64": {
+    "hivemind-macos-arm64": {
         "archive": "hivemind-macos-arm64.tar.gz",
-        "engine": ("hivemind", "assets/bughouse/hivemind-macos.gz"),
-        "runtime": ("libonnxruntime.dylib", "assets/bughouse/libonnxruntime.dylib.gz"),
+        "engine": ("hivemind", "tools/hivemind-engine/hivemind-macos.gz"),
+        "runtime": ("libonnxruntime.dylib", "tools/hivemind-engine/libonnxruntime.dylib.gz"),
     },
-    "bughouse-macos-x86_64": {
+    "hivemind-macos-x86_64": {
         "archive": "hivemind-macos-x86_64.tar.gz",
-        "engine": ("hivemind", "assets/bughouse/hivemind-macos.gz"),
-        "runtime": ("libonnxruntime.dylib", "assets/bughouse/libonnxruntime.dylib.gz"),
+        "engine": ("hivemind", "tools/hivemind-engine/hivemind-macos.gz"),
+        "runtime": ("libonnxruntime.dylib", "tools/hivemind-engine/libonnxruntime.dylib.gz"),
     },
 }
 
-# Architecture independent, so it is one asset shared by every bughouse target.
-# Published already gzipped: it is the largest single thing here and
-# re-compressing 54 MB in four release jobs buys nothing.
-BUGHOUSE_NETWORK = {
-    "key": "bughouse-network",
+# Architecture independent and published already gzipped.
+HIVEMIND_NETWORK = {
+    "key": "hivemind-network",
     "asset": "hivemind-network-fp32.onnx.gz",
-    "dest": "assets/bughouse/hivemind.onnx.gz",
+    "dest": "tools/hivemind-engine/hivemind.onnx.gz",
 }
 
 # `--only` accepts a concrete target or one of these, meaning "that engine for
-# the host platform".
-FAMILIES = ("stockfish", "bughouse")
+# the host platform". The default fetch is stockfish + bughouse (Hivemind 3);
+# hivemind (the tools' old fork) is only fetched when named.
+FAMILIES = ("stockfish", "bughouse", "hivemind")
 
 
 # --- Shared helpers --------------------------------------------------------
+
+
+class DownloadError(Exception):
+    """A download that did not produce the file it was meant to."""
 
 
 def human(n: int) -> str:
@@ -177,7 +269,7 @@ def payload_sha256(path: Path) -> str:
 
     The container is not reproducible: gzip output depends on the zlib the
     machine happens to have, so the same upstream binary recompressed on CI and
-    on a developer laptop gives two different `output_sha256` values for byte-
+    on a developer laptop gives two different container hashes for byte-
     identical contents. Hashing the payload is the check that actually answers
     "is this the file we pinned", and it is the one `--check` can be trusted
     on after a fetch has rewritten the lock in the same run.
@@ -221,6 +313,10 @@ def bughouse_host_target() -> str:
     return f"bughouse-{_host_suffix()}"
 
 
+def hivemind_host_target() -> str:
+    return f"hivemind-{_host_suffix()}"
+
+
 def host_targets() -> list[str]:
     """Everything the app bundles on the machine running this script."""
     return [stockfish_host_target(), bughouse_host_target()]
@@ -230,12 +326,15 @@ def resolve_targets(only: list[str] | None) -> list[str]:
     """Expand `--only` values: a family name means that engine for the host."""
     if not only:
         return host_targets()
+    family = {
+        "stockfish": stockfish_host_target,
+        "bughouse": bughouse_host_target,
+        "hivemind": hivemind_host_target,
+    }
     out: list[str] = []
     for name in only:
-        if name == "stockfish":
-            name = stockfish_host_target()
-        elif name == "bughouse":
-            name = bughouse_host_target()
+        if name in family:
+            name = family[name]()
         if name not in out:
             out.append(name)
     return out
@@ -250,12 +349,58 @@ def save_lock(lock: dict) -> None:
     LOCKFILE.write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n")
 
 
-def download(url: str, dest: Path, release_page: str) -> None:
-    """Stream `url` to `dest`, with progress on a tty."""
-    print(f"  downloading {url}")
-    req = urllib.request.Request(url, headers={"User-Agent": "chess-auto-prep-fetch"})
+# A temporary name older than this was left by a fetch that died.
+STALE_TEMP_SECONDS = 3600
+
+
+def write_replacing(path: Path, data: bytes) -> None:
+    """Write `path` through a temporary name and rename it into place.
+
+    The rename also matters in agent worktrees, whose ignored assets are
+    symlinks into the main checkout: writing *through* one would change the
+    main checkout's file, while a rename replaces only the link.
+
+    The temporary name is this process's own (`.<name>.<random>.tmp`, which
+    git ignores), so two fetches never write one file, and one that fails is
+    removed. Ones an hour old, left by a fetch that died, are swept first:
+    the folders they sit in are bundled into the app whole.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    sweep_stale_temps(path)
+    fd, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    tmp = Path(name)
     try:
-        with urllib.request.urlopen(req) as resp, dest.open("wb") as out:
+        with os.fdopen(fd, "wb") as out:
+            out.write(data)
+        tmp.replace(path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def sweep_stale_temps(path: Path, now: float | None = None) -> list[Path]:
+    """Remove the temporary copies of `path` older than STALE_TEMP_SECONDS
+    (and the fixed `<name>.tmp` older versions wrote); returns them."""
+    now = time.time() if now is None else now
+    swept = []
+    for old in [*path.parent.glob(f".{path.name}.*.tmp"), path.with_name(path.name + ".tmp")]:
+        try:
+            if old.is_file() and now - old.stat().st_mtime > STALE_TEMP_SECONDS:
+                old.unlink()
+                swept.append(old)
+        except OSError:
+            continue
+    return swept
+
+
+def _stream(url: str, dest: Path) -> str:
+    """Stream `url` to `dest`, with progress on a tty. Returns the media type.
+
+    Raises DownloadError for any HTTP or network failure.
+    """
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(req, timeout=300) as resp, dest.open("wb") as out:
             total = int(resp.headers.get("Content-Length") or 0)
             got = 0
             while chunk := resp.read(1 << 20):
@@ -268,13 +413,27 @@ def download(url: str, dest: Path, release_page: str) -> None:
                         end="",
                         file=sys.stderr,
                     )
+            media_type = resp.headers.get_content_type()
     except urllib.error.HTTPError as exc:
+        raise DownloadError(f"{url}: HTTP {exc.code} {exc.reason}") from exc
+    except (urllib.error.URLError, OSError) as exc:
+        raise DownloadError(f"{url}: {exc}") from exc
+    finally:
+        if sys.stderr.isatty():
+            print(file=sys.stderr)
+    return media_type
+
+
+def download(url: str, dest: Path, release_page: str) -> None:
+    """Stream `url` to `dest`; a failure ends the run naming the release page."""
+    print(f"  downloading {url}")
+    try:
+        _stream(url, dest)
+    except DownloadError as exc:
         raise SystemExit(
-            f"\nERROR: {url}\n  HTTP {exc.code} {exc.reason}\n"
+            f"\nERROR: {exc}\n"
             f"  The pinned release may not have this asset. See {release_page}"
         ) from exc
-    if sys.stderr.isatty():
-        print(file=sys.stderr)
 
 
 def read_member(archive: Path, name: str) -> bytes:
@@ -329,29 +488,29 @@ def write_gz(payload: bytes, dest: Path) -> None:
 
     The app calls `gzip.decode` on the raw asset bytes, so this must be a plain
     gzip stream of the bare file -- never a tar.gz. mtime is pinned to 0 so
-    repeated runs produce byte-identical output and the lockfile hash stays
-    meaningful.
+    repeated runs on one machine produce byte-identical output.
     """
-    dest.parent.mkdir(parents=True, exist_ok=True)
     buf = io.BytesIO()
     with gzip.GzipFile(fileobj=buf, mode="wb", compresslevel=9, mtime=0) as gz:
         gz.write(payload)
-    tmp = dest.with_suffix(dest.suffix + ".tmp")
-    tmp.write_bytes(buf.getvalue())
-    tmp.replace(dest)
+    write_replacing(dest, buf.getvalue())
 
 
-def dest_is_current(key: str, dest: Path, lock: dict) -> bool:
+def dest_is_current(key: str, dest: Path, lock: dict, url: str | None = None) -> bool:
     """True if `dest` exists and matches the lockfile when it has an entry.
 
     The pinned payload decides when there is one. A different container is
     not a different file: recompressing on a machine with another zlib
     changes the gzip bytes and nothing else, and treating that as staleness
-    re-downloaded 43 MB on every single run.
+    re-downloaded 43 MB on every single run. When `url` is given, an entry
+    pinned for another URL (a bumped release tag) is stale whatever the file.
     """
     if not dest.exists():
         return False
     entry = lock.get(key, {})
+    if url is not None and entry.get("url") not in (None, url):
+        print(f"[stale] {key}: assets.lock.json pins {entry.get('url')}")
+        return False
     wanted_payload = entry.get("payload_sha256")
     if wanted_payload:
         try:
@@ -397,6 +556,35 @@ def verify_source(name: str, archive: Path, lock: dict, url: str | None = None) 
             "trusting it, then remove its source_sha256 from the lock."
         )
     return digest
+
+
+def check_gz(key: str, path: Path, lock: dict) -> bool:
+    """`--check` for one gzipped asset: present, the pinned payload, the size."""
+    rel = path.relative_to(REPO_ROOT)
+    if not path.exists():
+        print(f"[MISS] {key}: {rel}")
+        return False
+    entry = lock.get(key, {})
+    wanted_payload = entry.get("payload_sha256")
+    try:
+        if wanted_payload:
+            # The payload, not the container: this is the only hash here that
+            # a fetch in the same job cannot have made true by writing it.
+            if payload_sha256(path) != wanted_payload:
+                print(f"[HASH] {key}: {rel} is not the file assets.lock.json pins")
+                return False
+        elif entry.get("output_sha256") and sha256_file(path) != entry["output_sha256"]:
+            print(f"[HASH] {key}: {rel} does not match assets.lock.json")
+            return False
+        expected_size = entry.get("uncompressed_bytes")
+        if expected_size is not None and gunzipped_size(path) != expected_size:
+            print(f"[SIZE] {key}: {rel} does not unpack to {expected_size} bytes")
+            return False
+    except (OSError, EOFError, gzip.BadGzipFile):
+        print(f"[BAD ] {key}: {rel} is not a gzip stream")
+        return False
+    print(f"[ok  ] {key}: {rel} ({human(path.stat().st_size)})")
+    return True
 
 
 # --- Stockfish -------------------------------------------------------------
@@ -458,17 +646,15 @@ def check_stockfish(names: list[str], lock: dict) -> list[str]:
     return problems
 
 
-# --- Bughouse (Hivemind) ---------------------------------------------------
+# --- Bughouse (Hivemind 3) ------------------------------------------------
 
 
 def manifest_key(dest: str) -> str:
     """The manifest key for an asset: the name it is extracted under.
 
-    Keyed by filename rather than by role ("engine"/"runtime"), because a
-    checkout can hold more than one platform's pair — fetch Linux then Windows
-    and a role-keyed manifest describes only whichever ran last, so the app's
-    size check deletes and re-extracts the other one on every single launch
-    without ever converging.
+    Keyed by filename rather than by role, because a checkout can hold more
+    than one platform's engine; a role-keyed manifest would describe only
+    whichever ran last, and the app would re-extract the other on every launch.
     """
     name = pathlib.PurePosixPath(dest).name
     return name[:-3] if name.endswith(".gz") else name
@@ -478,13 +664,17 @@ def manifest_entry(size: int, sha256: str) -> dict[str, object]:
     return {"bytes": size, "sha256": sha256}
 
 
+def known_manifest_keys() -> set[str]:
+    return {manifest_key(spec["dest"]) for spec in BUGHOUSE_TARGETS.values()}
+
+
 def write_manifest(entries: dict[str, dict[str, object]]) -> None:
     """Record uncompressed sizes and hashes by extracted filename.
 
     The app compares each extracted file against these to notice a half-written,
-    corrupted or superseded extraction. Merging matters because the network is
-    fetched independently of the platform pair, and because a checkout may hold
-    several platforms at once.
+    corrupted or superseded extraction. Merging matters because a checkout may
+    hold several platforms at once; entries for files no longer shipped
+    (HypeBeast, its net, the old Hivemind) heal away on the next run.
     """
     current: dict[str, dict[str, object]] = {}
     if BUGHOUSE_MANIFEST.exists():
@@ -493,68 +683,189 @@ def write_manifest(entries: dict[str, dict[str, object]]) -> None:
             current = {
                 key: value for key, value in decoded.items() if isinstance(value, dict)
             }
-        except (json.JSONDecodeError, AttributeError):
+        except (json.JSONDecodeError, AttributeError, OSError):
             pass
     current.update(entries)
-    # Drop anything that is not an asset we ship, so a manifest left behind by
-    # an older, role-keyed version of this script heals itself on the next run
-    # instead of carrying two spellings of the same size forever.
-    known = {manifest_key(BUGHOUSE_NETWORK["dest"])} | {
-        manifest_key(spec[role][1])
-        for spec in BUGHOUSE_TARGETS.values()
-        for role in ("engine", "runtime")
-    }
+    known = known_manifest_keys()
     current = {k: v for k, v in current.items() if k in known}
-    BUGHOUSE_MANIFEST.parent.mkdir(parents=True, exist_ok=True)
-    BUGHOUSE_MANIFEST.write_text(json.dumps(current, indent=2, sort_keys=True) + "\n")
+    write_replacing(
+        BUGHOUSE_MANIFEST,
+        (json.dumps(current, indent=2, sort_keys=True) + "\n").encode(),
+    )
 
 
-def fetch_bughouse_network(lock: dict, force: bool) -> None:
-    key = BUGHOUSE_NETWORK["key"]
-    rel = BUGHOUSE_NETWORK["dest"]
+def stale_bughouse_files() -> list[Path]:
+    """Files an older checkout left where the app bundle is made."""
+    return [
+        BUGHOUSE_ASSETS / name
+        for name in STALE_BUGHOUSE_FILES
+        if (BUGHOUSE_ASSETS / name).is_symlink() or (BUGHOUSE_ASSETS / name).exists()
+    ]
+
+
+def remove_stale_bughouse() -> None:
+    # unlink() removes a worktree's symlink, never the main checkout's file.
+    for path in stale_bughouse_files():
+        path.unlink()
+        print(f"[del]  {path.relative_to(REPO_ROOT)} (no longer bundled)")
+
+
+def published_sha256(base: str, asset: str) -> str:
+    """The SHA-256 in the release's own `<asset>.sha256` file.
+
+    The lock pins what was fetched before; this is what pins the first fetch
+    after a tag bump, when the lock has nothing for the new URLs yet.
+    """
+    with tempfile.TemporaryDirectory() as td:
+        path = Path(td) / f"{asset}.sha256"
+        download(f"{base}/{asset}.sha256", path, release_page(base))
+        for line in path.read_text().splitlines():
+            parts = line.split()
+            if len(parts) == 2 and re.fullmatch(r"[0-9a-f]{64}", parts[0]) \
+                    and parts[1].lstrip("*") == asset:
+                return parts[0]
+    raise SystemExit(f"ERROR: {asset}.sha256 does not name {asset}. See {release_page(base)}")
+
+
+def fetch_bughouse(name: str, lock: dict, force: bool) -> None:
+    """Fetch one platform's Hivemind 3 executable."""
+    spec = BUGHOUSE_TARGETS[name]
+    base, asset, rel = spec["base"], spec["asset"], spec["dest"]
     dest = REPO_ROOT / rel
-    if dest_is_current(key, dest, lock) and not force:
-        print(f"[ok]   {key}: {rel} present ({human(dest.stat().st_size)})")
+    url = f"{base}/{asset}"
+
+    if name in lock and dest_is_current(name, dest, lock, url) and not force:
+        print(f"[ok]   {name}: {rel} present ({human(dest.stat().st_size)})")
         write_manifest(
-            {manifest_key(rel): manifest_entry(gunzipped_size(dest), payload_sha256(dest))}
+            {
+                manifest_key(rel): manifest_entry(
+                    lock[name]["uncompressed_bytes"], lock[name]["payload_sha256"]
+                )
+            }
         )
         return
 
-    url = f"{BUGHOUSE_BASE}/{BUGHOUSE_NETWORK['asset']}"
+    print(f"[get]  {name} -> {rel}")
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td) / asset
+        download(url, tmp, release_page(base))
+        digest = verify_source(name, tmp, lock, url)
+        published = published_sha256(base, asset)
+        if published != digest:
+            raise SystemExit(
+                f"ERROR: {asset} does not match the release's {asset}.sha256\n"
+                f"  published {published}\n  got       {digest}\n"
+                f"  See {release_page(base)}"
+            )
+        binary = tmp.read_bytes()
+
+    write_gz(binary, dest)
+    write_manifest({manifest_key(rel): manifest_entry(len(binary), digest)})
+    # The asset is the bare executable, so what was downloaded is what the app
+    # unpacks: the source hash and the payload hash are the same value.
+    lock[name] = {
+        "url": url,
+        "source_sha256": digest,
+        "payload_sha256": digest,
+        "uncompressed_bytes": len(binary),
+    }
+    print(f"       wrote {rel} ({human(dest.stat().st_size)})")
+
+
+def check_bughouse(names: list[str], lock: dict) -> list[str]:
+    problems: list[str] = []
+    for n in names:
+        if not check_gz(n, REPO_ROOT / BUGHOUSE_TARGETS[n]["dest"], lock):
+            problems.append(n)
+
+    for path in stale_bughouse_files():
+        print(
+            f"[OLD ] {path.relative_to(REPO_ROOT)}: a former bughouse file the app "
+            "would bundle; a fetch removes it"
+        )
+        problems.append(path.name)
+
+    manifest_rel = BUGHOUSE_MANIFEST.relative_to(REPO_ROOT)
+    if not BUGHOUSE_MANIFEST.exists():
+        print(f"[MISS] manifest: {manifest_rel}")
+        problems.append("manifest")
+        return problems
+    try:
+        manifest = json.loads(BUGHOUSE_MANIFEST.read_text())
+    except (json.JSONDecodeError, OSError):
+        manifest = None
+    if not isinstance(manifest, dict):
+        print(f"[BAD ] manifest: {manifest_rel} is not a JSON object")
+        problems.append("manifest")
+        return problems
+    wanted = {manifest_key(BUGHOUSE_TARGETS[n]["dest"]): lock.get(n, {}) for n in names}
+    missing = set(wanted) - set(manifest)
+    if missing:
+        print(f"[BAD ] manifest: missing {', '.join(sorted(missing))}")
+        problems.append("manifest")
+        return problems
+    malformed = [
+        name
+        for name in wanted
+        if not isinstance(manifest.get(name), dict)
+        or not isinstance(manifest[name].get("bytes"), int)
+        or not isinstance(manifest[name].get("sha256"), str)
+        or len(manifest[name]["sha256"]) != 64
+    ]
+    if malformed:
+        print(f"[BAD ] manifest: invalid integrity record for {', '.join(sorted(malformed))}")
+        problems.append("manifest")
+        return problems
+    # The app trusts the manifest, not the lock: it must describe the pinned files.
+    differs = [
+        name
+        for name, entry in wanted.items()
+        if entry.get("payload_sha256")
+        and (manifest[name]["sha256"], manifest[name]["bytes"])
+        != (entry["payload_sha256"], entry.get("uncompressed_bytes"))
+    ]
+    if differs:
+        print(f"[BAD ] manifest: does not describe the pinned {', '.join(sorted(differs))}")
+        problems.append("manifest")
+        return problems
+    print(f"[ok  ] manifest: {manifest_rel}")
+    return problems
+
+
+# --- Hivemind, for the tools only ------------------------------------------
+
+
+def fetch_hivemind_network(lock: dict, force: bool) -> None:
+    key = HIVEMIND_NETWORK["key"]
+    rel = HIVEMIND_NETWORK["dest"]
+    dest = REPO_ROOT / rel
+    if dest_is_current(key, dest, lock) and not force:
+        print(f"[ok]   {key}: {rel} present ({human(dest.stat().st_size)})")
+        return
+
+    url = f"{HIVEMIND_BASE}/{HIVEMIND_NETWORK['asset']}"
     print(f"[get]  {key} -> {rel}")
     with tempfile.TemporaryDirectory() as td:
-        tmp = Path(td) / BUGHOUSE_NETWORK["asset"]
-        download(url, tmp, "https://github.com/Zinkelburger/hivemind/releases")
+        tmp = Path(td) / HIVEMIND_NETWORK["asset"]
+        download(url, tmp, HIVEMIND_RELEASE_PAGE)
         digest = verify_source(key, tmp, lock, url)
         # Already gzipped upstream; pass it through rather than recompressing.
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(tmp, dest)
+        write_replacing(dest, tmp.read_bytes())
 
-    size = gunzipped_size(dest)
-    write_manifest({manifest_key(rel): manifest_entry(size, payload_sha256(dest))})
     lock[key] = {
         "url": url,
         "source_sha256": digest,
         "output_sha256": sha256_file(dest),
         "payload_sha256": payload_sha256(dest),
         "output_bytes": dest.stat().st_size,
-        "uncompressed_bytes": size,
+        "uncompressed_bytes": gunzipped_size(dest),
     }
     print(f"       wrote {rel} ({human(dest.stat().st_size)})")
 
 
-def fetch_bughouse(name: str, lock: dict, force: bool) -> None:
-    """Fetch one platform's engine + runtime pair (the network is separate)."""
-    windows_engine = None
-    if name == "bughouse-windows":
-        from bughouse_windows import HERE, verified_engine
-        windows_engine = verified_engine()
-        BUGHOUSE_ASSETS.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(
-            HERE / "hivemind-source.tar.gz",
-            BUGHOUSE_ASSETS / "hivemind-windows-source.tar.gz",
-        )
-    spec = BUGHOUSE_TARGETS[name]
+def fetch_hivemind(name: str, lock: dict, force: bool) -> None:
+    """Fetch one platform's Hivemind engine + ONNX Runtime pair."""
+    spec = HIVEMIND_TARGETS[name]
     engine_member, engine_dest = spec["engine"]
     runtime_member, runtime_dest = spec["runtime"]
     engine_path = REPO_ROOT / engine_dest
@@ -565,248 +876,77 @@ def fetch_bughouse(name: str, lock: dict, force: bool) -> None:
         and f"{name}:runtime" in lock
         and dest_is_current(f"{name}:engine", engine_path, lock)
         and dest_is_current(f"{name}:runtime", runtime_path, lock)
-        and (windows_engine is None or lock[f"{name}:engine"].get("payload_sha256")
-             == hashlib.sha256(windows_engine).hexdigest())
     )
     if fresh and not force:
-        # Still rewrite the manifest. The platform pair and the network are
-        # fetched independently, and the two macOS targets share one pair of
-        # destinations, so "the files are already right" does not imply the
-        # manifest describes *these* files.
         print(f"[ok]   {name}: {engine_dest} + {runtime_dest} present")
-        write_manifest(
-            {
-                manifest_key(engine_dest): manifest_entry(
-                    lock[f"{name}:engine"]["uncompressed_bytes"],
-                    lock[f"{name}:engine"]["payload_sha256"],
-                ),
-                manifest_key(runtime_dest): manifest_entry(
-                    lock[f"{name}:runtime"]["uncompressed_bytes"],
-                    lock[f"{name}:runtime"]["payload_sha256"],
-                ),
-            }
-        )
         return
 
-    url = f"{BUGHOUSE_BASE}/{spec['archive']}"
+    url = f"{HIVEMIND_BASE}/{spec['archive']}"
     print(f"[get]  {name} -> {engine_dest} + {runtime_dest}")
     with tempfile.TemporaryDirectory() as td:
         # Keep the upstream filename: read_member dispatches on the suffix, so
         # a generic temp name would send the Windows zip down the tar path.
         tmp = Path(td) / os.path.basename(urllib.parse.urlparse(url).path)
-        download(url, tmp, "https://github.com/Zinkelburger/hivemind/releases")
+        download(url, tmp, HIVEMIND_RELEASE_PAGE)
         digest = verify_source(name, tmp, lock, url)
         engine_bytes = read_member(tmp, engine_member)
         runtime_bytes = read_member(tmp, runtime_member)
 
-    if windows_engine is not None:
-        engine_bytes = windows_engine
+    for role, payload in (("engine", engine_bytes), ("runtime", runtime_bytes)):
+        pinned = lock.get(f"{name}:{role}", {}).get("payload_sha256")
+        if pinned and lock.get(name, {}).get("url") == url \
+                and hashlib.sha256(payload).hexdigest() != pinned:
+            raise SystemExit(f"ERROR: the {role} inside {spec['archive']} is not the pinned one")
 
     write_gz(engine_bytes, engine_path)
     write_gz(runtime_bytes, runtime_path)
-    write_manifest(
-        {
-            manifest_key(engine_dest): manifest_entry(
-                len(engine_bytes), hashlib.sha256(engine_bytes).hexdigest()
-            ),
-            manifest_key(runtime_dest): manifest_entry(
-                len(runtime_bytes), hashlib.sha256(runtime_bytes).hexdigest()
-            ),
-        }
-    )
 
     lock[name] = {"url": url, "source_sha256": digest}
-    lock[f"{name}:engine"] = {
-        "output_sha256": sha256_file(engine_path),
-        "payload_sha256": hashlib.sha256(engine_bytes).hexdigest(),
-        "output_bytes": engine_path.stat().st_size,
-        "uncompressed_bytes": len(engine_bytes),
-    }
-    if windows_engine is not None:
-        lock[f"{name}:engine"]["build_manifest"] = "tools/bughouse_windows/build.json"
-    lock[f"{name}:runtime"] = {
-        "output_sha256": sha256_file(runtime_path),
-        "payload_sha256": hashlib.sha256(runtime_bytes).hexdigest(),
-        "output_bytes": runtime_path.stat().st_size,
-        "uncompressed_bytes": len(runtime_bytes),
-    }
+    for role, path, payload in (
+        ("engine", engine_path, engine_bytes),
+        ("runtime", runtime_path, runtime_bytes),
+    ):
+        lock[f"{name}:{role}"] = {
+            "output_sha256": sha256_file(path),
+            "payload_sha256": hashlib.sha256(payload).hexdigest(),
+            "output_bytes": path.stat().st_size,
+            "uncompressed_bytes": len(payload),
+        }
     print(
         f"       wrote {engine_dest} ({human(engine_path.stat().st_size)})"
         f" + {runtime_dest} ({human(runtime_path.stat().st_size)})"
     )
 
 
-def install_from_build(checkout: Path, build: str) -> int:
-    """Package a local Hivemind build instead of downloading a release.
-
-    What you want while working on the engine itself. Delegates the staging to
-    the engine repo's own tools/package_engine.py so the layout can only be
-    defined in one place, then feeds the result through the same extraction
-    path a downloaded archive takes.
-    """
-    import subprocess
-
-    root = checkout.expanduser()
-    packer = root / "tools" / "package_engine.py"
-    if not packer.is_file():
-        raise SystemExit(
-            f"ERROR: {packer} not found.\n"
-            "  Needs a Hivemind checkout with the portable build support "
-            "(the portable-desktop-builds work)."
-        )
-
-    slug = {
-        "linux": "linux-x64",
-        "windows": "windows-x64",
-        "macos-arm64": "macos-arm64",
-        "macos-x86_64": "macos-x86_64",
-    }[_host_suffix()]
-
-    print(f"Packaging local build in {root} as {slug}")
-    result = subprocess.run(
-        [sys.executable, str(packer), "--build", build, "--target", slug],
-        cwd=root,
-    )
-    if result.returncode != 0:
-        return result.returncode
-
-    suffix = ".zip" if slug == "windows-x64" else ".tar.gz"
-    archive = root / "dist" / f"hivemind-{slug}{suffix}"
-    if not archive.is_file():
-        raise SystemExit(f"ERROR: {archive} was not produced")
-
-    spec = BUGHOUSE_TARGETS[bughouse_host_target()]
-    engine_member, engine_dest = spec["engine"]
-    runtime_member, runtime_dest = spec["runtime"]
-
-    engine_bytes = read_member(archive, engine_member)
-    runtime_bytes = read_member(archive, runtime_member)
-    write_gz(engine_bytes, REPO_ROOT / engine_dest)
-    write_gz(runtime_bytes, REPO_ROOT / runtime_dest)
-
-    network = root / "engine" / "models" / "hivemind-fp32.onnx"
-    if not network.is_file():
-        raise SystemExit(
-            f"ERROR: {network} not found. Convert one first:\n"
-            "  python3 engine/scripts/convert_onnx_fp32.py "
-            "engine/models/hivemind.onnx engine/models/hivemind-fp32.onnx"
-        )
-    payload = network.read_bytes()
-    write_gz(payload, REPO_ROOT / BUGHOUSE_NETWORK["dest"])
-
-    write_manifest(
-        {
-            manifest_key(engine_dest): manifest_entry(
-                len(engine_bytes), hashlib.sha256(engine_bytes).hexdigest()
-            ),
-            manifest_key(runtime_dest): manifest_entry(
-                len(runtime_bytes), hashlib.sha256(runtime_bytes).hexdigest()
-            ),
-            manifest_key(BUGHOUSE_NETWORK["dest"]): manifest_entry(
-                len(payload), hashlib.sha256(payload).hexdigest()
-            ),
-        }
-    )
-    total = sum(f.stat().st_size for f in BUGHOUSE_ASSETS.glob("*.gz"))
-    print(f"\nInstalled a local build into {BUGHOUSE_ASSETS} ({human(total)})")
-    print("Note: a local build is tuned for this machine and is not "
-          "redistributable — release builds come from the engine CI.")
-    return 0
-
-
-def check_bughouse(names: list[str], lock: dict) -> list[str]:
+def check_hivemind(names: list[str], lock: dict) -> list[str]:
     problems: list[str] = []
-    if "bughouse-windows" in names:
-        from bughouse_windows import HERE, verified_engine
-        engine = verified_engine()
-        if hashlib.sha256(engine).hexdigest() != lock.get(
-            "bughouse-windows:engine", {}
-        ).get("payload_sha256"):
-            problems.append("Windows engine lock is stale; fetch the rebuilt engine")
-        source = BUGHOUSE_ASSETS / "hivemind-windows-source.tar.gz"
-        if not source.exists() or sha256_file(source) != sha256_file(HERE / "hivemind-source.tar.gz"):
-            problems.append("Windows corresponding-source archive missing or stale")
-    paths: list[tuple[str, Path]] = [
-        (BUGHOUSE_NETWORK["key"], REPO_ROOT / BUGHOUSE_NETWORK["dest"])
-    ]
+    paths = [(HIVEMIND_NETWORK["key"], REPO_ROOT / HIVEMIND_NETWORK["dest"])]
     for n in names:
-        paths.append((f"{n}:engine", REPO_ROOT / BUGHOUSE_TARGETS[n]["engine"][1]))
-        paths.append((f"{n}:runtime", REPO_ROOT / BUGHOUSE_TARGETS[n]["runtime"][1]))
-
+        paths.append((f"{n}:engine", REPO_ROOT / HIVEMIND_TARGETS[n]["engine"][1]))
+        paths.append((f"{n}:runtime", REPO_ROOT / HIVEMIND_TARGETS[n]["runtime"][1]))
     for key, path in paths:
-        rel = path.relative_to(REPO_ROOT)
-        if not path.exists():
-            print(f"[MISS] {key}: {rel}")
+        if not check_gz(key, path, lock):
             problems.append(key)
-            continue
-        entry = lock.get(key, {})
-        wanted_payload = entry.get("payload_sha256")
-        if wanted_payload:
-            # The payload, not the container: this is the only hash here that
-            # a fetch in the same job cannot have made true by writing it.
-            if payload_sha256(path) != wanted_payload:
-                print(f"[HASH] {key}: {rel} is not the file assets.lock.json pins")
-                problems.append(key)
-                continue
-        elif entry.get("output_sha256") and sha256_file(path) != entry["output_sha256"]:
-            print(f"[HASH] {key}: {rel} does not match assets.lock.json")
-            problems.append(key)
-            continue
-        expected_size = entry.get("uncompressed_bytes")
-        if expected_size is not None and gunzipped_size(path) != expected_size:
-            print(f"[SIZE] {key}: {rel} does not unpack to {expected_size} bytes")
-            problems.append(key)
-            continue
-        print(f"[ok  ] {key}: {rel} ({human(path.stat().st_size)})")
-
-    manifest_rel = BUGHOUSE_MANIFEST.relative_to(REPO_ROOT)
-    if not BUGHOUSE_MANIFEST.exists():
-        print(f"[MISS] manifest: {manifest_rel}")
-        problems.append("manifest")
-    else:
-        manifest = json.loads(BUGHOUSE_MANIFEST.read_text())
-        wanted = {manifest_key(BUGHOUSE_NETWORK["dest"])}
-        for n in names:
-            wanted.add(manifest_key(BUGHOUSE_TARGETS[n]["engine"][1]))
-            wanted.add(manifest_key(BUGHOUSE_TARGETS[n]["runtime"][1]))
-        missing = wanted - set(manifest)
-        if missing:
-            print(f"[BAD ] manifest: missing {', '.join(sorted(missing))}")
-            problems.append("manifest")
-        else:
-            malformed = [
-                name
-                for name in wanted
-                if not isinstance(manifest.get(name), dict)
-                or not isinstance(manifest[name].get("bytes"), int)
-                or not isinstance(manifest[name].get("sha256"), str)
-                or len(manifest[name]["sha256"]) != 64
-            ]
-            if malformed:
-                print(
-                    f"[BAD ] manifest: invalid integrity record for "
-                    f"{', '.join(sorted(malformed))}"
-                )
-                problems.append("manifest")
-            else:
-                print(f"[ok  ] manifest: {manifest_rel}")
     return problems
 
 
 # --- Entry point -----------------------------------------------------------
 
 
-def split_targets(names: list[str]) -> tuple[list[str], list[str]]:
+def split_targets(names: list[str]) -> tuple[list[str], list[str], list[str]]:
     stockfish = [n for n in names if n in STOCKFISH_TARGETS]
     bughouse = [n for n in names if n in BUGHOUSE_TARGETS]
-    return stockfish, bughouse
+    hivemind = [n for n in names if n in HIVEMIND_TARGETS]
+    return stockfish, bughouse, hivemind
 
 
 def check(names: list[str], lock: dict, only: list[str] | None) -> int:
-    stockfish, bughouse = split_targets(names)
+    stockfish, bughouse, hivemind = split_targets(names)
     problems = check_stockfish(stockfish, lock)
     if bughouse:
         problems += check_bughouse(bughouse, lock)
+    if hivemind:
+        problems += check_hivemind(hivemind, lock)
     if problems:
         rerun = "python3 tools/fetch_assets.py"
         if only:
@@ -828,18 +968,15 @@ def main() -> int:
     ap.add_argument(
         "--only",
         action="append",
-        choices=sorted(STOCKFISH_TARGETS) + sorted(BUGHOUSE_TARGETS) + list(FAMILIES),
+        choices=sorted(STOCKFISH_TARGETS)
+        + sorted(BUGHOUSE_TARGETS)
+        + sorted(HIVEMIND_TARGETS)
+        + list(FAMILIES),
         help="a target, or an engine name for the host platform (repeatable; "
-        "default: both engines for the host)",
+        "default: stockfish and bughouse (Hivemind 3) for the host; hivemind, "
+        "the tools' old fork, only when named)",
     )
-    ap.add_argument("--hivemind", type=Path, metavar="CHECKOUT",
-                    help="package a local Hivemind build instead of downloading")
-    ap.add_argument("--build", default="engine/build-ort",
-                    help="build directory inside the checkout (with --hivemind)")
     args = ap.parse_args()
-
-    if args.hivemind:
-        return install_from_build(args.hivemind, args.build)
 
     names = resolve_targets(args.only)
     lock = load_lock()
@@ -848,14 +985,19 @@ def main() -> int:
         return check(names, lock, args.only)
 
     before = json.dumps(lock, sort_keys=True)
-    stockfish, bughouse = split_targets(names)
+    stockfish, bughouse, hivemind = split_targets(names)
     for n in stockfish:
         fetch_stockfish(n, lock, args.force)
     if bughouse:
         BUGHOUSE_ASSETS.mkdir(parents=True, exist_ok=True)
+        remove_stale_bughouse()
         for n in bughouse:
             fetch_bughouse(n, lock, args.force)
-        fetch_bughouse_network(lock, args.force)
+    if hivemind:
+        HIVEMIND_ASSETS.mkdir(parents=True, exist_ok=True)
+        for n in hivemind:
+            fetch_hivemind(n, lock, args.force)
+        fetch_hivemind_network(lock, args.force)
     if json.dumps(lock, sort_keys=True) != before:
         save_lock(lock)
         print(f"\nUpdated {LOCKFILE.relative_to(REPO_ROOT)} -- commit it.")

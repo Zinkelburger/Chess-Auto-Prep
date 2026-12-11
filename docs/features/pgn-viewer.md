@@ -94,17 +94,31 @@ unknown ratings sort last.
 **Search and filter** — the `Search` box narrows rows by the row's title (players),
 result, event line and chapter name (a matching chapter brings its games; matching chapters unfold
 while searching and restore manual folds when cleared). The `Filter` tab
-holds rules: `Field` (`Player`, `Moves`, `White`, `Black`, `White rating`,
-`Black rating`, `Date`, `Event`, `Site`, `Result`, `ECO`, `Opening`, or any
-header typed) / `Rule` (`contains`, `excludes`, `is`, `starts with`, `regex`,
-`≥`, `≤`) / `Value`, `Add rule`, `Reaching this position`, `All` / `Any`,
-`Clear filters`, and while narrowing `Export games…` and `Add games to study…`.
-`Player` matches either colour, `;` separates names. `Moves` takes a
+holds rules: `Field` (`Player`, `Moves`, `White`, `Black`, `Both ratings`,
+`White rating`, `Black rating`, `Date`, `Event`, `Site`, `Result`, `ECO`,
+`Opening`, `Game type`, `Material`, `Imbalance`, `Bishops`, `Castling`, or
+any header typed) / `Rule` (`contains`, `excludes`, `is`, `starts with`,
+`regex`, `≥`, `≤`) / `Value`, `Add rule`, `Reaching this position`, `All` /
+`Any`, `Clear filters`, and while narrowing `Export games…` and `Add games to
+study…`. Picking a field sets its usual rule (`≥` for a rating, `is` for a
+result or a material field). The Databases page searches the master games
+with the same rows.
+`Player` matches either colour, `;` separates names. `Both ratings` asks the
+rule of both players. `Game type` is `Classical`, `Rapid or blitz` or
+`Online`, told from the site and event. `Moves` takes a
 sequence, move numbers optional, `…` / `...` / `[gap]` for "anywhere after";
-`≥`/`≤` count its moves. `Reaching this position` captures the board once and
+`≥`/`≤` count its moves. The four material fields take `is` or `excludes`
+and suggest values: `Material` is every piece on the board (`RP vs R`, `Q vs
+RR`, `KRPKR`), `Imbalance` what each side has that the other has not (`R vs
+BN`, `Q vs RR`), both written by letter with `M` for a bishop or knight and
+pawns counted only when one is typed; `Bishops` is one bishop each on
+`opposite colours` or the `same colour`; `Castling` is `opposite sides`,
+`same side`, `both short` or `both long`. A material position counts once it
+has stood for two moves, so a piece on its way to being taken back is not a
+match. `Reaching this position` captures the board once and
 matches transpositions on complete main lines (side to move, castling and en
 passant count; move counters do not); its chip previews the board on hover.
-Typing applies 300 ms after it rests. Regex, position and move rules always run
+Typing applies 300 ms after it rests. Regex, position, move and material rules always run
 in a cancellable worker, as do other rules from 500 games or 64 KiB of
 headers; the deadline is 2 s for header rules and 15 s for moves and
 positions. A timeout or failure is shown in the list; changing or clearing
@@ -260,38 +274,3 @@ Ctrl+Z, Ctrl+N (Analysis tab), Ctrl+O, F11 — all from
 - Evaluations written by a review are read back by the graph and Tactics;
   `My books` reads the book in use ([books](books.md)); Add to study writes
   through the Study store.
-
-## Owner decisions
-
-- Layout: board with the typeable `‹ n of N ›` counter under it, one reading
-  column, the game list in the left pane (owner, 2026-09-21). The reading
-  column defaults to half the workspace, drawn as a near-black rounded card
-  with moves in mono 16 (owner, 2026-09-21).
-- No eval bar anywhere in the app (owner, 2026-09-21).
-- Reading shows no editing chrome; editing is the strip, opened by `Read |
-  Edit` at the card's foot or Actions ▸ Edit (owner, 2026-09-21,
-  2026-10-24).
-- Comments are laid out: paragraphs, inline moves (hover shows a board; click
-  shows the position without writing), bare-FEN diagrams, headings and quotes
-  (owner, 2026-09-21).
-- Solitaire is an action of the viewer, not a mode (owner, 2026-09-21).
-- A file outside Documents is copied into `pgn_collections` on open, default
-  on, with a setting (owner, 2026-09-21).
-- One `Explorer` tab; the file's own tree is its `This file` source (owner,
-  2026-09-22).
-- A file with chapters lists its games under them; the chapter holding the
-  board's game opens and stays open so rows never move under the pointer
-  (owner, 2026-09-22).
-- The viewer and Study are one card, as alike as they can be: on Read edits
-  are held until saved, on Edit they autosave, and the two modes differ only
-  in their list and which side of the switch they open on (owner,
-  2026-10-24: "unify them as much as possible"). A
-  read-only file holds edits on both sides and Save asks where they go
-  (owner, 2026-09-27).
-- Mistakes are marked by lost winning chances, as Lichess marks them, and
-  `Annotate PGN` is on by default (owner, 2026-10-24).
-- No colour for the unsaved state and no snackbars: failures go to the top
-  bar's status line with one action (owner, 2026-09-23).
-- A file opens as a book: moves alone, no engine, no extra buttons until used
-  (owner, 2026-10-01: "sometimes I just want to view a PGN like a book").
-  `Filter` is a tab (owner, 2026-10-01).

@@ -2,15 +2,19 @@
 
 The player opens Databases to get master games onto this machine, so that the
 explorer's TWIC source and the Search tab's TWIC replies can answer offline, or
-to look up one game in them. They leave with the database downloaded, topped
+to search them for a game. They leave with the database downloaded, topped
 up or extended with a PGN file, a game open in the PGN Viewer, or disk space
 freed.
 
 Code: `lib/features/databases/` (`DatabaseLibrary`, `DatabasesScreen`,
 `TwicDownload`, `showTwicDownload`), mode wiring `lib/app/database_view.dart`,
 storage `lib/storage/master_games_import.dart` (the only writer),
-`lib/storage/master_corpus.dart` (browse reads), `lib/storage/master_book.dart`
-(explorer and Search reads), `lib/storage/disk_usage.dart` (Storage list), and
+`lib/storage/master_corpus.dart` (browse reads), `lib/storage/master_search.dart`
+(a filter's rules as a query), `lib/storage/master_shapes.dart` (the material
+and castling index), the rule rows shared with the PGN Viewer
+(`lib/workspace/explorer/filter_rules.dart`, rules in
+`lib/chess/game_filter.dart` and `lib/chess/game_shape.dart`),
+`lib/storage/master_book.dart` (explorer and Search reads), `lib/storage/disk_usage.dart` (Storage list), and
 the store list in `nativeStoragePlaces` (`lib/app/environment.dart`).
 
 ## Screen
@@ -28,20 +32,29 @@ Reached from the mode menu (`Databases`, in the `Data & engines` group of
   empty`; under it a sentence (`databaseAbout`) saying the games come from The
   Week in Chess and imported PGN files, and that the explorer's TWIC source
   reads them.
-- **Filters** — `Player`, `Event`, `ECO`, `From date (YYYY.MM.DD)` (plain
-  fields, no example text or magnifier), `Minimum Elo` (a `NumberField`,
-  0–3500), a `Strongest first` chip and `Clear filters`.
-  Changes apply 300 ms after the last edit.
+- **Rules** — a column left of the games (above them in a window narrower
+  than 900 px), so adding a rule never moves the list. On top `1,944,320
+  games`, or `1,204 of 1,944,320 games` once rules narrow (`Counting games…`
+  until counted) with `Clear filters`. Then the PGN Viewer's `Field` / `Rule`
+  / `Value` rows (see [Search](#actions)), `Add rule`, a `Strongest first`
+  chip, and `All` / `Any` from two rules. A typed value applies 300 ms after
+  it rests; everything else at once.
+- **Index prompt** — only while a material or castling rule is set and some
+  games have no index: `311,296 games are not indexed for the material and
+  castling rules, which skip them.` over `Index games` (`Stop` while it
+  runs).
 - **Status line** — a progress line (held empty when idle), then one
   fixed-height line: the problem (error colour), the last message (`Imported 120 games · 3 skipped.`,
   `This file was already imported.`, `Deleted Master games · freed 2.0 GB.`)
-  or `Importing games…` / `Reading games…`.
+  `Indexed 311,296 games.`, `Stopped. Index games again to go on.`)
+  or `Importing games…` / `Indexing games · 120,000 left` / `Reading games…`.
 - **Game list** — one row per game: `White — Black`, then `date · event · ECO
   · whiteElo / blackElo` (`—` for an unknown rating), the result at the right
   (`Opening…` while that game is being kept). Empty: `Download TWIC or import a
   PGN to browse games.` (`Import a PGN to add your own games here.` without
   TWIC) or `No games match these filters.`
-- **Pager** — `Page N`, `Previous`, `Next`; 100 games a page.
+- **Pager** — `Page 2 of 13` (`Page 2` until the games are counted),
+  `Previous`, `Next`; 100 games a page.
 - **Actions menu** — the page's buttons in a `Databases` group:
   `Download TWIC…` (where offered), `Import PGN…`, `Refresh`.
 
@@ -73,7 +86,28 @@ what the disk says, which stays until a retry or refresh. The source PGN is
 never changed. A database that cannot be read says `Could not read the master
 games database.`, with what the disk says when it says something.
 
-**Browse and open a game** — filters and pager → a row click copies the game
+**Search** — each rule is a `Field`, a `Rule` and a `Value`, exactly as in
+the [PGN Viewer's Filter tab](pgn-viewer.md#actions), which documents what
+each field and rule means; the page offers every field but `Opening`, which
+the database does not keep. A player, rating, date, ECO code, result, event,
+site, game type or game length is answered by SQLite from the table and its
+indexes. A regular expression or a `Moves` sequence is asked of each game
+the cheaper rules have kept, whatever order the rules are in: the sequence
+unpacks a game's stored moves, so alone it shows its first page in seconds
+and takes about a minute to count across two million games, and beside a
+rating or date rule it answers at once. `Material`,
+`Imbalance`, `Bishops` and `Castling` read the index below: one pass over a
+few hundred rows, then one bit per game. A newer search stops the one it
+overtakes. The first page shows as soon as it is found and the count follows.
+
+**Index games** — games imported before the index existed have none, and a
+material or castling rule skips them. `Index games` reads them a few thousand
+at a time on half the processor's cores, each batch committed as it
+finishes; `Stop` ends after the batch under way and a later run goes on from
+there. A game whose stored moves cannot be replayed is marked unreadable and
+no rule keeps it. New imports and downloads are indexed as they are written.
+
+**Browse and open a game** — rules and pager → a row click copies the game
 to `pgn_collections/database games/<White> - <Black> (database <12 hex
 digits of its SHA-256>).pgn` (an existing copy is reused)
 and opens it in the PGN Viewer. Leaving the mode before the copy is ready
@@ -93,9 +127,10 @@ and really deletes the file and its sidecars; there is no `.trash`. A delete
 is refused while a download or import is writing. Failure: `Could not delete
 <name>: <reason>`.
 
-**One write at a time** — a download, an import and a delete never overlap.
-Starting one while another runs says `Wait for the import to finish.`, `Wait
-for the TWIC download to finish.` or `Wait for the deletion to finish.`
+**One write at a time** — a download, an import, an indexing run and a
+delete never overlap. Starting one while another runs says `Wait for the
+import to finish.`, `Wait for the TWIC download to finish.`, `Wait for the
+indexing to finish, or stop it.` or `Wait for the deletion to finish.`
 instead of failing on SQLite's lock.
 
 ## Data
@@ -106,9 +141,16 @@ instead of failing on SQLite's lock.
   the result, zlib-compressed with a dictionary kept in `meta`), `book` (one
   row per position and move over the first 30 plies, `bookPlies`, with
   results, ratings, strongest and newest game, and the same counts for
-  classical over-the-board games), `twic_issues`, `meta`, and `imports` (PGN
-  fingerprints; the only table the app adds to an existing file). A file of any
-  other version is refused, never migrated.
+  classical over-the-board games), `twic_issues`, `meta`, and the two tables
+  the app adds to an existing file: `imports` (PGN fingerprints) and `shapes`.
+  A file of any other version is refused, never migrated.
+- **`shapes`** — what the material and castling rules read, about 16 bytes a
+  game. A row covers a run of game ids (`first`–`last`, 4,096 games) and holds
+  for each game: how it castled (white and black, short or long), its plies,
+  and its material changes as (plies since the last change, which count
+  changed). Bishops are counted by square colour. A rule matches a position
+  only when its material stood for four plies, so the middle of an exchange
+  is never "a queen up". The other readers ignore the table.
 - **Import rules** — each TWIC issue and each PGN file commits in one
   transaction with its games and book counts, so a killed run leaves whole
   issues only and a retry imports nothing twice. Only finished games from the
@@ -137,12 +179,3 @@ instead of failing on SQLite's lock.
   `tools/chesscom_events.py` collect broadcast PGNs, and
   `tools/master_import_pgn.dart` (run through `scripts/ci.sh test`) builds a
   database in this format from PGN files with the same importer.
-
-## Owner decisions
-
-- One master database file; no second book or migration (owner, 2026-09-28:
-  "have one thing that makes sense, don't keep 2 files").
-- Deferred, possibly not worth building (owner, 2026-09-28): Lichess
-  evaluation and ChessDB dump stores, broadcast collections in the app, Scid
-  export, automatic TWIC checks, a first-run download prompt, waiting on a
-  download during a build, and rebuilding an old database's classical index.

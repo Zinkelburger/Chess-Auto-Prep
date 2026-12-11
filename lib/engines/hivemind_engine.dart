@@ -6,74 +6,26 @@ import '../diagnostics/log.dart';
 import 'engine.dart';
 import 'uci_process.dart';
 
-/// How long a search may think: a node count, which replays the same way
-/// every time, or a wall-clock time.
-sealed class HivemindBudget {
-  const HivemindBudget();
-
-  String get go;
-
-  /// How long the engine may say nothing before it is taken for wedged:
-  /// an increase in reported nodes starts the wait again.
-  Duration get patience;
-}
-
-final class NodeBudget extends HivemindBudget {
-  const NodeBudget(this.nodes);
-
-  final int nodes;
-
-  @override
-  String get go => 'go nodes $nodes';
-
-  @override
-  Duration get patience => const Duration(minutes: 10);
-}
-
-final class TimeBudget extends HivemindBudget {
-  const TimeBudget(this.time);
-
-  final Duration time;
-
-  @override
-  String get go => 'go movetime ${time.inMilliseconds}';
-
-  @override
-  Duration get patience => time + const Duration(minutes: 1);
-}
-
-/// One question for the engine: a table, the team whose move is wanted,
-/// whether that team may sit, a board it may not sit on, how many ranked
-/// lines to report and how long to think.
-///
-/// [played] is the table the game began on and the moves that led to
-/// [position] (`1e2e4 2d7d5`), when moves alone led there. The engine is
-/// then told the game rather than the position, which is how it knows a
-/// position that came up before; null asks about the position alone.
+/// One question for Hivemind: the table, the team to search for, the four
+/// clocks to send with it and how long to think.
 typedef HivemindQuestion = ({
   TablePosition position,
-  ({TablePosition root, List<String> moves})? played,
   Team team,
-  bool maySit,
-  MustMove mustMove,
-  int lines,
-  HivemindBudget budget,
+  TableClocks clocks,
+  Duration time,
 });
 
 sealed class HivemindAnswer {
   const HivemindAnswer();
 }
 
-/// The joint action the engine chose — null when the team had no move —
-/// and its ranked lines, rank 1 first (the line `bestmove` follows), the
-/// rest best-scoring first.
+/// What the team chose — [JointOver] when the engine holds the game over —
+/// and what the search showed by the end.
 final class HivemindSearched extends HivemindAnswer {
-  const HivemindSearched({required this.best, required this.lines});
+  const HivemindSearched({required this.best, required this.report});
 
-  final JointMove? best;
-  final List<JointLine> lines;
-
-  JointLine? get top => lines.firstOrNull;
+  final JointBest best;
+  final HivemindReport report;
 }
 
 final class HivemindFailed extends HivemindAnswer {
@@ -94,32 +46,30 @@ final class HivemindStarted extends HivemindStart {
 }
 
 final class HivemindStartFailed extends HivemindStart {
-  const HivemindStartFailed(this.reason);
+  const HivemindStartFailed(this.reason, {this.offerCpu = false});
 
   /// A sentence for the user.
   final String reason;
+
+  /// Whether the built-in CPU build is the way on: a GPU or chosen
+  /// executable failed, and the CPU build is there.
+  final bool offerCpu;
 }
 
-/// The lines a search has so far, rank 1 first as [rankedLines] orders
-/// them; their `nodes` is the size of the search when they were printed.
-typedef HivemindLines = void Function(List<JointLine> lines);
+/// What a search shows so far, each time it changes.
+typedef HivemindReports = void Function(HivemindReport report);
 
 /// Hivemind as the Bughouse mode uses it; a scripted engine in tests.
 abstract interface class Hivemind {
-  /// Identity of the actual binary/network and effective startup options.
-  Map<String, Object?> get provenance;
+  /// What the engine said it runs on: `ONNX Runtime (CPU)`, `TensorRT`…
+  String get backend;
 
-  /// Whether the engine prints its lines while it searches. A build
-  /// without it (an unpatched engine) says nothing until `bestmove`, so
-  /// [search] never calls its `onLines`.
-  bool get streams;
-
-  /// Searches [question], handing [onLines] each block of lines the engine
-  /// prints along the way (a few times a second when it [streams]).
-  /// Questions are answered one at a time, in the order asked.
+  /// Searches [question], handing [onReport] what the search shows each
+  /// time it changes. Questions are answered one at a time, in the order
+  /// asked.
   Future<HivemindAnswer> search(
     HivemindQuestion question, {
-    HivemindLines? onLines,
+    HivemindReports? onReport,
   });
 
   /// Cuts the search now running short; its answer still arrives, with
@@ -131,46 +81,58 @@ abstract interface class Hivemind {
   Future<void> quit();
 }
 
-/// The conversation with one Hivemind process. It speaks UCI with three
-/// differences, all read here: `position fen <board 1>|<board 2>`, moves
-/// with a board digit inside a joint action — `bestmove (d2d4,pass)` — and
-/// the options `Team`, `TimeAdvantage` and `RequireMoveOn`.
+/// The options every search runs with. The app thinks for a fixed time
+/// rather than by the clock, so the engine's own clock model only weighs
+/// the time difference between the teams, sent per search as
+/// `TimeLeadMs`, with the arena's mean move cost of two seconds for every
+/// side; the side to move has not spent anything yet (`RootMoveTimeMs 0`).
+/// Pondering is off: after `bestmove` the engine is told to `stop`.
+const hivemindOptions = {
+  'Ponder': 'false',
+  'TimeModel': 'clock',
+  'ReportIntervalMs': '500',
+  'MultiPV': '8',
+  'TeamMoveTimeMs': '2000',
+  'OpponentMoveTimeMs': '2000',
+  'RootMoveTimeMs': '0',
+};
+
+/// The conversation with one Hivemind 3 process: UCI with the table as
+/// `position fen <board 1>|<board 2>` (hands in brackets), the team set by
+/// the `Team` option, and joint answers, `bestmove (e2e4,pass)`.
 ///
-/// After `bestmove` the engine goes on thinking in the background, so every
-/// search is followed by a `stop`, or the next one would share the cores
-/// with it.
-///
-/// A build that offers the option `ReportIntervalMs` can print its whole
-/// MultiPV block while it searches. The handshake sets it to
-/// [reportIntervalMs], since upstream leaves it off by default, and [streams]
-/// reads the blocks.
+/// Only the position is sent, never the moves that led to it: the engine
+/// takes a move list it cannot play in part and says so only on stderr.
+/// After `bestmove` it keeps thinking on its own ("permanent brain") and
+/// prints a few `info string` lines, so each answer is followed by `stop`,
+/// and each search starts with `isready`, whose `readyok` comes after
+/// whatever the last one still had to say.
 final class HivemindProcess implements Hivemind, EngineProcess {
-  HivemindProcess._(this._process) {
+  HivemindProcess._(this._process, this._onPreparing) {
     _process.lines.listen(_onLine, onDone: _onExit);
   }
 
-  /// Handshakes and applies [options]. Loading the network takes seconds, so
-  /// the handshake gets [patience]; an engine that says nothing by then, or
-  /// exits first, is killed and the answer is null — the caller logs it,
-  /// with what the engine wrote to stderr.
+  /// Handshakes and sets [hivemindOptions]. The model loads before the
+  /// engine answers `uci`; a TensorRT build building its engine for this
+  /// GPU first says so, and [onPreparing] hears it, so a first start that
+  /// takes minutes does not look hung.
+  ///
+  /// An engine that says nothing by [patience], or exits without a word,
+  /// is killed and the answer is null — the caller says why, with what the
+  /// engine wrote to stderr.
   static Future<HivemindProcess?> start(
     UciProcess process, {
-    Map<String, String> options = const {},
-    Map<String, Object?> provenance = const {},
     Duration patience = const Duration(seconds: 90),
+    void Function(String note)? onPreparing,
   }) async {
-    final engine = HivemindProcess._(process);
-    engine._provenance.addAll({...provenance, 'options': options});
+    final engine = HivemindProcess._(process, onPreparing);
     try {
       engine._send('uci');
       await engine._expect('uciok').timeout(patience);
-      if (engine._streams) {
-        engine._send('setoption name ReportIntervalMs value $reportIntervalMs');
+      for (final MapEntry(:key, :value) in hivemindOptions.entries) {
+        engine._set(key, value);
       }
-      for (final MapEntry(:key, :value) in options.entries) {
-        engine._send('setoption name $key value $value');
-      }
-      await engine._ready(patience);
+      await engine._ready(const Duration(minutes: 1));
       return engine;
     } on TimeoutException {
       await process.kill();
@@ -181,29 +143,23 @@ final class HivemindProcess implements Hivemind, EngineProcess {
     }
   }
 
-  /// How often, in milliseconds, a streaming engine prints its lines.
-  static const reportIntervalMs = 250;
-
-  final _provenance = <String, Object?>{};
-  @override
-  Map<String, Object?> get provenance => Map.unmodifiable(_provenance);
-
-  bool _streams = false;
-  @override
-  bool get streams => _streams;
-
   final UciProcess _process;
+  final void Function(String note)? _onPreparing;
   final _exited = Completer<EngineExit>();
   bool _unresponsive = false;
   Future<void> _queue = Future.value();
+
+  String _backend = 'Hivemind 3';
+  @override
+  String get backend => _backend;
 
   /// Whether a search is under way, and whether it was asked to stop before
   /// its `go` went out.
   bool _searching = false;
   bool _cut = false;
 
-  /// The options the last search set, so an unchanged one is not sent.
-  String? _configured;
+  /// Each option's value as last sent, so an unchanged one is not sent.
+  final _options = <String, String>{};
   ({String token, Completer<void> done})? _awaited;
   _Collecting? _collecting;
 
@@ -216,16 +172,16 @@ final class HivemindProcess implements Hivemind, EngineProcess {
   @override
   Future<HivemindAnswer> search(
     HivemindQuestion question, {
-    HivemindLines? onLines,
+    HivemindReports? onReport,
   }) {
-    final answer = _queue.then((_) => _search(question, onLines));
+    final answer = _queue.then((_) => _run(question, onReport));
     _queue = answer.then((_) {});
     return answer;
   }
 
-  Future<HivemindAnswer> _search(
+  Future<HivemindAnswer> _run(
     HivemindQuestion question,
-    HivemindLines? onLines,
+    HivemindReports? onReport,
   ) async {
     if (_exited.isCompleted || _unresponsive) {
       return const HivemindFailed(_gone);
@@ -233,29 +189,30 @@ final class HivemindProcess implements Hivemind, EngineProcess {
     _searching = true;
     _cut = false;
     try {
-      await _configure(question);
-      _send(switch (question.played) {
-        (:final root, :final moves) when moves.isNotEmpty =>
-          'position fen ${root.dualFen} moves ${moves.join(' ')}',
-        _ => 'position fen ${question.position.dualFen}',
-      });
+      // The search tree is one team's; another team's search starts afresh.
+      final team = teamOption(question.team);
+      if (_options['Team'] != team) _send('ucinewgame');
+      _set('Team', team);
+      _set('TimeLeadMs', '${question.clocks.leadMs(question.team)}');
+      await _ready(const Duration(minutes: 1));
+      _send('position fen ${question.position.dualFen}');
       final collecting = _collecting = _Collecting(
-        wanted: question.lines,
-        budget: question.budget,
-        onLines: onLines,
+        time: question.time,
+        onReport: onReport,
       );
-      _send(question.budget.go);
+      _send('go movetime ${question.time.inMilliseconds}');
       if (_cut) _stopCollecting(collecting);
       final answer = await collecting.done.future;
+      // Not to ponder on: the next search, or nothing, comes next.
       _send('stop');
       return answer;
     } on TimeoutException {
-      log.e('search on the bughouse engine', 'no bestmove; killed');
+      log.e('search on Hivemind', 'no bestmove; killed');
       _unresponsive = true;
       await _process.kill();
-      return const HivemindFailed('The bughouse engine stopped answering.');
+      return const HivemindFailed('Hivemind stopped answering.');
     } on EngineFailure catch (error) {
-      log.e('search on the bughouse engine', error);
+      log.e('search on Hivemind', error);
       return HivemindFailed(error.message);
     } finally {
       _collecting?.dispose();
@@ -264,25 +221,10 @@ final class HivemindProcess implements Hivemind, EngineProcess {
     }
   }
 
-  /// Sends the options that changed, then waits for `readyok` whatever
-  /// changed: the engine goes on thinking after `bestmove` until the `stop`
-  /// that follows it, and anything it prints before `readyok` belongs to
-  /// the search before, which must not land in this one.
-  Future<void> _configure(HivemindQuestion question) async {
-    final options = [
-      'Team value ${engineTeam(question.team)}',
-      'TimeAdvantage value ${question.maySit}',
-      'RequireMoveOn value ${question.mustMove.engineValue}',
-      'MultiPV value ${question.lines < 1 ? 1 : question.lines}',
-    ];
-    final key = options.join('|');
-    if (key != _configured) {
-      for (final option in options) {
-        _send('setoption name $option');
-      }
-    }
-    await _ready(const Duration(minutes: 1));
-    _configured = key;
+  void _set(String name, String value) {
+    if (_options[name] == value) return;
+    _options[name] = value;
+    _send('setoption name $name value $value');
   }
 
   @override
@@ -326,21 +268,35 @@ final class HivemindProcess implements Hivemind, EngineProcess {
   void _send(String line) => _process.send(line);
 
   void _onLine(String raw) {
-    if (raw.startsWith('id name ')) {
-      _provenance['engine_name'] = raw.substring(8).trim();
-    } else if (raw.startsWith('option name ReportIntervalMs ')) {
-      _streams = true;
-      _provenance['streams'] = true;
-    }
     final line = raw.trim();
+    _hearStart(line);
     final awaited = _awaited;
     if (awaited != null && line == awaited.token) {
       _awaited = null;
       awaited.done.complete();
     } else if (line.startsWith('bestmove')) {
       _collecting?.finish(line);
-    } else if (parseHivemindInfo(line) case final info?) {
-      _collecting?.add(info);
+    } else if (line.startsWith('info ')) {
+      _collecting?.add(line);
+    }
+  }
+
+  /// What the engine says about itself while it loads: its backend, and
+  /// TensorRT building an engine for this GPU.
+  void _hearStart(String line) {
+    final backend = RegExp(r'backend (.+?) model ').firstMatch(line);
+    if (backend != null) {
+      _backend = backend[1]!;
+      log.i('Hivemind: $line');
+    } else if (line.contains('Building TensorRT engine') ||
+        line.contains('TensorRT cache is missing')) {
+      log.i('Hivemind: $line');
+      _onPreparing?.call(
+        'Building the TensorRT engine for this GPU. The first start takes '
+        'several minutes.',
+      );
+    } else if (line.contains('CUDA context is unrecoverable')) {
+      log.e('Hivemind', line);
     }
   }
 
@@ -355,82 +311,44 @@ final class HivemindProcess implements Hivemind, EngineProcess {
   }
 }
 
-const _gone = 'The bughouse engine stopped.';
+const _gone = 'Hivemind stopped.';
 
-/// The `info` lines of one search. The engine prints a block of up to
-/// [wanted] ranks at a time, rank 1 first; each rank 1 starts a new block,
-/// and a block is handed on when its last rank arrives or the next block
-/// starts. The answer holds the last block, which the engine prints just
-/// before `bestmove`.
+/// The output of one search, read as it comes and handed on each time what
+/// it shows changes; the answer is what it shows at `bestmove`.
 final class _Collecting {
-  _Collecting({required this.wanted, required this.budget, this.onLines}) {
-    _watch(budget.patience);
-    if (budget is TimeBudget) _deadline = Timer(budget.patience, _timedOut);
+  _Collecting({required Duration time, this.onReport}) {
+    _watch(time + const Duration(minutes: 1));
   }
 
-  final int wanted;
-
-  /// The search limit and how long it may make no progress before it is wedged.
-  final HivemindBudget budget;
-  Timer? _deadline;
-  final HivemindLines? onLines;
+  final HivemindReports? onReport;
   final done = Completer<HivemindAnswer>();
-  var _block = <int, JointLine>{};
-  bool _handed = false;
+  final _reader = HivemindReader();
   Timer? _watchdog;
 
-  int _nodes = -1;
-  bool _stopped = false;
-
-  /// How long a stopped search may take to print `bestmove`. The engine
-  /// first finishes the batch it is evaluating, which takes seconds on a
-  /// busy or slow CPU; only a wedged one runs past this.
+  /// How long a stopped search may take to print `bestmove`; only a wedged
+  /// engine runs past this.
   static const stopGrace = Duration(seconds: 30);
 
-  void stop() {
-    _stopped = true;
-    _watch(stopGrace);
-  }
+  void stop() => _watch(stopGrace);
 
-  void add(JointLine line) {
-    if (!_stopped && line.nodes > _nodes) {
-      _nodes = line.nodes;
-      _watch(budget.patience);
-      if (budget case NodeBudget(:final nodes) when _nodes >= nodes) {
-        _deadline ??= Timer(const Duration(minutes: 1), _timedOut);
-      }
-    }
-    if (line.rank == 1) {
-      _hand();
-      _block = {};
-      _handed = false;
-    }
-    _block[line.rank] = line;
-    if (line.rank >= wanted) _hand();
-  }
-
-  void _hand() {
-    if (_handed || _block.isEmpty) return;
-    _handed = true;
-    onLines?.call(rankedLines(_block.values));
+  void add(String line) {
+    if (_reader.read(line)) onReport?.call(_reader.report);
   }
 
   void _watch(Duration limit) {
     _watchdog?.cancel();
-    _watchdog = Timer(limit, _timedOut);
+    _watchdog = Timer(limit, () {
+      if (!done.isCompleted) done.completeError(TimeoutException(null));
+    });
   }
 
-  void _timedOut() {
-    if (!done.isCompleted) done.completeError(TimeoutException(null));
-  }
-
-  void finish(String bestmove) {
+  void finish(String line) {
     if (done.isCompleted) return;
+    final best = parseJointBestMove(line);
     done.complete(
-      HivemindSearched(
-        best: parseBestMove(bestmove),
-        lines: rankedLines(_block.values),
-      ),
+      best == null
+          ? HivemindFailed('Hivemind answered something else: $line')
+          : HivemindSearched(best: best, report: _reader.report),
     );
   }
 
@@ -438,51 +356,5 @@ final class _Collecting {
     if (!done.isCompleted) done.completeError(failure);
   }
 
-  void dispose() {
-    _watchdog?.cancel();
-    _deadline?.cancel();
-  }
-}
-
-/// `bestmove (d2d4,pass) ponder (d7d5,d2d4)` → the chosen action; null for
-/// `bestmove (none)`, which is what a team with no move gets.
-JointMove? parseBestMove(String line) {
-  final fields = line.split(RegExp(r'\s+'));
-  return fields.length < 2 ? null : JointMove.parse(fields[1]);
-}
-
-/// One search `info` line, or null when it carries nothing to read: an
-/// `info string`, or the root's first line before any node was evaluated,
-/// which prints the unvisited prior as a huge negative score. A mate the
-/// engine's root scan decides is also printed at one node, as the only
-/// line before `bestmove`, and is kept.
-JointLine? parseHivemindInfo(String line) {
-  if (!line.startsWith('info ') || !line.contains(' depth ')) return null;
-  final tokens = line.split(RegExp(r'\s+'));
-  int number(String key) {
-    final at = tokens.indexOf(key);
-    return at < 0 || at + 1 >= tokens.length
-        ? 0
-        : int.tryParse(tokens[at + 1]) ?? 0;
-  }
-
-  final nodes = number('nodes');
-  final score = tokens.indexOf('score');
-  final kind = score < 0 || score + 2 >= tokens.length
-      ? null
-      : tokens[score + 1];
-  if (nodes <= 1 && kind != 'mate') return null;
-  final value = kind == null ? null : int.tryParse(tokens[score + 2]);
-  final pv = tokens.indexOf('pv');
-  return JointLine(
-    rank: number('multipv') == 0 ? 1 : number('multipv'),
-    cp: kind == 'cp' ? value : null,
-    mate: kind == 'mate' ? value : null,
-    nodes: nodes,
-    depth: number('depth'),
-    pv: [
-      if (pv >= 0)
-        for (final token in tokens.skip(pv + 1)) ?JointMove.parse(token),
-    ],
-  );
+  void dispose() => _watchdog?.cancel();
 }

@@ -1,7 +1,9 @@
-"""Compare the shipped WASM rules with the existing python-chess bughouse model.
+"""Compare the shipped browser Hivemind's rules with the python-chess bughouse model.
 
 Run via scripts/ci.sh with -- python3 tools/bughouse_web/test_rules.py.
-Only this development check uses python-chess; deployment does not.
+Only this development check uses python-chess; deployment does not. The module
+is Hivemind 3.0.3's own Board and Fairy-Stockfish rules (hm_position in
+bridge.cc), so this checks the rules the engine searches with.
 """
 
 import json
@@ -9,11 +11,19 @@ from pathlib import Path
 import random
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/mcp/bughouse"))
 from board import DualBoard, START_FEN  # noqa: E402  # pyright: ignore[reportMissingImports]
+import chess  # noqa: E402
 from chess.variant import CrazyhouseBoard  # noqa: E402
+
+
+def searchable(move) -> bool:
+    """Hivemind 3 plays bughouse promotions to a queen or a knight only: its
+    network's policy has no others (Board::legal_moves, is_unplayable_promotion)."""
+    return move.promotion in (None, chess.QUEEN, chess.KNIGHT)
 
 
 def main():
@@ -36,7 +46,9 @@ def main():
     capture(f"1r5k/P7/8/8/8/8/8/7K[] w - - 0 1|{START_FEN}", ["A:a8=Q", "A:Rxa8"])
     capture(f"7k/8/8/8/8/8/8/K7[PNBRQpnbrq] w - - 0 1|{START_FEN}", [])
     capture(f"k3r3/8/8/8/8/8/8/4K3[N] w - - 0 1|{START_FEN}", [])
-    for promotion in "nbrq":
+    # The position before a promotion lists a8=Q and a8=N, not a8=R or a8=B.
+    capture(f"7k/P7/8/8/8/8/8/7K[] w - - 0 1|{START_FEN}", [])
+    for promotion in "nq":
         capture(f"7k/P7/8/8/8/8/8/7K[] w - - 0 1|{START_FEN}", [f"A:a7a8{promotion}"])
 
     rng = random.Random(613)
@@ -45,7 +57,7 @@ def main():
         moves = []
         for _ in range(80):
             which = rng.randrange(2)
-            legal = list(board.boards[which].legal_moves)
+            legal = [m for m in board.boards[which].legal_moves if searchable(m)]
             if not legal:
                 continue
             move = rng.choice(legal).uci()
@@ -67,18 +79,22 @@ def main():
     fixtures.append({"fen": "", "moves": "A:e2e5"})
     js = """
 import fs from 'node:fs';
-import create from './python/twic-position-finder/frontend/public/bughouse-engine/hivemind.mjs';
+import create from 'MODULE_URL';
 const engine = await create();
-engine.ccall('bh_init', null, [], []);
 const fixtures = JSON.parse(fs.readFileSync(0, 'utf8'));
 const answers = fixtures.map(({fen, moves}) => JSON.parse(engine.ccall(
-  'bh_position', 'string', ['string', 'string', 'number'], [fen, moves, 0])));
+  'hm_position', 'string', ['string', 'string'], [fen, moves])));
 // A rejected position must not corrupt the reusable module.
-answers.push(JSON.parse(engine.ccall('bh_position', 'string', ['string', 'string', 'number'], ['', '', 0])));
-console.log(JSON.stringify(answers));
+answers.push(JSON.parse(engine.ccall('hm_position', 'string', ['string', 'string'], ['', ''])));
+// The module's thread pool keeps Node alive: exit once the answer is written.
+process.stdout.write(JSON.stringify(answers) + '\\n', () => process.exit(0));
 """
-    output = subprocess.check_output(["node", "--input-type=module", "-e", js],
-                                     input=json.dumps(fixtures), text=True, cwd=ROOT)
+    module = ROOT / "python/twic-position-finder/frontend/public/bughouse-engine/hivemind.mjs"
+    # A script file, not --input-type: the engine's thread workers inherit Node's flags.
+    with tempfile.TemporaryDirectory() as scratch:
+        script = Path(scratch) / "rules.mjs"
+        script.write_text(js.replace("MODULE_URL", module.as_uri()))
+        output = subprocess.check_output(["node", str(script)], input=json.dumps(fixtures), text=True, cwd=ROOT)
     actual = json.loads(output)
     for index, reference in enumerate(expected):
         result = actual[index]
@@ -89,14 +105,16 @@ console.log(JSON.stringify(answers));
             parsed = CrazyhouseBoard(got["fen"])
             assert parsed.board_fen() == wanted.board_fen(), (index, name, got["fen"], wanted.fen())
             assert parsed.turn == wanted.turn and parsed.castling_rights == wanted.castling_rights
-            assert {m["uci"] for m in got["legal_moves"]} == {m.uci() for m in wanted.legal_moves}, (index, name)
+            assert {m["uci"] for m in got["legal_moves"]} == {
+                m.uci() for m in wanted.legal_moves if searchable(m)}, (index, name)
             for colour in [True, False]:
                 assert sorted(str(parsed.pockets[colour])) == sorted(str(wanted.pockets[colour])), (index, name)
     assert all("error" in result for result in actual[len(expected):-1])
     assert len(actual[-1]["boards"]["A"]["legal_moves"]) == 20
-    print(f"WASM rules passed: {len(expected)} two-board positions agree with python-chess; "
+    print(f"Hivemind 3 WASM rules passed: {len(expected)} two-board positions agree with python-chess; "
           f"{len(invalid) + 1} invalid inputs rejected; recovery passed. "
-          "Includes cross-board captures, drops, en passant, castling and promoted captures.")
+          "Includes cross-board captures, drops, en passant, castling, promoted captures, and "
+          "promotions to a queen or a knight only (rook and bishop promotions are not searched).")
 
 
 if __name__ == "__main__":

@@ -4,8 +4,6 @@ import 'dart:io';
 import 'package:chess_auto_prep/diagnostics/log.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/engines/hivemind_engine.dart';
-import 'package:chess_auto_prep/engines/hivemind_install.dart'
-    show HivemindFiles;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -104,28 +102,25 @@ void main() {
   test(
     'closing does not wait without limit for a start that never returns',
     () async {
-      // Reading a pipe nobody writes blocks like an engine on a hung network
-      // mount: hashing the "engine" before its spawn never finishes.
-      final dir = await Directory.systemTemp.createTemp('v2-engine-');
-      final fifo = p.join(dir.path, 'hung');
-      await Process.run('mkfifo', [fifo]);
+      // A spawn that never comes back, as one from a hung network mount.
+      final never = Completer<Process>();
       final engines = EngineSupervisor(
         closingPatience: const Duration(milliseconds: 200),
+        startProcess: (_, _, {workingDirectory, environment}) => never.future,
       );
       final start = engines.startHivemind((
-        executable: fifo,
-        model: p.join(dir.path, 'model'),
-        directory: dir.path,
-      ), cores: 1);
+        executable: 'hivemind',
+        directory: '.',
+        gpu: false,
+      ));
       addTearDown(() async {
-        // Lets the blocked read end, and the start with it, so nothing
-        // outlives the test.
-        await Process.run('timeout', ['5', 'sh', '-c', ': > "\$0"', fifo]);
+        // Lets the spawn end, and the start with it, so nothing outlives
+        // the test.
+        never.complete(StuckProcess());
         expect(
-          await start.timeout(const Duration(seconds: 5)),
+          await start.timeout(const Duration(seconds: 10)),
           isA<HivemindStartFailed>(),
         );
-        await dir.delete(recursive: true);
       });
       await Future<void>.delayed(const Duration(milliseconds: 100));
       final clock = Stopwatch()..start();
@@ -133,8 +128,7 @@ void main() {
       expect(clock.elapsed, lessThan(const Duration(seconds: 5)));
       expect(entries.map((entry) => entry.action), contains('close engines'));
     },
-    skip: !Platform.isLinux,
-    timeout: const Timeout(Duration(seconds: 20)),
+    timeout: const Timeout(Duration(seconds: 30)),
   );
 
   test('a failed handshake stays supervised until the process exits', () {
@@ -161,70 +155,99 @@ void main() {
     });
   });
 
-  test('engine hashes are worked out once per file version and a missing '
-      'file is no hash, not a failed start', () async {
-    final dir = await Directory.systemTemp.createTemp('hash-');
-    addTearDown(() => dir.delete(recursive: true));
-    final file = File(p.join(dir.path, 'engine'));
-    await file.writeAsString('one');
-    final first = await fileSha256(file.path);
-    expect(first, hasLength(64));
-    expect(await fileSha256(file.path), first);
-    await file.writeAsString('two, longer');
-    expect(await fileSha256(file.path), isNot(first));
-    expect(await fileSha256(p.join(dir.path, 'missing')), isNull);
-  });
-
-  test('a bughouse engine that failed to start and outlives its kill still '
-      'answers that it did not start', () async {
-    final dir = await Directory.systemTemp.createTemp('v2-hivemind-');
-    addTearDown(() => dir.delete(recursive: true));
-    final HivemindFiles files = (
-      executable: p.join(dir.path, 'hivemind'),
-      model: p.join(dir.path, 'model'),
-      directory: dir.path,
-    );
-    await File(files.executable).writeAsString('');
-    await File(files.model).writeAsString('');
+  test('a Hivemind that failed to start and outlives its kill still answers '
+      'that it did not start', () async {
     final engines = EngineSupervisor(
       startProcess: (_, _, {workingDirectory, environment}) async =>
           StuckProcess(),
     );
     // The kill waits five seconds and the exit code one more.
     final start = await engines
-        .startHivemind(
-          files,
-          cores: 1,
-          patience: const Duration(milliseconds: 100),
-        )
+        .startHivemind((
+          executable: 'hivemind',
+          directory: '.',
+          gpu: false,
+        ), patience: const Duration(milliseconds: 100))
         .timeout(const Duration(seconds: 10));
     expect(
       (start as HivemindStartFailed).reason,
-      startsWith('The bughouse engine did not start.'),
+      startsWith('Hivemind did not start.'),
     );
   }, timeout: const Timeout(Duration(seconds: 30)));
 
-  test('a CPU list names every CPU of its ranges and each one alone', () {
-    expect(cpuList('0-3,8,10-11'), [0, 1, 2, 3, 8, 10, 11]);
-    expect(cpuList(' 5 '), [5]);
-    expect(cpuList('2-2'), [2]);
+  test('a GPU build is given its own, longer wait for its first answer', () {
+    fakeAsync((time) {
+      final engines = EngineSupervisor(
+        startProcess: (_, _, {workingDirectory, environment}) async =>
+            _SurvivesFirstKill(),
+      );
+      HivemindStart? cpu;
+      HivemindStart? gpu;
+      for (final onGpu in [false, true]) {
+        unawaited(
+          engines
+              .startHivemind(
+                (executable: 'hivemind', directory: '.', gpu: onGpu),
+                patience: const Duration(seconds: 2),
+                gpuPatience: const Duration(minutes: 20),
+              )
+              .then((start) => onGpu ? gpu = start : cpu = start),
+        );
+      }
+      time.elapse(const Duration(seconds: 30));
+      expect(cpu, isA<HivemindStartFailed>());
+      expect(gpu, isNull, reason: 'still building its TensorRT engine');
+      time.elapse(const Duration(minutes: 21));
+      expect(gpu, isA<HivemindStartFailed>());
+      unawaited(engines.dispose());
+      time.flushMicrotasks();
+    });
   });
 
-  test('an engine held to one core runs on the first CPU it may use', () async {
-    final sleeper = await Process.start('sleep', ['5']);
-    addTearDown(sleeper.kill);
-    final status = await File('/proc/self/status').readAsString();
-    final allowed = RegExp(
-      r'^Cpus_allowed_list:\s*(.+)$',
-      multiLine: true,
-    ).firstMatch(status)!.group(1)!;
-    await limitCores(sleeper.pid, 1);
-    final held = RegExp(
-      r'^Cpus_allowed_list:\s*(.+)$',
-      multiLine: true,
-    ).firstMatch(await File('/proc/${sleeper.pid}/status').readAsString());
-    expect(held!.group(1), '${cpuList(allowed).first}');
-  }, skip: !Platform.isLinux || !File('/usr/bin/taskset').existsSync());
+  test('Hivemind runs in its folder, whatever the folder\'s path holds, is '
+      'set up once and says what it runs on', () async {
+    final root = await Directory.systemTemp.createTemp('hivemind-');
+    addTearDown(() => root.delete(recursive: true));
+    final dir = Directory(p.join(root.path, 'Chess  Auto Prép'))..createSync();
+    final heard = p.join(root.path, 'heard');
+    final script = File(p.join(dir.path, 'hivemind'))
+      ..writeAsStringSync('''#!/bin/sh
+while read -r line; do
+  echo "\$line" >> "$heard"
+  case "\$line" in
+    uci) echo "id name Hivemind 3.0.3"; echo "uciok" ;;
+    isready) echo "info string backend TensorRT model \$(pwd)/model.onnx";
+             echo "readyok" ;;
+    quit) exit 0 ;;
+  esac
+done
+''');
+    await Process.run('chmod', ['+x', script.path]);
+    final engines = EngineSupervisor();
+    addTearDown(engines.dispose);
+    final start = await engines.startHivemind((
+      executable: script.path,
+      directory: dir.path,
+      gpu: false,
+    ));
+    final engine = (start as HivemindStarted).engine;
+    expect(engine.backend, 'TensorRT');
+    final lines = File(heard).readAsLinesSync();
+    expect(lines.first, 'uci');
+    expect(lines, [
+      'uci',
+      for (final MapEntry(:key, :value) in hivemindOptions.entries)
+        'setoption name $key value $value',
+      'isready',
+    ]);
+  }, skip: !Platform.isLinux);
+
+  test('a Windows loader failure is said in words; another exit is not', () {
+    expect(engineExitReason(-1073741515), contains('0xC0000135'));
+    expect(engineExitReason(0xC000001D), contains('instruction'));
+    expect(engineExitReason(1), isNull);
+    expect(engineExitReason(null), isNull);
+  });
 
   test('an engine that answers only after the app began closing is let go, not '
       'kept', () async {
