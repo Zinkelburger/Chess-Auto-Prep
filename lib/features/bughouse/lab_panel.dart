@@ -175,7 +175,9 @@ class _GameRow extends StatelessWidget {
 }
 
 /// [board]'s table of what one more piece in hand is worth, as the engine
-/// has it for the table shown.
+/// has it for the table shown, or empty when the side to move there is
+/// checkmated: the partner board's search still prints a table for it, of
+/// zeros, since every probe of it ends at the mate.
 class _Values extends StatelessWidget {
   const _Values({required this.engine, required this.board});
 
@@ -185,7 +187,13 @@ class _Values extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (:values, :awaiting) = engine.valuesOn(board);
-    return PieceValuesTable(board: board, values: values, awaiting: awaiting);
+    final position = engine.lab.position;
+    return PieceValuesTable(
+      board: board,
+      values: values,
+      awaiting: awaiting,
+      mated: position.board(board).isCheckmate ? position.turn(board) : null,
+    );
   }
 }
 
