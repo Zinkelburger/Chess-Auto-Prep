@@ -29,7 +29,8 @@
 
 # The bughouse board (and the Bughouse Games page, on request) runs HypeBeast, a multi-threaded Fairy-Stockfish fork, which needs
 # SharedArrayBuffer, so only this page and its engine files are cross-origin
-# isolated. /bughouse-engine/ holds ONNX Runtime for the Expectimax tab's Maia.
+# isolated. /bughouse-engine/ holds Hivemind 3, the board's other engine, also
+# threaded, and ONNX Runtime, which the Expectimax tab's Maia uses too.
 /bughouse
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp

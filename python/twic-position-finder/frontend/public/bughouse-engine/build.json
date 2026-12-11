@@ -1,17 +1,16 @@
 {
-  "source": "https://github.com/Zinkelburger/hivemind.git",
-  "revision": "5508ba9daf4164e48a8a8a9b39e101efdc60e97a",
+  "source": "https://github.com/aminwoo/hivemind.git",
+  "tag": "v3.0.3",
+  "revision": "7a4dbdb8623881abf144d078cd2459b5ca898aaa",
   "emscripten": "4.0.15",
   "sha256": {
-    "hivemind.mjs": "37147f0474c4926450757fb989f4c1598ba54c6938253b22aae4b1bda2a9400c",
-    "hivemind.wasm": "b535a9179b5a83f7fe0565aa60471bb8d338911f49c106f43066d6905d9e42c7",
-    "hivemind-source.tar.gz": "200a76a75823280ac588e6ef852ad6a225ca894fa23beaa922ca2a5e6971cc22"
+    "hivemind.mjs": "997b6e080a24cbbd13e0e434e8f3181d6144127286fbb7bf10cf4073ef86e518",
+    "hivemind.wasm": "3dbe70576a45a1eb659bd5e09c15af76d915c71dbf9d52f6ea20b54ec06d85a9",
+    "hivemind-source.tar.gz": "be1bde42d036616a6de1e9c89610e9438f8f5dae2e2dae0cc62acf4ac377c40f"
   },
   "bridge_sha256": {
-    "CMakeLists.txt": "0e0721168d85f95bf71b01aa41cdb8ea780275c03d3548e3fd8ae975e323617e",
-    "bridge.cc": "949d56972ae23dfe6f1b501013fb9dd2858954511e60519b77850b9cdfbd1122",
-    "engine_web.cc": "53896306b676525ee834fa753f75477da7afae833bc41e47ec3da9cc9a2b20b5",
-    "thread_web.cc": "e5f3a9a692c3d0367fecdb81f4e5087a2d7e600fe989f92f1f9c7f1f4302fa93",
-    "patches/frozen-board.patch": "d9e37ea9e8781e791c67e5c00458b937e36f0541895121f49553ebdffc4a79fd"
+    "CMakeLists.txt": "f0e9881dce9460e4667f886992a633a5594b6fb1f6279e3901f21df56034baa9",
+    "bridge.cc": "e909e3d1aecacb6eff32e6e63dcc71d6bda3b6e2e19b6b93bb7f4f7f85f9c3b8",
+    "engine_web.cc": "7a8da4769111c1452440c6448aca732ea521cd16c3b1b96bfbd2237c012a1e51"
   }
 }

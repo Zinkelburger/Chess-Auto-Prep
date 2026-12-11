@@ -21,6 +21,7 @@
     "test:prep:browser": "node scripts/test-prep-browser.mjs",
     "test:analysis": "node scripts/test-analysis.mjs",
     "test:bughouse:browser": "node scripts/test-bughouse-browser.mjs",
+    "test:bughouse:hivemind:browser": "node scripts/test-bughouse-hivemind-browser.mjs",
     "lint": "oxlint --deny-warnings src scripts tests functions"
   },
   "dependencies": {

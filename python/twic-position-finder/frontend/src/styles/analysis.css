@@ -133,7 +133,8 @@ main:has(> .ch) { max-width: 1680px; padding: 14px 24px 40px;
 }
 .ch-settings[hidden], .ch-setting[hidden] { display: none; }
 .ch-setting { display: grid; grid-template-columns: 7.4em minmax(0, 1fr) 3.4em; align-items: center; column-gap: 12px; white-space: nowrap; }
-.ch-setting label { margin: 0; color: var(--text-dim); }
+.ch-setting label, .ch-setting-label { margin: 0; color: var(--text-dim); }
+.ch-setting-note.ch-failed { color: var(--danger); }
 .ch-setting-value { text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
 .ch-setting-choice { grid-column: 2 / -1; }
 .ch-setting-note { grid-column: 1 / -1; margin: 2px 0 0; color: var(--text-dim); font-size: 0.8rem; line-height: 1.35; white-space: normal; }

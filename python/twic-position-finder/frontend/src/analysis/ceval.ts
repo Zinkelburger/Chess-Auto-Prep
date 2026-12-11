@@ -9,7 +9,7 @@
  * By keyboard each line is one Tab stop: the arrows go along it and between
  * lines, a focused move shows its board as hovering does, and Enter plays
  * the line to it; the focus stays put while the engine redraws the lines.
- * HypeBeast on the bughouse board and Stockfish on the PGN page both use it;
+ * HypeBeast and Hivemind 3 on the bughouse board and Stockfish on the PGN page all use it;
  * the small board shows the hands where the page has places for them.
  */
 import { Chessground } from '@lichess-org/chessground';
@@ -82,9 +82,11 @@ export interface CevalState {
   /**
    * What the evaluation measures, named before the depth: `board`, this board
    * alone; `team`, this board plus what the line's captures are worth on the
-   * partner board (and, when the line says, the board's own share). Unset: no name.
+   * partner board (and, when the line says, the board's own share). Hivemind 3's
+   * percentages: `teamChance`, the chance that White here and their partner win;
+   * `chance`, the same with the partner board not shown. Unset: no name.
    */
-  scoreKind?: 'board' | 'team';
+  scoreKind?: 'board' | 'team' | 'teamChance' | 'chance';
 }
 
 export interface CevalHooks {
@@ -96,20 +98,25 @@ export interface CevalHooks {
   start(): void;
 }
 
-/** A line's score; a line without one (a bughouse move HypeBeast did not score) shows a dash. */
-export function formatEval(line: Pick<EngineLine, 'cp' | 'mate'>): string {
+/** A line's score: pawns, or the winning chance as a percentage where the engine gives one (Hivemind 3); a line without one (a bughouse move HypeBeast did not score) shows a dash. */
+export function formatEval(line: Pick<EngineLine, 'cp' | 'mate' | 'win'>): string {
   if (line.mate !== undefined) return `#${line.mate}`;
+  if (line.win !== undefined) return `${Math.round(line.win * 100)}%`;
   if (line.cp === undefined) return '—';
   const pawns = line.cp / 100;
   return `${pawns > 0 ? '+' : ''}${pawns.toFixed(1)}`;
 }
 
 const TEAM_TITLE = 'Every score is from White’s side of this board. White’s team: this board plus what the line’s captures are worth on the partner board, where the partner plays Black. This board: this board alone, along the same line.';
+const TEAM_CHANCE_TITLE = 'Hivemind 3’s estimate of the chance that White on this board and their partner, Black on the partner board, win the game. 50% is level.';
+const CHANCE_TITLE = 'Hivemind 3’s estimate of White’s chance to win, with the partner board, which is not shown, at the starting position. 50% is level.';
 const BOARD_TITLE = 'From White’s side, this board alone: no partner board is shown, so captures are worth only what they change here.';
 
 /** "White’s team · this board +0.3" or "This board only", named before the depth; empty when the page does not name its scores. Scores are from White’s side of the board searched. */
 export function scoreName(kind: CevalState['scoreKind'], line: EngineLine | undefined): string {
   if (kind === 'board') return 'This board only';
+  if (kind === 'teamChance') return 'White’s team';
+  if (kind === 'chance') return 'White to win';
   if (kind !== 'team') return '';
   const board = line && line.mate === undefined ? boardScore(line) : undefined;
   return board === undefined ? 'White’s team' : `White’s team · this board ${formatEval({ cp: board })}`;
@@ -253,7 +260,7 @@ export class CevalView {
     if (this.options.doneTitle !== undefined) pearl.title = result.done ? this.options.doneTitle : '';
     const named = scoreName(state.scoreKind, result.lines[0]);
     info.textContent = named ? `${named} · ${result.info}` : result.info;
-    info.title = state.scoreKind === 'team' ? TEAM_TITLE : state.scoreKind === 'board' ? BOARD_TITLE : '';
+    info.title = { team: TEAM_TITLE, board: BOARD_TITLE, teamChance: TEAM_CHANCE_TITLE, chance: CHANCE_TITLE, none: '' }[state.scoreKind ?? 'none'];
     if (result.done && !state.threat) this.speak(state.fen, result);
     const progress = result.millis / state.searchMs;
     bar.style.width = `${result.done || state.infinite ? 100 : Math.min(100, 100 * progress)}%`;

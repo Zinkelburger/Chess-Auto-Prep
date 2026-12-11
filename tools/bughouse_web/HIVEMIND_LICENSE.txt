@@ -1,8 +1,14 @@
-Hivemind bughouse engine
-https://github.com/aminwoo/hivemind
+Hivemind 3.0.3, bughouse engine
+https://github.com/aminwoo/hivemind (tag v3.0.3, commit 7a4dbdb8623881abf144d078cd2459b5ca898aaa)
 
-Portable CPU builds used by Chess Auto Prep are maintained at:
-https://github.com/Zinkelburger/hivemind
+The browser build on chessautoprep.com is that release compiled to
+WebAssembly; hivemind-source.tar.gz beside it holds its exact source and the
+adapters. Its network, "twin-s-clock" (RL iteration 10), comes from
+https://huggingface.co/aminwoo/bughouse-twin-s-clock (revision
+30995e780f192d56393cce94acdae234f25f6331), which states the MIT licence; it is
+served converted from FP16 to FP32, as Hivemind's own CPU release converts it.
+Hivemind bundles Fairy-Stockfish, which is under the GNU General Public
+License, version 3 (FAIRY_STOCKFISH_LICENSE.txt).
 
 MIT License
 

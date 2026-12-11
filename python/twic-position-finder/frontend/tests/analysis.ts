@@ -6,6 +6,7 @@ import {
   outcomeOf, positionOf, readMove,
 } from '../src/analysis/tree';
 import { liveGlyph, povDiff, verdict, winningChances } from '../src/analysis/judge';
+import { boardLines, chanceOf, lichessCp, readJoint, teamOf, type JointLine } from '../src/analysis/hivemind';
 
 const ITALIAN = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/4P3/2N2N2/PPPP1PPP/R1BQKB1R[] w KQkq - 4 4';
 
@@ -227,5 +228,59 @@ assert.equal(liveGlyph('white', { cp: 30 }, { cp: -400 })?.symbol, '??');
 assert.equal(liveGlyph('black', { cp: -30 }, { cp: 60 })?.symbol, '?!');
 assert.equal(verdict('white', { cp: 50 }, { cp: 45 }), 'goodMove');
 assert.equal(verdict('black', { cp: 0 }, { cp: 900 }), 'blunder');
+
+// Hivemind 3: joint lines read on one board, scored as White's chance there.
+const joint = readJoint('info depth 5 multipv 2 score cp 35 nodes 348 nps 686 hashfull 0 tbhits 0 time 507 pv (e2e4,pass) (g8f6,d2d4) (e4e5,d7d5)')!;
+assert.deepEqual([joint.depth, joint.multipv, joint.cp, joint.nodes, joint.nps], [5, 2, 35, 348, 686]);
+assert.deepEqual(joint.pv, [['e2e4', 'pass'], ['g8f6', 'd2d4'], ['e4e5', 'd7d5']]);
+assert.equal(readJoint('info depth 3 score mate 2 nodes 9 nps 3 pv (Q@f7,pass)')!.mate, 2);
+assert.equal(readJoint('info depth 3 score cp 1 nodes 9 nps 3 pv (e2e4,pass)')!.multipv, 1, 'one line carries no multipv');
+assert.equal(readJoint('info string backend ONNX Runtime Web'), null);
+assert.equal(readJoint('info depth 1 score cp 0 nodes 1 nps 1 pv'), null, 'a report without a line is no line');
+assert.equal(readJoint('bestmove (e2e4,pass) ponder (g8f6,d2d4)'), null);
+
+assert.equal(chanceOf(0), 0.5);
+assert.ok(chanceOf(180) > 0.74 && chanceOf(180) < 0.76, 'cp = 180·tan(1.56·q): 180 is q = 0.5');
+assert.ok(Math.abs(chanceOf(300) + chanceOf(-300) - 1) < 1e-12);
+assert.equal(chanceOf(1e9), 1);
+assert.equal(lichessCp(0.5), 0);
+assert.ok(Math.abs(winningChances({ cp: lichessCp(0.7) }) - 0.4) < 0.002, 'Lichess reads the chance back from the centipawns');
+assert.equal(lichessCp(1), 1000);
+assert.equal(lichessCp(0), -1000);
+
+const START2: [string, string] = [START_FEN, START_FEN];
+const AFTER_E4 = START_FEN.replace('8/8/PPPPPPPP', '4P3/8/PPPP1PPP').replace(' w ', ' b ');
+assert.equal(teamOf({ fens: START2, board: 0 }), 'white', 'White on board 1 is team white');
+assert.equal(teamOf({ fens: START2, board: 1 }), 'black', 'White on board 2 is team black');
+assert.equal(teamOf({ fens: [AFTER_E4, START_FEN], board: 0 }), 'black');
+assert.equal(teamOf({ fens: [START_FEN, AFTER_E4], board: 1 }), 'white');
+
+const jointLines = (...rows: [number, [string, string][]][]): JointLine[] =>
+  rows.map(([cp, pv], i) => ({ multipv: i + 1, depth: 4, cp, nodes: 100, nps: 50, pv }));
+// Team black to move on both boards: several joint lines share Black's move on board 1.
+const shared = jointLines(
+  [40, [['g8f6', 'd2d4'], ['e4e5', 'd7d5'], ['f6d5', 'pass']]],
+  [35, [['g8f6', 'e2e4'], ['b1c3', 'pass']]],
+  [20, [['e7e5', 'd2d4']]],
+  [10, [['pass', 'g1f3'], ['pass', 'g8f6'], ['d7d5', 'pass']]],
+);
+const blackRows = boardLines(shared, 0, 'black', 5);
+assert.deepEqual(blackRows.lines.map((l) => l.pv), [['g8f6', 'e4e5', 'f6d5'], ['e7e5']], 'one row per first move; a line that waits here is left out');
+assert.deepEqual(blackRows.lines.map((l) => l.multipv), [1, 2]);
+assert.equal(blackRows.waits, false);
+assert.ok(Math.abs(blackRows.lines[0].win! - (1 - chanceOf(40))) < 1e-12, 'Black to move: the score is turned to White’s side');
+assert.equal(blackRows.lines[0].cp, lichessCp(1 - chanceOf(40)));
+// The same search on board 2, where the team plays White.
+const whiteRows = boardLines(shared, 1, 'white', 2);
+assert.deepEqual(whiteRows.lines.map((l) => l.pv[0]), ['d2d4', 'e2e4'], 'no more rows than asked for');
+assert.equal(whiteRows.lines[0].win, chanceOf(40));
+// The best plan waits on board 1.
+const waiting = boardLines(jointLines([30, [['pass', 'd2d4']]], [5, [['g8f6', 'd2d4']]]), 0, 'black', 2);
+assert.equal(waiting.waits, true);
+assert.deepEqual(waiting.lines.map((l) => l.pv[0]), ['g8f6']);
+// Mates keep their sign from White's side.
+assert.equal(boardLines([{ multipv: 1, depth: 3, mate: 2, nodes: 1, nps: 1, pv: [['Q@f7', 'pass']] }], 0, 'white', 1).lines[0].mate, 2);
+assert.equal(boardLines([{ multipv: 1, depth: 3, mate: 2, nodes: 1, nps: 1, pv: [['Q@f2', 'pass']] }], 0, 'black', 1).lines[0].mate, -2);
+assert.deepEqual(boardLines([], 0, 'white', 3), { lines: [], waits: false });
 
 console.log('bughouse analysis tree: ok');
