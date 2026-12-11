@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:isolate';
 
+import '../../chess/fen.dart';
 import '../../chess/game_filter.dart';
+import '../../chess/game_shape.dart';
 import '../../chess/move_sequence.dart';
 import '../../chess/pgn/game_text.dart';
 import '../../chess/pgn/game_tree.dart';
@@ -15,9 +17,9 @@ import '../../chess/pgn/game_tree.dart';
 /// of every game, here, before the isolate starts: most of a second for ten
 /// thousand games, with the window held, and the file's moves in memory
 /// twice. What a filter reads of a game's moves is small — whether its main
-/// line reaches a position, and the moves of that line as text — so that is
-/// taken from the trees on this isolate, a turn at a time ([turn]), and only
-/// that is sent.
+/// line reaches a position, the moves of that line as text, and how its
+/// material changed — so that is taken from the trees on this isolate, a
+/// turn at a time ([turn]), and only that is sent.
 final class FilterRun {
   FilterRun.start(
     List<List<PgnHeader>> headers,
@@ -76,8 +78,11 @@ final class FilterRun {
     final sans = filter.readsMoves
         ? List<List<String>>.filled(games, const [])
         : null;
-    if (trees == null || (reaches == null && sans == null)) {
-      return (reaches: reaches, sans: sans);
+    final shapes = filter.readsShape
+        ? List<GameShape?>.filled(games, null)
+        : null;
+    if (trees == null || (reaches == null && sans == null && shapes == null)) {
+      return (reaches: reaches, sans: sans, shapes: shapes);
     }
     final clock = Stopwatch()..start();
     for (final (index, tree) in trees.indexed) {
@@ -90,8 +95,9 @@ final class FilterRun {
         reaches?[index] = tree?.mainLineTo(position) != null;
       }
       sans?[index] = mainLineSans(tree);
+      shapes?[index] = mainLineShape(tree);
     }
-    return (reaches: reaches, sans: sans);
+    return (reaches: reaches, sans: sans, shapes: shapes);
   }
 
   Future<void> _spawn(
@@ -140,9 +146,13 @@ final class FilterRun {
 }
 
 /// What a filter reads of the games' moves: whether each game's main line
-/// reaches the filter's position, and each main line as the filter compares
-/// moves. Either is null when the filter does not ask.
-typedef _MovesRead = ({List<bool>? reaches, List<List<String>>? sans});
+/// reaches the filter's position, each main line as the filter compares
+/// moves, and each game's shape. Each is null when the filter does not ask.
+typedef _MovesRead = ({
+  List<bool>? reaches,
+  List<List<String>>? sans,
+  List<GameShape?>? shapes,
+});
 
 void _filterHeaders(
   (SendPort, List<List<PgnHeader>>, GameFilter, _MovesRead) job,
@@ -150,7 +160,11 @@ void _filterHeaders(
   final (port, headers, filter, moves) = job;
   Isolate.exit(port, [
     for (final (index, tags) in headers.indexed)
-      filter.keeps((name) => tagValue(tags, name), moves: moves.sans?[index]) &&
+      filter.keeps(
+            (name) => tagValue(tags, name),
+            moves: moves.sans?[index],
+            shape: moves.shapes?[index],
+          ) &&
           (moves.reaches?[index] ?? true),
   ]);
 }
@@ -160,3 +174,17 @@ void _filterHeaders(
 List<String> mainLineSans(GameTree? tree) => [
   for (final node in tree?.mainLine ?? const <MoveNode>[]) normalSan(node.san),
 ];
+
+/// [tree]'s main line as the material and castling rules read it; null for
+/// a game that could not be read.
+GameShape? mainLineShape(GameTree? tree) {
+  if (tree == null) return null;
+  final line = tree.mainLine.toList(growable: false);
+  final setUp = tree.rootFen != Fen.initial;
+  return GameShape.ofMoves(
+    line.map((node) => node.san),
+    (index) => line[index].fen.value,
+    startBoard: setUp ? tree.rootFen.value : null,
+    blackFirst: setUp && tree.rootFen.value.contains(' b '),
+  );
+}

@@ -11,7 +11,9 @@
 ///   plies, with results, ratings, the strongest and newest game, and the
 ///   same counts again for classical over-the-board games only;
 /// * `twic_issues` and `imports` name what is in, so each issue and each
-///   file is imported exactly once, in one transaction with its games.
+///   file is imported exactly once, in one transaction with its games;
+/// * `shapes` holds each game's material changes and castling
+///   (`master_shapes.dart`), written with the game.
 ///
 /// Only finished games from the initial position whose text reads without
 /// issues are kept; the rest are counted as skipped.
@@ -27,10 +29,13 @@ import 'package:crypto/crypto.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../chess/fen.dart';
+import '../chess/game_filter.dart' show gameTypeOf;
+import '../chess/game_shape.dart';
 import '../chess/pgn/game_text.dart';
 import '../chess/pgn/game_tree.dart';
 import '../chess/pgn/pgn_reader.dart';
 import 'disk_problems.dart';
+import 'master_shapes.dart';
 
 /// The `user_version` of the file this writes, and the only one it writes to.
 const masterGamesSchema = 4;
@@ -194,8 +199,9 @@ void _createTables(Database db) {
       ]);
       db.execute('PRAGMA user_version = $masterGamesSchema');
     }
-    // Added after version 4 was fixed; the other readers ignore it.
+    // Added after version 4 was fixed; the other readers ignore them.
     db.execute(_importsTable);
+    db.execute(shapesTable);
     db.execute('COMMIT');
   } on Object {
     _rollBack(db);
@@ -215,11 +221,13 @@ bool _schemaReady(Database db) {
     );
   }
   return db
-      .select(
-        "SELECT 1 FROM sqlite_master WHERE type = 'table' "
-        "AND name = 'imports'",
-      )
-      .isNotEmpty;
+          .select(
+            "SELECT count(*) FROM sqlite_master WHERE type = 'table' "
+            "AND name IN ('imports', 'shapes')",
+          )
+          .first
+          .columnAt(0) ==
+      2;
 }
 
 bool _isEmpty(Database db) =>
@@ -443,6 +451,12 @@ final class _Game {
     return year != null && year >= 1000 ? year : null;
   }
 
+  /// How the material changed and how the sides castled.
+  GameShape get shape => GameShape.ofMoves(
+    line.map((move) => move.san),
+    (index) => line[index].fen.value,
+  );
+
   static String _numbered(List<MoveNode> line) => [
     for (final (ply, move) in line.indexed)
       ply.isEven ? '${ply ~/ 2 + 1}. ${move.san}' : move.san,
@@ -461,13 +475,15 @@ final class _Writer {
     final read = games.map((text) => _gameOf(readGame(text)));
     final insert = db.prepare(_insertGame);
     final upsert = db.prepare(_upsertBook);
+    final shapes = ShapeWriter(db);
     var imported = 0;
     var skipped = 0;
     try {
       ZLibEncoder? encoder;
       final waiting = <_Game>[];
       void store(_Game game) {
-        _store(insert, upsert, encoder!, game);
+        final id = _store(insert, upsert, encoder!, game);
+        shapes.add(id, game.shape);
         imported++;
       }
 
@@ -487,6 +503,7 @@ final class _Writer {
         encoder = _encoder(waiting, enough: true);
         waiting.forEach(store);
       }
+      shapes.flush();
       return (imported, skipped);
     } finally {
       insert.close();
@@ -533,13 +550,14 @@ final class _Writer {
     return game;
   }
 
-  void _store(
+  /// Writes [game] and its book rows; the id it was given.
+  int _store(
     PreparedStatement insert,
     PreparedStatement upsert,
     ZLibEncoder encoder,
     _Game game,
   ) {
-    final authority = _authority(game.tag('Site'), game.tag('Event'));
+    final authority = gameTypeOf(game.tag('Site'), game.tag('Event'));
     insert.execute([
       issue,
       for (final key in _stringTags) game.tag(key),
@@ -592,6 +610,7 @@ final class _Writer {
       }
       fen = move.fen;
     }
+    return id;
   }
 }
 
@@ -609,19 +628,9 @@ const _stringTags = [
 
 const _dictionaryBytes = 32768;
 
-/// `games.authority`: 0 classical over the board, 1 a faster game over the
-/// board, 2 online. Every online venue in TWIC writes a `Site` ending in
-/// `INT`; the event name carries the speed when there is one. Only
-/// classical games are cited and counted as classical in `book`.
-int _authority(String site, String event) {
-  if (site.trimRight().toUpperCase().endsWith('INT')) return 2;
-  final speed = RegExp(
-    'blitz|rapid|bullet|armageddon|titled tue|esports',
-    caseSensitive: false,
-  );
-  return speed.hasMatch(event) ? 1 : 0;
-}
-
+/// `games.authority` is [gameTypeOf]: 0 classical over the board, 1 a
+/// faster game over the board, 2 online. Only classical games are cited and
+/// counted as classical in `book`.
 const _insertGame =
     'INSERT INTO games (twic, event, site, date, round, white, black, result, '
     'white_elo, black_elo, white_fide, black_fide, eco, ply_count, movetext, '

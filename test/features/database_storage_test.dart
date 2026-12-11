@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import '../support/scripted_corpus.dart';
 import '../support/scripted_store.dart';
 import '../support/viewer_fixture.dart';
 
@@ -201,7 +202,7 @@ void main() {
 
 /// A database that reads as empty, with an import that adds 4,000 bytes to
 /// its file.
-final class _GrowingCorpus implements MasterCorpus {
+final class _GrowingCorpus extends ScriptedCorpus {
   _GrowingCorpus(this.master);
   final String master;
 
@@ -211,8 +212,9 @@ final class _GrowingCorpus implements MasterCorpus {
   @override
   Future<CorpusResult<CorpusPage>> search(
     String path,
-    CorpusFilter filter,
-  ) async => const CorpusRead((games: [], more: false));
+    CorpusFilter filter, {
+    Future<void>? cancel,
+  }) async => const CorpusRead((games: [], more: false));
   @override
   Future<CorpusResult<String>> game(String path, int id) async =>
       const CorpusFailure('no games');

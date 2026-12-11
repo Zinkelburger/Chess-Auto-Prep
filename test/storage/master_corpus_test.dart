@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/game_filter.dart';
 import 'package:chess_auto_prep/storage/master_book.dart';
 import 'package:chess_auto_prep/storage/master_corpus.dart';
 import 'package:chess_auto_prep/storage/master_games_import.dart';
@@ -21,6 +22,16 @@ String game(int i) =>
 
 1. e4 e5 2. Nf3 Nc6 1-0
 ''';
+
+/// The games every one of [rules] keeps.
+CorpusFilter keeping(List<HeaderRule> rules) =>
+    CorpusFilter(rules: GameFilter(rules: rules));
+
+const atLeast2300 = HeaderRule(
+  field: ratingField,
+  rule: FilterRule.atLeast,
+  value: '2300',
+);
 
 void main() {
   late Directory temp;
@@ -76,18 +87,21 @@ void main() {
     final matching =
         await corpus.search(
               database,
-              const CorpusFilter(
-                player: 'Alice 102',
-                minimumElo: 2300,
-                eco: 'C20',
-              ),
+              keeping(const [
+                HeaderRule(value: 'Alice 102'),
+                atLeast2300,
+                HeaderRule(field: 'ECO', value: 'C20'),
+              ]),
             )
             as CorpusRead<CorpusPage>;
     expect(matching.value.games.single.white, 'Alice 102');
     for (final query in [
-      const CorpusFilter(player: "' OR 1=1 --"),
-      const CorpusFilter(player: '%'),
-      const CorpusFilter(minimumElo: 2400),
+      keeping(const [HeaderRule(value: "' OR 1=1 --")]),
+      keeping(const [HeaderRule(value: '%')]),
+      keeping(const [HeaderRule(rule: FilterRule.startsWith, value: '%')]),
+      keeping(const [
+        HeaderRule(field: ratingField, rule: FilterRule.atLeast, value: '2400'),
+      ]),
     ]) {
       final result =
           await corpus.search(database, query) as CorpusRead<CorpusPage>;
@@ -205,6 +219,7 @@ void main() {
   test('an empty corpus is nothing at all', () {
     expect(emptyCorpus, (
       games: 0,
+      unindexed: 0,
       bytes: 0,
       firstDate: '',
       lastDate: '',
@@ -254,7 +269,7 @@ void main() {
       importMasterPgn(database, source.path);
     });
 
-    test('come after every dated game and never pass From date', () async {
+    test('come after every dated game and never pass a date rule', () async {
       expect(dates(await corpus.search(database, const CorpusFilter())), [
         '2026.09.27',
         '2021.03.04',
@@ -273,7 +288,13 @@ void main() {
         dates(
           await corpus.search(
             database,
-            const CorpusFilter(since: '2022.01.01'),
+            keeping(const [
+              HeaderRule(
+                field: 'Date',
+                rule: FilterRule.atLeast,
+                value: '2022.01.01',
+              ),
+            ]),
           ),
         ),
         ['2026.09.27'],

@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 
 import '../../chess/explorer_answer.dart';
 import '../../chess/explorer_choice.dart';
+import '../../chess/game_filter.dart';
 import '../../diagnostics/log.dart';
 import '../../storage/chapter_files.dart';
 import '../../storage/disk_problems.dart';
@@ -26,9 +27,9 @@ const databaseAbout =
     'bulletin of recent tournament games, and the PGN files you import. The '
     'explorer’s TWIC source reads them.';
 
-/// Browsing and adding to the master games database at [path]. Search
-/// requests coalesce while a query runs: typing never launches an unbounded
-/// queue of SQLite workers.
+/// Browsing and adding to the master games database at [path]. One search
+/// runs at a time: a newer one stops the one it overtakes, so typing never
+/// queues SQLite workers and a slow search never holds up the next.
 final class DatabaseLibrary extends ChangeNotifier {
   DatabaseLibrary({
     required this.path,
@@ -40,7 +41,12 @@ final class DatabaseLibrary extends ChangeNotifier {
     this.download,
     this.places,
     this.measureWith = _measure,
+    this.delay = const Duration(milliseconds: 300),
   });
+
+  /// How long typing a rule's value must rest before the games are
+  /// searched.
+  final Duration delay;
 
   /// `<support>/master_games.db`; null where there is none to keep.
   final String? path;
@@ -68,6 +74,14 @@ final class DatabaseLibrary extends ChangeNotifier {
   CorpusFilter filter = const CorpusFilter();
   CorpusPage page = (games: const [], more: false);
   CorpusSize size = emptyCorpus;
+
+  /// How many games the rules keep, on every page together; null while
+  /// they are being counted or could not be.
+  int? total;
+
+  /// Whether games are being indexed for the material and castling rules.
+  bool indexing = false;
+  bool _stopIndexing = false;
   DatabaseActivity activity = DatabaseActivity.idle;
   String? problem;
   String? message;
@@ -76,14 +90,58 @@ final class DatabaseLibrary extends ChangeNotifier {
   int get revision => _revision;
   bool _reading = false;
   bool _disposed = false;
+  Timer? _typing;
+
+  /// Completed when a newer search starts, which stops the one running.
+  var _overtaken = Completer<void>();
+
+  /// The search whose [total] is known or being counted.
+  String? _counted;
 
   Future<void> search(CorpusFilter value) {
+    _typing?.cancel();
     filter = value;
     return refresh();
   }
 
+  /// Takes [rules] as they are typed; the games are searched once the
+  /// typing rests.
+  void editRules(GameFilter rules) {
+    final same = _sameSearch(rules);
+    filter = filter.copyWith(rules: rules, offset: same ? null : 0);
+    _notify();
+    if (same) return;
+    _typing?.cancel();
+    _typing = Timer(delay, () => unawaited(refresh()));
+  }
+
+  /// Takes [rules] at once: a rule added or removed, all turned to any.
+  Future<void> applyRules(GameFilter rules) async {
+    if (_sameSearch(rules)) {
+      filter = filter.copyWith(rules: rules);
+      return _notify();
+    }
+    await search(filter.copyWith(rules: rules, offset: 0));
+  }
+
+  /// Whether [rules] keep the games the rules already here keep: a blank
+  /// row added or removed, or all turned to any over one rule.
+  bool _sameSearch(GameFilter rules) => _signature(rules) == _signature();
+
+  String _signature([GameFilter? rules]) {
+    final asked = rules ?? filter.rules;
+    final active = asked.active;
+    return [
+      for (final rule in active)
+        '${rule.field}\n${rule.rule.name}\n${rule.value}',
+      if (active.length > 1) '${asked.any}',
+    ].join('\n\n');
+  }
+
   Future<void> refresh() async {
     _revision++;
+    _overtaken.complete();
+    _overtaken = Completer<void>();
     if (_reading || _disposed || activity == DatabaseActivity.importing) return;
     _reading = true;
     try {
@@ -108,7 +166,11 @@ final class DatabaseLibrary extends ChangeNotifier {
       final count = await corpus.size(path);
       if (_disposed) return;
       if (revision != _revision) continue;
-      final result = await corpus.search(path, filter);
+      final result = await corpus.search(
+        path,
+        filter,
+        cancel: _overtaken.future,
+      );
       if (_disposed) return;
       if (revision != _revision) continue;
       switch (count) {
@@ -120,12 +182,40 @@ final class DatabaseLibrary extends ChangeNotifier {
       switch (result) {
         case CorpusRead(:final value):
           page = value;
+          unawaited(_count(path, revision));
         case CorpusFailure(:final detail):
           page = (games: const [], more: false);
+          total = null;
+          _counted = null;
           problem = detail;
       }
       return;
     }
+  }
+
+  /// Counts the games the rules keep, after their first page is up: the
+  /// page stops at a hundred matches and the count reads them all. Another
+  /// page of the same search keeps the count it has.
+  Future<void> _count(String path, int revision) async {
+    final search = '${size.games}\n${size.unindexed}\n${_signature()}';
+    if (filter.rules.isEmpty) {
+      total = size.games;
+      _counted = search;
+      return;
+    }
+    if (_counted == search) return;
+    _counted = search;
+    total = null;
+    final result = await corpus.count(path, filter, cancel: _overtaken.future);
+    if (_disposed || revision != _revision) {
+      if (_counted == search && total == null) _counted = null;
+      return;
+    }
+    total = switch (result) {
+      CorpusRead(:final value) => value,
+      CorpusFailure() => null,
+    };
+    _notify();
   }
 
   /// Whether an import, a TWIC download or a deletion is writing the
@@ -133,8 +223,80 @@ final class DatabaseLibrary extends ChangeNotifier {
   /// wait on the first's lock and then fail.
   bool get busy =>
       activity == DatabaseActivity.importing ||
+      indexing ||
       (download?.running ?? false) ||
       removing != null;
+
+  /// What to wait for while [busy], other than the action asked for.
+  String get _wait => indexing
+      ? 'Wait for the indexing to finish, or stop it.'
+      : removing != null
+      ? 'Wait for the deletion to finish.'
+      : download?.running ?? false
+      ? 'Wait for the TWIC download to finish.'
+      : 'Wait for the import to finish.';
+
+  /// Reads every game the material and castling rules cannot search yet,
+  /// a few thousand at a time until none is left or [stopIndexing]. Each
+  /// batch is kept as it finishes, so a stopped run goes on from there.
+  Future<void> indexGames() async {
+    final path = this.path;
+    if (path == null || indexing || _disposed) return;
+    if (busy || activity == DatabaseActivity.importing) {
+      message = _wait;
+      return _notify();
+    }
+    indexing = true;
+    _stopIndexing = false;
+    problem = null;
+    message = null;
+    _notify();
+    var indexed = 0;
+    while (!_stopIndexing && !_disposed) {
+      final batch = corpus.indexShapes(path);
+      pending.watch(this, batch);
+      final result = await batch;
+      if (_disposed) return;
+      switch (result) {
+        case CorpusFailure(:final detail):
+          problem = detail;
+          _stopIndexing = true;
+        case CorpusRead(:final value):
+          indexed += value.indexed;
+          size = _withUnindexed(value.left);
+          if (value.left == 0) _stopIndexing = true;
+      }
+      _notify();
+    }
+    indexing = false;
+    if (problem == null) {
+      final games = indexed == 1 ? '1 game' : '$indexed games';
+      message = size.unindexed == 0
+          ? 'Indexed $games.'
+          : 'Stopped. Index games again to go on.';
+    }
+    await refresh();
+  }
+
+  void stopIndexing() {
+    if (!indexing) return;
+    _stopIndexing = true;
+    _notify();
+  }
+
+  /// Whether a stop was asked for and the batch under way is finishing.
+  bool get stoppingIndex => indexing && _stopIndexing;
+
+  CorpusSize _withUnindexed(int unindexed) => (
+    games: size.games,
+    unindexed: unindexed,
+    bytes: size.bytes,
+    firstDate: size.firstDate,
+    lastDate: size.lastDate,
+    firstIssue: size.firstIssue,
+    lastIssue: size.lastIssue,
+    imports: size.imports,
+  );
 
   /// Downloads [weeks] of TWIC into the database, unless an import or a
   /// deletion is writing it.
@@ -142,9 +304,7 @@ final class DatabaseLibrary extends ChangeNotifier {
     final download = this.download;
     if (download == null || download.running || _disposed) return;
     if (busy) {
-      message = removing != null
-          ? 'Wait for the deletion to finish.'
-          : 'Wait for the import to finish.';
+      message = _wait;
       _notify();
       return;
     }
@@ -163,9 +323,7 @@ final class DatabaseLibrary extends ChangeNotifier {
       return;
     }
     if (busy) {
-      message = removing != null
-          ? 'Wait for the deletion to finish.'
-          : 'Wait for the TWIC download to finish.';
+      message = _wait;
       _notify();
       return;
     }
@@ -300,6 +458,8 @@ final class DatabaseLibrary extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _revision++;
+    _typing?.cancel();
+    _overtaken.complete();
     download?.dispose();
     super.dispose();
   }
