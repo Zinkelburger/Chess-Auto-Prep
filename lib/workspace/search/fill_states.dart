@@ -10,6 +10,7 @@ import '../../chess/generation/search_config.dart';
 import '../../chess/generation/search_node.dart';
 import '../../chess/generation/sources.dart';
 import '../../chess/generation/tree_wire_v4_reader.dart';
+import '../../chess/opponent_model.dart';
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/game_tree.dart';
 import '../../diagnostics/log.dart';
@@ -20,7 +21,8 @@ import '../../storage/settings.dart';
 export '../../chess/generation/expectimax_options.dart'
     show ReplySource, SearchMethod;
 
-/// What a search is asked for: the opponent's rating and how deep to go.
+/// What a search is asked for: the opponent's model and rating, and how
+/// deep to go.
 ///
 /// Interactive searches use the engine shortlist from the root down. A
 /// different [rootMoves] still reuses a search: raising it adds only the new
@@ -28,6 +30,7 @@ export '../../chess/generation/expectimax_options.dart'
 final class FillRequest {
   const FillRequest({
     required this.elo,
+    this.model = OpponentModel.maia,
     this.depthPlies,
     this.source = EvaluationSource.stockfish,
     this.rootMoves = 4,
@@ -46,6 +49,7 @@ final class FillRequest {
   FillRequest.of(Settings settings)
     : this(
         elo: settings.opponentElo,
+        model: settings.opponentModel,
         depthPlies: settings.expectimax.depth,
         source: settings.expectimax.source,
         rootMoves: settings.expectimax.rootMoves,
@@ -81,7 +85,7 @@ final class FillRequest {
   final ReplySource replies;
 
   /// A database with fewer games than this at a position leaves it to
-  /// Maia; null never does. Nothing to Maia itself.
+  /// [model]; null never does. Nothing where the model itself replies.
   final int? fallbackUnder;
 
   /// The Lichess games asked when they are the [replies]: the speeds and
@@ -89,19 +93,20 @@ final class FillRequest {
   final ExplorerChoice lichess;
 
   /// The opponent in one word a saved tree can be matched on: a tree's
-  /// replies are never continued from another source, another narrowing of
-  /// it or another fallback. `maia`, `masters+maia<10`,
-  /// `lichess:Blitz,Rapid:2200,2500`.
+  /// replies are never continued from another model, another source,
+  /// another narrowing of it or another fallback. `maia`, `dsc`,
+  /// `masters+maia<10`, `twic+dsc<10`, `lichess:Blitz,Rapid:2200,2500`.
   String get replyKey {
     final source = switch (replies) {
       ReplySource.lichess =>
         'lichess:${lichess.speedsInOrder.map((s) => s.title).join(',')}:'
             '${lichess.ratingsInOrder.join(',')}',
+      ReplySource.maia => model.name,
       _ => replies.name,
     };
     return replies == ReplySource.maia || fallbackUnder == null
         ? source
-        : '$source+maia<$fallbackUnder';
+        : '$source+${model.name}<$fallbackUnder';
   }
 
   /// Whether the run also searches the board for the other side: asked
@@ -119,6 +124,9 @@ final class FillRequest {
 
   /// The rating the opponent's replies are predicted for.
   final int elo;
+
+  /// The network that predicts them, wherever one is asked.
+  final OpponentModel model;
 
   /// How many half-moves past the board the search plays out; null goes on
   /// until the user stops it. The mainline book branches on the

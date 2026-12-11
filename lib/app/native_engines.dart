@@ -7,63 +7,99 @@ import 'package:path/path.dart' as p;
 
 import '../chess/bughouse/hivemind_options.dart';
 import '../chess/fen.dart';
+import '../chess/opponent_model.dart';
 import '../diagnostics/log.dart';
+import '../engines/dsc/dsc_model.dart';
 import '../engines/engine_supervisor.dart';
 import '../engines/hivemind_engine.dart';
 import '../engines/hivemind_install.dart';
 import '../engines/maia/maia_model.dart';
-import '../engines/maia/move_policy.dart';
+import '../engines/move_policy.dart';
 import '../engines/stockfish_install.dart';
 import '../storage/hivemind_gpu.dart';
 
-/// Where the workspace's opponent model comes from: the bundled Maia-3
-/// network and its move table, loaded once, the first time anything asks.
+/// One bundled opponent network, loaded once, the first time anything asks.
 ///
 /// Loading parses a 45 MB graph, so it is not done at start-up on the
 /// chance nobody opens a repertoire; and every caller shares the one load,
 /// so two panels asking at once do not build two sessions. A model that
 /// cannot load answers every question with the reason, once logged, and
 /// is not asked to load again: the assets do not change while the app runs.
-final class MaiaLaunch implements MovePolicy {
-  Future<MaiaLoad>? _loading;
+final class ModelLaunch implements MovePolicy {
+  ModelLaunch(this._name, this._read);
 
-  Future<MaiaLoad> _load() => _loading ??= _loadOnce();
+  /// The bundled Maia-3 network and its move table.
+  ModelLaunch.maia()
+    : this('Maia', () async {
+        final model = await _asset('assets/maia3_simplified.onnx');
+        final moves = await rootBundle.loadString(
+          'assets/data/all_moves_maia3.json',
+        );
+        return MaiaModel.load(model: model, moveVocabulary: moves);
+      });
 
-  Future<MaiaLoad> _loadOnce() async {
+  /// The bundled DSC-23M-FEN network.
+  ModelLaunch.dsc()
+    : this(
+        'DSC',
+        () async =>
+            DscModel.load(model: await _asset('assets/dsc_23m_fen.onnx')),
+      );
+
+  static Future<Uint8List> _asset(String path) async {
+    final bytes = await rootBundle.load(path);
+    return bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
+  }
+
+  final String _name;
+  final Future<ModelLoad> Function() _read;
+  Future<ModelLoad>? _loading;
+
+  Future<ModelLoad> _load() => _loading ??= _loadOnce();
+
+  Future<ModelLoad> _loadOnce() async {
     try {
-      final model = await rootBundle.load('assets/maia3_simplified.onnx');
-      final moves = await rootBundle.loadString(
-        'assets/data/all_moves_maia3.json',
-      );
-      final loaded = await MaiaModel.load(
-        model: model.buffer.asUint8List(
-          model.offsetInBytes,
-          model.lengthInBytes,
-        ),
-        moveVocabulary: moves,
-      );
-      if (loaded case MaiaUnavailable(:final reason)) {
-        log.e('load the Maia model', reason);
+      final loaded = await _read();
+      if (loaded case ModelUnavailable(:final reason)) {
+        log.e('load the $_name model', reason);
       }
       return loaded;
     } on Object catch (error) {
-      log.e('read the Maia assets', error);
-      return MaiaUnavailable('The opponent model could not be read: $error');
+      log.e('read the $_name assets', error);
+      return ModelUnavailable('The opponent model could not be read: $error');
     }
   }
 
   @override
-  Future<MaiaAnswer> policy(Fen fen, int elo) async => switch (await _load()) {
-    MaiaReady(:final model) => model.policy(fen, elo),
-    MaiaUnavailable(:final reason) => MaiaFailed(reason),
+  Future<ModelAnswer> policy(Fen fen, int elo) async => switch (await _load()) {
+    ModelReady(:final model) => model.policy(fen, elo),
+    ModelUnavailable(:final reason) => ModelFailed(reason),
   };
 
   void dispose() {
     unawaited(
       _loading?.then((loaded) {
-        if (loaded case MaiaReady(:final model)) model.dispose();
+        if (loaded case ModelReady(:final model)) model.dispose();
       }),
     );
+  }
+}
+
+/// The opponent models a release bundles. Each loads the first time it is
+/// asked, so the one nobody chose costs nothing.
+final class BundledModels implements OpponentModels {
+  final _launches = {
+    OpponentModel.maia: ModelLaunch.maia(),
+    OpponentModel.dsc: ModelLaunch.dsc(),
+  };
+
+  @override
+  MovePolicy of(OpponentModel model) => _launches[model]!;
+
+  void dispose() {
+    for (final launch in _launches.values) {
+      launch.dispose();
+    }
   }
 }
 

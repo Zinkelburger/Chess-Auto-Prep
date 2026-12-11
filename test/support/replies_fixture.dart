@@ -1,4 +1,4 @@
-import 'package:chess_auto_prep/engines/maia/move_policy.dart';
+import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/workspace/book/gap_hunt.dart';
 import 'package:chess_auto_prep/workspace/book/replies.dart';
@@ -17,7 +17,10 @@ final class RepliesFixture {
     required SettingsStore settings,
     RepertoireAnswers? answers,
   }) {
-    final model = ReplyModel(policy: policy, settings: settings);
+    final model = ReplyModel(
+      models: OpponentModels.same(policy),
+      settings: settings,
+    );
     final gaps = GapHunt(
       session: session,
       model: model,

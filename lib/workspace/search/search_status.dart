@@ -150,13 +150,13 @@ class SearchStatusLine extends StatelessWidget {
           : 'ChessDB\'s best moves, master replies';
     }
     final e = _options;
-    final maia = 'Maia ${settings.value.opponentElo}';
+    final model = settings.value.opponentModel.at(settings.value.opponentElo);
     final best = 'best ${e.rootMoves}';
     return [
       if (e.replies == ReplySource.maia)
-        maia
+        model
       else if (e.maiaFallback)
-        brief ? maia : '$maia under ${e.fallbackUnder} games',
+        brief ? model : '$model under ${e.fallbackUnder} games',
       if (brief)
         best
       else if (e.candidateMoves == 1)
@@ -179,12 +179,12 @@ class SearchStatusLine extends StatelessWidget {
           'masters played.';
     }
     final e = _options;
-    final maia = 'Maia ${settings.value.opponentElo}';
+    final model = settings.value.opponentModel.at(settings.value.opponentElo);
     final first = e.rootMoves == 1 ? 'move' : '${e.rootMoves} moves';
     final from = e.replies == ReplySource.maia
-        ? maia
+        ? model
         : e.maiaFallback
-        ? '${e.replies.label}, or $maia where those have under '
+        ? '${e.replies.label}, or $model where those have under '
               '${e.fallbackUnder}'
         : e.replies.label;
     return 'Compares your best $first here, then ${e.candidateMoves} at '

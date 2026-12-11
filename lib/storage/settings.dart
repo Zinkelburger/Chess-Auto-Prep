@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show setEquals, mapEquals;
 import '../chess/bughouse/hivemind_options.dart';
 import '../chess/explorer_choice.dart';
 import '../chess/generation/expectimax_options.dart';
+import '../chess/opponent_model.dart';
 import '../chess/tactics/game_ids.dart' show GameSpeed;
 import '../chess/tactics/puzzle_queue.dart';
 import '../chess/training/training_options.dart';
@@ -29,6 +30,7 @@ final class Settings {
     this.engineLines = 3,
     this.engineThreat = false,
     this.copyFilesIntoDocuments = true,
+    this.opponentModel = OpponentModel.maia,
     this.opponentElo = 2200,
     this.coverOnceIn = 50,
     this.expectimax = ExpectimaxOptions.defaults,
@@ -75,6 +77,10 @@ final class Settings {
   /// Whether a file opened from outside Documents is copied into
   /// `pgn_collections` first, so it can be edited and kept.
   final bool copyFilesIntoDocuments;
+
+  /// The network that predicts the opponent's replies, everywhere one is
+  /// asked: the Replies table, the gaps, the search and Player analysis.
+  final OpponentModel opponentModel;
 
   /// The rating the opponent's replies are predicted for, everywhere a
   /// repertoire is measured: the Replies table, the gaps, the coverage.
@@ -164,7 +170,8 @@ final class Settings {
   static const maxMemoryMb = 4096;
   static const maxLines = 8;
 
-  /// The ratings the model was trained on.
+  /// The ratings Maia was trained on. DSC takes the same range, though it
+  /// was trained on masters' games and measured at 2400 and above.
   static const minElo = 1100;
   static const maxElo = 2900;
 
@@ -182,6 +189,7 @@ final class Settings {
     int? engineLines,
     bool? engineThreat,
     bool? copyFilesIntoDocuments,
+    OpponentModel? opponentModel,
     int? opponentElo,
     int? coverOnceIn,
     ExpectimaxOptions? expectimax,
@@ -208,6 +216,7 @@ final class Settings {
     engineThreat: engineThreat ?? this.engineThreat,
     copyFilesIntoDocuments:
         copyFilesIntoDocuments ?? this.copyFilesIntoDocuments,
+    opponentModel: opponentModel ?? this.opponentModel,
     opponentElo: opponentElo ?? this.opponentElo,
     coverOnceIn: coverOnceIn ?? this.coverOnceIn,
     expectimax: expectimax ?? this.expectimax,
@@ -239,6 +248,7 @@ final class Settings {
     'engineLines': engineLines,
     'engineThreat': engineThreat,
     'copyFilesIntoDocuments': copyFilesIntoDocuments,
+    'opponentModel': opponentModel.name,
     'opponentElo': opponentElo,
     'coverOnceIn': coverOnceIn,
     'expectimax': expectimax.toJson(),
@@ -292,6 +302,9 @@ final class Settings {
         'copyFilesIntoDocuments',
         defaults.copyFilesIntoDocuments,
       ),
+      opponentModel:
+          OpponentModel.values.asNameMap()[decoded['opponentModel']] ??
+          defaults.opponentModel,
       opponentElo: pick('opponentElo', defaults.opponentElo),
       coverOnceIn: pick('coverOnceIn', defaults.coverOnceIn),
       expectimax: ExpectimaxOptions.fromJson(decoded['expectimax']),
@@ -332,6 +345,7 @@ final class Settings {
     'engineLines',
     'engineThreat',
     'copyFilesIntoDocuments',
+    'opponentModel',
     'opponentElo',
     'coverOnceIn',
     'expectimax',
@@ -373,6 +387,7 @@ final class Settings {
       other.engineLines == engineLines &&
       other.engineThreat == engineThreat &&
       other.copyFilesIntoDocuments == copyFilesIntoDocuments &&
+      other.opponentModel == opponentModel &&
       other.opponentElo == opponentElo &&
       other.coverOnceIn == coverOnceIn &&
       other.expectimax == expectimax &&
@@ -416,6 +431,7 @@ final class Settings {
       lastPlace,
       engineOn,
       hivemind,
+      opponentModel,
     ),
   );
 }

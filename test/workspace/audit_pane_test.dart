@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:chess_auto_prep/chess/audit/chapter_audit.dart';
 import 'package:chess_auto_prep/chess/generation/eval.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
+import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:chess_auto_prep/net/remote_queue.dart';
 import 'package:chess_auto_prep/storage/audit_store.dart';
 import 'package:chess_auto_prep/storage/eval_cache.dart';
@@ -40,7 +41,10 @@ void main() {
     launch: () async => Started(TableEngine(auditTable())),
     evalCache: () => cache,
     store: () => store,
-    model: ReplyModel(policy: const AuditShares(), settings: settings),
+    model: ReplyModel(
+      models: const OpponentModels.same(AuditShares()),
+      settings: settings,
+    ),
     settings: settings,
     answers: RepertoireAnswers(
       files: ScriptedFiles(),

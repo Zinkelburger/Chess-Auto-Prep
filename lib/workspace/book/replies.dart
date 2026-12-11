@@ -5,11 +5,12 @@ import 'package:flutter/foundation.dart';
 
 import '../../chess/fen.dart';
 import '../../chess/generation/draft_lines.dart' show expectimaxIn;
+import '../../chess/opponent_model.dart';
 import '../../chess/pgn/game_tree.dart' show GameTree, NodePath;
 import '../../chess/pgn/move_label.dart';
 import '../../chess/pgn/tree_edit.dart';
 import '../../diagnostics/log.dart';
-import '../../engines/maia/move_policy.dart';
+import '../../engines/move_policy.dart';
 import '../../storage/settings_store.dart';
 import '../document/document_session.dart';
 import '../latest.dart';
@@ -100,6 +101,7 @@ final class RepliesFailed extends RepliesState {
 typedef _TableKey = ({
   Fen fen,
   NodePath path,
+  OpponentModel model,
   int elo,
   int onceIn,
   GapWalk? walk,
@@ -167,6 +169,7 @@ final class Replies extends ChangeNotifier {
     final wanted = (
       fen: _session.cursor.fen,
       path: _session.cursor.value,
+      model: s.opponentModel,
       elo: s.opponentElo,
       onceIn: s.coverOnceIn,
       walk: _gaps.currentWalk,
@@ -186,8 +189,8 @@ final class Replies extends ChangeNotifier {
     final answer = await _model.answerAt(wanted.fen);
     if (ticket.overtaken) return;
     _table = switch (answer) {
-      MaiaPolicy(:final shares) => _rowsOf(wanted.fen, shares),
-      MaiaFailed(:final reason) => RepliesFailed(reason),
+      ModelShares(:final shares) => _rowsOf(wanted.fen, shares),
+      ModelFailed(:final reason) => RepliesFailed(reason),
     };
     notifyListeners();
   }
@@ -245,30 +248,33 @@ final class Replies extends ChangeNotifier {
   }
 }
 
-/// The opponent model's answers at the rating the settings name, each
-/// position asked once: the Replies table and the gap walk ask about the
-/// same positions, and a chapter walked once is cheap to walk again after
-/// an edit.
+/// The answers of the opponent model the settings choose, at the rating
+/// they name, each position asked once: the Replies table and the gap walk
+/// ask about the same positions, and a chapter walked once is cheap to walk
+/// again after an edit.
 ///
-/// The move counters are not part of the position the model sees, so they
-/// are not part of the key. Answers stay for the session; a failure is not
-/// kept, so the next ask tries again.
+/// The move counters are not part of the position Maia sees, so they are
+/// not part of the key; DSC reads the half-move clock, and the first answer
+/// for a position stands for the others. Answers stay for the session, each
+/// model's and each rating's apart; a failure is not kept, so the next ask
+/// tries again.
 final class ReplyModel {
-  ReplyModel({required this._policy, required this._settings});
+  ReplyModel({required this._models, required this._settings});
 
-  final MovePolicy _policy;
+  final OpponentModels _models;
   final SettingsStore _settings;
   final _cache = <String, Map<String, double>>{};
 
-  /// The model's answer for [fen] at the chosen rating.
-  Future<MaiaAnswer> answerAt(Fen fen) async {
+  /// The chosen model's answer for [fen] at the chosen rating.
+  Future<ModelAnswer> answerAt(Fen fen) async {
+    final model = _settings.value.opponentModel;
     final elo = _settings.value.opponentElo;
-    final key = '${fen.position}|$elo';
+    final key = '${model.name}|${fen.position}|$elo';
     final cached = _cache[key];
-    if (cached != null) return MaiaPolicy(cached);
-    final answer = await _policy.policy(fen, elo);
-    if (answer case MaiaPolicy(:final shares)) _cache[key] = shares;
-    if (answer case MaiaFailed(:final reason)) {
+    if (cached != null) return ModelShares(cached);
+    final answer = await _models.of(model).policy(fen, elo);
+    if (answer case ModelShares(:final shares)) _cache[key] = shares;
+    if (answer case ModelFailed(:final reason)) {
       log.w('predict replies at ${fen.value}', reason);
     }
     return answer;
@@ -277,7 +283,7 @@ final class ReplyModel {
   /// The shares at [fen], or null when the model could not say.
   Future<Map<String, double>?> sharesAt(Fen fen) async =>
       switch (await answerAt(fen)) {
-        MaiaPolicy(:final shares) => shares,
-        MaiaFailed() => null,
+        ModelShares(:final shares) => shares,
+        ModelFailed() => null,
       };
 }

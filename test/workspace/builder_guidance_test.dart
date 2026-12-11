@@ -2,7 +2,7 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/chess/pgn/tree_edit.dart';
-import 'package:chess_auto_prep/engines/maia/move_policy.dart';
+import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:chess_auto_prep/storage/settings.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/workspace/book/gap_walk.dart';
@@ -17,9 +17,9 @@ String pgn(String moves) => '[Event "Probe"]\n[Result "*"]\n\n$moves *\n';
 
 final class RareReplyPolicy implements MovePolicy {
   @override
-  Future<MaiaAnswer> policy(Fen fen, int elo) async => fen.whiteToMove
-      ? const MaiaPolicy({'e2e4': 1})
-      : const MaiaPolicy({'e7e5': .992, 'a7a6': .008});
+  Future<ModelAnswer> policy(Fen fen, int elo) async => fen.whiteToMove
+      ? const ModelShares({'e2e4': 1})
+      : const ModelShares({'e7e5': .992, 'a7a6': .008});
 }
 
 void main() {

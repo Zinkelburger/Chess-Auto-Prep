@@ -7,7 +7,7 @@ import 'package:chess_auto_prep/chess/generation/search_node.dart';
 import 'package:chess_auto_prep/chess/generation/sources.dart';
 import 'package:chess_auto_prep/chess/pgn/analysis_board.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
-import 'package:chess_auto_prep/engines/maia/move_policy.dart';
+import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:chess_auto_prep/storage/master_book.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
@@ -310,7 +310,7 @@ void main() {
         replies: ReplySource.twic,
         fallbackUnder: fallbackUnder,
       ),
-      maia: const _Maia({'g1f3': 1}),
+      models: const OpponentModels.same(_Maia({'g1f3': 1})),
       explorer: ScriptedExplorerApi(),
       book: book,
     );
@@ -394,7 +394,7 @@ final class _Maia implements MovePolicy {
   final Map<String, double> shares;
 
   @override
-  Future<MaiaAnswer> policy(Fen fen, int elo) async => MaiaPolicy(shares);
+  Future<ModelAnswer> policy(Fen fen, int elo) async => ModelShares(shares);
 }
 
 /// An engine shortlist the test writes by FEN; null fails the ranking.

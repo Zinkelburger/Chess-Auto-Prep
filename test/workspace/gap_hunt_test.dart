@@ -1,6 +1,6 @@
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
-import 'package:chess_auto_prep/engines/maia/move_policy.dart';
+import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/settings.dart';
@@ -53,19 +53,19 @@ final class TwoPositions implements MovePolicy {
   int asked = 0;
 
   @override
-  Future<MaiaAnswer> policy(Fen fen, int elo) async {
+  Future<ModelAnswer> policy(Fen fen, int elo) async {
     asked++;
     return switch (fen.value.split(' ').take(2).join(' ')) {
-      'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w' => const MaiaPolicy({
+      'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w' => const ModelShares({
         'e2e4': 0.9,
         'd2d4': 0.1,
       }),
-      'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b' => const MaiaPolicy({
+      'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b' => const ModelShares({
         'e7e5': 0.5,
         'c7c5': 0.4,
         'a7a6': 0.1,
       }),
-      _ => const MaiaFailed('no opinion'),
+      _ => const ModelFailed('no opinion'),
     };
   }
 }
@@ -79,7 +79,7 @@ void main() {
 
   GapHunt hunt() => GapHunt(
     session: fixture.session,
-    model: ReplyModel(policy: policy, settings: settings),
+    model: ReplyModel(models: OpponentModels.same(policy), settings: settings),
     settings: settings,
     answers: RepertoireAnswers(files: files, documents: fixture.store),
   );
@@ -128,7 +128,10 @@ void main() {
     );
     gaps = GapHunt(
       session: fixture.session,
-      model: ReplyModel(policy: const _ThreeGaps(), settings: settings),
+      model: ReplyModel(
+        models: const OpponentModels.same(_ThreeGaps()),
+        settings: settings,
+      ),
       settings: settings,
       answers: RepertoireAnswers(files: files, documents: fixture.store),
     );
@@ -280,17 +283,17 @@ final class _ThreeGaps implements MovePolicy {
   const _ThreeGaps();
 
   @override
-  Future<MaiaAnswer> policy(Fen fen, int elo) async =>
+  Future<ModelAnswer> policy(Fen fen, int elo) async =>
       switch (fen.value.split(' ').take(2).join(' ')) {
-        'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w' => const MaiaPolicy({
+        'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w' => const ModelShares({
           'e2e4': 1,
         }),
-        'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b' => const MaiaPolicy({
+        'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b' => const ModelShares({
           'e7e5': 0.35,
           'c7c5': 0.3,
           'e7e6': 0.2,
           'a7a6': 0.15,
         }),
-        _ => const MaiaFailed('no opinion'),
+        _ => const ModelFailed('no opinion'),
       };
 }

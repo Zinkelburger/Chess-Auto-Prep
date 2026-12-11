@@ -255,7 +255,7 @@ later one 0.92059, with no concurrent Maia call. Turning ONNX Runtime's memory
 patterns off (they reuse the first run's allocation pattern) made first and
 repeated results agree; the internal cause was not established. Both
 implementations still disable them: Dart calls `DisableMemPattern` through the
-ORT C API in `createMaiaSession` (`lib/engines/maia/maia_model.dart`), because
+ORT C API in `createOnnxSession` (`lib/engines/maia/maia_model.dart`), because
 the Dart wrapper lacks the option, and C does the same in `maia.c`. Both also
 request one intra-op thread, since the runtime's pool otherwise sums partial
 results in thread-finish order. Trees built this way record

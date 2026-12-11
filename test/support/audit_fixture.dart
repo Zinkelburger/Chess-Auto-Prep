@@ -4,7 +4,7 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pv_text.dart';
 import 'package:chess_auto_prep/engines/engine.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
-import 'package:chess_auto_prep/engines/maia/move_policy.dart';
+import 'package:chess_auto_prep/engines/move_policy.dart';
 
 // A chapter with one of everything the audit finds, the engine and the
 // model that find it: the audit's owner and pane tests share them.
@@ -54,10 +54,10 @@ final class AuditShares implements MovePolicy {
   final double e6;
 
   @override
-  Future<MaiaAnswer> policy(Fen fen, int elo) async =>
+  Future<ModelAnswer> policy(Fen fen, int elo) async =>
       fen.position == after('e2e4').position
-      ? MaiaPolicy({'e7e5': 0.6, 'c7c5': 0.3, 'e7e6': e6})
-      : const MaiaPolicy({});
+      ? ModelShares({'e7e5': 0.6, 'c7c5': 0.3, 'e7e6': e6})
+      : const ModelShares({});
 }
 
 /// An engine that answers every search from [lines] at the depth asked,

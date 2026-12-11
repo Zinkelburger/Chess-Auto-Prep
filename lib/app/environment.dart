@@ -13,7 +13,7 @@ import '../engines/analysis_launch.dart';
 import '../engines/engine_supervisor.dart';
 import '../engines/hivemind_engine.dart';
 import '../engines/hivemind_install.dart';
-import '../engines/maia/move_policy.dart';
+import '../engines/move_policy.dart';
 import '../engines/stockfish_install.dart';
 import '../engines/tournament_launch.dart';
 import '../features/settings/app_updates.dart';
@@ -131,7 +131,7 @@ final class AppEnvironment {
     required this.gameSites,
     required this.accounts,
     required this.progressFiles,
-    required this.maia,
+    required this.models,
     required this.launchEngine,
     this.launchRegisteredEngine = _noRegisteredEngine,
     int? coresAvailable,
@@ -172,7 +172,7 @@ final class AppEnvironment {
   }
 
   /// The app on this machine: the user's Documents folder and the app's
-  /// own [support] folder, the real network, Stockfish and Maia. Updates
+  /// own [support] folder, the real network, Stockfish and the opponent models. Updates
   /// are downloaded under [cache]; without one the app does not update.
   // long: the composition root, one call naming every part the app runs on.
   factory AppEnvironment.native({
@@ -190,7 +190,7 @@ final class AppEnvironment {
             bundle: gpuBundle,
           );
     unawaited(gpu?.refresh());
-    final maia = MaiaLaunch();
+    final models = BundledModels();
     final masterGames = p.join(support.path, 'master_games.db');
     final evalCache = EvalCacheOnDemand(support);
     final finds = FindsStoreOnDemand(support);
@@ -261,7 +261,7 @@ final class AppEnvironment {
         support: support,
         recovery: documentsStore.recovery,
       ),
-      maia: maia,
+      models: models,
       launchEngine: ({required cores, required memoryMb}) => launchStockfish(
         support: support,
         engines: engines,
@@ -327,7 +327,7 @@ final class AppEnvironment {
         evalCache.close();
         finds.close();
         audits.close();
-        maia.dispose();
+        models.dispose();
         gpu?.dispose();
         client.close();
         unawaited(engines.dispose());
@@ -393,8 +393,9 @@ final class AppEnvironment {
   final AccountStore accounts;
   final ProgressFiles progressFiles;
 
-  /// The human-move model: the Replies tab, the gaps and the fill.
-  final MovePolicy maia;
+  /// The human-move models, asked by name: the Replies tab, the gaps,
+  /// the fill and Player analysis ask the one the settings choose.
+  final OpponentModels models;
   final EngineLauncher launchEngine;
 
   /// Starts an engine registered in Engine tournament for the analysis.

@@ -1,5 +1,5 @@
 import 'package:chess_auto_prep/chess/fen.dart';
-import 'package:chess_auto_prep/engines/maia/move_policy.dart';
+import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/settings.dart';
@@ -29,18 +29,18 @@ const chapter = '''
 
 final class OneOpinion implements MovePolicy {
   @override
-  Future<MaiaAnswer> policy(Fen fen, int elo) async => fen.whiteToMove
-      ? const MaiaPolicy({'e2e4': 0.7, 'd2d4': 0.3})
-      : const MaiaPolicy({'e7e5': 0.6, 'c7c5': 0.4});
+  Future<ModelAnswer> policy(Fen fen, int elo) async => fen.whiteToMove
+      ? const ModelShares({'e2e4': 0.7, 'd2d4': 0.3})
+      : const ModelShares({'e7e5': 0.6, 'c7c5': 0.4});
 }
 
 /// A model that answers only after 1. e4 and fails everywhere else.
 final class FirstReplyOnly implements MovePolicy {
   @override
-  Future<MaiaAnswer> policy(Fen fen, int elo) async =>
+  Future<ModelAnswer> policy(Fen fen, int elo) async =>
       fen.position == 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -'
-      ? const MaiaPolicy({'e7e5': 0.6, 'c7c5': 0.4})
-      : const MaiaFailed('no opinion');
+      ? const ModelShares({'e7e5': 0.6, 'c7c5': 0.4})
+      : const ModelFailed('no opinion');
 }
 
 /// White answers 1...e5 with 2. Nf3, where the model has nothing to say.

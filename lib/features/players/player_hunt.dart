@@ -7,13 +7,14 @@ import 'package:flutter/foundation.dart';
 
 import '../../chess/fen.dart';
 import '../../chess/generation/eval.dart';
+import '../../chess/opponent_model.dart';
 import '../../chess/pgn/tree_edit.dart' show moveNode;
 import '../../chess/pv_text.dart';
 import '../../engines/engine.dart';
 import '../../engines/engine_line.dart';
 import '../../engines/engine_supervisor.dart';
 import '../../engines/fixed_depth.dart';
-import '../../engines/maia/move_policy.dart';
+import '../../engines/move_policy.dart';
 import '../../storage/player_reports.dart';
 import '../../workspace/latest.dart';
 import 'player_analysis.dart';
@@ -47,12 +48,22 @@ final class PlayerWeakness {
 /// Finite engine work over a frozen player/colour corpus. Ordinary analysis
 /// keeps its own engine; stopping this job never stops the board's engine.
 final class PlayerHunt extends ChangeNotifier {
-  PlayerHunt(this.analysis, this.launch, {this.model, PlayerReports? reports})
-    : reports = reports ?? PlayerReports() {
+  PlayerHunt(
+    this.analysis,
+    this.launch, {
+    this.model,
+    this.chosenModel,
+    PlayerReports? reports,
+  }) : reports = reports ?? PlayerReports() {
     analysis.addListener(_inputsChanged);
   }
   final PlayerAnalysis analysis;
   final MovePolicy? model;
+
+  /// Which network [model] asks now, where the app has a choice of them: a
+  /// report's practical chances are one model's, and are not shown for
+  /// another.
+  final OpponentModel Function()? chosenModel;
   final PlayerReports reports;
   Object? _inputs;
   String? _activeReportKey;
@@ -111,7 +122,16 @@ final class PlayerHunt extends ChangeNotifier {
     practical,
     rating,
     probes,
+    _otherModel,
   );
+
+  /// The chosen model's name where it tells a report apart: only with
+  /// practical chances, and not for Maia, whose reports were kept before
+  /// there was a choice and keep their keys.
+  String? get _otherModel => switch (chosenModel?.call()) {
+    final model? when practical && model != OpponentModel.maia => model.name,
+    _ => null,
+  };
   String get _reportKey => sha256
       .convert(
         utf8.encode(
@@ -128,6 +148,7 @@ final class PlayerHunt extends ChangeNotifier {
             practical,
             rating,
             probes,
+            ?_otherModel,
           ]),
         ),
       )

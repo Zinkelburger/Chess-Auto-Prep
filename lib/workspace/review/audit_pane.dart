@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../chess/audit/chapter_audit.dart';
+import '../../chess/opponent_model.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/list_row.dart';
 import '../../ui/problem_line.dart';
@@ -173,6 +174,7 @@ class _AuditPaneState extends State<AuditPane> {
         return _FindingRow(
           key: ValueKey(finding.key),
           finding: finding,
+          model: widget.audit.model,
           onOpen: () => widget.audit.goTo(finding),
           onDismiss: () => widget.audit.dismiss(finding),
         );
@@ -216,11 +218,15 @@ class _FindingRow extends StatelessWidget {
   const _FindingRow({
     super.key,
     required this.finding,
+    required this.model,
     required this.onOpen,
     required this.onDismiss,
   });
 
   final AuditFinding finding;
+
+  /// The opponent model a reply's share is from.
+  final OpponentModel model;
   final VoidCallback onOpen;
   final VoidCallback onDismiss;
 
@@ -254,7 +260,7 @@ class _FindingRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
-                    auditNumbers(finding),
+                    auditNumbers(finding, model: model),
                     style: theme.textTheme.labelSmall,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -290,9 +296,12 @@ String auditMoveText(AuditFinding finding) {
   return '${fen.fullMove}${fen.whiteToMove ? '.' : '…'}${finding.san}$mark';
 }
 
-/// What is at stake and how often it comes up. A mate is said as one,
-/// never as pawns.
-String auditNumbers(AuditFinding finding) {
+/// What is at stake and how often it comes up, a reply's share under the
+/// name of the [model] that gave it. A mate is said as one, never as pawns.
+String auditNumbers(
+  AuditFinding finding, {
+  OpponentModel model = OpponentModel.maia,
+}) {
   final reach = finding.reach;
   return [
     ...switch (finding) {
@@ -311,7 +320,7 @@ String auditNumbers(AuditFinding finding) {
             : behindCp == 0
             ? 'their best'
             : '${_pawns(behindCp!)} below their best',
-        if (share != null) 'Maia ${(share * 100).round()}%',
+        if (share != null) '${model.label} ${(share * 100).round()}%',
         'no answer',
       ],
     },

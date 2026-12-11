@@ -12,9 +12,10 @@ import '../app/app.dart';
 import '../app/exit_guard.dart';
 import '../app/native_engines.dart';
 import '../chess/fen.dart';
+import '../chess/opponent_model.dart';
 import '../chess/pgn/game_tree.dart';
 import '../engines/engine_supervisor.dart';
-import '../engines/maia/move_policy.dart';
+import '../engines/move_policy.dart';
 import '../net/lichess_login.dart';
 import '../storage/chapter_files.dart';
 import '../storage/pgn_document_store.dart';
@@ -59,7 +60,7 @@ Future<Map<String, Object?>> checkDesktop() async {
   final support = Directory(p.join(root.path, 'José 棋', 'Support'));
   final documents = Directory(p.join(root.path, 'José 棋', 'Documents'));
   final engines = EngineSupervisor();
-  final maia = MaiaLaunch();
+  final models = BundledModels();
   var step = 'documents';
   try {
     await _documents(documents, support);
@@ -67,17 +68,20 @@ Future<Map<String, Object?>> checkDesktop() async {
     step = 'stockfish';
     await _stockfish(support, engines);
     report[step] = true;
-    step = 'maia';
-    final policy = await maia
-        .policy(Fen.initial, 1500)
-        .timeout(const Duration(seconds: 60));
-    _require(
-      policy is MaiaPolicy && policy.shares.length == 20,
-      policy is MaiaFailed
-          ? policy.reason
-          : 'Maia did not score the legal moves',
-    );
-    report[step] = true;
+    for (final model in OpponentModel.values) {
+      step = model.name;
+      final policy = await models
+          .of(model)
+          .policy(Fen.initial, 1500)
+          .timeout(const Duration(seconds: 60));
+      _require(
+        policy is ModelShares && policy.shares.length == 20,
+        policy is ModelFailed
+            ? policy.reason
+            : '${model.label} did not score the legal moves',
+      );
+      report[step] = true;
+    }
     step = 'loginSockets';
     await _loginSockets();
     report[step] = true;
@@ -86,7 +90,7 @@ Future<Map<String, Object?>> checkDesktop() async {
     report['failure'] = '$step: $error';
     report['stack'] = '$stack';
   } finally {
-    maia.dispose();
+    models.dispose();
     await engines.dispose();
     await root.delete(recursive: true);
   }

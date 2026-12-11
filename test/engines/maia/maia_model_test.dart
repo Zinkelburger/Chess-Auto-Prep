@@ -1,42 +1,15 @@
-import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/engines/maia/maia_model.dart';
-import 'package:chess_auto_prep/engines/maia/move_policy.dart';
+import 'package:chess_auto_prep/engines/move_policy.dart';
+import 'package:chess_auto_prep/engines/onnx_move_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:onnxruntime/onnxruntime.dart';
 import 'package:path/path.dart' as p;
 
-/// The smallest model ONNX Runtime loads, `y = Identity(x)` over one float,
-/// written out field by field from `onnx.proto`. It is no opponent model:
-/// its one input is not among those Maia is asked with, so every run of it
-/// fails inside the runtime, which is the failure under test.
-final _wrongModel = base64Decode(
-  'CAc6NwoQCgF4EgF5IghJZGVudGl0eRIBZ1oPCgF4EgoKCAgBEgQK'
-  'AggBYg8KAXkSCgoICAESBAoCCAFCAhAN',
-);
-
-/// The runtime the `onnxruntime` package ships for Linux. A test has no app
-/// bundle to find it in, so it is loaded from the package by its full path,
-/// and the package's own lookup by name then finds it in the process.
-String? _shippedRuntime() {
-  if (!Platform.isLinux) return null;
-  final config = File(p.join('.dart_tool', 'package_config.json')).absolute;
-  if (!config.existsSync()) return null;
-  final packages =
-      (jsonDecode(config.readAsStringSync())
-              as Map<String, Object?>)['packages']
-          as List<Object?>;
-  for (final package in packages.cast<Map<String, Object?>>()) {
-    if (package['name'] != 'onnxruntime') continue;
-    final root = config.uri.resolve('${package['rootUri']}/').toFilePath();
-    final library = File(p.join(root, 'linux', 'libonnxruntime.so.1.15.1'));
-    return library.existsSync() ? library.path : null;
-  }
-  return null;
-}
+import '../../support/shipped_onnx_runtime.dart';
 
 /// The model the app ships, with the move table it is read through.
 const String _shippedModel = 'assets/maia3_simplified.onnx';
@@ -158,7 +131,7 @@ void _releaseSession(int address) => OrtEnv
     .asFunction<void Function(Pointer<Void>)>()(Pointer.fromAddress(address));
 
 void main() {
-  final runtime = _shippedRuntime();
+  final runtime = shippedOnnxRuntime();
   final shipped = runtime != null && File(_shippedModel).existsSync();
   const needsShipped = 'needs the ONNX Runtime and the shipped Maia model';
 
@@ -171,31 +144,31 @@ void main() {
     'question after it',
     () async {
       final load = await MaiaModel.load(
-        model: _wrongModel,
+        model: wrongOnnxModel,
         moveVocabulary: File(
           'assets/data/all_moves_maia3.json',
         ).readAsStringSync(),
       );
       final model = switch (load) {
-        MaiaReady(:final model) => model,
-        MaiaUnavailable(:final reason) => fail(reason),
+        ModelReady(:final model) => model,
+        ModelUnavailable(:final reason) => fail(reason),
       };
       // Far longer than one run takes; a question that is never answered
       // fails here rather than at the test's own timeout.
       const patience = Duration(seconds: 20);
 
       final first = await model.policy(Fen.initial, 1500).timeout(patience);
-      expect(first, isA<MaiaFailed>());
+      expect(first, isA<ModelFailed>());
       final second = await model.policy(Fen.initial, 1500).timeout(patience);
-      expect(second, isA<MaiaFailed>(), reason: 'the queue did not stop');
+      expect(second, isA<ModelFailed>(), reason: 'the queue did not stop');
 
       // Disposing while a question is on its way still answers it.
       final pending = model.policy(Fen.initial, 1500);
       model.dispose();
-      expect(await pending.timeout(patience), isA<MaiaFailed>());
+      expect(await pending.timeout(patience), isA<ModelFailed>());
       expect(
         await model.policy(Fen.initial, 1500),
-        isA<MaiaFailed>().having((f) => f.reason, 'reason', contains('shut')),
+        isA<ModelFailed>().having((f) => f.reason, 'reason', contains('shut')),
       );
     },
     skip: runtime == null
@@ -212,16 +185,16 @@ void main() {
         moveVocabulary: File(_moveTable).readAsStringSync(),
       );
       final model = switch (load) {
-        MaiaReady(:final model) => model,
-        MaiaUnavailable(:final reason) => fail(reason),
+        ModelReady(:final model) => model,
+        ModelUnavailable(:final reason) => fail(reason),
       };
       addTearDown(model.dispose);
       const patience = Duration(seconds: 60);
       for (final (fen, elo, legal, likeliest) in _builderAnswers) {
         final answer = await model.policy(Fen(fen), elo).timeout(patience);
         final shares = switch (answer) {
-          MaiaPolicy(:final shares) => shares,
-          MaiaFailed(:final reason) => fail(reason),
+          ModelShares(:final shares) => shares,
+          ModelFailed(:final reason) => fail(reason),
         };
         final where = '$fen at $elo';
         expect(shares, hasLength(legal), reason: where);
@@ -247,7 +220,7 @@ void main() {
     final model = File(_shippedModel).readAsBytesSync();
     final self = File('/proc/thread-self/comm').readAsStringSync().trim();
     final before = _threads();
-    final session = createMaiaSession(model);
+    final session = createOnnxSession(model);
     final started = {
       for (final MapEntry(:key, :value) in _threads().entries)
         if (!before.containsKey(key) && value == self) key,
@@ -263,7 +236,7 @@ void main() {
     'building and releasing a session again and again leaves nothing behind',
     () {
       OrtEnv.instance.init();
-      void cycle() => _releaseSession(createMaiaSession(_wrongModel));
+      void cycle() => _releaseSession(createOnnxSession(wrongOnnxModel));
       final inUse = _nativeHeapInUse!;
       for (var i = 0; i < 100; i++) {
         cycle();
@@ -297,10 +270,10 @@ void main() {
       Future<void> cycle() async {
         final load = await MaiaModel.load(model: bytes, moveVocabulary: table);
         final model = switch (load) {
-          MaiaReady(:final model) => model,
-          MaiaUnavailable(:final reason) => fail(reason),
+          ModelReady(:final model) => model,
+          ModelUnavailable(:final reason) => fail(reason),
         };
-        expect(await model.policy(Fen.initial, 1500), isA<MaiaPolicy>());
+        expect(await model.policy(Fen.initial, 1500), isA<ModelShares>());
         model.dispose();
         // The release waits on the queue, which is already empty.
         await Future<void>.delayed(Duration.zero);

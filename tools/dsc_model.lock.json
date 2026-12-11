@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "model": {
+    "path": "assets/dsc_23m_fen.onnx",
+    "bytes": 45123628,
+    "sha256": "243bde66bcc2f0859dbd71e369b8152155bd22bcc8f462ddd98084777f1cd657"
+  },
+  "answers": {
+    "path": "test/fixtures/dsc/reference_answers.json",
+    "bytes": 8251,
+    "sha256": "564bc09266139c49320d1ea9dd812559c9e2d048603feaa88ba7b4de87c191f7"
+  },
+  "interface": {
+    "inputs": {
+      "tokens": "float32[1,64,104]",
+      "elo_mover": "float32[1]",
+      "elo_opp": "float32[1]",
+      "time_control": "int64[1]",
+      "rating_system": "int64[1]",
+      "venue": "int64[1]"
+    },
+    "outputs": {
+      "logits_move": "float32[1,16384]"
+    },
+    "conditioning": {
+      "time_control": 4,
+      "rating_system": 1,
+      "venue": 1,
+      "names": [
+        "classical",
+        "fide",
+        "otb"
+      ]
+    }
+  },
+  "provenance": {
+    "upstream": "https://huggingface.co/ChessDS/DSC-23M-FEN",
+    "revision": "v1",
+    "weights": "dsc-23m-fen-v1.safetensors",
+    "weights_sha256": "6caf893e9b960ae0916ecf05b3ff356c9dbf6736712ba77647152363ef8ba240",
+    "config_sha256": "30bf19bdeeff1014810d1452b274953f384ea219dd4b5987f9e2c2b4db4b872b",
+    "inference_package": "https://github.com/ChessDS/chessds-dsc@v0.1.0",
+    "exporter": "tools/export_dsc_onnx.py",
+    "torch": "2.15.0+cpu",
+    "onnx": "1.23.2",
+    "opset": 17,
+    "ir_version": 8,
+    "weights_stored_as": "float16, cast to float32 on load",
+    "largest_share_difference_from_published": 0.000192
+  }
+}

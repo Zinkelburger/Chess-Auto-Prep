@@ -1,5 +1,5 @@
 import 'package:chess_auto_prep/chess/fen.dart';
-import 'package:chess_auto_prep/engines/maia/move_policy.dart';
+import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:chess_auto_prep/storage/settings.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/workspace/book/replies.dart';
@@ -10,11 +10,11 @@ final class CountingPolicy implements MovePolicy {
   final asked = <String>[];
 
   @override
-  Future<MaiaAnswer> policy(Fen fen, int elo) async {
+  Future<ModelAnswer> policy(Fen fen, int elo) async {
     asked.add('${fen.position}@$elo');
     return fen == Fen.initial
-        ? const MaiaPolicy({'e2e4': 0.6, 'd2d4': 0.4})
-        : const MaiaFailed('no opinion');
+        ? const ModelShares({'e2e4': 0.6, 'd2d4': 0.4})
+        : const ModelFailed('no opinion');
   }
 }
 
@@ -26,7 +26,7 @@ void main() {
   setUp(() {
     policy = CountingPolicy();
     settings = SettingsStore(initial: const Settings(opponentElo: 2000));
-    model = ReplyModel(policy: policy, settings: settings);
+    model = ReplyModel(models: OpponentModels.same(policy), settings: settings);
   });
 
   tearDown(() => settings.dispose());
@@ -45,7 +45,7 @@ void main() {
       'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
     );
     expect(await model.sharesAt(after), isNull);
-    expect(await model.answerAt(after), isA<MaiaFailed>());
+    expect(await model.answerAt(after), isA<ModelFailed>());
     expect(policy.asked, hasLength(2));
   });
 }

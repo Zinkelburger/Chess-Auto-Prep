@@ -4,11 +4,13 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
+import '../chess/opponent_model.dart';
 import '../chess/pgn/chapter.dart';
 import '../chess/pgn/study.dart';
 import '../chess/players/download_range.dart';
 import '../chess/players/player.dart';
 import '../diagnostics/log.dart';
+import '../engines/move_policy.dart';
 import '../features/players/player_analysis.dart';
 import '../features/players/player_book.dart';
 import '../features/players/player_hunt.dart';
@@ -55,7 +57,8 @@ final class PlayerModes {
     hunt = PlayerHunt(
       analysis,
       () => env.startEngine(),
-      model: env.maia,
+      model: ChosenModel(env.models, _chosenModel),
+      chosenModel: _chosenModel,
       reports: env.playerReports,
     );
     book = PlayerBook(analysis, workspace.shelf, workspace.books);
@@ -67,7 +70,14 @@ final class PlayerModes {
       env.accounts,
     );
     directory.addListener(_followDirectory);
+    env.settings.addListener(_followSettings);
   }
+
+  OpponentModel _chosenModel() => env.settings.value.opponentModel;
+
+  /// A report made with one opponent model gives way when another is chosen.
+  void _followSettings() => hunt.configure();
+
   final AppEnvironment env;
   final Workspace workspace;
   final WorkspaceRequests requests;
@@ -546,6 +556,7 @@ final class PlayerModes {
     _disposed = true;
     _resumed();
     directory.removeListener(_followDirectory);
+    env.settings.removeListener(_followSettings);
     book.dispose();
     saved.dispose();
     hunt.dispose();

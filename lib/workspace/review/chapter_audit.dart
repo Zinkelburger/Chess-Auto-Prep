@@ -7,6 +7,7 @@ import '../../chess/audit/chapter_audit.dart';
 import '../../chess/fen.dart';
 import '../../chess/generation/draft_chapter.dart' show standardCastling;
 import '../../chess/generation/sources.dart';
+import '../../chess/opponent_model.dart';
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/game_tree.dart';
 import '../../chess/pgn/tree_edit.dart' show pathOfSans, positionOf;
@@ -118,6 +119,9 @@ final class ChapterAudit extends ChangeNotifier {
   final EvalCache Function() _evalCache;
   final AuditStore Function() _storeOf;
   final ReplyModel _model;
+
+  /// The opponent model the settings choose, whose shares a finding shows.
+  OpponentModel get model => _settings.value.opponentModel;
   final SettingsStore _settings;
   final RepertoireAnswers _answers;
   final RemoteQueue _lookups;

@@ -7,7 +7,7 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
-import 'package:chess_auto_prep/engines/maia/move_policy.dart';
+import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:chess_auto_prep/features/players/player_analysis.dart';
 import 'package:chess_auto_prep/features/players/player_hunt.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
@@ -27,8 +27,8 @@ const _game =
 /// Every reply is the same one move, for certain.
 class _Policy implements MovePolicy {
   @override
-  Future<MaiaAnswer> policy(Fen fen, int elo) async =>
-      const MaiaPolicy({'g1f3': 1});
+  Future<ModelAnswer> policy(Fen fen, int elo) async =>
+      const ModelShares({'g1f3': 1});
 }
 
 void main() {

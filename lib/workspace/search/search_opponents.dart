@@ -7,22 +7,22 @@ import '../../chess/fen.dart';
 import '../../chess/generation/mainline_book.dart' show PlayedMove;
 import '../../chess/generation/played_policy.dart';
 import '../../chess/generation/sources.dart';
-import '../../engines/maia/move_policy.dart';
+import '../../engines/move_policy.dart';
 import '../../net/lichess_explorer.dart';
 import '../../storage/master_book.dart';
 import 'fill_states.dart';
 
-// The opponents a search from the board plays against: the Maia model for
-// the practical search, the masters' games for the mainline book. And what
-// the engine told it that the tree does not keep.
+// The opponents a search from the board plays against: the opponent model
+// for the practical search, the masters' games for the mainline book. And
+// what the engine told it that the tree does not keep.
 
-/// The Maia model as the search's opponent, at one rating.
+/// An opponent model as the search's opponent, at one rating.
 ///
 /// The model answers with shares over the legal moves, most likely first,
 /// which is already a policy; a position it cannot read is a position the
 /// search stops at, as the algorithm requires.
-final class MaiaOpponent implements OpponentPolicy {
-  const MaiaOpponent(this.model, {required this.elo});
+final class ModelOpponent implements OpponentPolicy {
+  const ModelOpponent(this.model, {required this.elo});
 
   final MovePolicy model;
   final int elo;
@@ -30,8 +30,8 @@ final class MaiaOpponent implements OpponentPolicy {
   @override
   Future<PolicyResult> policyFor(Position position) async =>
       switch (await model.policy(Fen(position.fen), elo)) {
-        MaiaPolicy(:final shares) => PolicyFound(Policy(shares)),
-        MaiaFailed(:final reason) => PolicyUnavailable(reason),
+        ModelShares(:final shares) => PolicyFound(Policy(shares)),
+        ModelFailed(:final reason) => PolicyUnavailable(reason),
       };
 }
 
@@ -134,15 +134,15 @@ PlayedAt twicPlayed(MasterBook book) =>
       ),
     };
 
-/// The opponent [request] asks for: Maia, or a database with Maia behind
-/// it where the request says so.
+/// The opponent [request] asks for: its model, or a database with the
+/// model behind it where the request says so.
 OpponentPolicy opponentFor(
   FillRequest request, {
-  required MovePolicy maia,
+  required OpponentModels models,
   required LichessExplorer explorer,
   required MasterBook book,
 }) {
-  final model = MaiaOpponent(maia, elo: request.elo);
+  final model = ModelOpponent(models.of(request.model), elo: request.elo);
   final played = switch (request.replies) {
     ReplySource.maia => null,
     ReplySource.masters => lichessPlayed(explorer, const ExplorerChoice()),
