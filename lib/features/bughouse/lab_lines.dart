@@ -28,41 +28,23 @@ typedef _Hovered = ({
 /// Moves of an engine line shown in a row.
 const _rowMoves = 8;
 
-/// What a row's score means, on its tooltip.
+/// What the score means, on its tooltip.
 String scoreHint({required bool single}) => single
-    ? '+ is good for White on board 1 (A + B). In pawns.'
-    : '+ is good for A + B: White on board 1, Black on board 2. '
-          'Both boards’ scores added, in pawns.';
+    ? 'A + B’s chance of winning, as Hivemind 3 sees it: White on board 1, '
+          'with board 2 as it stands. #n is a mate in n moves.'
+    : 'A + B’s chance of winning, as Hivemind 3 sees it: White on board 1, '
+          'Black on board 2. With both teams on move, the two searches’ '
+          'mean. #n is a mate in n moves.';
 
-/// What a row's score means, on its tooltip: each row is its own board's.
-String rowScoreHint({required bool single}) => single
-    ? scoreHint(single: true)
-    : '+ is good for A + B: White on board 1, Black on board 2. In pawns.';
+/// What a row's score means, on its tooltip: its line's chance.
+const rowScoreHint =
+    'A + B’s chance of winning along this line: White on board 1, Black on '
+    'board 2. #n is a mate in n moves.';
 
-/// Why the engine would sit, on a `sit` row's tooltip: its [reason]
-/// (`hb_summary`'s) in a sentence about [seat], the player on move.
-String sitHint(String? reason, Seat seat) {
-  final me = seat.letter;
-  final partner = switch (seat) {
-    Seat.a => Seat.b,
-    Seat.b => Seat.a,
-    Seat.c => Seat.d,
-    Seat.d => Seat.c,
-  }.letter;
-  return switch (reason) {
-    'stall_deny' =>
-      'HypeBeast would wait here: every move hands '
-          '${seat.team.other.label} a piece that mates.',
-    'hold_mated' =>
-      'HypeBeast would wait here: $me is mated whatever it plays.',
-    'hold_partner_mate' =>
-      'HypeBeast would wait here: $me’s partner $partner has a forced mate.',
-    'voluntary_wait' =>
-      'HypeBeast would wait here: $me’s partner $partner is about to send '
-          'a piece $me needs.',
-    _ => 'HypeBeast would wait here.',
-  };
-}
+/// Why a row has no move, on a `sit` row's tooltip: the line's action for
+/// [seat]'s team passes on this board.
+String sitHint(Seat seat) =>
+    'Hivemind 3 would have ${seat.letter} wait here rather than move.';
 
 /// One board's rows for the player on move there, as lila's engine lines:
 /// a row per move, its score, then the moves of that board that follow,
@@ -173,10 +155,8 @@ class _BoardLineRowsState extends State<BoardLineRows> {
     return _LineRow(
       score: row.score.text,
       scored: !row.score.isEmpty,
-      scoreHint: rowScoreHint(single: lab.single),
-      sitHint: move == null
-          ? sitHint(row.reason, row.table.mover(board))
-          : null,
+      scoreHint: rowScoreHint,
+      sitHint: move == null ? sitHint(row.table.mover(board)) : null,
       steps: steps,
       onEnter: () => lab.preview.value = move == null ? null : {board: move},
       onExit: () {

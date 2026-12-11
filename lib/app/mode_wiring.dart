@@ -1,3 +1,4 @@
+import '../chess/bughouse/hivemind_options.dart';
 import '../chess/tactics/game_ids.dart' show GameSite;
 import '../features/bughouse/bughouse_lab.dart';
 import '../features/bughouse/lab_engine.dart';
@@ -224,8 +225,16 @@ LabModes wireLabModes(AppEnvironment env) {
     lab: lab,
     engine: LabEngine(
       lab: lab,
-      startEngine: env.startHypeBeast,
-      cores: env.coresAvailable,
+      startEngine: env.startHivemind,
+      options: () => env.settings.value.hivemind,
+      settingsChanged: env.settings,
+      onUseCpu: () => env.settings.update(
+        env.settings.value.copyWith(
+          hivemind: env.settings.value.hivemind.copyWith(
+            runOn: HivemindRunOn.cpu,
+          ),
+        ),
+      ),
     ),
     picker: env.viewerPicker,
     files: env.fileImport,

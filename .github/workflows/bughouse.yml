@@ -1,22 +1,23 @@
 # Does the bughouse engine actually run on the platforms we ship it to?
 #
-# The engine is HypeBeast, a Fairy-Stockfish fork: one release binary per
-# platform plus the bughouse NNUE, fetched at release time and never built
-# here, while the app's own tests drive a fake. Three things are checked:
+# The engine is Hivemind 3: one release executable per platform, its network
+# and ONNX Runtime inside it, fetched at release time and never built here,
+# while the app's own tests drive a fake. Three things are checked:
 #
-#   deps    A static audit of the shipped binary's own headers: static on
-#           Linux, only Windows' own DLLs on Windows. Every hosted image has
-#           the Visual C++ redistributable installed, so a runner cannot
-#           pretend to be a clean machine — but it can read what the binary
-#           asks for and insist it is part of the OS.
+#   deps    A static audit of the shipped binary's own headers: only glibc,
+#           and none newer than the app promises, on Linux; only Windows' own
+#           DLLs on Windows. Every hosted image has the Visual C++
+#           redistributable and a new glibc, so a runner cannot pretend to be
+#           a clean or an old machine — but it can read what the binary asks
+#           for and insist it is part of the OS.
 #
-#   run     A real launch: extract the way the app does, load the net,
-#           handshake, run a coordinated two-board search and require a joint
+#   run     A real launch: extract the way the app does, handshake, wait for
+#           the network to load, run a two-board search and require a joint
 #           move back.
 #
-#   client  The same two files through the app's own Dart client, which is
-#           where the two-board dialect, the joint-move parsing and the
-#           handshake timeout live.
+#   client  The same file through the app's own Dart client and the Bughouse
+#           mode's engine owner, which is where the two-board dialect, the
+#           joint-move parsing and the start-up patience live.
 #
 # Linux/Windows app-client checks run here. Both macOS architectures run the
 # dependency audit and real search in their release build jobs.
@@ -64,8 +65,8 @@ jobs:
       - name: Audit what the binary needs
         run: python tools/test_bughouse_engine.py deps
 
-      # Live. Extracts the way HypeBeastInstall does — same names, same size
-      # and SHA-256 check against manifest.json — then loads the net and searches.
+      # Live. Extracts the way HivemindInstall does — same name, same size and
+      # SHA-256 check against manifest.json — then starts it and searches.
       # The directory has a space in its name on purpose. The app extracts the
       # engine under "…\Chess Auto Prep\bughouse", so every path it hands the
       # engine has one, and a Windows command line splits on spaces unless the
@@ -81,12 +82,11 @@ jobs:
       - name: Drive the engine through the app's client
         timeout-minutes: 10
         env:
-          HYPEBEAST_BIN: ${{ matrix.os == 'windows-2022' && 'engine under test/hypebeast-windows.exe' || 'engine under test/hypebeast-linux' }}
-          HYPEBEAST_NET: engine under test/bughouse-cd8cceab93fe.nnue
+          HIVEMIND_BIN: ${{ matrix.os == 'windows-2022' && 'engine under test/hivemind3-windows.exe' || 'engine under test/hivemind3-linux' }}
         run: >-
-          flutter test test/engines/hypebeast_real_test.dart
-          test/engines/hypebeast_engine_test.dart
-          test/engines/hypebeast_install_test.dart
+          flutter test test/features/bughouse/lab_engine_real_test.dart
+          test/engines/hivemind_engine_test.dart
+          test/engines/hivemind_install_test.dart
           test/features/bughouse
 
       # Unlike the Python extraction/client checks, this runs inside a built

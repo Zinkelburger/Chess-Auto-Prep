@@ -451,12 +451,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
             key: _statusContext,
             // Reading quiets the board and editing gives it its tools back;
             // the columns redraw what they hold.
-            listenable: Listenable.merge([
-              _requests,
-              widget.labs.offered,
-              _boardEditing,
-              _columns,
-            ]),
+            listenable: Listenable.merge([_requests, _boardEditing, _columns]),
             builder: (context, _) => _requests.mode == Mode.repertoires
                 ? PgnDropRegion(
                     library: _docs.library,
@@ -488,7 +483,6 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         forwardTo: _requests.forwardTo?.label,
         onBack: _keys.back,
         onForward: _keys.forward,
-        offered: (mode) => mode != Mode.bughouse || widget.labs.offered.value,
         onSettings: () => unawaited(_actions.settings(context)),
         // A mode with a screen of its own has no list to show or hide.
         listShown: _columns.listShown || screen != null,

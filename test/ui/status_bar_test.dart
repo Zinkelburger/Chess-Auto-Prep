@@ -82,7 +82,6 @@ void main() {
                 TopBar(
                   mode: Mode.pgnViewer,
                   onMode: (_) {},
-                  offered: (_) => true,
                   onSettings: () {},
                   listShown: true,
                   onToggleList: () {},

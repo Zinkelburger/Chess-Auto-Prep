@@ -3,10 +3,12 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../chess/bughouse/hivemind.dart';
+import '../chess/bughouse/hivemind_options.dart';
 import '../chess/bughouse/table.dart';
 import '../diagnostics/log.dart';
 import '../engines/engine_supervisor.dart';
-import '../engines/hypebeast_engine.dart';
+import '../engines/hivemind_engine.dart';
 import '../storage/atomic_write.dart';
 import 'native_engines.dart';
 
@@ -42,29 +44,33 @@ Future<Never> runBughouseSelfTest({
   final engines = EngineSupervisor();
   var ok = false;
   try {
-    final started = await launchHypeBeast(support: support, engines: engines);
+    final started = await launchHivemind(
+      support: support,
+      engines: engines,
+      options: HivemindOptions.defaults,
+    );
     switch (started) {
-      case HypeBeastStartFailed(:final reason):
+      case HivemindStartFailed(:final reason):
         report['failure'] = reason;
-      case HypeBeastStarted(:final engine):
-        report['engine'] = engine.provenance;
-        // Board 1 with the coordinator, as the mode's two-board search.
+      case HivemindStarted(:final engine):
+        report['backend'] = engine.backend;
+        // The two-board start for A + B, as the mode asks it.
         final answer = await engine.search((
           position: TablePosition.initial,
-          played: null,
-          board: BoardNumber.one,
-          lines: 1,
-          coordination: true,
-          clocks: null,
-          threads: 2,
-          budget: const NodeBudget(20000),
+          team: Team.ab,
+          clocks: const TableClocks.level(Duration.zero),
+          time: const Duration(seconds: 3),
         ));
         switch (answer) {
-          case HypeBeastFailed(:final reason):
+          case HivemindFailed(:final reason):
             report['failure'] = reason;
-          case HypeBeastSearched(:final decision):
-            report['best'] = decision?.toString();
-            ok = decision?.move != null;
+          case HivemindSearched(:final best):
+            report['best'] = switch (best) {
+              JointPlay(:final action) =>
+                '(${action.one ?? 'pass'},${action.two ?? 'pass'})',
+              JointOver() => '(none)',
+            };
+            ok = best is JointPlay && best.action.one != null;
             if (!ok) report['failure'] = 'The engine returned no move.';
         }
         await engine.quit();

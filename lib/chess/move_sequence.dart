@@ -21,6 +21,19 @@ final class MoveSequence {
 
   /// [text] read as a sequence; empty groups when it names no moves.
   factory MoveSequence.parse(String text) {
+    // A filter asks the same text of every game.
+    if (_last case (
+      final String was,
+      final MoveSequence read,
+    ) when was == text) {
+      return read;
+    }
+    final read = MoveSequence._read(text);
+    _last = (text, read);
+    return read;
+  }
+
+  factory MoveSequence._read(String text) {
     final groups = <List<String>>[];
     var group = <String>[];
     for (final token in text.replaceAll(_gapWord, ' … ').split(_space)) {
@@ -36,6 +49,8 @@ final class MoveSequence {
     if (group.isNotEmpty) groups.add(List.unmodifiable(group));
     return MoveSequence._(List.unmodifiable(groups));
   }
+
+  static (String, MoveSequence)? _last;
 
   final List<List<String>> groups;
 

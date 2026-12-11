@@ -62,18 +62,6 @@ void main() {
     return step;
   }
 
-  testWidgets(
-    'Bughouse is in the mode menu only when the build has the engine',
-    (tester) async {
-      w.bughouse.bundled = false;
-      await w.pumpShell(tester);
-      await tester.tap(find.text('Repertoire builder'));
-      await tester.pumpAndSettle();
-      expect(find.text('Bughouse'), findsNothing);
-      expect(find.text('Tactics'), findsOneWidget);
-    },
-  );
-
   testWidgets('it opens on one board; + and − change a hand', (tester) async {
     await toBughouse(tester);
     expect(find.byType(Chessboard), findsOneWidget);
@@ -133,17 +121,21 @@ void main() {
     expect(w.lab.line.moves, isEmpty);
   });
 
-  testWidgets('one board: the engine searches board 1 alone with the partner '
-      'board as it stands, and a line plays', (tester) async {
+  testWidgets('one board: the engine searches for the team on move on board '
+      '1, with the partner board as it stands, and a line plays', (
+    tester,
+  ) async {
     await toBughouse(tester);
     await engineOn(tester);
     final asked = w.bughouse.engine.asked.single;
-    expect(asked.board, BoardNumber.one);
-    expect(asked.coordination, isFalse);
+    expect(asked.team, Team.ab);
     expect(asked.position, w.lab.position);
-    // White's −2.00 is A + B's: the bar and the first row say it.
-    expect(find.text('-2.00'), findsNWidgets(2));
-    expect(find.text('HypeBeast · 200 nodes'), findsOneWidget);
+    expect(asked.time, const Duration(seconds: 10));
+    // The search's cp −200 for A + B is a 23% chance: the bar and the
+    // first row say it, never as pawns.
+    expect(find.text('23%'), findsNWidgets(2));
+    expect(find.text('-2.00'), findsNothing);
+    expect(find.text('Hivemind 3 · CPU · 200 nodes'), findsOneWidget);
     await tester.tap(find.text('1. Na3'));
     await tester.pumpAndSettle();
     expect(w.lab.line.of(BoardNumber.one).single.san, 'Na3');
@@ -173,18 +165,17 @@ void main() {
     expect(w.lab.line.moves.single.san, 'Na3');
   });
 
-  testWidgets('two boards: each board is searched with the coordinator', (
-    tester,
-  ) async {
+  testWidgets('two boards: each team on move is searched once, on both '
+      'boards, and the two share the thinking time', (tester) async {
     await toBughouse(tester);
     await twoBoards(tester);
     await engineOn(tester);
     final asked = w.bughouse.engine.asked;
-    expect(asked.map((q) => (q.board, q.coordination)), [
-      (BoardNumber.one, true),
-      (BoardNumber.two, true),
+    expect(asked.map((q) => (q.team, q.time)), const [
+      (Team.ab, Duration(seconds: 5)),
+      (Team.cd, Duration(seconds: 5)),
     ]);
-    expect(asked.first.played?.moves, isEmpty);
+    expect(asked.every((q) => q.position == w.lab.position), isTrue);
   });
 
   testWidgets('an engine that will not start is said beside its switch', (

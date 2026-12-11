@@ -51,9 +51,11 @@ final class NativePgnFilePicker implements PgnFilePicker {
 /// The operating system's file dialog, asked for any one file: an engine
 /// binary has no extension to filter by on Linux or macOS. Null when the
 /// dialog was closed or would not open.
-Future<String?> pickExecutableFile() async {
+Future<String?> pickExecutableFile({
+  String title = 'Choose a UCI engine',
+}) async {
   try {
-    final file = await FilePicker.pickFile(dialogTitle: 'Choose a UCI engine');
+    final file = await FilePicker.pickFile(dialogTitle: title);
     return file?.path;
   } on Object catch (error) {
     log.w('open the file dialog', error);

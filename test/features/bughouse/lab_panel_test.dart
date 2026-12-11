@@ -1,6 +1,5 @@
 // The column beside the Bughouse boards: the game row of a game without
 // tags, and the score and search size in the engine bar.
-import 'package:chess_auto_prep/engines/hypebeast_engine.dart';
 import 'package:chess_auto_prep/features/bughouse/bughouse_lab.dart';
 import 'package:chess_auto_prep/features/bughouse/bughouse_screen.dart';
 import 'package:chess_auto_prep/features/bughouse/lab_engine.dart';
@@ -17,11 +16,7 @@ void main() {
 
   void build() {
     lab = BughouseLab();
-    engine = LabEngine(
-      lab: lab,
-      cores: 4,
-      startEngine: () async => HypeBeastStarted(ScriptedHypeBeast()),
-    );
+    engine = scriptedLabEngine(lab);
     addTearDown(() {
       engine.dispose();
       lab.dispose();
@@ -42,23 +37,25 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the bar names HypeBeast and the size of the search', (
-    tester,
-  ) async {
-    build();
-    await pump(tester);
-    expect(find.text('HypeBeast'), findsOneWidget);
-    engine
-      ..open()
-      ..toggle();
-    await tester.pumpAndSettle();
-    expect(find.text('HypeBeast · 200 nodes'), findsOneWidget);
-    lab.showBoards(LabBoards.two);
-    await tester.pumpAndSettle();
-    expect(find.text('HypeBeast · 400 nodes'), findsOneWidget);
-    // Two boards: the bar's score is both boards' added, and says so.
-    expect(find.byTooltip(scoreHint(single: false)), findsOneWidget);
-  });
+  testWidgets(
+    'the bar names Hivemind 3, what it runs on and the size of the search',
+    (tester) async {
+      build();
+      await pump(tester);
+      expect(find.text('Hivemind 3'), findsOneWidget);
+      engine
+        ..open()
+        ..toggle();
+      await tester.pumpAndSettle();
+      expect(find.text('Hivemind 3 · CPU · 200 nodes'), findsOneWidget);
+      lab.showBoards(LabBoards.two);
+      await tester.pumpAndSettle();
+      expect(find.text('Hivemind 3 · CPU · 400 nodes'), findsOneWidget);
+      // Two boards, both teams on move: the bar's score is their mean, and
+      // says so.
+      expect(find.byTooltip(scoreHint(single: false)), findsOneWidget);
+    },
+  );
 
   testWidgets('a file whose first game has no tags still steps through its '
       'games', (tester) async {

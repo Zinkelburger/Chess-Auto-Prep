@@ -7,17 +7,22 @@ just before someone launches the app in development:
 
 * Stockfish, one gzipped binary in `assets/executables/`, from the official
   Stockfish release.
-* HypeBeast, the bughouse engine (a Fairy-Stockfish fork,
-  https://github.com/Zinkelburger/HypeBeast): one static binary per platform
-  from its pinned release, and Fairy-Stockfish's bughouse network
-  `bughouse-cd8cceab93fe.nnue`, each gzipped in `assets/bughouse/`, plus a
-  manifest of uncompressed sizes and SHA-256 values the app checks before
-  every launch. No runtime library ships beside it.
+* Hivemind 3, the bughouse engine (https://github.com/aminwoo/hivemind): one
+  single-file CPU executable per platform (network, ONNX Runtime and licence
+  texts built in), gzipped in `assets/bughouse/`, plus a manifest of
+  uncompressed sizes and SHA-256 values the app checks before every launch.
+  Windows and Apple Silicon take upstream's own release executables,
+  unmodified. Upstream has no Intel-Mac build and its Linux build needs a
+  recent glibc, so those two take the owner's fork's portable build of the
+  same tag (Zinkelburger/hivemind, release engine-v3.0.3-portable.1: build
+  changes only, same network). The NVIDIA (TensorRT) bundles are about 2 GB
+  and are never bundled: the app downloads one on request, pinned in
+  lib/storage/hivemind_gpu.dart.
 
 One more family is fetched only when asked for, and never into the app:
 
-* Hivemind (`--only hivemind`), the ONNX engine the bughouse MCP server and
-  the arena's `hivemind` player still run, into the git-ignored
+* Hivemind's old fork (`--only hivemind`), the ONNX engine the bughouse MCP
+  server and the arena's `hivemind` player still run, into the git-ignored
   `tools/hivemind-engine/`. The app does not bundle or read it.
 
 Run this from the repo root as a build prerequisite. CMake and the macOS
@@ -29,32 +34,32 @@ Assemble script do it for you; Release CI fetches one target per job.
     python3 tools/fetch_assets.py --only stockfish # one engine, host platform
     python3 tools/fetch_assets.py --only bughouse-windows
     python3 tools/fetch_assets.py --only hivemind  # tool-only Hivemind, host platform
-    python3 tools/fetch_assets.py --hypebeast ~/Projects/HypeBeast  # pack a local engine build
 
 Default is the current OS/arch so a Linux checkout does not pull Windows and
 macOS engines. macOS ships two app downloads (Apple Silicon vs Intel); the
 Stockfish targets share one universal binary in `stockfish-macos.gz`, and the
-two bughouse targets write their own architecture's binary to the same
-`hypebeast-macos.gz`.
+two bughouse targets write their own architecture's engine to the same
+`hivemind3-macos.gz`.
 
 Everything is pinned in `tools/assets.lock.json`. Tracking "latest" would make
 builds non-reproducible and let an upstream release break the app with no
-commit to point at. To upgrade HypeBeast: change HYPEBEAST_TAG, run with
---only for each bughouse target (each binary is checked against the release's
-own SHA256SUMS.txt), verify the app still starts and commit the regenerated
-lockfile together.
+commit to point at. To upgrade Hivemind 3: change HIVEMIND3_TAG and the asset
+names, run with --only for each bughouse target (each binary is checked against
+the release's own `<asset>.sha256`), update the TensorRT pins in
+lib/storage/hivemind_gpu.dart, verify the app still starts and commit the
+regenerated lockfile together.
 
 IMPORTANT: assets/bughouse/.gitkeep and assets/executables/.gitkeep are
 tracked on purpose. pubspec.yaml declares both directories as assets, and
 Flutter treats a *missing* asset directory as a printed warning rather than a
 build failure -- so without them a release builds green and ships no engine.
 pubspec.yaml bundles *everything* in assets/bughouse/, which is why a fetch
-removes the Hivemind files older checkouts left there and --check fails while
-any remain.
+removes the HypeBeast and old Hivemind files older checkouts left there and
+--check fails while any remain.
 
-HypeBeast is GPL-3.0-or-later (a Fairy-Stockfish fork); the notice shipped in
-the app is under assets/licenses/. The network is credited on
-https://fairy-stockfish.github.io/nnue/ to "belzedar_ in discord".
+Hivemind is MIT; its executables also contain Fairy-Stockfish (GPL-3.0-or-later)
+and ONNX Runtime (MIT), and its twin-s-clock network is MIT. The notice shipped
+in the app is assets/licenses/HIVEMIND_LICENSE.txt.
 
 Standard library only, so CI needs no pip install step.
 """
@@ -64,7 +69,6 @@ from __future__ import annotations
 import argparse
 import gzip
 import hashlib
-import html
 import io
 import json
 import os
@@ -79,7 +83,6 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
-import zlib
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -122,60 +125,65 @@ STOCKFISH_TARGETS = {
 # tensor contract, and known provenance live in tools/maia_model.lock.json. See
 # "Regenerating the Maia model" in README.md.
 
-# --- Bughouse (HypeBeast) --------------------------------------------------
+# --- Bughouse (Hivemind 3) ------------------------------------------------
 
 BUGHOUSE_ASSETS = REPO_ROOT / "assets" / "bughouse"
 BUGHOUSE_MANIFEST = BUGHOUSE_ASSETS / "manifest.json"
 
-HYPEBEAST_REPO = "https://github.com/Zinkelburger/HypeBeast"
-# The one place the engine release is named; the app's licence notice
-# (assets/licenses/HYPEBEAST_LICENSE.txt) points at the same tag, and
+# The engine release, in one place; the app's licence notice
+# (assets/licenses/HIVEMIND_LICENSE.txt) points at the same tag, and
 # test/app/bundled_licences_test.dart fails when the two disagree.
-HYPEBEAST_TAG = "v1.1.2"
-HYPEBEAST_BASE = f"{HYPEBEAST_REPO}/releases/download/{HYPEBEAST_TAG}"
-HYPEBEAST_RELEASE_PAGE = f"{HYPEBEAST_REPO}/releases/tag/{HYPEBEAST_TAG}"
+HIVEMIND3_TAG = "v3.0.3"
+HIVEMIND3_UPSTREAM = (
+    f"https://github.com/aminwoo/hivemind/releases/download/{HIVEMIND3_TAG}"
+)
+# The fork's build of the same tag for the two platforms upstream does not
+# serve: an old-glibc Linux build and an Intel-Mac build.
+HIVEMIND3_PORTABLE_TAG = "engine-v3.0.3-portable.1"
+HIVEMIND3_PORTABLE = (
+    "https://github.com/Zinkelburger/hivemind/releases/download/"
+    f"{HIVEMIND3_PORTABLE_TAG}"
+)
 
-# Release assets are bare binaries, not archives. `modern` rather than `bmi2`
-# so the app runs on any x86-64 CPU it otherwise supports. The Linux binaries
-# are static and the Windows ones MinGW builds with only Windows' own DLLs
-# imported; tools/test_bughouse_engine.py deps proves both.
-BUGHOUSE_TARGETS = {
+# Release assets are bare single-file executables, each published beside its
+# own `<asset>.sha256`. The two macOS targets write their own architecture's
+# engine to the same `hivemind3-macos.gz`.
+BUGHOUSE_TARGETS: dict[str, dict[str, str]] = {
     "bughouse-linux": {
-        "asset": "hypebeast-linux-x86-64-modern",
-        "dest": "assets/bughouse/hypebeast-linux.gz",
+        "base": HIVEMIND3_PORTABLE,
+        "asset": f"hivemind-{HIVEMIND3_TAG}-portable.1-linux-x86_64",
+        "dest": "assets/bughouse/hivemind3-linux.gz",
     },
     "bughouse-windows": {
-        "asset": "hypebeast-windows-x86-64-modern.exe",
-        "dest": "assets/bughouse/hypebeast-windows.exe.gz",
+        "base": HIVEMIND3_UPSTREAM,
+        "asset": f"hivemind-{HIVEMIND3_TAG}-windows-x86_64.exe",
+        "dest": "assets/bughouse/hivemind3-windows.exe.gz",
     },
     "bughouse-macos-arm64": {
-        "asset": "hypebeast-macos-apple-silicon",
-        "dest": "assets/bughouse/hypebeast-macos.gz",
+        "base": HIVEMIND3_UPSTREAM,
+        "asset": f"hivemind-{HIVEMIND3_TAG}-macos-arm64",
+        "dest": "assets/bughouse/hivemind3-macos.gz",
     },
     "bughouse-macos-x86_64": {
-        "asset": "hypebeast-macos-x86-64-modern",
-        "dest": "assets/bughouse/hypebeast-macos.gz",
+        "base": HIVEMIND3_PORTABLE,
+        "asset": f"hivemind-{HIVEMIND3_TAG}-portable.1-macos-x86_64",
+        "dest": "assets/bughouse/hivemind3-macos.gz",
     },
 }
 
-# Fairy-Stockfish matches a net to its variant by the file name's prefix, so
-# the name is kept exactly. Its official location is a Google Drive link on
-# https://fairy-stockfish.github.io/nnue/; the owner's site serves the same
-# bytes in gzipped parts (tools/prepare_hypebeast_web.py), used only when the
-# Drive download fails. Both are held to the same SHA-256.
-BUGHOUSE_NETWORK = {
-    "key": "bughouse-network",
-    "name": "bughouse-cd8cceab93fe.nnue",
-    "sha256": "cd8cceab93fed185b79932414d1a0823f40e15a09ca9776ceab7c9c5272ddc13",
-    "url": "https://drive.google.com/u/0/uc?id=1qZVSzm5G_KRc33YCqmsPM6Ayxo3CI4ME&export=download",
-    "mirror": "https://chessautoprep.com/hypebeast-engine/",
-    "dest": "assets/bughouse/bughouse-cd8cceab93fe.nnue.gz",
-}
 
-# What older checkouts left in assets/bughouse/: the Hivemind engine, its ONNX
-# Runtime under every name it shipped with, its network and the Windows
-# corresponding-source archive. Only these exact names are ever removed.
+def release_page(base: str) -> str:
+    return base.replace("/releases/download/", "/releases/tag/")
+
+# What older checkouts left in assets/bughouse/: HypeBeast and its net, the
+# first Hivemind engine, its ONNX Runtime under every name it shipped with,
+# its network and the Windows corresponding-source archive. Only these exact
+# names are ever removed.
 STALE_BUGHOUSE_FILES = (
+    "hypebeast-linux.gz",
+    "hypebeast-macos.gz",
+    "hypebeast-windows.exe.gz",
+    "bughouse-cd8cceab93fe.nnue.gz",
     "hivemind-linux.gz",
     "hivemind-macos.gz",
     "hivemind-windows.exe.gz",
@@ -232,8 +240,8 @@ HIVEMIND_NETWORK = {
 }
 
 # `--only` accepts a concrete target or one of these, meaning "that engine for
-# the host platform". The default fetch is stockfish + bughouse; hivemind is
-# only fetched when named.
+# the host platform". The default fetch is stockfish + bughouse (Hivemind 3);
+# hivemind (the tools' old fork) is only fetched when named.
 FAMILIES = ("stockfish", "bughouse", "hivemind")
 
 
@@ -638,17 +646,15 @@ def check_stockfish(names: list[str], lock: dict) -> list[str]:
     return problems
 
 
-# --- Bughouse (HypeBeast) --------------------------------------------------
+# --- Bughouse (Hivemind 3) ------------------------------------------------
 
 
 def manifest_key(dest: str) -> str:
     """The manifest key for an asset: the name it is extracted under.
 
-    Keyed by filename rather than by role ("engine"/"network"), because a
-    checkout can hold more than one platform's engine — fetch Linux then
-    Windows and a role-keyed manifest describes only whichever ran last, so
-    the app's size check deletes and re-extracts the other one on every single
-    launch without ever converging.
+    Keyed by filename rather than by role, because a checkout can hold more
+    than one platform's engine; a role-keyed manifest would describe only
+    whichever ran last, and the app would re-extract the other on every launch.
     """
     name = pathlib.PurePosixPath(dest).name
     return name[:-3] if name.endswith(".gz") else name
@@ -659,18 +665,16 @@ def manifest_entry(size: int, sha256: str) -> dict[str, object]:
 
 
 def known_manifest_keys() -> set[str]:
-    return {manifest_key(BUGHOUSE_NETWORK["dest"])} | {
-        manifest_key(spec["dest"]) for spec in BUGHOUSE_TARGETS.values()
-    }
+    return {manifest_key(spec["dest"]) for spec in BUGHOUSE_TARGETS.values()}
 
 
 def write_manifest(entries: dict[str, dict[str, object]]) -> None:
     """Record uncompressed sizes and hashes by extracted filename.
 
     The app compares each extracted file against these to notice a half-written,
-    corrupted or superseded extraction. Merging matters because the network is
-    fetched independently of the engine, and because a checkout may hold
-    several platforms at once.
+    corrupted or superseded extraction. Merging matters because a checkout may
+    hold several platforms at once; entries for files no longer shipped
+    (HypeBeast, its net, the old Hivemind) heal away on the next run.
     """
     current: dict[str, dict[str, object]] = {}
     if BUGHOUSE_MANIFEST.exists():
@@ -682,8 +686,6 @@ def write_manifest(entries: dict[str, dict[str, object]]) -> None:
         except (json.JSONDecodeError, AttributeError, OSError):
             pass
     current.update(entries)
-    # Drop anything that is not an asset we ship, so the Hivemind entries an
-    # older checkout's manifest holds heal away on the next run.
     known = known_manifest_keys()
     current = {k: v for k, v in current.items() if k in known}
     write_replacing(
@@ -693,7 +695,7 @@ def write_manifest(entries: dict[str, dict[str, object]]) -> None:
 
 
 def stale_bughouse_files() -> list[Path]:
-    """Hivemind files an older checkout left where the app bundle is made."""
+    """Files an older checkout left where the app bundle is made."""
     return [
         BUGHOUSE_ASSETS / name
         for name in STALE_BUGHOUSE_FILES
@@ -705,42 +707,34 @@ def remove_stale_bughouse() -> None:
     # unlink() removes a worktree's symlink, never the main checkout's file.
     for path in stale_bughouse_files():
         path.unlink()
-        print(f"[del]  {path.relative_to(REPO_ROOT)} (Hivemind, no longer bundled)")
+        print(f"[del]  {path.relative_to(REPO_ROOT)} (no longer bundled)")
 
 
-_RELEASE_SUMS: dict[str, dict[str, str]] = {}
-
-
-def release_sums(base: str) -> dict[str, str]:
-    """The release's own SHA256SUMS.txt, fetched once per run.
+def published_sha256(base: str, asset: str) -> str:
+    """The SHA-256 in the release's own `<asset>.sha256` file.
 
     The lock pins what was fetched before; this is what pins the first fetch
     after a tag bump, when the lock has nothing for the new URLs yet.
     """
-    if base not in _RELEASE_SUMS:
-        with tempfile.TemporaryDirectory() as td:
-            path = Path(td) / "SHA256SUMS.txt"
-            download(f"{base}/SHA256SUMS.txt", path, HYPEBEAST_RELEASE_PAGE)
-            sums: dict[str, str] = {}
-            for line in path.read_text().splitlines():
-                parts = line.split()
-                if len(parts) == 2 and re.fullmatch(r"[0-9a-f]{64}", parts[0]):
-                    sums[parts[1].lstrip("*")] = parts[0]
-        _RELEASE_SUMS[base] = sums
-    return _RELEASE_SUMS[base]
+    with tempfile.TemporaryDirectory() as td:
+        path = Path(td) / f"{asset}.sha256"
+        download(f"{base}/{asset}.sha256", path, release_page(base))
+        for line in path.read_text().splitlines():
+            parts = line.split()
+            if len(parts) == 2 and re.fullmatch(r"[0-9a-f]{64}", parts[0]) \
+                    and parts[1].lstrip("*") == asset:
+                return parts[0]
+    raise SystemExit(f"ERROR: {asset}.sha256 does not name {asset}. See {release_page(base)}")
 
 
 def fetch_bughouse(name: str, lock: dict, force: bool) -> None:
-    """Fetch one platform's HypeBeast binary (the network is separate)."""
+    """Fetch one platform's Hivemind 3 executable."""
     spec = BUGHOUSE_TARGETS[name]
-    rel = spec["dest"]
+    base, asset, rel = spec["base"], spec["asset"], spec["dest"]
     dest = REPO_ROOT / rel
-    url = f"{HYPEBEAST_BASE}/{spec['asset']}"
+    url = f"{base}/{asset}"
 
     if name in lock and dest_is_current(name, dest, lock, url) and not force:
-        # Still rewrite the manifest: the two macOS targets share one
-        # destination, so "the file is already right" does not imply the
-        # manifest describes *this* file.
         print(f"[ok]   {name}: {rel} present ({human(dest.stat().st_size)})")
         write_manifest(
             {
@@ -753,21 +747,21 @@ def fetch_bughouse(name: str, lock: dict, force: bool) -> None:
 
     print(f"[get]  {name} -> {rel}")
     with tempfile.TemporaryDirectory() as td:
-        tmp = Path(td) / spec["asset"]
-        download(url, tmp, HYPEBEAST_RELEASE_PAGE)
+        tmp = Path(td) / asset
+        download(url, tmp, release_page(base))
         digest = verify_source(name, tmp, lock, url)
-        published = release_sums(HYPEBEAST_BASE).get(spec["asset"])
+        published = published_sha256(base, asset)
         if published != digest:
             raise SystemExit(
-                f"ERROR: {spec['asset']} does not match the release's SHA256SUMS.txt\n"
+                f"ERROR: {asset} does not match the release's {asset}.sha256\n"
                 f"  published {published}\n  got       {digest}\n"
-                f"  See {HYPEBEAST_RELEASE_PAGE}"
+                f"  See {release_page(base)}"
             )
         binary = tmp.read_bytes()
 
     write_gz(binary, dest)
     write_manifest({manifest_key(rel): manifest_entry(len(binary), digest)})
-    # The asset is the bare binary, so what was downloaded is what the app
+    # The asset is the bare executable, so what was downloaded is what the app
     # unpacks: the source hash and the payload hash are the same value.
     lock[name] = {
         "url": url,
@@ -778,199 +772,15 @@ def fetch_bughouse(name: str, lock: dict, force: bool) -> None:
     print(f"       wrote {rel} ({human(dest.stat().st_size)})")
 
 
-def _drive_confirm_url(page: str) -> str | None:
-    """The real download URL behind Google Drive's "can't scan" page.
-
-    Drive answers a large file with an HTML page holding a form whose hidden
-    fields (id, export, confirm, uuid) make the actual download; submitting it
-    is what clicking "Download anyway" does.
-    """
-    form = re.search(r'<form[^>]*id="download-form"[^>]*>(.*?)</form>', page, re.S)
-    if form is None:
-        return None
-    action = re.search(r'action="([^"]+)"', form.group(0))
-    if action is None:
-        return None
-    fields = {
-        html.unescape(n): html.unescape(v)
-        for n, v in re.findall(
-            r'<input[^>]*type="hidden"[^>]*name="([^"]+)"[^>]*value="([^"]*)"',
-            form.group(1),
-        )
-    }
-    if not fields:
-        return None
-    return f"{html.unescape(action.group(1))}?{urllib.parse.urlencode(fields)}"
-
-
-def download_from_drive(url: str, dest: Path) -> None:
-    """Download a public Google Drive file unattended, through its warning page."""
-    for _ in range(3):
-        print(f"  downloading {url}")
-        media_type = _stream(url, dest)
-        if media_type != "text/html":
-            return
-        page = dest.read_text(errors="replace")
-        follow = _drive_confirm_url(page)
-        if follow is None:
-            raise DownloadError("Google Drive answered with a page that has no download form")
-        url = follow
-    raise DownloadError("Google Drive kept answering with a page instead of the file")
-
-
-def download_from_mirror(base: str, dest: Path, td: Path) -> None:
-    """Reassemble the net from the site's gzipped parts (net.json + net-*.bin)."""
-    print(f"  downloading {base}net.json")
-    listing = td / "net.json"
-    _stream(f"{base}net.json", listing)
-    chunks = read_mirror_listing(listing.read_bytes(), base)
-    packed = bytearray()
-    for name, sha in chunks:
-        part = td / "part.bin"
-        print(f"  downloading {base}{name}")
-        _stream(f"{base}{name}", part)
-        data = part.read_bytes()
-        if hashlib.sha256(data).hexdigest() != sha:
-            raise DownloadError(f"{name} does not match {base}net.json")
-        packed += data
-    try:
-        dest.write_bytes(gzip.decompress(bytes(packed)))
-    except (OSError, EOFError, zlib.error) as exc:
-        raise DownloadError(f"the parts at {base} are not one gzip stream") from exc
-
-
-def read_mirror_listing(raw: bytes, base: str) -> list[tuple[str, str]]:
-    """The parts `net.json` lists, as (file name, sha256), or DownloadError
-    for anything that is not the pinned net's listing: not JSON, another
-    net, or a part without a plain file name and a hash."""
-    try:
-        manifest = json.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise DownloadError(f"{base}net.json is not a net manifest") from exc
-    if not isinstance(manifest, dict) or not isinstance(manifest.get("chunks"), list):
-        raise DownloadError(f"{base}net.json is not a net manifest")
-    if manifest.get("name") != BUGHOUSE_NETWORK["name"]:
-        raise DownloadError(f"{base}net.json describes {manifest.get('name')!r}")
-    chunks = []
-    for chunk in manifest["chunks"]:
-        name = chunk.get("file") if isinstance(chunk, dict) else None
-        sha = chunk.get("sha256") if isinstance(chunk, dict) else None
-        if (not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9._-]+", name)
-                or name.startswith(".")
-                or not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha)):
-            raise DownloadError(f"{base}net.json lists a part it does not name or hash")
-        chunks.append((name, sha))
-    if not chunks:
-        raise DownloadError(f"{base}net.json lists no parts")
-    return chunks
-
-
-def fetch_bughouse_network(lock: dict, force: bool) -> None:
-    key = BUGHOUSE_NETWORK["key"]
-    rel = BUGHOUSE_NETWORK["dest"]
-    dest = REPO_ROOT / rel
-    pinned = BUGHOUSE_NETWORK["sha256"]
-    if key in lock and dest_is_current(key, dest, lock) and not force:
-        print(f"[ok]   {key}: {rel} present ({human(dest.stat().st_size)})")
-        write_manifest({manifest_key(rel): manifest_entry(gunzipped_size(dest), pinned)})
-        return
-
-    print(f"[get]  {key} -> {rel}")
-    with tempfile.TemporaryDirectory() as td:
-        tmp = Path(td) / BUGHOUSE_NETWORK["name"]
-        sources = (
-            ("Google Drive", lambda: download_from_drive(BUGHOUSE_NETWORK["url"], tmp)),
-            ("the chessautoprep.com copy",
-             lambda: download_from_mirror(BUGHOUSE_NETWORK["mirror"], tmp, Path(td))),
-        )
-        failures = []
-        for label, fetch in sources:
-            try:
-                fetch()
-            except DownloadError as exc:
-                failures.append(f"{label}: {exc}")
-                print(f"  {label} failed: {exc}")
-                continue
-            digest = sha256_file(tmp)
-            if digest == pinned:
-                break
-            failures.append(f"{label}: got {digest}, not the pinned net")
-            print(f"  {label} gave a different file ({digest[:12]}…)")
-        else:
-            raise SystemExit(
-                f"ERROR: could not download {BUGHOUSE_NETWORK['name']}\n  "
-                + "\n  ".join(failures)
-            )
-        payload = tmp.read_bytes()
-
-    write_gz(payload, dest)
-    write_manifest({manifest_key(rel): manifest_entry(len(payload), pinned)})
-    lock[key] = {
-        "url": BUGHOUSE_NETWORK["url"],
-        "source_sha256": pinned,
-        "payload_sha256": pinned,
-        "uncompressed_bytes": len(payload),
-    }
-    print(f"       wrote {rel} ({human(dest.stat().st_size)})")
-
-
-def install_from_build(checkout: Path) -> int:
-    """Pack a local HypeBeast build instead of downloading a release.
-
-    What you want while working on the engine itself: the binary its makefile
-    leaves in engine/src/ and the net from its nets/ folder, written where and
-    how a downloaded release would be.
-    """
-    root = checkout.expanduser().resolve()
-    candidates = [root / "engine" / "src" / "stockfish.exe", root / "engine" / "src" / "stockfish"]
-    binary_path = next((p for p in candidates if p.is_file()), None)
-    if binary_path is None:
-        raise SystemExit(
-            f"ERROR: no engine build in {root / 'engine' / 'src'}.\n"
-            "  Build it first: make -j4 build ARCH=x86-64-modern (in engine/src)."
-        )
-    network = root / "nets" / BUGHOUSE_NETWORK["name"]
-    if not network.is_file():
-        raise SystemExit(f"ERROR: {network} not found.")
-    payload = network.read_bytes()
-    if hashlib.sha256(payload).hexdigest() != BUGHOUSE_NETWORK["sha256"]:
-        raise SystemExit(f"ERROR: {network} is not the pinned bughouse network.")
-    binary = binary_path.read_bytes()
-
-    BUGHOUSE_ASSETS.mkdir(parents=True, exist_ok=True)
-    remove_stale_bughouse()
-    engine_dest = BUGHOUSE_TARGETS[bughouse_host_target()]["dest"]
-    write_gz(binary, REPO_ROOT / engine_dest)
-    write_gz(payload, REPO_ROOT / BUGHOUSE_NETWORK["dest"])
-    write_manifest(
-        {
-            manifest_key(engine_dest): manifest_entry(
-                len(binary), hashlib.sha256(binary).hexdigest()
-            ),
-            manifest_key(BUGHOUSE_NETWORK["dest"]): manifest_entry(
-                len(payload), BUGHOUSE_NETWORK["sha256"]
-            ),
-        }
-    )
-    print(f"Installed {binary_path} and {network.name} into {BUGHOUSE_ASSETS}")
-    print("Note: a local build is not the pinned release, so --check reports "
-          "it as stale; fetch again to go back to the release.")
-    return 0
-
-
 def check_bughouse(names: list[str], lock: dict) -> list[str]:
     problems: list[str] = []
-    paths: list[tuple[str, Path]] = [
-        (BUGHOUSE_NETWORK["key"], REPO_ROOT / BUGHOUSE_NETWORK["dest"])
-    ]
-    paths += [(n, REPO_ROOT / BUGHOUSE_TARGETS[n]["dest"]) for n in names]
-    for key, path in paths:
-        if not check_gz(key, path, lock):
-            problems.append(key)
+    for n in names:
+        if not check_gz(n, REPO_ROOT / BUGHOUSE_TARGETS[n]["dest"], lock):
+            problems.append(n)
 
     for path in stale_bughouse_files():
         print(
-            f"[OLD ] {path.relative_to(REPO_ROOT)}: a Hivemind file the app "
+            f"[OLD ] {path.relative_to(REPO_ROOT)}: a former bughouse file the app "
             "would bundle; a fetch removes it"
         )
         problems.append(path.name)
@@ -988,9 +798,7 @@ def check_bughouse(names: list[str], lock: dict) -> list[str]:
         print(f"[BAD ] manifest: {manifest_rel} is not a JSON object")
         problems.append("manifest")
         return problems
-    wanted = {manifest_key(BUGHOUSE_NETWORK["dest"]): lock.get(BUGHOUSE_NETWORK["key"], {})}
-    for n in names:
-        wanted[manifest_key(BUGHOUSE_TARGETS[n]["dest"])] = lock.get(n, {})
+    wanted = {manifest_key(BUGHOUSE_TARGETS[n]["dest"]): lock.get(n, {}) for n in names}
     missing = set(wanted) - set(manifest)
     if missing:
         print(f"[BAD ] manifest: missing {', '.join(sorted(missing))}")
@@ -1165,15 +973,10 @@ def main() -> int:
         + sorted(HIVEMIND_TARGETS)
         + list(FAMILIES),
         help="a target, or an engine name for the host platform (repeatable; "
-        "default: stockfish and bughouse for the host; hivemind only when named)",
+        "default: stockfish and bughouse (Hivemind 3) for the host; hivemind, "
+        "the tools' old fork, only when named)",
     )
-    ap.add_argument("--hypebeast", type=Path, metavar="CHECKOUT",
-                    help="pack a local HypeBeast build (engine/src, nets/) "
-                    "instead of downloading")
     args = ap.parse_args()
-
-    if args.hypebeast:
-        return install_from_build(args.hypebeast)
 
     names = resolve_targets(args.only)
     lock = load_lock()
@@ -1190,7 +993,6 @@ def main() -> int:
         remove_stale_bughouse()
         for n in bughouse:
             fetch_bughouse(n, lock, args.force)
-        fetch_bughouse_network(lock, args.force)
     if hivemind:
         HIVEMIND_ASSETS.mkdir(parents=True, exist_ok=True)
         for n in hivemind:

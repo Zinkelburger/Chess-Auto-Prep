@@ -1,26 +1,25 @@
 #!/usr/bin/env python3
-# A None here fails the test on its own, so pyright's None checks add nothing.
-# pyright: reportOptionalMemberAccess=false, reportOptionalSubscript=false, reportOptionalIterable=false, reportOptionalOperand=false
-"""Prove the bundled bughouse engine (HypeBeast) can actually run on this platform.
+"""Prove the bundled bughouse engine (Hivemind 3) can actually run on this platform.
 
 Two questions, deliberately separated because only one of them can be answered
 on a developer machine or on a CI runner that already has everything:
 
-  deps  -- Static. For every platform's binary that is present, read its own
-           headers and require that it needs nothing but the operating system:
-           a Linux binary is static (no loader, no shared library), a Windows
-           binary imports only DLLs every Windows 10/11 has, a macOS binary
-           links only /usr/lib and /System. A hosted runner cannot pretend to
-           be a clean machine -- every image has the Visual C++ runtime -- but
-           it can read what a binary asks for. Pure Python, so it audits any
-           platform's binary on any host.
+  deps  -- Static. For every platform's executable that is present, read its
+           own headers and require that it needs nothing but the operating
+           system: a Linux build links only glibc, and no symbol newer than
+           the version the app promises to run on (HivemindInstall.minGlibc);
+           a Windows build imports only DLLs every Windows 10/11 has; a macOS
+           build links only /usr/lib and /System. A hosted runner cannot
+           pretend to be a clean or an old machine -- every image has the
+           Visual C++ runtime and a new glibc -- but it can read what a
+           binary asks for. Pure Python, so it audits any platform's build on
+           any host.
 
-  run   -- Live. Extract this host's engine and network exactly the way the
-           app does (manifest size and SHA-256), start it, and require the
-           whole conversation: `uciok`, `readyok`, the network loaded (not
-           Fairy-Stockfish's classical fallback), a two-board coordinated
-           search that answers a joint `bestmove (move,pass)`, and a one-board
-           MultiPV search whose every line was really searched.
+  run   -- Live. Extract this host's engine exactly the way the app does
+           (manifest size and SHA-256), start it, and require the whole
+           conversation the app has with it: `uciok`, the backend it says it
+           runs on, `readyok`, and a two-board search for team A + B that
+           reports lines and answers a joint `bestmove (move,pass)`.
 
     python3 tools/test_bughouse_engine.py            # both, host platform
     python3 tools/test_bughouse_engine.py deps       # static audit only
@@ -38,6 +37,7 @@ import gzip
 import hashlib
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -52,25 +52,34 @@ ASSETS = REPO_ROOT / "assets" / "bughouse"
 
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 from fetch_assets import (  # noqa: E402
-    BUGHOUSE_NETWORK,
     BUGHOUSE_TARGETS as TARGETS,
     bughouse_host_target as host_target,
     manifest_key,
 )
 
-NETWORK = BUGHOUSE_NETWORK["name"]
-
 # Present on a clean Windows 10/11. The Universal CRT (api-ms-win-crt-*) is
-# part of the OS since Windows 10; the MSVC C++ runtime (MSVCP140 etc.) and
-# MinGW's own DLLs (libstdc++-6, libgcc_s_seh-1, libwinpthread-1) are
-# emphatically not, which is the whole point of this check.
+# part of the OS since Windows 10; the MSVC C++ runtime (MSVCP140 etc.),
+# MinGW's own DLLs (libstdc++-6, libgcc_s_seh-1, libwinpthread-1) and a
+# separate onnxruntime.dll are emphatically not, which is the whole point of
+# this check.
 WINDOWS_SYSTEM_DLLS = {
     "advapi32.dll", "bcrypt.dll", "cfgmgr32.dll", "combase.dll", "crypt32.dll",
-    "dbghelp.dll", "gdi32.dll", "kernel32.dll", "kernelbase.dll", "ntdll.dll",
-    "ole32.dll", "oleaut32.dll", "powrprof.dll", "psapi.dll", "rpcrt4.dll",
-    "shell32.dll", "shlwapi.dll", "user32.dll", "userenv.dll", "version.dll",
-    "winmm.dll", "ws2_32.dll",
+    "dbghelp.dll", "dxgi.dll", "gdi32.dll", "kernel32.dll", "kernelbase.dll",
+    "ntdll.dll", "ole32.dll", "oleaut32.dll", "powrprof.dll", "psapi.dll",
+    "rpcrt4.dll", "setupapi.dll", "shell32.dll", "shlwapi.dll", "user32.dll",
+    "userenv.dll", "version.dll", "winmm.dll", "ws2_32.dll",
 }
+
+# What glibc itself is made of. A Linux build that needs anything else
+# (libstdc++, libgomp, libonnxruntime) does not start on a machine without it.
+GLIBC_LIBRARIES = {
+    "ld-linux-x86-64.so.2", "libc.so.6", "libdl.so.2", "libm.so.6",
+    "libpthread.so.0", "librt.so.1",
+}
+
+# The oldest glibc the app says its Linux build runs on:
+# HivemindInstall.minGlibc in lib/engines/hivemind_install.dart.
+MIN_GLIBC = (2, 28)
 
 # What each target's binary must be built for, so a mixed-up asset (the
 # Intel Mac binary in the Apple Silicon slot) fails here, not on a user's Mac.
@@ -241,6 +250,15 @@ def macho_slices(data: bytes) -> list[tuple[str, list[str]]]:
 
 # --------------------------------------------------------------------- deps
 
+def newest_glibc(data: bytes) -> tuple[int, ...] | None:
+    """The newest `GLIBC_x.y` symbol version the binary asks its loader for."""
+    found = {
+        tuple(int(part) for part in version.split(b"."))
+        for version in re.findall(rb"(?<=\x00)GLIBC_(\d+(?:\.\d+)+)(?=\x00)", data)
+    }
+    return max(found) if found else None
+
+
 def audit_binary(name: str, data: bytes) -> list[str]:
     """Check one platform's engine needs only the OS. Returns notes."""
     want = TARGET_ARCH[name]
@@ -275,14 +293,26 @@ def audit_binary(name: str, data: bytes) -> list[str]:
             notes.append(f"{arch}: links only " + ", ".join(dylibs))
         return notes
 
-    machine, interp, needed = elf_dependencies(data)
+    machine, _interp, needed = elf_dependencies(data)
     if machine != ELF_X86_64:
         fail(f"not an x86-64 Linux binary (e_machine {machine})")
-    if interp:
-        fail(f"is dynamically linked: needs the loader {interp}")
-    if needed:
-        fail(f"needs shared libraries: {', '.join(needed)}")
-    return ["static: no loader, no shared libraries"]
+    foreign = [lib for lib in needed if lib not in GLIBC_LIBRARIES]
+    if foreign:
+        fail(f"needs shared libraries that are not glibc: {', '.join(foreign)}")
+    newest = newest_glibc(data)
+    if newest is not None and newest > MIN_GLIBC:
+        fail(
+            f"needs glibc {'.'.join(map(str, newest))}; the app promises "
+            f"{'.'.join(map(str, MIN_GLIBC))} (HivemindInstall.minGlibc)"
+        )
+    if not needed:
+        return ["static: no loader, no shared libraries"]
+    return [
+        "links only glibc: " + ", ".join(sorted(needed)),
+        "newest glibc symbol: "
+        + ("none" if newest is None else ".".join(map(str, newest)))
+        + f" (the app promises {'.'.join(map(str, MIN_GLIBC))})",
+    ]
 
 
 def audit_target(name: str) -> list[str]:
@@ -323,140 +353,63 @@ def cmd_deps(args) -> int:
 
 # ---------------------------------------------------------------------- run
 
-def install_like_the_app(target: Path) -> tuple[Path, Path]:
-    """Extract the host engine and the network the way HypeBeastInstall does.
+def install_like_the_app(target: Path) -> Path:
+    """Extract the host engine the way HivemindInstall does.
 
-    Same two files, same names, same size and SHA-256 check against
-    manifest.json, so a manifest that does not describe what actually ships
-    fails here rather than on a user's machine.
+    Same file, same name, same size and SHA-256 check against manifest.json,
+    so a manifest that does not describe what actually ships fails here
+    rather than on a user's machine.
     """
-    name = host_target()
+    dest = TARGETS[host_target()]["dest"]
     manifest = json.loads((ASSETS / "manifest.json").read_text())
     target.mkdir(parents=True, exist_ok=True)
 
-    paths = []
-    for dest in (TARGETS[name]["dest"], BUGHOUSE_NETWORK["dest"]):
-        gz = REPO_ROOT / dest
-        if not gz.exists():
-            fail(f"{dest} is missing — run: python3 tools/fetch_assets.py --only bughouse")
-        out = target / manifest_key(dest)
-        payload = gzip.decompress(gz.read_bytes())
-        record = manifest.get(out.name)
-        if not isinstance(record, dict):
-            fail(f"manifest.json does not describe {out.name}")
-        if record.get("bytes") != len(payload):
-            fail(
-                f"{out.name} is {len(payload)} bytes, manifest.json says {record.get('bytes')}. "
-                "The app deletes and re-extracts on every launch when these differ."
-            )
-        actual_hash = hashlib.sha256(payload).hexdigest()
-        if record.get("sha256") != actual_hash:
-            fail(f"{out.name} SHA-256 is {actual_hash}, manifest.json says {record.get('sha256')}")
-        tmp = out.with_name(out.name + ".part")
-        tmp.write_bytes(payload)
-        tmp.replace(out)
-        paths.append(out)
-
-    engine, network = paths
+    gz = REPO_ROOT / dest
+    if not gz.exists():
+        fail(f"{dest} is missing — run: python3 tools/fetch_assets.py --only bughouse")
+    engine = target / manifest_key(dest)
+    payload = gzip.decompress(gz.read_bytes())
+    record = manifest.get(engine.name)
+    if not isinstance(record, dict):
+        fail(f"manifest.json does not describe {engine.name}")
+    if record.get("bytes") != len(payload):
+        fail(
+            f"{engine.name} is {len(payload)} bytes, manifest.json says {record.get('bytes')}. "
+            "The app deletes and re-extracts on every launch when these differ."
+        )
+    actual_hash = hashlib.sha256(payload).hexdigest()
+    if record.get("sha256") != actual_hash:
+        fail(f"{engine.name} SHA-256 is {actual_hash}, manifest.json says {record.get('sha256')}")
+    tmp = engine.with_name(engine.name + ".part")
+    tmp.write_bytes(payload)
+    tmp.replace(engine)
     if os.name != "nt":
         engine.chmod(0o755)
-    return engine, network
+    return engine
 
 
 START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR[] w KQkq - 0 1"
 START_DUAL_FEN = f"{START_FEN}|{START_FEN}"
 
-# Board A after 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 with a pawn in each hand:
-# some thirty legal moves and drops, several close in value.
-MULTIPV = 3
-MULTIPV_DUAL_FEN = (
-    "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R[Pp] w KQkq - 4 4"
-    f"|{START_FEN}"
-)
 
-
-def info_fields(line: str) -> dict[str, str]:
-    """`depth`, `seldepth`, `multipv`, `score` ("cp 72", "mate 3") and `pv`."""
-    words = line.split()
-    fields: dict[str, str] = {}
-    for key in ("depth", "seldepth", "multipv"):
-        if key in words[:-1]:
-            fields[key] = words[words.index(key) + 1]
-    if "score" in words[:-2]:
-        at = words.index("score")
-        fields["score"] = f"{words[at + 1]} {words[at + 2]}"
-        if words[at + 3:at + 4] in (["lowerbound"], ["upperbound"]):
-            fields["bound"] = words[at + 3]
-    if "pv" in words:
-        fields["pv"] = " ".join(words[words.index("pv") + 1:])
-    return fields
-
-
-def multipv_block(lines: list[str]) -> list[str]:
-    """The last complete set of lines 1..MULTIPV before the final one.
-
-    A set starts at each `multipv 1` line; bound lines are skipped, and the
-    final set is left out because a search stopped by its node limit may
-    have cut it short.
-    """
-    blocks: list[list[str]] = []
-    for line in lines:
-        if not line.startswith("info depth"):
-            continue
-        fields = info_fields(line)
-        if "multipv" not in fields or "bound" in fields or "pv" not in fields:
-            continue
-        if fields["multipv"] == "1":
-            blocks.append([])
-        if blocks:
-            blocks[-1].append(line)
-    complete = [b for b in blocks[:-1]
-                if [info_fields(l)["multipv"] for l in b] == [str(i + 1) for i in range(MULTIPV)]]
-    if not complete:
-        fail(f"no complete set of {MULTIPV} lines before the last one")
-    return complete[-1]
-
-
-def check_multipv(block: list[str]) -> None:
-    """Every line was searched: distinct moves, one depth, real scores."""
-    fields = [info_fields(line) for line in block]
-    firsts = [f["pv"].split()[0] for f in fields]
-    if len(set(firsts)) != MULTIPV:
-        fail(f"the {MULTIPV} lines do not start with {MULTIPV} different moves: {firsts}")
-    shallow = [f["multipv"] for f in fields if int(f.get("seldepth", "0")) <= 1]
-    if shallow:
-        fail(f"line(s) {', '.join(shallow)} reached seldepth 1: not searched")
-    # Each iteration searches every line to the same depth; a line left at
-    # an earlier depth was printed again without being searched.
-    stale = [f'{f["multipv"]} (depth {f.get("depth")})' for f in fields[1:]
-             if f.get("depth") != fields[0].get("depth")]
-    if stale:
-        fail(f"line(s) {', '.join(stale)} lag line 1 (depth {fields[0].get('depth')}): "
-             "printed from an earlier iteration, not searched (the HypeBeast "
-             "v1.1.1 MultiPV bug)")
-    if all(f["score"] == "cp 0" for f in fields[1:]):
-        fail(f"lines 2..{MULTIPV} all score cp 0: printed but not searched "
-             "(the HypeBeast v1.1.1 MultiPV bug)")
-
-
-# What Fairy-Stockfish prints at the first search when EvalFile did not load:
-# an unreadable file ends the process after "info string ERROR: ...", a file
-# that is not this net makes HypeBeast fall back to its classical evaluation.
-NET_FAILURES = ("info string ERROR", "info string hb_error", "classical evaluation enabled")
+def joint(text: str) -> tuple[str, str] | None:
+    """`(e2e4,pass)` as its two halves, or None when it is not a joint move."""
+    match = re.fullmatch(r"\(([^,()\s]+),([^,()\s]+)\)", text)
+    return (match[1], match[2]) if match else None
 
 
 def cmd_run(args) -> int:
     # `--install-to` leaves the extraction behind so a later step can drive the
-    # same two files through the app's own Dart client, which is the only
-    # thing that proves the *app* works on this platform rather than the engine.
+    # same file through the app's own Dart client, which is the only thing
+    # that proves the *app* works on this platform rather than the engine.
     with tempfile.TemporaryDirectory() as td:
         work = Path(args.install_to).resolve() if args.install_to else Path(td) / "bughouse"
         try:
-            engine, network = install_like_the_app(work)
+            engine = install_like_the_app(work)
         except Failure as exc:
             print(f"  FAIL {exc}", file=sys.stderr)
             return 1
-        print(f"[run]  {engine.name} + {network.name} in {work}")
+        print(f"[run]  {engine.name} in {work}")
 
         started = time.time()
         proc = subprocess.Popen(
@@ -476,6 +429,7 @@ def cmd_run(args) -> int:
         threading.Thread(target=pump, args=(proc.stderr, errors), daemon=True).start()
 
         def send(text: str) -> None:
+            assert proc.stdin is not None
             proc.stdin.write(text + "\n")
             proc.stdin.flush()
 
@@ -500,79 +454,57 @@ def cmd_run(args) -> int:
             wait_for("uciok", args.timeout, "uciok")
             print(f"       uciok after {time.time() - started:.1f}s")
             banner = next((l for l in lines if l.startswith("id name")), "")
-            if "Fairy-Stockfish" not in banner:
-                fail(f"not a Fairy-Stockfish engine: {banner or 'no id name'}")
-            if not any(l.startswith("option name HypeBeast ") for l in lines):
-                fail("the engine does not offer the HypeBeast option: not a HypeBeast build")
-            print(f"       {banner}")
+            if "hivemind" not in banner.lower():
+                fail(f"not Hivemind: {banner or 'no id name'}")
+            if not any(l.startswith("option name Team ") for l in lines):
+                fail("the engine does not offer the Team option: not a Hivemind 3 build")
+            backend = next((l for l in lines if l.startswith("info string backend ")), None)
+            if backend is None:
+                fail("the engine never said what it runs its network on" + tail())
+            print(f"       {backend}")
 
-            send("setoption name HypeBeast value true")
-            send(f"setoption name EvalFile value {network}")
-            send("setoption name Threads value 1")
-            send("setoption name Hash value 16")
+            # The app's own conversation: the team, level clocks, readiness
+            # (which comes once the network has loaded), then both boards.
+            send("setoption name Team value white")
+            send("setoption name TimeLeadMs value 0")
             send("isready")
             wait_for("readyok", args.timeout, "readyok")
-
-            # The coordinated two-board search the app's two-board view runs.
-            send("setoption name Seat value Awhite")
-            send("setoption name Team value white")
-            send("setoption name Coordination value true")
-            send("setoption name MultiPV value 1")
+            start = len(lines)
             send("position fen " + START_DUAL_FEN)
             send(f"go nodes {args.nodes}")
-            best = wait_for("bestmove", args.search_timeout, "bestmove")
-            failed = next((l for l in lines if l.startswith(NET_FAILURES)), None)
-            if failed:
-                fail(f"the network did not load: {failed}")
-            loaded = next((l for l in lines if l.startswith("info string NNUE evaluation using")), None)
-            if loaded is None or NETWORK not in loaded:
-                fail("the engine never said it is evaluating with the bughouse network" + tail())
-            print(f"       {loaded}")
-            if not any(l.startswith("info string hb_summary") for l in lines):
-                fail("no hb_summary: the two-board coordinator did not run")
+            best = wait_for("bestmove", args.search_timeout, "bestmove", start)
             print(f"       {best}")
-            joint = best.split()[1] if len(best.split()) > 1 else ""
-            halves = joint.strip("()").split(",")
-            if not (joint.startswith("(") and joint.endswith(")") and len(halves) == 2):
+            words = best.split()
+            answer = joint(words[1]) if len(words) > 1 else None
+            if answer is None:
                 fail(f"bestmove is not a joint answer: {best}")
-            if halves[1] != "pass" or halves[0] in ("pass", "(none)", ""):
-                fail(f"seat Awhite should move on board A and pass on B: {best}")
-            if not any(" nodes " in l for l in lines if l.startswith("info depth")):
-                fail("the search reported no nodes, so nothing was evaluated")
-
-            # The one-board view's several lines: every line searched, not
-            # only the first (v1.1.1 printed lines 2..N without searching them).
-            # A cleared hash, so what the first search left cannot fill
-            # lines the engine did not search itself.
-            mark = len(lines)
-            send("ucinewgame")
-            send("isready")
-            wait_for("readyok", args.timeout, "readyok after ucinewgame", mark)
-            start = len(lines)
-            send("setoption name Coordination value false")
-            send(f"setoption name MultiPV value {MULTIPV}")
-            send("position fen " + MULTIPV_DUAL_FEN)
-            send(f"go nodes {args.multipv_nodes}")
-            best = wait_for("bestmove", args.search_timeout, "the MultiPV bestmove", start)
-            block = multipv_block(lines[start:])
-            for line in block:
-                print(f"       {line[:110]}")
-            check_multipv(block)
+            if answer[1] != "pass" or answer[0] == "pass":
+                fail(f"team A + B should move on board A and pass on B: {best}")
+            reports = [l for l in lines[start:] if l.startswith("info depth") and " pv " in l]
+            if not reports:
+                fail("the search reported no line, so the app would show nothing" + tail())
+            last = reports[-1].split()
+            nodes = int(last[last.index("nodes") + 1]) if "nodes" in last[:-1] else 0
+            if nodes <= 1:
+                fail(f"the search reported {nodes} nodes, so nothing was evaluated")
+            first = last[last.index("pv") + 1]
+            if joint(first) is None:
+                fail(f"the line does not start with a joint move: {reports[-1]}")
+            print(f"       {reports[-1][:110]}")
         except Failure as exc:
             print(f"  FAIL {exc}", file=sys.stderr)
             return 1
         finally:
             try:
                 send("quit")
-                proc.wait(timeout=5)
+                proc.wait(timeout=10)
             except (OSError, ValueError, subprocess.TimeoutExpired):
                 proc.kill()
                 proc.wait()
 
     print("\nThe bughouse engine loads its network and searches both boards on this platform.")
     if args.install_to:
-        print(f"HYPEBEAST_BIN={engine}")
-        print(f"HYPEBEAST_NET={network}")
+        print(f"HIVEMIND_BIN={engine}")
     return 0
 
 
@@ -586,10 +518,9 @@ def main() -> int:
     deps.set_defaults(func=cmd_deps)
 
     run = sub.add_parser("run", help="extract and drive the host engine")
-    run.add_argument("--timeout", type=float, default=60.0)
+    run.add_argument("--timeout", type=float, default=120.0)
     run.add_argument("--search-timeout", type=float, default=120.0)
-    run.add_argument("--nodes", type=int, default=50000)
-    run.add_argument("--multipv-nodes", type=int, default=100000)
+    run.add_argument("--nodes", type=int, default=400)
     run.add_argument("--install-to", metavar="DIR",
                      help="extract into DIR and keep it, instead of a temp dir")
     run.set_defaults(func=cmd_run)

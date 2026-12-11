@@ -1,33 +1,27 @@
 {
   "bughouse-linux": {
-    "payload_sha256": "83b867ef87581a1e41f0fac796f24e9eb810169dc20b4a1418c23e71470e03b7",
-    "source_sha256": "83b867ef87581a1e41f0fac796f24e9eb810169dc20b4a1418c23e71470e03b7",
-    "uncompressed_bytes": 3326648,
-    "url": "https://github.com/Zinkelburger/HypeBeast/releases/download/v1.1.2/hypebeast-linux-x86-64-modern"
+    "payload_sha256": "341c52744909d3b17a3c86ea3df3bb3d27a22dabfebb1f1eb5ac215e88b116b5",
+    "source_sha256": "341c52744909d3b17a3c86ea3df3bb3d27a22dabfebb1f1eb5ac215e88b116b5",
+    "uncompressed_bytes": 32092128,
+    "url": "https://github.com/Zinkelburger/hivemind/releases/download/engine-v3.0.3-portable.1/hivemind-v3.0.3-portable.1-linux-x86_64"
   },
   "bughouse-macos-arm64": {
-    "payload_sha256": "8a028f6bb564f5b841fae045098d97fa9b0cc2588cb31ecac99edb63d8b6e42e",
-    "source_sha256": "8a028f6bb564f5b841fae045098d97fa9b0cc2588cb31ecac99edb63d8b6e42e",
-    "uncompressed_bytes": 1094832,
-    "url": "https://github.com/Zinkelburger/HypeBeast/releases/download/v1.1.2/hypebeast-macos-apple-silicon"
+    "payload_sha256": "a9ab743714145714dd112909276b5cb7de620cfdf65539333fb0388b8728a72f",
+    "source_sha256": "a9ab743714145714dd112909276b5cb7de620cfdf65539333fb0388b8728a72f",
+    "uncompressed_bytes": 22161792,
+    "url": "https://github.com/aminwoo/hivemind/releases/download/v3.0.3/hivemind-v3.0.3-macos-arm64"
   },
   "bughouse-macos-x86_64": {
-    "payload_sha256": "396d46edbd6127de5b767003d02391deaa3fa58597508dcd697e8863de9b2bd6",
-    "source_sha256": "396d46edbd6127de5b767003d02391deaa3fa58597508dcd697e8863de9b2bd6",
-    "uncompressed_bytes": 1176336,
-    "url": "https://github.com/Zinkelburger/HypeBeast/releases/download/v1.1.2/hypebeast-macos-x86-64-modern"
-  },
-  "bughouse-network": {
-    "payload_sha256": "cd8cceab93fed185b79932414d1a0823f40e15a09ca9776ceab7c9c5272ddc13",
-    "source_sha256": "cd8cceab93fed185b79932414d1a0823f40e15a09ca9776ceab7c9c5272ddc13",
-    "uncompressed_bytes": 58534816,
-    "url": "https://drive.google.com/u/0/uc?id=1qZVSzm5G_KRc33YCqmsPM6Ayxo3CI4ME&export=download"
+    "payload_sha256": "0d23bc3411d49bd0787d1fc907af2fdab6d1686fdf5b26f5e365a305ffe63c83",
+    "source_sha256": "0d23bc3411d49bd0787d1fc907af2fdab6d1686fdf5b26f5e365a305ffe63c83",
+    "uncompressed_bytes": 24526528,
+    "url": "https://github.com/Zinkelburger/hivemind/releases/download/engine-v3.0.3-portable.1/hivemind-v3.0.3-portable.1-macos-x86_64"
   },
   "bughouse-windows": {
-    "payload_sha256": "449a9f70d8b4fc38767b78a91b6b5ea68deb93ba564d08404c31fff4275b3c4b",
-    "source_sha256": "449a9f70d8b4fc38767b78a91b6b5ea68deb93ba564d08404c31fff4275b3c4b",
-    "uncompressed_bytes": 2476032,
-    "url": "https://github.com/Zinkelburger/HypeBeast/releases/download/v1.1.2/hypebeast-windows-x86-64-modern.exe"
+    "payload_sha256": "2bc93d3a0ffbed48badbafbf580fb1d2adc523c460b32a2cc9a97a77fa2969d7",
+    "source_sha256": "2bc93d3a0ffbed48badbafbf580fb1d2adc523c460b32a2cc9a97a77fa2969d7",
+    "uncompressed_bytes": 23287808,
+    "url": "https://github.com/aminwoo/hivemind/releases/download/v3.0.3/hivemind-v3.0.3-windows-x86_64.exe"
   },
   "hivemind-linux": {
     "source_sha256": "3f99a8d24fc45495704d2a7f1e1622d0215b97a805415f50de4a91ae1f0e2a5a",

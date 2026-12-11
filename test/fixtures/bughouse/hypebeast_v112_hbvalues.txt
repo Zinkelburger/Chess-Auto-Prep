@@ -1,6 +1,0 @@
-info string hb_values {"board":"B","source":"board","stm":"w","depth":3,"base":-373,"white":{"Q":421,"R":302,"B":189,"N":204,"P":198},"black":{"Q":595,"R":317,"B":139,"N":332,"P":61}}
-info string hb_values {"board":"B","source":"board","stm":"w","depth":5,"base":-402,"white":{"Q":358,"R":239,"B":145,"N":171,"P":943},"black":{"Q":1068,"R":633,"B":417,"N":405,"P":178}}
-info string hb_values {"board":"B","source":"board","stm":"w","depth":7,"base":-305,"white":{"Q":-89,"R":240,"B":82,"N":190,"P":56},"black":{"Q":1193,"R":206,"B":327,"N":424,"P":108}}
-info string hb_values {"board":"B","source":"board","stm":"w","depth":9,"base":-379,"white":{"Q":148,"R":302,"B":244,"N":317,"P":226},"black":{"Q":1318,"R":641,"B":-3,"N":496,"P":127}}
-info string hb_values_done depths=4 nodes=349218 elapsed_ms=3003
-bestmove (none)

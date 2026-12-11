@@ -1,19 +1,20 @@
 // The app's bughouse engine on first use, inside a built desktop app:
-// the bundled assets read through rootBundle, installed into an empty
+// the bundled asset read through rootBundle, installed into an empty
 // profile whose path has spaces and non-ASCII characters, started through
-// the app's own launch path (which proves the net loaded), asked for a
-// real search, then damaged and started again.
+// the app's own launch path, asked for a real search, then damaged and
+// started again.
 //
 // `flutter test integration_test/bughouse_first_run_test.dart -d windows`
 // (or `-d linux`).
 import 'dart:io';
 
 import 'package:chess_auto_prep/app/native_engines.dart';
+import 'package:chess_auto_prep/chess/bughouse/hivemind.dart';
+import 'package:chess_auto_prep/chess/bughouse/hivemind_options.dart';
 import 'package:chess_auto_prep/chess/bughouse/table.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
-import 'package:chess_auto_prep/engines/hypebeast_engine.dart';
-import 'package:chess_auto_prep/engines/hypebeast_install.dart';
-import 'package:flutter/services.dart';
+import 'package:chess_auto_prep/engines/hivemind_engine.dart';
+import 'package:chess_auto_prep/engines/hivemind_install.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path/path.dart' as p;
@@ -36,65 +37,61 @@ void main() {
     await scratch.delete(recursive: true);
   });
 
-  Future<HypeBeast> start() async {
-    final started = await launchHypeBeast(support: profile, engines: engines);
+  Future<Hivemind> start() async {
+    final started = await launchHivemind(
+      options: HivemindOptions.defaults,
+      support: profile,
+      engines: engines,
+    );
     return switch (started) {
-      HypeBeastStarted(:final engine) => engine,
-      HypeBeastStartFailed(:final reason) => fail('did not start: $reason'),
+      HivemindStarted(:final engine) => engine,
+      HivemindStartFailed(:final reason) => fail('did not start: $reason'),
     };
   }
 
-  Future<void> searchesTheStart(HypeBeast engine) async {
+  Future<void> searchesTheStart(Hivemind engine) async {
     final answer = await engine.search((
       position: TablePosition.initial,
-      played: null,
-      board: BoardNumber.one,
-      lines: 1,
-      coordination: true,
-      clocks: null,
-      threads: 2,
-      budget: const NodeBudget(20000),
+      team: Team.ab,
+      clocks: const TableClocks.level(Duration(minutes: 3)),
+      time: const Duration(seconds: 2),
     ));
-    expect(answer, isA<HypeBeastSearched>(), reason: '$answer');
-    final found = answer as HypeBeastSearched;
-    expect(found.decision?.move, isNotNull);
-    expect(found.report.main, isNotNull);
+    expect(answer, isA<HivemindSearched>(), reason: '$answer');
+    final found = answer as HivemindSearched;
+    // A + B move on board 1 at the start, and the search shows its lines.
+    expect((found.best as JointPlay).action.one, isNotNull);
+    expect(found.report.lines, isNotEmpty);
+    expect(found.report.nodes, greaterThan(0));
   }
 
   testWidgets('installs into a fresh profile, searches, and repairs damage', (
     tester,
   ) async {
-    final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
     // Fail rather than skip: a release build without its engine is a bug.
-    expect(HypeBeastInstall.bundledIn(manifest.listAssets()), isTrue);
     expect(await profile.exists(), isFalse);
 
     final first = await start();
+    expect(first.backend, isNot('Hivemind 3'), reason: 'said what it runs on');
     await searchesTheStart(first);
     await first.quit();
 
-    final folder = Directory(p.join(profile.path, 'bughouse'));
-    for (final name in HypeBeastInstall.installedNames) {
-      expect(
-        File(p.join(folder.path, name)).existsSync(),
-        isTrue,
-        reason: name,
-      );
-    }
+    final engine = File(
+      p.join(profile.path, 'bughouse', HivemindInstall.installedName),
+    );
+    expect(engine.existsSync(), isTrue);
 
     // Right size, wrong bytes: the case that once stuck for good.
-    final net = File(p.join(folder.path, HypeBeastInstall.net));
-    final bytes = net.readAsBytesSync();
+    final bytes = engine.readAsBytesSync();
     final middle = bytes.length ~/ 2;
     final original = bytes.sublist(middle, middle + 4096);
     bytes.fillRange(middle, middle + 4096, 0x5A);
-    net.writeAsBytesSync(bytes, flush: true);
-    expect(net.lengthSync(), bytes.length);
+    engine.writeAsBytesSync(bytes, flush: true);
+    expect(engine.lengthSync(), bytes.length);
 
     final second = await start();
     await searchesTheStart(second);
     await second.quit();
-    final repaired = net.readAsBytesSync();
+    final repaired = engine.readAsBytesSync();
     expect(repaired.sublist(middle, middle + 4096), original);
   }, timeout: const Timeout(Duration(minutes: 10)));
 }

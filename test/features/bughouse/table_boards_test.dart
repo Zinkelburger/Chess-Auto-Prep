@@ -1,8 +1,8 @@
 // The Bughouse boards: the engine's arrows and drop rings, the wheel, a
 // seat's clock without a name, and the last move after a transposition.
-import 'package:chess_auto_prep/chess/bughouse/hypebeast.dart';
+import 'package:chess_auto_prep/chess/bughouse/hivemind.dart';
 import 'package:chess_auto_prep/chess/bughouse/table.dart';
-import 'package:chess_auto_prep/engines/hypebeast_engine.dart';
+import 'package:chess_auto_prep/engines/hivemind_engine.dart';
 import 'package:chess_auto_prep/features/bughouse/bughouse_lab.dart';
 import 'package:chess_auto_prep/features/bughouse/bughouse_screen.dart';
 import 'package:chess_auto_prep/features/bughouse/lab_engine.dart';
@@ -18,17 +18,13 @@ import '../../support/scripted_bughouse.dart';
 
 void main() {
   late BughouseLab lab;
-  late ScriptedHypeBeast hypebeast;
+  late ScriptedHivemind hivemind;
   late LabEngine engine;
 
   void build() {
     lab = BughouseLab();
-    hypebeast = ScriptedHypeBeast();
-    engine = LabEngine(
-      lab: lab,
-      cores: 4,
-      startEngine: () async => HypeBeastStarted(hypebeast),
-    );
+    hivemind = ScriptedHivemind();
+    engine = scriptedLabEngine(lab, hivemind: hivemind);
     addTearDown(() {
       engine.dispose();
       lab.dispose();
@@ -55,21 +51,26 @@ void main() {
     WidgetTester tester,
     List<(String, int?)> lines,
   ) async {
-    hypebeast.answer = (question) => question.board == BoardNumber.one
-        ? HypeBeastSearched(
-            decision: SeatDecision(lines.first.$1),
-            report: SeatReport(
+    // Board 1's mover is of the team searched first; the other team's
+    // search, when there is one, answers as usual.
+    hivemind.answer = (question) =>
+        question.team == question.position.mover(BoardNumber.one).team
+        ? HivemindSearched(
+            best: JointPlay((one: lines.first.$1, two: null)),
+            report: (
               lines: [
                 for (final (i, (uci, cp)) in lines.indexed)
-                  SeatLine(
-                    multipv: i + 1,
+                  (
+                    rank: i + 1,
                     depth: 12,
-                    cp: cp,
                     nodes: 800,
-                    pv: [uci],
+                    cp: cp,
+                    mate: null,
+                    pv: [(one: uci, two: null)],
                   ),
               ],
               nodes: 800,
+              depth: 12,
             ),
           )
         : firstMoves(question);

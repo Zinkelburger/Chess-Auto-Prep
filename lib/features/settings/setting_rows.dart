@@ -8,19 +8,30 @@ import '../../ui/move_notation.dart';
 import '../../workspace/analysis/engine_settings.dart';
 import '../../workspace/search/search_settings.dart';
 import 'app_updates.dart';
+import 'bughouse_rows.dart';
 import 'lichess_account.dart';
 import 'update_rows.dart';
 
 /// One row of the settings page: what it is called, one line more when the
 /// name cannot carry it, and the one control that changes it.
 final class SettingRow {
-  const SettingRow(this.label, this.control, {this.hint, this.warn = false});
+  const SettingRow(
+    this.label,
+    this.control, {
+    this.hint,
+    this.warn = false,
+    this.below = false,
+  });
 
   final String label;
   final String? hint;
 
   /// The hint is a problem, and is drawn as one.
   final bool warn;
+
+  /// The control goes under the label instead of beside it: three choices
+  /// with long names leave no room for a hint.
+  final bool below;
   final SettingControl control;
 
   /// Whether [query] finds this row.
@@ -178,6 +189,7 @@ List<SettingGroup> settingGroups({
   VoidCallback? copyDiagnostics,
   DiagnosticCopyState diagnostics = DiagnosticCopyState.idle,
   AppUpdates? updates,
+  BughouseFacts? bughouse,
 }) {
   final s = store.value;
   void change(Settings Function(Settings now) edit) =>
@@ -200,6 +212,8 @@ List<SettingGroup> settingGroups({
       'Engine',
       _engineRows(s, change, coresAvailable, analysisEngines),
     ),
+    if (bughouse != null)
+      SettingGroup('Bughouse', bughouseRows(s, change, bughouse)),
     SettingGroup('Repertoire', _repertoireRows(s, change)),
     SettingGroup('Expectimax', _expectimaxRows(s, change)),
     SettingGroup('Files', [
@@ -431,7 +445,7 @@ List<SettingRow> _appRows({
   SettingRow(
     'Licences',
     ActionSetting('View', openLicences),
-    hint: 'Stockfish, HypeBeast, Maia, fonts and every package',
+    hint: 'Stockfish, Hivemind, Maia, fonts and every package',
   ),
   if (copyDiagnostics != null)
     SettingRow(

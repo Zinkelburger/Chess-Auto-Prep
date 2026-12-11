@@ -162,7 +162,10 @@ final class FileFilter extends ChangeNotifier {
       _passes = const [];
       _kept = 0;
       _busy = true;
-      final moves = _applied.position != null || _applied.readsMoves;
+      final moves =
+          _applied.position != null ||
+          _applied.readsMoves ||
+          _applied.readsShape;
       // A file just opened may still have its games' moves on their way
       // from the isolate reading them; a search of the moves starts when
       // they are here rather than read every game on this one.
@@ -200,7 +203,11 @@ final class FileFilter extends ChangeNotifier {
   /// sequences always run elsewhere; ordinary filters also move off-thread
   /// once their input is substantial.
   bool get _needsWorker {
-    if (_applied.position != null || _applied.readsMoves) return true;
+    if (_applied.position != null ||
+        _applied.readsMoves ||
+        _applied.readsShape) {
+      return true;
+    }
     if (_applied.active.any((rule) => rule.rule == FilterRule.regex)) {
       return true;
     }

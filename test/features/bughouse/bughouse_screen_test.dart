@@ -1,6 +1,4 @@
-import 'package:chess_auto_prep/chess/bughouse/hypebeast.dart';
 import 'package:chess_auto_prep/chess/bughouse/table.dart';
-import 'package:chess_auto_prep/engines/hypebeast_engine.dart';
 import 'package:chess_auto_prep/features/bughouse/board_moves.dart';
 import 'package:chess_auto_prep/features/bughouse/bughouse_lab.dart';
 import 'package:chess_auto_prep/features/bughouse/bughouse_screen.dart';
@@ -23,19 +21,15 @@ import '../../support/scripted_bughouse.dart';
 /// move tokens with their floating boards, and the right-button menus.
 void main() {
   late BughouseLab lab;
-  late ScriptedHypeBeast hypebeast;
+  late ScriptedHivemind hivemind;
   late LabEngine engine;
 
   // Made inside each test, in its fake time: a future made outside it
   // would complete where the test's pumps never reach.
   void build() {
     lab = BughouseLab();
-    hypebeast = ScriptedHypeBeast();
-    engine = LabEngine(
-      lab: lab,
-      cores: 4,
-      startEngine: () async => HypeBeastStarted(hypebeast),
-    );
+    hivemind = ScriptedHivemind();
+    engine = scriptedLabEngine(lab, hivemind: hivemind);
     addTearDown(() {
       engine.dispose();
       lab.dispose();
@@ -63,16 +57,16 @@ void main() {
     List<String> pv, {
     BoardNumber board = BoardNumber.one,
   }) async {
-    hypebeast.answer = (question) => question.board == board
-        ? HypeBeastSearched(
-            decision: SeatDecision(pv.first),
-            report: SeatReport(
-              lines: [
-                SeatLine(multipv: 1, depth: 12, cp: -200, nodes: 800, pv: pv),
-              ],
-              nodes: 800,
-            ),
-          )
+    hivemind.answer = (question) =>
+        question.team == question.position.mover(board).team
+        ? searched([
+            jointLine(1, [
+              for (final move in pv)
+                board == BoardNumber.one
+                    ? (one: move, two: null)
+                    : (one: null, two: move),
+            ], nodes: 800),
+          ])
         : firstMoves(question);
     engine
       ..open()

@@ -1,9 +1,8 @@
-// The engine's lines under a Bughouse board: a row that sits says so, a
-// move the engine did not score reads a dash, and a floated board goes
-// when the rows are for another table.
-import 'package:chess_auto_prep/chess/bughouse/hypebeast.dart';
+// The engine's lines under a Bughouse board: a row where the team would
+// wait says so, scores read as A + B's chance, a row without a score reads
+// a dash, and a floated board goes when the rows are for another table.
+import 'package:chess_auto_prep/chess/bughouse/hivemind.dart';
 import 'package:chess_auto_prep/chess/bughouse/table.dart';
-import 'package:chess_auto_prep/engines/hypebeast_engine.dart';
 import 'package:chess_auto_prep/features/bughouse/bughouse_lab.dart';
 import 'package:chess_auto_prep/features/bughouse/bughouse_screen.dart';
 import 'package:chess_auto_prep/features/bughouse/lab_engine.dart';
@@ -18,17 +17,13 @@ import '../../support/scripted_bughouse.dart';
 
 void main() {
   late BughouseLab lab;
-  late ScriptedHypeBeast hypebeast;
+  late ScriptedHivemind hivemind;
   late LabEngine engine;
 
   void build() {
     lab = BughouseLab();
-    hypebeast = ScriptedHypeBeast();
-    engine = LabEngine(
-      lab: lab,
-      cores: 4,
-      startEngine: () async => HypeBeastStarted(hypebeast),
-    );
+    hivemind = ScriptedHivemind();
+    engine = scriptedLabEngine(lab, hivemind: hivemind);
     addTearDown(() {
       engine.dispose();
       lab.dispose();
@@ -49,29 +44,16 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// The engine answers [decision] on [board] with [pv] as its main line
-  /// and [candidates] compared; other boards as [firstMoves] has them.
+  /// The search for the team on move on [board] answers [lines], each the
+  /// joint actions of one line; the other team's as [firstMoves] has it.
   Future<void> engineSays(
     WidgetTester tester,
-    List<String> pv, {
+    List<JointLine> lines, {
     BoardNumber board = BoardNumber.one,
-    SeatDecision? decision,
-    List<Candidate> candidates = const [],
-    String? reason,
   }) async {
-    hypebeast.answer = (question) => question.board == board
-        ? HypeBeastSearched(
-            decision: decision ?? SeatDecision(pv.firstOrNull),
-            report: SeatReport(
-              lines: [
-                if (pv.isNotEmpty)
-                  SeatLine(multipv: 1, depth: 12, cp: -200, nodes: 800, pv: pv),
-              ],
-              coordination: Coordination(reason ?? 'kept_main', candidates),
-              nodes: 800,
-              summary: {'reason': ?reason},
-            ),
-          )
+    hivemind.answer = (question) =>
+        question.team == question.position.mover(board).team
+        ? searched(lines)
         : firstMoves(question);
     engine
       ..open()
@@ -79,45 +61,32 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  test('why it would sit, in a sentence about the player on move', () {
+  test('why a row waits, in a sentence about the player on move', () {
     expect(
-      sitHint('stall_deny', Seat.a),
-      'HypeBeast would wait here: every move hands C + D a piece that mates.',
+      sitHint(Seat.a),
+      'Hivemind 3 would have A wait here rather than move.',
     );
     expect(
-      sitHint('stall_deny', Seat.d),
-      'HypeBeast would wait here: every move hands A + B a piece that mates.',
+      sitHint(Seat.d),
+      'Hivemind 3 would have D wait here rather than move.',
     );
-    expect(
-      sitHint('hold_mated', Seat.c),
-      'HypeBeast would wait here: C is mated whatever it plays.',
-    );
-    expect(
-      sitHint('hold_partner_mate', Seat.b),
-      'HypeBeast would wait here: B’s partner A has a forced mate.',
-    );
-    expect(
-      sitHint('voluntary_wait', Seat.d),
-      'HypeBeast would wait here: D’s partner C is about to send a piece D '
-      'needs.',
-    );
-    expect(sitHint('fallback', Seat.a), 'HypeBeast would wait here.');
-    expect(sitHint(null, Seat.a), 'HypeBeast would wait here.');
   });
-
-  const sit = 'HypeBeast would wait here: A is mated whatever it plays.';
 
   testWidgets('a row that moves does not say sit', (tester) async {
     build();
     await pump(tester);
-    await engineSays(tester, const ['e2e4', 'e7e5']);
+    await engineSays(tester, [
+      jointLine(1, const [(one: 'e2e4', two: null), (one: 'e7e5', two: null)]),
+    ]);
     expect(find.text('1. e4'), findsOneWidget);
     expect(find.text('sit'), findsNothing);
   });
 
-  testWidgets('a row that sits on its board says so first', (tester) async {
+  testWidgets('a row where the team would wait on its board says so first', (
+    tester,
+  ) async {
     build();
-    // A on move on board 1, B on board 2: A + B may sit on board 1.
+    // A on move on board 1, B on board 2: A + B may wait on board 1.
     lab
       ..showBoards(LabBoards.two)
       ..loadDualFen(
@@ -125,44 +94,43 @@ void main() {
         'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR[] b KQkq - 0 1',
       );
     await pump(tester);
-    await engineSays(
-      tester,
-      const [],
-      decision: const SeatDecision(null),
-      candidates: const [Candidate('e2e4', l: 30, s: 20)],
-      reason: 'hold_mated',
-    );
+    await engineSays(tester, [
+      jointLine(1, const [(one: null, two: 'e7e5')]),
+      jointLine(2, const [(one: 'e2e4', two: 'e7e5')], cp: -230),
+    ]);
     final board2 = tester.getRect(find.byType(BoardLineRows).at(1));
-    final said = tester.getRect(find.byTooltip(sit));
+    final said = tester.getRect(find.byTooltip(sitHint(Seat.a)));
     expect(said.right, lessThan(board2.left), reason: 'under board 1');
     expect(find.text('sit'), findsOneWidget);
-    // The sit row comes first, the move it compared after it.
+    // The wait comes first, the move it was weighed against after it.
     final row = tester.getRect(find.text('sit'));
     expect(row.top, lessThan(tester.getRect(find.text('1. e4').first).top));
+    // Board 2 has the one move both lines play there, once.
+    expect(find.text('1... e5'), findsOneWidget);
   });
 
-  testWidgets('a move the engine compared without a score reads a dash', (
-    tester,
-  ) async {
+  testWidgets('a score is A + B’s chance of winning, and a line without one '
+      'reads a dash', (tester) async {
     build();
-    lab.showBoards(LabBoards.two);
     await pump(tester);
-    await engineSays(
-      tester,
-      const ['e2e4', 'e7e5'],
-      candidates: const [Candidate('e2e4', l: 30, s: 20), Candidate('d2d4')],
-    );
-    // One scale: the coordinator's S for the decision too, not the main
-    // line's −2.00.
-    expect(find.text('+0.20'), findsOneWidget);
-    expect(find.text('-2.00'), findsNothing);
+    await engineSays(tester, [
+      // cp 200 for A + B, as Hivemind maps its value, is a 77% chance.
+      jointLine(1, const [(one: 'e2e4', two: null)], cp: 200),
+      (
+        rank: 2,
+        depth: 12,
+        nodes: 200,
+        cp: null,
+        mate: null,
+        pv: const [(one: 'd2d4', two: null)],
+      ),
+    ]);
+    expect(find.text('77%'), findsAtLeastNWidgets(1));
+    expect(find.textContaining('+2.00'), findsNothing, reason: 'never pawns');
     final dash = tester.widget<Text>(find.text('—'));
     expect(dash.style?.color, isNotNull, reason: 'muted');
     expect(find.text('1. d4'), findsOneWidget);
-    expect(
-      find.byTooltip(rowScoreHint(single: false)),
-      findsAtLeastNWidgets(2),
-    );
+    expect(find.byTooltip(rowScoreHint), findsAtLeastNWidgets(2));
   });
 
   testWidgets('a floated board goes when the table changes under it', (
@@ -170,7 +138,9 @@ void main() {
   ) async {
     build();
     await pump(tester);
-    await engineSays(tester, const ['e2e4', 'e7e5']);
+    await engineSays(tester, [
+      jointLine(1, const [(one: 'e2e4', two: null), (one: 'e7e5', two: null)]),
+    ]);
     final pointer = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await pointer.addPointer(location: Offset.zero);
     addTearDown(pointer.removePointer);

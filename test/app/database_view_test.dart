@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import '../support/scripted_corpus.dart';
 import '../support/viewer_fixture.dart';
 import '../support/window_fixture.dart';
 
@@ -33,12 +34,13 @@ const _alice = (
 );
 
 /// One game, whose text comes when [held] is completed, if it is set.
-class _Corpus implements MasterCorpus {
+class _Corpus extends ScriptedCorpus {
   Completer<void>? held;
 
   @override
   Future<CorpusResult<CorpusSize>> size(String path) async => const CorpusRead((
     games: 1,
+    unindexed: 0,
     bytes: 100,
     firstDate: '2026.09.27',
     lastDate: '2026.09.27',
@@ -50,8 +52,9 @@ class _Corpus implements MasterCorpus {
   @override
   Future<CorpusResult<CorpusPage>> search(
     String path,
-    CorpusFilter filter,
-  ) async => const CorpusRead((games: [_alice], more: false));
+    CorpusFilter filter, {
+    Future<void>? cancel,
+  }) async => const CorpusRead((games: [_alice], more: false));
 
   @override
   Future<CorpusResult<String>> game(String path, int id) async {
