@@ -339,18 +339,19 @@ try {
   assert.equal(await page.$$eval('#bs-partner tbody tr', (rows) => rows.filter((r) => r.getBoundingClientRect().height > 20).length), 2);
   await page.screenshot({ path: path.join(output, 'laptop-1366x768.png') });
 
-  // The gear: lila's sliders. HypeBeast decides within a time, so search time stops at 5 minutes.
+  // The gear: the engine choice (test-bughouse-hivemind-browser.mjs follows it), then lila's sliders.
+  // HypeBeast decides within a time, so search time stops at 5 minutes.
   await page.setViewport({ width: 1440, height: 900 });
   const slide = (selector, value, event = 'input') => page.$eval(selector, (el, [v, ev]) => {
     el.value = String(v);
     el.dispatchEvent(new Event(ev, { bubbles: true }));
   }, [value, event]);
   await page.click('#ch-gear');
-  const rows = () => page.$$eval('#ch-settings .ch-setting', (rs) => rs.filter((r) => !r.hidden).map((r) => r.querySelector('label').textContent));
+  const rows = () => page.$$eval('#ch-settings .ch-setting', (rs) => rs.filter((r) => !r.hidden).map((r) => r.querySelector('label, .ch-setting-label').textContent));
   const max = Number(await page.$eval('#ch-set-threads', (el) => el.max));
   console.log('gear rows →', (await rows()).join(', '));
-  assert.deepEqual(await rows(), max > 1 ? ['Search time', 'Multiple lines', 'Threads', 'Piece values'] : ['Search time', 'Multiple lines', 'Piece values']);
-  assert.equal(await text(page, '#ch-settings .ch-setting:first-child .ch-setting-value'), '10s');
+  assert.deepEqual(await rows(), max > 1 ? ['Engine', 'Search time', 'Multiple lines', 'Threads', 'Piece values'] : ['Engine', 'Search time', 'Multiple lines', 'Piece values']);
+  assert.equal(await text(page, '#ch-settings .ch-setting:has(#ch-set-search) .ch-setting-value'), '10s');
   await page.screenshot({ path: path.join(output, 'gear.png') });
   const ceval = await page.$eval('#ch-ceval', (el) => el.getBoundingClientRect().bottom);
   assert.ok(await top(page, '#ch-settings') >= Math.floor(ceval) - 1, 'the gear opens under the engine header, not over it');
@@ -360,7 +361,7 @@ try {
   await page.click('#ch-gear');
   assert.equal(await page.$eval('#ch-set-search', (el) => el.max), '11');
   await slide('#ch-set-search', 11);
-  assert.equal(await text(page, '#ch-settings .ch-setting:first-child .ch-setting-value'), '300s', 'no ∞');
+  assert.equal(await text(page, '#ch-settings .ch-setting:has(#ch-set-search) .ch-setting-value'), '300s', 'no ∞');
   await slide('#ch-set-search', 4); // back to 10 s
   await page.mouse.click(300, 300); // on the board: a click elsewhere closes it
   assert.equal(await page.$eval('#ch-settings', (el) => el.hidden), true, 'a click elsewhere closes the gear');

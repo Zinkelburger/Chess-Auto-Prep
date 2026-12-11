@@ -6,11 +6,11 @@ desktop Bughouse mode runs
 [HypeBeast](https://github.com/Zinkelburger/HypeBeast) (see
 [Bughouse](features/bughouse.md)), and the tools fetch Hivemind for
 themselves with `python3 tools/fetch_assets.py --only hivemind`, into the
-git-ignored `tools/hivemind-engine/`. `tools/bughouse_web/` also builds it for the browser (one board, the
-partner board held still, on the GPU through WebGPU), but no website page
-loads that build: the site's `/bughouse` board runs
-[HypeBeast](https://github.com/Zinkelburger/HypeBeast), a bughouse engine
-that plays one board knowing the other. This document
+git-ignored `tools/hivemind-engine/`. The website's `/bughouse` board runs
+[HypeBeast](https://github.com/Zinkelburger/HypeBeast) unless the visitor
+picks Hivemind 3 in the engine gear: upstream's release 3.0.3 compiled to
+WebAssembly by `tools/bughouse_web/`, on the visitor's CPU (see
+[The web build](#the-web-build)). This document
 is the one place that explains *how it works* rather than how to call it:
 what the network sees, what the search does with it, and — the question that
 sends everyone here — **why the evaluation sits near 0.00 when one side is
@@ -44,7 +44,7 @@ resemblance:
 
 | | |
 |---|---|
-| Upstream | `github.com/Zinkelburger/hivemind` (the owner's fork of aminwoo/hivemind), branch `portable-desktop-builds`. The native engines the tools fetch are release `engine-v0.2.0`, revision `0b025880cf6b2fe3175e210e224c0764a9b4838e`; the web build stays on `5508ba9daf4164e48a8a8a9b39e101efdc60e97a` with its own patches |
+| Upstream | `github.com/Zinkelburger/hivemind` (the owner's fork of aminwoo/hivemind), branch `portable-desktop-builds`. The native engines the tools fetch are release `engine-v0.2.0`, revision `0b025880cf6b2fe3175e210e224c0764a9b4838e`; the web build is upstream aminwoo/hivemind's release `v3.0.3`, revision `7a4dbdb8623881abf144d078cd2459b5ca898aaa`, unpatched |
 | Language | C++23, CMake + Ninja; embeds a stripped Fairy-Stockfish for move generation |
 | Licence | Hivemind MIT; the bundled Fairy-Stockfish is GPL-3.0 |
 | Backends | `tensorrt` (FP16, default upstream) or `onnxruntime` (FP32, portable) — **the tools run ORT** |
@@ -235,9 +235,8 @@ sit, and `false` means the opponent may. Each seat's −230 is that seat
 losing to an opponent who can wait, and how much depends on the position.
 Two `false` searches therefore describe two different clocks; the
 calibration below cancels the clock between them rather than modelling an
-even one. The browser build's one board searches one consistent case
-instead (White may sit, or Black may; the frozen partner board lets nobody
-actually sit there), so its score keeps the clock's worth.
+even one. (The web build is Hivemind 3, whose clock is a time lead in
+milliseconds; the page sends a level one.)
 
 The `policy` UCI command prints the network's opinion with no search at all,
 which separates the network from the MCTS. Raw value, our seat, no sitting
@@ -432,7 +431,7 @@ Three consumers, one engine, sharing only files.
 |---|---|
 | **The arena** | `tools/bughouse_arena/players.py` — the `hivemind` player, the tool-only fetch launched as a referee seat |
 | **`bughouse` MCP server** | `tools/mcp/bughouse/` — `engine.py` the UCI client, `board.py` the cross-board rule, `calibration.py` the offset, `analysis.py` the three question shapes (`analyse` / `compare` / `playout`), `tools.py` the schemas |
-| **The browser** | `tools/bughouse_web/` and `frontend/src/analysis/hivemind.worker.ts` — the same C++ compiled to WASM, ORT-web for inference on WebGPU (batches of 32) or CPU threads |
+| **The browser** | `tools/bughouse_web/` and `frontend/src/analysis/hivemind*.ts` — Hivemind 3.0.3 (a later release than the tools' engine) compiled to WASM, its network on ONNX Runtime Web's CPU backend; see [The web build](#the-web-build) |
 
 `tools/mcp/bughouse/paths.py:locate()` finds the engine in this order:
 `HIVEMIND_BIN`/`HIVEMIND_MODEL`/`HIVEMIND_LIB` → `tools/hivemind-engine/*.gz`
@@ -530,44 +529,78 @@ python3 -m bughouse_db.hivemind_book push --url https://api.chessautoprep.com
 Neither the app, the `bughouse` MCP server nor the website's pages read
 either book.
 
-## The web payload
+## The web build
 
-No page loads this payload; `prepare_assets.py` still writes it, and its
-plain ONNX Runtime serves the Expectimax tab's Maia. Loading the browser
-build costs **about 54.7 MB (52.1 MiB) before one evaluation**, from the files
-`prepare_assets.py` writes into `public/bughouse-engine/`:
+The `/bughouse` page offers Hivemind 3 as its second engine. It is upstream's
+release 3.0.3 with no change to its search: `tools/bughouse_web/` compiles its
+UCI front end, joint search and Fairy-Stockfish mate probe with Emscripten
+(threads), and replaces two things. `engine_web.cc` stands in for native ONNX
+Runtime: each of the four search threads hands its batch of eight positions to
+the page, which evaluates it on ONNX Runtime Web's CPU (WebAssembly) backend.
+`bridge.cc` stands in for the stdin loop: the page passes UCI command lines
+and gets the engine's output lines. The page drives it as the desktop app
+drives the native engine (`position fen A|B`, `Team`, `go movetime`,
+`TimeModel clock` with a level `TimeLeadMs 0`), from
+`frontend/src/analysis/hivemind.ts`.
 
-| Artifact | Bytes | Share |
-|---|---:|---:|
-| `model-a18e2e9f3056-0.bin` | 16,777,216 | 30.7% |
-| `model-a18e2e9f3056-1.bin` | 14,922,652 | 27.3% |
-| `ort-wasm-simd-threaded.jsep.wasm` (ONNX Runtime Web 1.22.0, WebGPU build) | 21,872,216 | 40.0% |
-| `hivemind.wasm` | 979,447 | 1.8% |
-| `hivemind.mjs` | 79,004 | 0.1% |
-| `ort-wasm-simd-threaded.jsep.mjs` | 44,677 | 0.1% |
-| `model.json` manifest | ~760 | — |
+The network is `twin-s-clock` (RL iteration 10), the one release 3.0.3 embeds,
+published under the MIT licence at
+`huggingface.co/aminwoo/bughouse-twin-s-clock`; `prepare_assets.py` pins it by
+revision and SHA-256 and widens it from FP16 to FP32, as upstream's own CPU
+release does. Against the native Linux build of 3.0.3, on 48 positions from
+24 two-board games, the web build's raw value differs by at most 1.2e-06 and
+its policies by at most 1e-06, with the same three top moves on every board;
+a fixed 800-node search without the mate probe picks the same joint move on
+24 of 24 positions, with scores as close to native's as two native runs are
+to each other.
 
-The page's own code is well under 1% of the total. 58% is the FP32 network
-and 40% is a stock ONNX Runtime build. One worker (`hivemind.worker.ts`)
-loads the 54 MB of FP32 weights once; the network and runtime parts are kept in
-Cache Storage `hivemind-model-v1`, verified by SHA-256 against `model.json`.
+A visitor who leaves the engine choice alone requests none of this. Picking
+Hivemind 3 downloads **14.9 MB** once, kept in Cache Storage `hivemind3-v1`
+and checked against `model.json`'s sizes and SHA-256:
+
+| File | Bytes |
+|---|---:|
+| `ort-wasm-simd-threaded.wasm` (ONNX Runtime Web 1.22.0, CPU build) | 11,210,254 |
+| `model-14ca85694d60-0.bin` (the FP32 network, gzipped; 3,919,528 unpacked) | 2,293,729 |
+| `hivemind.wasm` | 1,376,933 |
+| `hivemind.mjs`, `ort-wasm-simd-threaded.mjs`, `model.json` | 121,675 |
+
+What differs from the desktop engine:
+
+- **Speed.** About a third of the native engine's. Measured side by side
+  on a 22-thread laptop that other work was loading heavily (load average
+  about 45), a 10-second search of the starting position in headless Chrome
+  reached 44 nodes per second with one board and 42 to 43 with two, depth 6;
+  the native Linux build of 3.0.3, in the same minute, 139 nodes per second
+  and depth 8. (That native build does 700 to 900 on the same machine when it
+  is idle; the page was not measured idle.) The page runs up to four
+  single-threaded copies of the network, one per search thread: measured the
+  same way they evaluate 66 positions per second together, against 26 for
+  one copy given four threads.
+- **One board.** The page's single board plays bughouse rules with the
+  partner board out of sight. Hivemind's own single-board search
+  (`UCI_Variant crazyhouse`) works in this build but plays crazyhouse rules,
+  where a captured piece joins the capturer's hand, and gives one line. The
+  page instead asks the joint search with board 2 at the starting position
+  and `RequireMoveOn A`, as the desktop app does, and shows board 1's moves.
+- **Mate probe.** It runs as in the native engine, on threads
+  (`MateThreads 4`): the page is cross-origin isolated, so the build has real
+  threads and nothing was cut.
+- **Score.** Shown as the chance to win, a percentage, for White on the
+  board searched: Hivemind's centipawns are `180·tan(1.56·q)`, read back to
+  `(1 + q) / 2`. Never pawns.
 
 ### How it is built
 
 `package.json` runs `tools/bughouse_web/prepare_assets.py` on every
-`prebuild`/`predev`: it slices the gzipped network into 16 MiB chunks (to stay
-under Cloudflare Pages' 25 MiB per-file limit), writes `model.json`, and
-copies the ORT runtime out of `node_modules`. It copies the gzip **exactly as
-downloaded** — no recompression, no quantisation, no ONNX graph optimisation,
-no ORT-format conversion.
-
-`tools/bughouse_web/build.py` compiles the C++ with Emscripten 4.0.15 only
-when the bridge changes. The optimisation flags are `-O3` and `NDEBUG`; there
-is no `wasm-opt`, `-Oz`, `--strip-debug`, `--closure 1` or `-flto`.
-`-fexceptions` with `DISABLE_EXCEPTION_CATCHING=0` and `ASYNCIFY=1` both
-inflate `hivemind.wasm` — Asyncify is load-bearing (the C++ search awaits
-ORT through it). `public/_headers` gives `/bughouse-engine/*` cross-origin
-isolation headers but no caching or compression rule.
+`prebuild`/`predev`: it checks the committed module against `build.json`,
+fetches and converts the network, gzips it in parts under Cloudflare Pages'
+25 MiB file limit, writes `model.json`, and copies ONNX Runtime Web's plain
+build out of `node_modules` (the Expectimax tab's Maia runs on the same
+files). `tools/bughouse_web/build.py` compiles the C++ with Emscripten 4.0.15
+only when the adapters or the pinned source change (`-O3 -msimd128 -pthread
+-fexceptions`). `public/_headers` gives `/bughouse-engine/*` the cross-origin
+isolation headers the threads need.
 
 ## Limits of the shipped network
 
@@ -599,8 +632,8 @@ tar xzf python/twic-position-finder/frontend/public/bughouse-engine/hivemind-sou
 # and refetch:
 python3 tools/fetch_assets.py --only hivemind --force
 
-# web: recompile the WASM bridge (only when bridge.cc/engine_web.cc change)
-python3 tools/bughouse_web/build.py
+# web: recompile the WASM module (only when bridge.cc/engine_web.cc or the pin change)
+python3 tools/bughouse_web/build.py --emsdk /path/to/emsdk
 python3 tools/bughouse_web/prepare_assets.py
 
 # checks
