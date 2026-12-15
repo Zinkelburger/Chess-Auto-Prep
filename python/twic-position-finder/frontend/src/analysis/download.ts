@@ -2,8 +2,7 @@
  * An engine's first download: each file is fetched once, checked against the
  * size and SHA-256 its manifest gives, and kept in the Cache API, so a later
  * visit reads it from there. A kept file that no longer checks out is fetched
- * again. HypeBeast's net (engine.ts) and Hivemind 3's files
- * (hivemind.worker.ts) both come this way.
+ * again. Hivemind 3's files (hivemind.worker.ts) come this way.
  */
 
 /** One file of a download, as its manifest names it. */

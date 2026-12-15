@@ -3,8 +3,8 @@
  * (https://github.com/aminwoo/hivemind, release 3.0.3), on this page's CPU.
  * It searches both boards together for one team and answers with joint
  * moves, `(e2e4,pass)`: board 1's move and board 2's, `pass` where the team
- * does not move. The page asks about one seat, as it asks HypeBeast, so each
- * joint line is read on the seat's board: its moves there, in order.
+ * does not move. The page asks about one seat, so each joint line is read on
+ * the seat's board: its moves there, in order.
  *
  * - Two boards: one search answers for the team to move on the board asked
  *   about, and for its partner's board too when the partner is also to move.
@@ -14,25 +14,26 @@
  *   the capturer's hand, which is not what this board plays.
  *
  * The page holds no clocks, so the clocks are level (`TimeLeadMs 0`), with
- * the options the desktop app sets. A score is the team's chance to win, read
- * back from Hivemind's centipawns (cp = 180·tan(1.56·q)) and shown as a
- * percentage for White on the board searched.
+ * the options the desktop app sets. Hivemind's centipawns are not pawns: they
+ * stand for the team's chance to win (cp = 180·tan(1.56·q)). The page shows
+ * the pawns that Lichess gives the same chance, from White's side of the board
+ * searched, so a score reads like Stockfish's.
  *
  * The engine runs in a worker (hivemind.worker.ts), which also downloads it
  * the first time: about 15 MB, kept in the Cache API. Jobs run one at a time,
- * the shown board's analysis first, as engine.ts.
+ * the shown board's analysis first.
  */
-import {
-  seatKey, type BughouseEngine, type EngineLine, type EngineResult, type EngineStatus, type PieceValues, type SearchSettings, type Seat,
-} from './engine';
+import { seatKey, type EngineLine, type EngineResult, type EngineStatus, type SearchSettings, type Seat } from './engine';
 import type { HivemindReply, HivemindRequest } from './hivemind.worker';
 
 /** Set once the engine has loaded in this browser: its files are then in the cache. */
 const LOADED_KEY = 'hivemind3-engine-loaded';
 /** The first download: the network, ONNX Runtime's WebAssembly and the engine's (model.json's sizes; the browser test checks it). */
-export const HIVEMIND_DOWNLOAD_MB = 15;
-/** Practice's short search: Hivemind is asked by time, never by HypeBeast's node count. */
-const SHORT_MS = 3000;
+const DOWNLOAD_MB = 15;
+/** The net of the engine this page ran before, about 28 MB in a returning visitor's browser; nothing reads it now. */
+const RETIRED_CACHE = 'hypebeast-nnue-v1';
+/** Practice's search. */
+export const PRACTICE_SECONDS = 3;
 /** Joint lines asked for: several may share the move on one board. */
 const JOINT_LINES = 8;
 /** The options every search runs with, as the desktop app's; nothing is searched between questions. */
@@ -40,7 +41,11 @@ const OPTIONS: [string, string][] = [
   ['Ponder', 'false'], ['BackgroundSearch', 'false'], ['TimeModel', 'clock'], ['ReportIntervalMs', '500'], ['MultiPV', String(JOINT_LINES)],
   ['TeamMoveTimeMs', '2000'], ['OpponentMoveTimeMs', '2000'], ['RootMoveTimeMs', '0'], ['TimeLeadMs', '0'],
 ];
-/** Stderr that means the engine is dead (see engine.ts). */
+/**
+ * Stderr that means the engine is dead: Emscripten's abort, a crashed search
+ * worker, a WebAssembly trap, the network failing. Anything else (a rejected
+ * FEN, a warning) is not fatal.
+ */
 const FATAL_STDERR = /^(Aborted\(|worker sent an error!)|RuntimeError|out of memory|inference failed/i;
 
 const turnOf = (fen: string) => (fen.split(' ')[1] === 'b' ? 'black' : 'white');
@@ -55,7 +60,7 @@ export function chanceOf(cp: number): number {
   return Math.min(1, Math.max(0, (1 + Math.atan(cp / 180) / 1.56) / 2));
 }
 
-/** The centipawns Lichess's winning chances give `chance` (judge.ts), within ±1000. */
+/** The centipawns Lichess's winning chances give `chance` (judge.ts), within ±1000: the score shown. */
 export function lichessCp(chance: number): number {
   const c = Math.min(0.999999, Math.max(-0.999999, 2 * chance - 1));
   return Math.round(Math.min(1000, Math.max(-1000, Math.log((1 + c) / (1 - c)) / 0.00368208)));
@@ -117,8 +122,7 @@ export function boardLines(joints: JointLine[], board: 0 | 1, turn: 'white' | 'b
     if (joint.mate !== undefined) line.mate = turn === 'white' ? joint.mate : -joint.mate;
     else if (joint.cp !== undefined) {
       const team = chanceOf(joint.cp);
-      line.win = turn === 'white' ? team : 1 - team;
-      line.cp = lichessCp(line.win);
+      line.cp = lichessCp(turn === 'white' ? team : 1 - team);
     }
     lines.push(line);
     if (lines.length === limit) break;
@@ -147,7 +151,7 @@ interface Running {
   dropped: boolean;
 }
 
-export class HivemindEngine implements BughouseEngine {
+export class HivemindEngine {
   private worker: Worker | null = null;
   private loading: Promise<void> | null = null;
   private status: EngineStatus = { kind: 'off' };
@@ -161,18 +165,14 @@ export class HivemindEngine implements BughouseEngine {
 
   constructor(
     private readonly onStatus: (status: EngineStatus) => void,
+    /** Every report: the analysis while it runs, background searches when they end. */
     private readonly onResult: (result: EngineResult) => void,
   ) {}
-
-  get current(): EngineStatus { return this.status; }
 
   private setStatus(status: EngineStatus) {
     this.status = status;
     this.onStatus(status);
   }
-
-  /** Hivemind's threads are its own: four search threads and the network copies. */
-  configure() { /* Nothing to set. */ }
 
   /** Whether the first download waits for the player: a phone, a tablet or a data-saving connection, before the files are cached. */
   private mustAsk(): boolean {
@@ -182,14 +182,16 @@ export class HivemindEngine implements BughouseEngine {
     return !!connection?.saveData || connection?.type === 'cellular' || matchMedia('(pointer: coarse)').matches;
   }
 
+  /** The player asked for the engine: download it now. */
   allow() {
     this.allowed = true;
     void this.load().catch(() => undefined);
   }
 
+  /** Downloads (once) and starts the engine; later calls share the same start. */
   load(): Promise<void> {
     if (!this.loading && this.mustAsk()) {
-      if (this.status.kind !== 'ask') this.setStatus({ kind: 'ask', megabytes: HIVEMIND_DOWNLOAD_MB });
+      if (this.status.kind !== 'ask') this.setStatus({ kind: 'ask', megabytes: DOWNLOAD_MB });
       return Promise.reject(new Error('waiting for the player'));
     }
     this.loading ??= this.boot().catch((e: unknown) => {
@@ -209,7 +211,7 @@ export class HivemindEngine implements BughouseEngine {
 
   private async boot() {
     if (typeof SharedArrayBuffer === 'undefined' || globalThis.crossOriginIsolated !== true)
-      throw new Error('This browser blocks the shared memory Hivemind 3 needs.');
+      throw new Error('This browser blocks the shared memory the engine needs. Reload the page, or try another browser.');
     this.setStatus({ kind: 'loading', text: 'Loading Hivemind 3…' });
     const worker = new Worker(new URL('./hivemind.worker.ts', import.meta.url), { type: 'module' });
     this.worker = worker;
@@ -222,7 +224,8 @@ export class HivemindEngine implements BughouseEngine {
     this.uci('uci');
     for (const [name, value] of OPTIONS) this.setOption(name, value);
     try { localStorage.setItem(LOADED_KEY, '1'); } catch { /* Asked again next visit. */ }
-    this.setStatus({ kind: 'ready', threads: 1 });
+    void globalThis.caches?.delete(RETIRED_CACHE).catch(() => undefined);
+    this.setStatus({ kind: 'ready' });
     this.next();
   }
 
@@ -261,26 +264,20 @@ export class HivemindEngine implements BughouseEngine {
     if (running && !running.dropped) running.job.settle?.(null);
   }
 
-  /** Ends the engine and frees its memory: the player chose the other engine. */
-  dispose() {
-    this.main = null;
-    for (const job of this.background) job.settle?.(null);
-    this.background = [];
-    this.shutdown();
-    this.status = { kind: 'off' };
-  }
-
+  /** Searches `seat` from now on, before any background job; a search in progress is stopped first. */
   analyse(seat: Seat, settings: SearchSettings) {
-    this.main = { seat, main: true, lines: settings.multiPv, millis: settings.nodes ? SHORT_MS : settings.searchMs, short: !!settings.nodes };
+    this.main = { seat, main: true, lines: settings.multiPv, millis: settings.short ? PRACTICE_SECONDS * 1000 : settings.searchMs, short: !!settings.short };
     if (this.running) this.supersede();
     else this.next();
   }
 
+  /** Stops the analysis and forgets it; background jobs carry on. */
   stop() {
     this.main = null;
     if (this.running?.job.main) this.supersede();
   }
 
+  /** Searches `seat` after the analysis, for `millis`; null when cancelled or failed. */
   search(seat: Seat, millis: number, lines: number): Promise<EngineResult | null> {
     return new Promise((settle) => {
       this.background.push({ seat, millis, lines, main: false, short: false, settle });
@@ -288,9 +285,7 @@ export class HivemindEngine implements BughouseEngine {
     });
   }
 
-  /** Hivemind does not measure what one more piece is worth. */
-  values(): Promise<PieceValues | null> { return Promise.resolve(null); }
-
+  /** Drops every background job, the running one included. */
   cancelBackground() {
     for (const job of this.background) job.settle?.(null);
     this.background = [];
@@ -376,10 +371,10 @@ export class HivemindEngine implements BughouseEngine {
     if (!lines.length) return null;
     const top = joints.reduce((a, b) => (b.multipv < a.multipv ? b : a));
     return {
-      key: seatKey(seat), seat, fen, depth: top.depth, nodes: top.nodes, millis: performance.now() - running.started,
+      key: seatKey(seat), seat, fen, depth: top.depth, millis: performance.now() - running.started,
       lines, done, complete: done && !job.short, budget: job.millis, multiPv: job.lines,
       info: `Depth ${top.depth} · ${top.nps} n/s`,
-      decision: done ? (waits ? 'pass' : lines[0].pv[0]) : undefined,
+      waits,
     };
   }
 

@@ -9,15 +9,14 @@
  * By keyboard each line is one Tab stop: the arrows go along it and between
  * lines, a focused move shows its board as hovering does, and Enter plays
  * the line to it; the focus stays put while the engine redraws the lines.
- * HypeBeast and Hivemind 3 on the bughouse board and Stockfish on the PGN page all use it;
- * the small board shows the hands where the page has places for them.
+ * Hivemind 3 on the bughouse pages and Stockfish on the PGN page use it; the small board shows the hands where the page has places for them.
  */
 import { Chessground } from '@lichess-org/chessground';
 import type { Api } from '@lichess-org/chessground/api';
 import type { Key } from '@lichess-org/chessground/types';
 import type { Material } from 'chessops/setup';
 import type { Color, Role } from 'chessops/types';
-import { boardScore, type EngineLine } from './engine';
+import { type EngineLine } from './engine';
 import { el } from './moves';
 import type { LineMove } from './variation-tree';
 import { pieceSrc } from './board';
@@ -33,7 +32,7 @@ export type CevalStatus =
   | { kind: 'ask'; megabytes: number }
   /** `fraction` of the download, while downloading. */
   | { kind: 'loading'; text: string; fraction?: number }
-  | { kind: 'ready'; threads?: number }
+  | { kind: 'ready' }
   | { kind: 'failed'; text: string };
 
 /** A search's report as the panel shows it. */
@@ -80,13 +79,11 @@ export interface CevalState {
   unplayable?: string | null;
   orientation: Color;
   /**
-   * What the evaluation measures, named before the depth: `board`, this board
-   * alone; `team`, this board plus what the line's captures are worth on the
-   * partner board (and, when the line says, the board's own share). Hivemind 3's
-   * percentages: `teamChance`, the chance that White here and their partner win;
-   * `chance`, the same with the partner board not shown. Unset: no name.
+   * Whose score a bughouse evaluation is: `team`, White here with their
+   * partner, named before the depth; `solo`, the same with the partner board
+   * not shown. The tooltip says what it measures. Unset: an ordinary score.
    */
-  scoreKind?: 'board' | 'team' | 'teamChance' | 'chance';
+  scoreKind?: 'team' | 'solo';
 }
 
 export interface CevalHooks {
@@ -98,29 +95,18 @@ export interface CevalHooks {
   start(): void;
 }
 
-/** A line's score: pawns, or the winning chance as a percentage where the engine gives one (Hivemind 3); a line without one (a bughouse move HypeBeast did not score) shows a dash. */
-export function formatEval(line: Pick<EngineLine, 'cp' | 'mate' | 'win'>): string {
+/** A line's score in pawns, or the moves to mate; a dash for a line without one. */
+export function formatEval(line: Pick<EngineLine, 'cp' | 'mate'>): string {
   if (line.mate !== undefined) return `#${line.mate}`;
-  if (line.win !== undefined) return `${Math.round(line.win * 100)}%`;
   if (line.cp === undefined) return '—';
   const pawns = line.cp / 100;
   return `${pawns > 0 ? '+' : ''}${pawns.toFixed(1)}`;
 }
 
-const TEAM_TITLE = 'Every score is from White’s side of this board. White’s team: this board plus what the line’s captures are worth on the partner board, where the partner plays Black. This board: this board alone, along the same line.';
-const TEAM_CHANCE_TITLE = 'Hivemind 3’s estimate of the chance that White on this board and their partner, Black on the partner board, win the game. 50% is level.';
-const CHANCE_TITLE = 'Hivemind 3’s estimate of White’s chance to win, with the partner board, which is not shown, at the starting position. 50% is level.';
-const BOARD_TITLE = 'From White’s side, this board alone: no partner board is shown, so captures are worth only what they change here.';
-
-/** "White’s team · this board +0.3" or "This board only", named before the depth; empty when the page does not name its scores. Scores are from White’s side of the board searched. */
-export function scoreName(kind: CevalState['scoreKind'], line: EngineLine | undefined): string {
-  if (kind === 'board') return 'This board only';
-  if (kind === 'teamChance') return 'White’s team';
-  if (kind === 'chance') return 'White to win';
-  if (kind !== 'team') return '';
-  const board = line && line.mate === undefined ? boardScore(line) : undefined;
-  return board === undefined ? 'White’s team' : `White’s team · this board ${formatEval({ cp: board })}`;
-}
+const SCORE_TITLE = {
+  team: 'Hivemind 3’s chance that White on this board and their partner, Black on the partner board, win the game, as the pawns Lichess gives that chance. 0.0 is level.',
+  solo: 'Hivemind 3’s chance that White wins, as the pawns Lichess gives that chance. The partner board is not shown and counts as a new game. 0.0 is level.',
+};
 
 export class CevalView {
   private mini: Api | null = null;
@@ -218,8 +204,6 @@ export class CevalView {
     threat.setAttribute('aria-pressed', String(state.threat));
     const { engineName } = this.options;
     name.textContent = state.threat ? 'Show threat' : state.title ?? engineName;
-    // The running engine's thread count, for the browser test: the gear's label changes before the restart.
-    if (state.status.kind === 'ready' && state.status.threads !== undefined) name.dataset.threads = String(state.status.threads); else delete name.dataset.threads;
     info.classList.remove('ch-failed');
     info.title = '';
     action.hidden = true;
@@ -258,9 +242,9 @@ export class CevalView {
     }
     pearl.textContent = formatEval(result.lines[0]);
     if (this.options.doneTitle !== undefined) pearl.title = result.done ? this.options.doneTitle : '';
-    const named = scoreName(state.scoreKind, result.lines[0]);
+    const named = state.scoreKind === 'team' ? 'White’s team' : '';
     info.textContent = named ? `${named} · ${result.info}` : result.info;
-    info.title = { team: TEAM_TITLE, board: BOARD_TITLE, teamChance: TEAM_CHANCE_TITLE, chance: CHANCE_TITLE, none: '' }[state.scoreKind ?? 'none'];
+    info.title = state.scoreKind ? SCORE_TITLE[state.scoreKind] : '';
     if (result.done && !state.threat) this.speak(state.fen, result);
     const progress = result.millis / state.searchMs;
     bar.style.width = `${result.done || state.infinite ? 100 : Math.min(100, 100 * progress)}%`;
@@ -285,10 +269,7 @@ export class CevalView {
     row.dataset.uci = line.pv[0];
     row.dataset.pv = line.pv.join(' ');
     row.classList.toggle('ch-pv-threat', state.threat);
-    const score = el('strong', '', formatEval(line));
-    const board = state.scoreKind === 'team' && line.mate === undefined ? boardScore(line) : undefined;
-    if (board !== undefined) score.title = `White’s team ${formatEval(line)} · this board ${formatEval({ cp: board })}`;
-    row.append(score);
+    row.append(el('strong', '', formatEval(line)));
     let ply = state.ply + (state.threat ? 1 : 0);
     this.options.playLine(state.fen, line.pv, PV_MOVES).forEach((move, i) => {
       ply++;

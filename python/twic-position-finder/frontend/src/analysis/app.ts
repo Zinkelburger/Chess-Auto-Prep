@@ -1,17 +1,16 @@
 /**
  * Bughouse analysis: lichess.org/analysis/crazyhouse's board with a + above
  * and − below every piece in both hands and lila's board editor, searched by
- * HypeBeast. A captured piece leaves the board for the partner's hand, as in
+ * Hivemind 3. A captured piece leaves the board for the partner's hand, as in
  * bughouse. With one board (the default), what a partner sends you add
  * yourself. With two, the partner board stands beside it and a capture lands
  * in the partner's hand there; clicking it makes it the board you work on.
  * Each board keeps its own moves, as on the desktop app.
  *
- * HypeBeast always gets both boards. With two it searches the shown board
- * knowing the other one; while it does, it measures what one more piece is
- * worth across, and the partner panel (partner.ts) shows that without a
- * search of its own. Once the shown board is done, the engine searches the
- * partner board, then measures piece values on the shown board deeper.
+ * Hivemind 3 always gets both boards and searches them together for the team
+ * to move on the shown one. With two boards, the partner board is searched
+ * next when the other team is to move there; otherwise the same search
+ * answers for both.
  *
  * This file wires the parts together: the trees and the current positions,
  * the engine, the boards, the move list (moves.ts), the engine panel
@@ -23,16 +22,15 @@ import { Material } from 'chessops/setup';
 import type { Color, Role, SquareName } from 'chessops/types';
 import { CrazyBoard, ROLE_LETTER, type Brush } from './board';
 import { CevalView, formatEval } from './ceval';
-import { boardScore, Engine, seatKey, type BughouseEngine, type EngineLine, type EngineResult, type EngineStatus, type HandRole, type PieceValues, type SearchSettings, type Seat } from './engine';
+import { seatKey, type EngineResult, type EngineStatus, type SearchSettings, type Seat } from './engine';
 import { renderHand } from './hand';
 import { liveGlyph, type Glyph } from './judge';
 import { openHelp, renderMenu } from './menu';
 import { MoveList, el } from './moves';
-import { PRACTICE_NODES, Practice } from './practice';
-import { GearPanel } from './gear';
-import { HIVEMIND_DOWNLOAD_MB, HivemindEngine } from './hivemind';
-import { loadSettings, maxThreads, recommendedThreads, saveSettings, threadsFor, valuesSecondsFor, type EngineChoice, type Settings, type Toggle } from './settings';
-import { PartnerPanel } from './partner';
+import { Practice } from './practice';
+import { SearchGear } from './gear';
+import { HivemindEngine } from './hivemind';
+import { BUGHOUSE_SEARCH_TICKS, loadSettings, saveSettings, type Settings, type Toggle } from './settings';
 import { Chessground } from '@lichess-org/chessground';
 import type { Api as CgApi } from '@lichess-org/chessground/api';
 import { engineShapes, glyphShape, moveShapes, threatShapes, variationShapes } from './shapes';
@@ -69,7 +67,6 @@ function arrowUci(node: TreeNode): string {
 }
 
 const opposite = (c: Color): Color => (c === 'white' ? 'black' : 'white');
-const scored = (line: EngineLine) => line.cp !== undefined || line.mate !== undefined;
 
 export class BughouseApp {
   private boards: [BoardState, BoardState];
@@ -82,20 +79,9 @@ export class BughouseApp {
   private settings: Settings;
   /** Engine reports by seatKey: both boards' positions and the board searched. */
   private evals = new Map<string, EngineResult>();
-  /** Piece values by seatKey of the board they are for, the deepest kept. */
-  private values = new Map<string, PieceValues>();
-  /** The piece-value measure running or queued, by seatKey. */
-  private measuring = new Set<string>();
-  /** Counts cancellations of background work: a measure settled by one no longer owns its `measuring` mark. */
-  private backgroundRun = 0;
   private partnerCg: CgApi | null = null;
   private engineStatus: EngineStatus = { kind: 'off' };
-  private readonly hypebeast: Engine;
-  /** Hivemind 3, while it is the engine chosen in the gear. */
-  private hivemind: HivemindEngine | null = null;
-  /** Why Hivemind 3 is not running after the player picked it; the gear shows it. */
-  private engineNotice = '';
-  private get engine(): BughouseEngine { return this.hivemind ?? this.hypebeast; }
+  private readonly engine: HivemindEngine;
   private readonly board: CrazyBoard;
   private readonly moves: MoveList<TreeNode>;
   private readonly ceval: CevalView;
@@ -105,8 +91,6 @@ export class BughouseApp {
   private practice: Practice | null = null;
   private forkIndex = 0;
   private hoverUci: string | null = null;
-  /** Engine lines draw their hovered move pale, like the engine's own arrow; the sit panel draws it solid. */
-  private hoverBrush = 'paleBlue';
   private menuOpen = false;
   private autoplay: { delay: number; timer: number } | null = null;
   private stepping = false;
@@ -114,8 +98,7 @@ export class BughouseApp {
   private editorSearchTimer = 0;
   private toastTimer = 0;
   private lastDepth = new Map<string, number>();
-  private readonly partner: PartnerPanel;
-  private gear!: GearPanel;
+  private gear!: SearchGear;
 
   private get tree(): Tree { return this.boards[this.active].tree; }
   private set tree(tree: Tree) { this.boards[this.active].tree = tree; }
@@ -124,13 +107,12 @@ export class BughouseApp {
   private get orientation(): Color { return this.active === 0 ? this.teamOrientation : opposite(this.teamOrientation); }
   private set orientation(color: Color) { this.teamOrientation = this.active === 0 ? color : opposite(color); }
   private get twoBoards(): boolean { return this.settings.boards === 2; }
-  private get engineStopped(): boolean { return this.engineStatus.kind === 'failed' || this.engineStatus.kind === 'ask'; }
   /** The board not shown large. */
   private get other(): BoardState { return this.boards[this.active === 0 ? 1 : 0]; }
 
   constructor() {
     this.settings = loadSettings();
-    // HypeBeast decides within a time: an ∞ kept from the old engine searches the default 10 s.
+    // Hivemind 3 decides within a time: an ∞ kept from an older engine searches the default 10 s.
     if (!this.settings.searchSeconds) this.settings.searchSeconds = 10;
     const params = new URLSearchParams(location.search);
     const fen = params.get('fen'), fen2 = params.get('fen2');
@@ -145,14 +127,10 @@ export class BughouseApp {
     if (this.twoBoards && saved?.active === 1 && !fen) this.active = 1;
     if (!this.twoBoards && positionOf(this.boards[0].tree.root.fen).turn === 'black') this.teamOrientation = 'black';
 
-    // HypeBeast is heard only while it is the engine chosen.
-    this.hypebeast = new Engine(
-      (status) => { if (!this.hivemind) this.showEngineStatus(status); },
-      (result) => { if (!this.hivemind) this.engineResult(result); },
-      (key, values) => { if (!this.hivemind) this.valuesResult(key, values); },
+    this.engine = new HivemindEngine(
+      (status) => { this.engineStatus = status; this.renderCeval(); },
+      (result) => this.engineResult(result),
     );
-    this.hypebeast.configure(threadsFor(this.settings));
-    if (this.settings.engine === 'hivemind') this.startHivemind();
     this.board = new CrazyBoard($('ch-board-wrap'), $('ch-board'), {
       move: (orig, dest) => void this.boardMove(orig, dest),
       drop: (role, key) => this.play(`${ROLE_LETTER[role]}@${key}`, 'user'),
@@ -198,26 +176,10 @@ export class BughouseApp {
       threat: $<HTMLButtonElement>('ch-threat'), pvs: $('ch-pvs'), board: $('ch-pv-board'), switch: $<HTMLInputElement>('ch-engine-on'),
       action: $<HTMLButtonElement>('ch-engine-action'), live: $('ch-eval-live'),
     }, {
-      hover: (uci) => this.hover(uci, 'paleBlue'),
+      hover: (uci) => this.hover(uci),
       play: (pv, upTo) => { if (this.mode === 'analysis') this.playLine(pv, upTo); },
       start: () => this.startEngine(),
-    }, { engineName: 'HypeBeast', playLine, hands: (fen) => positionOf(fen).pockets, reserveRows: true });
-    this.partner = new PartnerPanel({
-      get active() { return app.mode === 'analysis' && !app.practice && app.settings.engineOn && !outcomeOf(app.current.fen); },
-      get engineStopped() { return app.engineStopped; },
-      get plain() { return !!app.hivemind; },
-      get twoBoards() { return app.twoBoards; },
-      get boardName() { return BOARD_NAMES[app.active]; },
-      get partnerName() { return BOARD_NAMES[app.active === 0 ? 1 : 0]; },
-      get turn() { return positionOf(app.current.fen).turn; },
-      values: () => this.values.get(seatKey(this.seatFor(this.current.fen))),
-      measuring: () => !this.engineStopped && (this.measuring.has(seatKey(this.seatFor(this.current.fen))) || !this.evalOf(this.current.fen)?.done),
-      result: () => this.evalOf(this.current.fen),
-      partnerSan: (uci) => sanLine(this.other.current.fen, [uci])[0] ?? uci,
-      moveSan: (uci) => sanLine(this.current.fen, [uci])[0] ?? uci,
-      give: (color: Color, role: HandRole) => this.adjust(color, role, 1),
-    }, $('bs-partner'), $('bs-partner-notes'));
-
+    }, { engineName: 'Hivemind 3', playLine, hands: (fen) => positionOf(fen).pockets, reserveRows: true });
     this.bind();
     this.renderAll();
     this.analyse();
@@ -426,7 +388,7 @@ export class BughouseApp {
     const turn = pos.turn, other: Color = turn === 'white' ? 'black' : 'white';
     let shapes: DrawShape[] = [];
     const on = this.settings.engineOn && !outcomeOf(this.current.fen);
-    if (on && this.hoverUci) shapes.push(...moveShapes(this.threat ? other : turn, this.hoverUci, this.hoverBrush));
+    if (on && this.hoverUci) shapes.push(...moveShapes(this.threat ? other : turn, this.hoverUci, 'paleBlue'));
     else if (on && this.settings.bestArrows) {
       const result = this.evalOf(this.current.fen);
       if (result) shapes.push(...engineShapes(turn, result.lines, this.settings.maneuverArrows));
@@ -442,10 +404,9 @@ export class BughouseApp {
     return shapes;
   }
 
-  private hover(uci: string | null, brush: string) {
-    if (uci === this.hoverUci && brush === this.hoverBrush) return;
+  private hover(uci: string | null) {
+    if (uci === this.hoverUci) return;
     this.hoverUci = uci;
-    this.hoverBrush = brush;
     this.renderShapes();
   }
 
@@ -463,72 +424,10 @@ export class BughouseApp {
   }
 
   // ── Engine ──────────────────────────────────────────────────────
-  private showEngineStatus(status: EngineStatus) {
-    this.engineStatus = status;
-    this.renderCeval();
-    this.renderGear();
-    this.partner?.update();
-  }
-
-  /** Makes Hivemind 3 the engine; nothing is downloaded until it is first asked to search. */
-  private startHivemind() {
-    const engine: HivemindEngine = new HivemindEngine(
-      (status) => {
-        if (this.hivemind !== engine) return;
-        if (status.kind === 'failed') this.fallBack(status.text); else this.showEngineStatus(status);
-      },
-      (result) => { if (this.hivemind === engine) this.engineResult(result); },
-    );
-    this.hivemind = engine;
-    this.engineStatus = engine.current;
-  }
-
-  /** The gear's engine choice. HypeBeast stays loaded once it has been; Hivemind 3 is ended when it is left, which frees its memory. */
-  private chooseEngine(choice: EngineChoice) {
-    if (choice === this.settings.engine) return;
-    this.settings.engine = choice;
-    this.engineNotice = '';
-    saveSettings(this.settings);
-    this.cancelBackground();
-    this.engine.stop();
-    if (choice === 'hivemind') this.startHivemind();
-    else this.endHivemind();
-    this.engineChanged();
-  }
-
-  private endHivemind() {
-    this.hivemind?.dispose();
-    this.hivemind = null;
-    this.engineStatus = this.hypebeast.current;
-  }
-
-  /** Hivemind 3 cannot run here, or its download failed: say why, and carry on with HypeBeast. */
-  private fallBack(why: string) {
-    this.endHivemind();
-    this.settings.engine = 'hypebeast';
-    saveSettings(this.settings);
-    this.engineNotice = `Hivemind 3 is not running. ${why} HypeBeast is used instead.`;
-    // Long enough to read; the gear keeps it.
-    this.toast(this.engineNotice, 12_000);
-    this.engineChanged();
-  }
-
-  /** Another engine answers from now on: what the last one said is dropped, and the position is searched again. */
-  private engineChanged() {
-    this.evals.clear();
-    this.values.clear();
-    this.lastDepth.clear();
-    this.renderCeval();
-    this.renderGear();
-    this.renderShapes();
-    this.analyse();
-  }
-
   private analyse() {
     // Background work belongs to the positions it was asked for.
-    this.cancelBackground();
+    this.engine.cancelBackground();
     this.search();
-    this.partner?.update();
     this.renderPartner();
   }
 
@@ -555,12 +454,12 @@ export class BughouseApp {
     clearTimeout(this.editorSearchTimer);
     const at = this.enginePosition();
     if (!at || outcomeOf(at.fen)) { this.engine.stop(); this.renderCeval(); return; }
-    if (this.practice) this.engine.analyse(this.seatFor(this.current.fen), { ...this.searchSettings(), multiPv: 1, nodes: PRACTICE_NODES });
+    if (this.practice) this.engine.analyse(this.seatFor(this.current.fen), { ...this.searchSettings(), multiPv: 1, short: true });
     else if (!this.settings.engineOn) { this.engine.stop(); return; }
     else {
       const fen = this.threat ? threatFen(at.fen) : at.fen;
       // A position already searched to its limit is shown as it was, as Lichess keeps its evaluations;
-      // the engine's time then goes to the partner board and the piece values.
+      // the engine's time then goes to the partner board.
       const kept = this.evalOf(fen);
       const search = this.searchSettings();
       if (kept?.complete && kept.budget >= search.searchMs && kept.multiPv >= search.multiPv) { this.engine.stop(); this.background(); }
@@ -573,48 +472,13 @@ export class BughouseApp {
     return { multiPv: this.settings.multiPv, searchMs: (this.settings.searchSeconds || 10) * 1000 };
   }
 
-  private cancelBackground() {
-    this.engine.cancelBackground();
-    this.measuring.clear();
-    this.backgroundRun++;
-  }
-
-  /**
-   * Once the shown board is searched: with two boards, the partner board's
-   * search (its own report, and this board's piece values from it), then a
-   * deeper measure of piece values on this board.
-   */
+  /** Once the shown board is searched, with two boards: the partner board's search, unless the last one answered for it too. */
   private background() {
-    if (this.practice || this.threat || this.mode !== 'analysis' || !this.settings.engineOn) return;
-    const fen = this.current.fen;
-    if (outcomeOf(fen)) return;
-    this.cancelBackground();
-    const here = this.seatFor(fen);
-    if (this.twoBoards) {
-      const partner = this.seatFor(this.other.current.fen, this.active === 0 ? 1 : 0);
-      if (!outcomeOf(this.other.current.fen) && !this.evals.get(seatKey(partner))?.complete)
-        void this.engine.search(partner, this.searchSettings().searchMs, 1);
-    }
-    const key = seatKey(here);
-    // Hivemind 3 measures no piece values.
-    if (!this.hivemind && this.values.get(key)?.source !== 'board') {
-      this.measuring.add(key);
-      const run = this.backgroundRun;
-      void this.engine.values(here, valuesSecondsFor(this.settings) * 1000).then(() => {
-        // Settled by a later cancellation, which cleared the marks and may have set this one again for new work.
-        if (run !== this.backgroundRun) return;
-        this.measuring.delete(key);
-        this.partner.update();
-      });
-    }
-    this.partner.update();
-  }
-
-  private valuesResult(key: string, values: PieceValues) {
-    const kept = this.values.get(key);
-    // A measure on the board itself beats one read across at the same depth.
-    if (!kept || values.depth > kept.depth || (values.depth === kept.depth && values.source === 'board')) this.values.set(key, values);
-    if (key === seatKey(this.seatFor(this.current.fen))) this.partner.update();
+    if (!this.twoBoards || this.practice || this.threat || this.mode !== 'analysis' || !this.settings.engineOn) return;
+    if (outcomeOf(this.current.fen) || outcomeOf(this.other.current.fen)) return;
+    this.engine.cancelBackground();
+    const partner = this.seatFor(this.other.current.fen, this.active === 0 ? 1 : 0);
+    if (!this.evals.get(seatKey(partner))?.complete) void this.engine.search(partner, this.searchSettings().searchMs, 1);
   }
 
   private engineResult(result: EngineResult) {
@@ -630,7 +494,7 @@ export class BughouseApp {
     if (this.practice) { this.practice.check(); return; }
     this.renderCeval();
     this.renderShapes();
-    if (result.done) { this.partner.update(); if (result.complete && result.fen === this.current.fen) this.background(); }
+    if (result.done) { this.renderWaitNote(); if (result.complete && result.fen === this.current.fen) this.background(); }
     // Live annotations change only with a new depth.
     if (this.settings.liveGlyphs && this.lastDepth.get(result.fen) !== result.depth) {
       this.lastDepth.set(result.fen, result.depth);
@@ -656,8 +520,7 @@ export class BughouseApp {
     const best = before.lines[0];
     if (!best || this.sameMove(parent.fen, best.pv[0], node)) return undefined;
     const after = before.lines.find((l) => this.sameMove(parent.fen, l.pv[0], node)) ?? this.evalOf(node.fen)?.lines[0];
-    // A move HypeBeast did not score has nothing to judge by.
-    if (!after || !scored(best) || !scored(after)) return undefined;
+    if (!after) return undefined;
     return liveGlyph(positionOf(parent.fen).turn, best, after);
   }
 
@@ -678,8 +541,7 @@ export class BughouseApp {
       over: at && outcomeOf(at.fen),
       unplayable: at ? null : 'Waiting for a legal position',
       orientation: this.orientation,
-      title: this.hivemind ? 'Hivemind 3' : undefined,
-      scoreKind: this.hivemind ? (this.twoBoards ? 'teamChance' : 'chance') : this.twoBoards ? 'team' : 'board',
+      scoreKind: this.twoBoards ? 'team' : 'solo',
     });
   }
 
@@ -789,10 +651,11 @@ export class BughouseApp {
     this.scheduleSave();
   }
 
-  /** The partner board beside the large one: its position, hands, and HypeBeast's word on it. */
+  /** The partner board beside the large one: its position, hands, score and best move. */
   private renderPartner() {
     const box = $('ch-partner');
     box.hidden = !this.twoBoards;
+    this.renderWaitNote();
     // A hidden board measures 0×0, and chessground would draw any arrow left on it at NaN.
     if (!this.twoBoards) { this.partnerCg?.setAutoShapes([]); return; }
     const other = this.other.current;
@@ -817,11 +680,19 @@ export class BughouseApp {
     else if (!this.settings.engineOn || !line) evalBox.textContent = '';
     else {
       const best = line.pv[0] ? sanLine(other.fen, [line.pv[0]])[0] : '';
-      const board = line.mate === undefined ? boardScore(line) : undefined;
       // From White's side of that board, whose White is the other team's player: said in the words.
-      evalBox.textContent = `White’s team ${formatEval(line)}${board === undefined ? '' : ` · board ${formatEval({ cp: board })}`}${best ? ` · best ${best}` : ''}${result?.done ? '' : ' …'}`;
+      evalBox.textContent = `White’s team ${formatEval(line)}${best ? ` · best ${best}` : ''}${result?.done ? '' : ' …'}`;
     }
     evalBox.title = evalBox.textContent ? `${evalBox.textContent}. From White’s side of ${BOARD_NAMES[this.active === 0 ? 1 : 0]}: its White is the partner of Black here.` : '';
+  }
+
+  /** Under the partner board: the team's best plan is to wait on the board shown and move on the other. */
+  private renderWaitNote() {
+    const waits = this.twoBoards && this.mode === 'analysis' && this.settings.engineOn && !this.threat && !outcomeOf(this.current.fen)
+      && this.evalOf(this.current.fen);
+    const note = $('ch-partner-wait');
+    note.hidden = !(waits && waits.done && waits.waits);
+    note.textContent = note.hidden ? '' : `Hivemind 3 would wait on ${BOARD_NAMES[this.active]} for now and move on ${BOARD_NAMES[this.active === 0 ? 1 : 0]}.`;
   }
 
   /** A hand shown as lila's pocket, without controls (the partner board's). */
@@ -902,7 +773,7 @@ export class BughouseApp {
     $('ch').dataset.mode = 'editor';
     this.board.showEditor(this.current.fen, this.orientation, 'pointer');
     this.renderAll();
-    // As on lila, the engine follows the position being set up; the sit panel stands down.
+    // As on lila, the engine follows the position being set up; the partner board is not searched.
     this.analyse();
   }
 
@@ -1073,12 +944,12 @@ export class BughouseApp {
     $('ch-fen-error').textContent = text;
   }
 
-  private toast(text: string, millis = 1800) {
+  private toast(text: string) {
     const box = $('ch-toast');
     box.textContent = text;
     box.hidden = false;
     clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => { box.hidden = true; }, millis);
+    this.toastTimer = window.setTimeout(() => { box.hidden = true; }, 1800);
   }
 
   // ── Rendering and wiring ────────────────────────────────────────
@@ -1142,7 +1013,7 @@ export class BughouseApp {
       gearButton.setAttribute('aria-expanded', String(open));
       // Under the engine header, never over the gear that opened it.
       if (open) settings.style.top = `${$('ch-ceval').offsetHeight}px`;
-      if (open) this.renderGear();
+      if (open) this.gear.renderSearch(this.settings);
     };
     gearButton.onclick = () => showGear(settings.hidden);
     document.addEventListener('pointerdown', (e) => {
@@ -1150,20 +1021,16 @@ export class BughouseApp {
       if (!settings.hidden && !settings.contains(target) && !gearButton.contains(target)) showGear(false);
     });
     this.closeGear = () => { if (settings.hidden) return false; showGear(false); gearButton.focus(); return true; };
-    const changed = (restart: boolean) => {
+    const changed = () => {
       saveSettings(this.settings);
-      this.renderGear();
-      if (restart) this.hypebeast.configure(threadsFor(this.settings));
+      this.gear.renderSearch(this.settings);
       this.renderCeval();
       this.analyse();
     };
-    this.gear = new GearPanel(settings, {
-      searchSeconds: (seconds) => { this.settings.searchSeconds = seconds; changed(false); },
-      lines: (n) => { this.settings.multiPv = n; this.evals.clear(); changed(false); },
-      threads: (n) => { this.settings.threads = n; changed(true); },
-      valuesSeconds: (n) => { this.settings.valuesSeconds = n; changed(false); },
-      engine: (choice) => this.chooseEngine(choice),
-    });
+    this.gear = new SearchGear(settings, {
+      searchSeconds: (seconds) => { this.settings.searchSeconds = seconds; changed(); },
+      lines: (n) => { this.settings.multiPv = n; this.evals.clear(); changed(); },
+    }, 'Hivemind 3', BUGHOUSE_SEARCH_TICKS);
 
     // Editor panel
     for (const b of document.querySelectorAll<HTMLButtonElement>('#ch-turn button'))
@@ -1207,20 +1074,6 @@ export class BughouseApp {
   }
 
   private closeGear: () => boolean = () => false;
-
-  private renderGear() {
-    if (!this.gear || $('ch-settings').hidden) return;
-    const max = maxThreads();
-    this.gear.render({
-      settings: this.settings,
-      valuesSeconds: valuesSecondsFor(this.settings),
-      maxThreads: max,
-      recommendedThreads: recommendedThreads(max),
-      threads: threadsFor(this.settings),
-      hivemindMegabytes: HIVEMIND_DOWNLOAD_MB,
-      notice: this.engineNotice,
-    });
-  }
 
   private flashCopied() {
     const b = $('ch-fen-copy');

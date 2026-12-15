@@ -1,5 +1,5 @@
 /**
- * Keeps the keyboard focus through a redraw. The hands, the piece values and
+ * Keeps the keyboard focus through a redraw. The hands and
  * the engine lines are drawn again on every change (and the lines on every
  * engine report), which would drop the focus on the page each time: a player
  * pressing + twice, or reading along an engine line, would lose their place.

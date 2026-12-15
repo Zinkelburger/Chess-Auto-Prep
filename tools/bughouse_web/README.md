@@ -2,11 +2,9 @@
 
 This folder builds Hivemind 3, the neural-network bughouse engine
 ([aminwoo/hivemind](https://github.com/aminwoo/hivemind), release 3.0.3), to
-run **entirely in a visitor's browser, on the CPU**. The site's `/bughouse`
-board offers it as its second engine: HypeBeast is the default, and a visitor
-picks Hivemind 3 in the engine gear (see the
+run **entirely in a visitor's browser, on the CPU**. It is the engine of the
+site's `/bughouse` board and, on request, its `/bughouse-games` page (see the
 [frontend guide](../../python/twic-position-finder/frontend/README.md#bughouse-board)).
-A visitor who never picks it downloads none of it.
 
 `prepare_assets.py` runs on every frontend build. The ONNX Runtime it copies
 also serves the Expectimax tab's Maia.
@@ -30,7 +28,8 @@ release). Two adapters replace what a browser lacks:
   for `test_rules.py`.
 
 The module needs threads, so it runs only on a cross-origin isolated page
-(`public/_headers` isolates `/bughouse` and `/bughouse-engine/*`).
+(`public/_headers` isolates `/bughouse`, `/bughouse-games` and
+`/bughouse-engine/*`).
 
 The frontend's side is three files in `src/analysis/`: `hivemind.ts` (the
 UCI conversation and the page's results), `hivemind.worker.ts` (the first
@@ -62,9 +61,8 @@ to skip the download; `build/hivemind-web/` keeps it between builds.
 | `hivemind.wasm` | 1,376,933 |
 
 14.9 MB in all, once: the page checks each file against the size and SHA-256
-in `model.json` and keeps it in Cache Storage (`hivemind3-v1`). The gear
-states the size before the visitor picks the engine, and a phone or a
-data-saving connection is asked again before the download starts.
+in `model.json` and keeps it in Cache Storage (`hivemind3-v1`). A phone or
+a data-saving connection is asked, with the size, before the download starts.
 
 ## Deploy on Cloudflare Pages
 
@@ -77,8 +75,7 @@ data-saving connection is asked again before the download starts.
 | Bughouse environment variables / bindings | None |
 
 The `prebuild` step runs the puzzle, prep and analysis tests and the Astro
-type check, then `prepare_assets.py`, `tools/prepare_prep_web.py` and
-`tools/prepare_hypebeast_web.py`. `prepare_assets.py` checks the committed
+type check, then `prepare_assets.py` and `tools/prepare_prep_web.py`. `prepare_assets.py` checks the committed
 module against `public/bughouse-engine/build.json` (a stale binary fails the
 build), prepares the network, copies ONNX Runtime Web's plain build from the
 pinned npm dependency, writes `model.json`, and copies the licences. The

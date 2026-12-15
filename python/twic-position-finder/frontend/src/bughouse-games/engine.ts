@@ -1,15 +1,16 @@
 /**
- * The Bughouse Games page's own engine: HypeBeast as on /bughouse, run in
+ * The Bughouse Games page's own engine: Hivemind 3 as on /bughouse, run in
  * this page on request. When it is switched on it searches the board in
  * focus with both boards as the game has them, and follows the reader
  * through the game; the panel is the analysis board's (../analysis/ceval.ts).
  * Searches finished at a position are kept, so stepping back shows them at
- * once. Lines, threads and search time are the analysis board's settings;
+ * once. Lines and search time are the analysis board's settings;
  * whether the engine is on is this page's own choice.
  */
 import { CevalView } from '../analysis/ceval';
-import { Engine, seatKey, type EngineResult, type EngineStatus, type SearchSettings, type Seat } from '../analysis/engine';
-import { loadSettings, threadsFor } from '../analysis/settings';
+import { seatKey, type EngineResult, type EngineStatus, type SearchSettings, type Seat } from '../analysis/engine';
+import { HivemindEngine } from '../analysis/hivemind';
+import { loadSettings } from '../analysis/settings';
 import { outcomeOf, playLine, positionOf } from '../analysis/tree';
 import type { BoardName, Colour } from '../bughouse/types';
 
@@ -39,7 +40,7 @@ function plyOf(fen: string): number {
 }
 
 export class GameEngine {
-  private readonly engine: Engine;
+  private readonly engine: HivemindEngine;
   private readonly view: CevalView;
   private readonly evals = new Map<string, EngineResult>();
   private status: EngineStatus = { kind: 'off' };
@@ -48,12 +49,10 @@ export class GameEngine {
 
   constructor(private readonly toggle: HTMLInputElement, hooks: GameEngineHooks) {
     const $ = (id: string) => document.getElementById(id)!;
-    this.engine = new Engine(
+    this.engine = new HivemindEngine(
       (status) => { this.status = status; this.render(); },
       (result) => this.received(result),
-      () => { /* Piece values belong to the analysis board. */ },
     );
-    this.engine.configure(threadsFor(loadSettings()));
     this.view = new CevalView({
       header: $('bg-ceval'), pearl: $('bg-pearl'), name: $('bg-engine-name'), info: $('bg-engine-info'), bar: $('bg-bar'),
       // No threat search here: the button is never shown.
@@ -64,7 +63,7 @@ export class GameEngine {
       hover: () => { /* The game boards draw no arrows. */ },
       play: (pv, upTo) => { if (this.target) hooks.showLine(this.target.board, this.target.fens[this.target.board], pv, upTo); },
       start: () => { if (this.status.kind === 'ask') this.engine.allow(); else this.search(); },
-    }, { engineName: 'HypeBeast', playLine, hands: (fen) => positionOf(fen).pockets, reserveRows: true });
+    }, { engineName: 'Hivemind 3', playLine, hands: (fen) => positionOf(fen).pockets, reserveRows: true });
     toggle.addEventListener('change', () => this.setOn(toggle.checked));
   }
 
@@ -128,7 +127,7 @@ export class GameEngine {
     const seat = this.seat();
     this.view.render({
       enabled: this.on,
-      title: t ? `HypeBeast · board ${t.board}` : undefined,
+      title: t ? `Hivemind 3 · board ${t.board}` : undefined,
       fen,
       ply: t ? plyOf(fen) : 0,
       multiPv: this.settings().multiPv,
