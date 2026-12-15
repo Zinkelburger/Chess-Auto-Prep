@@ -339,6 +339,27 @@ try {
   assert.equal(await page.$$eval('#bs-partner tbody tr', (rows) => rows.filter((r) => r.getBoundingClientRect().height > 20).length), 2);
   await page.screenshot({ path: path.join(output, 'laptop-1366x768.png') });
 
+  // Half a screen: the column runs past the small board, so the moves stay in view between the hands,
+  // the column ends inside the window, and no button is pushed off the side.
+  for (const [width, height] of [[960, 940], [768, 740], [720, 860]]) {
+    await page.setViewport({ width, height });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const half = await page.evaluate(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      const moves = box('#ch-moves'), tools = box('#ch-tools'), side = box('.ch-side');
+      return {
+        moves: Math.min(moves.bottom, tools.bottom) - moves.top, beside: side.left > box('#ch-board').right,
+        bottom: box('#ch-controls').bottom,
+        out: [...document.querySelectorAll('#ch-controls button')].filter((b) => b.getBoundingClientRect().right > side.right + 1).map((b) => b.id),
+      };
+    });
+    assert.ok(half.beside, `the column stays beside the board at ${width}×${height}`);
+    assert.ok(half.moves >= 70, `the move list is in view at ${width}×${height} (${Math.round(half.moves)} px)`);
+    assert.ok(half.bottom <= height, `the move buttons are inside the window at ${width}×${height}`);
+    assert.deepEqual(half.out, [], `every button fits its column at ${width}×${height}`);
+    await page.screenshot({ path: path.join(output, `half-${width}x${height}.png`) });
+  }
+
   // The gear: the engine choice (test-bughouse-hivemind-browser.mjs follows it), then lila's sliders.
   // HypeBeast decides within a time, so search time stops at 5 minutes.
   await page.setViewport({ width: 1440, height: 900 });

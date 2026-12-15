@@ -166,9 +166,15 @@ presses the square as a click does, Escape puts back; Enter on a piece in
 hand picks it and hands the focus to the board, and the promotion picker
 takes the focus. Each engine line is one Tab stop (arrows along it, its
 board shown on focus), and the focus stays put while the hands, the piece
-values and the lines are drawn again. On touch screens, narrow windows and
-portrait tablets the controls are 44px, and a line plays on a tap, not on
+values and the lines are drawn again. On touch screens and in
+the one-column layout the controls are 44px, and a line plays on a tap, not on
 touching down.
+
+The right column is as tall as the board, or as the window when the window's
+width keeps the board small, so half a screen still shows the moves; FEN and
+PGN then sit beside its lower part. `/pgn` and `/expectimax` share this
+(`analysis.css`). One column is for windows up to 680px and touch screens up
+to 860px.
 
 The first download (the net, about 28 MB) shows its progress in the engine
 header and is kept in the Cache API, checked against `net.json`'s checksums;
@@ -555,7 +561,7 @@ scripts/ci.sh with -- npm --prefix python/twic-position-finder/frontend run test
   reload, Stop, a search offline) and uploaded PGN tactics. Screenshots go to
   `build/prep-web/`.
 - `test:bughouse:browser` drives `/bughouse` with the real engine at desktop,
-  1366×768 and phone sizes, with one board and two (a capture reaching the
+  1366×768, half-screen and phone sizes, with one board and two (a capture reaching the
   partner's hand, the partner board's search, switching boards), through a
   failed download and a phone's first visit, and writes screenshots to
   `build/bughouse-web/`. It also checks that the scores name their side,
