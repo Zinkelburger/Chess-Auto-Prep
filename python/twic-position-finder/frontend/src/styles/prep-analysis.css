@@ -1,6 +1,9 @@
 /* The analysis board of /pgn and /expectimax: the bughouse board's layout
    (analysis.css) without the hands, so the right column is the engine, the
-   PGN | Expectimax tabs and the tab's panel, as tall as the board. */
+   PGN | Expectimax tabs and the tab's panel. Without a hand to keep near the
+   board, that column takes the whole height of a window narrower than the
+   board and column at full size (860 + 24 + 420 + 48 px). */
+@media (max-width: 1352px) { .ch.px { --ch-column: max(var(--ch-board), var(--ch-free)); } }
 
 /* ── Tabs under the engine lines ───────────────────────────────── */
 .px-tabs { flex: none; display: flex; border-bottom: 1px solid var(--border); }
@@ -94,9 +97,12 @@ button.px-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .px-comment-dialog textarea { width: 100%; margin: 4px 0 12px; font-size: 0.9rem; resize: vertical; }
 
 /* Narrow screens: one column without the hands' rows. */
-@media (max-width: 860px) {
+@media (max-width: 680px), (max-width: 860px) and (pointer: coarse) {
   .ch.px { grid-template-areas: 'stage' 'controls' 'tools' 'under'; }
   .ch.px .ch-tools { min-height: 60dvh; }
+}
+/* A narrow column, beside the board or under it. */
+@media (max-width: 1000px) {
   .px-bar { column-gap: 8px; padding-left: 8px; }
   .px-field label { margin-right: 4px; }
   .px-row { grid-template-columns: minmax(3em, 1fr) 3.2em 4em 4em 4em; padding: 0 8px; }

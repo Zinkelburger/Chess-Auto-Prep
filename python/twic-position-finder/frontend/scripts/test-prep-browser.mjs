@@ -66,6 +66,17 @@ try {
   for (let i = 0; i < 100; i++) { try { exported = await fs.readFile(path.join(output, 'games.pgn'), 'utf8'); break; } catch { await new Promise(r => setTimeout(r, 50)); } }
   assert.ok(exported.includes('Bc4') && exported.includes('King pawn') && exported.includes('7k/6pp'), 'Download writes every game');
   await page.screenshot({ path: path.join(output, 'pgn-desktop.png') });
+  // Half a screen: the moves run down the window beside the smaller board.
+  for (const [width, height] of [[960, 940], [720, 860]]) {
+    await page.setViewport({ width, height });
+    await noOverflow();
+    const half = await page.evaluate(() => {
+      const moves = document.querySelector('#ch-moves').getBoundingClientRect(), side = document.querySelector('#ch-board').getBoundingClientRect();
+      return { beside: moves.left > side.right, past: moves.bottom > side.bottom + 100, inside: document.querySelector('#ch-controls').getBoundingClientRect().bottom <= innerHeight };
+    });
+    assert.deepEqual(half, { beside: true, past: true, inside: true }, `the moves use the window's height at ${width}×${height}`);
+    await page.screenshot({ path: path.join(output, `pgn-half-${width}x${height}.png`) });
+  }
   await page.setViewport({ width: 390, height: 844 });
   await noOverflow();
   await page.screenshot({ path: path.join(output, 'pgn-mobile.png'), fullPage: true });
