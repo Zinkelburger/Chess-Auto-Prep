@@ -24,7 +24,7 @@ const icon = {
 ---
 <Base
   title="Bughouse"
-  description="Analyse bughouse in your browser with HypeBeast, an engine that plays one board knowing the other. One board or both, pieces added to either hand with +, and what one more piece is worth to each side."
+  description="Analyse bughouse in your browser with Hivemind 3, a neural network that searches both boards together. One board or both, with pieces added to either hand with +."
 >
   <h1 class="visually-hidden">Bughouse analysis board</h1>
   <div class="ch" id="ch" data-mode="analysis">
@@ -47,7 +47,7 @@ const icon = {
       </button>
       <div class="ch-partner-hand" id="ch-partner-hand-bottom"></div>
       <button type="button" class="btn btn-outline btn-sm ch-partner-switch" id="ch-partner-switch">Work on this board</button>
-      <div class="bs-partner-notes scroll-thin" id="bs-partner-notes" aria-live="polite"></div>
+      <p class="ch-partner-wait" id="ch-partner-wait" role="status" hidden></p>
     </section>
 
     <section class="ch-side" aria-label="Analysis">
@@ -63,7 +63,7 @@ const icon = {
               </label>
               <span class="ch-pearl num" id="ch-pearl"></span>
               <div class="ch-engine">
-                <span class="ch-engine-name" id="ch-engine-name">HypeBeast</span>
+                <span class="ch-engine-name" id="ch-engine-name">Hivemind 3</span>
                 <span class="ch-engine-info num" id="ch-engine-info"></span>
               </div>
               <button type="button" class="btn btn-outline btn-sm" id="ch-engine-action" hidden></button>
@@ -79,7 +79,6 @@ const icon = {
             <div class="ch-settings" id="ch-settings" role="group" aria-label="Engine settings" hidden></div>
             <div class="ch-practice" id="ch-practice" aria-live="polite" hidden></div>
             <div class="ch-pvs" id="ch-pvs"></div>
-            <div class="bs-partner" id="bs-partner" role="group" aria-label="Pieces and the partner board" hidden></div>
             <div class="ch-pv-board" id="ch-pv-board" role="img" hidden>
               <div class="ch-pv-hand ch-pv-hand-black"></div>
               <div class="ch-pv-board-cg bb-board"></div>
@@ -174,7 +173,7 @@ const icon = {
         <button type="button" class="btn btn-outline btn-sm" id="ch-pgn-import" disabled>Import PGN</button>
       </div>
       <p class="ch-foot" id="ch-foot">
-        <a class="link-ext" href="https://github.com/Zinkelburger/HypeBeast#how-it-works" target="_blank" rel="noopener">How HypeBeast works ↗</a>
+        <a class="link-ext" href="https://github.com/aminwoo/hivemind" target="_blank" rel="noopener">About Hivemind ↗</a>
       </p>
     </section>
   </div>

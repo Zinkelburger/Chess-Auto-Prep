@@ -1,6 +1,5 @@
 /* The bughouse board: the analysis layout (analysis.css), the partner board
-   beside it when both boards are shown, and the partner panel under the
-   engine lines. */
+   beside it when both boards are shown. */
 
 /* ── Two boards: the partner board between the board and the panel ── */
 .ch[data-boards="2"] {
@@ -24,6 +23,9 @@
 .ch-partner-board cg-board { cursor: pointer; }
 .ch-partner-hand .zh-pocket.ch-partner-well { width: 100%; font-size: 12px; }
 .ch-partner-switch { align-self: center; margin-top: 4px; }
+/* Last under the partner board, so its arrival moves nothing. */
+.ch-partner-wait { margin: 4px 0 0; font-size: 0.85rem; line-height: 1.4; }
+.ch-partner-wait[hidden] { display: none; }
 
 /* Mid widths: the partner board under the board, the panel keeps its column. */
 @media (max-width: 1180px) {
@@ -47,56 +49,4 @@
     grid-template-areas: 'top' 'stage' 'bottom' 'controls' 'partner' 'tools' 'under';
   }
   .ch[data-boards="2"] .ch-partner { justify-self: center; margin-top: 0; }
-}
-
-/* ── Partner panel: piece values, arrivals, why ──────────────── */
-/* Its own section of the tools column: a strip of page background parts it
-   from the engine lines. */
-.bs-partner { flex: none; border-top: 8px solid var(--bg); border-bottom: 1px solid var(--border); font-size: 0.9rem; }
-.bs-partner[hidden] { display: none; }
-.ch-analysis.practising .bs-partner { display: none; }
-
-.bs-values-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 10px 0; white-space: nowrap; }
-.bs-values-head > .bs-values-title { flex: none; }
-.bs-values-caption { margin: 0; padding: 0 10px 2px; overflow: hidden; color: var(--text-dim); font-size: 0.78rem; white-space: nowrap; text-overflow: ellipsis; }
-.bs-values-title { color: var(--text-dim); font-size: 0.78rem; font-weight: 600; }
-.bs-values-note { min-width: 0; color: var(--text-faint); font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bs-values-note .ch-spinner { width: 12px; height: 12px; vertical-align: middle; }
-
-.bs-values-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
-.bs-values-table th { padding: 2px 4px; color: var(--text-dim); font-size: 0.78rem; font-weight: 600; text-align: center; }
-.bs-values-table th:first-child { width: 4.4em; }
-.bs-values-table th.bs-values-side { padding-left: 10px; color: var(--text); text-align: left; font-size: 0.85rem; }
-.bs-values-turn th.bs-values-side::after { content: ' •'; color: var(--accent); }
-.bs-values-table td { padding: 0; border-top: 1px solid var(--border); }
-.bs-values-table td + td { border-left: 1px solid var(--border); }
-.bs-values-give {
-  display: flex; align-items: center; justify-content: center; gap: 2px; width: 100%; height: 1.95em; padding: 0 2px;
-  border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap;
-}
-.bs-values-give img { flex: none; width: 20px; height: 20px; }
-.bs-values-give:hover { background: var(--accent-bg); }
-.bs-values-give:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.bs-values-mate .bs-values-give { color: var(--ok); }
-
-/* What may arrive from the partner board and why HypeBeast chose its move:
-   under the partner board, in a block of fixed height that scrolls when long,
-   so its arrival moves nothing. The chances are text, not buttons. */
-.bs-partner-notes { height: 13em; margin-top: 4px; overflow-y: auto; border-top: 1px solid var(--border); font-size: 0.85rem; line-height: 1.4; }
-.bs-arrivals { margin: 0; padding: 6px 0 2px; }
-.bs-arrivals > .bs-values-title { display: block; }
-.bs-arrival-list { display: inline; }
-.bs-arrival + .bs-arrival::before { content: ' · '; color: var(--text-faint); }
-.bs-arrival .num { color: var(--text-dim); }
-.bs-arrival-moves { margin: 2px 0 0; }
-.bs-why { margin: 0; padding: 6px 0; border-top: 1px solid var(--border); }
-
-@media (max-height: 800px) and (min-width: 681px) and (not (pointer: coarse)), (max-height: 800px) and (min-width: 861px) {
-  .bs-partner { border-top-width: 4px; }
-  .bs-values-give { height: 1.8em; }
-  .bs-values-give img { width: 16px; height: 16px; }
-}
-/* Touch: 44px cells (after the laptop rule above, which they outrank on a touch screen). */
-@media (pointer: coarse), (max-width: 680px) {
-  .bs-values-give { height: 44px; }
 }

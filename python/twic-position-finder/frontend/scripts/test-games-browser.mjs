@@ -157,7 +157,7 @@ try {
     await open(page, first.id);
     await page.click(`.bg-mv[data-i="${mid.i}"]`);
     await atHash(page, `#${first.id}:${mid.i}`);
-    // HypeBeast on request: switched on it searches the board in focus, a click on a move of its line shows
+    // Hivemind 3 on request: switched on it searches the board in focus, a click on a move of its line shows
     // the line on that board, Escape returns to the game, and the next move is searched in turn.
     if (label === 'desktop') {
       const settled = async (b) => { await new Promise((r) => setTimeout(r, 400)); return pieces(page, b); };
@@ -168,9 +168,9 @@ try {
       const movesTop = await top(page, '#bg-moves');
       await page.click('#bg-ceval .ch-switch');
       await evaluated();
-      assert.equal(await top(page, '#bg-moves'), movesTop, 'switching HypeBeast on moves nothing below it');
+      assert.equal(await top(page, '#bg-moves'), movesTop, 'switching Hivemind 3 on moves nothing below it');
       assert.match(await text(page, '#bg-engine-info'), /^White’s team/, 'the panel names whose side its score is from');
-      const focus = (await text(page, '#bg-engine-name')).match(/^HypeBeast · board ([AB])$/)?.[1];
+      const focus = (await text(page, '#bg-engine-name')).match(/^Hivemind 3 · board ([AB])$/)?.[1];
       assert.ok(focus, 'the engine names the board it searches');
       assert.equal(focus, mid.board, 'it searches the board the move was played on');
       const before = await settled(focus);
@@ -179,7 +179,7 @@ try {
       const at = await page.evaluate(() => { const r = document.querySelector('#bg-pvs .ch-pv-move').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
       await page.mouse.click(at.x, at.y);
       await page.waitForFunction(() => !document.querySelector('#bg-var-bar').hidden);
-      assert.match(await text(page, '#bg-var-text'), new RegExp(`^HypeBeast’s line on board ${focus}: \\S+$`));
+      assert.match(await text(page, '#bg-var-text'), new RegExp(`^Hivemind 3’s line on board ${focus}: \\S+$`));
       assert.notEqual(await settled(focus), before, 'the line is on the board');
       assert.equal(await top(page, '#bg-moves'), movesTop, 'the engine line’s bar covers the note instead of pushing the list');
       await shot(page, `${label}-engine-line`);
