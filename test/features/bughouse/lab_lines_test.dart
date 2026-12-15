@@ -109,12 +109,13 @@ void main() {
     expect(find.text('1... e5'), findsOneWidget);
   });
 
-  testWidgets('a score is A + B’s chance of winning, and a line without one '
+  testWidgets('a score is A + B’s in pawns, and a line without one '
       'reads a dash', (tester) async {
     build();
     await pump(tester);
     await engineSays(tester, [
-      // cp 200 for A + B, as Hivemind maps its value, is a 77% chance.
+      // cp 200 for A + B, as Hivemind maps its value, is a 77% chance,
+      // which Lichess gives 3.26 pawns.
       jointLine(1, const [(one: 'e2e4', two: null)], cp: 200),
       (
         rank: 2,
@@ -125,8 +126,12 @@ void main() {
         pv: const [(one: 'd2d4', two: null)],
       ),
     ]);
-    expect(find.text('77%'), findsAtLeastNWidgets(1));
-    expect(find.textContaining('+2.00'), findsNothing, reason: 'never pawns');
+    expect(find.text('+3.26'), findsAtLeastNWidgets(1));
+    expect(
+      find.textContaining('+2.00'),
+      findsNothing,
+      reason: 'its own centipawns are not pawns',
+    );
     final dash = tester.widget<Text>(find.text('—'));
     expect(dash.style?.color, isNotNull, reason: 'muted');
     expect(find.text('1. d4'), findsOneWidget);

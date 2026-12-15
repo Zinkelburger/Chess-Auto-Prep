@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Attempt, analysisLink, applyMove, inCheck, moveCursor, startPosition, type Puzzle } from '../src/bughouse-puzzles/puzzle';
-import { DEFAULT_FILTER, PuzzleStore, SETS, SET_NAMES, applyFilter, facetCounts, gameLines, initialSet, lengthLabel, normalizeFilter, normalizeSet, parseHash, puzzleHash, setOfId, themeCounts, themeLabel, type IndexEntry, type PuzzleIndex } from '../src/bughouse-puzzles/set';
+import { ALL_PUZZLES, DEFAULT_FILTER, PuzzleStore, SETS, SET_NAMES, applyFilter, facetCounts, gameLines, initialSet, isSimple, lengthLabel, normalizeFilter, normalizeSet, parseHash, puzzleHash, puzzleList, setOfId, themeCounts, themeLabel, type IndexEntry, type PuzzleIndex } from '../src/bughouse-puzzles/set';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR[] w KQkq - 0 1';
 
@@ -84,12 +84,18 @@ const entries = [
   entry('t2', 'advantage', 2, 2, ['fork', 'hangingPiece'], false),
   entry('t5', 'advantage', 5, 3, ['fork'], true),
 ];
-assert.deepEqual(applyFilter(entries, DEFAULT_FILTER).map((e) => e.id), ['m1', 'm2', 'm4', 't2', 't5']);
+assert.deepEqual(applyFilter(entries, ALL_PUZZLES).map((e) => e.id), ['m1', 'm2', 'm4', 't2', 't5']);
+assert.deepEqual(applyFilter(entries, DEFAULT_FILTER).map((e) => e.id), ['m2', 'm4', 't2', 't5'], 'one-movers are left out until asked for');
+assert.equal(isSimple(entry('x', 'advantage', 3, 2, ['crushing'], false)), true, 'a tactic that only takes pieces');
+assert.equal(isSimple(entry('x', 'advantage', 2, 2, ['crushing', 'fork'], false)), false);
+assert.equal(isSimple(entry('x', 'mate', 2, 2, ['mateIn2', 'mate'], false)), false, 'a longer mate always stays');
+assert.deepEqual(puzzleList(entries, DEFAULT_FILTER, 'm1').map((e) => e.id), ['m1', 'm2', 'm4', 't2', 't5'], 'a link opens a puzzle the filter hides');
+assert.deepEqual(puzzleList(entries, DEFAULT_FILTER, 'm4').map((e) => e.id), ['m2', 'm4', 't2', 't5'], 'one it shows keeps its place');
 assert.deepEqual(applyFilter(entries, { ...DEFAULT_FILTER, kind: 'advantage' }).map((e) => e.id), ['t2', 't5']);
 assert.deepEqual(applyFilter(entries, { ...DEFAULT_FILTER, length: '4' }).map((e) => e.id), ['m4', 't5'], "'4' means four or more solver moves");
 assert.deepEqual(applyFilter(entries, { ...DEFAULT_FILTER, length: '2', difficulty: 2 }).map((e) => e.id), ['m2', 't2']);
 assert.deepEqual(applyFilter(entries, { ...DEFAULT_FILTER, theme: 'fork', missed: true }).map((e) => e.id), ['t2']);
-assert.deepEqual([...facetCounts(entries, { ...DEFAULT_FILTER, kind: 'mate' }, 'difficulty', ['all', 1, 2, 3]).values()], [3, 1, 1, 1]);
+assert.deepEqual([...facetCounts(entries, { ...ALL_PUZZLES, kind: 'mate' }, 'difficulty', ['all', 1, 2, 3]).values()], [3, 1, 1, 1]);
 assert.deepEqual(themeCounts(entries, { ...DEFAULT_FILTER, kind: 'advantage', theme: 'hangingPiece' }), [['fork', 2], ['hangingPiece', 1]], 'theme counts ignore the theme facet itself');
 assert.equal(lengthLabel('4', 'mate'), 'Mate in 4+');
 assert.equal(lengthLabel('1', 'all'), '1 move');
@@ -99,7 +105,9 @@ assert.equal(themeLabel('backRankMate'), 'Back-rank mate');
 assert.equal(themeLabel('dropMate'), 'Drop mate');
 assert.equal(themeLabel('hangingPiece'), 'Hanging piece');
 assert.equal(themeLabel('attackingF2F7'), 'Attacking f2 f7');
-assert.deepEqual(normalizeFilter({ kind: 'advantage', length: '9', difficulty: 3, theme: 'fork', missed: 'yes' }), { kind: 'advantage', length: 'all', difficulty: 3, theme: 'fork', missed: false });
+assert.deepEqual(normalizeFilter({ kind: 'advantage', length: '9', difficulty: 3, theme: 'fork', missed: 'yes' }), { kind: 'advantage', length: 'all', difficulty: 3, theme: 'fork', missed: false, simple: false });
+assert.deepEqual(normalizeFilter({ length: '1', simple: true }), { ...ALL_PUZZLES, length: '1' });
+assert.deepEqual(normalizeFilter({ length: '1' }), DEFAULT_FILTER, 'an older saved choice of one-movers is not an empty list');
 assert.deepEqual(normalizeFilter('all'), DEFAULT_FILTER);
 assert.equal(parseHash('#3675501-B-113'), '3675501-B-113');
 assert.equal(parseHash(''), null);

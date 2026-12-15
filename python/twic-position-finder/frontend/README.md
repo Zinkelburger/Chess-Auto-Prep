@@ -319,6 +319,12 @@ material and keeps the initiative:
 - the solver is still at least 2 pawns ahead when the defender is handed a
   pawn, then a knight (`--sit`), as a partner might.
 
+The page leaves the **simple** ones out until Settings asks for them
+(`isSimple` in `set.ts`): one-move puzzles, and tactics that only take pieces
+(no theme but `crushing`). That leaves 295 of the 758 FICS puzzles and 292 of
+the 611 engine ones. A link to a hidden puzzle opens it first in the list and
+leaves the filter alone.
+
 Two export rules decide what is published, for both sets. A mate in one is
 kept only when the player missed it, or when it is a drop in a position with
 at least 20 legal moves. A one-move tactic is not kept when the solver starts
@@ -361,7 +367,7 @@ app.ts          page controller: play, reply, Solution, Retry, #<id> deep links 
                 set), results per set in localStorage (bughouse-puzzles-v2 for FICS,
                 bughouse-puzzles-engine-v1 for engine games, the chosen set in bughouse-puzzles-set);
                 a Settings sheet holds the set (From: Human games / Engine games), the filters
-                (kind, length, level, theme, missed in the game), progress and the notes on the set
+                (kind, length, level, theme, missed in the game, simple ones too), progress and the notes on the set
 ../bughouse/    the reserve as lila's crazyhouse pocket, the promotion picker, FEN reading
 ```
 

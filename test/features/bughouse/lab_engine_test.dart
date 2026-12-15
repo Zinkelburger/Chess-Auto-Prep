@@ -95,20 +95,21 @@ void main() {
     expect(lines.rows.keys, [BoardNumber.one]);
     final rows = lines.rows[BoardNumber.one]!;
     expect(rows.map((r) => r.move), ['b1a3', 'b1c3', 'g1f3']);
-    // cp −200 for A + B is a 23% chance as Hivemind maps its value.
-    expect(rows.map((r) => r.score.text), ['23%', '21%', '19%']);
+    // cp −200 for A + B is a 23% chance as Hivemind maps its value, which
+    // Lichess gives −3.26 pawns.
+    expect(rows.map((r) => r.score.text), ['-3.26', '-3.61', '-3.93']);
     expect(rows.first.shift, 0);
     expect(rows[1].shift, greaterThan(0));
-    expect(lines.score.text, '23%');
+    expect(lines.score.text, '-3.26');
   });
 
-  test('one board, Black to move: C + D is searched and the chance is '
+  test('one board, Black to move: C + D is searched and the score is '
       'turned to A + B\'s', () async {
     lab.play(BoardNumber.one, 'e2e4');
     await on();
     expect(hivemind.asked.single.team, Team.cd);
-    expect(shown().score.text, '77%');
-    expect(shown().rows[BoardNumber.one]!.first.score.text, '77%');
+    expect(shown().score.text, '+3.26');
+    expect(shown().rows[BoardNumber.one]!.first.score.text, '+3.26');
   });
 
   test('two boards, a player of each team on move: both teams searched, '
@@ -122,10 +123,10 @@ void main() {
     expect(starts, 1);
     final lines = shown();
     expect(lines.rows.keys, BoardNumber.values);
-    // A + B's own 23% on board 1; C + D's 23% (A + B's 77%) on board 2.
-    expect(lines.rows[BoardNumber.one]!.first.score.text, '23%');
-    expect(lines.rows[BoardNumber.two]!.first.score.text, '77%');
-    expect(lines.score.text, '50%');
+    // A + B's own on board 1; C + D's, turned to A + B's side, on board 2.
+    expect(lines.rows[BoardNumber.one]!.first.score.text, '-3.26');
+    expect(lines.rows[BoardNumber.two]!.first.score.text, '+3.26');
+    expect(lines.score.text, '+0.00');
     expect(lines.nodes, 400);
   });
 
@@ -154,7 +155,7 @@ void main() {
     final rows = shown().rows[BoardNumber.one]!;
     // One sit row however many lines pass, and the decision first.
     expect(rows.map((r) => r.move), [null, 'e2e4']);
-    expect(rows.first.score.text, '57%');
+    expect(rows.first.score.text, '+0.77');
   });
 
   test('the decision leads even when the last report ranked another line '

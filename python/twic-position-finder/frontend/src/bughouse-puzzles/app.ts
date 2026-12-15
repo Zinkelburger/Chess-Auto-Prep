@@ -19,8 +19,8 @@ import type { Colour } from '../bughouse/types';
 import { PuzzleBoard } from './board';
 import { Attempt, analysisLink, inCheck, type Puzzle } from './puzzle';
 import {
-  DEFAULT_FILTER, DIFFICULTIES, DIFFICULTY_LABELS, LENGTHS, PuzzleStore, SETS, SET_KEY, SET_NAMES, applyFilter, facetCounts,
-  gameLines, initialSet, lengthLabel, normalizeFilter, parseHash, puzzleHash, setOfId, themeCounts, themeLabel,
+  ALL_PUZZLES, DEFAULT_FILTER, DIFFICULTIES, DIFFICULTY_LABELS, LENGTHS, PuzzleStore, SETS, SET_KEY, SET_NAMES, applyFilter, facetCounts,
+  gameLines, initialSet, isSimple, lengthLabel, normalizeFilter, parseHash, puzzleHash, puzzleList, setOfId, themeCounts, themeLabel,
   type Filter, type IndexEntry, type KindFilter, type PuzzleIndex, type SetName,
 } from './set';
 
@@ -127,13 +127,9 @@ export class BughousePuzzlesApp {
       this.board = new PuzzleBoard($('bp-board'), { top: $('bp-seat-top'), bottom: $('bp-seat-bottom') },
         { move: (uci) => this.onMove(uci), next: () => this.next() }, $('bp-live'));
     }
-    // A deep link wins over the saved place, and over a filter that would hide it.
-    if (linked && this.all.some((e) => e.id === linked)) {
-      if (!applyFilter(this.all, this.saved.filter).some((e) => e.id === linked)) this.saved.filter = { ...DEFAULT_FILTER };
-      this.applyFilter(this.saved.filter, linked);
-    } else {
-      this.applyFilter(this.saved.filter, this.saved.current);
-    }
+    // A deep link wins over the saved place, and opens even when the filter hides it.
+    if (linked && this.all.some((e) => e.id === linked)) this.applyFilter(this.saved.filter, linked, true);
+    else this.applyFilter(this.saved.filter, this.saved.current);
   }
 
   /** Change to the other set, keeping each set's own results, filter and place. */
@@ -161,7 +157,7 @@ export class BughousePuzzlesApp {
     $('bp-back').onclick = () => this.browse(this.shown - 1);
     $('bp-forward').onclick = () => this.browse(this.shown + 1);
     $('bp-retry-load').onclick = () => { if (this.all.length) this.go(this.index); else void this.start(); };
-    $('bp-clear-filters').onclick = () => this.applyFilter({ ...DEFAULT_FILTER }, this.list[this.index]?.id ?? null);
+    $('bp-clear-filters').onclick = () => this.applyFilter({ ...ALL_PUZZLES }, this.list[this.index]?.id ?? null);
     const sheet = $<HTMLDialogElement>('bp-settings');
     $('bp-settings-open').onclick = () => { sheet.showModal(); this.loadOtherIndex(); };
     $('bp-settings-close').onclick = () => sheet.close();
@@ -179,7 +175,7 @@ export class BughousePuzzlesApp {
       if (id && setOfId(id) !== this.set) { this.switchSet(setOfId(id), id); return; }
       const at = id ? this.list.findIndex((e) => e.id === id) : -1;
       if (at >= 0 && at !== this.index) this.go(at);
-      else if (id && at < 0 && this.all.some((e) => e.id === id)) this.applyFilter({ ...DEFAULT_FILTER }, id);
+      else if (id && at < 0 && this.all.some((e) => e.id === id)) this.applyFilter(this.saved.filter, id, true);
     });
     document.addEventListener('keydown', (e) => {
       const target = e.target as HTMLElement;
@@ -212,9 +208,10 @@ export class BughousePuzzlesApp {
 
   // ── Filters ────────────────────────────────────────────────────
 
-  private applyFilter(filter: Filter, keep: string | null) {
+  /** Lists the filter's puzzles and opens `keep`, or the first. A `linked` one opens even when the filter hides it. */
+  private applyFilter(filter: Filter, keep: string | null, linked = false) {
     this.saved.filter = filter;
-    this.list = applyFilter(this.all, filter);
+    this.list = puzzleList(this.all, filter, linked ? keep : null);
     this.renderFilters();
     if (!this.list.length) {
       this.clearTimer();
@@ -248,7 +245,7 @@ export class BughousePuzzlesApp {
     })), (v) => this.change({ kind: v as KindFilter }));
 
     const lengths = facetCounts(this.all, f, 'length', ['all', ...LENGTHS]);
-    const lengthChips = LENGTHS.filter((l) => facetCounts(this.all, { ...DEFAULT_FILTER, kind: f.kind }, 'length', [l]).get(l))
+    const lengthChips = LENGTHS.filter((l) => facetCounts(this.all, { ...DEFAULT_FILTER, kind: f.kind, simple: f.simple }, 'length', [l]).get(l))
       .map((l) => ({ value: l, label: lengthLabel(l, f.kind), count: lengths.get(l) ?? 0, checked: f.length === l }));
     this.renderFacet($('bp-length'), 'bp-length', [{ value: 'all', label: 'Any', count: lengths.get('all') ?? 0, checked: f.length === 'all' }, ...lengthChips],
       (v) => this.change({ length: v as Filter['length'] }));
@@ -262,6 +259,9 @@ export class BughousePuzzlesApp {
     const missed = facetCounts(this.all, f, 'missed', [true]).get(true) ?? 0;
     const box = $('bp-missed');
     box.replaceChildren(this.chip('checkbox', 'bp-missed', 'missed', SETS[this.set].missed, missed, f.missed, () => this.change({ missed: !f.missed })));
+    const simple = applyFilter(this.all, { ...f, simple: true }).filter(isSimple).length;
+    $('bp-simple').replaceChildren(this.chip('checkbox', 'bp-simple', 'simple', 'Also one-move puzzles and simple captures', simple, f.simple,
+      () => this.change({ simple: !f.simple, length: f.simple && f.length === '1' ? 'all' : f.length })));
 
     const themes = themeCounts(this.all, f).filter(([, n]) => n > 0);
     $('bp-theme-setting').hidden = themes.length < 2 && !f.theme;
