@@ -23,6 +23,7 @@ def ingest_pgn(db, pgn_path: Path, twic_number: int | None = None) -> int:
     source = pgn_path.name
     count = 0
     errors = 0
+    skipped = 0
     t0 = time.time()
 
     with open(pgn_path, encoding="utf-8", errors="replace") as f:
@@ -39,10 +40,19 @@ def ingest_pgn(db, pgn_path: Path, twic_number: int | None = None) -> int:
                 break
 
             headers = dict(game.headers)
+            try:
+                board = game.board()
+            except ValueError as e:
+                # A variant python-chess doesn't know, or a broken start FEN.
+                skipped += 1
+                if skipped <= 5:
+                    print(f"  Skipping {headers.get('White')} vs. "
+                          f"{headers.get('Black')}: {e}")
+                continue
+
             pgn_text = _game_to_pgn_text(game)
             game_id = insert_game(db, headers, pgn_text, source, twic_number)
 
-            board = game.board()
             positions: list[tuple] = [
                 (game_id, 0, signed_zobrist(board), board.fen(), None)
             ]
@@ -69,7 +79,8 @@ def ingest_pgn(db, pgn_path: Path, twic_number: int | None = None) -> int:
     db.commit()
     elapsed = time.time() - t0
     print(f"  Done: {count} games from {source} in {elapsed:.1f}s"
-          + (f" ({errors} parse errors)" if errors else ""))
+          + (f" ({errors} parse errors)" if errors else "")
+          + (f" ({skipped} unplayable games skipped)" if skipped else ""))
     return count
 
 
