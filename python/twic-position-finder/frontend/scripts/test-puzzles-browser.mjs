@@ -77,7 +77,10 @@ try {
   await ready(page);
 
   // The FICS set by default, its ids all digits first.
-  const humanCount = (await page.evaluate(() => fetch('/bughouse-puzzles/index.json').then((r) => r.json()))).count;
+  const humanIndex = await page.evaluate(() => fetch('/bughouse-puzzles/index.json').then((r) => r.json()));
+  // One-movers and tactics that only take pieces are left out at first.
+  const simple = (p) => p.moves === 1 || (p.kind === 'advantage' && p.themes.every((t) => t === 'crushing'));
+  const humanCount = humanIndex.puzzles.filter((p) => !simple(p)).length;
   const humanId = await hashId(page);
   assert.match(humanId, /^\d/, 'a FICS puzzle opens first');
   assert.match(await text(page, '#bp-source'), /FICS/);
@@ -106,6 +109,14 @@ try {
   assert.ok(from[0].checked);
   assert.match(from[1].text, /^Engine games\d+$/);
   assert.match(await text(page, '#bp-missed label'), /^Only ones the player missed\d+$/);
+  // Settings brings the simple ones back, one-move lengths with them, and takes them away again.
+  assert.equal(await text(page, '#bp-simple label'), `Also one-move puzzles and simple captures${humanIndex.count - humanCount}`);
+  assert.doesNotMatch(await text(page, '#bp-length'), /1 move/);
+  await page.click('#bp-simple label');
+  assert.match(await text(page, '.bp-counter'), new RegExp(` / ${humanIndex.count}$`));
+  assert.match(await text(page, '#bp-length'), /1 move/);
+  await page.click('#bp-simple label');
+  assert.equal(await text(page, '.bp-counter'), `1 / ${humanCount}`);
 
   // Engine games: the set, its source line and the missed filter's wording change together.
   await page.click('#bp-set label:nth-child(2)');

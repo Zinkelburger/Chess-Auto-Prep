@@ -30,15 +30,16 @@ const _rowMoves = 8;
 
 /// What the score means, on its tooltip.
 String scoreHint({required bool single}) => single
-    ? 'A + B’s chance of winning, as Hivemind 3 sees it: White on board 1, '
-          'with board 2 as it stands. #n is a mate in n moves.'
-    : 'A + B’s chance of winning, as Hivemind 3 sees it: White on board 1, '
-          'Black on board 2. With both teams on move, the two searches’ '
-          'mean. #n is a mate in n moves.';
+    ? 'A + B’s score in pawns: White on board 1, with board 2 as it '
+          'stands. Hivemind 3’s chance of winning, as Lichess scales it. '
+          '#n is a mate in n moves.'
+    : 'A + B’s score in pawns: White on board 1, Black on board 2. '
+          'Hivemind 3’s chance of winning, as Lichess scales it; with both '
+          'teams on move, the two searches’ mean. #n is a mate in n moves.';
 
-/// What a row's score means, on its tooltip: its line's chance.
+/// What a row's score means, on its tooltip: its line's score.
 const rowScoreHint =
-    'A + B’s chance of winning along this line: White on board 1, Black on '
+    'A + B’s score in pawns along this line: White on board 1, Black on '
     'board 2. #n is a mate in n moves.';
 
 /// Why a row has no move, on a `sit` row's tooltip: the line's action for

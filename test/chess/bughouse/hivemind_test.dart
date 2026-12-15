@@ -153,8 +153,12 @@ void main() {
     test('is turned to A + B\'s side, whichever team was searched', () {
       final ab = TableScore.forTeam(cp: 178, team: Team.ab);
       final cd = TableScore.forTeam(cp: 178, team: Team.cd);
-      expect(ab.text, '75%');
-      expect(cd.text, '25%');
+      // A 75% chance, as the pawns Lichess gives it.
+      expect(ab.text, '+2.98');
+      expect(cd.text, '-2.98');
+      expect(const TableScore(chance: 0.5).text, '+0.00');
+      expect(const TableScore(chance: 1).text, '+10.00');
+      expect(const TableScore(chance: 0).text, '-10.00');
       expect(TableScore.forTeam(mate: 3, team: Team.ab).text, '#3');
       expect(TableScore.forTeam(mate: 3, team: Team.cd).text, '#-3');
       expect(TableScore.forTeam(team: Team.ab).isEmpty, isTrue);

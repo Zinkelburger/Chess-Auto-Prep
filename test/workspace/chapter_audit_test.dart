@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:chess_auto_prep/chess/audit/chapter_audit.dart';
 import 'package:chess_auto_prep/chess/pgn/analysis_board.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
+import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:chess_auto_prep/net/remote_queue.dart';
 import 'package:chess_auto_prep/storage/audit_store.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
@@ -88,7 +89,7 @@ void main() {
       evalCache: () => cache,
       store: () => store,
       model: ReplyModel(
-        policy: AuditShares(e6: e6),
+        models: OpponentModels.same(AuditShares(e6: e6)),
         settings: settings,
       ),
       settings: settings,

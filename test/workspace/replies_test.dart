@@ -1,6 +1,6 @@
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart' show NodePath;
-import 'package:chess_auto_prep/engines/maia/move_policy.dart';
+import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/settings.dart';
@@ -39,20 +39,20 @@ final class ScriptedPolicy implements MovePolicy {
   final asked = <String>[];
 
   @override
-  Future<MaiaAnswer> policy(Fen fen, int elo) async {
+  Future<ModelAnswer> policy(Fen fen, int elo) async {
     asked.add('${fen.value.split(' ').take(2).join(' ')}@$elo');
     return switch (fen.value.split(' ').take(2).join(' ')) {
-      'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w' => const MaiaPolicy({
+      'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w' => const ModelShares({
         'e2e4': 0.6,
         'd2d4': 0.35,
         'a2a3': 0.005,
       }),
-      'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b' => const MaiaPolicy({
+      'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b' => const ModelShares({
         'e7e5': 0.5,
         'c7c5': 0.4,
         'a7a6': 0.1,
       }),
-      _ => const MaiaFailed('no opinion'),
+      _ => const ModelFailed('no opinion'),
     };
   }
 }
@@ -60,8 +60,8 @@ final class ScriptedPolicy implements MovePolicy {
 /// A model with the same opinion of every position.
 final class EveryPosition implements MovePolicy {
   @override
-  Future<MaiaAnswer> policy(Fen fen, int elo) async =>
-      const MaiaPolicy({'b1c3': 0.5, 'g1f3': 0.4});
+  Future<ModelAnswer> policy(Fen fen, int elo) async =>
+      const ModelShares({'b1c3': 0.5, 'g1f3': 0.4});
 }
 
 void main() {
@@ -306,12 +306,14 @@ final class _AfterE4 implements MovePolicy {
   final Map<String, double> shares;
 
   @override
-  Future<MaiaAnswer> policy(Fen fen, int elo) async =>
-      switch (fen.value.split(' ').take(2).join(' ')) {
-        'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b' => MaiaPolicy(shares),
-        'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w' => const MaiaPolicy({
-          'e2e4': 1,
-        }),
-        _ => const MaiaFailed('no opinion'),
-      };
+  Future<ModelAnswer> policy(Fen fen, int elo) async => switch (fen.value
+      .split(' ')
+      .take(2)
+      .join(' ')) {
+    'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b' => ModelShares(shares),
+    'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w' => const ModelShares({
+      'e2e4': 1,
+    }),
+    _ => const ModelFailed('no opinion'),
+  };
 }

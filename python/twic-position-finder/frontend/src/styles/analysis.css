@@ -1,7 +1,8 @@
 /* The bughouse board: lichess.org/analysis/crazyhouse's layout. The board on
-   the left with FEN and PGN under it; on the right a column as tall as the
-   board with a hand at each end and the engine and moves between them; the
-   move buttons under that column. Board squares and the pocket well come from
+   the left with FEN and PGN under it; on the right a column with a hand at
+   each end and the engine and moves between them; the move buttons under that
+   column. The column is as tall as the board, or as the window where the
+   window's width keeps the board small (half a screen). Board squares and the pocket well come from
    bughouse-board.css. In the editor the board shrinks so lila's spare-piece
    rows fit above and below it in the same height. */
 
@@ -13,13 +14,18 @@ main:has(> .ch) { max-width: 1680px; padding: 14px 24px 40px;
   overflow-x: clip; }
 
 .ch {
-  --ch-board: clamp(280px, min(calc(100dvh - var(--nav-h) - 84px), calc(100vw - 48px - 24px - 420px)), 860px);
+  --ch-side: clamp(290px, 44vw, 420px);
+  --ch-free: calc(100dvh - var(--nav-h) - 84px);
+  --ch-board: clamp(280px, min(var(--ch-free), calc(100vw - 48px - 24px - var(--ch-side))), 860px);
+  --ch-column: max(var(--ch-board), min(var(--ch-free), 860px));
   --ch-slot: min(60px, calc(var(--ch-board) / 8));
   display: grid;
-  grid-template-columns: var(--ch-board) minmax(300px, 440px);
-  grid-template-areas: 'stage side' 'under controls';
+  grid-template-columns: var(--ch-board) minmax(270px, 440px);
+  /* The column runs on beside FEN and PGN; only the last row stretches, so
+     the move buttons stay right under the column. */
+  grid-template-rows: auto auto 1fr;
+  grid-template-areas: 'stage side' 'under side' 'under controls';
   column-gap: 24px;
-  row-gap: 10px;
   justify-content: center;
   align-items: start;
   /* Faint text (move numbers, engine info) at 4.5:1 on the panels. */
@@ -55,7 +61,7 @@ main:has(> .ch) { max-width: 1680px; padding: 14px 24px 40px;
 .ch-promotion-piece img { width: 100%; height: 100%; pointer-events: none; }
 
 /* ── Right column: hand, tools, hand ──────────────────────────── */
-.ch-side { grid-area: side; position: relative; height: var(--ch-board); min-width: 0; }
+.ch-side { grid-area: side; position: relative; height: var(--ch-column); min-width: 0; }
 .ch-side-inner { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 8px; }
 .ch-hand { display: flex; flex-direction: column; gap: 4px; flex: none; }
 .ch-hand .zh-pocket.ch-well { width: 100%; justify-content: center; }
@@ -133,17 +139,12 @@ main:has(> .ch) { max-width: 1680px; padding: 14px 24px 40px;
 }
 .ch-settings[hidden], .ch-setting[hidden] { display: none; }
 .ch-setting { display: grid; grid-template-columns: 7.4em minmax(0, 1fr) 3.4em; align-items: center; column-gap: 12px; white-space: nowrap; }
-.ch-setting label, .ch-setting-label { margin: 0; color: var(--text-dim); }
-.ch-setting-note.ch-failed { color: var(--danger); }
+.ch-setting label { margin: 0; color: var(--text-dim); }
 .ch-setting-value { text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
-.ch-setting-choice { grid-column: 2 / -1; }
 .ch-setting-note { grid-column: 1 / -1; margin: 2px 0 0; color: var(--text-dim); font-size: 0.8rem; line-height: 1.35; white-space: normal; }
-.ch-setting-choice button { padding: 5px 8px; }
 
 /* Sliders in the page's colours: a quiet track, a light thumb that takes the
-   accent under the pointer or keyboard. The thumb is 14 px; gear.ts places
-   the threads tick from that. */
-.ch-range-track { position: relative; display: flex; align-items: center; }
+   accent under the pointer or keyboard. */
 /* The site's input box (border, fill, padding) does not belong on a slider. */
 .ch-range { width: 100%; height: 22px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; cursor: pointer; -webkit-appearance: none; appearance: none; }
 .ch-range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--border-strong); }
@@ -155,11 +156,6 @@ main:has(> .ch) { max-width: 1680px; padding: 14px 24px 40px;
 .ch-range:focus-visible { outline: none; }
 .ch-range:focus-visible::-webkit-slider-thumb { background: var(--accent); box-shadow: 0 0 0 4px var(--accent-bg); }
 .ch-range:focus-visible::-moz-range-thumb { background: var(--accent); box-shadow: 0 0 0 4px var(--accent-bg); }
-/* lila's recommended-threads tick, under the track; click it to use that count. */
-.ch-tick { position: absolute; top: 17px; width: 14px; height: 10px; margin-left: -7px; padding: 0; border: 0; background: none; cursor: pointer; }
-.ch-tick::before { content: ''; position: absolute; left: 6px; top: 0; width: 2px; height: 7px; border-radius: 1px; background: var(--text-faint); }
-.ch-tick:hover::before, .ch-tick.recommended::before { background: var(--accent); }
-.ch-tick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 2px; }
 .ch-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .ch-check input { margin: 0; accent-color: var(--accent); }
 .ch-check:has(input:disabled) { cursor: default; opacity: 0.45; }
@@ -313,7 +309,7 @@ main:has(> .ch) { max-width: 1680px; padding: 14px 24px 40px;
 .ch-editor-error { min-height: 1.3em; color: var(--danger); font-size: 0.88rem; }
 
 /* ── Under the board and controls ─────────────────────────────── */
-.ch-under { grid-area: under; display: flex; flex-direction: column; gap: 6px; width: var(--ch-board); min-width: 0; }
+.ch-under { grid-area: under; margin-top: 10px; display: flex; flex-direction: column; gap: 6px; width: var(--ch-board); min-width: 0; }
 .ch-fen-row { display: flex; align-items: center; gap: 8px; }
 .ch-fen-row label, .ch-pgn-label { margin: 0; font-size: 0.85rem; color: var(--text-dim); }
 .ch-fen-row input { flex: 1; min-width: 0; padding: 5px 8px; font-size: 0.82rem; }
@@ -325,23 +321,41 @@ main:has(> .ch) { max-width: 1680px; padding: 14px 24px 40px;
 .ch-error { color: var(--danger); font-size: 0.85rem; }
 .ch-error:empty { display: none; }
 .ch-pgn-row .ch-error:empty { display: block; }
-.ch-controls { grid-area: controls; display: flex; align-items: center; gap: 4px; }
+.ch-controls { grid-area: controls; margin-top: 10px; display: flex; align-items: center; gap: 4px; }
 .ch-controls-gap { flex: 1; }
-.ch-controls .ch-nav { width: 52px; height: 38px; }
+.ch-controls .ch-nav { flex: 0 1 52px; min-width: 34px; height: 38px; }
 .ch-controls .ch-nav svg { width: 24px; height: 24px; }
 
 /* Short laptop screens (1366×768, 1280×720): tighter rows keep the moves in view. */
-@media (max-height: 800px) and (min-width: 861px) {
+@media (max-height: 800px) and (min-width: 681px) and (not (pointer: coarse)), (max-height: 800px) and (min-width: 861px) {
   .ch-ceval { min-height: 44px; padding-top: 4px; padding-bottom: 4px; }
   .ch-pv { height: 1.8em; }
   .ch-moves { min-height: 5.7em; }
 }
 
-/* ── Narrow screens: one column ───────────────────────────────── */
-@media (max-width: 860px) {
+/* Shorter still (a laptop browser with its toolbars): smaller hands, so the moves keep their rows. */
+@media (max-height: 700px) and (min-width: 681px) and (not (pointer: coarse)) {
+  .ch { --ch-slot: min(44px, calc(var(--ch-board) / 8)); }
+  .ch-step { height: 24px; font-size: 1.2rem; }
+}
+
+/* A window about half a laptop screen wide: the move arrows take a row of
+   their own, and the column gives up that row's height. */
+@media (max-width: 880px) {
+  .ch { --ch-free: calc(100dvh - var(--nav-h) - 126px); --ch-column: max(var(--ch-board), min(var(--ch-free), 860px), 500px); }
+  .ch-controls { flex-wrap: wrap; row-gap: 4px; }
+  .ch-controls .ch-nav { order: -1; flex: 1 0 22%; }
+  /* The engine's name and depth get the width the score can spare. */
+  .ch-ceval .ch-pearl { margin: 0; min-width: 2.9em; font-size: 1.4rem; }
+}
+
+/* ── Phones, upright tablets and very narrow windows: one column ── */
+@media (max-width: 680px), (max-width: 860px) and (pointer: coarse) {
   .ch {
     --ch-board: min(calc(100vw - 32px), 640px);
     grid-template-columns: var(--ch-board);
+    grid-template-rows: none;
+    row-gap: 10px;
     grid-template-areas: 'top' 'stage' 'bottom' 'controls' 'tools' 'under';
   }
   .ch-side, .ch-side-inner { display: contents; }
@@ -351,23 +365,24 @@ main:has(> .ch) { max-width: 1680px; padding: 14px 24px 40px;
   .ch-tools { grid-area: tools; max-height: 70dvh; }
   .ch-moves { flex: 1 1 auto; }
   .ch-step { height: 32px; }
+  .ch-under, .ch-controls { margin-top: 0; }
   /* The move arrows give up width first, so the row fits a 320 px phone. */
-  .ch-controls { gap: 2px; }
-  .ch-controls .ch-nav { flex: 0 1 52px; min-width: 28px; }
+  .ch-controls { flex-wrap: nowrap; gap: 2px; }
+  .ch-controls .ch-nav { order: 0; flex: 0 1 52px; min-width: 28px; }
 }
 
 /* ── Touch: 44px targets ──────────────────────────────────────────
-   Coarse pointers, narrow windows and portrait tablets, as on the puzzle
-   page. The engine switch keeps its look inside a 44px target. */
-@media (pointer: coarse), (max-width: 860px), (max-width: 1100px) and (orientation: portrait) {
+   Coarse pointers and the one-column layout; a narrow desktop window keeps
+   the mouse's sizes, which leave its moves their room. The engine switch keeps its look inside a 44px target. */
+@media (pointer: coarse), (max-width: 680px) {
   .ch-step { flex-basis: calc(var(--ch-slot) - 4px); height: 44px; margin: 0 2px; }
   .ch-icon { width: 44px; height: 44px; }
+  .ch-controls { gap: 2px; }
   .ch-controls .ch-nav { height: 44px; }
   .ch-switch { width: 44px; height: 44px; }
   .ch-switch span { inset: 13px 5px; }
   .ch-pv { height: 45px; }
   .ch-pv-move { align-self: stretch; min-width: 44px; }
-  .bs-values-give { height: 44px; }
   .ch-move { min-height: 44px; }
   .ch-range { height: 44px; }
   .ch-ceval .btn, .ch-under .btn, .ch-editor .btn, .ch-partner-switch, .ch-fen-row input,
@@ -375,7 +390,7 @@ main:has(> .ch) { max-width: 1680px; padding: 14px 24px 40px;
 }
 /* Narrow screens: the hands' slots a sixth of the board, so each + and − is 44px wide;
    on a phone the move arrows take a row of their own above the tools. */
-@media (max-width: 860px) {
+@media (max-width: 680px), (max-width: 860px) and (pointer: coarse) {
   .ch { --ch-slot: min(60px, calc(var(--ch-board) / 6)); }
 }
 @media (max-width: 560px) {

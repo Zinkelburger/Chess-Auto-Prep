@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/generation/evaluation_source.dart';
+import 'package:chess_auto_prep/chess/opponent_model.dart';
 import 'package:chess_auto_prep/chess/pgn/analysis_board.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
@@ -491,6 +492,57 @@ void main() {
     expect(FillRequest.of(settings.value).replyKey, 'twic');
     expect(find.text('Maia rating'), findsNothing);
     expect(find.text('best 4 moves'), findsOneWidget);
+  });
+
+  testWidgets('DSC is a choice of its own on the bar: picking it makes it '
+      'the opponent model, and the status and the gear name it', (
+    tester,
+  ) async {
+    await pump(tester);
+    final replies = find.widgetWithText(TextField, 'Replies from');
+    await tester.enterText(replies, 'dsc');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(settings.value.opponentModel, OpponentModel.dsc);
+    expect(settings.value.expectimax.replies, ReplySource.maia);
+    expect(tester.widget<TextField>(replies).controller!.text, 'DSC');
+    expect(FillRequest.of(settings.value).model, OpponentModel.dsc);
+    expect(FillRequest.of(settings.value).replyKey, 'dsc');
+    expect(find.text('DSC 2200 · best 4 moves'), findsOne);
+    expect(
+      find.byTooltip(
+        'Compares your best 4 moves here, then 1 at each later move, '
+        'against replies from DSC 2200.',
+      ),
+      findsOne,
+    );
+
+    await tester.tap(find.byTooltip('Expectimax settings'));
+    await tester.pump();
+    expect(find.text('DSC practical'), findsOneWidget);
+    expect(find.text('DSC rating'), findsOneWidget);
+    expect(find.text('Maia rating'), findsNothing);
+    expect(
+      find.text('Opponent model'),
+      findsNothing,
+      reason: 'the bar already chooses it',
+    );
+
+    // Behind a database the model has no place on the bar, so the gear
+    // chooses it.
+    await tester.enterText(replies, 'twic');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(settings.value.opponentModel, OpponentModel.dsc, reason: 'kept');
+    expect(FillRequest.of(settings.value).replyKey, 'twic+dsc<10');
+    expect(find.text('Fall back to DSC under'), findsOneWidget);
+    expect(find.text('Opponent model'), findsOneWidget);
+    await tester.tap(find.text('Maia'));
+    await tester.pump();
+    expect(settings.value.opponentModel, OpponentModel.maia);
+    expect(settings.value.expectimax.replies, ReplySource.twic);
+    expect(find.text('Fall back to Maia under'), findsOneWidget);
+    expect(find.text('Maia rating'), findsOneWidget);
   });
 
   testWidgets('the bar fits a pane at its narrowest', (tester) async {

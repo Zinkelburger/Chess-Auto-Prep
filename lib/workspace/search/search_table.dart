@@ -9,6 +9,7 @@ import '../../chess/generation/sources.dart' show RepliesFrom;
 import '../../chess/generation/trap_scent.dart';
 import '../../chess/generation/traps.dart'
     show trapMinLossCp, trapMinShare, trapRepliesAt;
+import '../../chess/opponent_model.dart';
 import '../../engines/engine_line.dart' show Centipawns;
 import '../../ui/move_notation.dart';
 import '../../ui/theme.dart';
@@ -163,6 +164,7 @@ class SearchTable extends StatelessWidget {
     required this.onPlay,
     this.shareTip,
     this.valueTip,
+    this.model = OpponentModel.maia,
   });
 
   final List<SearchRow> rows;
@@ -182,6 +184,9 @@ class SearchTable extends StatelessWidget {
 
   /// What a share's tooltip says about who gave it ([repliesFromTip]).
   final String Function(RepliesFrom from)? shareTip;
+
+  /// The model that stood in where a database had too few games.
+  final OpponentModel model;
 
   /// What the one `Value` column is, where only one side was searched;
   /// null for the book, whose value is ChessDB's.
@@ -213,7 +218,7 @@ class SearchTable extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: Space.m),
               child: Text(
-                '~ Estimated by Maia where database games are sparse.',
+                '~ Estimated by ${model.label} where database games are sparse.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
@@ -524,8 +529,8 @@ String trapsBelowTip(TrapScent below) {
 /// What the one value column of a search made for [side] holds.
 String searchValueTip(Side side) => _Header.sideTip(side);
 
-/// Who gave a share, for its tooltip: the [database]'s games, or Maia at
-/// [elo] where the database had fewer than [fallbackUnder] games.
+/// Who gave a share, for its tooltip: the [database]'s games, or [model]
+/// at [elo] where the database had fewer than [fallbackUnder] games.
 ///
 /// Example: `Maia 2200; Lichess masters has under 10 games here`.
 String repliesFromTip(
@@ -533,8 +538,9 @@ String repliesFromTip(
   required String database,
   required int elo,
   required int? fallbackUnder,
+  OpponentModel model = OpponentModel.maia,
 }) => switch (from) {
   RepliesFrom.games => 'From $database',
   RepliesFrom.maia =>
-    'Maia $elo; $database has under ${fallbackUnder ?? 1} games here',
+    '${model.at(elo)}; $database has under ${fallbackUnder ?? 1} games here',
 };

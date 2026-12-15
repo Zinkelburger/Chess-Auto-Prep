@@ -21,6 +21,15 @@ const double winProbSlope = 0.00368208;
 double winningChances(int cp) =>
     2 / (1 + math.exp(-winProbSlope * cp.clamp(-1000, 1000))) - 1;
 
+/// The centipawns, within ±1000, whose [winningChances] are a [chance] of
+/// winning from 0 to 1: what an engine that answers in chances is shown as.
+int centipawnsForChance(double chance) {
+  if (chance <= 0) return -1000;
+  if (chance >= 1) return 1000;
+  final cp = math.log(chance / (1 - chance)) / winProbSlope;
+  return cp.round().clamp(-1000, 1000);
+}
+
 /// A fixed-depth engine score in centipawns.
 ///
 /// The type does not carry a point of view; the name of whatever holds one

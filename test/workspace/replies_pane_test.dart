@@ -1,5 +1,5 @@
 import 'package:chess_auto_prep/chess/fen.dart';
-import 'package:chess_auto_prep/engines/maia/move_policy.dart';
+import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/settings.dart';
@@ -29,18 +29,18 @@ const chapter = '''
 
 final class OneOpinion implements MovePolicy {
   @override
-  Future<MaiaAnswer> policy(Fen fen, int elo) async => fen.whiteToMove
-      ? const MaiaPolicy({'e2e4': 0.7, 'd2d4': 0.3})
-      : const MaiaPolicy({'e7e5': 0.6, 'c7c5': 0.4});
+  Future<ModelAnswer> policy(Fen fen, int elo) async => fen.whiteToMove
+      ? const ModelShares({'e2e4': 0.7, 'd2d4': 0.3})
+      : const ModelShares({'e7e5': 0.6, 'c7c5': 0.4});
 }
 
 /// A model that answers only after 1. e4 and fails everywhere else.
 final class FirstReplyOnly implements MovePolicy {
   @override
-  Future<MaiaAnswer> policy(Fen fen, int elo) async =>
+  Future<ModelAnswer> policy(Fen fen, int elo) async =>
       fen.position == 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -'
-      ? const MaiaPolicy({'e7e5': 0.6, 'c7c5': 0.4})
-      : const MaiaFailed('no opinion');
+      ? const ModelShares({'e7e5': 0.6, 'c7c5': 0.4})
+      : const ModelFailed('no opinion');
 }
 
 /// White answers 1...e5 with 2. Nf3, where the model has nothing to say.
@@ -116,7 +116,7 @@ void main() {
       'chapter plays and the word gap for the one it does not', (tester) async {
     fixture.session.cursor.forward();
     await show(tester);
-    expect(find.textContaining('Their replies · 2200'), findsOneWidget);
+    expect(find.textContaining('Their replies · Maia 2200'), findsOneWidget);
     // c5 is unanswered, and after 1. e4 e5 the chapter stops: two gaps.
     expect(find.textContaining('2 gaps · 0% covered'), findsOneWidget);
     expect(find.text('60%'), findsOneWidget);
@@ -147,7 +147,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('covered'), findsNothing);
     expect(
-      find.text('Their replies · 2200 · could not find gaps'),
+      find.text('Their replies · Maia 2200 · could not find gaps'),
       findsOneWidget,
     );
   });
@@ -155,7 +155,7 @@ void main() {
   testWidgets('a model that answered nothing finds no gaps and claims no '
       'coverage', (tester) async {
     await show(tester, policy: const NoOpinion());
-    expect(find.text('Their replies · 2200'), findsOneWidget);
+    expect(find.text('Their replies · Maia 2200'), findsOneWidget);
     expect(find.textContaining('covered'), findsNothing);
   });
 
@@ -165,7 +165,7 @@ void main() {
     fixture = await openSession(longerChapter);
     fixture.session.cursor.forward();
     await show(tester, policy: FirstReplyOnly());
-    expect(find.text('Their replies · 2200 · 1 gap'), findsOneWidget);
+    expect(find.text('Their replies · Maia 2200 · 1 gap'), findsOneWidget);
   });
 
   testWidgets('the floated board goes when the table changes under the '

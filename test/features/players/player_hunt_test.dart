@@ -5,7 +5,7 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
-import 'package:chess_auto_prep/engines/maia/move_policy.dart';
+import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:chess_auto_prep/features/players/player_analysis.dart';
 import 'package:chess_auto_prep/features/players/player_hunt.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
@@ -214,7 +214,7 @@ void main() {
     engine.current.end();
     await model.asked.future;
     hunt.stop();
-    model.answer.complete(const MaiaFailed('late failure'));
+    model.answer.complete(const ModelFailed('late failure'));
     await running;
     expect(hunt.practicalWarning, isNull);
   });
@@ -356,10 +356,10 @@ void main() {
 
 final class _WaitingPolicy implements MovePolicy {
   final asked = Completer<void>();
-  final answer = Completer<MaiaAnswer>();
+  final answer = Completer<ModelAnswer>();
 
   @override
-  Future<MaiaAnswer> policy(Fen fen, int elo) {
+  Future<ModelAnswer> policy(Fen fen, int elo) {
     asked.complete();
     return answer.future;
   }

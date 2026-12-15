@@ -70,11 +70,15 @@ Places, in order:
   `Hivemind executable` row with `Choose…` shows the chosen path, or `None
   chosen` as a problem. `Thinking time` (1–120 s, default 10; `per
   analysis; with both teams on move, their searches share it`).
-- **Repertoire** — `Opponent rating` (1100–2900, step 100, default 2200; the
+- **Repertoire** — `Opponent model` (`Maia` | `DSC`, default Maia; `predicts
+  their replies: Maia for any rating, DSC for masters`; the one network the
+  Replies table, the gaps, the audit, Expectimax and Player analysis all ask),
+  `Opponent rating` (1100–2900, step 100, default 2200; the
   Elo replies, gaps and coverage are predicted for, shared with Expectimax)
   and `Cover replies met once in` (5–1000 games, step 5, default 50).
 - **Expectimax** — the Expectimax tab's settings (`Method`, `Replies from`,
-  `Fall back to Maia`, `Fall back to Maia under`, `Depth` (0 = no limit),
+  `Fall back to Maia`, `Fall back to Maia under` (both name the chosen
+  model), `Depth` (0 = no limit),
   `First move`, `Later moves`, `Search replies met once in`, `Engine depth`,
   `Other side too`, `Evaluation`). See [generation](generation.md).
 - **Files** — `Copy files from outside Documents when opened` (on; `into
@@ -161,7 +165,7 @@ and drops recognisable credential lines.
 
 **View licences** — Flutter's licence page with every Dart package plus the
 bundled components in `lib/app/bundled_licences.dart` (Stockfish, Hivemind 3
-with the Fairy-Stockfish and ONNX Runtime inside it, Maia 3, ONNX Runtime
+with the Fairy-Stockfish and ONNX Runtime inside it, Maia 3, DSC, ONNX Runtime
 and its notices, Inter, Source Code Pro, Noto Sans
 Symbols 2, cburnett pieces, lichess opening names). A licence file that cannot
 be read is logged and left out.
@@ -177,7 +181,8 @@ be read is logged and left out.
   other saved shows here after the next save. Top-level keys:
   `boardCoordinates`, `figurines`, `tournamentFinalPositions`, `engineCores`
   (`0` = half the machine), `engineMemoryMb`, `analysisEngine`,
-  `engineLines`, `engineThreat`, `copyFilesIntoDocuments`, `opponentElo`,
+  `engineLines`, `engineThreat`, `copyFilesIntoDocuments`, `opponentModel`
+  (`maia` or `dsc`), `opponentElo`,
   `coverOnceIn`, `expectimax`, `explorer`, `puzzles`, `autoAdvance`,
   `acceptAlternativeAnswers`, `training`, `myGameSpeeds`, `updates` (switches,
   last check, skipped version), `workspaceLayouts`, `lastPlace` (where the

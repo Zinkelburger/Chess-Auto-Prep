@@ -66,6 +66,7 @@ flutter:
     - assets/images/
     - assets/maia3_simplified.onnx
     - assets/data/all_moves_maia3.json
+    - assets/dsc_23m_fen.onnx
     - assets/executables/
     - assets/bughouse/
     - assets/licenses/

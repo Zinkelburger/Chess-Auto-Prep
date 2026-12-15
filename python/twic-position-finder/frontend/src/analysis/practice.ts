@@ -1,7 +1,7 @@
 /**
  * Lichess's "Practice with computer" (lila ui/analyse/src/practice): you
- * play the side at the bottom of the board, the engine answers after about
- * 600,000 nodes, and each of your moves gets a verdict with the move the
+ * play the side at the bottom of the board, the engine answers after a few
+ * seconds, and each of your moves gets a verdict with the move the
  * engine preferred. Hands can still be edited: the engine plays on from
  * whatever position is on the board.
  */
@@ -10,13 +10,11 @@ import type { Key } from '@lichess-org/chessground/types';
 import type { Color } from 'chessops/types';
 import { makeUci } from 'chessops/util';
 import type { EngineResult } from './engine';
+import { PRACTICE_SECONDS } from './hivemind';
 import { VERDICT_TEXT, verdict, type Verdict } from './judge';
 import { el } from './moves';
 import { moveShapes } from './shapes';
 import { positionOf, readMove, sanLine, type Tree, type TreeNode } from './tree';
-
-/** Lichess's casual practice strength. */
-export const PRACTICE_NODES = 600_000;
 
 export interface PracticeHost {
   readonly tree: Tree;
@@ -45,14 +43,6 @@ export class Practice {
   private turn(): Color { return positionOf(this.host.current.fen).turn; }
   isMyTurn(): boolean { return this.turn() === this.player; }
 
-  private commentable(result: EngineResult | undefined): boolean {
-    return !!result && (result.done || result.nodes >= PRACTICE_NODES / 2);
-  }
-
-  private playable(result: EngineResult | undefined): boolean {
-    return !!result && (result.done || result.nodes >= PRACTICE_NODES);
-  }
-
   /** The engine reported on the current position, or the position changed. */
   check() {
     const node = this.host.current;
@@ -67,13 +57,13 @@ export class Practice {
     }
     this.comment = null;
     const parent = this.host.tree.parent(node.id);
-    if (node.uci && parent && this.commentable(result)) {
-      const before = this.commentable(this.host.evalOf(parent.fen)) ? parent : this.host.tree.parent(parent.id);
-      if (before && this.commentable(this.host.evalOf(before.fen))) this.comment = this.makeComment(before, node, parent);
+    if (node.uci && parent && result?.done) {
+      const before = this.host.evalOf(parent.fen)?.done ? parent : this.host.tree.parent(parent.id);
+      if (before && this.host.evalOf(before.fen)?.done) this.comment = this.makeComment(before, node, parent);
     }
-    if (!this.played && this.playable(result)) {
+    if (!this.played && result?.done) {
       this.played = true;
-      this.host.playUci(result!.lines[0].pv[0]);
+      this.host.playUci(result.lines[0].pv[0]);
       return;
     }
     this.host.changed();
@@ -143,7 +133,7 @@ export class Practice {
     close.title = 'Stop practising';
     close.setAttribute('aria-label', 'Stop practising');
     close.onclick = () => this.host.stop();
-    head.append(el('strong', '', 'Practice with computer'), el('span', 'ch-practice-strength', 'Casual · 600k nodes'), close);
+    head.append(el('strong', '', 'Practice with computer'), el('span', 'ch-practice-strength', `${PRACTICE_SECONDS} seconds a move`), close);
 
     const feedback = el('div', 'ch-practice-feedback');
     const king = (color: Color) => { const i = document.createElement('img'); i.src = `/piece/${color === 'white' ? 'w' : 'b'}K.svg`; i.alt = ''; i.className = 'ch-practice-king'; return i; };

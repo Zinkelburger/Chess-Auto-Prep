@@ -190,10 +190,12 @@ both tabs.
 Stockfish pass over the most played positions: `Depth` (8–30, default 14),
 `Positions to check` (1–1000, default 100). A finding is a position at or below
 −50 cp for the player, or a strong reply (≤ +30 cp) their games never met,
-ranked by games × badness. `Include practical chances` (needs Maia) adds
+ranked by games × badness. `Include practical chances` (needs the opponent
+model, the one Settings ▸ Repertoire chooses) adds
 `Player rating` (default 1800) and `Positions to probe` (default 10): up to
-three engine moves within 50 cp of best, each against Maia's five likely
-replies. Changing source, colour, filters or settings stops the run; a stopped
+three engine moves within 50 cp of best, each against the model's five likely
+replies. A report with practical chances is one model's: choosing the other
+starts a new one. Changing source, colour, filters or settings stops the run; a stopped
 run keeps its partial report. Findings can be dismissed and restored.
 
 **Check against my book** — My book tab or Actions → walks the filtered games

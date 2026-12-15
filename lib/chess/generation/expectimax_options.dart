@@ -1,18 +1,25 @@
+import '../opponent_model.dart';
 import 'evaluation_source.dart';
 
 /// What a search builds: expectimax against the human model, or ChessDB's
 /// objectively best book (`mainline_book.dart`).
 enum SearchMethod {
-  practical('Maia practical'),
-  mainline('ChessDB mainline');
+  practical,
+  mainline;
 
-  const SearchMethod(this.label);
-  final String label;
+  /// What the method is called when [model] is the opponent model:
+  /// `Maia practical`, `DSC practical`, `ChessDB mainline`.
+  String labelWith(OpponentModel model) => switch (this) {
+    practical => '${model.label} practical',
+    mainline => 'ChessDB mainline',
+  };
 }
 
 /// Where the search learns which replies the opponent plays and how often:
-/// the Maia model, or the games of a database.
+/// the opponent model, or the games of a database.
 enum ReplySource {
+  /// The opponent model the settings choose. Its name is the first
+  /// model's, which is what settings files and saved trees hold.
   maia('Maia'),
 
   /// Lichess's masters database: titled players, over the board. Online.
@@ -26,7 +33,12 @@ enum ReplySource {
   twic('TWIC games');
 
   const ReplySource(this.label);
+
+  /// What a database is called. The model's own name is [labelWith]'s.
   final String label;
+
+  /// What the source is called when [model] is the opponent model.
+  String labelWith(OpponentModel model) => this == maia ? model.label : label;
 }
 
 /// How the next search from the board is set: chosen on the Expectimax
@@ -76,7 +88,7 @@ final class ExpectimaxOptions {
   final ReplySource replies;
 
   /// Whether a position the database has fewer than [fallbackUnder] games
-  /// at is answered by Maia instead. Without it the database answers
+  /// at is answered by the opponent model instead. Without it the database answers
   /// wherever it has a game, and the search stops where it has none.
   final bool maiaFallback;
   final int fallbackUnder;

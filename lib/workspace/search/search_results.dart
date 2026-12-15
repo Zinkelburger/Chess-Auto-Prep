@@ -86,11 +86,13 @@ class SearchResults extends StatelessWidget {
                   ? null
                   : searchValueTip(side),
               engineDepthAt: fill.engineDepthAt,
+              model: found.request.model,
               shareTip: (from) => repliesFromTip(
                 from,
                 database: found.request.replies.label,
                 elo: found.request.elo,
                 fallbackUnder: found.request.fallbackUnder,
+                model: found.request.model,
               ),
               onHover: (row, anchor) =>
                   onHover((uci: row.move.uci, after: row.after), anchor),

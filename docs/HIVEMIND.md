@@ -6,10 +6,8 @@ app ships Hivemind 3.0.3, one executable per platform with its network
 inside, and runs it as [Bughouse](features/bughouse.md) describes. The MCP
 server and the arena by default run the older fork build this document
 measures, which the tools fetch for themselves with `python3 tools/fetch_assets.py --only hivemind`, into the
-git-ignored `tools/hivemind-engine/`. The website's `/bughouse` board runs
-[HypeBeast](https://github.com/Zinkelburger/HypeBeast), a bughouse engine
-that plays one board knowing the other, unless the visitor picks Hivemind 3
-in the engine gear: upstream's release 3.0.3 compiled to WebAssembly by
+git-ignored `tools/hivemind-engine/`. The website's `/bughouse` and
+`/bughouse-games` pages run upstream's release 3.0.3 compiled to WebAssembly by
 `tools/bughouse_web/`, on the visitor's CPU (see
 [The web build](#the-web-build)). This document
 is the one place that explains *how it works* rather than how to call it:
@@ -532,7 +530,7 @@ either book.
 
 ## The web build
 
-The `/bughouse` page offers Hivemind 3 as its second engine. It is upstream's
+The `/bughouse` and `/bughouse-games` pages search with Hivemind 3. It is upstream's
 release 3.0.3 with no change to its search: `tools/bughouse_web/` compiles its
 UCI front end, joint search and Fairy-Stockfish mate probe with Emscripten
 (threads), and replaces two things. `engine_web.cc` stands in for native ONNX
@@ -555,8 +553,7 @@ a fixed 800-node search without the mate probe picks the same joint move on
 24 of 24 positions, with scores as close to native's as two native runs are
 to each other.
 
-A visitor who leaves the engine choice alone requests none of this. Picking
-Hivemind 3 downloads **14.9 MB** once, kept in Cache Storage `hivemind3-v1`
+The first use downloads **14.9 MB** once, kept in Cache Storage `hivemind3-v1`
 and checked against `model.json`'s sizes and SHA-256:
 
 | File | Bytes |
@@ -587,9 +584,10 @@ What differs from the desktop engine:
 - **Mate probe.** It runs as in the native engine, on threads
   (`MateThreads 4`): the page is cross-origin isolated, so the build has real
   threads and nothing was cut.
-- **Score.** Shown as the chance to win, a percentage, for White on the
-  board searched: Hivemind's centipawns are `180·tan(1.56·q)`, read back to
-  `(1 + q) / 2`. Never pawns.
+- **Score.** Shown in pawns for White on the board searched. Hivemind's
+  centipawns are `180·tan(1.56·q)`, not pawns: the page reads them back to the
+  chance to win, `(1 + q) / 2`, and shows the pawns that Lichess's winning
+  chances give it, within ±10 (56% is +0.7).
 
 ### How it is built
 

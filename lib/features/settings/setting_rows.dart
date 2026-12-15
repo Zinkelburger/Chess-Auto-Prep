@@ -391,6 +391,15 @@ List<SettingRow> _engineRows(
 
 List<SettingRow> _repertoireRows(Settings s, _Change change) => [
   SettingRow(
+    SearchSettingCopy.model.$1,
+    ChoiceSetting(
+      options: SearchSettingCopy.models,
+      value: s.opponentModel,
+      onChanged: (model) => change((now) => now.copyWith(opponentModel: model)),
+    ),
+    hint: SearchSettingCopy.model.$2,
+  ),
+  SettingRow(
     'Opponent rating',
     NumberSetting(
       value: s.opponentElo,
@@ -445,7 +454,7 @@ List<SettingRow> _appRows({
   SettingRow(
     'Licences',
     ActionSetting('View', openLicences),
-    hint: 'Stockfish, Hivemind, Maia, fonts and every package',
+    hint: 'Stockfish, Hivemind, Maia, DSC, fonts and every package',
   ),
   if (copyDiagnostics != null)
     SettingRow(
@@ -495,7 +504,10 @@ List<SettingRow> _expectimaxRows(Settings s, _Change change) {
     SettingRow(
       'Method',
       ChoiceSetting(
-        options: [for (final m in SearchMethod.values) (m, m.label)],
+        options: [
+          for (final m in SearchMethod.values)
+            (m, m.labelWith(s.opponentModel)),
+        ],
         value: e.method,
         onChanged: (m) => set((now) => now.copyWith(method: m)),
       ),
@@ -503,21 +515,21 @@ List<SettingRow> _expectimaxRows(Settings s, _Change change) {
     SettingRow(
       SearchSettingCopy.replies.$1,
       ChoiceSetting(
-        options: SearchSettingCopy.replySources,
+        options: SearchSettingCopy.replySources(s.opponentModel),
         value: e.replies,
         onChanged: (source) => set((now) => now.copyWith(replies: source)),
       ),
       hint: SearchSettingCopy.replies.$2,
     ),
     SettingRow(
-      'Fall back to Maia',
+      SearchSettingCopy.fallbackTick(s.opponentModel),
       ToggleSetting(
         value: e.maiaFallback,
         onChanged: (on) => set((now) => now.copyWith(maiaFallback: on)),
       ),
       hint: 'where the database has too few games at a position',
     ),
-    ..._expectimaxLimits(e, set),
+    ..._expectimaxLimits(s, set),
     SettingRow(
       SearchSettingCopy.bothSides.$1,
       ToggleSetting(
@@ -538,12 +550,13 @@ List<SettingRow> _expectimaxRows(Settings s, _Change change) {
   ];
 }
 
-/// The search's numbers: where the database gives way to Maia, how deep
-/// and how wide it looks, and which replies are too rare to count.
+/// The search's numbers: where the database gives way to the model, how
+/// deep and how wide it looks, and which replies are too rare to count.
 List<SettingRow> _expectimaxLimits(
-  ExpectimaxOptions e,
+  Settings s,
   void Function(ExpectimaxOptions Function(ExpectimaxOptions now) edit) set,
 ) {
+  final e = s.expectimax;
   SettingRow number(
     (String, String) copy,
     int value,
@@ -563,7 +576,7 @@ List<SettingRow> _expectimaxLimits(
   );
   return [
     number(
-      SearchSettingCopy.fallback,
+      SearchSettingCopy.fallback(s.opponentModel),
       e.fallbackUnder,
       1,
       ExpectimaxOptions.maxFallbackUnder,

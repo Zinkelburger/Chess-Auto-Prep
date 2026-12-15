@@ -79,14 +79,24 @@ export interface Filter {
   theme: string | null;
   /** Only puzzles the player (or engine) missed in the game. */
   missed: boolean;
+  /** The simple ones too (isSimple). */
+  simple: boolean;
 }
 
-export const DEFAULT_FILTER: Filter = { kind: 'all', length: 'all', difficulty: 'all', theme: null, missed: false };
+/** What a visitor starts with: every puzzle but the simple ones. */
+export const DEFAULT_FILTER: Filter = { kind: 'all', length: 'all', difficulty: 'all', theme: null, missed: false, simple: false };
+export const ALL_PUZZLES: Filter = { ...DEFAULT_FILTER, simple: true };
 export const LENGTHS: LengthFilter[] = ['1', '2', '3', '4'];
 export const DIFFICULTIES: Difficulty[] = [1, 2, 3];
 export const DIFFICULTY_LABELS: Record<Difficulty, string> = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
 
+/** One move, or a tactic that only takes pieces: no drop, fork, promotion or other idea in its themes. */
+export function isSimple(entry: IndexEntry): boolean {
+  return entry.moves === 1 || (entry.kind === 'advantage' && entry.themes.every((t) => t === 'crushing'));
+}
+
 function matches(entry: IndexEntry, f: Filter): boolean {
+  if (!f.simple && isSimple(entry)) return false;
   if (f.kind !== 'all' && entry.kind !== f.kind) return false;
   if (f.length !== 'all' && (f.length === '4' ? entry.moves < 4 : entry.moves !== Number(f.length))) return false;
   if (f.difficulty !== 'all' && entry.difficulty !== f.difficulty) return false;
@@ -97,6 +107,13 @@ function matches(entry: IndexEntry, f: Filter): boolean {
 
 export function applyFilter(entries: IndexEntry[], f: Filter): IndexEntry[] {
   return entries.filter((e) => matches(e, f));
+}
+
+/** The puzzles to step through: the filter's, with a linked puzzle it hides first, so a link opens without changing the filter. */
+export function puzzleList(entries: IndexEntry[], f: Filter, linked: string | null): IndexEntry[] {
+  const list = applyFilter(entries, f);
+  const hidden = linked && !list.some((e) => e.id === linked) ? entries.find((e) => e.id === linked) : undefined;
+  return hidden ? [hidden, ...list] : list;
 }
 
 /** How many entries each value of one facet would leave, with the other facets as set. */
@@ -194,6 +211,9 @@ export function normalizeFilter(raw: unknown): Filter {
   if (r.difficulty === 1 || r.difficulty === 2 || r.difficulty === 3) f.difficulty = r.difficulty;
   if (typeof r.theme === 'string' && ID.test(r.theme)) f.theme = r.theme;
   if (r.missed === true) f.missed = true;
+  if (r.simple === true) f.simple = true;
+  // One-move puzzles are simple ones: an older page's choice of them would leave nothing.
+  else if (f.length === '1') f.length = 'all';
   return f;
 }
 

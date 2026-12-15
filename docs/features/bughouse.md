@@ -76,15 +76,16 @@ panel on the right: 440–640 px beside board 1 alone, 440–480 px beside both.
   minutes.` until the first report. A stop says why in the error colour,
   with a `Run on CPU` button when the engine that stopped was the NVIDIA
   build or another executable: it sets Settings ▸ Bughouse to the built-in
-  build and switches the engine on. The score is A + B's chance of winning
-  as Hivemind sees it, a whole percentage (`62%`), or a mate (`#3`, `#-2`
+  build and switches the engine on. The score is A + B's, in
+  pawns (`+1.33`, within ±10), or a mate (`#3`, `#-2`
   when C + D mate): the first line's of the search, and with both teams on
   move the mean of the two searches', a mate either proves shown as the
-  mate (of two, the quicker). Tooltip, one board: `A + B’s chance of
-  winning, as Hivemind 3 sees it: White on board 1, with board 2 as it
-  stands. #n is a mate in n moves.`; two: `…White on board 1, Black on board
-  2. With both teams on move, the two searches’ mean. #n is a mate in n
-  moves.` Hivemind's value is not material, so nothing is shown in pawns.
+  mate (of two, the quicker). Tooltip, one board: `A + B’s score in
+  pawns: White on board 1, with board 2 as it stands. Hivemind 3’s chance of
+  winning, as Lichess scales it. #n is a mate in n moves.`; two: `…White on
+  board 1, Black on board 2. Hivemind 3’s chance of winning, as Lichess
+  scales it; with both teams on move, the two searches’ mean. #n is a mate
+  in n moves.`
   While the engine searches, a 2 px bar under it fills as the thinking time
   goes (it moves without a measure while the engine is still starting).
 - **Lines** — up to three rows per board for the player on move there: in
@@ -106,8 +107,8 @@ panel on the right: 440–640 px beside board 1 alone, 440–480 px beside both.
   move is its own token, as in the workspace's engine lines. Rows are 28 px,
   clip what does not fit, and keep their place and size whether the engine
   is on or off or a move is hovered; an empty row is blank. Each row's score
-  is A + B's chance of winning along its line (`62%`, `#3`, `#-2`); the
-  tooltip says so (`A + B’s chance of winning along this line: White on
+  is A + B's along its line (`+1.33`, `#3`, `#-2`); the
+  tooltip says so (`A + B’s score in pawns along this line: White on
   board 1, Black on board 2. #n is a mate in n moves.`).
 - **Problem line** — one fixed line saying why a move, step or paste was
   refused.
@@ -313,9 +314,10 @@ paste commands are refused here with
 - **Score** — Hivemind prints centipawns, or moves to mate, from the
   searched team's side. Its centipawns are its value q (−1 to 1) as
   `180·tan(1.56·q)`, so the mode turns them back: the team's chance of
-  winning is `(1 + atan(cp / 180) / 1.56) / 2`, shown from A + B's side
-  (kept for A + B's search, `1 −` it for C + D's). A level table reads
-  about 50%.
+  winning is `(1 + atan(cp / 180) / 1.56) / 2`, read from A + B's side
+  (kept for A + B's search, `1 −` it for C + D's). It is shown as the pawns
+  that Lichess's winning chances give the same chance, within ±10: 50% is
+  `+0.00`, 62% `+1.33`.
 - **BPGN** — a file is split into games where a tag follows movetext. Read
   from a game: `WhiteA`, `BlackA`, `WhiteB`, `BlackB` (A, C, D and B) and
   their `…Elo`, `TimeControl` (`120+0` or `120`, the seconds each clock

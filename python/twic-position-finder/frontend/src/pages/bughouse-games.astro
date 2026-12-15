@@ -18,7 +18,7 @@ const boards = ['A', 'B'] as const;
 ---
 <Base
   title="Bughouse Games"
-  description="Bughouse games played by engines, HypeBeast against itself or another engine. Step through both boards at once, with the clocks, the engines’ scores and HypeBeast to analyse any position."
+  description="Bughouse games played by engines, HypeBeast against itself or another engine. Step through both boards at once, with the clocks, the engines’ scores and Hivemind 3 to analyse any position."
   full
 >
   <div class="bg" id="bg" data-view="list" data-state="loading">
@@ -27,7 +27,7 @@ const boards = ['A', 'B'] as const;
         <h1 id="bg-list-title">Bughouse Games</h1>
         <p class="lede">
           Bughouse between engines, both boards at once, with the clocks and the engines’ own scores. Switch on
-          HypeBeast to analyse any position.
+          Hivemind 3 to analyse any position.
         </p>
         <p class="bg-source" id="bg-source"></p>
       </header>
@@ -72,13 +72,13 @@ const boards = ['A', 'B'] as const;
 
           <div class="bg-engine" id="bg-engine">
             <div class="ch-ceval" id="bg-ceval">
-              <label class="ch-switch" title="Analyse with HypeBeast (L)">
-                <input type="checkbox" id="bg-engine-on" aria-label="Analyse with HypeBeast" />
+              <label class="ch-switch" title="Analyse with Hivemind 3 (L)">
+                <input type="checkbox" id="bg-engine-on" aria-label="Analyse with Hivemind 3" />
                 <span aria-hidden="true"></span>
               </label>
               <span class="ch-pearl num" id="bg-pearl"></span>
               <div class="ch-engine">
-                <span class="ch-engine-name" id="bg-engine-name">HypeBeast</span>
+                <span class="ch-engine-name" id="bg-engine-name">Hivemind 3</span>
                 <span class="ch-engine-info num" id="bg-engine-info"></span>
               </div>
               <button type="button" class="btn btn-outline btn-sm" id="bg-engine-action" hidden></button>

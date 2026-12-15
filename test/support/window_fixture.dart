@@ -7,7 +7,7 @@ import 'package:chess_auto_prep/app/shell.dart';
 import 'package:chess_auto_prep/app/window_input.dart';
 import 'package:chess_auto_prep/app/workspace_requests.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
-import 'package:chess_auto_prep/engines/maia/move_policy.dart';
+import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:chess_auto_prep/features/bughouse/bughouse_lab.dart';
 import 'package:chess_auto_prep/features/bughouse/lab_engine.dart';
 import 'package:chess_auto_prep/features/library/chapter_outline.dart';
@@ -241,7 +241,7 @@ final class WindowFixture {
       ),
       progressFiles: ScriptedProgress(),
       players: _players,
-      maia: _maia,
+      models: OpponentModels.same(_maia),
       launchEngine:
           _launchEngine ??
           ({required cores, required memoryMb}) async =>

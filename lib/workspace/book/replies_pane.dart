@@ -149,9 +149,9 @@ class _RepliesPaneState extends State<RepliesPane>
   }
 }
 
-/// One line above the rows: whose move, the rating, and how the chapter is
-/// doing — the gaps left and the share of games it answers — with the way
-/// to the next gap at its end, off while there is none.
+/// One line above the rows: whose move, the model and its rating, and how
+/// the chapter is doing — the gaps left and the share of games it answers —
+/// with the way to the next gap at its end, off while there is none.
 class _Status extends StatelessWidget {
   const _Status({required this.replies, required this.gaps});
 
@@ -164,7 +164,7 @@ class _Status extends StatelessWidget {
       RepliesShown(ourMove: true) => 'Our candidates',
       _ => 'Their replies',
     };
-    final rating = '$who · ${replies.elo}';
+    final rating = '$who · ${replies.opponent}';
     // An old walk is not shown as the answer once a new one failed.
     if (gaps.problem != null) return '$rating · could not find gaps';
     final walk = gaps.walk;

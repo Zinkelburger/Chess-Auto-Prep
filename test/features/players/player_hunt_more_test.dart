@@ -4,10 +4,11 @@
 // within half a pawn of the best on the opponent's turn, three of them,
 // counted afresh each run.
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/opponent_model.dart';
 import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
-import 'package:chess_auto_prep/engines/maia/move_policy.dart';
+import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:chess_auto_prep/features/players/player_analysis.dart';
 import 'package:chess_auto_prep/features/players/player_hunt.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
@@ -27,8 +28,8 @@ const _game =
 /// Every reply is the same one move, for certain.
 class _Policy implements MovePolicy {
   @override
-  Future<MaiaAnswer> policy(Fen fen, int elo) async =>
-      const MaiaPolicy({'g1f3': 1});
+  Future<ModelAnswer> policy(Fen fen, int elo) async =>
+      const ModelShares({'g1f3': 1});
 }
 
 void main() {
@@ -56,7 +57,7 @@ void main() {
     });
   });
 
-  PlayerHunt hunt({MovePolicy? model}) {
+  PlayerHunt hunt({MovePolicy? model, OpponentModel Function()? chosenModel}) {
     final made = PlayerHunt(
       analysis,
       () async {
@@ -64,6 +65,7 @@ void main() {
         return Started(engine);
       },
       model: model,
+      chosenModel: chosenModel,
       reports: PlayerReports(),
     )..configure(limit: 1);
     addTearDown(made.dispose);
@@ -209,6 +211,25 @@ void main() {
         expect(practical(h), hasLength(2));
       },
     );
+
+    test('its report is one model\'s: choosing another starts over', () async {
+      var chosen = OpponentModel.maia;
+      final h = hunt(model: _Policy(), chosenModel: () => chosen);
+      analysis.configure(minPly: 1);
+      h.configure(practical: true, probes: 1);
+      await read();
+      engine = ScriptedEngine();
+      final running = h.start();
+      await answer(h, first: lines, probe: ahead);
+      await running;
+      expect(practical(h), hasLength(2));
+      h.configure();
+      expect(practical(h), hasLength(2), reason: 'the same model');
+      chosen = OpponentModel.dsc;
+      h.configure();
+      expect(h.findings, isEmpty);
+      expect(h.done, 0);
+    });
 
     test('counts its probes afresh each run', () async {
       final h = await run();

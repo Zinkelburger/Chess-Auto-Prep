@@ -84,13 +84,29 @@ void main() {
     }
   });
 
-  test('the engines, the model and the fonts are all on the page', () {
+  test('the DSC notice gives the attribution its licence asks for, says '
+      'what was changed and carries the licence', () {
+    final notice = File('assets/licenses/DSC_LICENSE.txt').readAsStringSync();
+    for (final part in [
+      'Albert W. Hamood / ChessDS',
+      'https://chessds.com/',
+      'Changes made:',
+      '16-bit floats',
+      'Creative Commons Attribution 4.0 International',
+      'GNU General Public License, version 3 or',
+    ]) {
+      expect(notice, contains(part));
+    }
+  });
+
+  test('the engines, the models and the fonts are all on the page', () {
     final names = bundledLicences.map((l) => l.name).join(' ');
     for (final part in [
       'Stockfish',
       'Hivemind 3',
       'Fairy-Stockfish',
       'Maia',
+      'DSC',
       'Inter',
       'Source Code Pro',
     ]) {

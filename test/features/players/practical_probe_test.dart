@@ -1,7 +1,7 @@
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/generation/eval.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
-import 'package:chess_auto_prep/engines/maia/move_policy.dart';
+import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:chess_auto_prep/features/players/practical_probe.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,9 +9,9 @@ import '../../support/scripted_engine.dart';
 
 class Policy implements MovePolicy {
   Policy(this.answer);
-  final MaiaAnswer answer;
+  final ModelAnswer answer;
   @override
-  Future<MaiaAnswer> policy(Fen fen, int elo) async => answer;
+  Future<ModelAnswer> policy(Fen fen, int elo) async => answer;
 }
 
 void main() {
@@ -21,7 +21,7 @@ void main() {
       final score = await practicalScore(
         start: Fen.initial,
         candidate: line(pv: ['e2e4']),
-        model: Policy(const MaiaPolicy({'e7e5': .5, 'd7d5': .5})),
+        model: Policy(const ModelShares({'e7e5': .5, 'd7d5': .5})),
         rating: 1800,
         evaluate: (fen) async =>
             line(score: Centipawns(fen.value.contains('3p4') ? 200 : 0)),
@@ -40,7 +40,7 @@ void main() {
   test(
     'unavailable model reports failure; cancellation publishes no estimate',
     () async {
-      Future<double?> run(MaiaAnswer answer, bool cancelled) => practicalScore(
+      Future<double?> run(ModelAnswer answer, bool cancelled) => practicalScore(
         start: Fen.initial,
         candidate: line(pv: ['e2e4']),
         model: Policy(answer),
@@ -49,10 +49,10 @@ void main() {
         cancelled: () => cancelled,
       );
       await expectLater(
-        run(const MaiaFailed('No model'), false),
+        run(const ModelFailed('No model'), false),
         throwsStateError,
       );
-      expect(await run(const MaiaPolicy({'e7e5': 1}), true), isNull);
+      expect(await run(const ModelShares({'e7e5': 1}), true), isNull);
     },
   );
 }

@@ -18,6 +18,7 @@ const bundledLicences = <({String name, String asset})>[
     asset: 'assets/licenses/HIVEMIND_LICENSE.txt',
   ),
   (name: 'Maia 3', asset: 'assets/licenses/MAIA3_LICENSE.txt'),
+  (name: 'DSC', asset: 'assets/licenses/DSC_LICENSE.txt'),
   (name: 'ONNX Runtime', asset: 'assets/licenses/ONNXRUNTIME_LICENSE.txt'),
   (
     name: 'ONNX Runtime third-party notices',

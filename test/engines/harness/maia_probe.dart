@@ -15,29 +15,29 @@ import 'dart:io';
 
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/engines/maia/maia_model.dart';
-import 'package:chess_auto_prep/engines/maia/move_policy.dart';
+import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const Fen _afterE4 = Fen(
   'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1',
 );
 
-Future<MaiaModel> _load() async {
+Future<OpponentNetwork> _load() async {
   final load = await MaiaModel.load(
     model: File('assets/maia3_simplified.onnx').readAsBytesSync(),
     moveVocabulary: File('assets/data/all_moves_maia3.json').readAsStringSync(),
   );
   return switch (load) {
-    MaiaUnavailable(:final reason) => fail(reason),
-    MaiaReady(:final model) => model,
+    ModelUnavailable(:final reason) => fail(reason),
+    ModelReady(:final model) => model,
   };
 }
 
-Future<Map<String, double>> _shares(MaiaModel model, Fen fen) async {
+Future<Map<String, double>> _shares(OpponentNetwork model, Fen fen) async {
   final answer = await model.policy(fen, 2200);
   return switch (answer) {
-    MaiaFailed(:final reason) => fail(reason),
-    MaiaPolicy(:final shares) => shares,
+    ModelFailed(:final reason) => fail(reason),
+    ModelShares(:final shares) => shares,
   };
 }
 

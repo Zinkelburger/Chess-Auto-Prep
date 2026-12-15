@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../chess/explorer_choice.dart';
 import '../../chess/generation/evaluation_source.dart';
 import '../../chess/generation/expectimax_options.dart';
+import '../../chess/opponent_model.dart';
 import '../../storage/settings.dart';
 import '../../storage/settings_store.dart';
 import '../../ui/listening_state.dart';
@@ -20,21 +21,39 @@ abstract final class SearchSettingCopy {
     'Replies from',
     'where the opponent\'s replies and how often come from',
   );
-  static const fallback = ('Fall back to Maia under', 'games at a position');
 
-  /// The reply sources by the names the Explorer tab gives them.
-  static const replySources = [
-    (ReplySource.maia, 'Maia'),
+  /// The tick that lets [model] answer where a database has too few games.
+  static String fallbackTick(OpponentModel model) =>
+      'Fall back to ${model.label}';
+  static (String, String) fallback(OpponentModel model) =>
+      ('${fallbackTick(model)} under', 'games at a position');
+
+  /// The reply sources: [model] by its own name, the databases by the
+  /// names the Explorer tab gives them.
+  static List<(ReplySource, String)> replySources(OpponentModel model) => [
+    (ReplySource.maia, model.label),
     (ReplySource.masters, 'Masters'),
     (ReplySource.lichess, 'Lichess'),
     (ReplySource.twic, 'TWIC'),
+  ];
+
+  /// Which network predicts the opponent's replies.
+  static const model = (
+    'Opponent model',
+    'predicts their replies: Maia for any rating, DSC for masters',
+  );
+
+  /// The models by name.
+  static final models = [
+    for (final model in OpponentModel.values) (model, model.label),
   ];
 
   /// The Lichess games [choice] is narrowed to: `Blitz Rapid · 2200 2500`.
   static String lichessGames(ExplorerChoice choice) =>
       '${choice.speedsInOrder.map((s) => s.title).join(' ')} · '
       '${choice.ratingsInOrder.join(' ')}';
-  static const rating = ('Maia rating', 'opponent replies at this Elo');
+  static (String, String) rating(OpponentModel model) =>
+      ('${model.label} rating', 'opponent replies at this Elo');
   static const rootMoves = (
     'First move',
     'our best engine moves compared at the start',
@@ -116,13 +135,13 @@ class SearchSettingsView extends StatelessWidget {
     ),
   );
 
-  /// The tick that lets Maia answer where the database has too few games,
-  /// and how few that is.
-  Widget _fallback(ExpectimaxOptions e) => _SettingLine(
-    copy: SearchSettingCopy.fallback,
+  /// The tick that lets the model answer where the database has too few
+  /// games, and how few that is.
+  Widget _fallback(ExpectimaxOptions e, OpponentModel model) => _SettingLine(
+    copy: SearchSettingCopy.fallback(model),
     leading: Checkbox(
       value: e.maiaFallback,
-      semanticLabel: 'Fall back to Maia',
+      semanticLabel: SearchSettingCopy.fallbackTick(model),
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       onChanged: locked
@@ -130,7 +149,7 @@ class SearchSettingsView extends StatelessWidget {
           : (on) => _change((o) => o.copyWith(maiaFallback: on ?? false)),
     ),
     control: SearchNumberBox(
-      name: SearchSettingCopy.fallback.$1,
+      name: SearchSettingCopy.fallback(model).$1,
       value: e.fallbackUnder,
       min: 1,
       max: ExpectimaxOptions.maxFallbackUnder,
@@ -155,9 +174,12 @@ class SearchSettingsView extends StatelessWidget {
   );
 
   /// Who answers for the opponent besides the bar's choice: which Lichess
-  /// games, whether Maia fills in, and Maia's rating where it is asked.
+  /// games, whether the model fills in and which model that is, and its
+  /// rating where it is asked. The model itself is the bar's choice when it
+  /// alone replies, so it has no second control here then.
   List<Widget> _opponent(Settings s) {
     final e = s.expectimax;
+    final model = s.opponentModel;
     return [
       if (e.replies == ReplySource.lichess)
         _SettingLine(
@@ -167,11 +189,26 @@ class SearchSettingsView extends StatelessWidget {
                 'Explorer tab',
           ),
         ),
-      if (e.replies != ReplySource.maia) _fallback(e),
-      // Maia's rating means nothing where Maia is never asked.
+      if (e.replies != ReplySource.maia) _fallback(e, model),
+      if (e.replies != ReplySource.maia && e.maiaFallback) ...[
+        const _SettingLine(copy: SearchSettingCopy.model),
+        _Segments<OpponentModel>(
+          name: SearchSettingCopy.model.$1,
+          options: SearchSettingCopy.models,
+          value: model,
+          onChanged: locked
+              ? null
+              : (chosen) => unawaited(
+                  settings.update(
+                    settings.value.copyWith(opponentModel: chosen),
+                  ),
+                ),
+        ),
+      ],
+      // The model's rating means nothing where it is never asked.
       if (e.replies == ReplySource.maia || e.maiaFallback)
         _number(
-          SearchSettingCopy.rating,
+          SearchSettingCopy.rating(model),
           value: s.opponentElo,
           min: Settings.minElo,
           max: Settings.maxElo,
@@ -201,7 +238,10 @@ class SearchSettingsView extends StatelessWidget {
         ),
         _Segments<SearchMethod>(
           name: 'Method',
-          options: [for (final m in SearchMethod.values) (m, m.label)],
+          options: [
+            for (final m in SearchMethod.values)
+              (m, m.labelWith(s.opponentModel)),
+          ],
           value: e.method,
           onChanged: locked
               ? null

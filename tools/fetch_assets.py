@@ -124,6 +124,11 @@ STOCKFISH_TARGETS = {
 # download and no release asset behind it. It stays tracked in git; its checksum,
 # tensor contract, and known provenance live in tools/maia_model.lock.json. See
 # "Regenerating the Maia model" in README.md.
+#
+# DSC is not fetched either. `assets/dsc_23m_fen.onnx` is this repository's own
+# export of the DSC-23M-FEN weights ChessDS publishes on Hugging Face as
+# safetensors; `tools/export_dsc_onnx.py` makes it again from them, and
+# tools/dsc_model.lock.json holds its checksum, tensor contract and provenance.
 
 # --- Bughouse (Hivemind 3) ------------------------------------------------
 

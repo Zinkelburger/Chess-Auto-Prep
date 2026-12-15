@@ -41,7 +41,7 @@ lib/
   diagnostics/      the log facade
   chess/            pure Dart: PGN, positions, generation, training, tournaments
   storage/          files, SQLite, settings, credentials, revisions, recovery, backups
-  engines/          supervised UCI/Hivemind/Maia processes and finite jobs
+  engines/          supervised UCI/Hivemind processes, the opponent models and finite jobs
   net/              Lichess, chess.com, ChessDB, GitHub and other clients; login sockets
   workspace/        the one workspace: its view, keys, tabs and pane layout, over
     document/       session, saver, drafts, undo and where board content lands
@@ -79,8 +79,9 @@ A widget file outside `app/` never imports `dart:io` or `net/`. From
 ## Composition
 
 - `app/environment.dart` (`AppEnvironment`) is every way out of the app —
-  files, dialogs, sites, engines, Maia, the clock, timings; `.native()` builds
-  the real ones, from `native_engines.dart` (engine and Maia launches) and
+  files, dialogs, sites, engines, the opponent models, the clock, timings;
+  `.native()` builds the real ones, from `native_engines.dart` (engine and
+  model launches) and
   `native_desktop.dart` (browser, file manager, window, updates). A new way
   out of the app is a field here.
 - `app/app_parts.dart` (`AppParts`) builds the app over any environment in
@@ -121,7 +122,7 @@ Actions menu; a panel takes the one or two owners it reads.
 | `DocumentSaver` | The debounced save of the session's draft and its outcome | The tree or cursor |
 | `EngineAnalysis` | The engine job for the cursor position and its latest snapshot | Anything about the document |
 | `Explorer` | The explorer query for the cursor position and the session's answers (`ExplorerAnswers` via `ExplorerDatabases`) | The document; a listed game kept as a file (`GameFetcher`) |
-| `Replies` / `GapHunt` | The Maia table for the cursor / the walk over the open chapter and the gap `Next gap` marked; both ask one `ReplyModel` cache | A copy of the tree or cursor |
+| `Replies` / `GapHunt` | The opponent model's table for the cursor / the walk over the open chapter and the gap `Next gap` marked; both ask one `ReplyModel` cache, which asks the model the settings choose and keeps each model's answers apart | A copy of the tree or cursor |
 | `ActionLayout` | Which tool tabs sit in which pane and the split shares; `LayoutMemory` persists deliberate choices | Data |
 | `FileFilter` | The game filter's rules for the open file and which games pass; cleared when another file opens | The games |
 | `FileTree` / `MyGamesTree` | The explorer's `This file` and `My games` indexes (`IndexBuild`), kept with the game list they number | The document, the cursor |

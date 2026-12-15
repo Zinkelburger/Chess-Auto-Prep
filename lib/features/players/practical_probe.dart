@@ -3,7 +3,7 @@ import '../../chess/generation/eval.dart';
 import '../../chess/pv_text.dart';
 import '../../engines/engine_line.dart';
 import '../../engines/fixed_depth.dart';
-import '../../engines/maia/move_policy.dart';
+import '../../engines/move_policy.dart';
 
 /// A bounded, conservative estimate of an attacker's chance after a candidate
 /// move. Only the five most likely legal replies are probed; unprobed mass is
@@ -19,9 +19,9 @@ Future<double?> practicalScore({
   final move = pvMoves(start, candidate.pv.take(1).toList()).firstOrNull;
   if (move == null) return null;
   final answer = await model.policy(move.after, rating);
-  if (answer is MaiaFailed) throw StateError(answer.reason);
+  if (answer is ModelFailed) throw StateError(answer.reason);
   if (cancelled()) return null;
-  final shares = (answer as MaiaPolicy).shares.entries.toList()
+  final shares = (answer as ModelShares).shares.entries.toList()
     ..sort((a, b) => b.value.compareTo(a.value));
   final base = expectedScore(packedCp(candidate.score));
   var value = base;

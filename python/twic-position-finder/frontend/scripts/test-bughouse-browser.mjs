@@ -2,7 +2,7 @@
 // npm run build && node scripts/test-bughouse-browser.mjs. Screenshots land
 // in build/bughouse-web/ at the repository root. Besides the engine and the
 // board's tools it checks what a player meets: the scores name their side,
-// nothing moves while HypeBeast reports, every control works by keyboard
+// nothing moves while Hivemind 3 reports, every control works by keyboard
 // (a move and a drop made with keys alone), and touch targets are 44px.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -38,12 +38,8 @@ const until = (page, selector, pattern) => page.waitForFunction(
 const evaluated = (page) => page.waitForFunction(() => /^[+\-#]?\d/.test(document.querySelector('#ch-pearl').textContent) && document.querySelectorAll('.ch-pv').length > 0, { timeout: 180_000 });
 const text = (page, selector) => page.$eval(selector, (el) => el.textContent);
 const url = (position) => `${origin}/bughouse/?fen=${encodeURIComponent(position)}`;
-// Piece values measured on the board shown (not only read across from the other board).
-const valuesDone = (page) => page.waitForFunction(() => {
-  const note = document.querySelector('#bs-partner .bs-values-note')?.textContent ?? '';
-  const cells = [...document.querySelectorAll('#bs-partner .bs-values-give')];
-  return /^depth \d+$/.test(note) && cells.length === 10 && !cells.some((c) => /…|—/.test(c.textContent));
-}, { timeout: 180_000 });
+// The search has ended, at its time limit.
+const searched = (page) => page.waitForFunction(() => document.querySelector('#ch-bar').style.width === '100%' && document.querySelector('.ch-pv .ch-pv-move'), { timeout: 180_000 });
 const HOLE = 'r2q1rk1/pp3p1p/2n2Bp1/8/8/8/PPP2PPP/R2Q1RK1[] w - - 0 1';
 const top = (page, selector) => page.$eval(selector, (el) => Math.round(el.getBoundingClientRect().top));
 // WCAG contrast of an element's text on its own background (opaque backgrounds only).
@@ -66,34 +62,34 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.setViewport({ width: 1440, height: 900 });
-  // A short piece-value measure keeps the check quick on a two-CPU runner.
+  // A short search keeps the check quick on a two-CPU runner.
   await page.goto(`${origin}/bughouse/`);
   await page.evaluate(() => {
     localStorage.clear();
-    localStorage.setItem('bughouse-analysis-v5', JSON.stringify({ valuesSeconds: 1 }));
+    localStorage.setItem('bughouse-analysis-v5', JSON.stringify({ searchSeconds: 4 }));
   });
   await page.goto(url('r1bqkb1r/pppp1ppp/2n2n2/4p3/4P3/2N2N2/PPPP1PPP/R1BQKB1R[] w KQkq - 4 4'));
   assert.equal(await page.evaluate(() => crossOriginIsolated), true, 'the page is cross-origin isolated');
-  // The lines' rows are there, blank, before HypeBeast reports, so its first lines move nothing.
-  await page.waitForFunction(() => document.querySelectorAll('#ch-pvs .ch-pv').length === 2 && !document.querySelector('#bs-partner').hidden);
+  // The lines' rows are there, blank, before the engine reports, so its first lines move nothing.
+  await page.waitForFunction(() => document.querySelectorAll('#ch-pvs .ch-pv').length === 2);
   const movesTop = await top(page, '#ch-moves');
 
-  // The engine downloads its net, starts and evaluates; the piece values fill.
+  // The engine downloads, starts and evaluates.
   await evaluated(page);
   assert.equal(await top(page, '#ch-moves'), movesTop, 'the move list does not move when the lines arrive');
   assert.equal(await page.$('#ch-gauge'), null, 'no evaluation bar beside the board');
   assert.equal(await page.$('.ch-moves-empty'), null, 'an empty move list has no hint');
-  await valuesDone(page);
-  console.log('piece values:', await page.$eval('#bs-partner .bs-values-table', (t) => t.innerText.replace(/\s+/g, ' ')));
+  await searched(page);
   assert.equal(await page.$eval('#ch-partner', (el) => el.hidden), true, 'one board by default');
   assert.equal(await page.$$eval('#ch-pvs .ch-pv', (rows) => rows.filter((r) => r.dataset.uci).length), 2, 'two lines, the default, with one board');
   const before = await page.$eval('#ch-pearl', (el) => el.textContent);
+  assert.match(before, /^[+-]?\d+\.\d$/, 'scores are pawns');
   console.log('eval without hands:', before, await page.$eval('#ch-engine-info', (el) => el.textContent));
-  assert.match(await page.$eval('#ch-engine-info', (el) => el.textContent), /^This board only · Depth \d+/, 'one board names its score the board’s');
-  assert.match(await text(page, '#bs-partner .bs-values-caption'), /What each side gains, in pawns/, 'the piece table says what its numbers are');
+  assert.match(await page.$eval('#ch-engine-info', (el) => el.textContent), /^Depth \d+ · \d+ n\/s$/);
+  assert.match(await page.$eval('#ch-engine-info', (el) => el.title), /The partner board is not shown/, 'the score says what it measures');
   assert.match(await text(page, '#ch-eval-live'), /from White’s side/, 'the spoken evaluation names its side');
 
-  // The keyboard. A focused engine move shows its board and keeps the focus while HypeBeast redraws the lines.
+  // The keyboard. A focused engine move shows its board and keeps the focus while the engine redraws the lines.
   assert.equal(await page.$$eval('#ch-pvs .ch-pv-move', (bs) => bs.filter((b) => b.tabIndex === 0).length), 2, 'one Tab stop per engine line');
   await page.focus('#ch-pvs .ch-pv-move');
   await page.keyboard.press('ArrowRight');
@@ -116,12 +112,7 @@ try {
   await page.click('#ch-hand-top .ch-step[data-role="knight"][data-step="more"]');
   assert.match(await fen(page), /\/n w/);
   assert.equal(await page.$eval('#ch-hand-top .zh-slot[data-role="knight"]', (el) => el.dataset.nb), '1');
-  await page.waitForFunction((b) => {
-    const t = document.querySelector('#ch-pearl').textContent;
-    // Searched for a while, or to its end on a slow CPU.
-    const searched = Number(/Depth (\d+)/.exec(document.querySelector('#ch-engine-info').textContent)?.[1] ?? 0) >= 12 || document.querySelector('#ch-bar').style.width === '100%';
-    return /^[+\-#]?\d/.test(t) && t !== b && searched;
-  }, { timeout: 120_000 }, before);
+  await searched(page);
   const after = await page.$eval('#ch-pearl', (el) => el.textContent);
   console.log('eval with a knight in Black’s hand:', after);
   assert.ok(Number(after) < Number(before) - 0.2, 'a knight for Black is clearly good for Black');
@@ -168,7 +159,7 @@ try {
   await page.keyboard.press('x');
   await until(page, '#ch-engine-name', /Show threat/);
   await page.keyboard.press('x');
-  await until(page, '#ch-engine-name', /HypeBeast/);
+  await until(page, '#ch-engine-name', /Hivemind 3/);
   // Right-click a move: Lichess's menu, Copy PGN puts the line on the clipboard.
   await page.browserContext().overridePermissions(origin, ['clipboard-read', 'clipboard-write', 'clipboard-sanitized-write']);
   await page.bringToFront();
@@ -313,21 +304,14 @@ try {
   await page.click('#ch-editor-cancel');
   assert.equal(await page.$eval('#ch', (el) => el.dataset.mode), 'analysis');
 
-  // The g7 hole: a knight in White's hand would mate, and its cell says so.
+  // The g7 hole: given a knight, White mates.
   await page.goto(url(HOLE));
-  await valuesDone(page);
-  console.log('hole:', await page.$eval('#bs-partner .bs-values-table', (t) => t.innerText.replace(/\s+/g, ' ')));
-  assert.deepEqual(await page.$$eval('#bs-partner th[scope="col"]', (ths) => ths.map((th) => th.textContent)), ['P', 'N', 'B', 'R', 'Q']);
-  assert.equal(await text(page, '#bs-partner [data-give="white-knight"]'), 'Mate');
-  await page.screenshot({ path: path.join(output, 'values-knight-mates.png') });
-  // Clicking the cell gives White the knight; the engine then mates.
-  // Measured and clicked in one go, as a player's press.
-  const cell = await page.$eval('#bs-partner [data-give="white-knight"]', (el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
-  await page.mouse.click(cell.x, cell.y);
+  await evaluated(page);
+  await page.click('#ch-hand-bottom .ch-step[data-role="knight"][data-step="more"]');
   assert.match(await fen(page), /\/N w/);
   await page.waitForFunction(() => document.querySelector('#ch-pearl').textContent.startsWith('#'), { timeout: 120_000 });
 
-  // A laptop screen: the move list keeps its rows and the piece values both of theirs.
+  // A laptop screen: the move list keeps its rows.
   await page.setViewport({ width: 1366, height: 768 });
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   // At least three rows of moves in view, without scrolling the panel.
@@ -336,47 +320,54 @@ try {
     return Math.min(moves.bottom, tools.bottom) - moves.top;
   });
   assert.ok(visible >= 70, `the move list is in view at 1366×768 (${Math.round(visible)} px)`);
-  assert.equal(await page.$$eval('#bs-partner tbody tr', (rows) => rows.filter((r) => r.getBoundingClientRect().height > 20).length), 2);
   await page.screenshot({ path: path.join(output, 'laptop-1366x768.png') });
 
-  // The gear: the engine choice (test-bughouse-hivemind-browser.mjs follows it), then lila's sliders.
-  // HypeBeast decides within a time, so search time stops at 5 minutes.
+  // Half a screen: the column runs past the small board, so the moves stay in view between the hands,
+  // the column ends inside the window, and no button is pushed off the side.
+  for (const [width, height] of [[960, 940], [768, 740], [720, 860]]) {
+    await page.setViewport({ width, height });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const half = await page.evaluate(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      const moves = box('#ch-moves'), tools = box('#ch-tools'), side = box('.ch-side');
+      return {
+        moves: Math.min(moves.bottom, tools.bottom) - moves.top, beside: side.left > box('#ch-board').right,
+        bottom: box('#ch-controls').bottom,
+        out: [...document.querySelectorAll('#ch-controls button')].filter((b) => b.getBoundingClientRect().right > side.right + 1).map((b) => b.id),
+      };
+    });
+    assert.ok(half.beside, `the column stays beside the board at ${width}×${height}`);
+    assert.ok(half.moves >= 70, `the move list is in view at ${width}×${height} (${Math.round(half.moves)} px)`);
+    assert.ok(half.bottom <= height, `the move buttons are inside the window at ${width}×${height}`);
+    assert.deepEqual(half.out, [], `every button fits its column at ${width}×${height}`);
+    await page.screenshot({ path: path.join(output, `half-${width}x${height}.png`) });
+  }
+
+  // The gear: lila's sliders for search time and lines.
+  // Hivemind 3 decides within a time, so search time stops at 5 minutes.
   await page.setViewport({ width: 1440, height: 900 });
   const slide = (selector, value, event = 'input') => page.$eval(selector, (el, [v, ev]) => {
     el.value = String(v);
     el.dispatchEvent(new Event(ev, { bubbles: true }));
   }, [value, event]);
   await page.click('#ch-gear');
-  const rows = () => page.$$eval('#ch-settings .ch-setting', (rs) => rs.filter((r) => !r.hidden).map((r) => r.querySelector('label, .ch-setting-label').textContent));
-  const max = Number(await page.$eval('#ch-set-threads', (el) => el.max));
+  const rows = () => page.$$eval('#ch-settings .ch-setting', (rs) => rs.map((r) => r.querySelector('label').textContent));
   console.log('gear rows →', (await rows()).join(', '));
-  assert.deepEqual(await rows(), max > 1 ? ['Engine', 'Search time', 'Multiple lines', 'Threads', 'Piece values'] : ['Engine', 'Search time', 'Multiple lines', 'Piece values']);
-  assert.equal(await text(page, '#ch-settings .ch-setting:has(#ch-set-search) .ch-setting-value'), '10s');
+  assert.deepEqual(await rows(), ['Search time', 'Multiple lines']);
+  assert.equal(await text(page, '#ch-settings .ch-setting:has(#ch-set-search) .ch-setting-value'), '4s');
   await page.screenshot({ path: path.join(output, 'gear.png') });
   const ceval = await page.$eval('#ch-ceval', (el) => el.getBoundingClientRect().bottom);
   assert.ok(await top(page, '#ch-settings') >= Math.floor(ceval) - 1, 'the gear opens under the engine header, not over it');
-  assert.ok((await page.$$eval('#ch-settings .ch-setting-note', (ps) => ps.filter((p) => p.offsetParent).length)) >= 3, 'each gear row explains itself on screen');
+  assert.ok((await page.$$eval('#ch-settings .ch-setting-note', (ps) => ps.filter((p) => p.offsetParent).length)) === 2, 'each gear row explains itself on screen');
   await page.keyboard.press('Escape');
   assert.equal(await page.$eval('#ch-settings', (el) => el.hidden), true, 'Esc closes the gear');
   await page.click('#ch-gear');
   assert.equal(await page.$eval('#ch-set-search', (el) => el.max), '11');
   await slide('#ch-set-search', 11);
   assert.equal(await text(page, '#ch-settings .ch-setting:has(#ch-set-search) .ch-setting-value'), '300s', 'no ∞');
-  await slide('#ch-set-search', 4); // back to 10 s
+  await slide('#ch-set-search', 1); // back to 4 s
   await page.mouse.click(300, 300); // on the board: a click elsewhere closes it
   assert.equal(await page.$eval('#ch-settings', (el) => el.hidden), true, 'a click elsewhere closes the gear');
-  await page.click('#ch-gear');
-  // Threads restart the search with that many threads.
-  if (max > 1) {
-    const want = Math.max(1, Math.min(max, 2));
-    await slide('#ch-set-threads', want, 'change');
-    await until(page, '.ch-setting:has(#ch-set-threads) .ch-setting-value', new RegExp(`^${want} / `));
-    await page.waitForSelector(`#ch-engine-name[data-threads="${want}"]`);
-    assert.doesNotMatch(await text(page, '#ch-engine-name'), /×|CPU/, 'no thread count in the engine name');
-    await evaluated(page);
-  }
-  await page.keyboard.press('Escape');
-
   // Two boards: the partner board beside the board, a capture lands in the partner's hand there.
   await page.goto(`${origin}/bughouse/?fen=${encodeURIComponent('rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR[] w KQkq d6 0 2')}&fen2=${encodeURIComponent('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR[] w KQkq - 0 1')}`);
   await page.waitForSelector('#ch-partner:not([hidden]) cg-board');
@@ -392,18 +383,16 @@ try {
   await page.waitForFunction(() => document.querySelector('#ch-partner-hand-bottom .zh-slot')?.dataset.nb === '1');
   assert.match(page.url(), /fen2=[^&]*%2Fp(\+|%20)w/, 'the link carries board 2 with its pawn');
   await evaluated(page);
-  // The partner board gets its own search; the panel says what may arrive and why.
+  // The partner board gets its own search.
   await page.waitForFunction(() => /\d/.test(document.querySelector('#ch-partner-eval').textContent) && !/…/.test(document.querySelector('#ch-partner-eval').textContent), { timeout: 180_000 });
-  await page.waitForSelector('#bs-partner-notes .bs-why', { timeout: 180_000 });
   assert.equal(await top(page, '#ch-partner-switch'), switchTop, 'the partner board does not move when its score arrives');
-  // The forecast sits under the partner board, so the move list keeps rows in view in the panel.
   const inView = await page.$eval('#ch-moves', (el) => { const m = el.getBoundingClientRect(), t = document.querySelector('#ch-tools').getBoundingClientRect(); return Math.min(m.bottom, t.bottom) - m.top; });
   assert.ok(inView >= 70, `two boards: the move list is in view (${Math.round(inView)} px)`);
-  console.log('two boards:', await text(page, '#ch-partner-eval'), '|', await page.$eval('#bs-partner', (el) => el.innerText.replace(/\s+/g, ' ')));
-  // Two boards name the score the team's, with the board's own share when the line gives it.
+  console.log('two boards:', await text(page, '#ch-partner-eval'), '|', await text(page, '#ch-partner-wait'));
+  // Two boards name the score the team's.
   const info = await page.$eval('#ch-engine-info', (el) => el.textContent);
   console.log('two-board score:', await page.$eval('#ch-pearl', (el) => el.textContent), info);
-  assert.match(info, /^White’s team( · this board [+-]?\d+\.\d)? · Depth \d+/);
+  assert.match(info, /^White’s team · Depth \d+/);
   assert.match(await text(page, '#ch-partner-eval'), /^White’s team [+\-#]?\d/);
   await page.screenshot({ path: path.join(output, 'two-boards.png') });
   // Working on board 2 makes it the large board.
@@ -417,13 +406,12 @@ try {
   assert.equal(await page.$eval('#ch-partner', (el) => el.hidden), true);
   assert.doesNotMatch(page.url(), /fen2=/);
 
-  // A phone: board, hands with + and −, engine and piece values.
+  // A phone: board, hands with + and −, engine.
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await page.goto(url('r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R[] w KQkq - 4 4'));
   await evaluated(page);
-  await valuesDone(page);
   await page.screenshot({ path: path.join(output, 'mobile.png'), fullPage: true });
-  assert.deepEqual(await small(page, '.ch-step, .ch-icon, #ch-controls .ch-nav, #ch-ceval .ch-switch, .bs-values-give, .ch-pv-move, #ch-fen-copy, #ch-pgn-copy', 44), [], 'touch targets are 44px on a phone');
+  assert.deepEqual(await small(page, '.ch-step, .ch-icon, #ch-controls .ch-nav, #ch-ceval .ch-switch, .ch-pv-move, #ch-fen-copy, #ch-pgn-copy', 44), [], 'touch targets are 44px on a phone');
   // A phone widens its layout viewport to fit wide content, so measure against
   // the device width, not innerWidth.
   for (const width of [390, 360, 320]) {
@@ -450,31 +438,30 @@ try {
   assert.match(await fresh.$eval('#ch-engine-info', (el) => el.textContent), /MB, once/);
   assert.ok(await fresh.$eval('#ch-engine-info', (el) => el.scrollWidth <= el.clientWidth + 1), 'the download size is not cut off');
   assert.equal(await fresh.$eval('#ch-engine-info', (el) => el.getBoundingClientRect().height > 0), true);
-  assert.equal(await fresh.$$eval('#bs-partner .ch-spinner', (s) => s.length), 0, 'no spinners while the engine waits');
+  assert.equal(await fresh.$$eval('.ch-spinner', (s) => s.length), 0, 'no spinner while the engine waits');
   // A piece sliding in while the page loads once widened the phone's layout and left the page zoomed out.
   assert.equal(await fresh.evaluate(() => innerWidth), 390, 'the first visit on a phone is not zoomed out');
   await fresh.click('#ch-engine-action');
   await evaluated(fresh);
   await phone.close();
 
-  // A failed download says so, with one button to try again; the piece values stop spinning.
+  // A failed download says so, with one button to try again.
   const broken = await browser.createBrowserContext();
   const desk = await broken.newPage();
   desk.setDefaultTimeout(30_000);
   await desk.setViewport({ width: 1440, height: 900 });
   let block = true;
   await desk.setRequestInterception(true);
-  desk.on('request', (req) => (block && req.url().includes('/hypebeast-engine/net-') ? req.abort() : req.continue()));
+  desk.on('request', (req) => (block && req.url().endsWith('/bughouse-engine/model.json') ? req.abort() : req.continue()));
   await desk.goto(url(HOLE));
   await desk.waitForSelector('#ch-engine-action:not([hidden])', { timeout: 60_000 });
   assert.equal(await desk.$eval('#ch-engine-action', (b) => b.textContent), 'Try again');
   assert.match(await desk.$eval('#ch-engine-info', (el) => el.textContent), /download failed/);
-  assert.equal(await desk.$$eval('#bs-partner .ch-spinner', (s) => s.length), 0, 'no endless spinners after a failure');
+  assert.equal(await desk.$$eval('.ch-spinner', (s) => s.length), 0, 'no endless spinner after a failure');
   await desk.screenshot({ path: path.join(output, 'download-failed.png') });
   block = false;
   await desk.click('#ch-engine-action');
   await evaluated(desk);
-  await valuesDone(desk);
   await broken.close();
 
   // A move and a drop by keyboard alone: Tab to the board, arrows, Enter; Enter on a hand piece, then the board.

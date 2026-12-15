@@ -33,6 +33,10 @@ python/twic-position-finder/
 python ingest.py twic1637.pgn
 ```
 
+A game whose variant python-chess does not know (TWIC #1675 had "ZeroChess"), or
+whose start position is broken, is skipped and counted in the output; the rest
+of the file is ingested.
+
 ### Auto-download and ingest the latest TWIC issues
 
 ```bash

@@ -47,8 +47,8 @@ studies, Chessbook) do not offer in one place:
 - This record covers the desktop app only. chessautoprep.com is a separate
   surface without a record yet.
 - Installed from a release file per system (setup.exe, .deb, .rpm, .flatpak,
-  macOS zip); Stockfish and Maia are bundled. Updates are offered under
-  Settings on Windows and Linux.
+  macOS zip); Stockfish and the Maia and DSC opponent models are bundled.
+  Updates are offered under Settings on Windows and Linux.
 - The player's work lives in their Documents folder as PGN: repertoires and
   courses (one file per course, chapters inside), studies, tactics sets and
   training records. Master games live in one local database.

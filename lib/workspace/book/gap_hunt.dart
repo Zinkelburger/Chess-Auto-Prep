@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart';
 
+import '../../chess/opponent_model.dart';
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/chapter_sections.dart';
 import '../../chess/pgn/game_tree.dart';
@@ -54,7 +55,7 @@ final class GapHunt extends ChangeNotifier {
   String? _problem;
 
   /// The chapter value and the settings the current walk is for.
-  ({Object chapter, int elo, int onceIn})? _walkedFor;
+  ({Object chapter, OpponentModel model, int elo, int onceIn})? _walkedFor;
 
   /// One ticket per walk: a walk of a chapter left behind is dropped.
   final _walks = Latest();
@@ -107,9 +108,10 @@ final class GapHunt extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Walks again when the chapter is another value or the rating or floor
-  /// changed, and lets go of the marked gap when the cursor leaves it: a
-  /// refusal, a flip or another setting changes nothing here.
+  /// Walks again when the chapter is another value or the model, the
+  /// rating or the floor changed, and lets go of the marked gap when the
+  /// cursor leaves it: a refusal, a flip or another setting changes nothing
+  /// here.
   void _follow() {
     final chapter = _session.chapter;
     if (chapter == null) {
@@ -136,10 +138,12 @@ final class GapHunt extends ChangeNotifier {
     final seen = _walkedFor;
     if (seen == null ||
         !identical(seen.chapter, chapter) ||
+        seen.model != s.opponentModel ||
         seen.elo != s.opponentElo ||
         seen.onceIn != s.coverOnceIn) {
       _walkedFor = (
         chapter: chapter,
+        model: s.opponentModel,
         elo: s.opponentElo,
         onceIn: s.coverOnceIn,
       );

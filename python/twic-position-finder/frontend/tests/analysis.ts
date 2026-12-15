@@ -5,6 +5,7 @@ import {
   sanLine, threatFen,
   outcomeOf, positionOf, readMove,
 } from '../src/analysis/tree';
+import { formatEval } from '../src/analysis/ceval';
 import { liveGlyph, povDiff, verdict, winningChances } from '../src/analysis/judge';
 import { boardLines, chanceOf, lichessCp, readJoint, teamOf, type JointLine } from '../src/analysis/hivemind';
 
@@ -229,7 +230,7 @@ assert.equal(liveGlyph('black', { cp: -30 }, { cp: 60 })?.symbol, '?!');
 assert.equal(verdict('white', { cp: 50 }, { cp: 45 }), 'goodMove');
 assert.equal(verdict('black', { cp: 0 }, { cp: 900 }), 'blunder');
 
-// Hivemind 3: joint lines read on one board, scored as White's chance there.
+// Hivemind 3: joint lines read on one board, scored in pawns from White's side of it.
 const joint = readJoint('info depth 5 multipv 2 score cp 35 nodes 348 nps 686 hashfull 0 tbhits 0 time 507 pv (e2e4,pass) (g8f6,d2d4) (e4e5,d7d5)')!;
 assert.deepEqual([joint.depth, joint.multipv, joint.cp, joint.nodes, joint.nps], [5, 2, 35, 348, 686]);
 assert.deepEqual(joint.pv, [['e2e4', 'pass'], ['g8f6', 'd2d4'], ['e4e5', 'd7d5']]);
@@ -247,6 +248,8 @@ assert.equal(lichessCp(0.5), 0);
 assert.ok(Math.abs(winningChances({ cp: lichessCp(0.7) }) - 0.4) < 0.002, 'Lichess reads the chance back from the centipawns');
 assert.equal(lichessCp(1), 1000);
 assert.equal(lichessCp(0), -1000);
+assert.equal(formatEval({ cp: lichessCp(0.56) }), '+0.7', 'a 56% chance reads as Lichess pawns');
+assert.equal(formatEval({ cp: lichessCp(0.44) }), '-0.7');
 
 const START2: [string, string] = [START_FEN, START_FEN];
 const AFTER_E4 = START_FEN.replace('8/8/PPPPPPPP', '4P3/8/PPPP1PPP').replace(' w ', ' b ');
@@ -268,12 +271,11 @@ const blackRows = boardLines(shared, 0, 'black', 5);
 assert.deepEqual(blackRows.lines.map((l) => l.pv), [['g8f6', 'e4e5', 'f6d5'], ['e7e5']], 'one row per first move; a line that waits here is left out');
 assert.deepEqual(blackRows.lines.map((l) => l.multipv), [1, 2]);
 assert.equal(blackRows.waits, false);
-assert.ok(Math.abs(blackRows.lines[0].win! - (1 - chanceOf(40))) < 1e-12, 'Black to move: the score is turned to White’s side');
-assert.equal(blackRows.lines[0].cp, lichessCp(1 - chanceOf(40)));
+assert.equal(blackRows.lines[0].cp, lichessCp(1 - chanceOf(40)), 'Black to move: the score is turned to White’s side');
 // The same search on board 2, where the team plays White.
 const whiteRows = boardLines(shared, 1, 'white', 2);
 assert.deepEqual(whiteRows.lines.map((l) => l.pv[0]), ['d2d4', 'e2e4'], 'no more rows than asked for');
-assert.equal(whiteRows.lines[0].win, chanceOf(40));
+assert.equal(whiteRows.lines[0].cp, lichessCp(chanceOf(40)));
 // The best plan waits on board 1.
 const waiting = boardLines(jointLines([30, [['pass', 'd2d4']]], [5, [['g8f6', 'd2d4']]]), 0, 'black', 2);
 assert.equal(waiting.waits, true);

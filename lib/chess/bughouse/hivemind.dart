@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../generation/eval.dart' show centipawnsForChance;
 import 'table.dart';
 
 /// Hivemind 3's protocol as the Bughouse mode reads it: one search plays
@@ -183,12 +184,17 @@ final class TableScore {
     return team == Team.ab ? forAb : 1 - forAb;
   }
 
-  /// `62%`, `#3`, `#-2`, or `—` when there is nothing.
+  /// `+1.33`, `#3`, `#-2`, or `—` when there is nothing. The pawns are the
+  /// ones Lichess gives the same chance: Hivemind's own centipawns are not
+  /// pawns.
   String get text => switch ((chance, mate)) {
     (_, final int mate) => mate >= 0 ? '#$mate' : '#-${-mate}',
-    (final double chance, _) => '${(chance * 100).round()}%',
+    (final double chance, _) => _pawns(centipawnsForChance(chance)),
     _ => '—',
   };
+
+  static String _pawns(int cp) =>
+      '${cp < 0 ? '' : '+'}${(cp / 100).toStringAsFixed(2)}';
 
   @override
   bool operator ==(Object other) =>

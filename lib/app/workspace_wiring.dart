@@ -155,7 +155,7 @@ final class WorkspaceWiring {
     documents: _env.store,
   );
   late final _replyModel = ReplyModel(
-    policy: _env.maia,
+    models: _env.models,
     settings: _env.settings,
   );
   late final _gaps = GapHunt(
@@ -246,7 +246,7 @@ final class WorkspaceWiring {
       candidates: FixedDepthCandidates(engine, depth: request.evalDepth),
       policy: opponentFor(
         request,
-        maia: _env.maia,
+        models: _env.models,
         explorer: _env.lichessExplorer,
         book: _env.masterBook,
       ),

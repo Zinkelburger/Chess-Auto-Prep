@@ -131,9 +131,9 @@ void main() {
     expect(asked.team, Team.ab);
     expect(asked.position, w.lab.position);
     expect(asked.time, const Duration(seconds: 10));
-    // The search's cp −200 for A + B is a 23% chance: the bar and the
-    // first row say it, never as pawns.
-    expect(find.text('23%'), findsNWidgets(2));
+    // The search's cp −200 for A + B is a 23% chance, which Lichess gives
+    // −3.26 pawns: the bar and the first row say that, never its own −2.00.
+    expect(find.text('-3.26'), findsNWidgets(2));
     expect(find.text('-2.00'), findsNothing);
     expect(find.text('Hivemind 3 · CPU · 200 nodes'), findsOneWidget);
     await tester.tap(find.text('1. Na3'));

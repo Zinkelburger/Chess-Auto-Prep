@@ -4,7 +4,7 @@ import 'package:chess_auto_prep/app/app_parts.dart';
 import 'package:chess_auto_prep/app/environment.dart';
 import 'package:chess_auto_prep/app/window_input.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
-import 'package:chess_auto_prep/engines/maia/move_policy.dart';
+import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:chess_auto_prep/net/lichess_studies.dart';
 import 'package:chess_auto_prep/storage/chapter_directory.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
@@ -68,7 +68,7 @@ final class NativeWindowFixture {
       books: store.books,
       progressFiles:
           progress ?? TrainingStore(disk.documents, support: disk.support),
-      maia: policy,
+      models: OpponentModels.same(policy),
       launchEngine: ({required cores, required memoryMb}) async =>
           const StartFailed('offline test'),
       stopEngines: () async {},

@@ -494,8 +494,9 @@
 #     or replaces the evaluator, which the other tests catch), :392 `.first`
 #     -> `.last` of one move, :476 the move number of a FEN with fewer than
 #     six fields (a FEN tag is read whole).
-#   lib/engines/maia/maia_model.dart:152 `.first` -> `.last`: the move head
-#     is asked about one position, so its `[1, 4352]` answer has one row.
+#   lib/engines/onnx_move_session.dart:97 `.first` -> `.last`: the move head
+#     is asked about one position, so its `[1, 4352]` answer has one row
+#     (the session code was in maia_model.dart when it was swept).
 # lib/features/library, with equivalent mutants a --max 30 sample can draw:
 #   lib/features/library/library_state.dart:138 the folded count's start,
 #     :149 `rows == 0` -> `!= 0` or `== 1`: only `libraryMessage` reads the

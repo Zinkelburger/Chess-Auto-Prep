@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../chess/generation/expectimax_options.dart';
 import '../../chess/generation/mainline_book.dart' show MainlineConfig;
 import '../../chess/generation/search_node.dart';
+import '../../chess/opponent_model.dart';
 import '../../storage/settings_store.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/choice_field.dart';
@@ -161,29 +162,39 @@ class SearchRunBar extends StatelessWidget {
     ),
   );
 
-  /// Where the opponent's replies come from: typed or picked, taken at once.
+  /// Where the opponent's replies come from: typed or picked, taken at
+  /// once. Each opponent model is a choice of its own, and picking one
+  /// makes it the app's model; a database leaves the model as it is.
   Widget _repliesField() => Tooltip(
     message:
         'Where the opponent\'s replies and how often each is played '
         'come from.',
     child: ChoiceField(
-      text: _options.replies.label,
-      options: [for (final source in ReplySource.values) source.label],
-      hint: 'Maia or a database',
+      text: _options.replies.labelWith(settings.value.opponentModel),
+      options: [
+        for (final model in OpponentModel.values) model.label,
+        for (final source in ReplySource.values)
+          if (source != ReplySource.maia) source.label,
+      ],
+      hint: 'A model or a database',
       label: SearchSettingCopy.replies.$1,
       enabled: !fill.running,
       onSubmitted: (picked) {
-        final source = ReplySource.values
-            .where((source) => source.label == picked)
+        final now = settings.value;
+        final model = OpponentModel.values
+            .where((model) => model.label == picked)
             .firstOrNull;
-        if (source == null || source == _options.replies) return;
-        unawaited(
-          settings.update(
-            settings.value.copyWith(
-              expectimax: _options.copyWith(replies: source),
-            ),
-          ),
+        final source = model != null
+            ? ReplySource.maia
+            : ReplySource.values
+                  .where((source) => source.label == picked)
+                  .firstOrNull;
+        if (source == null) return;
+        final next = now.copyWith(
+          opponentModel: model,
+          expectimax: _options.copyWith(replies: source),
         );
+        if (next != now) unawaited(settings.update(next));
       },
     ),
   );

@@ -198,7 +198,7 @@ class _EngineFields extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: Space.xs),
           child: Text(
-            'Practical chances need the Maia model, which is not installed.',
+            'Practical chances need the opponent model, which is not installed.',
             style: Theme.of(context).textTheme.labelSmall,
           ),
         )
@@ -206,7 +206,8 @@ class _EngineFields extends StatelessWidget {
         CheckRow(
           label: 'Include practical chances',
           tooltip:
-              'Uses Maia to estimate the replies a player of this rating '
+              'Uses the opponent model to estimate the replies a player of '
+              'this rating '
               'is likely to find.',
           value: hunt.practical,
           onChanged: hunt.running

@@ -7,7 +7,7 @@
  * score, a wait), and steps with the arrow keys. The annotator's notes,
  * lines and glyphs in the files are not shown. Every position comes from
  * the data (games.ts); where the reader is lives in view.ts, the words in
- * words.ts. HypeBeast analyses the board in
+ * words.ts. Hivemind 3 analyses the board in
  * focus when switched on (engine.ts); a click on a move of its line shows the
  * line on that board until the reader moves on.
  */
@@ -259,13 +259,13 @@ export class BughouseGamesApp {
     this.renderControls();
   }
 
-  /** Shows HypeBeast's line on `board` up to and including move `upTo`; the engine keeps searching the game's position. */
+  /** Shows the engine's line on `board` up to and including move `upTo`; the engine keeps searching the game's position. */
   private showEngineLine(board: BoardName, fen: string, pv: string[], upTo: number) {
     if (!this.game) return;
     const moves = playLine(fen, pv, upTo + 1);
     const at = moves.at(-1);
     if (!at) return;
-    this.preview = { board, fen: at.fen, last: at.uci, text: `HypeBeast’s line on board ${board}: ${moves.map((m) => m.san).join(' ')}` };
+    this.preview = { board, fen: at.fen, last: at.uci, text: `Hivemind 3’s line on board ${board}: ${moves.map((m) => m.san).join(' ')}` };
     this.renderBoards();
     this.renderControls();
   }
