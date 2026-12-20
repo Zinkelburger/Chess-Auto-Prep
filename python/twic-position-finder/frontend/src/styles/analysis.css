@@ -403,3 +403,46 @@ main:has(> .ch) { max-width: 1680px; padding: 14px 24px 40px;
 @media (max-width: 560px) {
   .ch-engine-info { height: 2.5em; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 }
+
+/* ── A phone's bughouse board: the score and its lines in the first screen ──
+   The page with hands (/bughouse). A hand is one row of board squares, five
+   eighths of the board wide, and its + and − stay away until the ± beside
+   the top hand asks for them (the editor always has them). Previous and next
+   move stand beside the bottom hand, and the engine comes straight under it.
+   The board gives way so that the engine's header and two lines fit a screen
+   with the browser's bars showing (svh): 244px is the two-row nav and the
+   page's padding (81px), three 4px gaps, the header (55px), two lines with
+   their rule (91px), and 5px for hand rows that stay 44px, the height of the
+   buttons beside them, where a square is smaller. Sixteen columns, so a
+   button beside a hand is three sixteenths of the board. */
+.ch-hands-toggle { display: none; font: 600 1.4rem/1 var(--sans); }
+@media (max-width: 680px), (max-width: 860px) and (pointer: coarse) {
+  main:has(> .ch[data-hands]) { padding-top: 6px; }
+  .ch[data-hands], .ch[data-hands][data-boards="2"] {
+    --ch-board: min(calc(100vw - 32px), 640px, max(300px, calc((100svh - 244px) / 1.25)));
+    --ch-slot: calc(var(--ch-board) / 8);
+    grid-template-columns: repeat(16, calc(var(--ch-board) / 16));
+    grid-template-areas: none;
+    gap: 4px 0;
+  }
+  .ch[data-hands] #ch-hand-top { grid-area: 1 / 1 / auto / span 10; }
+  .ch[data-hands] .ch-hands-toggle { display: inline-grid; grid-area: 1 / 14 / auto / span 3; justify-self: end; align-self: center; }
+  .ch[data-hands] .ch-stage { grid-area: 2 / 1 / auto / -1; }
+  .ch[data-hands] #ch-hand-bottom { grid-area: 3 / 1 / auto / span 10; }
+  .ch[data-hands] .ch-tools { grid-area: 4 / 1 / auto / -1; }
+  .ch[data-hands] .ch-partner { grid-area: 6 / 1 / auto / -1; }
+  .ch[data-hands] .ch-under { grid-area: 7 / 1 / auto / -1; }
+  /* The toolbar's buttons are placed one by one: previous and next beside the bottom hand, the rest in a row under the engine. */
+  .ch[data-hands] .ch-controls { display: contents; }
+  .ch[data-hands] .ch-controls-gap { display: none; }
+  .ch[data-hands] .ch-controls > .ch-icon { grid-row: 5; grid-column: span 2; justify-self: center; order: 0; }
+  .ch[data-hands] .ch-controls > #ch-menu-toggle { grid-column: 15 / span 2; }
+  .ch[data-hands] .ch-controls > #ch-prev, .ch[data-hands] .ch-controls > #ch-next { grid-row: 3; align-self: center; justify-self: stretch; width: auto; min-width: 0; }
+  .ch[data-hands] .ch-controls > #ch-prev { grid-column: 11 / span 3; }
+  .ch[data-hands] .ch-controls > #ch-next { grid-column: 14 / span 3; }
+  .ch[data-hands="shut"][data-mode="analysis"] .ch-steps { display: none; }
+  .ch[data-hands][data-mode="editor"] .ch-hands-toggle { visibility: hidden; }
+  /* A square wide and lower than the other controls: ten of them stand around each hand. */
+  .ch[data-hands] .ch-step { flex-basis: calc(var(--ch-slot) - 4px); height: 36px; margin: 0 2px; font-size: 1.4rem; }
+  .ch[data-hands] .ch-ceval { padding-top: 2px; padding-bottom: 2px; }
+}

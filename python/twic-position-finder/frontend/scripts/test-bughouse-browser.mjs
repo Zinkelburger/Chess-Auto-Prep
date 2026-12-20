@@ -412,6 +412,42 @@ try {
   await evaluated(page);
   await page.screenshot({ path: path.join(output, 'mobile.png'), fullPage: true });
   assert.deepEqual(await small(page, '.ch-step, .ch-icon, #ch-controls .ch-nav, #ch-ceval .ch-switch, .ch-pv-move, #ch-fen-copy, #ch-pgn-copy', 44), [], 'touch targets are 44px on a phone');
+  // A phone with Safari's bars showing: the score and both lines are in the first screen, under hands one square tall.
+  await page.setViewport({ width: 390, height: 664, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  const firstScreen = () => page.evaluate(() => {
+    const box = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
+    return {
+      inner: innerHeight, scrollY, board: box('#ch-board'), hand: box('#ch-hand-bottom'), pearl: box('#ch-pearl'), prev: box('#ch-prev'), next: box('#ch-next'),
+      lines: [...document.querySelectorAll('.ch-pv')].map((el) => el.getBoundingClientRect().bottom),
+      steps: [...document.querySelectorAll('.ch-step')].filter((b) => b.offsetParent).map((b) => [b.getBoundingClientRect().width, b.getBoundingClientRect().height]),
+    };
+  });
+  const shut = await firstScreen();
+  assert.equal(shut.scrollY, 0);
+  assert.ok(shut.pearl.b <= shut.inner, `the score is in the first screen (${shut.pearl.b} of ${shut.inner})`);
+  assert.ok(shut.lines.length === 2 && shut.lines.every((b) => b <= shut.inner), `and both lines (${shut.lines} of ${shut.inner})`);
+  assert.ok(shut.board.w >= 330, `the board keeps its size (${shut.board.w}px)`);
+  assert.ok(shut.hand.h <= shut.board.w / 8 + 1, `a hand is one square tall (${shut.hand.h}px)`);
+  assert.deepEqual(shut.steps, [], 'its + and − wait for the ± button');
+  assert.ok(shut.prev.l >= shut.hand.r - 1 && shut.next.r <= shut.board.r + 1 && shut.prev.t >= shut.hand.t - 2 && shut.prev.b <= shut.hand.b + 4, 'previous and next move stand beside the bottom hand');
+  await page.screenshot({ path: path.join(output, 'mobile-first-screen.png') });
+  await page.tap('#ch-hands-toggle');
+  const opened = await firstScreen();
+  assert.equal(opened.steps.length, 20, 'the ± button shows + and − for both hands');
+  assert.ok(opened.steps.every(([w, h]) => w >= 36 && h >= 36), `each at least 36px: ${JSON.stringify(opened.steps[0])}`);
+  assert.equal(await page.$eval('#ch-hands-toggle', (b) => b.getAttribute('aria-pressed')), 'true');
+  await page.tap('#ch-hand-bottom .ch-step[data-step="more"][data-role="knight"]');
+  await page.waitForFunction(() => document.querySelector('#ch-hand-bottom .zh-slot[data-role="knight"]').dataset.nb === '1');
+  // The rows that opened moved the board: a tap still lands on its square.
+  const f3 = await page.$eval('#ch-board', (el) => { const r = el.getBoundingClientRect(), s = r.width / 8; return { x: r.x + 5.5 * s, y: r.y + 5.5 * s }; });
+  await page.touchscreen.tap(f3.x, f3.y);
+  await page.waitForFunction(() => [...document.querySelectorAll('#ch-board square.move-dest')].filter((q) => q.style.display !== 'none').length === 5);
+  await page.touchscreen.tap(f3.x, f3.y);
+  await page.tap('#ch-hand-bottom .ch-step[data-step="fewer"][data-role="knight"]');
+  await page.waitForFunction(() => document.querySelector('#ch-hand-bottom .zh-slot[data-role="knight"]').dataset.nb === '0');
+  await page.tap('#ch-hands-toggle');
+  assert.deepEqual((await firstScreen()).steps, []);
   // A phone widens its layout viewport to fit wide content, so measure against
   // the device width, not innerWidth.
   for (const width of [390, 360, 320]) {
