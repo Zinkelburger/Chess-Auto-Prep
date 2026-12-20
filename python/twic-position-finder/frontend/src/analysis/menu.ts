@@ -126,7 +126,7 @@ export function openHelp(extra: [string, string][] = [], notes: string[] = []) {
   close.onclick = () => dialog.close();
   const table = el('dl', 'ch-help-keys');
   for (const [keys, what] of [...KEYS, ...extra]) table.append(el('dt', '', keys), el('dd', '', what));
-  const note = el('p', 'ch-help-note', 'Right-click a move for Promote variation, Make main line, Force variation, Copy PGN and Delete from here.');
+  const note = el('p', 'ch-help-note', `${matchMedia('(pointer: coarse)').matches ? 'Hold' : 'Right-click'} a move for Promote variation, Make main line, Force variation, Copy PGN and Delete from here.`);
   dialog.append(el('h2', '', 'Keyboard shortcuts'), close, table, note, ...notes.map((text) => el('p', 'ch-help-note', text)));
   dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
   dialog.addEventListener('close', () => dialog.remove());

@@ -11,6 +11,11 @@
  * fetched here.
  */
 import * as ort from 'onnxruntime-web/wasm';
+import { PAGE_BYTES, limitSharedMemory } from './wasm-memory';
+
+/** The most a copy's memory may grow to. It uses 19 MB; ONNX Runtime asks for 4 GB, which Safari sets aside in full (wasm-memory.ts). */
+const MEMORY_BYTES = 256 * 1024 * 1024;
+limitSharedMemory(MEMORY_BYTES / PAGE_BYTES);
 
 export interface NetNames { input: string; value: string; policyA: string; policyB: string; wdl: string; movesLeft: string }
 export type NetRequest =

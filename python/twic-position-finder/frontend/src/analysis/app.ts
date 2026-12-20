@@ -347,7 +347,7 @@ export class BughouseApp {
         usable: (role) => !editing && pos!.turn === color && !outcomeOf(this.current.fen) && dropSquares(this.current.fen, role).length > 0,
       }, {
         adjust: (c, role, delta) => this.adjust(c, role, delta),
-        drag: (c, role, e) => { this.dropping = null; this.board.dragNew({ role, color: c }, e); },
+        drag: (c, role, e) => { this.dropping = null; this.board.dragNew({ role, color: c }, e, false, dropSquares(this.current.fen, role) as Key[]); },
         pick: (role, by) => {
           this.board.cg.selectSquare(null);
           this.dropping = this.dropping === role ? null : role;

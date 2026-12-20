@@ -18,6 +18,19 @@
    classes on the wrap, to outrank chessground's own alternating label colours. */
 .bb-board.cg-wrap coord.coord-light, .bb-board.cg-wrap coord.coord-dark { color: #36240f; }
 .bb-board, .zh-slot:not(:disabled) { touch-action: none; }
+/* A long press on a piece is the start of a drag, not a selection or iOS's callout. */
+.bb-board, .zh-pocket { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+/* A piece carried by a finger (src/bughouse/carry.ts): twice its size and
+   standing on the fingertip, which would cover it, with a disc on the square
+   under the finger when the piece may land there. chessground writes the
+   piece's `transform` to keep its square-sized box centred on the finger, so
+   the piece grows by its box, recentred by the margin; `translate` adds to
+   that transform, where `scale` would multiply the distance it moves. */
+.cg-wrap.finger-drag piece.dragging { width: 25%; height: 25%; margin: -6.25% 0 0 -6.25%; translate: 0 -50%; transition: width 0.12s ease-out, height 0.12s ease-out, margin 0.12s ease-out, translate 0.12s ease-out; }
+.finger-target { position: absolute; z-index: 1; width: 12.5%; height: 12.5%; pointer-events: none; }
+.finger-target::before { content: ''; position: absolute; inset: -50%; border-radius: 50%; background: rgb(20 30 15 / 0.3); }
+@media (prefers-reduced-motion: reduce) { .cg-wrap.finger-drag piece.dragging { transition: none; } }
 
 /* A reserve as lila's crazyhouse pocket (ui/lib/css/chess/_zh-pocket.scss):
    five square slots in a grey inset well, counts on lila's orange accent

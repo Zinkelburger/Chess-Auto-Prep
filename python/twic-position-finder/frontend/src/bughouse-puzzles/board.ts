@@ -2,7 +2,9 @@
  * The puzzle board: one chessground board with each side's frozen reserve
  * above and below it, drawn as lila's pocket. The look,
  * the move dots, dragging a reserve piece on and click-to-drop work as in
- * the shared bughouse board (../bughouse/boards.ts).
+ * the shared bughouse board (../bughouse/boards.ts). A reserve piece shows
+ * the squares it may go to while it is dragged, as a picked one does, and a
+ * finger's drag is drawn as ../bughouse/carry.ts describes.
  *
  * The board is also one Tab stop for the keyboard: the arrows move a square
  * cursor (drawn only once a key is pressed on the board), Enter or Space
@@ -16,6 +18,7 @@ import '@lichess-org/chessground/assets/chessground.cburnett.css';
 import type { Api } from '@lichess-org/chessground/api';
 import type { Key, Role } from '@lichess-org/chessground/types';
 import { PIECE_NAMES, placement } from '../bughouse/boards';
+import { carryByFinger } from '../bughouse/carry';
 import { renderPocket, type PickedBy } from '../bughouse/pocket';
 import { choosePromotion } from '../bughouse/promotion';
 import type { Colour } from '../bughouse/types';
@@ -23,6 +26,8 @@ import { moveCursor, type CursorKey, type Position } from './puzzle';
 
 const ROLES: Record<string, Role> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const ARROWS: string[] = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+/** A role's letter as drops write it: `N`. */
+const letterOf = (role: Role) => Object.keys(ROLES).find((k) => ROLES[k] === role)!.toUpperCase();
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export interface BoardState {
@@ -48,6 +53,8 @@ export class PuzzleBoard {
   private state: BoardState | null = null;
   /** A reserve piece picked up by a click, dropped on the next square clicked. */
   private dropping: string | null = null;
+  /** A reserve piece being dragged, until the drag ends anywhere. */
+  private carried: string | null = null;
   /** The keyboard cursor's square; null until a key places it. */
   private cursor: string | null = null;
   private cursorShown = false;
@@ -85,6 +92,10 @@ export class PuzzleBoard {
       },
     });
     this.reduceMotion.addEventListener('change', () => this.cg.set({ animation: { enabled: !this.reduceMotion.matches } }));
+    carryByFinger(this.cg, boardEl, { drops: (piece) => this.dropTargets(letterOf(piece.role)) as Key[] });
+    // A reserve piece let go, on the board or off it: its squares go, once chessground has dealt with the drop.
+    for (const type of ['mouseup', 'touchend', 'touchcancel'] as const)
+      document.addEventListener(type, () => { if (this.carried) setTimeout(() => { if (this.carried) { this.carried = null; this.rerender(); } }, 0); });
     // chessground keeps the board's place on the page; the pocket above it
     // moves the board without resizing it, so a change there re-measures too.
     const resized = new ResizeObserver(() => this.cg.redrawAll());
@@ -115,7 +126,7 @@ export class PuzzleBoard {
       if (!list.includes(to)) list.push(to);
       dests.set(from, list);
     }
-    const drops = this.dropping ? this.dropTargets(this.dropping) : [];
+    this.carried = null;
     this.cg.set({
       fen: placement(pos.pieces),
       orientation: state.bottom,
@@ -123,7 +134,7 @@ export class PuzzleBoard {
       lastMove: state.last as Key[],
       check: state.check ? pos.turn : false,
       movable: { color: legal.length ? pos.turn : undefined, dests },
-      highlight: { custom: new Map(drops.map((sq) => [sq as Key, 'move-dest'])) },
+      highlight: { custom: this.dropMarks(this.dropping) },
     });
     const top: Colour = state.bottom === 'white' ? 'black' : 'white';
     this.renderRow(this.rows.top, top);
@@ -154,6 +165,9 @@ export class PuzzleBoard {
       onDrag: (piece, e) => {
         // The pocket may have scrolled into view since the last board event.
         this.cg.state.dom.bounds.clear();
+        // Only the board is drawn again: the slot under the finger must stay, or the drag's events are lost.
+        this.carried = letterOf(piece.role);
+        this.cg.set({ highlight: { custom: this.dropMarks(this.carried) } });
         this.cg.dragNewPiece(piece, e);
       },
       onPick: (letter, by) => this.pick(letter, by),
@@ -179,6 +193,11 @@ export class PuzzleBoard {
     return (this.state?.legal ?? []).filter((u) => u.startsWith(`${letter}@`)).map((u) => u.slice(2, 4));
   }
 
+  /** The dots on the squares a reserve piece, picked or dragged, may go to. */
+  private dropMarks(letter: string | null): Map<Key, string> {
+    return new Map((letter ? this.dropTargets(letter) : []).map((sq) => [sq as Key, 'move-dest']));
+  }
+
   private moved(orig: Key, dest: Key) {
     this.dropping = null;
     const byKey = this.byKey;
@@ -198,7 +217,8 @@ export class PuzzleBoard {
 
   private dropped(role: Role, key: Key) {
     this.dropping = null;
-    const letter = Object.keys(ROLES).find((k) => ROLES[k] === role)!.toUpperCase();
+    this.carried = null;
+    const letter = letterOf(role);
     const uci = `${letter}@${key}`;
     if (this.state?.legal.includes(uci)) this.hooks.move(uci);
     else this.rerender();

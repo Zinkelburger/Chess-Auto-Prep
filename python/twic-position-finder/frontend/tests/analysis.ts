@@ -8,6 +8,7 @@ import {
 import { formatEval } from '../src/analysis/ceval';
 import { liveGlyph, povDiff, verdict, winningChances } from '../src/analysis/judge';
 import { boardLines, chanceOf, lichessCp, readJoint, teamOf, type JointLine } from '../src/analysis/hivemind';
+import { isOutOfMemory, sharedMemory } from '../src/analysis/wasm-memory';
 
 const ITALIAN = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/4P3/2N2N2/PPPP1PPP/R1BQKB1R[] w KQkq - 4 4';
 
@@ -284,5 +285,35 @@ assert.deepEqual(waiting.lines.map((l) => l.pv[0]), ['g8f6']);
 assert.equal(boardLines([{ multipv: 1, depth: 3, mate: 2, nodes: 1, nps: 1, pv: [['Q@f7', 'pass']] }], 0, 'white', 1).lines[0].mate, 2);
 assert.equal(boardLines([{ multipv: 1, depth: 3, mate: 2, nodes: 1, nps: 1, pv: [['Q@f2', 'pass']] }], 0, 'black', 1).lines[0].mate, -2);
 assert.deepEqual(boardLines([], 0, 'white', 3), { lines: [], waits: false });
+
+// Shared memory for a phone: a browser that sets aside no more than `room` pages refuses anything larger.
+const browserWith = (room: number, asked: number[]) => (d: WebAssembly.MemoryDescriptor) => {
+  asked.push(d.maximum!);
+  assert.equal(d.shared, true);
+  if (d.maximum! > room) throw new RangeError('Out of memory');
+  return d as unknown as WebAssembly.Memory;
+};
+const made = (initial: number, maximum: number, room: number) => {
+  const asked: number[] = [];
+  const memory = sharedMemory(initial, maximum, browserWith(room, asked)) as unknown as WebAssembly.MemoryDescriptor;
+  return { initial: memory.initial, maximum: memory.maximum, asked };
+};
+// Hivemind's engine: 256 MB to start (4096 pages), 2 GB at most (32768).
+assert.deepEqual(made(4096, 32768, 65536), { initial: 4096, maximum: 32768, asked: [32768] }, 'a computer gives all that is declared, at the first try');
+const phone = made(4096, 32768, 12000);
+assert.equal(phone.maximum, 11264, 'a refusal halves the room to grow until it fits');
+assert.deepEqual(phone.asked, [32768, 18432, 11264]);
+const tight = made(4096, 32768, 4096);
+assert.equal(tight.maximum, 4096, 'with no room to grow at all the memory is made at its initial size');
+assert.ok(tight.asked.length <= 10, `in a few tries (${tight.asked.length})`);
+assert.ok(tight.asked.every((pages, i) => i === 0 || pages < tight.asked[i - 1]), 'each try asks for less');
+assert.deepEqual(made(256, 256, 65536).asked, [256], 'a maximum below the initial size is the initial size');
+assert.equal(made(4096, 1024, 65536).maximum, 4096);
+assert.throws(() => made(4096, 32768, 100), RangeError, 'a browser without the initial size says so');
+assert.throws(() => sharedMemory(1, 2, () => { throw new TypeError('not allowed'); }), TypeError, 'any other error is not retried');
+assert.ok(isOutOfMemory('Out of memory'), "Safari's RangeError");
+assert.ok(isOutOfMemory('The network stopped: RangeError: WebAssembly.Memory(): could not allocate memory'));
+assert.ok(isOutOfMemory('Aborted(OOM)'));
+assert.equal(isOutOfMemory('The engine download failed. Check your connection and try again.'), false);
 
 console.log('bughouse analysis tree: ok');

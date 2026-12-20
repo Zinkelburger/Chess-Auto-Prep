@@ -13,27 +13,27 @@
 .bp-layout { display: grid; grid-template-columns: var(--bp-board) minmax(280px, 380px); gap: 32px; align-items: start; justify-content: center; }
 .bp-board-col { min-width: 0; container-type: inline-size; }
 .bp-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; position: sticky; top: calc(var(--nav-h) + 16px); padding-top: calc(var(--bp-board) / 8 + 6px); }
-/* Stacked: phones, and tablets held upright. The panel sits under the board,
-   as wide as it and centred with it; from 600px wide the board is sized so
-   the panel's buttons still fit in the window under it. */
+/* Stacked: tablets held upright and narrow windows. The panel sits under the
+   board, as wide as it and centred with it, and the board is sized so the
+   panel's buttons still fit in the window under it. A phone has its own
+   arrangement, at the end of this file. */
 @media (max-width: 800px), (max-width: 1100px) and (orientation: portrait) {
   .bp { --bp-board: min(100cqi, max(300px, calc((100dvh - var(--nav-h) - 344px) / 1.25))); padding-top: 8px; }
   .bp-layout { grid-template-columns: var(--bp-board); gap: 12px; }
   .bp-side { position: static; padding-top: 0; gap: 12px; }
-}
-@media (max-width: 599px) {
-  .bp { --bp-board: 100cqi; padding-top: 0; }
-  .bp-layout, .bp-side { gap: 10px; }
 }
 
 /* ── Pockets: the seat rows hold nothing else ─────────────────── */
 /* A row keeps a pocket's height (an eighth of the board) before its pocket
    arrives, so the board never drops while the puzzle loads. */
 .bp-seat { display: flex; padding: 6px 0; min-height: calc(12.5cqi + 12px); }
-@media (max-width: 599px) { .bp-seat { padding: 4px 0; min-height: calc(12.5cqi + 8px); } }
+@media (max-width: 599px) { .bp-seat { padding: 4px 0; min-height: calc(var(--bp-board) / 8 + 8px); } }
 
 /* ── Board with skeleton, error and empty states ───────────────── */
-.bp-board-wrap { background: var(--bg-card); }
+/* Nothing is cut off at the board's edge: a reserve piece is dragged in from
+   outside it, and a finger carries a piece above itself, past the top rank. */
+.bp-board-wrap { background: var(--bg-card); overflow: visible; }
+.bp-board-wrap cg-board, .bp-skeleton, .bp-board-note { border-radius: 4px; }
 .bp-board-wrap .bb-board cg-container { width: 100%; height: 100%; }
 .bp-skeleton, .bp-board-note { position: absolute; inset: 0; display: none; }
 .bp-skeleton {
@@ -151,3 +151,37 @@
   .bp-progress .session-strip { max-height: 168px; }
 }
 @media (prefers-reduced-motion: reduce) { .bp-sheet[open] { animation: none; } }
+
+/* ── A phone ──────────────────────────────────────────────────── */
+/* Everything a puzzle needs is in the first screen, with the
+   browser's own bars showing (svh). The room beside each pocket, three
+   eighths of the board, holds the counter and Settings at the top and the
+   feedback at the bottom; the buttons come straight under the board, and the
+   board gives way on a short screen so they stay in view. 159px is what
+   stands around the board and its pockets: the two-row nav and the page's
+   padding above (83px), the pockets' padding, and the buttons with 8px
+   under them. */
+@media (max-width: 599px) {
+  .bp { --bp-board: min(100cqi, max(260px, calc((100svh - 159px) / 1.25))); padding-top: 0; margin-top: -12px; }
+  .bp-layout {
+    grid-template-columns: calc(var(--bp-board) * 0.625) calc(var(--bp-board) * 0.375 - 6px); gap: 0 6px;
+    grid-template-areas: "top head" "board board" "bottom turn" "controls controls" "line line" "frozen frozen" "after after";
+  }
+  .bp-board-col, .bp-side { display: contents; }
+  .bp-seat-top { grid-area: top; }
+  .bp-board-wrap { grid-area: board; }
+  .bp-seat-bottom { grid-area: bottom; }
+  .bp-seat .zh-pocket { width: 100%; }
+  .bp-head { grid-area: head; align-self: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+  .bp-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .bp-counter { font-family: var(--sans); font-size: 0.82rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bp-gear { margin-left: 0; }
+  .bp-feedback { grid-area: turn; align-self: center; min-height: 0; height: calc(var(--bp-board) / 8); padding: 0 8px; overflow: hidden; }
+  .bp-feedback .turn-title { font-size: 0.88rem; line-height: 1.15; }
+  /* The board's own note says the rest when a set or a puzzle did not load. */
+  .bp-feedback .turn-sub { display: none; }
+  .bp-controls { grid-area: controls; margin-top: 4px; }
+  .bp-line-row { grid-area: line; margin-top: 10px; }
+  .bp-frozen { grid-area: frozen; margin-top: 10px; }
+  .bp-after { grid-area: after; margin-top: 10px; }
+}

@@ -62,8 +62,9 @@ checksum-verified chunks. Every file fits Cloudflare Pages' 25 MiB asset limit.
     allows, right-click swaps the colour of the piece in hand, F flips, the
     engine follows the edited position, and Shift-click marks a piece promoted
     (a dot on its square, in analysis too); `moves.ts` the move list (column or inline,
-    folds, live ?!/?/?? marks, the right-click menu with Promote, Make main
-    line, Force variation, Copy PGN, Delete); `variation-tree.ts` the
+    folds, live ?!/?/?? marks, a move's menu with Promote, Make main
+    line, Force variation, Copy PGN, Delete, on a right-click or a finger
+    held on the move for half a second); `variation-tree.ts` the
     rules-free move tree both pages extend (variations, promote, force
     variation, folds);
   - `ceval.ts` the engine panel (Show threat, progress bar, the board shown
@@ -75,7 +76,7 @@ checksum-verified chunks. Every file fits Cloudflare Pages' 25 MiB asset limit.
   - for `/bughouse` only: `tree.ts` (a board's move tree by bughouse rules,
     and hand edits), `engine.ts` (what the pages ask of an engine
     and what it reports), `hivemind.ts` with its two workers (Hivemind 3) and
-    `download.ts` (the engine's first download, checked and cached), `hand.ts` (a hand with + and −), `practice.ts` (Practice with
+    `download.ts` (the engine's first download, checked and cached), `wasm-memory.ts` (shared memory that fits a phone, below), `hand.ts` (a hand with + and −), `practice.ts` (Practice with
     computer), `editor-draft.ts` (the editor's side to move, castling, en
     passant, hands and move number), `saved-boards.ts` (both trees kept in
     this browser and the positions in the link) and `app.ts` (the page,
@@ -85,7 +86,7 @@ checksum-verified chunks. Every file fits Cloudflare Pages' 25 MiB asset limit.
   `cap-preparation`) are also used by the Tactics Trainer.
 - `src/tactics/`, `src/bughouse-puzzles/`, `src/bughouse-games/` — see below.
   `src/bughouse/` holds the small board, pocket, promotion and FEN helpers of
-  the puzzle and games boards.
+  the puzzle and games boards, and `carry.ts`, a finger's drag (below).
 - `public/stockfish/` — stockfish.js 18 single-threaded build (`stockfish.js` +
   `stockfish.wasm`). `public/piece/` — cburnett SVGs used by every board.
   `public/_headers` — caching and cross-origin isolation (below).
@@ -144,7 +145,19 @@ board asked about, one row per first move there.
   the score measures.
 - **Practice with computer** answers after a 3-second search.
 - **Threads** are Hivemind's own: four search threads and up to four copies
-  of the network, two on a device with less than 8 GB of memory.
+  of the network, two on a device with less than 8 GB of memory. Safari and
+  Firefox do not say how much memory a device has; a phone or tablet is then
+  given two.
+- **Memory** (`wasm-memory.ts`): a threaded WebAssembly build declares the
+  most its memory may grow to, and Safari sets that whole maximum aside out
+  of the 16 GB of address space a page on an iPhone has. The engine declares
+  2 GB and ONNX Runtime 4 GB for every network copy, which an iPhone answered
+  with "Out of memory". Each worker therefore makes its shared memory itself:
+  a network copy's may grow to 256 MB (it uses 19 MB), the engine's to its
+  2 GB, and where the browser refuses a maximum the worker asks for half the
+  room to grow until it is given. A copy that cannot start is left out. If the
+  browser still has no memory, the header says so, and Try again starts with
+  one copy.
 - **Speed:** about a third of the desktop engine's on the same computer;
   see [the numbers](../../../docs/HIVEMIND.md#the-web-build).
 
@@ -401,6 +414,19 @@ progress grid is one Tab stop too (arrows, Home/End, Enter). A tap on a
 reserve piece picks it on a touch screen, as a click does (the analysis board
 on `/bughouse` shares this).
 
+A reserve piece shows the squares it may go to while it is dragged, as a
+picked one does. A finger covers what it drags, so once a finger has moved
+with a piece (`src/bughouse/carry.ts`, on this board and the analysis boards)
+the piece is drawn twice its size, standing on the fingertip, and a disc marks
+the square under the finger when the piece may land there; that square is the
+one played. A tap lifts nothing and a mouse drag is unchanged.
+
+On a phone (up to 599px wide) the page is one screen with the browser's bars
+showing: the counter and Settings beside the top reserve, the feedback beside
+the solver's reserve, the four buttons straight under it, then the moves. The
+board is as wide as the page and gives way on a short screen (an iPhone SE)
+so the buttons stay in view.
+
 Styles: the shared trainer vocabulary (`src/styles/trainer.css`, also used by
 the Tactics Trainer), the board and pocket in `src/styles/bughouse-board.css`
 (Lichess's default brown at full brightness, lila's pocket; also used by the
@@ -518,8 +544,8 @@ scripts/ci.sh with -- npm --prefix python/twic-position-finder/frontend run test
   failed download and a phone's first visit, and writes screenshots to
   `build/bughouse-web/`. It also checks that the scores name their side,
   that nothing moves when the lines or the partner's score arrive, the move list in view with two boards, the gear under its header,
-  focus kept through redraws, a move and a drop by keyboard alone, contrast
-  and 44px touch targets on a phone.
+  focus kept through redraws, a move and a drop by keyboard alone, a move's
+  menu under a held finger, contrast and 44px touch targets on a phone.
 - `test:bughouse:hivemind:browser` follows Hivemind 3's first download on
   `/bughouse`: it downloads, checks and caches the files with progress; the
   starting position gets legal lines scored in pawns on one board and on two,
@@ -529,9 +555,11 @@ scripts/ci.sh with -- npm --prefix python/twic-position-finder/frontend run test
 - `test:puzzles:browser` drives `/bughouse-puzzles`: the FICS set by default,
   Settings switching to engine games, one engine puzzle solved on the board
   and stepped back through, results kept per set, and deep links opening the
-  right set; then the layout at twelve window sizes (no clipping, the buttons
-  in the first screen), boxes that do not move from loading to the next
-  puzzle at three sizes, touch taps and drags on the reserve, Space on a
+  right set; then the layout at sixteen window sizes, four of them what
+  Safari leaves a page on an iPhone with its bars showing (no clipping, the
+  feedback and the buttons in the first screen), boxes that do not move from
+  loading to the next puzzle at three sizes, touch taps and drags on the
+  reserve, a finger's drag drawn above the finger, Space on a
   focused button, a solve by keyboard alone with a drop, contrast, touch
   target sizes and reduced motion. Screenshots also go to
   `build/bughouse-web/`.

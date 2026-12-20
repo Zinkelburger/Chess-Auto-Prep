@@ -8,7 +8,8 @@
  * command lines and gives back what the engine prints. Each of its search
  * threads asks this worker to evaluate a batch of positions; the batch goes
  * to one of the network copies (hivemind-net.worker.ts) and the answer back
- * into the engine's memory.
+ * into the engine's memory. A copy that cannot start is left out, and the
+ * engine runs on those that did.
  *
  * The first use downloads the network, ONNX Runtime's WebAssembly and the
  * engine's: each file is checked against model.json's size and SHA-256 and
@@ -16,6 +17,10 @@
  */
 import { DOWNLOAD_FAILED, download, fetchChunk, sha256, type Chunk } from './download';
 import type { NetNames, NetOutputs, NetReply, NetRequest } from './hivemind-net.worker';
+import { limitSharedMemory } from './wasm-memory';
+
+// The engine keeps the 2 GB it declares where the browser sets that aside, and takes less where it does not.
+limitSharedMemory();
 
 const DIRECTORY = '/bughouse-engine/';
 const CACHE = 'hivemind3-v1';
@@ -81,6 +86,9 @@ class Net {
     worker.postMessage(init, [runtime, model]);
   }
 
+  /** Ends a copy that did not start. */
+  stop() { this.worker.terminate(); }
+
   run(data: Float32Array, batch: number, channels: number): Promise<NetOutputs> {
     return new Promise((resolve, reject) => {
       const id = this.next++;
@@ -116,8 +124,15 @@ async function start(copies: number) {
   }
 
   const names: NetNames = { input: manifest.input, ...manifest.outputs };
-  const nets = Array.from({ length: copies }, (_, i) => (i === copies - 1 ? new Net(runtime, model, names) : new Net(runtime.slice(0), model.slice(0), names)));
-  await Promise.all(nets.map((net) => net.ready));
+  const started = Array.from({ length: copies }, (_, i) => (i === copies - 1 ? new Net(runtime, model, names) : new Net(runtime.slice(0), model.slice(0), names)));
+  const outcomes = await Promise.allSettled(started.map((net) => net.ready));
+  const nets = started.filter((net, i) => {
+    if (outcomes[i].status === 'fulfilled') return true;
+    net.stop();
+    return false;
+  });
+  const refused = outcomes.find((o) => o.status === 'rejected');
+  if (!nets.length) throw refused?.reason ?? new Error('The network could not start.');
 
   const script = new URL(DIRECTORY + 'hivemind.mjs', self.location.origin).href;
   const create = (await import(/* @vite-ignore */ script) as { default: (options: object) => Promise<EngineModule> }).default;

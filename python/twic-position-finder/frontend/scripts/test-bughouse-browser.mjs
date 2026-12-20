@@ -425,6 +425,61 @@ try {
     assert.ok(wide <= width, `no sideways scroll on a ${width} px phone (page is ${wide} px: ${culprit})`);
   }
 
+  // A finger held on a move opens the menu a right-click does; a tap only goes to the move.
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await page.goto(url('r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R[] w KQkq - 4 4'));
+  await page.waitForSelector('#ch-board piece');
+  for (const [from, to] of [['d2', 'd3'], ['d7', 'd6']]) {
+    for (const key of [from, to]) {
+      const at = await page.$eval('#ch-board', (el, key) => {
+        const r = el.getBoundingClientRect(), s = r.width / 8;
+        return { x: r.x + (key.charCodeAt(0) - 97 + 0.5) * s, y: r.y + (8 - Number(key[1]) + 0.5) * s };
+      }, key);
+      await page.touchscreen.tap(at.x, at.y);
+      await new Promise((r) => setTimeout(r, 120));
+    }
+  }
+  await page.waitForFunction(() => document.querySelectorAll('#ch-moves [data-id]').length === 2);
+  // The list is under the board on a phone: bring the move into the window first.
+  const moveAt = (i) => page.$$eval('#ch-moves [data-id]', (els, i) => { els[i].scrollIntoView({ block: 'center' }); const r = els[i].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, id: els[i].dataset.id }; }, i);
+  const activeMove = () => page.$eval('#ch-moves .active', (el) => el.dataset.id);
+  const first = await moveAt(0);
+  const last = await activeMove();
+  assert.notEqual(last, first.id);
+  let finger = await page.touchscreen.touchStart(first.x, first.y);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(await page.$('.ch-menu'), null, 'no menu before the finger has rested');
+  await page.waitForSelector('.ch-menu');
+  assert.match(await text(page, '.ch-menu-title'), /^4\. d3$/);
+  const menu = await page.$eval('.ch-menu', (el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, items: [...el.querySelectorAll('button')].map((b) => [b.textContent, b.getBoundingClientRect().height]) }; });
+  assert.ok(menu.l >= 0 && menu.r <= 390 && menu.t >= 0 && menu.b <= 844, 'the menu is inside the window');
+  assert.ok(menu.items.some(([label]) => label === 'Delete from here') && menu.items.every(([, h]) => h >= 44), `its items are 44px: ${JSON.stringify(menu.items)}`);
+  await page.screenshot({ path: path.join(output, 'mobile-move-menu.png') });
+  await finger.end();
+  await new Promise((r) => setTimeout(r, 400));
+  assert.ok(await page.$('.ch-menu'), 'lifting the finger leaves the menu open');
+  assert.equal(await activeMove(), last, 'and presses nothing: the move shown is the same');
+  // A touch elsewhere closes it.
+  const away = await page.$eval('#ch-moves', (el) => { const r = el.getBoundingClientRect(); return { x: r.right - 6, y: r.bottom - 6 }; });
+  await page.touchscreen.tap(away.x, away.y);
+  await page.waitForFunction(() => !document.querySelector('.ch-menu'));
+  // A tap is not a hold, and neither is a finger that scrolls the list.
+  await page.touchscreen.tap(first.x, first.y);
+  await page.waitForFunction((id) => document.querySelector('#ch-moves .active')?.dataset.id === id, {}, first.id);
+  finger = await page.touchscreen.touchStart(first.x, first.y);
+  await finger.move(first.x, first.y + 30);
+  await new Promise((r) => setTimeout(r, 700));
+  await finger.end();
+  assert.equal(await page.$('.ch-menu'), null, 'a tap or a scroll opens no menu');
+  // Its item works by touch: Delete from here.
+  const second = await moveAt(1);
+  finger = await page.touchscreen.touchStart(second.x, second.y);
+  await page.waitForSelector('.ch-menu');
+  await finger.end();
+  const del = await page.$$eval('.ch-menu button', (bs) => { const r = bs.find((b) => b.textContent === 'Delete from here').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await page.touchscreen.tap(del.x, del.y);
+  await page.waitForFunction(() => document.querySelectorAll('#ch-moves [data-id]').length === 1 && !document.querySelector('.ch-menu'));
+
   assert.deepEqual(errors.filter((e) => !e.includes('favicon')), []);
 
   // A fresh browser on a phone asks before the first download.

@@ -1,9 +1,10 @@
 // Drives the built /bughouse-puzzles page in headless Chrome: the FICS set
 // opens by default, Settings switches to the engine set, one engine puzzle is
 // solved by playing its line on the board, progress stays with its set, and a
-// deep link opens the set its id belongs to. Then: the layout at twelve window
-// sizes, boxes that never move while solving (three sizes), reserve taps and
-// drags by touch, Space on a focused button, a solve by keyboard alone,
+// deep link opens the set its id belongs to. Then: the layout at sixteen window
+// sizes (four of them a phone's screen with the browser's bars showing), boxes
+// that never move while solving (three sizes), reserve taps and drags by
+// touch, a finger's drag drawn above the finger, Space on a focused button, a solve by keyboard alone,
 // contrast, touch targets, the progress grid by keyboard and reduced motion.
 // npm run build && node scripts/test-puzzles-browser.mjs. Screenshots land in
 // build/bughouse-web/ at the repository root.
@@ -245,7 +246,9 @@ try {
 
   // 1. Layout: never clipped; the board, its reserves, the feedback and the buttons in the first screen.
   const DESKTOP = { '1440x900': 573, '1280x720': 429, '1024x768': 467 };
-  const layoutSizes = [[1440, 900], [1280, 720], [1024, 768], [1024, 1366], [834, 1194], [820, 1180], [801, 900], [768, 1024], [600, 960], [390, 844], [360, 740], [320, 568]];
+  // The last four are what Safari leaves a page on an iPhone Pro Max, 15, 14 and SE with its bars showing.
+  const layoutSizes = [[1440, 900], [1280, 720], [1024, 768], [1024, 1366], [834, 1194], [820, 1180], [801, 900], [768, 1024], [600, 960], [390, 844], [360, 740], [320, 568],
+    [430, 739], [393, 659], [390, 664], [375, 548]];
   console.log('size        board x  width  scrollW  buttons end');
   for (const [w, h] of layoutSizes) {
     await page.setViewport({ width: w, height: h });
@@ -271,9 +274,13 @@ try {
     for (const [name, b] of [['board', m.board], ['top reserve', m.top], ['bottom reserve', m.bottom], ...m.buttons.map((b, i) => [`button ${i + 1}`, b])])
       assert.ok(b.l >= -0.5 && b.r <= m.innerWidth + 0.5, `${label}: the ${name} is inside the window (${b.l}–${b.r})`);
     assert.deepEqual(m.clipped, [], `${label}: every button's label fits`);
-    if (label !== '360x740' && label !== '320x568') {
-      for (const [name, b] of [['bottom reserve', m.bottom], ['feedback', m.feedback], ...m.buttons.map((b, i) => [`button ${i + 1}`, b])])
-        assert.ok(b.b <= m.innerHeight, `${label}: the ${name} is in the first screen (${b.b} > ${m.innerHeight})`);
+    for (const [name, b] of [['bottom reserve', m.bottom], ['feedback', m.feedback], ...m.buttons.map((b, i) => [`button ${i + 1}`, b])])
+      assert.ok(b.b <= m.innerHeight, `${label}: the ${name} is in the first screen (${b.b} > ${m.innerHeight})`);
+    if (w < 600) {
+      // A phone: the feedback beside the solver's reserve, the buttons straight under it, the board no smaller than it must be.
+      assert.ok(m.feedback.l >= m.bottom.r && m.feedback.t >= m.bottom.t - 1 && m.feedback.b <= m.bottom.b + 1, `${label}: the feedback is beside the bottom reserve`);
+      assert.ok(Math.min(...m.buttons.map((b) => b.t)) - m.bottom.b <= 12, `${label}: the buttons are straight under the reserve`);
+      assert.ok(m.board.w >= Math.min(w - 32, 300), `${label}: the board is ${m.board.w}px wide`);
     }
     if (label === '390x844') assert.ok(end <= m.innerHeight - 12, `390x844: the buttons end 12px above the bottom (${end})`);
     if (DESKTOP[label]) {
@@ -624,6 +631,41 @@ try {
     assert.equal(await pressed(letter), 'true', 'a tap after a drag still picks');
     await tap(await square(pg, mate5.line[0].slice(2, 4), bottom));
     await pg.waitForFunction(() => document.querySelector('#bp-turn').classList.contains('turn-good'));
+    // A finger's drag: the squares are dotted while the piece is carried, the piece is drawn twice its size
+    // above the finger, a disc marks the square under the finger, and letting go off the board puts all back.
+    await pg.click('#bp-retry');
+    await ready(pg);
+    {
+      const from = await slotCentre(letter);
+      const to = await square(pg, mate5.line[0].slice(2, 4), bottom);
+      const side = (await pg.$eval('#bp-board', (el) => el.getBoundingClientRect().width)) / 8;
+      await pg.touchscreen.touchStart(from.x, from.y);
+      await pg.waitForFunction((n) => [...document.querySelectorAll('#bp-board square.move-dest')].filter((q) => q.style.display !== 'none').length === n, {}, targets);
+      assert.equal(await pg.$eval('#bp-board', (el) => el.classList.contains('finger-drag')), false, 'a finger that has not moved lifts nothing');
+      for (let i = 1; i <= 8; i++) await pg.touchscreen.touchMove(from.x + ((to.x - from.x) * i) / 8, from.y + ((to.y - from.y) * i) / 8);
+      await pg.waitForFunction(() => document.querySelector('#bp-board piece.dragging') && !document.querySelector('#bp-board piece.dragging').getAnimations().length);
+      const carried = await pg.evaluate(() => {
+        const box = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width }; };
+        const target = document.querySelector('#bp-board .finger-target');
+        const dots = [...document.querySelectorAll('#bp-board square.move-dest')].filter((q) => q.style.display !== 'none').map(box);
+        return { lifted: document.querySelector('#bp-board').classList.contains('finger-drag'), piece: box(document.querySelector('#bp-board piece.dragging')), target: target && !target.hidden ? box(target) : null, dots };
+      });
+      assert.ok(carried.lifted, 'a finger that moves carries the piece');
+      assert.ok(Math.abs(carried.piece.w - 2 * side) <= 2, `the carried piece is twice a square (${carried.piece.w} of ${side})`);
+      assert.ok(Math.abs((carried.piece.l + carried.piece.r) / 2 - to.x) <= 2 && Math.abs(carried.piece.b - to.y) <= 2, 'it stands on the fingertip, clear of it');
+      // chessground snaps its squares to whole pixels, so the disc is held to the dotted square, not to an eighth of the wrap.
+      assert.ok(carried.target && carried.target.l <= to.x && to.x <= carried.target.r && carried.target.t <= to.y && to.y <= carried.target.b, 'a disc marks the square under the finger');
+      assert.ok(carried.dots.some((d) => Math.abs(d.l - carried.target.l) <= 1 && Math.abs(d.t - carried.target.t) <= 1 && Math.abs(d.w - carried.target.w) <= 1), 'which is one of the dotted squares');
+      await pg.screenshot({ path: path.join(output, 'puzzles-finger-drag-390x844.png') });
+      const off = await pg.$eval('#bp-next', (b) => { const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+      await pg.touchscreen.touchMove(off.x, off.y);
+      await pg.waitForFunction(() => document.querySelector('#bp-board .finger-target').hidden);
+      await pg.touchscreen.touchEnd();
+      await pg.waitForFunction(() => ![...document.querySelectorAll('#bp-board square.move-dest')].some((q) => q.style.display !== 'none'));
+      assert.equal(await pg.$eval('#bp-board', (el) => el.classList.contains('finger-drag')), false);
+      assert.equal(await pg.$$eval('#bp-board piece:not(.ghost)', (ps) => ps.length), onBoard, 'a piece let go off the board goes back to the reserve');
+      assert.equal(await pg.$eval('#bp-turn', (el) => el.classList.contains('turn-turn')), true, 'and nothing was played');
+    }
     // With a mouse: click-click drops.
     await pg.click('#bp-retry');
     await ready(pg);
