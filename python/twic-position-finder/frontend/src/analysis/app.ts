@@ -999,6 +999,13 @@ export class BughouseApp {
     $('ch-edit').onclick = () => this.mode === 'editor' ? this.closeEditor(false) : this.openEditor();
     $('ch-practice-toggle').onclick = () => this.togglePractice();
     $('ch-boards').onclick = () => this.toggleBoards();
+    // A phone keeps the hands' + and − away until asked; the rows that open move the board, so it is measured again.
+    $('ch-hands-toggle').onclick = () => {
+      const open = $('ch').dataset.hands !== 'open';
+      $('ch').dataset.hands = open ? 'open' : 'shut';
+      $('ch-hands-toggle').setAttribute('aria-pressed', String(open));
+      this.board.cg.redrawAll();
+    };
     $('ch-partner-board').onclick = () => this.switchBoard();
     $('ch-partner-switch').onclick = () => this.switchBoard();
     $('ch-menu-toggle').onclick = () => this.toggleActionMenu();

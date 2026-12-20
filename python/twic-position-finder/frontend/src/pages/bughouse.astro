@@ -27,7 +27,8 @@ const icon = {
   description="Analyse bughouse in your browser with Hivemind 3, a neural network that searches both boards together. One board or both, with pieces added to either hand with +."
 >
   <h1 class="visually-hidden">Bughouse analysis board</h1>
-  <div class="ch" id="ch" data-mode="analysis">
+  <div class="ch" id="ch" data-mode="analysis" data-hands="shut">
+    <button type="button" class="ch-icon ch-hands-toggle" id="ch-hands-toggle" title="Add or take pieces in hand" aria-label="Add or take pieces in hand" aria-pressed="false">±</button>
     <section class="ch-stage" aria-label="Board">
       <div class="ch-spare" id="ch-spare-top" role="toolbar" aria-label="Spare pieces" hidden></div>
       <div class="ch-board-wrap" id="ch-board-wrap">

@@ -174,6 +174,14 @@ values and the lines are drawn again. On touch screens and in
 the one-column layout the controls are 44px, and a line plays on a tap, not on
 touching down.
 
+On a phone the score and its lines are in the first screen with the browser's
+bars showing: each hand is one row of board squares, previous and next move
+stand beside the bottom hand, and the engine's header and lines come straight
+under it; the board gives way a little to fit two lines (336px of 358 on an
+iPhone 14, never under 300px). The hands' + and − open with the ± button
+beside the top hand, 36px tall, and are always there in the board editor. The
+other buttons, the moves, the partner board, FEN and PGN follow below.
+
 The right column is as tall as the board, or as the window when the window's
 width keeps the board small, so half a screen still shows the moves; FEN and
 PGN then sit beside its lower part. `/pgn` and `/expectimax` share this
@@ -545,7 +553,9 @@ scripts/ci.sh with -- npm --prefix python/twic-position-finder/frontend run test
   `build/bughouse-web/`. It also checks that the scores name their side,
   that nothing moves when the lines or the partner's score arrive, the move list in view with two boards, the gear under its header,
   focus kept through redraws, a move and a drop by keyboard alone, a move's
-  menu under a held finger, contrast and 44px touch targets on a phone.
+  menu under a held finger, a phone's first screen (the score and both lines
+  under one-square hands, + and − behind ±), contrast and 44px touch targets
+  on a phone.
 - `test:bughouse:hivemind:browser` follows Hivemind 3's first download on
   `/bughouse`: it downloads, checks and caches the files with progress; the
   starting position gets legal lines scored in pawns on one board and on two,
