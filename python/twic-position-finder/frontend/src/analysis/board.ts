@@ -2,8 +2,9 @@
  * The one bughouse board, in two modes that share the chessground instance:
  *
  * - analysis: legal moves and drops of the side to move (drag a hand piece on,
- *   or click it and then a square), the promotion picker, engine arrows, and
- *   the wheel stepping through moves, as on lichess.org/analysis;
+ *   or click it and then a square; either way its squares are dotted), the
+ *   promotion picker, engine arrows, and the wheel stepping through moves, as
+ *   on lichess.org/analysis;
  * - editor: lila's board editor. A spare piece or the bin chosen as a brush
  *   paints on press and while the button is held; the hand cursor drags
  *   pieces freely and off the board to remove them. Dragging a spare piece
@@ -14,12 +15,15 @@
  * Space presses the square as a click does (pick up, put down, drop a hand
  * piece, paint with the editor's brush), Escape puts back what is picked. A
  * polite live line says where the cursor is and what was picked.
+ *
+ * A finger's drag is drawn as ../bughouse/carry.ts describes.
  */
 import { Chessground } from '@lichess-org/chessground';
 import type { Api } from '@lichess-org/chessground/api';
 import type { DrawShape } from '@lichess-org/chessground/draw';
 import { write as writeBoard } from '@lichess-org/chessground/fen';
 import type { Color, Key, Piece, Role } from '@lichess-org/chessground/types';
+import { carryByFinger } from '../bughouse/carry';
 import { moveCursor, type CursorKey } from '../bughouse-puzzles/puzzle';
 
 export type Brush = 'pointer' | 'trash' | Piece;
@@ -94,6 +98,10 @@ export class CrazyBoard {
   private brush: Brush = 'pointer';
   private painting: { last: Key | null; erase: boolean } | null = null;
   private promotion: HTMLElement | null = null;
+  /** The squares of the hand piece picked by a click, as the view last gave them. */
+  private dropSquares: Key[] = [];
+  /** The squares of the hand piece being dragged, until the drag ends anywhere. */
+  private carried: Key[] | null = null;
   /** The keyboard cursor's square; null until a key places it. */
   private cursor: Key | null = null;
   private cursorShown = false;
@@ -151,7 +159,12 @@ export class CrazyBoard {
         swapBrushColor();
       });
     for (const type of ['mouseup', 'touchend', 'touchcancel'] as const)
-      document.addEventListener(type, () => { this.painting = null; });
+      document.addEventListener(type, () => {
+        this.painting = null;
+        // A hand piece let go, on the board or off it: its squares go, once chessground has dealt with the drop.
+        if (this.carried) setTimeout(() => { if (this.carried) { this.carried = null; this.markSquares(this.dropSquares); } }, 0);
+      });
+    carryByFinger(this.cg, el, { drops: () => this.carried });
 
     // The keyboard: one Tab stop, a square cursor, a live line.
     el.tabIndex = 0;
@@ -272,7 +285,9 @@ export class CrazyBoard {
       selectable: { enabled: true },
       drawable: { enabled: true },
     });
-    this.markPromoted(new Map(view.dropSquares.map((sq) => [sq, 'move-dest'])));
+    this.carried = null;
+    this.dropSquares = view.dropSquares;
+    this.markSquares(view.dropSquares);
     this.setShapes(view.shapes);
     this.wrap.classList.remove('ch-editing');
   }
@@ -298,6 +313,8 @@ export class CrazyBoard {
       movable: { free: true, color: 'both', dests: new Map() },
       draggable: { deleteOnDropOff: true },
     });
+    this.carried = null;
+    this.dropSquares = [];
     this.markPromoted();
     this.cg.setAutoShapes([]);
     this.cg.selectSquare(null);
@@ -323,10 +340,17 @@ export class CrazyBoard {
     return writeBoard(this.cg.state.pieces);
   }
 
-  /** Starts dragging a spare or hand piece onto the board. */
-  dragNew(piece: Piece, e: MouseEvent | TouchEvent, force = false) {
+  /** Starts dragging a spare or hand piece onto the board; a hand piece comes with the squares it may go to, dotted while it is dragged. */
+  dragNew(piece: Piece, e: MouseEvent | TouchEvent, force = false, squares: Key[] | null = null) {
     this.cg.state.dom.bounds.clear();
+    this.carried = squares;
+    if (squares) this.markSquares(squares);
     this.cg.dragNewPiece(piece, e, force);
+  }
+
+  /** Dots on the squares a hand piece may go to, with the promoted pieces' marks. */
+  private markSquares(squares: Key[]) {
+    this.markPromoted(new Map(squares.map((sq) => [sq, 'move-dest'])));
   }
 
   /**

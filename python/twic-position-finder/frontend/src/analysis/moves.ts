@@ -3,8 +3,9 @@
  * and variations interrupting it, or inline notation; fold buttons in
  * disclosure mode; the game's own annotation glyphs and, where it has none,
  * live ones; the moves after this one to choose from (the fork); and the
- * right-click menu of a move. Both boards use it: the PGN page adds comments
- * and glyphs, the bughouse board its hand edits.
+ * menu of a move, on a right-click or a finger held on it (iOS sends no
+ * `contextmenu` for a long press). Both boards use it: the PGN page adds
+ * comments and glyphs, the bughouse board its hand edits.
  */
 import type { Glyph } from './judge';
 import type { Settings } from './settings';
@@ -37,11 +38,19 @@ export interface MoveListHost<N extends VariationNode> {
 }
 
 const GLYPH_CLASS: Record<Glyph['symbol'], string> = { '?!': 'inaccuracy', '?': 'mistake', '??': 'blunder' };
+/** How long a finger rests on a move before its menu opens, as on Lichess. */
+const HOLD_MS = 500;
+/** A finger that strays this far is scrolling the list, not holding a move. */
+const HOLD_SLOP = 10;
 
 export class MoveList<N extends VariationNode> {
   private menu: HTMLElement | null = null;
   /** Moves an open menu item would copy or delete, highlighted as on Lichess. */
   private pending: { ids: Set<string>; kind: 'copy' | 'delete' } | null = null;
+  /** Ends the press being timed for a hold, if any. */
+  private endHold: (() => void) | null = null;
+  /** The move whose menu a held finger opened. */
+  private held: N | null = null;
 
   constructor(private readonly box: HTMLElement, private readonly fork: HTMLElement, private readonly host: MoveListHost<N>) {
     box.addEventListener('click', (e) => {
@@ -55,13 +64,55 @@ export class MoveList<N extends VariationNode> {
       const node = this.nodeAt(e.target as HTMLElement);
       if (!node) return;
       e.preventDefault();
+      this.endHold?.();
+      // Android sends this for the same long press that has just opened the menu.
+      if (this.menu && this.held === node) return;
       this.openMenu(node, e.clientX, e.clientY);
     });
+    box.addEventListener('touchstart', (e) => this.touched(e), { passive: true });
     fork.addEventListener('click', (e) => {
       const node = this.nodeAt(e.target as HTMLElement);
       if (node) host.goTo(node);
     });
-    document.addEventListener('mousedown', (e) => { if (this.menu && !this.menu.contains(e.target as Node)) this.closeMenu(); });
+    for (const type of ['mousedown', 'touchstart'] as const)
+      document.addEventListener(type, (e) => { if (this.menu && !this.menu.contains(e.target as Node)) this.closeMenu(); }, { passive: true });
+  }
+
+  /** A finger on a move: held still for HOLD_MS it opens the move's menu, and lifting it then presses nothing. */
+  private touched(e: TouchEvent) {
+    this.endHold?.();
+    const button = (e.target as HTMLElement).closest<HTMLElement>('[data-id]');
+    const node = button ? this.nodeAt(button) : undefined;
+    const touch = e.touches.length === 1 ? e.touches[0] : null;
+    if (!button || !node || !touch) return;
+    const { clientX: x, clientY: y } = touch;
+    let opened = false;
+    const timer = setTimeout(() => {
+      opened = true;
+      this.openMenu(node, x, y);
+      this.held = node;
+    }, HOLD_MS);
+    const end = () => {
+      clearTimeout(timer);
+      button.removeEventListener('touchmove', moved);
+      button.removeEventListener('touchend', lifted);
+      button.removeEventListener('touchcancel', end);
+      this.endHold = null;
+    };
+    const moved = (ev: TouchEvent) => {
+      const t = ev.touches[0];
+      if (!opened && (!t || Math.hypot(t.clientX - x, t.clientY - y) > HOLD_SLOP)) end();
+    };
+    const lifted = (ev: TouchEvent) => {
+      // No click follows the hold: the menu stays open and the move shown stays the same.
+      if (opened && ev.cancelable) ev.preventDefault();
+      end();
+    };
+    // On the button itself: a list drawn again during the press takes the button out of the page, and its events with it.
+    button.addEventListener('touchmove', moved, { passive: true });
+    button.addEventListener('touchend', lifted);
+    button.addEventListener('touchcancel', end);
+    this.endHold = end;
   }
 
   get menuOpen(): boolean { return !!this.menu; }
@@ -261,7 +312,7 @@ export class MoveList<N extends VariationNode> {
     this.host.treeChanged();
   }
 
-  // ── Right-click menu (lila treeView/contextMenu.ts) ─────────────
+  // ── A move's menu (lila treeView/contextMenu.ts) ────────────────
   openMenu(node: N, x: number, y: number) {
     this.closeMenu();
     const { tree } = this.host;
@@ -324,6 +375,7 @@ export class MoveList<N extends VariationNode> {
     if (!this.menu) return;
     this.menu.remove();
     this.menu = null;
+    this.held = null;
     if (this.pending) { this.pending = null; this.render(); }
   }
 }

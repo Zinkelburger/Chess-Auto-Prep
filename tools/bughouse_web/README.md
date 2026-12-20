@@ -37,7 +37,10 @@ download, the module, and the network copies) and `hivemind-net.worker.ts`
 (one copy of the network on ONNX Runtime Web's WebAssembly backend, one
 thread). Up to four copies run, one per search thread: four
 single-threaded copies evaluate about two and a half times as many positions
-a second as one copy with four threads. The page searches at about a third of
+a second as one copy with four threads. `wasm-memory.ts` makes each worker's
+shared memory, so the 2 GB this module declares (`MAXIMUM_MEMORY`) and the
+4 GB ONNX Runtime declares are not set aside in full on an iPhone
+([Memory](../../python/twic-position-finder/frontend/README.md#bughouse-board)). The page searches at about a third of
 the native engine's speed; [the numbers](../../docs/HIVEMIND.md#the-web-build).
 
 ## The network

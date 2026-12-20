@@ -21,10 +21,12 @@
  *
  * The engine runs in a worker (hivemind.worker.ts), which also downloads it
  * the first time: about 15 MB, kept in the Cache API. Jobs run one at a time,
- * the shown board's analysis first.
+ * the shown board's analysis first. A start the browser had no memory for
+ * says so, and the next try asks for one network copy only.
  */
 import { seatKey, type EngineLine, type EngineResult, type EngineStatus, type SearchSettings, type Seat } from './engine';
 import type { HivemindReply, HivemindRequest } from './hivemind.worker';
+import { OUT_OF_MEMORY, isOutOfMemory } from './wasm-memory';
 
 /** Set once the engine has loaded in this browser: its files are then in the cache. */
 const LOADED_KEY = 'hivemind3-engine-loaded';
@@ -162,6 +164,8 @@ export class HivemindEngine {
   private allowed = false;
   private booted: (() => void) | null = null;
   private bootFailed: ((error: Error) => void) | null = null;
+  /** The browser ran out of memory for the engine: the next start asks for the least. */
+  private lean = false;
 
   constructor(
     private readonly onStatus: (status: EngineStatus) => void,
@@ -202,10 +206,16 @@ export class HivemindEngine {
     return this.loading;
   }
 
-  /** Network copies: one per search thread where the computer has the cores and the memory, else two or one. */
+  /**
+   * Network copies: one per search thread where the computer has the cores
+   * and the memory, else two or one. Safari and Firefox do not say how much
+   * memory a device has: a phone or a tablet is then taken to have less than
+   * 8 GB, a computer to have it.
+   */
   private copies(): number {
+    if (this.lean) return 1;
     const cores = navigator.hardwareConcurrency || 2;
-    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
+    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? (matchMedia('(pointer: coarse)').matches ? 4 : 8);
     return Math.max(1, Math.min(memory >= 8 ? 4 : 2, cores - 1));
   }
 
@@ -242,7 +252,7 @@ export class HivemindEngine {
     if (reply.type === 'status') { if (this.status.kind === 'loading') this.setStatus({ kind: 'loading', text: reply.text, fraction: reply.fraction }); }
     else if (reply.type === 'ready') this.booted?.();
     else if (reply.type === 'failed') this.fail(reply.text);
-    else if (reply.error) { if (FATAL_STDERR.test(reply.text)) this.fail('Hivemind 3 stopped.'); }
+    else if (reply.error) { if (FATAL_STDERR.test(reply.text)) this.fail(isOutOfMemory(reply.text) ? reply.text : 'Hivemind 3 stopped.'); }
     else this.received(reply.text);
   }
 
@@ -250,6 +260,10 @@ export class HivemindEngine {
   private fail(text: string) {
     const failed = this.bootFailed;
     this.shutdown();
+    if (isOutOfMemory(text)) {
+      this.lean = true;
+      text = OUT_OF_MEMORY;
+    }
     this.setStatus({ kind: 'failed', text });
     failed?.(new Error(text));
   }
