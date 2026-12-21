@@ -34,22 +34,8 @@ List<AppAction> documentActions({
     if (!session.holdsEdits ||
         session.canUndo ||
         session.canRedo ||
-        editing.value) ...[
-      AppAction(
-        AppKey.undo.action,
-        when(session.canUndo, () => unawaited(session.undo())),
-        shortcut: AppKey.undo.label,
-        group: 'Document',
-        icon: AppIcons.undo,
-      ),
-      AppAction(
-        AppKey.redo.action,
-        when(session.canRedo, () => unawaited(session.redo())),
-        shortcut: AppKey.redo.label,
-        group: 'Document',
-        icon: AppIcons.redo,
-      ),
-    ],
+        editing.value)
+      ..._steps(session),
     if (session.hasHeldEdits) ...[
       AppAction(
         AppKey.save.action,
@@ -96,6 +82,24 @@ List<AppAction> documentActions({
     ),
   ];
 }
+
+/// Undo and Redo, each off while it has nothing to step to.
+List<AppAction> _steps(DocumentSession session) => [
+  AppAction(
+    AppKey.undo.action,
+    session.canUndo ? () => unawaited(session.undo()) : null,
+    shortcut: AppKey.undo.label,
+    group: 'Document',
+    icon: AppIcons.undo,
+  ),
+  AppAction(
+    AppKey.redo.action,
+    session.canRedo ? () => unawaited(session.redo()) : null,
+    shortcut: AppKey.redo.label,
+    group: 'Document',
+    icon: AppIcons.redo,
+  ),
+];
 
 Future<void> confirmDiscardHeld(
   BuildContext context,
