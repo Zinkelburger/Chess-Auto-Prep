@@ -144,7 +144,7 @@ void main() {
     final fill = fillWith(ScriptedEvaluator.new, tools: (_) => starting.future);
     final run = fill.start(request);
     await pumpEventQueue();
-    expect(analysis.paused, isTrue);
+    expect(analysis.sharing, isTrue);
     fill.cancel();
     expect((fill.state as FillRunning).cancelling, isTrue);
     expect(releases, 0, reason: 'there is no engine to hand back yet');
@@ -159,7 +159,7 @@ void main() {
     expect(releases, 1);
     expect(fill.state, isA<FillIdle>());
     expect(fill.canStart, isTrue);
-    expect(analysis.paused, isFalse);
+    expect(analysis.sharing, isFalse);
   });
 
   test('disposed while the engine starts, the engine is handed back once '
@@ -185,7 +185,7 @@ void main() {
     await run;
     await pumpEventQueue();
     expect(releases, 1);
-    expect(analysis.paused, isFalse);
+    expect(analysis.sharing, isFalse);
   });
 
   test('a running search stays where it was started while the board moves, '

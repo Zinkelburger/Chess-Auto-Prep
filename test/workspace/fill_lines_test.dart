@@ -381,7 +381,10 @@ void main() {
       await fill.start(const FillRequest(elo: 2200, depthPlies: 3));
       final asked = toolsAsked;
       final other = Object();
-      expect(jobs.take(other, 'Reviewing a game'), isTrue);
+      expect(
+        jobs.take(other, 'reviewing a game', kind: EngineJobKind.review),
+        isTrue,
+      );
       await fill.makeLines();
       expect(fill.lines, isA<LinesWritten>());
       expect(toolsAsked, asked, reason: 'the machine was not this job\'s');

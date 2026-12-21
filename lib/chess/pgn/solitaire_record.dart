@@ -1,5 +1,4 @@
-import 'package:dartchess/dartchess.dart' show Move;
-
+import '../uci_move.dart';
 import 'game_tree.dart';
 import 'tree_edit.dart';
 
@@ -89,7 +88,7 @@ GameTree _record(GameTree tree, GameTree source, SolitaireAttempt attempt) {
     return tree;
   }
   if (source.nodeAt(at.mainChild) == null) return tree;
-  final move = Move.parse(attempt.uci);
+  final move = parseUci(attempt.uci);
   final played = move == null ? null : moveNode(source.fenAt(at), move);
   if (played == null) return tree;
   final children = at.isRoot ? tree.children : tree.nodeAt(at)?.children;

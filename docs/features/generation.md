@@ -13,6 +13,8 @@ Code: `lib/workspace/search/fill_gaps.dart` (`FillGaps`, the one run at a time),
 and `search_results.dart`), `search_settings.dart`, `search_line.dart`,
 `search_table.dart`,
 `fill_states.dart`, `fill_lines.dart` (a run's draft lines),
+`search_trees.dart` (the trees found, and where the board is in them),
+`search_tree_saver.dart`,
 `search_opponents.dart`, `generated_draft.dart`,
 `finds.dart`, `finds_panel.dart`, `engine_jobs.dart`; `lib/app/search_door.dart`,
 `lib/app/draft_lines.dart` and `lib/app/trap_training.dart`; the pure core in
@@ -129,8 +131,8 @@ positions of each depth first. On a repertoire chapter the search plays the
 moves the chapter already has for its side, and at its first move sets the
 chapter's move beside the engine's best. With `Other side too` the board is
 searched for the other side as well, roles swapped, on the one engine; that
-second tree's failure never fails the run. The engine pane reads `Paused
-while searching`. Values appear level by level. Refusals: `A search is already running.`,
+second tree's failure never fails the run. The board's engine goes on beside
+it, on a few cores ([workspace](workspace.md#actions)). Values appear level by level. Refusals: `A search is already running.`,
 `Nothing is on the board.`, `Finish the puzzle first.`,
 `Finish saving the previous search tree first.`
 
@@ -236,7 +238,8 @@ the chapter's draft and trained there.
 ## Invariants
 
 - One heavy engine job at a time (`EngineJobs`: a search, its draft lines, or
-  an audit); the board's engine waits.
+  an audit); the board's engine goes on beside it on the few cores the job's
+  engine is started without.
 - A search never writes into the chapter it was started from.
 - Resume reuses a tree only when side, rating, reply source (and fallback),
   evaluation source, engine depth, candidate counts and reply coverage match;

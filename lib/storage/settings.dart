@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import 'package:flutter/foundation.dart' show setEquals, mapEquals;
 
@@ -164,6 +164,21 @@ final class Settings {
         ? max(1, most ~/ 2)
         : engineCores.clamp(1, most);
   }
+
+  /// The threads the board's engine keeps while a long job has an engine of
+  /// its own on a machine with [available] cores: an eighth of them, at
+  /// least one and never more than [coresOn]. None on a single core, which
+  /// the job needs.
+  int boardCoresBesideJob(int available) =>
+      available < 2 ? 0 : min(coresOn(available), max(1, available ~/ 8));
+
+  /// The threads such a job gets: [coresOn], less what would leave the board
+  /// none. The same with the board's engine off, so a job never finds
+  /// something else because it was on.
+  int jobCoresOn(int available) => min(
+    coresOn(available),
+    max(1, available - boardCoresBesideJob(available)),
+  );
 
   /// The most the engine rows accept: a table bigger than this or more
   /// lines than this is a tuning job, not a setting.

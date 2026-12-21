@@ -102,7 +102,8 @@ solitaire holds it, the problem line says `<job> is running. Use the
 running-task button at the top to return to it.` Creates the tournament
 folder, then plays the schedule round-major (every pairing once per round, so
 a stopped run stays balanced), `Simultaneous games` at a time, saving after
-every game. Board engines are paused while it runs.
+every game. Board engines are paused while it runs, so
+both sides of every game find the same machine.
 **Stop** — games in flight end after their current move and are saved as
 unfinished (`Stopped`); the run is filed `stopped`. Unfinished games score for
 nobody.

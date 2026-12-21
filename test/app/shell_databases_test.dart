@@ -1,6 +1,14 @@
 import 'package:chess_auto_prep/app/mode.dart';
+import 'package:chess_auto_prep/chess/explorer_answer.dart';
+import 'package:chess_auto_prep/chess/explorer_choice.dart';
+import 'package:chess_auto_prep/chess/game_filter.dart';
+import 'package:chess_auto_prep/storage/master_book.dart';
+import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/scripted_explorer.dart';
+import '../support/scripted_store.dart';
 import '../support/window_fixture.dart';
 
 void main() {
@@ -25,5 +33,37 @@ void main() {
     expect(app.requests.mode, Mode.repertoires);
     expect(app.parts.session.chapter, same(chapter));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('past the TWIC table the board’s line opens Databases as a '
+      'rule, and Back returns to the board', (tester) async {
+    final app = WindowFixture();
+    addTearDown(app.dispose);
+    final moves = [
+      for (var n = 1; n < 17; n++) '$n. ${n.isOdd ? 'Nf3 Nf6' : 'Ng1 Ng8'}',
+    ].join(' ');
+    final text =
+        '// Color: White\n\n[Event "Long"]\n[Result "*"]\n\n$moves *\n';
+    app.store.documents[kidMain] = Opened(text, scriptedRevision(text));
+    (app.parts.env.masterBook as ScriptedBook).answer = (_, _) =>
+        const BookFound(ExplorerAnswer.empty);
+    await app.pumpShell(tester);
+    await app.requests.open(kidMain);
+    app.session.cursor.toEnd();
+    app.explorer.choose(const ExplorerChoice(source: ExplorerSource.twic));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Open tools and arrange panes').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(MenuItemButton, 'Explorer'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Search in Databases'));
+    await tester.pumpAndSettle();
+
+    expect(app.requests.mode, Mode.databases);
+    final rule = app.parts.databases.filter.rules.rules.single;
+    expect(rule.field, movesField);
+    expect(rule.rule, FilterRule.startsWith);
+    expect(rule.value, endsWith('16.Ng1 Ng8'));
   });
 }

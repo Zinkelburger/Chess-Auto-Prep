@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../chess/fen.dart';
 import '../chess/pgn/game_tree.dart';
 import '../features/players/analysis_panel.dart';
+import '../features/players/master_games_dialog.dart';
 import '../features/players/player_analysis.dart';
 import '../features/players/player_book_pane.dart';
 import '../features/players/player_dialogs.dart';
@@ -19,6 +20,7 @@ import '../ui/screen_keys.dart';
 import '../workspace/book/book_verdict_view.dart' show leftBookMoment;
 import '../workspace/workspace.dart';
 import '../workspace/workspace_tabs.dart';
+import 'mode.dart';
 import 'mode_view.dart';
 import 'player_wiring.dart';
 import 'workspace_requests.dart';
@@ -101,6 +103,19 @@ final class PlayerAnalysisView extends ModeView {
     return true;
   }
 
+  /// The chosen player's games out of the master games database.
+  Future<void> _masterGames(BuildContext context) async {
+    final player = players.analysis.player;
+    if (player == null) return;
+    await showMasterGames(
+      context,
+      player,
+      games: players.master,
+      onAdd: (chosen) => players.addMasterGames(player, chosen),
+      onDatabases: () => requests.switchTo(Mode.databases),
+    );
+  }
+
   @override
   Widget list(Widget toggle) => AnalysisPanel(
     players: players.directory,
@@ -109,6 +124,7 @@ final class PlayerAnalysisView extends ModeView {
     onOpen: (i, at) => unawaited(_open(i, at)),
     onChoose: players.choose,
     onImport: () => unawaited(players.importPgn()),
+    onMasterGames: (context) => unawaited(_masterGames(context)),
     onDownload: (range) => unawaited(players.download(range)),
     onDirectory: players.showDirectory,
     trailing: toggle,
@@ -164,6 +180,14 @@ final class PlayerAnalysisView extends ModeView {
       players.analysis.player == null
           ? null
           : () => unawaited(players.importPgn()),
+      group: 'Player',
+    ),
+    AppAction(
+      'Add master games…',
+      icon: AppIcons.add,
+      players.analysis.player == null || players.analysis.busy
+          ? null
+          : () => unawaited(_masterGames(menu.context)),
       group: 'Player',
     ),
     AppAction(

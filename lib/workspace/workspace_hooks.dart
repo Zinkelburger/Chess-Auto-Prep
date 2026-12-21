@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../chess/explorer_answer.dart';
 import '../chess/explorer_choice.dart';
+import '../chess/game_filter.dart';
 import '../storage/chapter_files.dart';
 import '../ui/app_action.dart';
 import 'board/board_claim.dart';
@@ -38,6 +39,7 @@ final class WorkspaceHooks {
     this.onExplorerGame,
     this.onExplorerLogin,
     this.onDownloadTwic,
+    this.onSearchGames,
     this.onOpenChapter,
     this.onSaveBoard,
     this.draftOffer,
@@ -97,6 +99,9 @@ final class WorkspaceHooks {
   final void Function(ExplorerGame, ExplorerSource, int)? onExplorerGame;
   final Future<bool> Function(BuildContext)? onExplorerLogin;
   final Future<bool> Function(BuildContext)? onDownloadTwic;
+
+  /// Shows the master games some rules keep, in the Databases mode.
+  final ValueChanged<GameFilter>? onSearchGames;
 
   /// What a right-click on a move offers, which is the mode's business: a
   /// study marks where a quiz starts, and nothing else offers anything yet.

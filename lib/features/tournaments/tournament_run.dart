@@ -197,7 +197,11 @@ final class TournamentRun extends ChangeNotifier {
 
   /// Takes the machine for this run, or says why it cannot start yet.
   bool _takeEngines() {
-    if (_jobs.take(this, 'Engine tournament', kind: EngineJobKind.tournament)) {
+    if (_jobs.take(
+      this,
+      'a tournament runs, to keep it fair',
+      kind: EngineJobKind.tournament,
+    )) {
       return true;
     }
     problem = _jobs.blockingMessage;

@@ -66,7 +66,10 @@ the newest issue and imports issues newest first, skipping ones already in the
 file, so the same action starts the database and brings it up to date. Status
 reads `Finding the latest TWIC issue…`, `Downloading TWIC 1612 · 3 of 52`,
 `Importing TWIC 1612 · 3 of 52`, ending `TWIC database ready.` (plus `Skipped
-N unsupported or unfinished games.`). `Stop` ends after the current issue
+N unsupported or unfinished games.`). An issue TWIC does not have, or whose
+file cannot be read, costs only itself (`Left out TWIC 1603, which could not
+be read.`) and is asked for again next time; three in a row stop the run.
+`Stop` ends after the current issue
 (`Stopped. Download again to resume.`). The dialog cannot be dismissed while
 it runs; its buttons are `Stop` then, `Cancel` / `Download` otherwise, the
 dialog staying open on the last status. Failure: `Could not finish the TWIC
@@ -99,6 +102,10 @@ rating or date rule it answers at once. `Material`,
 `Imbalance`, `Bishops` and `Castling` read the index below: one pass over a
 few hundred rows, then one bit per game. A newer search stops the one it
 overtakes. The first page shows as soon as it is found and the count follows.
+
+The explorer opens this page with the board's line as a `Moves` / `starts
+with` rule where its TWIC table stops (`Search in Databases`, see
+[the workspace](workspace.md#actions)).
 
 **Index games** — games imported before the index existed have none, and a
 material or castling rule skips them. `Index games` reads them a few thousand
@@ -163,8 +170,9 @@ instead of failing on SQLite's lock.
   at most once per run; a second set-aside stops with a problem, keeping both
   copies.
 - **Readers** — the explorer's TWIC source and Search's TWIC replies
-  (`SqliteMasterBook`), this page (`SqliteMasterCorpus`), and the chess-prep
-  MCP tools, which is why the schema stays fixed.
+  (`SqliteMasterBook`), this page and Player analysis' `Add master games…`
+  (`SqliteMasterCorpus`), and the chess-prep MCP tools, which is why the
+  schema stays fixed.
 - **Kept game copies** — `Documents/pgn_collections/database games/`.
 - **Storage list** — `nativeStoragePlaces` names every store: master games,
   engine evaluations (`eval_cache.db`), search finds, chapter audits,

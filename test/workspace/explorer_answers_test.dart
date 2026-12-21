@@ -91,7 +91,7 @@ void main() {
   });
 
   test('ply counts from the start', () {
-    expect(plyOf(Fen.initial), 0);
-    expect(plyOf(deep(9)), 9);
+    expect(Fen.initial.ply, 0);
+    expect(deep(9).ply, 9);
   });
 }

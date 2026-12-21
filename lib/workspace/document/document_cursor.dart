@@ -52,6 +52,30 @@ final class DocumentCursor implements ValueListenable<NodePath> {
   /// The position on the board: the comment line's while one is shown.
   Fen get boardFen => _commentLine.value?.fen ?? fen;
 
+  /// How [boardFen] came about, for the engine to see a repetition.
+  PlayedFrom? get boardPlayed {
+    final line = _commentLine.value;
+    return _played([
+      for (final move in line?.moves.take(line.at + 1) ?? const <PvMove>[])
+        (san: move.san, uci: move.uci, after: move.after),
+    ]);
+  }
+
+  /// How the position after [moves], played on from the cursor, came about.
+  PlayedFrom? playedOn(List<MoveNode> moves) =>
+      _played([for (final move in moves) _asPlayed(move)]);
+
+  PlayedFrom? _played(List<PlayedMove> further) {
+    final tree = _tree();
+    return repeatableMoves(tree?.rootFen ?? Fen.initial, [
+      if (tree != null) ...tree.lineTo(value).map(_asPlayed),
+      ...further,
+    ]);
+  }
+
+  static PlayedMove _asPlayed(MoveNode move) =>
+      (san: move.san, uci: move.uci, after: move.fen);
+
   /// The move that reached [boardFen], as UCI, for the highlight.
   String? get boardLastMove => _commentLine.value?.move.uci ?? currentMove?.uci;
 

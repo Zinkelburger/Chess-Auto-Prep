@@ -9,6 +9,7 @@ import '../../chess/pgn/move_text.dart';
 import '../../chess/pgn/tree_edit.dart' show isLegalMove;
 import '../../chess/tournament/config.dart';
 import '../../chess/tournament/result.dart';
+import '../../chess/uci_move.dart';
 import '../../diagnostics/log.dart';
 import '../../engines/engine_line.dart';
 import '../../engines/engine_supervisor.dart';
@@ -108,7 +109,7 @@ final class TournamentGameRunner {
       final move = answers.first as String?;
       if (stopping()) return;
       if (!_spend(side, clock.elapsedMilliseconds)) return;
-      final parsed = move == null ? null : Move.parse(move);
+      final parsed = move == null ? null : parseUci(move);
       if (parsed == null || !isLegalMove(_position, parsed)) {
         _lose(
           side,

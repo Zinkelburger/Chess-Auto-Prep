@@ -116,7 +116,7 @@ void main() {
     expect(weak.bestSan, 'Nf3');
     expect(weak.reach, closeTo(0.3, 1e-9), reason: "the model's 30% for c5");
     expect(engine.quitCalled, isTrue, reason: 'the engine is let go');
-    expect(analysis.paused, isFalse, reason: 'the board engine comes back');
+    expect(analysis.sharing, isFalse, reason: 'the board engine comes back');
   });
 
   test('a reply the Replies tab lists as a gap is left to it', () async {
@@ -142,7 +142,7 @@ void main() {
       'one may once it is given back', () async {
     final audit = auditWith();
     final search = Object();
-    jobs.take(search, 'Paused while searching');
+    jobs.take(search, 'searching', kind: EngineJobKind.search);
     expect(audit.canStart, isFalse);
     expect(await audit.start(), isNotNull);
     var told = 0;
@@ -258,7 +258,7 @@ void main() {
       );
       await audit.start();
       expect((audit.state as AuditFailed).reason, 'Stockfish is not installed');
-      expect(analysis.paused, isFalse);
+      expect(analysis.sharing, isFalse);
     },
   );
 
@@ -270,7 +270,7 @@ void main() {
     final done = audit.state as AuditDone;
     expect(done.complete, isFalse);
     expect(done.checked, lessThan(done.of));
-    expect(analysis.paused, isFalse, reason: 'the board engine comes back');
+    expect(analysis.sharing, isFalse, reason: 'the board engine comes back');
   });
 
   test('once the engine goes the run asks it nothing more, and counts from '
@@ -375,23 +375,23 @@ void main() {
     expect(audit.canStart, isFalse, reason: "the old run's engine still runs");
     expect(await audit.start(), contains('is running.'));
     expect(jobs.heldByOther(Object()), isTrue);
-    expect(analysis.paused, isTrue);
+    expect(analysis.sharing, isTrue);
 
     gates.single.complete();
     await first;
     expect(audit.canStart, isTrue);
-    expect(analysis.paused, isFalse);
+    expect(analysis.sharing, isFalse);
 
     final second = audit.start();
     await pumpEventQueue();
     expect(gates, hasLength(2));
     expect(jobs.heldByOther(Object()), isTrue);
-    expect(analysis.paused, isTrue);
+    expect(analysis.sharing, isTrue);
     gates.last.complete();
     await second;
     expect(audit.state, isA<AuditDone>());
     expect(jobs.heldByOther(Object()), isFalse);
-    expect(analysis.paused, isFalse);
+    expect(analysis.sharing, isFalse);
     expect(aliveAtLaunch, [0, 0], reason: 'one audit engine at a time');
   });
 

@@ -1,16 +1,20 @@
 import 'dart:async';
 
-import 'package:dartchess/dartchess.dart' show Move;
 import 'package:flutter/foundation.dart';
 
 import '../../chess/explorer_answer.dart';
 import '../../chess/explorer_choice.dart';
 import '../../chess/fen.dart';
+import '../../chess/game_filter.dart';
+import '../../chess/opening_index.dart' show indexedPlies;
 import '../../chess/pgn/game_tree.dart';
+import '../../chess/pgn/move_label.dart' show numberedMoves;
 import '../../chess/pgn/tree_edit.dart';
+import '../../chess/uci_move.dart';
 import '../../diagnostics/log.dart';
 import '../../net/lichess_explorer.dart';
 import '../../storage/master_book.dart';
+import '../../storage/master_games_import.dart' show bookPlies;
 import '../../storage/settings_store.dart';
 import '../book/gap_walk.dart' show indexOfReply;
 import '../document/document_session.dart';
@@ -111,8 +115,11 @@ final class ExplorerFailed extends ExplorerState {
 ///
 /// A cursor that moves is answered from the cache at once or asked about a
 /// quarter of a second after it comes to rest, so walking a line does not
-/// send a request per ply. The database is not asked past move 25, nor
-/// deeper on a line where three positions in a row had nothing. A fetch
+/// send a request per ply. An online database is not asked past move 25, nor
+/// deeper on a line where three positions in a row had nothing. TWIC is on
+/// this machine and is asked everywhere; its table counts the games' first
+/// [bookPlies] plies only, so past them an empty answer says where the table
+/// stops and [deeperGames] is the way on to the games themselves. A fetch
 /// that fails takes nothing away: what was cached stays cached, and a
 /// retry that fails leaves the rows it was refreshing on the screen with
 /// one line saying what went wrong.
@@ -162,8 +169,11 @@ final class Explorer extends ChangeNotifier {
         : choice.copyWith(source: starting),
   );
 
-  /// The deepest ply a database is asked about.
+  /// The deepest ply an online database is asked about.
   static const deepestPly = 50;
+
+  /// How many moves of each game TWIC's table counts.
+  static const countedMoves = bookPlies ~/ 2;
 
   final DocumentSession _session;
   final SettingsStore _settings;
@@ -221,7 +231,37 @@ final class Explorer extends ChangeNotifier {
   }
 
   /// How many plies deep the position on the board is.
-  int get ply => plyOf(_session.cursor.fen);
+  int get ply => _session.cursor.fen.ply;
+
+  /// The board's line as rules for the Databases page, which reads whole
+  /// games: where TWIC's table is on show and the board is past what it
+  /// counts. Null where the table is the whole answer, and on a line from a
+  /// position of its own, which no master game starts from.
+  GameFilter? get deeperGames {
+    final tree = _session.tree;
+    if (_choiceNow.source != ExplorerSource.twic ||
+        _state is! ExplorerNothing && _state is! ExplorerShown ||
+        ply < bookPlies ||
+        tree == null ||
+        tree.rootFen != Fen.initial) {
+      return null;
+    }
+    return GameFilter(
+      rules: [
+        HeaderRule(
+          field: movesField,
+          rule: FilterRule.startsWith,
+          value: numberedMoves(tree.lineTo(_session.cursor.value)),
+        ),
+        if (_choiceNow.classicalOnly)
+          HeaderRule(
+            field: gameTypeField,
+            rule: FilterRule.equals,
+            value: gameTypes.first,
+          ),
+      ],
+    );
+  }
 
   /// Changes what is asked; the settings remember it.
   void choose(ExplorerChoice choice) {
@@ -312,12 +352,13 @@ final class Explorer extends ChangeNotifier {
       _show(_shown(fen, cached));
       return;
     }
-    if (plyOf(fen) > deepestPly) {
+    final line = _lineHere();
+    final online = _choiceNow.source != ExplorerSource.twic;
+    if (online && fen.ply > deepestPly) {
       _show(const ExplorerNothing('The database is not asked past move 25.'));
       return;
     }
-    final line = _lineHere();
-    if (_answers.pastEmpties(line)) {
+    if (online && _answers.pastEmpties(line)) {
       _show(const ExplorerNothing('No games found for this position.'));
       return;
     }
@@ -367,7 +408,7 @@ final class Explorer extends ChangeNotifier {
       TreeUnbuilt() => const ExplorerReading(0, 0),
       TreeEmpty(:final sentence) => ExplorerNothing(sentence),
       TreeFailed(:final sentence) => ExplorerFailed(sentence),
-      TreeBuilt() => const ExplorerNothing('No games found for this position.'),
+      TreeBuilt() => ExplorerNothing(_nothingAt(fen)),
     });
   }
 
@@ -413,15 +454,13 @@ final class Explorer extends ChangeNotifier {
   }
 
   ExplorerState _shown(Fen fen, ExplorerAnswer answer) {
-    if (answer.isEmpty) {
-      return const ExplorerNothing('No games found for this position.');
-    }
+    if (answer.isEmpty) return ExplorerNothing(_nothingAt(fen));
     final tree = _session.tree;
     final siblings =
         tree?.nodeAt(_session.cursor.value)?.children ?? tree?.children;
     final rows = <ExplorerRow>[];
     for (final move in answer.moves) {
-      final parsed = Move.parse(move.uci);
+      final parsed = parseUci(move.uci);
       final node = parsed == null ? null : moveNode(fen, parsed);
       if (node == null) {
         log.w('read the explorer move ${move.uci} at ${fen.value}');
@@ -443,6 +482,24 @@ final class Explorer extends ChangeNotifier {
       );
     }
     return ExplorerShown(List.unmodifiable(rows), answer);
+  }
+
+  /// What an empty answer means: the tables of games on this machine know
+  /// only the games' first moves, so past them they never say that there are
+  /// no games.
+  String _nothingAt(Fen fen) {
+    if (_choiceNow.source != ExplorerSource.twic) {
+      return _choiceNow.source.local && fen.ply >= indexedPlies
+          ? 'Only the first ${indexedPlies ~/ 2} moves of each game are counted.'
+          : 'No games found for this position.';
+    }
+    if (fen.ply >= bookPlies) {
+      return 'The TWIC table stops at move $countedMoves.';
+    }
+    final games = _choiceNow.classicalOnly
+        ? 'classical TWIC games'
+        : 'TWIC games';
+    return 'No $games reached this position by move $countedMoves.';
   }
 
   void _show(ExplorerState state) {
@@ -579,9 +636,6 @@ final class ExplorerAnswers {
   String _key(Fen fen, ExplorerChoice choice) =>
       '${choice.key}|${fen.position}';
 }
-
-/// How many plies deep [fen] is: nought at the start.
-int plyOf(Fen fen) => (fen.fullMove - 1) * 2 + (fen.whiteToMove ? 0 : 1);
 
 /// The databases the explorer can ask: Lichess's two over the network, the
 /// master book (TWIC) on this machine, and the two trees built from games

@@ -167,7 +167,7 @@ final class GameReview extends ChangeNotifier {
       return;
     }
     final positions = _mainlineFens(chapter.tree);
-    if (!_jobs.take(this, 'Reviewing the game', kind: EngineJobKind.review)) {
+    if (!_jobs.take(this, 'reviewing the game', kind: EngineJobKind.review)) {
       problem = _jobs.blockingMessage;
       notifyListeners();
       return;
@@ -307,7 +307,7 @@ final class GameReview extends ChangeNotifier {
         (index: index, fens: _mainlineFens(chapter.lines[index].tree!)),
     ];
     if (games.isEmpty) return;
-    if (!_jobs.take(this, 'Reviewing the games', kind: EngineJobKind.review)) {
+    if (!_jobs.take(this, 'reviewing the games', kind: EngineJobKind.review)) {
       problem = _jobs.blockingMessage;
       notifyListeners();
       return;
