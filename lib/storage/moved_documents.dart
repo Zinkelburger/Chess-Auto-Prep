@@ -108,11 +108,11 @@ final class MovedDocuments {
     }
   }
 
-  static bool _unusable(String part) =>
-      part == '.' ||
-      part == '..' ||
-      part.contains('\u0000') ||
-      part.contains(p.separator);
+  static bool _unusable(String name) =>
+      name == '.' ||
+      name == '..' ||
+      name.contains('\u0000') ||
+      name.contains(p.separator);
 
   static String _absolute(String path) => p.normalize(p.absolute(path));
 }

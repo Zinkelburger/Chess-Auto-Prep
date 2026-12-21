@@ -265,42 +265,10 @@ final class TrainingStore implements ProgressFiles {
     String? owner(String id) => sources.contains(id)
         ? null
         : found.putIfAbsent(id, () => spellings.sourceOf(id, sources));
-    // A key written twice is read as its first row, the one a write
-    // replaces. Rows from before Documents moved stand in only for a key no
-    // row spells as it is now.
-    final byLine = <LineKey, Review>{};
-    final byMove = <StreakKey, MoveStreak>{};
-    for (final r in reviews) {
-      if (sources.contains(r.key.source)) byLine.putIfAbsent(r.key, () => r);
-    }
-    for (final s in streaks) {
-      if (sources.contains(s.key.source)) {
-        byMove.putIfAbsent((line: s.key, ply: s.ply), () => s);
-      }
-    }
-    final olderLines = <LineKey, Review>{};
-    for (final r in reviews) {
-      final source = owner(r.key.source);
-      if (source == null) continue;
-      final here = reviewUnder(r, source);
-      if (byLine.containsKey(here.key)) continue;
-      final other = olderLines[here.key];
-      if (other == null || laterReview(here, other)) {
-        olderLines[here.key] = here;
-      }
-    }
-    final olderMoves = <StreakKey, MoveStreak>{};
-    for (final s in streaks) {
-      final source = owner(s.key.source);
-      if (source == null) continue;
-      final here = streakUnder(s, source);
-      final key = (line: here.key, ply: here.ply);
-      if (!byMove.containsKey(key)) olderMoves[key] = here;
-    }
     return ProgressLoaded(
       sources: Map.unmodifiable(versions),
-      reviews: Map.unmodifiable({...byLine, ...olderLines}),
-      streaks: Map.unmodifiable({...byMove, ...olderMoves}),
+      reviews: Map.unmodifiable(_reviewsOf(reviews, sources, owner)),
+      streaks: Map.unmodifiable(_streaksOf(streaks, sources, owner)),
       mistakes: List.unmodifiable([
         for (final a in wrong)
           if (sources.contains(a.key.source))
@@ -834,4 +802,52 @@ int _lineAt(Uint8List bytes, int? offset) {
     if (bytes[i] == _lineFeed) line++;
   }
   return line;
+}
+
+/// The review of each line of [sources]. A line written twice is read as its
+/// first row, the one a write replaces. Rows from before Documents moved,
+/// whose chapter [owner] names, stand in only for a line no row spells as it
+/// is now, the one reviewed last first.
+Map<LineKey, Review> _reviewsOf(
+  List<Review> rows,
+  Set<String> sources,
+  String? Function(String id) owner,
+) {
+  final present = <LineKey, Review>{};
+  for (final r in rows) {
+    if (sources.contains(r.key.source)) present.putIfAbsent(r.key, () => r);
+  }
+  final older = <LineKey, Review>{};
+  for (final r in rows) {
+    final source = owner(r.key.source);
+    if (source == null) continue;
+    final here = reviewUnder(r, source);
+    if (present.containsKey(here.key)) continue;
+    final other = older[here.key];
+    if (other == null || laterReview(here, other)) older[here.key] = here;
+  }
+  return {...present, ...older};
+}
+
+/// [_reviewsOf] for the streak of each move, the last older row first.
+Map<StreakKey, MoveStreak> _streaksOf(
+  List<MoveStreak> rows,
+  Set<String> sources,
+  String? Function(String id) owner,
+) {
+  final present = <StreakKey, MoveStreak>{};
+  for (final s in rows) {
+    if (sources.contains(s.key.source)) {
+      present.putIfAbsent((line: s.key, ply: s.ply), () => s);
+    }
+  }
+  final older = <StreakKey, MoveStreak>{};
+  for (final s in rows) {
+    final source = owner(s.key.source);
+    if (source == null) continue;
+    final here = streakUnder(s, source);
+    final key = (line: here.key, ply: here.ply);
+    if (!present.containsKey(key)) older[key] = here;
+  }
+  return {...present, ...older};
 }

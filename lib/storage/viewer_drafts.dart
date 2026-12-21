@@ -103,7 +103,7 @@ final class ViewerDraftFiles implements ViewerDrafts {
     await withDirectoryLock(_folder, () async {
       final file = _fileFor(draft.path);
       await discardLeftoverStage(file.path);
-      final current = await find(draft.path);
+      final current = await _held(draft.path);
       if (current == null && await file.exists()) {
         throw FileSystemException('Cannot read viewer draft', file.path);
       }
@@ -130,10 +130,28 @@ final class ViewerDraftFiles implements ViewerDrafts {
   /// the next opening, and the failure is logged.
   @override
   Future<ViewerDraft?> find(String path) async {
-    final file = _fileFor(path);
-    if (!await _present(file)) await _bringAlong(path);
+    if (_mayBeElsewhere(path) && !await _present(_fileFor(path))) {
+      try {
+        if (await _folder.exists()) {
+          return await withDirectoryLock(_folder, () => _held(path));
+        }
+      } on FileSystemException catch (error) {
+        log.w('look for a viewer draft of $path from before it moved', error);
+      }
+    }
     return _find(path);
   }
+
+  /// [find], for a caller that holds the folder's lock.
+  Future<ViewerDraft?> _held(String path) async {
+    if (_mayBeElsewhere(path) && !await _present(_fileFor(path))) {
+      await _bringAlong(path, documents!);
+    }
+    return _find(path);
+  }
+
+  bool _mayBeElsewhere(String path) =>
+      documents != null && p.isWithin(documents!.path, path);
 
   Future<bool> _present(File file) async {
     try {
@@ -146,11 +164,8 @@ final class ViewerDraftFiles implements ViewerDrafts {
   /// Renames the draft kept for [path] while Documents was elsewhere to the
   /// name it goes by now, with [path] in it, so that it is found, replaced
   /// and dropped as any other. A failure is logged and leaves it as it was.
-  Future<void> _bringAlong(String path) async {
-    final documents = this.documents;
-    if (documents == null || !p.isWithin(documents.path, path)) return;
+  Future<void> _bringAlong(String path, Directory documents) async {
     try {
-      if (!await _folder.exists()) return;
       final moved = MovedDocuments(documents);
       await for (final entry in _folder.list(followLinks: false)) {
         if (entry is! File || p.extension(entry.path) != '.json') continue;
@@ -225,7 +240,7 @@ final class ViewerDraftFiles implements ViewerDrafts {
   @override
   Future<void> drop(ViewerDraft draft) async {
     await withDirectoryLock(_folder, () async {
-      if (draft.matches(await find(draft.path))) {
+      if (draft.matches(await _held(draft.path))) {
         await _fileFor(draft.path).delete();
       }
     });

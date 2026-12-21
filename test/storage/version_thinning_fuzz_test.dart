@@ -296,40 +296,54 @@ Future<void> _checkFolder(Directory root, _Folder folder) async {
 
   for (var again = 0; again < 2; again++) {
     await archive.thin(id, now: now);
-    final json =
-        jsonDecode(File(p.join(at.path, 'index.json')).readAsStringSync())
-            as Map<String, Object?>;
-    expect(json['later'], isTrue);
-    final listed = [
-      for (final entry in json['versions']! as List)
-        (entry as Map<String, Object?>)['file']! as String,
-    ];
-    if (whole.isEmpty) {
-      expect(listed, hasLength(entries.length));
-      continue;
-    }
-    expect(listed.where((f) => f != '../elsewhere.pgn').toSet(), {
-      ...wanted,
-      ...untouched,
-    }, reason: 'the list names what is there');
-    for (final entry in json['versions']! as List) {
-      expect((entry as Map)['future'], isNotNull);
-    }
-    expect(
-      {
-        for (final entry in at.listSync(followLinks: false))
-          p.basename(entry.path),
-      },
-      {
-        ...wanted,
-        ...untouched,
-        ...strays.where((s) => s != '.index.json.v2-tmp'),
-        'index.json',
-      }..addAll([
-        if (File(p.join(at.path, '.index.json.v2-tmp')).existsSync())
-          '.index.json.v2-tmp',
-      ]),
+    _checkLeft(
+      at,
+      entries: entries.length,
+      wanted: whole.isEmpty ? null : {...wanted, ...untouched},
+      strays: strays,
     );
     expect(elsewhere.readAsStringSync(), 'mine');
   }
+}
+
+/// The list and the folder [at] both hold exactly [wanted], and every stray
+/// file is there. Null when no copy was whole: the list then stays as it was,
+/// with its [entries].
+void _checkLeft(
+  Directory at, {
+  required int entries,
+  required Set<String>? wanted,
+  required Set<String> strays,
+}) {
+  final json =
+      jsonDecode(File(p.join(at.path, 'index.json')).readAsStringSync())
+          as Map<String, Object?>;
+  expect(json['later'], isTrue);
+  final listed = [
+    for (final entry in json['versions']! as List)
+      (entry as Map<String, Object?>)['file']! as String,
+  ];
+  if (wanted == null) {
+    expect(listed, hasLength(entries));
+    return;
+  }
+  expect(
+    listed.where((f) => f != '../elsewhere.pgn').toSet(),
+    wanted,
+    reason: 'the list names what is there',
+  );
+  for (final entry in json['versions']! as List) {
+    expect((entry as Map)['future'], isNotNull);
+  }
+  expect(
+    {
+      for (final entry in at.listSync(followLinks: false))
+        p.basename(entry.path),
+    },
+    {...wanted, ...strays.where((s) => s != '.index.json.v2-tmp'), 'index.json'}
+      ..addAll([
+        if (File(p.join(at.path, '.index.json.v2-tmp')).existsSync())
+          '.index.json.v2-tmp',
+      ]),
+  );
 }
