@@ -393,7 +393,7 @@ final class FillGaps extends ChangeNotifier {
         of: request.depthPlies,
       ),
     );
-    _jobs.take(this, 'Paused while searching', kind: EngineJobKind.search);
+    _jobs.take(this, 'searching', kind: EngineJobKind.search);
     try {
       await _run(request, target, root, seed, mirrorSeed);
     } on Object catch (error) {

@@ -192,8 +192,13 @@ restarts it; lines apply to the next search. Show threat (setting
 position just before the position's lines and draws its best move red; a
 stopped search's answer is dropped. The engine is told the moves that led to
 the position (the file's, a comment line's, the free board's), so it sees a
-repetition. A paused engine (another job holds it)
-or a failed start shows its reason in the status.
+repetition. While a search, its lines, an audit or a game review runs, the
+engine goes on, on an eighth of the machine's cores (at least one, never more
+than `CPU cores`; paused on a single core), and the status ends `Slower while
+searching`; the job's engine starts without those cores whether the board's
+is on or not, so its results never depend on it. An engine tournament pauses
+it (`Paused while a tournament runs, to keep it fair`), as do modes that hide
+an answer. A failed start shows its reason in the status.
 
 **Explorer** — pick a source → the table reloads and the choice is kept in
 `settings.json` (the viewer starts on `This file` in its own explorer). A
@@ -218,6 +223,9 @@ type is Classical` with the filter on) and searches whole games. Past move 15
 a position a quicker order reached keeps its rows, with `Only games that got
 here by move 15 are counted.` and the same button. A line from a position of
 its own has no button: every master game starts at the start.
+
+Past move 25 an empty `This file` or `My games` table reads `Only the first 25
+moves of each game are counted.`
 
 **Analysis board** — a document no file holds (`DocumentSession.isScratch`,
 `lib/chess/pgn/analysis_board.dart`): moves, variations, comments, glyphs and
@@ -319,4 +327,4 @@ focus: arrows, Enter/Space, Esc. A text field with focus keeps its keys.
   change; each chapter of a course file indexed from its own games; the open
   file read live.
 - Builder, PGN Viewer, Study, Trainer and Tactics read and write through this,
-  and share the engine with jobs (`EngineJobs`).
+  and share the machine with jobs (`EngineJobs`).

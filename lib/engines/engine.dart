@@ -16,11 +16,14 @@ abstract interface class Engine {
   ///
   /// [played] is how the position came about, for an engine to know which
   /// positions would be a repetition; without it the engine sees [fen] alone.
+  /// [threads] is how many this search runs on, for an engine that shares
+  /// the machine for a while; without it, those it was started with.
   Search analyse(
     Fen fen, {
     required int multiPv,
     int? depth,
     PlayedFrom? played,
+    int? threads,
   });
 
   /// Completes when the process has gone, after [quit] or on its own, with

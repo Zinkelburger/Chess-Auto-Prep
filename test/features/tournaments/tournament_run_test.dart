@@ -96,6 +96,7 @@ final class GatedEngine implements PlayingEngine {
     required int multiPv,
     int? depth,
     PlayedFrom? played,
+    int? threads,
   }) => throw UnimplementedError();
   @override
   PlayingSearch play(Fen root, List<String> history, MoveBudget budget) {
@@ -193,7 +194,7 @@ void main() {
 
   test('does not start while another heavy engine job runs', () async {
     final audit = Object();
-    jobs.take(audit, 'Audit');
+    jobs.take(audit, 'auditing', kind: EngineJobKind.audit);
     await run.start(config(rules: {'maxMoves': 1}));
     expect(run.running, isFalse);
     expect(run.problem, contains('is running.'));

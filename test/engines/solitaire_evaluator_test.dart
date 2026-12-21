@@ -421,6 +421,7 @@ final class _Unresponsive implements Engine {
     required int multiPv,
     int? depth,
     PlayedFrom? played,
+    int? threads,
   }) => Search(lines: _lines.stream, stop: () => Completer<void>().future);
   @override
   Future<void> quit() {

@@ -406,6 +406,7 @@ final class _OpeningEngine implements PlayingEngine {
     required int multiPv,
     int? depth,
     PlayedFrom? played,
+    int? threads,
   }) => throw UnimplementedError();
   @override
   PlayingSearch play(Fen root, List<String> history, MoveBudget budget) =>

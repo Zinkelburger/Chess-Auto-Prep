@@ -381,6 +381,24 @@ void main() {
       );
     });
 
+    test('a long job leaves the board an eighth of the machine and never '
+        'asks for more than is there', () {
+      for (final (cores, machine, board, job) in [
+        (Settings.autoCores, 1, 0, 1),
+        (Settings.autoCores, 2, 1, 1),
+        (Settings.autoCores, 4, 1, 2),
+        (Settings.autoCores, 16, 2, 8),
+        (16, 16, 2, 14),
+        (4, 4, 1, 3),
+        (1, 8, 1, 1),
+      ]) {
+        final s = Settings.defaults.copyWith(engineCores: cores);
+        final reason = '$cores of $machine';
+        expect(s.boardCoresBesideJob(machine), board, reason: reason);
+        expect(s.jobCoresOn(machine), job, reason: reason);
+      }
+    });
+
     test('a file is read as written', () {
       final read = Settings.fromJson(
         '{"engineCores": 1, "engineMemoryMb": 128, "engineLines": 3}',

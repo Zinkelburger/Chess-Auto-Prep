@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../chess/fen.dart';
+import '../../chess/pv_text.dart';
 import '../../chess/repetition.dart';
 import '../../chess/threat.dart';
 import '../../diagnostics/log.dart';
@@ -175,6 +177,13 @@ final class EngineAnalysis extends ChangeNotifier {
   /// entry per holder, so a fill that ends during a training sitting does
   /// not bring back the lines the sitting hides.
   final _pauses = Map<Object, String>.identity();
+
+  /// The jobs the engine shares the machine with, oldest first: the threads
+  /// each leaves it, and what the pane says of it.
+  final _shares = Map<Object, ({String reason, int cores})>.identity();
+
+  /// The threads a search may use now; null for the engine's own.
+  int? get _threads => _shares.values.map((share) => share.cores).minOrNull;
   _Following? _following;
   AnalysisSnapshot? _snapshot;
 
@@ -194,24 +203,34 @@ final class EngineAnalysis extends ChangeNotifier {
 
   EngineState get state => switch (pausedFor) {
     final reason? when _state is EngineRunning => EnginePaused(reason),
-    _ => _state,
+    _ => switch ((_state, _shares.values.lastOrNull?.reason)) {
+      (EngineRunning(:final name, :final notice), final reason?) =>
+        EngineRunning(name, notice: [?notice, reason].join(' · ')),
+      _ => _state,
+    },
   };
 
-  /// Always for the position the session is on.
-  AnalysisSnapshot? get snapshot => _snapshot;
+  /// Always for the [position]: asked by somebody who heard of a move before
+  /// this did, it has nothing yet rather than the last position's lines.
+  AnalysisSnapshot? get snapshot =>
+      _snapshot?.fen == position ? _snapshot : null;
 
   bool get enabled => _state is EngineStarting || _state is EngineRunning;
 
   bool get paused => _pauses.isNotEmpty;
+
+  /// Whether a job has part of the machine ([share]).
+  bool get sharing => _shares.isNotEmpty;
 
   /// Why the engine is paused: the reason of the latest [pause] still held;
   /// null while it is not paused.
   String? get pausedFor => _pauses.values.lastOrNull;
 
   /// Stops following the board for [holder] and says [reason] in the pane,
-  /// keeping the engine warm, until [holder] resumes: a fill has the
-  /// machine, and two searches at once would each get half of it.
+  /// keeping the engine warm, until [holder] resumes: it hides an answer,
+  /// or needs the machine to itself.
   void pause(Object holder, String reason) {
+    _shares.remove(holder);
     _pauses
       ..remove(holder)
       ..[holder] = reason;
@@ -220,10 +239,24 @@ final class EngineAnalysis extends ChangeNotifier {
     _notify();
   }
 
-  /// Lets go of [holder]'s pause. The board is followed again, from the
-  /// position it is on now, once no other holder is keeping it paused.
+  /// Goes on following the board, on [cores] threads, while [holder] has
+  /// the rest of the machine, and says [reason] beside the lines, until
+  /// [holder] resumes.
+  void share(Object holder, String reason, {required int cores}) {
+    _pauses.remove(holder);
+    _shares
+      ..remove(holder)
+      ..[holder] = (reason: reason, cores: cores);
+    _follow();
+    _notify();
+  }
+
+  /// Lets go of [holder]'s pause or share. The board is followed again, from
+  /// the position it is on now, once no other holder is keeping it paused.
   void resume(Object holder) {
-    if (_pauses.remove(holder) == null) return;
+    final paused = _pauses.remove(holder) != null;
+    final shared = _shares.remove(holder) != null;
+    if (!paused && !shared) return;
     _follow();
     _notify();
   }
@@ -289,21 +322,29 @@ final class EngineAnalysis extends ChangeNotifier {
     }
     final fen = position;
     final played = _played;
-    if (_following?.isOn(fen, played) ?? false) return;
+    final threads = _threads;
+    if (_following?.isOn(fen, played, threads) ?? false) return;
     _stopFollowing();
     if (_threat.value?.fen != fen) _threat.value = null;
     // Asked for first, so the engine runs it to its depth and then starts
     // the lines, which wait for it.
     final threat = _threatShown ? _lookForThreat(engine, fen) : null;
-    final search = engine.analyse(fen, multiPv: multiPv, played: played);
+    final search = engine.analyse(
+      fen,
+      multiPv: multiPv,
+      played: played,
+      threads: threads,
+    );
     _following = _Following(
       fen: fen,
       played: played,
+      threads: threads,
       search: search,
-      subscription: search.lines.listen(
-        (line) => _buffer.add(line.forWhite(whiteToMove: fen.whiteToMove)),
-        onDone: _buffer.flush,
-      ),
+      subscription: search.lines.listen((line) {
+        // A line nobody asked for, whatever the engine means by it.
+        if (line.multiPv < 1 || line.multiPv > multiPv) return;
+        _buffer.add(line.forWhite(whiteToMove: fen.whiteToMove));
+      }, onDone: _buffer.flush),
       threat: threat,
     );
     _snapshot = null;
@@ -319,14 +360,19 @@ final class EngineAnalysis extends ChangeNotifier {
   _Look? _lookForThreat(Engine engine, Fen fen) {
     final passed = threatFen(fen);
     if (passed == null) return null;
-    final search = engine.analyse(passed, multiPv: 1, depth: threatDepth);
+    final search = engine.analyse(
+      passed,
+      multiPv: 1,
+      depth: threatDepth,
+      threads: _threads,
+    );
     EngineLine? best;
     var failed = false;
     return (
       search: search,
       subscription: search.lines.listen(
         (line) {
-          if (line.multiPv == 1) best = line;
+          if (line.multiPv == 1) best = _playable(passed, line);
         },
         onError: (Object error) {
           failed = true;
@@ -355,15 +401,19 @@ final class EngineAnalysis extends ChangeNotifier {
   void _publish(List<EngineLine> lines) {
     final fen = _following?.fen;
     if (fen == null) return;
-    _snapshot = AnalysisSnapshot(fen: fen, lines: lines);
+    _snapshot = AnalysisSnapshot(
+      fen: fen,
+      lines: [for (final line in lines) _playable(fen, line)],
+    );
     _notify();
   }
 
   void _clearSnapshot() {
-    _threat.value = null;
-    if (_snapshot == null) return;
+    final had = _snapshot != null;
+    // First, for whoever hears that the threat went and looks here.
     _snapshot = null;
-    _notify();
+    _threat.value = null;
+    if (had) _notify();
   }
 
   /// The engine has gone. One that was killed for saying nothing is replaced
@@ -421,6 +471,16 @@ final class EngineAnalysis extends ChangeNotifier {
   }
 }
 
+/// [line] as far as its moves can be played from [fen]: half a line, or
+/// one for another position, still gives its score, but no move nobody can
+/// play is shown or drawn.
+EngineLine _playable(Fen fen, EngineLine line) {
+  final played = pvMoves(fen, line.pv).length;
+  return played == line.pv.length
+      ? line
+      : line.withPv(line.pv.sublist(0, played));
+}
+
 /// Whether [line] is the threat search's verdict: it reached [threatDepth],
 /// or it is a mate, where an engine may stop deepening early.
 bool _reachedThreatDepth(EngineLine line) =>
@@ -433,6 +493,7 @@ final class _Following {
   _Following({
     required this.fen,
     required this.played,
+    required this.threads,
     required this.search,
     required this.subscription,
     required this.threat,
@@ -440,14 +501,16 @@ final class _Following {
 
   final Fen fen;
   final PlayedFrom? played;
+  final int? threads;
   final Search search;
   final StreamSubscription<EngineLine> subscription;
   _Look? threat;
 
-  /// Whether this is [fen] with the same positions before it: by another
-  /// road a move may be a repetition that was none.
-  bool isOn(Fen fen, PlayedFrom? played) =>
+  /// Whether this is [fen] with the same positions before it, since by
+  /// another road a move may be a repetition that was none, on [threads].
+  bool isOn(Fen fen, PlayedFrom? played, int? threads) =>
       fen == this.fen &&
+      threads == this.threads &&
       played?.root == this.played?.root &&
       listEquals(played?.moves, this.played?.moves);
 

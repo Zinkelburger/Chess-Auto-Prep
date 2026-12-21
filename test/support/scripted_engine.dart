@@ -23,12 +23,14 @@ final class ScriptedEngine implements Engine {
     required int multiPv,
     int? depth,
     PlayedFrom? played,
+    int? threads,
   }) {
     final search = ScriptedSearch(
       fen: fen,
       multiPv: multiPv,
       depth: depth,
       played: played,
+      threads: threads,
     );
     searches.add(search);
     return search.search;
@@ -64,6 +66,7 @@ final class ScriptedSearch {
     required this.multiPv,
     this.depth,
     this.played,
+    this.threads,
   });
 
   final Fen fen;
@@ -74,6 +77,9 @@ final class ScriptedSearch {
 
   /// How [fen] came about, as the engine was told.
   final PlayedFrom? played;
+
+  /// The threads the search may use; null for the engine's own.
+  final int? threads;
   final _lines = StreamController<EngineLine>();
   final _done = Completer<void>();
   bool stopped = false;

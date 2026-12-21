@@ -20,6 +20,10 @@ final class FakeProcess implements UciProcess {
   /// exit is only seen once what it printed before has been read.
   bool pipeClosesOnKill = true;
 
+  /// Whether it answers `isready`, once it has started.
+  bool answersReady = true;
+  bool _started = false;
+
   @override
   int get pid => 4242;
 
@@ -27,7 +31,10 @@ final class FakeProcess implements UciProcess {
   Stream<String> get lines => _out.stream;
 
   @override
-  void send(String line) => sent.add(line);
+  void send(String line) {
+    sent.add(line);
+    if (line == 'isready' && _started && answersReady) say('readyok');
+  }
 
   @override
   Future<void> kill() async {
@@ -49,6 +56,7 @@ final class FakeProcess implements UciProcess {
     say('id name Fake 9');
     say('uciok');
     say('readyok');
+    _started = true;
   }
 }
 
@@ -103,6 +111,61 @@ void main() {
     );
     process.exit(0);
   });
+
+  test('a search on fewer threads gives them back to the next one', () async {
+    final process = FakeProcess();
+    final starting = UciEngine.start(process, options: {'Threads': '8'});
+    await pumpEventQueue();
+    process.answerHandshake();
+    final engine = await starting;
+    final threads = <List<String>>[];
+    for (final count in [null, 2, 2, null]) {
+      process.sent.clear();
+      final search = engine.analyse(after1e4, multiPv: 1, threads: count);
+      await pumpEventQueue();
+      threads.add([
+        for (final line in process.sent)
+          if (line.contains('Threads')) line,
+      ]);
+      expect(process.sent.last, 'go infinite');
+      unawaited(search.stop());
+      process.say('bestmove e7e5');
+      await pumpEventQueue();
+    }
+    expect(threads, [
+      isEmpty,
+      ['setoption name Threads value 2'],
+      isEmpty,
+      ['setoption name Threads value 8'],
+    ]);
+    process.exit(0);
+  });
+
+  test(
+    'a second bestmove for the search before does not end the new one',
+    () async {
+      final (engine, process) = await started();
+      unawaited(engine.analyse(Fen.initial, multiPv: 1).lines.drain<void>());
+      await pumpEventQueue();
+      final next = engine.analyse(after1e4, multiPv: 1);
+      final heard = <EngineLine>[];
+      var ended = false;
+      next.lines.listen(heard.add, onDone: () => ended = true);
+      await pumpEventQueue();
+      process
+        ..say('bestmove e2e4')
+        ..say('bestmove e2e4')
+        ..say('info depth 9 score cp 5 pv d2d4');
+      await pumpEventQueue();
+      expect(process.sent.last, 'go infinite');
+      expect(ended, isFalse);
+      expect(heard, isEmpty);
+      process.say('info depth 1 score cp 7 pv e7e5');
+      await pumpEventQueue();
+      expect(heard.single.pv, ['e7e5']);
+      process.exit(0);
+    },
+  );
 
   test('play that exits without bestmove does not substitute a PV', () async {
     final (engine, process) = await started();

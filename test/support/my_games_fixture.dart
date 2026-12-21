@@ -142,6 +142,7 @@ final class AnsweringEngine implements Engine {
     required int multiPv,
     int? depth,
     PlayedFrom? played,
+    int? threads,
   }) {
     asked.add(fen);
     onSearch?.call();

@@ -132,6 +132,52 @@ void main() {
     });
   });
 
+  test('whoever hears of a move first finds no lines of the position '
+      'before', () {
+    fakeAsync((async) {
+      running(async);
+      engine.current.emit(line());
+      async.elapse(tick);
+      expect(analysis.snapshot, isNotNull);
+      final at = session.cursor.fen;
+      final seen = <AnalysisSnapshot?>[];
+      void look() => seen.add(analysis.snapshot);
+      analysis.threat.addListener(look);
+      addTearDown(() => analysis.threat.removeListener(look));
+      analysis.showThreat(true);
+      engine.searches[engine.searches.length - 2]
+        ..emit(line(depth: threatDepth, pv: const ['d2d4']))
+        ..end();
+      engine.current.emit(line());
+      async.elapse(tick);
+      expect(analysis.threat.value!.fen, at);
+      expect(analysis.snapshot!.fen, at);
+      seen.clear();
+      session.cursor.forward();
+      expect(seen, [null], reason: 'the threat went, and the lines with it');
+    });
+  });
+
+  test('a line past those asked for is not shown, nor a move that cannot '
+      'be played here', () {
+    fakeAsync((async) {
+      running(async);
+      final legal = pvMoves(session.cursor.fen, const ['g8f6', 'g1f3']).isEmpty
+          ? const ['g1f3', 'g8f6']
+          : const ['g8f6', 'g1f3'];
+      engine.current
+        ..emit(line(pv: [...legal, 'a1a1', 'e2']))
+        ..emit(line(multiPv: 2, pv: const ['zz']))
+        ..emit(line(multiPv: 0, pv: legal))
+        ..emit(line(multiPv: 9, pv: legal));
+      async.elapse(tick);
+      final shown = analysis.snapshot!.lines;
+      expect([for (final line in shown) line.multiPv], [1, 2]);
+      expect(shown.first.pv, legal);
+      expect(shown.last.pv, isEmpty);
+    });
+  });
+
   test('the end of a search publishes at once', () {
     fakeAsync((async) {
       running(async);

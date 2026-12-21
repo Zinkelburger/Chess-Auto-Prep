@@ -85,6 +85,7 @@ final class TableEngine implements Engine {
     required int multiPv,
     int? depth,
     PlayedFrom? played,
+    int? threads,
   }) {
     asked.add(fen.position);
     final controller = StreamController<EngineLine>();

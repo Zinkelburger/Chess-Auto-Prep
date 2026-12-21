@@ -202,8 +202,8 @@ cover is a `Strong reply`. With the `ChessDB` chip on, ChessDB is also asked
 (at most 1000 requests a run; it gives up after a refusal or three misses in a
 row). Clicking a finding puts the board on the position before the move; a
 finding the chapter no longer stands behind drops out at once. The engine pane
-reads `Paused while auditing`; one heavy engine job (search or audit) runs at a
-time.
+goes on, `Slower while auditing`; one heavy engine job (search or audit) runs
+at a time.
 
 **Train** — Actions ▸ `Train this chapter` shows the Train tab (see
 [trainer.md](trainer.md)).
