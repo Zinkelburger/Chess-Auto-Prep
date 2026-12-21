@@ -260,7 +260,7 @@ DateTime _daysAfter(DateTime now, double days) {
   final count = days.round();
   if (count <= 0) return now;
   final at = now.toLocal();
-  final due = DateTime(
+  return DateTime(
     at.year,
     at.month,
     at.day + count,
@@ -269,11 +269,5 @@ DateTime _daysAfter(DateTime now, double days) {
     at.second,
     at.millisecond,
     at.microsecond,
-  );
-  // Where the clocks go forward at midnight that time may not exist and land
-  // on the day before.
-  return (calendarDays(now, due) < count
-          ? due.add(const Duration(hours: 1))
-          : due)
-      .toUtc();
+  ).toUtc();
 }

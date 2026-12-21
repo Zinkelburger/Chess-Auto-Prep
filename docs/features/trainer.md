@@ -66,7 +66,8 @@ requested move.
   shown in this sitting, or held by a line you have learned (unless its last
   rating was Again), are not shown again. With automatic grading, new lines receive Good after a clean quiz and Again
   after mistakes. **Rate difficulty myself** instead asks for a rating.
-- **Review** takes due lines, oldest due first (all by default). Play from
+- **Review** takes due lines, or all learned or chosen ones, soonest due
+  first (all by default). Play from
   memory. The line is graded from its mistakes, as Chessable grades it: Good
   when every move was right, Again when any was missed (a forgotten move
   must come back soon; Hard would still lengthen the interval). With

@@ -60,6 +60,7 @@ final class Case {
     required this.replay,
     required this.steps,
     this.dispose = false,
+    this.slow = false,
   });
 
   final RepertoireSpec repertoire;
@@ -75,6 +76,9 @@ final class Case {
   /// Whether the sitting is left where [steps] end instead of played out.
   final bool dispose;
 
+  /// Whether a write takes a while, so other things happen during it.
+  final bool slow;
+
   Case copyWith({
     RepertoireSpec? repertoire,
     List<int>? rows,
@@ -88,12 +92,13 @@ final class Case {
     replay: replay,
     steps: steps ?? this.steps,
     dispose: dispose,
+    slow: slow,
   );
 
   @override
   String toString() =>
       '${kind.name} rows=$rows rate=$rateReviews replay=$replay '
-      'dispose=$dispose\n'
+      'dispose=$dispose slow=$slow\n'
       'steps: ${[for (final (act, pick) in steps) '${act.name}:$pick'].join(' ')}'
       '\n$repertoire';
 }
@@ -140,6 +145,7 @@ final _cases = Generator<Case>(
       replay: rand.chance(70),
       steps: [for (var i = rand.between(0, 70); i > 0; i--) _step(rand)],
       dispose: rand.chance(20),
+      slow: rand.chance(40),
     );
   },
   shrinker: (c) sync* {
@@ -188,6 +194,7 @@ final class _Run {
         jitter: () => dice.nextDouble() * 2 - 1,
       ),
     );
+    if (c.slow) files.takes = const Duration(milliseconds: 150);
     // Asked of the whole repertoire here and now, not of the lesson.
     repertoire = {
       for (final line in lines)
@@ -229,6 +236,10 @@ final class _Run {
   final rounds = <LineKey, int>{};
   bool restarted = false;
   var total = (right: 0, wrong: 0);
+
+  /// When an answer last could not be logged: a log under way then may still
+  /// say so, and waits for the line's next write.
+  var logsFailed = const Duration(days: -1);
 
   /// Every answer given, by line, and the streaks they come to.
   final given = <LineKey, List<String>>{};
@@ -342,6 +353,7 @@ final class _Run {
       case Act.failWrite:
         files.nextWrite = const ProgressFailed('disk full');
       case Act.failLogs:
+        logsFailed = async.elapsed;
         files.logAs = files.logAs == null
             ? const ProgressFailed('disk full')
             : null;
@@ -382,6 +394,7 @@ final class _Run {
 
   /// Everything mended, a user who knows it all plays to the end.
   void playOut() {
+    if (files.logAs != null) logsFailed = async.elapsed;
     files
       ..nextWrite = null
       ..logAs = null;
@@ -404,6 +417,7 @@ final class _Run {
       async.elapse(const Duration(seconds: 2));
       settled();
     }
+    async.elapse(const Duration(seconds: 2));
     if (c.kind == SittingKind.line && !c.replay) owed.clear();
     expect(owed, isEmpty, reason: 'missed and never asked again');
     expect(files.reviews, progress.reviews, reason: 'rows on disk');
@@ -627,7 +641,8 @@ final class _Run {
       for (final a in files.attempts)
         if (a.key == key) '${a.ply}:${a.played}',
     ];
-    if (files.logAs == null) {
+    if (files.logAs != null) logsFailed = async.elapsed;
+    if (async.elapsed - logsFailed > const Duration(seconds: 1)) {
       expect(logged..sort(), [...given[key]!]..sort());
     }
     if (outcomes[key]!.last.$1 != 'again') forgive(key);

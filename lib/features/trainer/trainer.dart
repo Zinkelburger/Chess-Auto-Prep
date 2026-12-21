@@ -158,16 +158,16 @@ class Trainer extends ChangeNotifier {
         selection.picked.isEmpty) {
       return dueNow(availableLines, state.progress.reviews, state.progress.now);
     }
-    return availableLines
-        .where(
-          (line) =>
-              line.yourMoves > 0 &&
-              {
-                LineStatus.learned,
-                LineStatus.due,
-              }.contains(state.progress.status(line)),
-        )
-        .toList();
+    // Soonest due first, so a limit does not take the same lines each time.
+    return soonestDue([
+      for (final line in availableLines)
+        if (line.yourMoves > 0 &&
+            {
+              LineStatus.learned,
+              LineStatus.due,
+            }.contains(state.progress.status(line)))
+          line,
+    ], state.progress.reviews);
   }
 
   final SettingsStore? settings;
@@ -341,6 +341,10 @@ class Trainer extends ChangeNotifier {
   /// Counts loads, so an older one that finishes late is not taken for the
   /// newest when both asked for the same thing.
   final _loads = Latest();
+
+  /// The changes the last progress had accepted. Every load waits for them,
+  /// also one that overtook the load that let that progress go.
+  Future<void>? _written;
 
   /// Counts [trainLineThrough] requests: one that finishes after a newer
   /// one started must not replace the newer one's lesson.
@@ -717,8 +721,10 @@ class Trainer extends ChangeNotifier {
     final previous = _state;
     leave();
     _become(const TrainerLoading());
-    if (previous is TrainerReady) await previous.progress.settle();
+    if (previous is TrainerReady) _written = previous.progress.settle();
+    if (_written case final written?) await written;
     if (load.overtaken) return;
+    _written = null;
     if (selection.active) return _loadSelected(load, chapter, ref);
     if (_scope == TrainScope.book) return _loadBook(load, chapter, ref);
     if (chapter == null || ref == null) {

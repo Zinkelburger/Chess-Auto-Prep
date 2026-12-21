@@ -69,15 +69,18 @@ enum Act {
 typedef Step = (Act act, int pick);
 
 final class Case {
-  const Case(this.main, this.other, this.steps);
+  const Case(this.main, this.other, this.steps, {required this.slow});
 
   final RepertoireSpec main;
   final RepertoireSpec other;
   final List<Step> steps;
 
+  /// Whether a write takes a while, so other things happen during it.
+  final bool slow;
+
   @override
   String toString() =>
-      '${[for (final (act, pick) in steps) '${act.name}:$pick'].join(' ')}\n'
+      'slow=$slow ${[for (final (act, pick) in steps) '${act.name}:$pick'].join(' ')}\n'
       'Main:\n$main\nOther:\n$other';
 }
 
@@ -91,27 +94,28 @@ Step _step(Rand rand) => (
 final _cases = Generator<Case>(
   (rand) => Case(repertoires.sample(rand), repertoires.sample(rand), [
     for (var i = rand.between(1, 60); i > 0; i--) _step(rand),
-  ]),
+  ], slow: rand.chance(40)),
   shrinker: (c) sync* {
     for (var size = c.steps.length; size > 0; size ~/= 2) {
       for (var at = 0; at < c.steps.length; at += size) {
         yield Case(c.main, c.other, [
           ...c.steps.take(at),
           ...c.steps.skip(at + size),
-        ]);
+        ], slow: c.slow);
       }
     }
     for (final less in repertoires.shrink(c.main)) {
-      yield Case(less, c.other, c.steps);
+      yield Case(less, c.other, c.steps, slow: c.slow);
     }
     for (final less in repertoires.shrink(c.other)) {
-      yield Case(c.main, less, c.steps);
+      yield Case(c.main, less, c.steps, slow: c.slow);
     }
   },
 );
 
 final class _Run {
   _Run(this.c, this.async) {
+    if (c.slow) files.takes = const Duration(milliseconds: 150);
     unawaited(openSession(c.main.render()).then((f) => fixture = f));
     async.flushMicrotasks();
     fixture.store.documents[other] = Opened(
@@ -178,6 +182,7 @@ final class _Run {
     // Left in the middle of a sitting, nothing is told any more.
     trainer.learn();
     trainer.lesson?.next();
+    async.elapse(Duration(milliseconds: 100 * (c.steps.length % 20)));
     trainer.dispose();
     analysis.dispose();
     fixture.dispose();
@@ -350,7 +355,7 @@ final class _Run {
       );
     }
     trainer.lessonToRead;
-    rowsAgree();
+    if (!c.slow) rowsAgree();
   }
 
   void rowsAgree() {
@@ -387,5 +392,7 @@ void main() {
       expect(reported.map((r) => r.exception), isEmpty);
     },
     runs: 300,
+    // Read again twice while a change was still being written.
+    regressionSeeds: [806542],
   );
 }
