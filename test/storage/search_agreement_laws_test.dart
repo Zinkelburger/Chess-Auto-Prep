@@ -467,6 +467,8 @@ void main() {
       }
     },
     runs: 60,
+    // `WhiteElo is 2600.0` kept a 2600 in the database and not in a file.
+    regressionSeeds: const [15],
     timeout: _busyMachine,
   );
 
