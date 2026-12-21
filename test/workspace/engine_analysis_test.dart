@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
+import 'package:chess_auto_prep/chess/pv_text.dart';
 import 'package:chess_auto_prep/chess/threat.dart';
 import 'package:chess_auto_prep/engines/engine.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
@@ -83,6 +85,50 @@ void main() {
       async.flushMicrotasks();
       expect(analysis.snapshot!.fen, session.cursor.fen);
       expect(analysis.snapshot!.best!.score, const Centipawns(1));
+    });
+  });
+
+  test('the engine hears the moves that led here, the comment line\'s too, '
+      'so it sees a repetition', () async {
+    session = (await openSession(
+      '[Event "Shuffle"]\n[Result "*"]\n\n'
+      '1. e4 e5 2. Nf3 Nf6 3. Ng1 {then 3... Ng8 4. Nf3} *',
+    )).session;
+    fakeAsync((async) {
+      session.cursor.toStart();
+      running(async);
+      expect(engine.current.played, isNull);
+      session.cursor.toEnd();
+      final played = engine.current.played!;
+      expect(played.root.value, contains(' w KQkq - 0 2'));
+      expect(played.moves, ['g1f3', 'g8f6', 'f3g1']);
+
+      session.cursor.showCommentLine(
+        session.cursor.value,
+        pvMoves(session.cursor.fen, ['f6g8', 'g1f3']),
+        0,
+      );
+      expect(engine.current.fen, session.cursor.boardFen);
+      expect(engine.current.played!.moves, ['g1f3', 'g8f6', 'f3g1', 'f6g8']);
+    });
+  });
+
+  test('the same position by a road with other positions on it is searched '
+      'again', () async {
+    session = (await openSession(
+      '[Event "Two roads"]\n[Result "*"]\n\n'
+      '1. Nf3 (1. Nc3 Nc6 2. Nb1 Nb8 *) Nf6 2. Ng1 Ng8 *',
+    )).session;
+    fakeAsync((async) {
+      session.cursor.toEnd();
+      running(async);
+      final main = engine.current;
+      expect(main.played!.moves, ['g1f3', 'g8f6', 'f3g1', 'f6g8']);
+      session.cursor.goTo(
+        const NodePath.root().child(1).mainChild.mainChild.mainChild,
+      );
+      expect(engine.current.fen, main.fen);
+      expect(engine.current.played!.moves, ['b1c3', 'b8c6', 'c3b1', 'c6b8']);
     });
   });
 

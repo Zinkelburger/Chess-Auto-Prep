@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/repetition.dart';
 import 'package:chess_auto_prep/engines/engine.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
@@ -415,8 +416,12 @@ final class _Unresponsive implements Engine {
   @override
   Future<EngineExit> get exited => Completer<EngineExit>().future;
   @override
-  Search analyse(Fen fen, {required int multiPv, int? depth}) =>
-      Search(lines: _lines.stream, stop: () => Completer<void>().future);
+  Search analyse(
+    Fen fen, {
+    required int multiPv,
+    int? depth,
+    PlayedFrom? played,
+  }) => Search(lines: _lines.stream, stop: () => Completer<void>().future);
   @override
   Future<void> quit() {
     quitCalled = true;

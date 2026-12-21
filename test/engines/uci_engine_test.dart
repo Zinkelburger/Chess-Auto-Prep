@@ -88,6 +88,22 @@ void main() {
     },
   );
 
+  test('analysis says how the position came about, so the engine sees a '
+      'repetition', () async {
+    final (engine, process) = await started();
+    engine.analyse(
+      after1e4,
+      multiPv: 1,
+      played: (root: Fen.initial, moves: const ['g1f3', 'g8f6']),
+    );
+    await pumpEventQueue();
+    expect(
+      process.sent,
+      contains('position fen ${Fen.initial.value} moves g1f3 g8f6'),
+    );
+    process.exit(0);
+  });
+
   test('play that exits without bestmove does not substitute a PV', () async {
     final (engine, process) = await started();
     final search = engine.play(

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../chess/fen.dart';
+import '../chess/repetition.dart';
 import '../diagnostics/log.dart';
 import 'engine.dart';
 import 'engine_line.dart';
@@ -100,8 +101,15 @@ final class UciEngine implements PlayingEngine, EngineProcess {
   Future<EngineExit> get exited => _exited.future;
 
   @override
-  Search analyse(Fen fen, {required int multiPv, int? depth}) => _queue(
-    'position fen ${fen.value}',
+  Search analyse(
+    Fen fen, {
+    required int multiPv,
+    int? depth,
+    PlayedFrom? played,
+  }) => _queue(
+    played == null
+        ? 'position fen ${fen.value}'
+        : _position(played.root, played.moves),
     depth == null ? 'go infinite' : 'go depth $depth',
     multiPv,
     depth == null ? null : _finitePatience,
@@ -109,12 +117,18 @@ final class UciEngine implements PlayingEngine, EngineProcess {
 
   @override
   PlayingSearch play(Fen root, List<String> moves, MoveBudget budget) {
-    final position =
-        'position fen ${root.value}'
-        '${moves.isEmpty ? '' : ' moves ${moves.join(' ')}'}';
-    final search = _queue(position, budget.command, 1, budget.deadline);
+    final search = _queue(
+      _position(root, moves),
+      budget.command,
+      1,
+      budget.deadline,
+    );
     return PlayingSearch(search.public, search.move.future);
   }
+
+  static String _position(Fen root, List<String> moves) =>
+      'position fen ${root.value}'
+      '${moves.isEmpty ? '' : ' moves ${moves.join(' ')}'}';
 
   _UciSearch _queue(
     String position,

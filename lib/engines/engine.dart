@@ -1,4 +1,5 @@
 import '../chess/fen.dart';
+import '../chess/repetition.dart';
 import 'engine_line.dart';
 
 /// Something that analyses positions: Stockfish behind a pipe in the app,
@@ -12,7 +13,15 @@ abstract interface class Engine {
   /// With [depth], the search runs to that depth and ends on its own, and
   /// a search asked for after it waits for it rather than stopping it: a
   /// fixed-depth verdict cut short is not the verdict that was asked for.
-  Search analyse(Fen fen, {required int multiPv, int? depth});
+  ///
+  /// [played] is how the position came about, for an engine to know which
+  /// positions would be a repetition; without it the engine sees [fen] alone.
+  Search analyse(
+    Fen fen, {
+    required int multiPv,
+    int? depth,
+    PlayedFrom? played,
+  });
 
   /// Completes when the process has gone, after [quit] or on its own, with
   /// why it went.

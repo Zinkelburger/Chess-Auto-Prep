@@ -20,6 +20,10 @@ extension type const Fen(String value) {
   /// The full-move number, 1 when the field is missing or not a number.
   int get fullMove => int.tryParse(_field(5) ?? '') ?? 1;
 
+  /// Plies since the last capture or pawn move, 0 when the field is missing
+  /// or not a number.
+  int get halfMoves => int.tryParse(_field(4) ?? '') ?? 0;
+
   /// The four fields that make a position — pieces, side, castling, en
   /// passant — without the move counters: what two positions reached by
   /// different roads have in common, and what a model or a cache keys on.

@@ -193,6 +193,7 @@ final class RepertoireTree extends ChangeNotifier {
             orientation: _session.orientation,
             onMove: play,
             lastMove: _off.last.uci,
+            played: _session.cursor.playedOn(_off),
           );
     _refresh();
   }

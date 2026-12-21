@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/repetition.dart';
 import 'package:chess_auto_prep/engines/engine.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
 
@@ -17,8 +18,18 @@ final class ScriptedEngine implements Engine {
   ScriptedSearch get current => searches.last;
 
   @override
-  Search analyse(Fen fen, {required int multiPv, int? depth}) {
-    final search = ScriptedSearch(fen: fen, multiPv: multiPv, depth: depth);
+  Search analyse(
+    Fen fen, {
+    required int multiPv,
+    int? depth,
+    PlayedFrom? played,
+  }) {
+    final search = ScriptedSearch(
+      fen: fen,
+      multiPv: multiPv,
+      depth: depth,
+      played: played,
+    );
     searches.add(search);
     return search.search;
   }
@@ -48,13 +59,21 @@ final class ScriptedEngine implements Engine {
 /// A search whose `stop` only marks it; the test ends it with [end], the
 /// way a real engine ends one with `bestmove`, so late lines can be sent.
 final class ScriptedSearch {
-  ScriptedSearch({required this.fen, required this.multiPv, this.depth});
+  ScriptedSearch({
+    required this.fen,
+    required this.multiPv,
+    this.depth,
+    this.played,
+  });
 
   final Fen fen;
   final int multiPv;
 
   /// The depth the search was asked to run to, or null for an open one.
   final int? depth;
+
+  /// How [fen] came about, as the engine was told.
+  final PlayedFrom? played;
   final _lines = StreamController<EngineLine>();
   final _done = Completer<void>();
   bool stopped = false;

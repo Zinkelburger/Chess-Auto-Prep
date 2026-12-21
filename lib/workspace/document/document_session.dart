@@ -13,6 +13,7 @@ import '../../chess/pgn/game_tree.dart';
 import '../../chess/pgn/games_written.dart';
 import '../../chess/pgn/tree_edit.dart';
 import '../../chess/pv_text.dart';
+import '../../chess/repetition.dart';
 import '../../diagnostics/log.dart';
 import '../../storage/chapter_files.dart';
 import '../../storage/document_ref.dart';

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../chess/fen.dart';
+import '../../chess/repetition.dart';
 import '../../chess/threat.dart';
 import '../../diagnostics/log.dart';
 import '../../engines/engine.dart';
@@ -165,6 +166,11 @@ final class EngineAnalysis extends ChangeNotifier {
   /// [_elsewhere] holds one, and a comment's line while one is shown.
   Fen get position => _elsewhere?.value?.fen ?? _session.cursor.boardFen;
 
+  PlayedFrom? get _played => switch (_elsewhere?.value) {
+    final claim? => claim.played,
+    null => _session.cursor.boardPlayed,
+  };
+
   /// Who is keeping the analysis off the board, and why, oldest first. One
   /// entry per holder, so a fill that ends during a training sitting does
   /// not bring back the lines the sitting hides.
@@ -282,15 +288,17 @@ final class EngineAnalysis extends ChangeNotifier {
       return;
     }
     final fen = position;
-    if (fen == _following?.fen) return;
+    final played = _played;
+    if (_following?.isOn(fen, played) ?? false) return;
     _stopFollowing();
     if (_threat.value?.fen != fen) _threat.value = null;
     // Asked for first, so the engine runs it to its depth and then starts
     // the lines, which wait for it.
     final threat = _threatShown ? _lookForThreat(engine, fen) : null;
-    final search = engine.analyse(fen, multiPv: multiPv);
+    final search = engine.analyse(fen, multiPv: multiPv, played: played);
     _following = _Following(
       fen: fen,
+      played: played,
       search: search,
       subscription: search.lines.listen(
         (line) => _buffer.add(line.forWhite(whiteToMove: fen.whiteToMove)),
@@ -424,15 +432,24 @@ typedef _Look = ({Search search, StreamSubscription<EngineLine> subscription});
 final class _Following {
   _Following({
     required this.fen,
+    required this.played,
     required this.search,
     required this.subscription,
     required this.threat,
   });
 
   final Fen fen;
+  final PlayedFrom? played;
   final Search search;
   final StreamSubscription<EngineLine> subscription;
   _Look? threat;
+
+  /// Whether this is [fen] with the same positions before it: by another
+  /// road a move may be a repetition that was none.
+  bool isOn(Fen fen, PlayedFrom? played) =>
+      fen == this.fen &&
+      played?.root == this.played?.root &&
+      listEquals(played?.moves, this.played?.moves);
 
   /// Ends the look for a threat, if one is on; the lines queued behind it
   /// start at once.

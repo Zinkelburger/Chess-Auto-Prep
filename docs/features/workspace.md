@@ -190,7 +190,9 @@ engine when it was left on, and a mode that turns it off to hide an answer
 restarts it; lines apply to the next search. Show threat (setting
 `engineThreat`, off by default) runs a depth-12 search of the turn-passed
 position just before the position's lines and draws its best move red; a
-stopped search's answer is dropped. A paused engine (another job holds it)
+stopped search's answer is dropped. The engine is told the moves that led to
+the position (the file's, a comment line's, the free board's), so it sees a
+repetition. A paused engine (another job holds it)
 or a failed start shows its reason in the status.
 
 **Explorer** — pick a source → the table reloads and the choice is kept in
