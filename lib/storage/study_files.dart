@@ -63,7 +63,12 @@ final class StudyDirectory implements StudyFiles {
 
   Future<DeletedListing> _listDeleted() async {
     final trash = Directory(p.join(root.path, recoveryFolder));
-    if (!await trash.exists()) return const DeletedChapters([]);
+    if (!await trash.exists()) {
+      final standing = await root.exists() ? null : await notAFolder(root);
+      return standing == null
+          ? const DeletedChapters([])
+          : DeletedUnreadable(standing);
+    }
     final found = <DeletedChapter>[];
     await for (final entry in directoryEntries(trash, followLinks: false)) {
       if (entry is! File) continue;
@@ -78,7 +83,12 @@ final class StudyDirectory implements StudyFiles {
   Future<StudyListing> list() async {
     try {
       return await _recovery.run(() async {
-        if (!await root.exists()) return const StudiesListed([]);
+        if (!await root.exists()) {
+          final standing = await notAFolder(root);
+          return standing == null
+              ? const StudiesListed([])
+              : StudiesUnreadable(standing);
+        }
         final studies = <ChapterRef>[];
         await for (final file in directoryEntries(root)) {
           if (file is! File) continue;
