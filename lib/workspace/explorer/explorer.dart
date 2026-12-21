@@ -1,15 +1,16 @@
 import 'dart:async';
 
-import 'package:dartchess/dartchess.dart' show Move;
 import 'package:flutter/foundation.dart';
 
 import '../../chess/explorer_answer.dart';
 import '../../chess/explorer_choice.dart';
 import '../../chess/fen.dart';
 import '../../chess/game_filter.dart';
+import '../../chess/opening_index.dart' show indexedPlies;
 import '../../chess/pgn/game_tree.dart';
 import '../../chess/pgn/move_label.dart' show numberedMoves;
 import '../../chess/pgn/tree_edit.dart';
+import '../../chess/uci_move.dart';
 import '../../diagnostics/log.dart';
 import '../../net/lichess_explorer.dart';
 import '../../storage/master_book.dart';
@@ -230,7 +231,7 @@ final class Explorer extends ChangeNotifier {
   }
 
   /// How many plies deep the position on the board is.
-  int get ply => plyOf(_session.cursor.fen);
+  int get ply => _session.cursor.fen.ply;
 
   /// The board's line as rules for the Databases page, which reads whole
   /// games: where TWIC's table is on show and the board is past what it
@@ -353,7 +354,7 @@ final class Explorer extends ChangeNotifier {
     }
     final line = _lineHere();
     final online = _choiceNow.source != ExplorerSource.twic;
-    if (online && plyOf(fen) > deepestPly) {
+    if (online && fen.ply > deepestPly) {
       _show(const ExplorerNothing('The database is not asked past move 25.'));
       return;
     }
@@ -407,7 +408,7 @@ final class Explorer extends ChangeNotifier {
       TreeUnbuilt() => const ExplorerReading(0, 0),
       TreeEmpty(:final sentence) => ExplorerNothing(sentence),
       TreeFailed(:final sentence) => ExplorerFailed(sentence),
-      TreeBuilt() => const ExplorerNothing('No games found for this position.'),
+      TreeBuilt() => ExplorerNothing(_nothingAt(fen)),
     });
   }
 
@@ -459,7 +460,7 @@ final class Explorer extends ChangeNotifier {
         tree?.nodeAt(_session.cursor.value)?.children ?? tree?.children;
     final rows = <ExplorerRow>[];
     for (final move in answer.moves) {
-      final parsed = Move.parse(move.uci);
+      final parsed = parseUci(move.uci);
       final node = parsed == null ? null : moveNode(fen, parsed);
       if (node == null) {
         log.w('read the explorer move ${move.uci} at ${fen.value}');
@@ -483,13 +484,16 @@ final class Explorer extends ChangeNotifier {
     return ExplorerShown(List.unmodifiable(rows), answer);
   }
 
-  /// What an empty answer means: TWIC's table knows only the games' first
-  /// moves, so it never says there are no games.
+  /// What an empty answer means: the tables of games on this machine know
+  /// only the games' first moves, so past them they never say that there are
+  /// no games.
   String _nothingAt(Fen fen) {
     if (_choiceNow.source != ExplorerSource.twic) {
-      return 'No games found for this position.';
+      return _choiceNow.source.local && fen.ply >= indexedPlies
+          ? 'Only the first ${indexedPlies ~/ 2} moves of each game are counted.'
+          : 'No games found for this position.';
     }
-    if (plyOf(fen) >= bookPlies) {
+    if (fen.ply >= bookPlies) {
       return 'The TWIC table stops at move $countedMoves.';
     }
     final games = _choiceNow.classicalOnly
@@ -632,9 +636,6 @@ final class ExplorerAnswers {
   String _key(Fen fen, ExplorerChoice choice) =>
       '${choice.key}|${fen.position}';
 }
-
-/// How many plies deep [fen] is: nought at the start.
-int plyOf(Fen fen) => (fen.fullMove - 1) * 2 + (fen.whiteToMove ? 0 : 1);
 
 /// The databases the explorer can ask: Lichess's two over the network, the
 /// master book (TWIC) on this machine, and the two trees built from games

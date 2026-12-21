@@ -190,6 +190,11 @@ final class WindowFixture {
     )
     ..documents[tacticsRef] = Opened(tacticsSet, scriptedRevision(tacticsSet));
 
+  static Future<EngineStart> _noEngine({
+    required int cores,
+    required int memoryMb,
+  }) async => const StartFailed('no engine in this test');
+
   AppEnvironment _environment(ScriptedBughouse bughouse) {
     final lichess = ScriptedExplorerApi();
     return AppEnvironment(
@@ -251,10 +256,7 @@ final class WindowFixture {
       progressFiles: ScriptedProgress(),
       players: _players,
       models: OpponentModels.same(_maia),
-      launchEngine:
-          _launchEngine ??
-          ({required cores, required memoryMb}) async =>
-              const StartFailed('no engine in this test'),
+      launchEngine: _launchEngine ?? _noEngine,
       launchRegisteredEngine:
           launchRegisteredEngine ??
           (engine, {required cores, required memoryMb}) async =>

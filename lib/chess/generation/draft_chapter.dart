@@ -1,4 +1,4 @@
-import 'package:dartchess/dartchess.dart' show Move, NormalMove, Side;
+import 'package:dartchess/dartchess.dart' show NormalMove, Side;
 
 import '../fen.dart';
 import '../openings.dart';
@@ -11,6 +11,7 @@ import '../pgn/game_tree.dart';
 import '../pgn/games_written.dart';
 import '../pgn/line_id_pins.dart';
 import '../pgn/tree_edit.dart';
+import '../uci_move.dart';
 import 'draft_lines.dart';
 import 'legal_moves.dart';
 
@@ -239,7 +240,7 @@ String? standardCastling(String uci, Fen fen) {
   // Only a castle from the e-file has a second name.
   if (!uci.startsWith('e1') && !uci.startsWith('e8')) return null;
   final position = positionOf(fen);
-  final move = Move.parse(uci);
+  final move = parseUci(uci);
   if (position == null || move is! NormalMove || !position.isLegal(move)) {
     return null;
   }

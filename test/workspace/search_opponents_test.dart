@@ -167,6 +167,28 @@ void main() {
       expect(model.asked, isEmpty, reason: 'offline is not few games');
     });
 
+    test(
+      'past the moves the TWIC table holds, says that is where it stops',
+      () async {
+        final book = ScriptedBook(
+          present: true,
+          answer: (_, _) => const BookFound(ExplorerAnswer.empty),
+        );
+        final twic = DatabaseOpponent(
+          name: 'TWIC games',
+          played: twicPlayed(book),
+        );
+        Future<String> said(String clocks) async =>
+            (await twic.policyFor(
+                      positionOf('4k3/8/8/8/8/8/4P3/4K3 b - - $clocks'),
+                    )
+                    as PolicyUnavailable)
+                .reason;
+        expect(await said('0 15'), 'TWIC games has no games at this position');
+        expect(await said('0 16'), 'The TWIC table stops at move 15');
+      },
+    );
+
     test('asks about a position once', () async {
       final asked = <Fen>[];
       final opponent = DatabaseOpponent(

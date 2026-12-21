@@ -59,6 +59,7 @@ final class ScriptEngine implements PlayingEngine {
     required int multiPv,
     int? depth,
     PlayedFrom? played,
+    int? threads,
   }) => throw UnimplementedError();
   @override
   PlayingSearch play(Fen root, List<String> history, MoveBudget budget) {
@@ -128,7 +129,7 @@ void main() {
     },
   );
   test('illegal bestmove forfeits; null bestmove is engine failure', () async {
-    for (final move in ['e2e5', null]) {
+    for (final move in ['e2e5', '0', '', null]) {
       final result = await game(config(), [
         ScriptEngine([move]),
         ScriptEngine([]),

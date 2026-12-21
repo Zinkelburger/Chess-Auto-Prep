@@ -579,7 +579,7 @@ void main() {
       'outside it is asked about: asking this machine costs nothing',
       () async {
         book.answer = (fen, _) => BookFound(
-          plyOf(fen) > 0 && plyOf(fen) < 4 ? ExplorerAnswer.empty : startAnswer,
+          fen.ply > 0 && fen.ply < 4 ? ExplorerAnswer.empty : startAnswer,
         );
         fixture = await openSession(longerLine);
         await start();
@@ -686,6 +686,31 @@ void main() {
         ..state = const TreeBuilt()
         ..answer = ExplorerAnswer.empty;
       thisFile.changed();
+      expect(
+        (explorer.state as ExplorerNothing).sentence,
+        'No games found for this position.',
+      );
+    });
+
+    test('past the moves the games are counted to, the empty table says so '
+        'rather than that there are no games', () async {
+      final shuffle = [
+        for (var n = 1; n <= 25; n++) n.isOdd ? '$n. Nf3 Nf6' : '$n. Ng1 Ng8',
+      ].join(' ');
+      fixture = await openSession(
+        '[Event "Long"]\n[Result "*"]\n\n$shuffle 26. e4 *',
+      );
+      await choose(ExplorerSource.thisFile);
+      thisFile
+        ..state = const TreeBuilt()
+        ..answer = ExplorerAnswer.empty;
+      fixture.session.cursor.toEnd();
+      expect(
+        (explorer.state as ExplorerNothing).sentence,
+        'Only the first 25 moves of each game are counted.',
+      );
+      fixture.session.cursor.back();
+      fixture.session.cursor.back();
       expect(
         (explorer.state as ExplorerNothing).sentence,
         'No games found for this position.',

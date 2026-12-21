@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:dartchess/dartchess.dart' show Move, Side;
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart';
 
 import '../../chess/fen.dart';
@@ -9,6 +9,7 @@ import '../../chess/opponent_model.dart';
 import '../../chess/pgn/game_tree.dart' show GameTree, NodePath;
 import '../../chess/pgn/move_label.dart';
 import '../../chess/pgn/tree_edit.dart';
+import '../../chess/uci_move.dart';
 import '../../diagnostics/log.dart';
 import '../../engines/move_policy.dart';
 import '../../storage/settings_store.dart';
@@ -213,7 +214,7 @@ final class Replies extends ChangeNotifier {
       final played = at >= 0;
       final qualifies = !ourMove && reach != null && reach * share >= floor;
       if (share < shownFrom && !played && !qualifies) continue;
-      final move = Move.parse(uci);
+      final move = parseUci(uci);
       final node = move == null ? null : moveNode(fen, move);
       if (node == null) continue;
       final elsewhere = played ? null : answered[node.fen.position];
