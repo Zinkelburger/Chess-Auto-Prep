@@ -286,8 +286,10 @@ text = open(sys.argv[1], encoding="utf-8").read()
 m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
 fm = m.group(1) if m else ""
 name = re.search(r"^name:\s*(\S+)", fm, re.M)
-desc = re.search(r"^description:\s*(\S.*)", fm, re.M)
-sys.exit(0 if (name and desc and len(desc.group(1)) > 40) else 1)
+# On one line, or as a YAML block (`description: |`) whose indented lines follow.
+desc = re.search(r"^description:[ \t]*(?:[|>][-+0-9]*[ \t]*\n((?:[ \t]+\S.*\n?|[ \t]*\n)+)|(\S.*))", fm + "\n", re.M)
+words = " ".join((desc.group(1) or desc.group(2)).split()) if desc else ""
+sys.exit(0 if (name and len(words) > 40) else 1)
 PY
   then bad "$sk: frontmatter needs \`name:\` and a \`description:\` that says when to trigger"; fi
 done
