@@ -121,7 +121,7 @@ void main() {
     book.addListener(holdsAPort);
     addTearDown(() => book.removeListener(holdsAPort));
     await book.check();
-    expect(book.status, '1 games against your white book · 0 reach a gap');
+    expect(book.status, '1 game against your white book · 0 reach a gap');
   });
 
   testWidgets('editing prep notes preserves imported file and alias metadata', (

@@ -278,7 +278,7 @@ void main() {
       await _elapse(clock, const Duration(seconds: 2));
 
       expect((fetched.single as GamesFetched).games, hasLength(1));
-      expect(said, ['1 games downloaded']);
+      expect(said, ['1 game downloaded']);
     });
 
     test('a span of months asks for every game in it; a number of games '
