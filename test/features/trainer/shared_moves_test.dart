@@ -273,11 +273,11 @@ void main() {
       });
     });
 
-    test('Restart line shows a move again that was just missed', () {
+    test('Restart line shows a move again that was just missed, once', () {
       fakeAsync((async) {
         final lesson = sitting(
           async,
-          _pair,
+          [..._pair, '1. e4 e5 2. Nf3 Nc6 3. d4'],
           kind: SittingKind.learn,
           learned: {0},
         );
@@ -292,6 +292,11 @@ void main() {
         lesson.restart();
         settle(async);
         expect((lesson.drill.stage.runtimeType, ask(lesson)), (Showing, 'Nf3'));
+        lesson.next();
+        play(async, lesson, 'g1f3');
+        lesson.skip();
+        settle(async);
+        expect((lesson.drill.stage.runtimeType, ask(lesson)), (Showing, 'd4'));
       });
     });
 

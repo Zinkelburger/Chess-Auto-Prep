@@ -51,7 +51,8 @@ final class SittingMoves {
   /// Answered right in a quiz of this sitting, and not missed since.
   final _answered = <_Move>{};
 
-  /// Missed in a quiz of this sitting, and not answered right in one since.
+  /// Missed in a quiz of this sitting, and not played right since, in a quiz
+  /// or after being shown again.
   final _missed = <_Move>{};
 
   /// The plies a line rated Again is asked when it comes round.
@@ -96,7 +97,9 @@ final class SittingMoves {
     final move = _moveAt(line, answer.ply);
     switch (answer.phase) {
       case AttemptPhase.learning:
-        if (answer.correct) _taught.add(move);
+        if (!answer.correct) break;
+        _taught.add(move);
+        _missed.remove(move);
       case AttemptPhase.drilling when answer.correct:
         _answered.add(move);
         _missed.remove(move);

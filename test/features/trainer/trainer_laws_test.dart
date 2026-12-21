@@ -229,6 +229,8 @@ final class _Run {
       case Act.leave:
         trainer.leave();
       case Act.suspend:
+        // Away while the line is being saved, which only slow writes allow.
+        if (lesson != null && pick % 3 == 0) untilSaving(lesson);
         trainer.suspend();
       case Act.resume:
         trainer.resume();
@@ -284,6 +286,17 @@ final class _Run {
         files.nextWrite = const ProgressFailed('disk full');
       case Act.days:
         skipped += Duration(hours: pick % 100);
+    }
+  }
+
+  void untilSaving(Lesson lesson) {
+    for (var i = 0; i < 200 && lesson.state is Drilling; i++) {
+      if (lesson.suspended) return;
+      if (lesson.drill.stage is Showing) lesson.next();
+      if (lesson.claim.onMove != null) {
+        lesson.play(lesson.line.moves[lesson.drill.shown].uci);
+      }
+      async.elapse(const Duration(milliseconds: 100));
     }
   }
 
