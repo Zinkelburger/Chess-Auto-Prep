@@ -174,12 +174,13 @@ void main() {
           present: true,
           answer: (_, _) => const BookFound(ExplorerAnswer.empty),
         );
-        final twic = DatabaseOpponent(
-          name: 'TWIC games',
-          played: twicPlayed(book),
-        );
+        // An opponent asks about a position once, whatever its clocks, so each
+        // question here is put to a new one.
         Future<String> said(String clocks) async =>
-            (await twic.policyFor(
+            (await DatabaseOpponent(
+                      name: 'TWIC games',
+                      played: twicPlayed(book),
+                    ).policyFor(
                       positionOf('4k3/8/8/8/8/8/4P3/4K3 b - - $clocks'),
                     )
                     as PolicyUnavailable)

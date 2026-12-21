@@ -187,6 +187,52 @@ void main() {
     expect(asked.where((s) => s.endsWith('1601g.zip')), hasLength(1));
   });
 
+  test('an issue TWIC does not have, or one that cannot be read, costs only '
+      'itself and is asked for again next time', () async {
+    var mended = false;
+    final run = TwicDownload(
+      path,
+      client: () => MockClient((request) async {
+        final issue = request.url.path;
+        if (issue == '/twic') return http.Response('twic1604g.zip', 200);
+        if (issue.contains('1603') && !mended) return http.Response('', 404);
+        if (issue.contains('1602') && !mended) {
+          return http.Response.bytes(utf8.encode('not a zip'), 200);
+        }
+        return http.Response.bytes(zipped(game), 200);
+      }),
+    );
+    addTearDown(run.dispose);
+    await run.start(4);
+    expect(masterGamesIssues(path).issues, {1601, 1604});
+    expect(run.problem, isNull);
+    expect(run.status, contains('Left out TWIC 1603 and 1602'));
+    mended = true;
+    await run.start(4);
+    expect(masterGamesIssues(path).issues, {1601, 1602, 1603, 1604});
+    expect(run.status, isNot(contains('Left out')));
+  });
+
+  test('TWIC having none of its issues is a failure, not a database that is '
+      'ready', () async {
+    var asked = 0;
+    final run = TwicDownload(
+      path,
+      client: () => MockClient((request) async {
+        if (request.url.path == '/twic') {
+          return http.Response('twic1604g.zip', 200);
+        }
+        asked++;
+        return http.Response('', 404);
+      }),
+    );
+    addTearDown(run.dispose);
+    await run.start(520);
+    expect(run.problem, contains('404'));
+    expect(run.finished, isFalse);
+    expect(asked, lessThan(5));
+  });
+
   test('stop preserves the completed issue for the next run', () async {
     final run = TwicDownload(
       path,

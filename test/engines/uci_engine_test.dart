@@ -141,6 +141,23 @@ void main() {
     process.exit(0);
   });
 
+  test('a word that only begins with bestmove ends nothing', () async {
+    final (engine, process) = await started();
+    var ended = false;
+    engine
+        .analyse(after1e4, multiPv: 1)
+        .lines
+        .listen(null, onDone: () => ended = true);
+    await pumpEventQueue();
+    process.say('bestmovee7e5');
+    await pumpEventQueue();
+    expect(ended, isFalse);
+    process.say(' bestmove e7e5');
+    await pumpEventQueue();
+    expect(ended, isTrue);
+    process.exit(0);
+  });
+
   test(
     'a second bestmove for the search before does not end the new one',
     () async {

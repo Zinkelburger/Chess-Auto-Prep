@@ -13,6 +13,8 @@ Code: `lib/workspace/search/fill_gaps.dart` (`FillGaps`, the one run at a time),
 and `search_results.dart`), `search_settings.dart`, `search_line.dart`,
 `search_table.dart`,
 `fill_states.dart`, `fill_lines.dart` (a run's draft lines),
+`search_trees.dart` (the trees found, and where the board is in them),
+`search_tree_saver.dart`,
 `search_opponents.dart`, `generated_draft.dart`,
 `finds.dart`, `finds_panel.dart`, `engine_jobs.dart`; `lib/app/search_door.dart`,
 `lib/app/draft_lines.dart` and `lib/app/trap_training.dart`; the pure core in

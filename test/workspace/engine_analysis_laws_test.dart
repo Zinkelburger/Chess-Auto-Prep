@@ -295,6 +295,9 @@ final _cases = Generator<_Case>(
   },
 );
 
+_Case _allGood(List<_Step> steps) =>
+    (steps: steps, kinds: [_Kind.good, _Kind.good, _Kind.good]);
+
 const _junk = [
   'info', 'info depth', 'info depth x score cp 5 pv e2e4', //
   'info depth 9 multipv 1 score cp', 'info depth 9 score mate',
@@ -514,18 +517,34 @@ void main() {
   late DocumentSession session;
   setUpAll(() async => session = (await openSession(_game)).session);
 
-  forAll('the analysis keeps to the board whatever the engine does', _cases, (
-    c,
-  ) {
-    session.cursor.goTo(const NodePath.root());
-    fakeAsync((async) {
-      final bench = _Bench(async, session, [...c.kinds]);
-      unawaited(bench.analysis.enable());
-      async.flushMicrotasks();
-      c.steps.forEach(bench.run);
-      bench
-        ..settle()
-        ..close();
-    });
-  }, runs: 300);
+  forAll(
+    'the analysis keeps to the board whatever the engine does',
+    _cases,
+    (c) {
+      session.cursor.goTo(const NodePath.root());
+      fakeAsync((async) {
+        final bench = _Bench(async, session, [...c.kinds]);
+        unawaited(bench.analysis.enable());
+        async.flushMicrotasks();
+        c.steps.forEach(bench.run);
+        bench
+          ..settle()
+          ..close();
+      });
+    },
+    runs: 300,
+    timeout: const Timeout(Duration(minutes: 9)),
+    regressions: [
+      // Whoever was told that the threat went found the lines of the position
+      // before, or lines that were being hidden.
+      _allGood([(what: _Do.threat, n: 38)]),
+      _allGood([
+        (what: _Do.threat, n: 56),
+        (what: _Do.wait, n: 46),
+        (what: _Do.hide, n: 33),
+      ]),
+      // `bestmovee2e4` ended a search the engine was still on.
+      _allGood([(what: _Do.junk, n: 31)]),
+    ],
+  );
 }

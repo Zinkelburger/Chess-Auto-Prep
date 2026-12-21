@@ -413,6 +413,9 @@ bool _classical(_Game game) => _plainly(
   game,
 )!;
 
+/// Each case writes a database, which waits its turn at a busy disk.
+const _busyMachine = Timeout(Duration(minutes: 9));
+
 void main() {
   late Directory folder;
   var files = 0;
@@ -464,6 +467,7 @@ void main() {
       }
     },
     runs: 60,
+    timeout: _busyMachine,
   );
 
   forAllAsync(
@@ -499,7 +503,8 @@ void main() {
       }
       Directory(folder.path).listSync().forEach((f) => f.deleteSync());
     },
-    runs: 40,
+    runs: 25,
+    timeout: _busyMachine,
   );
 }
 

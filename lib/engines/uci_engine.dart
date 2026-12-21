@@ -309,8 +309,8 @@ final class UciEngine implements PlayingEngine, EngineProcess {
       _options.add(
         (type < 0 ? rest : rest.substring(0, type)).trim().toLowerCase(),
       );
-    } else if (line.startsWith('bestmove')) {
-      final words = line.trim().split(RegExp(r'\s+'));
+    } else if (line.trim().split(_spaces)
+        case ['bestmove', ...] && final words) {
       _current?.finish(bestMove: words.length > 1 ? words[1] : null);
       _current = null;
     } else if (parseInfoLine(line) case final info?) {
@@ -328,6 +328,8 @@ final class UciEngine implements PlayingEngine, EngineProcess {
     );
   }
 }
+
+final _spaces = RegExp(r'\s+');
 
 /// What one search sends, once it is its turn.
 typedef _Request = ({
