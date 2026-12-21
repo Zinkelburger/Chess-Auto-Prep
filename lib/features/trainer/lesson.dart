@@ -172,6 +172,7 @@ class Lesson extends ChangeNotifier {
 
   /// The line's row as it stands, for what each rating would schedule.
   Review get review => _progress.reviewOf(line);
+  DateTime get now => _progress.now;
 
   ProgressWrite? get unlogged => _unlogged;
 

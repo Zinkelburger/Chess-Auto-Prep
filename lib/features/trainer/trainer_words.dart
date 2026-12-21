@@ -94,8 +94,8 @@ String spanWords(double days) {
   return '${(days / 30).round()}mo';
 }
 
-/// A rating button's label: the rating and what it schedules.
-String ratingLabel(Rating rating, Review review) {
+/// A rating button's label: the rating and what it schedules at [now].
+String ratingLabel(Rating rating, Review review, {required DateTime now}) {
   final name = '${rating.name[0].toUpperCase()}${rating.name.substring(1)}';
-  return '$name · ${spanWords(intervalFor(review, rating))}';
+  return '$name · ${spanWords(intervalFor(review, rating, now: now))}';
 }

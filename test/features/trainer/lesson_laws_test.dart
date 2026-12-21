@@ -283,8 +283,19 @@ final class _Run {
 
   // ------------------------------------------------------------------ steps
 
+  /// Mostly, a user answers when asked: on to the next question first.
+  void toQuestion() {
+    for (var i = 0; i < 40 && !asking && lesson.state is Drilling; i++) {
+      if (lesson.suspended) return;
+      if (lesson.drill.stage is Showing) lesson.next();
+      elapse(const Duration(seconds: 1));
+      settled();
+    }
+  }
+
   void act(Step step) {
     final (kind, pick) = step;
+    if (kind.index <= Act.sibling.index && pick % 5 > 0) toQuestion();
     switch (kind) {
       case Act.right:
         if (asking) play(expected.uci);

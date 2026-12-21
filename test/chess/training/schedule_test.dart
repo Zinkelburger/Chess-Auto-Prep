@@ -80,10 +80,31 @@ void main() {
     expect(rate(fresh.copyWith(ease: 5), Rating.good).ease, maxEase);
   });
 
+  test('training a line again before it is due does not push it away', () {
+    final learned = rate(fresh, Rating.easy);
+    expect(learned.intervalDays, 3);
+    var row = learned;
+    for (final rating in [Rating.good, Rating.good, Rating.easy, Rating.hard]) {
+      expect(intervalFor(row, rating, now: now), 3);
+      row = rate(row, rating);
+      expect((row.intervalDays, row.due), (3, learned.due));
+    }
+    Review after(int days, Rating rating) => rated(
+      learned,
+      rating,
+      now: now.add(Duration(days: days)),
+      clean: true,
+      jitter: 0,
+    );
+    expect(after(2, Rating.good).intervalDays, closeTo(2 * 2.65, 1e-9));
+    expect(after(3, Rating.good).intervalDays, closeTo(3 * 2.65, 1e-9));
+    expect(after(1, Rating.again).intervalDays, 0, reason: 'still a lapse');
+  });
+
   test('a rating button shows the interval without the spread', () {
     final tenDays = fresh.copyWith(intervalDays: 10, lastRating: 'good');
-    expect(intervalFor(tenDays, Rating.good), 25);
-    expect(intervalFor(fresh, Rating.easy), 3);
+    expect(intervalFor(tenDays, Rating.good, now: now), 25);
+    expect(intervalFor(fresh, Rating.easy, now: now), 3);
   });
 
   test('an untrained line is never due; a trained one is due on its day', () {

@@ -201,6 +201,7 @@ final class _Run {
       case Act.line:
         if (line != null) trainer.trainLine(line);
       case Act.right:
+        if (lesson?.drill.stage is Showing) lesson!.next();
         if (lesson?.claim.onMove case final play?) {
           play(lesson!.line.moves[lesson.drill.shown].uci);
           async.elapse(const Duration(seconds: 3));
