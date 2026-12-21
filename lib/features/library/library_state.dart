@@ -115,6 +115,14 @@ final class LibraryUnfinished extends LibraryFailure {
   const LibraryUnfinished(super.detail);
 }
 
+/// The chapter [name] has unsaved changes, which the change would write or
+/// leave behind, so it was not started.
+final class LibraryUnsaved extends LibraryResult {
+  const LibraryUnsaved(this.name);
+
+  final String name;
+}
+
 /// Another change was still running, so this one was not started.
 final class LibraryBusy extends LibraryResult {
   const LibraryBusy();
@@ -168,7 +176,7 @@ bool listsChapter(LibraryState state, String path) {
 /// there is one line here for each way a change can fail.
 void reportLibraryResult(String action, LibraryResult result) {
   switch (result) {
-    case LibraryDone() || LibraryAdded() || LibraryBusy():
+    case LibraryDone() || LibraryAdded() || LibraryBusy() || LibraryUnsaved():
       return;
     case LibraryNothingToImport():
       log.w(action, 'no game with a move in it');

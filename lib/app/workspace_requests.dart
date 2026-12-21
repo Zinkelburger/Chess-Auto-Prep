@@ -938,15 +938,19 @@ final class WorkspaceRequests extends ChangeNotifier {
 
   /// A repertoire chapter whose file does not say which side it is for is
   /// asked about once, and the answer is written into the file, so the
-  /// question never comes back. Dismissing it leaves the file as it was,
-  /// read as White, and it is asked again the next time the chapter opens.
+  /// question never comes back — on Read too, unless the tab brought back
+  /// unsaved changes, which the answer then joins. Dismissing it leaves the
+  /// file as it was, read as White, and it is asked again the next time the
+  /// chapter opens.
   Future<void> _askTheSide() async {
     final chapter = _session.chapter;
     if (chapter == null || chapter.game != null || chapter.sideStated) return;
+    // A file this app may not write has nowhere to keep the answer.
+    if (_session.readOnly != null) return;
     final source = _session.source;
     final side = await _input.sideFor(chapter.name);
     if (_disposed || side == null || _session.source != source) return;
-    setSide(_session, side);
+    setSide(_session, side, writes: !_session.hasHeldEdits);
   }
 
   /// The bar after a document came or went: where a copy the leave question

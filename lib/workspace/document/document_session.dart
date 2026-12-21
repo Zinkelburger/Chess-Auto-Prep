@@ -81,14 +81,19 @@ final class DocumentSession extends ChangeNotifier {
       ? null
       : RetainedDraft(shown: _shown!, held: _held!, revision: _saver.revision!);
 
-  /// Restores a tab's unsaved viewer changes against their original revision.
-  /// A later save still checks that revision; external edits cannot be overwritten.
-  /// The saves under them keep their undo while that revision is the file's.
+  /// What is on the board, and where in its file.
+  ShownDocument? get shown => _shown;
+
+  /// Restores a tab's unsaved changes against their original revision, on
+  /// the part of the file that is up: a draft belongs to the whole file. A
+  /// later save still checks that revision; external edits cannot be
+  /// overwritten. The saves under them keep their undo while that revision
+  /// is the file's.
   void restoreDraft(RetainedDraft draft) {
     final source = _source;
     if (source == null) return;
     final before = _chapter;
-    _shown = draft.shown;
+    _shown = _partUp(draft.shown);
     _held = draft.held;
     _ended = null;
     _steps.forget();
@@ -101,8 +106,8 @@ final class DocumentSession extends ChangeNotifier {
     if (undo != null) _saver.restoreUndo(undo);
     // The cursor keeps its move on the game shown before, else its start.
     cursor._place(
-      before != null && before.game == draft.shown.chapter.game
-          ? samePathIn(before.tree, draft.shown.chapter.tree, cursor.value)
+      before != null && before.game == _chapter!.game
+          ? samePathIn(before.tree, _chapter!.tree, cursor.value)
           : const NodePath.root(),
     );
     notifyListeners();
@@ -188,6 +193,14 @@ final class DocumentSession extends ChangeNotifier {
   HeldEditsEnded? _ended;
 
   Chapter? get chapter => _chapter;
+
+  /// The chapter without its held edits: what its file holds, or will once
+  /// the saves under way land. On the same game or section as [chapter], and
+  /// the same object until that changes. Null when the file has none.
+  Chapter? get savedChapter => switch (_held) {
+    final held? => held.originalOn(game: game, section: _source?.section),
+    null => _chapter,
+  };
 
   /// Why the last edit did not happen, or null: it would write a game whose
   /// reading could not finish, words a PGN file cannot hold, or a file this
@@ -331,33 +344,36 @@ final class DocumentSession extends ChangeNotifier {
   /// later save is checked against. [game] opens one game of the file as the
   /// whole document, as a study chapter is; null merges its games. Another
   /// chapter of the same file is another [open]: the draft of the one left
-  /// goes to disk first, as when another file is opened. Another game of a
-  /// file holding edits is shown as [showGame] shows it, keeping them.
+  /// goes to disk first, as when another file is opened. Another chapter or
+  /// game of a file holding edits is shown with them in it, not read again:
+  /// they are edits to the file, and stay held.
   ///
   /// Words the file has not taken are left with the document: the caller
   /// asked the user about them first, or the user said to throw them away.
   /// A [copy] written on the way out must still hold what is up when the
   /// document goes, or it stays and the user is asked again.
   Future<OpenResult> open(ChapterRef ref, {int? game, CopySaved? copy}) {
-    if (_held != null && ref == _source && game != null) {
-      if (game == this.game || _isAnotherGame(game)) {
-        cancelOpening();
-        showGame(game);
-        return Future.value(const DocumentOpened());
-      }
+    if (_held != null && ref.path == _source!.path) {
+      cancelOpening();
+      return Future.value(_reads.part(ref, game));
     }
     return _reads.read(ref, game, copy);
   }
+
+  /// [version] of the open file, on the part of it that is up.
+  ShownDocument _partUp(ShownDocument version, {bool stay = true}) =>
+      partLike(version, game: game, section: _source?.section, stay: stay);
 
   /// A newer navigation intent supersedes a read even if it stays here.
   void cancelOpening() => _reads.cancel();
 
   /// Throws the draft away and takes what is on disk: how a conflict ends
-  /// when the user decides the other version wins.
+  /// when the user decides the other version wins. A chapter that version
+  /// does not have, such as one renamed here, gives way to its nearest.
   Future<OpenResult> reloadFromDisk() async {
     final ref = _source;
     if (ref == null) return const OpenOvertaken();
-    return _reads.read(ref, game);
+    return _reads.again(ref, game);
   }
 
   /// The open document was renamed or moved: the same file with the same
@@ -367,13 +383,12 @@ final class DocumentSession extends ChangeNotifier {
     final source = _source;
     if (source == null || _chapter == null) return;
     _editors.commit();
-    final chapter = _chapter!;
     final moved = ref.section == null && source.section != null
         ? source.inFile(ref.path)
         : ref;
     _file = (ref: moved, readOnly: _readOnly);
-    _shown = (chapter: renamedChapter(chapter, moved.name), view: _view);
-    _steps.renamed(moved.name);
+    _shown = renamedShown(_shown!, moved.fileName);
+    _steps.renamed(moved.fileName);
     _saver.relocated(moved);
     notifyListeners();
   }
@@ -655,11 +670,12 @@ final class DocumentSession extends ChangeNotifier {
     _held = null;
     _ended = HeldEditsEnded.discarded;
     _steps.forget();
-    _showHeld(before, held.original);
+    _showHeld(before, _partUp(held.original));
   }
 
-  void _showHeld(Chapter before, ShownDocument shown) {
-    _shown = shown;
+  /// Shows [version], where a held edit was made or taken back.
+  void _showHeld(Chapter before, ShownDocument version) {
+    final shown = _shown = _partUp(version, stay: false);
     _arrangement++;
     final source = _source;
     if (source != null && shown.view?.section != source.section) {
@@ -668,6 +684,8 @@ final class DocumentSession extends ChangeNotifier {
         readOnly: _readOnly,
       );
     }
+    // With nothing held any more the saver goes to the chapter up as well.
+    if (_held == null) _saver.relocated(_source!);
     _clearRefusal();
     cursor._place(samePathIn(before.tree, shown.chapter.tree, cursor.value));
     notifyListeners();
@@ -781,13 +799,32 @@ final class DocumentSession extends ChangeNotifier {
   /// file's chapters named, renamed, taken out — through the one path every
   /// edit takes. [section] is the chapter to show after it, when the edit
   /// renamed the open one. Answers why it did not happen, or null.
+  ///
+  /// It changes what the library lists, so it is written at once, on Read
+  /// too, and refused while edits are held: it would take them along.
   String? applyToFile(
     edits.ChapterEdit Function(Chapter file) edit, {
     String? section,
     ReferenceChanges? references,
   }) {
-    final view = _view;
-    if (view == null) return apply(edit, references: references);
+    if (_held != null) {
+      return _editRefused(DocumentAccess.unsavedFirst(_source!.fileName));
+    }
+    if (_readOnly case final reason? when _holdsEdits) {
+      return _editRefused(reason);
+    }
+    // A file of one chapter may come out of the edit with its games naming
+    // one, which the lines added after it have to name as well.
+    final chapter = _chapter;
+    final whole = chapter != null && chapter.game == null && !isScratch;
+    final view = _view ?? (whole ? sectionView(chapter, null) : null);
+    if (view == null) {
+      return apply(
+        (file) => onItsGame(edit(file), file.game),
+        references: references,
+        writes: true,
+      );
+    }
     if (_editBlocked() case final reason?) return reason;
     switch (edit(view.file)) {
       case edits.ChapterUnchanged():
@@ -803,7 +840,7 @@ final class DocumentSession extends ChangeNotifier {
           games,
           section ?? view.section,
         );
-        _land(withReferenceChanges(landed, references));
+        _land(withReferenceChanges(landed, references), writes: true);
         if (!games.keepsPlaces) _arrangement++;
         cursor._place(samePathIn(before, _chapter!.tree, cursor.value));
     }
@@ -836,11 +873,13 @@ final class DocumentSession extends ChangeNotifier {
       return _editRefused('a new line could not be given its chapter name');
     }
     if (writes) _saveHeld();
-    _steps.edited();
+    _steps.forget();
     if (_held case final held?) {
       held.add(_shown!, landed);
+      _saver.superseded();
     } else if ((hold || _holdsEdits) && !(writes && _readOnly == null)) {
       _held = HeldEdits(_shown!, landed);
+      _saver.superseded();
     } else {
       _saver.save(landed.text, landed.scope);
     }
@@ -854,8 +893,10 @@ final class DocumentSession extends ChangeNotifier {
   /// saver follow it, under its name.
   void _follow(SectionView? view) {
     final source = _source!;
-    if (view == null || view.section == source.section) return;
-    final moved = ChapterRef.at(source.path, section: view.section);
+    // With no part of the file up, the whole of it or one game is.
+    final section = view?.section;
+    if (section == source.section) return;
+    final moved = ChapterRef.at(source.path, section: section);
     _file = (ref: moved, readOnly: _readOnly);
     _arrangement++;
     // Held edits have not given the file that chapter yet: the saver goes

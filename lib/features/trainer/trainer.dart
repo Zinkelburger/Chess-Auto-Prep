@@ -34,7 +34,9 @@ import 'training_selection.dart';
 /// The Train tab's owner: the lines of the open chapter, or of its whole
 /// repertoire, with their progress, and the sitting being trained.
 ///
-/// It follows the document session. A new chapter or scope reads the
+/// It follows the document session, and trains what the chapter's file
+/// holds or is about to ([DocumentSession.savedChapter]): moves held unsaved
+/// on Read are not in the repertoire yet. A new chapter or scope reads the
 /// progress again; an edit to the open chapter only works its lines out
 /// again. Nothing is read until the tab asks ([show]), so a window where
 /// nobody trains never reads the training files.
@@ -586,13 +588,13 @@ class Trainer extends ChangeNotifier {
       if (state is TrainerReady &&
           _session.source != null &&
           state.chapters.any((c) => c.ref == _session.source) &&
-          !identical(_session.chapter, _read?.chapter)) {
+          !identical(_session.savedChapter, _read?.chapter)) {
         _relined();
       }
       return;
     }
     final read = _read;
-    final chapter = _session.chapter;
+    final chapter = _session.savedChapter;
     if (_lesson != null &&
         (_session.source != read?.ref ||
             chapter?.game != read?.chapter?.game)) {
@@ -645,7 +647,7 @@ class Trainer extends ChangeNotifier {
   /// The open chapter's lines again, after an edit: the progress stays.
   void _relined() {
     final state = _state;
-    final chapter = _session.chapter;
+    final chapter = _session.savedChapter;
     final ref = _session.source;
     if (state is! TrainerReady || chapter == null || ref == null) return;
     _read = (ref: ref, scope: _scope, chapter: chapter);
@@ -677,7 +679,7 @@ class Trainer extends ChangeNotifier {
 
   Future<void> _load({bool force = false}) async {
     if (_disposed) return;
-    final chapter = _session.chapter;
+    final chapter = _session.savedChapter;
     final ref = _session.source;
     if (_scope == TrainScope.studyChapter && chapter?.game == null) {
       _scope = TrainScope.chapter;

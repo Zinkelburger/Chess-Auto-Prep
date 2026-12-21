@@ -74,11 +74,14 @@ Bughouse mode is offered when its engine assets are present.
   opens the shared `workspace/board/board_editor.dart` on the board's
   position and returns an analysis board the same way up. While the Analysis
   tab is up, both fill that tab's scratch game instead.
-- The viewer and Study share `_ReadingView` (`app/document_views.dart`): one
-  card with `Read | Edit` (`workspace/reading/edit_switch.dart`, at the start of
-  `NavRow`) bound to the shell's editing notifier, which keeps a side per mode
-  (`ModeView.startsEditing`: Study). Read sets `DocumentSession.holdsEdits`;
-  turning to Edit keeps the held edits first. `DocumentSession.apply(writes:
+- `Read | Edit` (`workspace/reading/edit_switch.dart`, at the start of
+  `NavRow`) is on the card of the builder, the viewer and Study, bound to the
+  shell's editing notifier, which keeps a side per mode
+  (`ModeView.startsEditing`: the builder and Study). `ReadEdit`
+  (`app/read_edit.dart`), one in each of those modes, sets
+  `DocumentSession.holdsEdits` on Read and keeps the held edits first when
+  turned to Edit. Training reads `DocumentSession.savedChapter`, without them.
+- The viewer and Study share `_ReadingView` (`app/document_views.dart`). `DocumentSession.apply(writes:
   true)` is for Study's own commands, written even while edits are held. Both
   views supply Solitaire, My books, the book deviation line, `Analyze game` /
   `Analyze all`, Play through, `Comment this move` and `Add line to study…`,

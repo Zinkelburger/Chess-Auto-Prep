@@ -116,4 +116,13 @@ void main() {
       expect(drawsIntoComment(readOnly.session, editing: true), isFalse);
     },
   );
+
+  test('the analysis board keeps its shapes on Read too', () async {
+    final session = fixture.session;
+    session.holdsEdits = true;
+    await session.showAnalysisBoard();
+    expect(drawsIntoComment(session, editing: false), isTrue);
+    drawIntoComment(session, _arrow);
+    expect(shapesOnBoard(session), [_arrow]);
+  });
 }

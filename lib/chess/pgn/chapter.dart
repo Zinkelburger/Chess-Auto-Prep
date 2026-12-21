@@ -292,6 +292,15 @@ Chapter withGame(Chapter chapter, int game) => _built(
   lineIds: chapter.lineIds,
 );
 
+/// [chapter], which shows one of its games, showing them all merged.
+Chapter withEveryGame(Chapter chapter) => _built(
+  name: chapter.name,
+  preamble: chapter.preamble,
+  lines: chapter.lines,
+  game: null,
+  lineIds: chapter.lineIds,
+);
+
 /// [lines] with the whitespace between games kept where the file had it.
 ///
 /// A trailer separates one place in the file from the next, so an edit that

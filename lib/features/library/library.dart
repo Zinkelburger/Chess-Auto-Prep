@@ -294,6 +294,7 @@ final class Library extends ChangeNotifier {
   /// renaming them renames the file.
   Future<LibraryResult> renameChapter(ChapterRef ref, String name) =>
       _run('rename ${ref.path}', () async {
+        if (_unsaved(ref.path) case final unsaved?) return unsaved;
         if (ref.section case final section?) {
           return _edits.editFile(
             ref,
@@ -319,6 +320,7 @@ final class Library extends ChangeNotifier {
   /// file is part of that file and goes where the file goes.
   Future<LibraryResult> moveChapter(ChapterRef ref, RepertoireFolder to) =>
       _run('move ${ref.path} to ${to.name}', () async {
+        if (_unsaved(ref.path) case final unsaved?) return unsaved;
         if (sharesFile(ref)) {
           return const LibraryFailure(
             'a chapter of a course file moves with its file',
@@ -337,7 +339,8 @@ final class Library extends ChangeNotifier {
   /// is its games, which are taken out of the file — undo puts them back —
   /// and the file's other chapters stay.
   Future<LibraryResult> deleteChapter(ChapterRef ref) =>
-      _run('delete ${ref.path}', () {
+      _run('delete ${ref.path}', () async {
+        if (_unsaved(ref.path) case final unsaved?) return unsaved;
         if (sharesFile(ref)) {
           return _edits.editFile(
             ref,
@@ -370,6 +373,12 @@ final class Library extends ChangeNotifier {
     final chapter = _session.chapter;
     final from = _session.source;
     if (chapter == null || from == null) return _nothingOpen;
+    // Folding a line into another of the same chapter is an edit of it.
+    if (to != from) {
+      if (_unsavedHere ?? _unsaved(to.path) case final unsaved?) {
+        return unsaved;
+      }
+    }
     return _edits.moveLines(
       chapter,
       from,
@@ -395,6 +404,7 @@ final class Library extends ChangeNotifier {
     var chapter = _session.chapter;
     var from = _session.source;
     if (chapter == null || from == null) return _nothingOpen;
+    if (_unsavedHere case final unsaved?) return unsaved;
     final arrangement = _session.arrangement;
     final (folder, failed) = await _folderOf(into);
     if (failed != null) return failed;
@@ -459,6 +469,7 @@ final class Library extends ChangeNotifier {
     RepertoireFolder folder,
     String name,
   ) => _run('rename the repertoire ${folder.name}', () async {
+    if (_unsaved(folder.path) case final unsaved?) return unsaved;
     // The folder is not in the way of its own new name: on a case-sensitive
     // filesystem `kid` to `KID` is a rename like any other.
     final nameTaken = _named(name, except: folder) != null;
@@ -497,14 +508,28 @@ final class Library extends ChangeNotifier {
   });
 
   /// Every chapter to the recovery folder, then the folder when it is empty.
-  Future<LibraryResult> deleteRepertoire(RepertoireFolder folder) =>
-      _run('delete the repertoire ${folder.name}', () => _deleteFolder(folder));
+  Future<LibraryResult> deleteRepertoire(RepertoireFolder folder) => _run(
+    'delete the repertoire ${folder.name}',
+    () async => _unsaved(folder.path) ?? await _deleteFolder(folder),
+  );
 
   /// Reads the open chapter from disk again, throwing the draft away. This is
   /// the way out of [LibraryConflicted]: the workspace takes the version that
   /// is on disk, and the change the user asked for can be made against it.
   /// The file may be gone by now, which the answer says.
   Future<OpenResult> reloadOpenChapter() => _session.reloadFromDisk();
+
+  /// The answer to a change of what is at [path] while a tab that is not up
+  /// holds unsaved changes to it, or null when none does.
+  LibraryUnsaved? _unsaved(String path) =>
+      switch (_session.access.unsavedIn(path)) {
+        final name? => LibraryUnsaved(name),
+        null => null,
+      };
+
+  /// The same for the lines of the chapter on the board going elsewhere.
+  LibraryUnsaved? get _unsavedHere =>
+      _session.hasHeldEdits ? LibraryUnsaved(_session.source!.fileName) : null;
 
   /// One change at a time, then the list is read again: a half-applied change
   /// must be visible, and the store is the only thing that knows what landed.
@@ -672,6 +697,7 @@ final class Library extends ChangeNotifier {
     if (!into.chapters.any((c) => c.path == into.path)) {
       return (into.path, null);
     }
+    if (_unsaved(into.path) case final unsaved?) return (into.path, unsaved);
     final folder = p.join(_root, into.name);
     final moved = await _relocate(
       into.chapters.first.wholeFile,

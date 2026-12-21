@@ -37,19 +37,15 @@ final class _DocumentSteps {
   bool get _aheadHere =>
       _ahead != null && (_session._holdsEdits || _session._readOnly != null);
 
-  /// An edit was made: nothing taken back before it can be put back.
-  void edited() {
-    _session._saver.forgetUndone();
-    forget();
-  }
-
-  /// Another document is up, or this one was read again.
+  /// An edit was made, another document is up, or this one was read again:
+  /// nothing taken back before can be put back.
   void forget([HeldEdits? ahead]) {
     _ahead = ahead;
     _places.clear();
   }
 
-  /// The file is called [name] now, in every version stepped to.
+  /// The file is called [name] now, in every version stepped to. A chapter
+  /// with a name of its own in it keeps that.
   void renamed(String name) {
     _session._held?.renamed(name);
     _ahead?.renamed(name);
@@ -201,7 +197,7 @@ final class _DocumentSteps {
         session._saver.undoing ||
         // Saves undone and redone in between read the file again: the edits
         // belong on it only while it says what they were made on.
-        !sameWords(_wholeOf(before), _wholeOf(held.current))) {
+        !sameWords(fileOf(before), fileOf(held.current))) {
       return const UndoRefused();
     }
     final again = held.putAgain();
@@ -211,9 +207,6 @@ final class _DocumentSteps {
     session._showHeld(before.chapter, again);
     return Restored(writeChapter(again.chapter));
   }
-
-  static Chapter _wholeOf(ShownDocument shown) =>
-      shown.view?.file ?? shown.chapter;
 
   /// The analysis board as [step] of its history leaves it. The side it is
   /// seen from is how the board is turned, not an edit, so it stays.

@@ -21,6 +21,7 @@ import '../../storage/pgn_file_picker.dart';
 import '../../storage/player_files.dart';
 import '../../storage/study_files.dart';
 import '../../ui/file_names.dart';
+import '../../workspace/document/document_access.dart';
 import '../../workspace/document/document_saver.dart';
 import '../../workspace/document/document_session.dart';
 import '../../workspace/document/study_choice.dart';
@@ -212,6 +213,7 @@ final class Studies extends ChangeNotifier {
             ? StudyDone(opened: created.opened, chapter: 0)
             : created;
       case IntoStudy(:final study):
+        if (_unsaved(study) case final unsaved?) return unsaved;
         // Held against opening it, so a read begun before the write is read
         // again rather than shown with the chapters missing.
         return _changes.changing(
@@ -449,7 +451,10 @@ final class Studies extends ChangeNotifier {
             );
     }
     if (to == study) return Future.value(const StudyDone());
-    return _run('rename study', () => _changes.rename(study, to));
+    return _run(
+      'rename study',
+      () async => _unsaved(study) ?? await _changes.rename(study, to),
+    );
   }
 
   Future<StudyResult> retryRename() =>
@@ -467,8 +472,18 @@ final class Studies extends ChangeNotifier {
   /// Recoverable: the file goes to the recovery folder through the store,
   /// which is where a deleted chapter goes too. A study Players & prep
   /// links to stays, as it does for a rename.
-  Future<StudyResult> delete(ChapterRef study) =>
-      _run('delete ${study.path}', () => _changes.delete(study));
+  Future<StudyResult> delete(ChapterRef study) => _run(
+    'delete ${study.path}',
+    () async => _unsaved(study) ?? await _changes.delete(study),
+  );
+
+  /// The answer to a change of [study] while a tab that is not up holds
+  /// unsaved changes to it, or null when none does.
+  StudyProblem? _unsaved(ChapterRef study) =>
+      switch (_session.access.unsavedIn(study.path)) {
+        final name? => StudyProblem(DocumentAccess.unsavedFirst(name)),
+        null => null,
+      };
 
   /// The whole open study as PGN, once the draft on screen has reached the
   /// file: copying a study that is a second behind is copying the wrong one.

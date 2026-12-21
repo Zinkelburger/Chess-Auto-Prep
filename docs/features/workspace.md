@@ -25,7 +25,8 @@ tabs and layout (`workspace_tabs.dart`, `action_layout.dart`,
 out and how wide), `lib/app/window_keys.dart` (the window's keys and mouse
 back/forward), `lib/app/window_actions.dart` (the Actions menu and
 settings), `lib/app/top_bar.dart`, `lib/app/mode_view.dart`
-(`ModeView`; each mode's view in its own file), `lib/app/save_held.dart`,
+(`ModeView`; each mode's view in its own file), `lib/app/read_edit.dart`
+(`Read | Edit`), `lib/app/save_held.dart`,
 `lib/app/board_doors.dart`, `lib/app/train_doors.dart`, `lib/app/job_door.dart`,
 `lib/app/document_tabs.dart`,
 `lib/app/workspace_requests.dart`, `lib/app/layout_memory.dart`. Keys:
@@ -47,7 +48,12 @@ Top to bottom, left to right:
   their undo and redo, and those of edits already written; a file's tab coming back
   reads the file again (`DocumentTabs`, `lib/app/document_tabs.dart`), and
   keeps that undo only while the file is what the tab last wrote: a file
-  changed outside meanwhile is shown as it is now, with neither.
+  changed outside meanwhile is shown as it is now, with neither. A file has
+  one set of held edits, whichever of its chapters or games is up: opened
+  from a list, it comes back with the ones its tab holds. While they wait in
+  a tab that is not up, a rename, move or delete of the file and lines or
+  chapters added to it are refused: `“X” has unsaved changes. Save or discard
+  them first.`
   Each tab belongs to a mode, named first (`Viewer · Classic games`): the mode
   its document came up in, or the one a handoff (`Open in builder`, a pasted
   board, `Open study`) sent it to. Going to a mode never renames a tab and never
@@ -92,7 +98,8 @@ Top to bottom, left to right:
   to a row; a chevron (`Show full line`) opens it out. Resting on a move floats
   a 200 px board; clicking plays the line up to it. The pane keeps its height
   on, off, paused or showing settings, so the board never changes size; a
-  quiet board (the viewer and Study on Read) keeps it blank until the engine
+  quiet board (the viewer and Study on Read; the builder keeps its tools on
+  both) keeps it blank until the engine
   is on, and a hidden
   puzzle answer keeps it blank too.
 - **Reading card** — the pane tabs (`WorkspaceTab`: `Moves`, `Notes`, `Analysis`, `Game
@@ -105,8 +112,8 @@ Top to bottom, left to right:
   quotes, bare-FEN diagrams, inline moves that float a board on hover and play
   when they follow on), each variation an indented block after the move it
   replaces. Glyphs follow the SAN. The editing strip opens under it from Actions ▸
-  `Edit`, or with `Edit` at the card's foot in the viewer and Study (see
-  [pgn-viewer](pgn-viewer.md) for `Read | Edit` and held edits).
+  `Edit`, or with `Edit` at the card's foot in the builder, the viewer and
+  Study (see [pgn-viewer](pgn-viewer.md) for `Read | Edit` and held edits).
 - **Notes** (`notes_pane.dart`) — the note on the move under the cursor (the
   chapter's introduction at the start) as a page: one box the height of the
   pane in the reading prose size, named `Note on 9... b5` or `Note before the
@@ -151,8 +158,8 @@ Top to bottom, left to right:
 **Play a move** — board, move field, or an explorer row → an existing move
 only moves the cursor; a new one at a branch point is added as the last
 variation, with no notice even when it transposes. Where the document takes
-edits it is written (the builder, and the viewer and Study on Edit, autosave;
-on Read it is held).
+edits it is written (the builder, the viewer and Study on Edit autosave; on
+Read it is held).
 
 **Type a move** — SAN or UCI in any case (`nf3`, `g1f3`, `0-0`, `e1h1`,
 `e8=Q`, `e7e8q`, `N1f3`; marks and needless disambiguation optional) → played
@@ -168,8 +175,8 @@ FEN`, plus the mode's entries (`Comment this move` and `Add line
 to study…` in the viewer and Study, the quiz markers in Study).
 
 **Edit a note or glyph** — Actions ▸ `Edit`, or `Edit` at the card's
-foot in the viewer and Study opens the strip; in the builder also the pencil on
-the move note; the `Notes` tab from a pane's `+` gives the note a whole pane. The comment field edits the prose only; machine
+foot in the builder, the viewer and Study opens the strip; the builder writes
+the note under the board; the `Notes` tab from a pane's `+` gives the note a whole pane. The comment field edits the prose only; machine
 tokens are re-attached after the prose on save, clearing the prose keeps them,
 and a comment left empty is removed rather than written as `{}`. Clicking
 another move while typing goes there in one click, and the note stays on the
@@ -183,7 +190,7 @@ drops what could be redone. A step leaves the board turned as it is. A text
 field with focus undoes and redoes its own typing.
 
 **Draw shapes** — a drawing is written into the move's comment where the
-document takes edits (the builder, the analysis board, the viewer and Study on
+document takes edits (the analysis board; the builder, the viewer and Study on
 Edit); elsewhere it stays until the position changes. Drawn twice a shape
 goes; another colour recolours it. A left click on the board wipes only a
 drawing that is in no comment; the comment's shapes and the threat stay, and

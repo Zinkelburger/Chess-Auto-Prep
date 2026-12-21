@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:dartchess/dartchess.dart' show Side;
 
+import 'package:path/path.dart' as p;
+
 import '../chess/pgn/game_tree.dart';
 import '../storage/chapter_files.dart';
 import '../ui/pane_tabs.dart';
 import '../workspace/document/document_history.dart';
+import '../workspace/document/document_projection.dart' show fileOf;
 import '../workspace/document/document_session.dart';
 import '../workspace/document/draft_keeper.dart';
 import '../workspace/document/undo_history.dart';
@@ -27,6 +30,7 @@ final class DocumentTabs {
     _pages[page.id] = page;
     _recent.add(page.id);
     tabs = PaneTabs([PaneTab(page.id, _title(page))]);
+    session.access.unsavedIn = _unsavedIn;
     session.anyChange.addListener(_follow);
     requests.addListener(_follow);
   }
@@ -77,8 +81,9 @@ final class DocumentTabs {
     if (_disposed) return;
     final id = session.source ?? session.analysisPage;
     final page = _pages[id] ?? _page();
+    final arrived = id != _shown;
     page.remember(session);
-    if (id != _shown) {
+    if (arrived) {
       _keepUndo(_pages[_shown]);
       if (page.undo case final undo?) {
         page.undo = null;
@@ -92,7 +97,48 @@ final class DocumentTabs {
     }
     _pages[id] = page;
     _show(page);
+    if (page.source case final source?) _oneDraft(page, source, arrived);
   }
+
+  /// A file has one set of unsaved changes, whichever of its chapters or
+  /// games is up: those on the board now are taken off its other tabs, and
+  /// when it [arrived] some other way than by its tab, the ones a tab parked
+  /// come back on what was asked for. Made on another version than the file
+  /// now has, they stay parked and the checkpoint offers them as a copy.
+  void _oneDraft(_DocumentPage page, ChapterRef source, bool arrived) {
+    if (session.hasHeldEdits) {
+      for (final other in _pages.values) {
+        if (other != page && other.source?.path == source.path) {
+          other.draft = null;
+        }
+      }
+      return;
+    }
+    if (!arrived || _selecting != null) return;
+    final draft = _parked(source.path)?.draft;
+    if (draft == null || draft.revision != session.persistedRevision) return;
+    final game = session.game;
+    session.restoreDraft(draft);
+    if (game != null) session.showGame(game);
+  }
+
+  /// The tab holding the unsaved changes to the file at [path], if one does.
+  _DocumentPage? _parked(String path) => _pages.values
+      .where((page) => page.draft != null && page.source?.path == path)
+      .firstOrNull;
+
+  /// What [DocumentAccess.unsavedIn] answers: the document on the board is
+  /// the session's own to ask about.
+  String? _unsavedIn(String path) => _pages.values
+      .where(
+        (page) =>
+            page.draft != null &&
+            page.source?.path != session.source?.path &&
+            (page.source!.path == path || p.isWithin(path, page.source!.path)),
+      )
+      .firstOrNull
+      ?.source
+      ?.fileName;
 
   /// The saves [left], whose document was just put aside, can still take
   /// back go with its tab, to be given back when it comes up again.
@@ -180,7 +226,13 @@ final class DocumentTabs {
     final mode = page.mode;
     final cursor = page.cursor;
     final side = page.side;
-    final draft = page.draft;
+    final parked = switch (page.source?.path) {
+      final path? => _parked(path),
+      null => null,
+    };
+    final draft = parked?.draft;
+    final game = page.game;
+    final read = _onFile(game, draft);
     final from = requests.here;
     // The user going to another mode meanwhile keeps them there.
     final choice = requests.modeChoice;
@@ -192,15 +244,15 @@ final class DocumentTabs {
         final opening = switch (mode) {
           _ when page.viewedFile => requests.openFile(
             source,
-            game: page.game,
+            game: read,
             keepPlace: true,
           ),
           // Handed to the viewer, it comes back among its games, as then.
           Mode.pgnViewer when page.game != null => requests.readInViewer(
             source,
-            game: page.game,
+            game: read,
           ),
-          _ => requests.open(source, game: page.game),
+          _ => requests.open(source, game: read),
         };
         // The pick's own request, which anything the user asks next
         // overtakes.
@@ -211,11 +263,17 @@ final class DocumentTabs {
         done = result is RequestDone;
         // The tab's game up before the user chose another mode keeps its
         // edits and place, even though the window stays where they went.
-        if (!done && session.game != page.game) return;
+        if (!done && session.game != read) return;
         if (draft != null &&
-            !await _restore(page, source, draft, wanted: () => asked.current)) {
+            !await _restore(
+              parked!,
+              source,
+              draft,
+              wanted: () => asked.current,
+            )) {
           return;
         }
+        if (game != null && game != read) session.showGame(game);
         if (!asked.current) return;
       } else if (page.board case final board?) {
         final result = await requests.analysisBoard(page: board);
@@ -229,10 +287,18 @@ final class DocumentTabs {
     if (session.orientation != side) session.flip();
   }
 
+  /// The game to read the file on for a tab on its game [game]: the last
+  /// one it has when that game is only in the unsaved changes, [draft].
+  static int? _onFile(int? game, RetainedDraft? draft) {
+    if (game == null || draft == null) return game;
+    final last = fileOf(draft.held.original).lines.length - 1;
+    return game > last && last >= 0 ? last : game;
+  }
+
   /// Puts back the edits the tab of [source] parked, once Back or Forward
   /// has read its file again, as picking the tab would.
   Future<void> restoreParked(ChapterRef source) async {
-    final page = _pages[source];
+    final page = _parked(source.path);
     final draft = page?.draft;
     if (_disposed || page == null || draft == null) return;
     if (session.source == source) await _restore(page, source, draft);

@@ -132,13 +132,15 @@ games first) and follows the one picked or entered, never one half typed;
 Enter on an empty box follows nobody. Each game turns to that player's side;
 a manual flip stands until the next game.
 
-**Read and edit** — the viewer and Study share this card and its rule.
+**Read and edit** — the viewer and Study share this card, and the builder its
+switch and rule.
 `Read | Edit` at the card's foot or Actions ▸ `Edit` turns it; each
-mode keeps its own side (the viewer starts on Read, Study on Edit). On Read,
+mode keeps its own side (the viewer starts on Read, Study and the builder on
+Edit). On Read,
 moves played, review annotations and the like show at once but are held in
 memory (`DocumentSession.holdsEdits`): the strip says `Unsaved changes` with
 `Discard` (asks `Discard unsaved changes to “<chapter>”?`) and `Save` / Ctrl+S. On Edit every
-change is written as it is made, as in the builder, and turning to Edit writes
+change is written as it is made, and turning to Edit writes
 what Read held first. While the file cannot take them (a rename still going,
 a conflict), Save and Edit leave the edits held and say so, and the switch
 stays on Read. Undo and Redo work either way (100 steps held); after Discard
