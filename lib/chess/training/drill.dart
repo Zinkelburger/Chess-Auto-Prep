@@ -13,14 +13,21 @@
 ///    the right move plays itself, and the line carries on.
 /// 3. **Replay** — each move missed in the quiz, asked again on its own.
 ///
-/// The owner calls [Drill.tick] when a timed stage — [Answered], [Missed],
-/// [Corrected] — has been on screen long enough, [Drill.next] when the user
-/// asks to go on from [Showing], and [Drill.answer] with a move.
+/// A [DrillPlan] leaves out moves the sitting has covered in other lines:
+/// they play themselves, one at a time ([Passing]).
+///
+/// The owner calls [Drill.tick] when a timed stage ([Drill.timed]) has been on
+/// screen long enough, [Drill.next] when the user asks to go on from
+/// [Showing] or [Passing], and [Drill.playedElsewhere], then [Drill.answer],
+/// with a move.
 library;
+
+import 'dart:math';
 
 import 'package:dartchess/dartchess.dart' show Move;
 
 import '../fen.dart';
+import '../pgn/game_tree.dart' show MoveNode;
 import '../pgn/tree_edit.dart' show moveNode;
 import 'records.dart' show AttemptPhase;
 import 'training_line.dart';
@@ -32,9 +39,25 @@ sealed class Stage {
   const Stage();
 }
 
-/// The user's move is asked for.
+/// The user's move is asked for. [elsewhere] is the last move tried for it
+/// that another line of the repertoire plays.
 final class Asking extends Stage {
-  const Asking();
+  const Asking({this.elsewhere});
+
+  final MoveNode? elsewhere;
+}
+
+/// A move the repertoire plays here in another line is on the board; it is
+/// taken back, and this line's move asked for again.
+final class Elsewhere extends Stage {
+  const Elsewhere(this.move);
+
+  final MoveNode move;
+}
+
+/// A move the plan does not stop at has just played itself.
+final class Passing extends Stage {
+  const Passing();
 }
 
 /// Walkthrough: the user's next move is on the board, to be remembered.
@@ -78,9 +101,21 @@ typedef DrillAnswer = ({
   AttemptPhase phase,
 });
 
+/// The plies of a line a drill stops at: those its walkthrough shows and
+/// those its quiz asks. Null stands for every move of the user's.
+final class DrillPlan {
+  const DrillPlan({this.teach, this.ask});
+
+  static const whole = DrillPlan();
+
+  final Set<int>? teach;
+  final Set<int>? ask;
+}
+
 final class Drill {
   const Drill._({
     required this.line,
+    required this.plan,
     required this.pass,
     required this.shown,
     required this.stage,
@@ -89,21 +124,24 @@ final class Drill {
     this.replaying = const [],
   });
 
-  /// The line from its start: a walkthrough first when [learn], else the
-  /// quiz straight away.
+  /// The line from its start: a walkthrough first when [learn] and [plan]
+  /// has something to show, else the quiz straight away.
   factory Drill.start(
     TrainingLine line, {
     required bool learn,
     bool replayMistakes = true,
+    DrillPlan plan = DrillPlan.whole,
   }) => Drill._(
     line: line,
+    plan: plan,
     replayMistakes: replayMistakes,
-    pass: learn ? Pass.walkthrough : Pass.quiz,
+    pass: learn && plan.teach?.isEmpty != true ? Pass.walkthrough : Pass.quiz,
     shown: 0,
     stage: const Answered(),
   )._toNextAsk();
 
   final TrainingLine line;
+  final DrillPlan plan;
   final bool replayMistakes;
   final Pass pass;
 
@@ -117,22 +155,30 @@ final class Drill {
   /// The missed plies the replay has still to ask, the current one first.
   final List<int> replaying;
 
+  /// The plies the quiz asks for.
+  Set<int> get asked => {
+    for (var ply = line.quizStart; ply < line.quizEnd; ply++)
+      if (line.isYours(ply) && (plan.ask?.contains(ply) ?? true)) ply,
+  };
+
   /// The ply asked for or shown: the one after the moves on the board, or
   /// the one on top of them while it is being shown or corrected.
   int get ply => switch (stage) {
-    Showing() || Corrected() || Answered() => shown - 1,
+    Showing() || Corrected() || Answered() || Passing() => shown - 1,
     _ => shown,
   };
 
   /// The position on the board.
   Fen get fen => switch (stage) {
     Missed(:final fen) => fen,
+    Elsewhere(:final move) => move.fen,
     _ => line.fenBefore(shown),
   };
 
   /// The move that reached [fen], for the board's highlight.
   String? get lastMove => switch (stage) {
     Missed(:final uci) => uci,
+    Elsewhere(:final move) => move.uci,
     _ => shown == 0 ? null : line.moves[shown - 1].uci,
   };
 
@@ -141,18 +187,35 @@ final class Drill {
   String get expected => line.moves[ply].san;
 
   /// Whether a timed stage is on screen: [tick] moves it on.
-  bool get timed => stage is Answered || stage is Missed || stage is Corrected;
+  bool get timed => switch (stage) {
+    Answered() || Missed() || Corrected() || Elsewhere() || Passing() => true,
+    Asking() || Showing() || Finished() => false,
+  };
+
+  /// The drill with the user's move [uci] on the board when it is not this
+  /// line's but [repertoire] plays it here: neither right nor wrong. Null for
+  /// any other move.
+  Drill? playedElsewhere(
+    String uci,
+    bool Function(Fen from, Fen to) repertoire,
+  ) {
+    if (stage is! Asking) return null;
+    final node = _moveOf(uci);
+    if (node == null || _isExpected(node) || !repertoire(fen, node.fen)) {
+      return null;
+    }
+    return _with(stage: Elsewhere(node));
+  }
 
   /// The user's move, as UCI. Null when nothing is being asked, or the move
   /// is not legal on the board.
   (Drill, DrillAnswer)? answer(String uci) {
     if (stage is! Asking) return null;
-    final move = Move.parse(uci);
     final before = fen;
-    final node = move == null ? null : moveNode(before, move);
+    final node = _moveOf(uci);
     if (node == null) return null;
     final expected = line.moves[shown];
-    final correct = node.fen.position == expected.fen.position;
+    final correct = _isExpected(node);
     final record = (
       ply: shown,
       fen: before,
@@ -173,9 +236,24 @@ final class Drill {
     );
   }
 
-  /// Walkthrough: the move being shown is taken back and asked for.
-  Drill next() =>
-      stage is Showing ? _with(shown: shown - 1, stage: const Asking()) : this;
+  MoveNode? _moveOf(String uci) {
+    final move = Move.parse(uci);
+    return move == null ? null : moveNode(fen, move);
+  }
+
+  bool _isExpected(MoveNode node) =>
+      node.fen.position == line.moves[shown].fen.position;
+
+  /// Walkthrough: the move being shown is taken back and asked for. While
+  /// moves play themselves, straight past the rest of them.
+  Drill next() {
+    if (stage is Showing) return _with(shown: shown - 1, stage: const Asking());
+    var drill = this;
+    while (drill.stage is Passing) {
+      drill = drill.tick();
+    }
+    return drill;
+  }
 
   /// Moves a timed stage on.
   Drill tick() => switch (stage) {
@@ -184,7 +262,8 @@ final class Drill {
       shown: shown - 1,
       stage: const Asking(),
     ),
-    Answered() || Corrected() => _toNextAsk(),
+    Elsewhere(:final move) => _with(stage: Asking(elsewhere: move)),
+    Answered() || Corrected() || Passing() => _toNextAsk(),
     _ => this,
   };
 
@@ -196,15 +275,27 @@ final class Drill {
 
   /// Plays the opponent's moves up to the user's next one and asks for it
   /// (or, in the walkthrough, shows it); past the end of the line, the next
-  /// pass.
+  /// pass. A move the plan does not stop at goes by on its own first.
   Drill _toNextAsk() {
     if (pass == Pass.replay) return _nextReplay();
-    var at = shown;
+    // The moves before a study's quiz are its setup and are there at once.
+    final from = max(shown, line.quizStart);
+    var at = from;
     while (at < line.quizEnd && !line.isYours(at)) {
       at++;
     }
     if (at == line.quizEnd) return _passDone();
-    if (pass == Pass.quiz) return _with(shown: at, stage: const Asking());
+    if (pass == Pass.quiz) {
+      return plan.ask?.contains(at) ?? true
+          ? _with(shown: at, stage: const Asking())
+          : _with(shown: from + 1, stage: const Passing());
+    }
+    if (plan.teach case final teach?) {
+      if (!teach.any((ply) => ply >= at)) return _passDone();
+      if (!teach.contains(at)) {
+        return _with(shown: from + 1, stage: const Passing());
+      }
+    }
     // The walkthrough lets the opponent's reply be seen before the next move
     // to remember goes on top of it.
     return at > shown
@@ -245,6 +336,7 @@ final class Drill {
     List<int>? replaying,
   }) => Drill._(
     line: line,
+    plan: plan,
     replayMistakes: replayMistakes,
     pass: pass ?? this.pass,
     shown: shown ?? this.shown,

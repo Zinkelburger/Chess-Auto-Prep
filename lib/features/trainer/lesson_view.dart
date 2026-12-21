@@ -484,7 +484,13 @@ class _Control extends StatelessWidget {
           child: const Text('Try again'),
         ),
       ),
-      _ => const SizedBox(height: Space.xl),
+      _ => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: Space.xl),
+        child: switch (elsewhere(lesson.drill)) {
+          final words? => Text(displaySan(context, words)),
+          null => null,
+        },
+      ),
     };
   }
 }

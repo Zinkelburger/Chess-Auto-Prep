@@ -108,12 +108,7 @@ class Trainer extends ChangeNotifier {
   List<TrainingLine> get availableLines {
     final state = _state;
     if (state is! TrainerReady) return const [];
-    final paused = {
-      if (selection.active)
-        for (final c in state.chapters)
-          if (selection.chapterPaused(c.ref))
-            for (final line in c.lines) line.key,
-    };
+    final paused = _pausedLines(state);
     return scopeLines
         .where(
           (line) =>
@@ -123,6 +118,36 @@ class Trainer extends ChangeNotifier {
                   selection.picked.contains(line.key)),
         )
         .toList();
+  }
+
+  /// The lines of paused chapters, which no queue or due count takes.
+  Set<LineKey> _pausedLines(TrainerReady state) => {
+    if (selection.active)
+      for (final c in state.chapters)
+        if (selection.chapterPaused(c.ref))
+          for (final line in c.lines) line.key,
+  };
+
+  /// How many lines of the browsing scope are due, whichever are picked.
+  int get scopeDueCount {
+    final state = _state;
+    if (state is! TrainerReady) return 0;
+    final paused = _pausedLines(state);
+    final progress = state.progress;
+    return dueNow(
+      [
+        for (final line in scopeLines)
+          if (!paused.contains(line.key)) line,
+      ],
+      progress.reviews,
+      progress.now,
+    ).length;
+  }
+
+  /// Counts the due lines again: the window came back, perhaps on another
+  /// day than it was left on.
+  void refreshDue() {
+    if (!_disposed && _state is TrainerReady) notifyListeners();
   }
 
   List<TrainingLine> get reviewLines {
@@ -555,6 +580,7 @@ class Trainer extends ChangeNotifier {
     _lesson = Lesson(
       kind: kind,
       lines: lines,
+      scope: state.lines,
       progress: state.progress,
       options: options,
     )..addListener(_lessonChanged);

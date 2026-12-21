@@ -1,5 +1,7 @@
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/training/records.dart';
+import 'package:chess_auto_prep/chess/training/schedule.dart';
+import 'package:chess_auto_prep/chess/training/training_line.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/features/trainer/lesson_view.dart';
 import 'package:chess_auto_prep/features/trainer/train_pane.dart';
@@ -72,22 +74,25 @@ void main() {
   late MoveEntry moves;
   late Trainer trainer;
   late List<LineToRead> reads;
+  var now = _now;
 
   final kidMain = ref('KID', 'Main');
   final kidOther = ref('KID', 'Other');
 
   // Built inside each test, so the trainer's futures run in the test's
   // zone and pumping lands its writes.
-  Future<void> start(List<Attempt> attempts) async {
-    session = await openSession(_main);
+  Future<void> start(
+    List<Attempt> attempts, {
+    String main = _main,
+    List<String> chapters = const ['Main', 'Other'],
+  }) async {
+    session = await openSession(main);
     session.store.documents[kidOther] = Opened(
       _other,
       scriptedRevision(_other),
     );
     final files = ScriptedFiles(
-      listing: Repertoires([
-        folder('KID', ['Main', 'Other']),
-      ]),
+      listing: Repertoires([folder('KID', chapters)]),
     );
     progress = ScriptedProgress()..attempts.addAll(attempts);
     analysis = EngineAnalysis(
@@ -106,12 +111,14 @@ void main() {
       analysis: analysis,
       catalog: catalog,
       settings: settings,
-      time: (now: () => _now, jitter: () => 0),
+      time: (now: () => now, jitter: () => 0),
       books: booksWith(),
     );
     trainer.selection.choose(catalog.repertoires.single);
     await trainer.reload();
   }
+
+  setUp(() => now = _now);
 
   tearDown(() {
     trainer.dispose();
@@ -125,8 +132,10 @@ void main() {
   Future<void> pump(
     WidgetTester tester, {
     List<Attempt> attempts = const [],
+    String main = _main,
+    List<String> chapters = const ['Main', 'Other'],
   }) async {
-    await start(attempts);
+    await start(attempts, main: main, chapters: chapters);
     await tester.binding.setSurfaceSize(const Size(1200, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
@@ -286,6 +295,57 @@ void main() {
 
     await tap(tester, find.widgetWithText(FilledButton, 'Resume'));
     expect(trainer.selection.chapterPaused(kidOther), isFalse);
+  });
+
+  Review learnedUntil(TrainingLine line, DateTime due) => Review(
+    key: line.key,
+    lineName: line.name,
+    intervalDays: 1,
+    lastRating: 'good',
+    due: due,
+  );
+
+  testWidgets('a paused chapter\'s due lines are not counted as due', (
+    tester,
+  ) async {
+    await pump(tester);
+    final line = ready().lines.first;
+    progress.reviews[line.key] = learnedUntil(line, _now);
+    await trainer.reload();
+    await tester.pumpAndSettle();
+    expect(find.text('1 of 3 learned · 1 due'), findsOneWidget);
+    trainer.selection.pauseScope(true, chapter: kidMain);
+    await tester.pumpAndSettle();
+    expect(find.text('1 of 3 learned · 0 due'), findsOneWidget);
+    expect(trainer.reviewCount, 0);
+  });
+
+  testWidgets('a window left open overnight counts the new day\'s lines when '
+      'it is returned to', (tester) async {
+    await pump(tester);
+    final line = ready().lines.first;
+    progress.reviews[line.key] = learnedUntil(
+      line,
+      _now.add(const Duration(days: 1)),
+    );
+    await trainer.reload();
+    await tester.pumpAndSettle();
+    expect(find.text('1 of 3 learned · 0 due'), findsOneWidget);
+    now = _now.add(const Duration(hours: 20));
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('1 of 3 learned · 1 due'), findsOneWidget);
+  });
+
+  testWidgets('one chapter of one line is counted as such', (tester) async {
+    await pump(
+      tester,
+      main: '// Color: White\n\n[Event "Only"]\n\n1. e4 e5 *\n',
+      chapters: ['Main'],
+    );
+    expect(find.text('1 chapter · 1 line'), findsOneWidget);
   });
 
   testWidgets('a paused line is excluded, and Resume puts it back', (

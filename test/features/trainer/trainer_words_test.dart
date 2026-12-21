@@ -54,5 +54,9 @@ void main() {
     );
     expect(statusWord(LineStatus.learned, review, now), 'Learned · in 3d');
     expect(statusWord(LineStatus.learned, null, now), 'Learned · in a while');
+    // Due tomorrow evening is due tomorrow, not in so many hours.
+    final late = DateTime(2026, 11, 20, 23);
+    final tomorrow = review.copyWith(due: DateTime(2026, 11, 21, 20).toUtc());
+    expect(statusWord(LineStatus.learned, tomorrow, late), 'Learned · in 1d');
   });
 }

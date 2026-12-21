@@ -17,6 +17,10 @@
 /// least a day) so lines learned together stop coming back together. A line
 /// at 10 days with ease 2.5 rated Good comes back in 25 days, give or take
 /// one.
+///
+/// Days are the user's own calendar days: a line due on a day is due from
+/// the start of it, whatever the hour it was last reviewed at. The files hold
+/// the due moment in UTC.
 library;
 
 import 'dart:math';
@@ -73,11 +77,11 @@ final class Review {
 
   bool get untrained => lastRating.isEmpty;
 
-  /// Whether a trained line is due at [now]. An untrained line is never due:
-  /// it is learned, not reviewed.
+  /// Whether a trained line is due on [now]'s day. An untrained line is never
+  /// due: it is learned, not reviewed.
   bool dueAt(DateTime now) {
     final due = this.due;
-    return !untrained && (due == null || !due.isAfter(now));
+    return !untrained && (due == null || calendarDays(now, due) <= 0);
   }
 
   Review copyWith({
@@ -153,7 +157,7 @@ Review rated(
   return review.copyWith(
     ease: ease,
     intervalDays: days,
-    due: now.add(_days(days)),
+    due: _daysAfter(now, days),
     lastRating: rating.name,
     lastReviewed: now,
     passes: clean ? review.passes + 1 : review.passes,
@@ -171,12 +175,12 @@ double intervalFor(Review review, Rating rating) => _interval(
 
 /// [review] put on the schedule without being trained: the user says they
 /// know the line. The [nth] line marked at once comes back 1 + (n mod 5) / 2
-/// days out, so a hundred lines marked together arrive over five days.
+/// days out, so a hundred lines marked together arrive over three days.
 Review markedKnown(Review review, {required DateTime now, required int nth}) {
   final days = 1.0 + (nth % 5) * 0.5;
   return review.copyWith(
     intervalDays: days,
-    due: now.add(_days(days)),
+    due: _daysAfter(now, days),
     lastRating: Rating.good.name,
     lastReviewed: now,
   );
@@ -217,5 +221,39 @@ double _spread(double days, double jitter) {
   return (days + jitter * spread).clamp(1.0, maxIntervalDays);
 }
 
-Duration _days(double days) =>
-    Duration(milliseconds: (days * Duration.millisecondsPerDay).round());
+/// How many calendar days after [from]'s day [to]'s day is, both read on the
+/// user's clock: 1 from any time today to any time tomorrow, whether the day
+/// between them had 23, 24 or 25 hours.
+int calendarDays(DateTime from, DateTime to) =>
+    _day(to).difference(_day(from)).inDays;
+
+/// [at]'s local date, as the UTC midnight of that date: days there are all
+/// 24 hours long.
+DateTime _day(DateTime at) {
+  final local = at.toLocal();
+  return DateTime.utc(local.year, local.month, local.day);
+}
+
+/// The same time of day [days] calendar days after [now], to the nearest
+/// day; [now] itself for none.
+DateTime _daysAfter(DateTime now, double days) {
+  final count = days.round();
+  if (count <= 0) return now;
+  final at = now.toLocal();
+  final due = DateTime(
+    at.year,
+    at.month,
+    at.day + count,
+    at.hour,
+    at.minute,
+    at.second,
+    at.millisecond,
+    at.microsecond,
+  );
+  // Where the clocks go forward at midnight that time may not exist and land
+  // on the day before.
+  return (calendarDays(now, due) < count
+          ? due.add(const Duration(hours: 1))
+          : due)
+      .toUtc();
+}

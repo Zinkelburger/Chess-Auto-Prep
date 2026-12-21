@@ -207,7 +207,9 @@ class _TacticsPanelState extends State<TacticsPanel> {
       if (noneQueued && days != null) {
         return SliverToBoxAdapter(
           child: ListMessage(
-            'No puzzles from the last $days days.',
+            days == 1
+                ? 'No puzzles from the last day.'
+                : 'No puzzles from the last $days days.',
             action: TextButton(
               onPressed: () =>
                   widget.set.setFilter(filter.copyWith(days: () => null)),

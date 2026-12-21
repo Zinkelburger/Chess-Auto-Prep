@@ -93,7 +93,57 @@ void main() {
     expect(good.dueAt(now.add(const Duration(days: 1))), isTrue);
   });
 
-  test('lines marked known are staggered over five days', () {
+  group('days are the user\'s calendar days', () {
+    Review due(DateTime at) => fresh.copyWith(lastRating: 'good', due: at);
+    DateTime clock(int day, int hour, [int minute = 0]) =>
+        DateTime(2026, 9, day, hour, minute);
+
+    test('a line reviewed in the evening is due from the next morning', () {
+      final evening = rated(
+        fresh,
+        Rating.good,
+        now: clock(22, 20).toUtc(),
+        clean: true,
+        jitter: 0,
+      );
+      expect(evening.dueAt(clock(22, 23, 59).toUtc()), isFalse);
+      expect(evening.dueAt(clock(23, 0).toUtc()), isTrue);
+      expect(evening.dueAt(clock(23, 19, 30).toUtc()), isTrue);
+    });
+
+    test('a row already on disk is due all through its day', () {
+      final row = due(clock(23, 20).toUtc());
+      expect(row.dueAt(clock(22, 23, 59)), isFalse);
+      expect(row.dueAt(clock(23, 0)), isTrue);
+      expect(row.dueAt(clock(30, 12)), isTrue, reason: 'and after it');
+    });
+
+    test('counted from any hour to any hour', () {
+      expect(calendarDays(clock(22, 23, 59), clock(23, 0)), 1);
+      expect(calendarDays(clock(22, 0), clock(22, 23, 59)), 0);
+      expect(calendarDays(clock(23, 1), clock(22, 23)), -1);
+      expect(calendarDays(clock(1, 12), clock(30, 1)), 29);
+    });
+
+    // Every hour of two years takes in the clock changes of whichever zone
+    // the machine is in; run with another TZ to check another.
+    test('whatever the clocks do in between', () {
+      for (final (rating, days) in [(Rating.good, 1), (Rating.easy, 3)]) {
+        for (var hour = 0; hour < 2 * 365 * 24; hour++) {
+          final at = DateTime.utc(2026).add(Duration(hours: hour, minutes: 30));
+          final row = rated(fresh, rating, now: at, clean: true, jitter: 0);
+          final day = at.toLocal();
+          final before = DateTime(day.year, day.month, day.day + days - 1, 23);
+          final on = DateTime(day.year, day.month, day.day + days, 3);
+          expect(calendarDays(at, row.due!), days, reason: '$day');
+          expect(row.dueAt(before), isFalse, reason: '$day');
+          expect(row.dueAt(on), isTrue, reason: '$day');
+        }
+      }
+    });
+  });
+
+  test('lines marked known are staggered by half days', () {
     final days = [
       for (var nth = 0; nth < 6; nth++)
         markedKnown(fresh, now: now, nth: nth).intervalDays,
