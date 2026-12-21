@@ -145,4 +145,5 @@ the chapter being trained. Saving, renaming or deleting a chapter never waits
 on training: the trainer follows the workspace's own saves and reads the scope
 again after anything else. A chapter that cannot be read is left out of a
 repertoire or book scope. Chapter/line moves retain progress through the
-shared document mutation workflow.
+shared document mutation workflow. Progress, the chosen repertoire and pauses
+also survive [Documents moving as a whole](../DATA_INTEGRITY.md#when-documents-moves).

@@ -5,6 +5,7 @@ import 'csv_records.dart';
 import 'recovery_files.dart';
 import 'training_records.dart';
 import 'training_rows.dart';
+import 'training_spellings.dart';
 
 /// Frozen row changes prepared from the accepted projection. File snapshots
 /// are derived only when this command reaches the head of the durable queue.
@@ -104,13 +105,29 @@ final class TrainingPayload {
     ]);
   }
 
-  Map<String, Uint8List?> plan(Map<String, Uint8List?> original) {
+  /// The files as this change leaves them. [spellings] finds the row of a
+  /// line that was last written before Documents moved, for a change to it to
+  /// replace; without it only rows spelled as this change spells them count.
+  Map<String, Uint8List?> plan(
+    Map<String, Uint8List?> original, {
+    ChapterSpellings? spellings,
+  }) {
     final next = Map<String, Uint8List?>.of(original);
     if (reviews.isNotEmpty) {
-      next[reviewsFile] = _merged(original[reviewsFile], reviewsFile, reviews);
+      next[reviewsFile] = _merged(
+        original[reviewsFile],
+        reviewsFile,
+        reviews,
+        spellings,
+      );
     }
     if (streaks.isNotEmpty) {
-      next[streaksFile] = _merged(original[streaksFile], streaksFile, streaks);
+      next[streaksFile] = _merged(
+        original[streaksFile],
+        streaksFile,
+        streaks,
+        spellings,
+      );
     }
     if (history.isNotEmpty) {
       // Appended to the bytes as they are, like the answer log: a history
@@ -194,6 +211,7 @@ Uint8List _merged(
   Uint8List? bytes,
   String name,
   List<({String? before, String after})> changes,
+  ChapterSpellings? spellings,
 ) {
   final text = _text(name, bytes);
   final marked = _marked(bytes);
@@ -214,12 +232,13 @@ Uint8List _merged(
     '${marked ? '\ufeff' : ''}'
     '${records.every((r) => r.isBlank) ? '$header\n' : ''}',
   );
-  for (final record in records) {
-    final cells = dataCells(record);
-    final readable =
-        cells != null &&
-        (name == reviewsFile ? decodeReview(cells) : decodeStreak(cells)) !=
-            null;
+  final older = spellings == null
+      ? const <int, List<String>>{}
+      : _olderRows(records, name, wanted.keys.toSet(), spellings);
+  for (final (at, record) in records.indexed) {
+    // A row written before Documents moved is read as its chapter is now.
+    final cells = older[at] ?? dataCells(record);
+    final readable = cells != null && _isRow(cells, name);
     // A row that is not one keeps its bytes; only a change to its own key
     // is refused, since it cannot say what that row held.
     if (cells != null &&
@@ -253,6 +272,53 @@ Uint8List _merged(
     out.writeln(change.after);
   }
   return Uint8List.fromList(utf8.encode(out.toString()));
+}
+
+bool _isRow(List<String> cells, String name) =>
+    (name == reviewsFile ? decodeReview(cells) : decodeStreak(cells)) != null;
+
+/// The rows that hold the lines [wanted] names under an older spelling of
+/// their chapter, by their place in [records], with the chapter spelled as
+/// it is now: one for each line no row spells so already, the same one a
+/// read shows.
+Map<int, List<String>> _olderRows(
+  List<CsvRecord> records,
+  String name,
+  Set<String> wanted,
+  ChapterSpellings spellings,
+) {
+  final width = _keyWidth(name);
+  final missing = {...wanted};
+  for (final record in records) {
+    final cells = dataCells(record);
+    if (cells != null && cells.length >= width) {
+      missing.remove(_key(cells, name));
+    }
+  }
+  if (missing.isEmpty) return const {};
+  final lines = <String, Set<String>>{};
+  for (final key in missing) {
+    final parts = (jsonDecode(key) as List).cast<String>();
+    (lines[jsonEncode(parts.sublist(1))] ??= {}).add(parts.first);
+  }
+  final found = <String, ({int at, List<String> cells})>{};
+  for (final (at, record) in records.indexed) {
+    final cells = dataCells(record);
+    if (cells == null || !_isRow(cells, name)) continue;
+    final sources = lines[jsonEncode(cells.sublist(1, width))];
+    if (sources == null) continue;
+    final source = spellings.sourceOf(cells.first, sources);
+    if (source == null) continue;
+    final here = [source, ...cells.skip(1)];
+    final key = _key(here, name);
+    final other = found[key];
+    if (other == null ||
+        name != reviewsFile ||
+        laterReview(decodeReview(here)!, decodeReview(other.cells)!)) {
+      found[key] = (at: at, cells: here);
+    }
+  }
+  return {for (final row in found.values) row.at: row.cells};
 }
 
 String? _text(String name, Uint8List? bytes) {

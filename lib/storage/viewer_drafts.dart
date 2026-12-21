@@ -9,6 +9,7 @@ import '../diagnostics/log.dart';
 import 'atomic_write.dart';
 import 'document_ref.dart';
 import 'file_lock.dart';
+import 'moved_documents.dart';
 import 'recovery_files.dart' show discardLeftoverStage;
 import 'recovery_quarantine.dart';
 
@@ -71,7 +72,7 @@ abstract interface class ViewerDrafts {
 /// One JSON file per document under `<support>/viewer-drafts/`, named by a
 /// hash of the document's path, written whole and atomically.
 final class ViewerDraftFiles implements ViewerDrafts {
-  ViewerDraftFiles(Directory support)
+  ViewerDraftFiles(Directory support, {this.documents})
     : _support = support,
       _folder = Directory(p.join(support.path, folder));
 
@@ -84,18 +85,16 @@ final class ViewerDraftFiles implements ViewerDrafts {
   final Directory _support;
   final Directory _folder;
 
+  /// The present Documents folder: edits kept for a file while it was under
+  /// an earlier one are still that file's.
+  final Directory? documents;
+
   File _fileFor(String path) =>
       File(p.join(_folder.path, '${sha256.convert(utf8.encode(path))}.json'));
 
   @override
   Future<void> keep(ViewerDraft draft, {ViewerDraft? previous}) async {
-    final record = {
-      'version': version,
-      'path': draft.path,
-      'game': draft.game,
-      'revision': draft.revision.contentHash,
-      'text': draft.text,
-    };
+    final record = _record(draft, draft.path);
     // Encoding a large collection would hold the window.
     final bytes = draft.text.length < _offThreadFrom
         ? utf8.encode(jsonEncode(record))
@@ -131,6 +130,75 @@ final class ViewerDraftFiles implements ViewerDrafts {
   /// the next opening, and the failure is logged.
   @override
   Future<ViewerDraft?> find(String path) async {
+    final file = _fileFor(path);
+    if (!await _present(file)) await _bringAlong(path);
+    return _find(path);
+  }
+
+  Future<bool> _present(File file) async {
+    try {
+      return await file.exists();
+    } on FileSystemException {
+      return true; // What it holds is [_find]'s to say.
+    }
+  }
+
+  /// Renames the draft kept for [path] while Documents was elsewhere to the
+  /// name it goes by now, with [path] in it, so that it is found, replaced
+  /// and dropped as any other. A failure is logged and leaves it as it was.
+  Future<void> _bringAlong(String path) async {
+    final documents = this.documents;
+    if (documents == null || !p.isWithin(documents.path, path)) return;
+    try {
+      if (!await _folder.exists()) return;
+      final moved = MovedDocuments(documents);
+      await for (final entry in _folder.list(followLinks: false)) {
+        if (entry is! File || p.extension(entry.path) != '.json') continue;
+        final old = await _pathIn(entry);
+        if (old == null || nameOf(old) != nameOf(path)) continue;
+        await moved.look([old]);
+        final here = moved.here(old);
+        if (here == null || !p.equals(here, path) || old == path) continue;
+        if (_fileFor(old).path != entry.path) continue;
+        final draft = await _find(old);
+        if (draft == null) continue;
+        await replaceFile(
+          _fileFor(path).path,
+          await _encodedElsewhere(_record(draft, path)),
+        );
+        await entry.delete();
+        return;
+      }
+    } on Object catch (error) {
+      log.w('look for a viewer draft of $path from before it moved', error);
+    }
+  }
+
+  /// The path the record [file] opens with, without reading the document
+  /// after it; null when it does not open as a draft does.
+  static Future<String?> _pathIn(File file) async {
+    final opening = await file
+        .openRead(0, _openingBytes)
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .join();
+    final path = _opening.firstMatch(opening)?[1];
+    return path == null ? null : jsonDecode(path) as String;
+  }
+
+  static const _openingBytes = 64 * 1024;
+  static final _opening = RegExp(
+    r'^\{"version":\d+,"path":("(?:[^"\\]|\\.)*")',
+  );
+
+  static Map<String, Object?> _record(ViewerDraft draft, String path) => {
+    'version': version,
+    'path': path,
+    'game': draft.game,
+    'revision': draft.revision.contentHash,
+    'text': draft.text,
+  };
+
+  Future<ViewerDraft?> _find(String path) async {
     final file = _fileFor(path);
     final ViewerDraft? draft;
     try {

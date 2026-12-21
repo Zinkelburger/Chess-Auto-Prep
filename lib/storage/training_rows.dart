@@ -107,6 +107,38 @@ Review? decodeReview(List<String> cells) {
   );
 }
 
+/// The same row naming the chapter [source] instead of its own.
+Review reviewUnder(Review row, String source) => Review(
+  key: (source: source, id: row.key.id),
+  lineName: row.lineName,
+  ease: row.ease,
+  intervalDays: row.intervalDays,
+  due: row.due,
+  lastRating: row.lastRating,
+  lastReviewed: row.lastReviewed,
+  passes: row.passes,
+  fails: row.fails,
+  excluded: row.excluded,
+);
+
+MoveStreak streakUnder(MoveStreak row, String source) => MoveStreak(
+  key: (source: source, id: row.key.id),
+  ply: row.ply,
+  streak: row.streak,
+  learned: row.learned,
+);
+
+Attempt attemptUnder(Attempt row, String source) => Attempt(
+  key: (source: source, id: row.key.id),
+  ply: row.ply,
+  fen: row.fen,
+  played: row.played,
+  expected: row.expected,
+  correct: row.correct,
+  phase: row.phase,
+  at: row.at,
+);
+
 List<String> encodeReview(Review review) => [
   review.key.source,
   review.key.id,

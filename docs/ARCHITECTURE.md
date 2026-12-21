@@ -390,7 +390,7 @@ recovery files.
 |---|---|---|
 | Repertoires and chapters | Documents `repertoires/`: chapter PGNs, or one course PGN whose games name their chapter | Comments, variations, NAGs, unknown headers, `[%eval]`, `[%pv]`, `[%clk]`, `[%cal]`/`[%csl]` |
 | Studies | Multi-chapter PGNs in Documents `studies/` | Lichess export tags, root comments, per-chapter orientation, quiz markers |
-| Training | Review, progress and history CSVs and attempt JSONL, keyed by file path and line id | Schedules across chapter rename, move, split and delete, and edits that would change a derived line id |
+| Training | Review, progress and history CSVs and attempt JSONL, keyed by file path and line id | Schedules across chapter rename, move, split and delete, a Documents folder that moved, and edits that would change a derived line id |
 | Settings and accounts | Support `settings.json`; SharedPreferences account and token keys | Unknown keys and values |
 | Recovery | Journals, `recovery-quarantine/`, backups, `.cap-reference-history/` in Documents | Each keeps its own purpose; none is the version history |
 

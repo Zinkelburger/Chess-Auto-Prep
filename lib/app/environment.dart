@@ -221,7 +221,7 @@ final class AppEnvironment {
         ),
       ),
       store: documentsStore,
-      settings: SettingsStore(support: support),
+      settings: SettingsStore(support: support, documents: documents),
       chapterFiles: ChapterDirectory(
         Directory(repertoires),
         recovery: documentsStore.recovery,
@@ -232,7 +232,7 @@ final class AppEnvironment {
       ),
       libraryPicker: const NativePgnFilePicker(),
       viewerPicker: const NativePgnFilePicker(),
-      recentFiles: PreferencesRecentFiles(),
+      recentFiles: PreferencesRecentFiles(documents: documents),
       fileImport: NativePgnFileImport(
         recovery: documentsStore.recovery,
         documents: documents.path,
@@ -295,15 +295,18 @@ final class AppEnvironment {
       audits: () => audits.store,
       lookups: RemoteQueue(client),
       books: documentsStore.books,
-      players: PlayerFiles(Directory(p.join(documents.path, 'opponents'))),
+      players: PlayerFiles(
+        Directory(p.join(documents.path, 'opponents')),
+        documents: documents,
+      ),
       playerReports: PlayerReports(
         Directory(p.join(support.path, 'player-reports')),
       ),
       playerRating: PlayerRatings(client).lookup,
       exportText: saveTextExport,
       exportPgn: const PgnExport(),
-      viewerPlaces: PreferencesViewerPlaces(),
-      viewerDrafts: ViewerDraftFiles(support),
+      viewerPlaces: PreferencesViewerPlaces(documents: documents),
+      viewerDrafts: ViewerDraftFiles(support, documents: documents),
       openingBook: _bundledOpeningBook,
       setFullScreen: setWindowFullScreen,
       bughouse: (

@@ -26,6 +26,15 @@ final class SavedPlace {
   /// so that mode opens on them again.
   final String? player;
 
+  /// The same place in a file now at [path].
+  SavedPlace at(String path) => SavedPlace(
+    mode: mode,
+    path: path,
+    section: section,
+    game: game,
+    player: player,
+  );
+
   Map<String, Object?> toJson() => {
     'mode': mode,
     'path': ?path,
