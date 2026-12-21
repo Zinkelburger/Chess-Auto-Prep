@@ -343,8 +343,9 @@ class _Heading extends StatelessWidget {
   }
 }
 
-/// The moves on the board, and the note on the last of them: nothing from
-/// further down the line, which is what is being asked.
+/// The moves on the board, why the last one tried is asked again, and the note
+/// on the last of them: nothing from further down the line, which is what is
+/// being asked.
 class _MovesSoFar extends StatelessWidget {
   const _MovesSoFar({required this.drill});
 
@@ -372,6 +373,10 @@ class _MovesSoFar extends StatelessWidget {
                   displaySan(context, numberedMoves(moves.take(drill.shown))),
                   style: monoText,
                 ),
+                if (elsewhere(drill) case final words?) ...[
+                  const SizedBox(height: Space.s),
+                  Text(displaySan(context, words)),
+                ],
                 if (note != null && note.isNotEmpty) ...[
                   const SizedBox(height: Space.s),
                   Text(note, style: Theme.of(context).textTheme.bodyMedium),
@@ -484,13 +489,7 @@ class _Control extends StatelessWidget {
           child: const Text('Try again'),
         ),
       ),
-      _ => ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: Space.xl),
-        child: switch (elsewhere(lesson.drill)) {
-          final words? => Text(displaySan(context, words)),
-          null => null,
-        },
-      ),
+      _ => const SizedBox(height: Space.xl),
     };
   }
 }
