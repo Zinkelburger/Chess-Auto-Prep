@@ -237,9 +237,10 @@ final class _Run {
   bool restarted = false;
   var total = (right: 0, wrong: 0);
 
-  /// When an answer last could not be logged: a log under way then may still
-  /// say so, and waits for the line's next write.
+  /// When an answer last could not be logged, and when the save under way
+  /// began: a save tries the answers not logged once, before its rows.
   var logsFailed = const Duration(days: -1);
+  var savingSince = Duration.zero;
 
   /// Every answer given, by line, and the streaks they come to.
   final given = <LineKey, List<String>>{};
@@ -620,6 +621,7 @@ final class _Run {
     final was = state;
     state = lesson.state;
     if (state is SavingLine && was is! SavingLine) {
+      savingSince = async.elapsed;
       if (was is LineNotSaved) return;
       expect(rights + misses, greaterThan(0), reason: 'graded on nothing');
       final rating = c.rateReviews
@@ -642,7 +644,7 @@ final class _Run {
         if (a.key == key) '${a.ply}:${a.played}',
     ];
     if (files.logAs != null) logsFailed = async.elapsed;
-    if (async.elapsed - logsFailed > const Duration(seconds: 1)) {
+    if (savingSince > logsFailed + files.takes) {
       expect(logged..sort(), [...given[key]!]..sort());
     }
     if (outcomes[key]!.last.$1 != 'again') forgive(key);
