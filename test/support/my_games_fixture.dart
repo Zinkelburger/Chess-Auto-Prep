@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/pgn/pgn_reader.dart';
+import 'package:chess_auto_prep/chess/repetition.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/chess/tactics/mining.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle.dart';
@@ -136,7 +137,13 @@ final class AnsweringEngine implements Engine {
   String get name => 'Answering';
 
   @override
-  Search analyse(Fen fen, {required int multiPv, int? depth}) {
+  Search analyse(
+    Fen fen, {
+    required int multiPv,
+    int? depth,
+    PlayedFrom? played,
+    int? threads,
+  }) {
     asked.add(fen);
     onSearch?.call();
     final line = lines[fen.position] ?? _line();

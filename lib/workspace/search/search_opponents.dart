@@ -10,6 +10,7 @@ import '../../chess/generation/sources.dart';
 import '../../engines/move_policy.dart';
 import '../../net/lichess_explorer.dart';
 import '../../storage/master_book.dart';
+import '../../storage/master_games_import.dart' show bookPlies;
 import 'fill_states.dart';
 
 // The opponents a search from the board plays against: the opponent model
@@ -40,11 +41,13 @@ sealed class PlayedLookup {
   const PlayedLookup();
 }
 
-/// The replies played there, which may be none.
+/// The replies played there, which may be none; [whenNone] says why there
+/// are none, when that is not that nobody was there.
 final class PlayedFound extends PlayedLookup {
-  const PlayedFound(this.moves);
+  const PlayedFound(this.moves, {this.whenNone});
 
   final List<PlayedMove> moves;
+  final String? whenNone;
 }
 
 /// The database could not be asked; [reason] is a sentence for the screen.
@@ -105,7 +108,9 @@ final class DatabaseOpponent implements OpponentPolicy {
       };
     }
     if (games == 0) {
-      return PolicyUnavailable('$name has no games at this position');
+      return PolicyUnavailable(
+        lookup.whenNone ?? '$name has no games at this position',
+      );
     }
     return PolicyFound(policy, from: RepliesFrom.games);
   }
@@ -123,9 +128,12 @@ PlayedAt lichessPlayed(LichessExplorer explorer, ExplorerChoice choice) =>
 /// The master games on this machine, asked for the replies.
 PlayedAt twicPlayed(MasterBook book) =>
     (fen) async => switch (await book.lookup(fen, classicalOnly: false)) {
-      BookFound(:final answer) => PlayedFound([
-        for (final move in answer.moves) (uci: move.uci, games: move.games),
-      ]),
+      BookFound(:final answer) => PlayedFound(
+        [for (final move in answer.moves) (uci: move.uci, games: move.games)],
+        whenNone: fen.ply < bookPlies
+            ? null
+            : 'The TWIC table stops at move ${bookPlies ~/ 2}',
+      ),
       BookAbsent() => const PlayedUnavailable(
         'There are no TWIC games on this computer. Get them in Databases.',
       ),

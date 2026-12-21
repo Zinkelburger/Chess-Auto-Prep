@@ -103,6 +103,16 @@ final class EngineLine {
   final int? nodes;
   final int? nps;
 
+  /// The same line with [pv] for its moves.
+  EngineLine withPv(List<String> pv) => EngineLine(
+    multiPv: multiPv,
+    depth: depth,
+    score: score,
+    pv: pv,
+    nodes: nodes,
+    nps: nps,
+  );
+
   EngineLine forWhite({required bool whiteToMove}) => EngineLine(
     multiPv: multiPv,
     depth: depth,

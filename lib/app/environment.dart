@@ -477,6 +477,13 @@ final class AppEnvironment {
     memoryMb: settings.value.engineMemoryMb,
   );
 
+  /// A Stockfish for a long job, which leaves the board's engine its few
+  /// cores ([Settings.jobCoresOn]).
+  Future<EngineStart> startJobEngine() => launchEngine(
+    cores: settings.value.jobCoresOn(coresAvailable),
+    memoryMb: settings.value.engineMemoryMb,
+  );
+
   /// The engine the board's analysis runs: the one chosen under Settings ▸
   /// Engine, with the same threads and table as Stockfish. One that is no
   /// longer registered, or does not start, gives way to the bundled

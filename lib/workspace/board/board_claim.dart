@@ -2,6 +2,7 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart';
 
 import '../../chess/fen.dart';
+import '../../chess/repetition.dart';
 
 /// A position another owner puts on the workspace's board in place of the
 /// document's, for as long as it holds the claim: a lesson drilling a line
@@ -13,6 +14,7 @@ final class BoardClaim {
     required this.orientation,
     required this.onMove,
     this.lastMove,
+    this.played,
   });
 
   final Fen fen;
@@ -24,6 +26,10 @@ final class BoardClaim {
 
   /// The move that reached [fen], as UCI, for the highlight.
   final String? lastMove;
+
+  /// How [fen] came about, for the engine to see a repetition; null when
+  /// the board only sets a position up.
+  final PlayedFrom? played;
 }
 
 /// The first of several owners' claims that holds the board: a lesson

@@ -240,7 +240,9 @@ Bughouse mode is offered when its engine assets are present.
   board's lines and the Analysis tab through `engines/analysis_launch.dart`,
   with the same threads and table and only the UCI options the engine lists;
   one that is gone or does not start gives way to Stockfish with a
-  `Started.notice` the status ends with. Fills, reviews and audits keep
+  `Started.notice` the status ends with. A long job's engine
+  (`AppEnvironment.startJobEngine`) leaves the board's the cores
+  `Settings.boardCoresBesideJob` gives it. Fills, reviews and audits keep
   Stockfish. Stockfish install failures give the player one plain sentence;
   the file, checksum or `tools/fetch_assets.py` hint goes to the log. The
   Expectimax tab's gear does the

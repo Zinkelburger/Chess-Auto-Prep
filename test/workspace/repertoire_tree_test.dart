@@ -440,6 +440,7 @@ void main() {
     tree.play('f1b5');
     expect(analysis.position, tree.fen);
     expect(analysis.position, isNot(fixture.session.cursor.fen));
+    expect(tree.board.value!.played!.moves, ['g1f3', 'b8c6', 'f1b5']);
     tree.backToFile();
     expect(analysis.position, fixture.session.cursor.fen);
   });

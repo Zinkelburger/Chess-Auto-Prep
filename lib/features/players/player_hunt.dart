@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-import 'package:dartchess/dartchess.dart' show Move, Side;
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart';
 
 import '../../chess/fen.dart';
@@ -10,6 +10,7 @@ import '../../chess/generation/eval.dart';
 import '../../chess/opponent_model.dart';
 import '../../chess/pgn/tree_edit.dart' show moveNode;
 import '../../chess/pv_text.dart';
+import '../../chess/uci_move.dart';
 import '../../engines/engine.dart';
 import '../../engines/engine_line.dart';
 import '../../engines/engine_supervisor.dart';
@@ -442,7 +443,7 @@ final class PlayerHunt extends ChangeNotifier {
 
 /// [uci] spelled as the games' moves are: castling king onto rook (`e8h8`)
 /// where the engine names it king to its square (`e8g8`).
-String _asPlayed(Fen fen, String uci) => switch (Move.parse(uci)) {
+String _asPlayed(Fen fen, String uci) => switch (parseUci(uci)) {
   final move? => moveNode(fen, move)?.uci ?? uci,
   null => uci,
 };

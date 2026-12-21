@@ -169,6 +169,20 @@ void main() {
     expect(readable.deletable, 3);
   });
 
+  test('a delete is confirmed with the count of the person as they are now, '
+      'not one under way or one from before', () async {
+    await person('Carol', {'chesscom': 'shared'});
+    await saved.refresh();
+    final alex = Player.create('Alex').edited({'lichess': 'alex'});
+    await players.save(alex);
+    final first = await saved.current(alex);
+    expect(first?.downloaded, 3, reason: 'the count had only begun');
+
+    final moved = alex.edited({'chesscom': 'shared'});
+    await players.save(moved);
+    expect((await saved.current(moved))!.downloaded, 5);
+  });
+
   test('a change to the user\'s own accounts is counted before a delete is '
       'confirmed, and a delete confirmed before it touches nothing', () async {
     final alex = await person('Alex', {'lichess': 'alex'});

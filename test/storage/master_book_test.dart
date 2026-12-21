@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:chess_auto_prep/chess/explorer_answer.dart';
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pgn/game_text.dart';
 import 'package:chess_auto_prep/chess/pgn/pgn_reader.dart';
 import 'package:chess_auto_prep/storage/master_book.dart';
+import 'package:chess_auto_prep/storage/master_games_import.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
@@ -139,12 +141,13 @@ void main() {
   });
 
   test('classical only counts the classical columns and cites the '
-      'classical game; a move with no classical games gets no row', () async {
+      'strongest classical game and a newest one that is classical; a move '
+      'with no classical games gets no row', () async {
     final found =
         await book.lookup(Fen.initial, classicalOnly: true) as BookFound;
     expect(found.answer.moves.map((m) => m.uci), ['e2e4']);
     expect(found.answer.moves.single.games, 3);
-    expect(found.answer.games.map((g) => g.id), ['2']);
+    expect(found.answer.games.map((g) => g.id), ['2', '1']);
   });
 
   test('classical only on a book whose classical index is '
@@ -279,6 +282,93 @@ void main() {
         await book.lookup(Fen.initial, classicalOnly: false) as BookFound;
     expect(found.answer.moves, hasLength(13));
     expect(found.answer.games, hasLength(12));
+  });
+
+  group('the newest games are listed beside the strongest:', () {
+    /// A game of [moves] played on [date] between two players rated [elo].
+    String played(String moves, String date, int elo, {String event = ''}) =>
+        '[Event "$event"]\n[Date "$date"]\n[White "W$elo"]\n[Black "B$date"]\n'
+        '[WhiteElo "$elo"]\n[BlackElo "$elo"]\n[Result "1-0"]\n\n$moves 1-0\n';
+
+    late String path;
+    setUp(() => path = p.join(folder.path, 'imported.db'));
+
+    void import(List<String> games) {
+      final source = File(p.join(folder.path, 'games.pgn'))
+        ..writeAsStringSync(games.join('\n'));
+      importMasterPgn(path, source.path);
+    }
+
+    Future<List<ExplorerGame>> listed({bool classicalOnly = false}) async =>
+        (await SqliteMasterBook(
+                  path,
+                ).lookup(Fen.initial, classicalOnly: classicalOnly)
+                as BookFound)
+            .answer
+            .games;
+
+    test('one move answers with both, and a game that is both once', () async {
+      import([
+        played('1. e4', '2001.01.01', 2800),
+        played('1. e4', '2026.03.01', 2300),
+        played('1. e4', '2010.01.01', 2500),
+        played('1. d4', '2025.01.01', 2700),
+      ]);
+      expect((await listed()).map((g) => '${g.whiteElo} ${g.year}'), [
+        '2800 2001',
+        '2700 2025',
+        '2300 2026',
+      ]);
+    });
+
+    test('a position with more moves than the list has room for shows '
+        'strongest and newest alike, each group in its own order', () async {
+      const firsts = [
+        'a3', 'a4', 'b3', 'b4', 'c3', 'c4', 'd3', 'd4', 'e3', 'e4', //
+        'f3', 'f4', 'g3', 'g4',
+      ];
+      import([
+        for (final (i, move) in firsts.indexed) ...[
+          played('1. $move', '2001.01.${10 + i}', 2700 + i),
+          played('1. $move', '2026.01.${10 + i}', 2300 + i),
+        ],
+      ]);
+      final games = await listed();
+      expect(games, hasLength(twicGamesListed));
+      expect(games.where((g) => g.year == 2001), hasLength(6));
+      final newest = games.where((g) => g.year == 2026).toList();
+      expect(newest.map((g) => g.black), [
+        for (var day = 23; day > 17; day--) 'B2026.01.$day',
+      ]);
+      expect(games.map((g) => g.id).toSet(), hasLength(games.length));
+    });
+
+    test('classical only never lists a faster or online game, whose move '
+        'then keeps its strongest classical one', () async {
+      import([
+        played('1. e4', '2001.01.01', 2600),
+        played('1. e4', '2026.03.01', 2800, event: 'World Blitz'),
+        played('1. d4', '2002.01.01', 2700),
+        played('1. d4', '2024.01.01', 2300),
+      ]);
+      expect(
+        (await listed(
+          classicalOnly: true,
+        )).map((g) => '${g.whiteElo} ${g.year}'),
+        unorderedEquals(['2600 2001', '2700 2002', '2300 2024']),
+      );
+    });
+
+    test('the newest is by date, whatever order the issues came in: TWIC '
+        'is downloaded newest first', () async {
+      import([
+        played('1. e4', '2026.12.01', 2400),
+        played('1. e4', '2026.02.01', 2300),
+        played('1. e4', '2026.??.??', 2200),
+        played('1. e4', '2020.01.01', 2800),
+      ]);
+      expect((await listed()).map((g) => g.whiteElo), [2800, 2400]);
+    });
   });
 
   test('a date of just a year still gives the year', () async {

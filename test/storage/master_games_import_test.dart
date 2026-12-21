@@ -73,6 +73,22 @@ void main() {
     },
   );
 
+  test('headers are stored as the filter reads them: no spaces round them, '
+      'and the first of two with one name', () {
+    final source = File(p.join(temp.path, 'mine.pgn'))
+      ..writeAsStringSync(
+        game
+            .replaceAll('"White"', '" Carlsen,M "]\n[White "Another"')
+            .replaceAll('"2026.09.21"', '" 2026.09.21"')
+            .replaceAll('"1-0"', '"1-0 "'),
+      );
+    expect(importMasterPgn(path, source.path), (1, 0));
+    final db = sqlite3.open(path, mode: OpenMode.readOnly);
+    addTearDown(db.close);
+    final row = db.select('SELECT white, date, result FROM games').single;
+    expect(row.values, ['Carlsen,M', '2026.09.21', '1-0']);
+  });
+
   test('a new file is schema 4 with its movetext dictionary; the stored '
       'moves carry no result', () {
     importTwicIssue(path, 1600, zipped(game));
@@ -127,7 +143,7 @@ void main() {
       final classical =
           await book.lookup(Fen.initial, classicalOnly: true) as BookFound;
       expect(classical.answer.moves.single.games, 1);
-      expect(await book.gamePgn(all.answer.games.single.id), contains('Nf3'));
+      expect(await book.gamePgn(all.answer.games.first.id), contains('Nf3'));
       expect(
         () => importTwicIssue(path, 1601, zipped('not a PGN')),
         throwsFormatException,
@@ -169,6 +185,52 @@ void main() {
     expect(run.problem, isNull);
     expect(masterGamesIssues(path).issues, {1600, 1601});
     expect(asked.where((s) => s.endsWith('1601g.zip')), hasLength(1));
+  });
+
+  test('an issue TWIC does not have, or one that cannot be read, costs only '
+      'itself and is asked for again next time', () async {
+    var mended = false;
+    final run = TwicDownload(
+      path,
+      client: () => MockClient((request) async {
+        final issue = request.url.path;
+        if (issue == '/twic') return http.Response('twic1604g.zip', 200);
+        if (issue.contains('1603') && !mended) return http.Response('', 404);
+        if (issue.contains('1602') && !mended) {
+          return http.Response.bytes(utf8.encode('not a zip'), 200);
+        }
+        return http.Response.bytes(zipped(game), 200);
+      }),
+    );
+    addTearDown(run.dispose);
+    await run.start(4);
+    expect(masterGamesIssues(path).issues, {1601, 1604});
+    expect(run.problem, isNull);
+    expect(run.status, contains('Left out TWIC 1603 and 1602'));
+    mended = true;
+    await run.start(4);
+    expect(masterGamesIssues(path).issues, {1601, 1602, 1603, 1604});
+    expect(run.status, isNot(contains('Left out')));
+  });
+
+  test('TWIC having none of its issues is a failure, not a database that is '
+      'ready', () async {
+    var asked = 0;
+    final run = TwicDownload(
+      path,
+      client: () => MockClient((request) async {
+        if (request.url.path == '/twic') {
+          return http.Response('twic1604g.zip', 200);
+        }
+        asked++;
+        return http.Response('', 404);
+      }),
+    );
+    addTearDown(run.dispose);
+    await run.start(520);
+    expect(run.problem, contains('404'));
+    expect(run.finished, isFalse);
+    expect(asked, lessThan(5));
   });
 
   test('stop preserves the completed issue for the next run', () async {

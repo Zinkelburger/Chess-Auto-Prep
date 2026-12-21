@@ -130,6 +130,7 @@ void main() {
         onOpen: (_, _) {},
         onChoose: (_) {},
         onImport: () {},
+        onMasterGames: (_) {},
         onDownload: (_) {},
         onDirectory: () {},
         trailing: const SizedBox.shrink(),

@@ -7,7 +7,6 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
-import '../../chess/fen.dart';
 import '../../chess/pgn/chapter.dart' show readOffThreadFrom;
 import '../../chess/pgn/game_text.dart';
 import '../../chess/players/download_range.dart';
@@ -200,7 +199,7 @@ final class PlayerAnalysis extends ChangeNotifier {
     final kept = gameIndexes.toSet();
     final result = <PlayerPosition>[];
     for (final at in data.positions) {
-      if (at.side != side || _plyOf(at.fen) < minPly) continue;
+      if (at.side != side || at.fen.ply < minPly) continue;
       final included = at.games.where(kept.contains).toList();
       if (included.length < minGames) continue;
       final filtered = PlayerPosition(
@@ -228,11 +227,6 @@ final class PlayerAnalysis extends ChangeNotifier {
     });
     return result;
   }
-
-  /// The ply [fen] is at, so a game set up from a position counts its moves
-  /// by their numbers rather than from where it began.
-  static int _plyOf(Fen fen) =>
-      (fen.fullMove - 1) * 2 + (fen.whiteToMove ? 0 : 1);
 
   void cancel() {
     _selections.cancel();

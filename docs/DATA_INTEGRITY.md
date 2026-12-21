@@ -33,7 +33,7 @@ and is quarantined if unreadable; *derived* may be discarded and rebuilt.
 |---|---|---|---|
 | Repertoires | Documents `repertoires/<repertoire>/` | Chapter PGNs, or one course PGN with `[ChapterName]` games ([course files](ARCHITECTURE.md#course-files)) | Kept |
 | Studies | Documents `studies/` | Multi-chapter PGNs | Kept |
-| PGN collections | Documents `pgn_collections/` | Imported PGN copies | Kept |
+| PGN collections | Documents `pgn_collections/` | Imported PGN copies; `master games/` holds one file per player added from the master database | Kept |
 | Tactics | Documents `tactics_sets/Default.pgn` | Puzzle PGN with an analysed-games line | Kept |
 | Training | Documents root | Three CSVs and one JSONL ([below](#training-files)) | Kept |
 | Player directory | Documents `opponents/` | JSON ([below](#player-directory)) | Kept |

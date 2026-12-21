@@ -1,6 +1,7 @@
 import 'package:chess_auto_prep/chess/explorer_answer.dart';
 import 'package:chess_auto_prep/chess/explorer_choice.dart';
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/game_filter.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/net/lichess_explorer.dart';
 import 'package:chess_auto_prep/storage/master_book.dart';
@@ -68,6 +69,7 @@ void main() {
     SavedGames? myGames,
     Future<bool> Function(BuildContext)? onLogIn,
     Future<bool> Function(BuildContext)? onDownloadTwic,
+    ValueChanged<GameFilter>? onSearchGames,
     OpeningNames? openings,
     double width = 960,
   }) async {
@@ -114,6 +116,7 @@ void main() {
                     onOpenGame: opened.add,
                     onLogIn: onLogIn,
                     onDownloadTwic: onDownloadTwic,
+                    onSearchGames: onSearchGames,
                   ),
                 ),
               ),
@@ -346,6 +349,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(downloads, 1);
     expect(explorer.state, isA<ExplorerShown>());
+  });
+
+  testWidgets('where the TWIC table stops, one button searches the whole '
+      'games for the line, beside the moves a quicker order reached too', (
+    tester,
+  ) async {
+    fixture = await openSession(
+      '[Event "Long"]\n[Result "*"]\n\n'
+      '${[for (var n = 1; n < 17; n++) '$n. ${n.isOdd ? 'Nf3 Nf6' : 'Ng1 Ng8'}'].join(' ')} *\n',
+    );
+    fixture.session.cursor.toEnd();
+    final asked = <GameFilter>[];
+    book.answer = (_, _) => const BookFound(ExplorerAnswer.empty);
+    await show(tester, onSearchGames: asked.add);
+    await tester.tap(find.text('TWIC'));
+    await tester.pumpAndSettle();
+    expect(find.text('The TWIC table stops at move 15.'), findsOneWidget);
+    await tester.tap(find.text('Search in Databases'));
+    expect(asked.single.rules.single.value, endsWith('16.Ng1 Ng8'));
+
+    book.answer = (_, _) => const BookFound(startAnswer);
+    explorer.choose(explorer.choice.copyWith(classicalOnly: true));
+    await tester.pumpAndSettle();
+    expect(find.text('180 · 60%'), findsOneWidget);
+    expect(
+      find.text('Only games that got here by move 15 are counted.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Search in Databases'));
+    expect(asked.last.rules, hasLength(2));
   });
 
   testWidgets('a failure is a sentence with Try again, and the table comes '
