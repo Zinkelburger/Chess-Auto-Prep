@@ -272,7 +272,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 | Filter | filter_list | `Filters (n)` |
 | Back | arrow_back | icon only, tooltip `Back to <place>` |
 | Open elsewhere | open_in_new | `Open in builder` |
-| Restore / Undo / Refresh / Search | restore_from_trash_outlined / undo / refresh / search | `Refresh` |
+| Restore / Undo / Redo / Refresh / Search | restore_from_trash_outlined / undo / redo / refresh / search | `Refresh` |
 | Try again / Retry save | none | `Try again` reads again, `Retry save` writes again; always outlined |
 | Cancel / Close / Done | none | Cancel discards input; Close when there is nothing to lose |
 

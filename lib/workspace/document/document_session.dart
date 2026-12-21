@@ -31,6 +31,7 @@ import 'undo_history.dart';
 
 part 'document_cursor.dart';
 part 'document_reads.dart';
+part 'document_steps.dart';
 part 'external_document_edits.dart';
 
 /// The active immutable chapter, file and edits. DocumentSaver owns
@@ -47,6 +48,7 @@ final class DocumentSession extends ChangeNotifier {
   final DocumentSaver _saver;
   final access = DocumentAccess();
   late final _reads = _DocumentReads(this);
+  late final _steps = _DocumentSteps(this);
   late final externalEdits = ExternalDocumentEdits(this);
 
   /// The persisted input behind the shown draft; training must retain this
@@ -89,6 +91,7 @@ final class DocumentSession extends ChangeNotifier {
     _shown = draft.shown;
     _held = draft.held;
     _ended = null;
+    _steps.forget();
     _document++;
     _arrangement++;
     _shownTo = null;
@@ -144,9 +147,6 @@ final class DocumentSession extends ChangeNotifier {
   /// still names the same one.
   int get arrangement => _arrangement;
   int _arrangement = 0;
-
-  /// Edits wait while undo reads the version it restored.
-  bool _restoring = false;
 
   bool _disposed = false;
 
@@ -207,10 +207,11 @@ final class DocumentSession extends ChangeNotifier {
   /// stay in memory and are lost with the window.
   bool get isScratch => _chapter != null && _source == null;
 
-  /// Whether an edit can be taken back now: from the saver's receipts for a
-  /// file, from memory on the analysis board and for held edits.
-  bool get canUndo =>
-      isScratch ? _board.canUndo : _held?.canUndo ?? _saver.canUndo;
+  /// Whether an edit can be taken back now, or one taken back made again:
+  /// from the saver's receipts for a file, from memory on the analysis board
+  /// and for held edits.
+  bool get canUndo => _steps.canUndo;
+  bool get canRedo => _steps.canRedo;
 
   /// The file the chapter was read from, and which game of it is on the
   /// board — null when its games are merged. A repertoire chapter is the
@@ -372,6 +373,7 @@ final class DocumentSession extends ChangeNotifier {
         : ref;
     _file = (ref: moved, readOnly: _readOnly);
     _shown = (chapter: renamedChapter(chapter, moved.name), view: _view);
+    _steps.renamed(moved.name);
     _saver.relocated(moved);
     notifyListeners();
   }
@@ -443,6 +445,7 @@ final class DocumentSession extends ChangeNotifier {
   void _showBoard() {
     _ended = _held == null ? null : HeldEditsEnded.dropped;
     _held = null;
+    _steps.forget();
     _document++;
     _arrangement++;
     _shown = (chapter: _board.chapter, view: null);
@@ -591,7 +594,7 @@ final class DocumentSession extends ChangeNotifier {
 
   /// Why an edit may not happen now, or null: a read-only file, or an undo
   /// going out, which edits wait for unless Save hands them over to write.
-  String? _editBlocked() {
+  String? _editBlocked({bool hold = false}) {
     if (_readOnly case final reason? when !_holdsEdits) {
       // What is left is the standing refusal, which says why.
       _refused = null;
@@ -601,7 +604,8 @@ final class DocumentSession extends ChangeNotifier {
     if (_saver.referencesPending || _saver.state is DocumentFollowing) {
       return _editRefused('the chapter must finish saving or be read again');
     }
-    if (_restoring || (_saver.undoing && _holdsEdits && !_editors.saving)) {
+    if (_steps.restoring ||
+        (_saver.undoing && (hold || _holdsEdits) && !_editors.saving)) {
       return _editRefused('an undo is still putting the chapter back');
     }
     return null;
@@ -611,96 +615,16 @@ final class DocumentSession extends ChangeNotifier {
   /// read stays ([refusedEdit]).
   void _clearRefusal() => _refused = null;
 
-  /// Puts the file back as it was before the last edit and shows what came
-  /// back, on the chapter it was on. A refused undo changes nothing and says
-  /// so; one landing after the user left is still what its file holds, and
-  /// the document on screen now is not touched.
-  Future<UndoResult> undo() async {
-    if (copyingOut) return const UndoRefused();
-    if (isScratch) return _undoOnBoard();
-    if (_held != null) return _undoHeld();
-    final ref = _source;
-    if (ref == null || _reads.pending != null || _restoring) {
-      return const UndoRefused();
-    }
-    final ticket = _reads.now;
-    final result = await _saver.undo();
-    if (result case Restored(:final text) when _stillOn(ref, ticket)) {
-      await _showRestored(_source!, ticket, text);
-    }
-    return result;
-  }
+  /// Takes the last edit back: a held one while there are any, else the
+  /// file's last save, or the analysis board's last change. A refused undo
+  /// changes nothing and says so.
+  Future<UndoResult> undo() => _steps.undo();
 
-  /// Retries a failed publication: an undo that lost its answer restores the
-  /// shown chapter, and an unanswered compound edit reads it again.
-  Future<void> retrySave() async {
-    if (_saver.retryNeedsUndo) {
-      await undo();
-    } else if (_saver.retryNeedsReload) {
-      await reloadFromDisk();
-    } else {
-      await _saver.flush();
-    }
-  }
+  /// Makes the edit last taken back again, until another edit is made.
+  Future<UndoResult> redo() => _steps.redo();
 
-  /// Whether the document [ref], up when [ticket] was taken, is still the
-  /// one on screen: nothing was asked for in its place — it may have been
-  /// renamed — or what was asked for has not arrived, and may never when
-  /// its read fails. Either way the screen must show what its file holds.
-  bool _stillOn(ChapterRef ref, Ticket ticket) =>
-      !_disposed && (ticket.current || _source == ref);
-
-  /// Shows [text], the version an undo put back into the file of [ref],
-  /// on the chapter the user was on: the game they were looking at, found
-  /// by its bytes, and a course file's chapter found by its games when the
-  /// undo took back the name they were given.
-  Future<void> _showRestored(ChapterRef ref, Ticket ticket, String text) async {
-    final places = _view?.places ?? const <int>[];
-    _restoring = true;
-    final ({Chapter file, SectionView? view}) read;
-    try {
-      read = await readShown(ref, text, game: game, parsed: _reads.parsed);
-    } finally {
-      _restoring = false;
-    }
-    if (!_stillOn(ref, ticket)) return;
-    // Renamed while it was read: read again, so it shows its new name.
-    if (_source != ref) return _showRestored(_source!, ticket, text);
-    final view = read.view;
-    final shown = view == null
-        ? (
-            chapter: gameAfterUndo(read.file, showingGameText(_chapter)),
-            view: null,
-          )
-        : chapterAfterUndo(read.file, view, places);
-    final before = _chapter?.tree;
-    _shown = shown;
-    _arrangement++;
-    _follow(shown.view);
-    // A refusal was about the version the undo replaced.
-    _clearRefusal();
-    cursor._place(
-      before == null
-          ? const NodePath.root()
-          : samePathIn(before, shown.chapter.tree, cursor.value),
-    );
-    notifyListeners();
-  }
-
-  /// The file as it was before the last held edit; the first one taken
-  /// back leaves the file as it is on disk, with nothing held.
-  UndoResult _undoHeld() {
-    final held = _held!;
-    if (!held.canUndo) return const UndoRefused();
-    final before = _shown!;
-    final restored = held.takeBack();
-    if (held.isEmpty) {
-      _held = null;
-      _ended = HeldEditsEnded.discarded;
-    }
-    _showHeld(before.chapter, restored);
-    return Restored(writeChapter(restored.chapter));
-  }
+  /// Retries a failed publication, putting on screen what it brings back.
+  Future<void> retrySave() => _steps.retry();
 
   /// Writes the held edits as one save; false when they stay held.
   bool keepHeld() {
@@ -714,6 +638,7 @@ final class DocumentSession extends ChangeNotifier {
     if (held == null || _readOnly != null || !_saver.takesWords) return;
     _held = null;
     _ended = HeldEditsEnded.kept;
+    _steps.forget(held.onceKept());
     // An edit that gave the file a chapter took the board to it, and the
     // saver waited for the edits to be kept before going there too.
     if (_source case final ref?) _saver.relocated(ref);
@@ -729,6 +654,7 @@ final class DocumentSession extends ChangeNotifier {
     final before = _shown!.chapter;
     _held = null;
     _ended = HeldEditsEnded.discarded;
+    _steps.forget();
     _showHeld(before, held.original);
   }
 
@@ -747,18 +673,6 @@ final class DocumentSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The analysis board as it was before its last edit.
-  UndoResult _undoOnBoard() {
-    final before = _chapter;
-    final restored = _board.takeBack();
-    if (restored == null || before == null) return const UndoRefused();
-    _shown = (chapter: restored, view: null);
-    _arrangement++;
-    cursor._place(samePathIn(before.tree, restored.tree, cursor.value));
-    notifyListeners();
-    return Restored(writeChapter(restored));
-  }
-
   void _show(
     Chapter chapter,
     ChapterRef ref,
@@ -774,6 +688,7 @@ final class DocumentSession extends ChangeNotifier {
     }
     _ended = _held == null ? null : HeldEditsEnded.dropped;
     _held = null;
+    _steps.forget();
     _document++;
     _arrangement++;
     // Opening the same file again (another game of a study) keeps its
@@ -832,7 +747,7 @@ final class DocumentSession extends ChangeNotifier {
     if (writes && _held != null && _readOnly == null) _editors.commit();
     final chapter = _chapter;
     if (chapter == null) return 'there is nothing open to edit';
-    if (_editBlocked() case final reason?) return reason;
+    if (_editBlocked(hold: hold) case final reason?) return reason;
     switch (edit(chapter)) {
       case edits.ChapterUnchanged():
         return null;
@@ -921,6 +836,7 @@ final class DocumentSession extends ChangeNotifier {
       return _editRefused('a new line could not be given its chapter name');
     }
     if (writes) _saveHeld();
+    _steps.edited();
     if (_held case final held?) {
       held.add(_shown!, landed);
     } else if ((hold || _holdsEdits) && !(writes && _readOnly == null)) {

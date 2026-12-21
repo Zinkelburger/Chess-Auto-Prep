@@ -48,6 +48,7 @@ abstract final class AppIcons {
   static const openElsewhere = Icons.open_in_new;
   static const restore = Icons.restore_from_trash_outlined;
   static const undo = Icons.undo;
+  static const redo = Icons.redo;
   static const refresh = Icons.refresh;
   static const search = Icons.search;
 

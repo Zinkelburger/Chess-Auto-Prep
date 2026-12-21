@@ -10,7 +10,7 @@ import 'document/document_session.dart';
 
 /// The keys of the workspace, wherever the focus is under [child]: the line
 /// (← → Home End PgUp PgDn), the games of the file (↑ ↓), the board (F),
-/// the last edit (Ctrl+Z), the card's tabs (Ctrl+Tab, Ctrl+Shift+Tab,
+/// the last edit (Ctrl+Z, Ctrl+Shift+Z), the card's tabs (Ctrl+Tab, Ctrl+Shift+Tab,
 /// Ctrl+W) and the variations (Enter into the one at the cursor, Esc back
 /// out), plus whatever the shell adds in [extra] and [leave] for the
 /// window itself.
@@ -81,6 +81,7 @@ class _WorkspaceKeysState extends State<WorkspaceKeys> {
   }
 
   void _undo() => unawaited(_session.undo());
+  void _redo() => unawaited(_session.redo());
 
   /// Esc leaves the innermost thing the user is in: a comment's line on
   /// the board, the variation, then the edit strip, then whatever the
@@ -109,6 +110,7 @@ class _WorkspaceKeysState extends State<WorkspaceKeys> {
       ...AppKey.nextGame.bind(_session.nextGame),
       ...AppKey.flip.bind(_session.flip),
       ...AppKey.undo.bind(_undo),
+      ...AppKey.redo.bind(_redo),
       ...AppKey.nextTab.bind(tabs.next),
       ...AppKey.previousTab.bind(tabs.previous),
       ...AppKey.closeTab.bind(tabs.closeCurrent),

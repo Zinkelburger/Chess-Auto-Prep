@@ -94,13 +94,16 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
 
   Future<void> _discard() => confirmDiscardHeld(context, () => widget.session);
 
-  Future<void> _undo() async {
-    final result = await widget.session.undo();
+  void _undo() => _step(widget.session.undo(), 'Nothing to undo right now');
+  void _redo() => _step(widget.session.redo(), 'Nothing to redo right now');
+
+  Future<void> _step(Future<UndoResult> going, String nothing) async {
+    final result = await going;
     if (!mounted) return;
     setState(
       () => _notice = switch (result) {
         Restored() => null,
-        UndoRefused(:final reason) => reason ?? 'Nothing to undo right now',
+        UndoRefused(:final reason) => reason ?? nothing,
       },
     );
   }
@@ -235,6 +238,11 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
           icon: AppIcons.undo,
           tooltip: AppKey.undo.tip('Undo'),
           onPressed: widget.session.canUndo ? _undo : null,
+        ),
+        ToolButton(
+          icon: AppIcons.redo,
+          tooltip: AppKey.redo.tip('Redo'),
+          onPressed: widget.session.canRedo ? _redo : null,
         ),
         const SizedBox(width: Space.s),
       ],

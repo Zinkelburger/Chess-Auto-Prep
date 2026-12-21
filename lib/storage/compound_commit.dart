@@ -45,6 +45,19 @@ final class CompoundCommit {
   final CompoundDocument? secondary;
   final List<CompoundTraining> training;
 
+  /// The id of the commit that takes this one back, the same each time it
+  /// is asked for: `<id>-undo`, then `-undo2`, `-undo3`… as an undo is redone
+  /// and undone again. It grows by a digit, not a word, so it stays inside
+  /// what an operation id may be.
+  String get inverseId {
+    final undo = _undoSuffix.firstMatch(id);
+    if (undo == null) return '$id-undo';
+    final times = int.tryParse(undo[1]!) ?? 1;
+    return '${id.substring(0, undo.start)}-undo${times + 1}';
+  }
+
+  static final _undoSuffix = RegExp(r'-undo(\d*)$');
+
   CompoundDocument get primary => CompoundDocument(
     path: documentPath,
     before: documentBefore,

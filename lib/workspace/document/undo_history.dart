@@ -1,5 +1,7 @@
 import 'package:collection/collection.dart';
 
+import '../../chess/pgn/game_text.dart';
+import '../../chess/pgn/games_written.dart';
 import '../../storage/document_ref.dart';
 import '../../storage/edit_scope.dart';
 import '../../storage/pgn_document_store.dart' as store;
@@ -8,77 +10,145 @@ import '../../storage/pgn_document_store.dart' as store;
 /// it was written under — which games of the version the receipt says it
 /// replaced the save changed. Kept in memory with the receipt, for as long
 /// as the receipt is.
+///
+/// One that was taken back is kept the same way, with the receipt of the
+/// write that took it back: its before-text is what putting it back writes.
 typedef KeptSave = ({store.Receipt receipt, EditScope scope});
 
-/// The saves of a document that can still be taken back, set aside while
-/// another document is up: the file they were written to, the revision the
-/// last write left it at, and the saves, oldest first. They are good only
-/// for that file at that revision; anything else wrote it since.
-typedef SetAsideUndo = ({String path, Revision revision, List<KeptSave> saves});
+/// The saves of a document that can still be taken back or put back, set
+/// aside while another document is up: the file they were written to, the
+/// revision the last write left it at, and the saves, the next one of each
+/// last. They are good only for that file at that revision; anything else
+/// wrote it since.
+typedef SetAsideUndo = ({
+  String path,
+  Revision revision,
+  List<KeptSave> saves,
+  List<KeptSave> undone,
+});
 
-/// The saves of one document that can still be taken back.
+/// The saves of one document that can still be taken back, and the ones
+/// taken back that can still be put back.
 ///
 /// A receipt is the store's own record of a write: the version it replaced
-/// and the version it committed. Stepping back is writing that earlier
-/// version again, so this keeps no text of its own and decides only which
-/// receipt is next and what the rest of them mean afterwards.
+/// and the version it committed. Stepping back or forward is writing that
+/// earlier version again, so this keeps no text of its own and decides only
+/// which receipt is next and what the rest of them mean afterwards.
 final class UndoHistory {
   /// Undo is for the mistake you just made, not a version history; the
   /// versions themselves are kept in Support by the store.
   static const depth = 20;
 
-  final _entries = <KeptSave>[];
+  final _saves = <KeptSave>[];
+  final _undone = <KeptSave>[];
 
-  bool get isEmpty => _entries.isEmpty;
+  bool get isEmpty => _saves.isEmpty && _undone.isEmpty;
 
   /// The save the next undo takes back, or null when there is none.
-  KeptSave? get newest => _entries.lastOrNull;
+  KeptSave? get newest => _saves.lastOrNull;
+
+  /// The save the next redo puts back, or null when there is none.
+  KeptSave? get newestUndone => _undone.lastOrNull;
 
   /// The history of the document that was open. A new document takes none of
   /// it: the file those receipts name is not the one being written now.
-  void clear() => _entries.clear();
+  void clear() {
+    _saves.clear();
+    _undone.clear();
+  }
 
-  /// Every entry, oldest first, leaving this history empty.
-  List<KeptSave> takeAll() {
-    final all = List.of(_entries);
-    _entries.clear();
+  /// Every entry, leaving this history empty.
+  ({List<KeptSave> saves, List<KeptSave> undone}) takeAll() {
+    final all = (saves: List.of(_saves), undone: List.of(_undone));
+    clear();
     return all;
   }
 
-  /// [saves], taken out with [takeAll], in place of what this held.
-  void putBack(List<KeptSave> saves) => _entries
-    ..clear()
-    ..addAll(saves);
-
-  /// [receipt] is the store's answer to a save made under [scope].
-  void keep(store.Receipt receipt, EditScope scope) {
-    _entries.add((receipt: receipt, scope: scope));
-    if (_entries.length > depth) _entries.removeAt(0);
+  /// [saves] and [undone], taken out with [takeAll], in place of what this
+  /// held.
+  void putBack(List<KeptSave> saves, List<KeptSave> undone) {
+    clear();
+    _saves.addAll(saves);
+    _undone.addAll(undone);
   }
 
-  /// [undone] has been taken back by writing [written].
-  ///
-  /// The entry below it holds content that is on disk again, but as the file
-  /// the undo wrote, so it is pointed at that revision; what that save
-  /// changed is what it always was. An entry whose revision was not the one
-  /// the undone save replaced is left alone: something else wrote in
-  /// between, and undoing to it would throw that away.
-  void tookBack(store.Receipt undone, store.Receipt written) {
-    _entries.removeLast();
-    final previous = _entries.lastOrNull;
-    if (previous == null ||
-        previous.receipt.committed != undone.beforeRevision) {
-      return;
-    }
-    _entries[_entries.length - 1] = (
+  /// [receipt] is the store's answer to a save made under [scope]. A new
+  /// save is not what the ones taken back followed, so none can be put back.
+  void keep(store.Receipt receipt, EditScope scope) {
+    forgetUndone();
+    _saves.add((receipt: receipt, scope: scope));
+    if (_saves.length > depth) _saves.removeAt(0);
+  }
+
+  /// A new edit was made: nothing taken back can be put back over it.
+  void forgetUndone() => _undone.clear();
+
+  /// The newest save, whose receipt was [undone], has been taken back by
+  /// writing [written].
+  void tookBack(store.Receipt undone, store.Receipt written) =>
+      _stepped(undone, written, from: _saves, to: _undone);
+
+  /// The save last taken back, whose receipt was [redone], has been put back
+  /// by writing [written].
+  void putAgain(store.Receipt redone, store.Receipt written) =>
+      _stepped(redone, written, from: _undone, to: _saves);
+
+  /// The entry below the one that moved holds content that is on disk
+  /// again, but as the file [written] made, so it is pointed at that
+  /// revision; what that save changed is what it always was. An entry whose
+  /// revision was not the one the step replaced is left alone: something
+  /// else wrote in between, and stepping to it would throw that away.
+  static void _stepped(
+    store.Receipt step,
+    store.Receipt written, {
+    required List<KeptSave> from,
+    required List<KeptSave> to,
+  }) {
+    final moved = from.removeLast();
+    to.add((receipt: written, scope: moved.scope));
+    final next = from.lastOrNull;
+    if (next == null || next.receipt.committed != step.beforeRevision) return;
+    from[from.length - 1] = (
       receipt: store.Receipt(
         committed: written.committed,
-        before: previous.receipt.before,
-        beforeRevision: previous.receipt.beforeRevision,
-        compound: previous.receipt.compound,
-        secondaryRef: previous.receipt.secondaryRef,
+        before: next.receipt.before,
+        beforeRevision: next.receipt.beforeRevision,
+        compound: next.receipt.compound,
+        secondaryRef: next.receipt.secondaryRef,
       ),
-      scope: previous.scope,
+      scope: next.scope,
     );
   }
+}
+
+/// What taking [save] back changes: the scope an undo of it would declare if
+/// it were an edit of the version the save left, whose text is [after]. Words
+/// typed over a redo need it, to say what the file differs from them by.
+EditScope scopeOfUndoing(EditScope save, {required String after}) {
+  switch (save) {
+    case GamesEdited(:final written) when written.appended == 0:
+      return GamesEdited(GamesWritten(rewritten: written.rewritten));
+    case GamesEdited(:final written):
+      final games = splitChapterText(after).games.length;
+      final before = games - written.appended;
+      return before < 0
+          ? const WholeDocument()
+          : GamesRearranged(
+              _inverse(GamesArranged.of(written, before: before)),
+            );
+    case GamesRearranged(:final arranged):
+      return GamesRearranged(_inverse(arranged));
+    case WholeDocument() || RestoredVersion():
+      return const WholeDocument();
+  }
+}
+
+GamesArranged _inverse(GamesArranged edit) {
+  final places = {for (final (place, game) in edit.order.indexed) ?game: place};
+  return GamesArranged(
+    order: [for (var game = 0; game < edit.before; game++) places[game]],
+    rewritten: {for (final game in edit.rewritten) ?places[game]},
+    before: edit.order.length,
+    heading: edit.heading,
+  );
 }

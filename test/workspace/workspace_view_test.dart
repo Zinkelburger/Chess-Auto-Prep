@@ -233,8 +233,8 @@ void main() {
   });
 
   testWidgets('a right-drag on the board draws an arrow into the comment of '
-      'the move under the cursor, the board shows it, and a left click takes '
-      'it out again', (tester) async {
+      'the move under the cursor, the board shows it, and only drawing it '
+      'again takes it out', (tester) async {
     await pump(tester);
     session.cursor.goTo(NodePath.of(const [0]));
     await tester.pump();
@@ -244,14 +244,18 @@ void main() {
     // Black's chapter: the board has Black below, so files run h to a.
     Offset at(int file, int rank) =>
         corner + Offset((7 - file + 0.5) * side, (rank + 0.5) * side);
-    final gesture = await tester.startGesture(
-      at(6, 0),
-      kind: PointerDeviceKind.mouse,
-      buttons: kSecondaryButton,
-    );
-    await gesture.moveTo(at(5, 2));
-    await gesture.up();
-    await tester.pump();
+    Future<void> draw() async {
+      final gesture = await tester.startGesture(
+        at(6, 0),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryButton,
+      );
+      await gesture.moveTo(at(5, 2));
+      await gesture.up();
+      await tester.pump();
+    }
+
+    await draw();
     expect(
       session.commentAt(session.cursor.value),
       'The Sicilian [%eval 0.30] [%cal Gg1f3]',
@@ -263,6 +267,12 @@ void main() {
     expect(find.textContaining('[%cal'), findsNothing);
     await tester.tapAt(at(4, 4));
     await tester.pump();
+    expect(
+      session.commentAt(session.cursor.value),
+      'The Sicilian [%eval 0.30] [%cal Gg1f3]',
+      reason: 'a left click changes no words',
+    );
+    await draw();
     expect(
       session.commentAt(session.cursor.value),
       'The Sicilian [%eval 0.30]',
@@ -563,6 +573,18 @@ void main() {
       reason: 'Ctrl+Z belongs to the field, not the document',
     );
     expect(saver.canUndo, isTrue);
+
+    // Redo is the field's too: a saved edit taken back stays taken back.
+    await tester.runAsync(session.undo);
+    await tester.pumpAndSettle();
+    await tester.tap(field);
+    await tester.pump();
+    expect(session.canRedo, isTrue);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyY);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(session.canRedo, isTrue);
   });
 
   testWidgets('Ctrl+Tab walks the tabs, Ctrl+W closes the one that is up '

@@ -91,8 +91,8 @@ The Actions menu: File — the list's `New repertoire…`, `New chapter…` (off
 until a repertoire is open), `Import course PGN…`, `Open PGN file…` (Ctrl+O),
 `Paste PGN as repertoire` (Ctrl+V); Repertoire — `Expectimax from here`,
 `Train this chapter`, `Next gap`, `Audit this chapter`, `Play as Black` /
-`Play as White`; Document — `Edit`, `Undo`, `Save a copy…` (a copy beside
-the file, under a name asked for); Board — `Flip board`, `Engine on`, `New
+`Play as White`; Document — `Edit`, `Undo`, `Redo`, `Save a copy…` (a
+copy beside the file, under a name asked for); Board — `Flip board`, `Engine on`, `New
 analysis tab`, `Paste FEN`, `Edit position…`; then `View` and `Copy`. On the
 analysis board `Train this chapter`, `Next gap` and `Play as Black` are shown
 off.
@@ -167,7 +167,8 @@ moves, comments and the side changing, and go when another chapter opens or
 is read again, on an undo, or when a line is deleted, put back, moved or
 reordered, even among lines whose headers are alike. A cross-file move
 writes both PGNs and the training files as one recoverable transaction,
-pinning `[LineID]` first; Ctrl+Z restores both chapters. A failed write keeps
+pinning `[LineID]` first; Ctrl+Z restores both chapters and Ctrl+Y moves the
+lines again. A failed write keeps
 the move for `Retry save` and blocks other catalog changes until it is
 retried or discarded. Accepting proposed lines from a draft is this move.
 

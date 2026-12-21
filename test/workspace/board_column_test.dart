@@ -5,6 +5,7 @@ import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/board/board_column.dart';
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
 import 'package:chess_auto_prep/workspace/board/move_field.dart';
+import 'package:chess_auto_prep/workspace/board/move_shapes.dart';
 import 'package:chess_auto_prep/workspace/reading/move_note.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,7 +39,11 @@ void main() {
     fixture.dispose();
   });
 
-  Future<void> pump(WidgetTester tester, double height) async {
+  Future<void> pump(
+    WidgetTester tester,
+    double height, {
+    ValueChanged<String>? onMove,
+  }) async {
     await tester.binding.setSurfaceSize(Size(800, height));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
@@ -54,7 +59,7 @@ void main() {
                 session: fixture.session,
                 settings: settings,
                 analysis: analysis,
-                onMove: (_) {},
+                onMove: onMove ?? (_) {},
                 counter: false,
                 moves: moves,
                 noteEditable: true,
@@ -87,5 +92,42 @@ void main() {
       tester.getSize(find.byType(BoardView)).width,
       greaterThan(boardCrampedSide),
     );
+  });
+
+  testWidgets('playing a move of the file leaves the arrows and circles in '
+      'its comments alone', (tester) async {
+    const drawn = '''
+// Color: White
+
+[Event "Drawn"]
+[Result "*"]
+
+1. e4 {Hold d5. [%csl Gd5][%cal Ge4d5,Rf1c4]} 1... e5 2. Nf3 *
+''';
+    fixture.dispose();
+    fixture = await openSession(drawn);
+    analysis.dispose();
+    analysis = EngineAnalysis(
+      fixture.session,
+      () async => const StartFailed('test'),
+    );
+    final session = fixture.session;
+    await pump(tester, 900, onMove: session.playMove);
+    final board = tester.getRect(find.byType(BoardView));
+    Offset at(int file, int rank) => Offset(
+      board.left + (file - 0.5) * board.width / 8,
+      board.top + (8.5 - rank) * board.height / 8,
+    );
+    session.cursor.forward();
+    await tester.pump();
+    await tester.tapAt(at(5, 7)); // e7
+    await tester.pump();
+    await tester.tapAt(at(5, 5)); // e5
+    await tester.pumpAndSettle();
+    expect(session.cursor.currentMove?.san, 'e5');
+    expect(fixture.onDisk, drawn);
+    expect(session.canUndo, isFalse);
+    session.cursor.back();
+    expect(shapesOnBoard(session), hasLength(3));
   });
 }

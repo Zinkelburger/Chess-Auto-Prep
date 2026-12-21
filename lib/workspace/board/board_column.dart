@@ -266,7 +266,6 @@ class _ColumnBoard extends StatelessWidget {
         shapes: shapesOnBoard(session),
         threat: threatOnBoard(session, analysis.threat.value),
         onDraw: keeps ? (shape) => drawIntoComment(session, shape) : null,
-        onClear: keeps ? () => clearCommentShapes(session) : null,
       );
     },
   );

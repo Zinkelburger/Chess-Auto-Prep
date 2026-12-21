@@ -126,6 +126,12 @@ enum AppKey {
     SingleActivator(LogicalKeyboardKey.keyZ, control: true),
     SingleActivator(LogicalKeyboardKey.keyZ, meta: true),
   ]),
+  redo('Redo', KeyPlace.board, [
+    SingleActivator(LogicalKeyboardKey.keyZ, control: true, shift: true),
+    SingleActivator(LogicalKeyboardKey.keyY, control: true),
+    SingleActivator(LogicalKeyboardKey.keyZ, meta: true, shift: true),
+    SingleActivator(LogicalKeyboardKey.keyY, meta: true),
+  ]),
   save('Save', KeyPlace.board, [
     SingleActivator(LogicalKeyboardKey.keyS, control: true),
     SingleActivator(LogicalKeyboardKey.keyS, meta: true),
