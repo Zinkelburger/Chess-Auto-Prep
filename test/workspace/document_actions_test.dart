@@ -43,6 +43,7 @@ void main() {
     expect(labels(fixture), [
       'Edit',
       'Undo (off)',
+      'Redo (off)',
       'Save a copy…',
       'Flip board',
       'Engine on',

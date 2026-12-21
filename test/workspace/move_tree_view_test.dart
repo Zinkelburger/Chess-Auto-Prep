@@ -229,6 +229,31 @@ void main() {
     expect(fixture.onDisk, contains('[Event "Renamed"]'));
   });
 
+  testWidgets('a move with arrows offers to remove them; one without does '
+      'not', (tester) async {
+    final fixture = await openSession('''
+// Color: White
+
+[Event "Drawn"]
+[Result "*"]
+
+1. e4 {Hold d5. [%cal Ge4d5,Rf1c4]} 1... e5 *
+''');
+    addTearDown(fixture.dispose);
+    await pumpTree(tester, fixture);
+    await tester.tap(find.text('1... e5'), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Copy FEN'), findsOneWidget);
+    expect(find.text('Remove shapes'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('e4'), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove shapes'));
+    await tester.pumpAndSettle();
+    expect(fixture.onDisk, contains('1. e4 {Hold d5.}'));
+  });
+
   testWidgets('a move offers what can be done to it, and does it', (
     tester,
   ) async {

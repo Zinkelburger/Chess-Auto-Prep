@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 import '../../chess/pgn/analysis_board.dart';
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/chapter_sections.dart';
@@ -8,46 +10,112 @@ import 'document_projection.dart';
 
 typedef ShownDocument = ({Chapter chapter, SectionView? view});
 
-/// Edits to a file the session shows but has not written: the
-/// file as it was before them, the text and scope of all of them together,
-/// and each version they replaced, for undo.
+/// One held edit: what was shown before it and after it, and what it alone
+/// changes of the file it was made on.
+typedef _HeldStep = ({
+  ShownDocument before,
+  ShownDocument after,
+  EditScope scope,
+});
+
+/// Edits to a file the session shows but has not written: the file as it was
+/// before them, the text and scope of all of them together, and each version
+/// they replaced, for undo and redo.
 final class HeldEdits {
-  HeldEdits(this.original, Landing first)
-    : _current = (chapter: first.chapter, view: first.view),
-      scope = first.scope,
-      _versions = [(shown: original, scope: null)];
+  HeldEdits(ShownDocument original, Landing first)
+    : _original = original,
+      _ahead = [] {
+    add(original, first);
+  }
+
+  HeldEdits._(this._original, this._ahead);
 
   static const undoDepth = 100;
 
   /// Discard always returns here, even after older undo steps were dropped.
-  final ShownDocument original;
-  ShownDocument _current;
-  EditScope scope;
-  bool _atOriginal = false;
+  ShownDocument get original => _original;
+  ShownDocument _original;
+
+  final _steps = <_HeldStep>[];
+
+  /// Edits taken back, the last one taken back last.
+  final List<_HeldStep> _ahead;
+
+  /// What the edits undo no longer reaches changed, all together, and what
+  /// they left; null while undo reaches the first one.
+  ({ShownDocument shown, EditScope scope})? _dropped;
+
+  /// The file with every edit still made in it.
+  ShownDocument get current =>
+      _steps.lastOrNull?.after ?? _dropped?.shown ?? _original;
+
+  /// What all of them together change of the file they were made on.
+  EditScope get scope => [
+    ?_dropped?.scope,
+    for (final step in _steps) step.scope,
+  ].reduce(scopeOfBoth);
 
   /// Serialize on demand, never once per retained undo step. Unchanged games
   /// are shared by the immutable document versions.
-  String get text => writeChapter(_current.view?.file ?? _current.chapter);
+  String get text => writeChapter(current.view?.file ?? current.chapter);
 
-  final List<({ShownDocument shown, EditScope? scope})> _versions;
-
-  bool get canUndo => _versions.isNotEmpty;
-  bool get isEmpty => _atOriginal;
+  bool get canUndo => _steps.isNotEmpty;
+  bool get canRedo => _ahead.isNotEmpty;
+  bool get isEmpty => _steps.isEmpty && _dropped == null;
 
   void add(ShownDocument before, Landing landed) {
-    _versions.add((shown: before, scope: scope));
-    if (_versions.length > undoDepth) _versions.removeAt(0);
-    _current = (chapter: landed.chapter, view: landed.view);
-    scope = scopeOfBoth(scope, landed.scope);
-    _atOriginal = false;
+    _ahead.clear();
+    _steps.add((
+      before: before,
+      after: (chapter: landed.chapter, view: landed.view),
+      scope: landed.scope,
+    ));
+    if (_steps.length <= undoDepth) return;
+    final oldest = _steps.removeAt(0);
+    _dropped = (
+      shown: oldest.after,
+      scope: switch (_dropped) {
+        final earlier? => scopeOfBoth(earlier.scope, oldest.scope),
+        null => oldest.scope,
+      },
+    );
   }
 
+  /// What was shown before the last edit, which is no longer made.
   ShownDocument takeBack() {
-    final last = _versions.removeLast();
-    _current = last.shown;
-    _atOriginal = last.scope == null;
-    if (last.scope case final earlier?) scope = earlier;
-    return _current;
+    final last = _steps.removeLast();
+    _ahead.add(last);
+    return last.before;
+  }
+
+  /// What was shown after the edit last taken back, made again.
+  ShownDocument putAgain() {
+    final again = _ahead.removeLast();
+    _steps.add(again);
+    return again.after;
+  }
+
+  /// The edits taken back, over a file that has now been given the ones
+  /// that were not; null when there are none.
+  HeldEdits? onceKept() =>
+      _ahead.isEmpty ? null : HeldEdits._(current, [..._ahead]);
+
+  /// The file is called [name] now: every version of it, so stepping to one
+  /// or discarding to the original does not bring the old name back.
+  void renamed(String name) {
+    ShownDocument rename(ShownDocument shown) =>
+        (chapter: renamedChapter(shown.chapter, name), view: shown.view);
+    _HeldStep renameStep(_HeldStep step) => (
+      before: rename(step.before),
+      after: rename(step.after),
+      scope: step.scope,
+    );
+    _original = rename(_original);
+    if (_dropped case (:final shown, :final scope)) {
+      _dropped = (shown: rename(shown), scope: scope);
+    }
+    _steps.setAll(0, _steps.map(renameStep).toList());
+    _ahead.setAll(0, _ahead.map(renameStep).toList());
   }
 }
 
@@ -70,31 +138,48 @@ final class KeptBoard {
 
   NodePath cursor = const NodePath.root();
 
-  /// Earlier versions of the board, newest last.
+  /// Earlier versions of the board, newest last, and the versions undo
+  /// left, the last one left last.
   final _undo = <Chapter>[];
+  final _redo = <Chapter>[];
 
   bool get canUndo => _undo.isNotEmpty;
+  bool get canRedo => _redo.isNotEmpty;
 
-  /// Whether nothing was done on this board: nothing to undo, no moves, the
-  /// initial position. [shown] is the chapter up, when it is not [chapter].
-  bool isBlank([Chapter? shown]) => !canUndo && isBlankBoard(shown ?? chapter);
+  /// Whether nothing was done on this board: nothing to undo or redo, no
+  /// moves, the initial position. [shown] is the chapter up, when it is not
+  /// [chapter].
+  bool isBlank([Chapter? shown]) =>
+      !canUndo && !canRedo && isBlankBoard(shown ?? chapter);
 
   /// A new board in place of this one, with the cursor at the end of its
-  /// main line and nothing to undo.
+  /// main line and nothing to undo or redo.
   void restart(Chapter board) {
     chapter = board;
     cursor = board.tree.endOfLineFrom(const NodePath.root());
     _undo.clear();
+    _redo.clear();
   }
 
   /// [before] is the version an edit just replaced.
   void remember(Chapter before) {
+    _redo.clear();
     _undo.add(before);
     if (_undo.length > undoDepth) _undo.removeAt(0);
   }
 
-  /// The version before the last edit, or null when there is none.
-  Chapter? takeBack() => _undo.isEmpty ? null : _undo.removeLast();
+  /// The version before the last edit, or null when there is none. [shown]
+  /// is the version up, when it is not [chapter]; redo comes back to it.
+  Chapter? takeBack([Chapter? shown]) => _step(_undo, _redo, shown);
+
+  /// The version the last undo left, or null when there is none.
+  Chapter? putAgain([Chapter? shown]) => _step(_redo, _undo, shown);
+
+  Chapter? _step(List<Chapter> from, List<Chapter> to, Chapter? shown) {
+    if (from.isEmpty) return null;
+    to.add(shown ?? chapter);
+    return from.removeLast();
+  }
 }
 
 /// How held edits left the session: written to their file, thrown away by

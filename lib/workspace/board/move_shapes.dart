@@ -20,7 +20,7 @@ List<BoardShape> shapesOnBoard(DocumentSession session) {
 }
 
 /// The engine's threat as a red arrow, while it is for the position shown
-/// and nothing of the game is hidden; a click on the board leaves it.
+/// and nothing of the game is hidden.
 BoardShape? threatOnBoard(DocumentSession session, Threat? threat) {
   if (session.shownTo != null || threat == null) return null;
   if (threat.fen != session.cursor.boardFen) return null;
@@ -53,12 +53,4 @@ void drawIntoComment(DocumentSession session, BoardShape shape) {
     final shapes = withShapeDrawn(shapesIn(comment), shape);
     return setShapes(chapter, at: at, shapes: shapes);
   });
-}
-
-/// Takes every shape out of the comment on the move under the cursor, as a
-/// left click on Lichess's analysis board does; nothing when there are none.
-void clearCommentShapes(DocumentSession session) {
-  final at = session.cursor.value;
-  if (shapesIn(session.commentAt(at)).isEmpty) return;
-  session.apply((chapter) => setShapes(chapter, at: at, shapes: const []));
 }

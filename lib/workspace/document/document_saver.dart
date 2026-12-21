@@ -19,7 +19,17 @@ import 'undo_history.dart';
 part 'save_clock.dart';
 
 typedef _Target = ({DocumentRef ref, Revision revision});
-typedef _UndoWrite = ({KeptSave entry, _Target target, RestoredVersion scope});
+
+/// Which way a step goes: an undo takes the newest save back, a redo puts the
+/// last one taken back on again.
+enum _Step { undo, redo }
+
+typedef _StepWrite = ({
+  _Step step,
+  KeptSave entry,
+  _Target target,
+  RestoredVersion scope,
+});
 
 /// Keeps one document's file matching the draft the user is editing.
 ///
@@ -27,8 +37,8 @@ typedef _UndoWrite = ({KeptSave entry, _Target target, RestoredVersion scope});
 /// out, and anything that needs the file now [flush]es. Only one write is in
 /// flight at a time and edits made during it collapse into a single pending
 /// save, so there is never a queue of stale snapshots. Undo is the store's
-/// own receipts played backwards; this owner never remembers a version
-/// itself.
+/// own receipts played backwards and redo is the undos' receipts the same
+/// way; this owner never remembers a version itself.
 final class DocumentSaver extends ChangeNotifier {
   DocumentSaver(
     this._store, {
@@ -45,7 +55,7 @@ final class DocumentSaver extends ChangeNotifier {
   // fact, so this saver's own write and a command from outside can never
   // both seem to hold it.
   _Barrier? _barrier;
-  _UndoWrite? _failedUndo;
+  _StepWrite? _failedStep;
 
   /// A two-file publication must settle before another edit can change its
   /// exact input. The session checks this before changing its shown chapter.
@@ -57,14 +67,16 @@ final class DocumentSaver extends ChangeNotifier {
     _ => false,
   };
 
-  /// An undo retry must also put its restored words back on screen. A plain
-  /// [flush] cannot do that, so the session retries through its undo command.
-  bool get retryNeedsUndo => _failedUndo != null;
+  /// A retry of an undo or a redo must also put its words back on screen. A
+  /// plain [flush] cannot do that, so the session retries through the command
+  /// that failed.
+  bool get retryNeedsUndo => _failedStep?.step == _Step.undo;
+  bool get retryNeedsRedo => _failedStep?.step == _Step.redo;
 
   /// An uncertain compound command holds the barrier with no draft to flush:
   /// only reading the chapter again gives the editor a safe input.
   bool get retryNeedsReload =>
-      referencesPending && _pending.isEmpty && _failedUndo == null;
+      referencesPending && _pending.isEmpty && _failedStep == null;
   final _copies =
       <
         (DocumentRef, DocumentRef, String),
@@ -105,7 +117,9 @@ final class DocumentSaver extends ChangeNotifier {
   store.Receipt? get lastReceipt => _lastReceipt;
   store.Receipt? _lastReceipt;
 
-  bool get canUndo => !_undo.isEmpty && _state is! DocumentFollowing;
+  bool get canUndo => _undo.newest != null && _state is! DocumentFollowing;
+  bool get canRedo =>
+      _undo.newestUndone != null && _state is! DocumentFollowing;
 
   /// Whether the file holds the words the user has typed. False while a
   /// draft waits for its clock, while a write is going out, while a draft
@@ -142,7 +156,7 @@ final class DocumentSaver extends ChangeNotifier {
     _clock.hurry();
     _undo.clear();
     _barrier = null;
-    _failedUndo = null;
+    _failedStep = null;
     _set(readOnly == null ? const Saved() : DocumentReadOnly(readOnly));
   }
 
@@ -158,13 +172,15 @@ final class DocumentSaver extends ChangeNotifier {
         _writing ||
         !_pending.isEmpty ||
         _barrier != null ||
-        _failedUndo != null) {
+        _failedStep != null) {
       return null;
     }
+    final (:saves, :undone) = _undo.takeAll();
     return (
       path: target.ref.path,
       revision: target.revision,
-      saves: _undo.takeAll(),
+      saves: saves,
+      undone: undone,
     );
   }
 
@@ -183,7 +199,7 @@ final class DocumentSaver extends ChangeNotifier {
         _state is! Saved) {
       return false;
     }
-    _undo.putBack(kept.saves);
+    _undo.putBack(kept.saves, kept.undone);
     notifyListeners();
     return true;
   }
@@ -194,14 +210,19 @@ final class DocumentSaver extends ChangeNotifier {
   /// copy can have them — and the state says the document is not [settled].
   void save(String text, EditScope scope) {
     if (!takesWords) return;
-    // Ordinary edits can supersede an ordinary failed undo. Compound undo
-    // keeps admission closed until its exact command has been reconciled.
-    _failedUndo = null;
+    // Ordinary edits can supersede an ordinary failed undo or redo. A
+    // compound one keeps admission closed until its exact command has been
+    // reconciled.
+    _failedStep = null;
+    forgetUndone();
     _drafts++;
     _pending.typed(text, scope);
     _set(const Unsaved());
     _start();
   }
+
+  /// An edit was made: nothing taken back before it can be put back.
+  void forgetUndone() => _undo.forgetUndone();
 
   /// Ends the wait and answers when nothing is on its way any more; see
   /// [SaveClock.flush]. Closing the window, losing focus and opening another
@@ -368,7 +389,7 @@ final class DocumentSaver extends ChangeNotifier {
     _clock.hurry();
     _undo.clear();
     _barrier = null;
-    _failedUndo = null;
+    _failedStep = null;
     _set(const Saved());
   }
 
@@ -544,49 +565,63 @@ final class DocumentSaver extends ChangeNotifier {
   /// Words typed while the undo is being written are newer than the version
   /// being put back, so they win: the draft goes to disk, the undo is
   /// refused, and the version it wrote becomes the next step back.
-  Future<UndoResult> undo() {
-    _undos++;
-    return _undoNow().whenComplete(() => _undos--);
+  Future<UndoResult> undo() => _stepping(_Step.undo);
+
+  /// Puts back the save last taken back, the same way: a guarded save of the
+  /// version the undo replaced. Any edit made since the undo leaves nothing
+  /// to put back.
+  Future<UndoResult> redo() => _stepping(_Step.redo);
+
+  Future<UndoResult> _stepping(_Step step) {
+    _steps++;
+    return _stepNow(step).whenComplete(() => _steps--);
   }
 
-  /// Whether an undo is on its way to the file. Reading refuses edits
-  /// meanwhile: one held now would be made on the version the undo
-  /// replaces, and saving it would put back what the undo took out.
-  bool get undoing => _undos > 0;
-  int _undos = 0;
+  /// Whether an undo or a redo is on its way to the file. Reading refuses
+  /// edits meanwhile: one held now would be made on the version the step
+  /// replaces, and saving it would put back what the step took out.
+  bool get undoing => _steps > 0;
+  int _steps = 0;
 
-  Future<UndoResult> _undoNow() async {
+  Future<UndoResult> _stepNow(_Step step) async {
     if (_state is SaveStopped) return undoFrozen;
     if (_state is DocumentFollowing) return undoBehind;
     if (_clock.isWaiting) await flush();
     final target = _target;
-    final entry = _undo.newest;
+    final entry = switch (step) {
+      _Step.undo => _undo.newest,
+      _Step.redo => _undo.newestUndone,
+    };
     if (_state is SaveStopped) return undoFrozen;
+    final failed = _failedStep;
     if (_disposed ||
         target == null ||
         entry == null ||
         _hold != _Hold.none ||
         _barrier is _ByCommand ||
         _writing ||
-        !_pending.isEmpty) {
+        !_pending.isEmpty ||
+        // The one that failed is tried again before the other way is taken.
+        (failed != null && failed.step != step)) {
       return const UndoRefused();
     }
     final write =
-        _failedUndo ??
+        failed ??
         (
+          step: step,
           entry: entry,
           target: target,
           scope: RestoredVersion(inverse: entry.receipt.compound),
         );
-    final undoing = _undoTo(write);
-    _clock.waitsFor(undoing);
-    return undoing;
+    final going = _stepTo(write);
+    _clock.waitsFor(going);
+    return going;
   }
 
-  Future<UndoResult> _undoTo(_UndoWrite write) async {
-    final (:entry, :target, :scope) = write;
+  Future<UndoResult> _stepTo(_StepWrite write) async {
+    final (step: _, :entry, :target, :scope) = write;
     final resting = _state;
-    final wasUncertain = _failedUndo != null;
+    final wasUncertain = _failedStep != null;
     final compound = scope.inverse != null;
     _writing = true;
     _barrier = compound ? const _OwnWrite() : null;
@@ -609,11 +644,11 @@ final class DocumentSaver extends ChangeNotifier {
       await _write();
       return const UndoRefused();
     }
-    if (result is store.IoFailure && _pending.isEmpty) _failedUndo = write;
+    if (result is store.IoFailure && _pending.isEmpty) _failedStep = write;
     if (result is store.Saved ||
         (!wasUncertain && result is! store.IoFailure)) {
       _barrier = null;
-      _failedUndo = null;
+      _failedStep = null;
     }
     if (_outOfDate(result, target)) {
       _set(resting);
@@ -621,20 +656,31 @@ final class DocumentSaver extends ChangeNotifier {
       return const UndoRefused();
     }
     if (result is store.Saved && !_pending.isEmpty) {
-      // Typed over: the entry stays where it is, the draft goes out on top
-      // of the version just written, and the receipt the draft brings back
-      // makes that version the next step back. The draft was worked out on
-      // the version the undo took away, so against the file it also changes
-      // the games the undone edit changed, and says so.
-      final typed = _pending.take()!;
-      _pending.typed(typed.text, scopeOfBoth(entry.scope, typed.scope));
-      _catchUp(result, target.ref);
-      await _write();
+      await _typedOver(write, result);
       return const UndoRefused();
     }
-    final outcome = _undone(result, entry.receipt, target.ref, resting);
+    final outcome = _stepped(result, write, resting);
     await _write();
     return outcome;
+  }
+
+  /// Words typed while [write] went out win: the entry stays where it is,
+  /// the draft goes out on top of the version just written, and the receipt
+  /// the draft brings back makes that version the next step back. The draft
+  /// was worked out on the version the step took away, so against the file
+  /// it also changes the games the step changed, and says so.
+  Future<void> _typedOver(_StepWrite write, store.Saved result) async {
+    final typed = _pending.take()!;
+    final since = switch (write.step) {
+      _Step.undo => write.entry.scope,
+      _Step.redo => scopeOfUndoing(
+        write.entry.scope,
+        after: write.entry.receipt.before,
+      ),
+    };
+    _pending.typed(typed.text, scopeOfBoth(since, typed.scope));
+    _catchUp(result, write.target.ref);
+    await _write();
   }
 
   /// Whether the store refused because the entry names a revision the
@@ -649,27 +695,33 @@ final class DocumentSaver extends ChangeNotifier {
   /// What one answer to a restore means. [resting] is the state the file was
   /// in before the undo went out, which a refused restore goes back to: the
   /// file was not touched, so nothing about it is unsaved because of this.
-  UndoResult _undone(
+  UndoResult _stepped(
     store.SaveResult result,
-    store.Receipt entry,
-    DocumentRef ref,
+    _StepWrite write,
     SaveState resting,
   ) {
+    final entry = write.entry.receipt;
+    final ref = write.target.ref;
     switch (result) {
       case store.Saved(:final receipt):
-        _undo.tookBack(entry, receipt);
+        switch (write.step) {
+          case _Step.undo:
+            _undo.tookBack(entry, receipt);
+          case _Step.redo:
+            _undo.putAgain(entry, receipt);
+        }
         _received(ref, receipt);
         _set(const Saved());
         return Restored(entry.before);
       case store.Conflict():
-        log.w('undo ${ref.path}', 'the file changed on disk');
+        log.w('${write.step.name} ${ref.path}', 'the file changed on disk');
         _stopWriting(const SaveConflict());
         return const UndoRefused();
       case store.SaveRefused():
         _set(const SaveStopped());
         return const UndoRefused();
       case store.RestoreRefused(:final detail):
-        log.w('undo ${ref.path}', detail);
+        log.w('${write.step.name} ${ref.path}', detail);
         _set(resting);
         return undoNotKept;
       case store.NotWritable(:final detail):

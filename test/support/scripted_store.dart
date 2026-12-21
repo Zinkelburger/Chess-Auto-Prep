@@ -149,7 +149,7 @@ final class ScriptedDocumentStore implements PgnDocumentStore {
           expected: scriptedRevision(secondary.after),
           scope: const RestoredVersion(),
         ),
-        '${inverse.id}-undo',
+        inverse.inverseId,
       );
     }
     final before = documents[_file(ref)];

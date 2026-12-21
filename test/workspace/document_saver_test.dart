@@ -179,7 +179,7 @@ void main() {
       expect(history.newest?.receipt.before, 'v${UndoHistory.depth}');
       // The first receipt went when the one past the depth came in.
       var steps = 0;
-      while (!history.isEmpty) {
+      while (history.newest != null) {
         history.tookBack(history.newest!.receipt, saved('', ''));
         steps++;
       }

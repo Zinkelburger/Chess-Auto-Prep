@@ -124,7 +124,20 @@ void main() {
       );
       expect(books.includes(original), isTrue);
       expect(await bookFile.readAsString(), contains('"A"'));
+      // However often: each step is an operation of its own to the store,
+      // whose ids have a limit.
+      for (var round = 0; round < 22; round++) {
+        expect(await session.redo(), isA<Restored>(), reason: '$round');
+        await books.settled;
+        expect(session.source?.section, 'B');
+        expect(await bookFile.readAsString(), contains('"B"'));
+        expect(await session.undo(), isA<Restored>(), reason: '$round');
+        await books.settled;
+        expect(session.source, original);
+        expect(await bookFile.readAsString(), contains('"A"'));
+      }
     },
+    timeout: const Timeout(Duration(minutes: 3)),
   );
 
   test('held rename and draft undo never publish book references', () async {

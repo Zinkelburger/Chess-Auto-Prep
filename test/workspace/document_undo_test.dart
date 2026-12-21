@@ -64,6 +64,7 @@ void main() {
         path: 'elsewhere.pgn',
         revision: kept.revision,
         saves: kept.saves,
+        undone: kept.undone,
       )),
       isFalse,
     );
@@ -72,6 +73,7 @@ void main() {
         path: kept.path,
         revision: scriptedRevision('written outside'),
         saves: kept.saves,
+        undone: kept.undone,
       )),
       isFalse,
     );

@@ -536,10 +536,17 @@ void main() {
           saver.trainingSourceRevision!.nativeIdentity,
           saver.revision!.nativeIdentity,
         );
-        expect(await session.undo(), isA<Restored>());
-        expect(await File(source.path).readAsString(), blackChapter);
-        expect(await File(target.path).readAsString(), whiteChapter);
-        expect(saver.canUndo, isFalse);
+        final moved = await File(source.path).readAsString();
+        for (var round = 0; round < 3; round++) {
+          expect(await session.undo(), isA<Restored>());
+          expect(await File(source.path).readAsString(), blackChapter);
+          expect(await File(target.path).readAsString(), whiteChapter);
+          expect(saver.canUndo, isFalse);
+          expect(await session.redo(), isA<Restored>());
+          expect(await File(source.path).readAsString(), moved);
+          expect(await File(target.path).readAsString(), '$whiteChapter\n');
+          expect(saver.canRedo, isFalse);
+        }
       } finally {
         session.dispose();
         saver.dispose();
