@@ -31,14 +31,25 @@ List<AppAction> documentActions({
       icon: editing.value ? AppIcons.done : AppIcons.edit,
       group: 'Document',
     ),
-    if (!session.holdsEdits || session.canUndo || editing.value)
+    if (!session.holdsEdits ||
+        session.canUndo ||
+        session.canRedo ||
+        editing.value) ...[
       AppAction(
-        'Undo',
+        AppKey.undo.action,
         when(session.canUndo, () => unawaited(session.undo())),
         shortcut: AppKey.undo.label,
         group: 'Document',
         icon: AppIcons.undo,
       ),
+      AppAction(
+        AppKey.redo.action,
+        when(session.canRedo, () => unawaited(session.redo())),
+        shortcut: AppKey.redo.label,
+        group: 'Document',
+        icon: AppIcons.redo,
+      ),
+    ],
     if (session.hasHeldEdits) ...[
       AppAction(
         AppKey.save.action,

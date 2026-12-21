@@ -359,10 +359,11 @@ Paths, course sections and `[LineID]` are document identity. A content hash
 identifies a version, not a document. Rename or move produces an explicit
 old-to-new mapping that books and training follow; copy makes a new document;
 delete moves the file into the repertoire's quarantine and restore brings it
-and its references back. Draft undo changes only the draft; committed undo is
-a new guarded operation, refused when a participant changed since. Undo
+and its references back. Undo and redo of a draft change only the draft; over
+the file each is a new guarded operation, refused when a participant changed
+since. A new edit drops what could be redone. Undo
 history is built from store receipts (before-content and committed revision),
-never from controller memory; a failed or uncertain undo never pops history.
+never from controller memory; a failed or uncertain step never pops history.
 A document tab put aside keeps its receipts and gives them back to the saver
 only when the file reads again at the revision the last of them committed.
 
@@ -463,7 +464,7 @@ Every PGN write goes through `PgnDocumentStore` (`storage/pgn_document_store.dar
 | Create or copy | Exclusive create; a name collision replaces nothing |
 | Save | Requires the loaded revision and an `EditScope`; a changed file is a conflict. No overwrite flag |
 | Append, import, edit | A locked transformation of current content, returning before-content and the new revision |
-| Undo | Restores the receipt's before-content only while storage still holds the revision it expects |
+| Undo, redo | Restores the receipt's before-content only while storage still holds the revision it expects; its own receipt is what the opposite step takes back |
 | Rename, move, delete | Same store and lock, collision checks, training references updated in the same operation; delete is recoverable |
 
 Only `Saved` clears the dirty state. A conflict keeps the draft and offers
@@ -632,9 +633,9 @@ Regression contracts and open risks, not a feature list:
   cleanup after the app is killed, or power-loss durability anywhere.
 - **Size pressure.** No file sits at the 1,000-line cap.
   `workspace/document/document_session.dart` has room since navigation moved to
-  `DocumentCursor`; what is left (opening, edits, held edits, the analysis
-  board, undo) writes the same shown document and file, so a further split
-  would scatter one owner's state. Extract a collaborator only when it owns
+  `DocumentCursor` and undo and redo to `document_steps.dart`; what is left
+  (opening, edits, held edits, the analysis board) writes the same shown
+  document and file, so a further split would scatter one owner's state. Extract a collaborator only when it owns
   a complete responsibility; do not loosen caps or fragment files to pass
   them. Retained memory across repeated large-file navigation and searches
   is unmeasured.

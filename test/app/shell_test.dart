@@ -516,6 +516,23 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(textOf(w.store, kid), isNot(contains('[Event "Closed"]')));
+
+    // Both keys of redo, one round each.
+    for (final (key, shift) in [
+      (LogicalKeyboardKey.keyZ, true),
+      (LogicalKeyboardKey.keyY, false),
+    ]) {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(key);
+      if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(textOf(w.store, kid), contains('[Event "Closed"]'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(textOf(w.store, kid), isNot(contains('[Event "Closed"]')));
+    }
   });
 
   testWidgets('the Actions menu closes and shows the Replies tab', (

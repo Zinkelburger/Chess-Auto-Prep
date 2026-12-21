@@ -57,12 +57,12 @@ move list, engine and explorer are described in [workspace](workspace.md).
   cursor, engine on; Ctrl+N), `Game review`, `Solitaire`, `My books` (what the
   book in use says about the game, from the side the board is seen from).
 - **Edit strip** (under the moves on Edit, or while edits are held) — Undo
-  (on Edit), the save state (`Saved`, `Unsaved changes`, `Unsaved changes · this file is
+  and Redo (on Edit), the save state (`Saved`, `Unsaved changes`, `Unsaved changes · this file is
   read-only`, `Edits stay unsaved until you save them`), `Discard` and `Save`
   while edits are held, then on Edit the glyphs and the comment field. `Read`
   closes it; there is no `Done`.
-- **Actions menu** — Document: `Edit` / `Done editing`, `Undo`, `Save`
-  (Ctrl+S) and `Discard changes` while edits are held; Board: `Flip board`,
+- **Actions menu** — Document: `Edit` / `Done editing`, `Undo`, `Redo`,
+  `Save` (Ctrl+S) and `Discard changes` while edits are held; Board: `Flip board`,
   `Engine on`/`off`, `Paste PGN or FEN`, `Edit position…`, `Play through` /
   `Stop playing`; Game: `Analyze game` / `Stop analysis`, `Analyze all games`
   (the review's `Analyze all N games`), `Solitaire chess` / `Stop
@@ -141,7 +141,8 @@ memory (`DocumentSession.holdsEdits`): the strip says `Unsaved changes` with
 change is written as it is made, as in the builder, and turning to Edit writes
 what Read held first. While the file cannot take them (a rename still going,
 a conflict), Save and Edit leave the edits held and say so, and the switch
-stays on Read. Ctrl+Z undoes either way (100 steps held); on Read, edits wait
+stays on Read. Undo and Redo work either way (100 steps held); after Discard
+or Save they are the file's again. On Read, edits wait
 until an undo of the file lands, except a note handed over by Save, which is
 written at once and, as on Edit, wins over the undo. Coming to the
 mode, or to a document tab that held edits, never writes them. A read-only
@@ -244,7 +245,7 @@ filtering to finish and select at least one game.`
 **Close file** — Actions ▸ `Close file` → back to the recent list.
 
 Keys: ←/→, Home/End, ↑/↓ (game), Enter/Esc (variation), F, Space, Ctrl+S,
-Ctrl+Z, Ctrl+N (Analysis tab), Ctrl+O, F11 — all from
+Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+N (Analysis tab), Ctrl+O, F11 — all from
 `AppKey`.
 
 ## Data

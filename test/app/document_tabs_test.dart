@@ -131,6 +131,13 @@ void main() {
     );
     expect(w.session.commentAt(const NodePath.root()), isNot('Saved note'));
 
+    // What was taken back can be put back after another visit elsewhere.
+    await w.requests.open(benkoMain);
+    expect(w.session.canRedo, isFalse);
+    await w.requests.documents.select(kidMain);
+    await w.session.redo();
+    expect((w.store.documents[kidMain] as store.Opened).text, written);
+
     // Written again, then changed outside while another tab is up: the
     // reading of the file wins and nothing of the old history comes back.
     w.session.setComment(const NodePath.root(), 'Saved note');
