@@ -192,15 +192,8 @@ class _Summary extends StatelessWidget {
         .where((l) => !l.modelGame && l.yourMoves > 0)
         .toList();
     final learned = lines.where((l) => !progress.reviewOf(l).untrained).length;
-    final due = lines
-        .where(
-          (l) =>
-              !progress.reviewOf(l).excluded &&
-              progress.reviewOf(l).dueAt(progress.now),
-        )
-        .length;
     return Text(
-      '$learned of ${lines.length} learned · $due due',
+      '$learned of ${lines.length} learned · ${trainer.scopeDueCount} due',
       style: Theme.of(context).textTheme.bodySmall,
     );
   }

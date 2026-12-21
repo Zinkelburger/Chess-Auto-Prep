@@ -342,7 +342,7 @@ final class DatabaseLibrary extends ChangeNotifier {
         case CorpusRead(value: final counts):
           message = counts.$1 == 0
               ? 'This file was already imported.'
-              : 'Imported ${counts.$1} games · ${counts.$2} skipped.';
+              : 'Imported ${counts.$1 == 1 ? '1 game' : '${counts.$1} games'} · ${counts.$2} skipped.';
           filter = const CorpusFilter();
         case CorpusFailure(:final detail):
           problem = detail;

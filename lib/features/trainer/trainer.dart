@@ -110,12 +110,7 @@ class Trainer extends ChangeNotifier {
   List<TrainingLine> get availableLines {
     final state = _state;
     if (state is! TrainerReady) return const [];
-    final paused = {
-      if (selection.active)
-        for (final c in state.chapters)
-          if (selection.chapterPaused(c.ref))
-            for (final line in c.lines) line.key,
-    };
+    final paused = _pausedLines(state);
     return scopeLines
         .where(
           (line) =>
@@ -127,6 +122,36 @@ class Trainer extends ChangeNotifier {
         .toList();
   }
 
+  /// The lines of paused chapters, which no queue or due count takes.
+  Set<LineKey> _pausedLines(TrainerReady state) => {
+    if (selection.active)
+      for (final c in state.chapters)
+        if (selection.chapterPaused(c.ref))
+          for (final line in c.lines) line.key,
+  };
+
+  /// How many lines of the browsing scope are due, whichever are picked.
+  int get scopeDueCount {
+    final state = _state;
+    if (state is! TrainerReady) return 0;
+    final paused = _pausedLines(state);
+    final progress = state.progress;
+    return dueNow(
+      [
+        for (final line in scopeLines)
+          if (!paused.contains(line.key)) line,
+      ],
+      progress.reviews,
+      progress.now,
+    ).length;
+  }
+
+  /// Counts the due lines again: the window came back, perhaps on another
+  /// day than it was left on.
+  void refreshDue() {
+    if (!_disposed && _state is TrainerReady) notifyListeners();
+  }
+
   List<TrainingLine> get reviewLines {
     final state = _state;
     if (state is! TrainerReady) return const [];
@@ -135,16 +160,16 @@ class Trainer extends ChangeNotifier {
         selection.picked.isEmpty) {
       return dueNow(availableLines, state.progress.reviews, state.progress.now);
     }
-    return availableLines
-        .where(
-          (line) =>
-              line.yourMoves > 0 &&
-              {
-                LineStatus.learned,
-                LineStatus.due,
-              }.contains(state.progress.status(line)),
-        )
-        .toList();
+    // Soonest due first, so a limit does not take the same lines each time.
+    return soonestDue([
+      for (final line in availableLines)
+        if (line.yourMoves > 0 &&
+            {
+              LineStatus.learned,
+              LineStatus.due,
+            }.contains(state.progress.status(line)))
+          line,
+    ], state.progress.reviews);
   }
 
   final SettingsStore? settings;
@@ -318,6 +343,10 @@ class Trainer extends ChangeNotifier {
   /// Counts loads, so an older one that finishes late is not taken for the
   /// newest when both asked for the same thing.
   final _loads = Latest();
+
+  /// The changes the last progress had accepted. Every load waits for them,
+  /// also one that overtook the load that let that progress go.
+  Future<void>? _written;
 
   /// Counts [trainLineThrough] requests: one that finishes after a newer
   /// one started must not replace the newer one's lesson.
@@ -557,6 +586,7 @@ class Trainer extends ChangeNotifier {
     _lesson = Lesson(
       kind: kind,
       lines: lines,
+      scope: state.lines,
       progress: state.progress,
       options: options,
     )..addListener(_lessonChanged);
@@ -693,8 +723,10 @@ class Trainer extends ChangeNotifier {
     final previous = _state;
     leave();
     _become(const TrainerLoading());
-    if (previous is TrainerReady) await previous.progress.settle();
+    if (previous is TrainerReady) _written = previous.progress.settle();
+    if (_written case final written?) await written;
     if (load.overtaken) return;
+    _written = null;
     if (selection.active) return _loadSelected(load, chapter, ref);
     if (_scope == TrainScope.book) return _loadBook(load, chapter, ref);
     if (chapter == null || ref == null) {

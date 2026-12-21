@@ -238,7 +238,9 @@ final class LichessGamesApi implements RangedGames {
         tail = text.substring(text.length < 6 ? 0 : text.length - 6);
         if (found > 0) {
           games += found;
-          progress('$games games downloaded');
+          progress(
+            games == 1 ? '1 game downloaded' : '$games games downloaded',
+          );
         }
       }
       return http.Response.bytes(body.takeBytes(), 200);
@@ -340,7 +342,7 @@ final class ChesscomGamesApi implements RangedGames {
       final date = _archiveDate(month);
       if (cutoff != null && date != null && date.isBefore(cutoff)) break;
       progress(
-        '${found.length} games downloaded · ${date == null ? 'reading archive' : '${date.year}-${date.month}'}',
+        '${found.length == 1 ? '1 game' : '${found.length} games'} downloaded · ${date == null ? 'reading archive' : '${date.year}-${date.month}'}',
       );
       switch (await _get(Uri.parse('$month/pgn'))) {
         case final GamesNotFetched failed:

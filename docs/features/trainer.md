@@ -9,8 +9,9 @@ adjustable tool panes.
 
 Code: `lib/features/trainer/` (`Trainer` scope/loading in `trainer.dart`,
 `TrainingProgress` in `progress.dart`, `Lesson` sitting in `lesson.dart`),
-pure rules in `lib/chess/training/` (`schedule.dart` SM-2, `drill.dart`,
-`sitting.dart`, `line_order.dart`), files in `lib/storage/training_store.dart`,
+pure rules in `lib/chess/training/` (`schedule.dart` SM-2, `drill.dart` one
+line, `sitting_moves.dart` what a sitting has covered, `sitting.dart`,
+`line_order.dart`), files in `lib/storage/training_store.dart`,
 `training_progress.dart` and `training_rows.dart`, the mode in `lib/app/document_views.dart` (`TrainerView`).
 
 ## Choose a repertoire and scope
@@ -60,10 +61,13 @@ requested move.
 
 ## Learn and review
 
-- **Learn** takes new lines (10 by default). Each of your moves is shown, then
-  taken back for you to play; the whole line follows as a quiz. With automatic grading, new lines receive Good after a clean quiz and Again
+- **Learn** takes new lines (10 by default). Each move new to you is shown,
+  then taken back for you to play; the line follows as a quiz. Moves already
+  shown in this sitting, or held by a line you have learned (unless its last
+  rating was Again), are not shown again. With automatic grading, new lines receive Good after a clean quiz and Again
   after mistakes. **Rate difficulty myself** instead asks for a rating.
-- **Review** takes due lines, oldest due first (all by default). Play from
+- **Review** takes due lines, or all learned or chosen ones, soonest due
+  first (all by default). Play from
   memory. The line is graded from its mistakes, as Chessable grades it: Good
   when every move was right, Again when any was missed (a forgotten move
   must come back soon; Hard would still lengthen the interval). With
@@ -72,13 +76,30 @@ requested move.
   filled button and Space takes it. Again returns the line to the end of the
   Learn/Review sitting.
 
+Lines of a repertoire share their first moves. Within a sitting a move
+answered right in a quiz plays itself, quickly, in every later line that plays
+it from the same position, so you are asked from where the line becomes new;
+**Space** goes straight there. A move you miss is asked again in the next line
+that has it. A line whose moves were all answered already is asked its last
+one. A line that comes round after Again asks what you missed in it, or, when
+you called a clean line Again, all it asked the first time. **Train this line**
+asks the whole line.
+
+A move that is not this line's but that another line of the scope plays from
+the same position, by any move order, is not a mistake. It is not logged and
+changes neither the grade nor the move's streak: the lesson says
+`3.Bc4 is also in your repertoire. This line plays another move.`, takes it
+back and asks again, as often as it is tried. The scope is the chapter,
+repertoire, book or study as it stood when the sitting started, paused lines
+included, model games not.
+
 A study's quiz markers narrow a line: the moves before the one marked
 **Start quiz from this move** (`[%tstart]`) play themselves, and the drill
 stops after the one marked **End quiz after this move** (`[%tend]`). A
 line without markers is drilled whole; an end marked before the start is
 ignored.
 
-Sittings fix their set when started. Play on the board or type SAN/UCI in the
+Sittings fix their set when started; a line paused meanwhile is passed over. Play on the board or type SAN/UCI in the
 move field. The board faces your side and engine analysis pauses while the
 sitting holds it. Incorrect moves show the expected move, then play the
 correction. Missed quiz moves are replayed at the end unless disabled.
@@ -102,7 +123,8 @@ control and footer keep their places, the moves so far take the height left
 and keep the latest move in view, and a short pane drops the rating question
 over the four buttons. A pane too short for even that scrolls whole.
 
-**Space** advances a learning step or takes the offered grade, **1–4** rate,
+**Space** advances a learning step, skips ahead past moves playing themselves,
+or takes the offered grade, **1–4** rate,
 **↓** skips, **Escape** returns to the list. Skip and Restart line are available during the lesson,
 and its **Line actions** menu (`⋯`) offers **View moves and notes** — the
 whole line with its comments, read-only, until Hide — and **Pause line training**, which takes the line out through the normal training records
@@ -130,7 +152,12 @@ searchable mistakes.
 The four existing Documents files remain the source of truth:
 `repertoire_reviews.csv`, `repertoire_review_history.csv`,
 `repertoire_move_progress.csv`, `repertoire_move_attempts.jsonl`.
-Scheduling is SM-2 per line, and line IDs are stable across edits.
+Scheduling is SM-2 per line, in calendar days on your own clock: a line due on
+a day is due from the start of that day, whatever the hour it was last
+reviewed, and one rated Again is due at once. Training a line before it is due
+grows its interval only from the days since its last review and never shortens
+it, so going over a line twice in an evening does not send it weeks away. The files hold due times in UTC.
+Due counts are taken again when the window is returned to. Line IDs are stable across edits.
 The trainer binds progress to the persisted PGN revision and native file
 identity from which its moves were loaded. Externally changed or replaced files
 must be reopened before training; reloading progress alone cannot authorize

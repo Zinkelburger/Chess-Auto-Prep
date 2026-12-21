@@ -599,7 +599,9 @@ class _ReviewControls extends StatelessWidget {
               child: TextButton(
                 onPressed: () => unawaited(review.startAll()),
                 child: Text(
-                  'Analyze all ${review.unreviewedGames.length} games',
+                  review.unreviewedGames.length == 1
+                      ? 'Analyze 1 game'
+                      : 'Analyze all ${review.unreviewedGames.length} games',
                 ),
               ),
             ),

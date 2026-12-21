@@ -46,24 +46,28 @@ List<TrainingLine> dueNow(
   List<TrainingLine> lines,
   Map<LineKey, Review> reviews,
   DateTime now,
+) => soonestDue([
+  for (final line in lines)
+    if (line.yourMoves > 0 &&
+        statusOf(line, reviews[line.key], now) == LineStatus.due)
+      line,
+], reviews);
+
+/// [lines] by when they are due, soonest first; lines due at once keep their
+/// file order.
+List<TrainingLine> soonestDue(
+  List<TrainingLine> lines,
+  Map<LineKey, Review> reviews,
 ) {
-  final due = [
-    for (final line in lines)
-      if (line.yourMoves > 0 &&
-          statusOf(line, reviews[line.key], now) == LineStatus.due)
-        line,
-  ];
   final never = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
   DateTime dueOf(TrainingLine line) => reviews[line.key]?.due ?? never;
-  // A stable sort, so lines due at once keep their file order.
-  return [
-    for (final (_, line)
-        in (due.indexed.toList()..sort((a, b) {
-          final byDue = dueOf(a.$2).compareTo(dueOf(b.$2));
-          return byDue != 0 ? byDue : a.$1.compareTo(b.$1);
-        })))
-      line,
-  ];
+  // List.sort is not stable; the index settles ties in file order.
+  final indexed = lines.indexed.toList()
+    ..sort((a, b) {
+      final byDue = dueOf(a.$2).compareTo(dueOf(b.$2));
+      return byDue != 0 ? byDue : a.$1.compareTo(b.$1);
+    });
+  return [for (final (_, line) in indexed) line];
 }
 
 /// How many of [lines] stand where. A line with none of the user's moves is

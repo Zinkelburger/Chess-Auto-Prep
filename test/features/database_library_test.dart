@@ -184,7 +184,7 @@ void main() {
       expect(databases.message, 'Wait for the import to finish.');
       corpus.importing!.complete();
       await importing;
-      expect(databases.message, 'Imported 1 games · 0 skipped.');
+      expect(databases.message, 'Imported 1 game · 0 skipped.');
       expect(databases.busy, isFalse);
     });
 

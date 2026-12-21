@@ -250,6 +250,24 @@ void main() {
     });
   });
 
+  test('progress read again twice waits for the change being written', () {
+    fakeAsync((clock) {
+      progress.takes = const Duration(milliseconds: 100);
+      trainer.show();
+      clock.flushMicrotasks();
+      final state = trainer.state as TrainerReady;
+      unawaited(state.progress.mark(state.lines, known: true));
+      clock.flushMicrotasks();
+      unawaited(trainer.reload());
+      unawaited(trainer.reload());
+      clock.elapse(const Duration(seconds: 1));
+      final again = trainer.state as TrainerReady;
+      expect(progress.reviews, hasLength(1));
+      expect(again.progress.reviews, progress.reviews);
+      expect(trainer.untrainedCount, 0);
+    });
+  });
+
   test('a book being trained follows an edit of the book, and only then', () {
     fakeAsync((clock) {
       final kid = (chapters.listing as Repertoires).folders.single;
