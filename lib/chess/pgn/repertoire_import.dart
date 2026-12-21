@@ -21,11 +21,14 @@ import 'package:dartchess/dartchess.dart' show Side;
 import '../fen.dart';
 import 'chapter.dart';
 import 'chapter_grouping.dart';
+import 'chapter_heading.dart';
 import 'chapter_line.dart';
 import 'chapter_sections.dart';
+import 'event_lines.dart';
 import 'game_text.dart';
 import 'game_tree.dart';
 import 'line_id_pins.dart';
+import 'pgn_issue.dart';
 import 'pgn_reader.dart';
 
 /// What an import found: the chapters to write, or nothing worth writing.
@@ -42,6 +45,7 @@ final class ImportedChapters extends ImportRead {
     required this.chapters,
     required this.lines,
     required this.side,
+    this.heading = ChapterHeading.none,
   });
 
   final List<ImportedChapter> chapters;
@@ -52,6 +56,10 @@ final class ImportedChapters extends ImportRead {
   /// Null when the file did not say and the moves did not make it plain, in
   /// which case the user is asked once when the chapter opens.
   final Side? side;
+
+  /// Where the lines start and whether they are only proposed, when the file
+  /// is a chapter of this app's that says so.
+  final ChapterHeading heading;
 }
 
 /// Not one game with a move in it.
@@ -75,12 +83,15 @@ final class ImportedChapter {
 
 /// Reads [text] as chapters. [created] is written into each heading.
 ImportRead readImport(String text, {required DateTime created}) {
-  final document = splitChapterText(text);
+  final document = splitChapterText(withEventLines(text));
   final games = [
     for (final span in document.games) _Game(span.text, readGame(span.text)),
   ];
   if (!games.any((game) => game.hasMoves)) return const NothingToImport();
-  final grouping = _grouping(games);
+  final grouping = _isOwnFile(document.preamble)
+      ? _ownGrouping(games, document.preamble)
+      : _grouping(games);
+  final heading = readHeading(document.preamble);
   final chapters = <ImportedChapter>[];
   var lines = 0;
   // A study names each chapter's side; one `// Color:` line for the file
@@ -104,7 +115,7 @@ ImportRead readImport(String text, {required DateTime created}) {
         _ => null,
       };
   for (final group in grouping.groups) {
-    final written = _Lines(grouping.titleKey);
+    final written = _Lines();
     for (final game in group.games) {
       final rootFen = game.read.tree?.rootFen.position ?? game.tag('FEN');
       if (!game.read.rewritable) {
@@ -112,7 +123,7 @@ ImportRead readImport(String text, {required DateTime created}) {
         // did read would lose the rest — a move, a comment, the whole game
         // when its position is not one: it goes in as its own bytes, and the
         // chapter says what is wrong with it when it opens.
-        written.keep(game.text, rootFen, whole: true);
+        written.keep(_closed(game), rootFen, whole: true);
         continue;
       }
       if (!game.hasMoves) continue;
@@ -126,18 +137,20 @@ ImportRead readImport(String text, {required DateTime created}) {
       ImportedChapter(
         title: group.title,
         lines: written.count,
-        text: _chapterText(
-          title: group.title,
-          side: side,
-          created: created,
-          games: written.text,
-        ),
+        text:
+            '// ${group.title}\n'
+            '${_heading(side, heading, created)}${written.text}',
       ),
     );
     lines += written.count;
   }
   if (chapters.isEmpty) return const NothingToImport();
-  return ImportedChapters(chapters: chapters, lines: lines, side: side);
+  return ImportedChapters(
+    chapters: chapters,
+    lines: lines,
+    side: side,
+    heading: heading,
+  );
 }
 
 /// [read]'s chapters as one course file: one heading, then every chapter's
@@ -156,13 +169,8 @@ String courseText(ImportedChapters read, {required DateTime created}) {
     }
   }
   final ids = trainedIds(lines);
-  final heading = StringBuffer();
-  if (read.side case final side?) {
-    heading.write('// Color: ${side == Side.white ? 'White' : 'Black'}\n');
-  }
-  heading.write('// Created on ${created.toString().split('.').first}\n\n');
   return [
-    heading.toString(),
+    _heading(read.side, read.heading, created),
     for (final (index, line) in lines.indexed)
       '${_pinned(line, ids[index]).text}\n\n',
   ].join().replaceFirst(RegExp(r'\n+$'), '\n');
@@ -171,20 +179,21 @@ String courseText(ImportedChapters read, {required DateTime created}) {
 ChapterLine _pinned(ChapterLine line, String? id) =>
     id == null || line.lineId == id ? line : withIdHeader(line, id) ?? line;
 
-/// The `//` heading every chapter file carries, then the games.
-String _chapterText({
-  required String title,
-  required Side? side,
-  required DateTime created,
-  required String games,
-}) {
-  final heading = StringBuffer('// $title\n');
-  if (side != null) {
-    heading.write('// Color: ${side == Side.white ? 'White' : 'Black'}\n');
-  }
-  heading.write('// Created on ${created.toString().split('.').first}\n\n');
-  return '$heading$games';
-}
+/// The `//` lines every chapter file carries above its games, its name aside.
+String _heading(Side? side, ChapterHeading heading, DateTime created) => [
+  if (heading.draft) '// Draft\n',
+  if (side != null) '// Color: ${side == Side.white ? 'White' : 'Black'}\n',
+  rootLine(heading.rootMoves),
+  '// Created on ${created.toString().split('.').first}\n\n',
+].join();
+
+/// [game]'s own bytes, with the comment nobody closed closed at its end: only
+/// a file's last game can hold one, and a chapter written after it here would
+/// be read as more of the comment.
+String _closed(_Game game) =>
+    game.read.issues.any((issue) => issue is UnterminatedComment)
+    ? '${game.text}}'
+    : game.text;
 
 final class _Game {
   _Game(this.text, this.read);
@@ -262,6 +271,44 @@ _Grouping _grouping(List<_Game> games) {
     titleKey: grouping.titleKey,
   );
 }
+
+/// The chapters of a file this app wrote: a version of a repertoire being
+/// restored, or one passed on. They are the ones its `[ChapterName]`s say,
+/// and a file with none is the one chapter its heading names. Its lines'
+/// names are not a course's chapter titles, however often one repeats.
+_Grouping _ownGrouping(List<_Game> games, String preamble) {
+  if (games.any(
+    (game) => game.tag('ChapterName')?.trim().isNotEmpty ?? false,
+  )) {
+    return _grouping(games);
+  }
+  final title = _headingName(preamble) ?? defaultChapterTitle;
+  return _Grouping(
+    [_Group(title)..games.addAll(games)],
+    chapterKey: null,
+    titleKey: 'Black',
+  );
+}
+
+/// Whether [preamble] is the heading this app writes above a chapter's games.
+bool _isOwnFile(String preamble) => _headingLines(preamble).any(
+  (line) => line.startsWith('// Created on ') || line.startsWith('// Color:'),
+);
+
+/// The chapter's name: the heading's first line, unless that is one of the
+/// lines that say something else.
+String? _headingName(String preamble) {
+  final first = _headingLines(preamble).firstOrNull;
+  if (first == null || !first.startsWith('// ')) return null;
+  final name = first.substring(3).trim();
+  final says = RegExp(r'^(Draft$|Created on |(Color|Root|Chapter):)');
+  return name.isEmpty || says.hasMatch(name) ? null : name;
+}
+
+Iterable<String> _headingLines(String preamble) => preamble
+    .split('\n')
+    .map((line) => line.trim())
+    .where((line) => line.isNotEmpty);
 
 // ---------------------------------------------------------------------------
 // One game per line
@@ -384,6 +431,9 @@ List<PgnHeader> _sidelineTags(
   final suffixed = {'Event', 'Opening', grouping.titleKey}
     ..remove(grouping.chapterKey);
   final tags = <PgnHeader>[];
+  // A line imported before says where it left its own main line; that road
+  // is this one's too up to where it leaves it.
+  var earlier = const Iterable<int>.empty();
   for (final header in game.read.tags) {
     if (header is! PgnTag) {
       tags.add(header);
@@ -391,6 +441,10 @@ List<PgnHeader> _sidelineTags(
     }
     // A sideline may not share the game's id.
     if (header.key == 'LineID') continue;
+    if (header.key == branchPliesHeader) {
+      earlier = _plies(header.value).where((ply) => ply < branches.first);
+      continue;
+    }
     final value = header.value.trim();
     if (suffixed.contains(header.key) && !isPlaceholderTitle(value)) {
       tags.add(PgnTag(header.key, '$value — $label', trailer: header.trailer));
@@ -398,9 +452,12 @@ List<PgnHeader> _sidelineTags(
     }
     tags.add(header);
   }
-  tags.add(PgnTag(branchPliesHeader, branches.join(' ')));
+  tags.add(PgnTag(branchPliesHeader, [...earlier, ...branches].join(' ')));
   return tags;
 }
+
+Iterable<int> _plies(String value) =>
+    value.split(' ').map(int.tryParse).nonNulls;
 
 /// Every ply of [path] where it took a move other than its parent's first
 /// child, counted from the game's start.
@@ -422,14 +479,11 @@ String _moveLabel(Fen root, int ply, MoveNode node) {
 }
 
 /// Games gathered one per block, a blank line between them, a line that
-/// repeats an earlier one's starting position, title and moves dropped: one
+/// repeats an earlier one's starting position, names and moves dropped: one
 /// course export listed each of its lines under every one of its chapter titles.
 /// A game kept whole is somebody's record, players and all, so only the same
 /// text again is a repeat of it.
 final class _Lines {
-  _Lines(this.titleKey);
-
-  final String titleKey;
   final _out = StringBuffer();
   final _seen = <(String?, String)>{};
   final _records = <String>{};
@@ -449,18 +503,19 @@ final class _Lines {
     count++;
   }
 
+  /// The headers a line is named in, whichever of them a course uses, and
+  /// its moves with every word and mark on them, however they are wrapped.
   String _identity(String game) {
-    // Course exports sometimes pad a tag before its closing bracket; the
-    // title is the same either way.
-    final title = RegExp(
-      '^\\[$titleKey\\s+"([^"]*)"\\s*\\]',
-      multiLine: true,
-    ).firstMatch(game)?.group(1);
+    final tags = readHeaders(game);
+    final names = [
+      for (final key in const ['Event', 'White', 'Black'])
+        tagValue(tags, key)?.trim() ?? '',
+    ].join('\u0000');
     final moves = game
-        .replaceAll(RegExp(r'^\[[^\]]*\]\s*$', multiLine: true), '')
+        .substring(movetextStart(game))
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
-    return '$title\u0000$moves';
+    return '$names\u0000$moves';
   }
 }
 

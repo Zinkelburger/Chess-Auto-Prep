@@ -202,7 +202,8 @@ SectionView sectionView(Chapter file, String? section) {
 /// ([withFreeId]): the edit could only see its own chapter's ids, and a game
 /// of another chapter may already be trained under the one it chose.
 ///
-/// Null when a game the edit added cannot be given the chapter's name.
+/// Null when a game the edit added cannot be given the chapter's name, or
+/// would land after one that ends inside a comment.
 ({Chapter file, GamesArranged games})? spliced(
   SectionView view,
   Chapter edited,
@@ -263,6 +264,7 @@ SectionView sectionView(Chapter file, String? section) {
   } on _Unnamed {
     return null;
   }
+  if (swallowsAGame(file, lines)) return null;
   final after = withLines(
     file,
     _spaced(file, lines),

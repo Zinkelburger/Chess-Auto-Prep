@@ -98,6 +98,10 @@ ChapterEdit linesAddedTo(Chapter chapter, {required List<ChapterLine> lines}) {
   final refusal = _rootRefusal(chapter, lines);
   if (refusal != null) return ChapterEditRefused(refusal);
   final added = _withOwnIds(chapter, lines);
+  if (swallowsAGame(chapter, [...chapter.lines, ...added]) ||
+      added.take(added.length - 1).any((line) => line.endsInComment)) {
+    return const ChapterEditRefused(openCommentReason);
+  }
   return ChapterEdited(
     withLines(
       chapter,

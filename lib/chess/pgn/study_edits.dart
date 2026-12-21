@@ -59,6 +59,9 @@ ChapterEdit addChapters(
   Object Function(String url)? linkOf,
   String? seed,
 }) {
+  if (chapter.lines.lastOrNull?.endsInComment ?? false) {
+    return const ChapterEditRefused(_openCommentReason);
+  }
   final ending = _endingIn(chapter);
   var lines = chapter.lines;
   final ids = {
@@ -246,6 +249,9 @@ int _stillShowing(Chapter chapter, List<int> order, {int? took}) {
 /// without a newline, comes back the way it went in.
 ChapterEdit _inOrder(Chapter chapter, List<int> order, {required int focus}) {
   final moved = [for (final from in order) chapter.lines[from]];
+  if (swallowsAGame(chapter, moved)) {
+    return const ChapterEditRefused(_openCommentReason);
+  }
   return ChapterEdited(
     withLines(chapter, spacedAsBefore(chapter, moved), game: focus),
     GamesArranged(order: order, before: chapter.lines.length),
@@ -300,6 +306,10 @@ bool _holds(Chapter chapter, int index) =>
     index >= 0 && index < chapter.lines.length;
 
 const _chapterUrl = 'ChapterURL';
+
+const _openCommentReason =
+    'The last chapter has a comment that is never closed, so nothing can go '
+    'after it.';
 
 String _taken(Set<String> ids, String id) {
   ids.add(id);
