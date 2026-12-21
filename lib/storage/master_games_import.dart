@@ -580,6 +580,7 @@ final class _Writer {
     final (whiteElo, blackElo) = (game.whiteElo, game.blackElo);
     final strongest = max(whiteElo ?? 0, blackElo ?? 0);
     final classical = authority == 0;
+    final date = game.tag('Date').replaceAll('?', '0');
     var fen = Fen.initial;
     final seen = <(int, String)>{};
     for (final (ply, move) in game.line.take(bookPlies).indexed) {
@@ -606,6 +607,7 @@ final class _Writer {
           classical ? white : 0,
           classical ? draw : 0,
           classical ? black : 0,
+          date,
         ]);
       }
       fen = move.fen;
@@ -637,7 +639,9 @@ const _insertGame =
     'authority) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
 
 /// A move already in `book` adds this game's counts; its strongest and
-/// newest game change only when this one is stronger or newer.
+/// newest game change only when this one is stronger or newer. The last
+/// value is this game's date: issues come in newest first, so of two games
+/// of one year the later import is not the later game.
 const _upsertBook = '''
 INSERT INTO book (pos, move, ply, games, white_wins, draws, black_wins,
  elo_sum, elo_n, max_elo, last_year, top_game, recent_game,
@@ -654,7 +658,9 @@ ON CONFLICT (pos, move) DO UPDATE SET
  top_game = CASE WHEN excluded.max_elo > max_elo
   THEN excluded.top_game ELSE top_game END,
  max_elo = MAX(max_elo, excluded.max_elo),
- recent_game = CASE WHEN excluded.last_year >= last_year
+ recent_game = CASE WHEN excluded.last_year > last_year
+  OR (excluded.last_year = last_year AND ? >= coalesce(
+   (SELECT replace(date, '?', '0') FROM games WHERE id = book.recent_game), ''))
   THEN excluded.recent_game ELSE recent_game END,
  last_year = MAX(last_year, excluded.last_year),
  top_classical_game = CASE WHEN excluded.top_classical_game != 0

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:chess_auto_prep/chess/explorer_answer.dart';
 import 'package:chess_auto_prep/chess/explorer_choice.dart';
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/game_filter.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/net/lichess_explorer.dart';
 import 'package:chess_auto_prep/storage/master_book.dart';
@@ -502,6 +503,110 @@ void main() {
       'The database is not asked past move 25.',
     );
     expect(lichess.asked, hasLength(1));
+  });
+
+  group('TWIC, whose table stops at move 15:', () {
+    /// Knights out and back: a legal line as long as a test wants it.
+    String dance(int plies) => [
+      for (var ply = 0; ply < plies; ply++)
+        '${ply.isEven ? '${ply ~/ 2 + 1}. ' : ''}'
+            '${const ['Nf3', 'Nf6', 'Ng1', 'Ng8'][ply % 4]}',
+    ].join(' ');
+
+    Future<void> startAt(int plies, {bool classicalOnly = false}) async {
+      fixture = await openSession(
+        '[Event "Long"]\n[Result "*"]\n\n${dance(plies)} *\n',
+      );
+      fixture.session.cursor.toEnd();
+      await start();
+      explorer.choose(
+        ExplorerChoice(
+          source: ExplorerSource.twic,
+          classicalOnly: classicalOnly,
+        ),
+      );
+      await pumpEventQueue();
+    }
+
+    test('past it an empty answer says where the table stops, not that '
+        'there are no games, and offers the line as a search', () async {
+      book.answer = (_, _) => const BookFound(ExplorerAnswer.empty);
+      await startAt(31);
+      expect(
+        (explorer.state as ExplorerNothing).sentence,
+        'The TWIC table stops at move 15.',
+      );
+      final rule = explorer.deeperGames!.rules.single;
+      expect(rule.field, movesField);
+      expect(rule.rule, FilterRule.startsWith);
+      expect(rule.value, startsWith('1.Nf3 Nf6 2.Ng1 Ng8 3.Nf3'));
+      expect(rule.value, endsWith('16.Ng1'));
+    });
+
+    test('the search keeps to classical games when the table does', () async {
+      book.answer = (_, _) => const BookFound(ExplorerAnswer.empty);
+      await startAt(30, classicalOnly: true);
+      expect(explorer.deeperGames!.rules.last.field, gameTypeField);
+      expect(explorer.deeperGames!.rules.last.value, 'Classical');
+    });
+
+    test('inside it an empty answer is about the first 15 moves, and a '
+        'search of the same line would find nothing more', () async {
+      book.answer = (_, _) => const BookFound(ExplorerAnswer.empty);
+      await startAt(29);
+      expect(
+        (explorer.state as ExplorerNothing).sentence,
+        'No TWIC games reached this position by move 15.',
+      );
+      expect(explorer.deeperGames, isNull);
+      explorer.choose(explorer.choice.copyWith(classicalOnly: true));
+      await pumpEventQueue();
+      expect(
+        (explorer.state as ExplorerNothing).sentence,
+        'No classical TWIC games reached this position by move 15.',
+      );
+    });
+
+    test('moves a quicker order reached still show past it, with the way on '
+        'to the games that got there later', () async {
+      await startAt(32);
+      expect(explorer.state, isA<ExplorerShown>());
+      expect(explorer.deeperGames, isNotNull);
+    });
+
+    test(
+      'a line that comes back into the table after three positions '
+      'outside it is asked about: asking this machine costs nothing',
+      () async {
+        book.answer = (fen, _) => BookFound(
+          plyOf(fen) > 0 && plyOf(fen) < 4 ? ExplorerAnswer.empty : startAnswer,
+        );
+        fixture = await openSession(longerLine);
+        await start();
+        explorer.choose(const ExplorerChoice(source: ExplorerSource.twic));
+        await pumpEventQueue();
+        for (var i = 0; i < 4; i++) {
+          fixture.session.cursor.forward();
+          await pumpEventQueue();
+        }
+        expect(book.asked.last.$1, fixture.session.cursor.fen);
+        expect(explorer.state, isA<ExplorerShown>());
+      },
+    );
+
+    test('a line from a position of its own cannot be searched by moves: '
+        'every master game starts at the start', () async {
+      book.answer = (_, _) => const BookFound(ExplorerAnswer.empty);
+      fixture = await openSession(deepChapter);
+      await start();
+      explorer.choose(const ExplorerChoice(source: ExplorerSource.twic));
+      await pumpEventQueue();
+      expect(
+        (explorer.state as ExplorerNothing).sentence,
+        'The TWIC table stops at move 15.',
+      );
+      expect(explorer.deeperGames, isNull);
+    });
   });
 
   test('closing the file asks about the analysis board instead', () async {

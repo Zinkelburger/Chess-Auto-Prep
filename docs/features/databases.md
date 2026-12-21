@@ -100,6 +100,10 @@ rating or date rule it answers at once. `Material`,
 few hundred rows, then one bit per game. A newer search stops the one it
 overtakes. The first page shows as soon as it is found and the count follows.
 
+The explorer opens this page with the board's line as a `Moves` / `starts
+with` rule where its TWIC table stops (`Search in Databases`, see
+[the workspace](workspace.md#actions)).
+
 **Index games** — games imported before the index existed have none, and a
 material or castling rule skips them. `Index games` reads them a few thousand
 at a time on half the processor's cores, each batch committed as it

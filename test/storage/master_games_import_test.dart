@@ -127,7 +127,7 @@ void main() {
       final classical =
           await book.lookup(Fen.initial, classicalOnly: true) as BookFound;
       expect(classical.answer.moves.single.games, 1);
-      expect(await book.gamePgn(all.answer.games.single.id), contains('Nf3'));
+      expect(await book.gamePgn(all.answer.games.first.id), contains('Nf3'));
       expect(
         () => importTwicIssue(path, 1601, zipped('not a PGN')),
         throwsFormatException,

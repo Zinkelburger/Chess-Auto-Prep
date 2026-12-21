@@ -566,6 +566,7 @@ class _ExplorerTab extends StatelessWidget {
                   },
             onLogIn: hooks.onExplorerLogin,
             onDownloadTwic: hooks.onDownloadTwic,
+            onSearchGames: hooks.onSearchGames,
             onOpenPlace: hooks.onOpenPlace,
             onEditBooks: hooks.onEditBooks,
             fileBar: hooks.explorerFileBar,

@@ -124,7 +124,9 @@ Top to bottom, left to right:
   `Move` (ticked when the chapter plays it), `Games` (count and share, `<1%`),
   `White / Draw / Black` bar, a `Σ` totals row; no rating column, no sorting.
   Under it, the games here (Masters 15, Lichess four top and four recent, TWIC
-  12). `This file` and `My games` show `40 games` / `12 of 40 games`.
+  12: the strongest played by each move, then the newest by date, each with
+  at least half the room when it has the games; with `Classical OTB only`
+  only classical ones). `This file` and `My games` show `40 games` / `12 of 40 games`.
 - **Explorer `Book`** — the book in use as an explorer (see
   [books](books.md)); every repertoire while none is chosen. For the board's position,
   every move any chapter of the book for the board's side plays, matched by
@@ -204,6 +206,16 @@ TWIC`; `Download the TWIC database to explore master games offline.` with
 `Download TWIC…` (see [databases](databases.md)); `The classical
 index for this database is not built. Turn off Classical OTB only to see all
 games.`
+
+TWIC's table counts each game's first 15 moves (`bookPlies`), so an empty
+answer never says there are no games: up to move 15 it reads `No TWIC games
+reached this position by move 15.` (`No classical TWIC games …`), past it `The
+TWIC table stops at move 15.` with `Search in Databases`, which opens
+[Databases](databases.md) with the board's line as a `Moves` rule (and `Game
+type is Classical` with the filter on) and searches whole games. Past move 15
+a position a quicker order reached keeps its rows, with `Only games that got
+here by move 15 are counted.` and the same button. A line from a position of
+its own has no button: every master game starts at the start.
 
 **Analysis board** — a document no file holds (`DocumentSession.isScratch`,
 `lib/chess/pgn/analysis_board.dart`): moves, variations, comments, glyphs and
@@ -292,7 +304,8 @@ focus: arrows, Enter/Space, Esc. A text field with focus keeps its keys.
   429 shuts the door for 60 s, then doubling to 240 s, during which every
   position answers `Lichess is rate-limiting requests.` at once. Asked only
   while an Explorer tab shows it, a quarter second after the cursor rests; not past ply 50, nor deeper after
-  three empty answers in a row on a line. Answers cached in memory only (2000
+  three empty answers in a row on a line (TWIC, on this machine, is asked
+  everywhere). Answers cached in memory only (2000
   entries); nothing on disk.
 - **Local sources** — TWIC reads `master_games.db` with no network; `This
   file` indexes the open file's main lines to ply 50 (`indexedPlies`) and
