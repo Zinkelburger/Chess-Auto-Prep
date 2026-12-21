@@ -23,11 +23,11 @@ final class _DocumentSteps {
   bool restoring = false;
 
   bool get canUndo => _session.isScratch
-      ? _session._board.canUndo
+      ? _session._analysis.board.canUndo
       : _session._held?.canUndo ?? _session._saver.canUndo;
 
   bool get canRedo {
-    if (_session.isScratch) return _session._board.canRedo;
+    if (_session.isScratch) return _session._analysis.board.canRedo;
     if (_session._held case final held?) return held.canRedo;
     return _session._saver.canRedo || _aheadHere;
   }
@@ -55,7 +55,7 @@ final class _DocumentSteps {
     if (_session.copyingOut) return const UndoRefused();
     final before = _session.cursor.value;
     final result = _session.isScratch
-        ? _onBoard(_session._board.takeBack)
+        ? _onBoard(_session._analysis.board.takeBack)
         : _session._held == null
         ? await _saved(_session._saver.undo)
         : _undoHeld();
@@ -68,7 +68,7 @@ final class _DocumentSteps {
   Future<UndoResult> redo() async {
     if (_session.copyingOut) return const UndoRefused();
     final result = _session.isScratch
-        ? _onBoard(_session._board.putAgain)
+        ? _onBoard(_session._analysis.board.putAgain)
         : _session._held == null && _session._saver.canRedo
         ? await _saved(_session._saver.redo)
         : _redoHeld();

@@ -40,6 +40,8 @@ import 'window_input.dart';
 export 'place.dart';
 export 'request_result.dart';
 
+part 'analysis_requests.dart';
+
 /// The window's cross-mode requests: which mode fills the left column, the
 /// one line the status bar says, and every way a document comes onto the
 /// board or leaves it — a list's click, a file from the desktop, the
@@ -69,6 +71,9 @@ final class WorkspaceRequests extends ChangeNotifier {
   }
 
   late final DocumentTabs documents;
+
+  /// The analysis board's own requests.
+  late final analysis = AnalysisRequests._(this);
 
   final DocumentSession _session;
   final Books _books;
@@ -297,7 +302,11 @@ final class WorkspaceRequests extends ChangeNotifier {
     if (place.scratch) {
       final result = _atBoard(place)
           ? const RequestDone()
-          : await _analysisBoard(ticket, page: place.board, left: leave);
+          : await analysis._analysisBoard(
+              ticket,
+              page: place.board,
+              left: leave,
+            );
       if (!_disposed && result is RequestDone) documents.carry(place.mode);
       return stayed(result);
     }
@@ -463,11 +472,17 @@ final class WorkspaceRequests extends ChangeNotifier {
     if (_modeChosenSince) return const RequestDropped();
     // Commit navigation only after the document was accepted, but keep the
     // departure captured before the read so Back returns to the original file.
+    _inBuilder(from);
+    return result;
+  }
+
+  /// The builder on screen with the document just put up, Back going to
+  /// [from].
+  void _inBuilder(Place from) {
     _remember(from);
     documents.carry(Mode.repertoires);
     _mode = Mode.repertoires;
     notifyListeners();
-    return result;
   }
 
   /// Game [game] of [ref] on the board, [ply] moves into it and seen from
@@ -591,230 +606,6 @@ final class WorkspaceRequests extends ChangeNotifier {
     final result = await _library.importText(text, name: Library.pastedName);
     if (ticket.overtaken) return const RequestDropped();
     return _imported(ticket, result, name: Library.pastedName);
-  }
-
-  /// The analysis board as it was left, in place of the file that is up,
-  /// with the same question about a draft the file never took as opening
-  /// another one asks.
-  Future<RequestResult> analysisBoard({KeptBoard? page}) =>
-      _analysisBoard(_nextRequest(), page: page);
-
-  /// [analysisBoard] for the request counted as [ticket], with [left] the
-  /// answer to the draft question when the caller asked it.
-  Future<RequestResult> _analysisBoard(
-    Ticket ticket, {
-    KeptBoard? page,
-    Go? left,
-  }) async {
-    if (_session.isScratch && page == null) return const RequestDone();
-    final leave = left ?? await _leaving.mayLeaveDocument();
-    if (ticket.overtaken || leave is! Go) return const RequestDropped();
-    final shown = page == null
-        ? await _session.showAnalysisBoard(null, leave.copy)
-        : await _session.restoreAnalysisPage(page, leave.copy);
-    if (!shown || ticket.overtaken) return const RequestDropped();
-    _saidCopy(leave);
-    return const RequestDone();
-  }
-
-  Future<RequestResult> newEmptyAnalysis() async {
-    final ticket = _nextRequest();
-    final leave = await _leavingFile();
-    if (ticket.overtaken || leave == null) return const RequestDropped();
-    if (!await _session.showAnalysisBoard(
-          boards.analysisBoard(side: Side.white),
-          leave.copy,
-        ) ||
-        ticket.overtaken) {
-      return const RequestDropped();
-    }
-    _saidCopy(leave);
-    return const RequestDone();
-  }
-
-  /// A separate analysis tab with the entire current game, its variations
-  /// and comments, positioned and oriented exactly like the source.
-  Future<RequestResult> newAnalysisBoard() async {
-    if (_session.shownTo != null) return const RequestDropped();
-    final ticket = _nextRequest();
-    _session.snapshot();
-    final cursor = _session.cursor.value;
-    final preview = _session.cursor.commentLine.value;
-    final side = _session.orientation;
-    final Go? leave;
-    final bool shown;
-    // The tab says Analysis from the keypress on, so nothing played or
-    // taken back before the copy is up goes to the document being copied.
-    _session.copyOut();
-    try {
-      final board = withSide(
-        await readChapter(
-          name: boards.analysisBoardName,
-          text: gameText(_session),
-        ),
-        side,
-      );
-      if (ticket.overtaken) return const RequestDropped();
-      leave = await _leavingFile();
-      if (ticket.overtaken || leave == null) return const RequestDropped();
-      shown = await _session.showAnalysisBoard(board, leave.copy);
-    } finally {
-      _session.copiedOut();
-    }
-    if (!shown || ticket.overtaken) return const RequestDropped();
-    _session.cursor.goTo(cursor);
-    // A read-only line preview belongs only in the new scratch tab. Preserve
-    // the full source game and insert the visible line as a variation there.
-    if (preview != null) {
-      for (final move in preview.moves.take(preview.at + 1)) {
-        _session.playMove(move.uci);
-      }
-    }
-    _saidCopy(leave);
-    return const RequestDone();
-  }
-
-  /// A line on a new analysis board, from [root] seen from [side], with the
-  /// board at the position [ply] moves in: a position the searches pointed
-  /// out, with the moves to it and on past it to read, play over or save.
-  Future<RequestResult> openLine({
-    required Fen root,
-    required List<String> sans,
-    required int ply,
-    required Side side,
-  }) async {
-    final ticket = _nextRequest();
-    final leave = await _leavingFile();
-    if (ticket.overtaken || leave == null) return const RequestDropped();
-    final shown = await _session.showAnalysisBoard(
-      boards.analysisBoard(side: side, root: root, sans: sans),
-      leave.copy,
-    );
-    if (!shown || ticket.overtaken) return const RequestDropped();
-    if (_session.tree case final tree?) {
-      _session.cursor.goTo(pathAlong(tree, sans.take(ply).toList()));
-    }
-    _saidCopy(leave);
-    return const RequestDone();
-  }
-
-  /// Ctrl+V: the clipboard, taken for what it holds. A FEN, a PGN or bare
-  /// moves come up as a new analysis board, except that in the builder and
-  /// the trainer, with a chapter up, a PGN becomes a new repertoire.
-  Future<RequestResult> paste() => _paste(repertoire: true);
-
-  /// Actions ▸ Paste FEN: a FEN on the clipboard, and nothing else, as a
-  /// new analysis board.
-  Future<RequestResult> pasteFen() => _paste(positionOnly: true);
-
-  Future<RequestResult> _paste({
-    bool positionOnly = false,
-    bool repertoire = false,
-  }) async {
-    final ticket = _nextRequest();
-    final text = await _input.clipboard() ?? '';
-    if (ticket.overtaken) return const RequestDropped();
-    if (_mode == Mode.bughouse) {
-      return _refused(
-        'Bughouse pastes from Actions: Paste FEN or dual FEN, or Paste moves.',
-      );
-    }
-    if (repertoire &&
-        _inLibrary &&
-        !_session.isScratch &&
-        text.trim().isNotEmpty &&
-        boards.pastedFen(text) == null) {
-      return _importPasted(ticket, text.trim());
-    }
-    switch (positionOnly
-        ? boards.pastedPosition(text)
-        : boards.pastedBoard(text, side: _session.orientation)) {
-      case boards.PasteRefused(:final reason):
-        return _refused(reason);
-      case boards.PastedBoard(:final chapter, :final note):
-        final result = await _toBoard(ticket, chapter);
-        // What the paste left out is said, not silently dropped.
-        if (result is RequestDone && note != null) say(note, problem: false);
-        return result;
-    }
-  }
-
-  /// A position set up by hand as a new analysis board, seen from [side].
-  Future<RequestResult> openPosition(Fen fen, {required Side side}) =>
-      _toBoard(_nextRequest(), boards.analysisBoard(side: side, root: fen));
-
-  /// The modes that show the analysis board where they are. The rest have
-  /// no board, or one a lesson or a puzzle may hold, and send it to the
-  /// builder.
-  static const _keepBoard = {
-    Mode.repertoires,
-    Mode.pgnViewer,
-    Mode.study,
-    Mode.myGames,
-    Mode.playerAnalysis,
-  };
-
-  /// [board] up as the analysis board, with the question about a file's
-  /// draft asked only now, so a clipboard that holds nothing costs nothing.
-  Future<RequestResult> _toBoard(Ticket ticket, Chapter board) async {
-    final leave = await _leavingFile();
-    if (ticket.overtaken || leave == null) return const RequestDropped();
-    final from = _here;
-    if (!await _session.showAnalysisBoard(board, leave.copy) ||
-        ticket.overtaken) {
-      return const RequestDropped();
-    }
-    if (!_keepBoard.contains(_mode) && !_modeChosenSince) {
-      _remember(from);
-      documents.carry(Mode.repertoires);
-      _mode = Mode.repertoires;
-      notifyListeners();
-    }
-    _saidCopy(leave);
-    return const RequestDone();
-  }
-
-  /// The analysis board as a new chapter [name] of [into], then that chapter
-  /// open in the builder. The board stays as it was, to go back to.
-  Future<RequestResult> saveBoardToRepertoire(
-    RepertoireFolder into,
-    String name,
-  ) async {
-    final ticket = _nextRequest();
-    final board = _session.chapter;
-    if (!_session.isScratch || board == null) return const RequestDropped();
-    final result = await _library.saveBoard(into, name, board);
-    if (ticket.overtaken) return const RequestDropped();
-    if (result is LibraryAdded) {
-      return _openIn(Mode.repertoires, ticket, result.first);
-    }
-    final sentence = libraryMessage(
-      result,
-      thing: 'chapter',
-      name: name,
-      failed: 'Could not save the analysis board.',
-    );
-    return sentence == null ? const RequestDropped() : _refused(sentence);
-  }
-
-  /// The analysis board as the first chapter of a new repertoire [name],
-  /// opened in the builder.
-  Future<RequestResult> saveBoardAsRepertoire(String name) async {
-    final ticket = _nextRequest();
-    final board = _session.chapter;
-    if (!_session.isScratch || board == null) return const RequestDropped();
-    final result = await _library.saveBoardAsRepertoire(name, board);
-    if (ticket.overtaken) return const RequestDropped();
-    if (result is LibraryAdded) {
-      return _openIn(Mode.repertoires, ticket, result.first);
-    }
-    final sentence = libraryMessage(
-      result,
-      thing: 'repertoire',
-      name: name,
-      failed: 'Could not save the analysis board.',
-    );
-    return sentence == null ? const RequestDropped() : _refused(sentence);
   }
 
   /// [drafts] into a study the user picks — one of theirs, or a new one —

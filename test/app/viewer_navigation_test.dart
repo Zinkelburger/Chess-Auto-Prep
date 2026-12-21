@@ -169,7 +169,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.parts.documents.filter.kept, 2);
 
-    await app.requests.newAnalysisBoard();
+    await app.requests.analysis.newAnalysisBoard();
     await tester.pumpAndSettle();
     await app.requests.documents.select(ref);
     await tester.pumpAndSettle();

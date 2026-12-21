@@ -102,7 +102,7 @@ final class TacticsView extends ModeView {
     int ply,
     Side side,
   ) async {
-    final opened = await _requests.openLine(
+    final opened = await _requests.analysis.openLine(
       root: root,
       sans: sans,
       ply: ply,

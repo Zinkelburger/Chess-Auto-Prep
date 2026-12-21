@@ -25,7 +25,7 @@ void main() {
       final original = w.session.chapter!;
       w.session.cursor.forward();
       final cursor = w.session.cursor.value;
-      await w.requests.newAnalysisBoard();
+      await w.requests.analysis.newAnalysisBoard();
       final analysis = w.requests.documents.tabs.selected;
       expect(w.session.cursor.value, cursor);
       expect(
@@ -54,7 +54,7 @@ void main() {
     () async {
       w.session.playMove('e2e4');
       final first = w.requests.documents.tabs.selected;
-      await w.requests.newAnalysisBoard();
+      await w.requests.analysis.newAnalysisBoard();
       final second = w.requests.documents.tabs.selected;
       w.session.playMove('c7c5');
       await w.requests.documents.select(first);
@@ -94,7 +94,7 @@ void main() {
       'them again; a file changed since is read', () async {
     await w.requests.open(kidMain);
     final games = w.session.chapter!.lines;
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     final analysis = w.requests.documents.tabs.selected;
     await w.requests.documents.select(kidMain);
     expect(w.session.source, kidMain);
@@ -142,7 +142,7 @@ void main() {
     // reading of the file wins and nothing of the old history comes back.
     w.session.setComment(const NodePath.root(), 'Saved note');
     await w.saver.flush();
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     const changed =
         '// Color: White\n\n[Event "Changed elsewhere"]\n\n1. g3 *\n';
     w.store.documents[kidMain] = store.Opened(
@@ -159,7 +159,7 @@ void main() {
     await w.requests.open(kidMain);
     w.session.setComment(const NodePath.root(), 'Saved note');
     await w.saver.flush();
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     await w.requests.open(benkoMain);
     expect(w.session.canUndo, isFalse);
     await w.requests.documents.select(kidMain);
@@ -175,7 +175,7 @@ void main() {
     w.session.cursor.forward();
     final cursor = w.session.cursor.value;
     w.session.setComment(cursor, 'Held note');
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     await w.requests.documents.select(kidMain);
     expect(w.session.hasHeldEdits, isTrue);
     w.session.discardHeld();
@@ -212,7 +212,7 @@ void main() {
     final cursor = w.session.cursor.value;
     w.session.setComment(cursor, 'Unsaved viewer note');
     expect(w.session.hasHeldEdits, isTrue);
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     await w.requests.documents.select(kidMain);
     expect(w.session.hasHeldEdits, isTrue);
     expect(w.session.cursor.value, cursor);
@@ -253,7 +253,7 @@ void main() {
     w.session.cursor.forward();
     final cursor = w.session.cursor.value;
     w.session.setComment(cursor, 'Parked note');
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     final gate = Completer<void>();
     w.recent.beforeSave = gate.future;
     final selecting = w.requests.documents.select(games);
@@ -281,7 +281,7 @@ void main() {
     await w.requests.openFile(games, game: 1);
     w.session.holdsEdits = true;
     w.session.setComment(const NodePath.root(), 'Parked note');
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     final gate = Completer<void>();
     w.recent.beforeSave = gate.future;
     final selecting = w.requests.documents.select(games);
@@ -340,7 +340,7 @@ void main() {
       await w.requests.open(kidMain);
       w.session.holdsEdits = true;
       w.session.setComment(const NodePath.root(), 'Parked note');
-      await w.requests.newAnalysisBoard();
+      await w.requests.analysis.newAnalysisBoard();
       await w.requests.documents.select(kidMain);
       expect(w.session.hasHeldEdits, isTrue);
       if (keep) {
@@ -348,7 +348,7 @@ void main() {
       } else {
         w.session.discardHeld();
       }
-      await w.requests.newAnalysisBoard();
+      await w.requests.analysis.newAnalysisBoard();
       await w.requests.documents.select(kidMain);
       expect(w.session.hasHeldEdits, isFalse, reason: 'keep: $keep');
     }
@@ -356,7 +356,10 @@ void main() {
 
   test('Builder keeps a manually set position after visiting Study', () async {
     const position = Fen('8/5k2/8/3K4/3P4/8/8/8 w - - 0 1');
-    await w.requests.openPosition(position, side: w.session.orientation);
+    await w.requests.analysis.openPosition(
+      position,
+      side: w.session.orientation,
+    );
     expect(w.session.tree!.rootFen, position);
 
     w.requests.switchTo(Mode.study);
@@ -372,7 +375,7 @@ void main() {
   test('a mode with no tab of its own gets an empty board, not an analysis '
       'with a game on it', () async {
     await w.requests.open(kidMain);
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     expect(w.session.isScratch, isTrue);
     expect(w.session.canUndo, isFalse);
     expect(w.session.tree!.children, isNotEmpty);
@@ -434,7 +437,7 @@ void main() {
     expect(w.session.game, 2);
     expect(w.session.hasHeldEdits, isTrue);
     // The tab parks the edits and brings them back.
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     await w.requests.documents.select(games);
     expect(w.session.hasHeldEdits, isTrue);
     w.session.showGame(1);
@@ -448,7 +451,7 @@ void main() {
       await w.requests.open(kidMain);
       w.session.holdsEdits = true;
       w.session.setComment(const NodePath.root(), 'My draft');
-      await w.requests.newAnalysisBoard();
+      await w.requests.analysis.newAnalysisBoard();
       final before = (w.store.documents[kidMain] as store.Opened).text;
       final changed = before.replaceFirst(
         '[Event ',
@@ -469,7 +472,7 @@ void main() {
   test('analysis tabs are numbered from the second', () async {
     // A blank board is reused; one with a move on it is not.
     w.session.playMove('e2e4');
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     final titles = [
       for (final tab in w.requests.documents.tabs.tabs) tab.title,
     ];
@@ -481,7 +484,7 @@ void main() {
   test('a tab comes back the way round its board was', () async {
     await w.requests.open(kidMain);
     final side = w.session.orientation;
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     w.session.flip();
     await w.requests.documents.select(kidMain);
     expect(w.session.orientation, side);

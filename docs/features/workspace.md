@@ -29,7 +29,8 @@ settings), `lib/app/top_bar.dart`, `lib/app/mode_view.dart`
 (`Read | Edit`), `lib/app/save_held.dart`,
 `lib/app/board_doors.dart`, `lib/app/train_doors.dart`, `lib/app/job_door.dart`,
 `lib/app/document_tabs.dart`,
-`lib/app/workspace_requests.dart`, `lib/app/layout_memory.dart`. Keys:
+`lib/app/workspace_requests.dart`, `lib/app/analysis_requests.dart` (analysis
+boards, Paste), `lib/app/layout_memory.dart`. Keys:
 `lib/ui/app_keys.dart`. Architecture: [ARCHITECTURE](../ARCHITECTURE.md).
 
 ## Screen

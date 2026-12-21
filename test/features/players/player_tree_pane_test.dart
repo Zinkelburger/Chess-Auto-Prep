@@ -68,7 +68,7 @@ void main() {
   }
 
   Future<void> board(WidgetTester tester, List<String> moves) async {
-    await tester.runAsync(() => w.requests.newEmptyAnalysis());
+    await tester.runAsync(() => w.requests.analysis.newEmptyAnalysis());
     for (final move in moves) {
       w.session.playMove(move);
     }

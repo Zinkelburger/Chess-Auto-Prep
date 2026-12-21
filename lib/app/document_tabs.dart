@@ -193,7 +193,7 @@ final class DocumentTabs {
     }
     final page = own ?? _latest((page) => page.isBlank, leaving ?? _shown);
     if (page == null) {
-      await requests.newEmptyAnalysis();
+      await requests.analysis.newEmptyAnalysis();
       return;
     }
     page.mode = mode;
@@ -276,7 +276,7 @@ final class DocumentTabs {
         if (game != null && game != read) session.showGame(game);
         if (!asked.current) return;
       } else if (page.board case final board?) {
-        final result = await requests.analysisBoard(page: board);
+        final result = await requests.analysis.analysisBoard(page: board);
         if (_disposed || result is! RequestDone) return;
       }
     } finally {

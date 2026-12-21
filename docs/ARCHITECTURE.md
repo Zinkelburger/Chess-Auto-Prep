@@ -100,7 +100,9 @@ A widget file outside `app/` never imports `dart:io` or `net/`. From
 - `WorkspaceRequests` (`app/workspace_requests.dart`) owns the mode, the
   status line and every cross-mode request that puts a document on the board
   or takes it off (a list click, Open/Import/Paste, an explorer game, Close
-  file), each answering a sealed `RequestResult`. Questions to the user come
+  file), each answering a sealed `RequestResult`. Those that put up an
+  analysis board or keep it as a chapter are its `analysis`
+  (`AnalysisRequests`, `analysis_requests.dart`). Questions to the user come
   through interfaces (`ExitGuard`'s `DraftQuestion`, `WindowInput`), so flows
   are tested without widgets. Request tickets cancel superseded opens, and
   a document still on its way to another mode is dropped once the user
@@ -633,7 +635,8 @@ Regression contracts and open risks, not a feature list:
   cleanup after the app is killed, or power-loss durability anywhere.
 - **Size pressure.** No file sits at the 1,000-line cap.
   `workspace/document/document_session.dart` has room since navigation moved to
-  `DocumentCursor` and undo and redo to `document_steps.dart`; what is left
+  `DocumentCursor`, undo and redo to `document_steps.dart` and the analysis
+  board to `analysis_pages.dart`; what is left
   (opening, edits, held edits, the analysis board) writes the same shown
   document and file, so a further split would scatter one owner's state. Extract a collaborator only when it owns
   a complete responsibility; do not loosen caps or fragment files to pass

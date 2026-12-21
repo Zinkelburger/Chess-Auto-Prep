@@ -18,7 +18,9 @@ and release builds. Use [the architecture contracts](ARCHITECTURE.md),
   [`app/native_desktop.dart`](../lib/app/native_desktop.dart). App
   composition passes concrete owners.
 - [`app/workspace_requests.dart`](../lib/app/workspace_requests.dart) coordinates
-  opens, mode changes and dirty-draft decisions. [`app/mode.dart`](../lib/app/mode.dart)
+  opens, mode changes and dirty-draft decisions; its `analysis`
+  ([`app/analysis_requests.dart`](../lib/app/analysis_requests.dart)) puts up
+  analysis boards. [`app/mode.dart`](../lib/app/mode.dart)
   defines every top-level mode.
 - [`workspace/document/document_session.dart`](../lib/workspace/document/document_session.dart)
   owns the active parsed document, edits and save state; its

@@ -527,7 +527,8 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
                     tabs: _requests.documents.tabs,
                     onSelect: (id) => unawaited(_requests.documents.select(id)),
                     onClose: (id) => unawaited(_requests.documents.close(id)),
-                    onAdd: () => unawaited(_requests.newEmptyAnalysis()),
+                    onAdd: () =>
+                        unawaited(_requests.analysis.newEmptyAnalysis()),
                   ),
                   Expanded(child: _split()),
                 ],

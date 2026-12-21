@@ -30,6 +30,7 @@ import 'parsed_files.dart';
 import 'session_results.dart';
 import 'undo_history.dart';
 
+part 'analysis_pages.dart';
 part 'document_cursor.dart';
 part 'document_reads.dart';
 part 'document_steps.dart';
@@ -42,7 +43,7 @@ part 'external_document_edits.dart';
 /// A new chapter is installed before its cursor.
 final class DocumentSession extends ChangeNotifier {
   DocumentSession(this._store, this._saver) {
-    _shown = (chapter: _board.chapter, view: null);
+    _shown = (chapter: _analysis.board.chapter, view: null);
   }
 
   final store.PgnDocumentStore _store;
@@ -50,6 +51,7 @@ final class DocumentSession extends ChangeNotifier {
   final access = DocumentAccess();
   late final _reads = _DocumentReads(this);
   late final _steps = _DocumentSteps(this);
+  late final _analysis = _AnalysisPages(this);
   late final externalEdits = ExternalDocumentEdits(this);
 
   /// The persisted input behind the shown draft; training must retain this
@@ -72,11 +74,8 @@ final class DocumentSession extends ChangeNotifier {
   ChapterRef? get _source => _file?.ref;
   String? get _readOnly => _file?.readOnly;
 
-  /// The analysis board, up whenever no file is; the window starts on it.
-  var _board = KeptBoard(analysisBoard(side: Side.white));
-
   /// Identity and undo history of the active temporary analysis tab.
-  KeptBoard get analysisPage => _board;
+  KeptBoard get analysisPage => _analysis.board;
 
   RetainedDraft? get retainedDraft => _held == null
       ? null
@@ -401,78 +400,17 @@ final class DocumentSession extends ChangeNotifier {
     _editors.commit();
     _reads.drop();
     _setAsideUndo = null;
-    _showBoard();
+    _analysis.putUp();
   }
 
   /// The analysis board as it was left or, given [board], [board] on a new
   /// one, or on the one up when nothing was played or edited on it. False
   /// when another document was asked for meanwhile, or the session went.
-  Future<bool> showAnalysisBoard([Chapter? board, CopySaved? copy]) {
-    if (board == null) return restoreAnalysisPage(_board, copy);
-    final leftAsIs = _leftAsIs;
-    _editors.commit();
-    final blank = isScratch && _board.isBlank(_chapter);
-    return _selectAnalysis(
-      blank ? _board : KeptBoard(board),
-      fresh: board,
-      copy: copy,
-      leftAsIs: leftAsIs,
-    );
-  }
+  Future<bool> showAnalysisBoard([Chapter? board, CopySaved? copy]) =>
+      _analysis.show(board, copy);
 
   Future<bool> restoreAnalysisPage(KeptBoard page, [CopySaved? copy]) =>
-      _selectAnalysis(page, copy: copy, leftAsIs: _leftAsIs);
-
-  /// Whether the file has words it has not taken before an editor hands its
-  /// note over: the caller asked about those first, and the user said to
-  /// leave them. A note handed over after this was not asked about.
-  bool get _leftAsIs => !_saver.settled;
-
-  /// [page] up, [fresh] in it if given, once the file up is all written.
-  Future<bool> _selectAnalysis(
-    KeptBoard page, {
-    Chapter? fresh,
-    CopySaved? copy,
-    required bool leftAsIs,
-  }) async {
-    if (_disposed) return false;
-    if (identical(page, _board) && isScratch && fresh == null) return true;
-    // Before the flush, which then writes what the words make of the file.
-    if (!_handedOver()) return false;
-    final ticket = _reads.begin();
-    final file = !isScratch;
-    if (file) await _reads.switching(ticket, _saver.flush);
-    if (ticket.overtaken || !coveredBy(copy)) return false;
-    // Words nobody was asked about that the file will not take keep it up,
-    // where the screen says why, as they do when another file is asked for.
-    if (file && !leftAsIs && !_saver.settled) return false;
-    _setAsideUndo = file ? _saver.setAsideUndo() : null;
-    if (isScratch) {
-      _board
-        ..chapter = _chapter!
-        ..cursor = cursor.value;
-    }
-    _board = page;
-    if (fresh != null) page.restart(fresh);
-    _showBoard();
-    return true;
-  }
-
-  void _showBoard() {
-    _ended = _held == null ? null : HeldEditsEnded.dropped;
-    _held = null;
-    _steps.forget();
-    _document++;
-    _arrangement++;
-    _shown = (chapter: _board.chapter, view: null);
-    _file = null;
-    _refused = null;
-    _shownTo = null;
-    _flipped = false;
-    _saver.closed();
-    cursor._place(_board.cursor);
-    notifyListeners();
-  }
+      _analysis.restore(page, copy);
 
   /// Puts the game at [index] of the open file on the board without reading
   /// the file again: every game is in hand. Only a document shown one game
@@ -699,12 +637,7 @@ final class DocumentSession extends ChangeNotifier {
     String? readOnly, {
     SectionView? view,
   }) {
-    // The analysis board is put aside as it is, to be gone back to.
-    if (_chapter case final board? when isScratch) {
-      _board
-        ..chapter = board
-        ..cursor = cursor.value;
-    }
+    _analysis.putAside();
     _ended = _held == null ? null : HeldEditsEnded.dropped;
     _held = null;
     _steps.forget();
@@ -732,7 +665,7 @@ final class DocumentSession extends ChangeNotifier {
   /// look like: that would agree with the text, and the store would have
   /// nothing to refuse.
   void _replace(Chapter edited, GamesWritten written) {
-    if (_onBoard(edited)) return;
+    if (_analysis.takes(edited)) return;
     final before = _chapter!;
     _land(
       landing(
@@ -773,7 +706,7 @@ final class DocumentSession extends ChangeNotifier {
       case edits.ChapterEditRefused(:final reason):
         return _editRefused(reason);
       case edits.ChapterEdited(chapter: final edited, :final games):
-        if (!_onBoard(edited)) {
+        if (!_analysis.takes(edited)) {
           final reason = _land(
             withReferenceChanges(
               landing(chapter, _view, edited, games),
@@ -847,17 +780,6 @@ final class DocumentSession extends ChangeNotifier {
     }
     notifyListeners();
     return null;
-  }
-
-  /// Takes [edited] in memory when the analysis board is up, keeping the
-  /// version it replaces for undo; nothing is written anywhere. False when
-  /// a file is up and the edit is the saver's to write.
-  bool _onBoard(Chapter edited) {
-    final before = _chapter;
-    if (!isScratch || before == null) return false;
-    _board.remember(before);
-    _shown = (chapter: edited, view: null);
-    return true;
   }
 
   String _editRefused(String reason) {

@@ -456,7 +456,7 @@ void main() {
       final saved = w.parts.players.directory.players.single;
       expect(saved.text('prep_file'), isNotEmpty);
       w.requests.switchTo(Mode.playerAnalysis);
-      await w.requests.analysisBoard();
+      await w.requests.analysis.analysisBoard();
       w.session.playMove('e2e4');
       w.session.playMove('c7c5');
       await w.parts.players.saveLine();
@@ -597,7 +597,7 @@ void main() {
     await w.pumpShell(tester);
     await w.parts.players.analysis.select(player);
     w.requests.switchTo(Mode.playerAnalysis);
-    await w.requests.analysisBoard();
+    await w.requests.analysis.analysisBoard();
     w.session.playMove('e2e4');
     w.session.playMove('c7c5');
     final gate = Completer<void>();
