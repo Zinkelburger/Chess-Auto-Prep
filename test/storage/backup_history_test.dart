@@ -4,10 +4,13 @@ import 'dart:io';
 import 'package:chess_auto_prep/storage/backup_history.dart';
 import 'package:chess_auto_prep/storage/backups.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
+import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 import 'store_fixture.dart';
+
+const _twoYears = Duration(days: 730);
 
 void main() {
   late StoreFixture disk;
@@ -19,7 +22,6 @@ void main() {
     await disk.put(ref, oneGame('1. e4'));
     final history = BackupHistory(disk.store.recovery);
     expect(await history.versions(ref), isEmpty);
-    expect(await history.prune(ref), 0);
     expect(await disk.backupFolder(ref).exists(), isFalse);
   });
 
@@ -41,75 +43,112 @@ void main() {
     },
   );
 
-  test(
-    'explicit retention preserves newest 100, recent versions and originals',
-    () async {
-      final ref = disk.ref('repertoires/Main/Main.pgn');
-      await disk.put(ref, oneGame('1. e4'));
-      final folder = disk.backupFolder(ref);
-      await folder.create(recursive: true);
-      final versions = [
-        for (var i = 0; i < 105; i++)
-          BackupVersion(
-            file: 'version-$i.pgn',
-            time: DateTime.utc(2020).add(Duration(days: i)),
-            size: 1,
-            hash: 'a' * 64,
-          ),
-      ];
-      for (final v in versions) {
-        await File(p.join(folder.path, v.file)).writeAsString('x');
-      }
-      await File(p.join(folder.path, 'index.json')).writeAsString(
-        jsonEncode({
-          'versions': [for (final v in versions) v.toJson()],
-        }),
-      );
-      final history = BackupHistory(disk.store.recovery);
-      expect(await history.prune(ref), 5);
-      final remaining = await history.versions(ref);
-      expect(remaining, hasLength(100));
-      // Retention must not bless an altered backup by re-hashing its bytes.
-      await expectLater(
-        history.text(ref, remaining.first),
-        throwsFormatException,
-      );
-      expect(await File(ref.path).readAsString(), oneGame('1. e4'));
-    },
-  );
-
-  test('retention keeps everything from the last 90 days', () async {
-    final ref = disk.ref('repertoires/Main/Main.pgn');
-    await disk.put(ref, oneGame('1. e4'));
+  /// Puts [ages] of versions, oldest first, beside [ref] as a store that ran
+  /// for a while would have left them.
+  Future<void> aged(DocumentRef ref, List<Duration> ages) async {
     final folder = disk.backupFolder(ref);
     await folder.create(recursive: true);
     final now = DateTime.now().toUtc();
     final versions = [
-      for (final (i, time) in [
-        now.subtract(const Duration(days: 90, hours: 12)),
-        now.subtract(const Duration(days: 89, hours: 12)),
-        for (var minutes = 100; minutes > 0; minutes--)
-          now.subtract(Duration(minutes: minutes)),
-      ].indexed)
+      for (final (i, age) in ages.indexed)
         BackupVersion(
           file: 'version-$i.pgn',
-          time: time,
+          time: now.subtract(age),
           size: 1,
-          hash: 'a' * 64,
+          hash: '$i'.padLeft(64, 'a'),
         ),
     ];
-    for (final v in versions) {
-      await File(p.join(folder.path, v.file)).writeAsString('x');
+    for (final version in versions) {
+      await File(p.join(folder.path, version.file)).writeAsString('x');
     }
     await File(p.join(folder.path, 'index.json')).writeAsString(
       jsonEncode({
-        'versions': [for (final v in versions) v.toJson()],
+        'versions': [for (final version in versions) version.toJson()],
       }),
     );
+  }
+
+  /// Waits for the thinning a save leaves behind it.
+  Future<List<BackupVersion>> settled(DocumentRef ref, int count) async {
     final history = BackupHistory(disk.store.recovery);
-    expect(await history.prune(ref), 1);
-    expect((await history.versions(ref)).last.file, 'version-1.pgn');
+    for (var i = 0; i < 100; i++) {
+      final versions = await history.versions(ref);
+      if (versions.length == count) return versions;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    return history.versions(ref);
+  }
+
+  test('a save thins out old versions, and keeps the ends and the last two '
+      'hours', () async {
+    final ref = disk.ref('repertoires/Main/Main.pgn');
+    final revision = await disk.put(ref, oneGame('1. e4'));
+    await aged(ref, [
+      // A year of saves, a few seconds apart, on one day long ago.
+      const Duration(days: 365),
+      for (var i = 50; i > 0; i--) Duration(days: 300, seconds: i),
+      for (var i = 50; i > 0; i--) Duration(minutes: i),
+    ]);
+    expect(await disk.edit(ref, oneGame('1. d4'), revision), isA<Saved>());
+    final kept = await settled(ref, 53);
+    // The first, one or two weeks of the long day, 50 recent, the new one.
+    expect(kept.length, inInclusiveRange(53, 54));
+    expect(kept.last.file, 'version-0.pgn');
+    expect(kept.where((v) => v.file == 'version-50.pgn'), hasLength(1));
+    expect(await File(ref.path).readAsString(), oneGame('1. d4'));
+    final files = {
+      for (final entry in disk.backupFolder(ref).listSync())
+        p.basename(entry.path),
+    };
+    expect(files, {'index.json', for (final v in kept) v.file});
   });
+
+  test(
+    'a save that cannot thin its old versions is saved all the same',
+    () async {
+      final ref = disk.ref('repertoires/Main/Main.pgn');
+      final revision = await disk.put(ref, oneGame('1. e4'));
+      await aged(ref, [
+        for (var i = 9; i > 0; i--) Duration(days: 300, seconds: i),
+      ]);
+      // A version that is a folder cannot be deleted as a file, nor listed.
+      final odd = p.join(disk.backupFolder(ref).path, 'version-4.pgn');
+      await File(odd).delete();
+      await Directory(odd).create();
+      expect(await disk.edit(ref, oneGame('1. d4'), revision), isA<Saved>());
+      await settled(ref, 4);
+      expect(Directory(odd).existsSync(), isTrue);
+    },
+  );
+
+  test(
+    'undo and redo reach a version however old the clock makes it',
+    () async {
+      final ref = disk.ref('repertoires/Main/Main.pgn');
+      var revision = await disk.put(ref, oneGame('1. a3'));
+      final archive = BackupHistory(disk.store.recovery).archive;
+      final id = p.basename(disk.backupFolder(ref).path);
+      final texts = [oneGame('1. a3')];
+      for (final move in ['a4', 'b3', 'b4', 'c3', 'c4', 'd3', 'd4', 'e3']) {
+        final saved = await disk.edit(ref, oneGame('1. $move'), revision);
+        revision = (saved as Saved).receipt.committed;
+        texts.add(oneGame('1. $move'));
+      }
+      await archive.thin(id, now: DateTime.now().toUtc().add(_twoYears));
+      for (final text in texts.reversed.skip(1)) {
+        final back = await disk.restore(ref, text, revision);
+        expect(back, isA<Saved>(), reason: text);
+        revision = (back as Saved).receipt.committed;
+        await archive.thin(id, now: DateTime.now().toUtc().add(_twoYears));
+      }
+      for (final text in texts.skip(1)) {
+        final forth = await disk.restore(ref, text, revision);
+        expect(forth, isA<Saved>(), reason: text);
+        revision = (forth as Saved).receipt.committed;
+        await archive.thin(id, now: DateTime.now().toUtc().add(_twoYears));
+      }
+    },
+  );
 
   test('a file outside Documents, or a path spelled with .., has no '
       'history', () async {

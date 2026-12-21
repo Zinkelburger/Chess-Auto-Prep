@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
@@ -9,6 +10,7 @@ import 'atomic_write.dart';
 import 'backup_relocation.dart';
 import 'directory_entries.dart';
 import 'recovery_files.dart';
+import 'version_thinning.dart';
 
 /// Every version the store replaces, kept where a mistake in Documents cannot
 /// reach it: `<support>/backups/<document id>/`, one plain copy per version
@@ -21,10 +23,19 @@ import 'recovery_files.dart';
 /// history; the old one stays under the old id, and is offered as a deleted
 /// chapter if a later move needs that id.
 ///
-/// Cleanup is explicit: it keeps the newest 100 versions and all recent
-/// history, while restoration creates a separate copy for review.
+/// Versions thin out as they age (`version_thinning.dart`): a save notes
+/// when some are past keeping, and its store deletes them afterwards
+/// ([takeDue], [thin]). Restoration creates a separate copy for review.
 final class BackupArchive {
   BackupArchive(this.root);
+
+  /// The hashes of every version this process recorded or found already
+  /// kept: what undo and redo may still put back.
+  static final _session = <String>{};
+  static const _betweenThinnings = Duration(minutes: 10);
+
+  final _due = <String>{};
+  final _thinned = <String, DateTime>{};
 
   /// The `backups` directory under Support.
   final Directory root;
@@ -54,44 +65,41 @@ final class BackupArchive {
     return bytes;
   }
 
-  /// Caller owns the Documents lock. No automatic deletion accompanies a save.
-  Future<int> prune(String id, {required DateTime olderThan}) async {
-    final folder = folderFor(id);
-    final index = await _readIndex(folder);
-    final eligible = index.versions
-        .take((index.versions.length - 100).clamp(0, index.versions.length))
-        .where((v) => v.time.isBefore(olderThan))
-        .toList();
-    final removed = <String>{};
-    for (final version in eligible) {
-      final file = File(p.join(folder.path, version.file));
-      final kind = await FileSystemEntity.type(file.path, followLinks: false);
-      if (kind == FileSystemEntityType.notFound) {
-        removed.add(version.file);
-        continue;
-      }
-      if (kind != FileSystemEntityType.file) continue;
-      await file.delete();
-      removed.add(version.file);
-    }
-    // Keep recorded hashes, timestamps and unknown metadata. Never bless an
-    // altered copy by re-hashing it as part of routine cleanup.
-    if (removed.isNotEmpty) {
-      final listed = index.data['versions']! as List;
-      await replaceFile(
-        p.join(folder.path, _indexName),
-        utf8.encode(
-          jsonEncode({
-            ...index.data,
-            'versions': [
-              for (final entry in listed)
-                if (!removed.contains((entry as Map)['file'])) entry,
-            ],
-          }),
-        ),
-      );
-    }
-    return removed.length;
+  /// The documents whose last save left versions past keeping, once each;
+  /// one document at most every [_betweenThinnings].
+  List<String> takeDue() {
+    final due = _due.toList();
+    _due.clear();
+    return due;
+  }
+
+  /// Notes that [id] is due when [versions], as just recorded, hold any that
+  /// age has thinned out ([versionsToDrop]).
+  void _noteDue(String id, List<BackupVersion> versions, DateTime now) {
+    final last = _thinned[id];
+    if (last != null && now.difference(last).abs() < _betweenThinnings) return;
+    if (versionsToDrop(versions, now: now, session: _session).isEmpty) return;
+    _thinned[id] = now;
+    _due.add(id);
+  }
+
+  /// Deletes the versions of [id] that [versionsToDrop] names at [now], on
+  /// another isolate, and answers how many. The caller holds the Documents
+  /// lock, as a save does, so no other copy of the app thins, saves or moves
+  /// this history meanwhile.
+  ///
+  /// Only listed versions whose copies are still as they were kept are
+  /// deleted; every other file in the folder stays. The files go before the
+  /// list is written, so a stop between the two leaves entries without
+  /// files, which the next thinning takes off the list.
+  Future<int> thin(String id, {required DateTime now}) async {
+    final (:deleted, :failed) = await _thinElsewhere(
+      folderFor(id).path,
+      now,
+      Set.of(_session),
+    );
+    if (failed != null) log.w('delete a version thinned out of $id', failed);
+    return deleted;
   }
 
   /// What a move from [fromId] to [toId] does to kept versions; the move's
@@ -236,6 +244,7 @@ final class BackupArchive {
         await flushRecoveryAncestry(folder.parent.path, through: boundary);
       }
       final index = await _readIndex(folder);
+      _session.add(hash);
       final last = index.versions.lastOrNull;
       if (last != null &&
           last.hash == hash &&
@@ -270,6 +279,7 @@ final class BackupArchive {
         hash: hash,
       );
       await _writeIndex(folder, documentPath, index, append: version);
+      _noteDue(id, [...index.versions, version], time);
       return const BackupRecorded();
     } on Object catch (error) {
       log.e('record the previous version of $documentPath', error);
@@ -319,22 +329,6 @@ final class BackupArchive {
       await _putAside(file);
       return _BackupIndex.rebuilt(await _rebuilt(folder));
     }
-  }
-
-  _BackupIndex _listed(String text) {
-    final json = jsonDecode(text);
-    if (json is! Map<String, Object?> || json['versions'] is! List) {
-      throw const FormatException('the kept versions are not a list');
-    }
-    final versions = json['versions']! as List;
-    final listed = <BackupVersion>[];
-    for (final version in versions) {
-      if (version is! Map<String, Object?>) {
-        throw const FormatException('a kept version is not an object');
-      }
-      listed.add(BackupVersion.fromJson(version));
-    }
-    return _BackupIndex(json, listed);
   }
 
   /// What the version files in [folder] say, oldest first.
@@ -408,6 +402,99 @@ final class BackupArchive {
       utf8.encode(jsonEncode(json)),
     );
   }
+}
+
+/// The versions the index [text] lists. Throws [FormatException] when it is
+/// not such a list.
+_BackupIndex _listed(String text) {
+  final json = jsonDecode(text);
+  if (json is! Map<String, Object?> || json['versions'] is! List) {
+    throw const FormatException('the kept versions are not a list');
+  }
+  final versions = json['versions']! as List;
+  final listed = <BackupVersion>[];
+  for (final version in versions) {
+    if (version is! Map<String, Object?>) {
+      throw const FormatException('a kept version is not an object');
+    }
+    listed.add(BackupVersion.fromJson(version));
+  }
+  return _BackupIndex(json, listed);
+}
+
+/// [BackupArchive.thin] of the versions in [folder], with the first failure
+/// to delete one. Top level, so the closure sent carries only these values.
+Future<({int deleted, String? failed})> _thinElsewhere(
+  String folder,
+  DateTime now,
+  Set<String> session,
+) => Isolate.run(() => _thinFolder(Directory(folder), now, session));
+
+Future<({int deleted, String? failed})> _thinFolder(
+  Directory folder,
+  DateTime now,
+  Set<String> session,
+) async {
+  final file = File(p.join(folder.path, _indexName));
+  if (!await file.exists()) return (deleted: 0, failed: null);
+  final _BackupIndex index;
+  try {
+    index = _listed(utf8.decode(await file.readAsBytes()));
+  } on FormatException catch (error) {
+    // The next save writes the list again from the files.
+    return (deleted: 0, failed: '$error');
+  }
+  final here = <String, FileSystemEntity>{
+    await for (final entry in directoryEntries(folder, followLinks: false))
+      p.basename(entry.path): entry,
+  };
+  final whole = <BackupVersion>[];
+  final gone = <String>{};
+  final seen = <String>{};
+  for (final version in index.versions) {
+    if (p.basename(version.file) != version.file ||
+        !_isVersion(version.file) ||
+        !seen.add(version.file)) {
+      continue;
+    }
+    switch (here[version.file]) {
+      case null:
+        gone.add(version.file);
+      case final File copy when await copy.length() == version.size:
+        whole.add(version);
+      case _:
+      // Changed, or not a file: not ours to delete, nor a version to keep
+      // another for.
+    }
+  }
+  // With no copy left at all the folder is not what the list describes.
+  if (whole.isEmpty) return (deleted: 0, failed: null);
+  String? failed;
+  var deleted = 0;
+  for (final at in versionsToDrop(whole, now: now, session: session)) {
+    try {
+      await here[whole[at].file]!.delete();
+      gone.add(whole[at].file);
+      deleted++;
+    } on FileSystemException catch (error) {
+      failed ??= '$error';
+    }
+  }
+  if (gone.isNotEmpty) {
+    await replaceFile(
+      file.path,
+      utf8.encode(
+        jsonEncode({
+          ...index.data,
+          'versions': [
+            for (final entry in index.data['versions']! as List)
+              if (!gone.contains((entry as Map)['file'])) entry,
+          ],
+        }),
+      ),
+    );
+  }
+  return (deleted: deleted, failed: failed);
 }
 
 /// Validated known fields serve version lookup; the original objects retain

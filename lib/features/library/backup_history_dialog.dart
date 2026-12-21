@@ -61,18 +61,6 @@ class _HistoryState extends State<_History> with Attempting<_History> {
     if (text != null) setState(() => _text = text);
   }
 
-  Future<void> _prune() async {
-    setState(() {
-      _text = null;
-      _selected = null;
-    });
-    final versions = await attempt('delete older versions', () async {
-      await widget.history.prune(widget.ref);
-      return widget.history.versions(widget.ref);
-    }, failure: 'Could not delete the older versions.');
-    if (versions != null) setState(() => _versions = versions);
-  }
-
   @override
   Widget build(BuildContext context) => FormDialog(
     title: 'Version history · ${widget.ref.fileName}',
@@ -129,15 +117,10 @@ class _HistoryState extends State<_History> with Attempting<_History> {
               ],
             ),
           ),
+          const SizedBox(height: Space.s),
           const Text(
-            'Cleanup keeps the newest 100 versions and all versions from the last 90 days.',
-          ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: busy || _versions.length <= 100 ? null : _prune,
-              child: const Text('Delete older versions beyond those limits'),
-            ),
+            'Every version from the last 2 hours is kept. Older ones thin out '
+            'with age, down to one a week.',
           ),
         ],
       ),

@@ -140,7 +140,7 @@ and [Backups](ARCHITECTURE.md#backups).
 
 | Name | Where | Holds |
 |---|---|---|
-| `backups/<document id>/` | Support | Kept versions (`<time>-<hash8>.pgn`) and `index.json` |
+| `backups/<document id>/` | Support | Kept versions (`<time>-<hash8>.pgn`) and `index.json`, [thinned out with age](ARCHITECTURE.md#backups) |
 | `compound-writes/<id>.json` | Support | Multi-file edits in flight (`CompoundWrites`) |
 | `relocation-writes/<id>.json` | Support | Renames, moves and deletes in flight (`FileRelocations`) |
 | `<id>.following`, `<id>.aside` | Beside a record | It landed and lets plain saves pass; it is set aside, to be moved |

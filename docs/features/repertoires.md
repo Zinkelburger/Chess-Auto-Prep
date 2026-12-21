@@ -183,9 +183,9 @@ lines show under their chapter, and opening it keeps the search.
 
 **Version history** — `Version history · <file>`: earlier versions of the
 open file with time and size and a PGN preview; `Restore as new repertoire`
-imports the selected version as `<name> (restored)` for review; `Delete
-older versions beyond those limits` keeps the newest 100 and the last 90 days.
-Nothing is pruned automatically.
+imports the selected version as `<name> (restored)` for review. Every version
+from the last 2 hours is kept; older ones [thin out with
+age](../ARCHITECTURE.md#backups), down to one a week.
 
 **Replies and Next gap** — the Replies tab follows the board. `Next gap` (tab
 button or Actions) walks the chapter's gaps most-reached first: a missing

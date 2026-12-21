@@ -75,34 +75,77 @@ void main() {
     expect(await archive.versionWithHash(id, hashOf('three')), isNull);
   });
 
-  group('pruning past the newest 100', () {
+  group('thinning', () {
+    // Long after, when only the ends and one a week stay. The texts are
+    // written past the archive, so this session's do not hold them.
+    final later = DateTime.now().toUtc().add(const Duration(days: 365));
+
     Future<List<BackupVersion>> keepMany() async {
-      for (var i = 0; i < 102; i++) {
-        await keep(id, 'version $i');
+      final first = await keep(id, 'version 0');
+      final start = first.time;
+      final versions = [
+        first,
+        for (var i = 1; i < 12; i++)
+          BackupVersion(
+            file: 'v$i.pgn',
+            time: start.add(Duration(seconds: i)),
+            size: 'version $i'.length,
+            hash: hashOf('version $i'),
+          ),
+      ];
+      for (final (i, version) in versions.indexed) {
+        File(pathOf(id, version)).writeAsStringSync('version $i');
       }
-      return (await archive.versions(id)).reversed.toList();
+      File(p.join(archive.folderFor(id).path, 'index.json')).writeAsStringSync(
+        jsonEncode({
+          'versions': [for (final version in versions) version.toJson()],
+        }),
+      );
+      return versions;
     }
 
-    final later = DateTime.now().toUtc().add(const Duration(days: 1));
-
     test('forgets a version whose file is already gone', () async {
-      final oldest = await keepMany();
-      File(pathOf(id, oldest[0])).deleteSync();
-      expect(await archive.prune(id, olderThan: later), 2);
-      expect(await archive.versions(id), hasLength(100));
+      final all = await keepMany();
+      File(pathOf(id, all[3])).deleteSync();
+      await archive.thin(id, now: later);
+      final files = {for (final v in await archive.versions(id)) v.file};
+      expect(files, containsAll([all.first.file, all.last.file]));
+      expect(files.length, lessThan(5));
+      for (final version in all) {
+        expect(
+          File(pathOf(id, version)).existsSync(),
+          files.contains(version.file),
+        );
+      }
     });
 
     test('leaves a version that is a link, and what it points at', () async {
-      final oldest = await keepMany();
+      final all = await keepMany();
       final elsewhere = File(p.join(temporary.path, 'elsewhere.pgn'))
         ..writeAsStringSync('mine');
-      File(pathOf(id, oldest[0])).deleteSync();
-      Link(pathOf(id, oldest[0])).createSync(elsewhere.path);
-      expect(await archive.prune(id, olderThan: later), 1);
+      File(pathOf(id, all[3])).deleteSync();
+      Link(pathOf(id, all[3])).createSync(elsewhere.path);
+      await archive.thin(id, now: later);
       final files = {for (final v in await archive.versions(id)) v.file};
-      expect(files, contains(oldest[0].file));
-      expect(Link(pathOf(id, oldest[0])).existsSync(), isTrue);
+      expect(files, contains(all[3].file));
+      expect(Link(pathOf(id, all[3])).existsSync(), isTrue);
       expect(elsewhere.readAsStringSync(), 'mine');
+    });
+
+    test('leaves a list it cannot read for the next save to repair', () async {
+      final all = await keepMany();
+      final index = File(p.join(archive.folderFor(id).path, 'index.json'))
+        ..writeAsStringSync('{"versions": [');
+      expect(await archive.thin(id, now: later), 0);
+      expect(index.readAsStringSync(), '{"versions": [');
+      for (final version in all) {
+        expect(File(pathOf(id, version)).existsSync(), isTrue);
+      }
+    });
+
+    test('a document without versions has nothing to thin', () async {
+      expect(await archive.thin(id, now: later), 0);
+      expect(archive.folderFor(id).existsSync(), isFalse);
     });
   });
 
