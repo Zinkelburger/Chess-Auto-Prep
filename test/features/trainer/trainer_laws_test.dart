@@ -193,8 +193,7 @@ final class _Run {
   void act(Step step) {
     final (kind, pick) = step;
     final lesson = trainer.lesson;
-    final lines = ready?.lines ?? const <TrainingLine>[];
-    final line = lines.isEmpty ? null : lines[pick % lines.length];
+    final line = picked(pick);
     switch (kind) {
       case Act.learn:
         takes(trainer.learnCount, trainer.learn, {LineStatus.untrained});
@@ -236,6 +235,20 @@ final class _Run {
         trainer.resume();
       case Act.exclude:
         if (lesson != null) unawaited(lesson.exclude());
+      case _:
+        around(kind, pick);
+    }
+  }
+
+  TrainingLine? picked(int pick) {
+    final lines = ready?.lines ?? const <TrainingLine>[];
+    return lines.isEmpty ? null : lines[pick % lines.length];
+  }
+
+  /// What goes on around the lesson: other lines, the document, the scope.
+  void around(Act kind, int pick) {
+    final line = picked(pick);
+    switch (kind) {
       case Act.pauseLine:
         if (line != null) {
           unawaited(ready!.progress.setExcluded(line, excluded: pick.isEven));
@@ -286,6 +299,8 @@ final class _Run {
         files.nextWrite = const ProgressFailed('disk full');
       case Act.days:
         skipped += Duration(hours: pick % 100);
+      case _:
+        throw StateError('$kind is the lesson\'s');
     }
   }
 

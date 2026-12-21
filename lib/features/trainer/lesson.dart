@@ -89,7 +89,7 @@ class Lesson extends ChangeNotifier {
     required TrainingProgress progress,
     List<TrainingLine>? scope,
     TrainingOptions options = TrainingOptions.defaults,
-  }) : this._(
+  }) : this._over(
          kind,
          lines,
          progress,
@@ -100,14 +100,30 @@ class Lesson extends ChangeNotifier {
          ),
        );
 
+  Lesson._over(
+    SittingKind kind,
+    List<TrainingLine> lines,
+    TrainingProgress progress,
+    TrainingOptions options,
+    SittingMoves moves,
+  ) : this._(
+        kind,
+        lines.sublist(1),
+        progress,
+        options,
+        moves,
+        _begun(lines.first, kind, progress, options, moves),
+      );
+
   Lesson._(
     this.kind,
-    List<TrainingLine> lines,
+    this._left,
     this._progress,
     this.options,
     this._moves,
-  ) : _left = lines.sublist(1) {
-    _begin(lines.first);
+    ({bool learning, Drill drill}) first,
+  ) : _learning = first.learning,
+      _drill = first.drill {
     _arm();
   }
 
@@ -118,11 +134,11 @@ class Lesson extends ChangeNotifier {
 
   /// What the sitting has covered, and what the repertoire around it plays.
   final SittingMoves _moves;
-  late Drill _drill;
+  Drill _drill;
 
   /// Whether the line on the board began as one never trained, and so is
   /// walked through first and rated for the user.
-  late bool _learning;
+  bool _learning;
 
   /// The lines rated in this sitting, each once however often it came round.
   final Set<LineKey> _rated = {};
@@ -294,18 +310,30 @@ class Lesson extends ChangeNotifier {
       _state = const SittingOver();
       return;
     }
-    _begin(_left.removeAt(0));
+    final next = _begun(_left.removeAt(0), kind, _progress, options, _moves);
+    _learning = next.learning;
+    _drill = next.drill;
     _state = const Drilling();
     _arm();
   }
 
-  void _begin(TrainingLine line) {
-    _learning = _progress.status(line) == LineStatus.untrained;
-    _drill = Drill.start(
-      line,
-      learn: _learning,
-      plan: kind == SittingKind.line ? DrillPlan.whole : _moves.planFor(line),
-      replayMistakes: options.replayMistakes,
+  /// The drill of [line] as it comes up, and whether it is still new.
+  static ({bool learning, Drill drill}) _begun(
+    TrainingLine line,
+    SittingKind kind,
+    TrainingProgress progress,
+    TrainingOptions options,
+    SittingMoves moves,
+  ) {
+    final learning = progress.status(line) == LineStatus.untrained;
+    return (
+      learning: learning,
+      drill: Drill.start(
+        line,
+        learn: learning,
+        plan: kind == SittingKind.line ? DrillPlan.whole : moves.planFor(line),
+        replayMistakes: options.replayMistakes,
+      ),
     );
   }
 
