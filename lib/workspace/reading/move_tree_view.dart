@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../chess/fen.dart';
+import '../../chess/pgn/board_shapes.dart';
 import '../../chess/pgn/comment_text.dart';
 import '../../chess/pgn/game_review.dart';
 import '../../chess/pgn/game_tree.dart';
@@ -383,6 +384,12 @@ final class _LineBuilder {
             still(() => onDeleteFrom(path)),
             icon: AppIcons.delete,
           ),
+          if (shapesIn(node.comment).isNotEmpty)
+            AppAction(
+              'Remove shapes',
+              still(() => removeShapes(session, path)),
+              icon: AppIcons.remove,
+            ),
           AppAction(
             'Copy line PGN',
             () => _copy(writeLineTo(tree, path)),

@@ -162,8 +162,9 @@ clears and gives the keys back; words no move is written as turn the box red.
 In a drill, a move's first letter typed on the lesson goes to the field.
 
 **Move menu** (right-click a move, Shift+F10) — `Promote variation`, `Make
-main line`, `Delete from here` (no confirmation; Ctrl+Z restores), `Copy line
-PGN`, `Copy FEN`, plus the mode's entries (`Comment this move` and `Add line
+main line`, `Delete from here` (no confirmation; Ctrl+Z restores), `Remove
+shapes` (a move whose comment has arrows or circles), `Copy line PGN`, `Copy
+FEN`, plus the mode's entries (`Comment this move` and `Add line
 to study…` in the viewer and Study, the quiz markers in Study).
 
 **Edit a note or glyph** — Actions ▸ `Edit`, or `Edit` at the card's
@@ -177,9 +178,10 @@ move it was typed for. Undo is Ctrl+Z.
 **Draw shapes** — a drawing is written into the move's comment where the
 document takes edits (the builder, the analysis board, the viewer and Study on
 Edit); elsewhere it stays until the position changes. Drawn twice a shape
-goes; another colour recolours it. A left click on the board takes the
-comment's shapes out where edits are taken, else hides them until the
-position changes; the threat stays.
+goes; another colour recolours it. A left click on the board wipes only a
+drawing that is in no comment; the comment's shapes and the threat stay, and
+no click changes the document. `Remove shapes` in the move's menu takes all of
+a move's shapes out.
 
 **Engine** — the switch or Actions ▸ `Engine on` → starts or retries a
 failed start. The switch is remembered (`engineOn`): a launch starts the
