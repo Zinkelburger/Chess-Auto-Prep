@@ -73,6 +73,22 @@ void main() {
     },
   );
 
+  test('headers are stored as the filter reads them: no spaces round them, '
+      'and the first of two with one name', () {
+    final source = File(p.join(temp.path, 'mine.pgn'))
+      ..writeAsStringSync(
+        game
+            .replaceAll('"White"', '" Carlsen,M "]\n[White "Another"')
+            .replaceAll('"2026.09.21"', '" 2026.09.21"')
+            .replaceAll('"1-0"', '"1-0 "'),
+      );
+    expect(importMasterPgn(path, source.path), (1, 0));
+    final db = sqlite3.open(path, mode: OpenMode.readOnly);
+    addTearDown(db.close);
+    final row = db.select('SELECT white, date, result FROM games').single;
+    expect(row.values, ['Carlsen,M', '2026.09.21', '1-0']);
+  });
+
   test('a new file is schema 4 with its movetext dictionary; the stored '
       'moves carry no result', () {
     importTwicIssue(path, 1600, zipped(game));

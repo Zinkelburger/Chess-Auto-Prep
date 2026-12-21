@@ -438,8 +438,10 @@ final class _Game {
   final List<MoveNode> line;
   final String movetext;
 
-  String tag(String key) => tags[key] ?? '';
-  int? rating(String key) => int.tryParse(tag(key).trim());
+  /// Without the spaces some files put round a value, which every reader of
+  /// a header drops.
+  String tag(String key) => (tags[key] ?? '').trim();
+  int? rating(String key) => int.tryParse(tag(key));
   int? get whiteElo => rating('WhiteElo');
   int? get blackElo => rating('BlackElo');
 
@@ -542,9 +544,10 @@ final class _Writer {
       final move = at.first;
       line.add(MoveNode(san: move.san, uci: move.uci, fen: move.fen));
     }
-    final tags = {
-      for (final tag in read.tags.whereType<PgnTag>()) tag.key: tag.value,
-    };
+    final tags = <String, String>{};
+    for (final tag in read.tags.whereType<PgnTag>()) {
+      tags.putIfAbsent(tag.key, () => tag.value);
+    }
     final game = _Game(tags, line);
     if (line.isEmpty || !_results.contains(game.tag('Result'))) return null;
     return game;
