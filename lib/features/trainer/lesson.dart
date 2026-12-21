@@ -271,7 +271,7 @@ class Lesson extends ChangeNotifier {
   }
 
   /// The line again from its start, as it began: walkthrough and all if it is
-  /// still new.
+  /// still new, with what was just missed shown again.
   void restart() {
     if (_disposed || _suspended) return;
     if (_state is SavingLine || _state is SittingOver) return;
@@ -280,7 +280,7 @@ class Lesson extends ChangeNotifier {
       Drill.start(
         line,
         learn: _learning,
-        plan: _drill.plan,
+        plan: _drill.plan.teachingAlso(_drill.missed),
         replayMistakes: options.replayMistakes,
       ),
     );

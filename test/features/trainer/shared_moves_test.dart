@@ -273,6 +273,28 @@ void main() {
       });
     });
 
+    test('Restart line shows a move again that was just missed', () {
+      fakeAsync((async) {
+        final lesson = sitting(
+          async,
+          _pair,
+          kind: SittingKind.learn,
+          learned: {0},
+        );
+        settle(async);
+        for (final uci in ['f1c4', 'd2d3']) {
+          lesson.next();
+          play(async, lesson, uci);
+        }
+        expect(lesson.drill.pass, Pass.quiz);
+        play(async, lesson, 'e2e4');
+        play(async, lesson, 'b1c3'); // wrong: Nf3, known from the learned line
+        lesson.restart();
+        settle(async);
+        expect((lesson.drill.stage.runtimeType, ask(lesson)), (Showing, 'Nf3'));
+      });
+    });
+
     test('Space goes past them at once', () {
       fakeAsync((async) {
         final lesson = sitting(async, _tree);

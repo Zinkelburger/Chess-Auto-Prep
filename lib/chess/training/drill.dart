@@ -110,6 +110,11 @@ final class DrillPlan {
 
   final Set<int>? teach;
   final Set<int>? ask;
+
+  DrillPlan teachingAlso(Iterable<int> plies) => switch (teach) {
+    final teach? => DrillPlan(teach: {...teach, ...plies}, ask: ask),
+    null => this,
+  };
 }
 
 final class Drill {

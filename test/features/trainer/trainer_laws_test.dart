@@ -209,7 +209,8 @@ final class _Run {
         if (lesson?.drill.stage is Showing) lesson!.next();
         if (lesson?.claim.onMove case final play?) {
           play(lesson!.line.moves[lesson.drill.shown].uci);
-          async.elapse(const Duration(seconds: 3));
+          // Now and then only as far as a line being saved.
+          async.elapse(Duration(milliseconds: pick % 4 == 0 ? 1750 : 3000));
         }
       case Act.any:
         if (lesson != null) any(lesson, pick);
