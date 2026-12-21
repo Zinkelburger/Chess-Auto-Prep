@@ -37,13 +37,13 @@ void main() {
   final opened = <(int, PlayerPosition?)>[];
   Player? chosen;
   PlayerDownloadRange? downloaded;
-  var imports = 0, directories = 0;
+  var imports = 0, directories = 0, masterGames = 0;
 
   setUp(() async {
     opened.clear();
     chosen = null;
     downloaded = null;
-    imports = directories = 0;
+    imports = directories = masterGames = 0;
     w = WindowFixture();
     w.store.documents[ref] = Opened(_games, scriptedRevision(_games));
     alex = Player.create('Alex').edited({
@@ -77,6 +77,7 @@ void main() {
             onOpen: (game, at) => opened.add((game, at)),
             onChoose: (player) => chosen = player,
             onImport: () => imports++,
+            onMasterGames: (_) => masterGames++,
             onDownload: (range) => downloaded = range,
             onDirectory: () => directories++,
             trailing: const SizedBox.shrink(),
@@ -295,7 +296,7 @@ void main() {
       expect(downloaded, isNotNull);
     });
 
-    testWidgets('without one, only adds a PGN', (tester) async {
+    testWidgets('without one, adds a PGN or master games', (tester) async {
       const empty = DocumentRef('/collections/none.pgn');
       w.store.documents[empty] = Opened('', scriptedRevision(''));
       final player = Player.create('Zed').edited({
@@ -307,6 +308,8 @@ void main() {
       expect(find.text('Get games…'), findsNothing);
       await tester.tap(find.widgetWithText(FilledButton, 'Add PGN…'));
       expect(imports, 1);
+      await tester.tap(find.text('Add master games…'));
+      expect(masterGames, 1);
     });
   });
 }

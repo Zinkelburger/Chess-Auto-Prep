@@ -11,6 +11,7 @@ import '../chess/players/download_range.dart';
 import '../chess/players/player.dart';
 import '../diagnostics/log.dart';
 import '../engines/move_policy.dart';
+import '../features/players/master_player_games.dart';
 import '../features/players/player_analysis.dart';
 import '../features/players/player_book.dart';
 import '../features/players/player_hunt.dart';
@@ -22,6 +23,7 @@ import '../features/study/studies_state.dart';
 import '../features/trainer/trainer.dart';
 import '../features/trainer/trainer_state.dart';
 import '../storage/chapter_files.dart';
+import '../storage/master_players.dart' show MasterPerson;
 import '../storage/my_games_files.dart';
 import '../storage/pgn_document_store.dart';
 import '../storage/pgn_file_import.dart';
@@ -88,6 +90,15 @@ final class PlayerModes {
   late final PlayerHunt hunt;
   late final PlayerBook book;
   late final SavedGames saved;
+
+  /// Players' games out of the master games database, for Player analysis.
+  late final master = MasterPlayerGames(
+    corpus: env.masterCorpus,
+    database: env.masterGames,
+    documents: env.store,
+    folder: p.join(env.folders.collections, 'master games'),
+    pending: env.pendingWrites,
+  );
   bool _disposed = false;
 
   /// The player under analysis as the directory has them now: accounts,
@@ -187,6 +198,44 @@ final class PlayerModes {
         }
       case ImportFailed(:final detail):
         requests.say(detail);
+    }
+  }
+
+  /// Adds the master games of [chosen], who are [player], to the player's
+  /// file of them, links it and analyses the games with the rest. What
+  /// went wrong, or null when they are added.
+  Future<String?> addMasterGames(
+    Player player,
+    List<MasterPerson> chosen,
+  ) async {
+    Player? now() =>
+        directory.players.where((p) => p.id == player.id).firstOrNull;
+    final current = now();
+    if (current == null) return '${player.name} is no longer saved.';
+    final kept = await master.keep(
+      current,
+      chosen,
+      linkedElsewhere: (path) => directory.players.any(
+        (other) =>
+            other.id != player.id &&
+            other.files.any((file) => p.equals(file, path)),
+      ),
+    );
+    if (_disposed) return null;
+    switch (kept) {
+      case MasterGamesNotKept(:final sentence):
+        return sentence;
+      case MasterGamesKept(player: final next):
+        // The record may have been saved meanwhile; the edit is refused
+        // rather than written over it.
+        if (!await directory.save(next, expected: current)) {
+          return directory.error ??
+              'The games are saved, but not linked. Add them again.';
+        }
+        if (!_disposed && analysis.player?.id == player.id) {
+          unawaited(analysis.select(now() ?? next));
+        }
+        return null;
     }
   }
 

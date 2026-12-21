@@ -59,6 +59,7 @@ void main() {
             onOpen: (game, at) => opened.add((game, at)),
             onChoose: (_) {},
             onImport: () {},
+            onMasterGames: (_) {},
             onDownload: (_) {},
             onDirectory: () {},
             trailing: const SizedBox.shrink(),
@@ -92,6 +93,7 @@ void main() {
     expect(await menu(tester), [
       'Change player…',
       'Add PGN…',
+      'Add master games…',
       'Refresh',
       'Players & prep',
     ]);

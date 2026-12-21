@@ -29,6 +29,7 @@ import 'package:chess_auto_prep/storage/book_file.dart';
 import 'package:chess_auto_prep/storage/book_list.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/lichess_token.dart';
+import 'package:chess_auto_prep/storage/master_corpus.dart';
 import 'package:chess_auto_prep/storage/my_games_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/player_files.dart';
@@ -103,7 +104,13 @@ final class WindowFixture {
     this.login,
     this.readAccount,
     this.writeAccount,
+    this.masterGames,
+    this.masterCorpus,
   });
+
+  /// The master games database and how it is read; none by default.
+  final String? masterGames;
+  final MasterCorpus? masterCorpus;
 
   /// The Lichess studies are written to; none, so no Send to Lichess,
   /// unless the test gives one.
@@ -227,6 +234,8 @@ final class WindowFixture {
       },
       lichessExplorer: lichess,
       masterBook: ScriptedBook(),
+      masterGames: masterGames,
+      masterCorpus: masterCorpus ?? const SqliteMasterCorpus(),
       gameSites: const [],
       // The usernames, in memory: none until a test sets them.
       accounts: MemoryAccounts(),
