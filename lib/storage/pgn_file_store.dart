@@ -508,7 +508,7 @@ final class PgnFileStore implements PgnDocumentStore {
       () => _savePair(
         primary,
         secondary,
-        '${inverse.id}-undo',
+        inverse.inverseId,
         restoredTraining: [for (final file in original.training) file.inverse],
       ),
       IoFailure.new,
@@ -635,7 +635,7 @@ final class PgnFileStore implements PgnDocumentStore {
   String? _compoundId(EditScope scope) =>
       scope.references?.id ??
       (scope is RestoredVersion && scope.inverse != null
-          ? '${scope.inverse!.id}-undo'
+          ? scope.inverse!.inverseId
           : null);
 
   Future<SaveResult?> _retriedCompound(

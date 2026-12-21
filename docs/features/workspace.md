@@ -44,10 +44,10 @@ Top to bottom, left to right:
 - **Document tabs** — one per open file or analysis board, with close buttons
   and a `+` that opens an empty analysis board. Closing the last one leaves an
   empty analysis board. Each tab keeps its place, its held edits with
-  their undo, and the undo of edits already written; a file's tab coming back
+  their undo and redo, and those of edits already written; a file's tab coming back
   reads the file again (`DocumentTabs`, `lib/app/document_tabs.dart`), and
   keeps that undo only while the file is what the tab last wrote: a file
-  changed outside meanwhile is shown as it is now, with no undo.
+  changed outside meanwhile is shown as it is now, with neither.
   Each tab belongs to a mode, named first (`Viewer · Classic games`): the mode
   its document came up in, or the one a handoff (`Open in builder`, a pasted
   board, `Open study`) sent it to. Going to a mode never renames a tab and never
@@ -162,8 +162,9 @@ clears and gives the keys back; words no move is written as turn the box red.
 In a drill, a move's first letter typed on the lesson goes to the field.
 
 **Move menu** (right-click a move, Shift+F10) — `Promote variation`, `Make
-main line`, `Delete from here` (no confirmation; Ctrl+Z restores), `Copy line
-PGN`, `Copy FEN`, plus the mode's entries (`Comment this move` and `Add line
+main line`, `Delete from here` (no confirmation; Ctrl+Z restores), `Remove
+shapes` (a move whose comment has arrows or circles), `Copy line PGN`, `Copy
+FEN`, plus the mode's entries (`Comment this move` and `Add line
 to study…` in the viewer and Study, the quiz markers in Study).
 
 **Edit a note or glyph** — Actions ▸ `Edit`, or `Edit` at the card's
@@ -172,14 +173,22 @@ the move note; the `Notes` tab from a pane's `+` gives the note a whole pane. Th
 tokens are re-attached after the prose on save, clearing the prose keeps them,
 and a comment left empty is removed rather than written as `{}`. Clicking
 another move while typing goes there in one click, and the note stays on the
-move it was typed for. Undo is Ctrl+Z.
+move it was typed for.
+
+**Undo and redo** — Ctrl+Z, and Ctrl+Shift+Z or Ctrl+Y (Cmd on a Mac), or the
+Actions menu. Both step through the analysis board, held edits and a file's
+saves (100 of each). A step over a file is a save of its own: refused when the
+file changed underneath, and one that failed is offered again. Any new edit
+drops what could be redone. A step leaves the board turned as it is. A text
+field with focus undoes and redoes its own typing.
 
 **Draw shapes** — a drawing is written into the move's comment where the
 document takes edits (the builder, the analysis board, the viewer and Study on
 Edit); elsewhere it stays until the position changes. Drawn twice a shape
-goes; another colour recolours it. A left click on the board takes the
-comment's shapes out where edits are taken, else hides them until the
-position changes; the threat stays.
+goes; another colour recolours it. A left click on the board wipes only a
+drawing that is in no comment; the comment's shapes and the threat stay, and
+no click changes the document. `Remove shapes` in the move's menu takes all of
+a move's shapes out.
 
 **Engine** — the switch or Actions ▸ `Engine on` → starts or retries a
 failed start. The switch is remembered (`engineOn`): a launch starts the
@@ -206,8 +215,8 @@ index for this database is not built. Turn off Classical OTB only to see all
 games.`
 
 **Analysis board** — a document no file holds (`DocumentSession.isScratch`,
-`lib/chess/pgn/analysis_board.dart`): moves, variations, comments, glyphs and
-undo work as on a chapter; the strip says `Not saved`. The document tab `+`
+`lib/chess/pgn/analysis_board.dart`): moves, variations, comments, glyphs, undo
+and redo work as on a chapter; the strip says `Not saved`. The document tab `+`
 opens an empty one. Ctrl+V (`Paste PGN or FEN`) puts a pasted PGN (first
 game, variations and comments kept; `Pasted the first of N games.` when
 there were more), bare moves or a FEN on a new analysis board from any mode;
@@ -263,8 +272,8 @@ resized by dragging their dividers (a pane also from its `+`: `More room` /
 Every binding is an `AppKey`: handlers bind it, tooltips name it and Settings ▸
 Shortcuts lists it. Board: ←/→, Home/End (also PgUp/PgDn), Enter (into the
 variation at the cursor), Esc (out of the variation, then the edit strip
-where there is no `Read | Edit`, then a sitting), F flip, Ctrl+Z undo, Ctrl+S
-save, Ctrl+Tab / Ctrl+Shift+Tab / Ctrl+W tabs, Ctrl+Enter finish a comment,
+where there is no `Read | Edit`, then a sitting), F flip, Ctrl+Z undo,
+Ctrl+Shift+Z or Ctrl+Y redo, Ctrl+S save, Ctrl+Tab / Ctrl+Shift+Tab / Ctrl+W tabs, Ctrl+Enter finish a comment,
 Shift+F10 or the Menu key for a move's or tab's menu. Window: Ctrl+,
 settings, Ctrl+O open, Ctrl+V paste (PGN or FEN), Ctrl+N Analysis tab,
 F11 full screen, Alt+← / Alt+→ history, Space play / show solution, ↑/↓ next or

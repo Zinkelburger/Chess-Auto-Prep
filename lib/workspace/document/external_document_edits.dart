@@ -50,7 +50,7 @@ final class ExternalDocumentEdits {
         shown == null ||
         ref == null ||
         session._reads.pending != null ||
-        session._restoring ||
+        session._steps.restoring ||
         session._readOnly != null ||
         session._held != null ||
         session._saver.referencesPending) {
@@ -116,7 +116,7 @@ final class ExternalDocumentEdits {
       !_session._disposed &&
       _session._document == generation &&
       _session._reads.pending == null &&
-      !_session._restoring &&
+      !_session._steps.restoring &&
       _session._held == null &&
       _session._source == ref &&
       _session._shown == shown;
@@ -211,6 +211,7 @@ final class ExternalDocumentEdits {
     );
     // Lines moved with another file: no game is taken to be where
     // it was.
+    session._steps.forget();
     session._arrangement++;
     session._follow(command.landing.view);
     session._clearRefusal();

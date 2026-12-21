@@ -90,6 +90,7 @@ void main() {
         'leave': 'Esc once',
         'flip': 'F',
         'undo': 'Ctrl+Z / Cmd+Z',
+        'redo': 'Ctrl+Shift+Z / Ctrl+Y / Cmd+Shift+Z / Cmd+Y',
         'save': 'Ctrl+S / Cmd+S',
         'nextTab': 'Ctrl+Tab',
         'previousTab': 'Ctrl+Shift+Tab',

@@ -2,6 +2,7 @@ import 'package:chess_auto_prep/chess/pgn/board_shapes.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/chess/pv_text.dart';
 import 'package:chess_auto_prep/workspace/board/move_shapes.dart';
+import 'package:chess_auto_prep/workspace/document/chapter_commands.dart';
 import 'package:dartchess/dartchess.dart' show Square;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -53,21 +54,20 @@ void main() {
     expect(shapesOnBoard(session), [_arrow]);
   });
 
-  test('clearing takes every shape out of the comment and keeps the words', () {
+  test('Remove shapes takes every shape out of the move it was asked for '
+      'and keeps the words', () {
     final session = fixture.session;
-    session.cursor.goTo(NodePath.of(const [0]));
+    final move = NodePath.of(const [0]);
+    session.cursor.goTo(move);
     drawIntoComment(session, _arrow);
     drawIntoComment(
       session,
       const BoardShape.circle(Square.d4, ShapeColour.red),
     );
     expect(shapesOnBoard(session), hasLength(2));
-    clearCommentShapes(session);
-    expect(
-      session.commentAt(session.cursor.value),
-      'The Sicilian [%eval 0.30]',
-    );
-    expect(shapesOnBoard(session), isEmpty);
+    session.cursor.toStart();
+    removeShapes(session, move);
+    expect(session.commentAt(move), 'The Sicilian [%eval 0.30]');
   });
 
   test('the threat is drawn in red only on the position it is for', () {
