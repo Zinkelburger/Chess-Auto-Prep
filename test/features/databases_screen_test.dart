@@ -19,16 +19,16 @@ import '../support/scripted_corpus.dart';
 import '../support/scripted_store.dart';
 import '../support/viewer_fixture.dart';
 
-CorpusGame _game(int id, {int whiteElo = 2400, int blackElo = 2300}) => (
+CorpusGame _game(int id, {int whiteElo = 2400, String eco = 'B22'}) => (
   id: id,
   white: 'White $id',
   black: 'Black $id',
   event: 'Open',
   date: '2026.09.27',
-  eco: 'B22',
+  eco: eco,
   result: '1-0',
   whiteElo: whiteElo,
-  blackElo: blackElo,
+  blackElo: 2300,
 );
 
 const _someGames = (
@@ -79,7 +79,10 @@ final class _Corpus extends ScriptedCorpus {
     return CorpusRead((
       games: [
         for (var id = filter.offset; id < end; id++)
-          if (id == 0) _game(0, whiteElo: 0) else _game(id),
+          if (id == 0)
+            _game(0, whiteElo: 0)
+          else
+            _game(id, eco: id == 3 ? '' : 'B22'),
       ],
       more: end < total,
     ));
@@ -304,6 +307,8 @@ void main() {
     expect(find.text('White 0 — Black 0'), findsOneWidget);
     expect(find.text('2026.09.27 · Open · B22 · — / 2300'), findsOneWidget);
     expect(find.text('2026.09.27 · Open · B22 · 2400 / 2300'), findsWidgets);
+    // A game without an opening code leaves no gap where it would be.
+    expect(find.text('2026.09.27 · Open · 2400 / 2300'), findsOneWidget);
     await tester.tap(find.text('White 1 — Black 1'));
     expect(opened.single.id, 1);
   });

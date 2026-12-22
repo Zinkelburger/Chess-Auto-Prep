@@ -197,7 +197,11 @@ class DatabasesScreen extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
           subtitle: Text(
-            '${game.date} · ${game.event} · ${game.eco} · $ratings',
+            [
+              for (final fact in [game.date, game.event, game.eco])
+                if (fact.isNotEmpty) fact,
+              ratings,
+            ].join(' · '),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

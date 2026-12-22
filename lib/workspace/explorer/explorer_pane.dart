@@ -400,7 +400,14 @@ class _Header extends StatelessWidget {
             child: Text('Games', style: style, textAlign: TextAlign.right),
           ),
           const SizedBox(width: Space.m),
-          _BarColumn(bar: Text('White / Draw / Black', style: style)),
+          _BarColumn(
+            bar: Text(
+              'White / Draw / Black',
+              style: style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
     );
