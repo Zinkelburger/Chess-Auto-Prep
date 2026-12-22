@@ -251,6 +251,10 @@ final class _Run {
         await _redo();
       case DocCommand.undoRedo:
         await _thereAndBack(1 + step.n % 4);
+      case DocCommand.undoElsewhere:
+        await _undoElsewhere(step);
+      case DocCommand.redoThenRetry:
+        await _redoThenRetry(step);
       case DocCommand.visitAnother:
         await _visitAnother(step);
       case DocCommand.read:
@@ -271,8 +275,10 @@ final class _Run {
       case DocCommand.discard:
         final original = session.retainedDraft?.held.original;
         session.discardHeld();
-        _forgetPlaces();
-        if (original != null) expect(words, writeChapter(fileOf(original)));
+        if (original != null) {
+          _forgetPlaces();
+          expect(words, writeChapter(fileOf(original)));
+        }
       case DocCommand.relocate:
         await _relocate();
       case DocCommand.outsideEdit:
@@ -339,7 +345,9 @@ final class _Run {
   /// board goes on showing games.
   void _wentTo(_Place edit, _Place from) {
     if (from.game != null || edit.game != null) {
-      expect(session.game != null, from.game != null);
+      // With no game left there is none to show.
+      final none = fileOf(session.shown!).lines.isEmpty;
+      expect(session.game != null, from.game != null && !none);
       return;
     }
     expect(_place, edit, reason: 'where the edit was made');
@@ -468,6 +476,43 @@ final class _Run {
       expect(words, version);
     }
     _agree();
+  }
+
+  /// An edit held in one chapter, taken back and made again with another one
+  /// up: both show the chapter it was made in.
+  Future<void> _undoElsewhere(DocStep step) async {
+    if (!await _holds(step)) return;
+    await _reads(DocStep(DocCommand.openPart, n: step.n));
+    await _undo();
+    if (session.canRedo) await _redo();
+  }
+
+  /// A held edit taken back, a save whose undo the disk refuses, and the
+  /// edit put back: Retry then leaves it alone.
+  Future<void> _redoThenRetry(DocStep step) async {
+    await saver.flush();
+    await pumpEventQueue();
+    if (!saver.settled || outside != null || session.copyingOut) return;
+    if (session.hasHeldEdits || !session.canUndo) return;
+    if (!await _holds(step)) return;
+    await _undo();
+    if (session.hasHeldEdits || !saver.canUndo) return;
+    faulty = true;
+    store.saves.add(const IoFailure('The disk is full'));
+    await session.undo();
+    await _redo();
+    final redone = words;
+    final held = session.hasHeldEdits;
+    await session.retrySave();
+    if (held) expect(words, redone, reason: 'a retry is not an undo');
+  }
+
+  /// Plays a move that is held, and answers whether one was.
+  Future<bool> _holds(DocStep step) async {
+    session.holdsEdits = true;
+    final before = words;
+    _editFrom(DocStep(DocCommand.play, a: step.a, b: step.b, n: step.n));
+    return session.hasHeldEdits && words != before;
   }
 
   /// Another file, and back by the tab of any chapter that was up: with the

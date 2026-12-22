@@ -17,7 +17,9 @@ import '../support/window_fixture.dart';
 /// The laws of the document tabs over one course file and another: wherever
 /// the user goes and however they come back, the tab, the chapter shown and
 /// what is trained are the same chapter, the file has one set of unsaved
-/// changes, and only an edit, an undo or a redo changes a word of it.
+/// changes, and only an edit, an undo or a redo changes a word of it. Undo and
+/// redo of a held edit show the chapter it was made in; a chapter asked for
+/// comes up, or what was up stays, never another one.
 void main() {
   forAllAsync(
     'a file is one document whichever of its tabs is up',
@@ -52,6 +54,7 @@ enum _Do {
 }
 
 typedef _Step = (_Do what, int n);
+typedef _Place = ({ChapterRef source, int? game});
 
 final _whats = frequency([
   for (final what in _Do.values) (what.weight, Generator((_) => what)),
@@ -113,6 +116,13 @@ final class _Run {
   String onDisk = _course;
   bool held = false;
 
+  /// Where each edit still held was made and what it left up, and the same
+  /// of the ones taken back, the last one last.
+  final _made = <({_Place from, _Place to})>[];
+  final _unmade = <({_Place from, _Place to})>[];
+
+  _Place get _place => (source: w.session.source!, game: w.session.game);
+
   bool get up => w.session.source?.path == _path;
   String get shown => writeChapter(fileOf(w.session.shown!));
 
@@ -165,6 +175,49 @@ final class _Run {
     if (!up) return;
     words = shown;
     held = w.session.hasHeldEdits;
+    if (!held) _made.clear();
+  }
+
+  /// [edit]s the file, noting where when it is held.
+  Future<void> _edits(void Function() edit) => _changes(() async {
+    final before = w.session.retainedDraft?.held.current;
+    final from = _place;
+    edit();
+    final after = w.session.retainedDraft?.held.current;
+    if (after == null || after == before) return;
+    _made.add((from: from, to: _place));
+    _unmade.clear();
+  });
+
+  Future<void> _steps({required bool undo}) => _changes(() async {
+    final session = w.session;
+    final could = undo ? session.canUndo : session.canRedo;
+    final saved = undo
+        ? !session.hasHeldEdits
+        : !session.hasHeldEdits && w.saver.canRedo;
+    final from = _place;
+    final result = await (undo ? session.undo() : session.redo());
+    expect(result is Restored, could);
+    if (!could || saved) return;
+    final step = (undo ? _made : _unmade).removeLast();
+    (undo ? _unmade : _made).add(step);
+    final place = undo ? step.from : step.to;
+    // One game at a time, the board goes on showing games.
+    if (from.game == null && place.game == null) {
+      expect(_place, place, reason: 'where the edit was made');
+    }
+  });
+
+  /// Asks for [wanted]: it comes up, or what was up stays.
+  Future<void> _asks(Object wanted, Future<void> Function() ask) async {
+    final before = w.session.source ?? w.session.analysisPage;
+    await ask();
+    await pumpEventQueue();
+    expect(
+      w.session.source ?? w.session.analysisPage,
+      anyOf(wanted, before),
+      reason: 'what was asked for',
+    );
   }
 
   Future<void> _step(_Step step) async {
@@ -175,14 +228,16 @@ final class _Run {
     final paths = [const NodePath.root(), ...nodePaths(tree)];
     switch (what) {
       case _Do.chapter:
-        await w.requests.open(_chapters[n % _chapters.length]);
+        final chapter = _chapters[n % _chapters.length];
+        await _asks(chapter, () => w.requests.open(chapter));
       case _Do.other:
         await w.requests.open(n.isEven ? kidMain : benkoMain);
       case _Do.game:
         await w.requests.open(ChapterRef.at(_path), game: n % 4);
       case _Do.tab:
         final tabs = documents.tabs.tabs;
-        await documents.select(tabs[n % tabs.length].id);
+        final id = tabs[n % tabs.length].id;
+        await _asks(id, () => documents.select(id));
       case _Do.close:
         final tabs = documents.tabs.tabs;
         final id = tabs[n % tabs.length].id;
@@ -195,7 +250,7 @@ final class _Run {
       case _Do.forward:
         await w.requests.forward();
       case _Do.play:
-        await _changes(() async {
+        await _edits(() {
           session.cursor.goTo(paths[n % paths.length]);
           final position = positionOf(session.cursor.fen);
           if (position == null) return;
@@ -203,21 +258,15 @@ final class _Run {
           if (moves.isNotEmpty) session.playMove(moves[n % moves.length].uci);
         });
       case _Do.comment:
-        await _changes(() async {
-          session.setComment(paths[n % paths.length], 'Note $n');
-        });
+        final at = paths[n % paths.length];
+        await _edits(() => session.setComment(at, 'Note $n'));
       case _Do.deleteLine:
-        await _changes(() async {
+        await _edits(() {
           final lines = session.chapter!.lines.length;
           if (lines > 0 && session.game == null) deleteLine(session, n % lines);
         });
       case _Do.undo || _Do.redo:
-        final undo = what == _Do.undo;
-        final could = undo ? session.canUndo : session.canRedo;
-        await _changes(() async {
-          final result = await (undo ? session.undo() : session.redo());
-          expect(result is Restored, could);
-        });
+        await _steps(undo: what == _Do.undo);
       case _Do.read || _Do.edit:
         await _changes(() async {
           if (what == _Do.edit) session.keepHeld();
