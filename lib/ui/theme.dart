@@ -717,6 +717,10 @@ const explorerGamesWidth = 96.0;
 /// databases keep the rest of the row.
 const explorerTrailingMaxWidth = 220.0;
 const explorerBarMaxWidth = 220.0;
+
+/// The narrowest table with room for a result bar; in less, the move takes
+/// the rest of the row.
+const explorerBarBreak = 240.0;
 const explorerBarHeight = 16.0;
 const explorerHeaderHeight = 22.0;
 const explorerChipHeight = 32.0;

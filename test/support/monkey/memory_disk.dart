@@ -63,6 +63,9 @@ final class MemoryDisk implements PgnDocumentStore, PgnFileImport {
   /// How many of the next writes the disk will not take.
   int failWrites = 0;
 
+  /// Whether it has refused one.
+  bool wasFull = false;
+
   late final chapters = _MemoryChapters(this);
   late final studies = _MemoryStudies(this);
 
@@ -82,6 +85,7 @@ final class MemoryDisk implements PgnDocumentStore, PgnFileImport {
     await _turn();
     if (failWrites == 0) return null;
     failWrites--;
+    wasFull = true;
     return const IoFailure(diskFull);
   }
 

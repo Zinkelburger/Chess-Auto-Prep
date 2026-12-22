@@ -390,10 +390,22 @@ final class Monkey {
   /// words is answered once by staying and then by going without them.
   Future<void> _closes() async {
     _questions.clear();
+    _wordsAtRisk = false;
     for (var tries = 0; tries < 3; tries++) {
-      if (await _asksToClose()) return _gone();
+      if (!await _asksToClose()) continue;
+      _askedForAReason();
+      return _gone();
     }
     fail('the window would not close: $_questions; ${_onTop()}');
+  }
+
+  /// Words are only ever at risk when a write failed or the file changed
+  /// under them: with neither, being asked about them is being made to wait.
+  void _askedForAReason() {
+    if (!_wordsAtRisk || _profile.disk.wasFull || _editedOutside.isNotEmpty) {
+      return;
+    }
+    fail('asked about losing words with nothing in their way: $_questions');
   }
 
   /// The window has said it may go: nothing is owed to the disk, and taking
@@ -466,25 +478,29 @@ final class Monkey {
   /// What each question on the way out offered, as it was asked.
   final _questions = <String>[];
 
+  /// Whether one of them was about words the file does not hold.
+  bool _wordsAtRisk = false;
+  static const _loseWords = 'Close and lose the words';
+
   /// Whether the window closed. A question that came up is answered by
   /// Escape the first time and by its way out after that.
   Future<bool> _asksToClose() async {
     AppExitResponse? response;
     unawaited(_window.exit.leave().then((value) => response = value));
-    for (var i = 0; i < 40 && response == null; i++) {
-      await tester.pump(const Duration(milliseconds: 500));
+    for (var i = 0; i < 45 && response == null; i++) {
+      // Often it can go at once, with whatever was about to happen undone.
+      await tester.pump(Duration(milliseconds: i < 5 ? 1 : 500));
       if (i.isEven) await _realTurn();
       final out = find.byWidgetPredicate(
         (widget) =>
             widget is Text &&
-            const {
-              'Close and lose the words',
-              'Close without saving',
-            }.contains(widget.data),
+            const {_loseWords, 'Close without saving'}.contains(widget.data),
       );
       if (response != null || out.evaluate().isEmpty) continue;
       final first = _questions.isEmpty;
       _questions.add(_onTop());
+      _wordsAtRisk =
+          _wordsAtRisk || find.text(_loseWords).evaluate().isNotEmpty;
       if (first) {
         await _key(const SingleActivator(LogicalKeyboardKey.escape));
       } else {
@@ -817,6 +833,8 @@ final class Monkey {
         _window.parts.windowLeft();
       case Outside.diskFull:
         _profile.disk.failWrites = 1;
+      case Outside.diskSlows:
+        _profile.diskTakes = _profile.diskTakes == 5 ? 400 : 5;
       case Outside.engineDies:
         if (_window.engines.isNotEmpty) await _window.engines.last.die();
       case Outside.networkFlips:

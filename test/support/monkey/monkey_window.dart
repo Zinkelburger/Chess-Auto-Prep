@@ -129,7 +129,14 @@ final class MonkeyProfile {
   /// A real folder for the notes the games cache keeps beside its files.
   final String scratch;
 
-  late final disk = MemoryDisk(_filesOf(kind), now: now, wait: () => later(5));
+  /// How many milliseconds the disk takes to answer.
+  int diskTakes = 5;
+
+  late final disk = MemoryDisk(
+    _filesOf(kind),
+    now: now,
+    wait: () => later(diskTakes),
+  );
   late final books = MemoryBooks(
     kind == Profile.repertoire
         ? const BookList(

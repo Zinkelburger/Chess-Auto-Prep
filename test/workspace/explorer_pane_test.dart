@@ -25,6 +25,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/app_fonts.dart';
 import '../support/books_fixture.dart';
 import '../support/my_games_fixture.dart';
 import '../support/scripted_explorer.dart';
@@ -163,6 +164,19 @@ void main() {
     expect(find.text('Carlsen, M (2830) – Nakamura, H (2780)'), findsOneWidget);
     expect(find.text('1-0'), findsOneWidget);
     expect(find.text('2024'), findsOneWidget);
+  });
+
+  testWidgets('the narrowest pane keeps the moves and their games, and leaves '
+      'out the bars', (tester) async {
+    // In the fonts the player sees: the test font is wider than any.
+    await tester.runAsync(loadAppFonts);
+    await show(tester, width: paneMinWidth - 2 * Space.xs);
+    expect(tester.takeException(), isNull);
+    expect(find.text('180 · 60%'), findsOneWidget);
+    expect(find.byIcon(Icons.check), findsOneWidget);
+    expect(find.byType(ResultBar), findsNothing);
+    final move = find.textContaining('e4').first;
+    expect(tester.getSize(move).width, greaterThan(20));
   });
 
   testWidgets('the board floated over a move goes when the board moves on '

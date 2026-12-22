@@ -4,6 +4,55 @@ import '../../chess/explorer_answer.dart';
 import '../../ui/list_row.dart';
 import '../../ui/theme.dart';
 
+/// One row of a table of moves: the move, its games, the bar at its capped width,
+/// then the tick or the room for one, so every row's columns start and end in
+/// one place. A pane too narrow for a bar worth reading leaves it out.
+class ExplorerColumns extends StatelessWidget {
+  const ExplorerColumns({
+    super.key,
+    required this.move,
+    required this.games,
+    required this.bar,
+    this.tick,
+  });
+
+  final Widget move;
+  final Widget games;
+  final Widget bar;
+  final Widget? tick;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final barred = box.maxWidth >= explorerBarBreak;
+      return Row(
+        children: [
+          const SizedBox(width: Space.m),
+          if (barred)
+            SizedBox(width: explorerMoveWidth, child: move)
+          else
+            Expanded(child: move),
+          SizedBox(width: explorerGamesWidth, child: games),
+          SizedBox(width: barred ? Space.m : Space.xs),
+          if (barred) ...[
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: explorerBarMaxWidth,
+                ),
+                child: bar,
+              ),
+            ),
+            const SizedBox(width: Space.s),
+          ],
+          SizedBox(width: IconSize.menu, child: tick),
+          SizedBox(width: barred ? Space.m : Space.xs),
+        ],
+      );
+    },
+  );
+}
+
 /// How the games went, as lila draws it: White's wins, the draws and
 /// Black's wins side by side, each as wide as its share, with the share
 /// written in every part wide enough to hold it.

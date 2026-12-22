@@ -154,6 +154,9 @@ enum Outside {
   /// The disk refuses the next write.
   diskFull,
 
+  /// The disk takes its time from now on, or is quick again.
+  diskSlows,
+
   /// The analysis engine's process dies.
   engineDies,
 
@@ -262,8 +265,8 @@ Act _act(Rand r) {
       (final width, final height) => Resize(width, height),
     },
     < 88 => TextScale(r.pick(const [1.0, 1.3, 1.5, 2.0])),
-    < 97 => Wait(r.pick(_waits)),
-    _ => Happens(r.pick(Outside.values)),
+    < 96 => Wait(r.pick(_waits)),
+    _ => Happens(r.chance(30) ? Outside.reopen : r.pick(Outside.values)),
   };
 }
 
