@@ -54,10 +54,7 @@ void main() {
     );
     for (final words in ['filled', 'outlined', 'text', 'menu']) {
       final shown = tester.widget<RichText>(
-        find.descendant(
-          of: find.text(words),
-          matching: find.byType(RichText),
-        ),
+        find.descendant(of: find.text(words), matching: find.byType(RichText)),
       );
       expect(shown.text.style?.fontFamily, 'Inter', reason: words);
     }

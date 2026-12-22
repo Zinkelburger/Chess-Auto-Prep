@@ -53,8 +53,7 @@ class PersonRow extends StatelessWidget {
     child: LayoutBuilder(
       // Larger text needs the room of a wider window.
       builder: (context, box) =>
-          box.maxWidth >=
-              MediaQuery.textScalerOf(context).scale(personRowBreak)
+          box.maxWidth >= MediaQuery.textScalerOf(context).scale(personRowBreak)
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

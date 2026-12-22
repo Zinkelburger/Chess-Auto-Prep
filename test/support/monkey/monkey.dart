@@ -20,7 +20,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -74,8 +73,9 @@ final class Monkey {
     };
     void logged(LogEntry entry) {
       // A disk the sitting filled is no fault of the app's.
-      if (entry.level != LogLevel.error || entry.line.contains(diskFull))
+      if (entry.level != LogLevel.error || entry.line.contains(diskFull)) {
         return;
+      }
       _errors.add('logged: ${entry.line}');
     }
 
@@ -899,7 +899,7 @@ final class _AppTimer implements Timer {
 /// anew each time. A release build has no assertions and moves the caret.
 bool _flutters(FlutterErrorDetails details) =>
     details.exception is AssertionError &&
-    '${details.exception}'.contains("editable.dart") &&
+    '${details.exception}'.contains('editable.dart') &&
     '${details.exception}'.contains("'isValid'") &&
     '${details.stack}'.contains('VerticalCaretMovementRun');
 
