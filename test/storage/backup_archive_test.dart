@@ -44,6 +44,36 @@ void main() {
   String pathOf(String id, BackupVersion version) =>
       p.join(archive.folderFor(id).path, version.file);
 
+  /// [texts] kept one after another by [clock], which [step] moves on before
+  /// each, as [keep] would leave them, but written all at once: a save's
+  /// flushes are too slow on a busy disk to make hundreds of.
+  Future<void> keepAtOnce(
+    List<String> texts,
+    RunningClock clock,
+    void Function() step,
+  ) async {
+    final folder = await archive.folderFor(id).create(recursive: true);
+    final index = File(p.join(folder.path, 'index.json'));
+    final json = index.existsSync()
+        ? jsonDecode(index.readAsStringSync()) as Map<String, Object?>
+        : <String, Object?>{'versions': <Object?>[]};
+    var last = (await archive.versions(id)).firstOrNull;
+    for (final text in texts) {
+      step();
+      final time = clock.now();
+      last = BackupVersion(
+        file: '${time.microsecondsSinceEpoch}-${hashOf(text)}.pgn',
+        time: time,
+        size: text.length,
+        hash: hashOf(text),
+        age: clock.after(last, time),
+      );
+      File(pathOf(id, last)).writeAsStringSync(text);
+      (json['versions']! as List).add(last.toJson());
+    }
+    index.writeAsStringSync(jsonEncode(json));
+  }
+
   test('a version is read only as it was listed, name and hash', () async {
     final kept = await keep(id, 'one');
     expect(utf8.decode(await archive.readVersion(id, kept)), 'one');
@@ -145,19 +175,18 @@ void main() {
         'and nothing from its last two hours', () async {
       var now = DateTime.utc(2026, 12, 21, 20);
       var ran = Duration.zero;
-      archive = BackupArchive(
-        archive.root,
-        clock: RunningClock(run: 'a', ran: () => ran, now: () => now),
-      );
+      final clock = RunningClock(run: 'a', ran: () => ran, now: () => now);
+      archive = BackupArchive(archive.root, clock: clock);
       void pass(Duration time, {Duration clock = Duration.zero}) {
         ran += time;
         now = now.add(time + clock);
       }
 
-      for (var i = 0; i < 60; i++) {
-        pass(const Duration(minutes: 1));
-        await keep(id, 'version $i');
-      }
+      await keepAtOnce(
+        [for (var i = 0; i < 60; i++) 'version $i'],
+        clock,
+        () => pass(const Duration(minutes: 1)),
+      );
       // Ahead by two years, and right again.
       for (final jump in [_years, -_years, -_years, _years]) {
         pass(const Duration(minutes: 1), clock: jump);
@@ -197,17 +226,27 @@ void main() {
   group('a clock that is wrong', () {
     var runs = 0;
 
-    /// Another run of the app, its clock at [now]: versions a minute apart.
+    /// Another run of the app, its clock at [now]: versions a minute apart,
+    /// the first and the last kept by saves, then a thinning.
     Future<void> session(DateTime now, int count, {String text = 'v'}) async {
       var ran = Duration.zero;
       final run = 'run ${runs++}';
-      archive = BackupArchive(
-        archive.root,
-        clock: RunningClock(run: run, ran: () => ran, now: () => now.add(ran)),
+      final clock = RunningClock(
+        run: run,
+        ran: () => ran,
+        now: () => now.add(ran),
       );
-      for (var i = 0; i < count; i++) {
-        ran += const Duration(minutes: 1);
-        await keep(id, '$text $run $i');
+      archive = BackupArchive(archive.root, clock: clock);
+      void step() => ran += const Duration(minutes: 1);
+      final texts = [for (var i = 0; i < count; i++) '$text $run $i'];
+      step();
+      await keep(id, texts.first);
+      if (count > 2) {
+        await keepAtOnce(texts.sublist(1, count - 1), clock, step);
+      }
+      if (count > 1) {
+        step();
+        await keep(id, texts.last);
       }
       await archive.thin(id);
     }
