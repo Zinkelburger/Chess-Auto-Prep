@@ -6,6 +6,7 @@ import 'package:chess_auto_prep/app/app.dart';
 import 'package:chess_auto_prep/app/app_parts.dart';
 import 'package:chess_auto_prep/app/environment.dart';
 import 'package:chess_auto_prep/app/exit_guard.dart';
+import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/app/shell.dart';
 import 'package:chess_auto_prep/app/window_input.dart';
 import 'package:chess_auto_prep/chess/players/player.dart';
@@ -22,6 +23,7 @@ import 'package:chess_auto_prep/storage/my_accounts.dart';
 import 'package:chess_auto_prep/storage/pgn_export.dart';
 import 'package:chess_auto_prep/storage/player_files.dart';
 import 'package:chess_auto_prep/storage/recent_pgn_files.dart';
+import 'package:chess_auto_prep/storage/saved_place.dart';
 import 'package:chess_auto_prep/storage/settings.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/ui/dialog_focus.dart';
@@ -145,7 +147,29 @@ final class MonkeyProfile {
   final drafts = MemoryDrafts();
   final recent = ScriptedRecentFiles();
   final tournaments = ScriptedTournaments();
-  Settings settings = Settings.defaults;
+
+  /// The app opens on the file it was last closed on.
+  late Settings settings = Settings.defaults.copyWith(
+    lastPlace: switch (kind) {
+      Profile.empty => null,
+      Profile.repertoire => SavedPlace(
+        mode: Mode.repertoires.name,
+        path: '$repertoiresAt/KID/Main.pgn',
+      ),
+      Profile.study => SavedPlace(
+        mode: Mode.study.name,
+        path: '$studiesAt/Endgames.pgn',
+      ),
+      Profile.games => SavedPlace(
+        mode: Mode.pgnViewer.name,
+        path: '$collectionsAt/tata.pgn',
+      ),
+      Profile.broken => SavedPlace(
+        mode: Mode.pgnViewer.name,
+        path: '$collectionsAt/bad.pgn',
+      ),
+    },
+  );
 
   void seed() {
     if (kind == Profile.empty) return;

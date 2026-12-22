@@ -134,6 +134,40 @@ void main() {
     expect(find.text('now: Our Sicilian [%eval 0.30]'), findsOneWidget);
   });
 
+  testWidgets('words written as the field turns to another document reach what '
+      'still shows the first', (tester) async {
+    final other = await openSession(blackChapter);
+    addTearDown(other.dispose);
+    fixture.session.cursor.goTo(sicilian);
+    final shown = ValueNotifier(fixture.session);
+    addTearDown(shown.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              ListenableBuilder(
+                listenable: fixture.session,
+                builder: (_, _) =>
+                    Text('now: ${fixture.session.commentAt(sicilian)}'),
+              ),
+              ValueListenableBuilder(
+                valueListenable: shown,
+                builder: (_, session, _) => CommentField(session: session),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'Our Sicilian');
+    shown.value = other.session;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('now: Our Sicilian [%eval 0.30]'), findsOneWidget);
+    expect(other.session.commentAt(sicilian), isNot(contains('Our')));
+  });
+
   testWidgets('the lines the user broke stay broken', (tester) async {
     fixture.session.cursor.goTo(sicilian);
     await pump(tester);

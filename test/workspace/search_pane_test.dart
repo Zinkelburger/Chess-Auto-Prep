@@ -366,6 +366,39 @@ void main() {
     await tester.runAsync(() => run);
   });
 
+  testWidgets('large text in a low pane scrolls what it says of no results', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => fill.start(const FillRequest(elo: 2200, depthPlies: 2)),
+    );
+    // Off the search: another root.
+    await fixture.session.showAnalysisBoard(analysisBoard(side: Side.white));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Center(
+            child: SizedBox(
+              width: 280,
+              height: 90,
+              child: SearchResults(
+                fill: fill,
+                session: fixture.session,
+                book: false,
+                onHover: (_, _) {},
+                onLeave: () {},
+                onPlay: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   /// The box at the end of the gear's row called [name].
   Finder box(String name) => find.descendant(
     of: find.widgetWithText(Row, name),

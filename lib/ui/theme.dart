@@ -447,9 +447,18 @@ const boardPaneMinWidth = 320.0;
 
 const readingPaneMinWidth = 300.0;
 
+/// The room the edit strip needs to stay on one line: its own buttons and
+/// the save state, and those with Discard and Save after them. In less, they
+/// go under each other.
+const editStripBreak = 200.0;
+const editStripHeldBreak = 360.0;
+
 /// One of the six glyph buttons in the edit strip.
 const glyphButtonWidth = 36.0;
 const glyphButtonHeight = 30.0;
+
+/// The six on one line, with the rules between and around them.
+const glyphRowWidth = 6 * glyphButtonWidth + 7;
 
 /// What the dividers between panes look like: the outline colour, the
 /// accent while one is being dragged.

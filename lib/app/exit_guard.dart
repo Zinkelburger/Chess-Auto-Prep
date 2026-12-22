@@ -133,7 +133,9 @@ final class ExitGuard {
       try {
         problem = await settle().timeout(wait);
       } on Object catch (error) {
-        problem = 'Some background writes have not finished: $error';
+        // Mostly the wait running out, whose own words are for the log.
+        log.w('settle before closing', error);
+        problem = 'Some background writes have not finished.';
       }
       if (problem != null && !await _leaveWithPending(problem)) return false;
     }

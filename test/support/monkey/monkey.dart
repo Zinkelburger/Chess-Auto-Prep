@@ -25,6 +25,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../props.dart' show Rand;
+import 'memory_disk.dart' show diskFull;
 import 'monkey_acts.dart';
 import 'monkey_window.dart';
 
@@ -72,7 +73,10 @@ final class Monkey {
       if (!_flutters(details)) _errors.add(_report(details));
     };
     void logged(LogEntry entry) {
-      if (entry.level == LogLevel.error) _errors.add('logged: ${entry.line}');
+      // A disk the sitting filled is no fault of the app's.
+      if (entry.level != LogLevel.error || entry.line.contains(diskFull))
+        return;
+      _errors.add('logged: ${entry.line}');
     }
 
     log.install(logged);
@@ -395,13 +399,16 @@ final class Monkey {
   /// The window has said it may go: nothing is owed to the disk, and taking
   /// it down leaves nothing running.
   Future<void> _gone() async {
-    final pending = await _window.parts.env.pendingWrites.settle().timeout(
-      Duration.zero,
-      onTimeout: () => 'writes were still on their way',
+    String? pending = 'writes were still on their way';
+    unawaited(
+      _window.parts.env.pendingWrites.settle().then((said) => pending = said),
     );
-    expect(pending, isNull, reason: 'the window closed with work owed');
+    await tester.pump();
     // Someone who was asked and went anyway knows what they left behind.
-    if (_questions.isEmpty) _fileHasTheWords();
+    if (_questions.isEmpty) {
+      expect(pending, isNull, reason: 'the window closed with work owed');
+      _fileHasTheWords();
+    }
     _always('closing the window');
     await tester.pumpWidget(const SizedBox());
     _window.dispose();
@@ -632,6 +639,9 @@ final class Monkey {
         '${_window.routes.over.length}';
   }
 
+  /// The controls there were when one was last chosen.
+  var _seen = <String>{};
+
   /// The named act [any] is on the screen as it stands; null for none.
   Act? _choose(Any any) {
     final rand = Rand(any.n);
@@ -647,11 +657,21 @@ final class Monkey {
       case _:
         final all = controls();
         // Moves have acts of their own; a square is seldom worth a click.
-        final some = rand.chance(90)
-            ? [
-                for (final control in all)
-                  if (!control.board) control,
-              ]
+        final named = [
+          for (final control in all)
+            if (!control.board) control,
+        ];
+        // What has just appeared, a menu's rows or a dialog's fields, is
+        // what a player goes for, and is gone again if nobody does.
+        final fresh = [
+          for (final control in named)
+            if (!_seen.contains(control.label)) control,
+        ];
+        _seen = {for (final control in named) control.label};
+        final some = fresh.isNotEmpty && rand.chance(60)
+            ? fresh
+            : rand.chance(90)
+            ? named
             : all;
         if (some.isEmpty) return null;
         final chosen = rand.pick(some);

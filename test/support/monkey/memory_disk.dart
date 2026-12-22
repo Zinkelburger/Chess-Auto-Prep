@@ -18,6 +18,9 @@ import 'package:chess_auto_prep/storage/training_snapshot.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+/// What a full disk says.
+const diskFull = 'No space left on device';
+
 /// Where the PGNs of a [MemoryDisk] live.
 const repertoiresAt = '/Documents/repertoires';
 const studiesAt = '/Documents/studies';
@@ -79,7 +82,7 @@ final class MemoryDisk implements PgnDocumentStore, PgnFileImport {
     await _turn();
     if (failWrites == 0) return null;
     failWrites--;
-    return const IoFailure('No space left on device');
+    return const IoFailure(diskFull);
   }
 
   void _put(String what, String path, Uint8List bytes) {
