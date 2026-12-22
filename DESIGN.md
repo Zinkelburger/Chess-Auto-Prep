@@ -297,6 +297,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 ### Menus
 - **Style:** Graphite Panel, 1px outline, 8px radius, 32px rows with the body-small label. Every menu row is a `menu_entry` (the top bar's Actions and mode menus, a row's `⋯`, a pane's `+`) or a `showActionContextMenu` row (right-click menus), and they look the same.
 - **Opening:** at once, with no fade, grow or slide; a right-click menu, a move's included, appears under the pointer on the release.
+- **Keys:** while a menu is open the keys are its own: the arrows walk its rows, Enter picks one, Esc closes it and nothing else. A button's menu is an `app_menu`.
 - **Symbols:** an entry's symbol sits in muted ink in a 16px slot before the label, the verb table's symbol where it has one: copy for Copy line PGN / Copy FEN, a bin for Delete from here, an up arrow for Promote variation, a tick for Make main line, a speech mark for Comment this move, the move list's play and stop marks for the quiz markers. In every menu, once one row has a symbol, rows without one keep the slot empty so the labels line up.
 - **Actions menu:** named sections for the work, then two submenus: `Copy`, and `View` for everything about the window itself (splits, tabs, Positions, full screen, Reset workspace layout). Each mode's own create, import and run buttons are there too, with the button's label, symbol and enabled state; an entry with nothing to act on (Train this chapter on the analysis board) is shown off.
 
@@ -342,7 +343,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 
 ### Do:
 - **Do** keep every gap on the 4 / 8 / 12 / 16 / 24 scale and every size in `lib/ui/theme.dart`.
-- **Do** reuse the controls in `lib/ui/` (search_field, choice_field, number_field, field_row, check_row, toggle_chip, segments, tool_button, game_stepper, pane_header, list_row, list_message, problem_line, progress_line, form_dialog, name_dialog, confirm_dialog, options_dialog, choice_dialog, menu_entry, row_actions, action_context_menu, pane_tabs, selection, app_action). A stepper or choice sits in a `field_row` that names it; a set of on/off choices is `toggle_chip`s, which never grow a tick.
+- **Do** reuse the controls in `lib/ui/` (search_field, choice_field, number_field, field_row, check_row, toggle_chip, segments, tool_button, game_stepper, pane_header, list_row, list_message, problem_line, progress_line, form_dialog, name_dialog, confirm_dialog, options_dialog, choice_dialog, app_menu, menu_entry, row_actions, action_context_menu, pane_tabs, selection, app_action). A stepper or choice sits in a `field_row` that names it; a set of on/off choices is `toggle_chip`s, which never grow a tick.
 - **Do** write labels and tooltips behaviour-first: the first sentence says what the control does; the binding comes from `ui/app_keys.dart`.
 - **Do** follow Lichess conventions for the board, arrows, explorer and engine lines.
 - **Do** give feedback lines, rows and panes fixed heights so nothing jumps.

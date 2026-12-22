@@ -221,6 +221,10 @@ const paneTabUnderline = 2.0;
 /// squeezing it: [actionPaneMinWidth] for most tabs, less for the two the
 /// builder shows side by side, which are laid out to fit narrower.
 const actionPaneMinWidth = 320.0;
+
+/// The Audit tab's controls, its status and a finding or two; in a lower
+/// pane they scroll as one.
+const auditPaneMinHeight = 200.0;
 const searchPaneMinWidth = 240.0;
 
 /// How much of the builder's card the moves start with, beside Expectimax:

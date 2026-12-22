@@ -50,7 +50,7 @@ class _AuditPaneState extends State<AuditPane> {
       listenable: Listenable.merge([audit, widget.session]),
       builder: (context, _) {
         final findings = audit.findings;
-        return Column(
+        final pane = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _controls(context),
@@ -60,6 +60,16 @@ class _AuditPaneState extends State<AuditPane> {
             if (audit.dismissalsNotKept) _notKept(context),
             if (audit.dismissedCount > 0) _dismissedRow(context),
           ],
+        );
+        final least = MediaQuery.textScalerOf(
+          context,
+        ).scale(auditPaneMinHeight);
+        return LayoutBuilder(
+          builder: (context, room) => room.maxHeight >= least
+              ? pane
+              : SingleChildScrollView(
+                  child: SizedBox(height: least, child: pane),
+                ),
         );
       },
     );

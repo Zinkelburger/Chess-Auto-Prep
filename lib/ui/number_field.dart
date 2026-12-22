@@ -91,21 +91,24 @@ class _NumberFieldState extends State<NumberField>
         ),
         SizedBox(
           width: settingNumberWidth,
-          child: TextField(
-            controller: _box,
-            focusNode: _focus,
-            textAlign: TextAlign.center,
-            style: monoText.copyWith(color: text.bodyMedium?.color),
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            onSubmitted: _typed,
-            decoration: const InputDecoration(
-              isDense: true,
-              contentPadding: EdgeInsets.symmetric(
-                horizontal: Space.xs,
-                vertical: Space.xs,
+          child: Semantics(
+            label: widget.label,
+            child: TextField(
+              controller: _box,
+              focusNode: _focus,
+              textAlign: TextAlign.center,
+              style: monoText.copyWith(color: text.bodyMedium?.color),
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              onSubmitted: _typed,
+              decoration: const InputDecoration(
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: Space.xs,
+                  vertical: Space.xs,
+                ),
+                border: OutlineInputBorder(),
               ),
-              border: OutlineInputBorder(),
             ),
           ),
         ),

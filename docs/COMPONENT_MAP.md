@@ -211,6 +211,8 @@ Bughouse mode is offered when its engine assets are present.
   `problem` feed `FormDialog` directly. `DialogFocus` (`ui/dialog_focus.dart`),
   on the app's navigator, gives the focus back to the open dialog when
   something under it takes it, so Escape and every other key stay its own.
+  `AppMenu` (`ui/app_menu.dart`) is the one button-and-menu: open, it has the
+  focus and keeps every key, and Escape closes it alone.
 - `AccessibleBoard` adds named squares, side-to-move/check announcements,
   orientation-aware arrow navigation, Enter/Space selection and keyboard promotion
   to the shared pointer board. Modified history shortcuts still pass through.

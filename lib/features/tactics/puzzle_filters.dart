@@ -165,6 +165,7 @@ class _DaysState extends State<_Days> with ListeningState<_Days> {
         children: [
           Checkbox(
             value: !all,
+            semanticLabel: 'Only the last days',
             onChanged: (on) => widget.onChanged(
               on ?? false ? int.tryParse(_number.text) ?? 14 : null,
             ),
@@ -177,24 +178,27 @@ class _DaysState extends State<_Days> with ListeningState<_Days> {
           const SizedBox(width: Space.xs),
           SizedBox(
             width: dayCountWidth,
-            child: TextField(
-              controller: _number,
-              focusNode: _focus,
-              enabled: !all,
-              textAlign: TextAlign.center,
-              style: monoText.copyWith(
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              onSubmitted: _take,
-              decoration: const InputDecoration(
-                isDense: true,
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: Space.xs,
-                  vertical: Space.xs,
+            child: Semantics(
+              label: 'Days',
+              child: TextField(
+                controller: _number,
+                focusNode: _focus,
+                enabled: !all,
+                textAlign: TextAlign.center,
+                style: monoText.copyWith(
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
-                border: OutlineInputBorder(),
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                onSubmitted: _take,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: Space.xs,
+                    vertical: Space.xs,
+                  ),
+                  border: OutlineInputBorder(),
+                ),
               ),
             ),
           ),

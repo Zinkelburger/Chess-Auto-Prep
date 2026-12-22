@@ -132,30 +132,34 @@ class _MoveTreeViewState extends State<MoveTreeView>
         final shownTo = widget.preview == null ? widget.session.shownTo : null;
         if (tree == null || tree.isEmpty || shownTo?.isRoot == true) {
           _built = null;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.heading case final heading?)
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: readingCardInset,
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (widget.heading case final heading?)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: readingCardInset,
+                    ),
+                    child: heading,
                   ),
-                  child: heading,
+                // Where the first move will be, as every empty list says so.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    readingCardInset,
+                    Space.s,
+                    readingCardInset,
+                    0,
+                  ),
+                  child: Text(
+                    widget.preview == null
+                        ? 'No moves'
+                        : 'Make your first move',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ),
-              // Where the first move will be, as every empty list says so.
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  readingCardInset,
-                  Space.s,
-                  readingCardInset,
-                  0,
-                ),
-                child: Text(
-                  widget.preview == null ? 'No moves' : 'Make your first move',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-            ],
+              ],
+            ),
           );
         }
         if (shownTo != null) {

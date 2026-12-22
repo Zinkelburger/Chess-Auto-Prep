@@ -231,22 +231,25 @@ class _EvalGraphState extends State<EvalGraph> {
                 onHover: (event) =>
                     _hovered(_plyAt(event.localPosition.dx, size.maxWidth)),
                 onExit: (_) => _hovered(null),
-                child: GestureDetector(
-                  key: const ValueKey('review-graph'),
-                  onTapDown: (event) => go(event.localPosition),
-                  onHorizontalDragUpdate: (event) => go(event.localPosition),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(paneTabRadius),
-                    child: CustomPaint(
-                      painter: _GraphPainter(
-                        values: widget.values,
-                        marks: widget.marks,
-                        extent: widget.extent,
-                        current: widget.current,
-                        hover: hover,
-                        scheme: theme.colorScheme,
+                child: Semantics(
+                  label: 'Evaluation graph',
+                  child: GestureDetector(
+                    key: const ValueKey('review-graph'),
+                    onTapDown: (event) => go(event.localPosition),
+                    onHorizontalDragUpdate: (event) => go(event.localPosition),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(paneTabRadius),
+                      child: CustomPaint(
+                        painter: _GraphPainter(
+                          values: widget.values,
+                          marks: widget.marks,
+                          extent: widget.extent,
+                          current: widget.current,
+                          hover: hover,
+                          scheme: theme.colorScheme,
+                        ),
+                        size: Size.infinite,
                       ),
-                      size: Size.infinite,
                     ),
                   ),
                 ),

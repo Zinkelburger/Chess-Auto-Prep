@@ -505,6 +505,7 @@ class _FolderRow extends StatelessWidget {
         children: [
           Checkbox(
             tristate: true,
+            semanticLabel: folder.name,
             value: switch (share) {
               BookShare.all => true,
               BookShare.some => null,
@@ -554,6 +555,7 @@ class _ChapterRow extends StatelessWidget {
       children: [
         Checkbox(
           value: inBook,
+          semanticLabel: chapter.name,
           onChanged: onTick == null ? null : (value) => onTick!(value ?? false),
         ),
         const SizedBox(width: Space.xs),
