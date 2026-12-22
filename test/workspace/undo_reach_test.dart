@@ -1,13 +1,11 @@
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
-import 'package:chess_auto_prep/storage/backup_history.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/workspace/document/document_saver.dart';
 import 'package:chess_auto_prep/workspace/document/document_session.dart';
 import 'package:chess_auto_prep/workspace/document/session_results.dart';
 import 'package:chess_auto_prep/workspace/document/undo_history.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:path/path.dart' as p;
 
 import '../storage/store_fixture.dart';
 
@@ -47,13 +45,7 @@ void main() {
   }
 
   /// Thins as a save would two years from now.
-  Future<void> yearsPass() async {
-    final id = p.basename(disk.backupFolder(session.source!).path);
-    await BackupHistory(disk.store.recovery).archive.thin(
-      id,
-      now: DateTime.now().toUtc().add(const Duration(days: 730)),
-    );
-  }
+  Future<void> yearsPass() => disk.yearsPass(session.source!);
 
   Future<void> undo(int count) async {
     for (var n = 0; n < count; n++) {

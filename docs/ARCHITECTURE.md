@@ -88,7 +88,9 @@ A widget file outside `app/` never imports `dart:io` or `net/`. From
   order and disposes it in reverse, calling `app/mode_wiring.dart` and
   `app/workspace_wiring.dart`. Window tests build a scripted environment and
   the same `AppParts` (`test/support/window_fixture.dart`), so they test the
-  real wiring. A new owner goes in the wiring it belongs to.
+  real wiring. `test/app/window_monkey_test.dart` plays random sittings on
+  that window (`test/support/monkey/`): nothing may throw, overflow, stay busy
+  or lose words. A new owner goes in the wiring it belongs to.
 - A mode is a `ModeView` (`app/mode_view.dart`): it owns its card tabs and
   answers for its list, Actions menu, tab bodies and flags. `Shell` asks the
   mode on screen instead of switching on which mode it is; a new mode is a
@@ -459,6 +461,16 @@ The user never asks for a backup and never names one.
   further apart. The oldest, the newest and every version undo or redo can
   still put back, on the board or in a tab, always stay: their holders answer
   for them in `storage/undo_reach.dart`.
+- **Versions age by what the app saw, not by the computer's clock**
+  (`storage/version_age.dart`). Within one run of the app a timer that no
+  clock setting moves gives the time between two versions; between two runs
+  the clock does, but a step backwards, or of more than 7 days forward, counts
+  as no time, and versions either side of it are never thinned as neighbours.
+  The 2 hours are counted only while the app runs between saves of the
+  document, so a wrong clock cannot shorten them, and versions listed without
+  an age start with none of them. A clock wrong by up to 7 days from one run
+  to the next cannot be told from days away: versions past the 2 hours may
+  then thin that much too early.
   A save that leaves versions past keeping deletes them after it has finished,
   on another isolate under the Documents lock, at most every 10 minutes per
   document. Only listed copies of the listed size are deleted, files before
@@ -485,7 +497,11 @@ keep editing, save a copy or reload; dismissing a dialog never grants
 overwrite. A document leaves the board only with words the user was asked
 about: a copy made on the way out lets it go while the copy still holds what
 is up (`DocumentSession.coveredBy`), and words an editor hands over that the
-file will not take keep it up, with the words still in their field.
+file will not take keep it up, with the words still in their field. A field
+that goes anyway (another move, a mode with no field) leaves them with the
+session, which keeps each note for the move it was typed on
+(`workspace/document/refused_notes.dart`) until it is put right, and closing
+the window asks about those typed for a file.
 
 A save declares its `EditScope`: the games of the on-disk version it rewrites
 and how many it appends, or `WholeDocument` (restore, import, or a caller that

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../chess/pgn/comment_text.dart';
@@ -19,7 +21,9 @@ import '../document/document_session.dart';
 /// put up another document or game, and when the field goes away. What it
 /// writes goes to that node, the one it was given the words for, and never
 /// to wherever the cursor has reached by then, so words typed under one move
-/// cannot land on another — nor in another document.
+/// cannot land on another — nor in another document. Words the document will
+/// not take stay with their move ([DocumentSession.refusedNoteAt]) and are in
+/// the field whenever it is on that move.
 class CommentField extends StatefulWidget {
   const CommentField({
     super.key,
@@ -54,6 +58,9 @@ class _CommentFieldState extends State<CommentField>
   _Document? _in;
   String _given = '';
 
+  /// Whether the field holds words the document refused.
+  bool _refused = false;
+
   /// While the field hands its words to the session. The session answers by
   /// notifying — the note taken, or refused — and that answer must not start
   /// a second commit of the same words, which a refusal would answer again.
@@ -78,7 +85,7 @@ class _CommentFieldState extends State<CommentField>
     if (old.session != widget.session) {
       old.session.committingEditors.removeListener(_commitBeforeCommand);
       widget.session.committingEditors.addListener(_commitBeforeCommand);
-      _commit(old.session);
+      _commitOnceBuilt(old.session);
       _at = null;
     }
     super.didUpdateWidget(old);
@@ -86,12 +93,10 @@ class _CommentFieldState extends State<CommentField>
 
   @override
   void dispose() {
-    // Words typed into the field are the user's whether or not they left it
-    // first, so the field going away writes them like any other commit.
     stopListening();
     widget.session.committingEditors.removeListener(_commitBeforeCommand);
     _focus.removeListener(_onFocusChanged);
-    _commit();
+    _commitOnceBuilt(widget.session);
     _focus.dispose();
     _controller.dispose();
     super.dispose();
@@ -116,11 +121,13 @@ class _CommentFieldState extends State<CommentField>
     final here = _documentOf(session);
     if (at == _at && here == _in && _shows(text)) return;
     if (at != _at) _commit();
+    final refused = at == null ? null : session.refusedNoteAt(at)?.text;
     setState(() {
       _at = at;
       _in = here;
       _given = text;
-      _controller.text = text;
+      _refused = refused != null;
+      _controller.text = refused ?? text;
     });
   }
 
@@ -135,20 +142,27 @@ class _CommentFieldState extends State<CommentField>
   String _textFor(NodePath? at) =>
       at == null ? '' : displayComment(widget.session.commentAt(at) ?? '');
 
-  void _commit([DocumentSession? into]) {
-    final session = into ?? widget.session;
+  void _commit() {
+    final session = widget.session;
     final at = _at;
     final text = _controller.text;
     // A path means another move in another document, so words typed for
     // one never go into the next: the session asked for them before it
     // left ([DocumentSession.committingEditors]).
-    if (at == null || text == _given || _documentOf(session) != _in) return;
+    if (at == null || _documentOf(session) != _in) return;
+    if (text == _given) {
+      final refused = _refused;
+      _refused = false;
+      if (refused) session.forgetRefusedNote(at);
+      return;
+    }
     final before = session.commentAt(at);
     _committing = true;
     try {
       // Refused words stay the field's: a token the note shows no trace of
       // would otherwise pass for words the document took.
-      if (!session.setComment(at, text)) return;
+      _refused = !session.setComment(at, text);
+      if (_refused) return;
     } finally {
       _committing = false;
     }
@@ -164,6 +178,31 @@ class _CommentFieldState extends State<CommentField>
       _given = shown;
       _controller.text = shown;
     }
+  }
+
+  /// Words typed into the field are the user's whether or not they left it
+  /// first, so the field going away, or on to another document, writes them
+  /// like any other commit: once the window is built, because what else shows
+  /// [session] cannot be told of an edit before that, or before the next
+  /// command if that is sooner.
+  void _commitOnceBuilt(DocumentSession session) {
+    final at = _at;
+    final text = _controller.text;
+    final typedIn = _in;
+    if (at == null || text == _given || _documentOf(session) != typedIn) return;
+    // Refused already, they wait for their move.
+    if (text == session.refusedNoteAt(at)?.text) return;
+    final editors = session.committingEditors;
+    var written = false;
+    void write() {
+      if (written) return;
+      written = true;
+      editors.removeListener(write);
+      if (_documentOf(session) == typedIn) session.setComment(at, text);
+    }
+
+    editors.addListener(write);
+    scheduleMicrotask(write);
   }
 
   /// The note the file wrote before the move the field is on, if it had one.

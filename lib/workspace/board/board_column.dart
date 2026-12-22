@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 
 import '../../chess/fen.dart';
 import '../../storage/settings_store.dart';
@@ -152,14 +151,18 @@ class _BoardAndCounterState extends State<BoardAndCounter>
         return Align(
           alignment: Alignment.topCenter,
           child: SizedBox(
-            width: side,
+            // A low pane squeezes the board, not what is read under it.
+            width: max(side, min(constraints.maxWidth, underBoardMinWidth)),
             child: Column(
               children: [
-                _ColumnBoard(
-                  session: widget.session,
-                  settings: widget.settings,
-                  analysis: widget.analysis,
-                  onMove: widget.onMove,
+                SizedBox(
+                  width: side,
+                  child: _ColumnBoard(
+                    session: widget.session,
+                    settings: widget.settings,
+                    analysis: widget.analysis,
+                    onMove: widget.onMove,
+                  ),
                 ),
                 // Room for the field's name on its border.
                 const SizedBox(height: Space.m),
@@ -286,7 +289,10 @@ class ClaimedBoard extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         const room = navRowHeight + moveFeedbackHeight + Space.s;
-        final side = min(constraints.maxWidth, constraints.maxHeight - room);
+        final side = min(
+          constraints.maxWidth,
+          max(0.0, constraints.maxHeight - room),
+        );
         return Align(
           alignment: Alignment.topCenter,
           child: SizedBox(
@@ -389,17 +395,9 @@ class _WhenUsedState extends State<_WhenUsed> with ListeningState<_WhenUsed> {
     super.dispose();
   }
 
-  /// The field under this clears its own words while it is being built, on
-  /// a new position; that is heard here, above it, so the change is shown
-  /// once the frame is done.
   @override
   void changed() {
     if (!mounted || _usedNow == _used) return;
-    if (SchedulerBinding.instance.schedulerPhase ==
-        SchedulerPhase.persistentCallbacks) {
-      SchedulerBinding.instance.addPostFrameCallback((_) => changed());
-      return;
-    }
     setState(() => _used = _usedNow);
   }
 

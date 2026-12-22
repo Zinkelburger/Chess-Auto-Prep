@@ -128,6 +128,19 @@ Finder _field(int row) => _box(row, 0);
 Finder _rule(int row) => _box(row, 1);
 Finder _value(int row) => _box(row, 2);
 
+/// Counts for ever, as a pattern that never ends does.
+final class _EndlessCorpus extends _Corpus {
+  @override
+  Future<CorpusResult<int>> count(
+    String path,
+    CorpusFilter filter, {
+    Future<void>? cancel,
+  }) async {
+    await cancel;
+    return const CorpusFailure('');
+  }
+}
+
 void main() {
   late List<CorpusGame> opened;
 
@@ -185,6 +198,29 @@ void main() {
           )
           .onPressed !=
       null;
+
+  testWidgets('rules that take long say how to stop them', (tester) async {
+    final databases = library(_EndlessCorpus());
+    await show(tester, databases);
+    const said =
+        'This search is taking long. Change or clear the rules to stop it.';
+    await databases.search(
+      const CorpusFilter(
+        rules: GameFilter(
+          rules: [HeaderRule(field: 'White', value: 'White')],
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 9));
+    expect(find.text(said), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Counting games…'), findsOneWidget);
+    expect(find.text(said), findsOneWidget);
+    await tester.tap(find.text('Clear filters'));
+    await searched(tester);
+    expect(find.text(said), findsNothing);
+    expect(find.text('250 games'), findsOneWidget);
+  });
 
   group('the summary says what the master games hold', () {
     Future<void> expectSummary(

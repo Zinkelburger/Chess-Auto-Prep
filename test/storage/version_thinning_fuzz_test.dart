@@ -2,8 +2,10 @@
 // function, and the folder of versions it is carried out on.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:chess_auto_prep/storage/backups.dart';
+import 'package:chess_auto_prep/storage/version_age.dart';
 import 'package:chess_auto_prep/storage/version_thinning.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,48 +14,61 @@ import 'package:path/path.dart' as p;
 import '../support/gen/command_gen.dart';
 import '../support/props.dart';
 
-/// One save: how long after the one before (negative when the clock was set
-/// back), how large, which text, and whether undo can put it back.
-typedef _Save = ({Duration after, int size, int text, bool reached});
+/// One save: how long after the one before, whether the app was closed
+/// meanwhile, how far the computer's clock was moved in that time, how large
+/// the text is, which, and whether undo can put it back.
+typedef _Save = ({
+  Duration after,
+  bool closed,
+  Duration jump,
+  int size,
+  int text,
+  bool reached,
+});
 
 /// How the pauses between saves run, from typing to leaving a file alone.
 const _pauses = [
   (1, 5),
   (1, 5),
   (5, 120),
+  (5, 120),
   (120, 3600),
   (3600, 86400),
   (86400, 40 * 86400),
 ];
 
+/// Clocks years out, and by less than a run of the app can notice.
+const _jumps = [400, 800, 400, 800, -400, -800, 3, -3];
+
+_Save _but(_Save s, {Duration? jump, int? size, bool? closed, bool? reached}) =>
+    (
+      after: s.after,
+      closed: closed ?? s.closed,
+      jump: jump ?? s.jump,
+      size: size ?? s.size,
+      text: s.text,
+      reached: reached ?? s.reached,
+    );
+
 Generator<_Save> _saves(int largest) => Generator(
   (r) {
     final (lo, hi) = r.pick(_pauses);
-    final seconds = r.between(lo, hi);
+    final closed = hi > 3600 ? r.chance(80) : r.chance(4);
     return (
-      after: Duration(seconds: r.chance(4) ? -seconds : seconds),
-      size: r.between(1, largest),
+      after: Duration(seconds: r.between(lo, hi)),
+      closed: closed,
+      jump: Duration(days: r.chance(closed ? 25 : 5) ? r.pick(_jumps) : 0),
+      // A few large ones, so that some lists pass the limit and most do not.
+      size: r.between(1, r.chance(12) ? largest : min(largest, 20000)),
       text: r.nextInt(60),
       reached: r.chance(30),
     );
   },
   shrinker: (save) sync* {
-    if (save.size > 1) {
-      yield (
-        after: save.after,
-        size: 1,
-        text: save.text,
-        reached: save.reached,
-      );
-    }
-    if (save.reached) {
-      yield (
-        after: save.after,
-        size: save.size,
-        text: save.text,
-        reached: false,
-      );
-    }
+    if (save.jump != Duration.zero) yield _but(save, jump: Duration.zero);
+    if (save.closed) yield _but(save, closed: false);
+    if (save.size > 1) yield _but(save, size: 1);
+    if (save.reached) yield _but(save, reached: false);
   },
 );
 
@@ -61,21 +76,48 @@ final _start = DateTime.utc(2026, 1, 1, 9);
 
 String _hash(int text) => sha256.convert([text]).toString();
 
-List<BackupVersion> _timeline(List<_Save> saves) {
-  final versions = <BackupVersion>[];
-  var time = _start;
+/// A kept version, and when that really was: by a clock never wrong, and by
+/// how long the app had run in all.
+typedef _Kept = ({BackupVersion version, Duration real, Duration run});
+
+/// [saves] as the app keeps them, one run of it after another; the first
+/// [undated] by a version of it that knew only the clock.
+List<_Kept> _timeline(List<_Save> saves, {int undated = 0}) {
+  final kept = <_Kept>[];
+  var clock = _start;
+  var real = Duration.zero;
+  var run = Duration.zero;
+  var began = Duration.zero;
+  var runs = 0;
   for (final (at, save) in saves.indexed) {
-    time = time.add(save.after);
-    versions.add(
-      BackupVersion(
-        file: 'v$at.pgn',
-        time: time,
-        size: save.size,
-        hash: _hash(save.text),
-      ),
+    clock = clock.add(save.after + save.jump);
+    real += save.after;
+    run += save.closed ? Duration.zero : save.after;
+    if (save.closed) {
+      runs++;
+      began = run;
+    }
+    final now = RunningClock(
+      run: 'run $runs',
+      ran: () => run - began,
+      now: () => clock,
     );
+    final last = kept.lastOrNull?.version;
+    final version = BackupVersion(
+      file: 'v$at.pgn',
+      time: clock,
+      size: save.size,
+      hash: _hash(save.text),
+    );
+    kept.add((
+      version: at < undated
+          ? aged([?last, version]).last
+          : version.withAge(now.after(last, clock)),
+      real: real,
+      run: run,
+    ));
   }
-  return versions;
+  return kept;
 }
 
 Set<String> _reach(List<_Save> saves) => {
@@ -83,61 +125,83 @@ Set<String> _reach(List<_Save> saves) => {
     if (save.reached) _hash(save.text),
 };
 
-/// Everything the policy promises about [kept], what is left of [all].
+/// Everything the policy promises about [kept], what is left of [all]. A
+/// clock moved by days while the app was closed, last before the version at
+/// [unnoticed], is not seen; for those before it only the running time holds.
 void _expectLaws(
-  List<BackupVersion> all,
-  List<BackupVersion> kept, {
-  required DateTime now,
+  List<_Kept> all,
+  List<_Kept> kept, {
   required Set<String> reach,
+  required int unnoticed,
 }) {
-  final files = {for (final version in kept) version.file};
-  bool recent(BackupVersion v) => now.difference(v.time) < everythingFor;
+  final files = {for (final k in kept) k.version.file};
   if (all.isEmpty) return expect(kept, isEmpty);
-  final byTime = [...all]..sort((a, b) => a.time.compareTo(b.time));
-  expect(files, contains(all.first.file), reason: 'the oldest');
-  expect(files, contains(all.last.file), reason: 'the newest');
-  expect(kept.map((v) => v.time), contains(byTime.first.time));
-  expect(kept.map((v) => v.time), contains(byTime.last.time));
-  for (final hash in reach.intersection({for (final v in all) v.hash})) {
-    expect(kept.map((v) => v.hash), contains(hash), reason: 'undo needs it');
+  final newest = all.last;
+  bool recent(_Kept k) => newest.run - k.run < everythingFor;
+  final byTime = [for (final k in all) k.version.time]..sort();
+  expect(files, contains(all.first.version.file), reason: 'the oldest');
+  expect(files, contains(newest.version.file), reason: 'the newest');
+  expect(kept.map((k) => k.version.time), contains(byTime.first));
+  expect(kept.map((k) => k.version.time), contains(byTime.last));
+  final hashes = {for (final k in all) k.version.hash};
+  for (final hash in reach.intersection(hashes)) {
+    expect(kept.map((k) => k.version.hash), contains(hash), reason: 'undo');
   }
-  final fits = all.fold(0, (sum, v) => sum + v.size) <= olderVersionBytes;
-  for (final version in all) {
-    if (files.contains(version.file)) continue;
-    expect(recent(version), isFalse, reason: '${version.file} is recent');
-    if (!fits) continue;
-    final apart = spacingAt(now.difference(version.time));
+  final fits =
+      all.fold(0, (sum, k) => sum + k.version.size) <= olderVersionBytes;
+  for (final (at, gone) in all.indexed) {
+    if (files.contains(gone.version.file)) continue;
+    expect(recent(gone), isFalse, reason: '${gone.version.file} is recent');
+    if (!fits || at < unnoticed) continue;
+    final apart = spacingAt(newest.real - gone.real);
     expect(
-      kept.any(
-        (k) =>
-            !k.time.isBefore(version.time) &&
-            k.time.difference(version.time) < apart,
-      ),
+      all
+          .skip(at + 1)
+          .any(
+            (k) => files.contains(k.version.file) && k.real - gone.real < apart,
+          ),
       isTrue,
-      reason: 'nothing within $apart after ${version.file}',
+      reason: 'nothing within $apart after ${gone.version.file}',
     );
   }
-  // What may go is within its limit: all but the recent, the two ends by
-  // place and time, and what undo can put back.
-  final older = kept.where((v) => !recent(v) && !reach.contains(v.hash));
-  final ends = {all.first.file, all.last.file};
-  final bytes = older
-      .where(
-        (v) =>
-            !ends.contains(v.file) &&
-            v.time != byTime.first.time &&
-            v.time != byTime.last.time,
-      )
-      .fold(0, (sum, v) => sum + v.size);
-  expect(bytes, lessThanOrEqualTo(olderVersionBytes));
+  // Outside the ends and what undo can put back, thinning does thin: of
+  // three in one run, no more than two lie within a quarter of an hour.
+  final ends = {
+    all.first.version.time,
+    newest.version.time,
+    byTime.first,
+    byTime.last,
+  };
+  final spare = [
+    for (final k in kept)
+      if (!ends.contains(k.version.time) && !reach.contains(k.version.hash)) k,
+  ];
+  for (var i = 2; i < spare.length; i++) {
+    final (first, last) = (spare[i - 2], spare[i]);
+    if (first.version.age!.run != last.version.age!.run) continue;
+    if (newest.version.age!.worked - last.version.age!.worked < everythingFor) {
+      continue;
+    }
+    expect(
+      last.real - first.real,
+      greaterThanOrEqualTo(const Duration(minutes: 15)),
+      reason: 'three kept up to ${last.version.file}',
+    );
+  }
+  expect(
+    spare
+        .where(
+          (k) =>
+              newest.version.age!.worked - k.version.age!.worked >=
+              everythingFor,
+        )
+        .fold(0, (sum, k) => sum + k.version.size),
+    lessThanOrEqualTo(olderVersionBytes),
+  );
 }
 
-List<BackupVersion> _thin(
-  List<BackupVersion> versions,
-  DateTime now,
-  Set<String> reach,
-) {
-  final drop = versionsToDrop(versions, now: now, reach: reach);
+List<BackupVersion> _thin(List<BackupVersion> versions, Set<String> reach) {
+  final drop = versionsToDrop(versions, reach: reach);
   return [
     for (final (at, version) in versions.indexed)
       if (!drop.contains(at)) version,
@@ -178,32 +242,55 @@ final _folders = Generator<_Folder>(
 
 void main() {
   forAll<List<_Save>>(
-    'what is kept: the ends, the recent, what undo reaches, no wider apart than '
-    'its age allows, and the same however often it is asked',
+    'what is kept: the ends, the last two hours the app ran, what undo '
+    'reaches, no wider apart than its age allows, and the same however often '
+    'it is asked, whatever the clock did',
     commandLists(_saves(8 * 1024 * 1024), max: 150),
     (saves) {
       final reach = _reach(saves);
-      // As it goes in the app: a save, then perhaps a thinning.
-      final all = _timeline(saves);
-      var kept = <BackupVersion>[];
-      for (final (at, version) in all.indexed) {
-        kept.add(version);
-        if (at % 7 == 3) kept = _thin(kept, version.time, const {});
-      }
-      final ends = [for (final v in all) v.time]..sort();
+      final unnoticed = saves.lastIndexWhere(
+        (s) => s.closed && s.jump.inDays.abs() == 3,
+      );
+      // Then one more save, after the app was left running for a while.
       for (final wait in const [0, 1, 30, 400]) {
-        final now = ends.last.add(Duration(days: wait));
-        final once = _thin(all, now, reach);
-        _expectLaws(all, once, now: now, reach: reach);
-        expect(_thin(once, now, reach), once, reason: 'again changes nothing');
-        final bytes = all.fold(0, (sum, v) => sum + v.size);
-        if (bytes <= olderVersionBytes && ends.last == all.last.time) {
-          expect(
-            [for (final v in _thin(kept, now, const {})) v.file],
-            [for (final v in _thin(all, now, const {})) v.file],
-            reason: 'thinning on the way as well comes to the same',
-          );
+        final all = _timeline([
+          ...saves,
+          (
+            after: Duration(days: wait, seconds: 1),
+            closed: false,
+            jump: Duration.zero,
+            size: 1,
+            text: 60,
+            reached: false,
+          ),
+        ]);
+        final versions = [for (final k in all) k.version];
+        final once = _thin(versions, reach);
+        final files = {for (final v in once) v.file};
+        _expectLaws(
+          all,
+          [
+            for (final k in all)
+              if (files.contains(k.version.file)) k,
+          ],
+          reach: reach,
+          unnoticed: unnoticed,
+        );
+        expect(_thin(once, reach), once, reason: 'again changes nothing');
+        if (versions.fold(0, (sum, v) => sum + v.size) > olderVersionBytes) {
+          continue;
         }
+        // As it goes in the app: a save, then perhaps a thinning.
+        var kept = <BackupVersion>[];
+        for (final (at, version) in versions.indexed) {
+          kept.add(version);
+          if (at % 7 == 3) kept = _thin(kept, const {});
+        }
+        expect(
+          [for (final v in _thin(kept, const {})) v.file],
+          [for (final v in _thin(versions, const {})) v.file],
+          reason: 'thinning on the way as well comes to the same',
+        );
       }
     },
     runs: 150,
@@ -232,7 +319,9 @@ Future<void> _checkFolder(Directory root, _Folder folder) async {
   final archive = BackupArchive(root);
   const id = '0123456789abcdef';
   final at = Directory(p.join(root.path, id))..createSync();
-  final versions = _timeline(folder.saves);
+  final versions = [
+    for (final k in _timeline(folder.saves, undated: folder.stop)) k.version,
+  ];
   final elsewhere = File(p.join(root.path, 'elsewhere.pgn'))
     ..writeAsStringSync('mine');
   // Files thinning must leave as they are, by name.
@@ -241,12 +330,14 @@ Future<void> _checkFolder(Directory root, _Folder folder) async {
     File(p.join(at.path, name)).writeAsStringSync('stray');
   }
   final entries = <Map<String, Object?>>[];
-  final whole = <BackupVersion>[];
+  final places = <int>[];
   final untouched = <String>{};
   final gone = <String>{};
   for (final (i, version) in versions.indexed) {
     final path = p.join(at.path, version.file);
     final entry = {...version.toJson(), 'future': i};
+    // Listed before ages were kept.
+    if (i < folder.stop) entry.remove('age');
     entries.add(entry);
     switch (folder.damage[i]) {
       case _Damage.missing:
@@ -270,13 +361,13 @@ Future<void> _checkFolder(Directory root, _Folder folder) async {
       case _Damage.none:
     }
     File(path).writeAsStringSync('x' * version.size);
-    whole.add(version);
+    places.add(i);
   }
   File(p.join(at.path, 'index.json')).writeAsStringSync(
     jsonEncode({'path': '/x.pgn', 'later': true, 'versions': entries}),
   );
-  final now = versions.last.time.add(Duration(days: folder.stop % 3 * 20));
-  final wanted = [for (final v in _thin(whole, now, const {})) v.file];
+  final whole = [for (final at in places) versions[at]];
+  final wanted = [for (final v in _thin(whole, const {})) v.file];
 
   // A thinning that stopped after some of its deletions, before the list.
   final dropping = [
@@ -288,7 +379,7 @@ Future<void> _checkFolder(Directory root, _Folder folder) async {
   }
 
   for (var again = 0; again < 2; again++) {
-    await archive.thin(id, now: now);
+    await archive.thin(id);
     _checkLeft(
       at,
       entries: entries.length,

@@ -416,6 +416,22 @@ void main() {
     expect(question.asked.single, startsWith('Settings: disk full'));
   });
 
+  test('writes that outlast the wait are asked about in plain words', () async {
+    final question = _Question(answer: DraftChoice.keepWaiting);
+    final guard = ExitGuard(
+      saver: fixture.saver,
+      question: question,
+      wait: moment,
+      settleFeatures: () => Completer<String?>().future,
+    );
+    expect(await guard.mayClose(), isFalse);
+    expect(
+      question.prompts.single.body,
+      'Some background writes have not finished.\n'
+      'Keep the window open to preserve pending changes.',
+    );
+  });
+
   testWidgets('Enter on the question stays', (tester) async {
     final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(

@@ -10,6 +10,7 @@ import 'package:chess_auto_prep/workspace/reading/edit_strip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/app_fonts.dart';
 import '../support/fixtures.dart';
 import '../support/scripted_store.dart';
 import '../support/session_fixture.dart';
@@ -56,6 +57,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(fixture.session.cursor.currentMove!.nags, contains(19));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the narrowest pane has every mark in reach', (tester) async {
+    // In the fonts the player sees: the test font is wider than any.
+    await tester.runAsync(loadAppFonts);
+    await tester.binding.setSurfaceSize(const Size(paneMinWidth, 600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    fixture.session.cursor.goTo(sicilian);
+    await tester.pumpWidget(strip(fixture));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byTooltip('Brilliant move'));
+    await tester.pumpAndSettle();
+    expect(fixture.session.cursor.currentMove!.nags, contains(3));
+    await tester.tap(find.byTooltip('Blunder'));
+    await tester.pumpAndSettle();
+    expect(fixture.session.cursor.currentMove!.nags, contains(4));
+    expect(fixture.session.cursor.currentMove!.nags, isNot(contains(3)));
   });
 
   testWidgets('while reading, with nothing to report, there is no strip', (

@@ -1,4 +1,5 @@
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';
+import 'package:chess_auto_prep/chess/pgn/game_text.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/chess/pgn/tree_edit.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
@@ -19,7 +20,9 @@ import '../support/window_fixture.dart';
 /// what is trained are the same chapter, the file has one set of unsaved
 /// changes, and only an edit, an undo or a redo changes a word of it. Undo and
 /// redo of a held edit show the chapter it was made in; a chapter asked for
-/// comes up, or what was up stays, never another one.
+/// comes up, or what was up stays, never another one. A note the document
+/// would not take is on the move it was typed for, and on no other, until it
+/// takes one there.
 void main() {
   forAllAsync(
     'a file is one document whichever of its tabs is up',
@@ -41,6 +44,7 @@ enum _Do {
   forward(2),
   play(4),
   comment(3),
+  refused(3),
   deleteLine(6),
   undo(6),
   redo(4),
@@ -121,6 +125,21 @@ final class _Run {
   final _made = <({_Place from, _Place to})>[];
   final _unmade = <({_Place from, _Place to})>[];
 
+  /// The notes no document took, by the move each was typed for.
+  final _refused = <Object, String>{};
+
+  Object _moveAt(NodePath at) {
+    final session = w.session;
+    final chapter = session.chapter!;
+    return (
+      session.source ?? session.analysisPage,
+      session.game == null
+          ? null
+          : tagValue(chapter.treeGames.single.tags, 'Event'),
+      [for (final move in session.tree!.lineTo(at)) move.san].join(' '),
+    );
+  }
+
   _Place get _place => (source: w.session.source!, game: w.session.game);
 
   bool get up => w.session.source?.path == _path;
@@ -155,6 +174,13 @@ final class _Run {
     expect(tabs.selected, session.source ?? session.analysisPage);
     if (session.source case final source?) {
       expect(tabs.tabOf(source).title, endsWith('· ${source.name}'));
+    }
+    for (final at in [const NodePath.root(), ...nodePaths(session.tree!)]) {
+      expect(
+        session.refusedNoteAt(at)?.text,
+        _refused[_moveAt(at)],
+        reason: 'the note refused at $at',
+      );
     }
     if (up) {
       expect(shown, words, reason: 'what the user last saw of the file');
@@ -259,7 +285,15 @@ final class _Run {
         });
       case _Do.comment:
         final at = paths[n % paths.length];
-        await _edits(() => session.setComment(at, 'Note $n'));
+        final move = _moveAt(at);
+        await _edits(() {
+          if (session.setComment(at, 'Note $n')) _refused.remove(move);
+        });
+      case _Do.refused:
+        final at = paths[n % paths.length];
+        final move = _moveAt(at);
+        expect(session.setComment(at, 'a } $n'), isFalse);
+        _refused[move] = 'a } $n';
       case _Do.deleteLine:
         await _edits(() {
           final lines = session.chapter!.lines.length;

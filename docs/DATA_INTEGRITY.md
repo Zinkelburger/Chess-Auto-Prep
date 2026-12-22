@@ -81,11 +81,17 @@ the write.
 `repertoire_id` is an absolute path, so rows name an earlier Documents folder
 after [Documents moves](#when-documents-moves). A row then belongs to the
 chapter at the same place below the present Documents
-(`storage/training_spellings.dart`). For a review or a move's streak, a row
-under the present spelling comes first; of several older ones, the review
-reviewed last and the last streak in the file; every history row and answer
-counts. A read rewrites nothing. A write replaces the row it read, spelled as
-the chapter is now, and rows not picked stay as they are. Renaming, moving,
+(`storage/training_spellings.dart`). Of several reviews of one line, under
+any spelling or twice under one, the latest stands, and of equals the one under
+the present spelling (`storage/training_standing.dart`). A line marked new
+counts from the time its history says, so older training does not undo that;
+an exclusion says no time and goes with the row that stands. Streaks say no
+time either: one under the present spelling comes first, or else the last in
+the file. Every history row and answer counts, once. A read rewrites nothing.
+A write replaces the row it read, or the present spelling's where it read an
+older one, spelled as the chapter is now; other rows stay as they are, except
+one dated after the write, as a wrong clock leaves it, which takes the new
+values. Renaming, moving,
 deleting or restoring a chapter, or moving a line, carries each row along in
 its own spelling, so another machine sharing the folder still finds its rows.
 
@@ -122,7 +128,9 @@ a file by absolute path is looked for again (`storage/moved_documents.dart`):
 the path is taken below its library folder (`repertoires`, `studies`,
 `pgn_collections`, `games_library`, `tactics_sets`), in Windows or POSIX
 spelling, and means the file at that place in the present Documents, when
-there is one. A path whose own file still exists is another folder's and is
+there is one. Where a path names several library folders, only the outermost
+one that holds files as deep as this counts, so a repertoire called `studies`
+is not the studies folder. A path whose own file still exists is another folder's and is
 left alone, unless a link there leads to that same file. This covers the
 training files, the last place, the trainer's repertoire and pauses and the
 layouts in `settings.json`, recent files, viewer places, unsaved viewer edits,
@@ -140,7 +148,7 @@ and [Backups](ARCHITECTURE.md#backups).
 
 | Name | Where | Holds |
 |---|---|---|
-| `backups/<document id>/` | Support | Kept versions (`<time>-<hash8>.pgn`) and `index.json`, [thinned out with age](ARCHITECTURE.md#backups) |
+| `backups/<document id>/` | Support | Kept versions (`<time>-<hash8>.pgn`) and `index.json` (each version's file, time, size, hash and [age](ARCHITECTURE.md#backups)), [thinned out with age](ARCHITECTURE.md#backups) |
 | `compound-writes/<id>.json` | Support | Multi-file edits in flight (`CompoundWrites`) |
 | `relocation-writes/<id>.json` | Support | Renames, moves and deletes in flight (`FileRelocations`) |
 | `<id>.following`, `<id>.aside` | Beside a record | It landed and lets plain saves pass; it is set aside, to be moved |
@@ -153,6 +161,7 @@ and [Backups](ARCHITECTURE.md#backups).
 | `.trash/` | `engine_tournaments/` | Deleted tournaments |
 | `.removed/` | `opponents/` | Removed player groups (`<group>-<id>.json`) |
 | `.v2-pending.json` | A tournament's folder | A results save in flight |
+| `.playing.sqlite3` | A tournament's folder | Empty; locked by the process that plays it, free once that ends |
 
 ## Writes and locks
 

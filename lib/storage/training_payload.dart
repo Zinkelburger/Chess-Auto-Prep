@@ -6,6 +6,7 @@ import 'recovery_files.dart';
 import 'training_records.dart';
 import 'training_rows.dart';
 import 'training_spellings.dart';
+import 'training_standing.dart';
 
 /// Frozen row changes prepared from the accepted projection. File snapshots
 /// are derived only when this command reaches the head of the durable queue.
@@ -105,20 +106,22 @@ final class TrainingPayload {
     ]);
   }
 
-  /// The files as this change leaves them. [spellings] finds the row of a
-  /// line that was last written before Documents moved, for a change to it to
-  /// replace; without it only rows spelled as this change spells them count.
+  /// The files as this change leaves them. [spellings] finds the rows of a
+  /// line written before Documents moved; without it only rows spelled as this
+  /// change spells them count.
   Map<String, Uint8List?> plan(
     Map<String, Uint8List?> original, {
     ChapterSpellings? spellings,
   }) {
     final next = Map<String, Uint8List?>.of(original);
+    final markedNew = MarkedNew(original[historyFile], added: history);
     if (reviews.isNotEmpty) {
       next[reviewsFile] = _merged(
         original[reviewsFile],
         reviewsFile,
         reviews,
         spellings,
+        markedNew,
       );
     }
     if (streaks.isNotEmpty) {
@@ -127,6 +130,7 @@ final class TrainingPayload {
         streaksFile,
         streaks,
         spellings,
+        markedNew,
       );
     }
     if (history.isNotEmpty) {
@@ -212,6 +216,7 @@ Uint8List _merged(
   String name,
   List<({String? before, String after})> changes,
   ChapterSpellings? spellings,
+  MarkedNew markedNew,
 ) {
   final text = _text(name, bytes);
   final marked = _marked(bytes);
@@ -232,35 +237,38 @@ Uint8List _merged(
     '${marked ? '\ufeff' : ''}'
     '${records.every((r) => r.isBlank) ? '$header\n' : ''}',
   );
-  final older = spellings == null
-      ? const <int, List<String>>{}
-      : _olderRows(records, name, wanted.keys.toSet(), spellings);
+  final held = name == reviewsFile
+      ? _heldReviews(records, wanted, spellings, markedNew)
+      : _heldStreaks(records, wanted.keys.toSet(), spellings);
+  final unread = wanted.keys.toSet();
   for (final (at, record) in records.indexed) {
-    // A row written before Documents moved is read as its chapter is now.
-    final cells = older[at] ?? dataCells(record);
-    final readable = cells != null && _isRow(cells, name);
+    final cells = dataCells(record);
     // A row that is not one keeps its bytes; only a change to its own key
     // is refused, since it cannot say what that row held.
-    if (cells != null &&
-        !readable &&
-        cells.length >= _keyWidth(name) &&
-        wanted.containsKey(_key(cells, name))) {
-      throw TrainingUnreadable(name, record.line);
+    if (cells != null && cells.length >= _keyWidth(name)) {
+      if (_isRow(cells, name)) {
+        unread.remove(_key(cells, name));
+      } else if (unread.contains(_key(cells, name))) {
+        throw TrainingUnreadable(name, record.line);
+      }
     }
-    final change = cells == null || !readable
-        ? null
-        : wanted.remove(_key(cells, name));
     String replacement;
     if (cells == null) {
       replacement = record.isBlank ? record.source : header;
-    } else if (change == null) {
-      replacement = record.source;
     } else {
-      final current = _canonical(cells, name);
-      if (current != change.after && current != change.before) {
-        throw TrainingChanged(name);
+      replacement = record.source;
+      if (held[at] case (:final key, :final was, :final spelled)) {
+        if (spelled == null) {
+          final change = wanted.remove(key)!;
+          final current = _canonical(was, name);
+          if (current != change.after && current != change.before) {
+            throw TrainingChanged(name);
+          }
+          replacement = change.after;
+        } else {
+          replacement = spelled;
+        }
       }
-      replacement = change.after;
     }
     out
       ..write(replacement)
@@ -277,48 +285,111 @@ Uint8List _merged(
 bool _isRow(List<String> cells, String name) =>
     (name == reviewsFile ? decodeReview(cells) : decodeStreak(cells)) != null;
 
-/// The rows that hold the lines [wanted] names under an older spelling of
-/// their chapter, by their place in [records], with the chapter spelled as
-/// it is now: one for each line no row spells so already, the same one a
-/// read shows.
-Map<int, List<String>> _olderRows(
+/// What a change does to one record: takes the place of [was], the row that
+/// says how the line [key] stands, spelled as its chapter is now; or, where
+/// [spelled] is given, puts that there.
+typedef _Held = ({String key, List<String> was, String? spelled});
+
+/// The records that [wanted] changes to reviews go into, by their place in
+/// [records]. The row that stands ([standing]) is the one a change is
+/// checked against. The change goes there, or where that names an older
+/// spelling into the row of the present one if there is any; the older row
+/// then stays as it is, unless it would still stand over the change, as after
+/// a clock set back: then it takes the same values.
+Map<int, _Held> _heldReviews(
+  List<CsvRecord> records,
+  Map<String, ({String? before, String after})> wanted,
+  ChapterSpellings? spellings,
+  MarkedNew markedNew,
+) {
+  final rows = _rowsOf(records, reviewsFile, wanted.keys.toSet(), spellings);
+  final held = <int, _Held>{};
+  for (final MapEntry(:key, value: of) in rows.entries) {
+    final line = decodeReview(of.first.cells)!.key;
+    DateTime? marked() => markedNew.of(
+      line.id,
+      (source) =>
+          source == line.source ||
+          spellings?.sourceOf(source, {line.source}) != null,
+    );
+    final reviews = [for (final row in of) decodeReview(row.cells)!];
+    final stands = of[standing(reviews, marked)];
+    final into = stands.older ? of.first : stands;
+    held[into.at] = (key: key, was: stands.cells, spelled: null);
+    final after = _cells(wanted[key]!.after);
+    for (final (at, row) in of.indexed) {
+      if (row.at == into.at ||
+          standing([decodeReview(after)!, reviews[at]], marked) == 0) {
+        continue;
+      }
+      held[row.at] = (
+        key: key,
+        was: row.cells,
+        spelled: encodeCsvRecord([row.source, ...after.skip(1)]),
+      );
+    }
+  }
+  return held;
+}
+
+/// [_heldReviews] for streaks, which say no time: the first row under the
+/// present spelling, or else the last under an older one.
+Map<int, _Held> _heldStreaks(
+  List<CsvRecord> records,
+  Set<String> wanted,
+  ChapterSpellings? spellings,
+) => {
+  for (final MapEntry(:key, value: of) in _rowsOf(
+    records,
+    streaksFile,
+    wanted,
+    spellings,
+  ).entries)
+    if (of.first.older ? of.last : of.first case final row)
+      row.at: (key: key, was: row.cells, spelled: null),
+};
+
+typedef _Row = ({int at, String source, List<String> cells, bool older});
+
+/// The rows that hold each line [wanted] names: those spelled as its chapter
+/// is now and then those under an older spelling, each in file order and
+/// with the chapter as it is now in their cells.
+Map<String, List<_Row>> _rowsOf(
   List<CsvRecord> records,
   String name,
   Set<String> wanted,
-  ChapterSpellings spellings,
+  ChapterSpellings? spellings,
 ) {
   final width = _keyWidth(name);
-  final missing = {...wanted};
-  for (final record in records) {
-    final cells = dataCells(record);
-    if (cells != null && cells.length >= width) {
-      missing.remove(_key(cells, name));
-    }
-  }
-  if (missing.isEmpty) return const {};
   final lines = <String, Set<String>>{};
-  for (final key in missing) {
+  for (final key in wanted) {
     final parts = (jsonDecode(key) as List).cast<String>();
     (lines[jsonEncode(parts.sublist(1))] ??= {}).add(parts.first);
   }
-  final found = <String, ({int at, List<String> cells})>{};
+  final present = <String, List<_Row>>{};
+  final older = <String, List<_Row>>{};
   for (final (at, record) in records.indexed) {
     final cells = dataCells(record);
     if (cells == null || !_isRow(cells, name)) continue;
     final sources = lines[jsonEncode(cells.sublist(1, width))];
     if (sources == null) continue;
-    final source = spellings.sourceOf(cells.first, sources);
+    final own = sources.contains(cells.first);
+    final source = own
+        ? cells.first
+        : spellings?.sourceOf(cells.first, sources);
     if (source == null) continue;
     final here = [source, ...cells.skip(1)];
-    final key = _key(here, name);
-    final other = found[key];
-    if (other == null ||
-        name != reviewsFile ||
-        laterReview(decodeReview(here)!, decodeReview(other.cells)!)) {
-      found[key] = (at: at, cells: here);
-    }
+    ((own ? present : older)[_key(here, name)] ??= []).add((
+      at: at,
+      source: cells.first,
+      cells: here,
+      older: !own,
+    ));
   }
-  return {for (final row in found.values) row.at: row.cells};
+  return {
+    for (final key in {...present.keys, ...older.keys})
+      key: [...?present[key], ...?older[key]],
+  };
 }
 
 String? _text(String name, Uint8List? bytes) {

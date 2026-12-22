@@ -554,40 +554,52 @@ class _ReviewControls extends StatelessWidget {
     ),
   );
 
+  Widget _progress(BuildContext context) => Text(
+    switch ((review.running, review.batch)) {
+      (true, (:final game, :final of)?) =>
+        'Game $game of $of · '
+            '${review.completed} / ${review.total} positions',
+      (true, null) => '${review.completed} / ${review.total} positions',
+      _ => 'Depth ${review.depth}',
+    },
+    style: Theme.of(context).textTheme.bodySmall,
+    overflow: TextOverflow.ellipsis,
+  );
+
+  Widget _annotate() => CheckRow(
+    key: const ValueKey('review-annotate'),
+    label: 'Annotate PGN',
+    tooltip: review.session.readOnly != null
+        ? 'This file is read-only'
+        : 'Write evaluations, ?/?? marks and better lines into the game',
+    value: review.annotate && review.session.readOnly == null,
+    onChanged: review.canAnnotate ? review.setAnnotate : null,
+  );
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            _runButton(),
-            const SizedBox(width: Space.m),
-            Expanded(
-              child: Text(
-                switch ((review.running, review.batch)) {
-                  (true, (:final game, :final of)?) =>
-                    'Game $game of $of · '
-                        '${review.completed} / ${review.total} positions',
-                  (true, null) =>
-                    '${review.completed} / ${review.total} positions',
-                  _ => 'Depth ${review.depth}',
-                },
-                style: theme.textTheme.bodySmall,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            CheckRow(
-              key: const ValueKey('review-annotate'),
-              label: 'Annotate PGN',
-              tooltip: review.session.readOnly != null
-                  ? 'This file is read-only'
-                  : 'Write evaluations, ?/?? marks and better lines into the game',
-              value: review.annotate && review.session.readOnly == null,
-              onChanged: review.canAnnotate ? review.setAnnotate : null,
-            ),
-          ],
+        LayoutBuilder(
+          builder: (context, box) {
+            final wide =
+                box.maxWidth >=
+                MediaQuery.textScalerOf(context).scale(reviewControlsBreak);
+            final run = Row(
+              children: [
+                _runButton(),
+                const SizedBox(width: Space.m),
+                Expanded(child: _progress(context)),
+                if (wide) _annotate(),
+              ],
+            );
+            if (wide) return run;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [run, _annotate()],
+            );
+          },
         ),
         if (review.canReviewAll)
           Align(

@@ -11,6 +11,7 @@ import 'backup_relocation.dart';
 import 'directory_entries.dart';
 import 'recovery_files.dart';
 import 'undo_reach.dart';
+import 'version_age.dart';
 import 'version_thinning.dart';
 
 /// Every version the store replaces, kept where a mistake in Documents cannot
@@ -28,12 +29,14 @@ import 'version_thinning.dart';
 /// when some are past keeping, and its store deletes them afterwards
 /// ([takeDue], [thin]). Restoration creates a separate copy for review.
 final class BackupArchive {
-  BackupArchive(this.root);
+  BackupArchive(this.root, {RunningClock? clock})
+    : _clock = clock ?? RunningClock.app;
 
   static const _betweenThinnings = Duration(minutes: 10);
 
   final _due = <String>{};
-  final _thinned = <String, DateTime>{};
+  final _thinned = <String, Duration>{};
+  final RunningClock _clock;
 
   /// The `backups` directory under Support.
   final Directory root;
@@ -73,19 +76,20 @@ final class BackupArchive {
 
   /// Notes that [id] is due when [versions], as just recorded, hold any that
   /// age has thinned out ([versionsToDrop]).
-  void _noteDue(String id, List<BackupVersion> versions, DateTime now) {
+  void _noteDue(String id, List<BackupVersion> versions) {
+    final now = _clock.ran();
     final last = _thinned[id];
-    if (last != null && now.difference(last).abs() < _betweenThinnings) return;
+    if (last != null && now - last < _betweenThinnings) return;
     // Most saves leave none, whatever undo can reach.
-    if (versionsToDrop(versions, now: now).isEmpty ||
-        versionsToDrop(versions, now: now, reach: UndoReach.hashes).isEmpty) {
+    if (versionsToDrop(versions).isEmpty ||
+        versionsToDrop(versions, reach: UndoReach.hashes).isEmpty) {
       return;
     }
     _thinned[id] = now;
     _due.add(id);
   }
 
-  /// Deletes the versions of [id] that [versionsToDrop] names at [now], on
+  /// Deletes the versions of [id] that [versionsToDrop] names, on
   /// another isolate, and answers how many. The caller holds the Documents
   /// lock, as a save does, so no other copy of the app thins, saves or moves
   /// this history meanwhile.
@@ -94,10 +98,9 @@ final class BackupArchive {
   /// deleted; every other file in the folder stays. The files go before the
   /// list is written, so a stop between the two leaves entries without
   /// files, which the next thinning takes off the list.
-  Future<int> thin(String id, {required DateTime now}) async {
+  Future<int> thin(String id) async {
     final (:deleted, :failed) = await _thinElsewhere(
       folderFor(id).path,
-      now,
       UndoReach.hashes,
     );
     if (failed != null) log.w('delete a version thinned out of $id', failed);
@@ -164,7 +167,15 @@ final class BackupArchive {
         jsonEncode({
           ...newer.data,
           'path': documentPath,
-          'versions': [for (final (_, raw) in entries) raw],
+          'versions': [
+            for (final (_, raw) in entries)
+              // An age is measured from the version before, and two lists put
+              // in one order have others before them.
+              if (newer.versions.isEmpty || older.versions.isEmpty)
+                raw
+              else
+                {...raw! as Map<String, Object?>}..remove(_ageKey),
+          ],
         }),
       ),
     );
@@ -246,7 +257,8 @@ final class BackupArchive {
         await flushRecoveryAncestry(folder.parent.path, through: boundary);
       }
       final index = await _readIndex(folder);
-      final last = index.versions.lastOrNull;
+      final versions = aged(index.versions);
+      final last = versions.lastOrNull;
       if (last != null &&
           last.hash == hash &&
           p.basename(last.file) == last.file) {
@@ -266,7 +278,7 @@ final class BackupArchive {
         }
         // A copy changed since it was kept: these bytes become a new version.
       }
-      final time = DateTime.now().toUtc();
+      final time = _clock.now();
       final name = '${_stamp(time)}-${hash.substring(0, 8)}$_versionSuffix';
       // Through the atomic writer, like every other file this app publishes:
       // these bytes are the only copy of what the save is about to replace,
@@ -278,9 +290,10 @@ final class BackupArchive {
         time: time,
         size: bytes.length,
         hash: hash,
+        age: _clock.after(versions.lastOrNull, time),
       );
-      await _writeIndex(folder, documentPath, index, append: version);
-      _noteDue(id, [...index.versions, version], time);
+      await _writeIndex(folder, documentPath, index, [...versions, version]);
+      _noteDue(id, [...versions, version]);
       return const BackupRecorded();
     } on Object catch (error) {
       log.e('record the previous version of $documentPath', error);
@@ -389,14 +402,13 @@ final class BackupArchive {
   Future<void> _writeIndex(
     Directory folder,
     String documentPath,
-    _BackupIndex index, {
-    BackupVersion? append,
-  }) async {
+    _BackupIndex index,
+    List<BackupVersion> versions,
+  ) async {
     final json = {
       ...index.data,
       'path': documentPath,
-      if (append != null)
-        'versions': [...index.data['versions']! as List, append.toJson()],
+      'versions': index.entries(versions),
     };
     await replaceFile(
       p.join(folder.path, _indexName),
@@ -427,13 +439,11 @@ _BackupIndex _listed(String text) {
 /// to delete one. Top level, so the closure sent carries only these values.
 Future<({int deleted, String? failed})> _thinElsewhere(
   String folder,
-  DateTime now,
   Set<String> reach,
-) => Isolate.run(() => _thinFolder(Directory(folder), now, reach));
+) => Isolate.run(() => _thinFolder(Directory(folder), reach));
 
 Future<({int deleted, String? failed})> _thinFolder(
   Directory folder,
-  DateTime now,
   Set<String> reach,
 ) async {
   final file = File(p.join(folder.path, _indexName));
@@ -452,7 +462,8 @@ Future<({int deleted, String? failed})> _thinFolder(
   final whole = <BackupVersion>[];
   final gone = <String>{};
   final seen = <String>{};
-  for (final version in index.versions) {
+  final versions = aged(index.versions);
+  for (final version in versions) {
     if (p.basename(version.file) != version.file ||
         !_isVersion(version.file) ||
         !seen.add(version.file)) {
@@ -472,7 +483,7 @@ Future<({int deleted, String? failed})> _thinFolder(
   if (whole.isEmpty) return (deleted: 0, failed: null);
   String? failed;
   var deleted = 0;
-  for (final at in versionsToDrop(whole, now: now, reach: reach)) {
+  for (final at in versionsToDrop(whole, reach: reach)) {
     try {
       await here[whole[at].file]!.delete();
       gone.add(whole[at].file);
@@ -488,8 +499,8 @@ Future<({int deleted, String? failed})> _thinFolder(
         jsonEncode({
           ...index.data,
           'versions': [
-            for (final entry in index.data['versions']! as List)
-              if (!gone.contains((entry as Map)['file'])) entry,
+            for (final (at, entry) in index.entries(versions).indexed)
+              if (!gone.contains(versions[at].file)) entry,
           ],
         }),
       ),
@@ -510,9 +521,26 @@ final class _BackupIndex {
 
   final Map<String, Object?> data;
   final List<BackupVersion> versions;
+
+  /// The list as it is written for [now], which is [versions] with their ages
+  /// and perhaps newer ones after them: every entry as it was, with an age
+  /// where it had none.
+  List<Object?> entries(List<BackupVersion> now) => [
+    for (final (at, version) in now.indexed)
+      if (at >= versions.length)
+        version.toJson()
+      else if (versions[at].age != null)
+        (data['versions']! as List)[at]
+      else
+        {
+          ...(data['versions']! as List)[at] as Map<String, Object?>,
+          _ageKey: version.age!.toJson(),
+        },
+  ];
 }
 
 const _indexName = 'index.json';
+const _ageKey = 'age';
 
 /// One kept version: the bytes of the document as they were.
 const _versionSuffix = '.pgn';
@@ -564,6 +592,7 @@ final class BackupVersion {
     required this.time,
     required this.size,
     required this.hash,
+    this.age,
   });
 
   /// Throws a [FormatException] on anything that is not a version this app
@@ -581,8 +610,12 @@ final class BackupVersion {
       time: DateTime.parse(time),
       size: size,
       hash: hash,
+      age: VersionAge.read(json[_ageKey]),
     );
   }
+
+  BackupVersion withAge(VersionAge age) =>
+      BackupVersion(file: file, time: time, size: size, hash: hash, age: age);
 
   final String file;
   final DateTime time;
@@ -591,11 +624,15 @@ final class BackupVersion {
   /// SHA-256 of the document's bytes.
   final String hash;
 
+  /// Null for one listed before ages were kept; [aged] works it out.
+  final VersionAge? age;
+
   Map<String, Object?> toJson() => {
     'file': file,
     'time': time.toIso8601String(),
     'size': size,
     'hash': hash,
+    _ageKey: ?age?.toJson(),
   };
 }
 

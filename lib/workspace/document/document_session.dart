@@ -27,6 +27,7 @@ import 'document_history.dart';
 import 'document_projection.dart';
 import 'document_saver.dart';
 import 'parsed_files.dart';
+import 'refused_notes.dart';
 import 'session_results.dart';
 import 'undo_history.dart';
 
@@ -171,10 +172,16 @@ final class DocumentSession extends ChangeNotifier {
   /// to go.
   HandEdits get handEdits => _handEdits;
   HandEdits _handEdits = HandEdits.edit;
+  bool _changingHandEdits = false;
   set handEdits(HandEdits to) {
-    if (to == _handEdits) return;
-    _editors.commit();
-    if (to == _handEdits) return;
+    // Asked again by who hears what came of the words handed over.
+    if (to == _handEdits || _changingHandEdits) return;
+    _changingHandEdits = true;
+    try {
+      _editors.commit();
+    } finally {
+      _changingHandEdits = false;
+    }
     _handEdits = to;
     if (_refused is FileOnlyFollowed) _refused = null;
     notifyListeners();
@@ -220,10 +227,29 @@ final class DocumentSession extends ChangeNotifier {
   /// except that a document opened to read says so until it is closed.
   EditRefused? get refusedEdit =>
       _refused ??
+      refusedNoteAt(cursor.value)?.why ??
       switch (_readOnly) {
         final reason? => NotEditable(reason),
         null => null,
       };
+
+  /// The note typed for the move at [at] that the document would not take,
+  /// for its field to show again; [refusedNotes] are all those typed for a
+  /// file, in whatever document.
+  RefusedNote? refusedNoteAt(NodePath at) => _notes.at(at);
+  Iterable<({String text, String file})> get refusedNotes => _notes.inFiles;
+  late final _notes = RefusedNotes(
+    chapter: () => _chapter,
+    source: () => _source,
+    board: () => analysisPage,
+  );
+
+  /// The user has put the note at [at] back as the document has it.
+  void forgetRefusedNote(NodePath at) {
+    if (!_notes.forget(at)) return;
+    _clearRefusal();
+    notifyListeners();
+  }
 
   /// Why this document cannot be written, or null when it can.
   String? get readOnly => _readOnly;
@@ -398,6 +424,7 @@ final class DocumentSession extends ChangeNotifier {
     final moved = ref.section == null && source.section != null
         ? source.inFile(ref.path)
         : ref;
+    _notes.moved(source, moved);
     _file = (ref: moved, readOnly: _readOnly);
     _shown = renamedShown(_shown!, moved.fileName);
     _steps.renamed(moved.fileName);
@@ -430,14 +457,14 @@ final class DocumentSession extends ChangeNotifier {
   /// not to the game on the board when it was typed.
   void showGame(int index) {
     if (!_isAnotherGame(index)) return;
-    _editors.commit();
+    final taken = _editors.commit();
     // The words handed over are in the chapter now, so it is read again.
     if (!_isAnotherGame(index)) return;
     final chapter = _chapter!;
     _shown = (chapter: withGame(chapter, index), view: null);
     _arrangement++;
     _shownTo = null;
-    _clearRefusal();
+    if (taken) _clearRefusal();
     cursor._place(const NodePath.root());
     notifyListeners();
   }
@@ -499,15 +526,26 @@ final class DocumentSession extends ChangeNotifier {
   /// so words typed under one move cannot land on another. Text that leaves
   /// the file as it is changes nothing; a game reading could not finish, or
   /// words a PGN file cannot hold, are refused and [refusedEdit] says so.
-  /// False when the document did not take the words.
+  /// False when the document did not take the words; [refusedNoteAt] has them
+  /// then.
   bool setComment(NodePath at, String? text) {
+    if (_disposed) return false;
+    // Refused already: that this mode takes no note is not what is wrong.
+    if (!takesHandEdits && refusedNoteAt(at)?.text == text) return false;
     final refused = _editors._refusals;
     _commentEdit(
       'comment',
       (chapter) => edits.setComment(chapter, at: at, text: text),
       quietWhenSame: true,
     );
-    return refused == _editors._refusals;
+    if (refused == _editors._refusals) {
+      _notes.forget(at);
+      return true;
+    }
+    if (_refused ?? refusedEdit case final why? when text != null) {
+      _notes.keep(at, text, why);
+    }
+    return false;
   }
 
   /// Puts the glyph [nag] on the move at [at] in place of the one it had, or
@@ -791,6 +829,7 @@ final class DocumentSession extends ChangeNotifier {
       case edits.ChapterEdited(chapter: final edited, :final games):
         _clearRefusal();
         final before = view.chapter.tree;
+        final from = _source;
         final landed = fileLanding(
           view.file,
           edited,
@@ -798,6 +837,7 @@ final class DocumentSession extends ChangeNotifier {
           section ?? view.section,
         );
         _land(withReferenceChanges(landed, references), writes: true);
+        if (section != null && from != null) _notes.moved(from, _source!);
         if (!games.keepsPlaces) _arrangement++;
         cursor._place(samePathIn(before, _chapter!.tree, cursor.value));
     }

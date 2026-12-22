@@ -388,27 +388,15 @@ class _Header extends StatelessWidget {
     final style = theme.textTheme.labelSmall;
     return SizedBox(
       height: explorerHeaderHeight,
-      child: Row(
-        children: [
-          const SizedBox(width: Space.m),
-          SizedBox(
-            width: explorerMoveWidth,
-            child: Text('Move', style: style),
-          ),
-          SizedBox(
-            width: explorerGamesWidth,
-            child: Text('Games', style: style, textAlign: TextAlign.right),
-          ),
-          const SizedBox(width: Space.m),
-          _BarColumn(
-            bar: Text(
-              'White / Draw / Black',
-              style: style,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
+      child: ExplorerColumns(
+        move: Text('Move', style: style),
+        games: Text('Games', style: style, textAlign: TextAlign.right),
+        bar: Text(
+          'White / Draw / Black',
+          style: style,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
     );
   }
@@ -439,28 +427,19 @@ class _MoveRow extends StatelessWidget {
         onTap: onTap,
         child: SizedBox(
           height: replyRowHeight,
-          child: Row(
-            children: [
-              const SizedBox(width: Space.m),
-              SizedBox(width: explorerMoveWidth, child: _move(context, scheme)),
-              SizedBox(
-                width: explorerGamesWidth,
-                child: Text(
-                  '${formatGameCount(row.games)} · ${row.share}',
-                  textAlign: TextAlign.right,
-                  style: monoText.copyWith(color: scheme.onSurfaceVariant),
-                ),
-              ),
-              const SizedBox(width: Space.m),
-              _BarColumn(
-                bar: ResultBar(
-                  white: row.white,
-                  draws: row.draws,
-                  black: row.black,
-                ),
-                tick: _tick(scheme),
-              ),
-            ],
+          child: ExplorerColumns(
+            move: _move(context, scheme),
+            games: Text(
+              '${formatGameCount(row.games)} · ${row.share}',
+              textAlign: TextAlign.right,
+              style: monoText.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            bar: ResultBar(
+              white: row.white,
+              draws: row.draws,
+              black: row.black,
+            ),
+            tick: _tick(scheme),
           ),
         ),
       ),
@@ -497,62 +476,24 @@ class _Totals extends StatelessWidget {
         answer.undecidedTotal;
     return SizedBox(
       height: replyRowHeight,
-      child: Row(
-        children: [
-          const SizedBox(width: Space.m),
-          SizedBox(
-            width: explorerMoveWidth,
-            child: Text(
-              'Σ',
-              style: monoText.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ),
-          SizedBox(
-            width: explorerGamesWidth,
-            child: Text(
-              formatGameCount(total),
-              textAlign: TextAlign.right,
-              style: monoText.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ),
-          const SizedBox(width: Space.m),
-          _BarColumn(
-            bar: ResultBar(
-              white: answer.whiteTotal,
-              draws: answer.drawTotal,
-              black: answer.blackTotal,
-            ),
-          ),
-        ],
+      child: ExplorerColumns(
+        move: Text(
+          'Σ',
+          style: monoText.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        games: Text(
+          formatGameCount(total),
+          textAlign: TextAlign.right,
+          style: monoText.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        bar: ResultBar(
+          white: answer.whiteTotal,
+          draws: answer.drawTotal,
+          black: answer.blackTotal,
+        ),
       ),
     );
   }
-}
-
-/// The rest of a table row: the bar at its capped width, then the tick
-/// or the room for one, so every row's bar starts and ends in one place.
-class _BarColumn extends StatelessWidget {
-  const _BarColumn({required this.bar, this.tick});
-
-  final Widget bar;
-  final Widget? tick;
-
-  @override
-  Widget build(BuildContext context) => Expanded(
-    child: Row(
-      children: [
-        Flexible(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: explorerBarMaxWidth),
-            child: bar,
-          ),
-        ),
-        const SizedBox(width: Space.s),
-        SizedBox(width: IconSize.menu, child: tick),
-        const SizedBox(width: Space.m),
-      ],
-    ),
-  );
 }
 
 /// The name of the opening the board is in, lila's line over its explorer

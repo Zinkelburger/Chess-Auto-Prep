@@ -226,23 +226,167 @@ void main() {
     });
   }
 
-  test('a row under the present spelling comes before older ones', () async {
-    write(
-      reviews: [
-        _review(_posix, passes: 9, last: '2026-12-01T00:00:00.000Z'),
-        _review(kid.path, passes: 1),
-      ],
-      streaks: ['$_posix,line,4,9,1', '${kid.path},line,4,1,0'],
-    );
-    final loaded = await read();
-    expect(loaded.reviews.values.single.passes, 1);
-    expect(loaded.streaks.values.single.streak, 1);
-    expect(await rate(loaded.reviews.values.single), isA<ProgressWritten>());
-    expect(
-      file(reviewsFile).readAsStringSync(),
-      contains(_review(_posix, passes: 9, last: '2026-12-01T00:00:00.000Z')),
-      reason: 'the older row is kept as it is',
-    );
+  group('a line with rows under two spellings', () {
+    const later = '2026-12-01T00:00:00.000Z';
+    Review only(ProgressLoaded loaded) => loaded.reviews.values.single;
+
+    /// Marks the line new again at [at], as the trainer does.
+    Future<void> reset(DateTime at) async {
+      final loaded = await read();
+      final before = only(loaded);
+      expect(
+        await store.write(
+          reviews: [(before: before, after: markedUnknown(before))],
+          history: [
+            HistoryRow(
+              key: before.key,
+              at: at,
+              rating: '',
+              mistake: false,
+              kind: HistoryKind.marked,
+            ),
+          ],
+          operation: ProgressOperation(sources: loaded.sources),
+        ),
+        isA<ProgressWritten>(),
+      );
+    }
+
+    test('stands as it was last reviewed, whichever row says so', () async {
+      final newer = _review(_posix, passes: 9, last: later);
+      final stale = _review(kid.path, passes: 1);
+      for (final rows in [
+        [newer, stale],
+        [stale, newer],
+      ]) {
+        write(reviews: rows);
+        expect(only(await read()).passes, 9);
+      }
+      // Reviewed at one moment, the present spelling's row stands.
+      write(
+        reviews: [
+          _review(_posix, passes: 9, last: later),
+          _review(kid.path, passes: 1, last: later),
+        ],
+      );
+      expect(only(await read()).passes, 1);
+    });
+
+    test('is written under the present spelling, and the older row stays as '
+        'it was', () async {
+      Future<Review> line() async => (await read()).reviews.values.first;
+      write(
+        reviews: [
+          _review(_posix, passes: 9, last: later),
+          _review(_posix, line: 'other'),
+          _review(kid.path, passes: 1),
+        ],
+      );
+      expect(await rate(await line()), isA<ProgressWritten>());
+      expect(file(reviewsFile).readAsLinesSync().skip(1), [
+        _review(_posix, passes: 9, last: later),
+        _review(_posix, line: 'other'),
+        _review(kid.path, passes: 10, last: later),
+      ]);
+      expect(await rate(await line()), isA<ProgressWritten>());
+      expect((await read()).reviews.values.map((r) => r.passes), [11, 3]);
+    });
+
+    test('trained with the clock set back stands all the same', () async {
+      write(
+        reviews: [
+          _review(_posix, passes: 9, last: '2031-01-01T00:00:00.000Z'),
+          _review(_windows, passes: 5, last: '2030-01-01T00:00:00.000Z'),
+          _review(kid.path, passes: 1),
+        ],
+      );
+      final before = only(await read());
+      expect(before.passes, 9);
+      final after = before.copyWith(
+        passes: 10,
+        lastReviewed: DateTime.utc(2026, 9, 15),
+      );
+      Future<ProgressWrite> put(Review? before, Review after) async =>
+          store.write(
+            reviews: [(before: before, after: after)],
+            operation: ProgressOperation(sources: (await read()).sources),
+          );
+      expect(await put(before, after), isA<ProgressWritten>());
+      expect(only(await read()), after);
+      expect(file(reviewsFile).readAsStringSync(), contains(_posix));
+      expect(file(reviewsFile).readAsStringSync(), contains(_windows));
+    });
+
+    test('refuses a change while its present row cannot be read', () async {
+      for (final rows in [
+        [_review(_posix), '${kid.path},line,Mainline,x,,,,,,,'],
+        ['${kid.path},line,Mainline,x,,,,,,,', _review(_posix)],
+      ]) {
+        write(reviews: rows);
+        final text = file(reviewsFile).readAsStringSync();
+        expect(await rate(only(await read())), isA<ProgressUnreadable>());
+        expect(file(reviewsFile).readAsStringSync(), text);
+      }
+    });
+
+    test('marked new stays new beside an older row, and beside one trained '
+        'since it does not', () async {
+      write(reviews: [_review(kid.path), _review(_posix, passes: 9)]);
+      await reset(DateTime.utc(2026, 9, 15));
+      expect(only(await read()).untrained, isTrue);
+      expect(only(await read()).passes, 3);
+      write(
+        reviews: [
+          file(reviewsFile).readAsLinesSync()[1],
+          _review(_windows, passes: 5, last: later),
+        ],
+        history: ['${kid.path},line,2026-09-15T00:00:00.000Z,,0,marked'],
+      );
+      expect(only(await read()).passes, 5);
+    });
+
+    test('marked new on the other machine is new here', () async {
+      final blank = _review(_posix).split(',')..fillRange(6, 8, '');
+      write(
+        reviews: [_review(kid.path), blank.join(',')],
+        history: ['$_posix,line,2026-09-15T00:00:00.000Z,,0,marked'],
+      );
+      expect(only(await read()).untrained, isTrue);
+    });
+
+    test('marked new at a time nobody wrote down stays new', () async {
+      final blank = _review(kid.path).split(',')..fillRange(6, 8, '');
+      write(
+        reviews: [
+          _review(_posix, passes: 9, last: later),
+          blank.join(','),
+        ],
+      );
+      expect(only(await read()).untrained, isTrue);
+    });
+
+    test('keeps the streaks under the present spelling, which say no '
+        'time', () async {
+      write(streaks: ['$_posix,line,4,9,1', '${kid.path},line,4,1,0']);
+      expect((await read()).streaks.values.single.streak, 1);
+    });
+
+    test('reads the same when a rename brought both to one spelling', () async {
+      final newer = _review(kid.path, passes: 9, last: later);
+      for (final rows in [
+        [_review(kid.path, passes: 1), newer],
+        [newer, _review(kid.path, passes: 1)],
+      ]) {
+        write(reviews: rows);
+        expect(only(await read()).passes, 9);
+        expect(await rate(only(await read())), isA<ProgressWritten>());
+        expect(only(await read()).passes, 10);
+        expect(
+          file(reviewsFile).readAsLinesSync(),
+          contains(_review(kid.path, passes: 1)),
+        );
+      }
+    });
   });
 
   test('of two older spellings the one reviewed last is read, written over '

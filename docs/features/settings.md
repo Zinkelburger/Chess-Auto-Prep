@@ -163,7 +163,8 @@ asked about nor downloaded again. Failed automatic checks are only logged.
 `app.log` (at most 32 KiB / 160 lines; `DiagnosticReport`) to the clipboard;
 the hint reads `Preparing diagnostics…`, `Diagnostics copied.` or `Could not
 copy diagnostics. Try again.` It reads no account preferences or chess data
-and drops recognisable credential lines.
+and drops recognisable credential lines. The Lichess and Chess.com names
+games were downloaded for are replaced by `…` in file names and addresses.
 
 **View licences** — Flutter's licence page with every Dart package plus the
 bundled components in `lib/app/bundled_licences.dart` (Stockfish, Hivemind 3

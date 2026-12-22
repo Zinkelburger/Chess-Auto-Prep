@@ -465,6 +465,8 @@ BookReady _bookOver(
         if (missed.contains(board.position)) return http.Response('', 404);
         final moves = movesAt(board);
         if (moves == null) return http.Response('', 503);
+        // ChessDB's word for a position it has no move for.
+        if (moves.isEmpty) return http.Response('unknown', 200);
         return http.Response(
           [for (final m in moves) 'move:${m.uci},score:${m.cp}'].join('|'),
           200,
