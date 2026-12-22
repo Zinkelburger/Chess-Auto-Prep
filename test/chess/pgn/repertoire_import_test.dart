@@ -5,6 +5,7 @@ import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter_edits.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter_heading.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter_sections.dart';
+import 'package:chess_auto_prep/chess/pgn/game_text.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/chess/pgn/games_written.dart';
 import 'package:chess_auto_prep/chess/pgn/line_id_pins.dart';
@@ -616,13 +617,27 @@ $twoChapterStudy
 
   test('a line imported before and bracketed since names every branch', () {
     final read = imported(
-      '[Event "x"]\n[BranchPlies "1 3"]\n\n1. e4 c5 2. Nf3 d6 (2... e6) *',
+      '[Event "x"]\n[BranchPlies "1"]\n\n1. e4 c5 2. Nf3 d6 (2... e6) *',
     );
     final lines = chapterOf(read.chapters.single).lines;
-    expect(lines.map((line) => line.text), [
-      contains('[BranchPlies "1 3"]'),
-      contains('[BranchPlies "3"]'),
-    ]);
+    expect(
+      [
+        for (final line in lines)
+          [
+            for (final tag in line.tags.whereType<PgnTag>())
+              if (tag.key == branchPliesHeader) tag.value,
+          ],
+      ],
+      [
+        ['1'],
+        ['1 3'],
+      ],
+    );
+  });
+
+  test('a result nobody filled in is not a finished game', () {
+    final read = imported('[Event "x"]\n[Result "?"]\n\n1. e4 e5 (1... c5) *');
+    expect(read.lines, 2);
   });
 
   group('games with no Event tag', () {

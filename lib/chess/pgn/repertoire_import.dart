@@ -156,12 +156,17 @@ ImportRead readImport(String text, {required DateTime created}) {
 /// [read]'s chapters as one course file: one heading, then every chapter's
 /// lines in order, each naming its chapter in `[ChapterName]` and carrying
 /// the `[LineID]` it is trained under, so no later edit or move can change
-/// it. A file of one chapter is that chapter's own text, untagged.
+/// it. A file of one chapter is that chapter's own text, untagged — unless
+/// some of its lines came naming a chapter and others not, which would read
+/// as two.
 ///
 /// A line whose headers cannot take a tag — nothing this import writes —
 /// goes in as it was, and reads as the file's chapter of unnamed games.
 String courseText(ImportedChapters read, {required DateTime created}) {
-  if (read.chapters.length == 1) return read.chapters.single.text;
+  if (read.chapters.length == 1) {
+    final text = read.chapters.single.text;
+    if (sectionsInText(text).length == 1) return text;
+  }
   final lines = <ChapterLine>[];
   for (final chapter in read.chapters) {
     for (final line in parseChapter(name: '', text: chapter.text).lines) {

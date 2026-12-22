@@ -98,6 +98,19 @@ void main() {
     expect(clock.elapsed.inSeconds, lessThan(5));
   });
 
+  test('a page of prose among the moves is placed in linear time', () {
+    // A comment that lost its opening brace: every word of it is an issue,
+    // each with its line, and there are two hundred thousand of them.
+    final game = '1. e4 ${'words nobody can play\n' * 50000} *';
+    final clock = Stopwatch()..start();
+    final read = readGame(game);
+    clock.stop();
+    expect(read.issues, hasLength(200000));
+    expect((read.issues.last.line, read.issues.last.column), (50000, 18));
+    reportTiming('200000 issues: ${clock.elapsedMilliseconds}ms');
+    expect(clock.elapsed.inSeconds, lessThan(5));
+  });
+
   test('a five megabyte chapter is read in one pass', () {
     // About 250 bytes a game, so this is roughly twenty thousand games.
     final text = bigChapter(22000);

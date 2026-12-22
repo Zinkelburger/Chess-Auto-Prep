@@ -321,8 +321,9 @@ ChapterLine? withSection(ChapterLine line, String? section) {
       ..[at] = PgnTag(chapterNameTag, section, trailer: was.trailer);
   }
   final written = withHeaders(line, tags);
-  final back = readGame(written.text);
-  final name = tagValue(back.tags, chapterNameTag)?.trim();
+  // The tag alone is asked for: the moves are the line's own bytes, and
+  // playing them again is most of the time a large course takes to import.
+  final name = tagValue(readHeaders(written.text), chapterNameTag)?.trim();
   final read = name == null || name.isEmpty ? null : name;
   return read == section ? written : null;
 }

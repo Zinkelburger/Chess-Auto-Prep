@@ -148,6 +148,7 @@ void main() {
     final (:read, :file, text: _) = got;
     expect(file.lines, hasLength(read.lines));
     expect(read.lines, read.chapters.fold(0, (n, c) => n + c.lines));
+    expect(sectionsInText(got.text), hasLength(read.chapters.length));
     if (read.chapters.length == 1) return;
     expect(
       [
