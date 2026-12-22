@@ -189,11 +189,17 @@ Future<void> _colours(SearchCase made) async {
   _expectTurned((theirs as SearchComplete).tree, mine.tree);
 }
 
+/// [made] with the engine naming our best moves, as the app has it do. Moves
+/// picked by the scores below them are not the same on every path: one that
+/// repeats the position scores as a draw there.
+SearchCase _ranked(SearchCase made) =>
+    made.copyWith(world: made.world.copyWith(ranks: true));
+
 Future<void> _transposes(SearchCase made) async {
   // Reach and the chapter tell the paths apart; repetition does too.
-  final even = made.copyWith(
-    config: configWith(made.config, floor: 0, first: () => null),
-  );
+  final even = _ranked(
+    made,
+  ).copyWith(config: configWith(made.config, floor: 0, first: () => null));
   final (fitted, solved) = _fitted(even, most: 400);
   if (solved == null || solved.anyBlocked) return;
   if (solved.holds(
@@ -277,7 +283,10 @@ Future<void> _goesOn(SearchCase made) async {
         ? null
         : math.max(made.config.rootMoves ?? 4, made.config.maxOurMoves!),
   );
-  final (fitted, solved) = _fitted(made.copyWith(config: config), most: 400);
+  final (fitted, solved) = _fitted(
+    _ranked(made).copyWith(config: config),
+    most: 400,
+  );
   if (solved == null || solved.anyBlocked) return;
   final rand = Rand(made.dice);
   final earlier = rand.chance(30)
@@ -308,7 +317,7 @@ Future<void> _goesOnAfterChange(SearchCase made) async {
     first: () => math.max(rand.between(1, 4), made.config.maxOurMoves ?? 1),
     floor: 0,
   );
-  final shortlisted = made.copyWith(config: config);
+  final shortlisted = _ranked(made).copyWith(config: config);
   final (then, solved) = _fitted(
     shortlisted.copyWith(
       config: configWith(config, pins: bothNames(pinsFor(shortlisted, rand))),

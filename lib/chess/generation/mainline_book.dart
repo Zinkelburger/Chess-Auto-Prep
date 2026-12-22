@@ -455,7 +455,9 @@ _Node _adopt(SearchNode node, SearchPath path) {
       built.terminal = terminalKind(path.position, path.history);
       if (built.terminal == null) return built;
     case HorizonNode():
-      break;
+      // A stopped book's file calls every line of full length ended before
+      // the book has looked whether the game is.
+      built.terminal = terminalKind(path.position, path.history);
     case OurNode(:final candidates):
       for (final candidate in candidates) {
         follow(candidate.move, 1, candidate.child);

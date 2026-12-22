@@ -680,4 +680,22 @@ void main() {
           .having((s) => s.complete, 'complete', isFalse),
     );
   });
+
+  test('a shallower search gone on from a deeper one counts only the '
+      'positions it keeps', () async {
+    final fill = fillWith(ScriptedEvaluator());
+    await fill.start(const FillRequest(elo: 2200, depthPlies: 5));
+    final deep = (fill.state as FillDone).nodes;
+    final seen = <int>[];
+    void changed() {
+      if (fill.state case FillRunning(:final nodes)) seen.add(nodes);
+    }
+
+    fill.addListener(changed);
+    await fill.resume(const FillRequest(elo: 2200, depthPlies: 2));
+    fill.removeListener(changed);
+    final kept = (fill.state as FillDone).nodes;
+    expect(kept, lessThan(deep));
+    expect(seen, everyElement(kept));
+  });
 }

@@ -48,9 +48,14 @@ Future<SearchNode?> _grown(SearchCase made) async {
 }
 
 /// Fails unless [moves] are a path down [root], every move legal, named and
-/// told as the tree holds it. Answers where it ends and how often a game
-/// goes that way.
-(SearchNode, double) _followed(SearchNode root, List<DraftMove> moves) {
+/// told as the tree holds it, and ours the one [decided] for its position
+/// wherever this path holds that one. Answers where it ends and how often a
+/// game goes that way.
+(SearchNode, double) _followed(
+  SearchNode root,
+  List<DraftMove> moves, {
+  Map<String, String>? decided,
+}) {
   var node = root;
   var reach = 1.0;
   for (final step in moves) {
@@ -66,6 +71,12 @@ Future<SearchNode?> _grown(SearchCase made) async {
       orElse: () => fail('${step.move} is not in the tree'),
     );
     if (step.share case final share?) expect(share, branch.probability);
+    if (decided != null && node is OurNode) {
+      final answer = decided[step.before];
+      expect(answer, isNotNull, reason: step.before);
+      final held = node.candidates.any((c) => c.move.uci == answer);
+      expect(step.move.uci, held ? answer : node.chosen.move.uci);
+    }
     reach *= branch.probability;
     node = branch.child;
     expect(step.value, node.valuation.value);
@@ -86,21 +97,10 @@ void _lines() {
       final pins = bothNames(made.config.pins);
       final decided = draftDecisions(tree, pins: pins);
       final lines = linesOf(tree, decided: decided);
-      final answers = <String, Set<String>>{};
       for (final line in lines) {
-        final (end, reach) = _followed(tree, line.moves);
+        final (end, reach) = _followed(tree, line.moves, decided: decided);
         expect(line.reach, closeTo(reach, near));
         expect(end is OurNode, isFalse, reason: 'our answer is left out');
-        for (final move in line.moves.where((move) => move.ours)) {
-          answers.putIfAbsent(move.before, () => {}).add(move.move.uci);
-        }
-      }
-      for (final MapEntry(key: position, value: played) in answers.entries) {
-        // Two paths may hold different candidates; each then plays its own.
-        if (played.length > 1) {
-          expect(_heldEverywhere(tree, position, played), isEmpty);
-        }
-        expect(played, contains(decided[position]));
       }
       expect(
         lines.map((line) => line.ucis.join(' ')).toSet().length,
@@ -113,30 +113,6 @@ void _lines() {
     },
     runs: _runs,
   );
-}
-
-/// The moves of [played] every position [position] of [tree] holds: with
-/// one, two of its answers would be a contradiction.
-Set<String> _heldEverywhere(
-  SearchNode tree,
-  String position,
-  Set<String> played,
-) {
-  final held = [
-    for (final node in _nodes(tree))
-      if (node is OurNode && node.fen.position == position)
-        {for (final c in node.candidates) c.move.uci},
-  ];
-  return played
-      .where((uci) => held.every((moves) => moves.contains(uci)))
-      .toSet();
-}
-
-Iterable<SearchNode> _nodes(SearchNode node) sync* {
-  yield node;
-  for (final branch in branchesOf(node)) {
-    yield* _nodes(branch.child);
-  }
 }
 
 void _expectPlan(

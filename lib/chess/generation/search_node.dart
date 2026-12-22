@@ -314,14 +314,26 @@ Valuation weightedSum(Iterable<(double, Valuation)> replies) {
   return Valuation(value: value, lower: lower, upper: upper);
 }
 
-/// How many positions [node] and everything below it hold.
-int nodesIn(SearchNode node) => switch (node) {
+/// How many positions [node] and everything below it hold, counted no more
+/// than [plies] half-moves down where that is given.
+int nodesIn(SearchNode node, {int? plies}) => switch (node) {
+  _ when plies == 0 => 1,
   OurNode(:final candidates) =>
-    1 + candidates.fold(0, (sum, c) => sum + nodesIn(c.child)),
+    1 +
+        candidates.fold(
+          0,
+          (sum, c) => sum + nodesIn(c.child, plies: _less(plies)),
+        ),
   OpponentNode(:final replies) =>
-    1 + replies.fold(0, (sum, r) => sum + nodesIn(r.child)),
+    1 +
+        replies.fold(
+          0,
+          (sum, r) => sum + nodesIn(r.child, plies: _less(plies)),
+        ),
   _ => 1,
 };
+
+int? _less(int? plies) => plies == null ? null : plies - 1;
 
 /// How many half-moves below [node] the deepest position under it is.
 int pliesIn(SearchNode node) => switch (node) {

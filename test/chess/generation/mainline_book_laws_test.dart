@@ -130,5 +130,8 @@ void main() {
       expectSameTree(_treeIn(result)!, _treeIn(whole)!);
     },
     runs: 120,
+    // A game drawn on a line's last move, in a book paused before it looked
+    // there, read back as a line ChessDB scored.
+    regressionSeeds: const [5000160],
   );
 }
