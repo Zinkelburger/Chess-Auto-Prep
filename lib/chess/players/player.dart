@@ -6,6 +6,14 @@ import '../tactics/game_ids.dart';
 String playerId() =>
     '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${Random.secure().nextInt(1 << 32).toRadixString(36)}';
 
+/// A FIDE ID as a header or a record writes it; null when there is none,
+/// which some files and databases write as 0.
+int? fideIdOf(Object? written) =>
+    switch (int.tryParse('${written ?? ''}'.trim())) {
+      final id? when id > 0 => id,
+      _ => null,
+    };
+
 /// A study linked to a person, or one chapter of it; [at] is where the link
 /// is in the person's `studies`.
 typedef StudyLink = ({String path, String? chapter, int at});

@@ -160,8 +160,8 @@ final class TrainingWiring {
           saver: workspace.saver,
           set: tactics,
         ),
-        // A Stockfish of its own, with the pane's threads and table.
-        engine: env.startEngine,
+        engine: env.startJobEngine,
+        jobs: workspace.jobs,
         settings: env.settings,
         now: env.now,
       ),

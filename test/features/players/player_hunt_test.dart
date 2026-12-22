@@ -13,10 +13,12 @@ import 'package:chess_auto_prep/storage/my_games_files.dart';
 import 'package:chess_auto_prep/storage/pending_writes.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/player_reports.dart';
+import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/audit_fixture.dart' show after;
+import '../../support/engine_jobs_fixture.dart';
 import '../../support/my_games_fixture.dart' show AnsweringEngine;
 import '../../support/scripted_engine.dart';
 import '../../support/scripted_store.dart';
@@ -55,6 +57,39 @@ void main() {
   tearDown(() {
     hunt.dispose();
     analysis.dispose();
+  });
+  test('is one of the engine jobs: it waits for another, slows the board, and '
+      'lets go when it is stopped or done', () async {
+    final jobs = await engineJobsFixture();
+    var launched = 0;
+    final hunt = PlayerHunt(analysis, () async {
+      launched++;
+      return Started(engine = ScriptedEngine());
+    }, jobs: jobs)..configure(limit: 1);
+    addTearDown(hunt.dispose);
+    final other = Object();
+    jobs.take(other, 'searching', kind: EngineJobKind.search);
+    await hunt.start();
+    expect(launched, 0);
+    expect(hunt.error, jobs.blockingMessage);
+    expect(hunt.running, isFalse);
+
+    jobs.release(other);
+    final first = hunt.start();
+    await pumpEventQueue();
+    expect(jobs.activeKind, EngineJobKind.playerCheck);
+    expect(hunt.error, isNull);
+    hunt.stop();
+    expect(jobs.activeKind, isNull);
+    final second = hunt.start();
+    await first;
+    await pumpEventQueue();
+    expect(launched, 2);
+    expect(jobs.activeKind, EngineJobKind.playerCheck, reason: 'the new run');
+    engine.current.emit(line(depth: 14, pv: ['g1f3']));
+    engine.current.end();
+    await second;
+    expect(jobs.activeKind, isNull);
   });
   test(
     'engine signs are relative to the player and cached for this corpus',

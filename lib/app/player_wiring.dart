@@ -58,7 +58,8 @@ final class PlayerModes {
     );
     hunt = PlayerHunt(
       analysis,
-      () => env.startEngine(),
+      () => env.startJobEngine(),
+      jobs: workspace.jobs,
       model: ChosenModel(env.models, _chosenModel),
       chosenModel: _chosenModel,
       reports: env.playerReports,
@@ -218,21 +219,24 @@ final class PlayerModes {
       linkedElsewhere: (path) => directory.players.any(
         (other) =>
             other.id != player.id &&
-            other.files.any((file) => p.equals(file, path)),
+            [...other.files, ?other.masterFile].any(
+              // Names differing only by case share a file on some systems.
+              (file) => p.equals(file.toLowerCase(), path.toLowerCase()),
+            ),
       ),
+      // The record may have been saved meanwhile; the edit is refused
+      // rather than written over it.
+      save: (next, {required expected}) async =>
+          await directory.save(next, expected: expected)
+          ? null
+          : directory.error ?? 'The games are not linked. Add them again.',
     );
     if (_disposed) return null;
     switch (kept) {
       case MasterGamesNotKept(:final sentence):
         return sentence;
       case MasterGamesKept(player: final next):
-        // The record may have been saved meanwhile; the edit is refused
-        // rather than written over it.
-        if (!await directory.save(next, expected: current)) {
-          return directory.error ??
-              'The games are saved, but not linked. Add them again.';
-        }
-        if (!_disposed && analysis.player?.id == player.id) {
+        if (analysis.player?.id == player.id) {
           unawaited(analysis.select(now() ?? next));
         }
         return null;

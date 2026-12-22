@@ -8,6 +8,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../chess/explorer_answer.dart';
 import '../chess/fen.dart';
 import '../chess/pgn/game_text.dart';
+import '../chess/players/player.dart' show fideIdOf;
 import '../diagnostics/log.dart';
 
 /// The master games on this machine, read as an opening book:
@@ -296,8 +297,8 @@ String masterGamePgn(Row game, String movetext, {bool collected = false}) {
     'WhiteElo': game['white_elo'],
     'BlackElo': game['black_elo'],
     if (collected) ...{
-      'WhiteFideId': game['white_fide'],
-      'BlackFideId': game['black_fide'],
+      'WhiteFideId': fideIdOf(game['white_fide']),
+      'BlackFideId': fideIdOf(game['black_fide']),
     },
     'ECO': game['eco'],
   };

@@ -7,6 +7,8 @@ enum EngineJobKind {
   makingLines('Preparing repertoire lines', sharesBoard: true),
   audit('Chapter audit', sharesBoard: true),
   review('Game review', sharesBoard: true),
+  gamesReview('Review of your games', sharesBoard: true),
+  playerCheck('Player check', sharesBoard: true),
 
   /// The board's engine would give the answers away.
   solitaire('Solitaire chess', sharesBoard: false),
@@ -23,7 +25,8 @@ enum EngineJobKind {
 
 /// The one heavy engine job the machine runs at a time: a search from the
 /// board, the engine lines a draft is finished with, a chapter audit, a game
-/// review, an engine tournament. Each starts its own engines, so two at
+/// review, the review of the user's own games, the check of a player's, an
+/// engine tournament. Each starts its own engines, so two at
 /// once would each get half the machine and both run slowly.
 ///
 /// The board engines (the board's and the Analysis tab's, of which only the

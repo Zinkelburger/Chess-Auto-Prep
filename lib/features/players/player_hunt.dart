@@ -17,6 +17,7 @@ import '../../engines/engine_supervisor.dart';
 import '../../engines/fixed_depth.dart';
 import '../../engines/move_policy.dart';
 import '../../storage/player_reports.dart';
+import '../../workspace/analysis/engine_jobs.dart';
 import '../../workspace/latest.dart';
 import 'player_analysis.dart';
 import 'player_games.dart';
@@ -54,6 +55,7 @@ final class PlayerHunt extends ChangeNotifier {
     this.launch, {
     this.model,
     this.chosenModel,
+    this._jobs,
     PlayerReports? reports,
   }) : reports = reports ?? PlayerReports() {
     analysis.addListener(_inputsChanged);
@@ -74,6 +76,14 @@ final class PlayerHunt extends ChangeNotifier {
   int _probed = 0;
   String? practicalWarning;
   final Future<EngineStart> Function() launch;
+
+  /// The check is one of the heavy engine jobs: it does not start while
+  /// another holds the machine.
+  final EngineJobs? _jobs;
+
+  /// What the run under way holds the machine as: each run its own, so one
+  /// still ending never gives away what the next has taken.
+  Object? _holding;
   Engine? _engine;
   Search? _search;
   bool running = false, _disposed = false;
@@ -229,6 +239,7 @@ final class PlayerHunt extends ChangeNotifier {
   Future<void> start() async {
     if (running || analysis.busy || analysis.corpus == null) return;
     if (analysis.deletingPlayer) return;
+    if (!_takeMachine()) return _notify();
     _corpus = analysis.corpus;
     final ticket = _hunts.begin();
     _activeReportKey = _reportKey;
@@ -296,6 +307,7 @@ final class PlayerHunt extends ChangeNotifier {
     } finally {
       await engine?.quit();
       if (ticket.current) {
+        _release();
         running = false;
         _engine = null;
         _search = null;
@@ -418,8 +430,28 @@ final class PlayerHunt extends ChangeNotifier {
     }
   }
 
+  /// Whether the run may start; [error] says what it waits for when not.
+  bool _takeMachine() {
+    final jobs = _jobs;
+    if (jobs == null) return true;
+    final run = Object();
+    const kind = EngineJobKind.playerCheck;
+    if (!jobs.take(run, 'checking a player', kind: kind)) {
+      error = jobs.blockingMessage;
+      return false;
+    }
+    _holding = run;
+    return true;
+  }
+
+  void _release() {
+    if (_holding case final run?) _jobs?.release(run);
+    _holding = null;
+  }
+
   void stop() {
     if (running) _keep();
+    _release();
     _activeReportKey = null;
     _hunts.cancel();
     final search = _search, engine = _engine;

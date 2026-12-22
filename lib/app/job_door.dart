@@ -44,6 +44,14 @@ final class JobDoor {
       if (active != null) run!.select(active);
       return;
     }
+    if (kind == EngineJobKind.playerCheck) {
+      return requests.switchTo(Mode.playerAnalysis);
+    }
+    if (kind == EngineJobKind.gamesReview) {
+      return requests.switchTo(
+        _jobMode == Mode.myGames ? Mode.myGames : Mode.tactics,
+      );
+    }
     final tab = switch (kind) {
       EngineJobKind.search || EngineJobKind.makingLines => WorkspaceTab.search,
       EngineJobKind.audit => WorkspaceTab.audit,
