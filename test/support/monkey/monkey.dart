@@ -5,14 +5,18 @@ import 'dart:ui' show AppExitResponse;
 
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/chess/generation/legal_moves.dart';
+import 'package:chess_auto_prep/chess/pgn/chapter.dart' show writeChapter;
 import 'package:chess_auto_prep/chess/pgn/tree_edit.dart' show positionOf;
 import 'package:chess_auto_prep/diagnostics/log.dart';
 import 'package:chess_auto_prep/storage/document_text.dart';
+import 'package:chess_auto_prep/ui/app_keys.dart';
 import 'package:chess_auto_prep/ui/progress_line.dart';
 import 'package:chess_auto_prep/ui/screen_keys.dart' show typingInText;
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
+import 'package:chess_auto_prep/workspace/document/document_projection.dart'
+    show fileOf;
 import 'package:dartchess/dartchess.dart' show Side, Square;
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -23,20 +27,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../props.dart' show Rand;
 import 'monkey_acts.dart';
 import 'monkey_window.dart';
-
-/// Loads the app's own fonts, so what fits here is what fits in the app: the
-/// test font draws every letter as wide as it is tall.
-Future<void> loadAppFonts() async {
-  final families =
-      jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
-  for (final family in families.cast<Map<String, Object?>>()) {
-    final loader = FontLoader(family['family']! as String);
-    for (final font in (family['fonts']! as List).cast<Map<String, Object?>>()) {
-      loader.addFont(rootBundle.load(font['asset']! as String));
-    }
-    await loader.load();
-  }
-}
 
 /// Something the pointer can be put on.
 typedef Control = ({String label, Offset at, bool field, bool board});
@@ -86,6 +76,8 @@ final class Monkey {
     }
 
     log.install(logged);
+    // The app is a desktop's: tests run as a phone unless told otherwise.
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     final printed = debugPrint;
     debugPrint = (_, {wrapWidth}) {};
     try {
@@ -128,6 +120,7 @@ final class Monkey {
       log.remove(logged);
       debugPrint = printed;
       await _cleanUp();
+      debugDefaultTargetPlatformOverride = null;
       FlutterError.onError = framework;
     }
   }
@@ -183,6 +176,9 @@ final class Monkey {
       if (trace) {
         stdout.writeln('-- $what\n   ${_onTop()}');
       }
+      final done = act.became ?? act;
+      _touched = _touched || _mayWrite(done);
+      _saidDelete = _saidDelete || done is On && _deleting.hasMatch(done.label);
       _always('$what${act.became == null ? '' : ' as ${act.became}'}');
     }
     await _comesToRest();
@@ -192,6 +188,7 @@ final class Monkey {
     await _open();
     await _comesToRest();
     _always('opening the app again');
+    _sameFile();
     await _closes();
   }
 
@@ -229,6 +226,20 @@ final class Monkey {
       isEmpty,
       reason: 'after $after: a save changed a game nobody edited',
     );
+    if (!_touched) {
+      expect(
+        _profile.disk.changes,
+        isEmpty,
+        reason: 'after $after: a file changed though nothing was edited',
+      );
+    }
+    if (!_saidDelete) {
+      expect(
+        _profile.disk.changes.where((change) => change.what == 'delete'),
+        isEmpty,
+        reason: 'after $after: a file was deleted and nothing said it would be',
+      );
+    }
     final kept = {
       for (final bytes in _profile.disk.files.values) base64.encode(bytes),
     };
@@ -240,6 +251,50 @@ final class Monkey {
       );
     }
   }
+
+  /// Whether anything done so far could have meant to write a file.
+  bool _touched = false;
+
+  /// Whether a control naming a deletion has been used.
+  bool _saidDelete = false;
+  static final _deleting = RegExp('delete|remove', caseSensitive: false);
+
+  static final _readingKeys = {
+    AppKey.settings,
+    AppKey.fullScreen,
+    AppKey.historyBack,
+    AppKey.historyForward,
+    AppKey.closeDialog,
+    AppKey.back,
+    AppKey.forward,
+    AppKey.start,
+    AppKey.end,
+    AppKey.leave,
+    AppKey.flip,
+    AppKey.nextTab,
+    AppKey.previousTab,
+    AppKey.play,
+    AppKey.nextGame,
+    AppKey.previousGame,
+  };
+
+  static final _readingLabels = RegExp(
+    r'^(Start|Back|Forward|End|Actions|Cancel|Close|Dismiss|Settings|'
+    r'Hide|Show|Flip|Search|Engine|Expectimax settings|Explorer|Moves|'
+    r'Chapters|Repertoires|Open tools|Find a mode)\b',
+  );
+
+  /// Looking is not writing: going somewhere, opening a list or a menu,
+  /// resizing and waiting leave every file as it was.
+  static bool _mayWrite(Act act) => switch (act) {
+    Go() || Wait() || Resize() || TextScale() || Any() => false,
+    Press(:final key) => !_readingKeys.contains(key),
+    Sweep(:final wheel) => !wheel,
+    On(pick: Pick.hover) => false,
+    On(:final label) => !_readingLabels.hasMatch(label),
+    Happens(:final what) => what == Outside.fileEdited,
+    Type() || Move() => true,
+  };
 
   /// Everything scripted has answered and every timer has had its time: a
   /// progress line still running would run for ever.
@@ -298,11 +353,10 @@ final class Monkey {
     }
   }
 
-  String _onTop() =>
-      [
-        for (final control in controls())
-          if (!control.board) control.label,
-      ].take(trace ? 80 : 12).join(' | ');
+  String _onTop() => [
+    for (final control in controls())
+      if (!control.board) control.label,
+  ].take(trace ? 80 : 12).join(' | ');
 
   /// The mode menu still opens and changes the mode.
   Future<void> _answers() async {
@@ -330,33 +384,79 @@ final class Monkey {
   /// Closes the window as its close button does. A question about unsaved
   /// words is answered once by staying and then by going without them.
   Future<void> _closes() async {
-    for (final answer in ['Keep the window open', 'lose', 'without']) {
-      if (await _asksToClose()) {
-        final pending = await _window.parts.env.pendingWrites.settle().timeout(
-          Duration.zero,
-          onTimeout: () => 'writes were still on their way',
-        );
-        expect(pending, isNull, reason: 'the window closed with work owed');
-        _always('closing the window');
-        await tester.pumpWidget(const SizedBox());
-        _window.dispose();
-        _disposed = true;
-        await tester.pump(const Duration(seconds: 6));
-        await _realTurn();
-        await tester.pump(const Duration(seconds: 6));
-        _always('the window has gone');
-        if (_timers.isNotEmpty) {
-          fail('a timer outlives the window:\n${_timers.first}');
-        }
-        return;
-      }
-      if (_question case final said?) _questions.add('$answer: $said');
+    _questions.clear();
+    for (var tries = 0; tries < 3; tries++) {
+      if (await _asksToClose()) return _gone();
     }
     fail('the window would not close: $_questions; ${_onTop()}');
   }
 
+  /// The window has said it may go: nothing is owed to the disk, and taking
+  /// it down leaves nothing running.
+  Future<void> _gone() async {
+    final pending = await _window.parts.env.pendingWrites.settle().timeout(
+      Duration.zero,
+      onTimeout: () => 'writes were still on their way',
+    );
+    expect(pending, isNull, reason: 'the window closed with work owed');
+    // Someone who was asked and went anyway knows what they left behind.
+    if (_questions.isEmpty) _fileHasTheWords();
+    _always('closing the window');
+    await tester.pumpWidget(const SizedBox());
+    _window.dispose();
+    _disposed = true;
+    await tester.pump(const Duration(seconds: 6));
+    await _realTurn();
+    await tester.pump(const Duration(seconds: 6));
+    _always('the window has gone');
+    if (_timers.isNotEmpty) {
+      fail('a timer outlives the window:\n${_timers.first}');
+    }
+  }
+
+  /// What was on the board is in its file, or in the draft kept beside it.
+  void _fileHasTheWords() {
+    final session = _window.parts.session;
+    final path = session.source?.path;
+    if (path == null || _editedOutside.contains(path)) return;
+    final bytes = _profile.disk.files[path];
+    final onDisk = bytes == null ? null : readDocumentText(bytes);
+    if (onDisk is! PlainText) return;
+    final held = session.retainedDraft?.held;
+    expect(
+      onDisk.text,
+      writeChapter(
+        held == null ? fileOf(session.shown!) : fileOf(held.original),
+      ),
+      reason: 'the window closed on words $path does not hold',
+    );
+    if (held != null && session.readOnly == null) {
+      expect(
+        _profile.drafts.kept,
+        contains(path),
+        reason: 'the window closed on edits nothing keeps',
+      );
+    }
+  }
+
+  /// The files another program wrote while they were open here.
+  final _editedOutside = <String>{};
+
+  /// The app comes back to the file it was closed on.
+  void _sameFile() {
+    final path = _profile.settings.lastPlace?.path;
+    final bytes = _profile.disk.files[path];
+    if (path == null || bytes == null) return;
+    if (readDocumentText(bytes) is! PlainText) return;
+    expect(
+      _window.parts.session.source?.path,
+      path,
+      reason: 'the app did not come back to the file it was closed on',
+    );
+  }
+
+  /// What each question on the way out offered, as it was asked.
   final _questions = <String>[];
-  String? _question;
 
   /// Whether the window closed. A question that came up is answered by
   /// Escape the first time and by its way out after that.
@@ -375,8 +475,9 @@ final class Monkey {
             }.contains(widget.data),
       );
       if (response != null || out.evaluate().isEmpty) continue;
-      _question = _onTop();
-      if (_questions.isEmpty) {
+      final first = _questions.isEmpty;
+      _questions.add(_onTop());
+      if (first) {
         await _key(const SingleActivator(LogicalKeyboardKey.escape));
       } else {
         await _click(tester.getCenter(out.first));
@@ -704,6 +805,7 @@ final class Monkey {
         final bytes = _profile.disk.files[path];
         if (path == null || bytes == null) return;
         if (readDocumentText(bytes) case PlainText(:final text)) {
+          _editedOutside.add(path);
           _profile.disk.writeOutside(
             path,
             '$text\n[Event "Added outside"]\n\n1. g3 *\n',
