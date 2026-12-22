@@ -275,6 +275,30 @@ void main() {
     );
   });
 
+  testWidgets('with no moves, a heading taller than the pane scrolls', (
+    tester,
+  ) async {
+    final fixture = await openSession('[Event "Empty"]\n\n*\n');
+    addTearDown(fixture.dispose);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(400, 60));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Scaffold(
+          body: MoveTreeView(
+            session: fixture.session,
+            heading: const SizedBox(height: 80, child: Text('Title')),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(find.text('No moves'), 40);
+    expect(find.text('No moves').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('the menu opens where the move was right-clicked, and no move '
       'carries a menu of its own', (tester) async {
     final fixture = await openSession(twoLines);

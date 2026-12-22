@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../ui/action_context_menu.dart';
 import '../ui/app_action.dart';
 import '../ui/app_icons.dart';
+import '../ui/app_menu.dart';
 import '../ui/menu_entry.dart';
 import '../ui/pane_tabs.dart';
 import '../ui/theme.dart';
@@ -465,8 +466,8 @@ class _PaneMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final layout = panes.layout;
     final tabs = layout.pane(index);
-    return MenuAnchor(
-      menuChildren: alignMenu([
+    return AppMenu(
+      children: alignMenu([
         for (final tab in tabs.tabs)
           MenuEntry(
             tab.title,

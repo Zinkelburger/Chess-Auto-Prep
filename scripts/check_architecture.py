@@ -73,10 +73,11 @@ ICONS_FILE = "ui/app_icons.dart"
 MATERIAL_ICON = re.compile(r"\bIcons\.")
 # One shape per control: outside ui/ these Material widgets come through the
 # shared controls (FormDialog, ProgressLine, ListMessage.loading, Segments,
-# CheckRow, ToggleChip, ToolButton).
+# CheckRow, ToggleChip, ToolButton, AppMenu).
 RAW_CONTROL = re.compile(
     r"\b(?:AlertDialog\(|LinearProgressIndicator\(|CircularProgressIndicator\("
-    r"|SegmentedButton<|CheckboxListTile\(|FilterChip\(|ChoiceChip\(|IconButton\()"
+    r"|SegmentedButton<|CheckboxListTile\(|FilterChip\(|ChoiceChip\(|IconButton\("
+    r"|MenuAnchor\()"
 )
 # Files that still build one, each for its reason.
 RAW_CONTROL_ALLOWED = {

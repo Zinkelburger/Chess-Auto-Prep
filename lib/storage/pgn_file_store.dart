@@ -265,7 +265,7 @@ final class PgnFileStore implements PgnDocumentStore {
       await recovery.run(
         () => withDirectoryLock(
           recovery.canonicalDocuments,
-          () => _backups.thin(id, now: DateTime.now().toUtc()),
+          () => _backups.thin(id),
         ),
       );
     } on Object catch (error) {

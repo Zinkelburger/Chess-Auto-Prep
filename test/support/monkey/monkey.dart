@@ -235,6 +235,7 @@ final class Monkey {
       isEmpty,
       reason: 'after $after: a save changed a game nobody edited',
     );
+    expect(_nameless, isNull, reason: 'after $after: a control has no name');
     if (!_touched) {
       expect(
         _profile.disk.changes,
@@ -522,6 +523,21 @@ final class Monkey {
   // What is on the screen
   // -------------------------------------------------------------------------
 
+  /// Where a control a screen reader has no words for is, once one was met.
+  String? _nameless;
+
+  String _under(Offset at) {
+    final result = tester.hitTestOnBinding(at);
+    for (final entry in result.path) {
+      if (entry.target case RenderObject(
+        debugCreator: DebugCreator(:final element),
+      )) {
+        return '${element.widget} < ${_whereabouts(element)}';
+      }
+    }
+    return '$at';
+  }
+
   static final _square = RegExp('^[a-h][1-8], ');
 
   /// Every control that can be used now, in reading order, found the way a
@@ -538,7 +554,7 @@ final class Monkey {
       final usable =
           !flags.isHidden &&
           flags.isEnabled.toBoolOrNull() != false &&
-          !node.isPartOfNodeMerging &&
+          !node.isMergedIntoParent &&
           (field || data.hasAction(SemanticsAction.tap));
       if (usable) {
         final center = MatrixUtils.transformRect(at, node.rect).intersect(view);
@@ -549,6 +565,9 @@ final class Monkey {
             data.value,
             data.hint,
           ].firstWhere((text) => text.trim().isNotEmpty, orElse: () => '');
+          // What a field holds is not what it is called.
+          final named = '${data.label}${data.tooltip}${data.hint}'.trim();
+          _nameless ??= named.isEmpty ? _under(center.center) : null;
           found.add((
             label: label.split('\n').first,
             at: center.center,
@@ -615,9 +634,9 @@ final class Monkey {
     }
   }
 
-  /// A bound key, which belongs to what has the focus: under an open dialog
-  /// the window stays as it was, and a letter or an arrow in a text field is
-  /// the field's.
+  /// A bound key, which belongs to what has the focus: under an open dialog,
+  /// menu or list of suggestions the window stays as it was, and a letter or
+  /// an arrow in a text field is the field's. Escape closes the menu alone.
   Future<void> _pressed(SingleActivator key) async {
     // No finger follows the click that opened a dialog within two frames.
     await tester.pump(const Duration(milliseconds: 16));
@@ -629,8 +648,33 @@ final class Monkey {
         !key.meta &&
         !key.alt &&
         _writes.contains(key.trigger);
+    // Enter and Space pick the menu's row that is lit.
+    final picks =
+        key.trigger == LogicalKeyboardKey.enter ||
+        key.trigger == LogicalKeyboardKey.numpadEnter ||
+        key.trigger == LogicalKeyboardKey.space;
+    final menu = over.isEmpty && !picks && _menuIsOpen;
+    final fieldMenu = find
+        .byType(AdaptiveTextSelectionToolbar)
+        .evaluate()
+        .isNotEmpty;
     final before = _underneath();
+    final words = _window.parts.session.shown?.chapter;
     await _key(key);
+    if (menu) {
+      expect(_underneath(), before, reason: 'a key went past an open menu');
+      expect(
+        _window.parts.session.shown?.chapter,
+        same(words),
+        reason: 'a key edited the document under an open menu',
+      );
+      // A field's own right-click menu is above its suggestions.
+      if (key.trigger == LogicalKeyboardKey.escape && !fieldMenu) {
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(_menuIsOpen, isFalse, reason: 'Escape did not close the menu');
+      }
+    }
     final dialogStayed =
         over.isNotEmpty && listEquals(over, _window.routes.over);
     if (dialogStayed || typing) {
@@ -643,6 +687,11 @@ final class Monkey {
       );
     }
   }
+
+  /// Whether a menu, or a box's list of suggestions, is open.
+  bool get _menuIsOpen =>
+      find.byType(MenuItemButton).evaluate().isNotEmpty ||
+      find.byType(AutocompleteHighlightedOption).evaluate().isNotEmpty;
 
   static final _writes = {
     LogicalKeyboardKey.space,
@@ -681,6 +730,11 @@ final class Monkey {
             ? null
             : Type(any.text, rand.nextInt(fields), rand.chance(40));
       case _:
+        // A menu that is open is where a stray key does its harm.
+        if (_menuIsOpen && rand.chance(30)) {
+          final key = rand.pick(AppKey.values);
+          return Press(key, rand.nextInt(key.keys.length));
+        }
         final all = controls();
         // Moves have acts of their own; a square is seldom worth a click.
         final named = [

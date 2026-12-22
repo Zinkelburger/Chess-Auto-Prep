@@ -22,14 +22,15 @@ final class _DocumentSteps {
   /// Edits wait while a step reads the version it put back.
   bool restoring = false;
 
-  bool get canUndo => _session.isScratch
-      ? _session._analysis.board.canUndo
-      : _session.takesHandEdits &&
-            (_session._held?.canUndo ?? _session._saver.canUndo);
+  bool get canUndo =>
+      _session.takesHandEdits &&
+      (_session.isScratch
+          ? _session._analysis.board.canUndo
+          : _session._held?.canUndo ?? _session._saver.canUndo);
 
   bool get canRedo {
-    if (_session.isScratch) return _session._analysis.board.canRedo;
     if (!_session.takesHandEdits) return false;
+    if (_session.isScratch) return _session._analysis.board.canRedo;
     if (_session._held case final held?) return held.canRedo;
     return _session._saver.canRedo || _aheadHere;
   }
@@ -54,7 +55,7 @@ final class _DocumentSteps {
   }
 
   /// Whether what is up may not be stepped through now: a copy of it is on
-  /// its way out, or the mode only follows its file, which the session says.
+  /// its way out, or it takes no edits by hand, which the session says.
   bool _refuses() => _session.copyingOut || _session._onlyFollowed();
 
   Future<UndoResult> undo() async => _refuses() ? const UndoRefused() : _undo();

@@ -6,13 +6,12 @@ import 'package:chess_auto_prep/storage/backups.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/undo_reach.dart';
+import 'package:chess_auto_prep/storage/version_age.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 import 'store_fixture.dart';
-
-const _twoYears = Duration(days: 730);
 
 void main() {
   late StoreFixture disk;
@@ -58,6 +57,7 @@ void main() {
           time: now.subtract(age),
           size: 1,
           hash: '$i'.padLeft(64, 'a'),
+          age: VersionAge(at: now.subtract(age), worked: ages.first - age),
         ),
     ];
     for (final version in versions) {
@@ -112,13 +112,14 @@ void main() {
       final revision = await disk.put(ref, oneGame('1. e4'));
       await aged(ref, [
         for (var i = 9; i > 0; i--) Duration(days: 300, seconds: i),
+        Duration.zero,
       ]);
       // A version that is a folder cannot be deleted as a file, nor listed.
       final odd = p.join(disk.backupFolder(ref).path, 'version-4.pgn');
       await File(odd).delete();
       await Directory(odd).create();
       expect(await disk.edit(ref, oneGame('1. d4'), revision), isA<Saved>());
-      await settled(ref, 4);
+      expect(await settled(ref, 5), hasLength(5));
       expect(Directory(odd).existsSync(), isTrue);
     },
   );
@@ -128,8 +129,6 @@ void main() {
     () async {
       final ref = disk.ref('repertoires/Main/Main.pgn');
       var revision = await disk.put(ref, oneGame('1. a3'));
-      final archive = BackupHistory(disk.store.recovery).archive;
-      final id = p.basename(disk.backupFolder(ref).path);
       final texts = [oneGame('1. a3')];
       for (final move in ['a4', 'b3', 'b4', 'c3', 'c4', 'd3', 'd4', 'e3']) {
         final saved = await disk.edit(ref, oneGame('1. $move'), revision);
@@ -144,18 +143,18 @@ void main() {
         ],
       );
       addTearDown(() => UndoReach.release(texts));
-      await archive.thin(id, now: DateTime.now().toUtc().add(_twoYears));
+      await disk.yearsPass(ref);
       for (final text in texts.reversed.skip(1)) {
         final back = await disk.restore(ref, text, revision);
         expect(back, isA<Saved>(), reason: text);
         revision = (back as Saved).receipt.committed;
-        await archive.thin(id, now: DateTime.now().toUtc().add(_twoYears));
+        await disk.yearsPass(ref);
       }
       for (final text in texts.skip(1)) {
         final forth = await disk.restore(ref, text, revision);
         expect(forth, isA<Saved>(), reason: text);
         revision = (forth as Saved).receipt.committed;
-        await archive.thin(id, now: DateTime.now().toUtc().add(_twoYears));
+        await disk.yearsPass(ref);
       }
     },
   );

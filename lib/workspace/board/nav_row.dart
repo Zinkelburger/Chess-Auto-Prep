@@ -7,7 +7,8 @@ import '../../ui/tool_button.dart';
 import '../document/document_session.dart';
 
 /// The four buttons under the moves that walk the line: start, back,
-/// forward, end. Each says its key, because each has one.
+/// forward, end. Each says its key, because each has one. Off while a lesson
+/// has the board: the line is not on it.
 class NavRow extends StatelessWidget {
   const NavRow({super.key, required this.session, this.book, this.leading});
 
@@ -56,7 +57,7 @@ class NavRow extends StatelessWidget {
   );
 
   Widget _buttons() {
-    final open = session.chapter != null;
+    final open = session.chapter != null && !session.cursorStays;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [

@@ -656,4 +656,46 @@ void main() {
       expect(fill.found!.request, same(newerRequest));
     },
   );
+
+  test('a search gone on from says the depth its tree has reached, and keeps '
+      'saying it when paused before it gets further', () async {
+    final fill = fillWith(ScriptedEvaluator());
+    await fill.start(request);
+    final seen = <int>[];
+    void changed() {
+      if (fill.state case FillRunning(:final depth, stopping: false)) {
+        seen.add(depth);
+        fill.finish();
+      }
+    }
+
+    fill.addListener(changed);
+    await fill.resume(const FillRequest(elo: 2200, depthPlies: 5));
+    fill.removeListener(changed);
+    expect(seen, [3]);
+    expect(
+      fill.state,
+      isA<FillDone>()
+          .having((s) => s.depth, 'depth', 3)
+          .having((s) => s.complete, 'complete', isFalse),
+    );
+  });
+
+  test('a shallower search gone on from a deeper one counts only the '
+      'positions it keeps', () async {
+    final fill = fillWith(ScriptedEvaluator());
+    await fill.start(const FillRequest(elo: 2200, depthPlies: 5));
+    final deep = (fill.state as FillDone).nodes;
+    final seen = <int>[];
+    void changed() {
+      if (fill.state case FillRunning(:final nodes)) seen.add(nodes);
+    }
+
+    fill.addListener(changed);
+    await fill.resume(const FillRequest(elo: 2200, depthPlies: 2));
+    fill.removeListener(changed);
+    final kept = (fill.state as FillDone).nodes;
+    expect(kept, lessThan(deep));
+    expect(seen, everyElement(kept));
+  });
 }

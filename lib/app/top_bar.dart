@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../ui/app_action.dart';
 import '../ui/app_icons.dart';
 import '../ui/app_keys.dart';
+import '../ui/app_menu.dart';
 import '../ui/choice_dialog.dart';
 import '../ui/menu_entry.dart';
 import '../ui/theme.dart';
@@ -151,8 +152,8 @@ class _ModeMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MenuAnchor(
-      menuChildren: [
+    return AppMenu(
+      children: [
         MenuEntry('Find a mode…', () => _find(context), icon: AppIcons.search),
         for (final group in modeGroups.entries) ...[
           const Divider(height: 1),
@@ -282,10 +283,10 @@ class _ActionsMenuState extends State<_ActionsMenu> {
 
   @override
   Widget build(BuildContext context) {
-    return MenuAnchor(
+    return AppMenu(
       onOpen: _opened,
       onClose: _closed,
-      menuChildren: _heard == null
+      children: _heard == null
           ? const []
           : _entries(Theme.of(context).textTheme),
       builder: (context, controller, _) => TextButton.icon(

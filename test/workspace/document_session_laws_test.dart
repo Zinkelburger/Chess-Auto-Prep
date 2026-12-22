@@ -259,6 +259,8 @@ final class _Run {
         await _retryElsewhere(step);
       case DocCommand.refusedNote:
         _refusedNote(step);
+      case DocCommand.offTheBoard:
+        await _offTheBoard(step);
       case DocCommand.visitAnother:
         await _visitAnother(step);
       case DocCommand.read:
@@ -537,6 +539,66 @@ final class _Run {
     expect(saver.settled, isTrue, reason: 'a step asked for before');
     expect(words, redo ? latest : isNot(before));
     session.handEdits = mode;
+  }
+
+  /// While the board shows something else, or a part of the game, no edit
+  /// made by hand changes the document, and under a lesson nothing moves its
+  /// cursor. What it could take back before it can after.
+  Future<void> _offTheBoard(DocStep step) async {
+    final at = _path(step.a) ?? const NodePath.root();
+    final shown = session.shown;
+    final draft = session.retainedDraft?.held;
+    final settled = saver.settled;
+    final (undoes, redoes) = (session.canUndo, session.canRedo);
+    final cursor = session.cursor.value;
+    final side = session.orientation;
+    final part = step.n % 3 == 0 && session.shownTo == null;
+    if (part) {
+      session.showOnlyTo(cursor);
+    } else {
+      session.boardHold = step.n % 3 == 1 ? BoardHold.lesson : BoardHold.aside;
+    }
+    final stays = session.cursorStays;
+    expect(session.canUndo || session.canRedo, isFalse);
+    if (stays) {
+      session
+        ..flip()
+        ..cursor.goTo(at)
+        ..cursor.toStart();
+      expect(session.cursor.value, cursor);
+      expect(session.orientation, side);
+    }
+    session
+      ..setComment(at, 'Unseen')
+      ..forgetRefusedNote(at)
+      ..setGlyph(at, 1)
+      ..setMarker(at, '[%tqu]', on: true);
+    drawIntoComment(
+      session,
+      const BoardShape(Square.e2, Square.e4, ShapeColour.green),
+    );
+    removeShapes(session, at);
+    if (!at.isRoot) {
+      deleteFrom(session, at);
+      promoteVariation(session, at);
+      makeMainLine(session, at);
+    }
+    setSide(session, session.chapter!.side.opposite);
+    final moves = legalMovesOf(positionOf(session.cursor.fen)!);
+    for (final move in moves.take(3)) {
+      session.playMove(move.uci);
+    }
+    expect(await session.undo(), isA<UndoRefused>());
+    expect(await session.redo(), isA<UndoRefused>());
+    expect(session.shown, shown);
+    expect(session.retainedDraft?.held, draft);
+    if (part) {
+      session.showOnlyTo(null);
+    } else {
+      session.boardHold = BoardHold.none;
+    }
+    // A save under way may have landed meanwhile.
+    if (settled) expect((session.canUndo, session.canRedo), (undoes, redoes));
   }
 
   /// Words no file can hold change nothing and wait on their move, for the

@@ -57,7 +57,7 @@ List<AppAction> documentActions({
     ),
     AppAction(
       'Flip board',
-      when(open, session.flip),
+      when(open && !session.cursorStays, session.flip),
       shortcut: AppKey.flip.label,
       group: 'Board',
     ),

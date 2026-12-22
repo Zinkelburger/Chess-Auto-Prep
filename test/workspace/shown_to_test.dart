@@ -1,5 +1,6 @@
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:chess_auto_prep/workspace/document/session_results.dart';
 import 'package:chess_auto_prep/workspace/reading/move_note.dart';
 import 'package:chess_auto_prep/workspace/reading/move_tree_view.dart';
 import 'package:flutter/material.dart';
@@ -47,6 +48,27 @@ void main() {
     session.playMove('d2d4');
     expect(identical(session.tree, before), isFalse);
   });
+
+  test(
+    'what has the board may let go of it over the words handed over',
+    () async {
+      final fixture = await openSession(game);
+      addTearDown(fixture.dispose);
+      final session = fixture.session;
+      void letGo() {
+        session
+          ..setComment(const NodePath.root(), 'Typed before')
+          ..boardHold = BoardHold.none;
+      }
+
+      session.committingEditors.addListener(letGo);
+      session.boardHold = BoardHold.aside;
+      session.committingEditors.removeListener(letGo);
+      expect(session.boardHold, BoardHold.none);
+      expect(session.takesHandEdits, isTrue);
+      expect(session.commentAt(const NodePath.root()), 'Typed before');
+    },
+  );
 
   test('another game of the file shows everything again', () async {
     final fixture = await openSession(twoChapterStudy);

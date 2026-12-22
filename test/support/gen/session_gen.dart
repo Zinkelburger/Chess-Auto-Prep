@@ -36,6 +36,7 @@ enum DocCommand {
   redoThenRetry(2),
   retryElsewhere(2),
   refusedNote(2),
+  offTheBoard(3),
   read(4),
   edit(3),
   keep(2),

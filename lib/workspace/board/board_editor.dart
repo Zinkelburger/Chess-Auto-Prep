@@ -208,19 +208,24 @@ class _BoardEditorState extends State<BoardEditor> {
       final square = squareAt(event.localPosition, editorBoardSize, _bottom);
       if (square != null) _set(_setup.withPiece(square, null));
     },
-    child: ChessboardEditor(
-      size: editorBoardSize,
-      orientation: _bottom,
-      pieces: readFen(_setup.board.fen),
-      pointerMode: _tool is PointerTool
-          ? EditorPointerMode.drag
-          : EditorPointerMode.edit,
-      settings: BoardTheme.of(context).settings(coordinates: true),
-      onEditedSquare: _paint,
-      onDroppedPiece: (from, to, piece) => _set(
-        from == null ? _setup.withPiece(to, piece) : _setup.withMove(from, to),
+    child: Semantics(
+      label: 'Position being set up',
+      child: ChessboardEditor(
+        size: editorBoardSize,
+        orientation: _bottom,
+        pieces: readFen(_setup.board.fen),
+        pointerMode: _tool is PointerTool
+            ? EditorPointerMode.drag
+            : EditorPointerMode.edit,
+        settings: BoardTheme.of(context).settings(coordinates: true),
+        onEditedSquare: _paint,
+        onDroppedPiece: (from, to, piece) => _set(
+          from == null
+              ? _setup.withPiece(to, piece)
+              : _setup.withMove(from, to),
+        ),
+        onDiscardedPiece: (square) => _set(_setup.withPiece(square, null)),
       ),
-      onDiscardedPiece: (square) => _set(_setup.withPiece(square, null)),
     ),
   );
 

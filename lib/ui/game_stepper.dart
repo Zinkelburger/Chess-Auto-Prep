@@ -152,23 +152,31 @@ class _GameStepperState extends State<GameStepper>
       );
 
   /// The game's number, typed over to jump; the enter key goes there.
-  Widget _numberBox(TextTheme text) => TextField(
-    controller: _number,
-    focusNode: _focus,
-    textAlign: TextAlign.center,
-    style: text.bodySmall,
-    keyboardType: TextInputType.number,
-    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-    onChanged: (_) => _typing = true,
-    onSubmitted: _jump,
-    onTapOutside: (_) => _focus.unfocus(),
-    decoration: const InputDecoration(
-      isDense: true,
-      contentPadding: EdgeInsets.symmetric(
-        horizontal: Space.xs,
-        vertical: Space.xs,
+  Widget _numberBox(TextTheme text) => Tooltip(
+    message: _numberName,
+    child: Semantics(
+      label: _numberName,
+      child: TextField(
+        controller: _number,
+        focusNode: _focus,
+        textAlign: TextAlign.center,
+        style: text.bodySmall,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        onChanged: (_) => _typing = true,
+        onSubmitted: _jump,
+        onTapOutside: (_) => _focus.unfocus(),
+        decoration: const InputDecoration(
+          isDense: true,
+          contentPadding: EdgeInsets.symmetric(
+            horizontal: Space.xs,
+            vertical: Space.xs,
+          ),
+          border: OutlineInputBorder(),
+        ),
       ),
-      border: OutlineInputBorder(),
     ),
   );
+
+  static const _numberName = 'Game number';
 }

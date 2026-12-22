@@ -238,6 +238,8 @@ class _CommentFieldState extends State<CommentField>
           controller: _controller,
           focusNode: _focus,
           enabled: _at != null,
+          // The board shows another move than the one these words are for.
+          readOnly: widget.session.handEditsWait,
           minLines: widget.fill ? null : 2,
           maxLines: widget.fill ? null : 4,
           expands: widget.fill,

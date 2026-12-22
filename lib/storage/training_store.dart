@@ -37,6 +37,7 @@ import 'training_records.dart' show repointedBytes;
 import 'training_rows.dart';
 import 'training_snapshot.dart';
 import 'training_spellings.dart';
+import 'training_standing.dart';
 import 'training_writes.dart';
 
 /// A change accepted by [TrainingStore] and not yet written.
@@ -267,7 +268,9 @@ final class TrainingStore implements ProgressFiles {
         : found.putIfAbsent(id, () => spellings.sourceOf(id, sources));
     return ProgressLoaded(
       sources: Map.unmodifiable(versions),
-      reviews: Map.unmodifiable(_reviewsOf(reviews, sources, owner)),
+      reviews: Map.unmodifiable(
+        _reviewsOf(reviews, sources, owner, MarkedNew(files[historyFile])),
+      ),
       streaks: Map.unmodifiable(_streaksOf(streaks, sources, owner)),
       mistakes: List.unmodifiable([
         for (final a in wrong)
@@ -804,32 +807,40 @@ int _lineAt(Uint8List bytes, int? offset) {
   return line;
 }
 
-/// The review of each line of [sources]. A line written twice is read as its
-/// first row, the one a write replaces. Rows from before Documents moved,
-/// whose chapter [owner] names, stand in only for a line no row spells as it
-/// is now, the one reviewed last first.
+/// The review of each line of [sources], from the row [standing] picks of
+/// those that hold it: under the chapter's own spelling, or under one from
+/// before Documents moved, whose chapter [owner] names.
 Map<LineKey, Review> _reviewsOf(
   List<Review> rows,
   Set<String> sources,
   String? Function(String id) owner,
+  MarkedNew markedNew,
 ) {
-  final present = <LineKey, Review>{};
+  final held = <LineKey, List<Review>>{};
   for (final r in rows) {
-    if (sources.contains(r.key.source)) present.putIfAbsent(r.key, () => r);
+    if (sources.contains(r.key.source)) (held[r.key] ??= []).add(r);
   }
-  final older = <LineKey, Review>{};
   for (final r in rows) {
     final source = owner(r.key.source);
     if (source == null) continue;
     final here = reviewUnder(r, source);
-    if (present.containsKey(here.key)) continue;
-    final other = older[here.key];
-    if (other == null || laterReview(here, other)) older[here.key] = here;
+    (held[here.key] ??= []).add(here);
   }
-  return {...present, ...older};
+  return {
+    for (final MapEntry(:key, value: rows) in held.entries)
+      key:
+          rows[standing(
+            rows,
+            () => markedNew.of(
+              key.id,
+              (source) => source == key.source || owner(source) == key.source,
+            ),
+          )],
+  };
 }
 
-/// [_reviewsOf] for the streak of each move, the last older row first.
+/// The streak of each move. A streak says no time, so the first row under
+/// the chapter's own spelling comes first, then the last older one.
 Map<StreakKey, MoveStreak> _streaksOf(
   List<MoveStreak> rows,
   Set<String> sources,

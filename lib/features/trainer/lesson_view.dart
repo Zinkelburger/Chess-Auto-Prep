@@ -145,6 +145,8 @@ class _LessonViewState extends State<LessonView>
       focusNode: _focus,
       onKeyEvent: _key,
       child: GestureDetector(
+        // Not a control: a click beside them gives the lesson its keys.
+        excludeFromSemantics: true,
         behavior: HitTestBehavior.translucent,
         onTap: _focus.requestFocus,
         child: ListenableBuilder(

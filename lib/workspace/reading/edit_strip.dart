@@ -142,12 +142,15 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
       ]),
       builder: (context, _) {
         // While part of the game is hidden — a puzzle's answer — the note
-        // on the start and the moves' glyphs would give it away.
+        // on the start and the moves' glyphs would give it away. While
+        // something else has the board they would too, but it lets go again,
+        // so the strip keeps its room with nothing about the move in it.
+        final waits = widget.session.handEditsWait;
         final editing =
             widget.editing.value &&
             widget.session.chapter != null &&
-            widget.session.takesHandEdits &&
-            widget.session.shownTo == null;
+            widget.session.shownTo == null &&
+            (widget.session.takesHandEdits || waits);
         // Held edits on a file this app may not write are the plan, not a
         // refusal: Save offers a copy or a study instead.
         final holding =
@@ -187,22 +190,18 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
                 ),
               if (refusal != null) _Notice(_refusalNotice(refusal)),
               if (_notice case final notice?) _Notice(notice),
-              if (editing) ...[
-                const SizedBox(height: Space.s),
-                Wrap(
-                  spacing: Space.m,
-                  runSpacing: Space.xs,
-                  children: [
-                    _Glyphs(session: widget.session),
-                    _Glyphs(session: widget.session, position: true),
-                  ],
+              if (editing)
+                Visibility(
+                  visible: !waits,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  maintainSize: true,
+                  child: _MoveTools(
+                    session: widget.session,
+                    studyTools: widget.studyTools,
+                    note: !widget.commentInNote,
+                  ),
                 ),
-                if (widget.studyTools && !widget.session.cursor.value.isRoot)
-                  _QuizControls(session: widget.session),
-                const SizedBox(height: Space.s),
-                if (!widget.commentInNote)
-                  CommentField(session: widget.session),
-              ],
             ],
           ),
         );
@@ -326,6 +325,39 @@ bool _trouble(SaveState state) =>
     state is DocumentReadOnly ||
     state is DocumentFollowing;
 
+/// The glyphs, the quiz markers and the note of the move the board is on.
+class _MoveTools extends StatelessWidget {
+  const _MoveTools({
+    required this.session,
+    required this.studyTools,
+    required this.note,
+  });
+
+  final DocumentSession session;
+  final bool studyTools;
+  final bool note;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SizedBox(height: Space.s),
+      Wrap(
+        spacing: Space.m,
+        runSpacing: Space.xs,
+        children: [
+          _Glyphs(session: session),
+          _Glyphs(session: session, position: true),
+        ],
+      ),
+      if (studyTools && !session.cursor.value.isRoot)
+        _QuizControls(session: session),
+      const SizedBox(height: Space.s),
+      if (note) CommentField(session: session),
+    ],
+  );
+}
+
 /// What the screen tells the user about an edit that did not happen.
 String _refusalNotice(EditRefused refusal) => switch (refusal) {
   NotEditable(:final detail) =>
@@ -341,6 +373,9 @@ String _refusalNotice(EditRefused refusal) => switch (refusal) {
   FileOnlyFollowed() =>
     'Training does not change the file. New analysis tab opens a copy to try '
         'moves on.',
+  BoardOffTheFile() =>
+    'The board is off the file, so nothing in it was changed. Go back to the '
+        'file to edit it.',
 };
 
 /// The save state in words. Only a failure and a conflict take a colour:

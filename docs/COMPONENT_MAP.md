@@ -83,7 +83,9 @@ Bughouse mode is offered when its engine assets are present.
   (`app/read_edit.dart`), one in each of those modes, answers their
   `ModeView.handEdits` (held on Read) and keeps the held edits first when
   turned to Edit; the shell gives the rule of the mode up to
-  `DocumentSession.handEdits`. Training reads `DocumentSession.savedChapter`, without them.
+  `DocumentSession.handEdits`, and what has the board in the document's place
+  (a `BoardClaim`, the Analysis tab) to `DocumentSession.boardHold`, under which
+  the document takes no edit by hand in any mode. Training reads `DocumentSession.savedChapter`, without them.
 - The viewer and Study share `_ReadingView` (`app/document_views.dart`). `DocumentSession.apply(writes:
   true)` is for Study's own commands, written even while edits are held. Both
   views supply Solitaire, My books, the book deviation line, `Analyze game` /
@@ -209,6 +211,8 @@ Bughouse mode is offered when its engine assets are present.
   `problem` feed `FormDialog` directly. `DialogFocus` (`ui/dialog_focus.dart`),
   on the app's navigator, gives the focus back to the open dialog when
   something under it takes it, so Escape and every other key stay its own.
+  `AppMenu` (`ui/app_menu.dart`) is the one button-and-menu: open, it has the
+  focus and keeps every key, and Escape closes it alone.
 - `AccessibleBoard` adds named squares, side-to-move/check announcements,
   orientation-aware arrow navigation, Enter/Space selection and keyboard promotion
   to the shared pointer board. Modified history shortcuts still pass through.

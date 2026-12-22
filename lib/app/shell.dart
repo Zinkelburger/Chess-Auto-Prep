@@ -23,6 +23,7 @@ import '../ui/theme.dart';
 import '../workspace/board/board_claim.dart';
 import '../workspace/board/move_field.dart';
 import '../workspace/book/book_chip.dart';
+import '../workspace/document/session_results.dart' show BoardHold;
 import '../workspace/search/finds_panel.dart';
 import '../workspace/search/search_results.dart' show DraftOffer;
 import '../workspace/workspace.dart';
@@ -210,6 +211,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     } else {
       _ws.inspection?.hide();
     }
+    _tellWhoHasTheBoard();
     setState(() {});
   }
 
@@ -224,6 +226,16 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     setState(() {});
   }
 
+  /// The document is told what has the board in its place, and takes no
+  /// edit by hand meanwhile.
+  void _tellWhoHasTheBoard() {
+    _ws.session.boardHold = _train.lines.board.value != null
+        ? BoardHold.lesson
+        : _inspecting || _claim.value != null
+        ? BoardHold.aside
+        : BoardHold.none;
+  }
+
   void _analysisChanged() {
     if (!mounted) return;
     if (_requests.mode != Mode.trainer &&
@@ -231,6 +243,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         _tabs.selected == WorkspaceTab.analysis) {
       _tabs.show(WorkspaceTab.moves);
     }
+    _tellWhoHasTheBoard();
     setState(() {});
   }
 
@@ -317,6 +330,8 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     _view.entered();
     _requests.addListener(_modeMayHaveChanged);
     _ws.inspection?.addListener(_analysisChanged);
+    _claim.addListener(_tellWhoHasTheBoard);
+    _tellWhoHasTheBoard();
     _ws.jobs?.addListener(_jobChanged);
   }
 

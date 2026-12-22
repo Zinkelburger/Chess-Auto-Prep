@@ -9,7 +9,7 @@ part of 'document_session.dart';
 /// file. Only the session puts the cursor on a path it has not checked: one
 /// it found in the document it just put up.
 final class DocumentCursor implements ValueListenable<NodePath> {
-  DocumentCursor._(this._tree, this._shownTo) {
+  DocumentCursor._(this._tree, this._shownTo, this._stays) {
     _path.addListener(closeCommentLine);
   }
 
@@ -18,6 +18,10 @@ final class DocumentCursor implements ValueListenable<NodePath> {
 
   /// The session's [DocumentSession.shownTo]: the cursor cannot pass it.
   final NodePath? Function() _shownTo;
+
+  /// The session's [DocumentSession.cursorStays]: only the document changing
+  /// under it moves the cursor.
+  final bool Function() _stays;
 
   final _path = ValueNotifier<NodePath>(const NodePath.root());
   final _commentLine = ValueNotifier<CommentLine?>(null);
@@ -85,7 +89,7 @@ final class DocumentCursor implements ValueListenable<NodePath> {
   /// and the file is left as it is.
   void showCommentLine(NodePath from, List<PvMove> moves, int at) {
     final tree = _tree();
-    if (tree == null || _shownTo() != null) return;
+    if (tree == null || _shownTo() != null || _stays()) return;
     if (!from.isRoot && tree.nodeAt(from) == null) return;
     final inFile = pathPlaying(tree, from, moves.take(at + 1));
     if (inFile != null) {
@@ -101,11 +105,12 @@ final class DocumentCursor implements ValueListenable<NodePath> {
   void closeCommentLine() => _commentLine.value = null;
 
   /// Moves the cursor; a path not in the tree is ignored. Going to the move
-  /// the cursor is already on still puts the board back on the file.
+  /// the cursor is already on still puts the board back on the file. Nothing
+  /// moves it while a lesson has the board.
   void goTo(NodePath path) {
     final tree = _tree();
     if (path == value) closeCommentLine();
-    if (tree == null || path == value) return;
+    if (tree == null || path == value || _stays()) return;
     if (!path.isRoot && tree.nodeAt(path) == null) return;
     if (_shownTo() case final limit? when !limit.startsWith(path)) return;
     _path.value = path;

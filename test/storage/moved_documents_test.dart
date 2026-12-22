@@ -71,6 +71,10 @@ void main() {
       for (final other in [
         copy.path,
         '$_old/studies/Gone.pgn',
+        // A repertoire that is named studies is not the studies folder.
+        '$_old/repertoires/studies/Prep.pgn',
+        '$_old/pgn_collections/studies/Prep.pgn',
+        '$_windows\\repertoires\\studies\\Prep.pgn',
         '$_old/Downloads/Prep.pgn',
         '$_old/studies/../studies/Prep.pgn',
         'studies/Prep.pgn',
@@ -142,6 +146,10 @@ void main() {
         '$_windows\\pgn_collections\\Games.pgn',
         '$_old/studies/Prep.pgn',
         '$_old/studies/Gone.pgn',
+        // A repertoire that is named studies is not the studies folder.
+        '$_old/repertoires/studies/Prep.pgn',
+        '$_old/pgn_collections/studies/Prep.pgn',
+        '$_windows\\repertoires\\studies\\Prep.pgn',
       ],
     });
     final read = await PreferencesRecentFiles(documents: documents).load();

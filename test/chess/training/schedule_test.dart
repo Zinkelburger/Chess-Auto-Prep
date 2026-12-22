@@ -103,7 +103,7 @@ void main() {
 
   test('an early review never brings a line back sooner, however the '
       'schedule is spread', () {
-    for (final days in [10.0, 100.0, 400.0]) {
+    for (final days in [10.0, 100.0, 360.0]) {
       for (final jitter in [-1.0, -0.4, 0.4, 1.0]) {
         var row = fresh.copyWith(
           intervalDays: days,
@@ -142,6 +142,55 @@ void main() {
     final tenDays = fresh.copyWith(intervalDays: 10, lastRating: 'good');
     expect(intervalFor(tenDays, Rating.good, now: now), 25);
     expect(intervalFor(fresh, Rating.easy, now: now), 3);
+  });
+
+  test('a due day a wrong clock put years away does not outlast the next '
+      'review', () {
+    final wrong = rated(
+      fresh.copyWith(
+        lastRating: 'good',
+        intervalDays: 6,
+        lastReviewed: DateTime(2030, 3, 2),
+        due: DateTime(2030, 3, 8),
+      ),
+      Rating.good,
+      now: now,
+      clean: true,
+      jitter: 0,
+    );
+    expect(calendarDays(now, wrong.due!), wrong.intervalDays.round());
+    // The furthest a day can be put on purpose still stands.
+    final far = DateTime(now.year, now.month, now.day + 365, now.hour);
+    final kept = rated(
+      wrong.copyWith(lastReviewed: now, intervalDays: 10, due: far),
+      Rating.good,
+      now: now,
+      clean: true,
+      jitter: 0,
+    );
+    expect(kept.due, far);
+  });
+
+  test('a second pass the same evening changes no interval of three days or '
+      'more; Easy gives a shorter one its three days', () {
+    for (final days in [1.0, 2.0, 3.0, 10.0]) {
+      final line = fresh.copyWith(
+        lastRating: 'good',
+        intervalDays: days,
+        lastReviewed: now,
+        due: DateTime(now.year, now.month, now.day + days.round(), now.hour),
+      );
+      double after(Rating rating) => rated(
+        line,
+        rating,
+        now: now.add(const Duration(hours: 1)),
+        clean: true,
+        jitter: 0,
+      ).intervalDays;
+      expect(after(Rating.good), days);
+      expect(after(Rating.hard), days);
+      expect(after(Rating.easy), days < 3 ? 3 : days);
+    }
   });
 
   test('an untrained line is never due; a trained one is due on its day', () {

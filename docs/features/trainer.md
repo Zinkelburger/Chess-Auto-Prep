@@ -100,7 +100,9 @@ line without markers is drilled whole; an end marked before the start is
 ignored.
 
 Sittings fix their set when started; a line paused meanwhile is passed over. Play on the board or type SAN/UCI in the
-move field. The board faces your side and engine analysis pauses while the
+move field. While a lesson has the board nothing done by hand changes the
+document behind it or moves its cursor, in every mode that trains
+([the rule](workspace.md#actions)). The board faces your side and engine analysis pauses while the
 sitting holds it. Incorrect moves show the expected move, then play the
 correction. Missed quiz moves are replayed at the end unless disabled.
 Nothing beyond the shown moves is printed in the lesson move list. Other
@@ -157,8 +159,10 @@ Scheduling is SM-2 per line, in calendar days on your own clock: a line due on
 a day is due from the start of that day, whatever the hour it was last
 reviewed, and one rated Again is due at once. Training a line before it is due
 grows its interval only from the days since its last review; it never shortens
-it or brings the due day forward, so going over a line twice in an evening
-leaves its schedule as it was. The files hold due times in UTC.
+it or brings the due day forward, unless that is more than a year away, as
+only a wrong clock leaves it. So a second Good or Hard the same evening leaves
+an interval as it was, while Easy gives one under three days its three days.
+The files hold due times in UTC.
 Due counts are taken again when the window is returned to. Line IDs are stable across edits.
 The trainer binds progress to the persisted PGN revision and native file
 identity from which its moves were loaded. Externally changed or replaced files

@@ -203,7 +203,9 @@ lines show under their chapter, and opening it keeps the search.
 open file with time and size and a PGN preview; `Restore as new repertoire`
 imports the selected version as `<name> (restored)` for review. Every version
 from the last 2 hours is kept; older ones [thin out with
-age](../ARCHITECTURE.md#backups), down to one a week.
+age](../ARCHITECTURE.md#backups), down to one a week. Choosing one that has
+gone since the list was read says `That version has since thinned out.` and
+reads the list again.
 
 **Replies and Next gap** — the Replies tab follows the board. `Next gap` (tab
 button or Actions) walks the chapter's gaps most-reached first: a missing
