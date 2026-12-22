@@ -13,6 +13,7 @@ import 'operation_journal.dart';
 import 'recovery_files.dart';
 import 'training_records.dart';
 import 'training_rows.dart';
+import 'training_spellings.dart';
 
 enum FileRelocationKind { move, delete }
 
@@ -82,7 +83,7 @@ final class FileRelocationRecord extends RelocationRecord {
     required String id,
     required Directory documents,
   }) {
-    _keys(value, const {
+    _keys(_known(value), const {
       'version',
       'kind',
       'id',
@@ -168,6 +169,7 @@ final class FileRelocationRecord extends RelocationRecord {
       for (final f in training.files)
         {'name': f.name, 'before': f.before, 'after': f.after},
     ],
+    ..._elsewhere(training),
     'rowsChanged': training.rowsChanged,
     'booksBefore': booksBefore,
     'booksAfter': booksAfter,
@@ -249,7 +251,7 @@ final class FolderRelocationRecord extends RelocationRecord {
     required String id,
     required Directory documents,
   }) {
-    _keys(value, const {
+    _keys(_known(value), const {
       'version',
       'kind',
       'id',
@@ -327,6 +329,7 @@ final class FolderRelocationRecord extends RelocationRecord {
       for (final file in training.files)
         {'name': file.name, 'before': file.before, 'after': file.after},
     ],
+    ..._elsewhere(training),
     'rowsChanged': training.rowsChanged,
     'booksBefore': booksBefore,
     'booksAfter': booksAfter,
@@ -487,6 +490,39 @@ void _keys(Object? value, Set<String> keys) {
   }
 }
 
+/// Written only by a move of rows from before Documents moved: how each of
+/// their spellings moves ([TrainingRepointPlan.elsewhere]).
+const _elsewhereKey = 'trainingElsewhere';
+
+Map<String, Object?> _elsewhere(TrainingRepointPlan training) => {
+  if (training.elsewhere.isNotEmpty)
+    _elsewhereKey: [
+      for (final (from, to) in training.elsewhere) [from, to],
+    ],
+};
+
+/// [value] without the one key a record may leave out.
+Object? _known(Object? value) =>
+    value is Map<String, Object?> ? ({...value}..remove(_elsewhereKey)) : value;
+
+List<SpelledMove> _decodeElsewhere(Map<String, Object?> json) {
+  if (!json.containsKey(_elsewhereKey)) return const [];
+  if (json[_elsewhereKey] case final List<Object?> moves
+      when moves.isNotEmpty) {
+    return [
+      for (final move in moves)
+        if (move case [
+          final String from,
+          final String to,
+        ] when from != to && _safeText(from) && _safeText(to))
+          (from, to)
+        else
+          throw const RecoveryRequired('Unsupported relocation spelling.'),
+    ];
+  }
+  throw const RecoveryRequired('Unsupported relocation spellings.');
+}
+
 String _string(Object? value) {
   if (value is! String) {
     throw const RecoveryRequired('Invalid relocation string.');
@@ -529,6 +565,7 @@ TrainingRepointPlan _decodeTraining(
     alternateTo: DocumentRef(
       p.join(trainingRoot, p.relative(to, from: documents.path)),
     ),
+    elsewhere: _decodeElsewhere(json),
   );
   if (json['rowsChanged'] is! int ||
       json['rowsChanged'] != training.rowsChanged ||

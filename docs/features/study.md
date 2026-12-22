@@ -56,7 +56,9 @@ Lichess…** too, off where the panel's are.
 opens. Failures retain the typed source and explain how to retry. A replacement
 file read clears the previous actionable preview.
 
-New-study import preserves the original PGN text and chooses a free filename.
+New-study import preserves the original PGN text and chooses a free filename;
+a game with no `Event` tag, or moves with no tags at all, gets
+`[Event "?"]`, since a file is cut into chapters at that tag.
 Appending adds complete games through the open document session, preserving
 unsaved edits and making the addition undoable. It selects the first appended
 chapter. An appended import keeps its Lichess chapter link if no earlier
@@ -64,6 +66,8 @@ chapter in the destination or the same import already claims it. A chapter
 copied with **Add to study** starts without its source's link.
 Partially parsed PGN can be preserved as a new file when it contains
 at least one complete game; it cannot be appended through a lossy rewrite.
+A study whose last chapter has a comment nobody closed takes no chapter after
+it: the new one would be read as more of the comment.
 
 **Send to Lichess…** asks one question, **New study** or **Existing study**
 (a study link; prefilled, and chosen, when the chapters' `ChapterURL` tags name

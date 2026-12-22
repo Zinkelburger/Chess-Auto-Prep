@@ -22,6 +22,7 @@ import 'recovery_ledger.dart';
 import 'relocation_record.dart';
 import 'training_records.dart' as training;
 import 'training_rows.dart';
+import 'training_spellings.dart';
 
 enum FileRelocationStep {
   prepared,
@@ -35,6 +36,10 @@ enum FileRelocationStep {
   backups,
   completed,
 }
+
+/// A move this process finished, as canonical paths, and as the training rows
+/// from before Documents moved spell it.
+typedef FinishedMove = ({String from, String to, List<SpelledMove> elsewhere});
 
 /// The step each training file's write is told as.
 const _trainingSteps = {
@@ -84,7 +89,11 @@ final class FileRelocations {
         completed: FileRelocationStep.completed,
       ),
       prepare: _keepTraining,
-      finished: (record) => _moves.add((record.from, record.to)),
+      finished: (record) => _moves.add((
+        from: record.from,
+        to: record.to,
+        elsewhere: record.training.elsewhere,
+      )),
       handOver: _oweHistories,
       lock: _locked,
       describe: _detail,
@@ -111,7 +120,7 @@ final class FileRelocations {
   // Every move this process finished, from and to, in order, so a change
   // projected before a move can tell that its chapter's path now names
   // something else, and one accepted before it can follow its chapter.
-  static final _moves = <(String, String)>[];
+  static final _moves = <FinishedMove>[];
 
   /// A mark to pass to [movedAwaySince] or [movesSince] later.
   static int get moveMark => _moves.length;
@@ -120,17 +129,17 @@ final class FileRelocations {
   /// folder holding it, away.
   static bool movedAwaySince(int mark, String path) => _moves
       .skip(mark)
-      .any((move) => p.equals(move.$1, path) || p.isWithin(move.$1, path));
+      .any((move) => p.equals(move.from, path) || p.isWithin(move.from, path));
 
   /// The moves after [mark], oldest first, as canonical from and to paths.
   /// A delete is a move into the recovery folder.
-  static Iterable<(String, String)> movesSince(int mark) => _moves.skip(mark);
+  static Iterable<FinishedMove> movesSince(int mark) => _moves.skip(mark);
 
   /// Where the file at canonical [path] is after the moves that followed
   /// [mark], or null when none of them took it.
   static String? relocatedSince(int mark, String path) {
     String? relocated;
-    for (final (from, to) in movesSince(mark)) {
+    for (final (:from, :to, elsewhere: _) in movesSince(mark)) {
       relocated = training.movedPath(relocated ?? path, from, to) ?? relocated;
     }
     return relocated;

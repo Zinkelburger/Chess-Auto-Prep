@@ -102,16 +102,11 @@ void main() {
 
     expect(find.text('No earlier versions.'), findsOneWidget);
     expect(
-      tester
-          .widget<TextButton>(
-            find.widgetWithText(
-              TextButton,
-              'Delete older versions beyond those limits',
-            ),
-          )
-          .onPressed,
-      isNull,
-      reason: 'nothing is past the limits to delete',
+      find.text(
+        'Every version from the last 2 hours is kept. Older ones thin out '
+        'with age, down to one a week.',
+      ),
+      findsOneWidget,
     );
   });
 }

@@ -36,6 +36,7 @@ import 'training_progress.dart';
 import 'training_records.dart' show repointedBytes;
 import 'training_rows.dart';
 import 'training_snapshot.dart';
+import 'training_spellings.dart';
 import 'training_writes.dart';
 
 /// A change accepted by [TrainingStore] and not yet written.
@@ -253,26 +254,28 @@ final class TrainingStore implements ProgressFiles {
           ? participants[attemptsFile]?.contentHash
           : null,
     );
-    // A key written twice is read as its first row, the one a write
-    // replaces.
-    final byLine = <LineKey, Review>{};
-    for (final r in reviews) {
-      if (sources.contains(r.key.source)) {
-        byLine.putIfAbsent(r.key, () => r);
-      }
-    }
-    final byMove = <StreakKey, MoveStreak>{};
-    for (final s in streaks) {
-      if (!sources.contains(s.key.source)) continue;
-      byMove.putIfAbsent((line: s.key, ply: s.ply), () => s);
-    }
+    final spellings = _spellings();
+    await spellings.look({
+      for (final r in reviews) r.key.source,
+      for (final s in streaks) s.key.source,
+      for (final a in wrong) a.key.source,
+    }, sources);
+    final found = <String, String?>{};
+    // The chapter a row belongs to when its own spelling is not one.
+    String? owner(String id) => sources.contains(id)
+        ? null
+        : found.putIfAbsent(id, () => spellings.sourceOf(id, sources));
     return ProgressLoaded(
       sources: Map.unmodifiable(versions),
-      reviews: Map.unmodifiable(byLine),
-      streaks: Map.unmodifiable(byMove),
-      mistakes: List.unmodifiable(
-        wrong.where((a) => sources.contains(a.key.source)),
-      ),
+      reviews: Map.unmodifiable(_reviewsOf(reviews, sources, owner)),
+      streaks: Map.unmodifiable(_streaksOf(streaks, sources, owner)),
+      mistakes: List.unmodifiable([
+        for (final a in wrong)
+          if (sources.contains(a.key.source))
+            a
+          else if (owner(a.key.source) case final source?)
+            attemptUnder(a, source),
+      ]),
       snapshot: TrainingReadSet(
         documentsPath: p.normalize(documents.absolute.path),
         canonicalDocuments: _writer.documents.path,
@@ -440,13 +443,18 @@ final class TrainingStore implements ProgressFiles {
   /// earlier attempt already published keeps its bytes, as the writer does.
   Map<String, Uint8List?> _overlaid(Map<String, Uint8List?> files) {
     const equal = ListEquality<int>();
+    final spellings = _spellings();
     var result = files;
     for (final change in _queued.values) {
       if (change.projectedBeforeMove) continue;
       try {
         _follow(change);
         final before = result;
-        result = {...TrainingPayload.decode(change.payload).plan(before)};
+        result = {
+          ...TrainingPayload.decode(
+            change.payload,
+          ).plan(before, spellings: spellings),
+        };
         for (final MapEntry(key: name, value: bytes)
             in change.attempted.entries) {
           if (equal.equals(before[name], bytes)) result[name] = before[name];
@@ -558,9 +566,12 @@ final class TrainingStore implements ProgressFiles {
     // whichever chapter it took, so what that attempt wrote is looked for as
     // the moves left it; a history row or an answer is never appended twice.
     final moves = [
-      for (final (from, to) in FileRelocations.movesSince(since)) ...[
+      for (final (:from, :to, :elsewhere) in FileRelocations.movesSince(
+        since,
+      )) ...[
         (from, to),
         if (root != canonical) (spelled(from), spelled(to)),
+        ...elsewhere,
       ],
     ];
     for (final name in change.attempted.keys.toList()) {
@@ -665,6 +676,9 @@ final class TrainingStore implements ProgressFiles {
         ? documents.resolveSymbolicLinksSync()
         : p.absolute(documents.path),
   );
+
+  ChapterSpellings _spellings() =>
+      ChapterSpellings(documents, alsoAt: _writer.documents.path);
 
   String _path(String name) => p.join(documents.path, name);
 
@@ -788,4 +802,52 @@ int _lineAt(Uint8List bytes, int? offset) {
     if (bytes[i] == _lineFeed) line++;
   }
   return line;
+}
+
+/// The review of each line of [sources]. A line written twice is read as its
+/// first row, the one a write replaces. Rows from before Documents moved,
+/// whose chapter [owner] names, stand in only for a line no row spells as it
+/// is now, the one reviewed last first.
+Map<LineKey, Review> _reviewsOf(
+  List<Review> rows,
+  Set<String> sources,
+  String? Function(String id) owner,
+) {
+  final present = <LineKey, Review>{};
+  for (final r in rows) {
+    if (sources.contains(r.key.source)) present.putIfAbsent(r.key, () => r);
+  }
+  final older = <LineKey, Review>{};
+  for (final r in rows) {
+    final source = owner(r.key.source);
+    if (source == null) continue;
+    final here = reviewUnder(r, source);
+    if (present.containsKey(here.key)) continue;
+    final other = older[here.key];
+    if (other == null || laterReview(here, other)) older[here.key] = here;
+  }
+  return {...present, ...older};
+}
+
+/// [_reviewsOf] for the streak of each move, the last older row first.
+Map<StreakKey, MoveStreak> _streaksOf(
+  List<MoveStreak> rows,
+  Set<String> sources,
+  String? Function(String id) owner,
+) {
+  final present = <StreakKey, MoveStreak>{};
+  for (final s in rows) {
+    if (sources.contains(s.key.source)) {
+      present.putIfAbsent((line: s.key, ply: s.ply), () => s);
+    }
+  }
+  final older = <StreakKey, MoveStreak>{};
+  for (final s in rows) {
+    final source = owner(s.key.source);
+    if (source == null) continue;
+    final here = streakUnder(s, source);
+    final key = (line: here.key, ply: here.ply);
+    if (!present.containsKey(key)) older[key] = here;
+  }
+  return {...present, ...older};
 }

@@ -12,6 +12,7 @@ import 'csv_records.dart';
 import 'operation_participants.dart';
 import 'recovery_files.dart';
 import 'training_rows.dart';
+import 'training_spellings.dart';
 
 /// Captures the complete training read set while the Documents lock is held.
 /// Only the moved line keys change; unrelated rows retain their original bytes.
@@ -24,32 +25,42 @@ Future<List<CompoundTraining>> lineProgressPlan(
   String? alternateTo,
   Set<String> folded = const {},
 }) async {
-  final moves = <LineKey, LineKey>{
-    for (final MapEntry(key: id, value: next) in ids.entries) ...{
-      (source: from, id: id): (source: to, id: next),
-      if (alternateFrom != null)
-        (source: alternateFrom, id: id): (source: alternateTo!, id: next),
-    },
+  final before = {
+    for (final name in trainingParticipants)
+      name: await recoveryText(p.join(documents.path, name)),
   };
-  final sources = {from, ?alternateFrom};
+  final chapters = {
+    from: to,
+    ?alternateFrom: ?alternateTo,
+    // Rows from before Documents moved, each to its own spelling of [to].
+    for (final (was, now) in await ChapterSpellings(
+      documents,
+    ).movesOf(before, from, to))
+      if (was != alternateFrom) was: now,
+  };
+  final moves = <LineKey, LineKey>{
+    for (final MapEntry(key: id, value: next) in ids.entries)
+      for (final MapEntry(key: was, value: now) in chapters.entries)
+        (source: was, id: id): (source: now, id: next),
+  };
+  final sources = chapters.keys.toSet();
   final held = {
     for (final id in folded)
       for (final source in sources) (source: source, id: id),
   };
   return [
     for (final name in trainingParticipants)
-      await _plan(documents, name, moves, sources, held),
+      await _plan(name, before[name], moves, sources, held),
   ];
 }
 
 Future<CompoundTraining> _plan(
-  Directory root,
   String name,
+  String? before,
   Map<LineKey, LineKey> moves,
   Set<String> sources,
   Set<LineKey> folded,
 ) async {
-  final before = await recoveryText(p.join(root.path, name));
   if (before == null) {
     return CompoundTraining(name: name, before: null, after: null);
   }

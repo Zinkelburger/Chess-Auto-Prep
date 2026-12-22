@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -17,6 +18,7 @@ import 'document_probe.dart';
 import 'document_ref.dart';
 import 'document_text.dart';
 import 'edit_scope.dart';
+import 'file_lock.dart';
 import 'file_relocation.dart';
 import 'line_progress.dart';
 import 'moved_path.dart';
@@ -53,6 +55,9 @@ import 'save_preparation.dart';
 /// with the version on disk game by game and a change to any other game
 /// stops the write. That comparison, and everything else that touches every
 /// byte of the file, runs on another isolate.
+///
+/// Kept versions thin out as they age, after a save and without holding it up
+/// (`version_thinning.dart`).
 ///
 /// File moves use [FileRelocations] to commit location, training, selectors
 /// and backup ownership together, including quarantine delete and restore.
@@ -220,7 +225,7 @@ final class PgnFileStore implements PgnDocumentStore {
     String text, {
     required Revision expected,
     required EditScope scope,
-  }) async {
+  }) => _thinningAfter(() async {
     try {
       if (scope is RestoredVersion && scope.inverse?.secondary != null) {
         return await _restorePair(ref, text, expected, scope.inverse!);
@@ -242,6 +247,30 @@ final class PgnFileStore implements PgnDocumentStore {
     } on Object catch (error) {
       return IoFailure(failureDetail(error));
     }
+  });
+
+  /// [save], and then, once it has let go of its locks, the deletion of kept
+  /// versions that age has thinned out ([BackupArchive.thin]). Nobody waits
+  /// for it, and one that fails is only logged: the next save tries again.
+  Future<SaveResult> _thinningAfter(Future<SaveResult> Function() save) async {
+    final result = await save();
+    for (final id in _backups.takeDue()) {
+      unawaited(_thin(id));
+    }
+    return result;
+  }
+
+  Future<void> _thin(String id) async {
+    try {
+      await recovery.run(
+        () => withDirectoryLock(
+          recovery.canonicalDocuments,
+          () => _backups.thin(id, now: DateTime.now().toUtc()),
+        ),
+      );
+    } on Object catch (error) {
+      log.w('thin the kept versions of $id', error);
+    }
   }
 
   @override
@@ -249,7 +278,7 @@ final class PgnFileStore implements PgnDocumentStore {
     DocumentEdit primary,
     DocumentEdit secondary, {
     required String operationId,
-  }) async {
+  }) => _thinningAfter(() async {
     if ([primary, secondary].any(
       (edit) =>
           documentBackupIdFor(documents, edit.ref) == null ||
@@ -276,7 +305,7 @@ final class PgnFileStore implements PgnDocumentStore {
     } on Object catch (error) {
       return IoFailure(failureDetail(error));
     }
-  }
+  });
 
   /// Adds [edit] to [inputs] if it still applies to what is on disk;
   /// otherwise the answer the pair ends with.

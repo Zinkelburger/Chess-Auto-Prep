@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter_edits.dart';
+import 'package:chess_auto_prep/chess/pgn/chapter_heading.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter_sections.dart';
+import 'package:chess_auto_prep/chess/pgn/game_text.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/chess/pgn/games_written.dart';
 import 'package:chess_auto_prep/chess/pgn/line_id_pins.dart';
@@ -562,6 +564,109 @@ $twoChapterStudy
     // Taking chapter A out leaves B trained under the id it had.
     final without = withLines(file, [file.lines[1]]);
     expect(trainedIdsOf(without).single, headers[1]);
+  });
+
+  test('lines with the same moves and different names are all kept', () {
+    // The name has a quote in it, or is in the header the course does not
+    // title its lines in.
+    for (final (white, black) in const [
+      (r'?', r'The \"Fried\" Liver'),
+      ('Second idea', '?'),
+    ]) {
+      final read = imported(
+        '[Event "?"]\n[White "?"]\n[Black "?"]\n\n1. e4 *\n\n'
+        '[Event "?"]\n[White "?"]\n[Black "The \\"Main\\" line"]\n\n1. e4 *\n\n'
+        '[Event "?"]\n[White "$white"]\n[Black "$black"]\n\n1. e4 *\n',
+      );
+      expect(read.lines, 3, reason: '$white / $black');
+    }
+  });
+
+  test('a line that differs only in the arrows on a line of their own is '
+      'kept', () {
+    final read = imported(
+      '[Event "?"]\n\n1. e4 {\n[%cal Ge2e4]\n} *\n\n'
+      '[Event "?"]\n\n1. e4 {\n[%cal Rd2d4]\n} *\n',
+    );
+    expect(read.lines, 2);
+  });
+
+  test('a chapter this app wrote comes back as that chapter', () {
+    final text =
+        newChapterText(
+          name: 'Exchange',
+          side: Side.black,
+          created: created,
+          rootMoves: const ['d4', 'd5'],
+        ).replaceFirst('// Color', '// Draft\n// Color') +
+        [
+          for (final (name, moves) in const [
+            ('Line', '1. d4 d5 2. c4 (2. Nf3) e6'),
+            ('Line', '1. d4 d5 2. e3'),
+            ('Other', '1. d4 d5 2. Bf4'),
+          ])
+            '[Event "$name"]\n[Result "*"]\n\n$moves *\n',
+        ].join('\n');
+    final read = imported(text);
+    expect(read.chapters.map((c) => (c.title, c.lines)), [('Exchange', 4)]);
+    final chapter = chapterOf(read.chapters.single);
+    expect(chapter.side, Side.black);
+    expect(readHeading(chapter.preamble), readHeading(text));
+    expect(readHeading(text).draft, isTrue);
+  });
+
+  test('a line imported before and bracketed since names every branch', () {
+    final read = imported(
+      '[Event "x"]\n[BranchPlies "1"]\n\n1. e4 c5 2. Nf3 d6 (2... e6) *',
+    );
+    final lines = chapterOf(read.chapters.single).lines;
+    expect(
+      [
+        for (final line in lines)
+          [
+            for (final tag in line.tags.whereType<PgnTag>())
+              if (tag.key == branchPliesHeader) tag.value,
+          ],
+      ],
+      [
+        ['1'],
+        ['1 3'],
+      ],
+    );
+  });
+
+  test('a result nobody filled in is not a finished game', () {
+    final read = imported('[Event "x"]\n[Result "?"]\n\n1. e4 e5 (1... c5) *');
+    expect(read.lines, 2);
+  });
+
+  group('games with no Event tag', () {
+    List<String> movesOf(String text) => [
+      for (final line in chapterOf(imported(text).chapters.single).lines)
+        line.tree!.mainLine.map((node) => node.san).join(' '),
+    ];
+
+    test('moves pasted on their own are a line', () {
+      expect(movesOf('1. e4 e5 (1... c5)'), ['e4 e5', 'e4 c5']);
+    });
+
+    test('each game under tags of its own is a game', () {
+      expect(
+        movesOf(
+          '[White "A"]\n[Black "B"]\n\n1. e4 e5 *\n\n'
+          '[Event "x"]\n[White "C"]\n\n1. c4 *\n\n'
+          '[White "D"]\n\n[FEN "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"]\n\n1. e3 *\n',
+        ),
+        ['e4 e5', 'c4', 'e3'],
+      );
+    });
+
+    test('words that mention moves are not', () {
+      expect(
+        readImport('I like e4 and then d5', created: created),
+        isA<NothingToImport>(),
+      );
+    });
   });
 
   // inferredRepertoireSide

@@ -6,6 +6,15 @@ import 'package:chess_auto_prep/chess/pgn/tree_edit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('a blank FEN tag is no starting position of its own', () {
+    for (final blank in ['', ' ']) {
+      final read = readGame('[Event "x"]\n[FEN "$blank"]\n\n1. e4 e5 *');
+      expect(read.issues, isEmpty);
+      expect(read.tree!.rootFen, Fen.initial);
+      expect(mainlineSans(read.tree!), ['e4', 'e5']);
+    }
+  });
+
   test(
     'reads moves, variations, comments and NAGs with the position after each',
     () {

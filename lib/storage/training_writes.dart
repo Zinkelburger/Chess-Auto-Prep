@@ -11,6 +11,7 @@ import 'document_ref.dart';
 import 'recovery_files.dart';
 import 'training_payload.dart';
 import 'training_rows.dart';
+import 'training_spellings.dart';
 
 enum TrainingWriteStep { reviews, streaks, history, attempts, completed }
 
@@ -63,7 +64,13 @@ final class TrainingWriter {
     final before = {
       for (final name in trainingParticipants) name: await _bytes(name),
     };
-    final after = change.plan(before);
+    final after = change.plan(
+      before,
+      spellings: ChapterSpellings(
+        Directory(trainingRoot),
+        alsoAt: documents.path,
+      ),
+    );
     const equal = ListEquality<int>();
     for (final name in trainingParticipants) {
       if ((attempted.containsKey(name) &&

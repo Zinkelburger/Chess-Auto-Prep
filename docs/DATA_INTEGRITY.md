@@ -78,6 +78,17 @@ row and quote commas, quotes and newlines. Each file is replaced atomically,
 touching only the rows a write names; a row changed since it was read refuses
 the write.
 
+`repertoire_id` is an absolute path, so rows name an earlier Documents folder
+after [Documents moves](#when-documents-moves). A row then belongs to the
+chapter at the same place below the present Documents
+(`storage/training_spellings.dart`). For a review or a move's streak, a row
+under the present spelling comes first; of several older ones, the review
+reviewed last and the last streak in the file; every history row and answer
+counts. A read rewrites nothing. A write replaces the row it read, spelled as
+the chapter is now, and rows not picked stay as they are. Renaming, moving,
+deleting or restoring a chapter, or moving a line, carries each row along in
+its own spelling, so another machine sharing the folder still finds its rows.
+
 ### Tactics set
 
 The first line of `tactics_sets/Default.pgn` is
@@ -102,6 +113,26 @@ groups still read. The chess-prep MCP tools write the same files under the same
 folder lock and keep the same rules (see
 [Shared files](OPPONENT_PREP.md#shared-files)).
 
+## When Documents moves
+
+A new computer or user name, a restored backup, or one folder synced between
+machines moves Documents as a whole. Books, kept versions, tournaments and
+search trees name files by their place below it and need nothing. What names
+a file by absolute path is looked for again (`storage/moved_documents.dart`):
+the path is taken below its library folder (`repertoires`, `studies`,
+`pgn_collections`, `games_library`, `tactics_sets`), in Windows or POSIX
+spelling, and means the file at that place in the present Documents, when
+there is one. A path whose own file still exists is another folder's and is
+left alone, unless a link there leads to that same file. This covers the
+training files, the last place, the trainer's repertoire and pauses and the
+layouts in `settings.json`, recent files, viewer places, unsaved viewer edits,
+and the studies and PGN files linked to players and groups. Each store keeps
+the stored path until that record is next written; an unsaved viewer edit is
+renamed when its file opens.
+
+Moves and edits still recorded as unfinished when Documents moved cannot be
+matched to it and are set aside in `recovery-quarantine/`.
+
 ## Recovery files
 
 How they are written and finished is [Save and recovery](ARCHITECTURE.md#save-and-recovery)
@@ -109,7 +140,7 @@ and [Backups](ARCHITECTURE.md#backups).
 
 | Name | Where | Holds |
 |---|---|---|
-| `backups/<document id>/` | Support | Kept versions (`<time>-<hash8>.pgn`) and `index.json` |
+| `backups/<document id>/` | Support | Kept versions (`<time>-<hash8>.pgn`) and `index.json`, [thinned out with age](ARCHITECTURE.md#backups) |
 | `compound-writes/<id>.json` | Support | Multi-file edits in flight (`CompoundWrites`) |
 | `relocation-writes/<id>.json` | Support | Renames, moves and deletes in flight (`FileRelocations`) |
 | `<id>.following`, `<id>.aside` | Beside a record | It landed and lets plain saves pass; it is set aside, to be moved |
