@@ -411,5 +411,8 @@ void main() {
       }
     },
     runs: _runs,
+    // A board turned while the engine still scored it was reported as the
+    // engine's failure.
+    regressionSeeds: const [806487, 806494],
   );
 }

@@ -184,6 +184,15 @@ void main() {
       isNot(contains(at('e2e4 c7c5'))),
       reason: 'the line it had is kept',
     );
+
+    // ChessDB not answering costs the book nothing it had.
+    final missed = await build(
+      branchPlies: 2,
+      seed: narrow,
+      movesAt: (_) async => const BookMissed(),
+    );
+    expect((missed as SearchIncomplete).reason, StopReason.unanswered);
+    expectSameTree(missed.tree, narrow);
   });
 
   test('a line ends where ChessDB knows nothing more', () async {

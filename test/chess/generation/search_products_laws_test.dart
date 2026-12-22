@@ -20,10 +20,10 @@ import '../../support/expectimax_oracle.dart' show expectedFrom;
 import '../../support/gen/search_world.dart';
 import '../../support/gen/tree_gen.dart' show illegalStep, nodesWithParents;
 import '../../support/props.dart';
+import 'solved_tree.dart' show near;
 import 'tree_sameness.dart';
 
 const _runs = 120;
-const _near = 1e-9;
 
 /// The tree of [made], cut short at a budget now and then; null when its
 /// root has no score.
@@ -89,7 +89,7 @@ void _lines() {
       final answers = <String, Set<String>>{};
       for (final line in lines) {
         final (end, reach) = _followed(tree, line.moves);
-        expect(line.reach, closeTo(reach, _near));
+        expect(line.reach, closeTo(reach, near));
         expect(end is OurNode, isFalse, reason: 'our answer is left out');
         for (final move in line.moves.where((move) => move.ours)) {
           answers.putIfAbsent(move.before, () => {}).add(move.move.uci);
@@ -212,7 +212,7 @@ void _expectTrap(SearchNode tree, Trap trap) {
   final (end, _) = _followed(tree, trap.moves);
   final (before, reach) = _followed(tree, trap.toTrap);
   expect(end, isNotNull);
-  expect(trap.reach, closeTo(reach, _near));
+  expect(trap.reach, closeTo(reach, near));
   final replies = (before as OpponentNode).replies;
   final played = replies.singleWhere(
     (reply) => reply.move.uci == trap.blunder.move.uci,
@@ -236,37 +236,53 @@ void _finds() {
       final tree = await _grown(made);
       if (tree == null) return;
       for (final find in findsOf(tree)) {
-        expect(find.keyPly, inInclusiveRange(0, find.sans.length - 1));
-        var node = tree;
-        var reach = 1.0;
-        for (final (index, san) in find.sans.indexed) {
-          if (index == find.ply) _expectFound(find, node);
-          if (index == find.keyPly) {
-            expect(find.reach, closeTo(reach, _near));
-            expect(node is OurNode, switch (find.kind) {
-              FindKind.onlyMove || FindKind.practical => true,
-              FindKind.trap || FindKind.theirOnlyMove => false,
-            });
-          }
-          final branch = branchesOf(node).singleWhere((b) => b.san == san);
-          if (index == find.keyPly && node is OpponentNode) {
-            expect(find.share, branch.probability);
-          }
-          reach *= branch.probability;
-          node = branch.child;
-        }
-        if (find.ply == find.sans.length) _expectFound(find, node);
-        expect(find.lossCp, isNonNegative);
-        expect(find.worth, isNonNegative);
+        _expectFind(tree, find);
       }
     },
     runs: _runs,
   );
 }
 
-void _expectFound(Find find, SearchNode node) {
-  expect(find.fen, node.fen);
-  expect(find.evalCp, node.evalForUs.cp);
+void _expectFind(SearchNode tree, Find find) {
+  expect(find.keyPly, inInclusiveRange(0, find.sans.length - 1));
+  // Every position on the line, with how often a game comes there.
+  final line = [(tree, 1.0)];
+  for (final san in find.sans) {
+    final (node, reach) = line.last;
+    final branch = branchesOf(node).singleWhere((b) => b.san == san);
+    line.add((branch.child, reach * branch.probability));
+  }
+  final (key, reach) = line[find.keyPly];
+  expect(find.reach, closeTo(reach, near));
+  expect(
+    key is OurNode,
+    find.kind == FindKind.onlyMove || find.kind == FindKind.practical,
+  );
+  if (key is OpponentNode) {
+    final played = branchesOf(
+      key,
+    ).singleWhere((b) => b.san == find.sans[find.keyPly]);
+    expect(find.share, played.probability);
+  }
+  final (position, _) = line[find.ply];
+  expect(find.fen, position.fen);
+  expect(find.evalCp, position.evalForUs.cp);
+  expect(find.lossCp, isNonNegative);
+  expect(find.worth, isNonNegative);
+}
+
+/// [row] shows [held], its move in the search made for [prepared], or says
+/// that search does not hold it.
+void _expectShown(SearchRow row, Side prepared, TreeBranch? held) {
+  final shown = row.valueFor(prepared);
+  expect(shown == null, held == null);
+  if (held == null) return;
+  final value = held.child.valuation.value;
+  final white = prepared == Side.white;
+  expect(shown!.forWhite, closeTo(white ? value : 1 - value, near));
+  expect(shown.searched, held.child is! FrontierNode);
+  final cp = held.child.evalForUs.cp;
+  expect(row.engineCp, white ? cp : -cp);
 }
 
 void _rows() {
@@ -297,25 +313,13 @@ void _rows() {
         if (both) side.opposite: {for (final b in branchesOf(other)) b.uci: b},
       };
       expect(rows.keys.toSet(), {...trees.values.expand((t) => t.keys)});
-      for (final MapEntry(key: uci, value: row) in rows.entries) {
+      for (final row in rows.values) {
         for (final prepared in Side.values) {
-          final held = trees[prepared]?[uci];
-          final shown = row.valueFor(prepared);
-          expect(shown == null, held == null);
-          if (held == null) continue;
-          final value = held.child.valuation.value;
-          final white = prepared == Side.white;
-          expect(shown!.forWhite, closeTo(white ? value : 1 - value, _near));
-          expect(shown.searched, held.child is! FrontierNode);
-          final cp = held.child.evalForUs.cp;
-          expect(row.engineCp, white ? cp : -cp);
+          _expectShown(row, prepared, trees[prepared]?[row.move.uci]);
         }
-        final theirs = trees.values.where((t) => t.containsKey(uci));
-        expect(row.share, switch (made.start.turn == side) {
-          // Our move is a reply only in the search made for the other side.
-          true => both ? trees[side.opposite]![uci]?.probability : null,
-          false => theirs.isEmpty ? null : trees[side]![uci]?.probability,
-        });
+        // A move of ours is a reply only in the search for the other side.
+        final modelled = made.start.turn == side ? side.opposite : side;
+        expect(row.share, trees[modelled]?[row.move.uci]?.probability);
       }
     },
     runs: _runs,

@@ -123,8 +123,7 @@ Future<SearchResult> buildMainlineBook({
 }) async {
   final start = SearchPath.root(root);
   final top = seed == null ? _Node(start, null) : _adopt(seed, start);
-  bool cancelled() => isCancelled?.call() ?? false;
-  await _branchOn(top, config, practiceAt, cancelled);
+  await _markOwed(top, config, practiceAt);
   // A seed's positions left to do come depth first; shallowest first keeps
   // the build level by level from where it stopped.
   final queue = <_Node>[...top.unexpanded()];
@@ -132,12 +131,13 @@ Future<SearchResult> buildMainlineBook({
   var shown = DateTime.now();
   var level = queue.isEmpty ? 0 : queue.first.ply;
   var nodes = top.count();
-  var stopped = cancelled() ? StopReason.cancelled : null;
+  StopReason? stopped;
   var skipped = false;
   var unanswered = false;
-  while (stopped == null && queue.isNotEmpty) {
+  while (queue.isNotEmpty) {
     final node = queue.removeAt(0);
-    if (cancelled()) {
+    if (node.dropped) continue;
+    if (isCancelled?.call() ?? false) {
       stopped = StopReason.cancelled;
       break;
     }
@@ -150,8 +150,9 @@ Future<SearchResult> buildMainlineBook({
       onSnapshot?.call(top.tree(config.side));
       shown = DateTime.now();
     }
+    final held = node.count();
     final answer = await _expand(node, config, movesAt, practiceAt);
-    if (answer is! BookMoves && identical(node, top)) {
+    if (answer is! BookMoves && !node.expanded && identical(node, top)) {
       return EvaluationFailed(
         fen: Fen(root.fen),
         reason: 'ChessDB could not be reached.',
@@ -168,8 +169,11 @@ Future<SearchResult> buildMainlineBook({
       BookMoves() || BookMissed() => null,
     };
     if (stopped != null) break;
-    queue.addAll(node.children.map((child) => child.node));
-    nodes += node.children.length;
+    queue.addAll([
+      for (final child in node.children)
+        if (!child.node.adopted) child.node,
+    ]);
+    nodes += node.count() - held;
     onProgress?.call((nodes: nodes, depth: node.ply + 1));
     if (DateTime.now().difference(shown) >= snapshotEvery) {
       onSnapshot?.call(top.tree(config.side));
@@ -228,42 +232,40 @@ Future<BookAnswer> _expand(
   final chosen = replies.isNotEmpty
       ? replies
       : [(await _best(moves, node.position, fen, practiceAt), 1.0)];
+  final before = {
+    for (final child in node.children) child.move.uci: child.node,
+  };
+  node
+    ..owed = false
+    ..children.clear();
   for (final (uci, share) in chosen) {
-    node.add(uci, share, evalOf(uci));
+    node.add(uci, share, evalOf(uci), held: before);
+  }
+  for (final gone in before.values) {
+    gone.drop();
   }
   return answer;
 }
 
-/// Gives the opponent positions of an adopted book the masters' replies
-/// where [config] branches further than the book did: past its branching
-/// depth each holds ChessDB's best reply alone, which one built this deep
-/// would not. The line under a reply that stays is kept. It asks only for
-/// games, never ChessDB, and ends once [stopped]; the positions it did not
-/// come to are looked at again by the next resume.
-Future<void> _branchOn(
+/// Marks the opponent positions of an adopted book that [config] branches at
+/// and the book did not: past its branching depth each holds ChessDB's best
+/// reply alone, where a book built this deep holds the masters'. Such a
+/// position is asked about again in its turn, and until then keeps the reply
+/// it has.
+Future<void> _markOwed(
   _Node node,
   MainlineConfig config,
   Future<List<PlayedMove>> Function(Fen fen) practiceAt,
-  bool Function() stopped,
 ) async {
-  if (node.ply >= config.branchPlies || node.children.isEmpty || stopped()) {
-    return;
-  }
+  if (node.ply >= config.branchPlies) return;
   if (node.position.turn != config.side && node.children.length == 1) {
     final practice = await practiceAt(node.path.fen);
     final replies = _replies(legalPractice(node.position, practice), config);
-    final held = node.children.single;
-    if (replies.isNotEmpty) node.children.clear();
-    for (final (uci, share) in replies) {
-      if (uci == held.move.uci) {
-        node.children.add((move: held.move, share: share, node: held.node));
-      } else {
-        node.add(uci, share, null);
-      }
-    }
+    final only = node.children.single.move.uci;
+    node.owed = replies.isNotEmpty && replies.map((r) => r.$1).join() != only;
   }
   for (final child in node.children) {
-    await _branchOn(child.node, config, practiceAt, stopped);
+    await _markOwed(child.node, config, practiceAt);
   }
 }
 
@@ -336,7 +338,7 @@ List<(String, double)> _replies(
 
 /// A position of the book while it is being built, with the way to it.
 final class _Node {
-  _Node(this.path, this.eval);
+  _Node(this.path, this.eval, {this.adopted = false});
 
   final SearchPath path;
   Position get position => path.position;
@@ -346,24 +348,47 @@ final class _Node {
   Eval? eval;
   bool expanded = false;
   TerminalKind? terminal;
+
+  /// Whether the node came with the book gone on from.
+  final bool adopted;
+
+  /// Whether the position is still to be given the replies this book
+  /// branches at, though it holds one already.
+  bool owed = false;
+
+  /// Whether the book no longer comes here.
+  bool dropped = false;
+
+  void drop() {
+    dropped = true;
+    for (final child in children) {
+      child.node.drop();
+    }
+  }
+
   final children = <({MoveRef move, double share, _Node node})>[];
 
-  void add(String uci, double share, Eval? eval) {
+  /// Plays [uci] here, going on from where the book is when it is one of
+  /// the moves [held], and taking it from them.
+  void add(
+    String uci,
+    double share,
+    Eval? eval, {
+    required Map<String, _Node> held,
+  }) {
     final legal = _legal(legalMovesOf(position), uci);
     if (legal == null) return;
     final (next, san) = position.makeSan(legal.move);
     children.add((
       move: MoveRef(uci: legal.uci, san: san),
       share: share,
-      node: _Node(path.next(next, share: share), eval),
+      node:
+          held.remove(legal.uci) ?? _Node(path.next(next, share: share), eval),
     ));
   }
 
   Iterable<_Node> unexpanded() sync* {
-    if (!expanded) {
-      yield this;
-      return;
-    }
+    if (!expanded || owed) yield this;
     for (final child in children) {
       yield* child.node.unexpanded();
     }
@@ -411,7 +436,11 @@ final class _Node {
 /// [node], a book built before from [path]'s position, as nodes to go on
 /// from. A repetition in the old book may still be playable on this path.
 _Node _adopt(SearchNode node, SearchPath path) {
-  final built = _Node(path, node.evaluated ? node.evalForUs : null);
+  final built = _Node(
+    path,
+    node.evaluated ? node.evalForUs : null,
+    adopted: true,
+  );
   void follow(MoveRef move, double share, SearchNode child) {
     final legal = _legal(legalMovesOf(path.position), move.uci);
     if (legal == null) return;

@@ -406,24 +406,16 @@ Map<String, Set<String>> pinsFor(SearchCase made, Rand rand) {
     for (var ply = 0; ply < (made.config.horizonPlies ?? 4); ply++) {
       final moves = {for (final m in legalMovesOf(at)) nameOf(at, m): m};
       if (moves.isEmpty) break;
+      final ours = at.turn == made.config.side;
       final order = made.world.ranking(at)!;
-      final String uci;
-      if (at.turn == made.config.side) {
-        uci = order[rand.nextInt(rand.chance(70) ? 1 : order.length)];
-        if (rand.chance(60)) {
-          pins.putIfAbsent(placementOf(at), () => {}).addAll({
-            if (rand.nextBool()) uci else moves[uci]!.uci,
-            if (rand.chance(20)) rand.pick(order),
-            if (rand.chance(8)) 'h1h1',
-          });
-        }
-      } else {
-        final weights = made.world.weights(at) ?? const {};
-        final likely = [
-          for (final uci in moves.keys)
-            if ((weights[uci] ?? 0) > 0) uci,
-        ];
-        uci = likely.isEmpty ? moves.keys.first : rand.pick(likely);
+      final uci = ours
+          ? order[rand.nextInt(rand.chance(70) ? 1 : order.length)]
+          : rand.pick(_likely(made.world, at, order));
+      if (ours && rand.chance(60)) {
+        final pinned = pins.putIfAbsent(placementOf(at), () => {})
+          ..add(rand.nextBool() ? uci : moves[uci]!.uci);
+        if (rand.chance(20)) pinned.add(rand.pick(order));
+        if (rand.chance(8)) pinned.add('h1h1');
       }
       at = at.play(moves[uci]!);
     }
@@ -431,22 +423,29 @@ Map<String, Set<String>> pinsFor(SearchCase made, Rand rand) {
   return pins;
 }
 
+/// The replies of [legal] the model gives any weight, or all of them.
+List<String> _likely(SearchWorld world, Position at, List<String> legal) {
+  final weights = world.weights(at) ?? const {};
+  final likely = [
+    for (final uci in legal)
+      if ((weights[uci] ?? 0) > 0) uci,
+  ];
+  return likely.isEmpty ? legal : likely;
+}
+
 /// [pins] with every castling move under both its names, as a chapter's are.
 Map<String, Set<String>> bothNames(Map<String, Set<String>> pins) => {
   for (final MapEntry(key: placement, value: moves) in pins.entries)
-    placement: {
-      ...moves,
-      for (final move in legalMovesOf(_positionAt(placement)))
-        if (moves.contains(move.uci) ||
-            moves.contains(nameOf(_positionAt(placement), move))) ...{
-          move.uci,
-          nameOf(_positionAt(placement), move),
-        },
-    },
+    placement: {...moves, ..._otherNames(placement, moves)},
 };
 
-Position _positionAt(String placement) =>
-    Chess.fromSetup(Setup.parseFen('$placement 0 1'));
+Iterable<String> _otherNames(String placement, Set<String> moves) sync* {
+  final position = Chess.fromSetup(Setup.parseFen('$placement 0 1'));
+  for (final move in legalMovesOf(position)) {
+    final names = {move.uci, nameOf(position, move)};
+    if (names.any(moves.contains)) yield* names;
+  }
+}
 
 Iterable<SearchCase> _simpler(SearchCase made) sync* {
   final SearchCase(:config, :world) = made;

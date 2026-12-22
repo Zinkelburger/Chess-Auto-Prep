@@ -103,133 +103,114 @@ SearchNode _reread(SearchNode tree, SearchConfig config) {
   };
 }
 
-void _differential() {
-  forAllAsync(
-    'a finished search is the tree and the values of a plain '
-    'recursion, and one a source stopped says so',
-    searchCases,
-    (made) async {
-      final (fitted, solved) = _fitted(made);
-      var nodes = 1;
-      final result = await _search(
-        fitted,
-        onProgress: (progress) => nodes = progress.nodes,
-        onSnapshot: (tree) => expectSolved(tree, solved!, whole: false),
-      );
-      if (solved == null) {
-        expect(result, isA<EvaluationFailed>());
-        expect(_treeIn(result), isNull);
-        return;
-      }
-      final tree = _treeIn(result)!;
-      expect(result is SearchComplete, !solved.anyBlocked);
-      expectSolved(tree, solved, whole: !solved.anyBlocked);
-      _expectByDepth(tree);
-      expect(nodes, nodesIn(tree));
-      expect(
-        searchedTo(
-          tree,
-          fitted.config.horizonPlies!,
-          replyFloor: fitted.config.replyFloor,
-        ),
-        result is SearchComplete,
-      );
-      switch (result) {
-        case SearchComplete():
-          expect(tree.valuation.value, closeTo(solved.value!, near));
-          expect(tree.valuation.isExact || tree is OpponentNode, isTrue);
-        case PolicyMissing(:final fen):
-          expect(fitted.world.weights(positionFrom(fen.value)), isNull);
-        case EvaluationFailed(:final fen):
-          expect(fitted.world.score(positionFrom(fen.value)), isNull);
-        case SearchIncomplete():
-          fail('nothing asked it to stop');
-      }
-    },
-    runs: _runs,
+Future<void> _finishes(SearchCase made) async {
+  final (fitted, solved) = _fitted(made);
+  var nodes = 1;
+  final result = await _search(
+    fitted,
+    onProgress: (progress) => nodes = progress.nodes,
+    onSnapshot: (tree) => expectSolved(tree, solved!, whole: false),
   );
-
-  forAllAsync('the order the sources answer in changes nothing', searchCases, (
-    made,
-  ) async {
-    final (fitted, _) = _fitted(made, most: 400);
-    final rand = Rand(made.dice);
-    final plain = await _search(fitted);
-    final shuffled = await _search(
-      fitted,
-      sources: WorldSources(fitted.world, turns: (_) => rand.nextInt(12)),
-    );
-    expect(shuffled.runtimeType, plain.runtimeType);
-    final (a, b) = (_treeIn(plain), _treeIn(shuffled));
-    expect(a == null, b == null);
-    if (a != null) expectSameTree(b!, a);
-  }, runs: _runs ~/ 2);
-
-  forAllAsync('changing the colours changes no value', searchCases, (
-    made,
-  ) async {
-    final ranked = made.copyWith(
-      world: made.world.copyWith(
-        ranks: true,
-        scores: made.world.scores == ScoreStyle.level
-            ? ScoreStyle.usual
-            : made.world.scores,
-      ),
-    );
-    final (fitted, _) = _fitted(ranked, most: 400);
-    final other = SearchCase(
-      root: turned(fitted.start).fen,
-      world: fitted.world.copyWith(upsideDown: true),
-      config: configWith(
-        fitted.config,
-        side: fitted.config.side.opposite,
-        pins: {
-          for (final MapEntry(:key, :value) in fitted.config.pins.entries)
-            placementOf(turned(positionFrom('$key 0 1'))): {
-              ...value.map(turnedUci),
-            },
-        },
-      ),
-    );
-    final mine = await _search(fitted);
-    final theirs = await _search(other);
-    expect(theirs.runtimeType, mine.runtimeType);
-    final (a, b) = (_treeIn(mine), _treeIn(theirs));
-    expect(a == null, b == null);
-    if (a != null) _expectTurned(b!, a);
-  }, runs: _runs ~/ 2);
-
-  forAllAsync(
-    'a position two move orders reach at one depth has one '
-    'value',
-    searchCases,
-    (made) async {
-      // Reach and the chapter tell the paths apart; repetition does too.
-      final even = made.copyWith(
-        config: configWith(made.config, floor: 0, first: () => null),
-      );
-      final (fitted, solved) = _fitted(even, most: 400);
-      if (solved == null || solved.anyBlocked) return;
-      if (solved.holds(
-        (node) =>
-            node.kind == SolvedKind.ended &&
-            node.value == 0.5 &&
-            node.below.isEmpty &&
-            positionFrom(node.fen).hasSomeLegalMoves,
-      )) {
-        return;
-      }
-      final seen = <(String, int), double>{};
-      for (final (node, ply, _) in positionsIn(
-        _treeIn(await _search(fitted))!,
-      )) {
-        final value = node.valuation.value;
-        final held = seen.putIfAbsent((node.fen.value, ply), () => value);
-        expect(value, closeTo(held, near), reason: node.fen.value);
-      }
-    },
-    runs: _runs ~/ 2,
+  if (solved == null) {
+    expect(result, isA<EvaluationFailed>());
+    expect(_treeIn(result), isNull);
+    return;
+  }
+  final tree = _treeIn(result)!;
+  expect(result is SearchComplete, !solved.anyBlocked);
+  expectSolved(tree, solved, whole: !solved.anyBlocked);
+  _expectByDepth(tree);
+  expect(nodes, nodesIn(tree));
+  expect(
+    searchedTo(
+      tree,
+      fitted.config.horizonPlies!,
+      replyFloor: fitted.config.replyFloor,
+    ),
+    result is SearchComplete,
   );
+  switch (result) {
+    case SearchComplete():
+      expect(tree.valuation.value, closeTo(solved.value!, near));
+      expect(tree.valuation.isExact || tree is OpponentNode, isTrue);
+    case PolicyMissing(:final fen):
+      expect(fitted.world.weights(positionFrom(fen.value)), isNull);
+    case EvaluationFailed(:final fen):
+      expect(fitted.world.score(positionFrom(fen.value)), isNull);
+    case SearchIncomplete():
+      fail('nothing asked it to stop');
+  }
+}
+
+Future<void> _anyOrder(SearchCase made) async {
+  final (fitted, _) = _fitted(made, most: 400);
+  final rand = Rand(made.dice);
+  final plain = await _search(fitted);
+  final shuffled = await _search(
+    fitted,
+    sources: WorldSources(fitted.world, turns: (_) => rand.nextInt(12)),
+  );
+  expect(shuffled.runtimeType, plain.runtimeType);
+  final (a, b) = (_treeIn(plain), _treeIn(shuffled));
+  expect(a == null, b == null);
+  if (a != null) expectSameTree(b!, a);
+}
+
+Future<void> _colours(SearchCase made) async {
+  final ranked = made.copyWith(
+    world: made.world.copyWith(
+      ranks: true,
+      scores: made.world.scores == ScoreStyle.level
+          ? ScoreStyle.usual
+          : made.world.scores,
+    ),
+  );
+  final (fitted, _) = _fitted(ranked, most: 400);
+  final other = SearchCase(
+    root: turned(fitted.start).fen,
+    world: fitted.world.copyWith(upsideDown: true),
+    config: configWith(
+      fitted.config,
+      side: fitted.config.side.opposite,
+      pins: {
+        for (final MapEntry(:key, :value) in fitted.config.pins.entries)
+          placementOf(turned(positionFrom('$key 0 1'))): {
+            ...value.map(turnedUci),
+          },
+      },
+    ),
+  );
+  final mine = await _search(fitted);
+  final theirs = await _search(other);
+  expect(theirs is SearchComplete, mine is SearchComplete);
+  // Which of two unanswerable positions of a depth comes up first goes by
+  // the names of the moves, and those are not the same on both boards.
+  if (mine is! SearchComplete) return;
+  _expectTurned((theirs as SearchComplete).tree, mine.tree);
+}
+
+Future<void> _transposes(SearchCase made) async {
+  // Reach and the chapter tell the paths apart; repetition does too.
+  final even = made.copyWith(
+    config: configWith(made.config, floor: 0, first: () => null),
+  );
+  final (fitted, solved) = _fitted(even, most: 400);
+  if (solved == null || solved.anyBlocked) return;
+  if (solved.holds(
+    (node) =>
+        node.kind == SolvedKind.ended &&
+        node.value == 0.5 &&
+        node.below.isEmpty &&
+        positionFrom(node.fen).hasSomeLegalMoves,
+  )) {
+    return;
+  }
+  final seen = <(String, int), double>{};
+  for (final (node, ply, _) in positionsIn(_treeIn(await _search(fitted))!)) {
+    final value = node.valuation.value;
+    final held = seen.putIfAbsent((node.fen.value, ply), () => value);
+    expect(value, closeTo(held, near), reason: node.fen.value);
+  }
 }
 
 /// [actual] is [expected] with the colours changed: the same values and
@@ -261,183 +242,133 @@ void _expectTurned(SearchNode actual, SearchNode expected) {
   }
 }
 
-void _stopsAndResumes() {
-  forAllAsync(
-    'stopped anywhere, any number of times, and gone on from, in '
-    'memory or from its file, a search ends in the same '
-    'tree',
-    searchCases,
-    (made) async {
-      final (fitted, solved) = _fitted(made, most: 400);
-      if (solved == null || solved.anyBlocked) return;
-      final whole = _treeIn(await _search(fitted))!;
-      final rand = Rand(made.dice);
-      SearchNode? held;
-      for (var stop = rand.between(1, 4); stop > 0; stop--) {
-        final before = held;
-        held = await _interrupted(fitted, held, rand);
-        if (held == null) continue;
-        expectSolved(held, solved, whole: false);
-        // A pinned choice the loss window narrowed is not told from one the
-        // chapter has changed, so that choice, and only that, is made again.
-        final narrowed =
-            fitted.config.lossLimitCp != null && fitted.config.pins.isNotEmpty;
-        if (before != null && !narrowed) _expectKept(held, before);
-        if (rand.nextBool()) held = _reread(held, fitted.config);
-      }
-      final sources = WorldSources(fitted.world);
-      final result = await _search(fitted, seed: held, sources: sources);
-      expect(result, isA<SearchComplete>());
-      expectSameTree(_treeIn(result)!, whole);
-      // Gone on from a finished tree there is nothing left to ask but the
-      // shortlists the chapter's own moves may hide.
-      expectSameTree(
-        _treeIn(await _search(fitted, seed: _treeIn(result)))!,
-        whole,
-      );
-    },
-    runs: _runs,
-  );
+Future<void> _resumes(SearchCase made) async {
+  final (fitted, solved) = _fitted(made, most: 400);
+  if (solved == null || solved.anyBlocked) return;
+  final whole = _treeIn(await _search(fitted))!;
+  final rand = Rand(made.dice);
+  SearchNode? held;
+  for (var stop = rand.between(1, 4); stop > 0; stop--) {
+    final before = held;
+    held = await _interrupted(fitted, held, rand);
+    if (held == null) continue;
+    expectSolved(held, solved, whole: false);
+    // A pinned choice the loss window narrowed is not told from one the
+    // chapter has changed, so that choice, and only that, is made again.
+    final narrowed =
+        fitted.config.lossLimitCp != null && fitted.config.pins.isNotEmpty;
+    if (before != null && !narrowed) _expectKept(held, before);
+    if (rand.nextBool()) held = _reread(held, fitted.config);
+  }
+  final sources = WorldSources(fitted.world);
+  final result = await _search(fitted, seed: held, sources: sources);
+  expect(result, isA<SearchComplete>());
+  expectSameTree(_treeIn(result)!, whole);
+  // Gone on from a finished tree there is nothing left to ask but the
+  // shortlists the chapter's own moves may hide.
+  expectSameTree(_treeIn(await _search(fitted, seed: _treeIn(result)))!, whole);
+}
 
-  // Seed 806575: a draw by repetition on the earlier path kept its level
-  // score where the new search does not repeat. Seed 806687: a pin the engine
-  // scored above the shortlist pushed one of the shortlist's moves out.
-  forAllAsync(
-    'a search gone on from any position of an earlier one, to any depth, is '
-    'the search started there afresh',
-    searchCases,
-    (made) async {
-      final config = configWith(
-        made.config,
-        loss: () => null,
-        first: () => made.config.maxOurMoves == null
-            ? null
-            : math.max(made.config.rootMoves ?? 4, made.config.maxOurMoves!),
-      );
-      final (fitted, solved) = _fitted(
-        made.copyWith(config: config),
-        most: 400,
-      );
-      if (solved == null || solved.anyBlocked) return;
-      final rand = Rand(made.dice);
-      final earlier = rand.chance(30)
-          ? await _interrupted(fitted, null, rand)
-          : _treeIn(await _search(fitted));
-      if (earlier == null) return;
-      final (node, ply, _) = rand.pick(
-        positionsIn(earlier).where((p) => p.$2 <= 9).toList(),
-      );
-      final depth = rand.between(
-        1,
-        math.max(1, config.horizonPlies! - ply) + 1,
-      );
-      final here = fitted.copyWith(
-        root: node.fen.value,
-        config: configWith(fitted.config, horizon: () => depth),
-      );
-      final (there, fresh) = _fitted(here, most: 600);
-      final result = await _search(there, seed: node);
-      if (fresh == null || fresh.anyBlocked) return;
-      expect(result, isA<SearchComplete>());
-      expectSolved(_treeIn(result)!, fresh, whole: true);
-    },
-    runs: _runs * 2,
-    regressionSeeds: const [806575, 806687],
+Future<void> _goesOn(SearchCase made) async {
+  final config = configWith(
+    made.config,
+    loss: () => null,
+    first: () => made.config.maxOurMoves == null
+        ? null
+        : math.max(made.config.rootMoves ?? 4, made.config.maxOurMoves!),
   );
-
-  forAllAsync(
-    'a search gone on from after the chapter changed chooses as a '
-    'fresh one does',
-    searchCases,
-    (made) async {
-      final rand = Rand(made.dice);
-      final config = configWith(
-        made.config,
-        loss: () => null,
-        ours: () => made.config.maxOurMoves ?? 1,
-        first: () => math.max(rand.between(1, 4), made.config.maxOurMoves ?? 1),
-        floor: 0,
-      );
-      final shortlisted = made.copyWith(config: config);
-      final (then, solved) = _fitted(
-        shortlisted.copyWith(
-          config: configWith(
-            config,
-            pins: bothNames(pinsFor(shortlisted, rand)),
-          ),
-        ),
-        most: 300,
-      );
-      if (solved == null || solved.anyBlocked) return;
-      final earlier = _treeIn(await _search(then))!;
-      final (node, ply, _) = rand.pick(
-        positionsIn(earlier).where((p) => p.$2 <= 6).toList(),
-      );
-      final pins = bothNames(pinsFor(shortlisted, rand));
-      final (now, fresh) = _fitted(
-        then.copyWith(
-          root: node.fen.value,
-          config: configWith(
-            then.config,
-            horizon: () => math.max(1, then.config.horizonPlies! - ply),
-            pins: rand.nextBool() ? pins : {...then.config.pins, ...pins},
-          ),
-        ),
-        most: 400,
-      );
-      final result = await _search(
-        now,
-        seed: forgetDroppedPins(node, then.config.pins, now.config.pins),
-      );
-      if (fresh == null || fresh.anyBlocked) return;
-      expect(result, isA<SearchComplete>());
-      expectChosenAs(_treeIn(result)!, fresh, dropped: then.config.pins);
-    },
-    runs: _runs * 2,
-    regressionSeeds: const [806532],
+  final (fitted, solved) = _fitted(made.copyWith(config: config), most: 400);
+  if (solved == null || solved.anyBlocked) return;
+  final rand = Rand(made.dice);
+  final earlier = rand.chance(30)
+      ? await _interrupted(fitted, null, rand)
+      : _treeIn(await _search(fitted));
+  if (earlier == null) return;
+  final (node, ply, _) = rand.pick(
+    positionsIn(earlier).where((p) => p.$2 <= 9).toList(),
   );
-
-  forAllAsync(
-    'a level finished on request leaves nothing above it to do and '
-    'nothing under it begun',
-    searchCases,
-    (made) async {
-      final (fitted, solved) = _fitted(made, most: 400);
-      if (solved == null || solved.anyBlocked) return;
-      final last = Rand(made.dice).between(1, 4);
-      final result = await _search(fitted, lastPly: () => last);
-      final tree = _treeIn(result)!;
-      expectSolved(tree, solved, whole: false);
-      for (final (node, ply, _) in positionsIn(tree)) {
-        if (node is FrontierNode) expect(ply, last);
-        if (branchesOf(node).isNotEmpty) expect(ply, lessThan(last));
-      }
-      final waiting = positionsIn(tree).any((p) => p.$1 is FrontierNode);
-      expect(result is SearchComplete, !waiting);
-    },
-    runs: _runs ~/ 2,
+  final depth = rand.between(1, math.max(1, config.horizonPlies! - ply) + 1);
+  final here = fitted.copyWith(
+    root: node.fen.value,
+    config: configWith(fitted.config, horizon: () => depth),
   );
+  final (there, fresh) = _fitted(here, most: 600);
+  final result = await _search(there, seed: node);
+  if (fresh == null || fresh.anyBlocked) return;
+  expect(result, isA<SearchComplete>());
+  expectSolved(_treeIn(result)!, fresh, whole: true);
+}
 
-  forAllAsync(
-    'a tree cut to its likeliest replies is the tree of a search '
-    'that kept only those',
-    searchCases,
-    (made) async {
-      final config = configWith(made.config, floor: 0);
-      final uncut = configWith(config, mass: () => null, most: () => null);
-      final (fitted, solved) = _fitted(made.copyWith(config: uncut), most: 400);
-      if (solved == null || solved.anyBlocked) return;
-      final cut = configWith(config, horizon: () => fitted.config.horizonPlies);
-      expectSameTree(
-        cutReplies(
-          _treeIn(await _search(fitted))!,
-          mass: cut.replyMass,
-          most: cut.maxReplies,
-        ),
-        _treeIn(await _search(fitted, config: cut))!,
-      );
-    },
-    runs: _runs ~/ 2,
+Future<void> _goesOnAfterChange(SearchCase made) async {
+  final rand = Rand(made.dice);
+  final config = configWith(
+    made.config,
+    loss: () => null,
+    ours: () => made.config.maxOurMoves ?? 1,
+    first: () => math.max(rand.between(1, 4), made.config.maxOurMoves ?? 1),
+    floor: 0,
+  );
+  final shortlisted = made.copyWith(config: config);
+  final (then, solved) = _fitted(
+    shortlisted.copyWith(
+      config: configWith(config, pins: bothNames(pinsFor(shortlisted, rand))),
+    ),
+    most: 300,
+  );
+  if (solved == null || solved.anyBlocked) return;
+  final earlier = _treeIn(await _search(then))!;
+  final (node, ply, _) = rand.pick(
+    positionsIn(earlier).where((p) => p.$2 <= 6).toList(),
+  );
+  final pins = bothNames(pinsFor(shortlisted, rand));
+  final (now, fresh) = _fitted(
+    then.copyWith(
+      root: node.fen.value,
+      config: configWith(
+        then.config,
+        horizon: () => math.max(1, then.config.horizonPlies! - ply),
+        pins: rand.nextBool() ? pins : {...then.config.pins, ...pins},
+      ),
+    ),
+    most: 400,
+  );
+  final result = await _search(
+    now,
+    seed: forgetDroppedPins(node, then.config.pins, now.config.pins),
+  );
+  if (fresh == null || fresh.anyBlocked) return;
+  expect(result, isA<SearchComplete>());
+  expectChosenAs(_treeIn(result)!, fresh, dropped: then.config.pins);
+}
+
+Future<void> _finishesLevel(SearchCase made) async {
+  final (fitted, solved) = _fitted(made, most: 400);
+  if (solved == null || solved.anyBlocked) return;
+  final last = Rand(made.dice).between(1, 4);
+  final result = await _search(fitted, lastPly: () => last);
+  final tree = _treeIn(result)!;
+  expectSolved(tree, solved, whole: false);
+  for (final (node, ply, _) in positionsIn(tree)) {
+    if (node is FrontierNode) expect(ply, last);
+    if (branchesOf(node).isNotEmpty) expect(ply, lessThan(last));
+  }
+  final waiting = positionsIn(tree).any((p) => p.$1 is FrontierNode);
+  expect(result is SearchComplete, !waiting);
+}
+
+Future<void> _cuts(SearchCase made) async {
+  final config = configWith(made.config, floor: 0);
+  final uncut = configWith(config, mass: () => null, most: () => null);
+  final (fitted, solved) = _fitted(made.copyWith(config: uncut), most: 400);
+  if (solved == null || solved.anyBlocked) return;
+  final cut = configWith(config, horizon: () => fitted.config.horizonPlies);
+  expectSameTree(
+    cutReplies(
+      _treeIn(await _search(fitted))!,
+      mass: cut.replyMass,
+      most: cut.maxReplies,
+    ),
+    _treeIn(await _search(fitted, config: cut))!,
   );
 }
 
@@ -468,8 +399,13 @@ Future<SearchNode?> _interrupted(
   return _treeIn(result) ?? seed;
 }
 
-/// Everything [before] had expanded is still there in [after].
+/// Everything [before] had expanded is still there in [after], what was
+/// settled stays as it was, and no answer has become less sure.
 void _expectKept(SearchNode after, SearchNode before) {
+  final (value, then) = (after.valuation, before.valuation);
+  expect(value.lower, greaterThanOrEqualTo(then.lower - near));
+  expect(value.upper, lessThanOrEqualTo(then.upper + near));
+  if (then.isExact) expect(value.value, closeTo(then.value, near));
   final now = {for (final b in branchesOf(after)) b.uci: b.child};
   for (final branch in branchesOf(before)) {
     expect(now, contains(branch.uci));
@@ -478,6 +414,79 @@ void _expectKept(SearchNode after, SearchNode before) {
 }
 
 void main() {
-  _differential();
-  _stopsAndResumes();
+  forAllAsync(
+    'a finished search is the tree and the values of a plain '
+    'recursion, and one a source stopped says so',
+    searchCases,
+    _finishes,
+    runs: _runs,
+  );
+
+  forAllAsync(
+    'the order the sources answer in changes nothing',
+    searchCases,
+    _anyOrder,
+    runs: _runs ~/ 2,
+  );
+
+  forAllAsync(
+    'changing the colours changes no value',
+    searchCases,
+    _colours,
+    runs: _runs ~/ 2,
+  );
+
+  forAllAsync(
+    'a position two move orders reach at one depth has one '
+    'value',
+    searchCases,
+    _transposes,
+    runs: _runs ~/ 2,
+  );
+
+  forAllAsync(
+    'stopped anywhere, any number of times, and gone on from, in '
+    'memory or from its file, a search ends in the same '
+    'tree',
+    searchCases,
+    _resumes,
+    runs: _runs,
+  );
+
+  // Seed 806575: a draw by repetition on the earlier path kept its level
+  // score where the new search does not repeat. Seed 806687: a pin the engine
+  // scored above the shortlist pushed one of the shortlist's moves out.
+  forAllAsync(
+    'a search gone on from any position of an earlier one, to any depth, is '
+    'the search started there afresh',
+    searchCases,
+    _goesOn,
+    runs: _runs * 2,
+    regressionSeeds: const [806575, 806687],
+  );
+
+  forAllAsync(
+    'a search gone on from after the chapter changed chooses as a '
+    'fresh one does',
+    searchCases,
+    _goesOnAfterChange,
+    runs: _runs * 2,
+    regressionSeeds: const [806532],
+  );
+
+  forAllAsync(
+    'a level finished on request leaves nothing above it to do and '
+    'nothing under it begun',
+    searchCases,
+    _finishesLevel,
+    runs: _runs ~/ 2,
+  );
+
+  forAllAsync(
+    'a tree cut to its likeliest replies is the tree of a search '
+    'that kept only those',
+    searchCases,
+    _cuts,
+    runs: _runs ~/ 2,
+  );
 }

@@ -273,6 +273,15 @@ chess benchmark or a wall-clock claim.
   `pure_search_oracle_test.dart`; the rest of `test/chess/generation/` covers
   legal enumeration, terminals, the reply cut, shortlists, pins and reply
   floor, budgets, resume and the wire format.
+- Fuzzer: `test/support/expectimax_oracle.dart` is a second expectimax, a
+  plain recursion written from this document. `search_differential_test.dart`
+  compares the search with it over made-up worlds
+  (`test/support/gen/search_world.dart`), and checks that the order of answers,
+  the colours, stopping, saving and going on from any position change nothing.
+  `mainline_book_laws_test.dart` does the same for the book,
+  `search_products_laws_test.dart` for drafted lines, traps, finds and the
+  table, and `test/workspace/fill_commands_test.dart` for the Expectimax tab
+  under random commands. Soak them with `CAP_PROP_RUNS` and `CAP_PROP_SEED`.
 - C: `make test-pure` in `tree_builder/` runs the Pure oracle, the Fast oracle,
   the real builder against a deterministic UCI process, and the parallel-pool
   checks.
