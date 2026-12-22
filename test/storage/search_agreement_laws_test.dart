@@ -1,7 +1,8 @@
 // The master games database against the PGN Viewer's filter and a plain
 // reading of the rules, over the same random games: the same rules keep the
 // same games. And the explorer's two indexes, TWIC's `book` table and the
-// one over an open file, against counting the games one by one.
+// one over an open file, against counting the games one by one. And a player's
+// names: looking them up finds every name that is said to fit.
 import 'dart:io';
 
 import 'package:chess_auto_prep/chess/explorer_answer.dart';
@@ -11,8 +12,10 @@ import 'package:chess_auto_prep/chess/opening_index.dart';
 import 'package:chess_auto_prep/chess/pgn/game_text.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/chess/pgn/pgn_reader.dart';
+import 'package:chess_auto_prep/chess/players/master_names.dart';
 import 'package:chess_auto_prep/storage/master_book.dart';
 import 'package:chess_auto_prep/storage/master_games_import.dart';
+import 'package:chess_auto_prep/storage/master_players.dart';
 import 'package:chess_auto_prep/storage/master_search.dart';
 import 'package:chess_auto_prep/workspace/explorer/filter_run.dart';
 import 'package:dartchess/dartchess.dart' hide File;
@@ -508,7 +511,77 @@ void main() {
     runs: 25,
     timeout: _busyMachine,
   );
+
+  forAll(
+    'looking a player up finds every name that fits, and no other',
+    _lookups,
+    (c) {
+      final (written, asked) = c;
+      final path = p.join(folder.path, 'names.db');
+      withMasterGames(path, (db) {
+        db
+          ..execute('BEGIN')
+          ..execute('DELETE FROM games');
+        for (final (i, name) in written.indexed) {
+          db.execute(
+            'INSERT INTO games (white, black, movetext) VALUES (?, ?, ?)',
+            i.isEven ? [name, 'zz', ''] : ['zz', name, ''],
+          );
+        }
+        db.execute('COMMIT');
+        final found = {
+          for (final person in masterPeople(db, [asked])) ...person.names,
+        };
+        for (final name in written) {
+          final fits = matchName(asked, name);
+          expect(
+            found.contains(name),
+            fits != NameMatch.none,
+            reason: '"$name" is ${fits.name} for "$asked"',
+          );
+        }
+      });
+    },
+    runs: 150,
+    timeout: _busyMachine,
+  );
 }
+
+/// Words that share letters, accents and apostrophes, so that names made of
+/// them often fit.
+const _nameWords = [
+  "O'Donnell", 'ODonnell', 'O’Donnell', "D'Costa", 'dcosta', 'Müller', //
+  'Muller', 'MUELLER', 'Øster', 'Oester', 'Aesir', 'Æsir', 'Şahin', 'sahin',
+  "'t", 'Hart', 'van', 'Van', 'M', 'm', 'J', 'Jan', 'Ján', 'Conor', 'C', 'Co',
+  'Đukić', 'Dukic', 'Łukasz', 'L', 'Жуков', 'жуков', 'İnan', 'ßan', 'Ssan', '王',
+  'Þór', 'Thor', 'É', 'E', '`Ali', 'Ali', '',
+];
+
+final _writtenNames = Generator<String>((r) {
+  String words(int n) => [
+    for (var i = 0; i < n; i++) r.pick(_nameWords),
+  ].join(r.pick(const [' ', ' ', '-', '. ', '‐']));
+  final name = switch (r.nextInt(4)) {
+    0 => words(r.between(1, 3)),
+    1 => '${words(1)},${words(1)}',
+    _ => '${words(r.between(1, 2))}, ${words(r.between(0, 2))}',
+  };
+  return r.chance(5) ? ' -$name ' : name;
+});
+
+final _lookups = Generator<(List<String>, String)>(
+  (r) => (
+    {for (var i = 0; i < 40; i++) _writtenNames.sample(r)}.toList(),
+    _writtenNames.sample(r),
+  ),
+  shrinker: (c) sync* {
+    if (c.$1.length > 1) {
+      for (final name in c.$1) {
+        yield ([name], c.$2);
+      }
+    }
+  },
+);
 
 /// The games under TWIC's table: each once, each one that plays from here,
 /// the strongest and the newest of them among them.

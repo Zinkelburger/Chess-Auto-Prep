@@ -76,8 +76,8 @@ starts with the engine off, no card heading and no game counter.
 **Add / change accounts** — `Add accounts…`, `Change` or Actions `My accounts…`
 → dialog `My accounts` with `Lichess username`, `Chess.com username` and
 `Only your username: your games are public. Leave one blank if you do not play
-there.` → `Save` stores them; nothing downloads. A changed or cleared name
-drops games a paused review left queued. Failure: `Your account names could
+there.` → `Save` stores them (a profile address as the username in it); nothing
+downloads. A changed or cleared name drops games a paused review left queued. Failure: `Your account names could
 not be saved.` (the names are still used).
 
 **Time-control chips** — at least one stays on; locked while a review runs →
@@ -89,7 +89,10 @@ readable `TimeControl` always passes; daily/correspondence counts as
 job per press. For each account: download (200 games while fewer than 200 are
 saved, else 20), save into the games cache, then take the newest 20 saved
 games of the chosen speeds that no review has done. Each is judged by a
-Stockfish of its own (the board engine's threads and hash) at depth 15. A
+Stockfish of its own at depth 15. The review is an engine job like a search or
+an audit: the top bar names it (`Review of your games · running`), the board
+engine goes on beside it on the cores it leaves, and while another job runs it
+says which one to stop first and keeps the games queued. A
 move is `?!`, `?` or `??` when it drops the mover's Lichess-style winning
 chance by 0.1, 0.2 or 0.3; each becomes a puzzle from the position before it,
 the engine's line as the answer. Status lines: `Getting your recent games…`,

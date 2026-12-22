@@ -63,33 +63,21 @@ final class MoveSequence {
   /// last move.
   int? endIn(List<String> line, {bool fromStart = false, bool toEnd = false}) {
     if (isEmpty) return null;
-    return _from(line, 0, 0, fromStart: fromStart, toEnd: toEnd);
-  }
-
-  /// Group [group] placed at [at] or later — exactly at [at] for the first
-  /// group [fromStart] — then the rest after it.
-  int? _from(
-    List<String> line,
-    int group,
-    int at, {
-    required bool fromStart,
-    required bool toEnd,
-  }) {
-    if (group == groups.length) return toEnd && at != line.length ? null : at;
-    final moves = groups[group];
-    final last = fromStart && group == 0 ? at : line.length - moves.length;
-    for (var start = at; start <= last; start++) {
-      if (!_playsAt(line, moves, start)) continue;
-      final end = _from(
-        line,
-        group + 1,
-        start + moves.length,
-        fromStart: fromStart,
-        toEnd: toEnd,
-      );
-      if (end != null) return end;
+    // Each group where it is first played leaves the most of the line to the
+    // ones after it, so no later place needs trying. Only a last group tied
+    // to the end has one place it can be.
+    var at = 0;
+    for (final (i, moves) in groups.indexed) {
+      final tied = fromStart && i == 0;
+      final ends = toEnd && i == groups.length - 1;
+      var start = ends && !tied ? line.length - moves.length : at;
+      if (start < at) return null;
+      while (!_playsAt(line, moves, start)) {
+        if (tied || ends || ++start + moves.length > line.length) return null;
+      }
+      at = start + moves.length;
     }
-    return null;
+    return toEnd && at != line.length ? null : at;
   }
 
   static bool _playsAt(List<String> line, List<String> moves, int start) {

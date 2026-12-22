@@ -48,10 +48,12 @@ void main() {
     });
   });
 
-  test('the index is asked for every word the surname could start with', () {
-    expect(firstWordsOf('Magnus Carlsen'), containsAll(['Magnus', 'Carlsen']));
-    expect(firstWordsOf('Jan Müller'), containsAll(['muller', 'mueller']));
-    expect(firstWordsOf('Van Foreest,J'), contains('Van'));
-    expect(firstWordsOf(' , '), isEmpty);
+  test('a name that fits starts with one of these', () {
+    expect(firstLettersOf('Magnus Carlsen'), containsAll(['m', 'c', 'ç', 'Č']));
+    expect(firstLettersOf('Magnus Carlsen'), isNot(contains('s')));
+    expect(firstLettersOf("O'Donnell, Conor"), containsAll(['o', 'Ö', "'"]));
+    expect(firstLettersOf('Aesir, Jan'), containsAll(['a', 'æ', 'Ä']));
+    expect(firstLettersOf('Carlsen'), isNull, reason: 'any given names fit');
+    expect(firstLettersOf(' , '), isEmpty);
   });
 }

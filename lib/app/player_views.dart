@@ -18,6 +18,7 @@ import '../ui/app_icons.dart';
 import '../ui/pane_tabs.dart';
 import '../ui/screen_keys.dart';
 import '../workspace/book/book_verdict_view.dart' show leftBookMoment;
+import '../workspace/document/session_results.dart';
 import '../workspace/workspace.dart';
 import '../workspace/workspace_tabs.dart';
 import 'mode.dart';
@@ -56,15 +57,10 @@ final class PlayerAnalysisView extends ModeView {
   @override
   bool get gameCounter => false;
   @override
-  void entered() {
-    workspace.session.holdsEdits = true;
-    unawaited(players.directory.load());
-  }
+  HandEdits get handEdits => HandEdits.held;
 
   @override
-  void left() {
-    workspace.session.holdsEdits = false;
-  }
+  void entered() => unawaited(players.directory.load());
 
   Future<bool> _open(int index, PlayerPosition? at, {Fen? fen}) async {
     final analysis = players.analysis;

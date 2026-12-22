@@ -450,6 +450,12 @@ final class PlayerAnalysis extends ChangeNotifier {
             _corpusPlayer?.names,
             for (final entry in _revisions.entries)
               [entry.key.path, entry.value.contentHash],
+            // Which games and sides are theirs; left out where no ID says,
+            // as in the reports kept before IDs did.
+            if (_corpusPlayer case final player?)
+              if (PlayerIds.of(player) case final ids
+                  when ids.fide.isNotEmpty || ids.unnumbered.isNotEmpty)
+                [ids.fide.toList()..sort(), ids.unnumbered.toList()..sort()],
           ]),
         ),
       )

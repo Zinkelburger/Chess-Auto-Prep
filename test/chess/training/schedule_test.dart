@@ -101,6 +101,43 @@ void main() {
     expect(after(1, Rating.again).intervalDays, 0, reason: 'still a lapse');
   });
 
+  test('an early review never brings a line back sooner, however the '
+      'schedule is spread', () {
+    for (final days in [10.0, 100.0, 400.0]) {
+      for (final jitter in [-1.0, -0.4, 0.4, 1.0]) {
+        var row = fresh.copyWith(
+          intervalDays: days,
+          lastRating: 'good',
+          lastReviewed: now,
+          // A due date moved out by hand stays out.
+          due: now.add(Duration(days: days.round() + 2)),
+        );
+        final due = row.due;
+        for (var hour = 1; hour < 6; hour++) {
+          row = rated(
+            row,
+            hour.isEven ? Rating.hard : Rating.good,
+            now: now.add(Duration(hours: hour)),
+            clean: true,
+            jitter: jitter,
+          );
+          expect(row.intervalDays, days, reason: 'jitter $jitter');
+          expect(row.due, due, reason: 'jitter $jitter');
+        }
+        // Halfway there it may grow, but the spread never takes it below.
+        final later = rated(
+          row,
+          Rating.good,
+          now: now.add(Duration(days: (days * 0.41).round())),
+          clean: true,
+          jitter: jitter,
+        );
+        expect(later.intervalDays, greaterThanOrEqualTo(days));
+        expect(later.due!.isBefore(due!), isFalse);
+      }
+    }
+  });
+
   test('a rating button shows the interval without the spread', () {
     final tenDays = fresh.copyWith(intervalDays: 10, lastRating: 'good');
     expect(intervalFor(tenDays, Rating.good, now: now), 25);

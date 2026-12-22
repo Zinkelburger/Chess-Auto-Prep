@@ -249,6 +249,12 @@ void main() {
         expect(find.text('Use digits only.'), findsOneWidget, reason: label);
         await tester.enterText(box(label), '');
       }
+      for (final label in ['FIDE ID', 'Rating']) {
+        await tester.enterText(box(label), '9' * 20);
+        await press(tester, 'Save player');
+        expect(find.text('Use 10 digits at most.'), findsOneWidget);
+        await tester.enterText(box(label), '');
+      }
       for (final label in ['Chess.com usernames', 'Lichess usernames']) {
         await tester.enterText(box(label), 'https://lichess.org/@/alex');
         await press(tester, 'Save player');

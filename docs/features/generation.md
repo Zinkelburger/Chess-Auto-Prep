@@ -240,8 +240,8 @@ the chapter's draft and trained there.
 
 ## Invariants
 
-- One heavy engine job at a time (`EngineJobs`: a search, its draft lines, or
-  an audit); the board's engine goes on beside it on the few cores the job's
+- One heavy engine job at a time (`EngineJobs`: a search, its draft lines, an
+  audit, a review of the user's games or a check of a player); the board's engine goes on beside it on the few cores the job's
   engine is started without.
 - A search never writes into the chapter it was started from.
 - Resume reuses a tree only when side, rating, reply source (and fallback),

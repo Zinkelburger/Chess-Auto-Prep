@@ -104,6 +104,93 @@ void main() {
     expect(found.last.match, NameMatch.possible);
   });
 
+  test('a name is found however either side spells it', () async {
+    const stored = [
+      "O'Donnell, Conor", 'O’Shea,B', "D'Costa, Lee", 'Müller, Jan', //
+      'Şahin,E', 'Jan Øster', "'t Hart, Joost", 'Đukić, Ana', 'VAN Foreest,L',
+    ];
+    import([
+      for (final (i, name) in stored.indexed)
+        _game(name, 'Bob', moves: '1. ${'abcdefgh'[i % 8]}${3 + i ~/ 8} e6'),
+    ]);
+    Future<void> finds(String asked, String written) async => expect(
+      [
+        for (final person in await people([asked])) ...person.names,
+      ],
+      contains(written),
+      reason: asked,
+    );
+    await finds("O'Donnell, Conor", "O'Donnell, Conor");
+    await finds('Conor ODonnell', "O'Donnell, Conor");
+    await finds('Brian OShea', 'O’Shea,B');
+    await finds("Lee D'Costa", "D'Costa, Lee");
+    await finds('Jan Muller', 'Müller, Jan');
+    await finds('Jan Mueller', 'Müller, Jan');
+    await finds('Emre Sahin', 'Şahin,E');
+    await finds('Oester, Jan', 'Jan Øster');
+    await finds('Oster', 'Jan Øster');
+    await finds("Joost 't Hart", "'t Hart, Joost");
+    await finds('Ana Dukic', 'Đukić, Ana');
+    await finds('Lucas van Foreest', 'VAN Foreest,L');
+  });
+
+  test('a FIDE ID of 0 is none: two people with it are two, and their games '
+      'are found', () async {
+    import([
+      _game('Smith,J', 'Bob', whiteFide: 0, blackFide: 0),
+      _game('Jones,K', 'Smith,J', whiteFide: 0, moves: '1. d4 d5'),
+    ]);
+    int stored() {
+      final db = sqlite3.open(database);
+      try {
+        return db
+                .select('SELECT count(*) FROM games WHERE white_fide = 0')
+                .single
+                .columnAt(0)
+            as int;
+      } finally {
+        db.close();
+      }
+    }
+
+    expect(stored(), 0);
+    // As the rows of a database filled before were written.
+    sqlite3.open(database)
+      ..execute('UPDATE games SET white_fide = 0')
+      ..close();
+    final found = await people(['J Smith']);
+    expect(found.single.names, ['Smith,J']);
+    expect(found.single.fide, isNull);
+    expect(found.single.games, 2);
+    final games = await gamesOf(found.single.keys);
+    expect(games, hasLength(2));
+    expect(games.join(), isNot(contains('FideId')));
+  });
+
+  test('games are looked up by name, never by a FIDE ID that is missing', () {
+    import([_game('Carlsen,M', 'Bob')]);
+    final db = sqlite3.open(database);
+    addTearDown(db.close);
+    for (final colour in ['white', 'black']) {
+      final plan = db.select('EXPLAIN QUERY PLAN ${gamesOfNameSql(colour)}', [
+        'Carlsen,M',
+        'Carlsen,M',
+        0,
+      ]);
+      expect(plan.single['detail'], contains('INDEX games_$colour ('));
+      for (final bounded in [true, false]) {
+        final step = db.select(
+          'EXPLAIN QUERY PLAN ${nextNameSql(colour, '>', bounded: bounded)}',
+          ['c', if (bounded) 'd'],
+        );
+        expect(
+          step.single['detail'],
+          allOf(startsWith('SEARCH'), contains('COVERING INDEX games_$colour')),
+        );
+      }
+    }
+  });
+
   test('a short surname does not find the longer ones it begins', () async {
     import([
       _game('Li,C', 'Bob'),

@@ -24,10 +24,12 @@ final class _DocumentSteps {
 
   bool get canUndo => _session.isScratch
       ? _session._analysis.board.canUndo
-      : _session._held?.canUndo ?? _session._saver.canUndo;
+      : _session.takesHandEdits &&
+            (_session._held?.canUndo ?? _session._saver.canUndo);
 
   bool get canRedo {
     if (_session.isScratch) return _session._analysis.board.canRedo;
+    if (!_session.takesHandEdits) return false;
     if (_session._held case final held?) return held.canRedo;
     return _session._saver.canRedo || _aheadHere;
   }
@@ -35,7 +37,7 @@ final class _DocumentSteps {
   /// Whether [_ahead] can be held now. On Edit nothing is held, so they wait
   /// for Read.
   bool get _aheadHere =>
-      _ahead != null && (_session._holdsEdits || _session._readOnly != null);
+      _ahead != null && (_session.holdsEdits || _session._readOnly != null);
 
   /// An edit was made, another document is up, or this one was read again:
   /// nothing taken back before can be put back.
@@ -51,8 +53,12 @@ final class _DocumentSteps {
     _ahead?.renamed(name);
   }
 
+  /// Whether what is up may not be stepped through now: a copy of it is on
+  /// its way out, or the mode only follows its file, which the session says.
+  bool _refuses() => _session.copyingOut || _session._onlyFollowed();
+
   Future<UndoResult> undo() async {
-    if (_session.copyingOut) return const UndoRefused();
+    if (_refuses()) return const UndoRefused();
     final before = _session.cursor.value;
     final result = _session.isScratch
         ? _onBoard(_session._analysis.board.takeBack)
@@ -66,7 +72,7 @@ final class _DocumentSteps {
   }
 
   Future<UndoResult> redo() async {
-    if (_session.copyingOut) return const UndoRefused();
+    if (_refuses()) return const UndoRefused();
     final result = _session.isScratch
         ? _onBoard(_session._analysis.board.putAgain)
         : _session._held == null && _session._saver.canRedo
@@ -195,6 +201,7 @@ final class _DocumentSteps {
         session._reads.pending != null ||
         restoring ||
         session._saver.undoing ||
+        session._mustSettle ||
         // Saves undone and redone in between read the file again: the edits
         // belong on it only while it says what they were made on.
         !sameWords(fileOf(before), fileOf(held.current))) {
@@ -204,6 +211,7 @@ final class _DocumentSteps {
     session._held = held;
     session._ended = null;
     _ahead = null;
+    session._saver.superseded();
     session._showHeld(before.chapter, again);
     return Restored(writeChapter(again.chapter));
   }

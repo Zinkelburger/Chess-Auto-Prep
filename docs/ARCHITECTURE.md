@@ -456,8 +456,9 @@ The user never asks for a backup and never names one.
   the last 2 hours, then the newest of each 15 minutes for a day, of each hour
   for a week, of each day for 30 days, and of each week after that. Versions
   past 2 hours take at most 100 MB per document; beyond that they are kept
-  further apart. The oldest, the newest, and the last 40 different texts
-  replaced since the app started always stay: undo and redo put those back.
+  further apart. The oldest, the newest and every version undo or redo can
+  still put back, on the board or in a tab, always stay: their holders answer
+  for them in `storage/undo_reach.dart`.
   A save that leaves versions past keeping deletes them after it has finished,
   on another isolate under the Documents lock, at most every 10 minutes per
   document. Only listed copies of the listed size are deleted, files before
@@ -513,8 +514,8 @@ it back and compares everything, answering `LineRewritten` or `LineRefused`;
 an edit commits nothing until every game it touches comes back.
 `writeMoveText` states the canonical form: SAN as spelled, every comment,
 move and variation order, NAG numbers and marker kept; redundant move numbers,
-several comments on one move, `;` comments, symbolic annotations and `e.p.`
-normalised. Writing twice gives the same bytes.
+several comments on one move, `;` comments among the moves, symbolic
+annotations and `e.p.` normalised. Writing twice gives the same bytes.
 
 A comment lives where it lived: an edit rewrites the games holding that note,
 or the first game playing the move when none does; a game holding a different
@@ -549,13 +550,14 @@ note keeps it. Arrows and circles follow the same rule.
 - One writer, `SettingsStore` (`storage/settings_store.dart`), for
   `settings.json` in Support. A save reads the file again under its lock and
   writes only the keys changed in this window over it, so two copies of the
-  app do not undo each other. Top-level keys this build does not know are
-  written back unchanged.
+  app do not undo each other. Keys this build does not know, at the top level
+  or inside a value it does, and values it cannot read are written back
+  unchanged.
 - Preferences never block startup: a file that cannot be understood is moved
   into `recovery-quarantine/`, logged, and the app starts on defaults. One the
-  disk will not read stays where it is: the app starts on defaults, says so,
-  and saves nothing over it until a save can read it, which then keeps every
-  key it held. A symlinked `settings.json` is followed.
+  disk will not read, or that cannot be moved aside, stays where it is: the app
+  starts on defaults, says so, and saves nothing over it until a save can read
+  it, which then keeps every key it held. A symlinked `settings.json` is followed.
 - A failed save keeps the choice on screen with one line saying so; the next
   change writes again. Jobs capture their configuration when they start.
 - Lichess and account credentials live in SharedPreferences

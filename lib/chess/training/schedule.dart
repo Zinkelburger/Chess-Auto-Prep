@@ -21,6 +21,7 @@
 /// A line trained before it is due has shown only that it was remembered for
 /// the days since its last review, so the interval grows from those and is
 /// never cut: a 10-day line trained again the same evening stays at 10 days.
+/// Neither the spread nor the new date brings it back sooner than it was due.
 ///
 /// Days are the user's own calendar days: a line due on a day is due from
 /// the start of it, whatever the hour it was last reviewed at. The files hold
@@ -157,11 +158,21 @@ Review rated(
   required double jitter,
 }) {
   final ease = _easeAfter(review.ease.clamp(minEase, maxEase), rating);
-  final days = _spread(_next(review, rating, ease, now), jitter);
+  final early = _early(review, rating, now);
+  final next = _next(review, rating, ease, now);
+  // An early review that leaves the interval as it was is not spread: it
+  // would drift a little every time.
+  final days = !early
+      ? _spread(next, jitter)
+      : next == review.intervalDays
+      ? next
+      : max(review.intervalDays, _spread(next, jitter));
+  var due = _daysAfter(now, days);
+  if (review.due case final was? when early && due.isBefore(was)) due = was;
   return review.copyWith(
     ease: ease,
     intervalDays: days,
-    due: _daysAfter(now, days),
+    due: due,
     lastRating: rating.name,
     lastReviewed: now,
     passes: clean ? review.passes + 1 : review.passes,
@@ -210,17 +221,18 @@ double _easeAfter(double ease, Rating rating) => switch (rating) {
   Rating.easy => min(maxEase, ease + 0.15),
 };
 
+/// Whether rating [review] at [now] is remembering it before it was due.
+bool _early(Review review, Rating rating, DateTime now) =>
+    rating != Rating.again &&
+    review.lastReviewed != null &&
+    review.intervalDays.isFinite &&
+    !review.untrained &&
+    !review.dueAt(now);
+
 double _next(Review review, Rating rating, double ease, DateTime now) {
   final current = review.intervalDays;
-  final last = review.lastReviewed;
-  final early =
-      rating != Rating.again &&
-      last != null &&
-      current.isFinite &&
-      !review.untrained &&
-      !review.dueAt(now);
-  if (!early) return _interval(current, rating, ease);
-  final passed = max(0, calendarDays(last, now)).toDouble();
+  if (!_early(review, rating, now)) return _interval(current, rating, ease);
+  final passed = max(0, calendarDays(review.lastReviewed!, now)).toDouble();
   return max(current, _interval(min(passed, current), rating, ease));
 }
 

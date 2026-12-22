@@ -32,6 +32,8 @@ enum DocCommand {
   undo(7),
   redo(5),
   undoRedo(3),
+  undoElsewhere(4),
+  redoThenRetry(2),
   read(4),
   edit(3),
   keep(2),

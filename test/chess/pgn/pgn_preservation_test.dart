@@ -508,6 +508,13 @@ final Map<String, String> _hostile = {
       '[%pv e7e5 g1f3] [%cal Ge2e4,Rd7d5] [%csl Gd4,Re5] [%emt 0:00:03]} *\n',
   'a semicolon comment at the end of the file': '[Event "A"]\n\n1. e4 ; done',
   'a percent escape line': '[Event "A"]\n% kept\n\n1. e4 *\n',
+  'a semicolon line between tags':
+      '[Event "A"]\n; kept\n[White "W"]\n\n1. e4 *\n',
+  'semicolon and percent lines around the tags':
+      '; one\n[Event "A"]\r\n  ; two [Event "no"]\r\n% three\r\n;\n'
+      '[White "W"]\n; four\n\n1. e4 *\n',
+  'a thousand semicolon lines between tags':
+      '[Event "A"]\n${'; [kept]\n' * 20000}[White "W"]\n\n1. e4 *\n',
   'a percent sign starting a line inside a comment':
       '[Event "A"]\n\n1. e4 {a note\n% still the note} e5 *\n',
   'a header quoted inside a comment':

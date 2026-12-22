@@ -23,6 +23,7 @@ String myGamesLine(MyGamesStatus status) => switch (status) {
   MyGamesFailed(problem: MyGamesProblem.noAccounts) => 'Set a username first.',
   MyGamesFailed(problem: MyGamesProblem.setUnreadable) =>
     'Analysis failed: the tactics set could not be read.',
+  MyGamesFailed(problem: MyGamesProblem.busy, :final detail) => detail,
   MyGamesFailed(:final detail) => 'Analysis failed: $detail.',
 };
 

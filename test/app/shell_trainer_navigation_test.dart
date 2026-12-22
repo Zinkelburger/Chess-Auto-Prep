@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:chess_auto_prep/app/mode.dart';
-import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/features/trainer/lesson_view.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/workspace/document/chapter_commands.dart';
 import 'package:chess_auto_prep/workspace/reading/move_tree_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -170,8 +170,8 @@ void main() {
   ) async {
     await bookLesson(tester);
     w.store.saves.add(const IoFailure('disk full'));
-    // A note: the trainer's board adds no move to the repertoire.
-    w.session.setComment(const NodePath.root(), 'Remember the plan.');
+    // A list's own command: no edit made by hand is taken in the trainer.
+    renameLine(w.session, 0, 'Remember the plan');
     await tester.pumpAndSettle();
     expect(w.saver.settled, isFalse);
     final draft = w.session.tree;

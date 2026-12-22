@@ -286,9 +286,10 @@ class _AccountsDialogState extends State<_AccountsDialog> {
     super.dispose();
   }
 
-  void _save() => Navigator.of(
-    context,
-  ).pop((lichess: _lichess.text.trim(), chesscom: _chesscom.text.trim()));
+  void _save() => Navigator.of(context).pop((
+    lichess: usernameIn(_lichess.text),
+    chesscom: usernameIn(_chesscom.text),
+  ));
 
   Widget _field(TextEditingController controller, String label, bool first) =>
       TextField(

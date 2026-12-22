@@ -10,6 +10,7 @@ import 'atomic_write.dart';
 import 'backup_relocation.dart';
 import 'directory_entries.dart';
 import 'recovery_files.dart';
+import 'undo_reach.dart';
 import 'version_thinning.dart';
 
 /// Every version the store replaces, kept where a mistake in Documents cannot
@@ -29,9 +30,6 @@ import 'version_thinning.dart';
 final class BackupArchive {
   BackupArchive(this.root);
 
-  /// The hashes of every version this process recorded or found already
-  /// kept: what undo and redo may still put back.
-  static final _session = <String>{};
   static const _betweenThinnings = Duration(minutes: 10);
 
   final _due = <String>{};
@@ -78,7 +76,11 @@ final class BackupArchive {
   void _noteDue(String id, List<BackupVersion> versions, DateTime now) {
     final last = _thinned[id];
     if (last != null && now.difference(last).abs() < _betweenThinnings) return;
-    if (versionsToDrop(versions, now: now, session: _session).isEmpty) return;
+    // Most saves leave none, whatever undo can reach.
+    if (versionsToDrop(versions, now: now).isEmpty ||
+        versionsToDrop(versions, now: now, reach: UndoReach.hashes).isEmpty) {
+      return;
+    }
     _thinned[id] = now;
     _due.add(id);
   }
@@ -96,7 +98,7 @@ final class BackupArchive {
     final (:deleted, :failed) = await _thinElsewhere(
       folderFor(id).path,
       now,
-      Set.of(_session),
+      UndoReach.hashes,
     );
     if (failed != null) log.w('delete a version thinned out of $id', failed);
     return deleted;
@@ -244,7 +246,6 @@ final class BackupArchive {
         await flushRecoveryAncestry(folder.parent.path, through: boundary);
       }
       final index = await _readIndex(folder);
-      _session.add(hash);
       final last = index.versions.lastOrNull;
       if (last != null &&
           last.hash == hash &&
@@ -427,13 +428,13 @@ _BackupIndex _listed(String text) {
 Future<({int deleted, String? failed})> _thinElsewhere(
   String folder,
   DateTime now,
-  Set<String> session,
-) => Isolate.run(() => _thinFolder(Directory(folder), now, session));
+  Set<String> reach,
+) => Isolate.run(() => _thinFolder(Directory(folder), now, reach));
 
 Future<({int deleted, String? failed})> _thinFolder(
   Directory folder,
   DateTime now,
-  Set<String> session,
+  Set<String> reach,
 ) async {
   final file = File(p.join(folder.path, _indexName));
   if (!await file.exists()) return (deleted: 0, failed: null);
@@ -471,7 +472,7 @@ Future<({int deleted, String? failed})> _thinFolder(
   if (whole.isEmpty) return (deleted: 0, failed: null);
   String? failed;
   var deleted = 0;
-  for (final at in versionsToDrop(whole, now: now, session: session)) {
+  for (final at in versionsToDrop(whole, now: now, reach: reach)) {
     try {
       await here[whole[at].file]!.delete();
       gone.add(whole[at].file);

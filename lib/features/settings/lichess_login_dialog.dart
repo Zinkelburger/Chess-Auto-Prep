@@ -52,9 +52,16 @@ class _LoginDialogState extends State<_LoginDialog>
   @override
   void changed() {
     if (!mounted) return;
-    final status = widget.account.status;
-    if (status is SignedIn) {
-      Navigator.of(context).pop(!identical(status, _before));
+    final account = widget.account;
+    final status = account.status;
+    final fresh = !identical(status, _before);
+    // Logging in again that failed is back at the same account, with why.
+    final failed =
+        !fresh &&
+        account.problem != null &&
+        account.problem != LichessAccountState.renewLogin;
+    if (status is SignedIn && !failed) {
+      Navigator.of(context).pop(fresh);
     } else {
       setState(() {});
     }

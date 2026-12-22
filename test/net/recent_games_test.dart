@@ -515,7 +515,12 @@ void main() {
       expect(archivesNewestFirst('nonsense'), isNull);
       expect(archivesNewestFirst('{"code":0}'), isNull);
       expect(archivesNewestFirst('{"archives": []}'), isEmpty);
-      expect(archivesNewestFirst('{"archives": ["a", 3, "b"]}'), ['b', 'a']);
+      // An entry that is no address is still a month, and counts as unread.
+      expect(archivesNewestFirst('{"archives": ["a", 3, "b"]}'), [
+        'b',
+        '3',
+        'a',
+      ]);
     });
 
     test('an unreadable archive list fails the download', () async {
