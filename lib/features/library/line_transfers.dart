@@ -61,7 +61,45 @@ final class LineTransfers {
     return _savedResult(result);
   }
 
+  /// Moves the lines at [moving] of the open chapter [from] into [to].
+  ///
+  /// The user may go on working on [from] until the files are written: a
+  /// move played or a note leaves every line where it was, so the transfer
+  /// is planned again with it in, and takes what the lines hold by then.
+  /// Once a line stands elsewhere, or another document is up, the numbers in
+  /// [moving] name other lines and nothing moves.
   Future<LibraryResult> move(
+    ChapterRef from,
+    Set<int> moving,
+    ChapterRef to,
+    int? asSidelineOf,
+  ) async {
+    final arrangement = _session.arrangement;
+    while (true) {
+      final chapter = _session.chapter;
+      if (chapter == null ||
+          _session.source != from ||
+          _session.arrangement != arrangement) {
+        return const LibraryRefused(
+          'The source chapter changed before the move.',
+        );
+      }
+      if (_session.hasHeldEdits) return LibraryUnsaved(from.fileName);
+      final result = await _moveFrom(chapter, from, moving, to, asSidelineOf);
+      // Only an edit made on the way, before anything was written, is worth
+      // another attempt; each takes a new one, so this ends.
+      final overtaken =
+          result is LibraryFailure &&
+          result is! LibraryUnfinished &&
+          !pending &&
+          !identical(_session.chapter, chapter);
+      if (!overtaken) return result;
+    }
+  }
+
+  /// One attempt at [move], over [chapter] as it stands: refused, with
+  /// nothing written, when an edit is made to it on the way.
+  Future<LibraryResult> _moveFrom(
     Chapter chapter,
     ChapterRef from,
     Set<int> moving,

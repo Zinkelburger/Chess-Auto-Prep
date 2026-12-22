@@ -185,7 +185,8 @@ is read again, on an undo, or when a line is deleted, put back, moved or
 reordered, even among lines whose headers are alike. A cross-file move
 writes both PGNs and the training files as one recoverable transaction,
 pinning `[LineID]` first; Ctrl+Z restores both chapters and Ctrl+Y moves the
-lines again. A failed write keeps
+lines again. A move played or a note written on Edit while the lines are
+being written is kept, and the lines still go. A failed write keeps
 the move for `Retry save` and blocks other catalog changes until it is
 retried or discarded. Accepting proposed lines from a draft is this move.
 

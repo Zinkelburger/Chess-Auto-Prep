@@ -392,18 +392,18 @@ final class Library extends ChangeNotifier {
   /// [name] of [into], made first with the open chapter's side. Undoing the
   /// move brings the lines back and leaves the new chapter where it is.
   ///
-  /// [games] are indexes into the chapter open at the click. When that
-  /// chapter changed while the new one was being made, the indexes may
-  /// name other lines, so nothing moves; a new chapter no line reached is
-  /// taken away again rather than left empty.
+  /// [games] are indexes into the chapter open at the click. A move played
+  /// or a note written while the new chapter is made leaves them naming the
+  /// same lines, which move with it in; when a line stands elsewhere by
+  /// then, or another document is up, nothing moves. A new chapter no line
+  /// reached is taken away again rather than left empty.
   Future<LibraryResult> moveLinesToNewChapter({
     required Set<int> games,
     required RepertoireFolder into,
     required String name,
   }) => _run('move ${games.length} lines to a new chapter $name', () async {
-    var chapter = _session.chapter;
     var from = _session.source;
-    if (chapter == null || from == null) return _nothingOpen;
+    if (_session.chapter == null || from == null) return _nothingOpen;
     if (_unsavedHere case final unsaved?) return unsaved;
     final arrangement = _session.arrangement;
     final (folder, failed) = await _folderOf(into);
@@ -412,25 +412,20 @@ final class Library extends ChangeNotifier {
     // the new path. The selected indexes still belong to that chapter.
     if (from.path == into.path) {
       from = from.inFile(p.join(folder, p.basename(from.path)));
-      final relocated = _session.chapter;
-      if (_session.source != from ||
-          _session.arrangement != arrangement ||
-          relocated == null ||
-          !identical(relocated.lines, chapter.lines) ||
-          relocated.side != chapter.side) {
-        return _sourceChanged;
-      }
-      chapter = relocated;
     }
+    Chapter? picked() =>
+        _session.source == from && _session.arrangement == arrangement
+        ? _session.chapter
+        : null;
+    final chapter = picked();
+    if (chapter == null) return _sourceChanged;
     final ref = ChapterRef.at(p.join(folder, '$name.pgn'));
     final written = await _write(DocumentRef(ref.path), name, chapter.side);
     if (written is! store.Created) return _createResult(written);
-    final moved =
-        identical(_session.chapter, chapter) &&
-            _session.source == from &&
-            _session.arrangement == arrangement
-        ? await _edits.moveLines(chapter, from, games: games, to: ref)
-        : _sourceChanged;
+    final now = picked();
+    final moved = now == null
+        ? _sourceChanged
+        : await _edits.moveLines(now, from, games: games, to: ref);
     // A move waiting for a retry, or recorded for recovery to finish, will
     // still write into the new chapter.
     if (moved is! LibraryDone &&

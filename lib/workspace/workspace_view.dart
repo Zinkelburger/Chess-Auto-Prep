@@ -225,53 +225,67 @@ class _ReadingCard extends StatelessWidget {
         color: Theme.of(context).colorScheme.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(readingCardRadius),
         clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: _Tabbed(
-                workspace: workspace,
-                tabs: tabs,
-                hooks: hooks,
-                layout: layout,
+        child: LayoutBuilder(
+          builder: (context, card) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _Tabbed(
+                  workspace: workspace,
+                  tabs: tabs,
+                  hooks: hooks,
+                  layout: layout,
+                ),
               ),
-            ),
-            // The note is written under the board only where it fits
-            // there; in a short window the strip writes it.
-            ValueListenableBuilder<bool>(
-              valueListenable: _NoteRoom.of(context),
-              builder: (context, noteShown, _) => EditStrip(
-                session: workspace.session,
-                saver: workspace.saver,
-                editing: editing,
-                onSave: hooks.onSaveHeld,
-                commentInNote:
-                    (hooks.noteEditing && noteShown) || view._notesUp,
-                studyTools: hooks.studyTools,
-                done: !hooks.editSwitch,
-              ),
-            ),
-            // While part of the game is hidden the arrows would walk into it.
-            _UnlessHidden(
-              session: workspace.session,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Divider(height: 1),
-                  NavRow(
-                    session: workspace.session,
-                    book: layout?.book,
-                    leading: hooks.editSwitch
-                        ? EditSwitch(
-                            session: workspace.session,
-                            editing: editing,
-                          )
-                        : null,
+              // The note is written under the board only where it fits
+              // there; in a short window the strip writes it. However long the
+              // note, the strip leaves the panes over it their least height
+              // and scrolls.
+              ValueListenableBuilder<bool>(
+                valueListenable: _NoteRoom.of(context),
+                builder: (context, noteShown, _) => ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: max(
+                      0,
+                      card.maxHeight - 2 * navRowHeight - cardPanesMinHeight,
+                    ),
                   ),
-                ],
+                  child: SingleChildScrollView(
+                    child: EditStrip(
+                      session: workspace.session,
+                      saver: workspace.saver,
+                      editing: editing,
+                      onSave: hooks.onSaveHeld,
+                      commentInNote:
+                          (hooks.noteEditing && noteShown) || view._notesUp,
+                      studyTools: hooks.studyTools,
+                      done: !hooks.editSwitch,
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ],
+              // While part of the game is hidden the arrows would walk into it.
+              _UnlessHidden(
+                session: workspace.session,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Divider(height: 1),
+                    NavRow(
+                      session: workspace.session,
+                      book: layout?.book,
+                      leading: hooks.editSwitch
+                          ? EditSwitch(
+                              session: workspace.session,
+                              editing: editing,
+                            )
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

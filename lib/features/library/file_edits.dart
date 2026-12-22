@@ -80,7 +80,7 @@ final class FileEdits {
       if (reason != null) return LibraryRefused(reason);
       return _saved();
     }
-    return _lineTransfers.move(chapter, from, moving, to, asSidelineOf);
+    return _lineTransfers.move(from, moving, to, asSidelineOf);
   }
 
   /// One line folded into another of the open chapter, then taken out.

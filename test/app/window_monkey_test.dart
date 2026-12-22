@@ -36,6 +36,19 @@ void main() {
             Open(Mode.players, 'p3'),
             On(Pick.tap, 'New prep study'),
           ], hurried: true),
+          // A move played while the lines' new chapter was being made.
+          Sitting(Profile.repertoire, [
+            On(Pick.rightTap, 'Actions', 2),
+            On(Pick.tap, 'Move to chapter…'),
+            Type('Elsewhere', 0, true),
+            Move('f7f6'),
+          ], hurried: true),
+          // The edit strip grew under the panes of the smallest window.
+          Sitting(Profile.empty, [
+            TextScale(2.0),
+            Resize(960.0, 600.0),
+            Type('long ${'x' * 200}', 2),
+          ]),
         ],
       );
     } finally {
