@@ -9,6 +9,7 @@ import '../ui/pane_tabs.dart';
 import '../workspace/action_layout.dart';
 import '../workspace/document/document_actions.dart';
 import '../workspace/document/game_ordering.dart';
+import '../workspace/document/session_results.dart';
 import '../workspace/explorer/explorer.dart';
 import '../workspace/reading/move_tree_view.dart' show MoveMenu;
 import '../workspace/workspace.dart';
@@ -116,6 +117,10 @@ abstract base class ModeView {
   /// Whether the card has `Read | Edit` at its foot: the modes that read a
   /// document and write in it.
   bool get editSwitch => false;
+
+  /// What an edit made by hand does to the file on the board here: the
+  /// window tells the session as the mode comes on screen.
+  HandEdits get handEdits => HandEdits.written;
 
   /// Whether the mode opens on Edit the first time it comes on screen;
   /// after that it keeps the side the user left it on.

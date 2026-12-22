@@ -96,8 +96,8 @@ Repertoire builder at that position. Clicking a book move's file name (`Open
   per-game counts from the `; ChessAutoPrep-Mistakes-v1: ` heading of
   `Documents/tactics_sets/Default.pgn` via `TacticsSet.mistakes`.
 - Verdicts are not stored; they are worked out again on each read. A game
-  opened on the board is an ordinary document of the games cache, so edits
-  made there save into that file.
+  opened on the board is an ordinary document of the games cache, so moves and
+  notes made there save into that file; a drawing stays on the board.
 
 - How a game is compared (`chess/book/book_check.dart`): the book is a set
   of positions, so a game is in book while it reaches a position any book line

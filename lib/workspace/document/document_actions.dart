@@ -27,7 +27,10 @@ List<AppAction> documentActions({
   return [
     AppAction(
       editing.value ? 'Done editing' : 'Edit',
-      when(open, () => editing.value = !editing.value),
+      when(
+        open && (editing.value || session.takesHandEdits),
+        () => editing.value = !editing.value,
+      ),
       icon: editing.value ? AppIcons.done : AppIcons.edit,
       group: 'Document',
     ),

@@ -110,9 +110,10 @@ its line at the current position. Analysis and Explorer can then be used
 alongside Train, with the normal database choices and resizable pane controls.
 The dedicated trainer's Analysis tab is its only engine surface and uses the
 shared engine on that board; exploration never edits the repertoire. With
-a repertoire itself on the board, a move it does not hold is not played and
-the edit strip says `Training does not add moves to the repertoire. New
-analysis tab opens a copy to try them on.`; moves it holds are followed.
+a repertoire itself on the board, moves it holds are followed and nothing done
+by hand changes it, undo included: a new move is not played and the edit strip
+says `Training does not change the file. New analysis tab opens a copy to try
+moves on.` (see [workspace](workspace.md)).
 **Resume** restores the
 retained lesson position and conceals answers again. Engine startup failure
 stays in the normal engine controls and does not prevent returning.

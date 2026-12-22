@@ -160,9 +160,27 @@ Top to bottom, left to right:
 
 **Play a move** — board, move field, or an explorer row → an existing move
 only moves the cursor; a new one at a branch point is added as the last
-variation, with no notice even when it transposes. Where the document takes
-edits it is written (the builder, the viewer and Study on Edit autosave; on
-Read it is held).
+variation, with no notice even when it transposes. Whether it goes into the
+file is the mode's rule for every edit made by hand (next).
+
+**What an edit made by hand does** — a move, a note, a glyph, a drawing, the
+move menu's changes, the side, undo and redo follow one rule per mode
+(`HandEdits` in `session_results.dart`; each `ModeView` names its own):
+
+| Where | Edits | Drawings |
+|---|---|---|
+| Builder, viewer and Study on Edit | written as made | written |
+| The same on Read; Player analysis | held until saved | stay on the board |
+| My games | written as made | stay on the board |
+| Repertoire trainer, Tactics | none taken | stay on the board |
+| An analysis board, in any mode | taken, no file | taken |
+
+Where none are taken the moves' menu, `Edit`, Undo and Redo are off, a move the
+file holds is followed, and anything else is answered on the edit strip:
+`Training does not change the file. New analysis tab opens a copy to try moves
+on.` A note still being typed when the mode changes goes where it was typed to
+go. A command that names what it changes (renaming a line in a list, rating a
+puzzle, a game review) is not an edit made by hand.
 
 **Type a move** — SAN or UCI in any case (`nf3`, `g1f3`, `0-0`, `e1h1`,
 `e8=Q`, `e7e8q`, `N1f3`; marks and needless disambiguation optional) → played
@@ -193,9 +211,9 @@ file changed underneath, and one that failed is offered again. Any new edit
 drops what could be redone. A step leaves the board turned as it is. A text
 field with focus undoes and redoes its own typing.
 
-**Draw shapes** — a drawing is written into the move's comment where the
-document takes edits (the analysis board; the builder, the viewer and Study on
-Edit); elsewhere it stays until the position changes. Drawn twice a shape
+**Draw shapes** — a drawing is written into the move's comment on the
+analysis board and on Edit (the table above); elsewhere it stays until the
+position changes. Drawn twice a shape
 goes; another colour recolours it. A left click on the board wipes only a
 drawing that is in no comment; the comment's shapes and the threat stay, and
 no click changes the document. `Remove shapes` in the move's menu takes all of

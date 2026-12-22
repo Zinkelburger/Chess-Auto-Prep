@@ -163,18 +163,29 @@ final class DocumentSession extends ChangeNotifier {
   /// the builder's, autosave. Once held, all further edits join the draft
   /// until keepHeld or discardHeld, in any mode; a file this app may not
   /// write holds them too, to be kept as a copy.
-  bool get holdsEdits => _holdsEdits;
-  bool _holdsEdits = false;
-  set holdsEdits(bool on) {
-    if (on == _holdsEdits) return;
-    _holdsEdits = on;
+  bool get holdsEdits => _handEdits == HandEdits.held;
+  set holdsEdits(bool on) => handEdits = on ? HandEdits.held : HandEdits.edit;
+
+  /// What an edit made by hand does to a file here, as the mode on screen
+  /// says. Words still in an editor when it changes go where they were typed
+  /// to go.
+  HandEdits get handEdits => _handEdits;
+  HandEdits _handEdits = HandEdits.edit;
+  set handEdits(HandEdits to) {
+    if (to == _handEdits) return;
+    _editors.commit();
+    if (to == _handEdits) return;
+    _handEdits = to;
+    if (_refused is FileOnlyFollowed) _refused = null;
     notifyListeners();
   }
 
-  /// While set, the board adds no move to a file and only follows the ones
-  /// it holds. The trainer sets it, where a move tried is never meant for
-  /// the repertoire; the analysis board takes moves as ever.
-  bool followsOnly = false;
+  /// Whether what is up takes edits made by hand at all, and whether it
+  /// takes a drawing into the move's comment.
+  bool get takesHandEdits => isScratch || _handEdits != HandEdits.none;
+  bool get takesDrawings =>
+      isScratch ||
+      (_chapter != null && _readOnly == null && _handEdits == HandEdits.edit);
 
   /// True while a copy of what is up is on its way to a board of its own
   /// ([copyOut] until [copiedOut]). A move or an undo made meanwhile is
@@ -455,11 +466,7 @@ final class DocumentSession extends ChangeNotifier {
       return;
     }
     if (existingOnly) return;
-    if (followsOnly && !isScratch) {
-      _refused = const MovesNotTaken();
-      return notifyListeners();
-    }
-    if (_editBlocked() != null) return;
+    if (_editBlocked(byHand: true) != null) return;
     final added = edits.addMove(
       chapter,
       at: cursor.value,
@@ -529,7 +536,9 @@ final class DocumentSession extends ChangeNotifier {
     bool quietWhenSame = false,
   }) {
     final chapter = _chapter;
-    if (chapter == null || _editBlocked() != null) return _editors.refuse();
+    if (chapter == null || _editBlocked(byHand: true) != null) {
+      return _editors.refuse();
+    }
     final hadRefusal = refusedEdit != null;
     switch (edit(chapter)) {
       case final edits.CommentRefused refusal:
@@ -547,10 +556,12 @@ final class DocumentSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Why an edit may not happen now, or null: a read-only file, or an undo
-  /// going out, which edits wait for unless Save hands them over to write.
-  String? _editBlocked({bool hold = false}) {
-    if (_readOnly case final reason? when !_holdsEdits) {
+  /// Why an edit may not happen now, or null: one made [byHand] where the
+  /// file is only followed, a read-only file, or an undo going out, which
+  /// edits wait for unless Save hands them over to write.
+  String? _editBlocked({bool hold = false, bool byHand = false}) {
+    if (byHand && _onlyFollowed()) return 'the file is only followed here';
+    if (_readOnly case final reason? when !holdsEdits) {
       // What is left is the standing refusal, which says why.
       _refused = null;
       notifyListeners();
@@ -560,10 +571,18 @@ final class DocumentSession extends ChangeNotifier {
       return _editRefused('the chapter must finish saving or be read again');
     }
     if (_steps.restoring ||
-        (_saver.undoing && (hold || _holdsEdits) && !_editors.saving)) {
+        (_saver.undoing && (hold || holdsEdits) && !_editors.saving)) {
       return _editRefused('an undo is still putting the chapter back');
     }
     return null;
+  }
+
+  /// Whether the mode takes no edit made by hand, which it says.
+  bool _onlyFollowed() {
+    if (takesHandEdits) return false;
+    _refused = const FileOnlyFollowed();
+    notifyListeners();
+    return true;
   }
 
   /// Whether the file has a command to finish, or to be read again after,
@@ -690,16 +709,20 @@ final class DocumentSession extends ChangeNotifier {
   /// edits to disk with it once the change is accepted for writing. [hold]
   /// keeps the edit in the draft whatever the mode up now says: what began
   /// while reading is not written because another mode came up meanwhile.
+  /// One made [byHand] is refused where the file is only followed.
   String? apply(
     edits.ChapterEdit Function(Chapter chapter) edit, {
     ReferenceChanges? references,
     bool writes = false,
     bool hold = false,
+    bool byHand = false,
   }) {
     if (writes && _held != null && _readOnly == null) _editors.commit();
     final chapter = _chapter;
     if (chapter == null) return 'there is nothing open to edit';
-    if (_editBlocked(hold: hold) case final reason?) return reason;
+    if (_editBlocked(hold: hold, byHand: byHand) case final reason?) {
+      return reason;
+    }
     switch (edit(chapter)) {
       case edits.ChapterUnchanged():
         return null;
@@ -744,7 +767,7 @@ final class DocumentSession extends ChangeNotifier {
     if (_held != null) {
       return _editRefused(DocumentAccess.unsavedFirst(_source!.fileName));
     }
-    if (_readOnly case final reason? when _holdsEdits) {
+    if (_readOnly case final reason? when holdsEdits) {
       return _editRefused(reason);
     }
     // A file of one chapter may come out of the edit with its games naming
@@ -800,7 +823,7 @@ final class DocumentSession extends ChangeNotifier {
     if (_held case final held?) {
       held.add(_shown!, landed);
       _saver.superseded();
-    } else if ((hold || _holdsEdits) && !(writes && _readOnly == null)) {
+    } else if ((hold || holdsEdits) && !(writes && _readOnly == null)) {
       _held = HeldEdits(_shown!, landed);
       _saver.superseded();
     } else {
