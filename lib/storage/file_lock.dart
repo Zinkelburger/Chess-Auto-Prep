@@ -120,6 +120,8 @@ final class LiveMark {
       database = sqlite3.open(path);
       // Another process looking at the mark holds it for an instant.
       database.execute('PRAGMA busy_timeout = 200');
+      // Nothing is ever written, so no journal is put beside the mark.
+      database.execute('PRAGMA journal_mode = MEMORY');
       database.execute('BEGIN EXCLUSIVE');
       return LiveMark._(database);
     } on SqliteException catch (error) {

@@ -152,6 +152,18 @@ void main() {
       }
       final left = await listed();
       expect((left.live, left.status), (false, 'running'));
+      final folder = Directory(p.join(root.path, 'test'));
+      expect(
+        {
+          for (final file in folder.listSync())
+            p.basename(file.path): file.statSync().size == 0,
+        },
+        {
+          'tournament.json': false,
+          'games.pgn': false,
+          '.playing.sqlite3': true,
+        },
+      );
       expect(left.games.single.result, '1-0');
       expect(
         await File(store.games('test').path).readAsString(),
