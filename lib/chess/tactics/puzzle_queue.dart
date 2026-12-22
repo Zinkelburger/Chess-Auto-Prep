@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'puzzle.dart';
 
 /// The order a session plays its puzzles in.
@@ -106,7 +108,7 @@ final class PuzzleFilter {
       // A null that was written means every date; one that was not is a
       // file from before the window was kept, which gets the default.
       days: switch (json['days']) {
-        final int days when days > 0 => days,
+        final int days when days > 0 => min(days, _mostDays),
         null when json.containsKey('days') => null,
         _ => defaults.days,
       },
@@ -134,6 +136,10 @@ final class PuzzleFilter {
     days,
   );
 }
+
+/// A century: a longer window reaches past every game, and a number past
+/// what a date can count back would stop the list showing at all.
+const _mostDays = 36500;
 
 bool _bool(Object? value, bool fallback) => value is bool ? value : fallback;
 

@@ -117,7 +117,8 @@ hint reads `Waiting for the browser…` with `Cancel`, or `The browser did not
 open. Copy the link and open it.` with `Copy link` and `Cancel`. `Cancel`
 puts back what the row showed before, so a login started again over a saved
 account leaves that account signed in, and a grant that arrives after it is
-not saved; because logging in again is asked for when Lichess refused the
+not saved. A login or token that fails puts it back too, with the reason;
+because logging in again is asked for when Lichess refused the
 saved login, the row then says `Lichess turned this login away. Log in again
 to renew it.` Signed in:
 `Logged in as <name> · until <date>` (or `· personal access token`) with `Log
@@ -187,7 +188,10 @@ be read is logged and left out.
   `acceptAlternativeAnswers`, `training`, `myGameSpeeds`, `updates` (switches,
   last check, skipped version), `workspaceLayouts`, `lastPlace` (where the
   window was, which the next launch opens on), `engineOn` (the board's
-  engine switch) and `hivemind` (`runOn`, `executable`, `thinkSeconds`). Unknown keys are kept and written back. Several have no row
+  engine switch) and `hivemind` (`runOn`, `executable`, `thinkSeconds`). Unknown
+  keys, also inside these, and values this build cannot read are kept and
+  written back. A number outside its range reads as the nearest limit or the
+  default. Several have no row
   and are set where they are used (explorer source and filters, puzzle
   filters, threat arrow, pane layouts, last place, engine switch).
 - **Fail open** — settings never block startup. A file that cannot be read is

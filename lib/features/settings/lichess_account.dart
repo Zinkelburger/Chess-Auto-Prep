@@ -59,7 +59,7 @@ final class LichessAccountState extends ChangeNotifier {
     );
     await _took(
       outcome,
-      cancelledTo: before,
+      backTo: before,
       // Logging in again is asked for when Lichess turned the saved login
       // away. Backing out keeps it, since it may still serve elsewhere, but
       // the row must not read as if nothing were wrong with it.
@@ -78,8 +78,9 @@ final class LichessAccountState extends ChangeNotifier {
   /// Signs in with a personal access token typed into the row. Answers
   /// whether it was taken.
   Future<bool> useToken(String token) => _once(() async {
+    final before = _status;
     _set(const Checking(), problem: null);
-    return _took(await _login.withToken(token));
+    return _took(await _login.withToken(token), backTo: before);
   }, otherwise: false);
 
   /// Signs out: the token is revoked at Lichess best effort and forgotten
@@ -116,11 +117,11 @@ final class LichessAccountState extends ChangeNotifier {
     }
   }
 
-  /// [cancelledTo] is what a cancelled browser flow goes back to: logging
-  /// in again and cancelling leaves the saved account signed in.
+  /// [backTo] is what a login that was cancelled or failed goes back to:
+  /// the saved account is still saved, so the row still shows it.
   Future<bool> _took(
     LoginOutcome outcome, {
-    AccountStatus cancelledTo = const SignedOut(),
+    required AccountStatus backTo,
     String? cancelledProblem,
   }) async {
     switch (outcome) {
@@ -143,10 +144,10 @@ final class LichessAccountState extends ChangeNotifier {
         _set(SignedIn(account), problem: null);
         return true;
       case LoginCancelled():
-        _set(cancelledTo, problem: cancelledProblem);
+        _set(backTo, problem: cancelledProblem);
         return false;
       case LoginFailed(:final problem):
-        _set(const SignedOut(), problem: problem.sentence);
+        _set(backTo, problem: problem.sentence);
         return false;
     }
   }

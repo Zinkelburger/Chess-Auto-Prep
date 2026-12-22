@@ -189,4 +189,9 @@ $move. e4 *
     expect(PuzzleFilter.fromJson(const {'order': 'random'}).days, isNull);
     expect(PuzzleFilter.fromJson('nonsense'), PuzzleFilter.defaults);
   });
+
+  test('a window longer than any date still lists the puzzles', () {
+    final filter = PuzzleFilter.fromJson(const {'days': 9223372036854775807});
+    expect(queued(filter), queued(const PuzzleFilter()));
+  });
 }

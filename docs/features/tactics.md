@@ -76,7 +76,7 @@ starts with the engine off, no card heading and no game counter.
 **Add / change accounts** — `Add accounts…`, `Change` or Actions `My accounts…`
 → dialog `My accounts` with `Lichess username`, `Chess.com username` and
 `Only your username: your games are public. Leave one blank if you do not play
-there.` → `Save` stores them; nothing downloads. A changed or cleared name
+there.` → `Save` stores them (a profile address as the username in it); nothing downloads. A changed or cleared name
 drops games a paused review left queued. Failure: `Your account names could
 not be saved.` (the names are still used).
 

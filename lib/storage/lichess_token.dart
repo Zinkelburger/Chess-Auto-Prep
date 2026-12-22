@@ -55,7 +55,7 @@ Future<LichessAccount?> readLichessAccount({DateTime? now}) async {
     final personal = prefs.get(lichessPersonalKey);
     if (token is! String ||
         (username != null && username is! String) ||
-        (expiry != null && expiry is! int) ||
+        (expiry != null && !_isDate(expiry)) ||
         (personal != null && personal is! bool)) {
       log.w('read the saved Lichess account', 'malformed keys were removed');
       await writeLichessAccount(null);
@@ -81,6 +81,9 @@ Future<LichessAccount?> readLichessAccount({DateTime? now}) async {
     return null;
   }
 }
+
+/// Whether [value] is a number of milliseconds a [DateTime] can hold.
+bool _isDate(Object value) => value is int && value.abs() <= 8640000000000000;
 
 /// Keeps [account], or forgets the saved one when [account] is null.
 /// Answers whether the preferences took it.

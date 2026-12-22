@@ -207,10 +207,10 @@ final class SettingsStore extends ChangeNotifier {
       await withDirectoryLock(target.parent, () async {
         final theirs = await _onDisk(file, target);
         if (theirs == null) return;
-        final next = _over(theirs, _keys(value), was);
-        final text = Settings.fromJson(jsonEncode(next)).toJson();
+        final next = _onto(theirs, _keys(value), was);
+        final text = const JsonEncoder.withIndent('  ').convert(next);
         await publish(target.path, utf8.encode(text));
-        written = jsonDecode(text) as Map<String, Object?>;
+        written = _keys(Settings.fromJson(text));
       });
       final now = written;
       if (now == null || _disposed) return;
@@ -245,10 +245,40 @@ final class SettingsStore extends ChangeNotifier {
       if (!_same(value, was[key])) key: value,
   };
 
+  /// What a write leaves in a file that holds [theirs]: [_over] it, and
+  /// every key it lacked. A key not changed here keeps what the file has
+  /// under it, also a value this build cannot read, and one that is changed
+  /// keeps the fields inside it that this build does not know.
+  static Map<String, Object?> _onto(
+    Map<String, Object?> theirs,
+    Map<String, Object?> mine,
+    Map<String, Object?> was,
+  ) {
+    final known = _keys(Settings.fromJson(jsonEncode(theirs)));
+    return {
+      ...known,
+      ...theirs,
+      for (final MapEntry(:key, :value) in mine.entries)
+        if (!_same(value, was[key]))
+          key: switch ((value, theirs[key])) {
+            (final Map<String, Object?> now, final Map<String, Object?> held) =>
+              {
+                for (final field in held.entries)
+                  if (!_reads(known[key], field.key)) field.key: field.value,
+                ...now,
+              },
+            _ => value,
+          },
+    };
+  }
+
+  static bool _reads(Object? known, String field) =>
+      known is Map && known.containsKey(field);
+
   /// What the file holds now, key by key; empty when there is none. Null
   /// when the disk will not read it, and then nothing is written. A file
   /// that is not settings is moved aside first, as when it is read at the
-  /// start.
+  /// start; one that cannot be moved is not written over either.
   Future<Map<String, Object?>?> _onDisk(File file, File target) async {
     try {
       final decoded = jsonDecode(await _read(target));
@@ -256,10 +286,7 @@ final class SettingsStore extends ChangeNotifier {
     } on PathNotFoundException {
       return {};
     } on FileSystemException catch (error) {
-      if (error.osError == null || _isFolder(file)) {
-        await _moveAside(file);
-        return {};
-      }
+      if (error.osError == null || _isFolder(file)) return _afterAside(file);
       log.w('read ${file.path} before saving; it stays as it is', error);
       _unread = true;
       _problem =
@@ -270,8 +297,19 @@ final class SettingsStore extends ChangeNotifier {
     } on FormatException {
       // Falls through: not settings.
     }
-    await _moveAside(file);
-    return {};
+    return _afterAside(file);
+  }
+
+  /// Nothing to keep once the unreadable [file] is aside; null while it is
+  /// still in its place.
+  Future<Map<String, Object?>?> _afterAside(File file) async {
+    if (await _moveAside(file)) return {};
+    _unread = true;
+    _problem =
+        'Your settings file cannot be read or moved aside, so changes are '
+        'not saved.';
+    _notify();
+    return null;
   }
 
   /// The file a symlinked `settings.json` points at, so a write replaces the
@@ -287,7 +325,8 @@ final class SettingsStore extends ChangeNotifier {
 
   /// Keeps a file that could not be read under
   /// `recovery-quarantine/<time>/` in the support folder, then carries on.
-  Future<void> _moveAside(File file) async {
+  /// Whether its place is free now.
+  Future<bool> _moveAside(File file) async {
     final stamp = DateTime.now().toUtc().toIso8601String().replaceAll(':', '-');
     final folder = Directory(
       p.join(file.parent.path, 'recovery-quarantine', stamp),
@@ -300,8 +339,10 @@ final class SettingsStore extends ChangeNotifier {
           ? await Directory(file.path).rename(aside)
           : await file.rename(aside);
       log.w('settings moved aside to $aside');
+      return true;
     } on Object catch (error) {
       log.w('move ${file.path} aside', error);
+      return false;
     }
   }
 

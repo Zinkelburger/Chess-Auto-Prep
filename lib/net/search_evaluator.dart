@@ -74,15 +74,18 @@ final class SearchEvaluator implements PositionEvaluator {
 /// ChessDB scores are side-to-move, with mate packed around 30000.
 Eval? chessDbScore(String body) {
   final match = RegExp(r'^eval:(-?\d+)\x00?$').firstMatch(body.trim());
-  return match == null ? null : chessDbCp(int.parse(match[1]!));
+  final raw = match == null ? null : int.tryParse(match[1]!);
+  return raw == null ? null : chessDbCp(raw);
 }
 
 /// A raw ChessDB score as the search's packed centipawns: mate in N is
 /// 30000 − N there and 10000 − N here. Null for a number neither.
 Eval? chessDbCp(int raw) {
+  // Asked of both ends, as the smallest int has no `abs`.
+  if (raw < -30000 || raw > 30000) return null;
   if (raw.abs() <= mateBaseCp) return Eval(raw);
   final distance = 30000 - raw.abs();
-  if (distance < 0 || distance >= 1000) return null;
+  if (distance >= 1000) return null;
   return Eval(raw.sign * (mateBaseCp - distance));
 }
 

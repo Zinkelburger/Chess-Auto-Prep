@@ -31,6 +31,25 @@ void main() {
     expect(await owner().useToken('lip_secret'), isFalse);
   });
 
+  test('a login that fails leaves the saved account signed in', () async {
+    final state = LichessAccountState(
+      login: login,
+      read: () async => someone(),
+      write: (account) async => true,
+    );
+    addTearDown(state.dispose);
+    await state.load();
+    expect(await state.useToken('lip_wrong'), isFalse);
+    expect((state.status as SignedIn).account.token, 'lip_secret');
+    expect(state.problem, LoginProblem.tokenRejected.sentence);
+    final again = state.logIn();
+    await pumpEventQueue();
+    login.browserBack(const LoginFailed(LoginProblem.unreachable));
+    await again;
+    expect(state.status, isA<SignedIn>());
+    expect(state.problem, LoginProblem.unreachable.sentence);
+  });
+
   test('a sign-in whose save throws is not taken', () async {
     login.tokenOutcome = loggedIn(personal: true);
     final state = LichessAccountState(

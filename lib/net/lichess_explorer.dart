@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../chess/explorer_answer.dart';
 import '../chess/explorer_choice.dart';
 import '../chess/fen.dart';
+import '../chess/pgn/game_text.dart' show splitChapterText;
 import '../diagnostics/log.dart';
 import 'lichess_http.dart';
 
@@ -170,7 +171,11 @@ final class LichessExplorerApi implements LichessExplorer {
     final pgn = const Utf8Decoder(
       allowMalformed: true,
     ).convert(response.bodyBytes).trim();
-    return pgn.isEmpty ? null : pgn;
+    if (splitChapterText(pgn).games.isEmpty) {
+      log.w('fetch the game $id', 'the answer is not a game');
+      return null;
+    }
+    return pgn;
   }
 
   bool get _shut {
@@ -278,14 +283,15 @@ ExplorerAnswer parseExplorerAnswer(String body) {
       ..._maps(data['topGames']),
       ..._maps(data['recentGames']),
     ])
-      if (seen.add('${game['id']}')) _game(game),
+      if (game['id'] case final String id when id.isNotEmpty && seen.add(id))
+        _game(id, game),
   ];
   return ExplorerAnswer(
     moves: moves,
     games: games,
-    white: data['white'] is int ? data['white'] as int : null,
-    draws: data['draws'] is int ? data['draws'] as int : null,
-    black: data['black'] is int ? data['black'] as int : null,
+    white: data['white'] == null ? null : count(data, 'white'),
+    draws: data['draws'] == null ? null : count(data, 'draws'),
+    black: data['black'] == null ? null : count(data, 'black'),
   );
 }
 
@@ -295,17 +301,21 @@ List<Map<String, Object?>> _maps(Object? list) => [
       if (item is Map<String, Object?>) item,
 ];
 
-ExplorerGame _game(Map<String, Object?> game) {
+/// One listed game; the caller leaves out one with no [id], which nothing
+/// could open.
+ExplorerGame _game(String id, Map<String, Object?> game) {
   final white = game['white'];
   final black = game['black'];
-  String name(Object? player) =>
-      player is Map<String, Object?> ? '${player['name'] ?? '?'}' : '?';
+  String name(Object? player) => switch (player) {
+    {'name': final String name} => name,
+    _ => '?',
+  };
   int? rating(Object? player) =>
       player is Map<String, Object?> && player['rating'] is int
       ? player['rating'] as int
       : null;
   return ExplorerGame(
-    id: '${game['id'] ?? ''}',
+    id: id,
     white: name(white),
     black: name(black),
     whiteElo: rating(white),

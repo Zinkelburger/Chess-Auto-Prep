@@ -423,6 +423,25 @@ void main() {
   );
 
   test(
+    'a failed puzzle deleted since is not one to try again',
+    () => sitting((async) {
+      begin(async);
+      w.trainer.play('d7d5');
+      final doomed = w.trainer.up!.puzzle;
+      w.trainer.end();
+      expect(w.trainer.retry, [doomed.fen]);
+      unawaited(w.tactics.delete(doomed));
+      async.flushMicrotasks();
+      expect(w.trainer.retry, isEmpty);
+      unawaited(w.trainer.retryMistakes());
+      async.flushMicrotasks();
+      // No sitting with nothing on the board.
+      expect(w.trainer.run, isNull);
+      expect(w.trainer.recap, isNull);
+    }),
+  );
+
+  test(
     'a rating is written into the puzzle\'s game',
     () => sitting((async) {
       begin(async);

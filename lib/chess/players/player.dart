@@ -219,26 +219,42 @@ List<Player> _jsonPlayers(String text) {
   if (rows is! List) {
     throw const FormatException('Use a player list or an opponents export.');
   }
+  return _withOwnIds([
+    for (final (i, row) in rows.indexed)
+      if (row is Map)
+        _imported(Map<String, Object?>.from(row))
+      else
+        throw FormatException('Entry ${i + 1} is not a player.'),
+  ]);
+}
+
+/// A second player under one ID gets an ID of their own, since the directory
+/// keeps one row for each.
+List<Player> _withOwnIds(List<Player> players) {
+  final seen = <String>{};
   return [
-    for (final row in rows)
-      if (row is Map) _imported(Map<String, Object?>.from(row)),
+    for (final player in players)
+      seen.add(player.id)
+          ? player
+          : Player({...player.fields, 'id': playerId()}),
   ];
 }
 
 List<Player> _tablePlayers(String text) {
-  final lines = text.split('\n').where((s) => s.trim().isNotEmpty).toList();
-  if (lines.length < 2) {
+  final first = text.split(_lineEnd).first;
+  final delimiter = first.contains('\t')
+      ? '\t'
+      : first.contains('|')
+      ? '|'
+      : ',';
+  final rows = _rows(text, delimiter);
+  if (rows.length < 2) {
     throw const FormatException(
       'Include column headings, such as Name, Rating, Chess.com and Lichess.',
     );
   }
-  final delimiter = lines.first.contains('\t')
-      ? '\t'
-      : lines.first.contains('|')
-      ? '|'
-      : ',';
 
-  final headers = _cells(lines.first, delimiter)
+  final headers = rows.first.cells
       .map((s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z]'), ''))
       .map(
         (s) => switch (s) {
@@ -256,55 +272,124 @@ List<Player> _tablePlayers(String text) {
   if (!headers.contains('name')) {
     throw const FormatException('Include a Name column.');
   }
-  return lines
-      .skip(1)
-      .where((line) => !RegExp(r'^[\s|:\-]+$').hasMatch(line))
-      .map((line) => _cells(line, delimiter))
-      // A spreadsheet's trailing empty row, `,,,`, is no player.
-      .where((cells) => cells.any((cell) => cell.isNotEmpty))
-      .map((cells) => _tablePlayer(cells, headers))
-      .toList();
+  return [
+    for (final (:cells, :line) in rows.skip(1))
+      if (cells.skip(headers.length).any((cell) => cell.isNotEmpty))
+        // Every later cell would be read under another one's heading.
+        throw FormatException(
+          delimiter == ','
+              ? 'Line $line has more cells than there are headings. Put a '
+                    'name with a comma in it in quotes.'
+              : 'Line $line has more cells than there are headings.',
+        )
+      else
+        _tablePlayer(cells, headers),
+  ];
 }
 
 Player _imported(Map<String, Object?> fields) {
-  final name = fields['name']?.toString().trim() ?? '';
+  final name = '${fields['name'] ?? ''}'.replaceAll(_space, ' ').trim();
   if (name.isEmpty) throw const FormatException('Every player needs a name.');
+  final id = fields['id'];
   return Player({
     ...Player.create(name).fields,
     ...fields,
-    'id': fields['id'] is String ? fields['id'] : playerId(),
-    for (final key in ['rating', 'fide_id'])
-      if (fields.containsKey(key)) key: int.tryParse('${fields[key]}'),
+    'name': name,
+    'id': id is String && id.isNotEmpty ? id : playerId(),
+    for (final site in GameSite.values)
+      if (fields[site.name] case final value?)
+        site.name: [
+          for (final entry in value is List ? value : [value])
+            for (final typed in '$entry'.split(_nameBreak))
+              if (usernameIn(typed) case final user when user.isNotEmpty) user,
+        ].join(', '),
+    if (fields.containsKey('rating')) 'rating': _rating('${fields['rating']}'),
+    if (fields.containsKey('fide_id')) 'fide_id': fideIdOf(fields['fide_id']),
   });
 }
 
-List<String> _cells(String line, String delimiter) {
-  final values = <String>[];
-  final buffer = StringBuffer();
-  var quoted = false;
-  for (var i = 0; i < line.length; i++) {
-    final c = line[i];
-    if (c == '"') {
-      if (quoted && i + 1 < line.length && line[i + 1] == '"') {
-        buffer.write('"');
+/// A rating as rosters write it, without what follows the number: `1850/7`
+/// and `1850P7` are a provisional 1850. Null for none, as `unrated`.
+int? _rating(String written) =>
+    switch (_ratingNumber.firstMatch(written.trim())) {
+      final match? => int.parse(match[1]!),
+      null => null,
+    };
+
+final _ratingNumber = RegExp(r'^(\d{1,4})(?!\d|[.,]\d)');
+final _nameBreak = RegExp(r'[,;\s]+');
+final _space = RegExp(r'\s+');
+final _lineEnd = RegExp(r'\r\n|\r|\n');
+
+typedef _Row = ({List<String> cells, int line});
+
+/// The rows of a pasted table that say something, each with the line it
+/// starts on. In a comma or tab table a cell that starts with a quote runs
+/// to the next one, line ends included, and `""` inside it is a quote; a
+/// quote anywhere else is only a quote. A Markdown table's rule line and
+/// outer bars are left out.
+List<_Row> _rows(String text, String delimiter) {
+  final all = text.replaceAll(_lineEnd, '\n');
+  final rows = <_Row>[];
+  var cells = <String>[];
+  final cell = StringBuffer();
+  var quotedAt = 0, line = 1, start = 1;
+  void endCell() {
+    cells.add(cell.toString().trim());
+    cell.clear();
+  }
+
+  void endRow() {
+    endCell();
+    if (delimiter == '|') {
+      if (cells.first.isEmpty) cells.removeAt(0);
+      if (cells.isNotEmpty && cells.last.isEmpty) cells.removeLast();
+    }
+    // A spreadsheet's trailing empty row, `,,,`, is no player.
+    if (cells.any((c) => c.isNotEmpty) && !cells.every(_isRule)) {
+      rows.add((cells: cells, line: start));
+    }
+    cells = [];
+  }
+
+  // Whether the cell being read so far is only blanks.
+  var blank = true;
+  for (var i = 0; i < all.length; i++) {
+    final c = all[i];
+    if (quotedAt > 0) {
+      if (c != '"') {
+        cell.write(c);
+        if (c == '\n') line++;
+      } else if (i + 1 < all.length && all[i + 1] == '"') {
+        cell.write(c);
         i++;
       } else {
-        quoted = !quoted;
+        quotedAt = 0;
       }
-    } else if (c == delimiter && !quoted) {
-      values.add(buffer.toString().trim());
-      buffer.clear();
+    } else if (c == '"' && delimiter != '|' && blank) {
+      quotedAt = line;
+      blank = false;
+    } else if (c == delimiter) {
+      endCell();
+      blank = true;
+    } else if (c == '\n') {
+      endRow();
+      start = ++line;
+      blank = true;
     } else {
-      buffer.write(c);
+      cell.write(c);
+      blank = blank && c.trim().isEmpty;
     }
   }
-  values.add(buffer.toString().trim());
-  if (delimiter == '|') {
-    if (values.first.isEmpty) values.removeAt(0);
-    if (values.last.isEmpty) values.removeLast();
+  if (quotedAt > 0) {
+    throw FormatException('A quote on line $quotedAt is never closed.');
   }
-  return values;
+  endRow();
+  return rows;
 }
+
+bool _isRule(String cell) => _rule.hasMatch(cell);
+final _rule = RegExp(r'^:?-+:?$');
 
 /// The person in [people] that [incoming] is: the one with its US Chess ID,
 /// else one sharing an account, else one of the same name or alias. A

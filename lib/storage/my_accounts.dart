@@ -127,8 +127,7 @@ final class PreferencesAccounts implements AccountStore {
       }
       final accounts = {
         for (final site in GameSite.values)
-          if (prefs.getString(_usernameKeys[site]!)?.trim() case final name?
-              when name.isNotEmpty)
+          if (_name(prefs, site) case final name when name.isNotEmpty)
             site: Account(name, downloaded: _confirmedDate(prefs, site, name)),
       };
       final changed =
@@ -167,9 +166,22 @@ final class PreferencesAccounts implements AccountStore {
   };
 
   static DateTime? _date(SharedPreferences prefs, GameSite site) {
-    final ms = prefs.getInt(_downloadedKeys[site]!);
-    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+    final ms = prefs.get(_downloadedKeys[site]!);
+    return ms is int && ms >= 0 && ms <= _latestMs
+        ? DateTime.fromMillisecondsSinceEpoch(ms)
+        : null;
   }
+
+  /// The most milliseconds a [DateTime] holds.
+  static const _latestMs = 8640000000000000;
+
+  /// The username kept for [site], blank for none. A value that is not text
+  /// is none too, and typing the name again replaces it.
+  static String _name(SharedPreferences prefs, GameSite site) =>
+      switch (prefs.get(_usernameKeys[site]!)) {
+        final String name => name.trim(),
+        _ => '',
+      };
 
   DateTime? _confirmedDate(
     SharedPreferences prefs,
@@ -205,7 +217,7 @@ final class PreferencesAccounts implements AccountStore {
     try {
       final prefs = await _preferences();
       final key = _usernameKeys[site]!;
-      final unchanged = (prefs.getString(key)?.trim() ?? '') == name;
+      final unchanged = _name(prefs, site) == name;
       // A failed platform write already changed the plugin cache. Reissue
       // persistence even when its cached username matches this exact retry.
       final dateKey = _downloadedKeys[site]!;
@@ -246,7 +258,7 @@ final class PreferencesAccounts implements AccountStore {
   ) async {
     try {
       final prefs = await _preferences();
-      final name = prefs.getString(_usernameKeys[site]!)?.trim() ?? '';
+      final name = _name(prefs, site);
       if (name.isEmpty ||
           (expectedUsername != null && name != expectedUsername)) {
         return false;

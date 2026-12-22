@@ -181,7 +181,9 @@ final class LichessGamesApi implements RangedGames {
             'Lichess download limit reached. Retrying in ${wait.inSeconds} seconds…',
           );
           await _pause(wait, cancelled);
-        case _ when partial.isNotEmpty && answer?.statusCode != 200:
+        case _:
+          final fetched = _games(answer, 'download Lichess games');
+          if (fetched is GamesFetched || partial.isEmpty) return fetched;
           // The export broke off and no retry finished it: keep the newest
           // games it sent.
           log.w(
@@ -192,8 +194,6 @@ final class LichessGamesApi implements RangedGames {
             partial,
             unread: ['games older than the newest ${partial.length}'],
           );
-        case _:
-          return _games(answer, 'download Lichess games');
       }
     }
   }
@@ -344,7 +344,7 @@ final class ChesscomGamesApi implements RangedGames {
       progress(
         '${found.length == 1 ? '1 game' : '${found.length} games'} downloaded · ${date == null ? 'reading archive' : '${date.year}-${date.month}'}',
       );
-      switch (await _get(Uri.parse('$month/pgn'))) {
+      switch (await _month(month)) {
         case final GamesNotFetched failed:
           // One month that cannot be read leaves the others standing.
           firstFailure ??= failed;
@@ -352,9 +352,9 @@ final class ChesscomGamesApi implements RangedGames {
         case GamesFetched(:final games):
           read++;
           found.addAll(
-            splitGames(
-              games.single,
-            ).reversed.where((g) => range?.keeps(g, DateTime.now()) ?? true),
+            games.reversed.where(
+              (g) => range?.keeps(g, DateTime.now()) ?? true,
+            ),
           );
       }
     }
@@ -365,8 +365,27 @@ final class ChesscomGamesApi implements RangedGames {
     );
   }
 
+  /// One month's games, oldest first as Chess.com sends them. An address
+  /// that is not one of its archives is not asked.
+  Future<GamesFetch> _month(String url) async {
+    final address = Uri.tryParse('$url/pgn');
+    if (address == null ||
+        !address.isScheme('https') ||
+        address.host != 'api.chess.com') {
+      log.w('download Chess.com games', 'a month has no usable address');
+      return const GamesNotFetched(GamesProblem.http, status: 200);
+    }
+    return switch (await _get(address)) {
+      GamesFetched(:final games) => _gamesOf(
+        games.single,
+        'download Chess.com games',
+      ),
+      final failed => failed,
+    };
+  }
+
   static String _monthWords(String url, DateTime? date) => date == null
-      ? url
+      ? 'a month Chess.com did not name'
       : '${date.year}-${date.month.toString().padLeft(2, '0')}';
 
   /// One request, tried once more when it dies on the way; the body comes
@@ -388,15 +407,13 @@ final class ChesscomGamesApi implements RangedGames {
 
 /// The archive addresses of Chess.com's list, newest month first. Throws
 /// nothing: a body that is not the list — a block or maintenance page, an
-/// error object — is null, never an empty list of months.
+/// error object — is null, never an empty list of months, and an entry that
+/// is not an address stays, as a month that will not be read.
 List<String>? archivesNewestFirst(String body) {
   try {
     final data = jsonDecode(body);
     if (data is! Map || data['archives'] is! List) return null;
-    return [
-      for (final month in (data['archives'] as List).reversed)
-        if (month is String) month,
-    ];
+    return [for (final month in (data['archives'] as List).reversed) '$month'];
   } on FormatException {
     return null;
   }
@@ -423,10 +440,22 @@ Future<http.Response?> _once(
 GamesFetch _games(http.Response? answer, String action) =>
     switch (_problem(answer, action)) {
       final GamesNotFetched failed => failed,
-      null => GamesFetched(
-        splitGames(utf8.decode(answer!.bodyBytes, allowMalformed: true)),
+      null => _gamesOf(
+        utf8.decode(answer!.bodyBytes, allowMalformed: true),
+        action,
       ),
     };
+
+/// The games of an answer. One with nothing in it is an account that played
+/// none; one with something else in it, such as a block page, is not.
+GamesFetch _gamesOf(String body, String action) {
+  final games = splitGames(body);
+  if (games.isEmpty && body.trim().isNotEmpty) {
+    log.w(action, 'the answer is not games');
+    return const GamesNotFetched(GamesProblem.http, status: 200);
+  }
+  return GamesFetched(games);
+}
 
 GamesNotFetched? _problem(http.Response? answer, String action) {
   if (answer == null) return const GamesNotFetched(GamesProblem.unreachable);
