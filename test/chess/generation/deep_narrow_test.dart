@@ -66,6 +66,33 @@ void main() {
       expect(shortlist.asked, [kingAndPawn]);
     });
 
+    test('at the first move a pin that scores above the shortlist takes no '
+        'move of it away', () async {
+      final result = await buildSearchTree(
+        root: root,
+        config: SearchConfig(
+          side: Side.white,
+          horizonPlies: 1,
+          lossLimitCp: null,
+          maxOurMoves: 1,
+          rootMoves: 2,
+          pins: {
+            rootPosition: {'e2e4'},
+          },
+        ),
+        evaluator: ScriptedEvaluator(
+          scores: {afterUci(root, 'e2e4').fen: -300},
+        ),
+        candidates: Ranking(['e1d1', 'e1f1', 'e2e3', 'e2e4']),
+        policy: oneReply,
+      );
+      expect((treeOf(result) as OurNode).candidates.map((c) => c.move.uci), [
+        'e2e4',
+        'e1d1',
+        'e1f1',
+      ]);
+    });
+
     test('after the first move a pinned position plays its pin alone and '
         'asks for no shortlist', () async {
       final afterReply = afterUci(afterUci(root, 'e2e4'), 'e8d8');

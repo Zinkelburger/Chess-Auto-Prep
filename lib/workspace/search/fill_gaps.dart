@@ -314,7 +314,7 @@ final class FillGaps extends ChangeNotifier {
     _set(
       FillRunning(
         nodes: seed == null ? 1 : nodesIn(seed),
-        depth: 0,
+        depth: _reached(seed, request.depthPlies),
         of: request.depthPlies,
       ),
     );
@@ -330,6 +330,13 @@ final class FillGaps extends ChangeNotifier {
       await _finishRun();
     }
     return null;
+  }
+
+  /// How deep a search that goes on from [seed] already is, no deeper than
+  /// it is asked to go.
+  static int _reached(SearchNode? seed, int? asked) {
+    final plies = seed == null ? 0 : pliesIn(seed);
+    return asked == null || plies < asked ? plies : asked;
   }
 
   /// Why a search cannot start now, whatever is on the board; null when
@@ -437,7 +444,13 @@ final class FillGaps extends ChangeNotifier {
       database: request.replies != ReplySource.maia,
     );
     if (tree == null) {
-      _failed('search ${target.label}', why!);
+      // Stopped while the board itself was being scored: there is nothing to
+      // keep, and the engine quit under the question has not failed.
+      if (_stopping) {
+        _set(const FillIdle());
+      } else {
+        _failed('search ${target.label}', why!);
+      }
       return;
     }
     _show(target, request, tree);

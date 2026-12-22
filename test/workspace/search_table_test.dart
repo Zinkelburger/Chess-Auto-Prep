@@ -350,6 +350,41 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a line that ends at a move nothing scored shows no value and '
+        'no score, not a level one', (tester) async {
+      // A mainline book ends so where ChessDB does not know a reply the
+      // masters played.
+      final book = OpponentNode.over(
+        fen: _board,
+        evalForUs: const Eval(20),
+        replies: [
+          ReplyMove(
+            move: _move('Qb4'),
+            probability: 1,
+            child: const HorizonNode(fen: Fen('after Qb4'), evalForUs: null),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: darkTheme(),
+          home: Scaffold(
+            body: SearchTable(
+              rows: searchRows(side: Side.white, mine: book),
+              ours: false,
+              sides: const [Side.white],
+              engineDepthAt: (_) => null,
+              onHover: (_, _) {},
+              onLeave: () {},
+              onPlay: (_) {},
+            ),
+          ),
+        ),
+      );
+      expect(find.textContaining('0.0'), findsNothing);
+      expect(find.byTooltip('Nothing has scored this move'), findsNWidgets(2));
+    });
+
     testWidgets('a narrow pane leaves out Played and keeps the values', (
       tester,
     ) async {

@@ -656,4 +656,28 @@ void main() {
       expect(fill.found!.request, same(newerRequest));
     },
   );
+
+  test('a search gone on from says the depth its tree has reached, and keeps '
+      'saying it when paused before it gets further', () async {
+    final fill = fillWith(ScriptedEvaluator());
+    await fill.start(request);
+    final seen = <int>[];
+    void changed() {
+      if (fill.state case FillRunning(:final depth, stopping: false)) {
+        seen.add(depth);
+        fill.finish();
+      }
+    }
+
+    fill.addListener(changed);
+    await fill.resume(const FillRequest(elo: 2200, depthPlies: 5));
+    fill.removeListener(changed);
+    expect(seen, [3]);
+    expect(
+      fill.state,
+      isA<FillDone>()
+          .having((s) => s.depth, 'depth', 3)
+          .having((s) => s.complete, 'complete', isFalse),
+    );
+  });
 }

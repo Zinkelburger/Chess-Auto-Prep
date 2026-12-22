@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../fen.dart';
 import 'eval.dart';
 import 'sources.dart';
@@ -321,6 +323,15 @@ int nodesIn(SearchNode node) => switch (node) {
   _ => 1,
 };
 
+/// How many half-moves below [node] the deepest position under it is.
+int pliesIn(SearchNode node) => switch (node) {
+  OurNode(:final candidates) =>
+    1 + candidates.map((c) => pliesIn(c.child)).fold(0, math.max),
+  OpponentNode(:final replies) =>
+    1 + replies.map((r) => pliesIn(r.child)).fold(0, math.max),
+  _ => 0,
+};
+
 /// One move of [expectedLine]: the position it is played [from], where it
 /// leads, and how often it is played where it is a reply.
 typedef ExpectedMove = ({
@@ -448,9 +459,12 @@ SearchNode cutReplies(SearchNode node, {double? mass, int? most}) =>
 /// [node] with each choice of ours that [then] pinned, and [now] no longer
 /// pins the same way, put back to an unexpanded position, so a search that
 /// goes on from it chooses there again rather than keeping a move the
-/// chapter dropped. Both are keyed as a search's pins are. The first two plies
-/// are kept: there the pins are searched beside the engine's own moves, so
-/// a pin gone leaves only an extra move, valued truly.
+/// chapter dropped. Both are keyed as a search's pins are.
+///
+/// The first two plies of the new search set the pins beside the engine's
+/// own moves, so where the old one did too, a pin gone leaves only an extra
+/// move, valued truly. Where it had played nothing but pins, the ones gone
+/// go: kept, they would stand there as the engine's choice.
 SearchNode forgetDroppedPins(
   SearchNode node,
   Map<String, Set<String>> then,
@@ -466,7 +480,12 @@ SearchNode forgetDroppedPins(
       final current = now[fen.position] ?? const <String>{};
       final changed =
           pinned.length != current.length || !pinned.containsAll(current);
-      if (ply >= 2 && pinned.isNotEmpty && changed) {
+      final alone =
+          changed && candidates.every((c) => pinned.contains(c.move.uci));
+      final kept = alone
+          ? candidates.where((c) => current.contains(c.move.uci))
+          : candidates;
+      if (ply >= 2 && pinned.isNotEmpty && changed || kept.isEmpty) {
         return FrontierNode(
           fen: fen,
           evalForUs: node.evaluated ? node.evalForUs : null,
@@ -476,7 +495,7 @@ SearchNode forgetDroppedPins(
         fen: fen,
         evalForUs: node.evaluated ? node.evalForUs : null,
         candidates: [
-          for (final c in candidates)
+          for (final c in kept)
             CandidateMove(move: c.move, child: below(c.child)),
         ],
       );

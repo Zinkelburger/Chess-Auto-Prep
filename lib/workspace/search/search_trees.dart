@@ -1,4 +1,5 @@
 import 'package:dartchess/dartchess.dart' show Side;
+import 'package:flutter/foundation.dart' show listEquals;
 
 import '../../chess/generation/search_node.dart';
 import '../../storage/generation_trees.dart';
@@ -29,11 +30,15 @@ final class SearchTrees {
   final _history = <FillFound>[];
 
   /// Retain previous roots so going back can display and resume their values.
+  /// A board two move orders reach is two of them: a tree is read by the
+  /// moves that led to it.
   void remember() {
     for (final found in [?found, ?mirror]) {
       _history.removeWhere(
         (old) =>
             old.tree.fen == found.tree.fen &&
+            old.target.rootFen == found.target.rootFen &&
+            listEquals(old.target.sans, found.target.sans) &&
             old.side == found.side &&
             old.request.compatibleWith(found.request),
       );

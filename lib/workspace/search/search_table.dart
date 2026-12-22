@@ -17,8 +17,9 @@ import '../board/preview_target.dart';
 
 /// What a move is worth in the search made for one side, as White's
 /// expected score; not [searched] while that search has only the engine's
-/// word for the move.
-typedef SideValue = ({double forWhite, bool searched});
+/// word for the move. Null [forWhite] is a line that ends at the move with
+/// no score to value it by.
+typedef SideValue = ({double? forWhite, bool searched});
 
 /// One move of the Expectimax table: what it is worth when White is the
 /// prepared side, what it is worth when Black is, and what the engine says.
@@ -55,8 +56,8 @@ final class SearchRow {
   final SideValue? black;
 
   /// The engine's verdict on [after] from White's side, in the search's
-  /// packed centipawns.
-  final int engineCp;
+  /// packed centipawns; null where nothing has scored it.
+  final int? engineCp;
 
   /// What the reply throws away against the opponent's best, where it is a
   /// trap for the board's side by [trapRepliesAt]'s rule; null otherwise.
@@ -92,18 +93,24 @@ List<SearchRow> searchRows({
         : null;
     for (final (move, child, share, trap) in _movesOf(node)) {
       final value = child.valuation.value;
+      final valued = child is! HorizonNode || child.evaluated;
       final SideValue worth = (
-        forWhite: white ? value : 1 - value,
+        forWhite: !valued
+            ? null
+            : white
+            ? value
+            : 1 - value,
         searched: child is! FrontierNode,
       );
       final cp = child.evalForUs.cp;
+      final scored = child.evaluated ? (white ? cp : -cp) : null;
       final held = rows[move.uci];
       rows[move.uci] = SearchRow(
         move: move,
         after: child.fen,
         // Trees of different runs may hold two scores for one position:
         // White's is shown, whichever way the board is turned.
-        engineCp: white ? cp : held?.engineCp ?? -cp,
+        engineCp: white ? scored ?? held?.engineCp : held?.engineCp ?? scored,
         share: held?.share ?? share,
         shareFrom: held?.share != null ? held?.shareFrom : from,
         white: white ? worth : held?.white,
@@ -444,6 +451,12 @@ class _RowView extends StatelessWidget {
     );
   }
 
+  /// A number nobody has given: a dash, never a level score.
+  Widget _unscored(TextStyle style) => Tooltip(
+    message: 'Nothing has scored this move',
+    child: _Cell('–', width: searchValueWidth, style: style),
+  );
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -475,22 +488,26 @@ class _RowView extends StatelessWidget {
                   width: searchValueWidth,
                   style: muted,
                 ),
-                (:final forWhite, searched: true) => _Cell(
+                (forWhite: null, searched: true) => _unscored(muted),
+                (:final forWhite?, searched: true) => _Cell(
                   expectimaxText(forWhite),
                   width: searchValueWidth,
                   style: ink,
                 ),
               },
-            Tooltip(
-              message: engineDepth == null
-                  ? 'Depth unknown (saved or database result)'
-                  : 'Depth $engineDepth',
-              child: _Cell(
-                _engineText(row.engineCp),
-                width: searchValueWidth,
-                style: muted,
+            switch (row.engineCp) {
+              null => _unscored(muted),
+              final cp => Tooltip(
+                message: engineDepth == null
+                    ? 'Depth unknown (saved or database result)'
+                    : 'Depth $engineDepth',
+                child: _Cell(
+                  _engineText(cp),
+                  width: searchValueWidth,
+                  style: muted,
+                ),
               ),
-            ),
+            },
           ],
         ),
       ),

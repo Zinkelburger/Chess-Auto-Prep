@@ -123,6 +123,8 @@ Future<SearchResult> buildMainlineBook({
 }) async {
   final start = SearchPath.root(root);
   final top = seed == null ? _Node(start, null) : _adopt(seed, start);
+  bool cancelled() => isCancelled?.call() ?? false;
+  await _branchOn(top, config, practiceAt, cancelled);
   // A seed's positions left to do come depth first; shallowest first keeps
   // the build level by level from where it stopped.
   final queue = <_Node>[...top.unexpanded()];
@@ -130,12 +132,12 @@ Future<SearchResult> buildMainlineBook({
   var shown = DateTime.now();
   var level = queue.isEmpty ? 0 : queue.first.ply;
   var nodes = top.count();
-  StopReason? stopped;
+  var stopped = cancelled() ? StopReason.cancelled : null;
   var skipped = false;
   var unanswered = false;
-  while (queue.isNotEmpty) {
+  while (stopped == null && queue.isNotEmpty) {
     final node = queue.removeAt(0);
-    if (isCancelled?.call() ?? false) {
+    if (cancelled()) {
       stopped = StopReason.cancelled;
       break;
     }
@@ -230,6 +232,39 @@ Future<BookAnswer> _expand(
     node.add(uci, share, evalOf(uci));
   }
   return answer;
+}
+
+/// Gives the opponent positions of an adopted book the masters' replies
+/// where [config] branches further than the book did: past its branching
+/// depth each holds ChessDB's best reply alone, which one built this deep
+/// would not. The line under a reply that stays is kept. It asks only for
+/// games, never ChessDB, and ends once [stopped]; the positions it did not
+/// come to are looked at again by the next resume.
+Future<void> _branchOn(
+  _Node node,
+  MainlineConfig config,
+  Future<List<PlayedMove>> Function(Fen fen) practiceAt,
+  bool Function() stopped,
+) async {
+  if (node.ply >= config.branchPlies || node.children.isEmpty || stopped()) {
+    return;
+  }
+  if (node.position.turn != config.side && node.children.length == 1) {
+    final practice = await practiceAt(node.path.fen);
+    final replies = _replies(legalPractice(node.position, practice), config);
+    final held = node.children.single;
+    if (replies.isNotEmpty) node.children.clear();
+    for (final (uci, share) in replies) {
+      if (uci == held.move.uci) {
+        node.children.add((move: held.move, share: share, node: held.node));
+      } else {
+        node.add(uci, share, null);
+      }
+    }
+  }
+  for (final child in node.children) {
+    await _branchOn(child.node, config, practiceAt, stopped);
+  }
 }
 
 /// ChessDB's best move; of several it scores the same, the one masters

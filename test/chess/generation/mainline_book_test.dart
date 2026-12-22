@@ -12,6 +12,8 @@ import 'package:chess_auto_prep/chess/pv_text.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
 
+import 'tree_sameness.dart';
+
 Fen after(String moves) {
   var fen = Fen.initial;
   for (final uci in moves.split(' ').where((m) => m.isNotEmpty)) {
@@ -155,6 +157,34 @@ void main() {
       expect(replies.single.move.san, 'c5');
     },
   );
+
+  test('a book gone on from with a greater branching depth follows the '
+      'masters\' replies that far, as one built at that depth does', () async {
+    Set<String> replies(SearchNode tree) => {
+      for (final r in ((tree as OurNode).chosen.child as OpponentNode).replies)
+        '${r.move.san} ${r.probability}',
+    };
+    final narrow = (await build(branchPlies: 1) as SearchComplete).tree;
+    expect(replies(narrow), {'c5 1.0'});
+    final fresh = (await build(branchPlies: 2) as SearchComplete).tree;
+    final asked = <String>[];
+    final resumed = await build(
+      branchPlies: 2,
+      seed: narrow,
+      movesAt: (fen) async {
+        asked.add(fen.position);
+        return known(fen);
+      },
+    );
+    final tree = (resumed as SearchComplete).tree;
+    expect(replies(tree), replies(fresh));
+    expectSameTree(tree, fresh);
+    expect(
+      asked,
+      isNot(contains(at('e2e4 c7c5'))),
+      reason: 'the line it had is kept',
+    );
+  });
 
   test('a line ends where ChessDB knows nothing more', () async {
     final tree = (await build(linePlies: 10) as SearchComplete).tree as OurNode;
