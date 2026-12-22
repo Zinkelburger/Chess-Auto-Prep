@@ -5,7 +5,50 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/gen/pgn_gen.dart';
 import '../../support/props.dart';
 
+/// [spec] with a tag after every game's event, each on a line of its own, so
+/// taking the event out leaves the game a header.
+ChapterSpec _tagged(ChapterSpec spec) => spec.copyWith(
+  games: [
+    for (final game in spec.games)
+      ChapterGame(
+        headers: [
+          HeaderSpec.tag('Event', 'x'),
+          HeaderSpec.tag('Site', 'y'),
+          ...game.headers.skip(1),
+        ],
+        tree: game.tree,
+        terminator: game.terminator ?? '*',
+        separator: '\n',
+        illegalAt: game.illegalAt,
+        escapeLine: game.escapeLine,
+        style: game.style,
+      ),
+  ],
+);
+
+final Generator<ChapterSpec> _taggedChapters = Generator(
+  (r) => _tagged(chapterSpecs().sample(r)),
+  shrinker: chapterSpecs().shrink,
+);
+
 void main() {
+  forAll(
+    'a file with its events taken out holds the same games',
+    _taggedChapters,
+    (spec) {
+      final text = renderChapter(spec).text;
+      final bare = text.replaceAll(RegExp(r'\[Event "x"\]\r?\n'), '');
+      expect(
+        splitChapterText(
+          withEventLines(bare),
+        ).games.map((game) => game.text.replaceFirst('[Event "?"]\n', '')),
+        splitChapterText(text).games.map(
+          (game) => game.text.replaceFirst(RegExp(r'\[Event "x"\]\r?\n'), ''),
+        ),
+      );
+    },
+  );
+
   forAll(
     'a file whose games all have an event is left as it is',
     chapterSpecs(),

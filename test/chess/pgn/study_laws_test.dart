@@ -1,5 +1,5 @@
 /// The laws of a study's chapters, over random commands run one after
-/// another on generated files ([StudyCase]).
+/// another on generated files ([_StudyCase]).
 ///
 /// After every command: S1 the file written reads back as the games the edit
 /// says it holds; S2 a chapter the edit did not name keeps every byte, and
@@ -35,8 +35,8 @@ enum _Kind { append, rename, face, move, delete, tags, link, train, reset }
 /// whatever study it meets, so a shrunk study still takes it.
 typedef _Command = ({_Kind kind, int a, int n});
 
-final class StudyCase {
-  const StudyCase(this.file, this.added, this.commands, {this.open = false});
+final class _StudyCase {
+  const _StudyCase(this.file, this.added, this.commands, {this.open = false});
 
   final ChapterSpec file;
 
@@ -49,12 +49,12 @@ final class StudyCase {
 
   String get text => '${renderChapter(file).text}${open ? ' {left open' : ''}';
 
-  StudyCase copyWith({
+  _StudyCase copyWith({
     ChapterSpec? file,
     ChapterSpec? added,
     List<_Command>? commands,
     bool? open,
-  }) => StudyCase(
+  }) => _StudyCase(
     file ?? this.file,
     added ?? this.added,
     commands ?? this.commands,
@@ -68,8 +68,8 @@ final class StudyCase {
 
 final _files = chapterSpecs(maxPlies: 4);
 
-final Generator<StudyCase> studyCases = Generator(
-  (r) => StudyCase(_files.sample(r), _files.sample(r), [
+final Generator<_StudyCase> _studyCases = Generator(
+  (r) => _StudyCase(_files.sample(r), _files.sample(r), [
     for (var i = r.between(1, 6); i > 0; i--)
       (kind: r.pick(_Kind.values), a: r.nextInt(12), n: r.nextInt(60)),
   ], open: r.chance(10)),
@@ -245,7 +245,7 @@ void _checkAppended(Chapter before, Chapter after, List<ChapterDraft> drafts) {
 }
 
 void main() {
-  forAll('S1-S4 commands on a study', studyCases, (c) {
+  forAll('S1-S4 commands on a study', _studyCases, (c) {
     final drafts = _drafts(
       parseChapter(name: 'Added', text: renderChapter(c.added).text),
     );
