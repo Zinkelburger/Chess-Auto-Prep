@@ -55,6 +55,22 @@ void main() {
     expect(find.byType(SearchPane), findsOneWidget);
   });
 
+  testWidgets('a check of a player goes to Player analysis', (tester) async {
+    await detour(tester, EngineJobKind.playerCheck, mode: Mode.repertoires);
+    expect(w.requests.mode, Mode.playerAnalysis);
+  });
+
+  for (final (from, to) in [
+    (Mode.myGames, Mode.myGames),
+    (Mode.repertoires, Mode.tactics),
+  ]) {
+    testWidgets('a review of your games started in ${from.label} is in '
+        '${to.label}', (tester) async {
+      await detour(tester, EngineJobKind.gamesReview, mode: from);
+      expect(w.requests.mode, to);
+    });
+  }
+
   testWidgets('a tournament goes to its own mode', (tester) async {
     await detour(tester, EngineJobKind.tournament, mode: Mode.repertoires);
     expect(w.requests.mode, Mode.engineTournament);

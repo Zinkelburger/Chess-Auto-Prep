@@ -19,8 +19,10 @@ import 'package:chess_auto_prep/features/tactics/set_additions.dart';
 import 'package:chess_auto_prep/net/recent_games.dart';
 import 'package:chess_auto_prep/storage/my_accounts.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/engine_jobs_fixture.dart';
 import '../../support/my_games_fixture.dart';
 import '../../support/tactics_fixture.dart';
 
@@ -53,6 +55,30 @@ void main() {
     // The download is kept for next time, and dated.
     expect(r.games.accounts[GameSite.lichess]?.downloaded, isNotNull);
     expect(await r.cache.read(GameSite.lichess, 'Me', max: 20), [scholarsMate]);
+  });
+
+  test('a review is one of the engine jobs: while another runs the games '
+      'wait, and it lets go when it ends', () async {
+    final jobs = await engineJobsFixture();
+    final kinds = <EngineJobKind?>[];
+    jobs.addListener(() => kinds.add(jobs.activeKind));
+    r = ReviewRig(jobs: jobs);
+    final other = Object();
+    jobs.take(other, 'searching', kind: EngineJobKind.search);
+    await r.start();
+    expect(myGamesLine(r.games.status), jobs.blockingMessage);
+    expect(r.games.queued, 2);
+    expect(r.engine.asked, isEmpty);
+
+    jobs.release(other);
+    await r.start();
+    expect((r.games.status as MyGamesDone).reviewed, 2);
+    expect(kinds, [
+      EngineJobKind.search,
+      null,
+      EngineJobKind.gamesReview,
+      null,
+    ]);
   });
 
   test(

@@ -19,6 +19,7 @@ import 'package:chess_auto_prep/storage/my_accounts.dart';
 import 'package:chess_auto_prep/storage/my_games_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
+import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
 import 'package:chess_auto_prep/workspace/document/document_saver.dart';
 import 'package:chess_auto_prep/workspace/document/document_session.dart';
 import 'package:dartchess/dartchess.dart' show Side;
@@ -252,6 +253,7 @@ final class ReviewRig {
     GamesFetch? lichess,
     GamesFetch? chesscom,
     ReviewEngine? engine,
+    EngineJobs? jobs,
     Map<GameSite, Account>? accounts,
     Map<String, EngineLine>? lines,
     DateTime Function() now = DateTime.now,
@@ -281,6 +283,7 @@ final class ReviewRig {
       cache: cache,
       set: additions,
       engine: engine ?? () async => Started(this.engine),
+      jobs: jobs,
       settings: settings,
       now: now,
     );

@@ -22,9 +22,9 @@ enum NameMatch {
 
 /// How well [written], a name in a game, fits [asked].
 NameMatch matchName(String asked, String written) {
-  if (_plain(asked) case final a when a.isNotEmpty && a == _plain(written)) {
-    return NameMatch.exact;
-  }
+  final plain = _plain(asked);
+  if (plain.isEmpty) return NameMatch.none;
+  if (plain == _plain(written)) return NameMatch.exact;
   var best = NameMatch.none;
   for (final a in _readings(asked)) {
     for (final b in _readings(written)) {
@@ -35,18 +35,50 @@ NameMatch matchName(String asked, String written) {
   return best;
 }
 
-/// The first words the games could write [asked] with, for finding its
-/// candidates in an index: the first word of each surname it could have, as
-/// typed and in the spellings an umlaut or accent is written with.
-Set<String> firstWordsOf(String asked) => {
-  for (final reading in _readings(asked))
-    if (reading.surname.isNotEmpty) ...{
-      reading.surname.first,
-      ..._spellings(reading.surname.first),
+/// The characters a name that fits [asked] can start with, for finding its
+/// candidates in an index: the first letter of every surname and given name
+/// it could have, in each way that letter is written, and the apostrophes and
+/// marks that say nothing. Null when [asked] has no given name to go by, as
+/// `Carlsen`: whatever given name comes first then fits. Empty for no name.
+Set<String>? firstLettersOf(String asked) {
+  final firsts = <String>{};
+  for (final _Reading(:surname, :given) in _readings(asked)) {
+    if (surname.isEmpty && given.isEmpty) continue;
+    if (surname.isEmpty || given.isEmpty) return null;
+    for (final word in [surname.first, given.first]) {
+      firsts.addAll(_spellings(word).map(_firstOf));
+    }
+  }
+  if (firsts.isEmpty) return firsts;
+  return {
+    for (final first in firsts) ...{
+      first,
+      first.toUpperCase(),
+      ...?_writtenAs[first],
     },
-  // A name written the way it was typed starts with its first word.
-  if (_words(asked) case [final first, ...]) ...{first, ..._spellings(first)},
-};
+    ..._silent,
+  };
+}
+
+String _firstOf(String word) => String.fromCharCode(word.runes.first);
+
+/// What a name can start with before its first letter.
+const _silent = ["'", '’', '`', ' ', ',', '.', '-', '‐', '–', '\t'];
+
+/// The accented letters, of either case, that each letter is a spelling of.
+final _writtenAs = () {
+  final written = <String, Set<String>>{};
+  // The Latin blocks: every letter [_letters] and [_pairs] know, and the
+  // few signs whose lower case is one of those or plain.
+  for (var rune = 0x80; rune < 0x2c00; rune++) {
+    final letter = String.fromCharCode(rune);
+    for (final spelled in _spellings(letter)) {
+      final first = _firstOf(spelled);
+      if (first != letter) (written[first] ??= {}).add(letter);
+    }
+  }
+  return written;
+}();
 
 /// One way a name can be read, its words as they were written.
 final class _Reading {

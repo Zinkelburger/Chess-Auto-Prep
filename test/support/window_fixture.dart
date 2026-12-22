@@ -25,6 +25,7 @@ import 'package:chess_auto_prep/features/trainer/trainer.dart';
 import 'package:chess_auto_prep/net/lichess_login.dart';
 import 'package:chess_auto_prep/net/lichess_studies.dart';
 import 'package:chess_auto_prep/net/lichess_study_writes.dart';
+import 'package:chess_auto_prep/net/recent_games.dart';
 import 'package:chess_auto_prep/storage/book_file.dart';
 import 'package:chess_auto_prep/storage/book_list.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
@@ -106,7 +107,11 @@ final class WindowFixture {
     this.writeAccount,
     this.masterGames,
     this.masterCorpus,
+    this.gameSites = const [],
   });
+
+  /// The sites the user's games come down from.
+  final List<RecentGames> gameSites;
 
   /// The master games database and how it is read; none by default.
   final String? masterGames;
@@ -241,7 +246,7 @@ final class WindowFixture {
       masterBook: ScriptedBook(),
       masterGames: masterGames,
       masterCorpus: masterCorpus ?? const SqliteMasterCorpus(),
-      gameSites: const [],
+      gameSites: gameSites,
       // The usernames, in memory: none until a test sets them.
       accounts: MemoryAccounts(),
       // One book in use, with both repertoires in it.

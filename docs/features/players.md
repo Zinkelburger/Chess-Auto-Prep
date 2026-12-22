@@ -169,7 +169,10 @@ each one kept. `Remove player…` offers `Remove and delete games` /
 **Analyze games** — row button or picker → Player analysis reads the person's
 corpus: each account's download and linked PGN files. Games are deduplicated; the player's colour
 comes from exact name, alias or handle, and unmatched games are excluded and
-counted.
+counted. Where a game carries FIDE IDs and the person's is known, from their
+record or from the master games chosen for them, the ID decides: the side with
+it is theirs, and a side of their name with another ID is not. A game giving
+both sides to them goes to the one spelled most like their name.
 
 **Get games** — `Get <name>'s games` dialog: `Last games` (`Games per account`,
 1–10000, default 500) or `Recent months` (1–120), and time controls (Bullet …
@@ -193,11 +196,15 @@ when one FIDE ID joins them; the same name under two IDs is two rows, and with
 the player's own FIDE ID known, games under any other ID are left out. One
 certain match, or the only one, starts ticked; otherwise nothing is, since
 people share names. `Add 2310 games` (the filled button counts what is ticked)
-writes them to a PGN file of the player's own and adds the ticked names to
-`Names used in PGN files`; the games are then read like any linked PGN file.
-Run again, it starts from the names chosen last time and brings the same file
+writes them to a PGN file of the player's own, `<name>.pgn` or the next free
+`<name> (2).pgn`: a file no player's record names, such as one kept when its
+player was removed, is left as it is. The games are read like any linked PGN
+file; the ticked names and IDs say which side is the player's in it and in no
+other file, so `Names used in PGN files` stays what the user typed. Run again, it starts from the names chosen last time and brings the same file
 up to date: games already there stay as they are, notes included, new ones go
-before them, newest first, and those of a name no longer ticked go. `There are no master games
+before them, newest first, and those of a name no longer ticked go. Names are
+matched without regard to case, accents, apostrophes or `ü`/`ue` spellings, and
+a FIDE ID of 0 counts as none. `There are no master games
 on this computer. Download TWIC or import a PGN in Databases.` with `Open
 Databases`; `No master games by <names>. …` when none match.
 
@@ -216,7 +223,10 @@ model, the one Settings ▸ Repertoire chooses) adds
 `Player rating` (default 1800) and `Positions to probe` (default 10): up to
 three engine moves within 50 cp of best, each against the model's five likely
 replies. A report with practical chances is one model's: choosing the other
-starts a new one. Changing source, colour, filters or settings stops the run; a stopped
+starts a new one. It is an engine job like a search or an audit: the top bar
+names it (`Player check · running`), the board engine goes on beside it on the
+cores it leaves, and while another job runs the button says which one to stop
+first. Changing source, colour, filters or settings stops the run; a stopped
 run keeps its partial report. Findings can be dismissed and restored.
 
 **Check against my book** — My book tab or Actions → walks the filtered games
@@ -252,7 +262,8 @@ No chapter for that colour in the book: `Your book has no white repertoire to ch
 - Master games: `Documents/pgn_collections/master games/<name>.pgn`, written
   through the guarded document store and linked in `pgn_files`. The person's
   `master_games` field remembers `file` and the chosen `players` (`name`,
-  `fide_id`).
+  `fide_id`). It is saved before the file is written, so a try that stops half
+  way is taken up again in the same file.
 - Engine reports: `<support>/player-reports/<sha256>.json`, disposable, keyed by
   source fingerprint, colour, filters and engine settings.
 - Prep and group studies are ordinary Study files under `Documents/studies/`;

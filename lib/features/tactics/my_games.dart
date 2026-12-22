@@ -17,6 +17,7 @@ import '../../storage/my_accounts.dart';
 import '../../storage/my_games_files.dart';
 import '../../storage/pending_writes.dart';
 import '../../storage/settings_store.dart';
+import '../../workspace/analysis/engine_jobs.dart';
 import 'set_additions.dart';
 
 /// How many of each account's newest games a review looks at: the old
@@ -92,7 +93,15 @@ final class MyGamesNotDownloaded extends MyGamesStatus {
   final Map<GameSite, GamesNotFetched> problems;
 }
 
-enum MyGamesProblem { noAccounts, engine, setUnreadable, notSaved }
+enum MyGamesProblem {
+  noAccounts,
+  engine,
+  setUnreadable,
+  notSaved,
+
+  /// Another engine job has the machine; the detail says which.
+  busy,
+}
 
 /// The review stopped. Games not reviewed yet stay queued: start carries on.
 final class MyGamesFailed extends MyGamesStatus {
@@ -129,6 +138,7 @@ final class MyGames extends ChangeNotifier {
     required this._cache,
     required SetAdditions set,
     required this._engine,
+    this._jobs,
     required this._settings,
     this._now = DateTime.now,
   }) : pendingWrites = pendingWrites ?? set.pendingWrites,
@@ -143,6 +153,10 @@ final class MyGames extends ChangeNotifier {
   final GamesCache _cache;
   final SetAdditions _set;
   final ReviewEngine _engine;
+
+  /// The review is one of the heavy engine jobs: while another holds the
+  /// machine the games stay queued.
+  final EngineJobs? _jobs;
 
   /// When a download came down, for its note and the account's date.
   final DateTime Function() _now;
@@ -541,6 +555,33 @@ final class MyGames extends ChangeNotifier {
         notReached: notReached,
       ),
     );
+    final jobs = _jobs;
+    if (jobs?.take(
+          this,
+          'reviewing your games',
+          kind: EngineJobKind.gamesReview,
+        ) ==
+        false) {
+      return _become(
+        MyGamesFailed(
+          MyGamesProblem.busy,
+          detail: jobs!.blockingMessage,
+          added: added,
+        ),
+      );
+    }
+    try {
+      await _reviewOnEngine(total, added, notReached);
+    } finally {
+      jobs?.release(this);
+    }
+  }
+
+  Future<void> _reviewOnEngine(
+    int total,
+    int added,
+    Set<GameSite> notReached,
+  ) async {
     final EngineStart start;
     try {
       start = await _engine();

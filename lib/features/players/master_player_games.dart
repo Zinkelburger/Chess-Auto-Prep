@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:path/path.dart' as p;
 
 import '../../chess/pgn/chapter.dart' show readOffThreadFrom;
@@ -53,7 +54,7 @@ sealed class MasterAdded {
 final class MasterGamesKept extends MasterAdded {
   const MasterGamesKept(this.player, {required this.added});
 
-  /// The player's record with the file and the names in it.
+  /// The player's record as saved, with the file linked and who is in it.
   final Player player;
 
   /// How many games the file did not have before.
@@ -64,6 +65,10 @@ final class MasterGamesNotKept extends MasterAdded {
   const MasterGamesNotKept(this.sentence);
   final String sentence;
 }
+
+/// Saves [next] over [expected]; what went wrong, or null when it is saved.
+typedef SavePlayer =
+    Future<String?> Function(Player next, {required Player expected});
 
 /// A player's games from the master games database, kept as one PGN file of
 /// theirs under `pgn_collections/master games/` and linked like any other
@@ -112,7 +117,7 @@ final class MasterPlayerGames {
     switch (await corpus.people(
       database,
       names,
-      fide: int.tryParse(player.text('fide_id').trim()),
+      fide: fideIdOf(player.fields['fide_id']),
     )) {
       case CorpusFailure(:final detail):
         return MasterNotFound(detail);
@@ -136,20 +141,27 @@ final class MasterPlayerGames {
     return people.length == 1 ? {people.single} : const {};
   }
 
-  /// Writes the games of [chosen] into [player]'s file and answers their
-  /// record with it linked and the names it uses among theirs, for the
-  /// caller to save. [linkedElsewhere] says whether another player has a
-  /// file.
+  /// Writes the games of [chosen] into [player]'s file of them and links it,
+  /// answering their record as it was saved. [linkedElsewhere] says whether
+  /// another player has a file.
+  ///
+  /// The record says which file is theirs and whose games may be in it
+  /// before any are written there. A save refused half way, or the app
+  /// ending there, then leaves nothing the next try does not know: it goes on
+  /// with the same file and takes out the games of whoever is no longer
+  /// chosen. A file no record names is somebody else's, as one left by a
+  /// removed player of the same name, and is never touched.
   Future<MasterAdded> keep(
     Player player,
     Iterable<MasterPerson> chosen, {
     required bool Function(String path) linkedElsewhere,
+    required SavePlayer save,
   }) async {
     final database = this.database;
     if (database == null) return const MasterGamesNotKept('No master games.');
-    final keys = [for (final person in chosen) ...person.keys];
+    final keys = {for (final person in chosen) ...person.keys};
     final List<String> games;
-    switch (await corpus.gamesOf(database, keys)) {
+    switch (await corpus.gamesOf(database, keys.toList())) {
       case CorpusFailure(:final detail):
         return MasterGamesNotKept(detail);
       case CorpusRead(value: []):
@@ -157,59 +169,99 @@ final class MasterPlayerGames {
       case CorpusRead(:final value):
         games = value;
     }
-    final writing = _write(
-      player,
-      games,
-      dropped: {...player.masterNames}..removeAll(keys),
-      kept: keys.toSet(),
-      linkedElsewhere: linkedElsewhere,
-    );
-    pending.watch(this, writing);
-    switch (await writing) {
-      case (:final String path, :final added, problem: null):
-        final known = {for (final name in player.names) name.toLowerCase()};
-        final next = player
-            .withStrings('pgn_files', [path])
-            .withStrings('aliases', [
-              for (final key in keys)
-                if (known.add(key.name.toLowerCase())) key.name,
-            ])
-            .edited({
-              'master_games': {
-                'file': path,
-                'players': [
-                  for (final (:name, :fide) in keys)
-                    {'name': name, 'fide_id': ?fide},
-                ],
-              },
-            });
-        return MasterGamesKept(next, added: added);
-      case (:final problem, added: _, path: _):
+    var owner = player;
+    for (var attempt = 1; ; attempt++) {
+      final isNew = owner.masterFile == null;
+      final path = owner.masterFile ?? await _freePath(player, linkedElsewhere);
+      final claimed = {...player.masterNames, ...keys};
+      if (isNew || !owner.masterNames.toSet().containsAll(claimed)) {
+        final claim = owner.withMaster(path, claimed);
+        if (await save(claim, expected: owner) case final problem?) {
+          return MasterGamesNotKept(problem);
+        }
+        owner = claim;
+      }
+      final writing = _write(
+        DocumentRef(path),
+        games,
+        isNew: isNew,
+        dropped: claimed.difference(keys),
+        kept: keys,
+      );
+      pending.watch(this, writing);
+      final (:taken, :added, :problem) = await writing;
+      if (taken) {
+        // Whoever has it, the record must not go on calling it theirs.
+        final freed = owner.edited({'master_games': null});
+        if (await save(freed, expected: owner) case final problem?) {
+          return MasterGamesNotKept(problem);
+        }
+        owner = freed;
+        if (attempt < _attempts) continue;
+      }
+      if (problem != null) {
         return MasterGamesNotKept(
-          failedWithDetail('Could not save the games.', problem ?? ''),
+          failedWithDetail('Could not save the games.', problem),
         );
+      }
+      if (owner.files.contains(path) &&
+          setEquals(owner.masterNames.toSet(), keys)) {
+        return MasterGamesKept(owner, added: added);
+      }
+      final linked = owner.withStrings('pgn_files', [path]);
+      final next = linked.withMaster(path, keys);
+      if (await save(next, expected: owner) case final problem?) {
+        return MasterGamesNotKept(problem);
+      }
+      return MasterGamesKept(next, added: added);
     }
   }
 
   static const _attempts = 3;
+  static const _names = 100;
 
-  Future<({String path, int added, String? problem})> _write(
+  /// The first name for [player]'s file that nothing has. It gives up on
+  /// finding one after a while, as in a folder that cannot be read; creating
+  /// the file then says what is wrong.
+  Future<String> _freePath(
     Player player,
+    bool Function(String path) linkedElsewhere,
+  ) async {
+    final name = safeFileName(player.name, fallback: 'Player-${player.id}');
+    for (var n = 1; ; n++) {
+      final path = p.join(folder, '$name${n == 1 ? '' : ' ($n)'}.pgn');
+      if (n < _names && linkedElsewhere(path)) continue;
+      final there = await documents.open(DocumentRef(path));
+      if (there is Absent || n >= _names) return path;
+    }
+  }
+
+  /// [games] into the file at [ref]. A new file [isNew] must not be there:
+  /// one that is, is somebody else's and `taken`.
+  Future<({bool taken, int added, String? problem})> _write(
+    DocumentRef ref,
     List<String> games, {
+    required bool isNew,
     required Set<MasterName> dropped,
     required Set<MasterName> kept,
-    required bool Function(String path) linkedElsewhere,
   }) async {
-    var path = player.masterFile;
     try {
-      for (var attempt = 1, n = 1; ; attempt++) {
-        final at = path ?? _path(player, n);
-        if (path == null && linkedElsewhere(at)) {
-          n++;
-          attempt--;
-          continue;
+      for (var attempt = 1; ; attempt++) {
+        if (isNew) {
+          return switch (await documents.create(ref, games.join('\n'))) {
+            Created() => (taken: false, added: games.length, problem: null),
+            Collision() => (
+              taken: true,
+              added: 0,
+              problem: 'another file has the name',
+            ),
+            IoFailure(:final detail) => (
+              taken: false,
+              added: 0,
+              problem: detail,
+            ),
+          };
         }
-        final ref = DocumentRef(at);
         final (raced, added, problem) = await _writeOnce(
           ref,
           games,
@@ -217,17 +269,12 @@ final class MasterPlayerGames {
           kept,
         );
         if (raced && attempt < _attempts) continue;
-        return (path: at, added: added, problem: problem);
+        return (taken: false, added: added, problem: problem);
       }
     } on Object catch (error) {
       log.w('keep master games', error);
-      return (path: path ?? '', added: 0, problem: '$error');
+      return (taken: false, added: 0, problem: '$error');
     }
-  }
-
-  String _path(Player player, int n) {
-    final name = safeFileName(player.name, fallback: 'Player-${player.id}');
-    return p.join(folder, '$name${n == 1 ? '' : ' ($n)'}.pgn');
   }
 
   Future<(bool raced, int added, String? problem)> _writeOnce(
@@ -277,6 +324,17 @@ extension MasterRecord on Player {
     _ => null,
   };
 
+  /// This player with [path] as their master games file, and in it the games
+  /// of [people].
+  Player withMaster(String path, Iterable<MasterName> people) => edited({
+    'master_games': {
+      'file': path,
+      'players': [
+        for (final (:name, :fide) in people) {'name': name, 'fide_id': ?fide},
+      ],
+    },
+  });
+
   List<MasterName> get masterNames => switch (_master['players']) {
     final List<Object?> players => [
       for (final player in players)
@@ -284,7 +342,7 @@ extension MasterRecord on Player {
           (
             name: name,
             fide: switch (player['fide_id']) {
-              final int id => id,
+              final int id => fideIdOf(id),
               _ => null,
             },
           ),
@@ -360,7 +418,7 @@ List<MasterName> _playersOf(GameRead game) => [
   for (final colour in const ['White', 'Black'])
     (
       name: tagValue(game.tags, colour) ?? '',
-      fide: int.tryParse(tagValue(game.tags, '${colour}FideId') ?? ''),
+      fide: fideIdOf(tagValue(game.tags, '${colour}FideId')),
     ),
 ];
 
