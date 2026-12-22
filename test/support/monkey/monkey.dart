@@ -619,6 +619,9 @@ final class Monkey {
   /// the window stays as it was, and a letter or an arrow in a text field is
   /// the field's.
   Future<void> _pressed(SingleActivator key) async {
+    // No finger follows the click that opened a dialog within two frames.
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 16));
     final over = [..._window.routes.over];
     final typing =
         typingInText() &&

@@ -2,6 +2,7 @@ import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
+import 'package:chess_auto_prep/workspace/analysis/engine_pane.dart';
 import 'package:chess_auto_prep/workspace/board/board_column.dart';
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
 import 'package:chess_auto_prep/workspace/board/move_field.dart';
@@ -63,7 +64,13 @@ void main() {
                 counter: false,
                 moves: moves,
                 noteEditable: true,
-                engine: (_) => const SizedBox.shrink(),
+                engine: (open) => EnginePane(
+                  session: fixture.session,
+                  analysis: analysis,
+                  settings: settings,
+                  settingsOpen: open,
+                  coresAvailable: 4,
+                ),
               ),
             ),
           ),
@@ -94,19 +101,19 @@ void main() {
     );
   });
 
-  testWidgets('a board squeezed smaller than the move field squeezes the '
-      'field with it', (tester) async {
+  testWidgets('a low pane squeezes the board and not the rows under it', (
+    tester,
+  ) async {
     var squeezed = 0;
     for (var height = 400.0; height > 200; height -= 20) {
       await pump(tester, height);
       expect(tester.takeException(), isNull, reason: '$height high');
-      final board = tester.getSize(find.byType(BoardView)).width;
-      if (board > moveFieldWidth || board == 0) continue;
+      final board = tester.getRect(find.byType(BoardView));
+      if (board.width >= moveFieldWidth) continue;
       squeezed++;
-      expect(
-        tester.getSize(find.byType(MoveField)).width,
-        lessThanOrEqualTo(board),
-      );
+      final field = tester.getRect(find.byType(MoveField));
+      expect(field.width, greaterThan(moveFieldWidth / 2));
+      expect(field.left, lessThan(board.left), reason: 'the board is centred');
     }
     expect(squeezed, greaterThan(0));
   });

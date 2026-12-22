@@ -549,7 +549,11 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
       );
       return MultiSplitViewTheme(
         data: paneTheme(Theme.of(context).colorScheme),
-        child: MultiSplitView(controller: _columns.controller, builder: _pane),
+        child: MultiSplitView(
+          controller: _columns.controller,
+          onDividerDragStart: (_) => _columns.keepWorkspaceRoom(),
+          builder: _pane,
+        ),
       );
     },
   );

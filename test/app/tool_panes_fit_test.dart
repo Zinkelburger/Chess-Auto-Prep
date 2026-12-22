@@ -8,6 +8,7 @@ import 'package:chess_auto_prep/ui/navigation_pages.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/action_layout.dart';
 import 'package:chess_auto_prep/workspace/action_panes.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -49,6 +50,26 @@ void main() {
     w.lineTrainer.learn();
     await tester.pumpAndSettle();
     expect(find.text('Stop for now'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dragging the list wide leaves the board and its card', (
+    tester,
+  ) async {
+    await open(tester, Mode.repertoires, const Size(1280, 720));
+    Rect board() => tester.getRect(find.byKey(const ValueKey('board-area')));
+    // The edge between the list and the board, a pixel wide.
+    await tester.dragFrom(
+      Offset(board().left - 1, 360),
+      const Offset(900, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(board().left, greaterThan(listColumnWidth + 100), reason: 'dragged');
+    expect(1280 - board().left, greaterThanOrEqualTo(workspaceMinWidth));
+    await tester.binding.setSurfaceSize(const Size(960, 720));
+    await tester.pumpAndSettle();
+    expect(960 - board().left, greaterThanOrEqualTo(workspaceMinWidth));
     expect(tester.takeException(), isNull);
   });
 

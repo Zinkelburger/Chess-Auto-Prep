@@ -173,6 +173,10 @@ const diagramSize = 160.0;
 /// short it takes the room kept for the note under it.
 const boardCrampedSide = 300.0;
 
+/// The narrowest the rows under the board get, however small it is: the
+/// move field, the game counter and the engine.
+const underBoardMinWidth = 280.0;
+
 /// The least room under the board worth showing the move's note in: its
 /// move row and two lines of prose.
 const moveNoteMinHeight = 120.0;
@@ -446,6 +450,11 @@ const paneMinWidth = 180.0;
 const boardPaneMinWidth = 320.0;
 
 const readingPaneMinWidth = 300.0;
+
+/// The board and the card beside it: the least the columns left of them
+/// leave.
+const workspaceMinWidth =
+    boardPaneMinWidth + paneDividerWidth + readingPaneMinWidth;
 
 /// The room the edit strip needs to stay on one line: its own buttons and
 /// the save state, and those with Discard and Save after them. In less, they

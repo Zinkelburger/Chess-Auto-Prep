@@ -151,22 +151,26 @@ class _BoardAndCounterState extends State<BoardAndCounter>
         return Align(
           alignment: Alignment.topCenter,
           child: SizedBox(
-            width: side,
+            // A low pane squeezes the board, not what is read under it.
+            width: max(side, min(constraints.maxWidth, underBoardMinWidth)),
             child: Column(
               children: [
-                _ColumnBoard(
-                  session: widget.session,
-                  settings: widget.settings,
-                  analysis: widget.analysis,
-                  editing: widget.editing,
-                  onMove: widget.onMove,
+                SizedBox(
+                  width: side,
+                  child: _ColumnBoard(
+                    session: widget.session,
+                    settings: widget.settings,
+                    analysis: widget.analysis,
+                    editing: widget.editing,
+                    onMove: widget.onMove,
+                  ),
                 ),
                 // Room for the field's name on its border.
                 const SizedBox(height: Space.m),
                 // The move field right under the board it plays on; the
                 // engine's room after it keeps its height on or off, so
                 // nothing here moves when the engine is switched.
-                _navigation(side),
+                _navigation(),
                 MoveFeedback(entry: widget.moves),
                 SizedBox(height: _engineRoom, child: _engine()),
                 if (below >= moveNoteMinHeight) _note(side, below),
@@ -203,24 +207,19 @@ class _BoardAndCounterState extends State<BoardAndCounter>
     ),
   );
 
-  /// The move field and the game counter. A board squeezed smaller than the
-  /// field, as large text in a low window does, squeezes the field.
-  Widget _navigation(double side) => SizedBox(
+  Widget _navigation() => SizedBox(
     height: navRowHeight,
     child: Row(
       children: [
-        ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: side),
-          child: ListenableBuilder(
-            listenable: widget.session.anyChange,
-            builder: (context, _) => _Typed(
-              moves: widget.moves,
-              fen: widget.session.cursor.boardFen,
-              onMove: widget.session.cursor.commentLine.value == null
-                  ? widget.onMove
-                  : null,
-              whenUsed: widget.quiet,
-            ),
+        ListenableBuilder(
+          listenable: widget.session.anyChange,
+          builder: (context, _) => _Typed(
+            moves: widget.moves,
+            fen: widget.session.cursor.boardFen,
+            onMove: widget.session.cursor.commentLine.value == null
+                ? widget.onMove
+                : null,
+            whenUsed: widget.quiet,
           ),
         ),
         Expanded(
@@ -294,7 +293,10 @@ class ClaimedBoard extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         const room = navRowHeight + moveFeedbackHeight + Space.s;
-        final side = min(constraints.maxWidth, constraints.maxHeight - room);
+        final side = min(
+          constraints.maxWidth,
+          max(0.0, constraints.maxHeight - room),
+        );
         return Align(
           alignment: Alignment.topCenter,
           child: SizedBox(
