@@ -265,6 +265,37 @@ void main() {
       expect(mined.stats.isNew, isTrue);
     });
 
+    test('a set whose last game nothing can follow is left alone, with the '
+        'reason said', () {
+      const second = '[Event "Second"]\n\n';
+      for (final last in [
+        '1. e4 {never closed',
+        ') 1. zz9 ( ( 2. O-O-O-O 1-0',
+        '',
+      ]) {
+        final file = '[Event "First"]\n\n1. e4 e5 *\n\n$second$last\n';
+        final edit = withMined(
+          parseChapter(name: 'Set', text: file),
+          [puzzle],
+          analyzed: {'g'},
+        );
+        if (edit is ChapterEditRefused) {
+          expect(edit.reason, openCommentReason);
+          expect(last, contains('{'), reason: 'refused: $last');
+          continue;
+        }
+        expect(
+          changeOutsideScope(
+            previous: utf8.encode(file),
+            next: utf8.encode(writeChapter((edit as ChapterEdited).chapter)),
+            scope: GamesRearranged(edit.games),
+          ),
+          isNull,
+          reason: last,
+        );
+      }
+    });
+
     test('a position the set already has is not added twice', () {
       final once = writeChapter(
         (withMined(set, [puzzle], analyzed: {'g'}) as ChapterEdited).chapter,

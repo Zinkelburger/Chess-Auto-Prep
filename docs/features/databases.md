@@ -74,7 +74,8 @@ be read.`) and is asked for again next time; three in a row stop the run.
 `Stop` ends after the current issue
 (`Stopped. Download again to resume.`). The dialog cannot be dismissed while
 it runs; its buttons are `Stop` then, `Cancel` / `Download` otherwise, the
-dialog staying open on the last status. Failure: `Could not finish the TWIC
+dialog staying open on the last status, and Escape or a click beside it
+closes it as `Cancel` does. Failure: `Could not finish the TWIC
 download. <reason>` in the problem line over `Completed issues are saved. Try
 again to resume.`, and `Download` resumes. The reason is `Could not reach
 theweekinchess.com; it needs a connection.`, TWIC's answer (`TWIC answered

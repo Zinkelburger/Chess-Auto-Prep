@@ -60,6 +60,34 @@ void main() {
     expect(columns.compact, isTrue);
   });
 
+  test('the list and the outline leave the board and its card their room, '
+      'dragged wide or in a smaller window', () async {
+    w.requests.switchTo(Mode.repertoires);
+    await w.requests.open(kidMain);
+    columns
+      ..arrangeForMode()
+      ..fit(1920, 1);
+    double left(double width) {
+      final sized = columns.controller.areas.where((area) => area.size != null);
+      return width -
+          sized.fold(0.0, (sum, area) => sum + area.size! + paneDividerWidth);
+    }
+
+    final [list, outline, _] = columns.controller.areas;
+    list.size = 5000;
+    columns.keepWorkspaceRoom();
+    outline.size = 5000;
+    expect(left(1920), greaterThanOrEqualTo(workspaceMinWidth));
+    columns.fit(1500, 1);
+    expect(left(1500), greaterThanOrEqualTo(workspaceMinWidth));
+    // One column of the two is left.
+    columns.fit(960, 1);
+    expect(left(960), greaterThanOrEqualTo(workspaceMinWidth));
+    // A window with no room for all of it keeps every column its least.
+    columns.fit(500, 1);
+    expect(columns.controller.areas.first.size, paneMinWidth);
+  });
+
   group('↓ and ↑ walk the Positions', () {
     test('not while the list column shows the mode\'s own list', () {
       expect(columns.walksPositions, isFalse);

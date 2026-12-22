@@ -128,7 +128,8 @@ class SearchResults extends StatelessWidget {
         _sameLine([
           for (final move in tree.lineTo(start)) move.san,
         ], found.target.sans);
-    return Padding(
+    // Large text in a low pane is more than it has the height for.
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(Space.m),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -154,7 +155,7 @@ class SearchResults extends StatelessWidget {
     );
   }
 
-  Widget _sentence(BuildContext context, String words) => Padding(
+  Widget _sentence(BuildContext context, String words) => SingleChildScrollView(
     padding: const EdgeInsets.all(Space.m),
     child: Text(words, style: Theme.of(context).textTheme.bodySmall),
   );
