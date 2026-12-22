@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../fen.dart';
 import 'eval.dart';
 import 'sources.dart';
@@ -312,13 +314,34 @@ Valuation weightedSum(Iterable<(double, Valuation)> replies) {
   return Valuation(value: value, lower: lower, upper: upper);
 }
 
-/// How many positions [node] and everything below it hold.
-int nodesIn(SearchNode node) => switch (node) {
+/// How many positions [node] and everything below it hold, counted no more
+/// than [plies] half-moves down where that is given.
+int nodesIn(SearchNode node, {int? plies}) => switch (node) {
+  _ when plies == 0 => 1,
   OurNode(:final candidates) =>
-    1 + candidates.fold(0, (sum, c) => sum + nodesIn(c.child)),
+    1 +
+        candidates.fold(
+          0,
+          (sum, c) => sum + nodesIn(c.child, plies: _less(plies)),
+        ),
   OpponentNode(:final replies) =>
-    1 + replies.fold(0, (sum, r) => sum + nodesIn(r.child)),
+    1 +
+        replies.fold(
+          0,
+          (sum, r) => sum + nodesIn(r.child, plies: _less(plies)),
+        ),
   _ => 1,
+};
+
+int? _less(int? plies) => plies == null ? null : plies - 1;
+
+/// How many half-moves below [node] the deepest position under it is.
+int pliesIn(SearchNode node) => switch (node) {
+  OurNode(:final candidates) =>
+    1 + candidates.map((c) => pliesIn(c.child)).fold(0, math.max),
+  OpponentNode(:final replies) =>
+    1 + replies.map((r) => pliesIn(r.child)).fold(0, math.max),
+  _ => 0,
 };
 
 /// One move of [expectedLine]: the position it is played [from], where it
@@ -448,9 +471,12 @@ SearchNode cutReplies(SearchNode node, {double? mass, int? most}) =>
 /// [node] with each choice of ours that [then] pinned, and [now] no longer
 /// pins the same way, put back to an unexpanded position, so a search that
 /// goes on from it chooses there again rather than keeping a move the
-/// chapter dropped. Both are keyed as a search's pins are. The first two plies
-/// are kept: there the pins are searched beside the engine's own moves, so
-/// a pin gone leaves only an extra move, valued truly.
+/// chapter dropped. Both are keyed as a search's pins are.
+///
+/// The first two plies of the new search set the pins beside the engine's
+/// own moves, so where the old one did too, a pin gone leaves only an extra
+/// move, valued truly. Where it had played nothing but pins, the ones gone
+/// go: kept, they would stand there as the engine's choice.
 SearchNode forgetDroppedPins(
   SearchNode node,
   Map<String, Set<String>> then,
@@ -466,7 +492,12 @@ SearchNode forgetDroppedPins(
       final current = now[fen.position] ?? const <String>{};
       final changed =
           pinned.length != current.length || !pinned.containsAll(current);
-      if (ply >= 2 && pinned.isNotEmpty && changed) {
+      final alone =
+          changed && candidates.every((c) => pinned.contains(c.move.uci));
+      final kept = alone
+          ? candidates.where((c) => current.contains(c.move.uci))
+          : candidates;
+      if (ply >= 2 && pinned.isNotEmpty && changed || kept.isEmpty) {
         return FrontierNode(
           fen: fen,
           evalForUs: node.evaluated ? node.evalForUs : null,
@@ -476,7 +507,7 @@ SearchNode forgetDroppedPins(
         fen: fen,
         evalForUs: node.evaluated ? node.evalForUs : null,
         candidates: [
-          for (final c in candidates)
+          for (final c in kept)
             CandidateMove(move: c.move, child: below(c.child)),
         ],
       );

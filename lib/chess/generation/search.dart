@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:dartchess/dartchess.dart' show Position;
 
 import '../fen.dart';
@@ -198,6 +196,8 @@ final class _Search {
         ? PendingNode(path, leaf.node)
         : null;
     if (start != null) await _expandByDepth(start);
+    // Stopped with nothing left to do is finished, whenever it was asked.
+    if (_stop is _Requested && start != null && _settled(start)) _stop = null;
     // The engine failing on the root position is the one way a search ends
     // with no tree at all; every other failure still hands back what it had.
     final tree = start == null ? null : assembleTree(start);
@@ -236,7 +236,11 @@ final class _Search {
     final beyond =
         (config.horizonPlies != null && path.ply >= config.horizonPlies!) ||
         path.reach < config.replyFloor;
-    var eval = saved.evaluated ? saved.evalForUs : null;
+    // A draw by repetition was one on the path that led to it, and its level
+    // score is the draw's: on another path no engine has spoken yet.
+    var eval = saved.evaluated && saved is! TerminalNode
+        ? saved.evalForUs
+        : null;
     if (kind == null && eval == null && (beyond || !_hasMoves(saved))) {
       // A stopped search leaves the rest unscored for the next resume.
       if (!_stopping()) eval = await _scored(path);
@@ -284,23 +288,33 @@ final class _Search {
       ], from: repliesFrom),
       _ => null,
     };
-    // A deeper shortlist promoted to the root, or a root asked for more
-    // moves, needs its missing moves added. The saved ones stay attached
-    // meanwhile, so a stop before the top-up is whole keeps them.
     if (saved is OurNode &&
         config.maxOurMoves != null &&
         path.ply < 2 &&
-        (saved.candidates.length <
-                math.min(
-                  config.ourMovesAt(path.ply) ?? legal.length,
-                  legal.length,
-                ) ||
-            pinned.any(
-              (pin) => !saved.candidates.any((c) => c.move.uci == pin.uci),
-            ))) {
+        _owesMoves(path, saved, pinned, legal: legal.length)) {
       _topUp.add(pending);
     }
     return pending;
+  }
+
+  /// Whether [saved], now one of the first moves of the search, holds fewer
+  /// moves than one searched there afresh: a deeper shortlist promoted to
+  /// the root, a root asked for more moves, a pin it lacks, or pins alone,
+  /// which were played there without asking the engine for its own best. The
+  /// saved ones stay attached meanwhile, so a stop before the top-up is
+  /// whole keeps them.
+  bool _owesMoves(
+    SearchPath path,
+    OurNode saved,
+    List<NamedMove> pinned, {
+    required int legal,
+  }) {
+    final held = {for (final c in saved.candidates) c.move.uci};
+    final pins = {for (final pin in pinned) pin.uci};
+    return held.length < legal &&
+        (held.length < (config.ourMovesAt(path.ply) ?? legal) ||
+            !held.containsAll(pins) ||
+            pins.containsAll(held));
   }
 
   static bool _hasMoves(SearchNode saved) => switch (saved) {
@@ -314,7 +328,8 @@ final class _Search {
   Future<Eval?> _scored(SearchPath path) async {
     switch (await evaluationOf(evaluator, path.position)) {
       case EvaluationUnavailable(:final reason):
-        _stop ??= _EvaluationFailed(path.fen, reason);
+        // An engine quit because the search was stopped has not failed.
+        if (!_stopping()) _stop = _EvaluationFailed(path.fen, reason);
         return null;
       case Evaluated(:final eval):
         return eval.forUs(config.side, path.position.turn);
@@ -465,6 +480,11 @@ final class _Search {
       _topUp.contains(pending) ||
       (pending.expansion == null && pending.leaf is FrontierNode);
 
+  /// Whether nothing is left to expand at [pending] or anywhere below it.
+  bool _settled(PendingNode pending) =>
+      !_unexpanded(pending) &&
+      (pending.expansion?.children.every(_settled) ?? true);
+
   /// [level] with the positions reached most often first; those reached
   /// alike keep the order they were found in.
   List<PendingNode> _mostReachedFirst(List<PendingNode> level) {
@@ -516,8 +536,11 @@ final class _Search {
       for (final (index, (move, _)) in played.indexed)
         CandidateMove(move: move, child: pendings[index].leaf),
     ], lossLimitCp: config.lossLimitCp);
-    if (limit case final count?) {
-      admitted.sort((a, b) => b.evalForUs.cp.compareTo(a.evalForUs.cp));
+    // Without an engine to rank them, every move was scored and the best are
+    // kept. A shortlist is the ranking: a pin that scores above one of its
+    // moves is set beside it, not put in its place.
+    if (limit case final count? when candidates == null) {
+      admitted = [...admitted]..sort(_byScore);
       // A pin is ours whatever the engine ranks it.
       final pins = {for (final pin in pinned) pin.uci};
       admitted = [
@@ -537,6 +560,11 @@ final class _Search {
       for (final (index, (move, _)) in played.indexed)
         if (kept.contains(move.uci)) (move, pendings[index]),
     ]);
+  }
+
+  static int _byScore(CandidateMove a, CandidateMove b) {
+    final byScore = b.evalForUs.cp.compareTo(a.evalForUs.cp);
+    return byScore != 0 ? byScore : a.move.uci.compareTo(b.move.uci);
   }
 
   /// [legal] cut to the engine's [limit] best, with the [pinned] moves it

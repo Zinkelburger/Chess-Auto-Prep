@@ -7,6 +7,7 @@ import 'package:chess_auto_prep/chess/generation/search_node.dart';
 import 'package:chess_auto_prep/chess/generation/sources.dart';
 import 'package:chess_auto_prep/chess/generation/tree_wire_v4_reader.dart';
 import 'package:chess_auto_prep/chess/pgn/analysis_board.dart';
+import 'package:chess_auto_prep/chess/pgn/game_tree.dart' show NodePath;
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
@@ -764,6 +765,27 @@ void main() {
     fixture.session.cursor.back();
     fixture.session.cursor.back();
     expect(fill.nodeAtBoard(), same(original));
+  });
+
+  test('a board reached by another move order leaves the search of the first '
+      'one shown', () async {
+    final fill = fillWith(ScriptedEvaluator());
+    const shallow = FillRequest(elo: 2200, depthPlies: 1);
+    Future<SearchNode> searchedAfter(List<String> moves) async {
+      fixture.session.cursor.goTo(const NodePath.root());
+      moves.forEach(fixture.session.playMove);
+      await fill.start(shallow);
+      return fill.found!.tree;
+    }
+
+    final first = await searchedAfter(['e1d1', 'e8d8', 'd1e1', 'd8e8']);
+    final second = await searchedAfter(['e1f1', 'e8f8', 'f1e1', 'f8e8']);
+    expect(second.fen, first.fen);
+    await searchedAfter(['e2e4']);
+    await searchedAfter(['e2e3']);
+    fixture.session.cursor.goTo(const NodePath.root());
+    ['e1d1', 'e8d8', 'd1e1', 'd8e8'].forEach(fixture.session.playMove);
+    expect(fill.nodeAtBoard(), same(first));
   });
 
   test(

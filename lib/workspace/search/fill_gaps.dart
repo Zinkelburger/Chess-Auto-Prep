@@ -313,8 +313,8 @@ final class FillGaps extends ChangeNotifier {
     _drafts.forget();
     _set(
       FillRunning(
-        nodes: seed == null ? 1 : nodesIn(seed),
-        depth: 0,
+        nodes: _held(seed, request) ?? 1,
+        depth: _reached(seed, request),
         of: request.depthPlies,
       ),
     );
@@ -331,6 +331,23 @@ final class FillGaps extends ChangeNotifier {
     }
     return null;
   }
+
+  /// How deep a search that goes on from [seed] already is, no deeper than
+  /// it is asked to go.
+  static int _reached(SearchNode? seed, FillRequest request) {
+    final plies = seed == null ? 0 : pliesIn(seed);
+    final asked = _within(request);
+    return asked == null || plies < asked ? plies : asked;
+  }
+
+  /// How many of [seed]'s positions a search for [request] keeps.
+  static int? _held(SearchNode? seed, FillRequest request) =>
+      seed == null ? null : nodesIn(seed, plies: _within(request));
+
+  /// The half-moves [request] goes no deeper than; the mainline book runs on
+  /// past the depth it branches to.
+  static int? _within(FillRequest request) =>
+      request.method == SearchMethod.mainline ? null : request.depthPlies;
 
   /// Why a search cannot start now, whatever is on the board; null when
   /// nothing stands in its way.
@@ -437,7 +454,13 @@ final class FillGaps extends ChangeNotifier {
       database: request.replies != ReplySource.maia,
     );
     if (tree == null) {
-      _failed('search ${target.label}', why!);
+      // Stopped while the board itself was being scored: there is nothing to
+      // keep, and the engine quit under the question has not failed.
+      if (_stopping) {
+        _set(const FillIdle());
+      } else {
+        _failed('search ${target.label}', why!);
+      }
       return;
     }
     _show(target, request, tree);
@@ -568,7 +591,7 @@ final class FillGaps extends ChangeNotifier {
     final engine = tools as FillReady;
     final config = request.expectimaxFor(
       target.side,
-      seeded: seed == null ? 0 : nodesIn(seed),
+      seeded: _held(seed, request) ?? 0,
       pins: target.pins,
     );
     final shortlist = engine.candidates;

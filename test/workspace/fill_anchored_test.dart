@@ -45,6 +45,17 @@ final class _Gated implements PositionEvaluator {
   }
 }
 
+/// An engine that gives no answer until it is quit, and then none.
+final class _Quit implements PositionEvaluator {
+  final _over = Completer<EvaluationResult>();
+
+  Future<void> quit() async =>
+      _over.complete(const EvaluationUnavailable('the engine was quit'));
+
+  @override
+  Future<EvaluationResult> evaluate(Position position) => _over.future;
+}
+
 /// A run goes from searching to saving to over, and stays where it was
 /// started while the board moves: what each stop and each move does on the
 /// way.
@@ -229,6 +240,26 @@ void main() {
     expect(fill.state, isA<FillDone>());
     expect(fill.found, isNotNull);
     expect(engines, hasLength(1));
+  });
+
+  test('a board turned while the engine still scores it ends the search, and '
+      'is no failure of the engine\'s', () async {
+    final engine = _Quit();
+    final fill = fillWith(
+      _Gated.new,
+      tools: (_) async => FillReady(
+        evaluator: engine,
+        policy: const ScriptedPolicy({'e8d8': 1}),
+        release: engine.quit,
+      ),
+    );
+    final run = fill.start(request);
+    await pumpEventQueue();
+    fixture.session.flip();
+    await run;
+    expect(fill.state, isA<FillIdle>());
+    expect(fill.found, isNull);
+    expect(fill.canStart, isTrue);
   });
 
   test('after a cancel the board moves freely and nothing starts', () async {

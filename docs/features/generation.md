@@ -74,8 +74,9 @@ search.
   model stand-in share reads `~38%` with `~ Estimated by Maia where database
   games are sparse.` (the model named is the one the search used); a trap reply is marked `?` (`Trap: Played 34%, loses 1.8
   against their best`). Hovering an Engine value names its depth (`Depth 22`,
-  or `Depth unknown (saved or database result)`). The mainline book shows one
-  `Value` column. Clicking a row plays the move; hovering floats the position,
+  or `Depth unknown (saved or database result)`). A number nobody has given is
+  a dash (`Nothing has scored this move`), as at a master reply ChessDB does
+  not know. The mainline book shows one `Value` column. Clicking a row plays the move; hovering floats the position,
   except over the rows that come up under the pointer after a click, until
   the pointer moves.
 - **Table states** — `Press ▶ Expectimax to evaluate moves from this
@@ -165,7 +166,9 @@ masters played most); their replies are the masters' moves from
 `master_games.db` (at least 10 games, until 80% of games or 4 replies) within
 `Depth` half-moves (empty is 8); past that, or where masters never went,
 ChessDB's best reply, each line to at most 40 half-moves. ChessDB refusing or
-1,000 requests stops it with what it built; `Resume` continues.
+1,000 requests stops it with what it built; `Resume` continues. `Deeper`, or
+`Resume` with a greater `Depth`, adds the master replies that much further and
+keeps the lines it has.
 
 **Remote evaluation** — `Evaluation` ChessDB or Lichess sends positions only
 when chosen, one request at a time, at most 1,000 per run; misses fall back to
