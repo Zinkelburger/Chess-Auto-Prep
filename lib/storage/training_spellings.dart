@@ -6,11 +6,11 @@
 /// where the chapter was.
 ///
 /// A row whose own file is gone belongs to the chapter at the same place
-/// below the present Documents ([MovedDocuments]). A row under the present
-/// spelling always comes first; where several older spellings claim one
-/// line, [laterReview] picks a review and the last row in the file a streak,
-/// so every reader and writer settles on the same row. The rows not picked
-/// stay in the file as they are.
+/// below the present Documents ([MovedDocuments]). Of several reviews of one
+/// line the latest stands (`training_standing.dart`), under whichever
+/// spelling; of streaks, which say no time, one under the present spelling,
+/// or else the last in the file. So every reader and writer settles on the
+/// same row. The rows not picked stay in the file as they are.
 ///
 /// Reading rewrites nothing. A row is spelled anew only when a write changes
 /// it, and a chapter's move carries each spelling along as it is ([movesOf]),
@@ -22,7 +22,6 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-import '../chess/training/schedule.dart';
 import 'csv_records.dart';
 import 'moved_documents.dart';
 import 'training_rows.dart';
@@ -102,15 +101,6 @@ final class ChapterSpellings {
 
   static bool _sameName(String id, String source) =>
       nameOf(id) == nameOf(source);
-}
-
-/// Whether [a] is the review to show rather than [b], read earlier in the
-/// file, when both claim one line under older spellings: the one reviewed
-/// last, or else the later row.
-bool laterReview(Review a, Review b) {
-  final (at, before) = (a.lastReviewed, b.lastReviewed);
-  if (before == null) return true;
-  return at != null && !at.isBefore(before);
 }
 
 /// The chapter ids the training file [name] names. One that cannot be read

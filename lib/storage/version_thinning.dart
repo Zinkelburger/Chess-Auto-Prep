@@ -12,6 +12,12 @@
 /// and the newest copy of every text undo or redo can still put back
 /// (`undo_reach.dart`).
 ///
+/// Ages are measured from the newest version, by [VersionAge] and not by the
+/// computer's clock: whatever that says, nothing goes before the app has run
+/// for [everythingFor] with the document being edited after it.
+/// Versions of two stretches, with a step of the clock between them that was
+/// not believed, never share a period.
+///
 /// Periods are counted from a fixed moment, not from now, each longer one
 /// holds whole shorter ones, and a version goes only for a newer one in its
 /// own period, however old that one is. So the version kept for a week was
@@ -20,8 +26,9 @@
 library;
 
 import 'backups.dart' show BackupVersion;
+import 'version_age.dart';
 
-/// How long every version is kept.
+/// How long every version is kept, in time the app is known to have run since.
 const everythingFor = Duration(hours: 2);
 
 /// The most that versions past [everythingFor] may take for one document.
@@ -42,25 +49,25 @@ int _spacingOf(Duration age) =>
     _spacings.indexWhere((s) => s.upTo == null || age < s.upTo!);
 
 /// The places in [versions], oldest first as the index lists them, of those
-/// no longer kept at [now]. [reach] holds the hashes undo and redo can still
-/// put back.
+/// no longer kept beside the newest. [reach] holds the hashes undo and redo
+/// can still put back.
 Set<int> versionsToDrop(
   List<BackupVersion> versions, {
-  required DateTime now,
   Set<String> reach = const {},
   int olderBytes = olderVersionBytes,
 }) {
   if (versions.length < 3) return const {};
+  final ages = [for (final version in aged(versions)) version.age!];
   final always = _always(versions, reach);
   final older = [
-    for (final (at, version) in versions.indexed)
-      // One dated ahead of the clock counts as new.
-      if (!always.contains(at) && now.difference(version.time) >= everythingFor)
+    for (final (at, age) in ages.indexed)
+      if (!always.contains(at) &&
+          ages.last.worked - age.worked >= everythingFor)
         at,
   ];
   // Twice as far apart each time until what is left fits.
   for (var wider = 0; wider < 20; wider++) {
-    final kept = _oneEach(versions, older, now, 1 << wider);
+    final kept = _oneEach(ages, older, 1 << wider);
     final bytes = kept.fold(0, (sum, at) => sum + versions[at].size);
     if (bytes <= olderBytes) return older.toSet().difference(kept);
   }
@@ -69,30 +76,26 @@ Set<int> versionsToDrop(
 
 /// Those of [older] with no newer version in their period, periods being
 /// [times] as long as their usual.
-Set<int> _oneEach(
-  List<BackupVersion> versions,
-  List<int> older,
-  DateTime now,
-  int times,
-) {
-  final newest = <(int, int), int>{};
-  (int, int) period(int at, int spacing) => (
+Set<int> _oneEach(List<VersionAge> ages, List<int> older, int times) {
+  final newest = <(int, int, int), int>{};
+  (int, int, int) period(int at, int spacing) => (
+    ages[at].stretch,
     spacing,
-    (versions[at].time.microsecondsSinceEpoch /
+    (ages[at].at.microsecondsSinceEpoch /
             (_spacings[spacing].apart.inMicroseconds * times))
         .floor(),
   );
-  for (var at = 0; at < versions.length; at++) {
+  for (var at = 0; at < ages.length; at++) {
     for (var spacing = 0; spacing < _spacings.length; spacing++) {
-      final other = newest[period(at, spacing)];
-      if (other == null || !versions[at].time.isBefore(versions[other].time)) {
-        newest[period(at, spacing)] = at;
-      }
+      newest[period(at, spacing)] = at;
     }
   }
   return {
     for (final at in older)
-      if (newest[period(at, _spacingOf(now.difference(versions[at].time)))] ==
+      if (newest[period(
+            at,
+            _spacingOf(ages.last.at.difference(ages[at].at)),
+          )] ==
           at)
         at,
   };

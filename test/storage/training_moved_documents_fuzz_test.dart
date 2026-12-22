@@ -1,7 +1,9 @@
 // Random histories over several chapters while Documents moves between
-// folders and between kinds of system, checked against a plain model: every
-// answer the user gave stays with its line, once, wherever the chapter goes,
-// and rows that name nothing here keep their bytes.
+// folders and between kinds of system, or is copied elsewhere, trained there
+// and brought back, by a clock that jumps, checked against a plain model:
+// every answer the user gave stays with its line, once, wherever the chapter
+// goes; of two results the later stands; and rows that name nothing here keep
+// their bytes.
 import 'dart:convert';
 import 'dart:io';
 
@@ -30,6 +32,10 @@ typedef _Step = ({_Kind kind, int a, int b});
 enum _Kind {
   answer,
   fail,
+  markNew,
+  clock,
+  copyAway,
+  comeBack,
   relocate,
   otherSystem,
   rename,
@@ -41,6 +47,10 @@ enum _Kind {
 const _weights = {
   _Kind.answer: 8,
   _Kind.fail: 3,
+  _Kind.markNew: 2,
+  _Kind.clock: 1,
+  _Kind.copyAway: 3,
+  _Kind.comeBack: 2,
   _Kind.relocate: 3,
   _Kind.otherSystem: 3,
   _Kind.rename: 3,
@@ -64,12 +74,45 @@ final _steps = Generator<_Step>(
   },
 );
 
-/// What the user did with one line.
-final class _Line {
+/// How a line stands in one copy of Documents.
+final class _Side {
+  /// Whether it has a row.
+  bool held = false;
   int passes = 0;
-  int streak = 0;
-  final history = <String>[];
+
+  /// When it was last rated; null when marked new since.
+  DateTime? at;
+
+  /// The streaks its rows may show. A streak says no time, so which of two
+  /// rows shows is only certain after a write.
+  Set<int> streaks = {};
   final mistakes = <String>[];
+}
+
+/// What the user did with one line, at home and in a copy taken away.
+final class _Line {
+  _Side home = _Side();
+  _Side? away;
+  DateTime? markedNew;
+  final history = <String>[];
+
+  _Side get side => away ?? home;
+
+  /// The copy takes the place of the folder it was made from.
+  void merge() {
+    final away = this.away!;
+    this.away = null;
+    final (here, there) = (home.at ?? markedNew, away.at ?? markedNew);
+    final later =
+        !home.held ||
+        (away.held && there != null && (here == null || there.isAfter(here)));
+    final mistakes = [...home.mistakes, ...away.mistakes];
+    final streaks = {...home.streaks, ...away.streaks};
+    home = (later ? away : home)
+      ..streaks = streaks
+      ..mistakes.clear()
+      ..mistakes.addAll(mistakes);
+  }
 }
 
 final class _Chapter {
@@ -90,7 +133,7 @@ const _oldRoots = [
   r'\\server\share\Documents',
   '/home/somebody else/Documents',
   r'D:\studies\Documents',
-  '/home/studies/repertoires/Documents',
+  '/home/studies/Documents',
 ];
 
 /// The real stores over a Documents folder that moves, and the model beside.
@@ -127,7 +170,17 @@ final class _World {
   late PgnFileStore store;
   late TrainingStore training;
   var clock = 0;
+  var offset = Duration.zero;
   var moves = 0;
+
+  /// Where Documents was copied from, while the copy is in use.
+  Directory? home;
+
+  /// The rows of lines there are in the reviews and the streaks.
+  final rows = {reviewsFile: 0, streaksFile: 0};
+
+  /// By the computer's clock, never the same twice.
+  DateTime now() => DateTime.utc(2026).add(offset + Duration(minutes: ++clock));
 
   /// Rows that belong to nothing here, by file: kept byte for byte.
   final foreign = <String, List<String>>{};
@@ -175,7 +228,23 @@ final class _World {
   }
 
   Future<void> run(_Step step) async {
+    if (!const {
+      _Kind.answer,
+      _Kind.fail,
+      _Kind.markNew,
+      _Kind.clock,
+    }.contains(step.kind)) {
+      await _comeBack();
+    }
     switch (step.kind) {
+      case _Kind.markNew:
+        await _markNew(step);
+      case _Kind.clock:
+        offset += Duration(days: const [400, -400, 30, -30][step.a % 4]);
+      case _Kind.copyAway:
+        await _copyAway();
+      case _Kind.comeBack:
+        break;
       case _Kind.answer:
         await _answer(step, wrong: false);
       case _Kind.fail:
@@ -198,6 +267,61 @@ final class _World {
     }
   }
 
+  /// Documents copied to another place, the first one still there, and the
+  /// app opened on the copy. Rows naming the first are that one's.
+  Future<void> _copyAway() async {
+    final from = documents;
+    final roots = [
+      ..._oldRoots,
+      for (var i = 0; i < moves; i++) p.join(root.path, 'Documents $i'),
+    ];
+    // Everything written here by now, so the copy's rows all name the first.
+    _spell((id) {
+      for (final old in roots) {
+        final style = old.contains(r'\') ? p.windows : p.posix;
+        if (!style.isWithin(old, id)) continue;
+        return p.joinAll([
+          from.path,
+          ...style.split(style.relative(id, from: old)),
+        ]);
+      }
+      return null;
+    });
+    final to = Directory(p.join(root.path, 'Documents ${++moves}'));
+    await _copy(from, to);
+    home = from;
+    documents = to;
+    for (final chapter in chapters) {
+      for (final line in chapter.lines.values) {
+        line.away = _Side();
+      }
+    }
+    open();
+  }
+
+  static Future<void> _copy(Directory from, Directory to) async {
+    await to.create();
+    await for (final entry in from.list()) {
+      final at = p.join(to.path, p.basename(entry.path));
+      if (entry is Directory) await _copy(entry, Directory(at));
+      if (entry is File) await entry.copy(at);
+    }
+  }
+
+  Future<void> _comeBack() async {
+    final to = home;
+    if (to == null) return;
+    home = null;
+    await to.delete(recursive: true);
+    documents = await documents.rename(to.path);
+    for (final chapter in chapters) {
+      for (final line in chapter.lines.values) {
+        line.merge();
+      }
+    }
+    open();
+  }
+
   List<_Chapter> get live => [
     for (final chapter in chapters)
       if (!chapter.deleted) chapter,
@@ -216,7 +340,7 @@ final class _World {
     final source = at(chapter.place);
     final key = (source: source, id: id);
     final loaded = await training.read({source}) as ProgressLoaded;
-    final now = DateTime.utc(2026).add(Duration(minutes: ++clock));
+    final now = this.now();
     final operation = ProgressOperation(sources: loaded.sources);
     if (wrong) {
       final result = await training.logAttempt(
@@ -233,13 +357,15 @@ final class _World {
         operation: operation,
       );
       expect(result, isA<ProgressWritten>());
-      line.mistakes.add('a$clock');
+      line.side.mistakes.add('a$clock');
       return;
     }
-    line
+    _addRow(line.side);
+    line.side
       ..passes += 1
-      ..streak = clock
-      ..history.add(now.toIso8601String());
+      ..at = now
+      ..streaks = {clock};
+    line.history.add(now.toIso8601String());
     final before = loaded.reviews[key];
     final streak = loaded.streaks[(line: key, ply: 4)];
     final result = await training.write(
@@ -248,7 +374,7 @@ final class _World {
           before: before,
           after: asWritten(
             (before ?? Review(key: key, lineName: id)).copyWith(
-              passes: line.passes,
+              passes: line.side.passes,
               lastRating: 'good',
               lastReviewed: now,
             ),
@@ -275,6 +401,42 @@ final class _World {
     expect(result, isA<ProgressWritten>());
   }
 
+  void _addRow(_Side side) {
+    if (side.held) return;
+    side.held = true;
+    rows.updateAll((_, count) => count + 1);
+  }
+
+  /// A trained line marked new, as the trainer writes it.
+  Future<void> _markNew(_Step step) async {
+    final chapter = _pick(live, step.a);
+    if (chapter == null) return;
+    final id = _lineIds[step.b % _lineIds.length];
+    final line = chapter.lines[id]!;
+    if (line.side.at == null) return;
+    final source = at(chapter.place);
+    final loaded = await training.read({source}) as ProgressLoaded;
+    final before = loaded.reviews[(source: source, id: id)]!;
+    final now = this.now();
+    final result = await training.write(
+      reviews: [(before: before, after: asWritten(markedUnknown(before)))],
+      history: [
+        HistoryRow(
+          key: before.key,
+          at: now,
+          rating: '',
+          mistake: false,
+          kind: HistoryKind.marked,
+        ),
+      ],
+      operation: ProgressOperation(sources: loaded.sources),
+    );
+    expect(result, isA<ProgressWritten>());
+    line.side.at = null;
+    if (line.markedNew?.isBefore(now) ?? true) line.markedNew = now;
+    line.history.add(now.toIso8601String());
+  }
+
   /// The files as another machine sharing this folder would have left them:
   /// what it wrote names its own Documents, [as].
   void _respell(String as) {
@@ -285,6 +447,11 @@ final class _World {
       return (windows ? p.windows : p.posix).joinAll([as, ...parts]);
     }
 
+    _spell(there);
+  }
+
+  /// Rewrites the chapter of every row that [there] has another for.
+  void _spell(String? Function(String id) there) {
     for (final name in trainingParticipants) {
       final text = file(name).readAsStringSync();
       if (name == attemptsFile) {
@@ -391,15 +558,18 @@ final class _World {
     // A deleted chapter's rows wait beside it, so it is asked for as well.
     final sources = {for (final chapter in chapters) at(chapter.place)};
     final loaded = await training.read(sources) as ProgressLoaded;
-    final passes = <LineKey, int>{};
-    final streaks = <StreakKey, int>{};
+    final reviews = <LineKey, ({int passes, DateTime? at})>{};
+    var streaks = 0;
     final history = <String, String>{};
     for (final chapter in chapters) {
       for (final MapEntry(key: id, value: line) in chapter.lines.entries) {
         final key = (source: at(chapter.place), id: id);
-        if (line.passes > 0) {
-          passes[key] = line.passes;
-          streaks[(line: key, ply: 4)] = line.streak;
+        final side = line.side;
+        if (side.held) {
+          reviews[key] = (passes: side.passes, at: side.at);
+          final shown = loaded.streaks[(line: key, ply: 4)]?.streak;
+          expect(side.streaks, contains(shown), reason: 'streak of $key');
+          streaks++;
         }
         for (final time in line.history) {
           history[time] = '${chapter.place} $id';
@@ -409,27 +579,24 @@ final class _World {
             for (final attempt in loaded.mistakes)
               if (attempt.key == key) attempt.played,
           ],
-          line.mistakes,
+          side.mistakes,
           reason: 'mistakes of $key',
         );
       }
     }
     expect(
-      {for (final r in loaded.reviews.values) r.key: r.passes},
-      passes,
+      {
+        for (final r in loaded.reviews.values)
+          r.key: (passes: r.passes, at: r.lastReviewed),
+      },
+      reviews,
       reason: 'reviews',
     );
-    expect(
-      {
-        for (final s in loaded.streaks.values)
-          (line: s.key, ply: s.ply): s.streak,
-      },
-      streaks,
-      reason: 'streaks',
-    );
+    expect(loaded.streaks, hasLength(streaks), reason: 'streaks');
     _checkHistory(history);
-    _checkRows(reviewsFile, passes.length);
-    _checkRows(streaksFile, streaks.length);
+    for (final MapEntry(key: name, value: count) in rows.entries) {
+      _checkRows(name, count);
+    }
   }
 
   List<CsvRecord> _records(String name) =>
@@ -456,7 +623,7 @@ final class _World {
     expect(seen, wanted, reason: 'history');
   }
 
-  /// One row for each line, beside the rows that belong to nothing here.
+  /// As many rows as lines were given one, beside the rows that belong to nothing here.
   void _checkRows(String name, int lines) {
     final text = file(name).readAsStringSync();
     expect(

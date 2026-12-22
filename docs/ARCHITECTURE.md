@@ -459,6 +459,16 @@ The user never asks for a backup and never names one.
   further apart. The oldest, the newest and every version undo or redo can
   still put back, on the board or in a tab, always stay: their holders answer
   for them in `storage/undo_reach.dart`.
+- **Versions age by what the app saw, not by the computer's clock**
+  (`storage/version_age.dart`). Within one run of the app a timer that no
+  clock setting moves gives the time between two versions; between two runs
+  the clock does, but a step backwards, or of more than 7 days forward, counts
+  as no time, and versions either side of it are never thinned as neighbours.
+  The 2 hours are counted only while the app runs between saves of the
+  document, so a wrong clock cannot shorten them, and versions listed without
+  an age start with none of them. A clock wrong by up to 7 days from one run
+  to the next cannot be told from days away: versions past the 2 hours may
+  then thin that much too early.
   A save that leaves versions past keeping deletes them after it has finished,
   on another isolate under the Documents lock, at most every 10 minutes per
   document. Only listed copies of the listed size are deleted, files before

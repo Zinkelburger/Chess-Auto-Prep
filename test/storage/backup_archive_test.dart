@@ -3,9 +3,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:chess_auto_prep/storage/backups.dart';
+import 'package:chess_auto_prep/storage/version_age.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+
+import '../support/version_ages.dart';
+
+const _years = Duration(days: 730);
 
 void main() {
   late Directory temporary;
@@ -78,7 +83,10 @@ void main() {
   group('thinning', () {
     // Long after, when only the ends and one a week stay. The texts are
     // written past the archive, so this session's do not hold them.
-    final later = DateTime.now().toUtc().add(const Duration(days: 365));
+    Future<int> thinLater() async {
+      await letVersionsAge(archive.folderFor(id), const Duration(days: 365));
+      return archive.thin(id);
+    }
 
     Future<List<BackupVersion>> keepMany() async {
       final first = await keep(id, 'version 0');
@@ -107,7 +115,7 @@ void main() {
     test('forgets a version whose file is already gone', () async {
       final all = await keepMany();
       File(pathOf(id, all[3])).deleteSync();
-      await archive.thin(id, now: later);
+      await thinLater();
       final files = {for (final v in await archive.versions(id)) v.file};
       expect(files, containsAll([all.first.file, all.last.file]));
       expect(files.length, lessThan(5));
@@ -125,18 +133,54 @@ void main() {
         ..writeAsStringSync('mine');
       File(pathOf(id, all[3])).deleteSync();
       Link(pathOf(id, all[3])).createSync(elsewhere.path);
-      await archive.thin(id, now: later);
+      await thinLater();
       final files = {for (final v in await archive.versions(id)) v.file};
       expect(files, contains(all[3].file));
       expect(Link(pathOf(id, all[3])).existsSync(), isTrue);
       expect(elsewhere.readAsStringSync(), 'mine');
     });
 
+    test('at most every ten minutes the app runs, whatever the clock says; '
+        'and nothing from its last two hours', () async {
+      var now = DateTime.utc(2026, 12, 21, 20);
+      var ran = Duration.zero;
+      archive = BackupArchive(
+        archive.root,
+        clock: RunningClock(run: 'a', ran: () => ran, now: () => now),
+      );
+      void pass(Duration time, {Duration clock = Duration.zero}) {
+        ran += time;
+        now = now.add(time + clock);
+      }
+
+      for (var i = 0; i < 60; i++) {
+        pass(const Duration(minutes: 1));
+        await keep(id, 'version $i');
+      }
+      // Ahead by two years, and right again.
+      for (final jump in [_years, -_years, -_years, _years]) {
+        pass(const Duration(minutes: 1), clock: jump);
+        await keep(id, 'after $jump at $ran');
+        expect(archive.takeDue(), isEmpty);
+        expect(await archive.thin(id), 0);
+      }
+      pass(const Duration(minutes: 110));
+      await keep(id, 'nearly three hours on');
+      expect(archive.takeDue(), [id]);
+      expect(await archive.thin(id), greaterThan(40));
+      pass(const Duration(minutes: 9), clock: _years);
+      await keep(id, 'nine minutes later');
+      expect(archive.takeDue(), isEmpty);
+      pass(const Duration(minutes: 30));
+      await keep(id, 'and half an hour');
+      expect(archive.takeDue(), [id]);
+    });
+
     test('leaves a list it cannot read for the next save to repair', () async {
       final all = await keepMany();
       final index = File(p.join(archive.folderFor(id).path, 'index.json'))
         ..writeAsStringSync('{"versions": [');
-      expect(await archive.thin(id, now: later), 0);
+      expect(await archive.thin(id), 0);
       expect(index.readAsStringSync(), '{"versions": [');
       for (final version in all) {
         expect(File(pathOf(id, version)).existsSync(), isTrue);
@@ -144,8 +188,96 @@ void main() {
     });
 
     test('a document without versions has nothing to thin', () async {
-      expect(await archive.thin(id, now: later), 0);
+      expect(await archive.thin(id), 0);
       expect(archive.folderFor(id).existsSync(), isFalse);
+    });
+  });
+
+  group('a clock that is wrong', () {
+    var runs = 0;
+
+    /// Another run of the app, its clock at [now]: versions a minute apart.
+    Future<void> session(DateTime now, int count, {String text = 'v'}) async {
+      var ran = Duration.zero;
+      final run = 'run ${runs++}';
+      archive = BackupArchive(
+        archive.root,
+        clock: RunningClock(run: run, ran: () => ran, now: () => now.add(ran)),
+      );
+      for (var i = 0; i < count; i++) {
+        ran += const Duration(minutes: 1);
+        await keep(id, '$text $run $i');
+      }
+      await archive.thin(id);
+    }
+
+    Future<int> left() async => (await archive.versions(id)).length;
+    final today = DateTime.utc(2026, 12, 21, 20);
+
+    test('when a run starts takes nothing of the one before', () async {
+      for (final wrong in [
+        today.add(_years),
+        DateTime.utc(1970),
+        today.subtract(const Duration(days: 20)),
+      ]) {
+        await session(today, 40);
+        await session(wrong, 40);
+        expect(await left(), 80);
+        // Put right again.
+        await session(today.add(const Duration(hours: 3)), 40);
+        expect(await left(), 120);
+        await archive.folderFor(id).delete(recursive: true);
+      }
+    });
+
+    test('leaves the last text either side of the step', () async {
+      await session(DateTime.utc(2020), 3, text: 'before');
+      final before = (await archive.versions(id)).first;
+      await session(today, 200, text: 'after');
+      final kept = await archive.versions(id);
+      expect(kept.length, lessThan(140));
+      expect(kept.map((v) => v.file), contains(before.file));
+    });
+
+    test('never seen in a list from before ages were kept', () async {
+      await session(today, 60);
+      final index = File(p.join(archive.folderFor(id).path, 'index.json'));
+      final json = jsonDecode(index.readAsStringSync()) as Map<String, Object?>;
+      for (final entry in json['versions']! as List) {
+        (entry as Map).remove('age');
+        entry['mine'] = 1;
+      }
+      index.writeAsStringSync(jsonEncode(json));
+      await session(today.add(_years), 100);
+      expect(await left(), 160);
+      final entries =
+          (jsonDecode(index.readAsStringSync()) as Map)['versions'] as List;
+      expect(entries.every((e) => (e as Map)['age'] is Map), isTrue);
+      expect(entries.where((e) => (e as Map)['mine'] == 1), hasLength(60));
+      // Two hours of work after them they thin like any other.
+      await session(today.add(_years * 2), 125);
+      expect(await left(), lessThan(200));
+    });
+
+    test('and an age nobody can read is as none at all', () async {
+      await session(today, 3);
+      final index = File(p.join(archive.folderFor(id).path, 'index.json'));
+      for (final age in <Object?>[
+        null,
+        'x',
+        <Object?>[],
+        {'at': 'never', 'worked': 1},
+        {'at': '2026-01-01', 'worked': -1},
+        {'at': '2026-01-01', 'worked': 1.5},
+        {'at': '2026-01-01', 'worked': 0, 'run': 3, 'ran': 'x', 'stretch': ''},
+      ]) {
+        final json =
+            jsonDecode(index.readAsStringSync()) as Map<String, Object?>;
+        ((json['versions']! as List)[1] as Map)['age'] = age;
+        index.writeAsStringSync(jsonEncode(json));
+        expect(await left(), 3);
+        expect(await archive.thin(id), 0);
+      }
     });
   });
 
@@ -176,6 +308,17 @@ void main() {
       await merge();
       expect(moved, [old.file]);
       expect(await archive.versions(otherId), hasLength(2));
+    });
+
+    test('forgets how long apart versions of the two lists were', () async {
+      await keep(id, 'old');
+      await letVersionsAge(archive.folderFor(id), const Duration(days: 9));
+      await keep(otherId, 'new');
+      await keep(otherId, 'newer');
+      await merge();
+      await keep(otherId, 'newest');
+      expect((await archive.versions(otherId)).last.age!.worked, Duration.zero);
+      expect(await archive.thin(otherId), 0);
     });
 
     test('never moves a version onto a name already taken there', () async {

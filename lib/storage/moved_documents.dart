@@ -2,16 +2,36 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import 'deleted_chapters.dart' show recoveryFolder;
+
 /// The folders under Documents whose files other records name by absolute
-/// path. A stored path is looked for below one of these, never by its file
-/// name alone.
+/// path, and whether files lie in folders of their own there. A stored path
+/// is looked for below one of these, never by its file name alone.
 const _libraries = {
-  'repertoires',
-  'studies',
-  'pgn_collections',
-  'games_library',
-  'tactics_sets',
+  'repertoires': true,
+  'pgn_collections': true,
+  'studies': false,
+  'games_library': false,
+  'tactics_sets': false,
 };
+
+/// Where in [parts], a path split up, its place below Documents starts: at the
+/// outermost library folder that holds files as deep as this one, else at the
+/// outermost of any; null without one.
+int? _libraryIn(List<String> parts, p.Context style) {
+  int? any;
+  for (var at = 1; at < parts.length - 1; at++) {
+    final name = style == p.windows ? parts[at].toLowerCase() : parts[at];
+    final folders = _libraries[name];
+    if (folders == null) continue;
+    final deep = parts.length - at - 1;
+    if (folders || deep == 1 || deep == 2 && parts[at + 1] == recoveryFolder) {
+      return at;
+    }
+    any ??= at;
+  }
+  return any;
+}
 
 /// Finds the files that absolute paths written before Documents moved as a
 /// whole still mean: a new computer, a new user name, a restored backup, or
@@ -74,18 +94,17 @@ final class MovedDocuments {
     if (style == null) return null;
     final parts = style.split(stored);
     if (parts.skip(1).any(_unusable)) return null;
-    for (var at = 1; at < parts.length - 1; at++) {
-      final name = style == p.windows ? parts[at].toLowerCase() : parts[at];
-      if (!_libraries.contains(name)) continue;
-      final relative = p.joinAll(parts.skip(at));
-      final here = p.join(root, relative);
-      if (FileSystemEntity.typeSync(here) == FileSystemEntityType.notFound) {
-        continue;
-      }
-      if (_taken(stored) && !_sameFile(stored, here)) return null;
-      return StoredPlace._(style.joinAll(parts.take(at)), relative, style);
+    // Only the one place: a repertoire may itself be called studies, and its
+    // files are not those of the studies folder.
+    final at = _libraryIn(parts, style);
+    if (at == null) return null;
+    final relative = p.joinAll(parts.skip(at));
+    final here = p.join(root, relative);
+    if (FileSystemEntity.typeSync(here) == FileSystemEntityType.notFound ||
+        _taken(stored) && !_sameFile(stored, here)) {
+      return null;
     }
-    return null;
+    return StoredPlace._(style.joinAll(parts.take(at)), relative, style);
   }
 
   bool _taken(String stored) => _own.putIfAbsent(

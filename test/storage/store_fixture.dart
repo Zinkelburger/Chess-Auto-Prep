@@ -5,10 +5,12 @@ import 'dart:io';
 
 import 'package:chess_auto_prep/chess/pgn/games_written.dart';
 import 'package:chess_auto_prep/diagnostics/log.dart';
+import 'package:chess_auto_prep/storage/backup_history.dart';
 import 'package:chess_auto_prep/storage/backups.dart';
 import 'package:chess_auto_prep/storage/document_probe.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/edit_scope.dart';
+import 'package:chess_auto_prep/storage/file_lock.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/pgn_file_store.dart';
 import 'package:chess_auto_prep/storage/training_rows.dart';
@@ -17,6 +19,8 @@ import 'package:document_file_io/document_file_io.dart'
     show NativeCall, runWithNativeCalls, syncDirectory;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+
+import '../support/version_ages.dart';
 
 final class StoreFixture {
   StoreFixture._(
@@ -88,6 +92,16 @@ final class StoreFixture {
   /// What is on disk at [ref] now, for a test that put it there itself.
   Future<Revision> revisionOf(DocumentRef ref) async =>
       (await probeDocument(ref.path) as FileFound).revision;
+
+  /// Makes the kept versions of [ref] two years older and thins them, under
+  /// the lock a thinning a save left behind takes too.
+  Future<void> yearsPass(DocumentRef ref) => store.recovery.run(
+    () => withDirectoryLock(store.recovery.canonicalDocuments, () async {
+      final folder = backupFolder(ref);
+      await letVersionsAge(folder, const Duration(days: 730));
+      await BackupHistory(store.recovery).archive.thin(p.basename(folder.path));
+    }),
+  );
 
   /// The versions kept for [ref], oldest first, as the index lists them.
   List<String> keptVersions(DocumentRef ref) {

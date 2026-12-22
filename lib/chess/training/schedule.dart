@@ -168,7 +168,14 @@ Review rated(
       ? next
       : max(review.intervalDays, _spread(next, jitter));
   var due = _daysAfter(now, days);
-  if (review.due case final was? when early && due.isBefore(was)) due = was;
+  // A later day it already had stands, unless only a wrong clock can have
+  // put it so far away.
+  if (review.due case final was?
+      when early &&
+          due.isBefore(was) &&
+          calendarDays(now, was) <= maxIntervalDays) {
+    due = was;
+  }
   return review.copyWith(
     ease: ease,
     intervalDays: days,

@@ -58,7 +58,29 @@ class _HistoryState extends State<_History> with Attempting<_History> {
       () => widget.history.text(widget.ref, version),
       failure: 'Could not read this version.',
     );
-    if (text != null) setState(() => _text = text);
+    if (text != null) {
+      setState(() => _text = text);
+    } else if (mounted) {
+      await _checkStillKept(version);
+    }
+  }
+
+  /// A save may thin the history out while the dialog shows it: then the list
+  /// is read again, and says so when [version] has gone from it.
+  Future<void> _checkStillKept(BackupVersion version) async {
+    final unread = problem;
+    final versions = await attempt(
+      'read version history',
+      () => widget.history.versions(widget.ref),
+      failure: 'Could not read this version.',
+    );
+    if (versions == null) return;
+    final kept = versions.any((v) => v.file == version.file);
+    setState(() {
+      _versions = versions;
+      if (!kept) _selected = null;
+      problem = kept ? unread : 'That version has since thinned out.';
+    });
   }
 
   @override
