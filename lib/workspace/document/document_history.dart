@@ -51,7 +51,8 @@ final class HeldEdits {
     final shown = _original.chapter;
     if (game != null) {
       if (shown.game == game) return shown;
-      return game < shown.lines.length ? withGame(shown, game) : null;
+      final file = fileOf(_original);
+      return game < file.lines.length ? withGame(file, game) : null;
     }
     if (shown.game == null && _original.view?.section == section) return shown;
     final part = shownPart(fileOf(_original), section: section);

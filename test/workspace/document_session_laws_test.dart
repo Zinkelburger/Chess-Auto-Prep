@@ -20,6 +20,7 @@ import 'package:chess_auto_prep/workspace/document/session_results.dart';
 import 'package:dartchess/dartchess.dart' show Side, Square;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/document_agreement.dart';
 import '../support/gen/edit_gen.dart';
 import '../support/gen/session_gen.dart';
 import '../support/props.dart';
@@ -135,6 +136,8 @@ final class _Run {
   // -------------------------------------------------------------------------
 
   void _always() {
+    expectDocumentAgrees(session);
+    _parts.add(session.source!.section);
     _screenReadsBack();
     _savesNamedWhatTheyChanged();
     final now = _held;
@@ -160,12 +163,6 @@ final class _Run {
     expect(writeChapter(fileOf(again)), words);
     expect(_moves(again.chapter.tree), _moves(chapter.tree));
     expect(again.chapter.side, chapter.side);
-    expect(
-      session.cursor.value.isRoot ||
-          chapter.tree.nodeAt(session.cursor.value) != null,
-      isTrue,
-      reason: 'the cursor is on a move that is there',
-    );
   }
 
   /// Every save says which games it writes: the rest keep their bytes.
@@ -253,26 +250,30 @@ final class _Run {
       case DocCommand.undo:
         await _undo();
       case DocCommand.redo:
-        final before = words;
-        if (await session.redo() is! Restored) expect(words, before);
+        await _redo();
       case DocCommand.undoRedo:
         await _thereAndBack(1 + step.n % 4);
       case DocCommand.visitAnother:
-        await _visitAnother();
+        await _visitAnother(step);
       case DocCommand.read:
         session.holdsEdits = true;
       case DocCommand.edit:
         final before = words;
         if (session.hasHeldEdits) session.keepHeld();
-        if (!session.hasHeldEdits) session.holdsEdits = false;
+        if (!session.hasHeldEdits) {
+          session.holdsEdits = false;
+          _made.clear();
+        }
         expect(words, before);
       case DocCommand.keep:
         final before = words;
         session.keepHeld();
+        if (!session.hasHeldEdits) _made.clear();
         expect(words, before);
       case DocCommand.discard:
         final original = session.retainedDraft?.held.original;
         session.discardHeld();
+        _forgetPlaces();
         if (original != null) expect(words, writeChapter(fileOf(original)));
       case DocCommand.relocate:
         await _relocate();
@@ -291,13 +292,70 @@ final class _Run {
       case DocCommand.settle:
         await _settle();
       case DocCommand.retry:
+        final before = words;
+        final held = session.hasHeldEdits;
         await session.retrySave();
+        if (held) expect(words, before, reason: 'a retry is not an undo');
       case DocCommand.reload:
         await session.reloadFromDisk();
+        _forgetPlaces();
         await _settle();
       case _:
-        _edit(step);
+        _editFrom(step);
     }
+  }
+
+  // -------------------------------------------------------------------------
+  // Where held edits were made
+  // -------------------------------------------------------------------------
+
+  /// The chapters that were up at some time, as a window has tabs of them.
+  final _parts = <String?>{};
+
+  /// Where each edit still held was made and what it left up, and the same
+  /// of the ones taken back, the last one last.
+  final _made = <_Places>[];
+  final _unmade = <_Places>[];
+
+  void _forgetPlaces() {
+    _made.clear();
+    _unmade.clear();
+  }
+
+  _Place get _place => (section: session.source!.section, game: session.game);
+
+  void _editFrom(DocStep step) {
+    final from = _place;
+    final shown = session.shown;
+    final drafts = saver.drafts;
+    _edit(step);
+    if (saver.drafts != drafts) return _forgetPlaces();
+    final now = session.retainedDraft?.held.current;
+    if (now == null || session.shown == shown || now != session.shown) return;
+    _made.add((before: from, after: _place));
+    _unmade.clear();
+  }
+
+  /// Undo shows the chapter the edit was made in, and redo the one it left
+  /// up, whichever of the file's chapters was up; one game at a time, the
+  /// board goes on showing games.
+  void _wentTo(_Place edit, _Place from) {
+    if (from.game != null || edit.game != null) {
+      expect(session.game != null, from.game != null);
+      return;
+    }
+    expect(_place, edit, reason: 'where the edit was made');
+  }
+
+  Future<void> _redo() async {
+    final before = words;
+    final from = _place;
+    final ofFile = !session.hasHeldEdits && saver.canRedo;
+    if (await session.redo() is! Restored) return expect(words, before);
+    if (ofFile) return;
+    final step = _unmade.removeLast();
+    _wentTo(step.after, from);
+    _made.add(step);
   }
 
   Future<void> _settle() async {
@@ -350,12 +408,13 @@ final class _Run {
     final held = session.retainedDraft?.held;
     if (held != null) {
       final before = words;
+      final from = _place;
       final result = await session.undo();
-      if (result is! Restored) {
-        expect(words, before);
-      } else {
-        expect(words, isNot(before));
-      }
+      if (result is! Restored) return expect(words, before);
+      expect(words, isNot(before));
+      final step = _made.removeLast();
+      _wentTo(step.before, from);
+      _unmade.add(step);
       return;
     }
     await saver.flush();
@@ -393,39 +452,58 @@ final class _Run {
     final reading = session.holdsEdits;
     final versions = [words];
     while (versions.length <= count && session.canUndo) {
-      expect(await session.undo(), isA<Restored>());
+      await _undo();
+      expect(words, isNot(versions.last));
       versions.add(words);
     }
     for (final version in versions.reversed.skip(1)) {
       if (!session.canRedo && !reading) break;
-      expect(await session.redo(), isA<Restored>());
+      await _redo();
       expect(words, version);
     }
     _agree();
   }
 
-  /// Another file and back: with its tab keeping what it held, everything is
-  /// as it was.
-  Future<void> _visitAnother() async {
+  /// Another file, and back by the tab of any chapter that was up: with the
+  /// edits held put back, every word is as it was. A chapter those edits left
+  /// no line of does not come up as another one.
+  Future<void> _visitAnother(DocStep step) async {
     await saver.flush();
     await pumpEventQueue();
     if (!saver.settled || outside != null || session.copyingOut) return;
     final before = words;
     final source = session.source!;
     final game = session.game;
-    final chapterOnDisk = wholeFile(_held);
     final draft = session.retainedDraft;
     final undoes = session.canUndo;
+    session.access.parkedIn = (at) => at == path ? draft : null;
     expect(await session.open(_other), isA<DocumentOpened>());
     final undo = session.takeSetAsideUndo();
     expect(session.savedChapter, same(session.chapter));
     // A game only in the held edits is not in the file to be read.
-    final last = chapterOnDisk.lines.length - 1;
+    final last = wholeFile(_held).lines.length - 1;
     final read = game == null || last < 0 ? null : min(game, last);
-    expect(await session.open(source, game: read), isA<DocumentOpened>());
+    final wanted = read != null
+        ? source
+        : ChapterRef.at(
+            path,
+            section: _parts.elementAt(step.n % _parts.length),
+          );
+    final gone =
+        noPartOf(wholeFile(before), wanted, read) ??
+        noPartOf(wholeFile(_held), wanted, read);
+    var back = await session.open(wanted, game: read);
+    if (gone != null) {
+      expect(back, isA<OpenFailed>());
+      expect(session.source, _other);
+      back = await session.open(source, game: read);
+    }
+    expect(back, isA<DocumentOpened>(), reason: 'the edits have a way back');
+    session.access.parkedIn = (_) => null;
     expect(words, _held);
     if (undo != null) session.restoreUndo(undo);
     if (draft != null) session.restoreDraft(draft);
+    if (draft == null) _unmade.clear();
     expect(words, before);
     expect(session.canUndo, undoes);
   }
@@ -570,6 +648,9 @@ final class _Run {
     return at < 0 ? null : paths[at];
   }
 }
+
+typedef _Place = ({String? section, int? game});
+typedef _Places = ({_Place before, _Place after});
 
 /// Every move of [tree] with what is written on it.
 List<String> _moves(GameTree tree) => [
