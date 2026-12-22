@@ -64,6 +64,9 @@ bool _held(Directory root, List<int> bytes) => root
 
 // ---------------------------------------------------------------- settings
 
+/// Numbers no row of the settings page would write.
+const _farOut = [-1, 0, 1, 99999, 9223372036854775807, -9223372036854775808];
+
 _Json _keysOf(Settings value) => jsonDecode(value.toJson()) as _Json;
 
 /// Settings a player may have: [Settings] read from any mix of values.
@@ -246,6 +249,13 @@ void main() {
       'any value anywhere reads as settings in range',
       Generator<_Case>((r) {
         final good = _keysOf(_someSettings(r));
+        final numbers = [
+          for (final e in good.entries)
+            if (e.value is int) e.key,
+        ];
+        for (var i = r.between(0, 2); i > 0; i--) {
+          good[r.pick(numbers)] = r.pick(_farOut);
+        }
         return (text: jsonEncode(mutateJson(good, r, most: 6).json), seed: 0);
       }),
       (c) {

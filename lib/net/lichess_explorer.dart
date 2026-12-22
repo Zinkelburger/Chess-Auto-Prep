@@ -139,7 +139,12 @@ final class LichessExplorerApi implements LichessExplorer {
     }
     _backoff = explorerBackoff;
     try {
-      return ExplorerFetched(parseExplorerAnswer(response.body));
+      return ExplorerFetched(
+        parseExplorerAnswer(
+          // JSON is UTF-8 whatever the headers say or leave out.
+          utf8.decode(response.bodyBytes, allowMalformed: true),
+        ),
+      );
     } on FormatException catch (error) {
       log.w('read the explorer answer', error.runtimeType);
       return const ExplorerNotFetched(ExplorerProblem.http);

@@ -513,8 +513,8 @@ it back and compares everything, answering `LineRewritten` or `LineRefused`;
 an edit commits nothing until every game it touches comes back.
 `writeMoveText` states the canonical form: SAN as spelled, every comment,
 move and variation order, NAG numbers and marker kept; redundant move numbers,
-several comments on one move, `;` comments among the moves, symbolic annotations and `e.p.`
-normalised. Writing twice gives the same bytes.
+several comments on one move, `;` comments among the moves, symbolic
+annotations and `e.p.` normalised. Writing twice gives the same bytes.
 
 A comment lives where it lived: an edit rewrites the games holding that note,
 or the first game playing the move when none does; a game holding a different
@@ -554,9 +554,9 @@ note keeps it. Arrows and circles follow the same rule.
   unchanged.
 - Preferences never block startup: a file that cannot be understood is moved
   into `recovery-quarantine/`, logged, and the app starts on defaults. One the
-  disk will not read, or that cannot be moved aside, stays where it is: the app starts on defaults, says so,
-  and saves nothing over it until a save can read it, which then keeps every
-  key it held. A symlinked `settings.json` is followed.
+  disk will not read, or that cannot be moved aside, stays where it is: the app
+  starts on defaults, says so, and saves nothing over it until a save can read
+  it, which then keeps every key it held. A symlinked `settings.json` is followed.
 - A failed save keeps the choice on screen with one line saying so; the next
   change writes again. Jobs capture their configuration when they start.
 - Lichess and account credentials live in SharedPreferences

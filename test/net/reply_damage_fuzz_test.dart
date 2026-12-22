@@ -530,6 +530,7 @@ void main() {
               'https://[half',
               'https://api.chess.com/%ff/2026/08',
               'https://api.chess.com/x/99999999999/08',
+              'https://api.chess.com/x/2026/99999999999999',
               'http://127.0.0.1:1/x/2026/08',
               '::',
               'not a url %%%',
