@@ -173,6 +173,10 @@ const diagramSize = 160.0;
 /// short it takes the room kept for the note under it.
 const boardCrampedSide = 300.0;
 
+/// The narrowest the rows under the board get, however small it is: the
+/// move field, the game counter and the engine.
+const underBoardMinWidth = 280.0;
+
 /// The least room under the board worth showing the move's note in: its
 /// move row and two lines of prose.
 const moveNoteMinHeight = 120.0;
@@ -225,6 +229,10 @@ const searchPaneMinWidth = 240.0;
 const builderMovesShare = 0.45;
 
 const reviewGraphHeight = 160.0;
+
+/// The room the review's button, its progress and `Annotate PGN` need on one
+/// line; in less, the tick goes under the button.
+const reviewControlsBreak = 340.0;
 
 /// The review's marks, as the old viewer coloured them: blue ?!, amber ?,
 /// red ??. The graph fills White's advantage light and Black's dark.
@@ -443,9 +451,23 @@ const boardPaneMinWidth = 320.0;
 
 const readingPaneMinWidth = 300.0;
 
+/// The board and the card beside it: the least the columns left of them
+/// leave.
+const workspaceMinWidth =
+    boardPaneMinWidth + paneDividerWidth + readingPaneMinWidth;
+
+/// The room the edit strip needs to stay on one line: its own buttons and
+/// the save state, and those with Discard and Save after them. In less, they
+/// go under each other.
+const editStripBreak = 200.0;
+const editStripHeldBreak = 360.0;
+
 /// One of the six glyph buttons in the edit strip.
 const glyphButtonWidth = 36.0;
 const glyphButtonHeight = 30.0;
+
+/// The six on one line, with the rules between and around them.
+const glyphRowWidth = 6 * glyphButtonWidth + 7;
 
 /// What the dividers between panes look like: the outline colour, the
 /// accent while one is being dragged.
@@ -591,8 +613,14 @@ final _slider = SliderThemeData(
 );
 
 /// Button words are medium weight at the body size: thin words in a thin
-/// outline are what made the old buttons look switched off.
-const _buttonLabel = TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
+/// outline are what made the old buttons look switched off. A button's style
+/// replaces the text around it instead of adding to it, so it names the font.
+const _buttonLabel = TextStyle(
+  fontFamily: 'Inter',
+  fontFamilyFallback: figurineFont,
+  fontSize: 14,
+  fontWeight: FontWeight.w600,
+);
 
 /// Filled: white on the darker accent.
 final _filled = ButtonStyle(
@@ -698,6 +726,10 @@ const explorerGamesWidth = 96.0;
 /// databases keep the rest of the row.
 const explorerTrailingMaxWidth = 220.0;
 const explorerBarMaxWidth = 220.0;
+
+/// The narrowest table with room for a result bar; in less, the move takes
+/// the rest of the row.
+const explorerBarBreak = 240.0;
 const explorerBarHeight = 16.0;
 const explorerHeaderHeight = 22.0;
 const explorerChipHeight = 32.0;

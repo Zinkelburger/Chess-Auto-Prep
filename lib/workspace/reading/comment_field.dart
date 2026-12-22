@@ -85,7 +85,7 @@ class _CommentFieldState extends State<CommentField>
     if (old.session != widget.session) {
       old.session.committingEditors.removeListener(_commitBeforeCommand);
       widget.session.committingEditors.addListener(_commitBeforeCommand);
-      _commit(old.session);
+      _commitOnceBuilt(old.session);
       _at = null;
     }
     super.didUpdateWidget(old);
@@ -93,30 +93,13 @@ class _CommentFieldState extends State<CommentField>
 
   @override
   void dispose() {
-    // Words typed into the field are the user's whether or not they left it
-    // first, so the field going away writes them like any other commit.
     stopListening();
     widget.session.committingEditors.removeListener(_commitBeforeCommand);
     _focus.removeListener(_onFocusChanged);
-    _commitGone();
+    _commitOnceBuilt(widget.session);
     _focus.dispose();
     _controller.dispose();
     super.dispose();
-  }
-
-  /// The tree is locked while the field goes, and the session's answer is
-  /// drawn, so the words are handed over as soon as it is not.
-  void _commitGone() {
-    final session = widget.session;
-    final (at, given, text, document) = (_at, _given, _controller.text, _in);
-    if (at == null ||
-        text == given ||
-        text == session.refusedNoteAt(at)?.text) {
-      return;
-    }
-    scheduleMicrotask(() {
-      if (_documentOf(session) == document) session.setComment(at, text);
-    });
   }
 
   void _onFocusChanged() {
@@ -159,8 +142,8 @@ class _CommentFieldState extends State<CommentField>
   String _textFor(NodePath? at) =>
       at == null ? '' : displayComment(widget.session.commentAt(at) ?? '');
 
-  void _commit([DocumentSession? into]) {
-    final session = into ?? widget.session;
+  void _commit() {
+    final session = widget.session;
     final at = _at;
     final text = _controller.text;
     // A path means another move in another document, so words typed for
@@ -195,6 +178,31 @@ class _CommentFieldState extends State<CommentField>
       _given = shown;
       _controller.text = shown;
     }
+  }
+
+  /// Words typed into the field are the user's whether or not they left it
+  /// first, so the field going away, or on to another document, writes them
+  /// like any other commit: once the window is built, because what else shows
+  /// [session] cannot be told of an edit before that, or before the next
+  /// command if that is sooner.
+  void _commitOnceBuilt(DocumentSession session) {
+    final at = _at;
+    final text = _controller.text;
+    final typedIn = _in;
+    if (at == null || text == _given || _documentOf(session) != typedIn) return;
+    // Refused already, they wait for their move.
+    if (text == session.refusedNoteAt(at)?.text) return;
+    final editors = session.committingEditors;
+    var written = false;
+    void write() {
+      if (written) return;
+      written = true;
+      editors.removeListener(write);
+      if (_documentOf(session) == typedIn) session.setComment(at, text);
+    }
+
+    editors.addListener(write);
+    scheduleMicrotask(write);
   }
 
   /// The note the file wrote before the move the field is on, if it had one.

@@ -61,15 +61,17 @@ class NavRow extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
         if (book case final book?)
-          ValueListenableBuilder<bool>(
-            valueListenable: book,
-            builder: (context, open, _) => ToolButton(
-              icon: open ? AppIcons.bookOpen : AppIcons.book,
-              tooltip: open
-                  ? 'Hide the opening book'
-                  : 'Show the opening book under the moves',
-              selected: open,
-              onPressed: () => book.value = !open,
+          Flexible(
+            child: ValueListenableBuilder<bool>(
+              valueListenable: book,
+              builder: (context, open, _) => ToolButton(
+                icon: open ? AppIcons.bookOpen : AppIcons.book,
+                tooltip: open
+                    ? 'Hide the opening book'
+                    : 'Show the opening book under the moves',
+                selected: open,
+                onPressed: () => book.value = !open,
+              ),
             ),
           ),
         _button(
@@ -100,6 +102,14 @@ class NavRow extends StatelessWidget {
     );
   }
 
+  /// One of the row's equal shares: a pane dragged to its narrowest has a
+  /// little less than the buttons' own width.
   Widget _button(IconData icon, String tooltip, bool on, VoidCallback run) =>
-      ToolButton(icon: icon, tooltip: tooltip, onPressed: on ? run : null);
+      Flexible(
+        child: ToolButton(
+          icon: icon,
+          tooltip: tooltip,
+          onPressed: on ? run : null,
+        ),
+      );
 }

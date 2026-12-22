@@ -1,0 +1,37 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+import '../support/app_fonts.dart';
+import '../support/monkey/monkey.dart';
+import '../support/monkey/monkey_acts.dart';
+import '../support/props.dart';
+
+/// The whole window under an impatient player: whatever is clicked, typed,
+/// dragged and resized, in whatever order and however soon, nothing throws or
+/// overflows, no file is harmed, and the window closes and opens again.
+///
+/// A failure is printed as the acts that led to it, ready to paste into
+/// `regressions:`. `CAP_PROP_RUNS` and `CAP_PROP_SEED` soak it, and
+/// `CAP_MONKEY_TRACE=1` says what is on the screen after each act.
+void main() {
+  const name = 'the window survives an impatient player';
+  setUpAll(loadAppFonts);
+
+  testWidgets(name, (tester) async {
+    final semantics = tester.ensureSemantics();
+    final scratch = Directory.systemTemp.createTempSync('cap-monkey-');
+    final trace = Platform.environment.containsKey('CAP_MONKEY_TRACE');
+    try {
+      await checkProperty(
+        name,
+        sittings(),
+        (sitting) => Monkey(tester, sitting, scratch, trace: trace).play(),
+        runs: 6,
+      );
+    } finally {
+      semantics.dispose();
+      scratch.deleteSync(recursive: true);
+    }
+  }, timeout: const Timeout(Duration(minutes: 60)));
+}

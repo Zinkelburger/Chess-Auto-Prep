@@ -213,83 +213,110 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
   /// Whether the strip offers Save: edits are held off the file.
   bool get _held => widget.session.hasHeldEdits || widget.session.holdsEdits;
 
-  Widget _stateRow(bool editing, SaveState state) => Row(
-    children: [
-      if (editing) ...[
-        if (widget.done) ...[
-          // Save, while there is something to save, is the filled one.
-          _held
-              ? OutlinedButton(
-                  onPressed: () => widget.editing.value = false,
-                  style: OutlinedButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  child: const Text('Done'),
-                )
-              : FilledButton(
-                  onPressed: () => widget.editing.value = false,
-                  style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  child: const Text('Done'),
-                ),
-          const SizedBox(width: Space.s),
+  /// Done, Undo and Redo, then what became of the words, then what can be
+  /// done about them: on one line, or under each other in a pane too narrow
+  /// for the words to be read between the buttons.
+  Widget _stateRow(bool editing, SaveState state) => LayoutBuilder(
+    builder: (context, box) {
+      final before = editing ? _editingButtons() : const <Widget>[];
+      final after = _wayButtons(state);
+      final needed = after.isEmpty ? editStripBreak : editStripHeldBreak;
+      if (box.maxWidth >= MediaQuery.textScalerOf(context).scale(needed)) {
+        return Row(
+          children: [
+            ...before,
+            if (before.isNotEmpty) const SizedBox(width: Space.s),
+            Expanded(child: _stateWords(state)),
+            for (final button in after) ...[
+              const SizedBox(width: Space.s),
+              button,
+            ],
+          ],
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (before.isNotEmpty) Wrap(children: before),
+          _stateWords(state),
+          if (after.isNotEmpty) Wrap(spacing: Space.s, children: after),
         ],
-        ToolButton(
-          icon: AppIcons.undo,
-          tooltip: AppKey.undo.tip('Undo'),
-          onPressed: widget.session.canUndo ? _undo : null,
-        ),
-        ToolButton(
-          icon: AppIcons.redo,
-          tooltip: AppKey.redo.tip('Redo'),
-          onPressed: widget.session.canRedo ? _redo : null,
-        ),
-        const SizedBox(width: Space.s),
-      ],
-      Expanded(
-        child: switch (widget.session) {
-          DocumentSession(isScratch: true) => const _Notice('Not saved'),
-          DocumentSession(hasHeldEdits: true, readOnly: _?) => const _Notice(
-            'Unsaved changes · this file is read-only',
-          ),
-          DocumentSession(hasHeldEdits: true) => const _Notice(
-            'Unsaved changes',
-          ),
-          // Held edits are off the file, so there is nothing for the save
-          // line to report until one is made.
-          DocumentSession(holdsEdits: true) => const _Notice(
-            'Edits stay unsaved until you save them',
-          ),
-          _ => Semantics(liveRegion: true, child: _SaveLine(state: state)),
-        },
-      ),
-      if (state is SaveFailed)
-        OutlinedButton(
-          onPressed: widget.session.retrySave,
-          child: const Text('Retry save'),
-        ),
-      if (_held) ...[
-        TextButton(
-          onPressed: widget.session.hasHeldEdits ? _discard : null,
-          child: const Text('Discard'),
-        ),
-        const SizedBox(width: Space.s),
-        Tooltip(
-          message: AppKey.save.tip(
-            widget.session.readOnly == null
-                ? 'Save to the file'
-                : 'Save as a copy or to a study',
-          ),
-          child: FilledButton(
-            onPressed: widget.onSave ?? widget.session.keepHeld,
-            style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
-            child: const Text('Save'),
-          ),
-        ),
-      ],
-    ],
+      );
+    },
   );
+
+  List<Widget> _editingButtons() => [
+    if (widget.done)
+      Padding(
+        padding: const EdgeInsets.only(right: Space.s),
+        // Save, while there is something to save, is the filled one.
+        child: _held
+            ? OutlinedButton(
+                onPressed: () => widget.editing.value = false,
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                ),
+                child: const Text('Done'),
+              )
+            : FilledButton(
+                onPressed: () => widget.editing.value = false,
+                style: FilledButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                ),
+                child: const Text('Done'),
+              ),
+      ),
+    ToolButton(
+      icon: AppIcons.undo,
+      tooltip: AppKey.undo.tip('Undo'),
+      onPressed: widget.session.canUndo ? _undo : null,
+    ),
+    ToolButton(
+      icon: AppIcons.redo,
+      tooltip: AppKey.redo.tip('Redo'),
+      onPressed: widget.session.canRedo ? _redo : null,
+    ),
+  ];
+
+  Widget _stateWords(SaveState state) => switch (widget.session) {
+    DocumentSession(isScratch: true) => const _Notice('Not saved'),
+    DocumentSession(hasHeldEdits: true, readOnly: _?) => const _Notice(
+      'Unsaved changes · this file is read-only',
+    ),
+    DocumentSession(hasHeldEdits: true) => const _Notice('Unsaved changes'),
+    // Held edits are off the file, so there is nothing for the save
+    // line to report until one is made.
+    DocumentSession(holdsEdits: true) => const _Notice(
+      'Edits stay unsaved until you save them',
+    ),
+    _ => Semantics(liveRegion: true, child: _SaveLine(state: state)),
+  };
+
+  List<Widget> _wayButtons(SaveState state) => [
+    if (state is SaveFailed)
+      OutlinedButton(
+        onPressed: widget.session.retrySave,
+        child: const Text('Retry save'),
+      ),
+    if (_held) ...[
+      TextButton(
+        onPressed: widget.session.hasHeldEdits ? _discard : null,
+        child: const Text('Discard'),
+      ),
+      Tooltip(
+        message: AppKey.save.tip(
+          widget.session.readOnly == null
+              ? 'Save to the file'
+              : 'Save as a copy or to a study',
+        ),
+        child: FilledButton(
+          onPressed: widget.onSave ?? widget.session.keepHeld,
+          style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+          child: const Text('Save'),
+        ),
+      ),
+    ],
+  ];
 }
 
 bool _trouble(SaveState state) =>
@@ -452,31 +479,43 @@ class _Glyphs extends StatelessWidget {
         ],
       );
     }
-    return ToggleButtons(
-      isSelected: [for (final nag in _nags) nag == current],
-      onPressed: move == null
-          ? null
-          : (index) {
-              final nag = _nags[index];
-              session.setGlyph(
-                at,
-                nag == current ? null : nag,
-                position: position,
-              );
-            },
-      constraints: const BoxConstraints(
-        minWidth: glyphButtonWidth,
-        minHeight: glyphButtonHeight,
-      ),
-      children: [
-        for (final nag in _nags)
-          Tooltip(
-            message: _glyphMeaning(nag),
-            child: Text(nagGlyph(nag)!, style: monoText),
-          ),
-      ],
+    return LayoutBuilder(
+      builder: (context, box) => box.maxWidth >= glyphRowWidth
+          ? _joined(at, move, current, _nags)
+          // The narrowest pane has room for three: good marks over poor.
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              spacing: Space.xs,
+              children: [
+                _joined(at, move, current, _nags.sublist(0, 3)),
+                _joined(at, move, current, _nags.sublist(3)),
+              ],
+            ),
     );
   }
+
+  Widget _joined(NodePath at, MoveNode? move, int? current, List<int> nags) =>
+      ToggleButtons(
+        isSelected: [for (final nag in nags) nag == current],
+        onPressed: move == null
+            ? null
+            : (index) => session.setGlyph(
+                at,
+                nags[index] == current ? null : nags[index],
+              ),
+        constraints: const BoxConstraints(
+          minWidth: glyphButtonWidth,
+          minHeight: glyphButtonHeight,
+        ),
+        children: [
+          for (final nag in nags)
+            Tooltip(
+              message: _glyphMeaning(nag),
+              child: Text(nagGlyph(nag)!, style: monoText),
+            ),
+        ],
+      );
 }
 
 String _glyphMeaning(int nag) => switch (nag) {

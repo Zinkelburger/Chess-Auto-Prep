@@ -96,6 +96,19 @@ void main() {
     expect(find.text('Plays the French'), findsOneWidget);
   });
 
+  testWidgets('at twice the text size the buttons go under the name', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await show(tester, Player.create('Alex Kim'));
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getTopLeft(find.text('Analyze games')).dy,
+      greaterThan(tester.getBottomLeft(find.text('Alex Kim')).dy),
+    );
+  });
+
   testWidgets('a person with nothing known says they have no accounts', (
     tester,
   ) async {

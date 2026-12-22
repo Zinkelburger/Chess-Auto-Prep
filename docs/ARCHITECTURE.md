@@ -88,7 +88,9 @@ A widget file outside `app/` never imports `dart:io` or `net/`. From
   order and disposes it in reverse, calling `app/mode_wiring.dart` and
   `app/workspace_wiring.dart`. Window tests build a scripted environment and
   the same `AppParts` (`test/support/window_fixture.dart`), so they test the
-  real wiring. A new owner goes in the wiring it belongs to.
+  real wiring. `test/app/window_monkey_test.dart` plays random sittings on
+  that window (`test/support/monkey/`): nothing may throw, overflow, stay busy
+  or lose words. A new owner goes in the wiring it belongs to.
 - A mode is a `ModeView` (`app/mode_view.dart`): it owns its card tabs and
   answers for its list, Actions menu, tab bodies and flags. `Shell` asks the
   mode on screen instead of switching on which mode it is; a new mode is a

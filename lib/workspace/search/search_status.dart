@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
@@ -45,40 +47,7 @@ class SearchStatusLine extends StatelessWidget {
     final theme = Theme.of(context);
     final state = fill.state;
     final problem = this.problem;
-    // What is said, what is said when that does not fit, and whether it
-    // is a problem. The short wording drops the count, never the reason.
-    final (words, brief, error) = switch (state) {
-      _ when problem != null => (problem, problem, true),
-      FillIdle() => (_summary(), _summary(brief: true), false),
-      FillRunning(:final lastPly?, :final nodes, stopping: false) => (
-        'Pausing after depth $lastPly · ${_positions(nodes)}',
-        'Pausing after depth $lastPly',
-        false,
-      ),
-      FillRunning(
-        :final depth,
-        :final of,
-        :final nodes,
-        :final stopping,
-        :final levelShare,
-      ) =>
-        () {
-          final progress =
-              '${stopping ? 'Pausing at depth' : 'Depth'} $depth'
-              '${of == null || stopping ? '' : ' of $of'}'
-              '${levelShare == null || stopping ? '' : ' (${(levelShare * 100).floor()}%)'}';
-          return ('$progress · ${_positions(nodes)}', progress, false);
-        }(),
-      FillDone(:final depth, :final nodes) => () {
-        final outcome = '${_ended(state)} $depth';
-        final rest =
-            '${state.sourceLost ? ' · ChessDB stopped answering' : ''}'
-            '${state.stoppedBy == null ? '' : ' · ${state.stoppedBy}'}'
-            '${_findsWords()}';
-        return ('$outcome · ${_positions(nodes)}$rest', '$outcome$rest', false);
-      }(),
-      FillFailed(:final reason) => (reason, reason, true),
-    };
+    final (words, brief, error) = _said(state);
     final style = theme.textTheme.bodySmall?.copyWith(
       color: error ? theme.colorScheme.error : null,
     );
@@ -86,30 +55,78 @@ class SearchStatusLine extends StatelessWidget {
       height: searchStatusHeight,
       child: Padding(
         padding: const EdgeInsets.only(left: Space.xs, right: Space.xs),
-        child: Row(
-          children: [
-            _sideButton(),
-            const SizedBox(width: Space.s),
-            // The line is one line; resting on it says the rest.
-            Expanded(
-              child: Tooltip(
-                message: state is FillIdle && problem == null ? _plan : words,
-                child: LayoutBuilder(
-                  builder: (context, room) => Text(
-                    _fits(context, words, style, room.maxWidth) ? words : brief,
-                    style: style,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+        child: LayoutBuilder(
+          builder: (context, line) {
+            // With large text in a narrow pane the two buttons can want more
+            // than the line: neither may have more than its half.
+            final half = BoxConstraints(
+              maxWidth: max(0, (line.maxWidth - Space.s) / 2),
+            );
+            return Row(
+              children: [
+                ConstrainedBox(constraints: half, child: _sideButton()),
+                const SizedBox(width: Space.s),
+                // The line is one line; resting on it says the rest.
+                Expanded(
+                  child: Tooltip(
+                    message: state is FillIdle && problem == null
+                        ? _plan
+                        : words,
+                    child: LayoutBuilder(
+                      builder: (context, room) => Text(
+                        _fits(context, words, style, room.maxWidth)
+                            ? words
+                            : brief,
+                        style: style,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            _statusEnd(state),
-          ],
+                ConstrainedBox(constraints: half, child: _statusEnd(state)),
+              ],
+            );
+          },
         ),
       ),
     );
   }
+
+  /// What is said, what is said when that does not fit, and whether it is a
+  /// problem. The short wording drops the count, never the reason.
+  (String, String, bool) _said(FillState state) => switch (state) {
+    _ when problem != null => (problem!, problem!, true),
+    FillIdle() => (_summary(), _summary(brief: true), false),
+    FillRunning(:final lastPly?, :final nodes, stopping: false) => (
+      'Pausing after depth $lastPly · ${_positions(nodes)}',
+      'Pausing after depth $lastPly',
+      false,
+    ),
+    FillRunning(
+      :final depth,
+      :final of,
+      :final nodes,
+      :final stopping,
+      :final levelShare,
+    ) =>
+      () {
+        final progress =
+            '${stopping ? 'Pausing at depth' : 'Depth'} $depth'
+            '${of == null || stopping ? '' : ' of $of'}'
+            '${levelShare == null || stopping ? '' : ' (${(levelShare * 100).floor()}%)'}';
+        return ('$progress · ${_positions(nodes)}', progress, false);
+      }(),
+    FillDone(:final depth, :final nodes) => () {
+      final outcome = '${_ended(state)} $depth';
+      final rest =
+          '${state.sourceLost ? ' · ChessDB stopped answering' : ''}'
+          '${state.stoppedBy == null ? '' : ' · ${state.stoppedBy}'}'
+          '${_findsWords()}';
+      return ('$outcome · ${_positions(nodes)}$rest', '$outcome$rest', false);
+    }(),
+    FillFailed(:final reason) => (reason, reason, true),
+  };
 
   /// How a run that is over ended: at its depth, by the player's Pause, or
   /// cut short by something else.
@@ -209,10 +226,17 @@ class SearchStatusLine extends StatelessWidget {
         ),
         onPressed: fill.running ? null : session.flip,
         icon: const Icon(AppIcons.flip, size: IconSize.action),
-        label: Text(white ? 'White' : 'Black'),
+        label: _oneLine(white ? 'White' : 'Black'),
       ),
     );
   }
+
+  static Widget _oneLine(String words) => Text(
+    words,
+    maxLines: 1,
+    softWrap: false,
+    overflow: TextOverflow.ellipsis,
+  );
 
   /// The status line's end: `Finish depth N` while a search with no depth
   /// runs, `N found` after a run that found something, else a gap.
@@ -230,7 +254,7 @@ class SearchStatusLine extends StatelessWidget {
         child: TextButton(
           style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
           onPressed: fill.finishLevel,
-          child: Text('Finish depth ${depth < 1 ? 1 : depth}'),
+          child: _oneLine('Finish depth ${depth < 1 ? 1 : depth}'),
         ),
       );
     }
@@ -240,7 +264,7 @@ class SearchStatusLine extends StatelessWidget {
         child: TextButton(
           style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
           onPressed: onShowPositions,
-          child: Text('$count found'),
+          child: _oneLine('$count found'),
         ),
       );
     }
