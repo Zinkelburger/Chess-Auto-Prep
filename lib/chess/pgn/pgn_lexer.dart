@@ -11,7 +11,8 @@ import 'pgn_token.dart';
 ///
 /// The header block runs until the first character that is neither part of a
 /// `[Key "value"]` pair nor a `%` escape line; a game may put its moves on
-/// the header's last line and many exports do.
+/// the header's last line and many exports do. A `;` line belongs to the
+/// block when more of the block follows it, and to the moves when they do.
 List<PgnToken> lexGame(String text) {
   final scan = _Scan(text);
   final tokens = <PgnToken>[];
@@ -99,6 +100,10 @@ final class _Scan {
   /// Whether the header block is still open.
   bool header = true;
 
+  /// Where the header line after the last run of `;` lines looked past
+  /// starts, so a long run is looked past once, not once a line.
+  int _headerFrom = 0;
+
   /// The next token, or null for text that carries nothing — whitespace, a
   /// move number, `e.p.`.
   PgnToken? next() {
@@ -116,8 +121,35 @@ final class _Scan {
     lineStart = false;
     if (fresh && c == percent) return _escapeLine();
     if (header && c == openBracket) return _headerLine();
+    if (header && fresh && c == semicolon && _headerGoesOn()) {
+      return _escapeLine();
+    }
     header = false;
     return _moveToken(c);
+  }
+
+  /// Whether the `;` line at [i] stands between two lines of the header:
+  /// past it and any other `;`, `%` or blank lines comes a `[`.
+  bool _headerGoesOn() {
+    if (i < _headerFrom) return true;
+    var at = i;
+    while (at < text.length) {
+      final c = text.codeUnitAt(at);
+      if (c == openBracket) {
+        _headerFrom = at;
+        return true;
+      }
+      if (c == semicolon || c == percent) {
+        final end = text.indexOf('\n', at);
+        if (end < 0) return false;
+        at = end + 1;
+      } else if (isGameWhitespace(c)) {
+        at++;
+      } else {
+        return false;
+      }
+    }
+    return false;
   }
 
   PgnToken _escapeLine() {

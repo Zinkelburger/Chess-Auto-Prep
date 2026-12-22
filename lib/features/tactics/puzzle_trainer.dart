@@ -176,11 +176,21 @@ final class PuzzleTrainer extends ChangeNotifier {
     await _bringUp(next);
   }
 
-  /// Plays the failed and skipped puzzles of the last run again.
+  /// The failed and skipped puzzles of the last run that can be played
+  /// again: one deleted since is not among them.
+  List<Fen> get retry {
+    final again = _finished?.retry ?? const <Fen>[];
+    if (_set.state is! SetReady) return again;
+    final held = {for (final puzzle in _set.puzzles) puzzle.fen};
+    return [...again.where(held.contains)];
+  }
+
+  /// Plays [retry]; with none left the recap is put away.
   Future<void> retryMistakes() async {
     if (_disposed || _suspended) return;
-    final retry = _finished?.retry ?? const [];
-    if (retry.isNotEmpty) await _begin(PuzzleRun(queue: retry));
+    final again = retry;
+    if (again.isEmpty) return closeRecap();
+    await _begin(PuzzleRun(queue: again));
   }
 
   /// Puts the recap away.

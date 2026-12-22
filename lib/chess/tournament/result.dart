@@ -9,10 +9,10 @@ final class TournamentGame {
   int get index => tournamentInt(json, 'gameIndex', 0);
   int get white => tournamentInt(json, 'whiteIndex', 0);
   int get black => tournamentInt(json, 'blackIndex', 1);
-  String get whiteName => json['whiteName'] as String? ?? 'White';
-  String get blackName => json['blackName'] as String? ?? 'Black';
-  String get termination => json['termination'] as String? ?? 'aborted';
-  String get detail => json['detail'] as String? ?? '';
+  String get whiteName => tournamentText(json, 'whiteName') ?? 'White';
+  String get blackName => tournamentText(json, 'blackName') ?? 'Black';
+  String get termination => tournamentText(json, 'termination') ?? 'aborted';
+  String get detail => tournamentText(json, 'detail') ?? '';
   String get result => switch (json['result']) {
     'whiteWins' => '1-0',
     'blackWins' => '0-1',
@@ -32,9 +32,9 @@ final class Tournament {
   final Map<String, Object?> json;
   final TournamentConfig config;
   final List<TournamentGame> games;
-  String get id => json['id'] as String? ?? '';
-  String get status => json['status'] as String? ?? 'pending';
-  String? get error => json['error'] as String?;
+  String get id => tournamentText(json, 'id') ?? '';
+  String get status => tournamentText(json, 'status') ?? 'pending';
+  String? get error => tournamentText(json, 'error');
   Tournament changed(Map<String, Object?> values) =>
       Tournament({...json, ...values});
 

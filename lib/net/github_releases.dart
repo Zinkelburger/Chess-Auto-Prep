@@ -211,40 +211,46 @@ final class GitHubReleases implements AppReleases {
 }
 
 /// GitHub's release JSON as a [GitHubRelease]. Throws [FormatException]
-/// when a field the app relies on is missing or of the wrong type.
+/// when a field the app relies on is missing or of the wrong type; a file
+/// that cannot be read is only left out.
 GitHubRelease parseRelease(Object? json) {
   if (json is! Map<String, Object?>) {
     throw const FormatException('a release is not a JSON object');
   }
   final tag = json['tag_name'];
+  final draft = json['draft'];
+  final prerelease = json['prerelease'];
   final assets = json['assets'] ?? const <Object?>[];
   if (tag is! String || assets is! List<Object?>) {
     throw const FormatException('a release has no tag or asset list');
   }
+  if (draft is! bool || prerelease is! bool) {
+    throw const FormatException('a release does not say whether it is out');
+  }
   return GitHubRelease(
     tag: tag,
-    stable: json['draft'] == false && json['prerelease'] == false,
-    assets: [for (final asset in assets) _asset(asset)],
+    stable: !draft && !prerelease,
+    assets: [for (final asset in assets) ?_asset(asset)],
   );
 }
 
-ReleaseAsset _asset(Object? json) {
-  if (json is! Map<String, Object?>) {
-    throw const FormatException('a release asset is not a JSON object');
-  }
+ReleaseAsset? _asset(Object? json) {
   if (json case {
     'name': final String name,
     'browser_download_url': final String url,
     'size': final int size,
   }) {
-    final digest = json['digest'];
-    return ReleaseAsset(
-      name: name,
-      url: Uri.parse(url),
-      size: size,
-      digest: digest is String ? digest : '',
-      uploaded: json['state'] == 'uploaded',
-    );
+    if (Uri.tryParse(url) case final address?) {
+      final digest = json['digest'];
+      return ReleaseAsset(
+        name: name,
+        url: address,
+        size: size,
+        digest: digest is String ? digest : '',
+        uploaded: json['state'] == 'uploaded',
+      );
+    }
   }
-  throw const FormatException('a release asset lacks its name, URL or size');
+  log.w('read the GitHub release', 'a file lacks its name, URL or size');
+  return null;
 }

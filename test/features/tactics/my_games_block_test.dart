@@ -197,6 +197,22 @@ void main() {
     expect(accounts.accounts, hasLength(2), reason: 'backing out keeps them');
   });
 
+  testWidgets('a pasted profile address is kept as the username in it', (
+    tester,
+  ) async {
+    await withAccount(tester);
+    await pumpBlock(tester);
+    await tester.tap(find.text('Change'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Chess.com username'),
+      'https://www.chess.com/member/Other',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(accounts.accounts[GameSite.chesscom]?.username, 'Other');
+  });
+
   testWidgets('a time control can be turned off, but never the last one', (
     tester,
   ) async {

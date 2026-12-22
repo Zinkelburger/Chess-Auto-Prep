@@ -74,35 +74,49 @@ void main() {
 
   test('downloading: brings the PGN back as UTF-8', () async {
     final stub = client(
-      (_) => http.Response.bytes(
-        [0x7b, 0xc3, 0xa9, 0x7d], // {é}
-        200,
-      ),
+      (_) => http.Response.bytes([
+        ...'[Event "'.codeUnits,
+        0xc3,
+        0xa9,
+        ...'"]\n\n*'.codeUnits,
+      ], 200),
     );
     expect(await stub.api.fetch(_link), isA<StudyFetched>());
-    expect((await stub.api.fetch(_link) as StudyFetched).pgn, '{é}');
+    expect(
+      (await stub.api.fetch(_link) as StudyFetched).pgn,
+      '[Event "é"]\n\n*',
+    );
   });
 
   test(
     'downloading: a byte that is not UTF-8 does not lose the study',
     () async {
-      final stub = client((_) => http.Response.bytes([0x7b, 0xe9, 0x7d], 200));
+      final stub = client(
+        (_) => http.Response.bytes([
+          ...'[Event "'.codeUnits,
+          0xe9,
+          ...'"]\n\n*'.codeUnits,
+        ], 200),
+      );
       final pgn = (await stub.api.fetch(_link) as StudyFetched).pgn;
-      expect(pgn, startsWith('{'));
-      expect(pgn, endsWith('}'));
+      expect(pgn, startsWith('[Event "'));
+      expect(pgn, endsWith('"]\n\n*'));
     },
   );
 
   test('downloading: signs the request when the user has a token, and says '
       'who is asking', () async {
-    final stub = client((_) => http.Response('x', 200), token: 'secret-token');
+    final stub = client(
+      (_) => http.Response('[Event "x"]\n\n*', 200),
+      token: 'secret-token',
+    );
     await stub.api.fetch(_link);
     expect(stub.asked.single.headers['Authorization'], 'Bearer secret-token');
     expect(stub.asked.single.headers['User-Agent'], appUserAgent);
   });
 
   test('downloading: sends no header when the user is not signed in', () async {
-    final stub = client((_) => http.Response('x', 200));
+    final stub = client((_) => http.Response('[Event "x"]\n\n*', 200));
     await stub.api.fetch(_link);
     expect(stub.asked.single.headers.containsKey('Authorization'), isFalse);
   });
