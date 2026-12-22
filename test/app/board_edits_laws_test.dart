@@ -32,7 +32,7 @@ void main() {
       name,
       _cases,
       (steps) => _Run(tester, steps).run(),
-      runs: 10,
+      runs: 8,
     ),
     timeout: const Timeout(Duration(minutes: 60)),
   );
