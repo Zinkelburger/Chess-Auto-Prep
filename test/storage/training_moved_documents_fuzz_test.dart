@@ -273,7 +273,7 @@ final class _World {
     final from = documents;
     final roots = [
       ..._oldRoots,
-      for (var i = 0; i < moves; i++) p.join(root.path, 'Documents $i'),
+      for (var i = 0; i <= moves; i++) p.join(root.path, 'Documents $i'),
     ];
     // Everything written here by now, so the copy's rows all name the first.
     _spell((id) {

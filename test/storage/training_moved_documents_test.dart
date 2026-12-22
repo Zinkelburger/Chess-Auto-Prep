@@ -274,6 +274,7 @@ void main() {
 
     test('is written under the present spelling, and the older row stays as '
         'it was', () async {
+      Future<Review> line() async => (await read()).reviews.values.first;
       write(
         reviews: [
           _review(_posix, passes: 9, last: later),
@@ -281,13 +282,13 @@ void main() {
           _review(kid.path, passes: 1),
         ],
       );
-      expect(await rate(only(await read())), isA<ProgressWritten>());
+      expect(await rate(await line()), isA<ProgressWritten>());
       expect(file(reviewsFile).readAsLinesSync().skip(1), [
         _review(_posix, passes: 9, last: later),
         _review(_posix, line: 'other'),
         _review(kid.path, passes: 10, last: later),
       ]);
-      expect(await rate(only(await read())), isA<ProgressWritten>());
+      expect(await rate(await line()), isA<ProgressWritten>());
       expect((await read()).reviews.values.map((r) => r.passes), [11, 3]);
     });
 
