@@ -147,8 +147,9 @@ void main() {
         reason: label,
       );
     }
-    await tester.tap(find.text('Actions'), warnIfMissed: false);
-    await tester.pumpAndSettle();
+    // The menu, taller than the room below, lies over its own button.
+    await press(tester, LogicalKeyboardKey.escape);
+    expect(find.byType(MenuItemButton), findsNothing);
   }
 
   group('a lesson in the builder', () {

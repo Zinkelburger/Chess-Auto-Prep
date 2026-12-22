@@ -104,6 +104,19 @@ void main() {
     await thenTheBoardsAgain(tester);
   });
 
+  testWidgets('closed from its own button, a menu gives the keys back', (
+    tester,
+  ) async {
+    await inVariation(tester);
+    final button = find.byTooltip('Open tools and arrange panes').first;
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+    expect(find.byType(MenuItemButton), findsNothing);
+    await thenTheBoardsAgain(tester);
+  });
+
   testWidgets('a submenu of the Actions menu', (tester) async {
     await inVariation(tester);
     await tester.tap(find.widgetWithText(TextButton, 'Actions'));
