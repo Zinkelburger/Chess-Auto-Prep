@@ -191,6 +191,22 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('words refused in one position are gone in the next', (
+    tester,
+  ) async {
+    await openKid(tester);
+    await clickField(tester);
+    await tester.enterText(field, 'Ke7');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('That move is not legal here.'), findsOneWidget);
+    w.session.cursor.forward();
+    await tester.pumpAndSettle();
+    expect(words(tester), isEmpty);
+    expect(find.text('That move is not legal here.'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('on the analysis board a typed move is taken back by Ctrl+Z', (
     tester,
   ) async {

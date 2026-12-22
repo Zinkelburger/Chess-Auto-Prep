@@ -101,6 +101,39 @@ void main() {
     expect(fixture.onDisk, contains('{Our Sicilian [%eval 0.30]}'));
   });
 
+  testWidgets('words written as the field goes reach what still shows the '
+      'document', (tester) async {
+    fixture.session.cursor.goTo(sicilian);
+    final open = ValueNotifier(true);
+    addTearDown(open.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              ListenableBuilder(
+                listenable: fixture.session,
+                builder: (_, _) =>
+                    Text('now: ${fixture.session.commentAt(sicilian)}'),
+              ),
+              ValueListenableBuilder(
+                valueListenable: open,
+                builder: (_, shown, _) => shown
+                    ? CommentField(session: fixture.session)
+                    : const SizedBox(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'Our Sicilian');
+    open.value = false;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('now: Our Sicilian [%eval 0.30]'), findsOneWidget);
+  });
+
   testWidgets('the lines the user broke stay broken', (tester) async {
     fixture.session.cursor.goTo(sicilian);
     await pump(tester);

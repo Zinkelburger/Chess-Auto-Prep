@@ -35,6 +35,34 @@ void main() {
     }
   });
 
+  // A button's style replaces the text around it, so one that names no font
+  // is drawn in whatever the platform falls back to.
+  testWidgets('every button’s words are in the app font', (tester) async {
+    void press() {}
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: Column(
+          children: [
+            FilledButton(onPressed: press, child: const Text('filled')),
+            OutlinedButton(onPressed: press, child: const Text('outlined')),
+            TextButton(onPressed: press, child: const Text('text')),
+            MenuItemButton(onPressed: press, child: const Text('menu')),
+          ],
+        ),
+      ),
+    );
+    for (final words in ['filled', 'outlined', 'text', 'menu']) {
+      final shown = tester.widget<RichText>(
+        find.descendant(
+          of: find.text(words),
+          matching: find.byType(RichText),
+        ),
+      );
+      expect(shown.text.style?.fontFamily, 'Inter', reason: words);
+    }
+  });
+
   test('the sizes the app reads by are the ones it sets', () {
     final text = theme.textTheme;
     expect(text.titleMedium?.fontSize, 18);

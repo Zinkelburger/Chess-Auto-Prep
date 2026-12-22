@@ -226,6 +226,10 @@ const builderMovesShare = 0.45;
 
 const reviewGraphHeight = 160.0;
 
+/// The room the review's button, its progress and `Annotate PGN` need on one
+/// line; in less, the tick goes under the button.
+const reviewControlsBreak = 340.0;
+
 /// The review's marks, as the old viewer coloured them: blue ?!, amber ?,
 /// red ??. The graph fills White's advantage light and Black's dark.
 abstract final class ReviewColors {
@@ -591,8 +595,14 @@ final _slider = SliderThemeData(
 );
 
 /// Button words are medium weight at the body size: thin words in a thin
-/// outline are what made the old buttons look switched off.
-const _buttonLabel = TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
+/// outline are what made the old buttons look switched off. A button's style
+/// replaces the text around it instead of adding to it, so it names the font.
+const _buttonLabel = TextStyle(
+  fontFamily: 'Inter',
+  fontFamilyFallback: figurineFont,
+  fontSize: 14,
+  fontWeight: FontWeight.w600,
+);
 
 /// Filled: white on the darker accent.
 final _filled = ButtonStyle(

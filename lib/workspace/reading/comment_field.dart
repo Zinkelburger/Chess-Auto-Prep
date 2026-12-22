@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../chess/pgn/comment_text.dart';
@@ -86,12 +88,10 @@ class _CommentFieldState extends State<CommentField>
 
   @override
   void dispose() {
-    // Words typed into the field are the user's whether or not they left it
-    // first, so the field going away writes them like any other commit.
     stopListening();
     widget.session.committingEditors.removeListener(_commitBeforeCommand);
     _focus.removeListener(_onFocusChanged);
-    _commit();
+    _commitOnceGone();
     _focus.dispose();
     _controller.dispose();
     super.dispose();
@@ -164,6 +164,29 @@ class _CommentFieldState extends State<CommentField>
       _given = shown;
       _controller.text = shown;
     }
+  }
+
+  /// Words typed into the field are the user's whether or not they left it
+  /// first, so the field going away writes them like any other commit: once
+  /// the window is built, because what else shows the document cannot be told
+  /// of an edit before that, or before the next command if that is sooner.
+  void _commitOnceGone() {
+    final session = widget.session;
+    final at = _at;
+    final text = _controller.text;
+    final typedIn = _in;
+    if (at == null || text == _given || _documentOf(session) != typedIn) return;
+    final editors = session.committingEditors;
+    var written = false;
+    void write() {
+      if (written) return;
+      written = true;
+      editors.removeListener(write);
+      if (_documentOf(session) == typedIn) session.setComment(at, text);
+    }
+
+    editors.addListener(write);
+    scheduleMicrotask(write);
   }
 
   /// The note the file wrote before the move the field is on, if it had one.
