@@ -24,6 +24,7 @@ import 'package:chess_auto_prep/storage/player_files.dart';
 import 'package:chess_auto_prep/storage/recent_pgn_files.dart';
 import 'package:chess_auto_prep/storage/settings.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
+import 'package:chess_auto_prep/ui/dialog_focus.dart';
 import 'package:chess_auto_prep/ui/move_notation.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/document/document_session.dart';
@@ -167,6 +168,7 @@ final class MonkeyWindow {
   final MonkeyProfile profile;
   final navigator = GlobalKey<NavigatorState>();
   final routes = RouteDepth();
+  final _dialogFocus = DialogFocus();
 
   Later get _later => profile.later;
   late final explorer = MonkeyExplorer(_later);
@@ -305,7 +307,7 @@ final class MonkeyWindow {
   Widget widget() => MaterialApp(
     key: ValueKey(this),
     navigatorKey: navigator,
-    navigatorObservers: [routes],
+    navigatorObservers: [routes, _dialogFocus],
     theme: darkTheme(),
     debugShowCheckedModeBanner: false,
     builder: (context, child) => ListenableBuilder(

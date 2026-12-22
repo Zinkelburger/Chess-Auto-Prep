@@ -205,7 +205,9 @@ Bughouse mode is offered when its engine assets are present.
   widths. A dialog or field that does one slow thing at a time mixes in
   `Attempting` (`ui/attempting.dart`): `busy`, the `problem` sentence, and
   `attempt()`, which refuses while busy and logs what threw; its `busy` and
-  `problem` feed `FormDialog` directly.
+  `problem` feed `FormDialog` directly. `DialogFocus` (`ui/dialog_focus.dart`),
+  on the app's navigator, gives the focus back to the open dialog when
+  something under it takes it, so Escape and every other key stay its own.
 - `AccessibleBoard` adds named squares, side-to-move/check announcements,
   orientation-aware arrow navigation, Enter/Space selection and keyboard promotion
   to the shared pointer board. Modified history shortcuts still pass through.

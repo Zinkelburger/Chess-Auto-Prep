@@ -15,6 +15,7 @@ import 'package:chess_auto_prep/workspace/search/fill_states.dart';
 import 'package:chess_auto_prep/workspace/search/search_pane.dart';
 import 'package:chess_auto_prep/workspace/search/search_results.dart';
 import 'package:chess_auto_prep/workspace/search/search_settings.dart';
+import 'package:chess_auto_prep/workspace/search/search_status.dart';
 import 'package:chessground/chessground.dart' show StaticChessboard;
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/gestures.dart';
@@ -319,6 +320,50 @@ void main() {
       button,
       reason: 'the button is where it was, the size it was',
     );
+  });
+
+  testWidgets('large text in a narrow pane leaves the status line whole', (
+    tester,
+  ) async {
+    fill.dispose();
+    final tools = Completer<FillToolsResult>();
+    fill = FillGaps(
+      session: fixture.session,
+      jobs: EngineJobs(analysis),
+      documents: fixture.store,
+      tools: (_) => tools.future,
+    );
+    final run = fill.start(const FillRequest(elo: 2200));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Center(
+            child: SizedBox(
+              width: 280,
+              child: SearchStatusLine(
+                fill: fill,
+                session: fixture.session,
+                settings: settings,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Finish depth 1'));
+    expect((fill.state as FillRunning).lastPly, 1);
+    fill.cancel();
+    tools.complete(
+      FillReady(
+        evaluator: ScriptedEvaluator(),
+        policy: const ScriptedPolicy({'e8d8': 1}),
+        release: () async {},
+      ),
+    );
+    await tester.runAsync(() => run);
   });
 
   /// The box at the end of the gear's row called [name].

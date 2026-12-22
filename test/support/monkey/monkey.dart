@@ -174,7 +174,8 @@ final class Monkey {
         throw TestFailure('in $what:\n${failure.message}');
       }
       if (trace) {
-        stdout.writeln('-- $what\n   ${_onTop()}');
+        final focus = tester.binding.focusManager.primaryFocus;
+        stdout.writeln('-- $what\n   ${_onTop()}\n   focus: $focus');
       }
       final done = act.became ?? act;
       _touched = _touched || _mayWrite(done);
