@@ -38,6 +38,21 @@ void main() {
     await pumpEventQueue();
   }
 
+  test('a save of edits that came to nothing is no step for undo', () async {
+    await edit('Kept');
+    final kept = fixture.onDisk;
+    session
+      ..holdsEdits = true
+      ..setComment(sicilian, 'Tried')
+      ..setComment(sicilian, 'Kept');
+    session.keepHeld();
+    await pumpEventQueue();
+    expect(fixture.onDisk, kept);
+    expect(await session.undo(), isA<Restored>());
+    expect(fixture.onDisk, blackChapter);
+    expect(session.canUndo, isFalse);
+  });
+
   group('a saved file', () {
     test('redo puts each undone save back, a guarded save each time', () async {
       final versions = [fixture.onDisk];

@@ -434,6 +434,8 @@ final class _Run {
       if (settled &&
           receipt != null &&
           !_steps.contains(receipt) &&
+          // One that changed nothing is no step to take back.
+          receipt.committed != receipt.beforeRevision &&
           receipt.committed == scriptedRevision(before)) {
         expect(words, receipt.before, reason: 'the version before the save');
       }

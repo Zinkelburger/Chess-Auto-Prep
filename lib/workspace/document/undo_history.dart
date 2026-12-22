@@ -101,8 +101,14 @@ final class UndoHistory {
 
   /// [receipt] is the store's answer to a save made under [scope]. A new
   /// save is not what the ones taken back followed, so none can be put back.
+  /// One whose edits came to nothing is no step: taking it back would show
+  /// nothing happening.
   void keep(store.Receipt receipt, EditScope scope) {
     forgetUndone();
+    if (receipt.committed == receipt.beforeRevision &&
+        receipt.compound == null) {
+      return;
+    }
     _saves.add((receipt: receipt, scope: scope));
     var held = 0;
     for (final save in _saves) {
