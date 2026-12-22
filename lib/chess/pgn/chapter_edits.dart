@@ -3,6 +3,7 @@ import 'package:dartchess/dartchess.dart' show Move, Side;
 
 import '../fen.dart';
 import 'chapter.dart';
+import 'chapter_edit.dart' show openCommentReason;
 import 'chapter_grouping.dart';
 import 'chapter_line.dart';
 import 'game_text.dart';
@@ -101,9 +102,12 @@ AddMoveResult addMove(
     }
     edited = inGame;
   } else {
-    edited =
-        (siblings.isEmpty ? _extended(chapter, prefix, node) : null) ??
-        _appended(chapter, prefix, node, seed);
+    final extended = siblings.isEmpty ? _extended(chapter, prefix, node) : null;
+    if (extended == null &&
+        (chapter.lines.lastOrNull?.endsInComment ?? false)) {
+      return const MoveRefused(openCommentReason);
+    }
+    edited = extended ?? _appended(chapter, prefix, node, seed);
   }
   // Merging keeps the order of the moves a chapter already had and puts the
   // ones only the edited game plays after them, so a move no sibling matched

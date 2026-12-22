@@ -142,12 +142,24 @@ final class UnknownToken extends PgnIssue {
   String get detail => '"$text" is not anything a game can hold';
 }
 
-/// Where in [text] the character at [offset] is, counting from one.
-({int line, int column}) placeOf(String text, int offset) {
-  var line = 1;
-  var lineStart = 0;
+/// A line of a text: its number, counting from one, and where it starts.
+typedef LineStart = ({int line, int start});
+
+const LineStart firstLine = (line: 1, start: 0);
+
+/// Where in [text] the character at [offset] is, counting from one. A line
+/// already known, [from], saves counting the lines above it when [offset] is
+/// not above it too.
+({int line, int column}) placeOf(
+  String text,
+  int offset, {
+  LineStart from = firstLine,
+}) {
+  final known = offset < from.start ? firstLine : from;
+  var line = known.line;
+  var lineStart = known.start;
   final end = offset < text.length ? offset : text.length;
-  for (var i = 0; i < end; i++) {
+  for (var i = lineStart; i < end; i++) {
     if (text.codeUnitAt(i) != 0x0A) continue;
     line++;
     lineStart = i + 1;

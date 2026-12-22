@@ -1,4 +1,5 @@
 import 'chapter.dart';
+import 'chapter_line.dart';
 import 'games_written.dart';
 
 /// What an edit that may move, remove or rewrite whole games did.
@@ -34,3 +35,18 @@ final class ChapterEditRefused extends ChapterEdit {
 /// What a game that reading could not take whole refuses with. It keeps its
 /// own bytes, so an edit that would have to write it again does not happen.
 const lineNotWholeReason = 'a line in the way could not be read in full';
+
+/// What an edit that would write a game after one that
+/// [ChapterLine.endsInComment] refuses with.
+const openCommentReason =
+    'a comment in the last game is never closed, so nothing can go after it';
+
+/// Whether writing [after], the games an edit of [before] leaves, would put a
+/// game after one that ends inside a comment. Only the last game of [before]
+/// can be that one, so no other game is read to find out.
+bool swallowsAGame(Chapter before, List<ChapterLine> after) {
+  final last = before.lines.lastOrNull;
+  return last != null &&
+      last.endsInComment &&
+      after.take(after.length - 1).any((line) => line.text == last.text);
+}

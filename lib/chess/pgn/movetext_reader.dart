@@ -100,6 +100,7 @@ final class _Moves {
   String? _rootComment;
   String? _terminator;
   bool _saidMovesFollowed = false;
+  LineStart _lineSaid = firstLine;
 
   void take(PgnToken token) {
     switch (token) {
@@ -253,9 +254,16 @@ final class _Moves {
     _terminator = marker;
   }
 
+  /// Issues come in the order of the text, so each is placed from the line of
+  /// the one before: a page of prose among the moves is an issue a word, and
+  /// counting its lines from the start for every word takes minutes.
   void _say(int at, PgnIssue Function(int line, int column) make) {
-    final place = placeOf(text, at);
-    _issues.add(make(place.line, place.column));
+    final line = placeOf(text, at, from: _lineSaid);
+    _lineSaid = (
+      line: line.line,
+      start: at.clamp(0, text.length) - line.column + 1,
+    );
+    _issues.add(make(line.line, line.column));
   }
 }
 
