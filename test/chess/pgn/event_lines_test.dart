@@ -18,7 +18,6 @@ ChapterSpec _tagged(ChapterSpec spec) => spec.copyWith(
         ],
         tree: game.tree,
         terminator: game.terminator ?? '*',
-        separator: '\n',
         illegalAt: game.illegalAt,
         escapeLine: game.escapeLine,
         style: game.style,
