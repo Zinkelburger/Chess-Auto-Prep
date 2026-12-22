@@ -9,6 +9,7 @@ import 'package:chess_auto_prep/chess/pgn/tree_edit.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
 import 'package:chess_auto_prep/workspace/document/chapter_commands.dart';
@@ -17,9 +18,10 @@ import 'package:chess_auto_prep/workspace/document/document_session.dart';
 import 'package:chess_auto_prep/workspace/review/game_review.dart';
 import 'package:chess_auto_prep/workspace/review/game_review_pane.dart';
 import 'package:dartchess/dartchess.dart' show Move;
-import 'package:flutter/material.dart' show Checkbox, MaterialApp, Scaffold;
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/app_fonts.dart';
 import '../support/scripted_engine.dart';
 import '../support/scripted_store.dart';
 import '../support/session_fixture.dart';
@@ -537,6 +539,36 @@ void main() {
       expect(tree.children.map((move) => move.san), ['e4', 'Nf3']);
     },
   );
+
+  testWidgets('in a narrow pane or large text the tick goes under the button', (
+    tester,
+  ) async {
+    await loadAppFonts();
+    for (final (width, scale) in [(270.0, 1.0), (320.0, 1.5), (320.0, 2.0)]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: darkTheme(),
+          home: MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+            child: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: width,
+                  child: GameReviewPane(review: review),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull, reason: '$width at $scale');
+      expect(
+        tester.getTopLeft(find.text('Annotate PGN')).dy,
+        greaterThan(tester.getBottomLeft(find.text('Analyze game')).dy),
+      );
+    }
+  });
 
   test(
     'a review counts from none done, and its owners hear the board move',

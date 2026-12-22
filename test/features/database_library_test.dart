@@ -66,6 +66,36 @@ class DelayedCorpus extends ScriptedCorpus {
   }
 }
 
+enum _Hold { search, count }
+
+/// Reads any rules until it is overtaken, as a pattern that never ends does.
+final class _HeldCorpus extends DelayedCorpus {
+  _Hold holds = _Hold.search;
+
+  @override
+  Future<CorpusResult<CorpusPage>> search(
+    String path,
+    CorpusFilter filter, {
+    Future<void>? cancel,
+  }) async {
+    if (holds == _Hold.search && !filter.rules.isEmpty) {
+      await cancel;
+      return const CorpusFailure('');
+    }
+    return super.search(path, filter, cancel: cancel);
+  }
+
+  @override
+  Future<CorpusResult<int>> count(
+    String path,
+    CorpusFilter filter, {
+    Future<void>? cancel,
+  }) async {
+    await cancel;
+    return const CorpusFailure('');
+  }
+}
+
 CorpusFilter _player(String name) => CorpusFilter(
   rules: GameFilter(rules: [HeaderRule(value: name)]),
 );
@@ -87,6 +117,39 @@ void main() {
     );
   });
   tearDown(() => library.dispose());
+
+  test('rules that take long say so until they are changed', () async {
+    final held = _HeldCorpus();
+    final waiting = DatabaseLibrary(
+      path: '/master_games.db',
+      corpus: held,
+      picker: ScriptedPicker(),
+      documents: documents,
+      collections: '/collections',
+      pending: PendingWrites(),
+      patience: const Duration(milliseconds: 20),
+    );
+    addTearDown(waiting.dispose);
+    final searching = waiting.search(_player('Alice'));
+    expect(waiting.slow, isFalse);
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(waiting.slow, isTrue);
+    // Clearing the rules stops the search and the saying so.
+    unawaited(waiting.search(const CorpusFilter()));
+    expect(waiting.slow, isFalse);
+    await searching;
+    expect(waiting.page.games.single.white, 'Alice');
+
+    // The first page may come at once and the count take for ever.
+    held.holds = _Hold.count;
+    await waiting.search(_player('Alice'));
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(waiting.activity, DatabaseActivity.idle);
+    expect(waiting.slow, isTrue);
+    await waiting.search(const CorpusFilter());
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(waiting.slow, isFalse);
+  });
 
   test('a delayed error for old filters cannot replace the new ones', () async {
     corpus.delayed = Completer();

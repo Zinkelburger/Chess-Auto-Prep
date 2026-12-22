@@ -25,7 +25,12 @@ final class TournamentRun extends ChangeNotifier {
     required this._jobs,
     this.onOpenRequest,
     this.pickExecutable = _noFile,
+    this.recheck = const Duration(seconds: 30),
   });
+
+  /// How often a tournament another process plays is looked at again: a
+  /// process that is killed changes no file the watch would see.
+  final Duration recheck;
 
   /// The file dialog that picks an engine binary to register.
   final Future<String?> Function() pickExecutable;
@@ -63,8 +68,22 @@ final class TournamentRun extends ChangeNotifier {
   bool _saveFailed = false;
   String? get activeId => _active?.id;
 
+  /// Whether [t] is being played now, here or by another process. The record
+  /// alone cannot say: it keeps `running` when its process is killed.
+  bool plays(Tournament t) =>
+      t.id == activeId ? running || _retryStarts && !_saveFailed : t.live;
+
+  /// [t]'s status as a screen says it. A record that nobody plays and that
+  /// never came to an end is `unfinished`; its games are kept as they are.
+  String statusOf(Tournament t) => t.isOver
+      ? t.status
+      : plays(t)
+      ? 'running'
+      : 'unfinished';
+
   StreamSubscription<void>? _watch;
   Timer? _reload;
+  Timer? _looking;
   Future<void>? _refreshing;
   bool _again = false;
 
@@ -103,6 +122,9 @@ final class TournamentRun extends ChangeNotifier {
       _again = false;
       await _readHistory();
     }
+    _looking?.cancel();
+    if (_disposed || !history.any((t) => t.id != activeId && plays(t))) return;
+    _looking = Timer(recheck, () => unawaited(refresh()));
   }
 
   Future<void> _readHistory() async {
@@ -210,7 +232,7 @@ final class TournamentRun extends ChangeNotifier {
   }
 
   Future<void> _play(TournamentConfig config) async {
-    if (_disposed) return _jobs.release(this);
+    if (_disposed) return _leave();
     running = true;
     final games = _games = TournamentSchedule(config, launch);
     _notify();
@@ -245,9 +267,18 @@ final class TournamentRun extends ChangeNotifier {
     } finally {
       running = false;
       live = null;
-      _jobs.release(this);
+      _leave();
       _notify();
     }
+  }
+
+  /// This process plays the tournament no more: gives the machine back and
+  /// lets every copy of the app see it.
+  void _leave() {
+    _jobs.release(this);
+    final id = activeId;
+    if (id == null) return;
+    if (store case final TournamentPresence store) store.left(id);
   }
 
   Future<void> _checkpoint() async {
@@ -303,7 +334,7 @@ final class TournamentRun extends ChangeNotifier {
     if (_retryStarts) {
       _retryStarts = false;
       await _play(_active!.config);
-    } else if (!{'completed', 'stopped'}.contains(_active!.status)) {
+    } else if (!_active!.isOver) {
       // A replayed final save leaves nothing to do. Otherwise games already in
       // flight when a checkpoint failed are still retained in memory: commit
       // them, then close the run as completed only if every game was played
@@ -449,6 +480,7 @@ final class TournamentRun extends ChangeNotifier {
     _jobs.release(this);
     _reads.close();
     _reload?.cancel();
+    _looking?.cancel();
     unawaited(_watch?.cancel());
     super.dispose();
   }

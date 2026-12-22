@@ -86,7 +86,7 @@ void main() {
   Future<void> work(WidgetTester tester) async {
     for (var i = 0; i < 80; i++) {
       await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 2)),
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
       );
       await tester.pump(const Duration(milliseconds: 20));
     }

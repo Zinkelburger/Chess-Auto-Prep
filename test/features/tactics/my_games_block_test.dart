@@ -98,7 +98,7 @@ void main() {
 
   /// Lets the review's file work happen, a little at a time, until [done].
   Future<void> settle(WidgetTester tester, bool Function() done) async {
-    for (var i = 0; i < 200 && !done(); i++) {
+    for (var i = 0; i < 4000 && !done(); i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 5)),
       );

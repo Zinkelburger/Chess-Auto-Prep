@@ -35,6 +35,13 @@ final class TournamentFailed<T> extends TournamentResult<T> {
   final String message;
 }
 
+/// Which tournaments are being played right now, by any copy of the app or
+/// by the runner under `tools/`.
+abstract interface class TournamentPresence {
+  /// This process plays [id] no more.
+  void left(String id);
+}
+
 abstract interface class TournamentPreviews {
   Future<TournamentResult<List<String?>>> positions(String id);
 }
@@ -62,7 +69,11 @@ abstract interface class TournamentStore {
 /// replaces until the document store and JSON commit.
 /// Replays accept an already-applied participant and refuse unrelated edits.
 final class FileTournaments
-    implements TournamentStore, TournamentNotifications, TournamentPreviews {
+    implements
+        TournamentStore,
+        TournamentNotifications,
+        TournamentPreviews,
+        TournamentPresence {
   FileTournaments({
     required Directory root,
     required this.support,
@@ -88,6 +99,22 @@ final class FileTournaments
       return const TournamentFailed('Could not read the final positions.');
     }
   }
+
+  @override
+  void left(String id) => _playing.remove(id)?.release();
+
+  /// The marks of the tournaments this process plays, from [create] until
+  /// [left] or the end of the process.
+  final _playing = <String, LiveMark>{};
+  String _mark(String id) => p.join(_folder(id), '.playing.sqlite3');
+
+  void _enter(String id) {
+    if (_playing.containsKey(id)) return;
+    if (LiveMark.take(_mark(id)) case final mark?) _playing[id] = mark;
+  }
+
+  bool _isLive(String id) =>
+      _playing.containsKey(id) || LiveMark.held(_mark(id));
 
   @override
   Stream<void> changes() => TournamentInbox(root).changes();
@@ -178,7 +205,9 @@ final class FileTournaments
         throw const FormatException('Mismatched tournament identity.');
       }
       _validateHistoryFields(tournament);
-      return tournament;
+      return tournament.isOver
+          ? tournament
+          : Tournament(tournament.json, live: _isLive(id));
     } on Object catch (error) {
       log.w('read tournament $id', _reason(error));
       warnings.add('Cannot read tournament $id: ${_reason(error)}');
@@ -202,6 +231,7 @@ final class FileTournaments
         if (current == null) {
           await _publish(_metadata(initial.id), _encoded(initial));
         }
+        _enter(initial.id);
         return initial;
       });
     },

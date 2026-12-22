@@ -51,7 +51,9 @@ class PersonRow extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: Space.s),
     child: LayoutBuilder(
-      builder: (context, box) => box.maxWidth >= personRowBreak
+      // Larger text needs the room of a wider window.
+      builder: (context, box) =>
+          box.maxWidth >= MediaQuery.textScalerOf(context).scale(personRowBreak)
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

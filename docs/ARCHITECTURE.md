@@ -88,7 +88,9 @@ A widget file outside `app/` never imports `dart:io` or `net/`. From
   order and disposes it in reverse, calling `app/mode_wiring.dart` and
   `app/workspace_wiring.dart`. Window tests build a scripted environment and
   the same `AppParts` (`test/support/window_fixture.dart`), so they test the
-  real wiring. A new owner goes in the wiring it belongs to.
+  real wiring. `test/app/window_monkey_test.dart` plays random sittings on
+  that window (`test/support/monkey/`): nothing may throw, overflow, stay busy
+  or lose words. A new owner goes in the wiring it belongs to.
 - A mode is a `ModeView` (`app/mode_view.dart`): it owns its card tabs and
   answers for its list, Actions menu, tab bodies and flags. `Shell` asks the
   mode on screen instead of switching on which mode it is; a new mode is a
@@ -495,7 +497,11 @@ keep editing, save a copy or reload; dismissing a dialog never grants
 overwrite. A document leaves the board only with words the user was asked
 about: a copy made on the way out lets it go while the copy still holds what
 is up (`DocumentSession.coveredBy`), and words an editor hands over that the
-file will not take keep it up, with the words still in their field.
+file will not take keep it up, with the words still in their field. A field
+that goes anyway (another move, a mode with no field) leaves them with the
+session, which keeps each note for the move it was typed on
+(`workspace/document/refused_notes.dart`) until it is put right, and closing
+the window asks about those typed for a file.
 
 A save declares its `EditScope`: the games of the on-disk version it rewrites
 and how many it appends, or `WholeDocument` (restore, import, or a caller that

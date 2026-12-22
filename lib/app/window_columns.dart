@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:flutter/foundation.dart';
 import 'package:multi_split_view/multi_split_view.dart';
 
@@ -53,11 +55,10 @@ final class WindowColumns extends ChangeNotifier {
     size: outlineColumnWidth,
     min: paneMinWidth,
   );
-  final _workspace = Area(
-    data: WindowPane.workspace,
-    flex: 1,
-    min: boardPaneMinWidth,
-  );
+  final _workspace = Area(data: WindowPane.workspace, flex: 1);
+
+  /// How wide all the columns are together, as last laid out.
+  double _width = double.infinity;
 
   /// Whether the window is too narrow for the list and the outline side by
   /// side: they share one column, a page each.
@@ -114,17 +115,52 @@ final class WindowColumns extends ChangeNotifier {
     arrange();
   }
 
-  void arrange() => controller.areas = [
-    if (listShown) requests.mode == Mode.playerAnalysis ? _playerList : _list,
-    if (outlineShown && !compact) _outline,
-    _workspace,
-  ];
+  void arrange() {
+    controller.areas = [
+      if (listShown) requests.mode == Mode.playerAnalysis ? _playerList : _list,
+      if (outlineShown && !compact) _outline,
+      _workspace,
+    ];
+    keepWorkspaceRoom();
+  }
+
+  /// Holds the list and the outline to what leaves the workspace its board
+  /// and the card beside it. The split view takes no least width for the
+  /// column that fills the rest, so the ones before it have a most: it is
+  /// worked out again when the window changes and as a divider is taken up.
+  void keepWorkspaceRoom() {
+    if (_disposed) return;
+    final sized = [
+      for (final area in controller.areas)
+        if (area != _workspace) area,
+    ];
+    if (sized.isEmpty || !_width.isFinite) return;
+    final spare = _width - workspaceMinWidth - sized.length * paneDividerWidth;
+    for (final area in sized.reversed) {
+      final others = sized.fold(-area.size!, (sum, area) => sum + area.size!);
+      final most = max(area.min!, spare - others);
+      if (area.size! > most) area.size = most;
+    }
+    // The list may push the outline down to its least.
+    final outline = sized.contains(_outline) ? _outline : null;
+    final list = sized.first == outline ? null : sized.first;
+    _hold(list, spare - (outline?.min ?? 0));
+    _hold(outline, spare - (list?.size ?? 0));
+  }
+
+  static void _hold(Area? area, double most) {
+    if (area == null) return;
+    final next = max(area.min!, most);
+    if (area.max != next) area.max = next;
+  }
 
   /// Folds the list and the outline into one column when [width] has no
   /// room for both at the text's [scale].
   void fit(double width, double scale) {
     final narrow = width < navigationSideBySideMinWidth * scale;
-    if (narrow == compact) return;
+    if (narrow == compact && width == _width) return;
+    _width = width;
+    if (narrow == compact) return keepWorkspaceRoom();
     compact = narrow;
     arrange();
   }

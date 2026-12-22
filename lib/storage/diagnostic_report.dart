@@ -60,6 +60,7 @@ final class DiagnosticReport {
         return lines
             .skip(math.max(0, lines.length - maxLines))
             .map(_withoutCredentials)
+            .map(_withoutNames)
             .join('\n');
       } finally {
         await handle.close();
@@ -79,6 +80,17 @@ final _credentials = RegExp(
   r'\b(?:token|secret)\s*[=:]|\b(?:lip|lio)_[A-Za-z0-9]',
   caseSensitive: false,
 );
+
+// Whose games were downloaded: the player's own accounts and the people they
+// prepare against. Kept: what was done, the site and the reason.
+final _names = RegExp(
+  r'(?<=(?:lichess|chesscom)_)[\w-]+(?=\.pgn)|'
+  r'''(?<=/api/games/user/|/pub/player/|/@/|/member/)[^/?#\s'"),]+|'''
+  r'(?<=delete the saved games of ).+?(?=: |$)',
+  caseSensitive: false,
+);
+
+String _withoutNames(String line) => line.replaceAll(_names, '…');
 
 String _withoutCredentials(String line) => _credentials.hasMatch(line)
     ? '[Credential-bearing log line omitted]'
