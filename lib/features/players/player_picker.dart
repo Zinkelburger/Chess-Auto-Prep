@@ -71,8 +71,8 @@ class _PlayerPickerState extends State<PlayerPicker> {
           ),
         if (all.isEmpty)
           ListMessage(
-            'Add the player you are preparing for, with their Lichess or '
-            'Chess.com username or a PGN of their games.',
+            'Add the player you are preparing for. Their games come from '
+            'Lichess, Chess.com, the master games database or a PGN.',
             action: FilledButton.icon(
               onPressed: widget.onAdd,
               icon: const Icon(AppIcons.add, size: IconSize.action),

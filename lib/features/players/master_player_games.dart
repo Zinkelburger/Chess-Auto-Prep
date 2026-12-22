@@ -306,8 +306,9 @@ Future<MergedGames?> _merge(
         () => mergedMasterGames(file, games, dropped: dropped, kept: kept),
       );
 
-/// [file] with the [games] it does not have after those it does, and without
-/// the games of a [dropped] player that none of [kept] played; null when
+/// [file] with the [games] it does not have before those it does, as they
+/// are the later ones and a file starts with its newest, and without the
+/// games of a [dropped] player that none of [kept] played; null when
 /// that changes nothing. A game the file has is known by its players, date,
 /// round, result and moves, so one with notes in it is left alone.
 MergedGames? mergedMasterGames(
@@ -319,8 +320,8 @@ MergedGames? mergedMasterGames(
   final (:preamble, games: spans) = splitChapterText(file);
   final fresh = {for (final game in games) game.trimRight()};
   final had = <String>{};
-  final order = <int?>[];
-  final out = StringBuffer(preamble);
+  final order = <int>[];
+  final there = StringBuffer();
   for (final (index, span) in spans.indexed) {
     if (dropped.isNotEmpty) {
       final players = _playersOf(readGame(span.text));
@@ -331,24 +332,27 @@ MergedGames? mergedMasterGames(
     // Only a game changed since it was added needs reading to be known.
     if (!fresh.remove(span.text)) had.add(_identityOf(readGame(span.text)));
     order.add(index);
-    out
+    there
       ..write(span.text)
       ..write(span.trailer.contains('\n\n') ? span.trailer : '\n\n');
   }
-  var added = 0;
-  for (final text in fresh) {
-    if (!had.add(_identityOf(readGame(text)))) continue;
-    out
-      ..write(text)
-      ..write('\n\n');
-    order.add(null);
-    added++;
-  }
-  if (added == 0 && order.length == spans.length) return null;
+  final added = [
+    for (final text in fresh)
+      if (had.add(_identityOf(readGame(text)))) text,
+  ];
+  if (added.isEmpty && order.length == spans.length) return null;
+  final text = [
+    preamble,
+    for (final game in added) '$game\n\n',
+    there,
+  ].join().trimRight();
   return (
-    text: '${out.toString().trimRight()}\n',
-    arranged: GamesArranged(order: order, before: spans.length),
-    added: added,
+    text: '$text\n',
+    arranged: GamesArranged(
+      order: [for (final _ in added) null, ...order],
+      before: spans.length,
+    ),
+    added: added.length,
   );
 }
 

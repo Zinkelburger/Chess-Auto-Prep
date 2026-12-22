@@ -107,8 +107,9 @@ List<MasterPerson> masterPeople(Database db, List<String> names, {int? fide}) {
   });
 }
 
-/// The games of [people] as PGN texts, oldest first, each once. A game
-/// whose moves cannot be read is left out and logged.
+/// The games of [people] as PGN texts, each once, newest first as downloads
+/// are, so a list cut short shows what they play now. A game whose moves
+/// cannot be read is left out and logged.
 List<String> masterGamesOf(Database db, List<MasterName> people) {
   final found = <int, Row>{};
   for (final (:name, :fide) in people) {
@@ -124,10 +125,12 @@ List<String> masterGamesOf(Database db, List<MasterName> people) {
       }
     }
   }
+  // `????.??.??` sorts after every digit; an undated game goes last.
+  String day(Row game) => (game['date'] as String).replaceAll('?', '0');
   final games = found.values.toList()
     ..sort((a, b) {
-      final byDate = (a['date'] as String).compareTo(b['date'] as String);
-      return byDate != 0 ? byDate : (a['id'] as int).compareTo(b['id'] as int);
+      final byDate = day(b).compareTo(day(a));
+      return byDate != 0 ? byDate : (b['id'] as int).compareTo(a['id'] as int);
     });
   final moves = MasterMovetext(db);
   final texts = <String>[];

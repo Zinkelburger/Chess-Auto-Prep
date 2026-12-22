@@ -117,23 +117,25 @@ void main() {
     ]);
   });
 
-  test('the games are each there once, oldest first, as a file that reads '
+  test('the games are each there once, newest first, as a file that reads '
       'back game for game with the FIDE IDs in it', () async {
     import([
-      _game('Carlsen,M', 'Bob', whiteFide: 1, date: '2024.02.02'),
       _game('Bob', 'Carlsen,M', blackFide: 1, date: '2020.01.01', event: ''),
+      _game('Carlsen,M', 'Bob', whiteFide: 1, date: '2024.02.02'),
+      _game('Carlsen,M', 'Bob', whiteFide: 1, date: '????.??.??'),
       _game('Carlsen,M', 'Bob', whiteFide: 2),
       _game('Carlsen,M', 'Bob'),
     ]);
     final texts = await gamesOf([(name: 'Carlsen,M', fide: 1)]);
     final games = splitChapterText(texts.join('\n')).games;
-    expect(games, hasLength(2), reason: 'a game without an event too');
+    expect(games, hasLength(3), reason: 'a game without an event too');
     final read = games.map((game) => readGame(game.text)).toList();
     expect(read.map((game) => tagValue(game.tags, 'Date')), [
-      '2020.01.01',
       '2024.02.02',
+      '2020.01.01',
+      '????.??.??',
     ]);
-    expect(tagValue(read.last.tags, 'WhiteFideId'), '1');
+    expect(tagValue(read.first.tags, 'WhiteFideId'), '1');
     expect(read.every((game) => game.rewritable), isTrue);
     expect(await gamesOf([(name: 'Carlsen,M', fide: null)]), hasLength(1));
   });
