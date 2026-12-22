@@ -566,9 +566,8 @@ final class Monkey {
             data.hint,
           ].firstWhere((text) => text.trim().isNotEmpty, orElse: () => '');
           // What a field holds is not what it is called.
-          if ('${data.label}${data.tooltip}${data.hint}'.trim().isEmpty) {
-            _nameless ??= _under(center.center);
-          }
+          final named = '${data.label}${data.tooltip}${data.hint}'.trim();
+          _nameless ??= named.isEmpty ? _under(center.center) : null;
           found.add((
             label: label.split('\n').first,
             at: center.center,
