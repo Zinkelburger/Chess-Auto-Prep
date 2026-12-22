@@ -155,8 +155,9 @@ The four existing Documents files remain the source of truth:
 Scheduling is SM-2 per line, in calendar days on your own clock: a line due on
 a day is due from the start of that day, whatever the hour it was last
 reviewed, and one rated Again is due at once. Training a line before it is due
-grows its interval only from the days since its last review and never shortens
-it, so going over a line twice in an evening does not send it weeks away. The files hold due times in UTC.
+grows its interval only from the days since its last review; it never shortens
+it or brings the due day forward, so going over a line twice in an evening
+leaves its schedule as it was. The files hold due times in UTC.
 Due counts are taken again when the window is returned to. Line IDs are stable across edits.
 The trainer binds progress to the persisted PGN revision and native file
 identity from which its moves were loaded. Externally changed or replaced files
