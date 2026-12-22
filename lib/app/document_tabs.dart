@@ -30,7 +30,9 @@ final class DocumentTabs {
     _pages[page.id] = page;
     _recent.add(page.id);
     tabs = PaneTabs([PaneTab(page.id, _title(page))]);
-    session.access.unsavedIn = _unsavedIn;
+    session.access
+      ..unsavedIn = _unsavedIn
+      ..parkedIn = (path) => _parked(path)?.draft;
     session.anyChange.addListener(_follow);
     requests.addListener(_follow);
   }
@@ -106,7 +108,12 @@ final class DocumentTabs {
   /// come back on what was asked for. Made on another version than the file
   /// now has, they stay parked and the checkpoint offers them as a copy.
   void _oneDraft(_DocumentPage page, ChapterRef source, bool arrived) {
-    if (session.hasHeldEdits) {
+    // Kept, or taken back to where the first was made, they are no tab's.
+    final over = switch (session.heldEditsEnded) {
+      HeldEditsEnded.kept || HeldEditsEnded.discarded => true,
+      HeldEditsEnded.dropped || null => false,
+    };
+    if (session.hasHeldEdits || over) {
       for (final other in _pages.values) {
         if (other != page && other.source?.path == source.path) {
           other.draft = null;

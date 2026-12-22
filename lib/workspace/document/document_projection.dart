@@ -153,6 +153,19 @@ ShownDocument shownPart(Chapter file, {int? game, String? section}) {
   return (chapter: view?.chapter ?? whole, view: view);
 }
 
+/// Why [file], as unsaved changes leave it, has no part to show for [ref] on
+/// its [game], or null when it has.
+String? noPartOf(Chapter file, ChapterRef ref, int? game) {
+  if (game != null) {
+    return game < file.lines.length
+        ? null
+        : '${ref.name} has no chapter ${game + 1}';
+  }
+  return shownPart(file, section: ref.section).view?.section == ref.section
+      ? null
+      : 'No line of ${ref.name} is left in your changes';
+}
+
 /// [made], an edit of a file, still showing the game that was at [game]
 /// before it, or the one now nearest there when the edit took that out.
 ChapterEdit onItsGame(ChapterEdit made, int? game) {

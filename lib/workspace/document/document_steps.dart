@@ -195,6 +195,7 @@ final class _DocumentSteps {
         session._reads.pending != null ||
         restoring ||
         session._saver.undoing ||
+        session._mustSettle ||
         // Saves undone and redone in between read the file again: the edits
         // belong on it only while it says what they were made on.
         !sameWords(fileOf(before), fileOf(held.current))) {
@@ -204,6 +205,7 @@ final class _DocumentSteps {
     session._held = held;
     session._ended = null;
     _ahead = null;
+    session._saver.superseded();
     session._showHeld(before.chapter, again);
     return Restored(writeChapter(again.chapter));
   }

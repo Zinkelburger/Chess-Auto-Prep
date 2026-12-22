@@ -88,12 +88,13 @@ final class DocumentSession extends ChangeNotifier {
   /// the part of the file that is up: a draft belongs to the whole file. A
   /// later save still checks that revision; external edits cannot be
   /// overwritten. The saves under them keep their undo while that revision
-  /// is the file's.
+  /// is the file's. A chapter the changes left no line of gives way to one
+  /// they have.
   void restoreDraft(RetainedDraft draft) {
-    final source = _source;
-    if (source == null) return;
+    if (_source == null) return;
     final before = _chapter;
-    _shown = _partUp(draft.shown);
+    final shown = _shown = _partUp(draft.shown);
+    _named(shown.view);
     _held = draft.held;
     _ended = null;
     _steps.forget();
@@ -102,7 +103,7 @@ final class DocumentSession extends ChangeNotifier {
     _shownTo = null;
     _clearRefusal();
     final undo = _saver.setAsideUndo();
-    _saver.opened(source, draft.revision, readOnly: _readOnly);
+    _saver.opened(_source!, draft.revision, readOnly: _readOnly);
     if (undo != null) _saver.restoreUndo(undo);
     // The cursor keeps its move on the game shown before, else its start.
     cursor._place(
@@ -555,7 +556,7 @@ final class DocumentSession extends ChangeNotifier {
       notifyListeners();
       return reason;
     }
-    if (_saver.referencesPending || _saver.state is DocumentFollowing) {
+    if (_mustSettle) {
       return _editRefused('the chapter must finish saving or be read again');
     }
     if (_steps.restoring ||
@@ -564,6 +565,11 @@ final class DocumentSession extends ChangeNotifier {
     }
     return null;
   }
+
+  /// Whether the file has a command to finish, or to be read again after,
+  /// before anything more is made of the chapter on screen.
+  bool get _mustSettle =>
+      _saver.referencesPending || _saver.state is DocumentFollowing;
 
   /// Forgets the last refusal; the standing one of a document opened to
   /// read stays ([refusedEdit]).
@@ -616,13 +622,7 @@ final class DocumentSession extends ChangeNotifier {
   void _showHeld(Chapter before, ShownDocument version) {
     final shown = _shown = _partUp(version, stay: false);
     _arrangement++;
-    final source = _source;
-    if (source != null && shown.view?.section != source.section) {
-      _file = (
-        ref: ChapterRef.at(source.path, section: shown.view?.section),
-        readOnly: _readOnly,
-      );
-    }
+    _named(shown.view);
     // With nothing held any more the saver goes to the chapter up as well.
     if (_held == null) _saver.relocated(_source!);
     _clearRefusal();
@@ -815,16 +815,25 @@ final class DocumentSession extends ChangeNotifier {
   /// of the open file than the one the session was on, the session and the
   /// saver follow it, under its name.
   void _follow(SectionView? view) {
-    final source = _source!;
-    // With no part of the file up, the whole of it or one game is.
-    final section = view?.section;
-    if (section == source.section) return;
-    final moved = ChapterRef.at(source.path, section: section);
-    _file = (ref: moved, readOnly: _readOnly);
+    if (!_named(view)) return;
     _arrangement++;
     // Held edits have not given the file that chapter yet: the saver goes
     // to it when they are kept.
-    if (_held == null) _saver.relocated(moved);
+    if (_held == null) _saver.relocated(_source!);
+  }
+
+  /// Names the document after [view], the chapter of its file now on the
+  /// board; with none, the whole file or one game is. Whether that is
+  /// another name.
+  bool _named(SectionView? view) {
+    final source = _source!;
+    final section = view?.section;
+    if (section == source.section) return false;
+    _file = (
+      ref: ChapterRef.at(source.path, section: section),
+      readOnly: _readOnly,
+    );
+    return true;
   }
 
   /// Writes the draft on screen beside its file as `<name>.pgn`, replacing

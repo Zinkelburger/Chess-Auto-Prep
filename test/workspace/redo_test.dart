@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:chess_auto_prep/chess/pgn/analysis_board.dart';
+import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/edit_scope.dart';
@@ -301,6 +302,30 @@ void main() {
         expect(fixture.onDisk, contains('Saved'));
       },
     );
+
+    test('Retry after a refused undo leaves an edit put back since '
+        'alone', () async {
+      session
+        ..setComment(sicilian, 'First')
+        ..playMove('f3d4');
+      await session.undo();
+      session.keepHeld();
+      await pumpEventQueue();
+      fixture.store.saves.add(const IoFailure('The disk is full'));
+      expect(await session.undo(), isA<UndoRefused>());
+      expect(fixture.saver.state, isA<SaveFailed>());
+
+      expect(await session.redo(), isA<Restored>());
+      final redone = writeChapter(session.chapter!);
+      expect(fixture.saver.settled, isTrue);
+      await session.retrySave();
+      expect(writeChapter(session.chapter!), redone);
+      expect(session.hasHeldEdits, isTrue);
+      expect(fixture.onDisk, contains('First'));
+      session.keepHeld();
+      await pumpEventQueue();
+      expect(fixture.onDisk, redone);
+    });
 
     test('a held edit drops the saves that could be put back', () async {
       session.holdsEdits = false;
