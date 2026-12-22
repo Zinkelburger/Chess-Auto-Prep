@@ -51,10 +51,14 @@ final class ExternalDocumentEdits {
         ref == null ||
         session._reads.pending != null ||
         session._steps.restoring ||
-        session._readOnly != null ||
-        session._held != null ||
         session._saver.referencesPending) {
-      return const ExternalEditRefused('Keep or discard pending edits first.');
+      return const ExternalEditRefused('The chapter is still being saved.');
+    }
+    if (session._readOnly case final reason?) {
+      return ExternalEditRefused('The file is read-only: $reason');
+    }
+    if (session._held != null) {
+      return ExternalEditRefused(DocumentAccess.unsavedFirst(ref.fileName));
     }
     if (session._saver.state is DocumentFollowing) {
       return const ExternalEditRefused('Reload the chapter first.');

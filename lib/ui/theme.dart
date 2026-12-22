@@ -183,6 +183,11 @@ const variationIndent = 14.0;
 /// The row of first / back / forward / end buttons under the moves.
 const navRowHeight = 36.0;
 
+/// What one of that row's buttons takes, and `Read | Edit` before them at
+/// the normal text size: with less room the buttons go on a row of their own.
+const navButtonWidth = 40.0;
+const navSwitchWidth = 170.0;
+
 /// The compact engine header: a small switch and status, then one row per
 /// line, each with a gutter this
 /// wide for the score and the moves after it. The score is read there and

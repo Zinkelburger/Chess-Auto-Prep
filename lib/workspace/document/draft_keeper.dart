@@ -10,12 +10,13 @@ import '../../storage/edit_scope.dart';
 import '../../storage/viewer_drafts.dart';
 import '../../ui/status_bar.dart' show StatusAction;
 import 'document_history.dart';
+import 'document_projection.dart';
 import 'document_saver.dart';
 import 'document_session.dart';
 import 'session_results.dart';
 
-/// Keeps a copy of the edits the viewer holds unsaved, and offers it back
-/// the next time its file opens after a crash or a close.
+/// Keeps a copy of the edits held unsaved, in whichever mode, and offers it
+/// back the next time their file opens after a crash or a close.
 ///
 /// A checkpoint is written a second after the held edits last changed,
 /// one write per burst, its text the file's games joined; it is dropped
@@ -33,8 +34,8 @@ import 'session_results.dart';
 /// cannot be set aside stays as it is; these edits are then in no
 /// checkpoint, and each later write tries to set it aside again first.
 ///
-/// Only a document shown game by game — a collection in the viewer, a study
-/// chapter — is kept: that is where edits are held.
+/// A checkpoint is of the whole file, whichever of its games or chapters is
+/// up; restored, it is shown on the part the board shows then.
 final class DraftKeeper {
   DraftKeeper({
     required this._session,
@@ -59,9 +60,6 @@ final class DraftKeeper {
   /// The file on the board as last seen, and whether it held edits then.
   String? _path;
   bool _held = false;
-
-  /// Whether the file was shown one game at a time, where a draft is offered.
-  bool _oneGame = false;
 
   /// Whether this visit to [_path] made held edits, which makes the
   /// checkpoint on disk its own to replace, and to drop once they are saved
@@ -103,7 +101,6 @@ final class DraftKeeper {
     if (_disposed) return;
     final path = _session.source?.path;
     final held = _session.hasHeldEdits;
-    final oneGame = _session.game != null;
     if (path != _path && held && _owns && _path != null && path != null) {
       _moved(_path!, path);
     } else if (path != _path) {
@@ -115,11 +112,7 @@ final class DraftKeeper {
       // In turn: a checkpoint the file's edits left as it closed may still
       // be on its way to the disk.
       if (path != null && !held) _inTurn(() => _offer(path));
-    } else if (path != null && oneGame && !_oneGame && !held && !_owns) {
-      // Read merged and then game by game again: the draft is offered now.
-      _inTurn(() => _offer(path));
     }
-    _oneGame = oneGame;
     if (held) {
       if (!_owns) _claim();
       _schedule();
@@ -185,17 +178,16 @@ final class DraftKeeper {
 
   Chapter? _shownFile() {
     final shown = _session.retainedDraft?.shown;
-    return shown == null ? null : shown.view?.file ?? shown.chapter;
+    return shown == null ? null : fileOf(shown);
   }
 
   void _schedule() {
     final draft = _session.retainedDraft;
-    final game = _session.game;
     final path = _path;
-    if (draft == null || game == null || path == null) return;
+    if (draft == null || path == null) return;
     _waiting = (
-      file: draft.shown.view?.file ?? draft.shown.chapter,
-      game: game,
+      file: fileOf(draft.shown),
+      game: _session.game ?? 0,
       revision: draft.revision,
       path: path,
     );
@@ -235,7 +227,7 @@ final class DraftKeeper {
   /// Whether the checkpoint of [path] on disk holds exactly the edits
   /// [draft] parks, written by this run: its offer can stand in for them.
   Future<bool> keeps(String path, RetainedDraft draft) async {
-    final file = draft.shown.view?.file ?? draft.shown.chapter;
+    final file = fileOf(draft.shown);
     if (!identical(_kept[path], file)) return false;
     return await kept(path) == null && identical(_kept[path], file);
   }
@@ -300,19 +292,14 @@ final class DraftKeeper {
     }
   }
 
-  /// Offers the draft kept for [path], when the file shows one game at a
-  /// time and nothing is held on it by now. A draft this run wrote is
+  /// Offers the draft kept for [path], when nothing is held on it by now. A draft this run wrote is
   /// offered too: its tab may have been closed on it.
   Future<void> _offer(String path) async {
     final draft = await _drafts.find(path);
     if (_disposed || draft == null) return;
-    if (_session.source?.path != path ||
-        _session.hasHeldEdits ||
-        _session.game == null) {
-      return;
-    }
+    if (_session.source?.path != path || _session.hasHeldEdits) return;
     _offered = draft;
-    final name = _session.source!.name;
+    final name = _session.source!.fileName;
     final earlier = _kept.containsKey(path) ? '' : ' from an earlier session';
     if (draft.revision == _saver.revision) {
       say(
@@ -334,17 +321,22 @@ final class DraftKeeper {
   Future<void> restore() async {
     final draft = _offered;
     final source = _session.source;
-    final shown = _session.chapter;
+    final shown = _session.shown;
     if (draft == null || source == null || shown == null) return;
     if (source.path != draft.path || _session.hasHeldEdits) return;
     if (draft.revision != _saver.revision || !_saver.settled) return;
     final file = await readChapter(name: source.fileName, text: draft.text);
-    if (_disposed || _offered != draft || _session.chapter != shown) return;
+    if (_disposed || _offered != draft || _session.shown != shown) return;
     if (draft.revision != _saver.revision || !_saver.settled) return;
     if (file.lines.isEmpty) return;
-    final restored = withGame(
+    final restored = shownPart(
       file,
-      draft.game < file.lines.length ? draft.game : 0,
+      game: _session.game == null
+          ? null
+          : draft.game < file.lines.length
+          ? draft.game
+          : 0,
+      section: source.section,
     );
     _withdraw();
     // These edits are the checkpoint: it is theirs to replace, even one
@@ -354,16 +346,13 @@ final class DraftKeeper {
     _written[draft.path] = draft;
     _session.restoreDraft(
       RetainedDraft(
-        shown: (chapter: restored, view: null),
-        held: HeldEdits(
-          (chapter: shown, view: null),
-          (
-            text: draft.text,
-            scope: const WholeDocument(),
-            chapter: restored,
-            view: null,
-          ),
-        ),
+        shown: restored,
+        held: HeldEdits(shown, (
+          text: draft.text,
+          scope: const WholeDocument(),
+          chapter: restored.chapter,
+          view: restored.view,
+        )),
         revision: draft.revision,
       ),
     );

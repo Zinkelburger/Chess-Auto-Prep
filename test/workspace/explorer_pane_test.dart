@@ -22,6 +22,7 @@ import 'package:chess_auto_prep/workspace/explorer/opening_names.dart';
 import 'package:chessground/chessground.dart' show StaticChessboard;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/books_fixture.dart';
@@ -236,6 +237,15 @@ void main() {
     expect(find.byType(SegmentedButton<ExplorerSource>), findsNothing);
     final box = find.byType(ChoiceField);
     expect(box, findsOneWidget);
+    // Its name, on the box's edge, is all there, and so is the table's.
+    expect(
+      tester.getTopLeft(find.text('Database')).dy,
+      greaterThanOrEqualTo(tester.getTopLeft(find.byType(ExplorerPane)).dy),
+    );
+    final header = tester.renderObject<RenderParagraph>(
+      find.text('White / Draw / Black'),
+    );
+    expect(header.size.height, lessThan(explorerHeaderHeight));
     expect(
       find.descendant(of: box, matching: find.text('Masters')),
       findsOneWidget,

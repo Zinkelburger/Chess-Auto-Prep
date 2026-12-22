@@ -114,7 +114,7 @@ abstract base class ModeView {
   bool get offersNewAnalysis => true;
 
   /// Whether the card has `Read | Edit` at its foot: the modes that read a
-  /// game and write in it.
+  /// document and write in it.
   bool get editSwitch => false;
 
   /// Whether the mode opens on Edit the first time it comes on screen;
@@ -131,8 +131,8 @@ abstract base class ModeView {
   /// read; null for nothing.
   Widget? get underHeading => null;
 
-  /// Whether the board has only what is in use under it.
-  bool get quietBoard => false;
+  /// Whether the board has only what is in use under it while reading.
+  bool get quietReading => false;
 
   /// Under the explorer's databases while `This file` is chosen.
   Widget? get explorerFileBar => null;
@@ -209,7 +209,12 @@ Map<Mode, ModeView> modeViews({
   return {
     for (final mode in Mode.values)
       mode: switch (mode) {
-        Mode.repertoires => RepertoiresView(workspace, requests, documents),
+        Mode.repertoires => RepertoiresView(
+          workspace,
+          requests,
+          documents,
+          editing,
+        ),
         Mode.trainer => TrainerView(
           workspace,
           requests,

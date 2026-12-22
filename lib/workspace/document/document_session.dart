@@ -30,6 +30,7 @@ import 'parsed_files.dart';
 import 'session_results.dart';
 import 'undo_history.dart';
 
+part 'analysis_pages.dart';
 part 'document_cursor.dart';
 part 'document_reads.dart';
 part 'document_steps.dart';
@@ -42,7 +43,7 @@ part 'external_document_edits.dart';
 /// A new chapter is installed before its cursor.
 final class DocumentSession extends ChangeNotifier {
   DocumentSession(this._store, this._saver) {
-    _shown = (chapter: _board.chapter, view: null);
+    _shown = (chapter: _analysis.board.chapter, view: null);
   }
 
   final store.PgnDocumentStore _store;
@@ -50,6 +51,7 @@ final class DocumentSession extends ChangeNotifier {
   final access = DocumentAccess();
   late final _reads = _DocumentReads(this);
   late final _steps = _DocumentSteps(this);
+  late final _analysis = _AnalysisPages(this);
   late final externalEdits = ExternalDocumentEdits(this);
 
   /// The persisted input behind the shown draft; training must retain this
@@ -72,24 +74,26 @@ final class DocumentSession extends ChangeNotifier {
   ChapterRef? get _source => _file?.ref;
   String? get _readOnly => _file?.readOnly;
 
-  /// The analysis board, up whenever no file is; the window starts on it.
-  var _board = KeptBoard(analysisBoard(side: Side.white));
-
   /// Identity and undo history of the active temporary analysis tab.
-  KeptBoard get analysisPage => _board;
+  KeptBoard get analysisPage => _analysis.board;
 
   RetainedDraft? get retainedDraft => _held == null
       ? null
       : RetainedDraft(shown: _shown!, held: _held!, revision: _saver.revision!);
 
-  /// Restores a tab's unsaved viewer changes against their original revision.
-  /// A later save still checks that revision; external edits cannot be overwritten.
-  /// The saves under them keep their undo while that revision is the file's.
+  /// What is on the board, and where in its file.
+  ShownDocument? get shown => _shown;
+
+  /// Restores a tab's unsaved changes against their original revision, on
+  /// the part of the file that is up: a draft belongs to the whole file. A
+  /// later save still checks that revision; external edits cannot be
+  /// overwritten. The saves under them keep their undo while that revision
+  /// is the file's.
   void restoreDraft(RetainedDraft draft) {
     final source = _source;
     if (source == null) return;
     final before = _chapter;
-    _shown = draft.shown;
+    _shown = _partUp(draft.shown);
     _held = draft.held;
     _ended = null;
     _steps.forget();
@@ -102,8 +106,8 @@ final class DocumentSession extends ChangeNotifier {
     if (undo != null) _saver.restoreUndo(undo);
     // The cursor keeps its move on the game shown before, else its start.
     cursor._place(
-      before != null && before.game == draft.shown.chapter.game
-          ? samePathIn(before.tree, draft.shown.chapter.tree, cursor.value)
+      before != null && before.game == _chapter!.game
+          ? samePathIn(before.tree, _chapter!.tree, cursor.value)
           : const NodePath.root(),
     );
     notifyListeners();
@@ -189,6 +193,14 @@ final class DocumentSession extends ChangeNotifier {
   HeldEditsEnded? _ended;
 
   Chapter? get chapter => _chapter;
+
+  /// The chapter without its held edits: what its file holds, or will once
+  /// the saves under way land. On the same game or section as [chapter], and
+  /// the same object until that changes. Null when the file has none.
+  Chapter? get savedChapter => switch (_held) {
+    final held? => held.originalOn(game: game, section: _source?.section),
+    null => _chapter,
+  };
 
   /// Why the last edit did not happen, or null: it would write a game whose
   /// reading could not finish, words a PGN file cannot hold, or a file this
@@ -332,33 +344,36 @@ final class DocumentSession extends ChangeNotifier {
   /// later save is checked against. [game] opens one game of the file as the
   /// whole document, as a study chapter is; null merges its games. Another
   /// chapter of the same file is another [open]: the draft of the one left
-  /// goes to disk first, as when another file is opened. Another game of a
-  /// file holding edits is shown as [showGame] shows it, keeping them.
+  /// goes to disk first, as when another file is opened. Another chapter or
+  /// game of a file holding edits is shown with them in it, not read again:
+  /// they are edits to the file, and stay held.
   ///
   /// Words the file has not taken are left with the document: the caller
   /// asked the user about them first, or the user said to throw them away.
   /// A [copy] written on the way out must still hold what is up when the
   /// document goes, or it stays and the user is asked again.
   Future<OpenResult> open(ChapterRef ref, {int? game, CopySaved? copy}) {
-    if (_held != null && ref == _source && game != null) {
-      if (game == this.game || _isAnotherGame(game)) {
-        cancelOpening();
-        showGame(game);
-        return Future.value(const DocumentOpened());
-      }
+    if (_held != null && ref.path == _source!.path) {
+      cancelOpening();
+      return Future.value(_reads.part(ref, game));
     }
     return _reads.read(ref, game, copy);
   }
+
+  /// [version] of the open file, on the part of it that is up.
+  ShownDocument _partUp(ShownDocument version, {bool stay = true}) =>
+      partLike(version, game: game, section: _source?.section, stay: stay);
 
   /// A newer navigation intent supersedes a read even if it stays here.
   void cancelOpening() => _reads.cancel();
 
   /// Throws the draft away and takes what is on disk: how a conflict ends
-  /// when the user decides the other version wins.
+  /// when the user decides the other version wins. A chapter that version
+  /// does not have, such as one renamed here, gives way to its nearest.
   Future<OpenResult> reloadFromDisk() async {
     final ref = _source;
     if (ref == null) return const OpenOvertaken();
-    return _reads.read(ref, game);
+    return _reads.again(ref, game);
   }
 
   /// The open document was renamed or moved: the same file with the same
@@ -368,13 +383,12 @@ final class DocumentSession extends ChangeNotifier {
     final source = _source;
     if (source == null || _chapter == null) return;
     _editors.commit();
-    final chapter = _chapter!;
     final moved = ref.section == null && source.section != null
         ? source.inFile(ref.path)
         : ref;
     _file = (ref: moved, readOnly: _readOnly);
-    _shown = (chapter: renamedChapter(chapter, moved.name), view: _view);
-    _steps.renamed(moved.name);
+    _shown = renamedShown(_shown!, moved.fileName);
+    _steps.renamed(moved.fileName);
     _saver.relocated(moved);
     notifyListeners();
   }
@@ -386,78 +400,17 @@ final class DocumentSession extends ChangeNotifier {
     _editors.commit();
     _reads.drop();
     _setAsideUndo = null;
-    _showBoard();
+    _analysis.putUp();
   }
 
   /// The analysis board as it was left or, given [board], [board] on a new
   /// one, or on the one up when nothing was played or edited on it. False
   /// when another document was asked for meanwhile, or the session went.
-  Future<bool> showAnalysisBoard([Chapter? board, CopySaved? copy]) {
-    if (board == null) return restoreAnalysisPage(_board, copy);
-    final leftAsIs = _leftAsIs;
-    _editors.commit();
-    final blank = isScratch && _board.isBlank(_chapter);
-    return _selectAnalysis(
-      blank ? _board : KeptBoard(board),
-      fresh: board,
-      copy: copy,
-      leftAsIs: leftAsIs,
-    );
-  }
+  Future<bool> showAnalysisBoard([Chapter? board, CopySaved? copy]) =>
+      _analysis.show(board, copy);
 
   Future<bool> restoreAnalysisPage(KeptBoard page, [CopySaved? copy]) =>
-      _selectAnalysis(page, copy: copy, leftAsIs: _leftAsIs);
-
-  /// Whether the file has words it has not taken before an editor hands its
-  /// note over: the caller asked about those first, and the user said to
-  /// leave them. A note handed over after this was not asked about.
-  bool get _leftAsIs => !_saver.settled;
-
-  /// [page] up, [fresh] in it if given, once the file up is all written.
-  Future<bool> _selectAnalysis(
-    KeptBoard page, {
-    Chapter? fresh,
-    CopySaved? copy,
-    required bool leftAsIs,
-  }) async {
-    if (_disposed) return false;
-    if (identical(page, _board) && isScratch && fresh == null) return true;
-    // Before the flush, which then writes what the words make of the file.
-    if (!_handedOver()) return false;
-    final ticket = _reads.begin();
-    final file = !isScratch;
-    if (file) await _reads.switching(ticket, _saver.flush);
-    if (ticket.overtaken || !coveredBy(copy)) return false;
-    // Words nobody was asked about that the file will not take keep it up,
-    // where the screen says why, as they do when another file is asked for.
-    if (file && !leftAsIs && !_saver.settled) return false;
-    _setAsideUndo = file ? _saver.setAsideUndo() : null;
-    if (isScratch) {
-      _board
-        ..chapter = _chapter!
-        ..cursor = cursor.value;
-    }
-    _board = page;
-    if (fresh != null) page.restart(fresh);
-    _showBoard();
-    return true;
-  }
-
-  void _showBoard() {
-    _ended = _held == null ? null : HeldEditsEnded.dropped;
-    _held = null;
-    _steps.forget();
-    _document++;
-    _arrangement++;
-    _shown = (chapter: _board.chapter, view: null);
-    _file = null;
-    _refused = null;
-    _shownTo = null;
-    _flipped = false;
-    _saver.closed();
-    cursor._place(_board.cursor);
-    notifyListeners();
-  }
+      _analysis.restore(page, copy);
 
   /// Puts the game at [index] of the open file on the board without reading
   /// the file again: every game is in hand. Only a document shown one game
@@ -656,11 +609,12 @@ final class DocumentSession extends ChangeNotifier {
     _held = null;
     _ended = HeldEditsEnded.discarded;
     _steps.forget();
-    _showHeld(before, held.original);
+    _showHeld(before, _partUp(held.original));
   }
 
-  void _showHeld(Chapter before, ShownDocument shown) {
-    _shown = shown;
+  /// Shows [version], where a held edit was made or taken back.
+  void _showHeld(Chapter before, ShownDocument version) {
+    final shown = _shown = _partUp(version, stay: false);
     _arrangement++;
     final source = _source;
     if (source != null && shown.view?.section != source.section) {
@@ -669,6 +623,8 @@ final class DocumentSession extends ChangeNotifier {
         readOnly: _readOnly,
       );
     }
+    // With nothing held any more the saver goes to the chapter up as well.
+    if (_held == null) _saver.relocated(_source!);
     _clearRefusal();
     cursor._place(samePathIn(before.tree, shown.chapter.tree, cursor.value));
     notifyListeners();
@@ -681,12 +637,7 @@ final class DocumentSession extends ChangeNotifier {
     String? readOnly, {
     SectionView? view,
   }) {
-    // The analysis board is put aside as it is, to be gone back to.
-    if (_chapter case final board? when isScratch) {
-      _board
-        ..chapter = board
-        ..cursor = cursor.value;
-    }
+    _analysis.putAside();
     _ended = _held == null ? null : HeldEditsEnded.dropped;
     _held = null;
     _steps.forget();
@@ -714,7 +665,7 @@ final class DocumentSession extends ChangeNotifier {
   /// look like: that would agree with the text, and the store would have
   /// nothing to refuse.
   void _replace(Chapter edited, GamesWritten written) {
-    if (_onBoard(edited)) return;
+    if (_analysis.takes(edited)) return;
     final before = _chapter!;
     _land(
       landing(
@@ -755,7 +706,7 @@ final class DocumentSession extends ChangeNotifier {
       case edits.ChapterEditRefused(:final reason):
         return _editRefused(reason);
       case edits.ChapterEdited(chapter: final edited, :final games):
-        if (!_onBoard(edited)) {
+        if (!_analysis.takes(edited)) {
           final reason = _land(
             withReferenceChanges(
               landing(chapter, _view, edited, games),
@@ -782,13 +733,32 @@ final class DocumentSession extends ChangeNotifier {
   /// file's chapters named, renamed, taken out — through the one path every
   /// edit takes. [section] is the chapter to show after it, when the edit
   /// renamed the open one. Answers why it did not happen, or null.
+  ///
+  /// It changes what the library lists, so it is written at once, on Read
+  /// too, and refused while edits are held: it would take them along.
   String? applyToFile(
     edits.ChapterEdit Function(Chapter file) edit, {
     String? section,
     ReferenceChanges? references,
   }) {
-    final view = _view;
-    if (view == null) return apply(edit, references: references);
+    if (_held != null) {
+      return _editRefused(DocumentAccess.unsavedFirst(_source!.fileName));
+    }
+    if (_readOnly case final reason? when _holdsEdits) {
+      return _editRefused(reason);
+    }
+    // A file of one chapter may come out of the edit with its games naming
+    // one, which the lines added after it have to name as well.
+    final chapter = _chapter;
+    final whole = chapter != null && chapter.game == null && !isScratch;
+    final view = _view ?? (whole ? sectionView(chapter, null) : null);
+    if (view == null) {
+      return apply(
+        (file) => onItsGame(edit(file), file.game),
+        references: references,
+        writes: true,
+      );
+    }
     if (_editBlocked() case final reason?) return reason;
     switch (edit(view.file)) {
       case edits.ChapterUnchanged():
@@ -804,23 +774,12 @@ final class DocumentSession extends ChangeNotifier {
           games,
           section ?? view.section,
         );
-        _land(withReferenceChanges(landed, references));
+        _land(withReferenceChanges(landed, references), writes: true);
         if (!games.keepsPlaces) _arrangement++;
         cursor._place(samePathIn(before, _chapter!.tree, cursor.value));
     }
     notifyListeners();
     return null;
-  }
-
-  /// Takes [edited] in memory when the analysis board is up, keeping the
-  /// version it replaces for undo; nothing is written anywhere. False when
-  /// a file is up and the edit is the saver's to write.
-  bool _onBoard(Chapter edited) {
-    final before = _chapter;
-    if (!isScratch || before == null) return false;
-    _board.remember(before);
-    _shown = (chapter: edited, view: null);
-    return true;
   }
 
   String _editRefused(String reason) {
@@ -837,11 +796,13 @@ final class DocumentSession extends ChangeNotifier {
       return _editRefused('a new line could not be given its chapter name');
     }
     if (writes) _saveHeld();
-    _steps.edited();
+    _steps.forget();
     if (_held case final held?) {
       held.add(_shown!, landed);
+      _saver.superseded();
     } else if ((hold || _holdsEdits) && !(writes && _readOnly == null)) {
       _held = HeldEdits(_shown!, landed);
+      _saver.superseded();
     } else {
       _saver.save(landed.text, landed.scope);
     }
@@ -855,8 +816,10 @@ final class DocumentSession extends ChangeNotifier {
   /// saver follow it, under its name.
   void _follow(SectionView? view) {
     final source = _source!;
-    if (view == null || view.section == source.section) return;
-    final moved = ChapterRef.at(source.path, section: view.section);
+    // With no part of the file up, the whole of it or one game is.
+    final section = view?.section;
+    if (section == source.section) return;
+    final moved = ChapterRef.at(source.path, section: section);
     _file = (ref: moved, readOnly: _readOnly);
     _arrangement++;
     // Held edits have not given the file that chapter yet: the saver goes

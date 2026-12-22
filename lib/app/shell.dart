@@ -95,9 +95,9 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> with ListeningState<Shell> {
-  /// Whether the edit strip is open: `Read | Edit` in the viewer and
-  /// Study, Actions ▸ Edit and the strip's own Done elsewhere. Each mode keeps its
-  /// own, in [_editingIn] while another is on screen.
+  /// Whether the edit strip is open: `Read | Edit` in the builder, the
+  /// viewer and Study, Actions ▸ Edit and the strip's own Done elsewhere.
+  /// Each mode keeps its own, in [_editingIn] while another is on screen.
   final _editing = ValueNotifier(false);
   final _editingIn = <Mode, bool>{};
 
@@ -527,7 +527,8 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
                     tabs: _requests.documents.tabs,
                     onSelect: (id) => unawaited(_requests.documents.select(id)),
                     onClose: (id) => unawaited(_requests.documents.close(id)),
-                    onAdd: () => unawaited(_requests.newEmptyAnalysis()),
+                    onAdd: () =>
+                        unawaited(_requests.analysis.newEmptyAnalysis()),
                   ),
                   Expanded(child: _split()),
                 ],
@@ -632,9 +633,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         noteEditing: _view is RepertoiresView,
         header: _view.header,
         underHeading: _inspecting ? null : _view.underHeading,
-        quietBoard: _inspecting
-            ? _view.editSwitch && !_boardEditing.value
-            : _view.quietBoard,
+        quietBoard: _view.quietReading && !_boardEditing.value,
         paneActions: _inspecting ? null : () => _view.paneActions(_editing),
         explorerFileBar: _inspecting ? null : _view.explorerFileBar,
         gameCounter: !_inspecting && _view.gameCounter,

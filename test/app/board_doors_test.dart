@@ -122,7 +122,7 @@ void main() {
         inspection.session.tree!.lineTo(variation).map((move) => move.san);
     inspection.hide();
 
-    await w.requests.newEmptyAnalysis();
+    await w.requests.analysis.newEmptyAnalysis();
     expect(documents.tabs.selected, isNot(sicilianTab));
     inspecting = await inspection.show();
     expect(inspecting, isTrue);

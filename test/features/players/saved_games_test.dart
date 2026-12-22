@@ -206,15 +206,14 @@ void main() {
   test('a change to a person that touches no games file reads nothing; a '
       'new account is counted', () async {
     final alex = await person('Alex', {'lichess': 'alex'});
-    await pumpEventQueue();
-    expect(saved.of(alex)!.downloaded, 3);
+    expect((await saved.current(alex))!.downloaded, 3);
     final reads = store.opens;
     await players.save(alex.edited({'notes': 'plays the Najdorf'}));
-    await pumpEventQueue();
+    await saved.current(alex);
     expect(store.opens, reads);
     final current = players.players.single;
     await players.save(current.edited({'chesscom': 'shared'}));
-    await pumpEventQueue();
-    expect(saved.of(players.players.single)!.downloaded, 5);
+    final counted = await saved.current(players.players.single);
+    expect(counted!.downloaded, 5);
   });
 }

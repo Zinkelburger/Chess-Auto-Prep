@@ -214,15 +214,23 @@ final class DocumentSaver extends ChangeNotifier {
     // compound one keeps admission closed until its exact command has been
     // reconciled.
     _failedStep = null;
-    forgetUndone();
+    _undo.forgetUndone();
     _drafts++;
     _pending.typed(text, scope);
     _set(const Unsaved());
     _start();
   }
 
-  /// An edit was made: nothing taken back before it can be put back.
-  void forgetUndone() => _undo.forgetUndone();
+  /// An edit was held on top of the file: nothing taken back before it can
+  /// be put back, and an undo or redo the disk refused is not tried again
+  /// over it. One naming two files stays until it is reconciled: it keeps
+  /// edits out meanwhile.
+  void superseded() {
+    _undo.forgetUndone();
+    if (_failedStep == null || referencesPending) return;
+    _failedStep = null;
+    if (_state is SaveFailed && _pending.isEmpty) _set(const Saved());
+  }
 
   /// Ends the wait and answers when nothing is on its way any more; see
   /// [SaveClock.flush]. Closing the window, losing focus and opening another
@@ -642,6 +650,12 @@ final class DocumentSaver extends ChangeNotifier {
       // the document open now may have been waiting behind it.
       _catchUp(result, target.ref);
       await _write();
+      return const UndoRefused();
+    }
+    // The file is still another writer's, and the words on screen in no
+    // file: a disk that failed as well does not make them saved words.
+    if (result is store.IoFailure && resting is SaveConflict && !compound) {
+      _set(resting);
       return const UndoRefused();
     }
     if (result is store.IoFailure && _pending.isEmpty) _failedStep = write;

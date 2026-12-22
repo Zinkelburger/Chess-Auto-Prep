@@ -72,7 +72,10 @@ final class TrapTraining {
       requests.say('This line starts where the chapter does not.');
       return;
     }
-    final holders = await _chaptersPlaying(source, chapter, kept);
+    // The trainer asks what is saved, so a line only held on Read is not
+    // one to train yet.
+    final saved = session.savedChapter ?? chapter;
+    final holders = await _chaptersPlaying(source, saved, kept);
     if (session.source != source) return;
     if (holders.isEmpty) {
       return _trainInDraft(kept, source, chapter, addToDraft, showTrain);
@@ -147,6 +150,7 @@ final class TrapTraining {
     final seed = newOperationId();
     final refused = session.apply(
       (c) => lineAdded(c, kept.find.sans, seed: seed),
+      writes: true,
     );
     if (refused != null || !_played(kept)) {
       requests.say('Could not add the line to ${draft.name}.');

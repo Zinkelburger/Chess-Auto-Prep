@@ -2,13 +2,10 @@ import 'package:collection/collection.dart';
 
 import '../../chess/pgn/analysis_board.dart';
 import '../../chess/pgn/chapter.dart';
-import '../../chess/pgn/chapter_sections.dart';
 import '../../chess/pgn/game_tree.dart';
 import '../../storage/document_ref.dart';
 import '../../storage/edit_scope.dart';
 import 'document_projection.dart';
-
-typedef ShownDocument = ({Chapter chapter, SectionView? view});
 
 /// One held edit: what was shown before it and after it, and what it alone
 /// changes of the file it was made on.
@@ -36,6 +33,31 @@ final class HeldEdits {
   ShownDocument get original => _original;
   ShownDocument _original;
 
+  /// The original on its game [game] or, with none, its chapter [section];
+  /// null when it has none there. The same object until either changes.
+  Chapter? originalOn({required int? game, required String? section}) {
+    final on = (_original.chapter, game, section);
+    if (_on case (:final asked, :final chapter) when asked == on) {
+      return chapter;
+    }
+    final chapter = _originalOn(game, section);
+    _on = (asked: on, chapter: chapter);
+    return chapter;
+  }
+
+  ({(Chapter, int?, String?) asked, Chapter? chapter})? _on;
+
+  Chapter? _originalOn(int? game, String? section) {
+    final shown = _original.chapter;
+    if (game != null) {
+      if (shown.game == game) return shown;
+      return game < shown.lines.length ? withGame(shown, game) : null;
+    }
+    if (shown.game == null && _original.view?.section == section) return shown;
+    final part = shownPart(fileOf(_original), section: section);
+    return part.view?.section == section ? part.chapter : null;
+  }
+
   final _steps = <_HeldStep>[];
 
   /// Edits taken back, the last one taken back last.
@@ -57,7 +79,7 @@ final class HeldEdits {
 
   /// Serialize on demand, never once per retained undo step. Unchanged games
   /// are shared by the immutable document versions.
-  String get text => writeChapter(current.view?.file ?? current.chapter);
+  String get text => writeChapter(fileOf(current));
 
   bool get canUndo => _steps.isNotEmpty;
   bool get canRedo => _ahead.isNotEmpty;
@@ -103,16 +125,14 @@ final class HeldEdits {
   /// The file is called [name] now: every version of it, so stepping to one
   /// or discarding to the original does not bring the old name back.
   void renamed(String name) {
-    ShownDocument rename(ShownDocument shown) =>
-        (chapter: renamedChapter(shown.chapter, name), view: shown.view);
     _HeldStep renameStep(_HeldStep step) => (
-      before: rename(step.before),
-      after: rename(step.after),
+      before: renamedShown(step.before, name),
+      after: renamedShown(step.after, name),
       scope: step.scope,
     );
-    _original = rename(_original);
+    _original = renamedShown(_original, name);
     if (_dropped case (:final shown, :final scope)) {
-      _dropped = (shown: rename(shown), scope: scope);
+      _dropped = (shown: renamedShown(shown, name), scope: scope);
     }
     _steps.setAll(0, _steps.map(renameStep).toList());
     _ahead.setAll(0, _ahead.map(renameStep).toList());

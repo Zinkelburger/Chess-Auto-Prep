@@ -135,7 +135,7 @@ void main() {
   });
 
   test(
-    'later games go after those there, and notes written into one stay',
+    'later games go before those there, and notes written into one stay',
     () async {
       final players = w.parts.players;
       await players.addMasterGames(stored(), [_magnus]);
@@ -159,7 +159,7 @@ void main() {
       expect(await players.addMasterGames(stored(), [_magnus]), isNull);
       expect(gamesIn(file(stored())), 3);
       expect(file(stored()), contains('{best}'));
-      expect(file(stored()), startsWith(noted.trimRight()));
+      expect(file(stored()), endsWith('\n\n${noted.trimRight()}\n'));
     },
   );
 

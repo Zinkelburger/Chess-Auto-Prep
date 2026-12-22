@@ -246,9 +246,20 @@ Chapter withIntroductionGame(Chapter chapter, String comment) => _withNewGame(
     const NodePath.root(),
     comment,
   ),
-  'Repertoire Line',
+  _introductionTitle,
   null,
 );
+
+/// Whether the only game of [chapter] is one [withIntroductionGame] made and
+/// holds no moves: with nothing before the first move either, it is no line.
+bool holdsOnlyIntroduction(Chapter chapter) =>
+    chapter.game == null &&
+    chapter.lines.length == 1 &&
+    chapter.lines.single.isWhole &&
+    chapter.tree.isEmpty &&
+    tagValue(chapter.lines.single.tags, 'Event') == _introductionTitle;
+
+const _introductionTitle = 'Repertoire Line';
 
 /// [chapter] with a new game of [tree], called [title], at the end of the
 /// file.

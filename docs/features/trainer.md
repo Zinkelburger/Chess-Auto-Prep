@@ -161,7 +161,8 @@ Due counts are taken again when the window is returned to. Line IDs are stable a
 The trainer binds progress to the persisted PGN revision and native file
 identity from which its moves were loaded. Externally changed or replaced files
 must be reopened before training; reloading progress alone cannot authorize
-stale moves. Local unsaved edits retain their persisted baseline, and an accepted
+stale moves. A chapter with changes held on Read is trained as its file has it, without
+them. Local unsaved edits retain their persisted baseline, and an accepted
 workspace save advances that baseline. The store validates that baseline before
 accepting each new rating or answer; already accepted commands survive later
 saves and follow file moves. Study edits, reorders and deletions pin

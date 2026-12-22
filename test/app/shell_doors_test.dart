@@ -273,7 +273,8 @@ void main() {
     'inner analysis leaves file tabs intact and closes back to source',
     (tester) async {
       await pumpWithChapter(tester);
-      w.session.holdsEdits = true;
+      await tester.tap(find.text('Read'));
+      await tester.pumpAndSettle();
       w.session.setComment(const NodePath.root(), 'Unwritten source note');
       final original = w.session.chapter;
       final fileTabs = List.of(w.requests.documents.tabs.open);
