@@ -232,7 +232,7 @@ final class DocumentTabs {
     };
     final draft = parked?.draft;
     final game = page.game;
-    final read = _onFile(game, draft);
+    final read = page.source == null ? game : onFile(page.source!, game);
     final from = requests.here;
     // The user going to another mode meanwhile keeps them there.
     final choice = requests.modeChoice;
@@ -287,10 +287,14 @@ final class DocumentTabs {
     if (session.orientation != side) session.flip();
   }
 
-  /// The game to read the file on for a tab on its game [game]: the last
-  /// one it has when that game is only in the unsaved changes, [draft].
-  static int? _onFile(int? game, RetainedDraft? draft) {
-    if (game == null || draft == null) return game;
+  /// The game to read [source] on to come back to its game [game]: the last
+  /// one its file has, when that game is only in the unsaved changes a tab
+  /// parked.
+  int? onFile(ChapterRef source, int? game) {
+    final draft = _parked(source.path)?.draft;
+    if (game == null || draft == null || session.source?.path == source.path) {
+      return game;
+    }
     final last = fileOf(draft.held.original).lines.length - 1;
     return game > last && last >= 0 ? last : game;
   }

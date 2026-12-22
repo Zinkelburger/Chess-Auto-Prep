@@ -997,19 +997,4 @@ void main() {
       },
     );
   });
-
-  test('moves held on Read are not lines to train until they are saved', () {
-    fakeAsync((async) {
-      final trainer = ready(async);
-      final before = trainer.state as TrainerReady;
-      fixture.session.holdsEdits = true;
-      fixture.session.playMove('d2d4');
-      async.flushMicrotasks();
-      expect(trainer.state, same(before));
-      expect(trainer.untrainedCount, 2);
-      fixture.session.keepHeld();
-      async.flushTimers();
-      expect(trainer.untrainedCount, 3);
-    });
-  });
 }

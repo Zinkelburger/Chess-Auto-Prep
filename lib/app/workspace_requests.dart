@@ -320,7 +320,8 @@ final class WorkspaceRequests extends ChangeNotifier {
     final away = _session.source != source;
     final saved = viewing ? await _viewer.savedPlace(source) : null;
     if (_disposed || ticket.overtaken) return const RequestDropped();
-    final result = await _open(ticket, source, game: place.game, left: leave);
+    final game = documents.onFile(source, place.game);
+    final result = await _open(ticket, source, game: game, left: leave);
     if (_disposed || result is! RequestDone) return stayed(result);
     await documents.restoreParked(source);
     if (_disposed || ticket.overtaken) return const RequestDropped();
@@ -332,9 +333,9 @@ final class WorkspaceRequests extends ChangeNotifier {
         currentRequest: () => ticket.current,
       );
       if (_disposed || ticket.overtaken) return const RequestDropped();
-      if (place.game case final game? when _session.game != game) {
-        _session.showGame(game);
-      }
+    }
+    if (place.game case final game? when _session.game != game) {
+      _session.showGame(game);
     }
     documents.carry(place.mode);
     _session.cursor.goTo(place.cursor);

@@ -166,6 +166,16 @@ void main() {
     expect(w.session.game, saved);
     expect(w.session.hasHeldEdits, isTrue);
     expect(w.session.tree!.children.single.san, 'g6');
+
+    // Back comes to it as well.
+    await w.requests.readInBuilder(side, const []);
+    await tester.pumpAndSettle();
+    expect(w.session.source, side);
+    await w.requests.back();
+    await tester.pumpAndSettle();
+    expect(w.session.source, kidMain);
+    expect(w.session.game, saved);
+    expect(w.session.hasHeldEdits, isTrue);
     expect(tester.takeException(), isNull);
   });
 
