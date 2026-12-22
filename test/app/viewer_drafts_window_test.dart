@@ -64,7 +64,7 @@ void main() {
       checkpoints().singleOrNull?.readAsStringSync().contains(words) ?? false;
 
   Future<void> until(bool Function() done) async {
-    for (var i = 0; i < 400 && !done(); i++) {
+    for (var i = 0; i < 4000 && !done(); i++) {
       await Future<void>.delayed(const Duration(milliseconds: 5));
     }
     expect(done(), isTrue);

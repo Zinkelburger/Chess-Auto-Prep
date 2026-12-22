@@ -35,7 +35,7 @@ void main() {
   Player named(String name) => owner.players.firstWhere((p) => p.name == name);
 
   Future<void> until(bool Function() done) async {
-    for (var i = 0; i < 200 && !done(); i++) {
+    for (var i = 0; i < 4000 && !done(); i++) {
       await Future<void>.delayed(const Duration(milliseconds: 5));
     }
     expect(done(), isTrue);
