@@ -93,6 +93,20 @@ void main() {
     expect(session.savedChapter?.tree.children.single.san, 'd4');
   });
 
+  test('a file opened as a whole is shown whole with its edits held, as it '
+      'is off the disk', () async {
+    const named =
+        '[Event "Ruy"]\n[ChapterName "Open games"]\n\n1. e4 e5 *\n';
+    store.documents[unnamed] = Opened(named, scriptedRevision(named));
+    await session.reloadFromDisk();
+    session.playMove('c2c4');
+    expect(await session.open(unnamed), isA<DocumentOpened>());
+    expect(session.source, unnamed);
+    expect(session.chapter!.name, 'Course');
+    expect(session.chapter!.lines, hasLength(2));
+    expect(session.hasHeldEdits, isTrue);
+  });
+
   test('undo goes to the chapter the edit was made in; Discard stays on the '
       'one up', () async {
     session.playMove('c2c4');

@@ -95,7 +95,7 @@ Future<DocumentRead> _readDocument(
       // A chapter the file does not have would otherwise open as every
       // game merged, which looks like a chapter and is not one.
       final noGame = game != null && game >= file.lines.length;
-      final noChapter = view != null && view.places.isEmpty;
+      final noChapter = _isEmpty(view);
       if (noGame && !nearest) {
         return DocumentUnread('${ref.name} has no chapter ${game + 1}');
       }
@@ -149,9 +149,15 @@ ShownDocument shownPart(Chapter file, {int? game, String? section}) {
     return (chapter: file.game == at ? file : withGame(file, at), view: null);
   }
   final whole = file.game == null ? file : withEveryGame(file);
-  final view = partOf(whole, sectionAfter(whole, section));
+  final part = partOf(whole, section);
+  final view = _isEmpty(part)
+      ? partOf(whole, sectionAfter(whole, section))
+      : part;
   return (chapter: view?.chapter ?? whole, view: view);
 }
+
+/// Whether [part] is a chapter no game of its file is called by.
+bool _isEmpty(SectionView? part) => part != null && part.places.isEmpty;
 
 /// Why [file], as unsaved changes leave it, has no part to show for [ref] on
 /// its [game], or null when it has.
@@ -161,9 +167,9 @@ String? noPartOf(Chapter file, ChapterRef ref, int? game) {
         ? null
         : '${ref.name} has no chapter ${game + 1}';
   }
-  return shownPart(file, section: ref.section).view?.section == ref.section
-      ? null
-      : 'No line of ${ref.name} is left in your changes';
+  return _isEmpty(partOf(file, ref.section))
+      ? 'No line of ${ref.name} is left in your changes'
+      : null;
 }
 
 /// [made], an edit of a file, still showing the game that was at [game]
