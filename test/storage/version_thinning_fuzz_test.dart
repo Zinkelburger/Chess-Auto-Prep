@@ -13,8 +13,8 @@ import '../support/gen/command_gen.dart';
 import '../support/props.dart';
 
 /// One save: how long after the one before (negative when the clock was set
-/// back), how large, which text, and whether this session made it.
-typedef _Save = ({Duration after, int size, int text, bool session});
+/// back), how large, which text, and whether undo can put it back.
+typedef _Save = ({Duration after, int size, int text, bool reached});
 
 /// How the pauses between saves run, from typing to leaving a file alone.
 const _pauses = [
@@ -34,7 +34,7 @@ Generator<_Save> _saves(int largest) => Generator(
       after: Duration(seconds: r.chance(4) ? -seconds : seconds),
       size: r.between(1, largest),
       text: r.nextInt(60),
-      session: r.chance(30),
+      reached: r.chance(30),
     );
   },
   shrinker: (save) sync* {
@@ -43,15 +43,15 @@ Generator<_Save> _saves(int largest) => Generator(
         after: save.after,
         size: 1,
         text: save.text,
-        session: save.session,
+        reached: save.reached,
       );
     }
-    if (save.session) {
+    if (save.reached) {
       yield (
         after: save.after,
         size: save.size,
         text: save.text,
-        session: false,
+        reached: false,
       );
     }
   },
@@ -78,9 +78,9 @@ List<BackupVersion> _timeline(List<_Save> saves) {
   return versions;
 }
 
-Set<String> _session(List<_Save> saves) => {
+Set<String> _reach(List<_Save> saves) => {
   for (final save in saves)
-    if (save.session) _hash(save.text),
+    if (save.reached) _hash(save.text),
 };
 
 /// Everything the policy promises about [kept], what is left of [all].
@@ -88,7 +88,7 @@ void _expectLaws(
   List<BackupVersion> all,
   List<BackupVersion> kept, {
   required DateTime now,
-  required Set<String> session,
+  required Set<String> reach,
 }) {
   final files = {for (final version in kept) version.file};
   bool recent(BackupVersion v) => now.difference(v.time) < everythingFor;
@@ -98,11 +98,7 @@ void _expectLaws(
   expect(files, contains(all.last.file), reason: 'the newest');
   expect(kept.map((v) => v.time), contains(byTime.first.time));
   expect(kept.map((v) => v.time), contains(byTime.last.time));
-  final texts = <String>{};
-  for (final version in all.reversed) {
-    if (texts.length < sessionVersions) texts.add(version.hash);
-  }
-  for (final hash in texts.intersection(session)) {
+  for (final hash in reach.intersection({for (final v in all) v.hash})) {
     expect(kept.map((v) => v.hash), contains(hash), reason: 'undo needs it');
   }
   final fits = all.fold(0, (sum, v) => sum + v.size) <= olderVersionBytes;
@@ -122,8 +118,8 @@ void _expectLaws(
     );
   }
   // What may go is within its limit: all but the recent, the two ends by
-  // place and time, and the session's texts.
-  final older = kept.where((v) => !recent(v) && !session.contains(v.hash));
+  // place and time, and what undo can put back.
+  final older = kept.where((v) => !recent(v) && !reach.contains(v.hash));
   final ends = {all.first.file, all.last.file};
   final bytes = older
       .where(
@@ -139,9 +135,9 @@ void _expectLaws(
 List<BackupVersion> _thin(
   List<BackupVersion> versions,
   DateTime now,
-  Set<String> session,
+  Set<String> reach,
 ) {
-  final drop = versionsToDrop(versions, now: now, session: session);
+  final drop = versionsToDrop(versions, now: now, reach: reach);
   return [
     for (final (at, version) in versions.indexed)
       if (!drop.contains(at)) version,
@@ -182,11 +178,11 @@ final _folders = Generator<_Folder>(
 
 void main() {
   forAll<List<_Save>>(
-    'what is kept: the ends, the recent, the session, no wider apart than '
+    'what is kept: the ends, the recent, what undo reaches, no wider apart than '
     'its age allows, and the same however often it is asked',
     commandLists(_saves(8 * 1024 * 1024), max: 150),
     (saves) {
-      final session = _session(saves);
+      final reach = _reach(saves);
       // As it goes in the app: a save, then perhaps a thinning.
       final all = _timeline(saves);
       var kept = <BackupVersion>[];
@@ -197,13 +193,9 @@ void main() {
       final ends = [for (final v in all) v.time]..sort();
       for (final wait in const [0, 1, 30, 400]) {
         final now = ends.last.add(Duration(days: wait));
-        final once = _thin(all, now, session);
-        _expectLaws(all, once, now: now, session: session);
-        expect(
-          _thin(once, now, session),
-          once,
-          reason: 'again changes nothing',
-        );
+        final once = _thin(all, now, reach);
+        _expectLaws(all, once, now: now, reach: reach);
+        expect(_thin(once, now, reach), once, reason: 'again changes nothing');
         final bytes = all.fold(0, (sum, v) => sum + v.size);
         if (bytes <= olderVersionBytes && ends.last == all.last.time) {
           expect(

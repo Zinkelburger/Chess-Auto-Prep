@@ -161,7 +161,6 @@ class _BoardAndCounterState extends State<BoardAndCounter>
                     session: widget.session,
                     settings: widget.settings,
                     analysis: widget.analysis,
-                    editing: widget.editing,
                     onMove: widget.onMove,
                   ),
                 ),
@@ -238,14 +237,12 @@ class _ColumnBoard extends StatelessWidget {
     required this.session,
     required this.settings,
     required this.analysis,
-    required this.editing,
     required this.onMove,
   });
 
   final DocumentSession session;
   final SettingsStore settings;
   final EngineAnalysis analysis;
-  final ValueNotifier<bool>? editing;
   final ValueChanged<String> onMove;
 
   @override
@@ -254,11 +251,10 @@ class _ColumnBoard extends StatelessWidget {
       session.anyChange,
       settings,
       analysis.threat,
-      ?editing,
     ]),
     // A comment's line on the board is read, not played on.
     builder: (context, _) {
-      final keeps = drawsIntoComment(session, editing: editing?.value ?? false);
+      final keeps = drawsIntoComment(session);
       return BoardView(
         fen: session.cursor.boardFen,
         orientation: session.orientation,

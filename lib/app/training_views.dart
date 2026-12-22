@@ -19,6 +19,7 @@ import '../ui/app_action.dart';
 import '../ui/app_icons.dart';
 import '../workspace/book/book_chip.dart';
 import '../workspace/book/repertoire_shelf.dart' show BookFileRef;
+import '../workspace/document/session_results.dart';
 import '../workspace/workspace.dart';
 import '../workspace/workspace_tabs.dart';
 import 'mode.dart';
@@ -49,6 +50,10 @@ final class TacticsView extends ModeView {
     _training.puzzles,
     _training.myGames,
   ]);
+
+  /// The set is changed by solving, rating and the list, never by a move.
+  @override
+  HandEdits get handEdits => HandEdits.none;
 
   @override
   void entered() {

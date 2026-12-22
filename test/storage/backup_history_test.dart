@@ -5,6 +5,8 @@ import 'package:chess_auto_prep/storage/backup_history.dart';
 import 'package:chess_auto_prep/storage/backups.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/storage/undo_reach.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -134,6 +136,14 @@ void main() {
         revision = (saved as Saved).receipt.committed;
         texts.add(oneGame('1. $move'));
       }
+      UndoReach.hold(
+        texts,
+        () => [
+          for (final text in texts)
+            sha256.convert(utf8.encode(text)).toString(),
+        ],
+      );
+      addTearDown(() => UndoReach.release(texts));
       await archive.thin(id, now: DateTime.now().toUtc().add(_twoYears));
       for (final text in texts.reversed.skip(1)) {
         final back = await disk.restore(ref, text, revision);

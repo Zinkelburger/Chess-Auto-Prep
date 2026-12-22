@@ -169,6 +169,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     } else if (mode == Mode.repertoires && _train.lines.lesson == null) {
       _train.lines.selection.followDocument();
     }
+    _ws.session.handEdits = _views[mode]!.handEdits;
     _views[mode]!.entered();
     _innerTabChanged();
     _columns.arrangeForMode();
@@ -312,6 +313,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     // side of `Read | Edit` decides what a move on the board does, and its
     // own start (Bughouse's engine, a page's refresh) runs.
     if (_view.editSwitch) _editing.value = _view.startsEditing;
+    _ws.session.handEdits = _view.handEdits;
     _view.entered();
     _requests.addListener(_modeMayHaveChanged);
     _ws.inspection?.addListener(_analysisChanged);

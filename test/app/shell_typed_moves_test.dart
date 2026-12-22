@@ -71,7 +71,7 @@ void main() {
     await w.saver.flush();
     expect(kidOnDisk(), original);
     expect(w.session.cursor.value, at);
-    expect(w.session.refusedEdit, isA<MovesNotTaken>());
+    expect(w.session.refusedEdit, isA<FileOnlyFollowed>());
 
     await w.requests.analysis.newAnalysisBoard();
     await tester.pumpAndSettle();
@@ -84,7 +84,7 @@ void main() {
 
     w.requests.switchTo(Mode.repertoires);
     await tester.pumpAndSettle();
-    expect(w.session.followsOnly, isFalse);
+    expect(w.session.handEdits, HandEdits.edit);
   });
 
   group('on a chapter', () {

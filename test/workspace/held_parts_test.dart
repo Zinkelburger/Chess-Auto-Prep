@@ -79,6 +79,38 @@ void main() {
     expect(saver.settled, isTrue);
   });
 
+  test('one game of the file is trained as the file has it, whichever '
+      'chapter the edits were made in', () async {
+    session.playMove('c2c4');
+    expect(await session.open(unnamed, game: 1), isA<DocumentOpened>());
+    expect(session.chapter!.lines[1].text, contains('Alapin'));
+    expect(session.savedChapter?.game, 1);
+    expect(
+      session.savedChapter!.tree.children.single.children.single.san,
+      'c5',
+    );
+    expect(await session.open(unnamed, game: 2), isA<DocumentOpened>());
+    expect(session.savedChapter?.tree.children.single.san, 'd4');
+  });
+
+  test('a file opened as a whole is shown whole with its edits held, as it '
+      'is off the disk', () async {
+    const named = '[Event "Ruy"]\n[ChapterName "Open games"]\n\n1. e4 e5 *\n';
+    store.documents[unnamed] = Opened(named, scriptedRevision(named));
+    await session.reloadFromDisk();
+    session.playMove('c2c4');
+    expect(await session.open(unnamed), isA<DocumentOpened>());
+    expect(session.source, unnamed);
+    expect(session.chapter!.name, 'Course');
+    expect(session.chapter!.lines, hasLength(2));
+    expect(session.hasHeldEdits, isTrue);
+    expect(session.savedChapter!.name, 'Course');
+
+    session.relocated(ChapterRef.at('/repertoires/Course/Moved.pgn'));
+    expect(session.chapter!.name, 'Moved');
+    expect(session.savedChapter!.name, 'Moved');
+  });
+
   test('undo goes to the chapter the edit was made in; Discard stays on the '
       'one up', () async {
     session.playMove('c2c4');
