@@ -266,7 +266,8 @@ final class PlayerAnalysis extends ChangeNotifier {
       if (ticket.overtaken) return;
       final (games, revisions) = await _readGames(next, ticket, notes);
       if (ticket.overtaken) return;
-      status = 'Building openings from ${games.length} games…';
+      status =
+          'Building openings from ${games.length == 1 ? '1 game' : '${games.length} games'}…';
       changed();
       final result = await analyzePlayerGames(next, games);
       final fetched = await _stalestDownload(next);

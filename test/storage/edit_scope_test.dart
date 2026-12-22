@@ -46,6 +46,19 @@ void main() {
         'the end',
       );
     });
+
+    // The only line deleted and another played before the save went out: the
+    // two are one save, whose new first game starts on a line of its own.
+    test('of a chapter emptied and played in again in one save gains the '
+        'same whitespace, and nothing else', () {
+      String? replaced(String next) => changeOutsideScope(
+        previous: utf8.encode('// Heading\n${game('A', '1. e4')}'),
+        next: utf8.encode(next),
+        scope: GamesRearranged(GamesArranged(order: [null], before: 1)),
+      );
+      expect(replaced('// Heading\n\n\n${game('B', '1. d4')}'), isNull);
+      expect(replaced('// Heading!\n\n${game('B', '1. d4')}'), isNotNull);
+    });
   });
 
   test('a refusal says what the save declared', () {

@@ -178,4 +178,84 @@ void main() {
     expect(d.stage, isA<Finished>());
     expect(d.shown, 5, reason: 'the board stops on the end marker');
   });
+
+  group('a plan', () {
+    const six = '''
+// Color: White
+
+[Event "Ruy"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *
+''';
+
+    /// Every position [drill] puts on the board until it waits on the user.
+    List<int> seen(Drill drill) {
+      final plies = [drill.shown];
+      var d = drill;
+      while (d.timed) {
+        d = d.tick();
+        plies.add(d.shown);
+      }
+      return plies;
+    }
+
+    test('plays the moves it leaves out one at a time, then asks', () {
+      final d = Drill.start(
+        _line(six),
+        learn: false,
+        plan: const DrillPlan(ask: {4}),
+      );
+      expect((d.stage.runtimeType, d.lastMove), (Passing, 'e2e4'));
+      expect(d.answer('g1f3'), isNull, reason: 'nothing is asked yet');
+      expect(seen(d), [1, 2, 3, 4]);
+      expect(
+        (_settle(d).stage.runtimeType, _settle(d).expected),
+        (Asking, 'Bb5'),
+      );
+      expect((d.next().stage.runtimeType, d.next().shown), (Asking, 4));
+      expect(d.asked, {4});
+    });
+
+    test('that teaches one move shows it alone, then quizzes', () {
+      var d = Drill.start(
+        _line(six),
+        learn: true,
+        plan: const DrillPlan(teach: {2}, ask: {2, 4}),
+      );
+      d = _settle(d);
+      expect((d.stage.runtimeType, d.expected), (Showing, 'Nf3'));
+      d = _settle(_play(d.next(), 'g1f3'));
+      expect(
+        (d.pass, d.stage.runtimeType, d.expected),
+        (Pass.quiz, Asking, 'Nf3'),
+      );
+    });
+
+    test('with nothing to teach goes straight to the quiz', () {
+      final d = Drill.start(
+        _line(six),
+        learn: true,
+        plan: const DrillPlan(teach: {}, ask: {4}),
+      );
+      expect(d.pass, Pass.quiz);
+    });
+  });
+
+  test('another line\'s move is on the board, taken back, and asked again', () {
+    final d = Drill.start(_line(_white), learn: false);
+    expect(d.playedElsewhere('d2d4', (from, to) => false), isNull);
+    expect(d.playedElsewhere('e2e4', (from, to) => true), isNull);
+    expect(d.playedElsewhere('e2e5', (from, to) => true), isNull);
+    final tried = d.playedElsewhere('d2d4', (from, to) => true)!;
+    expect(
+      (tried.stage.runtimeType, tried.lastMove, tried.timed),
+      (Elsewhere, 'd2d4', true),
+    );
+    expect(tried.answer('e2e4'), isNull, reason: 'not while it is shown');
+    final asked = tried.tick();
+    expect((asked.stage as Asking).elsewhere!.san, 'd4');
+    expect((asked.fen, asked.shown), (d.fen, 0));
+    expect(asked.missed, isEmpty);
+    expect((_play(asked, 'e2e4').tick().stage as Asking).elsewhere, isNull);
+  });
 }

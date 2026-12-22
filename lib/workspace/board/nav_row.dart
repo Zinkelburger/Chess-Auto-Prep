@@ -22,67 +22,81 @@ class NavRow extends StatelessWidget {
   final ValueNotifier<bool>? book;
 
   @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: navRowHeight,
-      child: ListenableBuilder(
-        listenable: session,
-        builder: (context, _) {
-          final open = session.chapter != null;
-          final buttons = Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              if (book case final book?)
-                ValueListenableBuilder<bool>(
-                  valueListenable: book,
-                  builder: (context, open, _) => ToolButton(
-                    icon: open ? AppIcons.bookOpen : AppIcons.book,
-                    tooltip: open
-                        ? 'Hide the opening book'
-                        : 'Show the opening book under the moves',
-                    selected: open,
-                    onPressed: () => book.value = !open,
-                  ),
-                ),
-              _button(
-                AppIcons.first,
-                AppKey.start.tip('Start'),
-                open,
-                session.cursor.toStart,
-              ),
-              _button(
-                AppIcons.previous,
-                AppKey.back.tip('Back'),
-                open,
-                session.cursor.back,
-              ),
-              _button(
-                AppIcons.next,
-                AppKey.forward.tip('Forward'),
-                open,
-                session.cursor.forward,
-              ),
-              _button(
-                AppIcons.last,
-                AppKey.end.tip('End'),
-                open,
-                session.cursor.toEnd,
-              ),
-            ],
-          );
-          final leading = this.leading;
-          if (leading == null) return buttons;
-          return Row(
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(left: Space.m),
-                child: leading,
-              ),
-              Expanded(child: buttons),
-            ],
-          );
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: session,
+    builder: (context, _) {
+      final buttons = SizedBox(height: navRowHeight, child: _buttons());
+      final leading = this.leading;
+      if (leading == null) return buttons;
+      final before = Container(
+        height: navRowHeight,
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.only(left: Space.m),
+        child: leading,
+      );
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final needed =
+              MediaQuery.textScalerOf(context).scale(navSwitchWidth) +
+              navButtonWidth * (book == null ? 4 : 5);
+          return constraints.maxWidth < needed
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [before, buttons],
+                )
+              : Row(
+                  children: [
+                    before,
+                    Expanded(child: buttons),
+                  ],
+                );
         },
-      ),
+      );
+    },
+  );
+
+  Widget _buttons() {
+    final open = session.chapter != null;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: [
+        if (book case final book?)
+          ValueListenableBuilder<bool>(
+            valueListenable: book,
+            builder: (context, open, _) => ToolButton(
+              icon: open ? AppIcons.bookOpen : AppIcons.book,
+              tooltip: open
+                  ? 'Hide the opening book'
+                  : 'Show the opening book under the moves',
+              selected: open,
+              onPressed: () => book.value = !open,
+            ),
+          ),
+        _button(
+          AppIcons.first,
+          AppKey.start.tip('Start'),
+          open,
+          session.cursor.toStart,
+        ),
+        _button(
+          AppIcons.previous,
+          AppKey.back.tip('Back'),
+          open,
+          session.cursor.back,
+        ),
+        _button(
+          AppIcons.next,
+          AppKey.forward.tip('Forward'),
+          open,
+          session.cursor.forward,
+        ),
+        _button(
+          AppIcons.last,
+          AppKey.end.tip('End'),
+          open,
+          session.cursor.toEnd,
+        ),
+      ],
     );
   }
 

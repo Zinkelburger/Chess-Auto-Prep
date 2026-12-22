@@ -242,7 +242,7 @@ void main() {
     ) async {
       final view = analysis();
       await choose(tester, player);
-      await w.requests.newEmptyAnalysis();
+      await w.requests.analysis.newEmptyAnalysis();
       w.session
         ..playMove('e2e4')
         ..playMove('e7e5');

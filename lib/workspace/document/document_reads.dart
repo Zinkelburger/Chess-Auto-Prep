@@ -33,6 +33,45 @@ final class _DocumentReads {
     return switching(ticket, () => _opened(ref, game, ticket, copy));
   }
 
+  /// The document up read again for its own sake: when its game or chapter
+  /// is no longer in the file, the one nearest it is put up.
+  Future<OpenResult> again(ChapterRef ref, int? game) {
+    final ticket = _opens.begin();
+    return switching(
+      ticket,
+      () => _opened(ref, game, ticket, null, nearest: true),
+    );
+  }
+
+  /// Another chapter or game of the open file, whose edits are held: they
+  /// are not on disk to be read, so it is shown out of the ones up.
+  OpenResult part(ChapterRef ref, int? game) {
+    final session = _session;
+    if (!session._handedOver()) return const OpenOvertaken();
+    final file = fileOf(session._shown!);
+    if (game != null && game >= file.lines.length) {
+      return OpenFailed('${ref.name} has no chapter ${game + 1}');
+    }
+    final part = shownPart(file, game: game, section: ref.section);
+    if (game == null && part.view?.section != ref.section) {
+      return OpenFailed('No line of ${ref.name} is left in your changes');
+    }
+    if (ref != session._source) {
+      session._file = (ref: ref, readOnly: session._readOnly);
+      session._document++;
+      session._flipped = false;
+    } else if (game == session.game) {
+      return const DocumentOpened();
+    }
+    session._shown = part;
+    session._arrangement++;
+    session._shownTo = null;
+    session._clearRefusal();
+    session.cursor._place(const NodePath.root());
+    session.notifyListeners();
+    return const DocumentOpened();
+  }
+
   /// Runs [change], which puts another document up, with undo held off
   /// until it is over.
   Future<T> switching<T>(Ticket ticket, Future<T> Function() change) async {
@@ -48,8 +87,9 @@ final class _DocumentReads {
     ChapterRef ref,
     int? game,
     Ticket ticket,
-    CopySaved? copy,
-  ) async {
+    CopySaved? copy, {
+    bool nearest = false,
+  }) async {
     // A rename, move or delete of this document may still be running, with a
     // draft behind it that belongs to the file it was typed into: it goes out
     // before this document takes the saver over, and before the read below,
@@ -69,10 +109,11 @@ final class _DocumentReads {
       ref,
       game: game,
       parsed: parsed,
+      nearest: nearest,
     );
     if (ticket.overtaken) return const OpenOvertaken();
     if (_session.access.versionOf(ref.path) != version) {
-      return _opened(ref, game, ticket, copy);
+      return _opened(ref, game, ticket, copy, nearest: nearest);
     }
     final DocumentShown shown;
     switch (read) {
@@ -93,19 +134,24 @@ final class _DocumentReads {
         return const OpenOvertaken();
       }
       // A flush to the file being opened supersedes the read.
-      if (into == ref.path) return _opened(ref, game, ticket, copy);
+      if (into == ref.path) {
+        return _opened(ref, game, ticket, copy, nearest: nearest);
+      }
     }
     // A same-file autosave may already have settled while the read was out.
     if (_session.access.versionOf(ref.path) != version ||
         (_session._saver.documentPath == ref.path &&
             _session._saver.lastReceipt != receipt)) {
-      return _opened(ref, game, ticket, copy);
+      return _opened(ref, game, ticket, copy, nearest: nearest);
     }
     // Words written since the copy made on the way out are not its.
     if (!_session.coveredBy(copy)) return const OpenOvertaken();
+    final section = shown.view?.section;
     _session._show(
       shown.chapter,
-      ref,
+      nearest && section != ref.section
+          ? ChapterRef.at(ref.path, section: section)
+          : ref,
       shown.revision,
       shown.readOnly,
       view: shown.view,

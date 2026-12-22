@@ -177,7 +177,7 @@ void main() {
     w.viewerPicker.answer = ref.path;
     await players.linkStudy(player);
     await players.analysis.select(stored());
-    await w.requests.analysisBoard();
+    await w.requests.analysis.analysisBoard();
     w.session.playMove('e2e4');
     w.session.playMove('c7c5');
 

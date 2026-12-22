@@ -575,7 +575,10 @@ final class PlayerModes {
     if (player == null) return;
     final side = analysis.side.opposite;
     // Capture the line on the shared analysis board before opening the study.
-    if (await requests.newAnalysisBoard() is! RequestDone || _disposed) return;
+    if (await requests.analysis.newAnalysisBoard() is! RequestDone ||
+        _disposed) {
+      return;
+    }
     // Taken now: the user may open another document while the study is made.
     final board = gameDraft(workspace.session);
     if (board == null) return;

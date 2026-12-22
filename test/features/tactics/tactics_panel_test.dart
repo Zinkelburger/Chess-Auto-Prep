@@ -174,7 +174,7 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('No puzzles from the last 1 days.'), findsOneWidget);
+    expect(find.text('No puzzles from the last day.'), findsOneWidget);
     await tester.tap(find.text('Include older puzzles'));
     await tester.pump();
     expect(w.settings.value.puzzles.days, isNull);

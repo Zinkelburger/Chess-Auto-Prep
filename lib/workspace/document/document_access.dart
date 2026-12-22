@@ -11,6 +11,15 @@ final class DocumentAccess {
   final _pending = <String, ({bool folder, Completer<void> done})>{};
   int _generation = 0;
 
+  /// The name of a file at or under a path with unsaved changes in a tab
+  /// that is not up, or null. A change to that file from outside its tab
+  /// would leave them made on a version the file no longer has. The tabs say.
+  String? Function(String path) unsavedIn = (_) => null;
+
+  /// What a command that would do that answers instead of running.
+  static String unsavedFirst(String name) =>
+      '“$name” has unsaved changes. Save or discard them first.';
+
   int versionOf(String path) {
     path = p.normalize(path);
     var latest = _versions[path] ?? 0;

@@ -109,6 +109,7 @@ final class FileEdits {
   }) async {
     // By path: any chapter of the open file is the open file.
     if (_session.source?.path == ref.path) {
+      if (_session.hasHeldEdits) return LibraryUnsaved(ref.fileName);
       return _editedOpen(ref, edit, renamedTo, references);
     }
     final read = await _store.open(ref);
@@ -165,11 +166,10 @@ final class FileEdits {
   /// list is read again after every change, and an edit still on the
   /// saver's clock would leave it naming what the file held a moment ago:
   /// a renamed chapter under its old name, one taken out still there.
-  /// Held edits wait for the user to keep them, which the draft already
-  /// says; the change is made all the same.
+  /// They are written on Read too: the list shows what the files hold.
   Future<LibraryResult> _saved() async {
     await _saver.flush();
-    if (_session.hasHeldEdits || _saver.settled) return const LibraryDone();
+    if (_saver.settled) return const LibraryDone();
     return switch (_saver.state) {
       SaveConflict() => const LibraryConflicted(),
       SaveFailed(:final detail) => LibraryFailure(detail),

@@ -34,6 +34,7 @@ import '../workspace/workspace.dart';
 import '../workspace/workspace_tabs.dart';
 import 'mode.dart';
 import 'mode_view.dart';
+import 'read_edit.dart';
 import 'workspace_requests.dart';
 
 /// The three modes whose list opens a document: the builder, the viewer and
@@ -218,15 +219,34 @@ abstract base class _LibraryView extends _DocumentModeView {
   );
 }
 
-/// The Repertoire builder: the user's repertoires on the left.
+/// The Repertoire builder: the user's repertoires on the left, and
+/// `Read | Edit` at the foot of the card ([ReadEdit]). It opens on Edit, a
+/// repertoire being written in; on Read the moves tried stay off the file.
+/// The board keeps its tools on both.
 final class RepertoiresView extends _LibraryView {
   RepertoiresView(
     Workspace workspace,
     WorkspaceRequests requests,
     DocumentModes modes,
-  ) : super(workspace, newWorkspaceTabs(), requests, modes) {
+    ValueNotifier<bool> editing,
+  ) : _readEdit = ReadEdit(workspace, editing, say: requests.say),
+      super(workspace, newWorkspaceTabs(), requests, modes) {
     layout.startBuilding();
   }
+
+  final ReadEdit _readEdit;
+
+  @override
+  bool get editSwitch => true;
+
+  @override
+  bool get startsEditing => true;
+
+  @override
+  void entered() => _readEdit.enter();
+
+  @override
+  void left() => _readEdit.leave();
 
   @override
   bool get offersBuilder => false;
@@ -291,12 +311,9 @@ final class TrainerView extends _LibraryView {
 }
 
 /// The PGN Viewer and Study: one card for reading a game and editing it.
-/// `Read | Edit` at the foot of the card is the one difference in what a
-/// move does there. Reading, the board is quiet and what is done on it is
-/// held off the file until saved; editing, the board has its tools and
-/// every change is written as it is made, the held ones first. A file
-/// this app may not write holds edits either way, for Save to place.
-/// Each mode remembers its own side of the switch.
+/// `Read | Edit` at the foot of the card ([ReadEdit]) is the one difference
+/// in what a move does there. Reading also quiets the board; editing gives
+/// it its tools.
 abstract base class _ReadingView extends _DocumentModeView {
   _ReadingView(
     super.workspace,
@@ -309,6 +326,7 @@ abstract base class _ReadingView extends _DocumentModeView {
 
   final DocumentModes _modes;
   final ValueNotifier<bool> editing;
+  late final _readEdit = ReadEdit(workspace, editing, say: requests.say);
 
   Solitaire? get _solitaire => workspace.solitaire;
 
@@ -324,43 +342,13 @@ abstract base class _ReadingView extends _DocumentModeView {
   ]);
 
   @override
-  void entered() {
-    editing.addListener(_switched);
-    workspace.session.addListener(_hold);
-    _hold();
-  }
+  void entered() => _readEdit.enter();
 
   @override
   void left() {
-    editing.removeListener(_switched);
-    workspace.session.removeListener(_hold);
     _modes.autoplay.stop();
     _solitaire?.stop();
-    workspace.session.holdsEdits = false;
-  }
-
-  /// Turning to Edit writes what reading held: the switch is the user
-  /// saying they want what is on screen. Another mode or document coming
-  /// up never does, so its edits are not written by arriving.
-  void _switched() {
-    final session = workspace.session;
-    if (editing.value &&
-        session.readOnly == null &&
-        session.hasHeldEdits &&
-        !session.keepHeld()) {
-      // Edit writes every change, which the file cannot take yet: the
-      // edits stay held on Read rather than be dropped.
-      editing.value = false;
-      requests.say('Stayed in Read: the file cannot take your edits yet.');
-      return;
-    }
-    _hold();
-  }
-
-  void _hold() {
-    workspace.session.holdsEdits =
-        !editing.value || workspace.session.readOnly != null;
-    workspace.review?.followReadEdit();
+    _readEdit.leave();
   }
 
   @override
@@ -414,7 +402,7 @@ abstract base class _ReadingView extends _DocumentModeView {
 
   /// Reading, a file is a book: what is not in use is not under the board.
   @override
-  bool get quietBoard => !editing.value;
+  bool get quietReading => true;
 
   /// The engine, which a quiet board has no control on screen for: here,
   /// so it can be found.

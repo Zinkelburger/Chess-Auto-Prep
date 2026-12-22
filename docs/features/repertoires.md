@@ -117,9 +117,22 @@ course file. It is written in a hidden staging folder and moved into place →
 where Ctrl+V pastes onto the board) → the same import, named
 `Pasted repertoire` → `Nothing to paste: copy a PGN first.`
 
+**Read | Edit** — at the foot of the card, as in the viewer and Study, with
+their rule ([pgn-viewer](pgn-viewer.md#actions), **Read and edit**). The
+builder opens on **Edit**, where every move is written as it is played. On
+**Read** moves tried, notes and glyphs, `Play as Black`, moves added from
+Replies or Audit, and lines renamed, deleted, folded or reordered in the
+outline are held until `Save`; the Train tab and the trainer keep to what is
+saved. The board keeps its engine and move field. What changes the list is
+written at once on either side, and refused while the chapter has unsaved
+changes (`“X” has unsaved changes. Save or discard them first.`): a course
+chapter renamed or deleted, lines moved to another chapter, a draft's `Add
+to`. A chapter file can be renamed or moved with its unsaved changes.
+
 **Choose the side** — a chapter whose file names no side asks
 `Which side is <chapter> for?` when it opens and writes `// Color:` into the
-file; dismissing leaves it read as White and asks again next time. Import
+file, on Read too; dismissing leaves it read as White and asks again next
+time. A read-only file is not asked about: it cannot keep the answer. Import
 takes the side the study chapters' `Orientation` tags agree on; when they
 name different sides it writes no `// Color:` and each chapter trains from
 its own. With no such tags it infers the side: the branching side is the

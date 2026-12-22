@@ -198,7 +198,9 @@ class _Transport extends StatelessWidget {
         ? (
             'Resume',
             AppIcons.run,
-            'Carry on with the ${games.queued} games still to look at',
+            games.queued == 1
+                ? 'Carry on with the 1 game still to look at'
+                : 'Carry on with the ${games.queued} games still to look at',
           )
         : (
             'Get games',

@@ -15,6 +15,7 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fixtures.dart';
+import '../support/scripted_store.dart';
 import '../support/session_fixture.dart';
 
 /// Redo makes the edit last taken back again, wherever undo works: a saved
@@ -85,6 +86,23 @@ void main() {
       expect(await session.redo(), isA<UndoRefused>());
       expect(fixture.onDisk, other);
       expect(fixture.saver.state, isA<SaveConflict>());
+    });
+
+    test('undo while the file is another writer\'s stays a conflict, whatever '
+        'the disk says', () async {
+      await edit('A');
+      final ref = session.source!;
+      const outside = '[Event "Outside"]\n\n1. a3 *\n';
+      fixture.store.documents[ChapterRef.at(ref.path)] = Opened(
+        outside,
+        scriptedRevision(outside),
+      );
+      await edit('Not in the file');
+      expect(fixture.saver.state, isA<SaveConflict>());
+      fixture.store.saves.add(const IoFailure('The disk is full'));
+      expect(await session.undo(), isA<UndoRefused>());
+      expect(fixture.saver.state, isA<SaveConflict>());
+      expect(session.commentAt(sicilian), contains('Not in the file'));
     });
 
     test('brings the cursor back to the move it brings back, unless it was '
@@ -245,6 +263,44 @@ void main() {
       expect(fixture.onDisk, saved);
       expect(session.canRedo, isFalse);
     });
+
+    test(
+      'an edit held after a redo the disk refused takes its place',
+      () async {
+        session.holdsEdits = false;
+        await edit('Saved');
+        await session.undo();
+        fixture.store.saves.add(const IoFailure('The disk is full'));
+        await session.redo();
+        expect(fixture.saver.state, isA<SaveFailed>());
+        session.holdsEdits = true;
+        session.setComment(sicilian, 'Held');
+        expect(session.canRedo, isFalse);
+        await session.retrySave();
+        expect(fixture.saver.settled, isTrue);
+        expect(session.commentAt(sicilian), contains('Held'));
+        session.keepHeld();
+        await pumpEventQueue();
+        expect(fixture.onDisk, contains('Held'));
+      },
+    );
+
+    test(
+      'Retry after a refused undo leaves an edit held since alone',
+      () async {
+        session.holdsEdits = false;
+        await edit('Saved');
+        fixture.store.saves.add(const IoFailure('The disk is full'));
+        await session.undo();
+        session.holdsEdits = true;
+        session.setComment(sicilian, 'Held');
+        await session.retrySave();
+        expect(session.commentAt(sicilian), contains('Held'));
+        expect(session.hasHeldEdits, isTrue);
+        expect(fixture.saver.settled, isTrue);
+        expect(fixture.onDisk, contains('Saved'));
+      },
+    );
 
     test('a held edit drops the saves that could be put back', () async {
       session.holdsEdits = false;

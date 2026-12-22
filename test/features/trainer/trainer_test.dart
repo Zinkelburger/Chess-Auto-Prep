@@ -759,6 +759,42 @@ void main() {
     });
   });
 
+  test('reviewing all learned lines a few at a time gets round to each', () {
+    fakeAsync((async) {
+      final settings = SettingsStore(
+        initial: const Settings(
+          training: TrainingOptions(reviewAll: true, reviewLimit: 1),
+        ),
+      );
+      addTearDown(settings.dispose);
+      final trainer = trainerOver(settings: settings)..show();
+      async.flushMicrotasks();
+      final state = readyState(trainer);
+      for (final (i, line) in state.lines.indexed) {
+        files.reviews[line.key] = Review(
+          key: line.key,
+          lineName: line.name,
+          intervalDays: 3,
+          lastRating: 'good',
+          due: _now.add(Duration(days: 2, hours: i)),
+          lastReviewed: _now.subtract(const Duration(days: 1)),
+        );
+      }
+      unawaited(trainer.reload());
+      async.flushMicrotasks();
+      final reviewed = <String>[];
+      for (final last in ['f1b5', 'f1c4']) {
+        trainer.review();
+        reviewed.add(trainer.lesson!.line.name);
+        for (final uci in ['e2e4', 'g1f3', last]) {
+          play(async, trainer.lesson!, uci);
+        }
+        expect(trainer.lesson!.state, isA<SittingOver>());
+      }
+      expect(reviewed, ['Ruy', 'Italian']);
+    });
+  });
+
   test('Learn takes its lines from those with something to ask', () {
     fakeAsync((async) {
       fixture.session.closed();

@@ -241,7 +241,7 @@ void main() {
     expect(find.text('Paused — 1 game left'), findsOneWidget);
     expect(find.text('Resume'), findsOneWidget);
     expect(
-      find.byTooltip('Carry on with the 1 games still to look at'),
+      find.byTooltip('Carry on with the 1 game still to look at'),
       findsOne,
     );
     expect(button(tester, 'Change').onPressed, isNotNull);

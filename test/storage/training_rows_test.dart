@@ -59,11 +59,20 @@ void main() {
     expect(reviews.map((review) => review.key.id), ['bad', 'ok']);
     final healthy = reviews.singleWhere((r) => r.key.id == 'ok');
     expect(healthy.intervalDays, 4);
-    expect(intervalFor(healthy, Rating.good), 10);
+    expect(
+      intervalFor(healthy, Rating.good, now: DateTime.utc(2026, 11, 21)),
+      10,
+    );
     for (final review in reviews) {
       for (final rating in Rating.values) {
-        expect(ratingLabel(rating, review), isNotEmpty);
-        expect(intervalFor(review, rating).isFinite, isTrue);
+        expect(
+          ratingLabel(rating, review, now: DateTime.utc(2026, 11, 21)),
+          isNotEmpty,
+        );
+        expect(
+          intervalFor(review, rating, now: DateTime.utc(2026, 11, 21)).isFinite,
+          isTrue,
+        );
       }
     }
   });

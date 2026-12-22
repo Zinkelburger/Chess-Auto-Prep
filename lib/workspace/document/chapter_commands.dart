@@ -26,8 +26,9 @@ String? deleteLine(DocumentSession session, int game) =>
     session.apply((c) => edits.lineDeleted(c, game: game));
 
 /// Plays the chapter from [side]: the `// Color:` line, and the board.
-String? setSide(DocumentSession session, Side side) =>
-    session.apply((c) => edits.sideSet(c, side));
+/// [writes] puts it in the file at once, on Read too.
+String? setSide(DocumentSession session, Side side, {bool writes = false}) =>
+    session.apply((c) => edits.sideSet(c, side), writes: writes);
 
 /// Takes the move at [at] out of the chapter, and everything under it.
 String? deleteFrom(DocumentSession session, NodePath at) =>

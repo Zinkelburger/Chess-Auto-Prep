@@ -24,7 +24,7 @@ void main() {
     expect(view.editSwitch, isFalse);
     expect(view.startsEditing, isFalse);
     expect(view.studyTools, isFalse);
-    expect(view.quietBoard, isFalse);
+    expect(view.quietReading, isFalse);
   });
 
   test('the builder and a new analysis tab are offered', () {
