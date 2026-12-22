@@ -48,15 +48,16 @@ LichessStudyLink? parseStudyLink(String input) {
   final trimmed = input.trim();
   if (trimmed.isEmpty) return null;
   final Uri uri;
+  final List<String> segments;
   try {
     uri = Uri.parse(_scheme.hasMatch(trimmed) ? trimmed : 'https://$trimmed');
+    segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
   } on FormatException {
     return null;
   }
   if (uri.host.toLowerCase().replaceFirst('www.', '') != 'lichess.org') {
     return null;
   }
-  final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
   if (segments.length < 2 || segments.first != 'study') return null;
   if (!_lichessId.hasMatch(segments[1])) return null;
   return LichessStudyLink(

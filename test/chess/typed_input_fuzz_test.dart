@@ -13,9 +13,10 @@ import 'package:chess_auto_prep/chess/position_setup.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/chess/typed_move.dart';
 import 'package:chess_auto_prep/net/lichess_studies.dart';
-import 'package:dartchess/dartchess.dart' hide GameTree;
+import 'package:dartchess/dartchess.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/gen/json_gen.dart';
 import '../support/props.dart';
 
 /// What people paste: words, punctuation, control characters, half of an
@@ -180,7 +181,7 @@ void _expectKeepable(List<Player> players) {
       jsonDecode(jsonEncode(player.fields)) as Map<String, Object?>,
     );
     expect(back.name, player.name);
-    [back.search, back.accounts, back.studies, back.names];
+    readAll([back.search, back.accounts, back.studies, back.names]);
   }
 }
 
@@ -366,16 +367,7 @@ void main() {
         for (var i = r.between(1, 3); i > 0; i--) {
           final at = r.nextInt(fields.length);
           fields[at] = r.chance(40)
-              ? r.pick(const [
-                  '-',
-                  'KQkq',
-                  'w',
-                  'b',
-                  'e3',
-                  'a9',
-                  '8/8',
-                  '9' * 30,
-                ])
+              ? r.pick(['-', 'KQkq', 'w', 'b', 'e3', 'a9', '8/8', '9' * 30])
               : _junk(r, fields[at]);
         }
         return fields.join(r.pick(const [' ', '  ', '_', '\t']));
@@ -386,13 +378,13 @@ void main() {
         final position = positionOf(fen);
         expect(position, isNotNull);
         legalMovesOf(position!);
-        [
+        readAll([
           fen.fullMove,
           fen.halfMoves,
           fen.ply,
           fen.whiteToMove,
           positionKey(fen),
-        ];
+        ]);
         expect(playableFen(fen.value)?.value, fen.value);
       },
     );
@@ -428,7 +420,7 @@ void main() {
     forAll(
       'a username is read out of what was pasted for it',
       Generator((r) {
-        final name = r.pick(const ['bob', 'Some_Player-1', 'x' * 30]);
+        final name = r.pick(['bob', 'Some_Player-1', 'x' * 30]);
         final written = r.pick([
           name,
           ' $name ',
@@ -454,7 +446,7 @@ void main() {
     forAll(
       'a downloaded game says who and when or nothing',
       Generator((r) {
-        final header = '[Site "https://lichess.org/AbCd1234"]\n[Link "x"]\n';
+        const header = '[Site "https://lichess.org/AbCd1234"]\n[Link "x"]\n';
         return '${_junk(r, header)}[Site "${_junk(r, header)}"]\n'
             '[TimeControl "${_junk(r, '180+2')}"]\n[UTCDate "${_junk(r)}"]';
       }),

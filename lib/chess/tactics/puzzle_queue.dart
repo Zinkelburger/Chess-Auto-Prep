@@ -77,7 +77,11 @@ final class PuzzleFilter {
     if (window == null || played == null || puzzle.kind == MistakeKind.custom) {
       return true;
     }
-    final cutoff = DateTime(today.year, today.month, today.day - (window - 1));
+    final cutoff = DateTime(
+      today.year,
+      today.month,
+      today.day - min<int>(window, _mostDays) + 1,
+    );
     return !played.isBefore(cutoff);
   }
 
@@ -108,7 +112,7 @@ final class PuzzleFilter {
       // A null that was written means every date; one that was not is a
       // file from before the window was kept, which gets the default.
       days: switch (json['days']) {
-        final int days when days > 0 => min(days, _mostDays),
+        final int days when days > 0 => days,
         null when json.containsKey('days') => null,
         _ => defaults.days,
       },
@@ -137,8 +141,8 @@ final class PuzzleFilter {
   );
 }
 
-/// A century: a longer window reaches past every game, and a number past
-/// what a date can count back would stop the list showing at all.
+/// A century, which is every game: a typed number may be longer than a date
+/// can count back.
 const _mostDays = 36500;
 
 bool _bool(Object? value, bool fallback) => value is bool ? value : fallback;

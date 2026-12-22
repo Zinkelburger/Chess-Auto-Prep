@@ -91,6 +91,12 @@ LichessExplorerApi _api(Reply reply, List<http.BaseRequest> asked) =>
 
 const _start = ExplorerQuery(Fen.initial, ExplorerChoice.defaults);
 
+/// The name [game] gives its [side]'s player, or `?` where that is no text.
+String _nameSent(Object? game, String side) => switch ((game! as Map)[side]) {
+  {'name': final String name} => name,
+  _ => '?',
+};
+
 /// [json] with the row at [list]`[row]` damaged somewhere, or replaced.
 Object? _damagedRow(Object? json, String list, int row, Rand rand) => atPath(
   json,
@@ -146,6 +152,16 @@ const _player = 'https://api.chess.com/pub/player/secrettester/games';
 const _months = ['2026/07', '2026/08', '2026/09'];
 
 // ----------------------------------------------------------------- studies
+
+bool _blankOrJson(String body) {
+  try {
+    if (body.trim().isEmpty) return true;
+    final json = jsonDecode(body);
+    return json is Map && json['error'] == null;
+  } on FormatException {
+    return false;
+  }
+}
 
 const _link = LichessStudyLink(studyId: 'abcdefgh');
 
@@ -272,9 +288,10 @@ void main() {
         );
         for (final game in answer.games) {
           expect(game.id, isNotEmpty);
-          for (final name in [game.white, game.black]) {
-            expect(name, isNot(matches(RegExp(r'^[\[{]|^(null|true|-?\d)'))));
-          }
+          final sent = (c.json! as Map)['topGames'] as List;
+          final row = sent.firstWhere((g) => g is Map && g['id'] == game.id);
+          expect(game.white, _nameSent(row, 'white'));
+          expect(game.black, _nameSent(row, 'black'));
         }
       },
     );
@@ -511,6 +528,8 @@ void main() {
             (value) => r.pick([
               ...oddNumbers,
               'https://[half',
+              'https://api.chess.com/%ff/2026/08',
+              'https://api.chess.com/x/99999999999/08',
               'http://127.0.0.1:1/x/2026/08',
               '::',
               'not a url %%%',
@@ -590,14 +609,14 @@ void main() {
         final [made, added, replaced] = await writes(c.reply);
         expect(made, isA<LichessNotWritten>());
         expect(added, isA<LichessNotWritten>());
-        // Lichess answers a replaced chapter with nothing at all.
-        final blank =
+        // Lichess answers a replaced chapter with nothing, or JSON.
+        final taken =
             c.reply.arrives &&
             c.reply.status == 200 &&
-            utf8.decode(c.reply.bytes, allowMalformed: true).trim().isEmpty;
+            _blankOrJson(utf8.decode(c.reply.bytes, allowMalformed: true));
         expect(
           replaced,
-          blank ? isA<LichessWritten>() : isA<LichessNotWritten>(),
+          taken ? isA<LichessWritten>() : isA<LichessNotWritten>(),
         );
         _expectQuiet();
       },

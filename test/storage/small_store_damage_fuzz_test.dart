@@ -7,7 +7,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/chess/tournament/config.dart';
 import 'package:chess_auto_prep/chess/tournament/result.dart';
@@ -198,12 +197,26 @@ _Json _tournament(String id) => {
 void _readTournament(Tournament t) {
   final c = t.config;
   t.config.engines.forEach(_readEngine);
-  [t.id, t.status, t.error, t.scores, t.standings.map((s) => s.name).toList()];
-  [c.name, c.root, c.concurrency, c.alternate, c.annotate, c.maxMoves, c.kind];
-  [c.problem, c.timeLabel, c.formatLabel, c.gameCount];
+  readAll([
+    t.id,
+    t.status,
+    t.error,
+    t.scores,
+    t.standings.map((s) => s.name).toList(),
+  ]);
+  readAll([
+    c.name,
+    c.root,
+    c.concurrency,
+    c.alternate,
+    c.annotate,
+    c.maxMoves,
+    c.kind,
+  ]);
+  readAll([c.problem, c.timeLabel, c.formatLabel, c.gameCount]);
   for (final g in t.games) {
-    [g.index, g.white, g.black, g.whiteName, g.blackName];
-    [g.termination, g.detail, g.result];
+    readAll([g.index, g.white, g.black, g.whiteName, g.blackName]);
+    readAll([g.termination, g.detail, g.result]);
   }
 }
 
@@ -217,15 +230,17 @@ void main() {
   });
 
   group('settings', () {
-    forAll('settings written are the settings read', Generator(_someSettings), (
-      s,
-    ) {
-      expect(Settings.fromJson(s.toJson()), s);
-      expect(
-        sameJson(_keysOf(Settings.fromJson(s.toJson())), _keysOf(s)),
-        isTrue,
-      );
-    });
+    forAll(
+      'settings written are the settings read',
+      const Generator(_someSettings),
+      (s) {
+        expect(Settings.fromJson(s.toJson()), s);
+        expect(
+          sameJson(_keysOf(Settings.fromJson(s.toJson())), _keysOf(s)),
+          isTrue,
+        );
+      },
+    );
 
     forAll(
       'any value anywhere reads as settings in range',
@@ -612,11 +627,23 @@ void main() {
         final store = PlayerFiles(root);
         final read = await store.read();
         for (final player in read.players) {
-          [player.search, player.accounts, player.studies, player.files];
-          [player.unreadFields, player.text('rating'), player.names];
+          readAll([
+            player.search,
+            player.accounts,
+            player.studies,
+            player.files,
+          ]);
+          readAll([player.unreadFields, player.text('rating'), player.names]);
         }
         for (final g in read.groups) {
-          [g.name, g.date, g.rounds, g.study, g.entries, g.contains('p1')];
+          readAll([
+            g.name,
+            g.date,
+            g.rounds,
+            g.study,
+            g.entries,
+            g.contains('p1'),
+          ]);
         }
         expect(read.groups.map((g) => g.id), contains('g2'));
         for (final (i, row) in c.rows.indexed) {

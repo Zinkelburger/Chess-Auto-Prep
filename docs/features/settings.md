@@ -87,7 +87,8 @@ Places, in order:
   control is the one button it needs now (see Actions). `Personal access
   token` (a secret field) shows only while signed out or checking.
 - **App** — `Version` (`2.1.0 · up to date · checked 3h ago`) with `Check
-  now`; `Check for updates automatically` (`At startup and once a day`);
+  now`; `Check for updates automatically` (`At startup and once a day`; one made
+  offline is made again within the hour);
   `Download updates automatically` (hidden for a copy that updates by hand);
   while there is a release, a `Chess Auto Prep X.Y.Z` row (see Actions);
   `Previous update did not finish` with `Show log` after a failed install;

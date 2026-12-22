@@ -70,11 +70,8 @@ void main() {
     Generator((r) => _damaged(r, 1600)),
     runs: 250,
     (bytes) {
-      final path = p.join(temp.path, 'one.db');
+      final path = p.join(temp.createTempSync('one-').path, 'master.db');
       withMasterGames<void>(path, (db) {
-        db.execute('DELETE FROM games');
-        db.execute('DELETE FROM book');
-        db.execute('DELETE FROM twic_issues');
         (int, int)? counts;
         try {
           counts = importTwicIssueInto(db, 1600, Uint8List.fromList(bytes));

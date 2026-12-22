@@ -191,7 +191,8 @@ $move. e4 *
   });
 
   test('a window longer than any date still lists the puzzles', () {
-    final filter = PuzzleFilter.fromJson(const {'days': 9223372036854775807});
-    expect(queued(filter), queued(const PuzzleFilter()));
+    for (final days in [99999999999, 9223372036854775807]) {
+      expect(queued(PuzzleFilter(days: days)), queued(const PuzzleFilter()));
+    }
   });
 }

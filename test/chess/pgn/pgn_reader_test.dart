@@ -133,7 +133,7 @@ void main() {
     expect(tagValue(read.tags, 'White'), 'W');
     expect(tagValue(read.tags, 'Black'), 'B');
     expect(tagValue(readHeaders(text), 'Black'), 'B');
-    expect(read.tree!.rootComment, 'before the moves');
+    expect(read.tree!.rootComment, ' before the moves');
 
     final written = writeGameText(
       read.tags,

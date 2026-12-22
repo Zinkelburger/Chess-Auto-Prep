@@ -470,9 +470,10 @@ GamesNotFetched? _problem(http.Response? answer, String action) {
 }
 
 DateTime? _archiveDate(String url) {
-  final parts = Uri.tryParse(url)?.pathSegments ?? const <String>[];
-  if (parts.length < 2) return null;
-  final year = int.tryParse(parts[parts.length - 2]),
-      month = int.tryParse(parts.last);
-  return year == null || month == null ? null : DateTime(year, month);
+  final parts = _archiveMonth.firstMatch(url);
+  return parts == null
+      ? null
+      : DateTime(int.parse(parts[1]!), int.parse(parts[2]!));
 }
+
+final _archiveMonth = RegExp(r'/(\d{4})/(0?[1-9]|1[0-2])$');

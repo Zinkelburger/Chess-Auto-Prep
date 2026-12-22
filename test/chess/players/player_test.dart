@@ -152,8 +152,13 @@ void main() {
       );
     });
 
-    test('passes over cells past the last heading', () {
-      final player = readPlayerList('Name,Rating\nCarl,1900,extra\n').single;
+    test('refuses cells past the last heading, but for empty ones', () {
+      // As in `Carlsen, Magnus,2800`, every cell may be under the wrong one.
+      expect(
+        () => readPlayerList('Name,Rating\nCarl,1900,extra\n'),
+        throwsFormatException,
+      );
+      final player = readPlayerList('Name,Rating\nCarl,1900,,\n').single;
       expect(player.name, 'Carl');
       expect(player.fields['rating'], 1900);
     });

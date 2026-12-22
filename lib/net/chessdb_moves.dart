@@ -69,7 +69,7 @@ final class ChessDbMoves {
 /// cannot be read costs only itself. Null when nothing in [body] is
 /// ChessDB's, such as a page that came in its place.
 List<ChessDbMove>? chessDbMoves(String body) {
-  final text = body.replaceAll('\x00', '').trim();
+  final text = body.replaceFirst(_trailing, '').trim();
   if (_noMoves.contains(text)) return const [];
   final moves = <ChessDbMove>[];
   var known = false;
@@ -93,4 +93,7 @@ List<ChessDbMove>? chessDbMoves(String body) {
 }
 
 const _noMoves = {'unknown', 'checkmate', 'stalemate', 'invalid board'};
+
+/// ChessDB ends an answer with a zero byte.
+final _trailing = RegExp(r'[\x00\s]+$');
 final _uci = RegExp(r'^[a-h][1-8][a-h][1-8][qrbn]?$');
