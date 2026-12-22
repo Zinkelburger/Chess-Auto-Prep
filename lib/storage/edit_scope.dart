@@ -217,11 +217,15 @@ String? _arrangedHeading(
   List<int> next,
   GamesArranged edit,
 ) {
-  if (edit.heading) return _headingBeyondTheSide(previous, next, before, after);
   // The same rule as a save that kept every game: a chapter that had none,
   // or lost them all in this very save, may gain the line end its first game
   // needs to start a line of its own.
   final emptied = edit.order.every((game) => game == null);
+  if (edit.heading) {
+    final was = _besideTheSide(previous, before.heading);
+    final now = _besideTheSide(next, after.heading);
+    return _headingBeyondTheSide(was, now, emptied: emptied);
+  }
   if (!_headingKept(before, after, previous, next, emptied: emptied)) {
     return 'the chapter heading would change but the edit did not touch it';
   }
@@ -233,16 +237,15 @@ String? _arrangedHeading(
 /// review writes in the same save as a game's puzzles, and those are the lines of
 /// it it may write: everything else above the first game — the chapter's
 /// name, the date it was made, the root it was built from — has to come
-/// through as it was.
-String? _headingBeyondTheSide(
-  List<int> previous,
-  List<int> next,
-  _Cut before,
-  _Cut after,
-) {
-  final was = _besideTheSide(previous, before.heading);
-  final now = _besideTheSide(next, after.heading);
-  return was == now
+/// through as it was, but for the whitespace after it when the chapter was
+/// [emptied], as in [_headingKept].
+String? _headingBeyondTheSide(String was, String now, {required bool emptied}) {
+  final kept =
+      was == now ||
+      emptied &&
+          now.startsWith(was) &&
+          now.substring(was.length).trim().isEmpty;
+  return kept
       ? null
       : 'the chapter heading would change beyond the playing side';
 }

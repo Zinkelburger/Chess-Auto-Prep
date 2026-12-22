@@ -59,6 +59,22 @@ void main() {
       expect(replaced('// Heading\n\n\n${game('B', '1. d4')}'), isNull);
       expect(replaced('// Heading!\n\n${game('B', '1. d4')}'), isNotNull);
     });
+
+    // A new chapter's first note and its side, held and then kept as one.
+    test('gains the same whitespace when that save also writes the side', () {
+      String? sided(String next) => changeOutsideScope(
+        previous: utf8.encode('// Created on 2026-09-29\n'),
+        next: utf8.encode(next),
+        scope: GamesRearranged(
+          GamesArranged(order: [null], before: 0, heading: true),
+        ),
+      );
+      final first = game('A', '1. e4');
+      const side = '// Color: Black\n';
+      expect(sided('$side// Created on 2026-09-29\n\n$first'), isNull);
+      expect(sided('$side// Created on 2026-09-30\n\n$first'), isNotNull);
+      expect(sided('$side// Created on 2026-09-29\n// x\n$first'), isNotNull);
+    });
   });
 
   test('a refusal says what the save declared', () {
