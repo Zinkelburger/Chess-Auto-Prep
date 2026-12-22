@@ -5,6 +5,7 @@
 // is the plain recursion's for that board and that side.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/generation/search_node.dart';
@@ -274,6 +275,20 @@ final class _App {
   bool _waiting(SearchNode tree) =>
       positionsIn(tree).any((p) => p.$1 is FrontierNode);
 
+  /// Whether a first move of [found] still holds fewer of ours than a first
+  /// move is given: a later one gone on from, before it was asked again.
+  bool _owed(FillFound found) => positionsIn(found.tree).any(
+    (p) => switch (p) {
+      (OurNode(:final fen, :final candidates), final ply, _) when ply < 2 =>
+        candidates.length <
+            math.min(
+              found.request.rootMoves,
+              legalMovesOf(positionFrom(fen.value)).length,
+            ),
+      _ => false,
+    },
+  );
+
   void _expectOutcome() {
     switch (fill.state) {
       case FillFailed(:final reason):
@@ -286,7 +301,11 @@ final class _App {
           fill.state,
           isA<FillDone>().having((s) => s.stoppedBy, '', null),
         );
-        expect(complete, !_waiting(found.tree), reason: 'said to be finished');
+        expect(
+          complete,
+          !_waiting(found.tree) && !_owed(found),
+          reason: 'said to be finished',
+        );
         final deepest = positionsIn(
           found.tree,
         ).map((p) => p.$2).reduce((a, b) => a > b ? a : b);
