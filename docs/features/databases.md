@@ -48,6 +48,8 @@ Reached from the mode menu (`Databases`, in the `Data & engines` group of
   `This file was already imported.`, `Deleted Master games · freed 2.0 GB.`)
   `Indexed 311,296 games.`, `Stopped. Index games again to go on.`)
   or `Importing games…` / `Indexing games · 120,000 left` / `Reading games…`.
+  Once the rules have taken ten seconds to read or count: `This search is
+  taking long. Change or clear the rules to stop it.`
 - **Game list** — one row per game: `White — Black`, then `date · event · ECO
   · whiteElo / blackElo` (`—` for an unknown rating), the result at the right
   (`Opening…` while that game is being kept). Empty: `Download TWIC or import a
@@ -101,7 +103,8 @@ and takes about a minute to count across two million games, and beside a
 rating or date rule it answers at once. `Material`,
 `Imbalance`, `Bishops` and `Castling` read the index below: one pass over a
 few hundred rows, then one bit per game. A newer search stops the one it
-overtakes. The first page shows as soon as it is found and the count follows.
+overtakes, even inside a regular expression that would never end; there is no
+time limit, since a long count can be wanted. The first page shows as soon as it is found and the count follows.
 
 The explorer opens this page with the board's line as a `Moves` / `starts
 with` rule where its TWIC table stops (`Search in Databases`, see

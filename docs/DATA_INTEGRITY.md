@@ -153,6 +153,7 @@ and [Backups](ARCHITECTURE.md#backups).
 | `.trash/` | `engine_tournaments/` | Deleted tournaments |
 | `.removed/` | `opponents/` | Removed player groups (`<group>-<id>.json`) |
 | `.v2-pending.json` | A tournament's folder | A results save in flight |
+| `.playing.sqlite3` | A tournament's folder | Empty; locked by the process that plays it, free once that ends |
 
 ## Writes and locks
 

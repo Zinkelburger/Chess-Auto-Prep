@@ -36,8 +36,11 @@ unavailable.`
   matches "<query>".`, and with none at all `No tournaments yet.` Rows are newest first under `Today`, `Yesterday`, a
   month (`September 2026`) or `Unknown date`. Each row: name, `<status> ·
   4/10 games`, then each engine's points (`Stockfish A 5.5 · Stockfish B
-  4.5`). A `running` row has a progress bar. Status is the stored word:
-  `pending`, `running`, `completed`, `stopped`.
+  4.5`). Status is `running` (with a progress bar) while this app, another
+  copy of it or the MCP runner plays the tournament, `completed` or `stopped`
+  once it ended, and `unfinished` when it never ended and nothing is known to
+  play it, as after its app was killed. An unfinished run keeps its games;
+  `Run again…` starts a new one with its settings.
 - **Detail** (right): blank when nothing is selected. Otherwise the name with `Run again…` and a bin icon (`Delete tournament…`),
   `<status> · 4/10 games`, the time label and format label (`Blitz · 60 s +
   0.6 s`, `Round robin · 10 games per pairing`), and any stored error.
@@ -131,6 +134,12 @@ called "<id>" under Documents/engine_tournaments.`
   `whiteWins`/`blackWins`/`draw`/`unfinished`, termination, detail, plies,
   start time, duration), plus `timeLabel` written for tools that cannot run
   Dart. Unknown keys are kept. An unreadable file hides that tournament only.
+- `.playing.sqlite3` beside it — an empty file the process playing the
+  tournament holds a lock on (`LiveMark`). The operating system drops the lock
+  when the process ends, however it ends, so the list tells a run in progress
+  from one left behind; it looks again every 30 seconds while another process
+  plays. The stored `status` (`pending`, `running`, `completed`, `stopped`)
+  is never rewritten for it.
 - `games.pgn` beside it — every saved game in schedule order, written with the
   metadata as one recoverable save (`.v2-pending.json` journal; a conflict is
   set aside for inspection, never overwritten). Headers: Event, Site, Date,

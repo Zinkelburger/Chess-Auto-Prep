@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
+import '../diagnostics/log.dart';
+
 /// Serialises document mutations in one directory against every other writer:
 /// other isolates and other processes, such as a second copy of the app on
 /// the same profile, which takes this same lock.
@@ -95,6 +97,59 @@ Future<bool> _begin(Database database, String key) async {
       }
       // Waiting, not blocking: the UI isolate keeps running meanwhile.
       await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+  }
+}
+
+/// Says that a process is at work on something for as long as that process
+/// lives, to every other process: an exclusive SQLite transaction on an empty
+/// file, which the operating system ends when the process dies. The file
+/// stays behind and means nothing by itself.
+///
+/// It lies beside the work, not in the temporary directory, because a runner
+/// started by another program may be given another temporary directory.
+final class LiveMark {
+  LiveMark._(this._database);
+  final Database _database;
+
+  /// Holds the mark at [path], or null where it cannot be held: the work goes
+  /// on, and others cannot tell that it does.
+  static LiveMark? take(String path) {
+    Database? database;
+    try {
+      database = sqlite3.open(path);
+      // Another process looking at the mark holds it for an instant.
+      database.execute('PRAGMA busy_timeout = 200');
+      database.execute('BEGIN EXCLUSIVE');
+      return LiveMark._(database);
+    } on SqliteException catch (error) {
+      database?.close();
+      log.w('hold $path', error);
+      return null;
+    }
+  }
+
+  void release() => _database.close();
+
+  /// Whether a living process holds the mark at [path].
+  static bool held(String path) {
+    if (!File(path).existsSync()) return false;
+    Database? database;
+    try {
+      database = sqlite3.open(path, mode: OpenMode.readWrite);
+      database.execute('PRAGMA busy_timeout = 0');
+      // A shared lock, so two processes looking at once do not see each other.
+      database.select('SELECT count(*) FROM sqlite_master');
+      return false;
+    } on SqliteException catch (error) {
+      if (error.resultCode == SqlError.SQLITE_BUSY ||
+          error.resultCode == SqlError.SQLITE_LOCKED) {
+        return true;
+      }
+      log.w('look at $path', error);
+      return false;
+    } finally {
+      database?.close();
     }
   }
 }
