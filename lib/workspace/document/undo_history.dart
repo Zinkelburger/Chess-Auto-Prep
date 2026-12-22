@@ -35,9 +35,15 @@ typedef SetAsideUndo = ({
 /// earlier version again, so this keeps no text of its own and decides only
 /// which receipt is next and what the rest of them mean afterwards.
 final class UndoHistory {
-  /// Undo is for the mistake you just made, not a version history; the
-  /// versions themselves are kept in Support by the store.
-  static const depth = 20;
+  /// The most saves kept. Undo is for the mistakes just made, not a version
+  /// history; the versions themselves are kept in Support by the store.
+  static const depth = 100;
+
+  /// Every save keeps the whole text it replaced, so the oldest go once they
+  /// come to more characters than this, down to [leastDepth] of them: a
+  /// hundred saves of a 5 MB file would take half a gigabyte.
+  static const room = 50 * 1000 * 1000;
+  static const leastDepth = 20;
 
   final _saves = <KeptSave>[];
   final _undone = <KeptSave>[];
@@ -77,7 +83,14 @@ final class UndoHistory {
   void keep(store.Receipt receipt, EditScope scope) {
     forgetUndone();
     _saves.add((receipt: receipt, scope: scope));
-    if (_saves.length > depth) _saves.removeAt(0);
+    var held = 0;
+    for (final save in _saves) {
+      held += save.receipt.before.length;
+    }
+    while (_saves.length > depth ||
+        (_saves.length > leastDepth && held > room)) {
+      held -= _saves.removeAt(0).receipt.before.length;
+    }
   }
 
   /// A new edit was made: nothing taken back can be put back over it.

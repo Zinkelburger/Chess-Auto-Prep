@@ -186,8 +186,9 @@ another move while typing goes there in one click, and the note stays on the
 move it was typed for.
 
 **Undo and redo** — Ctrl+Z, and Ctrl+Shift+Z or Ctrl+Y (Cmd on a Mac), or the
-Actions menu. Both step through the analysis board, held edits and a file's
-saves (100 of each). A step over a file is a save of its own: refused when the
+Actions menu. Both step through the analysis board's last 200 changes, the
+last 100 held edits and a file's last 100 saves; a file over half a megabyte
+keeps fewer saves, at least 20. A step over a file is a save of its own: refused when the
 file changed underneath, and one that failed is offered again. Any new edit
 drops what could be redone. A step leaves the board turned as it is. A text
 field with focus undoes and redoes its own typing.
