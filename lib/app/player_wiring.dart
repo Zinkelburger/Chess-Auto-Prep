@@ -175,22 +175,43 @@ final class PlayerModes {
     if (player == null) return;
     final path = await env.viewerPicker.pickPgn();
     if (path == null || _disposed) return;
+    final linked = await _owed(
+      _link(player, path, (now, file) => now.withStrings('pgn_files', [file])),
+    );
+    if (linked != null && !_disposed && analysis.player?.id == player.id) {
+      await analysis.select(linked);
+    }
+  }
+
+  /// The app waits for [work] before it closes: it is several writes, each
+  /// begun after the one before, and stopping between them would leave a
+  /// file that nothing names.
+  Future<T> _owed<T>(Future<T> work) {
+    env.pendingWrites.watch(this, work);
+    return work;
+  }
+
+  /// Brings the PGN at [path] into Documents and links it to [player] as
+  /// [edit] says; the player with the link, or null after saying why not.
+  Future<Player?> _link(
+    Player player,
+    String path,
+    Player? Function(Player now, String file) edit,
+  ) async {
     final imported = await env.fileImport.insideDocuments(path);
-    if (_disposed) return;
+    if (_disposed) return null;
     switch (imported) {
-      case FileToOpen(:final path):
+      case ImportFailed(:final detail):
+        requests.say(detail);
+        return null;
+      case FileToOpen(path: final inside):
         final current = directory.players
             .where((p) => p.id == player.id)
             .firstOrNull;
-        if (current == null) return;
-        final next = current.withStrings('pgn_files', [path]);
-        if (await directory.save(next, expected: current) &&
-            !_disposed &&
-            analysis.player?.id == player.id) {
-          await analysis.select(next);
-        }
-      case ImportFailed(:final detail):
-        requests.say(detail);
+        if (current == null) return null;
+        final next = edit(current, inside);
+        if (next == null) return null;
+        return await directory.save(next, expected: current) ? next : null;
     }
   }
 
@@ -327,7 +348,7 @@ final class PlayerModes {
   }
 
   Future<void> openStudy(Player player) async {
-    final ref = await _study(player);
+    final ref = await _owed(_study(player));
     if (_disposed || ref == null) return;
     await requests.openStudy(ref);
   }
@@ -335,20 +356,15 @@ final class PlayerModes {
   Future<void> linkStudy(Player player) async {
     final path = await env.viewerPicker.pickPgn(startIn: env.folders.studies);
     if (_disposed || path == null) return;
-    final imported = await env.fileImport.insideDocuments(path);
-    if (_disposed) return;
-    if (imported is ImportFailed) {
-      requests.say(imported.detail);
-      return;
-    }
-    final inside = (imported as FileToOpen).path;
-    final current = directory.players
-        .where((p) => p.id == player.id)
-        .firstOrNull;
-    if (current == null) return;
-    player = current;
-    if (player.studies.any((link) => link.path == inside)) return;
-    await directory.save(player.withStudy(inside), expected: player);
+    await _owed(
+      _link(
+        player,
+        path,
+        (now, file) => now.studies.any((link) => link.path == file)
+            ? null
+            : now.withStudy(file),
+      ),
+    );
   }
 
   Future<void> openLinkedStudy(String path, String? chapter) async {
@@ -377,7 +393,7 @@ final class PlayerModes {
   }
 
   Future<void> openGroupStudy(PlayerGroup group) async {
-    final made = await _groupStudy(group);
+    final made = await _owed(_groupStudy(group));
     if (_disposed || made == null) return;
     await openLinkedStudy(made.ref.path, null);
     _sayLeftOut(made.leftOut);
@@ -389,7 +405,7 @@ final class PlayerModes {
     PlayerGroup group, {
     VoidCallback? onOpened,
   }) async {
-    final made = await _groupStudy(group);
+    final made = await _owed(_groupStudy(group));
     if (_disposed || made == null) return;
     final opened = await requests.openStudy(made.ref);
     if (_disposed || opened is! RequestDone) return;
@@ -578,20 +594,29 @@ final class PlayerModes {
     // Taken now: the user may open another document while the study is made.
     final board = gameDraft(workspace.session);
     if (board == null) return;
-    final ref = await _study(player);
-    if (_disposed || ref == null) return;
-    final added = await studies.addChapters(IntoStudy(ref), [
-      board.named(
-        '${player.name} · ${side == Side.white ? 'As White' : 'As Black'}',
-      ),
-    ]);
-    if (_disposed) return;
-    switch (added) {
+    final chapter = board.named(
+      '${player.name} · ${side == Side.white ? 'As White' : 'As Black'}',
+    );
+    final added = await _owed(_addToStudy(player, chapter));
+    if (_disposed || added == null) return;
+    switch (added.result) {
       case StudyDone(:final chapter):
-        await requests.openStudy(ref, chapter: chapter ?? 0);
+        await requests.openStudy(added.ref, chapter: chapter ?? 0);
       case StudyProblem(:final sentence):
         requests.say(sentence);
     }
+  }
+
+  /// [chapter] added to [player]'s prep study, made first when they have
+  /// none; null when it could not be, which has been said.
+  Future<({ChapterRef ref, StudyResult result})?> _addToStudy(
+    Player player,
+    ChapterDraft chapter,
+  ) async {
+    final ref = await _study(player);
+    if (_disposed || ref == null) return null;
+    final result = await studies.addChapters(IntoStudy(ref), [chapter]);
+    return (ref: ref, result: result);
   }
 
   void stop() {

@@ -4,6 +4,8 @@
 // chapter named; a group study that could not be made is not linked; and
 // a prep sheet is copied, or saved where the export put it, or the reason
 // it was not is said.
+import 'dart:async';
+
 import 'package:chess_auto_prep/chess/players/download_range.dart';
 import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
@@ -188,6 +190,25 @@ void main() {
     expect(w.session.source?.path, ref.path);
     expect(w.session.chapter!.lines, hasLength(3));
     expect(w.session.tree!.children.first.children.first.san, 'c5');
+  });
+
+  group('closing at once waits until', () {
+    /// What the app holds the window open for.
+    Future<void> closing() => w.parts.env.pendingWrites.settle();
+
+    test('a new prep study is linked to its player', () async {
+      unawaited(w.parts.players.openStudy(stored()));
+      await closing();
+      expect(stored().text('prep_file'), '$studiesRoot/Prep – Alex.pgn');
+    });
+
+    test('a new group study is linked to its group', () async {
+      final directory = w.parts.players.directory;
+      await directory.saveGroup(PlayerGroup.create('Club').member(stored().id));
+      unawaited(w.parts.players.openGroupStudy(directory.groups.single));
+      await closing();
+      expect(directory.groups.single.study, '$studiesRoot/Prep – Club.pgn');
+    });
   });
 
   test('a group study does not adopt a file a player linked', () async {

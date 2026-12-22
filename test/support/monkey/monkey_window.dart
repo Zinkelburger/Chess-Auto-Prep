@@ -9,7 +9,6 @@ import 'package:chess_auto_prep/app/exit_guard.dart';
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/app/shell.dart';
 import 'package:chess_auto_prep/app/window_input.dart';
-import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/engines/hivemind_engine.dart';
@@ -21,7 +20,6 @@ import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/eval_cache.dart';
 import 'package:chess_auto_prep/storage/my_accounts.dart';
 import 'package:chess_auto_prep/storage/pgn_export.dart';
-import 'package:chess_auto_prep/storage/player_files.dart';
 import 'package:chess_auto_prep/storage/recent_pgn_files.dart';
 import 'package:chess_auto_prep/storage/saved_place.dart';
 import 'package:chess_auto_prep/storage/settings.dart';
@@ -46,9 +44,10 @@ import '../tactics_fixture.dart';
 import '../viewer_fixture.dart';
 import 'memory_disk.dart';
 import 'monkey_outside.dart';
+import 'monkey_players.dart';
 
 /// What a player has when the monkey sits down.
-enum Profile { empty, repertoire, study, games, broken }
+enum Profile { empty, repertoire, study, games, players, broken }
 
 /// The files the file dialogs pick from, outside Documents.
 const _downloaded = '/Downloads/new games.pgn';
@@ -90,6 +89,12 @@ Map<String, List<int>> _filesOf(Profile profile) {
       '$collectionsAt/odd.pgn': oddlySpelledGame,
       '$repertoiresAt/KID/Main.pgn': blackChapter,
       tacticsAt: tacticsSet,
+    },
+    Profile.players => const {
+      '$collectionsAt/tata.pgn': threeGameFile,
+      '$studiesAt/Endgames.pgn': twoChapterStudy,
+      '$studiesAt/Openings.pgn': threeChapterStudy,
+      '$repertoiresAt/KID/Main.pgn': blackChapter,
     },
     Profile.broken => const {
       '$repertoiresAt/Broken/Bad.pgn': _brokenPgn,
@@ -148,7 +153,7 @@ final class MonkeyProfile {
         : BookList.empty,
   );
   final accounts = MemoryAccounts();
-  final players = MemoryPlayers();
+  late final players = MonkeyPlayers(later);
   final progress = ScriptedProgress()..takes = const Duration(milliseconds: 5);
   final places = MemoryPlaces();
   final drafts = MemoryDrafts();
@@ -171,6 +176,10 @@ final class MonkeyProfile {
         mode: Mode.pgnViewer.name,
         path: '$collectionsAt/tata.pgn',
       ),
+      Profile.players => SavedPlace(
+        mode: Mode.players.boardName,
+        player: monkeyPeople.first.id,
+      ),
       Profile.broken => SavedPlace(
         mode: Mode.pgnViewer.name,
         path: '$collectionsAt/bad.pgn',
@@ -181,11 +190,7 @@ final class MonkeyProfile {
   void seed() {
     if (kind == Profile.empty) return;
     accounts.accounts[GameSite.lichess] = const Account('Me');
-    players.players['p1'] = Player(const {
-      'id': 'p1',
-      'name': 'Rameshbabu Praggnanandhaa the Younger of Chennai',
-      'lichess': 'rival',
-    });
+    players.seed();
     recent.listing = const RecentFilesListed([_downloaded]);
   }
 }

@@ -26,6 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../props.dart' show Rand;
 import 'memory_disk.dart' show diskFull;
 import 'monkey_acts.dart';
+import 'monkey_players.dart';
 import 'monkey_window.dart';
 
 /// Something the pointer can be put on.
@@ -165,6 +166,7 @@ final class Monkey {
         if (readDocumentText(entry.value) is! PlainText)
           entry.key: base64.encode(entry.value),
     };
+    _people = [..._profile.players.ids];
     await _send(_mouse.addPointer(location: Offset.zero));
     await _open();
     await tester.pump(const Duration(milliseconds: 50));
@@ -182,13 +184,15 @@ final class Monkey {
         stdout.writeln('-- $what\n   ${_onTop()}\n   focus: $focus');
       }
       final done = act.became ?? act;
-      _touched = _touched || _mayWrite(done);
+      _touched = _touched || mayWrite(done);
       _saidDelete = _saidDelete || done is On && _deleting.hasMatch(done.label);
       _always('$what${act.became == null ? '' : ' as ${act.became}'}');
     }
     if (sitting.hurried) {
       await _closes();
       await _open();
+      await _comesToRest();
+      _sameLevel();
     }
     await _comesToRest();
     await _dialogsLetGo();
@@ -198,6 +202,7 @@ final class Monkey {
     await _comesToRest();
     _always('opening the app again');
     _sameFile();
+    _sameLevel();
     await _closes();
   }
 
@@ -215,6 +220,9 @@ final class Monkey {
   /// The files no one can edit: not text, or in an encoding the app only
   /// reads. They hold these bytes wherever they are moved to.
   late final Map<String, String> _original;
+
+  /// Who was saved when the monkey sat down.
+  late final List<String> _people;
 
   void _noErrors() {
     if (_errors.isEmpty) return;
@@ -236,6 +244,14 @@ final class Monkey {
       reason: 'after $after: a save changed a game nobody edited',
     );
     expect(_nameless, isNull, reason: 'after $after: a control has no name');
+    if (!_disposed) {
+      expect(levelProblem(_window.parts), isNull, reason: 'after $after');
+    }
+    expect(
+      _profile.players.problem(_people, mayRemove: _saidDelete),
+      isNull,
+      reason: 'after $after',
+    );
     if (!_touched) {
       expect(
         _profile.disk.changes,
@@ -269,49 +285,20 @@ final class Monkey {
   bool _saidDelete = false;
   static final _deleting = RegExp('delete|remove', caseSensitive: false);
 
-  static final _readingKeys = {
-    AppKey.settings,
-    AppKey.fullScreen,
-    AppKey.historyBack,
-    AppKey.historyForward,
-    AppKey.closeDialog,
-    AppKey.back,
-    AppKey.forward,
-    AppKey.start,
-    AppKey.end,
-    AppKey.leave,
-    AppKey.flip,
-    AppKey.nextTab,
-    AppKey.previousTab,
-    AppKey.play,
-    AppKey.nextGame,
-    AppKey.previousGame,
-  };
-
-  static final _readingLabels = RegExp(
-    r'^(Start|Back|Forward|End|Actions|Cancel|Close|Dismiss|Settings|'
-    r'Hide|Show|Flip|Search|Engine|Expectimax settings|Explorer|Moves|'
-    r'Chapters|Repertoires|Open tools|Find a mode)\b',
-  );
-
-  /// Looking is not writing: going somewhere, opening a list or a menu,
-  /// resizing and waiting leave every file as it was.
-  static bool _mayWrite(Act act) => switch (act) {
-    Go() || Wait() || Resize() || TextScale() || Any() => false,
-    Press(:final key) => !_readingKeys.contains(key),
-    Sweep(:final wheel) => !wheel,
-    On(pick: Pick.hover) => false,
-    On(:final label) => !_readingLabels.hasMatch(label),
-    Happens(:final what) => what == Outside.fileEdited,
-    Type() || Move() => true,
-  };
-
   /// Everything scripted has answered and every timer has had its time: a
   /// progress line still running would run for ever.
   Future<void> _comesToRest() async {
     for (var tries = 0; tries < 12; tries++) {
       await _pass(const Duration(milliseconds: 1500));
-      if (_busy() == null) return;
+      if (_busy() == null) {
+        // Counting everyone's saved games, which Remove player waits for,
+        // reads the disk in turns that no progress line shows.
+        for (var i = 0; i < 12; i++) {
+          await _realTurn();
+          await tester.pump(const Duration(milliseconds: 400));
+        }
+        return;
+      }
     }
     // A search the player started may go on for as long as they let it.
     if (_window.parts.workspace.jobs?.activeKind != null) return;
@@ -381,7 +368,8 @@ final class Monkey {
     await _click(tester.getCenter(menu.first));
     await _pass(const Duration(milliseconds: 300));
     final entry = find.widgetWithText(MenuItemButton, to.label);
-    if (entry.evaluate().isEmpty) fail('the mode menu did not open');
+    if (entry.evaluate().isEmpty)
+      fail('the mode menu did not open: ${_onTop()}');
     await tester.ensureVisible(entry.first);
     await tester.pump();
     await _click(tester.getCenter(entry.first));
@@ -482,6 +470,12 @@ final class Monkey {
       reason: 'the app did not come back to the file it was closed on',
     );
   }
+
+  /// Players has the person open, or the list up, as it was closed.
+  void _sameLevel() => expect(
+    levelLost(_window.parts, _profile.settings.lastPlace, _profile.players.ids),
+    isNull,
+  );
 
   /// What each question on the way out offered, as it was asked.
   final _questions = <String>[];
@@ -615,6 +609,12 @@ final class Monkey {
       case Go(:final mode):
         // The mode menu is behind an open dialog.
         if (_window.routes.over.isEmpty) _window.parts.requests.switchTo(mode);
+      case Open(:final mode, :final id):
+        if (_window.routes.over.isEmpty) {
+          _window.parts.requests.openFromPage(mode, id);
+        }
+      case ToPage(:final mode):
+        if (_window.routes.over.isEmpty) _window.parts.requests.showPage(mode);
       case Press(:final key, :final which):
         await _pressed(key.keys[which] as SingleActivator);
       case Sweep():
@@ -709,7 +709,8 @@ final class Monkey {
   /// Where the window is, for telling whether a key moved it.
   String _underneath() {
     final parts = _window.parts;
-    return '${parts.requests.mode} ${parts.session.source} '
+    return '${parts.requests.mode} ${parts.requests.opened(Mode.players)} '
+        '${parts.session.source} '
         '${parts.session.cursor.value} ${parts.session.flipped} '
         '${_window.routes.over.length}';
   }

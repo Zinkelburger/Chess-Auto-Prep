@@ -1,10 +1,12 @@
 import 'dart:io';
 
+import 'package:chess_auto_prep/app/mode.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/app_fonts.dart';
 import '../support/monkey/monkey.dart';
 import '../support/monkey/monkey_acts.dart';
+import '../support/monkey/monkey_window.dart' show Profile;
 import '../support/props.dart';
 
 /// The whole window under an impatient player: whatever is clicked, typed,
@@ -28,6 +30,13 @@ void main() {
         sittings(),
         (sitting) => Monkey(tester, sitting, scratch, trace: trace).play(),
         runs: 6,
+        regressions: [
+          // The window closed between the study being made and its link.
+          Sitting(Profile.games, [
+            Open(Mode.players, 'p3'),
+            On(Pick.tap, 'New prep study'),
+          ], hurried: true),
+        ],
       );
     } finally {
       semantics.dispose();

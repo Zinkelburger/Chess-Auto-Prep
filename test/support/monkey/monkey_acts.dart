@@ -97,6 +97,28 @@ final class Go extends Act {
   String toString() => 'Go($mode)';
 }
 
+/// What a page's row opens on the board, whatever is on screen: someone in
+/// Players. An [id] nobody has is someone removed elsewhere.
+final class Open extends Act {
+  Open(this.mode, this.id);
+
+  final Mode mode;
+  final String id;
+
+  @override
+  String toString() => "Open($mode, '$id')";
+}
+
+/// The page of a mode that has a board too.
+final class ToPage extends Act {
+  ToPage(this.mode);
+
+  final Mode mode;
+
+  @override
+  String toString() => 'ToPage($mode)';
+}
+
 /// One of the keys bound to [key].
 final class Press extends Act {
   Press(this.key, [this.which = 0]);
@@ -258,8 +280,10 @@ Act _act(Rand r) {
     < 56 => Any(Pick.type, n, text: r.pick(_texts)),
     < 62 => Any(Pick.move, n),
     < 64 => Any(Pick.dragPiece, n),
-    < 69 => Go(r.pick(Mode.values)),
-    < 78 => _press(r),
+    < 68 => Go(r.pick(Mode.values)),
+    < 70 => Open(Mode.players, r.pick(const ['p1', 'p2', 'p3', 'gone'])),
+    < 71 => ToPage(Mode.players),
+    < 79 => _press(r),
     < 81 => Press(AppKey.closeDialog),
     < 84 => Sweep(
       r.between(1, 9) / 10,
@@ -326,3 +350,48 @@ Iterable<Sitting> _smaller(Sitting sitting) sync* {
     yield Sitting(Profile.empty, acts, hurried: sitting.hurried);
   }
 }
+
+final _readingKeys = {
+  AppKey.settings,
+  AppKey.fullScreen,
+  AppKey.historyBack,
+  AppKey.historyForward,
+  AppKey.closeDialog,
+  AppKey.back,
+  AppKey.forward,
+  AppKey.start,
+  AppKey.end,
+  AppKey.leave,
+  AppKey.flip,
+  AppKey.nextTab,
+  AppKey.previousTab,
+  AppKey.play,
+  AppKey.nextGame,
+  AppKey.previousGame,
+};
+
+final _readingLabels = RegExp(
+  r'^(Start|Back|Forward|End|Actions|Cancel|Close|Dismiss|Settings|'
+  r'Hide|Show|Flip|Search|Engine|Expectimax settings|Explorer|Moves|'
+  r'Chapters|Repertoires|Open tools|Find a mode|All players|Groups|'
+  r'Previous player|Next player|Positions|Games|Findings|As White|As Black|'
+  r'Filters|About)\b',
+);
+
+/// Looking is not writing: going somewhere, opening a list or a menu,
+/// resizing and waiting leave every file as it was.
+bool mayWrite(Act act) => switch (act) {
+  Go() ||
+  Open() ||
+  ToPage() ||
+  Wait() ||
+  Resize() ||
+  TextScale() ||
+  Any() => false,
+  Press(:final key) => !_readingKeys.contains(key),
+  Sweep(:final wheel) => !wheel,
+  On(pick: Pick.hover) => false,
+  On(:final label) => !_readingLabels.hasMatch(label),
+  Happens(:final what) => what == Outside.fileEdited,
+  Type() || Move() => true,
+};
