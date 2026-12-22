@@ -413,7 +413,8 @@ void main() {
     runs: _runs,
     // A board turned while the engine still scored it was reported as the
     // engine's failure. A shallower search counted the positions it had left
-    // behind.
-    regressionSeeds: const [806487, 806494, 300086],
+    // behind. A finished search gone on from and paused was no longer
+    // finished.
+    regressionSeeds: const [806487, 806494, 300086, 300263],
   );
 }

@@ -196,6 +196,8 @@ final class _Search {
         ? PendingNode(path, leaf.node)
         : null;
     if (start != null) await _expandByDepth(start);
+    // Stopped with nothing left to do is finished, whenever it was asked.
+    if (_stop is _Requested && start != null && _settled(start)) _stop = null;
     // The engine failing on the root position is the one way a search ends
     // with no tree at all; every other failure still hands back what it had.
     final tree = start == null ? null : assembleTree(start);
@@ -477,6 +479,11 @@ final class _Search {
   bool _unexpanded(PendingNode pending) =>
       _topUp.contains(pending) ||
       (pending.expansion == null && pending.leaf is FrontierNode);
+
+  /// Whether nothing is left to expand at [pending] or anywhere below it.
+  bool _settled(PendingNode pending) =>
+      !_unexpanded(pending) &&
+      (pending.expansion?.children.every(_settled) ?? true);
 
   /// [level] with the positions reached most often first; those reached
   /// alike keep the order they were found in.
