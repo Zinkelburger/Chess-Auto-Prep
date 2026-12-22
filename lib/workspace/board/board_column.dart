@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 
 import '../../chess/fen.dart';
 import '../../storage/settings_store.dart';
@@ -167,7 +166,7 @@ class _BoardAndCounterState extends State<BoardAndCounter>
                 // The move field right under the board it plays on; the
                 // engine's room after it keeps its height on or off, so
                 // nothing here moves when the engine is switched.
-                _navigation(),
+                _navigation(side),
                 MoveFeedback(entry: widget.moves),
                 SizedBox(height: _engineRoom, child: _engine()),
                 if (below >= moveNoteMinHeight) _note(side, below),
@@ -204,19 +203,24 @@ class _BoardAndCounterState extends State<BoardAndCounter>
     ),
   );
 
-  Widget _navigation() => SizedBox(
+  /// The move field and the game counter. A board squeezed smaller than the
+  /// field, as large text in a low window does, squeezes the field.
+  Widget _navigation(double side) => SizedBox(
     height: navRowHeight,
     child: Row(
       children: [
-        ListenableBuilder(
-          listenable: widget.session.anyChange,
-          builder: (context, _) => _Typed(
-            moves: widget.moves,
-            fen: widget.session.cursor.boardFen,
-            onMove: widget.session.cursor.commentLine.value == null
-                ? widget.onMove
-                : null,
-            whenUsed: widget.quiet,
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: side),
+          child: ListenableBuilder(
+            listenable: widget.session.anyChange,
+            builder: (context, _) => _Typed(
+              moves: widget.moves,
+              fen: widget.session.cursor.boardFen,
+              onMove: widget.session.cursor.commentLine.value == null
+                  ? widget.onMove
+                  : null,
+              whenUsed: widget.quiet,
+            ),
           ),
         ),
         Expanded(
@@ -393,17 +397,9 @@ class _WhenUsedState extends State<_WhenUsed> with ListeningState<_WhenUsed> {
     super.dispose();
   }
 
-  /// The field under this clears its own words while it is being built, on
-  /// a new position; that is heard here, above it, so the change is shown
-  /// once the frame is done.
   @override
   void changed() {
     if (!mounted || _usedNow == _used) return;
-    if (SchedulerBinding.instance.schedulerPhase ==
-        SchedulerPhase.persistentCallbacks) {
-      SchedulerBinding.instance.addPostFrameCallback((_) => changed());
-      return;
-    }
     setState(() => _used = _usedNow);
   }
 

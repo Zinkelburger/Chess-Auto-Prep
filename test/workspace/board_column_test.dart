@@ -94,6 +94,23 @@ void main() {
     );
   });
 
+  testWidgets('a board squeezed smaller than the move field squeezes the '
+      'field with it', (tester) async {
+    var squeezed = 0;
+    for (var height = 400.0; height > 200; height -= 20) {
+      await pump(tester, height);
+      expect(tester.takeException(), isNull, reason: '$height high');
+      final board = tester.getSize(find.byType(BoardView)).width;
+      if (board > moveFieldWidth || board == 0) continue;
+      squeezed++;
+      expect(
+        tester.getSize(find.byType(MoveField)).width,
+        lessThanOrEqualTo(board),
+      );
+    }
+    expect(squeezed, greaterThan(0));
+  });
+
   testWidgets('playing a move of the file leaves the arrows and circles in '
       'its comments alone', (tester) async {
     const drawn = '''
