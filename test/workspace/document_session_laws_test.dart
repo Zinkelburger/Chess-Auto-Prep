@@ -107,15 +107,13 @@ final class _Run {
       ),
     };
     if (opened is! DocumentOpened) return;
+    _parts.add(session.source!.section);
     for (final (index, step) in c.steps.indexed) {
       try {
         await _step(step);
         if (step.waits) await pumpEventQueue();
         _always();
-        if (saver.lastReceipt case final receipt?
-            when store.requestedSaves.lastOrNull?.scope is RestoredVersion) {
-          _steps.add(receipt);
-        }
+        _stepped();
       } on TestFailure catch (failure) {
         throw TestFailure('after step $index, $step:\n${failure.message}');
       }
@@ -352,7 +350,7 @@ final class _Run {
     final from = _place;
     final ofFile = !session.hasHeldEdits && saver.canRedo;
     if (await session.redo() is! Restored) return expect(words, before);
-    if (ofFile) return;
+    if (ofFile) return _stepped();
     final step = _unmade.removeLast();
     _wentTo(step.after, from);
     _made.add(step);
@@ -423,6 +421,7 @@ final class _Run {
     final settled = saver.settled && outside == null;
     final could = session.canUndo;
     final result = await session.undo();
+    _stepped();
     if (result is Restored) {
       if (settled &&
           receipt != null &&
@@ -442,6 +441,13 @@ final class _Run {
   /// The receipts of undos and redos: the one before them is not the last
   /// edit's.
   final _steps = <Object>{};
+
+  void _stepped() {
+    if (saver.lastReceipt case final receipt?
+        when store.requestedSaves.lastOrNull?.scope is RestoredVersion) {
+      _steps.add(receipt);
+    }
+  }
 
   /// Some undos and as many redos go through the same words both ways.
   Future<void> _thereAndBack(int count) async {
