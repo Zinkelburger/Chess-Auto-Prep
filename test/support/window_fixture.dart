@@ -321,35 +321,35 @@ final class WindowFixture {
   BughouseLab get lab => parts.labs.lab;
   LabEngine get labEngine => parts.labs.engine;
 
-  /// The window over these parts, the library listed and both
-  /// repertoires' rows opened, since the chapters are what tests click.
-  /// The window over the parts. [openFolders] opens the benko and KID
-  /// folders of the repertoire list, which a window opening on a mode
-  /// without the list leaves out.
+  /// The window over these parts.
+  Widget window() => MaterialApp(
+    navigatorKey: navigator,
+    theme: darkTheme(),
+    home: Shell(
+      requests: parts.requests,
+      workspace: parts.workspace,
+      documents: parts.documents,
+      training: parts.training,
+      labs: parts.labs,
+      players: parts.players,
+      databases: parts.databases,
+      tournaments: parts.tournaments,
+      fullScreen: parts.fullScreen,
+      settingRows: settingRows ?? () => const [],
+      settingsAlso: settings,
+    ),
+  );
+
+  /// Pumps [window], the library listed and both repertoires' rows opened,
+  /// since the chapters are what tests click. [openFolders] opens the benko
+  /// and KID folders of the repertoire list, which a window opening on a
+  /// mode without the list leaves out.
   Future<void> pumpShell(WidgetTester tester, {bool openFolders = true}) async {
     // The app reads the books as it starts; the rest of the start (the
     // engine, the settings file) the tests leave out.
     unawaited(parts.books.load());
     await tester.binding.setSurfaceSize(const Size(1400, 800));
-    await tester.pumpWidget(
-      MaterialApp(
-        navigatorKey: navigator,
-        theme: darkTheme(),
-        home: Shell(
-          requests: parts.requests,
-          workspace: parts.workspace,
-          documents: parts.documents,
-          training: parts.training,
-          labs: parts.labs,
-          players: parts.players,
-          databases: parts.databases,
-          tournaments: parts.tournaments,
-          fullScreen: parts.fullScreen,
-          settingRows: settingRows ?? () => const [],
-          settingsAlso: settings,
-        ),
-      ),
-    );
+    await tester.pumpWidget(window());
     await library.refresh();
     await tester.pumpAndSettle();
     if (!openFolders) return;

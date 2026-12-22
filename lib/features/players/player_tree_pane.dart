@@ -43,7 +43,9 @@ class PlayerTreePane extends StatelessWidget {
     builder: (context, _) {
       final corpus = analysis.corpus;
       if (corpus == null) {
-        return const ListMessage('Choose a player to see what they play.');
+        return analysis.busy
+            ? const ListMessage.loading('Reading games…')
+            : const ListMessage('No games read yet.');
       }
       if (corpus.games.isEmpty) {
         return const ListMessage('This player has no games yet.');
@@ -102,7 +104,7 @@ class PlayerTreePane extends StatelessWidget {
   );
 
   /// The board is somewhere the player's games never were, as it is when
-  /// the mode is entered from another one.
+  /// they are opened with another game up.
   Widget _offBook() => ListMessage(
     analysis.gameIndexes.isEmpty
         ? 'No games match. Try the other colour or loosen the filters.'

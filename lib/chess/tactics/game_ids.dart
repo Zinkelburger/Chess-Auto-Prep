@@ -63,7 +63,7 @@ String playedAt(String gameText) {
 /// - My games and Tactics ([keepsSpeed]) and a player download
 ///   (`PlayerDownloadRange.keeps`) let it through: none of their choices
 ///   names it, so leaving it out would hide the game with no way back;
-/// - Player analysis offers it as its own choice, Other.
+/// - Players offers it as its own choice, Other.
 enum TimeClass {
   bullet('Bullet'),
   blitz('Blitz'),

@@ -2,6 +2,7 @@
 // started in, with the tab that shows it up, or the builder when that mode
 // has no such tab; a tournament goes to its own mode.
 import 'package:chess_auto_prep/app/mode.dart';
+import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
 import 'package:chess_auto_prep/workspace/review/game_review_pane.dart';
 import 'package:chess_auto_prep/workspace/search/search_pane.dart';
@@ -55,9 +56,35 @@ void main() {
     expect(find.byType(SearchPane), findsOneWidget);
   });
 
-  testWidgets('a check of a player goes to Player analysis', (tester) async {
-    await detour(tester, EngineJobKind.playerCheck, mode: Mode.repertoires);
-    expect(w.requests.mode, Mode.playerAnalysis);
+  testWidgets('a check of a player goes to that player, though the list was '
+      'left up', (tester) async {
+    final alex = Player.create('Alex');
+    await w.parts.players.directory.save(alex);
+    await tester.runAsync(() => w.parts.players.analysis.select(alex));
+    await detour(tester, EngineJobKind.playerCheck, mode: Mode.players);
+    expect(w.requests.mode, Mode.players);
+    expect(w.requests.opened(Mode.players), alex.id);
+  });
+
+  testWidgets('a search started with a player open goes back to them', (
+    tester,
+  ) async {
+    final alex = Player.create('Alex');
+    await w.parts.players.directory.save(alex);
+    await w.pumpShell(tester);
+    w.requests.openFromPage(Mode.players, alex.id);
+    await tester.pumpAndSettle();
+    final jobs = w.parts.workspace.jobs!;
+    final owner = Object();
+    jobs.take(owner, 'Working', kind: EngineJobKind.search);
+    addTearDown(() => jobs.release(owner));
+    await tester.pumpAndSettle();
+    w.requests.showPage(Mode.players);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('${EngineJobKind.search.label} · running'));
+    await tester.pumpAndSettle();
+    expect(w.requests.opened(Mode.players), alex.id);
+    expect(find.byType(SearchPane), findsOneWidget);
   });
 
   for (final (from, to) in [

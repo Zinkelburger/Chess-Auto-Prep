@@ -1,8 +1,9 @@
-// The Player analysis column: the players to pick from before anyone is
-// chosen, then the chosen player's games as positions, games and findings,
-// with the filters over them, and the two ways to get games for a player
-// who has none. A row opens its game. (The column inside the window, and
-// the findings put aside, are in shell_players_test.dart.)
+// The column of the person open in Players: the way back to the list they
+// came from and the steps through a group, what is known of them, then their
+// games as positions, games and findings, with the filters over them, and
+// the ways to get games for a player who has none. A row opens its game. (The
+// column inside the window, and the findings put aside, are in
+// shell_players_test.dart.)
 import 'package:chess_auto_prep/chess/players/download_range.dart';
 import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
@@ -18,6 +19,7 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/players_fixture.dart';
 import '../../support/scripted_store.dart';
 import '../../support/window_fixture.dart';
 
@@ -35,15 +37,16 @@ void main() {
   const ref = DocumentRef('/collections/alex.pgn');
 
   final opened = <(int, PlayerPosition?)>[];
-  Player? chosen;
+  final steps = <Player>[], studies = <Player>[];
   PlayerDownloadRange? downloaded;
-  var imports = 0, directories = 0, masterGames = 0;
+  var imports = 0, backs = 0, masterGames = 0;
 
   setUp(() async {
     opened.clear();
-    chosen = null;
+    steps.clear();
+    studies.clear();
     downloaded = null;
-    imports = directories = masterGames = 0;
+    imports = backs = masterGames = 0;
     w = WindowFixture();
     w.store.documents[ref] = Opened(_games, scriptedRevision(_games));
     alex = Player.create('Alex').edited({
@@ -74,12 +77,13 @@ void main() {
             players: w.parts.players.directory,
             analysis: analysis(),
             hunt: w.parts.players.hunt,
+            person: personActions(w, onStudy: studies.add),
             onOpen: (game, at) => opened.add((game, at)),
-            onChoose: (player) => chosen = player,
+            onStep: steps.add,
             onImport: () => imports++,
             onMasterGames: (_) => masterGames++,
             onDownload: (range) => downloaded = range,
-            onDirectory: () => directories++,
+            onBack: () => backs++,
             trailing: const SizedBox.shrink(),
           ),
         ),
@@ -88,49 +92,145 @@ void main() {
     await tester.pump();
   }
 
-  group('before anyone is chosen', () {
-    testWidgets('with nobody saved, offers to add the first player', (
+  group('who is open', () {
+    testWidgets('until the directory is read, says so, and a read that '
+        'failed is tried again from here', (tester) async {
+      await show(tester);
+      expect(find.text('Reading players…'), findsOneWidget);
+      final directory = w.parts.players.directory;
+      directory.error = 'Could not load players: disk';
+      directory.changed();
+      await tester.pump();
+      expect(find.text('Reading players…'), findsNothing);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Try again'));
+      await tester.pumpAndSettle();
+      expect(directory.error, isNull);
+      expect(directory.loaded, isTrue);
+    });
+
+    testWidgets('names the list they came from and goes back to it', (
       tester,
     ) async {
-      await show(tester);
-      expect(find.text('Player analysis'), findsOneWidget);
-      expect(find.byTooltip('Add player…'), findsNothing);
-      await tester.tap(find.widgetWithText(FilledButton, 'Add player…'));
-      await tester.pumpAndSettle();
-      expect(find.text('Add player'), findsOneWidget);
-    });
-
-    testWidgets('lists the players saved with where their games come from, '
-        'narrowed by the search, and a row chooses its player', (tester) async {
       await save(tester, alex);
-      await save(tester, Player.create('Bob'));
+      await choose(tester, alex);
       await show(tester);
-      expect(find.byTooltip('Add player…'), findsOneWidget);
-      expect(find.text('Lichess alexk · 1 PGN file'), findsOneWidget);
-      expect(find.text('No games linked yet'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), ' BO ');
-      await tester.pump();
-      expect(find.text('Alex'), findsNothing);
-      await tester.enterText(find.byType(TextField), 'zz');
-      await tester.pump();
-      expect(find.text('Nothing matches "zz".'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), 'bo');
-      await tester.pump();
-      await tester.tap(find.text('Bob'));
-      expect(chosen?.name, 'Bob');
-      await tester.tap(find.text('Players & prep'));
-      expect(directories, 1);
+      expect(find.text('All players'), findsOneWidget);
+      expect(find.byTooltip('Previous player'), findsNothing);
+      await tester.tap(find.byTooltip('Back to all players'));
+      expect(backs, 1);
     });
 
-    testWidgets('a player with two files says so', (tester) async {
-      await save(
-        tester,
-        Player.create('Cy').edited({
-          'pgn_files': ['/a.pgn', '/b.pgn'],
-        }),
-      );
+    testWidgets('steps through the group in its list’s order, stopping at '
+        'its ends, and ticks each as prepared', (tester) async {
+      final bob = Player.create('bob'), cy = Player.create('Cy');
+      for (final player in [cy, alex, bob]) {
+        await save(tester, player);
+      }
+      final group = PlayerGroup.create(
+        'Club Open',
+      ).member(cy.id).member(bob.id).member(alex.id);
+      final directory = w.parts.players.directory;
+      await tester.runAsync(() => directory.saveGroup(group));
+      directory.showGroup(group.id);
+      // The search of the list narrows the list, not the group.
+      directory.search('alex');
+      await choose(tester, alex);
       await show(tester);
-      expect(find.text('2 PGN files'), findsOneWidget);
+      expect(find.byTooltip('Back to Club Open'), findsOneWidget);
+      expect(find.text('1 of 3'), findsOneWidget);
+      await tester.tap(find.byTooltip('Previous player'));
+      expect(steps, isEmpty);
+      await tester.tap(find.byTooltip('Next player: bob'));
+      expect(steps.single.name, 'bob');
+
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      expect(directory.group!.prepared(alex.id), isTrue);
+      expect(directory.group!.prepared(bob.id), isFalse);
+
+      await choose(tester, cy);
+      expect(find.text('3 of 3'), findsOneWidget);
+      expect(find.byTooltip('Previous player: bob'), findsOneWidget);
+    });
+
+    testWidgets('says what is known of them on one line, and opens to their '
+        'groups and studies', (tester) async {
+      final known = alex.edited({
+        'notes': 'Plays the French',
+        'rating': 1850,
+        'fide_id': 1503014,
+        'studies': [
+          {'path': '/studies/najdorf.pgn', 'chapter': 'Main line'},
+        ],
+      });
+      await save(tester, known);
+      final directory = w.parts.players.directory;
+      final club = PlayerGroup.create('Club Open').member(alex.id);
+      final spring = PlayerGroup.create('Spring');
+      await tester.runAsync(() async {
+        await directory.saveGroup(club);
+        await directory.saveGroup(spring);
+      });
+      await choose(tester, known);
+      await show(tester);
+      expect(find.text('1850'), findsOneWidget);
+      final line = find.text('Plays the French · Lichess alexk');
+      expect(find.text('Club Open'), findsNothing);
+      await tester.tap(line);
+      await tester.pumpAndSettle();
+      expect(line, findsNothing);
+      expect(find.text('Plays the French'), findsOneWidget);
+      expect(find.text('FIDE 1503014'), findsOneWidget);
+      expect(find.text('Main line'), findsOneWidget);
+      expect(find.text('Link study…'), findsOneWidget);
+
+      // Its group, clicked, is the one stepped through from here.
+      await tester.tap(find.text('Club Open'));
+      await tester.pumpAndSettle();
+      expect(directory.groupId, club.id);
+      expect(find.byTooltip('Back to Club Open'), findsOneWidget);
+
+      await tester.tap(find.text('Add to group…'));
+      await tester.pumpAndSettle();
+      final dialog = find.byType(Dialog);
+      expect(
+        find.descendant(of: dialog, matching: find.text('Club Open')),
+        findsNothing,
+      );
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text('Spring')),
+      );
+      await tester.pumpAndSettle();
+      expect(directory.groups.where((g) => g.contains(alex.id)), hasLength(2));
+      expect(find.text('Add to group…'), findsNothing);
+
+      await tester.tap(find.byTooltip('Remove from Spring…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+      await tester.pumpAndSettle();
+      expect(
+        directory.groups.where((g) => g.contains(alex.id)).single.name,
+        'Club Open',
+      );
+    });
+
+    testWidgets('their prep study is one click away', (tester) async {
+      await save(tester, alex);
+      await choose(tester, alex);
+      await show(tester);
+      await tester.tap(find.text('New prep study'));
+      expect(studies.single.id, alex.id);
+    });
+
+    testWidgets('a problem with the directory is said here', (tester) async {
+      await save(tester, alex);
+      await choose(tester, alex);
+      await show(tester);
+      final directory = w.parts.players.directory;
+      directory.error = 'Could not save. The disk is full.';
+      directory.changed();
+      await tester.pump();
+      expect(find.text('Could not save. The disk is full.'), findsOneWidget);
     });
   });
 

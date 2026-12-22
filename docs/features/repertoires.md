@@ -280,4 +280,4 @@ at a time.
   to 16,285 lines, about 7 s of work.
 - Also read by: Repertoire trainer, Opening books (`books.json` selectors
   follow renames), My games, the PGN Viewer's `My books` tab, the explorer's
-  `Book` source, Player analysis.
+  `Book` source, Players.

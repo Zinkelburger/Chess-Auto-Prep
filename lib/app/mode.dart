@@ -16,36 +16,51 @@ import '../storage/pgn_file_picker.dart';
 import '../workspace/explorer/file_filter.dart';
 import 'trap_training.dart';
 
+/// What a mode fills the window with: its list beside the board, a page of
+/// its own, or a page whose things each open on the board.
+enum ModeShape { board, page, pageAndBoard }
+
 /// The app's modes. Each one fills the left column beside the one
 /// workspace; the documents each has open are its own, so going to a mode
 /// brings back what it had on the board (`DocumentTabs`).
 enum Mode {
   repertoires('Repertoire builder'),
   trainer('Repertoire trainer'),
-  books('Opening books'),
+  books('Opening books', ModeShape.page),
   pgnViewer('PGN Viewer'),
   study('Study'),
   tactics('Tactics'),
   myGames('My games'),
-  playerAnalysis('Player analysis'),
-  players('Players & prep'),
-  databases('Databases'),
-  engineTournament('Engine tournament'),
-  bughouse('Bughouse');
+  players('Players', ModeShape.pageAndBoard),
+  databases('Databases', ModeShape.page),
+  engineTournament('Engine tournament', ModeShape.page),
+  bughouse('Bughouse', ModeShape.page);
 
-  const Mode(this.label);
+  const Mode(this.label, [this.shape = ModeShape.board]);
 
   final String label;
 
-  /// Whether the mode shows the board and the document tabs; the rest are
-  /// a screen of their own, which leave the document where it is.
-  bool get showsBoard => !const {
-    Mode.books,
-    Mode.players,
-    Mode.databases,
-    Mode.engineTournament,
-    Mode.bughouse,
-  }.contains(this);
+  /// Whether the mode shows the board and the document tabs, or a page,
+  /// which leaves the document where it is.
+  final ModeShape shape;
+
+  /// What the settings call the mode's board: a place on it, and its layout.
+  /// A page is kept by [name], so the board beside it needs another.
+  String get boardName => switch (this) {
+    Mode.players => 'playerAnalysis',
+    _ => name,
+  };
+
+  /// The mode a place is kept under as [name], and whether that is its page.
+  static ({Mode mode, bool page})? kept(String name) {
+    for (final mode in values) {
+      if (mode.name == name) {
+        return (mode: mode, page: mode.shape != ModeShape.board);
+      }
+      if (mode.boardName == name) return (mode: mode, page: false);
+    }
+    return null;
+  }
 
   /// Whether this mode and [other] share their documents: the trainer
   /// drills the builder's repertoires from the same list, so a chapter up in
@@ -59,7 +74,7 @@ enum Mode {
 const modeGroups = {
   'Repertoires': [Mode.repertoires, Mode.books, Mode.trainer],
   'Study & games': [Mode.pgnViewer, Mode.study, Mode.myGames, Mode.tactics],
-  'Opponent preparation': [Mode.playerAnalysis, Mode.players],
+  'Opponent preparation': [Mode.players],
   'Data & engines': [Mode.databases, Mode.engineTournament, Mode.bughouse],
 };
 

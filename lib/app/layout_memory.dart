@@ -22,7 +22,7 @@ final class LayoutMemory {
   Completer<void>? _queued;
 
   void select(Mode mode, String? path, ActionLayout layout) {
-    final key = jsonEncode([mode.name, path]);
+    final key = jsonEncode([mode.boardName, path]);
     if (key == _key) return;
     flush();
     _layout?.removeListener(_changed);

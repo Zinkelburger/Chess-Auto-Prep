@@ -144,15 +144,17 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
 
   ModeView get _view => _views[_requests.mode]!;
 
-  /// The mode on screen as last seen, so the one left and the one come to
-  /// can be told: the mode changes through the requests, whoever asked —
-  /// the mode menu, or a list that opens its file in another mode.
-  Mode? _shown;
+  /// The mode on screen as last seen, and whether on its page, so the one
+  /// left and the one come to can be told: they change through the requests,
+  /// whoever asked — the mode menu, or a list that opens its file in another
+  /// mode. A mode's page and its board are left and entered like two modes.
+  (Mode, bool)? _shown;
 
   void _modeMayHaveChanged() {
     final mode = _requests.mode;
-    if (mode == _shown) return;
-    if (_shown case final left?) {
+    final shown = (mode, _requests.onPage);
+    if (shown == _shown) return;
+    if (_shown case (final left, _)?) {
       final previous = _views[left]!;
       if (left != Mode.trainer &&
           previous.tabs.selected == WorkspaceTab.analysis) {
@@ -162,7 +164,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
       _editingIn[left] = _editing.value;
     }
     _ws.inspection?.hide();
-    _shown = mode;
+    _shown = shown;
     _editing.value = _editingIn[mode] ?? _views[mode]!.startsEditing;
     _selectLayout();
     if (mode == Mode.trainer && _train.lines.lesson == null) {
@@ -181,6 +183,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     jobs: _ws.jobs,
     requests: _requests,
     views: _views,
+    checkedPlayer: () => widget.players.analysis.player?.id,
     tournaments: widget.tournaments,
   );
 
@@ -318,8 +321,8 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     }
     _sitting.check();
     _puzzle.check();
-    _shown = _requests.mode;
-    if (_shown == Mode.trainer) {
+    _shown = (_requests.mode, _requests.onPage);
+    if (_requests.mode == Mode.trainer) {
       _train.lines.selection.enter(_ws.session.source);
     }
     // The mode the window opens on is entered as one switched to is: its

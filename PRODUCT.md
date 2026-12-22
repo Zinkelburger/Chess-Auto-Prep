@@ -57,9 +57,8 @@ studies, Chessbook) do not offer in one place:
   player's token), ChessDB, and TWIC for master games. Downloaded games are
   cached, so the app keeps working offline.
 - Modes, by their exact names: Repertoire builder, Opening books, PGN Viewer,
-  Repertoire trainer, Study, Tactics, My games, Player analysis, Players &
-  prep, Databases, Engine tournament, and Bughouse (shown only when its
-  engine assets are present).
+  Repertoire trainer, Study, Tactics, My games, Players, Databases, Engine
+  tournament, and Bughouse (shown only when its engine assets are present).
 - Heavy work (generation, game review, engine matches) runs for minutes to
   hours on the player's own CPU while they keep using the app.
 - Agent-driven research (opponent identity, pairings, scraping) lives in the

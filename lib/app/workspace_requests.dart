@@ -124,19 +124,63 @@ final class WorkspaceRequests extends ChangeNotifier {
   /// outcome the user asked for went.
   bool get statusIsProblem => _statusIsProblem;
 
-  /// The user goes to [mode]: its left column, and on the board the
-  /// document it had up last, or an empty analysis board when it had none
+  /// What each mode with a page has open from it, by id: the person in
+  /// Players. A mode with nothing here is on its page.
+  final _opened = <Mode, String>{};
+
+  /// What an id in [_opened] is called; set by the owner of those things.
+  String? Function(Mode mode, String id)? openedName;
+
+  /// What [mode] has open from its page, or null while it is on it.
+  String? opened(Mode mode) => _opened[mode];
+
+  /// Whether [mode] is on a page rather than the board.
+  bool onPageIn(Mode mode) => switch (mode.shape) {
+    ModeShape.board => false,
+    ModeShape.page => true,
+    ModeShape.pageAndBoard => !_opened.containsKey(mode),
+  };
+
+  /// Whether a page fills the window rather than the board.
+  bool get onPage => onPageIn(_mode);
+
+  /// The user goes to [mode] as they left it, on its page or with the same
+  /// thing open: its left column, and on the board the document it had up
+  /// last, or an empty analysis board when it had none
   /// ([DocumentTabs.entered]). Another mode's document never comes along;
   /// a draft stays in its tab. Back comes here again, or to [from]: where
   /// the user was before a tab of [mode] put its document up.
-  void switchTo(Mode mode, {Place? from}) {
+  void switchTo(Mode mode, {Place? from}) =>
+      _go(mode, _opened[mode], from: from);
+
+  /// The user opens [id] on [mode]'s board, from its page or anywhere else.
+  void openFromPage(Mode mode, String id, {Place? from}) =>
+      _go(mode, id, from: from);
+
+  /// The user goes to [mode]'s page.
+  void showPage(Mode mode) => _go(mode, null);
+
+  void _go(Mode mode, String? opened, {Place? from}) {
     if (_disposed) return;
     // A document still on its way to another mode does not pull the user
     // back from the one they went to, even the one they were in.
     _chosen.cancel();
-    if (mode == _mode) return;
-    _showMode(mode, from: from);
+    if (mode == _mode && opened == _opened[mode]) return;
+    _remember(from ?? _here);
+    _mode = mode;
+    _setOpened(mode, opened);
+    notifyListeners();
     documents.entered(mode);
+  }
+
+  void _setOpened(Mode mode, String? id) =>
+      id == null ? _opened.remove(mode) : _opened[mode] = id;
+
+  /// What [mode] had open is gone: it is on its page, and there is no going
+  /// back to what was open.
+  void openedGone(Mode mode) {
+    if (_disposed || _opened.remove(mode) == null) return;
+    notifyListeners();
   }
 
   /// [mode] on screen for a document a request is about to put up in it,
@@ -163,23 +207,22 @@ final class WorkspaceRequests extends ChangeNotifier {
 
   /// [mode] on screen for a document a request is about to put up in it,
   /// so the mode's own is not brought back first.
-  void _showMode(Mode mode, {Place? from}) {
+  void _showMode(Mode mode) {
     if (_disposed || mode == _mode) return;
-    _remember(from ?? _here);
+    _remember(_here);
     _mode = mode;
     notifyListeners();
   }
 
   /// Where the window is, as the settings keep it for the next launch.
   SavedPlace get place {
-    final source = _mode.showsBoard && !_session.isScratch
-        ? _session.source
-        : null;
+    final source = onPage || _session.isScratch ? null : _session.source;
     return SavedPlace(
-      mode: _mode.name,
+      mode: onPage ? _mode.name : _mode.boardName,
       path: source?.path,
       section: source?.section,
       game: source == null ? null : _session.game,
+      player: _opened[Mode.players],
     );
   }
 
@@ -188,13 +231,17 @@ final class WorkspaceRequests extends ChangeNotifier {
   /// empty board with nothing said, and Back has nowhere to go.
   Future<void> resume(SavedPlace? place) async {
     if (_disposed || place == null) return;
-    final mode = Mode.values.where((m) => m.name == place.mode).firstOrNull;
-    if (mode == null) return;
-    if (mode != _mode) {
+    final kept = Mode.kept(place.mode);
+    if (kept == null) return;
+    final mode = kept.mode;
+    // Left on its page, Players has nobody open, whoever was before.
+    final player = kept.page && mode == Mode.players ? null : place.player;
+    if (mode != _mode || player != _opened[Mode.players]) {
       _mode = mode;
+      _setOpened(Mode.players, player);
       notifyListeners();
     }
-    if (!mode.showsBoard) return;
+    if (onPage) return;
     final path = place.path;
     if (path == null) return documents.entered(mode);
     final ticket = _nextRequest();
@@ -236,8 +283,15 @@ final class WorkspaceRequests extends ChangeNotifier {
   /// document is up ([switchTo]'s `from`).
   Place get here => _here;
 
-  Place get _here => Place(
+  Place get _here => onPage ? Place(mode: _mode) : _onBoard;
+
+  Place get _onBoard => Place(
     mode: _mode,
+    opened: _opened[_mode],
+    openedName: switch (_opened[_mode]) {
+      final id? => openedName?.call(_mode, id),
+      null => null,
+    },
     source: _session.isScratch ? null : _session.source,
     game: _session.game,
     cursor: _session.cursor.value,
@@ -281,11 +335,11 @@ final class WorkspaceRequests extends ChangeNotifier {
       }
       leave = answer;
     }
-    final left = _mode;
     from.removeLast();
     to.add(_here);
-    _mode = place.mode;
-    notifyListeners();
+    final putBack = _showModeOf(place);
+    // A page, and what was open found gone, leave the board as it is.
+    if (onPage) return const RequestDone();
     // Dropped and not overtaken, the document did not come after all — the
     // file will not take words typed since the question — and the window
     // and both lists are put back. A file gone since is refused, and the
@@ -294,8 +348,7 @@ final class WorkspaceRequests extends ChangeNotifier {
       if (result is! RequestDropped || ticket.overtaken) return result;
       to.removeLast();
       from.add(place);
-      _mode = left;
-      notifyListeners();
+      putBack();
       return result;
     }
 
@@ -340,6 +393,23 @@ final class WorkspaceRequests extends ChangeNotifier {
     documents.carry(place.mode);
     _session.cursor.goTo(place.cursor);
     return result;
+  }
+
+  /// The mode of [place] on screen, with what it had open from its page, and
+  /// how to put back what was.
+  VoidCallback _showModeOf(Place place) {
+    final left = _mode;
+    final opened = {..._opened};
+    _mode = place.mode;
+    if (_mode.shape == ModeShape.pageAndBoard) _setOpened(_mode, place.opened);
+    notifyListeners();
+    return () {
+      _mode = left;
+      _opened
+        ..clear()
+        ..addAll(opened);
+      notifyListeners();
+    };
   }
 
   /// Whether going to [place] leaves the document on the board where it is,

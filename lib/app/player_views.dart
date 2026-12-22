@@ -4,8 +4,12 @@ import 'package:flutter/material.dart';
 
 import '../chess/fen.dart';
 import '../chess/pgn/game_tree.dart';
+import '../chess/players/player.dart';
 import '../features/players/analysis_panel.dart';
+import '../features/players/download_dialog.dart';
 import '../features/players/master_games_dialog.dart';
+import '../features/players/person_actions.dart';
+import '../features/players/person_header.dart' show backToList;
 import '../features/players/player_analysis.dart';
 import '../features/players/player_book_pane.dart';
 import '../features/players/player_dialogs.dart';
@@ -26,29 +30,48 @@ import 'mode_view.dart';
 import 'player_wiring.dart';
 import 'workspace_requests.dart';
 
-final class PlayerAnalysisView extends ModeView {
-  PlayerAnalysisView(Workspace workspace, this.requests, this.players)
-    : super(
-        workspace,
-        PaneTabs(
-          const [
-            PaneTab(WorkspaceTab.player, 'Player openings', pinned: true),
-            PaneTab(WorkspaceTab.moves, 'Game'),
-            PaneTab(WorkspaceTab.playerBook, 'My book'),
-            PaneTab(WorkspaceTab.explorer, 'Explorer'),
-            PaneTab(WorkspaceTab.search, 'Expectimax'),
-          ],
-          open: const [
-            WorkspaceTab.moves,
-            WorkspaceTab.playerBook,
-            WorkspaceTab.explorer,
-          ],
-        ),
-      );
+/// Players: a page of everyone the user prepares for and the groups they are
+/// in, and, for the person opened from it, the board with what they play.
+final class PlayersView extends ModeView {
+  PlayersView(
+    Workspace workspace,
+    this.requests,
+    this.players, {
+    this.onTrainStudy,
+  }) : super(
+         workspace,
+         PaneTabs(
+           const [
+             PaneTab(WorkspaceTab.player, 'Player openings', pinned: true),
+             PaneTab(WorkspaceTab.moves, 'Game'),
+             PaneTab(WorkspaceTab.playerBook, 'My book'),
+             PaneTab(WorkspaceTab.explorer, 'Explorer'),
+             PaneTab(WorkspaceTab.search, 'Expectimax'),
+           ],
+           open: const [
+             WorkspaceTab.moves,
+             WorkspaceTab.playerBook,
+             WorkspaceTab.explorer,
+           ],
+         ),
+       );
   final WorkspaceRequests requests;
   final PlayerModes players;
+  final VoidCallback? onTrainStudy;
+
+  late final _person = PersonActions(
+    players: players.directory,
+    saved: players.saved,
+    onStudy: (p) => unawaited(players.openStudy(p)),
+    onLink: (p) => unawaited(players.linkStudy(p)),
+    onLinkedStudy: (path, chapter) =>
+        unawaited(players.openLinkedStudy(path, chapter)),
+    onDeleteGames: players.deleteGames,
+  );
+
   @override
   Listenable get changes => Listenable.merge([
+    players.directory,
     players.analysis,
     players.hunt,
     workspace.session,
@@ -59,8 +82,13 @@ final class PlayerAnalysisView extends ModeView {
   @override
   HandEdits get handEdits => HandEdits.held;
 
+  /// A download or a changed username since the last visit shows in the
+  /// counts.
   @override
-  void entered() => unawaited(players.directory.load());
+  void entered() {
+    unawaited(players.directory.load());
+    unawaited(players.saved.refresh());
+  }
 
   Future<bool> _open(int index, PlayerPosition? at, {Fen? fen}) async {
     final analysis = players.analysis;
@@ -117,12 +145,13 @@ final class PlayerAnalysisView extends ModeView {
     players: players.directory,
     analysis: players.analysis,
     hunt: players.hunt,
+    person: _person,
     onOpen: (i, at) => unawaited(_open(i, at)),
-    onChoose: players.choose,
+    onStep: players.choose,
     onImport: () => unawaited(players.importPgn()),
     onMasterGames: (context) => unawaited(_masterGames(context)),
     onDownload: (range) => unawaited(players.download(range)),
-    onDirectory: players.showDirectory,
+    onBack: players.showDirectory,
     trailing: toggle,
   );
   @override
@@ -156,119 +185,101 @@ final class PlayerAnalysisView extends ModeView {
   };
 
   @override
-  List<AppAction> actions(ModeMenu menu) => [
-    AppAction('Players & prep', players.showDirectory, group: 'Player'),
-    AppAction(
-      'Get games',
-      icon: AppIcons.download,
-      players.analysis.player?.accounts.isNotEmpty == true &&
-              !players.analysis.busy &&
-              !players.analysis.deletingPlayer
-          ? () => unawaited(
-              players.analysis.select(players.analysis.player!, download: true),
-            )
-          : null,
-      group: 'Player',
-    ),
-    AppAction(
-      'Add PGN…',
-      icon: AppIcons.open,
-      players.analysis.player == null
-          ? null
-          : () => unawaited(players.importPgn()),
-      group: 'Player',
-    ),
-    AppAction(
-      'Add master games…',
-      icon: AppIcons.add,
-      players.analysis.player == null || players.analysis.busy
-          ? null
-          : () => unawaited(_masterGames(menu.context)),
-      group: 'Player',
-    ),
-    AppAction(
-      'Analyze with engine',
-      players.analysis.corpus == null || players.hunt.running
-          ? null
-          : () {
-              players.analysis.configure(list: PlayerList.weaknesses);
-              unawaited(players.hunt.start());
-            },
-      group: 'Analysis',
-    ),
-    AppAction(
-      'Check against my book',
-      players.analysis.corpus == null
-          ? null
-          : () {
-              tabs.show(WorkspaceTab.playerBook);
-              unawaited(players.book.check());
-            },
-      group: 'Analysis',
-    ),
-    AppAction(
-      'Add line to prep study',
-      players.analysis.player == null
-          ? null
-          : () => unawaited(players.saveLine()),
-      group: 'Study',
-    ),
-    ...documentEntries(menu),
-    ...menu.board(),
-    ...tabActions(tabs, layout: layout),
-  ];
-}
+  List<AppAction> actions(ModeMenu menu) =>
+      requests.onPageIn(Mode.players) ? _listActions(menu) : _openActions(menu);
 
-final class PlayersView extends ModeView {
-  PlayersView(Workspace workspace, this.players, {this.onTrainStudy})
-    : super(workspace, readingTabs());
-  final PlayerModes players;
-  final VoidCallback? onTrainStudy;
-  @override
-  Widget list(Widget toggle) => const SizedBox.shrink();
-
-  /// A download or a changed username since the last visit shows in the
-  /// counts.
-  @override
-  void entered() {
-    unawaited(players.directory.load());
-    unawaited(players.saved.refresh());
+  /// Asks how far back to go, then downloads the open player's games.
+  Future<void> _getGames(BuildContext context, Player player) async {
+    final range = await downloadRange(context, player);
+    if (range != null) await players.download(range);
   }
 
-  @override
-  Listenable get changes =>
-      Listenable.merge([players.directory, players.saved]);
+  /// What is done with the person open, their games and the board.
+  List<AppAction> _openActions(ModeMenu menu) {
+    final analysis = players.analysis;
+    final player = analysis.player;
+    final idle = player != null && !analysis.busy;
+    return [
+      AppAction(
+        backToList(players.directory),
+        players.showDirectory,
+        icon: AppIcons.back,
+        group: 'Player',
+      ),
+      AppAction(
+        'Get games…',
+        icon: AppIcons.download,
+        idle && player.accounts.isNotEmpty && !analysis.deletingPlayer
+            ? () => unawaited(_getGames(menu.context, player))
+            : null,
+        group: 'Player',
+      ),
+      AppAction(
+        'Add PGN…',
+        icon: AppIcons.open,
+        idle ? () => unawaited(players.importPgn()) : null,
+        group: 'Player',
+      ),
+      AppAction(
+        'Add master games…',
+        icon: AppIcons.add,
+        idle ? () => unawaited(_masterGames(menu.context)) : null,
+        group: 'Player',
+      ),
+      AppAction(
+        'Analyze with engine',
+        analysis.corpus == null || players.hunt.running
+            ? null
+            : () {
+                analysis.configure(list: PlayerList.weaknesses);
+                unawaited(players.hunt.start());
+              },
+        group: 'Analysis',
+      ),
+      AppAction(
+        'Check against my book',
+        analysis.corpus == null
+            ? null
+            : () {
+                tabs.show(WorkspaceTab.playerBook);
+                unawaited(players.book.check());
+              },
+        group: 'Analysis',
+      ),
+      if (player != null)
+        AppAction(
+          PersonActions.studyLabel(player),
+          () => unawaited(players.openStudy(player)),
+          group: 'Study',
+        ),
+      AppAction(
+        'Add line to prep study',
+        player == null ? null : () => unawaited(players.saveLine()),
+        group: 'Study',
+      ),
+      ...documentEntries(menu),
+      ...menu.board(),
+      ...tabActions(tabs, layout: layout),
+    ];
+  }
 
   /// The page's own buttons: adding to whatever is listed, pasting a list
   /// of people, and reading it all again.
-  @override
-  List<AppAction> actions(ModeMenu menu) {
+  List<AppAction> _listActions(ModeMenu menu) {
     final owner = players.directory;
     final blocked = owner.busy || owner.needsRetry;
-    final groups = owner.showingGroups;
-    final group = owner.group;
-    final context = menu.context;
+    final adds = addToList(menu.context, owner, onAdded: players.choose);
     return [
       AppAction(
-        groups
-            ? 'New group…'
-            : group != null
-            ? 'Add players…'
-            : 'Add player…',
-        blocked
-            ? null
-            : groups
-            ? () => unawaited(saveGroupFrom(context, owner))
-            : group != null
-            ? () => unawaited(addToGroup(context, owner, group))
-            : () => unawaited(editPlayer(context, owner)),
+        adds.label,
+        blocked ? null : adds.run,
         icon: AppIcons.add,
         group: 'Players',
       ),
-      if (!groups)
+      if (!owner.showsGroups)
         AppAction(
           'Paste players…',
-          blocked ? null : () => unawaited(importPlayers(context, owner)),
+          blocked ? null : () => unawaited(importPlayers(menu.context, owner)),
           icon: AppIcons.paste,
           group: 'Players',
         ),
@@ -281,26 +292,25 @@ final class PlayersView extends ModeView {
     ];
   }
 
+  /// The page of everyone and their groups, until someone is opened.
   @override
-  Widget screen(Map<ShortcutActivator, VoidCallback> windowKeys) => ScreenKeys(
-    bindings: windowKeys,
-    child: Focus(
-      autofocus: true,
-      child: PlayersScreen(
-        players: players.directory,
-        saved: players.saved,
-        onAnalyze: players.choose,
-        onDeleteGames: players.deleteGames,
-        onStudy: (p) => unawaited(players.openStudy(p)),
-        onLink: (p) => unawaited(players.linkStudy(p)),
-        onLinkedStudy: (path, chapter) =>
-            unawaited(players.openLinkedStudy(path, chapter)),
-        onGroupStudy: (g) => unawaited(players.openGroupStudy(g)),
-        onTrainGroup: (g) =>
-            unawaited(players.trainGroupStudy(g, onOpened: onTrainStudy)),
-        onCopy: (g) => unawaited(players.exportGroup(g, copy: true)),
-        onExport: (g) => unawaited(players.exportGroup(g)),
-      ),
-    ),
+  Widget? screen(Map<ShortcutActivator, VoidCallback> windowKeys) =>
+      requests.onPageIn(Mode.players)
+      ? ScreenKeys(
+          bindings: windowKeys,
+          child: Focus(autofocus: true, child: _page()),
+        )
+      : null;
+
+  Widget _page() => PlayersScreen(
+    players: players.directory,
+    person: _person,
+    lastOpen: players.analysis.player?.id,
+    onOpen: players.choose,
+    onGroupStudy: (g) => unawaited(players.openGroupStudy(g)),
+    onTrainGroup: (g) =>
+        unawaited(players.trainGroupStudy(g, onOpened: onTrainStudy)),
+    onCopy: (g) => unawaited(players.exportGroup(g, copy: true)),
+    onExport: (g) => unawaited(players.exportGroup(g)),
   );
 }

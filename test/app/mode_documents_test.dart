@@ -74,7 +74,8 @@ void main() {
     expect(titleOf(kidMain), 'Builder · Main');
     await go(Mode.pgnViewer);
     expect(titleOf(kidMain), 'Builder · Main');
-    await go(Mode.playerAnalysis);
+    w.requests.openFromPage(Mode.players, 'alex');
+    await pumpEventQueue();
     expect(titleOf(kidMain), 'Builder · Main');
     await go(Mode.repertoires);
     expect(w.session.source, kidMain);
@@ -85,11 +86,12 @@ void main() {
     keepClassics();
     await w.requests.open(kidMain);
     await w.requests.openFile(classics, game: 0);
+    w.requests.openFromPage(Mode.players, 'alex');
     const tour = [
       Mode.study,
       Mode.tactics,
       Mode.myGames,
-      Mode.playerAnalysis,
+      Mode.players,
       Mode.repertoires,
       Mode.pgnViewer,
     ];

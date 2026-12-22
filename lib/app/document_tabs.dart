@@ -105,6 +105,9 @@ final class DocumentTabs {
         ..remove(id)
         ..add(id);
     }
+    if (page.mode == requests.mode) {
+      page.opened = requests.opened(page.mode) ?? page.opened;
+    }
     _pages[id] = page;
     _show(page);
     if (page.source case final source?) _oneDraft(page, source, arrived);
@@ -178,7 +181,9 @@ final class DocumentTabs {
   /// for that mode before the mode came on screen. A tab being brought
   /// back keeps its own mode ([select]).
   void carry(Mode mode) {
-    if (_disposed || !mode.showsBoard || _shown == _selecting) return;
+    if (_disposed || mode.shape == ModeShape.page || _shown == _selecting) {
+      return;
+    }
     final page = _pages[_shown];
     if (page == null || page.mode == mode) return;
     page.mode = mode;
@@ -187,10 +192,10 @@ final class DocumentTabs {
 
   /// [mode] has come on screen because the user went there: unless the
   /// document up is already its own, its most recent tab comes back, or,
-  /// with none, the empty analysis board. A mode with no board leaves the
+  /// with none, the empty analysis board. A mode on a page leaves the
   /// document alone.
   void entered(Mode mode) {
-    if (_disposed || !mode.showsBoard) return;
+    if (_disposed || requests.onPageIn(mode)) return;
     if (_pages[_shown]?.mode.sharesDocumentsWith(mode) ?? false) {
       carry(mode);
       return;
@@ -239,6 +244,7 @@ final class DocumentTabs {
     if (page == null) return;
     // Capture before the read notifies and updates the active page.
     final mode = page.mode;
+    final opened = page.opened;
     final cursor = page.cursor;
     final side = page.side;
     final parked = switch (page.source?.path) {
@@ -297,10 +303,18 @@ final class DocumentTabs {
     } finally {
       if (_selecting == id) _selecting = null;
     }
-    if (done && choice.current) requests.switchTo(mode, from: from);
+    if (done && choice.current) _comeTo(mode, opened, from);
     session.cursor.goTo(cursor);
     if (session.orientation != side) session.flip();
   }
+
+  /// [mode] for a tab last up beside [opened]: a mode on its page has no
+  /// board for the tab until that is open again.
+  void _comeTo(Mode mode, String? opened, Place from) =>
+      switch (requests.opened(mode) ?? opened) {
+        final id? => requests.openFromPage(mode, id, from: from),
+        null => requests.switchTo(mode, from: from),
+      };
 
   /// The game to read [source] on to come back to its game [game]: the last
   /// one its file has, when that game is only in the unsaved changes a tab
@@ -409,6 +423,9 @@ final class _DocumentPage {
   final Object id;
   final String title;
   Mode mode;
+
+  /// What [mode] had open from its page while this was up, by id.
+  String? opened;
   final ChapterRef? source;
   final bool viewedFile;
   final KeptBoard? board;

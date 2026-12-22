@@ -335,8 +335,6 @@
 #     player's games, which a check needs, resets it), :56 `busy` while a
 #     check runs (the progress shown; a second check overtakes the first
 #     and comes to the same gaps).
-#   lib/features/players/player_picker.dart:77 the search's padding, :138,
-#     :144 the row's line counts: the look.
 #   lib/features/players/players_screen.dart:198, :424, :430 the line
 #     counts, :321, :360 the rules' height: the look.
 #   lib/features/players/analysis_panel.dart:603 the list switch's rebuild

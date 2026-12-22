@@ -397,7 +397,7 @@ final class AppEnvironment {
   final ProgressFiles progressFiles;
 
   /// The human-move models, asked by name: the Replies tab, the gaps,
-  /// the fill and Player analysis ask the one the settings choose.
+  /// the fill and Players ask the one the settings choose.
   final OpponentModels models;
   final EngineLauncher launchEngine;
 

@@ -9,7 +9,7 @@ move nobody plays — and `pgn_audit` uses the same lookup to flag opponent
 replies a file has no answer to.
 
 The hand-off to the app is always a file: `opponents_export` writes an opponent
-list that Players & prep reads (Paste players), and `tournament_open` writes a request that
+list that Players reads (Paste players), and `tournament_open` writes a request that
 Engine Tournament mode honours. Opening-tree tools query a PGN in place so an
 agent can ask what a Colle (or any) repertoire plays against a given line,
 including transpositions. Engine-tournament tools (`tournament_run` and
@@ -399,12 +399,12 @@ class Registry:
 
         self._add(
             "opponents_export",
-            "Write the opponent list the app's Players & prep mode reads: one "
+            "Write the opponent list the app's Players mode reads: one "
             "row per entrant with a usable account — name, chess.com and/or "
             "lichess username, rating, and P(face) if pairing_simulate has "
             "run. Only CONFIRMED identities are included; proposals are "
             "listed under `skipped` so the user can see what a confirmation "
-            "would unlock. In the app: Players & prep → Paste players → paste "
+            "would unlock. In the app: Players → Paste players → paste "
             "the file's contents (the path is returned).",
             _obj(
                 {
@@ -859,7 +859,7 @@ class Registry:
         out["opponents"] = opponents
         out["omitted_below_min_prob"] = len(result.opponents) - len(opponents)
         out["next_step"] = (
-            "Call opponents_export to write the list Players & prep reads."
+            "Call opponents_export to write the list Players reads."
         )
         return out
 
@@ -879,9 +879,9 @@ class Registry:
             "opponents": len(doc["opponents"]),
             "skipped": skipped,
             "next_step": (
-                "In the app: Players & prep → Paste players → paste the "
+                "In the app: Players → Paste players → paste the "
                 f"contents of {path}. Each opponent becomes one player record "
-                "with every listed account; Player analysis downloads its games."
+                "with every listed account; open one to download its games."
             ),
         }
 

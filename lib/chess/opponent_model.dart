@@ -1,6 +1,6 @@
 /// The network that predicts which replies the opponent plays and how
 /// often. One is chosen for the whole app: the Replies table, the gaps,
-/// the Expectimax search and Player analysis all ask the same one.
+/// the Expectimax search and Players all ask the same one.
 enum OpponentModel {
   /// Maia 3: trained on Lichess games at every rating.
   maia('Maia'),

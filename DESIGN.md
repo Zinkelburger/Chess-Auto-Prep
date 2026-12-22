@@ -201,7 +201,7 @@ from its button.
 
 Spacing is a five-step scale (4, 8, 12, 16, 24); every gap is one of them,
 except `tightInset` (3), the room around the smallest labels.
-The list column starts 260px wide (300px in Player analysis) and the outline
+The list column starts 260px wide (300px in Players) and the outline
 220px. Below 1480px, scaled with text size, the repertoire list and chapter
 outline share one 260px column with Repertoires/Chapters tabs; both remain
 available and keep their searches. Wider windows show both columns. The
@@ -311,6 +311,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 
 ### Lists and tables
 - **Column top:** `pane_header`: the column's name in the label style, its `+` or `⋯` right after the name, the `«` in the corner; a way back (`Back to studies`) before the name. Headings inside a list are `SectionLabel`s; the count over a list (`12 of 340`), with its `Filters` or `Clear filters` at the end, is a `CountLine`.
+- **Page and board:** a mode with a page and a board (Players) opens a row of the page on the board. The board's column starts with the back arrow and the name of the list left, which is found as it was: its group, search and place. In a group it ends that line with `‹ 3 of 18 ›`, so the next one needs no way back.
 - **Rows:** `list_row`: fixed height, the whole row a click target, ink on charcoal, the selected row filled in Selection Grey. A row with actions ends in its `⋯` button, and a right click or Shift+F10 opens the same menu. Numbers right-aligned in mono gutters (engine score 54px, explorer games 96px).
 - **Empty, reading, failed:** `list_message`, one sentence at the list's top left where the first row would be, never centred. An empty list adds the one labelled button that fills it (`No repertoires yet.` + `New repertoire…`), and the header's `+` appears only once the list has something in it, so the two never show together. A list being read says `Reading repertoires…`, no spinner. A list that could not be read says `Could not read …` with `Try again`, without asking the player to try again. A search with no result: `Nothing matches "q".` The button is as wide as its words; the Moves pane with no moves says `No moves` at its top left the same way.
 - **Problem line:** `problem_line`, what could not be done in the error colour on a fixed-height line (all of it on hover), its one fix (`Try again`, `Retry save`) at its end; screen readers say it as it appears.

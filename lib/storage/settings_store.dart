@@ -218,7 +218,7 @@ final class SettingsStore extends ChangeNotifier {
       // What another copy saved comes up here too; what was changed here
       // since this write began stays, for the write that follows.
       final shown = Settings.fromJson(
-        jsonEncode(_over(now, _keys(_value), was)),
+        jsonEncode(_over(now, _keys(_value), _keys(value))),
       );
       final cleared = _problem != null;
       _unread = false;

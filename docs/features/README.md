@@ -17,7 +17,7 @@ the spec is rewritten to match.
 | Study | [study.md](study.md) |
 | Tactics | [tactics.md](tactics.md) |
 | My games (your games against your book) | [my-games.md](my-games.md) |
-| Player analysis, Players & prep | [players.md](players.md) |
+| Players (the directory, and one person's games) | [players.md](players.md) |
 | Databases | [databases.md](databases.md) |
 | Engine tournament | [engine-tournament.md](engine-tournament.md) |
 | Bughouse | [bughouse.md](bughouse.md) |

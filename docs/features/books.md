@@ -36,7 +36,7 @@ read.
   `All repertoires` first (with no books it goes to this
   mode), and a pencil `Edit opening books` opens this mode at the active book.
   It sits in the explorer's `Book` source, the Train tab, the PGN Viewer's
-  `My books` tab and the My games list. Player analysis's `My book` tab has
+  `My books` tab and the My games list. Players' `My book` tab has
   `Choose book` into this mode instead.
 
 ## Actions
@@ -86,5 +86,5 @@ names the place.
 - Renaming or moving a chapter or repertoire in the builder, and renaming a
   course chapter, rewrite the selectors.
 - Read by: the explorer's `Book` source, My games, the PGN Viewer's
-  `My books` tab, the Repertoire trainer's book scope, Player analysis's
+  `My books` tab, the Repertoire trainer's book scope, Players'
   `My book` tab.

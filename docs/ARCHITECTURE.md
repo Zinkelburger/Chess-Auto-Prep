@@ -27,7 +27,7 @@ never has its own board or move tree.
 | Repertoire trainer | A training session driving the workspace as a quiz |
 | Study | Workspace plus chapters, Lichess import/export and quiz markers |
 | Tactics, My games | A puzzle session or your games against your book, on the shared board |
-| Player analysis, Players & prep | Opponents, prep studies, tournaments; games open in the workspace |
+| Players | A page of people and groups; a person opened from it is their games on the workspace |
 | Databases | Master games (TWIC, imports) and storage use |
 | Engine tournament, Bughouse | Their own screens on the same engine supervisor |
 
@@ -653,7 +653,7 @@ Regression contracts and open risks, not a feature list:
   crash/retry and guarded-undo tests green. A trained line folded into another
   file is refused; moved as its own line it keeps its progress. Raw `LineID`
   tags do not identify progress; transfers use the source training id.
-- **Linked studies.** Players & prep links studies by path; a linked study's
+- **Linked studies.** Players links studies by path; a linked study's
   rename and delete are refused (`features/study/study_file_changes.dart`). Any new
   command over linked studies must complete the reference change recoverably or
   refuse before mutating.

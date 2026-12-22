@@ -160,16 +160,16 @@ abstract base class ModeView {
   /// left anything. Tactics ends its sitting.
   bool leave() => false;
 
-  /// Called when this mode comes on screen in place of another, whoever
-  /// switched to it.
+  /// Called when this mode comes on screen in place of another, or its
+  /// page in place of its board or the other way, whoever switched to it.
   void entered() {}
 
-  /// Called when another mode comes on screen instead of this one.
+  /// Called when what [entered] was called for goes off the screen.
   void left() {}
 
-  /// The whole of the window under the top bar, for a mode that is a
-  /// screen of its own rather than a list beside the workspace; null for
-  /// the rest. The screen binds [windowKeys] beside its own.
+  /// The whole of the window under the top bar, for a mode on a page of
+  /// its own rather than a list beside the workspace; null for the rest.
+  /// The page binds [windowKeys] beside its own.
   Widget? screen(Map<ShortcutActivator, VoidCallback> windowKeys) => null;
 
   void dispose() {
@@ -232,9 +232,9 @@ Map<Mode, ModeView> modeViews({
         Mode.tactics => TacticsView(workspace, requests, training),
         Mode.myGames => MyGamesView(workspace, requests, training),
         Mode.bughouse => BughouseView(workspace, labs, requests.input),
-        Mode.playerAnalysis => PlayerAnalysisView(workspace, requests, players),
         Mode.players => PlayersView(
           workspace,
+          requests,
           players,
           onTrainStudy: study.train,
         ),

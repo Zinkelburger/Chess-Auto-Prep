@@ -659,7 +659,7 @@ def _brief(row: dict) -> dict:
 
 _APP_OPEN_NOTE = (
     "Written to the app's players directory. An app window that already has "
-    "Players & prep loaded keeps its own copy: restart the app to see these "
+    "Players loaded keeps its own copy: restart the app to see these "
     "rows, and before editing players there, or its next save replaces them."
 )
 

@@ -135,7 +135,7 @@ An incomplete result is labeled as such and does not claim its leader is solved.
 The app bundles two networks and one setting, `Opponent model`
 (`Settings.opponentModel`, `chess/opponent_model.dart`), chooses between them
 for everything that asks one: the Replies table, the gaps, the audit, the
-search and Player analysis. The C builder, the MCP tools and the website use
+search and Players. The C builder, the MCP tools and the website use
 Maia only.
 
 - **Maia** (the default) is Maia 3, trained on Lichess games at every

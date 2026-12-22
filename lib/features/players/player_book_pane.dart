@@ -67,7 +67,7 @@ class PlayerBookPane extends StatelessWidget {
             child: Text(
               status ??
                   (book.analysis.corpus == null
-                      ? 'Choose a player and load their games first.'
+                      ? 'No games read yet.'
                       : book.analysis.gameIndexes.isEmpty
                       ? 'No games match. Change the colour or filters in the left panel.'
                       : 'Compare this player’s replies with your book for the opposite colour.'),

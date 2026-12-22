@@ -225,7 +225,7 @@ the chapter's draft and trained there.
   newest 16 earlier `v2-*` runs of the chapter; `v2-agent-*` runs and other entries are never pruned.
   A tree with no horizon is written as `max_depth` 512. Narrowed trees carry
   algorithm version 4. A search not started on a repertoire chapter (the
-  analysis board, Player analysis) keeps its tree in memory only.
+  analysis board, Players) keeps its tree in memory only.
 - **Finds** — `finds.db` in the support folder: one row per kind, side and
   position, replaced by a newer finding; at most 1,000 per run.
 - **Engine cache** — `eval_cache.db` in the support folder, keyed by position

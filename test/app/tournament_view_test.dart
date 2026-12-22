@@ -105,6 +105,7 @@ void main() {
       jobs: jobs,
       requests: w.requests,
       views: const {},
+      checkedPlayer: () => null,
       tournaments: run,
     ).show();
     expect(run.selected?.id, 'second');

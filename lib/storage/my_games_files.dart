@@ -107,7 +107,7 @@ final class SavedGameUnreadable extends GameLookup {
 /// The user's downloaded games, one PGN per site and username under
 /// `Documents/games_library/` — `lichess_bob.pgn`, `chesscom_bob.pgn` —
 /// with a `.fetched` file beside it saying when they came down. The old
-/// app's cache, read by its PGN Viewer and Player analysis; a download that
+/// app's cache, read by its PGN Viewer and Players; a download that
 /// does not happen is answered from it however old it is.
 final class GamesCache {
   GamesCache(this._store, {required this.folder});

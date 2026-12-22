@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -472,6 +473,20 @@ void main() {
       expect(next.value, store.value);
     },
   );
+
+  test('a setting put back while its change is still being written is kept '
+      'as put back', () async {
+    final store = SettingsStore(support: support);
+    addTearDown(store.dispose);
+    await store.update(store.value.copyWith(engineCores: 2));
+    unawaited(store.update(store.value.copyWith(engineCores: 4)));
+    await store.update(store.value.copyWith(engineCores: 2));
+    expect(store.value.engineCores, 2);
+    final next = SettingsStore(support: support);
+    addTearDown(next.dispose);
+    await next.load();
+    expect(next.value.engineCores, 2);
+  });
 
   test('the same value again writes nothing', () async {
     final store = SettingsStore(support: support);

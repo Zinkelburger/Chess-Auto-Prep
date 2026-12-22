@@ -35,7 +35,9 @@ import 'environment.dart';
 import 'mode.dart';
 import 'workspace_requests.dart';
 
-/// Composition and cross-mode doors for the shared player directory and corpus.
+/// Composition and cross-mode doors for the shared player directory and
+/// corpus. Who is open is the window's to know ([WorkspaceRequests.opened]);
+/// this reads their games once they are on screen.
 final class PlayerModes {
   PlayerModes(
     this.env,
@@ -72,7 +74,12 @@ final class PlayerModes {
       env.playerReports,
       env.accounts,
     );
-    directory.addListener(_followDirectory);
+    requests
+      ..openedName = _nameOf
+      ..addListener(_followOpened);
+    directory
+      ..addListener(_followDirectory)
+      ..addListener(_followOpened);
     env.settings.addListener(_followSettings);
   }
 
@@ -92,7 +99,7 @@ final class PlayerModes {
   late final PlayerBook book;
   late final SavedGames saved;
 
-  /// Players' games out of the master games database, for Player analysis.
+  /// Players' games out of the master games database.
   late final master = MasterPlayerGames(
     corpus: env.masterCorpus,
     database: env.masterGames,
@@ -103,8 +110,8 @@ final class PlayerModes {
   bool _disposed = false;
 
   /// The player under analysis as the directory has them now: accounts,
-  /// aliases and a download range edited in Players & prep are what the
-  /// next reload, download or retry uses, not the record as it was chosen.
+  /// aliases and a download range edited since are what the next reload,
+  /// download or retry uses, not the record as it was opened.
   void _followDirectory() {
     final chosen = analysis.player;
     if (_disposed || chosen == null) return;
@@ -117,54 +124,39 @@ final class PlayerModes {
       ..changed();
   }
 
-  /// The player the last run was on, until Player analysis opens on them
-  /// or they are found gone.
-  String? _resuming;
+  String? _nameOf(Mode mode, String id) => mode == Mode.players
+      ? directory.players.where((p) => p.id == id).firstOrNull?.name
+      : null;
 
-  /// The player Player analysis is on, or will reopen on; what the next
-  /// launch comes back to.
-  String? get rememberedPlayer => analysis.player?.id ?? _resuming;
-
-  /// Opens Player analysis on the player with [id], as the last run left
-  /// it, once the mode is on screen and the directory is read; their games
-  /// are not read before then. A player removed since is let go and logged,
-  /// leaving the picker; one chosen meanwhile wins.
-  void resumePlayer(String? id) {
-    if (_disposed || id == null || _resuming != null) return;
-    _resuming = id;
-    requests.addListener(_resume);
-    directory.addListener(_resume);
-    _resume();
-  }
-
-  void _resume() {
-    final id = _resuming;
-    if (_disposed || id == null) return;
-    if (analysis.player != null) return _resumed();
-    if (requests.mode != Mode.playerAnalysis || !directory.loaded) return;
+  /// Reads the games of the person open in Players once they are on screen
+  /// and the directory is read, not before. Someone removed since is let go,
+  /// which leaves the mode on its list.
+  void _followOpened() {
+    final id = requests.opened(Mode.players);
+    if (_disposed || id == null || !directory.loaded) return;
     final player = directory.players.where((p) => p.id == id).firstOrNull;
-    _resumed();
     if (player == null) {
-      log.i('reopen player analysis: the last player is no longer saved');
-      analysis.changed();
-      return;
+      log.i('players: the person open is no longer saved');
+      return requests.openedGone(Mode.players);
     }
-    unawaited(analysis.select(player));
-  }
-
-  void _resumed() {
-    _resuming = null;
-    requests.removeListener(_resume);
-    directory.removeListener(_resume);
-  }
-
-  void choose(Player player) {
+    if (requests.mode != Mode.players || analysis.player?.id == id) return;
     hunt.stop();
-    requests.switchTo(Mode.playerAnalysis);
     unawaited(analysis.select(player));
   }
 
-  void showDirectory() => requests.switchTo(Mode.players);
+  /// Opens [player]. Their games are read again when they are the person
+  /// opened last, since they may have changed on disk, but a read or an
+  /// engine run under way goes on.
+  void choose(Player player) {
+    final again =
+        analysis.player?.id == player.id && !analysis.busy && !hunt.running;
+    requests.openFromPage(Mode.players, player.id);
+    if (again) unawaited(analysis.select(player));
+  }
+
+  /// Back to the list, as it was left.
+  void showDirectory() => requests.showPage(Mode.players);
+
   Future<void> download(PlayerDownloadRange range) async {
     final chosen = analysis.player;
     if (chosen == null || analysis.busy) return;
@@ -610,8 +602,10 @@ final class PlayerModes {
 
   void dispose() {
     _disposed = true;
-    _resumed();
-    directory.removeListener(_followDirectory);
+    requests.removeListener(_followOpened);
+    directory
+      ..removeListener(_followDirectory)
+      ..removeListener(_followOpened);
     env.settings.removeListener(_followSettings);
     book.dispose();
     saved.dispose();

@@ -72,7 +72,7 @@ Places, in order:
   analysis; with both teams on move, their searches share it`).
 - **Repertoire** — `Opponent model` (`Maia` | `DSC`, default Maia; `predicts
   their replies: Maia for any rating, DSC for masters`; the one network the
-  Replies table, the gaps, the audit, Expectimax and Player analysis all ask),
+  Replies table, the gaps, the audit, Expectimax and Players all ask),
   `Opponent rating` (1100–2900, step 100, default 2200; the
   Elo replies, gaps and coverage are predicted for, shared with Expectimax)
   and `Cover replies met once in` (5–1000 games, step 5, default 50).

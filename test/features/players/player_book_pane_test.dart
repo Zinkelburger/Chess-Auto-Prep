@@ -79,14 +79,11 @@ void main() {
   FilledButton check(WidgetTester tester) =>
       tester.widget<FilledButton>(find.byType(FilledButton));
 
-  testWidgets('with nobody chosen, asks for a player and checks nothing', (
+  testWidgets('before any games are read, says so and checks nothing', (
     tester,
   ) async {
     await show(tester);
-    expect(
-      find.text('Choose a player and load their games first.'),
-      findsOneWidget,
-    );
+    expect(find.text('No games read yet.'), findsOneWidget);
     expect(check(tester).onPressed, isNull);
     await tester.tap(find.text('Choose book'));
     expect(books, 1);

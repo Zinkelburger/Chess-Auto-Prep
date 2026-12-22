@@ -20,7 +20,7 @@ import 'studies_state.dart';
 /// against opening while it does ([changing]). A rename or restore the store
 /// could not confirm keeps its operation id and the revision it read until a
 /// retry settles it ([canRetryRename], [canRetryRestore]). A study that
-/// Players & prep links to is neither renamed nor deleted.
+/// Players links to is neither renamed nor deleted.
 final class StudyFileChanges {
   StudyFileChanges({
     required this._store,
@@ -54,7 +54,7 @@ final class StudyFileChanges {
   bool renames(ChapterRef from, ChapterRef to) =>
       _rename?.from == from && _rename?.to == to;
 
-  /// [study] renamed to [to], unless Players & prep links to it.
+  /// [study] renamed to [to], unless Players links to it.
   Future<StudyResult> rename(ChapterRef study, ChapterRef to) async {
     final linkProblem = await _linked(study, doing: 'renaming');
     if (linkProblem != null) return StudyProblem(linkProblem);
@@ -97,7 +97,7 @@ final class StudyFileChanges {
   }
 
   /// Why [study] cannot be moved from its path — players or groups in
-  /// Players & prep name it there — or null when nothing does. [doing] is
+  /// Players name it there — or null when nothing does. [doing] is
   /// the change being asked for, for the sentence.
   Future<String?> _linked(ChapterRef study, {required String doing}) async {
     final source = linkedPlayers;
@@ -117,7 +117,7 @@ final class StudyFileChanges {
       ];
       return names.isEmpty
           ? null
-          : 'This study is linked to ${names.join(', ')} in Players & prep. Update its links before $doing it.';
+          : 'This study is linked to ${names.join(', ')} in Players. Update its links before $doing it.';
     } on Object catch (error) {
       log.w('check study links', error);
       return 'Could not check study links. Retry when the player directory is readable.';
@@ -262,7 +262,7 @@ final class StudyFileChanges {
   }
 
   /// Recoverable: the file goes to the recovery folder through the store,
-  /// which is where a deleted chapter goes too. A study Players & prep
+  /// which is where a deleted chapter goes too. A study Players
   /// links to stays, as it does for a rename.
   Future<StudyResult> delete(ChapterRef study) async {
     final linkProblem = await _linked(study, doing: 'deleting');

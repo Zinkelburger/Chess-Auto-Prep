@@ -174,7 +174,7 @@ final class AnalysisRequests {
     Mode.pgnViewer,
     Mode.study,
     Mode.myGames,
-    Mode.playerAnalysis,
+    Mode.players,
   };
 
   /// [board] up as the analysis board, with the question about a file's
@@ -187,7 +187,8 @@ final class AnalysisRequests {
         ticket.overtaken) {
       return const RequestDropped();
     }
-    if (!_keepBoard.contains(_requests._mode) && !_requests._modeChosenSince) {
+    final stays = !_requests.onPage && _keepBoard.contains(_requests._mode);
+    if (!stays && !_requests._modeChosenSince) {
       _requests._inBuilder(from);
     }
     _requests._saidCopy(leave);

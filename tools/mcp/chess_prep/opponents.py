@@ -1,8 +1,8 @@
 """The opponent list — the one file the app reads from this tooling.
 
-The app's Players & prep mode reads it (Paste players → paste the file's
+The app's Players mode reads it (Paste players → paste the file's
 contents): each row becomes a player record with its accounts, rating and
-the advisory fields kept, ready for Player analysis to download its games.
+the advisory fields kept, ready to download its games.
 Keep the shape stable: the Dart parser is `readPlayerList` in
 `lib/chess/players/player.dart`, which takes the ``opponents`` list, and
 `test/features/players/player_analysis_test.dart` pins this shape.

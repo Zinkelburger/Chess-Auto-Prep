@@ -7,7 +7,7 @@ import 'package:chess_auto_prep/features/players/analysis_panel.dart';
 import 'package:chess_auto_prep/features/players/player_analysis.dart';
 import 'package:chess_auto_prep/features/players/player_book_pane.dart';
 import 'package:chess_auto_prep/features/players/player_dialogs.dart';
-import 'package:chess_auto_prep/features/players/player_picker.dart';
+import 'package:chess_auto_prep/features/players/players_screen.dart';
 import 'package:chess_auto_prep/features/tactics/tactics_panel.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
@@ -16,6 +16,7 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/players_fixture.dart';
 import '../support/scripted_store.dart';
 import '../support/window_fixture.dart';
 
@@ -25,7 +26,7 @@ const _games =
     '[Event "Club"]\n[White "Alex"]\n[Black "Carl"]\n[Date "2026.09.21"]\n'
     '[Result "0-1"]\n\n1. d4 d5 0-1';
 
-/// The two-line lists of Tactics and Player analysis with the system text
+/// The lists of Tactics and Players with the system text
 /// enlarged: each row grows with its words, and so must the list's extent.
 void main() {
   late WindowFixture w;
@@ -82,14 +83,17 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the saved players to choose from', (tester) async {
+  testWidgets('the players in the list', (tester) async {
     await pumpScaled(
       tester,
-      PlayerPicker(
+      PlayersScreen(
         players: w.parts.players.directory,
-        onChoose: (_) {},
-        onAdd: () {},
-        onDirectory: () {},
+        person: personActions(w),
+        onOpen: (_) {},
+        onGroupStudy: (_) {},
+        onTrainGroup: (_) {},
+        onExport: (_) {},
+        onCopy: (_) {},
       ),
     );
     expect(find.text('Alex'), findsOneWidget);
@@ -127,12 +131,13 @@ void main() {
         players: players.directory,
         analysis: players.analysis,
         hunt: players.hunt,
+        person: personActions(w),
         onOpen: (_, _) {},
-        onChoose: (_) {},
+        onStep: (_) {},
         onImport: () {},
         onMasterGames: (_) {},
         onDownload: (_) {},
-        onDirectory: () {},
+        onBack: () {},
         trailing: const SizedBox.shrink(),
       ),
     );

@@ -1,0 +1,88 @@
+{
+  "boardCoordinates": true,
+  "figurines": false,
+  "tournamentFinalPositions": true,
+  "engineCores": 0,
+  "engineMemoryMb": 256,
+  "analysisEngine": "",
+  "engineLines": 3,
+  "engineThreat": false,
+  "copyFilesIntoDocuments": true,
+  "opponentModel": "maia",
+  "opponentElo": 2200,
+  "coverOnceIn": 50,
+  "expectimax": {
+    "method": "practical",
+    "depth": null,
+    "rootMoves": 4,
+    "laterMoves": 1,
+    "bothSides": false,
+    "rareOnceIn": 100,
+    "evalDepth": 14,
+    "source": "stockfish",
+    "replies": "maia",
+    "maiaFallback": true,
+    "fallbackUnder": 10
+  },
+  "explorer": {
+    "source": "masters",
+    "speeds": [
+      "blitz",
+      "rapid",
+      "classical"
+    ],
+    "ratings": [
+      2000,
+      2200,
+      2500
+    ],
+    "classicalOnly": false
+  },
+  "puzzles": {
+    "order": "newest",
+    "groupByGame": true,
+    "kinds": [
+      "blunder",
+      "mistake",
+      "custom"
+    ],
+    "unreviewedOnly": false,
+    "hideOneStar": true,
+    "days": null
+  },
+  "autoAdvance": true,
+  "acceptAlternativeAnswers": false,
+  "training": {
+    "learnLimit": 10,
+    "reviewLimit": 0,
+    "replyMillis": 700,
+    "replayMistakes": true,
+    "rateReviews": false,
+    "repertoirePath": "",
+    "reviewAll": false,
+    "pausedScopes": []
+  },
+  "myGameSpeeds": [
+    "bullet",
+    "blitz",
+    "rapid",
+    "classical"
+  ],
+  "updates": {
+    "checkAutomatically": true,
+    "downloadAutomatically": true
+  },
+  "workspaceLayouts": {
+    "[\"playerAnalysis\",null]": "{\"tree\":0,\"active\":0,\"board\":0.47285974499089256,\"book\":null,\"panes\":{\"0\":{\"open\":[\"player\",\"moves\",\"playerBook\",\"explorer\"],\"selected\":\"player\",\"empty\":false}}}"
+  },
+  "lastPlace": {
+    "mode": "playerAnalysis",
+    "player": "hpbq5xi60e-1pye8gx"
+  },
+  "engineOn": false,
+  "hivemind": {
+    "runOn": "cpu",
+    "executable": "",
+    "thinkSeconds": 10
+  }
+}

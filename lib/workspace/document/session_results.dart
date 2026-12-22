@@ -24,7 +24,7 @@ enum HandEdits {
   none,
 
   /// It is held off the file until saved, and a drawing stays on the board
-  /// until the position changes: Read, and Player analysis.
+  /// until the position changes: Read, and Players.
   held,
 
   /// It is written as it is made, but for a drawing, which stays on the

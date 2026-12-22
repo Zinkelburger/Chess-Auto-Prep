@@ -174,7 +174,7 @@ instead of failing on SQLite's lock.
   at most once per run; a second set-aside stops with a problem, keeping both
   copies.
 - **Readers** — the explorer's TWIC source and Search's TWIC replies
-  (`SqliteMasterBook`), this page and Player analysis' `Add master games…`
+  (`SqliteMasterBook`), this page and Players' `Add master games…`
   (`SqliteMasterCorpus`), and the chess-prep MCP tools, which is why the
   schema stays fixed.
 - **Kept game copies** — `Documents/pgn_collections/database games/`.

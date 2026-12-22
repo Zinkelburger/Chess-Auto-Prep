@@ -170,7 +170,7 @@ move menu's changes, the side, undo and redo follow one rule per mode
 | Where | Edits | Drawings |
 |---|---|---|
 | Builder, viewer and Study on Edit | written as made | written |
-| The same on Read; Player analysis | held until saved | stay on the board |
+| The same on Read; Players | held until saved | stay on the board |
 | My games | written as made | stay on the board |
 | Repertoire trainer, Tactics | none taken | stay on the board |
 | An analysis board, in any mode | taken, no file | taken |
@@ -317,11 +317,11 @@ is a new analysis board. The same editor is embedded in Study's new-chapter
 dialog and the tournament's position dialog.
 
 **Where the app opens** — on the mode and the file the last run was left on
-(`lastPlace` in `settings.json`: mode, path, chapter, game and the player
-under analysis; written when the place changes). A file gone since leaves
-that mode on an empty analysis board, with nothing said. Player analysis
-opens on its last player when the mode is first shown; a player removed
-since leaves its picker and is logged. The first launch opens the Repertoire
+(`lastPlace` in `settings.json`: mode, path, chapter, game and the person
+open in Players; written when the place changes). A file gone since leaves
+that mode on an empty analysis board, with nothing said. Players opens at
+the level it was left on, and reads the person's games when the mode is first
+shown; a person removed since leaves its list and is logged. The first launch opens the Repertoire
 builder.
 
 **Full screen** — F11 or Actions ▸ View ▸ `Full screen`, every mode.

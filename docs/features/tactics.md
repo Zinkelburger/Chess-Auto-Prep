@@ -184,7 +184,7 @@ and the card's tabs.
 - **Games cache** `Documents/games_library/{site}_{username}.pgn` (`lichess_`,
   `chesscom_`) with a `.fetched` note (ms since epoch). Downloads merge
   without duplicates; appending new games keeps no version copy. Read by My
-  games, the explorer's `My games` source and Player analysis. Lichess: one
+  games, the explorer's `My games` source and Players. Lichess: one
   streamed export, standard chess, no clocks, a connected token sent as a
   bearer header and dropped if refused; 429 waits 60 s, 120 s, 240 s, then
   gives up; transport errors retry after 2 s. Chess.com: monthly archives

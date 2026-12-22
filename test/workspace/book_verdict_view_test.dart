@@ -15,7 +15,7 @@ const _sicilian = '''
 ''';
 
 /// Where a game opens for its verdict: every host (My games, the board's
-/// book tab, Player analysis) asks [bookMoment] or [leftBookMoment].
+/// book tab, Players) asks [bookMoment] or [leftBookMoment].
 void main() {
   final chapter = parseChapter(name: 'Open', text: _sicilian);
   final books = [

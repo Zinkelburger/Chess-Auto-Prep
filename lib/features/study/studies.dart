@@ -471,7 +471,7 @@ final class Studies extends ChangeNotifier {
       _run('retry study restore', _changes.retryRestore);
 
   /// Recoverable: the file goes to the recovery folder through the store,
-  /// which is where a deleted chapter goes too. A study Players & prep
+  /// which is where a deleted chapter goes too. A study Players
   /// links to stays, as it does for a rename.
   Future<StudyResult> delete(ChapterRef study) => _run(
     'delete ${study.path}',

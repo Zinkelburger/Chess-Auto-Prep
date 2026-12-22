@@ -117,7 +117,7 @@ final class WindowColumns extends ChangeNotifier {
 
   void arrange() {
     controller.areas = [
-      if (listShown) requests.mode == Mode.playerAnalysis ? _playerList : _list,
+      if (listShown) requests.mode == Mode.players ? _playerList : _list,
       if (outlineShown && !compact) _outline,
       _workspace,
     ];

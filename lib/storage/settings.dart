@@ -79,7 +79,7 @@ final class Settings {
   final bool copyFilesIntoDocuments;
 
   /// The network that predicts the opponent's replies, everywhere one is
-  /// asked: the Replies table, the gaps, the search and Player analysis.
+  /// asked: the Replies table, the gaps, the search and Players.
   final OpponentModel opponentModel;
 
   /// The rating the opponent's replies are predicted for, everywhere a

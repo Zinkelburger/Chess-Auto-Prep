@@ -48,9 +48,13 @@ and release builds. Use [the architecture contracts](ARCHITECTURE.md),
 ## Modes and shared workflows
 
 All mode names are defined in `app/mode.dart`: Repertoire builder, Opening books,
-PGN Viewer, Repertoire trainer, Study, Tactics, My games, Player analysis,
-Players & prep, Databases, Engine tournament and Bughouse. The optional
-Bughouse mode is offered when its engine assets are present.
+PGN Viewer, Repertoire trainer, Study, Tactics, My games, Players, Databases,
+Engine tournament and Bughouse. The optional Bughouse mode is offered when its
+engine assets are present. `ModeShape` says what a mode fills the window with: a
+list beside the board, a page, or (Players) a page whose things each open on the
+board. `WorkspaceRequests` holds what is open from such a page:
+`openFromPage(mode, id)` and `showPage(mode)` move between the two, `switchTo`
+comes back to the level it was left on, and Back and Forward keep the id.
 
 - Library and chapter outline share guarded PGN storage; edits, moves, deletes,
   restore and accepted training outcomes use the existing recovery owners.
@@ -129,8 +133,8 @@ Bughouse mode is offered when its engine assets are present.
 - My games reads saved games against the book in use, which is every
   repertoire (`Book.everything`) until a book is chosen. Its
   initial Game tab has Book and Game review beside it.
-- Players/prep owns identities, groups, downloads, findings, prepared flags and
-  linked prep studies. Player analysis exposes My book beside Game, and Player
+- Players owns identities, groups, downloads, findings, prepared flags and
+  linked prep studies. An open person has My book beside Game, and Player
   openings offers saving the current line to a prep study. Failed analysis offers Try again and diagnostic Details;
   an unsuccessful refresh retains the previous corpus and its source revisions.
   `PlayerPosition.addGame` owns result counting for both the corpus and filtered
@@ -217,10 +221,11 @@ Bughouse mode is offered when its engine assets are present.
   orientation-aware arrow navigation, Enter/Space selection and keyboard promotion
   to the shared pointer board. Modified history shortcuts still pass through.
   Submitted notation errors use a stable feedback row below the board controls.
-- `PlaceMemory` keeps the mode, the file on the board and the analysed
-  player in Settings (`lastPlace`) as they change; `WorkspaceRequests.resume`
-  opens there at launch and `PlayerModes.resumePlayer` reopens the player
-  once Player analysis is shown.
+- `PlaceMemory` keeps the mode, the file on the board and the person
+  open in Players in Settings (`lastPlace`) as they change; `WorkspaceRequests.resume`
+  opens there at launch, and `PlayerModes` reads the person's games once they
+  are on screen. A mode with a page and a board keeps the page under its name
+  and the board under `Mode.boardName` (`playerAnalysis` for Players).
 - `LayoutMemory` stores deliberate tool/split/board-width choices in Settings,
   per mode and, for document views, per file. Auxiliary modes keep their layout
   while browsing source games. Writes participate in exit settling. Actions ▸
