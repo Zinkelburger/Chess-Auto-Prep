@@ -1,9 +1,12 @@
-part of 'document_session.dart';
+import '../../chess/pgn/chapter.dart';
+import '../../chess/pgn/game_tree.dart';
+import '../../storage/chapter_files.dart';
+import 'session_results.dart';
 
 /// A note as it was typed, and why the document would not take it.
 typedef RefusedNote = ({String text, EditRefused why});
 
-/// The notes a [DocumentSession] would not take, each kept for the move it
+/// The notes a `DocumentSession` would not take, each kept for the move it
 /// was typed on: its field shows it again whenever that move is up to edit,
 /// whatever came up in between, until it is put right or taken back. They
 /// are in no file, so closing the window asks about them.
@@ -12,10 +15,17 @@ typedef RefusedNote = ({String text, EditRefused why});
 /// tree, which other edits change; and a game shown on its own by its
 /// headers, which stay with it when games are moved. One whose move is gone
 /// is shown nowhere, and lands on no other.
-final class _RefusedNotes {
-  _RefusedNotes(this._session);
+final class RefusedNotes {
+  RefusedNotes({
+    required this._chapter,
+    required this._source,
+    required this._board,
+  });
 
-  final DocumentSession _session;
+  /// What is up: its chapter, and the file or the analysis board it is on.
+  final Chapter? Function() _chapter;
+  final ChapterRef? Function() _source;
+  final Object Function() _board;
   final _kept = <_NotePlace, ({RefusedNote note, String file})>{};
 
   /// Those typed for a file, and which: an analysis board is lost with the
@@ -31,7 +41,7 @@ final class _RefusedNotes {
   void keep(NodePath at, String text, EditRefused why) {
     final place = _placeOf(at);
     if (place == null) return;
-    final file = _session._source?.fileName ?? '';
+    final file = _source()?.fileName ?? '';
     _kept[place] = (note: (text: text, why: why), file: file);
   }
 
@@ -58,13 +68,14 @@ final class _RefusedNotes {
   }
 
   _NotePlace? _placeOf(NodePath at) {
-    final chapter = _session._chapter;
+    final chapter = _chapter();
     if (chapter == null) return null;
     final line = chapter.tree.lineTo(at);
     if (line.isEmpty && !at.isRoot) return null;
+    final source = _source();
     return (
-      document: _session._source?.path ?? _session._analysis.board,
-      section: _session._source?.section,
+      document: source?.path ?? _board(),
+      section: source?.section,
       game: _headersOf(chapter),
       moves: [
         chapter.tree.rootFen,

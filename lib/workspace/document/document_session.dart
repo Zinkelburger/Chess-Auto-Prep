@@ -27,6 +27,7 @@ import 'document_history.dart';
 import 'document_projection.dart';
 import 'document_saver.dart';
 import 'parsed_files.dart';
+import 'refused_notes.dart';
 import 'session_results.dart';
 import 'undo_history.dart';
 
@@ -35,7 +36,6 @@ part 'document_cursor.dart';
 part 'document_reads.dart';
 part 'document_steps.dart';
 part 'external_document_edits.dart';
-part 'refused_notes.dart';
 
 /// The active immutable chapter, file and edits. DocumentSaver owns
 /// persistence and [DocumentCursor] where the reader is in the document. The
@@ -238,7 +238,11 @@ final class DocumentSession extends ChangeNotifier {
   /// file, in whatever document.
   RefusedNote? refusedNoteAt(NodePath at) => _notes.at(at);
   Iterable<({String text, String file})> get refusedNotes => _notes.inFiles;
-  late final _notes = _RefusedNotes(this);
+  late final _notes = RefusedNotes(
+    chapter: () => _chapter,
+    source: () => _source,
+    board: () => analysisPage,
+  );
 
   /// The user has put the note at [at] back as the document has it.
   void forgetRefusedNote(NodePath at) {
