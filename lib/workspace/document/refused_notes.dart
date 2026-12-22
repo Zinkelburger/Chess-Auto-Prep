@@ -1,4 +1,6 @@
 import '../../chess/pgn/chapter.dart';
+import '../../chess/pgn/chapter_line.dart';
+import '../../chess/pgn/game_text.dart';
 import '../../chess/pgn/game_tree.dart';
 import '../../storage/chapter_files.dart';
 import 'session_results.dart';
@@ -12,8 +14,8 @@ typedef RefusedNote = ({String text, EditRefused why});
 /// are in no file, so closing the window asks about them.
 ///
 /// A move is known by the moves that lead to it, not by its place in the
-/// tree, which other edits change; and a game shown on its own by its
-/// headers, which stay with it when games are moved. One whose move is gone
+/// tree, which other edits change; and a game shown on its own by what it is
+/// called, which stays with it when games are moved. One whose move is gone
 /// is shown nowhere, and lands on no other.
 final class RefusedNotes {
   RefusedNotes({
@@ -84,18 +86,31 @@ final class RefusedNotes {
     );
   }
 
-  /// The headers of the one game [chapter] shows, and how many before it
-  /// have the same; null when its games are merged.
+  /// What the one game [chapter] shows is called by, and how many before it
+  /// are called the same; null when its games are merged. Not every header:
+  /// writing a game can add some, its result among them.
   static String? _headersOf(Chapter chapter) {
     final game = chapter.treeGames.firstOrNull;
     if (chapter.game == null || game == null) return null;
-    final headers = game.tags.join('\n');
+    final called = _calledBy(game);
     final twins = chapter.lines
         .take(chapter.game!)
-        .where((other) => other.tags.join('\n') == headers)
+        .where((other) => _calledBy(other) == called)
         .length;
-    return '$twins\n$headers';
+    return '$twins\n$called';
   }
+
+  static String _calledBy(ChapterLine game) => [
+    for (final name in const [
+      'Event',
+      'Site',
+      'Date',
+      'Round',
+      'White',
+      'Black',
+    ])
+      tagValue(game.tags, name) ?? '',
+  ].join('\n');
 }
 
 typedef _NotePlace = ({

@@ -56,6 +56,7 @@ void main() {
     expect(session.tree!.nodeAt(first)!.san, 'f4');
     expect(at(first), note);
     expect(at(f4), isNull, reason: 'that is 2. Nf3 now');
+    await saver.flush();
     deleteFrom(session, first);
     expect(at(first), isNull);
     await saver.flush();
@@ -70,6 +71,22 @@ void main() {
     expect(at(e4), isNull);
     expect(session.refusedEdit, isNull);
     await session.open(open);
+    expect(at(e4), note);
+  });
+
+  test('one on a game shown on its own stays with the game', () async {
+    await session.open(file, game: 1);
+    expect(session.setComment(e4, note), isFalse);
+    // Writing the game gives it a Result header.
+    session.playMove('e2e4');
+    session.playMove('b8c6');
+    await saver.flush();
+    session.playMove('d2d4');
+    await saver.flush();
+    expect(at(e4), note);
+    session.showGame(0);
+    expect(at(e4), isNull);
+    session.showGame(1);
     expect(at(e4), note);
   });
 
