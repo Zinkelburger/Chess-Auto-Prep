@@ -415,6 +415,33 @@ void main() {
     );
   });
 
+  test('a pattern that would never end stops when overtaken', () async {
+    final slow = p.join(p.dirname(database), 'slow.db');
+    final source = File(p.join(p.dirname(database), 'slow.pgn'))
+      ..writeAsStringSync(pgn(quiet, event: '${'a' * 40}!'));
+    await corpus.importPgn(source.path, slow);
+    final overtaken = Completer<void>();
+    Timer(const Duration(milliseconds: 300), overtaken.complete);
+    final result = await corpus
+        .search(
+          slow,
+          const CorpusFilter(
+            rules: GameFilter(
+              rules: [
+                HeaderRule(
+                  field: 'Event',
+                  rule: FilterRule.regex,
+                  value: r'^(a+)+$',
+                ),
+              ],
+            ),
+          ),
+          cancel: overtaken.future,
+        )
+        .timeout(const Duration(seconds: 20));
+    expect(result, isA<CorpusFailure<CorpusPage>>());
+  });
+
   test('a search overtaken before it answers is abandoned', () async {
     final overtaken = Completer<void>()..complete();
     final result = await corpus.search(

@@ -73,6 +73,28 @@ void main() {
     expect('[Credential-bearing log line omitted]'.allMatches(text).length, 9);
   });
 
+  test('the names games were downloaded for are left out', () async {
+    await write(
+      [
+        "read failed, path = '/d/games_library/lichess_some_player-1.pgn'",
+        r'move C:\d\games_library\chesscom_some_player.pgn.fetched aside',
+        'GET https://lichess.org/api/games/user/Some_Player?max=20 failed',
+        'uri=https://api.chess.com/pub/player/some_player/games/archives',
+        'https://lichess.org/@/some_player/all',
+        'read the saved game lichess_AbCd1234',
+        'W delete the saved games of Some_Player Jr.: disk unavailable',
+      ].join('\n'),
+    );
+    final text = await report().read();
+    expect(text.toLowerCase(), isNot(contains('some_player')));
+    expect(text, contains("/d/games_library/lichess_….pgn'"));
+    expect(text, contains(r'chesscom_….pgn.fetched aside'));
+    expect(text, contains('/api/games/user/…?max=20 failed'));
+    expect(text, contains('/pub/player/…/games/archives'));
+    expect(text, contains('lichess_AbCd1234'));
+    expect(text, contains('saved games of …: disk unavailable'));
+  });
+
   test('missing package metadata still produces the log report', () async {
     await write('engine ended');
     final text = await report(

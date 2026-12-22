@@ -23,10 +23,18 @@ import '../../storage/store_fixture.dart';
 import '../../support/engine_jobs_fixture.dart';
 import 'game_runner_test.dart' show ScriptEngine, config;
 
-final class FallibleTournaments implements TournamentStore {
+final class FallibleTournaments implements TournamentStore, TournamentPresence {
   FallibleTournaments(this.base);
   final TournamentStore base;
   bool fail = false;
+
+  /// The tournaments this process stopped playing.
+  final gone = <String>[];
+  @override
+  void left(String id) {
+    gone.add(id);
+    (base as TournamentPresence).left(id);
+  }
 
   /// Fails only the saves it matches, after [fail].
   bool Function(Tournament after)? failWhen;
@@ -294,6 +302,74 @@ void main() {
     ]);
     expect(await pending.settle(), isNull);
   });
+  test('a run says running only while it plays', () async {
+    final gate = Completer<void>();
+    final run = TournamentRun(
+      store: store,
+      pending: pending,
+      jobs: jobs,
+      launch: (_, _) async => Started(GatedEngine(gate.future)),
+    );
+    addTearDown(run.dispose);
+    final said = <String>{};
+    run.addListener(() => said.add(run.statusOf(run.selected!)));
+    final playing = run.start(config(rules: {'maxMoves': 1}));
+    while (!run.running) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    await run.refresh();
+    expect(run.statusOf(run.history.single), 'running');
+    expect(store.gone, isEmpty);
+    // The checkpoint after the first game fails: nothing plays any more.
+    store.fail = true;
+    gate.complete();
+    await playing;
+    expect(run.canRetry, isTrue);
+    expect(run.statusOf(run.selected!), 'unfinished');
+    expect(store.gone, [run.selected!.id]);
+    store.fail = false;
+    await run.retrySave();
+    expect(run.statusOf(run.selected!), 'stopped');
+    expect(said, {'running', 'unfinished', 'stopped'});
+  });
+
+  test("another process's run is looked at again until it ends", () async {
+    final other = FileTournaments(
+      root: Directory(p.join(files.documents.path, 'engine_tournaments')),
+      support: files.support,
+      documents: files.store,
+    );
+    final theirs = Tournament({
+      'version': 1,
+      'id': 'theirs',
+      'createdAt': '2026-11-01T12:00:00Z',
+      'status': 'pending',
+      'config': config().json,
+      'games': <Object>[],
+    });
+    await other.create(theirs);
+    final run = TournamentRun(
+      store: store,
+      pending: pending,
+      jobs: jobs,
+      launch: (_, _) async => throw StateError('nothing starts here'),
+      recheck: const Duration(milliseconds: 20),
+    );
+    addTearDown(run.dispose);
+    await run.refresh();
+    expect(run.statusOf(run.history.single), 'running');
+    final ended = Completer<void>();
+    run.addListener(() {
+      if (run.statusOf(run.history.single) == 'unfinished' &&
+          !ended.isCompleted) {
+        ended.complete();
+      }
+    });
+    // Killed: the lock goes and no file changes.
+    other.left('theirs');
+    await ended.future.timeout(const Duration(seconds: 10));
+  });
+
   test('retrying a failed final save records the run as completed', () async {
     store.failWhen = (after) => after.status == 'completed';
     await run.start(config(rules: {'maxMoves': 1}));

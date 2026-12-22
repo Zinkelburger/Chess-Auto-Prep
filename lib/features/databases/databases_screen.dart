@@ -156,16 +156,20 @@ class DatabasesScreen extends StatelessWidget {
       DatabaseActivity.reading => 'Reading games…',
       DatabaseActivity.idle => '',
     };
+    final said =
+        library.slow &&
+            !library.indexing &&
+            library.activity != DatabaseActivity.importing
+        ? 'This search is taking long. Change or clear the rules to stop it.'
+        : library.indexing
+        ? message
+        : library.message ?? message;
     if (problem != null) return ProblemLine(problem);
     return SizedBox(
       height: problemLineHeight,
       child: Align(
         alignment: Alignment.centerLeft,
-        child: Text(
-          library.indexing ? message : library.message ?? message,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
+        child: Text(said, maxLines: 2, overflow: TextOverflow.ellipsis),
       ),
     );
   }

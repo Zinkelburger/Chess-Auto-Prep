@@ -19,7 +19,8 @@ Tournament _run(
   List<String> engines = const ['Alpha', 'Beta'],
   String? opening,
   int played = 2,
-}) => Tournament({
+  bool live = false,
+}) => Tournament(live: live, {
   'id': id,
   'createdAt': ?created?.toUtc().toIso8601String(),
   'status': status,
@@ -82,7 +83,7 @@ void main() {
         created: DateTime(now.year, now.month, now.day - 1, 12),
       ),
       _run('Old one', created: DateTime(2025, 3, 5, 12)),
-      _run('Undated', created: null, status: 'running', played: 1),
+      _run('Undated', created: null, status: 'running', played: 1, live: true),
     ];
     run.selected = run.history[2];
     await show(tester);
@@ -111,6 +112,22 @@ void main() {
 
     await tester.tap(find.text('Old one'));
     expect(run.selected?.id, 'Old one');
+  });
+
+  testWidgets('a run nobody plays any more is unfinished, its games kept', (
+    tester,
+  ) async {
+    run.history = [
+      _run('Killed', created: null, status: 'running', played: 1),
+      _run('Killed early', created: null, status: 'pending', played: 0),
+    ];
+    await show(tester);
+    expect(
+      find.text('unfinished · 1/2 games\nAlpha 1.0 · Beta 0.0'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('unfinished · 0/2 games'), findsOneWidget);
+    expect(find.byType(ProgressLine), findsNothing);
   });
 
   testWidgets('the search finds a run by its name, an engine or its opening', (
