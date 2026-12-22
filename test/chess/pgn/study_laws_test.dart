@@ -29,7 +29,7 @@ import '../../support/gen/pgn_gen.dart';
 import '../../support/gen/tree_gen.dart';
 import '../../support/props.dart';
 
-enum _Kind { append, rename, face, move, delete, tags, link, train }
+enum _Kind { append, rename, face, move, delete, tags, link, train, reset }
 
 /// One command: [a] and [n] pick a chapter and what to do to it out of
 /// whatever study it meets, so a shrunk study still takes it.
@@ -119,10 +119,16 @@ ChapterEdit _run(Chapter chapter, _Command command, List<ChapterDraft> drafts) {
     _Kind.train => setStudyTrainingSides(chapter, {
       at: n.isEven ? Side.white : Side.black,
     }),
+    _Kind.reset => resetStudyChapter(
+      chapter,
+      at,
+      treeRoots[n % treeRoots.length],
+    ),
   };
 }
 
-/// The chapters of [file] as **Import chapters…** appends them.
+/// The chapters of [file] as **Import chapters…** appends them, every other
+/// one as **Add to study** adds what is on a board: its moves and no tags.
 List<ChapterDraft> _drafts(Chapter file) {
   final study = studyNameIn(file.lines);
   return [
@@ -132,7 +138,7 @@ List<ChapterDraft> _drafts(Chapter file) {
           name: studyChapterName(line, index: index, study: study),
           orientation: studyOrientation(line),
           moves: line.tree!,
-          tags: line.tags,
+          tags: index.isEven ? line.tags : const [],
           result: line.terminator,
           keepChapterUrl: true,
         ),
@@ -160,6 +166,7 @@ void _check(Chapter before, ChapterEdited edit, _Command command) {
       expect(now.text, was.text, reason: 'S2 chapter $from was not to change');
       continue;
     }
+    if (command.kind == _Kind.reset) continue;
     expect(treeDifference(now.tree!, was.tree!), isNull, reason: 'S2 $from');
   }
   if (command.kind != _Kind.append && before.game != null) {
@@ -210,6 +217,9 @@ void _checkAsked(
       expect(tagValue(line.tags, chapterUrlTag), 'x/$n');
     case _Kind.train:
       expect(studyTrainingSide(line), n.isEven ? Side.white : Side.black);
+    case _Kind.reset:
+      expect(line.tree!.rootFen, treeRoots[n % treeRoots.length]);
+      expect(line.tree!.isEmpty, isTrue);
     case _Kind.append || _Kind.delete:
       break;
   }

@@ -39,18 +39,46 @@ final class GapCase {
 }
 
 final Generator<GapCase> gapCases = Generator(
-  (r) => GapCase(
-    repertoires.sample(r),
-    r.chance(40) ? repertoires.sample(r) : null,
-    r.nextInt(1 << 20),
-    r.pick(const [0.5, 0.2, 0.05, 0.01]),
-  ),
+  (r) {
+    final chapter = _looping.sample(r);
+    // Beside it now and then the same lines, which it stops short of: what
+    // answers where this one ends.
+    final stopsShort = r.chance(30);
+    return GapCase(
+      stopsShort ? _shortened(r, chapter) : chapter,
+      stopsShort
+          ? chapter
+          : r.chance(30)
+          ? repertoires.sample(r)
+          : null,
+      r.nextInt(1 << 20),
+      r.pick(const [0.5, 0.2, 0.05, 0.01]),
+    );
+  },
   shrinker: (c) sync* {
     if (c.other != null) yield GapCase(c.chapter, null, c.seed, c.floor);
     for (final chapter in repertoires.shrink(c.chapter)) {
       yield GapCase(chapter, c.other, c.seed, c.floor);
     }
   },
+);
+
+/// [repertoires], now and then with a line that goes round to where it
+/// started and plays its first moves again.
+final Generator<RepertoireSpec> _looping = Generator((r) {
+  final spec = repertoires.sample(r);
+  if (!r.chance(25)) return spec;
+  final round = 'Nf3 Nf6 Ng1 Ng8 Nf3 Nf6 Ng1 Ng8 Nf3 Nf6 e3'.split(' ');
+  return RepertoireSpec(spec.side, [
+    LineSpec(start: null, sans: round.take(r.between(3, 11)).toList()),
+    for (final line in spec.lines)
+      if (line.start == null) line,
+  ]);
+}, shrinker: repertoires.shrink);
+
+RepertoireSpec _shortened(Rand r, RepertoireSpec spec) => RepertoireSpec(
+  spec.side,
+  [for (final line in spec.lines) line.take(r.between(1, line.sans.length))],
 );
 
 GameTree _tree(RepertoireSpec spec) =>
@@ -193,7 +221,7 @@ void main() {
     _checkCovered(walk, tree, side);
   });
 
-  forAll('B1 the index against a naive count', repertoires, (spec) {
+  forAll('B1 the index against a naive count', _looping, (spec) {
     final tree = _tree(spec);
     final index = RepertoireIndex.of(tree, spec.side);
     // Every position, each move from it, and the lines that play it there.

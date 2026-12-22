@@ -3,6 +3,7 @@ import 'package:path/path.dart' as p;
 
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/chapter_edit.dart';
+import '../../chess/pgn/event_lines.dart';
 import '../../chess/pgn/study.dart';
 import '../../chess/pgn/study_edits.dart' as pgn show addChapters;
 import '../../diagnostics/log.dart';
@@ -363,7 +364,7 @@ final class Studies extends ChangeNotifier {
         case PickedText(foreignEncoding: final why?):
           return StudyProblem(why);
         case PickedText(text: final read):
-          text = read;
+          text = withEventLines(read);
       }
       final name = p.basenameWithoutExtension(path);
       final chapter = await readChapter(name: name, text: text);

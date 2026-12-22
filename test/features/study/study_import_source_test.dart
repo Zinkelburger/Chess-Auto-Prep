@@ -34,6 +34,16 @@ void main() {
     expect(importer.reads, isEmpty);
   });
 
+  test('moves pasted with no tags are a chapter, in a file that reads back '
+      'as one', () async {
+    const source = StudyImportSource(lichess: _NoLichess());
+    final read =
+        await source.pgn('1. e4 e5 (1... c5) 2. Nf3') as StudyImportData;
+    expect(read.complete, isTrue);
+    expect(read.chapter.lines, hasLength(1));
+    expect(read.text, '[Event "?"]\n\n1. e4 e5 (1... c5) 2. Nf3');
+  });
+
   test('pasted PGN whose every game is broken has nothing to import', () async {
     const source = StudyImportSource(lichess: _NoLichess());
     final read = await source.pgn('[Event "Broken"]\n\n1. d4 e9 *\n');
