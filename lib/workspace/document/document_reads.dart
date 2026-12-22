@@ -78,6 +78,16 @@ final class _DocumentReads {
     }
   }
 
+  /// Why [ref] cannot come up when its file is read at [revision], or null.
+  /// Its tab's unsaved changes come back on it, so a part they left nothing
+  /// of is refused here as it is while they are up.
+  String? _noneParked(ChapterRef ref, int? game, Revision revision) {
+    if (ref.path == _session._source?.path) return null;
+    final parked = _session.access.parkedIn(ref.path);
+    if (parked == null || parked.revision != revision) return null;
+    return noPartOf(fileOf(parked.shown), ref, game);
+  }
+
   Future<OpenResult> _opened(
     ChapterRef ref,
     int? game,
@@ -118,16 +128,8 @@ final class _DocumentReads {
       case DocumentShown():
         shown = read;
     }
-    // Its tab's unsaved changes come back on it, so a part they left nothing
-    // of is refused here as it is while they are up.
-    if (ref.path != _session._source?.path) {
-      final parked = _session.access.parkedIn(ref.path);
-      if (parked != null && parked.revision == shown.revision) {
-        final file = fileOf(parked.shown);
-        if (noPartOf(file, ref, game) case final reason?) {
-          return OpenFailed(reason);
-        }
-      }
+    if (_noneParked(ref, game, shown.revision) case final reason?) {
+      return OpenFailed(reason);
     }
     if (!_session._handedOver()) return const OpenOvertaken();
     if ((!leftAsIs || _session._saver.drafts != drafts) &&
