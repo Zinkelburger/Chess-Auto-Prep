@@ -119,14 +119,20 @@ final class AppParts {
   /// What has to reach the disk before the window closes: the writes the
   /// modes accepted, and the checkpoint of held viewer edits, which is
   /// written now rather than when its second is up. Answers what did not
-  /// get there, or null.
+  /// get there, notes their files would not take included, or null.
   Future<String?> _settleWrites() async {
+    session.snapshot();
     final drafts = _started ? _drafts : null;
     await drafts?.settle();
     final pending = await env.pendingWrites.settle();
     // A producer can leave a fresh checkpoint while its write is settling.
     final kept = await drafts?.settle();
-    final problems = [kept, pending].nonNulls;
+    final problems = [
+      kept,
+      pending,
+      for (final (:text, :file) in session.refusedNotes)
+        'A note in $file was not saved: “$text”.',
+    ].nonNulls;
     return problems.isEmpty ? null : problems.join('\n');
   }
 

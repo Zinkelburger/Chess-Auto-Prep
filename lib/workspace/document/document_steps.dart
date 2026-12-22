@@ -57,8 +57,9 @@ final class _DocumentSteps {
   /// its way out, or the mode only follows its file, which the session says.
   bool _refuses() => _session.copyingOut || _session._onlyFollowed();
 
-  Future<UndoResult> undo() async {
-    if (_refuses()) return const UndoRefused();
+  Future<UndoResult> undo() async => _refuses() ? const UndoRefused() : _undo();
+
+  Future<UndoResult> _undo() async {
     final before = _session.cursor.value;
     final result = _session.isScratch
         ? _onBoard(_session._analysis.board.takeBack)
@@ -71,8 +72,9 @@ final class _DocumentSteps {
     return result;
   }
 
-  Future<UndoResult> redo() async {
-    if (_refuses()) return const UndoRefused();
+  Future<UndoResult> redo() async => _refuses() ? const UndoRefused() : _redo();
+
+  Future<UndoResult> _redo() async {
     final result = _session.isScratch
         ? _onBoard(_session._analysis.board.putAgain)
         : _session._held == null && _session._saver.canRedo
@@ -87,13 +89,13 @@ final class _DocumentSteps {
 
   /// Retries a failed publication: an undo or redo that lost its answer
   /// restores the shown chapter, and an unanswered compound edit reads it
-  /// again.
+  /// again. The step was taken where edits by hand are, so it goes through
+  /// in a mode that takes none.
   Future<void> retry() async {
     final saver = _session._saver;
-    if (saver.retryNeedsUndo) {
-      await undo();
-    } else if (saver.retryNeedsRedo) {
-      await redo();
+    if (saver.retryNeedsUndo || saver.retryNeedsRedo) {
+      if (_session.copyingOut) return;
+      await (saver.retryNeedsUndo ? _undo() : _redo());
     } else if (saver.retryNeedsReload) {
       await _session.reloadFromDisk();
     } else {

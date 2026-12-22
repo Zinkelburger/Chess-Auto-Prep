@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../chess/pgn/comment_text.dart';
@@ -19,7 +21,9 @@ import '../document/document_session.dart';
 /// put up another document or game, and when the field goes away. What it
 /// writes goes to that node, the one it was given the words for, and never
 /// to wherever the cursor has reached by then, so words typed under one move
-/// cannot land on another — nor in another document.
+/// cannot land on another — nor in another document. Words the document will
+/// not take stay with their move ([DocumentSession.refusedNoteAt]) and are in
+/// the field whenever it is on that move.
 class CommentField extends StatefulWidget {
   const CommentField({
     super.key,
@@ -53,6 +57,9 @@ class _CommentFieldState extends State<CommentField>
   NodePath? _at;
   _Document? _in;
   String _given = '';
+
+  /// Whether the field holds words the document refused.
+  bool _refused = false;
 
   /// While the field hands its words to the session. The session answers by
   /// notifying — the note taken, or refused — and that answer must not start
@@ -91,10 +98,25 @@ class _CommentFieldState extends State<CommentField>
     stopListening();
     widget.session.committingEditors.removeListener(_commitBeforeCommand);
     _focus.removeListener(_onFocusChanged);
-    _commit();
+    _commitGone();
     _focus.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  /// The tree is locked while the field goes, and the session's answer is
+  /// drawn, so the words are handed over as soon as it is not.
+  void _commitGone() {
+    final session = widget.session;
+    final (at, given, text, document) = (_at, _given, _controller.text, _in);
+    if (at == null ||
+        text == given ||
+        text == session.refusedNoteAt(at)?.text) {
+      return;
+    }
+    scheduleMicrotask(() {
+      if (_documentOf(session) == document) session.setComment(at, text);
+    });
   }
 
   void _onFocusChanged() {
@@ -116,11 +138,13 @@ class _CommentFieldState extends State<CommentField>
     final here = _documentOf(session);
     if (at == _at && here == _in && _shows(text)) return;
     if (at != _at) _commit();
+    final refused = at == null ? null : session.refusedNoteAt(at)?.text;
     setState(() {
       _at = at;
       _in = here;
       _given = text;
-      _controller.text = text;
+      _refused = refused != null;
+      _controller.text = refused ?? text;
     });
   }
 
@@ -142,13 +166,20 @@ class _CommentFieldState extends State<CommentField>
     // A path means another move in another document, so words typed for
     // one never go into the next: the session asked for them before it
     // left ([DocumentSession.committingEditors]).
-    if (at == null || text == _given || _documentOf(session) != _in) return;
+    if (at == null || _documentOf(session) != _in) return;
+    if (text == _given) {
+      final refused = _refused;
+      _refused = false;
+      if (refused) session.forgetRefusedNote(at);
+      return;
+    }
     final before = session.commentAt(at);
     _committing = true;
     try {
       // Refused words stay the field's: a token the note shows no trace of
       // would otherwise pass for words the document took.
-      if (!session.setComment(at, text)) return;
+      _refused = !session.setComment(at, text);
+      if (_refused) return;
     } finally {
       _committing = false;
     }

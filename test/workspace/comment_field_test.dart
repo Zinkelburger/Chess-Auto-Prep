@@ -170,6 +170,49 @@ void main() {
     expect(fixture.onDisk, blackChapter);
   });
 
+  testWidgets('refused words are there again on their move until they are put '
+      'right or taken back', (tester) async {
+    final closed = NodePath.of([0, 1]);
+    String shown() => tester
+        .widget<EditableText>(find.byType(EditableText).first)
+        .controller
+        .text;
+    Future<void> goTo(NodePath at) async {
+      fixture.session.cursor.goTo(at);
+      await tester.pump();
+    }
+
+    await goTo(sicilian);
+    await pump(tester);
+    await tester.enterText(find.byType(TextField).first, 'a } b');
+    await goTo(closed);
+    await goTo(sicilian);
+    expect(shown(), 'a } b');
+    expect(fixture.session.refusedEdit, isA<WordsRefused>());
+    // The panel gone and back, as when another tab of the pane is up.
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+    await pump(tester);
+    expect(shown(), 'a } b');
+
+    await tester.enterText(find.byType(TextField).first, 'The Sicilian');
+    await blur(tester);
+    expect(fixture.session.refusedEdit, isNull);
+    expect(fixture.onDisk, blackChapter);
+    await goTo(closed);
+    await goTo(sicilian);
+    expect(shown(), 'The Sicilian');
+
+    await tester.enterText(find.byType(TextField).first, 'a } b');
+    await goTo(closed);
+    await goTo(sicilian);
+    await tester.enterText(find.byType(TextField).first, 'a b');
+    await goTo(closed);
+    expect(fixture.onDisk, contains('{a b [%eval 0.30]}'));
+    await goTo(sicilian);
+    expect(shown(), 'a b');
+  });
+
   group('when another document goes up while words are in the field', () {
     Future<SessionFixture> gamesOf(WidgetTester tester, String text) async {
       final games = await openSession(text, name: 'Games');
@@ -227,6 +270,13 @@ void main() {
       games.session.showGame(1);
       await tester.pumpAndSettle();
       expect(games.onDisk, _brokenThenWhole, reason: 'nothing was written');
+      final field = tester.widget<EditableText>(find.byType(EditableText));
+      expect(field.controller.text, isNot('mine'));
+      expect(games.session.refusedEdit, isA<LineNotWhole>());
+      games.session.showGame(0);
+      games.session.cursor.goTo(NodePath.of([0]));
+      await tester.pumpAndSettle();
+      expect(field.controller.text, 'mine', reason: 'still the user’s');
     });
   });
 

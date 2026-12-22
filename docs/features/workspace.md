@@ -179,7 +179,7 @@ Where none are taken the moves' menu, `Edit`, Undo and Redo are off, a move the
 file holds is followed, and anything else is answered on the edit strip:
 `Training does not change the file. New analysis tab opens a copy to try moves
 on.` A note still being typed when the mode changes goes where it was typed to
-go. A command that names what it changes (renaming a line in a list, rating a
+go, and `Retry save` finishes an undo or a redo begun in another mode. A command that names what it changes (renaming a line in a list, rating a
 puzzle, a game review) is not an edit made by hand.
 
 **Type a move** — SAN or UCI in any case (`nf3`, `g1f3`, `0-0`, `e1h1`,
@@ -201,7 +201,11 @@ the note under the board; the `Notes` tab from a pane's `+` gives the note a who
 tokens are re-attached after the prose on save, clearing the prose keeps them,
 and a comment left empty is removed rather than written as `{}`. Clicking
 another move while typing goes there in one click, and the note stays on the
-move it was typed for.
+move it was typed for. A note the file cannot take (one with `}` in it, or on a
+game that could not be read whole) is not written; its words are in the field
+again whenever it is on that move, with the reason on the edit strip, through
+other moves, chapters, files and modes, until they are put right or taken back.
+Closing the window with one asks first and shows its words.
 
 **Undo and redo** — Ctrl+Z, and Ctrl+Shift+Z or Ctrl+Y (Cmd on a Mac), or the
 Actions menu. Both step through the analysis board's last 200 changes, the

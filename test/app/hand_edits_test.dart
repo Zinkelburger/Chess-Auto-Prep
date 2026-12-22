@@ -1,12 +1,15 @@
+import 'package:chess_auto_prep/app/exit_guard.dart';
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/my_accounts.dart';
-import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/storage/pgn_document_store.dart'
+    show IoFailure, Opened;
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
 import 'package:chess_auto_prep/workspace/document/chapter_commands.dart';
+import 'package:chess_auto_prep/workspace/document/document_saver.dart';
 import 'package:chess_auto_prep/workspace/reading/comment_field.dart';
 import 'package:chess_auto_prep/workspace/reading/move_tree_view.dart';
 import 'package:chess_auto_prep/workspace/workspace_tabs.dart';
@@ -161,6 +164,130 @@ void main() {
         isNot(contains('Gb8c6')),
       );
       expect(text(kidMain), blackChapter);
+    });
+  });
+
+  /// The words in the note field on screen.
+  Finder noteField() => find.descendant(
+    of: find.byType(CommentField),
+    matching: find.byType(TextField),
+  );
+
+  String typed(WidgetTester tester) =>
+      tester.widget<TextField>(noteField()).controller!.text;
+
+  group('a step the disk refused is tried again from the trainer', () {
+    for (final undo in [true, false]) {
+      testWidgets(undo ? 'an undo' : 'a redo', (tester) async {
+        await w.pumpShell(tester);
+        await w.requests.open(kidMain);
+        await tester.pumpAndSettle();
+        w.session.setComment(NodePath.of(const [0]), 'From the builder');
+        await tester.pumpAndSettle();
+        final written = text(kidMain);
+        if (!undo) {
+          await ctrl(tester, LogicalKeyboardKey.keyZ);
+          expect(text(kidMain), blackChapter);
+        }
+        w.store.saves.add(const IoFailure('The disk is full'));
+        await ctrl(
+          tester,
+          undo ? LogicalKeyboardKey.keyZ : LogicalKeyboardKey.keyY,
+        );
+        expect(w.saver.state, isA<SaveFailed>());
+        w.requests.switchTo(Mode.trainer);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Retry save'));
+        await tester.pumpAndSettle();
+        expect(w.saver.state, isA<Saved>());
+        expect(text(kidMain), undo ? blackChapter : written);
+        expect(find.textContaining('Could not save'), findsNothing);
+        expect(find.textContaining('Training does not change'), findsNothing);
+        final note = w.session.commentAt(NodePath.of(const [0]));
+        expect(note, undo ? contains('Sicilian') : contains('the builder'));
+      });
+    }
+  });
+
+  group('a note the file will not take waits for its move', () {
+    final c5 = NodePath.of(const [0]);
+
+    Future<void> typeRefused(WidgetTester tester) async {
+      await w.pumpShell(tester);
+      await w.requests.open(kidMain);
+      w.session.cursor.goTo(c5);
+      await tester.pumpAndSettle();
+      await tester.enterText(noteField(), 'a } b');
+    }
+
+    testWidgets('while another mode is up, which says why', (tester) async {
+      await typeRefused(tester);
+      w.requests.switchTo(Mode.trainer);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(noteField(), findsNothing);
+      expect(find.textContaining('The note was not saved'), findsOneWidget);
+      expect(find.textContaining('Training does not change'), findsNothing);
+      expect(text(kidMain), blackChapter);
+
+      w.requests.switchTo(Mode.repertoires);
+      await tester.pumpAndSettle();
+      expect(typed(tester), 'a } b');
+      expect(find.textContaining('The note was not saved'), findsOneWidget);
+      await tester.enterText(noteField(), 'a b');
+      w.session.cursor.toStart();
+      await tester.pumpAndSettle();
+      expect(text(kidMain), contains('{a b [%eval 0.30]}'));
+      expect(find.textContaining('The note was not saved'), findsNothing);
+    });
+
+    testWidgets('while its move is left, or the notes are read', (
+      tester,
+    ) async {
+      await typeRefused(tester);
+      w.session.cursor.forward();
+      await tester.pumpAndSettle();
+      expect(typed(tester), isNot('a } b'));
+      w.session.cursor.goTo(c5);
+      await tester.pumpAndSettle();
+      expect(typed(tester), 'a } b');
+      await tester.tap(find.text('Read'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(noteField(), findsNothing);
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect(typed(tester), 'a } b');
+    });
+
+    testWidgets('and the window asks before it closes on one', (tester) async {
+      await typeRefused(tester);
+      FocusManager.instance.primaryFocus?.unfocus();
+      w.question.answer = DraftChoice.keepWaiting;
+      expect(await w.parts.exit.mayClose(), isFalse);
+      expect(w.question.asked.single, contains('a } b'));
+      w.requests.switchTo(Mode.trainer);
+      await tester.pumpAndSettle();
+      w.question.answer = DraftChoice.closeAnyway;
+      expect(await w.parts.exit.mayClose(), isTrue);
+      expect(w.question.asked, hasLength(2));
+    });
+
+    testWidgets('while another document is up in another mode', (tester) async {
+      await typeRefused(tester);
+      w.requests.switchTo(Mode.trainer);
+      await tester.pumpAndSettle();
+      await w.requests.open(benkoMain);
+      await tester.pumpAndSettle();
+      expect(w.session.source, benkoMain);
+      w.session.cursor.goTo(c5);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('The note was not saved'), findsNothing);
+      w.requests.switchTo(Mode.repertoires);
+      await w.requests.open(kidMain);
+      w.session.cursor.goTo(c5);
+      await tester.pumpAndSettle();
+      expect(typed(tester), 'a } b');
     });
   });
 

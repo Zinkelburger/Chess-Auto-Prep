@@ -255,6 +255,10 @@ final class _Run {
         await _undoElsewhere(step);
       case DocCommand.redoThenRetry:
         await _redoThenRetry(step);
+      case DocCommand.retryElsewhere:
+        await _retryElsewhere(step);
+      case DocCommand.refusedNote:
+        _refusedNote(step);
       case DocCommand.visitAnother:
         await _visitAnother(step);
       case DocCommand.read:
@@ -507,6 +511,52 @@ final class _Run {
     final held = session.hasHeldEdits;
     await session.retrySave();
     if (held) expect(words, redone, reason: 'a retry is not an undo');
+  }
+
+  /// An undo or a redo the disk refuses, tried again where the file is only
+  /// followed: it was asked for before, so it goes through.
+  Future<void> _retryElsewhere(DocStep step) async {
+    await saver.flush();
+    await pumpEventQueue();
+    if (!saver.settled || outside != null || session.copyingOut) return;
+    if (session.hasHeldEdits || !session.canUndo) return;
+    if (store.saves.isNotEmpty || store.throwOnSave != null) return;
+    final redo = step.n.isOdd;
+    final latest = words;
+    if (redo && await session.undo() is! Restored) return;
+    final before = words;
+    faulty = true;
+    store.saves.add(const IoFailure('The disk is full'));
+    await (redo ? session.redo() : session.undo());
+    expect(words, before);
+    if (saver.settled) return;
+    final mode = session.handEdits;
+    session.handEdits = HandEdits.none;
+    await session.retrySave();
+    _stepped();
+    expect(saver.settled, isTrue, reason: 'a step asked for before');
+    expect(words, redo ? latest : isNot(before));
+    session.handEdits = mode;
+  }
+
+  /// Words no file can hold change nothing and wait on their move, for the
+  /// reason they were refused for.
+  void _refusedNote(DocStep step) {
+    final at = _path(step.a) ?? const NodePath.root();
+    final before = words;
+    const note = 'a } b';
+    expect(session.setComment(at, note), isFalse);
+    final refused = session.refusedNoteAt(at);
+    expect(refused?.text, note);
+    final mode = session.handEdits;
+    session.handEdits = HandEdits.none;
+    expect(session.setComment(at, note), isFalse);
+    expect(session.refusedNoteAt(at), refused);
+    session
+      ..handEdits = mode
+      ..forgetRefusedNote(at);
+    expect(session.refusedNoteAt(at), isNull);
+    expect(words, before);
   }
 
   /// Plays a move that is held, and answers whether one was.
