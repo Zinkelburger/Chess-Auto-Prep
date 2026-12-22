@@ -57,7 +57,14 @@ final class PreferencesRecentFiles implements RecentFiles {
     final List<String> saved;
     try {
       final prefs = await _preferences();
-      saved = prefs.getStringList(recentPgnFilesKey) ?? const [];
+      final value = prefs.get(recentPgnFilesKey);
+      saved = [
+        // An entry a path cannot be is only itself lost.
+        if (value is List)
+          for (final path in value)
+            if (path is String && path.isNotEmpty && !path.contains('\x00'))
+              path,
+      ];
     } on Object catch (error) {
       log.w('read the recent PGN files', error);
       return RecentFilesUnreadable('$error');

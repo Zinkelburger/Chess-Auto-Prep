@@ -283,8 +283,8 @@ final class Settings {
     'hivemind': hivemind.toJson(),
   });
 
-  /// Reads [text]; a field that is missing or of the wrong type keeps its
-  /// default. Throws
+  /// Reads [text]; a field that is missing, of the wrong type or too small
+  /// keeps its default, and one too big is the most there is. Throws
   /// [FormatException] when the text is not a JSON object at all.
   factory Settings.fromJson(String text) {
     final decoded = jsonDecode(text);
@@ -296,9 +296,9 @@ final class Settings {
       return value is T ? value : fallback;
     }
 
-    int engine(String key, int fallback) {
+    int number(String key, int fallback, int least, int most) {
       final value = pick<int?>(key, null);
-      return value == null || value < 1 ? fallback : value;
+      return value == null || value < least ? fallback : min(value, most);
     }
 
     return Settings(
@@ -308,10 +308,15 @@ final class Settings {
         'tournamentFinalPositions',
         defaults.tournamentFinalPositions,
       ),
-      engineCores: engine('engineCores', defaults.engineCores),
-      engineMemoryMb: engine('engineMemoryMb', defaults.engineMemoryMb),
+      engineCores: number('engineCores', defaults.engineCores, 1, _mostCores),
+      engineMemoryMb: number(
+        'engineMemoryMb',
+        defaults.engineMemoryMb,
+        1,
+        _mostMemoryMb,
+      ),
       analysisEngine: pick('analysisEngine', defaults.analysisEngine),
-      engineLines: pick('engineLines', defaults.engineLines),
+      engineLines: number('engineLines', defaults.engineLines, 1, maxLines),
       engineThreat: pick('engineThreat', defaults.engineThreat),
       copyFilesIntoDocuments: pick(
         'copyFilesIntoDocuments',
@@ -320,8 +325,13 @@ final class Settings {
       opponentModel:
           OpponentModel.values.asNameMap()[decoded['opponentModel']] ??
           defaults.opponentModel,
-      opponentElo: pick('opponentElo', defaults.opponentElo),
-      coverOnceIn: pick('coverOnceIn', defaults.coverOnceIn),
+      opponentElo: number('opponentElo', defaults.opponentElo, minElo, maxElo),
+      coverOnceIn: number(
+        'coverOnceIn',
+        defaults.coverOnceIn,
+        minCoverOnceIn,
+        maxCoverOnceIn,
+      ),
       expectimax: ExpectimaxOptions.fromJson(decoded['expectimax']),
       explorer: ExplorerChoice.fromJson(decoded['explorer']),
       puzzles: PuzzleFilter.fromJson(decoded['puzzles']),
@@ -348,6 +358,11 @@ final class Settings {
       },
     );
   }
+
+  /// A hand edit may ask for more memory than the rows offer, as far as
+  /// Stockfish takes a number.
+  static const _mostMemoryMb = 33554432;
+  static const _mostCores = 1024;
 
   /// Every top-level key [toJson] writes.
   static const _keys = {

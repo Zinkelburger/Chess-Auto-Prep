@@ -367,6 +367,43 @@ void main() {
     );
   });
 
+  test('a life no token can have reads as the usual year', () async {
+    for (final odd in [-5, 0, 9223372036854775807]) {
+      tokenAnswer = {'access_token': 'lip_new', 'expires_in': odd};
+      final (outcome, pageFuture) = start(api());
+      final page = await pageFuture;
+      await comeBack(page, {
+        'code': 'c0de',
+        'state': page.queryParameters['state']!,
+      });
+      final account = (await outcome as LoggedIn).account;
+      final days = account.until!.difference(DateTime.now()).inDays;
+      expect(days, inInclusiveRange(364, 365), reason: '$odd');
+    }
+  });
+
+  test(
+    'a call with a query that is not text leaves the login waiting',
+    () async {
+      final (outcome, pageFuture) = start(api());
+      final page = await pageFuture;
+      final redirect = page.queryParameters['redirect_uri']!;
+      final client = HttpClient();
+      final request = await client.getUrl(Uri.parse('$redirect?code=%ff'));
+      final response = await request.close().timeout(
+        const Duration(seconds: 3),
+      );
+      await response.drain<void>();
+      client.close();
+      expect(response.statusCode, 404);
+      await comeBack(page, {
+        'code': 'c0de',
+        'state': page.queryParameters['state']!,
+      });
+      expect(await outcome, isA<LoggedIn>());
+    },
+  );
+
   test('the browser coming back with the wrong state is a stranger', () async {
     final login = api();
     final (outcome, pageFuture) = start(login);

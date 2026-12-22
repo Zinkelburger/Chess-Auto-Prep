@@ -237,7 +237,7 @@ final class GamesCache {
   Future<String?> _textOf(GameSite site, String username) async {
     final read = await _store.open(refFor(site, username));
     if (read is Unreadable) {
-      log.w('read the ${site.label} games of $username', read.detail);
+      log.w('read the ${site.label} games', read.detail);
     }
     return read is Opened ? read.text : null;
   }
@@ -276,7 +276,7 @@ final class GamesCache {
       if (complete) await _stamp(ref, when);
       return const GamesKept();
     } on Object catch (error) {
-      log.w('keep the ${site.label} games of $username', error);
+      log.w('keep the ${site.label} games', error);
       return GamesNotKept('$error');
     }
   }
@@ -330,7 +330,7 @@ final class GamesCache {
       final ms = int.tryParse((await file.readAsString()).trim());
       return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
     } on Object catch (error) {
-      log.w('read when the ${site.label} games of $username came down', error);
+      log.w('read when the ${site.label} games came down', error);
       return null;
     }
   }
@@ -367,7 +367,7 @@ final class GamesCache {
       }
       return GamesDiscarded(recoveredTo);
     } on Object catch (error) {
-      log.w('delete the ${site.label} games of $username', error);
+      log.w('delete the ${site.label} games', error);
       return GamesNotDiscarded('$error');
     }
   }

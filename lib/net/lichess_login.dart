@@ -122,6 +122,12 @@ const _accountUrl = 'https://lichess.org/api/account';
 /// How long a token lives when Lichess does not say.
 const _defaultLife = Duration(days: 365);
 
+/// More seconds than this, a century, is not how long a token lives.
+const _longestLife = 100 * 365 * 24 * 3600;
+
+/// What a token can be: characters a header can carry.
+final _bearer = RegExp(r'^[\x21-\x7e]+$');
+
 /// How long one request to Lichess may take before it counts as lost.
 const _requestTimeout = Duration(seconds: 20);
 
@@ -243,7 +249,7 @@ final class LichessLoginApi implements LichessLogin {
   /// The browser has come back. It is answered in full before the flow
   /// moves on, because moving on closes the server under it.
   Future<void> _answer(HttpRequest request, _Flow flow) async {
-    final query = request.uri.queryParameters;
+    final query = _query(request.uri);
     final isCallback =
         request.uri.path == '/callback' && query['state'] == flow.state;
     final code = query['code'];
@@ -259,6 +265,17 @@ final class LichessLoginApi implements LichessLogin {
     }
     if (!isCallback || flow.code.isCompleted) return;
     flow.code.complete(ok ? code : const _Denied());
+  }
+
+  /// Any program on this computer can call the page, with a query that is
+  /// not one: that is no callback.
+  static Map<String, String> _query(Uri uri) {
+    try {
+      return uri.queryParameters;
+    } on Object catch (error) {
+      log.w('read the browser call after the login', error.runtimeType);
+      return const {};
+    }
   }
 
   Future<LoginOutcome> _exchange(
@@ -298,8 +315,10 @@ final class LichessLoginApi implements LichessLogin {
     try {
       final body = json.decode(response.body) as Map<String, Object?>;
       token = body['access_token'] as String;
+      if (!_bearer.hasMatch(token)) throw const FormatException();
       life = switch (body['expires_in']) {
-        final int seconds => Duration(seconds: seconds),
+        final int seconds when seconds > 0 && seconds <= _longestLife =>
+          Duration(seconds: seconds),
         _ => _defaultLife,
       };
     } on Object catch (error) {
@@ -323,9 +342,15 @@ final class LichessLoginApi implements LichessLogin {
   @override
   Future<LoginOutcome> withToken(String token) async {
     final trimmed = token.trim();
-    if (trimmed.isEmpty) return const LoginFailed(LoginProblem.tokenRejected);
+    if (!_bearer.hasMatch(trimmed)) {
+      return const LoginFailed(LoginProblem.tokenRejected);
+    }
     final named = await _account(trimmed);
     return switch (named) {
+      // Whatever answered, it was not the account of this token.
+      LoggedIn(account: LichessGrant(username: null)) => const LoginFailed(
+        LoginProblem.http,
+      ),
       LoggedIn(:final account) => LoggedIn(
         LichessGrant(
           token: trimmed,
@@ -362,9 +387,10 @@ final class LichessLoginApi implements LichessLogin {
     }
     String? name;
     try {
-      name =
-          (json.decode(response.body) as Map<String, Object?>)['username']
-              as String?;
+      name = switch (json.decode(response.body)) {
+        {'username': final String name} when name.isNotEmpty => name,
+        _ => throw const FormatException('no username'),
+      };
     } on Object catch (error) {
       log.w('read the Lichess account answer', error.runtimeType);
     }

@@ -167,7 +167,7 @@ class TwicDownload extends ChangeNotifier {
     }
     final issues =
         RegExp(
-            r'twic(\d+)g\.zip',
+            r'twic(\d{1,6})g\.zip',
           ).allMatches(index.body).map((match) => int.parse(match[1]!)).toList()
           ..sort();
     if (issues.isEmpty) {
