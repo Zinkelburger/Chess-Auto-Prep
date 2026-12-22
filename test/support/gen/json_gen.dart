@@ -209,3 +209,7 @@ Object? _retyped(Object? value) => switch (value) {
   null => false,
   _ => null,
 };
+
+/// Takes what a screen reads of a value: a getter that throws fails the
+/// case that read it.
+void readAll(List<Object?> values) {}

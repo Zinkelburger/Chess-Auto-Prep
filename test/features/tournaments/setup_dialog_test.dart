@@ -53,6 +53,44 @@ void main() {
     expect(find.text('Use a legal starting FEN.'), findsNothing);
   });
 
+  testWidgets('a run whose switches are not yes or no can be set up again', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1100, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    TournamentConfig? chosen;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => chosen = await tournamentSetup(
+              context,
+              engines: const [],
+              position: Fen.initial,
+              previous: TournamentConfig({
+                'name': 'Again',
+                'engines': [
+                  TournamentEngine.bundled('A').json,
+                  TournamentEngine.bundled('B').json,
+                ],
+                'alternateColors': 'yes',
+                'annotateMoves': 1,
+              }),
+            ),
+            child: const Text('Ask'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Ask'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Start new run'));
+    await tester.pumpAndSettle();
+    expect(chosen?.name, 'Again');
+  });
+
   for (final id in ['registered', null]) {
     testWidgets(
       'choosing registered Stockfish (id $id) seats its own executable',

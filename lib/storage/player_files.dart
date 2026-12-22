@@ -192,8 +192,7 @@ final class PlayerFiles implements PlayerStore {
     if (!await _groups.exists()) {
       return (players: players, groups: groups, warnings: warnings);
     }
-    await for (final file in _groups.list()) {
-      if (file is! File || p.extension(file.path) != '.json') continue;
+    for (final file in await _groupFiles(warnings)) {
       try {
         final data = await _read(file.path, 'chess-auto-prep/tournament@1');
         data['id'] ??= p.basenameWithoutExtension(file.path);
@@ -209,6 +208,21 @@ final class PlayerFiles implements PlayerStore {
       }
     }
     return (players: players, groups: groups, warnings: warnings);
+  }
+
+  /// The files the groups are in; none, with a warning, when the folder
+  /// cannot be listed, so the players still show.
+  Future<List<File>> _groupFiles(List<String> warnings) async {
+    try {
+      return [
+        await for (final file in _groups.list())
+          if (file is File && p.extension(file.path) == '.json') file,
+      ];
+    } on FileSystemException catch (e) {
+      log.w('list ${_groups.path}', e);
+      warnings.add('Could not read the groups: ${e.osError?.message ?? e}');
+      return const [];
+    }
   }
 
   /// A field of the wrong type reads as absent and stays in the file as it

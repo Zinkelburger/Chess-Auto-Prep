@@ -122,7 +122,7 @@ final class LichessStudyWriterApi implements LichessStudyWriter {
         'cloneable': 'everyone',
         'shareable': 'everyone',
         'chat': 'member',
-      }, id: (json) => json['id'] as String?);
+      }, id: _id);
 
   @override
   Future<LichessWrite> addChapter(
@@ -142,10 +142,14 @@ final class LichessStudyWriterApi implements LichessStudyWriter {
     },
     id: (json) {
       final chapters = json['chapters'];
-      final first = chapters is List ? chapters.firstOrNull : null;
-      return first is Map ? first['id'] as String? : null;
+      return _id(chapters is List ? chapters.firstOrNull : null);
     },
   );
+
+  static String? _id(Object? made) => switch (made) {
+    {'id': final String id} when id.isNotEmpty => id,
+    _ => null,
+  };
 
   @override
   Future<LichessWrite> replaceChapter(
@@ -237,6 +241,11 @@ final class LichessStudyWriterApi implements LichessStudyWriter {
         return error.contains('permission')
             ? const LichessNotWritten(LichessWriteProblem.notFound)
             : LichessNotWritten(LichessWriteProblem.rejected, detail: error);
+      }
+      // Nothing at all is how it takes moves and tags; a page is not its.
+      if (json == null && body.trim().isNotEmpty) {
+        log.w(what, 'the answer is not from Lichess');
+        return const LichessNotWritten(LichessWriteProblem.http);
       }
       final made = json == null ? null : id?.call(json);
       if (id != null && made == null) {

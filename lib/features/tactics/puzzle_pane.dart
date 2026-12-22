@@ -482,10 +482,10 @@ class _RecapView extends StatelessWidget {
           children: [
             // One way on is filled: the mistakes again while there are
             // some, otherwise Done.
-            if (recap.retry.isNotEmpty) ...[
+            if (trainer.retry case final again when again.isNotEmpty) ...[
               FilledButton(
                 onPressed: () => unawaited(trainer.retryMistakes()),
-                child: Text('Retry mistakes (${recap.retry.length})'),
+                child: Text('Retry mistakes (${again.length})'),
               ),
               OutlinedButton(
                 onPressed: trainer.closeRecap,

@@ -232,7 +232,15 @@ final class AppUpdates extends ChangeNotifier {
     _set(const CheckingForUpdate());
     final answer = await _outside.releases.latest();
     if (_disposed) return;
-    unawaited(_remember(choices.copyWith(lastChecked: _now())));
+    // One made offline is no check: the next hour asks again, not tomorrow.
+    final reached = switch (answer) {
+      ReleaseCheckFailed(:final problem) =>
+        problem != ReleaseProblem.unreachable,
+      _ => true,
+    };
+    if (reached) {
+      unawaited(_remember(choices.copyWith(lastChecked: _now())));
+    }
     final UpdateStatus next = switch (answer) {
       NoRelease() => const UpToDate(),
       ReleaseCheckFailed(:final problem) => UpdateFailed(switch (problem) {

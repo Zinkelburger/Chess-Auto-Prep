@@ -152,7 +152,9 @@ called "<id>" under Documents/engine_tournaments.`
   it was read. An open editor or removal confirmation applies its change to
   the latest list, and refuses when that engine's settings changed since it
   opened. A registry that cannot be read is moved to
-  `recovery-quarantine` under Support and read as empty, with a warning.
+  `recovery-quarantine` under Support and read as empty, with a warning. One
+  engine in it that cannot be read is left out of the list with a warning, and
+  is written back as it was by every save.
 - `open_request.json` — `{tournamentId, requestedAt}` from the MCP tools; moved
   to a private name before reading, deleted after, ignored after 24 hours.
 - Registered engines with an executable also appear in Settings as the analysis

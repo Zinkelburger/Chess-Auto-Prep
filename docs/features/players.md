@@ -112,7 +112,8 @@ on Groups), `Paste players…` and `Refresh` are also in the Actions menu's
 `Chess.com usernames`, `Lichess usernames` (comma-separated), `Names used in PGN
 files` (semicolon-separated), `US Chess ID`, `FIDE ID`, `Rating`, `Prep notes`,
 and linked `PGN files` as removable chips → `Save player`. Refusals:
-`Enter a player name.`, `Use digits only.`, `Enter usernames, not profile URLs.`
+`Enter a player name.`, `Use digits only.`, `Use 10 digits at most.` (FIDE ID and
+rating), `Enter usernames, not profile URLs.`
 Nothing saves per keystroke.
 
 **Paste players** — `Table or opponents JSON` → `Preview players` → `Add players`
@@ -121,8 +122,12 @@ Nothing saves per keystroke.
 `Rating`, `Notes`, `FIDE ID`. JSON: a list, or `people` / `opponents` / `players`.
 Rows match an existing person by US Chess ID, then account, then exact name or
 alias, and fill only empty fields; aliases, PGN files and game sets are unioned.
-Refusals: `Include column headings, such as Name, Rating, Chess.com and
-Lichess.`, `Include a Name column.`, `Every player needs a name.`
+A cell in quotes may hold the delimiter, a doubled quote or a line break; a
+profile address counts as its username, and a rating such as `1850P7` or
+`1850/7` as 1850. Refusals: `Include column headings, such as Name, Rating,
+Chess.com and Lichess.`, `Include a Name column.`, `Every player needs a name.`,
+`Line 3 has more cells than there are headings. Put a name with a comma in it in
+quotes.`, `A quote on line 3 is never closed.`, `Entry 3 is not a player.`
 
 **Groups** — `New group…` / `Edit group…` → `Group name`, `Event date (YYYY-MM-DD,
 optional)`, `Rounds` (default 5) → `Save group`. `Add players` picks from the
