@@ -456,8 +456,9 @@ The user never asks for a backup and never names one.
   the last 2 hours, then the newest of each 15 minutes for a day, of each hour
   for a week, of each day for 30 days, and of each week after that. Versions
   past 2 hours take at most 100 MB per document; beyond that they are kept
-  further apart. The oldest, the newest, and the last 40 different texts
-  replaced since the app started always stay: undo and redo put those back.
+  further apart. The oldest, the newest and every version undo or redo can
+  still put back, on the board or in a tab, always stay: their holders answer
+  for them in `storage/undo_reach.dart`.
   A save that leaves versions past keeping deletes them after it has finished,
   on another isolate under the Documents lock, at most every 10 minutes per
   document. Only listed copies of the listed size are deleted, files before

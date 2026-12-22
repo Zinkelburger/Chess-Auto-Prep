@@ -368,26 +368,29 @@ final class _LineBuilder {
         final tree = session.tree;
         if (preview != null || tree == null) return const [];
         final still = _stillAt(path);
+        // Off, not missing, where the file is only followed.
+        VoidCallback? edit(VoidCallback run) =>
+            session.takesHandEdits ? still(run) : null;
         return [
           AppAction(
             'Promote variation',
-            still(() => promoteVariation(session, path)),
+            edit(() => promoteVariation(session, path)),
             icon: AppIcons.promote,
           ),
           AppAction(
             'Make main line',
-            still(() => makeMainLine(session, path)),
+            edit(() => makeMainLine(session, path)),
             icon: AppIcons.mainLine,
           ),
           AppAction(
             'Delete from here',
-            still(() => onDeleteFrom(path)),
+            edit(() => onDeleteFrom(path)),
             icon: AppIcons.delete,
           ),
           if (shapesIn(node.comment).isNotEmpty)
             AppAction(
               'Remove shapes',
-              still(() => removeShapes(session, path)),
+              edit(() => removeShapes(session, path)),
               icon: AppIcons.remove,
             ),
           AppAction(

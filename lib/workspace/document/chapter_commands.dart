@@ -28,21 +28,27 @@ String? deleteLine(DocumentSession session, int game) =>
 /// Plays the chapter from [side]: the `// Color:` line, and the board.
 /// [writes] puts it in the file at once, on Read too.
 String? setSide(DocumentSession session, Side side, {bool writes = false}) =>
-    session.apply((c) => edits.sideSet(c, side), writes: writes);
+    session.apply(
+      (c) => edits.sideSet(c, side),
+      writes: writes,
+      byHand: !writes,
+    );
 
 /// Takes the move at [at] out of the chapter, and everything under it.
 String? deleteFrom(DocumentSession session, NodePath at) =>
-    session.apply((c) => edits.movesDeleted(c, at: at));
+    session.apply((c) => edits.movesDeleted(c, at: at), byHand: true);
 
 /// Makes the move at [at] the first of the moves that share its parent.
 String? promoteVariation(DocumentSession session, NodePath at) =>
-    session.apply((c) => edits.variationPromoted(c, at: at));
+    session.apply((c) => edits.variationPromoted(c, at: at), byHand: true);
 
 /// Makes the move at [at] part of the main line from the first move on.
 String? makeMainLine(DocumentSession session, NodePath at) =>
-    session.apply((c) => edits.madeMainLine(c, at: at));
+    session.apply((c) => edits.madeMainLine(c, at: at), byHand: true);
 
 /// Takes every arrow and circle out of the comment on the move at [at]; its
 /// words and other tokens stay.
-String? removeShapes(DocumentSession session, NodePath at) =>
-    session.apply((c) => edits.setShapes(c, at: at, shapes: const []));
+String? removeShapes(DocumentSession session, NodePath at) => session.apply(
+  (c) => edits.setShapes(c, at: at, shapes: const []),
+  byHand: true,
+);

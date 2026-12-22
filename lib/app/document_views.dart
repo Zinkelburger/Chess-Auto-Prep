@@ -26,6 +26,7 @@ import '../workspace/book/repertoire_shelf.dart' show BookFileRef;
 import '../workspace/document/chapter_commands.dart';
 import '../workspace/document/document_actions.dart';
 import '../workspace/document/game_ordering.dart';
+import '../workspace/document/session_results.dart';
 import '../workspace/document/study_drafts.dart';
 import '../workspace/reading/move_tree_view.dart' show MoveMenu;
 import '../workspace/review/solitaire.dart';
@@ -124,7 +125,7 @@ abstract base class _DocumentModeView extends ModeView {
       if (session.chapter case final chapter? when chapter.game == null)
         AppAction(
           chapter.side == Side.white ? 'Play as Black' : 'Play as White',
-          session.isScratch
+          session.isScratch || !session.takesHandEdits
               ? null
               : () => setSide(session, chapter.side.opposite),
           group: 'Repertoire',
@@ -240,6 +241,9 @@ final class RepertoiresView extends _LibraryView {
   bool get editSwitch => true;
 
   @override
+  HandEdits get handEdits => _readEdit.handEdits;
+
+  @override
   bool get startsEditing => true;
 
   @override
@@ -265,19 +269,13 @@ final class TrainerView extends _LibraryView {
 
   final Trainer _trainer;
 
-  /// Coming here is coming to train, whichever tab was left up. Nothing
-  /// played on the board here is added to the repertoire.
+  /// Nothing tried here is meant for the repertoire.
   @override
-  void entered() {
-    workspace.session.followsOnly = true;
-    show(WorkspaceTab.train);
-  }
+  HandEdits get handEdits => HandEdits.none;
 
+  /// Coming here is coming to train, whichever tab was left up.
   @override
-  void left() {
-    workspace.session.followsOnly = false;
-    super.left();
-  }
+  void entered() => show(WorkspaceTab.train);
 
   @override
   Listenable get changes => Listenable.merge([super.changes, _trainer]);
@@ -332,6 +330,9 @@ abstract base class _ReadingView extends _DocumentModeView {
 
   @override
   bool get editSwitch => true;
+
+  @override
+  HandEdits get handEdits => _readEdit.handEdits;
 
   @override
   Listenable get changes => Listenable.merge([

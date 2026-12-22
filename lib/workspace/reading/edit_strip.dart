@@ -146,6 +146,7 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
         final editing =
             widget.editing.value &&
             widget.session.chapter != null &&
+            widget.session.takesHandEdits &&
             widget.session.shownTo == null;
         // Held edits on a file this app may not write are the plan, not a
         // refusal: Save offers a copy or a study instead.
@@ -310,9 +311,9 @@ String _refusalNotice(EditRefused refusal) => switch (refusal) {
   EditNotWritten(:final reason) =>
     'That change was not made: $reason. The chapter is as it was.',
   MoveLost() => 'That move could not be written, so nothing was saved.',
-  MovesNotTaken() =>
-    'Training does not add moves to the repertoire. New analysis tab opens '
-        'a copy to try them on.',
+  FileOnlyFollowed() =>
+    'Training does not change the file. New analysis tab opens a copy to try '
+        'moves on.',
 };
 
 /// The save state in words. Only a failure and a conflict take a colour:

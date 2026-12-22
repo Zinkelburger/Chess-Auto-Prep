@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../workspace/document/session_results.dart';
 import '../workspace/workspace.dart';
 
 /// What `Read | Edit` at the foot of the card does to the document in the
@@ -19,17 +20,22 @@ final class ReadEdit {
   final ValueNotifier<bool> editing;
   final void Function(String sentence) _say;
 
+  /// What the side of the switch the mode is on does with an edit.
+  HandEdits get handEdits =>
+      editing.value && _workspace.session.readOnly == null
+      ? HandEdits.edit
+      : HandEdits.held;
+
   void enter() {
     editing.addListener(_switched);
     _workspace.session.addListener(_hold);
     _hold();
   }
 
-  /// Held edits stay held; another mode's own edits are written as made.
+  /// Held edits stay held, whatever the next mode does with its own.
   void leave() {
     editing.removeListener(_switched);
     _workspace.session.removeListener(_hold);
-    _workspace.session.holdsEdits = false;
   }
 
   /// Turning to Edit writes what reading held: the switch is the user
@@ -51,8 +57,7 @@ final class ReadEdit {
   }
 
   void _hold() {
-    _workspace.session.holdsEdits =
-        !editing.value || _workspace.session.readOnly != null;
+    _workspace.session.handEdits = handEdits;
     _workspace.review?.followReadEdit();
   }
 }

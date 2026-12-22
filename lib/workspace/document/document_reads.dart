@@ -49,13 +49,8 @@ final class _DocumentReads {
     final session = _session;
     if (!session._handedOver()) return const OpenOvertaken();
     final file = fileOf(session._shown!);
-    if (game != null && game >= file.lines.length) {
-      return OpenFailed('${ref.name} has no chapter ${game + 1}');
-    }
+    if (noPartOf(file, ref, game) case final reason?) return OpenFailed(reason);
     final part = shownPart(file, game: game, section: ref.section);
-    if (game == null && part.view?.section != ref.section) {
-      return OpenFailed('No line of ${ref.name} is left in your changes');
-    }
     if (ref != session._source) {
       session._file = (ref: ref, readOnly: session._readOnly);
       session._document++;
@@ -81,6 +76,16 @@ final class _DocumentReads {
     } finally {
       if (pending == ticket) pending = null;
     }
+  }
+
+  /// Why [ref] cannot come up when its file is read at [revision], or null.
+  /// Its tab's unsaved changes come back on it, so a part they left nothing
+  /// of is refused here as it is while they are up.
+  String? _noneParked(ChapterRef ref, int? game, Revision revision) {
+    if (ref.path == _session._source?.path) return null;
+    final parked = _session.access.parkedIn(ref.path);
+    if (parked == null || parked.revision != revision) return null;
+    return noPartOf(fileOf(parked.shown), ref, game);
   }
 
   Future<OpenResult> _opened(
@@ -122,6 +127,9 @@ final class _DocumentReads {
         return OpenFailed(reason);
       case DocumentShown():
         shown = read;
+    }
+    if (_noneParked(ref, game, shown.revision) case final reason?) {
+      return OpenFailed(reason);
     }
     if (!_session._handedOver()) return const OpenOvertaken();
     if ((!leftAsIs || _session._saver.drafts != drafts) &&

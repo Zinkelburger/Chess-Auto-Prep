@@ -138,7 +138,7 @@ switch and rule.
 mode keeps its own side (the viewer starts on Read, Study and the builder on
 Edit). On Read,
 moves played, review annotations and the like show at once but are held in
-memory (`DocumentSession.holdsEdits`): the strip says `Unsaved changes` with
+memory (`HandEdits.held`): the strip says `Unsaved changes` with
 `Discard` (asks `Discard unsaved changes to “<chapter>”?`) and `Save` / Ctrl+S. On Edit every
 change is written as it is made, and turning to Edit writes
 what Read held first. While the file cannot take them (a rename still going,

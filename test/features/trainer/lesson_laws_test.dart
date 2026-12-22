@@ -59,6 +59,7 @@ final class Case {
     required this.rateReviews,
     required this.replay,
     required this.steps,
+    required this.dice,
     this.dispose = false,
     this.slow = false,
   });
@@ -67,11 +68,14 @@ final class Case {
   final SittingKind kind;
 
   /// What each line's row says before the sitting: 0 nothing, 1 good and due,
-  /// 2 good and not due, 3 again, 4 paused.
+  /// 2 good and not due, 3 again, 4 paused, 5 good and not due for long.
   final List<int> rows;
   final bool rateReviews;
   final bool replay;
   final List<Step> steps;
+
+  /// What the spread of the schedule is drawn from.
+  final int dice;
 
   /// Whether the sitting is left where [steps] end instead of played out.
   final bool dispose;
@@ -91,6 +95,7 @@ final class Case {
     rateReviews: rateReviews ?? this.rateReviews,
     replay: replay,
     steps: steps ?? this.steps,
+    dice: dice,
     dispose: dispose,
     slow: slow,
   );
@@ -98,7 +103,7 @@ final class Case {
   @override
   String toString() =>
       '${kind.name} rows=$rows rate=$rateReviews replay=$replay '
-      'dispose=$dispose slow=$slow\n'
+      'dispose=$dispose slow=$slow dice=$dice\n'
       'steps: ${[for (final (act, pick) in steps) '${act.name}:$pick'].join(' ')}'
       '\n$repertoire';
 }
@@ -140,10 +145,11 @@ final _cases = Generator<Case>(
     return Case(
       repertoire: repertoire,
       kind: rand.pick(SittingKind.values),
-      rows: [for (final _ in repertoire.lines) rand.nextInt(5)],
+      rows: [for (final _ in repertoire.lines) rand.nextInt(6)],
       rateReviews: rand.chance(30),
       replay: rand.chance(70),
       steps: [for (var i = rand.between(0, 70); i > 0; i--) _step(rand)],
+      dice: rand.nextInt(1 << 20),
       dispose: rand.chance(20),
       slow: rand.chance(40),
     );
@@ -177,9 +183,22 @@ final class _Run {
       files.reviews[line.key] = Review(
         key: line.key,
         lineName: line.name,
-        intervalDays: row == 3 ? 0 : 4,
+        intervalDays: switch (row) {
+          3 => 0,
+          5 => 100,
+          _ => 4,
+        },
         lastRating: row == 3 ? 'again' : 'good',
-        due: _start.add(Duration(days: row == 2 ? 3 : -1)),
+        lastReviewed: _start.subtract(Duration(days: row == 2 ? 1 : 5)),
+        due: _start.add(
+          Duration(
+            days: switch (row) {
+              2 => 3,
+              5 => 95,
+              _ => -1,
+            },
+          ),
+        ),
         excluded: row == 4,
       );
     }
@@ -214,7 +233,7 @@ final class _Run {
   final Case c;
   final FakeAsync async;
   final files = ScriptedProgress();
-  final dice = Rand(7);
+  late final dice = Rand(c.dice);
   var skipped = Duration.zero;
   late final List<TrainingLine> lines;
   late final TrainingProgress progress;
@@ -512,6 +531,7 @@ final class _Run {
 
   void startLine() {
     seen = lesson.drill;
+    rowBefore = files.reviews[seen.line.key];
     before = {...answered};
     misses = rights = 0;
     finishedRound = false;
@@ -604,6 +624,20 @@ final class _Run {
   Rating? chosen;
   LessonState state = const Drilling();
 
+  /// The row of the line on the board as it came up, and when its save began.
+  Review? rowBefore;
+  late DateTime savedAt;
+
+  /// Remembering a line before it was due never brings it back sooner,
+  /// however the schedule is spread.
+  void neverSooner(Review now) {
+    final was = rowBefore;
+    if (was == null || was.untrained || was.dueAt(savedAt)) return;
+    if (now.lastRating == Rating.again.name) return;
+    expect(now.intervalDays, greaterThanOrEqualTo(was.intervalDays));
+    expect(now.due!.isBefore(was.due!), isFalse, reason: 'due sooner');
+  }
+
   /// The history of [key] says what the line was graded, in order, with
   /// nothing twice and nothing made up.
   List<(String, bool)> landed(LineKey key) {
@@ -623,6 +657,7 @@ final class _Run {
     if (state is SavingLine && was is! SavingLine) {
       savingSince = async.elapsed;
       if (was is LineNotSaved) return;
+      savedAt = progress.now;
       expect(rights + misses, greaterThan(0), reason: 'graded on nothing');
       final rating = c.rateReviews
           ? chosen!
@@ -636,6 +671,7 @@ final class _Run {
     final key = seen.line.key;
     expect(landed(key), outcomes[key], reason: 'the grade was not written');
     expect(files.reviews[key], progress.reviews[key]);
+    neverSooner(files.reviews[key]!);
     for (final MapEntry(key: (line, ply), :value) in streaks.entries) {
       if (line == key) expect(files.streaks[(line: line, ply: ply)], value);
     }

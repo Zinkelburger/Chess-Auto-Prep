@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../chess/pgn/game_tree.dart';
 import '../storage/chapter_files.dart';
+import '../storage/undo_reach.dart';
 import '../ui/pane_tabs.dart';
 import '../workspace/document/document_history.dart';
 import '../workspace/document/document_projection.dart' show fileOf;
@@ -30,9 +31,18 @@ final class DocumentTabs {
     _pages[page.id] = page;
     _recent.add(page.id);
     tabs = PaneTabs([PaneTab(page.id, _title(page))]);
-    session.access.unsavedIn = _unsavedIn;
+    session.access
+      ..unsavedIn = _unsavedIn
+      ..parkedIn = (path) => _parked(path)?.draft;
     session.anyChange.addListener(_follow);
     requests.addListener(_follow);
+    UndoReach.hold(this, () sync* {
+      for (final page in _pages.values) {
+        if (page.undo case SetAsideUndo(:final saves, :final undone)?) {
+          yield* versionsPutBack(saves.followedBy(undone));
+        }
+      }
+    });
   }
 
   final DocumentSession session;
@@ -106,7 +116,12 @@ final class DocumentTabs {
   /// come back on what was asked for. Made on another version than the file
   /// now has, they stay parked and the checkpoint offers them as a copy.
   void _oneDraft(_DocumentPage page, ChapterRef source, bool arrived) {
-    if (session.hasHeldEdits) {
+    // Kept, or taken back to where the first was made, they are no tab's.
+    final over = switch (session.heldEditsEnded) {
+      HeldEditsEnded.kept || HeldEditsEnded.discarded => true,
+      HeldEditsEnded.dropped || null => false,
+    };
+    if (session.hasHeldEdits || over) {
       for (final other in _pages.values) {
         if (other != page && other.source?.path == source.path) {
           other.draft = null;
@@ -375,6 +390,7 @@ final class DocumentTabs {
 
   void dispose() {
     _disposed = true;
+    UndoReach.release(this);
     session.anyChange.removeListener(_follow);
     requests.removeListener(_follow);
     tabs.dispose();
