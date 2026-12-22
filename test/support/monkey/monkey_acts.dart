@@ -181,21 +181,28 @@ final class Happens extends Act {
 
 /// One sitting: what the player has, and everything the monkey does.
 final class Sitting {
-  const Sitting(this.profile, this.acts);
+  const Sitting(this.profile, this.acts, {this.hurried = false});
 
   final Profile profile;
   final List<Act> acts;
 
+  /// The window is closed on the last act, with everything still under way,
+  /// and opened again, before it is let come to rest.
+  final bool hurried;
+
   /// The acts as they were played, for the first step of shrinking.
-  Sitting get played => Sitting(profile, [
+  Sitting get played => _doing([
     for (final act in acts)
       if (act.named) act else ?act.became,
   ]);
 
+  Sitting _doing(List<Act> acts) => Sitting(profile, acts, hurried: hurried);
+
   @override
   String toString() =>
       'Sitting(Profile.${profile.name}, [\n'
-      '${acts.map((act) => '      $act,\n').join()}    ])';
+      '${acts.map((act) => '      $act,\n').join()}    ]'
+      '${hurried ? ', hurried: true' : ''})';
 }
 
 /// The windows the app is used in: half of a 1080p screen, laptops, desktops
@@ -277,7 +284,7 @@ Press _press(Rand r) {
 
 /// Sittings of up to [most] acts.
 Generator<Sitting> sittings({int most = 24}) => Generator(
-  (r) => Sitting(r.pick(Profile.values), [
+  (r) => Sitting(r.pick(Profile.values), hurried: r.nextBool(), [
     for (var i = r.between(most ~/ 3, most); i > 0; i--) _act(r),
   ]),
   shrinker: _smaller,
@@ -293,10 +300,7 @@ Iterable<Sitting> _smaller(Sitting sitting) sync* {
   // failure is at the end, and what set it up is mostly near it.
   for (var size = acts.length ~/ 2; size >= 1; size ~/= 2) {
     for (var at = 0; at + size <= acts.length; at += size) {
-      yield Sitting(sitting.profile, [
-        ...acts.take(at),
-        ...acts.skip(at + size),
-      ]);
+      yield sitting._doing([...acts.take(at), ...acts.skip(at + size)]);
     }
   }
   for (final (i, act) in acts.indexed) {
@@ -314,12 +318,11 @@ Iterable<Sitting> _smaller(Sitting sitting) sync* {
       _ => null,
     };
     if (simpler != null) {
-      yield Sitting(sitting.profile, [
-        ...acts.take(i),
-        simpler,
-        ...acts.skip(i + 1),
-      ]);
+      yield sitting._doing([...acts.take(i), simpler, ...acts.skip(i + 1)]);
     }
   }
-  if (sitting.profile != Profile.empty) yield Sitting(Profile.empty, acts);
+  if (sitting.hurried) yield Sitting(sitting.profile, acts);
+  if (sitting.profile != Profile.empty) {
+    yield Sitting(Profile.empty, acts, hurried: sitting.hurried);
+  }
 }

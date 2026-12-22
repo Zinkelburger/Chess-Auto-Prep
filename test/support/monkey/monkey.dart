@@ -186,6 +186,10 @@ final class Monkey {
       _saidDelete = _saidDelete || done is On && _deleting.hasMatch(done.label);
       _always('$what${act.became == null ? '' : ' as ${act.became}'}');
     }
+    if (sitting.hurried) {
+      await _closes();
+      await _open();
+    }
     await _comesToRest();
     await _dialogsLetGo();
     await _answers();
@@ -380,7 +384,10 @@ final class Monkey {
     await tester.ensureVisible(entry.first);
     await tester.pump();
     await _click(tester.getCenter(entry.first));
-    await _pass(const Duration(milliseconds: 600));
+    // The file being left is written first, by a disk that may be slow.
+    for (var tries = 0; tries < 8 && requests.mode != to; tries++) {
+      await _pass(const Duration(milliseconds: 600));
+    }
     if (requests.mode != to) {
       fail('the mode menu did not go to ${to.label}: ${_onTop()}');
     }
