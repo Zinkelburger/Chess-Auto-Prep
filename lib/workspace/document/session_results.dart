@@ -35,6 +35,22 @@ enum HandEdits {
   edit,
 }
 
+/// What is on the board in place of the document's own move. While anything
+/// is, an edit made by hand would land where nobody sees it, so whatever the
+/// mode says ([HandEdits]) the document takes none. The window says which
+/// ([DocumentSession.boardHold]).
+enum BoardHold {
+  /// Nothing: the board shows the move the cursor is on.
+  none,
+
+  /// Another position, until the user moves in the document: the explorer
+  /// Book's free board, another answer to a puzzle, the Analysis tab's board.
+  aside,
+
+  /// A lesson. The cursor stays where it is until the lesson lets go.
+  lesson,
+}
+
 sealed class OpenResult {
   const OpenResult();
 }
@@ -165,10 +181,16 @@ final class EditNotWritten extends EditRefused {
   final String reason;
 }
 
-/// The mode up only follows the file ([HandEdits.none]), as training does:
-/// what is tried there is not meant for it.
+/// The mode up only follows the file ([HandEdits.none]), as training does,
+/// or a lesson or a game being guessed has the board: what is tried there is
+/// not meant for the file.
 final class FileOnlyFollowed extends EditRefused {
   const FileOnlyFollowed();
+}
+
+/// The board shows a position off the file ([BoardHold.aside]).
+final class BoardOffTheFile extends EditRefused {
+  const BoardOffTheFile();
 }
 
 /// The chapter came back without the move that was played, so nothing was

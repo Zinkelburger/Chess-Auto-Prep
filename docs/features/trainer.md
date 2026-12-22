@@ -100,7 +100,9 @@ line without markers is drilled whole; an end marked before the start is
 ignored.
 
 Sittings fix their set when started; a line paused meanwhile is passed over. Play on the board or type SAN/UCI in the
-move field. The board faces your side and engine analysis pauses while the
+move field. While a lesson has the board nothing done by hand changes the
+document behind it or moves its cursor, in every mode that trains
+([the rule](workspace.md#actions)). The board faces your side and engine analysis pauses while the
 sitting holds it. Incorrect moves show the expected move, then play the
 correction. Missed quiz moves are replayed at the end unless disabled.
 Nothing beyond the shown moves is printed in the lesson move list. Other

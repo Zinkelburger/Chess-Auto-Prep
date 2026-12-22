@@ -174,12 +174,24 @@ move menu's changes, the side, undo and redo follow one rule per mode
 | My games | written as made | stay on the board |
 | Repertoire trainer, Tactics | none taken | stay on the board |
 | An analysis board, in any mode | taken, no file | taken |
+| Any of these while the board shows something else (`BoardHold`), or a game is being guessed | none taken | stay on the board |
+
+An edit made by hand only ever changes the move the board shows. A lesson, the
+explorer Book's free board, another answer to a puzzle and the Analysis tab's
+board each have the board in the document's place, and the document behind
+takes none until they let go; the Analysis tab's board takes its own. The open
+edit strip keeps its height meanwhile, with its save line and Undo and Redo
+off, and the glyphs and the note blank. Under a lesson the document's move stays
+too: the arrows under the moves, their keys and `Flip board` are off, and Esc
+leaves the lesson. A step in the file gives the free board back to it.
 
 Where none are taken the moves' menu, `Edit`, Undo and Redo are off, a move the
 file holds is followed, and anything else is answered on the edit strip:
 `Training does not change the file. New analysis tab opens a copy to try moves
-on.` A note still being typed when the mode changes goes where it was typed to
-go, and `Retry save` finishes an undo or a redo begun in another mode. A command that names what it changes (renaming a line in a list, rating a
+on.`, or off the file on the free board, `The board is off the file, so nothing
+in it was changed. Go back to the file to edit it.` A note still being typed
+when the mode changes, or something else takes the board, goes where it was
+typed to go, and `Retry save` finishes an undo or a redo begun in another mode. A command that names what it changes (renaming a line in a list, rating a
 puzzle, a game review) is not an edit made by hand.
 
 **Type a move** — SAN or UCI in any case (`nf3`, `g1f3`, `0-0`, `e1h1`,

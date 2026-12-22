@@ -533,6 +533,12 @@ class Trainer extends ChangeNotifier {
 
   bool _retained = false;
 
+  /// What was on the board when the lesson last took it: a lesson is resumed
+  /// over a scratch copy too, and only another document suspends it again.
+  (int, Object?, int?)? _over;
+  (int, Object?, int?) get _document =>
+      (_session.generation, _session.source, _session.game);
+
   /// A navigation detour releases the board and pauses delays, not progress.
   void suspend() {
     final lesson = _lesson;
@@ -547,6 +553,7 @@ class Trainer extends ChangeNotifier {
     final lesson = _lesson;
     if (lesson == null || !lesson.suspended) return;
     _analysis.pause(this, _pauseReason);
+    _over = _document;
     lesson.resume();
   }
 
@@ -591,6 +598,7 @@ class Trainer extends ChangeNotifier {
       options: options,
     )..addListener(_lessonChanged);
     _analysis.pause(this, _pauseReason);
+    _over = _document;
     _lessonChanged();
   }
 
@@ -613,7 +621,11 @@ class Trainer extends ChangeNotifier {
   /// preserve the original source until it changes or Back to lines is chosen.
   void _follow() {
     if (selection.active) {
-      if (_lesson != null && _session.source != _read?.ref) suspend();
+      if (_lesson != null &&
+          _session.source != _read?.ref &&
+          _document != _over) {
+        suspend();
+      }
       final state = _state;
       if (state is TrainerReady &&
           _session.source != null &&
@@ -628,7 +640,7 @@ class Trainer extends ChangeNotifier {
     if (_lesson != null &&
         (_session.source != read?.ref ||
             chapter?.game != read?.chapter?.game)) {
-      suspend();
+      if (_document != _over) suspend();
       return;
     }
     if (read == null ||

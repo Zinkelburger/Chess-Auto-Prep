@@ -132,7 +132,11 @@ final class DocumentSession extends ChangeNotifier {
       _source?.path == kept.path && _saver.restoreUndo(kept);
 
   /// Where the reader is in the document, and a comment's line on the board.
-  late final cursor = DocumentCursor._(() => tree, () => _shownTo);
+  late final cursor = DocumentCursor._(
+    () => tree,
+    () => _shownTo,
+    () => cursorStays,
+  );
 
   /// Why the last edit did not happen; the standing refusal of a document
   /// opened to read comes from [_readOnly], so the two cannot disagree.
@@ -168,31 +172,55 @@ final class DocumentSession extends ChangeNotifier {
   set holdsEdits(bool on) => handEdits = on ? HandEdits.held : HandEdits.edit;
 
   /// What an edit made by hand does to a file here, as the mode on screen
-  /// says. Words still in an editor when it changes go where they were typed
-  /// to go.
+  /// says, and what has the board in place of the document, when it takes
+  /// none in any mode. Words still in an editor when either changes go where
+  /// they were typed to go.
   HandEdits get handEdits => _handEdits;
   HandEdits _handEdits = HandEdits.edit;
-  bool _changingHandEdits = false;
-  set handEdits(HandEdits to) {
-    // Asked again by who hears what came of the words handed over.
-    if (to == _handEdits || _changingHandEdits) return;
-    _changingHandEdits = true;
+  set handEdits(HandEdits to) => _setRule(to, _askedRule.$2);
+  BoardHold get boardHold => _boardHold;
+  BoardHold _boardHold = BoardHold.none;
+  set boardHold(BoardHold to) => _setRule(_askedRule.$1, to);
+
+  /// The rule last asked for, which may be asked for again by who hears what
+  /// came of the words handed over.
+  (HandEdits, BoardHold) _askedRule = (HandEdits.edit, BoardHold.none);
+  bool _changingRule = false;
+  void _setRule(HandEdits edits, BoardHold hold) {
+    _askedRule = (edits, hold);
+    if (_changingRule || _askedRule == (_handEdits, _boardHold)) return;
+    _changingRule = true;
     try {
       _editors.commit();
     } finally {
-      _changingHandEdits = false;
+      _changingRule = false;
     }
-    _handEdits = to;
-    if (_refused is FileOnlyFollowed) _refused = null;
+    _handEdits = _askedRule.$1;
+    _boardHold = _askedRule.$2;
+    _forgetNotFollowed();
     notifyListeners();
   }
 
   /// Whether what is up takes edits made by hand at all, and whether it
-  /// takes a drawing into the move's comment.
-  bool get takesHandEdits => isScratch || _handEdits != HandEdits.none;
+  /// takes a drawing into the move's comment. A document whose move is not on
+  /// the board, or is shown only in part, takes neither.
+  bool get takesHandEdits =>
+      _boardHold == BoardHold.none && _shownTo == null && _modeTakesHandEdits;
   bool get takesDrawings =>
-      isScratch ||
-      (_chapter != null && _readOnly == null && _handEdits == HandEdits.edit);
+      takesHandEdits &&
+      (isScratch ||
+          (_chapter != null &&
+              _readOnly == null &&
+              _handEdits == HandEdits.edit));
+  bool get _modeTakesHandEdits => isScratch || _handEdits != HandEdits.none;
+
+  /// Whether the document would take edits made by hand were its move on the
+  /// board, as it will once what has the board lets go.
+  bool get handEditsWait => _boardHold != BoardHold.none && _modeTakesHandEdits;
+
+  /// Whether the cursor stays where it is: a lesson has the board, and a
+  /// step in the document would not be seen.
+  bool get cursorStays => _boardHold == BoardHold.lesson;
 
   /// True while a copy of what is up is on its way to a board of its own
   /// ([copyOut] until [copiedOut]). A move or an undo made meanwhile is
@@ -340,14 +368,18 @@ final class DocumentSession extends ChangeNotifier {
   /// past [path] is brought back to it.
   void showOnlyTo(NodePath? path) {
     if (path == _shownTo) return;
+    if (_shownTo == null) _editors.commit();
     _shownTo = path;
+    _forgetNotFollowed();
     notifyListeners();
     if (path != null && !path.startsWith(cursor.value)) cursor._place(path);
   }
 
   /// Turns the board over. On the analysis board, which no file says the
-  /// side of, that changes sides: a search from it plays for the bottom.
+  /// side of, that changes sides: a search from it plays for the bottom. A
+  /// lesson's board is turned to its line's side.
   void flip() {
+    if (cursorStays) return;
     final chapter = _chapter;
     if (isScratch && chapter != null) {
       _shown = (chapter: withSide(chapter, chapter.side.opposite), view: null);
@@ -483,8 +515,11 @@ final class DocumentSession extends ChangeNotifier {
   void playMove(String uci, {bool existingOnly = false}) {
     final chapter = _chapter;
     if (chapter == null || _shownTo != null || copyingOut) return;
-    // The board shows a comment's line, not the cursor's position.
-    if (cursor.commentLine.value != null) return;
+    // The board shows a comment's line, or what has it, not the cursor's
+    // position.
+    if (cursor.commentLine.value != null || _boardHold != BoardHold.none) {
+      return;
+    }
     // A move the chapter already holds writes nothing, so following it is
     // reading: a file this app may not write still shows its own lines.
     final here = edits.playedAlready(chapter, at: cursor.value, uci: uci);
@@ -615,12 +650,21 @@ final class DocumentSession extends ChangeNotifier {
     return null;
   }
 
-  /// Whether the mode takes no edit made by hand, which it says.
+  /// Whether the document takes no edit made by hand now, which it says.
   bool _onlyFollowed() {
     if (takesHandEdits) return false;
-    _refused = const FileOnlyFollowed();
+    _refused = _boardHold == BoardHold.aside && _modeTakesHandEdits
+        ? const BoardOffTheFile()
+        : const FileOnlyFollowed();
     notifyListeners();
     return true;
+  }
+
+  /// Drops what [_onlyFollowed] said: the rule is another one now.
+  void _forgetNotFollowed() {
+    if (_refused is FileOnlyFollowed || _refused is BoardOffTheFile) {
+      _refused = null;
+    }
   }
 
   /// Whether the file has a command to finish, or to be read again after,
