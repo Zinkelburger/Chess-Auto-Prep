@@ -393,7 +393,7 @@ recovery files.
 |---|---|---|
 | Repertoires and chapters | Documents `repertoires/`: chapter PGNs, or one course PGN whose games name their chapter | Comments, variations, NAGs, unknown headers, `[%eval]`, `[%pv]`, `[%clk]`, `[%cal]`/`[%csl]` |
 | Studies | Multi-chapter PGNs in Documents `studies/` | Lichess export tags, root comments, per-chapter orientation, quiz markers |
-| Training | Review, progress and history CSVs and attempt JSONL, keyed by file path and line id | Schedules across chapter rename, move, split and delete, and edits that would change a derived line id |
+| Training | Review, progress and history CSVs and attempt JSONL, keyed by file path and line id | Schedules across chapter rename, move, split and delete, a Documents folder that moved, and edits that would change a derived line id |
 | Settings and accounts | Support `settings.json`; SharedPreferences account and token keys | Unknown keys and values |
 | Recovery | Journals, `recovery-quarantine/`, backups, `.cap-reference-history/` in Documents | Each keeps its own purpose; none is the version history |
 
@@ -449,10 +449,20 @@ The user never asks for a backup and never names one.
   move; a history that cannot move at once is noted under `backup-moves/` and
   moved by the next recovery pass.
 - Content equal to the newest kept version records nothing while that copy
-  is still there; a copy moved away is written again. Saves do not prune: the builder's
-  `Version history` previews each version (checksum-verified), restores one as
-  a separate repertoire, and offers explicit cleanup keeping the newest 100
-  versions and everything from the last 90 days.
+  is still there; a copy moved away is written again. The builder's
+  `Version history` previews each version (checksum-verified) and restores one
+  as a separate repertoire.
+- **Versions thin out with age** (`storage/version_thinning.dart`): all from
+  the last 2 hours, then the newest of each 15 minutes for a day, of each hour
+  for a week, of each day for 30 days, and of each week after that. Versions
+  past 2 hours take at most 100 MB per document; beyond that they are kept
+  further apart. The oldest, the newest, and the last 40 different texts
+  replaced since the app started always stay: undo and redo put those back.
+  A save that leaves versions past keeping deletes them after it has finished,
+  on another isolate under the Documents lock, at most every 10 minutes per
+  document. Only listed copies of the listed size are deleted, files before
+  the index, so a stop between them is finished by the next thinning. A
+  failure is logged. A document that is not saved again keeps what it has.
 - SQLite databases are never backed up by copying db/WAL/SHM files; use
   SQLite's backup API.
 

@@ -20,21 +20,21 @@ import '../diagnostics/log.dart';
 /// position, so it holds in whichever chapter plays it, and survives the
 /// chapter being renamed, moved or merged into a course file.
 ///
-/// A file that will not open is logged once and that half keeps nothing:
-/// the audit still runs, asking the engine every time, or nothing stays
-/// dismissed past the window.
+/// A file that will not open is logged once, and that half keeps nothing until it
+/// does: the audit still runs, asking the engine every time, or nothing
+/// stays dismissed past the window.
 final class AuditStore {
   AuditStore._(this._lines, this._dismissed);
 
   /// Opens or creates both files under [support]. Never throws.
-  factory AuditStore.open(Directory support) {
-    final lines = _openFile(support, 'audit.db', _createLines);
-    final dismissed = _openFile(
-      support,
-      'audit_dismissed.db',
-      _createDismissed,
-    );
-    return AuditStore._(lines, dismissed);
+  factory AuditStore.open(Directory support) =>
+      AuditStore._(null, null).._openMissing(support);
+
+  /// Opens whichever file is not open; the one that is stays with whoever is
+  /// using it.
+  void _openMissing(Directory support) {
+    _lines ??= _openFile(support, 'audit.db', _createLines);
+    _dismissed ??= _openFile(support, 'audit_dismissed.db', _createDismissed);
   }
 
   /// A store that keeps nothing past this process: what a test wants.
@@ -43,7 +43,7 @@ final class AuditStore {
     sqlite3.openInMemory()..execute(_createDismissed),
   );
 
-  static Database? _openFile(Directory support, String name, String create) {
+  Database? _openFile(Directory support, String name, String create) {
     final path = p.join(support.path, name);
     Database? opened;
     try {
@@ -55,7 +55,7 @@ final class AuditStore {
       return db;
     } on Object catch (error) {
       opened?.close();
-      log.w('open $path', error);
+      if (_refused.add(name)) log.w('open $path', error);
       return null;
     }
   }
@@ -73,8 +73,11 @@ final class AuditStore {
     CREATE TABLE IF NOT EXISTS dismissed(finding TEXT PRIMARY KEY)
   ''';
 
-  final Database? _lines;
-  final Database? _dismissed;
+  /// The files that would not open, each logged the first time only.
+  final _refused = <String>{};
+
+  Database? _lines;
+  Database? _dismissed;
 
   /// Whether the engine lines can be kept.
   bool get available => _lines != null;
@@ -200,7 +203,13 @@ final class AuditStoreOnDemand {
   final Directory support;
   AuditStore? _opened;
 
-  AuditStore get store => _opened ??= AuditStore.open(support);
+  /// The store; a file of it that would not open, held for a moment by
+  /// another copy of the app, is tried again.
+  AuditStore get store {
+    final opened = _opened;
+    if (opened == null) return _opened = AuditStore.open(support);
+    return opened.._openMissing(support);
+  }
 
   void close() {
     _opened?.close();

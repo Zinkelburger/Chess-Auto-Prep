@@ -1,5 +1,6 @@
 import 'package:path/path.dart' as p;
 import '../../chess/pgn/chapter.dart';
+import '../../chess/pgn/event_lines.dart';
 import '../../chess/pgn/study.dart';
 import '../../net/lichess_studies.dart';
 import '../../storage/pgn_file_import.dart';
@@ -64,12 +65,13 @@ class StudyImportSource {
     String text, {
     String name = 'Imported study',
   }) async {
-    final chapter = await readChapter(name: name, text: text);
+    final games = withEventLines(text);
+    final chapter = await readChapter(name: name, text: games);
     if (chapter.lines.isEmpty || chapter.lines.every((line) => !line.isWhole)) {
       return const StudyImportProblem(
         'No complete games found. Check the PGN and try again.',
       );
     }
-    return StudyImportData(studyNameIn(chapter.lines) ?? name, text, chapter);
+    return StudyImportData(studyNameIn(chapter.lines) ?? name, games, chapter);
   }
 }

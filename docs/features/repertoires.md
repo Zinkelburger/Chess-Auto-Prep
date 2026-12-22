@@ -107,9 +107,13 @@ follows) → `A repertoire named "X" already exists.` /
 (illegal characters become `_`, trimmed, then ` (2)`, ` (3)`… until free;
 `Imported repertoire` when the name is unusable), opened on its first chapter.
 Variations become separate lines (a finished game — a result in its `Result`
-tag, or after its moves when it has none — stays whole); a file with two or
+tag, or after its moves when it has none — stays whole, and so does a game
+that could not be read whole); a file with two or
 more chapters (Lichess `ChapterName`, Chessable player headers) becomes one
-course file. It is written in a hidden staging folder and moved into place →
+course file. A game with no `Event` tag, or moves with no tags at all, is a
+game too. A file under this app's own heading (a restored version) keeps the
+chapters its `[ChapterName]`s give it, or the one its heading names, with its
+side, `// Root:` and `// Draft`. It is written in a hidden staging folder and moved into place →
 `That PGN has no moves to train.`, `Could not read that file.`,
 `Could not import the repertoire.`
 
@@ -197,9 +201,9 @@ lines show under their chapter, and opening it keeps the search.
 
 **Version history** — `Version history · <file>`: earlier versions of the
 open file with time and size and a PGN preview; `Restore as new repertoire`
-imports the selected version as `<name> (restored)` for review; `Delete
-older versions beyond those limits` keeps the newest 100 and the last 90 days.
-Nothing is pruned automatically.
+imports the selected version as `<name> (restored)` for review. Every version
+from the last 2 hours is kept; older ones [thin out with
+age](../ARCHITECTURE.md#backups), down to one a week.
 
 **Replies and Next gap** — the Replies tab follows the board. `Next gap` (tab
 button or Actions) walks the chapter's gaps most-reached first: a missing
@@ -268,7 +272,8 @@ at a time.
   in `[BranchPlies]`. The chapter header (`[White]`, `[Black]` or `[Event]`)
   is the one whose values come in the fewest contiguous runs; counting
   distinct values instead split one course into 1,313 chapters. Identical
-  lines are kept once (one export listed 24 lines under 24 titles). A large
+  lines — the same start, `Event`, `White`, `Black`, moves and notes — are
+  kept once in a chapter (one export listed 24 lines under 24 titles). A large
   course is parsed on another isolate: one export is 1,179 games that expand
   to 16,285 lines, about 7 s of work.
 - Also read by: Repertoire trainer, Opening books (`books.json` selectors

@@ -122,10 +122,13 @@ String? readListingResult(String text, List<PgnHeader> tags) {
 }
 
 /// The position the game starts from, or null when the `[FEN]` header names
-/// none. A game with no `[FEN]` starts from the initial position.
+/// none. A game with no `[FEN]`, or a blank one, starts from the initial
+/// position.
 Position? _rootPosition(List<PgnHeader> tags) {
   final fen = tagValue(tags, 'FEN');
-  return fen == null ? Chess.initial : positionOf(Fen(fen));
+  return fen == null || fen.trim().isEmpty
+      ? Chess.initial
+      : positionOf(Fen(fen));
 }
 
 PgnIssue _unreadablePosition(

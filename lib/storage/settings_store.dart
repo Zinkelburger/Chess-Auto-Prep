@@ -7,6 +7,8 @@ import 'package:path/path.dart' as p;
 import '../diagnostics/log.dart';
 import 'atomic_write.dart';
 import 'file_lock.dart';
+import 'moved_documents.dart';
+import 'moved_settings.dart';
 import 'pending_writes.dart';
 import 'settings.dart';
 
@@ -24,6 +26,7 @@ import 'settings.dart';
 final class SettingsStore extends ChangeNotifier {
   SettingsStore({
     Directory? support,
+    this.documents,
     Settings initial = Settings.defaults,
     this.publish = replaceFile,
   }) : _file = support == null
@@ -33,6 +36,11 @@ final class SettingsStore extends ChangeNotifier {
        _base = _keys(initial);
 
   final File? _file;
+
+  /// The present Documents folder: paths in the settings that were under
+  /// another one are read where they are now ([settingsHere]). None in a
+  /// test that keeps no paths.
+  final Directory? documents;
 
   /// Puts the bytes in place; replaceable so a test can fail a write.
   final Future<void> Function(String, List<int>) publish;
@@ -104,7 +112,8 @@ final class SettingsStore extends ChangeNotifier {
       value = Settings.defaults;
     }
     if (_disposed || edits != _edits) return;
-    _value = value;
+    _value = _here(value);
+    // As the file holds them, so the next write puts the moved ones there.
     _base = _keys(value);
     if (_unread) {
       _unread = false;
@@ -112,6 +121,11 @@ final class SettingsStore extends ChangeNotifier {
     }
     _notify();
   }
+
+  Settings _here(Settings value) => switch (documents) {
+    final documents? => settingsHere(value, MovedDocuments(documents)),
+    null => value,
+  };
 
   /// Whether a folder stands where the file should: something to move
   /// aside, not a disk that failed.
