@@ -192,7 +192,7 @@ void main() {
       var kept = <BackupVersion>[];
       for (final (at, version) in all.indexed) {
         kept.add(version);
-        if (at % 7 == 3) kept = _thin(kept, version.time, session);
+        if (at % 7 == 3) kept = _thin(kept, version.time, const {});
       }
       final ends = [for (final v in all) v.time]..sort();
       for (final wait in const [0, 1, 30, 400]) {
@@ -206,16 +206,17 @@ void main() {
         );
         final bytes = all.fold(0, (sum, v) => sum + v.size);
         if (bytes <= olderVersionBytes && ends.last == all.last.time) {
-          final often = _thin(kept, now, session).map((v) => v.file).toSet();
           expect(
-            often,
-            containsAll([for (final v in _thin(all, now, const {})) v.file]),
-            reason: 'thinning on the way lost one',
+            [for (final v in _thin(kept, now, const {})) v.file],
+            [for (final v in _thin(all, now, const {})) v.file],
+            reason: 'thinning on the way as well comes to the same',
           );
         }
       }
     },
     runs: 150,
+    // One period held versions on both sides of the 30 days.
+    regressionSeeds: const [194],
   );
 
   forAllAsync<_Folder>(

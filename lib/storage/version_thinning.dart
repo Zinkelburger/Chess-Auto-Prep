@@ -12,9 +12,11 @@
 /// and the last [sessionVersions] different texts replaced since the app
 /// started, which are what undo and redo put back.
 ///
-/// Periods are counted from a fixed moment, not from now, and each longer
-/// one holds whole shorter ones. So a version kept for its week was kept for
-/// its day before, and thinning often, seldom or twice comes to the same.
+/// Periods are counted from a fixed moment, not from now, each longer one
+/// holds whole shorter ones, and a version goes only for a newer one in its
+/// own period, however old that one is. So the version kept for a week was
+/// kept for its day before, and thinning often, seldom or twice comes to the
+/// same.
 library;
 
 import 'backups.dart' show BackupVersion;
@@ -69,8 +71,8 @@ Set<int> versionsToDrop(
   return older.toSet();
 }
 
-/// The newest of [older] in each period, periods being [times] as long as
-/// their usual.
+/// Those of [older] with no newer version in their period, periods being
+/// [times] as long as their usual.
 Set<int> _oneEach(
   List<BackupVersion> versions,
   List<int> older,
@@ -78,17 +80,26 @@ Set<int> _oneEach(
   int times,
 ) {
   final newest = <(int, int), int>{};
-  for (final at in older) {
-    final time = versions[at].time;
-    final spacing = _spacingOf(now.difference(time));
-    final apart = _spacings[spacing].apart.inMicroseconds * times;
-    final period = (spacing, (time.microsecondsSinceEpoch / apart).floor());
-    final other = newest[period];
-    if (other == null || !time.isBefore(versions[other].time)) {
-      newest[period] = at;
+  (int, int) period(int at, int spacing) => (
+    spacing,
+    (versions[at].time.microsecondsSinceEpoch /
+            (_spacings[spacing].apart.inMicroseconds * times))
+        .floor(),
+  );
+  for (var at = 0; at < versions.length; at++) {
+    for (var spacing = 0; spacing < _spacings.length; spacing++) {
+      final other = newest[period(at, spacing)];
+      if (other == null || !versions[at].time.isBefore(versions[other].time)) {
+        newest[period(at, spacing)] = at;
+      }
     }
   }
-  return newest.values.toSet();
+  return {
+    for (final at in older)
+      if (newest[period(at, _spacingOf(now.difference(versions[at].time)))] ==
+          at)
+        at,
+  };
 }
 
 /// The ends of the list, by place and, where a clock was set back, by time;
