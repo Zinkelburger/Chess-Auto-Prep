@@ -36,7 +36,7 @@ final class HeldEdits {
   /// The original on its game [game] or, with none, its chapter [section];
   /// null when it has none there. The same object until either changes.
   Chapter? originalOn({required int? game, required String? section}) {
-    final on = (_original.chapter, game, section);
+    final on = (_original, game, section);
     if (_on case (:final asked, :final chapter) when asked == on) {
       return chapter;
     }
@@ -45,7 +45,7 @@ final class HeldEdits {
     return chapter;
   }
 
-  ({(Chapter, int?, String?) asked, Chapter? chapter})? _on;
+  ({(ShownDocument, int?, String?) asked, Chapter? chapter})? _on;
 
   Chapter? _originalOn(int? game, String? section) {
     final shown = _original.chapter;

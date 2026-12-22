@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:collection/collection.dart';
+import 'package:crypto/crypto.dart';
 
 import '../../chess/pgn/game_text.dart';
 import '../../chess/pgn/games_written.dart';
@@ -27,6 +30,21 @@ typedef SetAsideUndo = ({
   List<KeptSave> undone,
 });
 
+/// The content hash of every version taking [saves] back, or putting them
+/// back, writes: what the store must keep for as long as they are held.
+Iterable<String> versionsPutBack(Iterable<KeptSave> saves) sync* {
+  for (final (:receipt, scope: _) in saves) {
+    yield receipt.beforeRevision.contentHash;
+    if (receipt.compound?.secondary case final secondary?) {
+      yield _hashes[secondary] ??= sha256
+          .convert(utf8.encode(secondary.before))
+          .toString();
+    }
+  }
+}
+
+final _hashes = Expando<String>();
+
 /// The saves of one document that can still be taken back, and the ones
 /// taken back that can still be put back.
 ///
@@ -49,6 +67,9 @@ final class UndoHistory {
   final _undone = <KeptSave>[];
 
   bool get isEmpty => _saves.isEmpty && _undone.isEmpty;
+
+  /// The versions undo and redo can put back from here.
+  Iterable<String> get reach => versionsPutBack(_saves.followedBy(_undone));
 
   /// The save the next undo takes back, or null when there is none.
   KeptSave? get newest => _saves.lastOrNull;

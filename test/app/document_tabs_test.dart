@@ -7,6 +7,7 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart' as store;
 import 'package:chess_auto_prep/storage/saved_place.dart';
+import 'package:chess_auto_prep/storage/undo_reach.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/scripted_store.dart';
@@ -468,6 +469,26 @@ void main() {
       expect(w.saver.settled, isFalse);
     },
   );
+
+  test('the versions a file tab can put back are kept while another document '
+      'is up, until it closes', () async {
+    await w.requests.open(kidMain);
+    final versions = [w.saver.revision!.contentHash];
+    for (final words in ['One', 'Two']) {
+      w.session.setComment(NodePath.of(const [0]), words);
+      await w.saver.flush();
+      versions.add(w.saver.revision!.contentHash);
+    }
+    await w.session.undo();
+    await w.requests.open(benkoMain);
+    expect(w.saver.canUndo, isFalse);
+    // The one undo writes, and the one redo writes.
+    final reach = [versions.first, versions.last];
+    expect(UndoReach.hashes, containsAll(reach));
+
+    await w.requests.documents.close(kidMain);
+    expect(UndoReach.hashes.intersection(reach.toSet()), isEmpty);
+  });
 
   test('analysis tabs are numbered from the second', () async {
     // A blank board is reused; one with a move on it is not.

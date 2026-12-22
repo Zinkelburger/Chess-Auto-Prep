@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../chess/pgn/game_tree.dart';
 import '../storage/chapter_files.dart';
+import '../storage/undo_reach.dart';
 import '../ui/pane_tabs.dart';
 import '../workspace/document/document_history.dart';
 import '../workspace/document/document_projection.dart' show fileOf;
@@ -35,6 +36,13 @@ final class DocumentTabs {
       ..parkedIn = (path) => _parked(path)?.draft;
     session.anyChange.addListener(_follow);
     requests.addListener(_follow);
+    UndoReach.hold(this, () sync* {
+      for (final page in _pages.values) {
+        if (page.undo case SetAsideUndo(:final saves, :final undone)?) {
+          yield* versionsPutBack(saves.followedBy(undone));
+        }
+      }
+    });
   }
 
   final DocumentSession session;
@@ -382,6 +390,7 @@ final class DocumentTabs {
 
   void dispose() {
     _disposed = true;
+    UndoReach.release(this);
     session.anyChange.removeListener(_follow);
     requests.removeListener(_follow);
     tabs.dispose();

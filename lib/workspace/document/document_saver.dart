@@ -9,6 +9,7 @@ import '../../storage/document_ref.dart';
 import '../../storage/edit_scope.dart';
 import '../../storage/pending_writes.dart';
 import '../../storage/pgn_document_store.dart' as store;
+import '../../storage/undo_reach.dart';
 import '../../ui/file_names.dart';
 import '../book/books.dart';
 import '../latest.dart';
@@ -45,7 +46,9 @@ final class DocumentSaver extends ChangeNotifier {
     Duration delay = const Duration(seconds: 1),
     this.pendingWrites,
     this.books,
-  }) : _clock = SaveClock(delay: delay);
+  }) : _clock = SaveClock(delay: delay) {
+    UndoReach.hold(this, () => _undo.reach);
+  }
 
   final PendingWrites? pendingWrites;
   final Books? books;
@@ -839,6 +842,7 @@ final class DocumentSaver extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    UndoReach.release(this);
     _opens.close();
     _clock.hurry();
     super.dispose();

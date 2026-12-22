@@ -95,8 +95,7 @@ void main() {
 
   test('a file opened as a whole is shown whole with its edits held, as it '
       'is off the disk', () async {
-    const named =
-        '[Event "Ruy"]\n[ChapterName "Open games"]\n\n1. e4 e5 *\n';
+    const named = '[Event "Ruy"]\n[ChapterName "Open games"]\n\n1. e4 e5 *\n';
     store.documents[unnamed] = Opened(named, scriptedRevision(named));
     await session.reloadFromDisk();
     session.playMove('c2c4');
@@ -105,6 +104,11 @@ void main() {
     expect(session.chapter!.name, 'Course');
     expect(session.chapter!.lines, hasLength(2));
     expect(session.hasHeldEdits, isTrue);
+    expect(session.savedChapter!.name, 'Course');
+
+    session.relocated(ChapterRef.at('/repertoires/Course/Moved.pgn'));
+    expect(session.chapter!.name, 'Moved');
+    expect(session.savedChapter!.name, 'Moved');
   });
 
   test('undo goes to the chapter the edit was made in; Discard stays on the '

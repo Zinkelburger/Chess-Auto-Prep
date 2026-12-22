@@ -46,7 +46,8 @@ void expectDocumentAgrees(DocumentSession session) {
 }
 
 List<String> _lines(Chapter chapter) => [
-  for (final line in chapter.lines) line.text,
+  // The blank lines after a game are nobody's words.
+  for (final line in chapter.lines) line.text.trimRight(),
 ];
 
 List<String> _moves(GameTree tree) => [
