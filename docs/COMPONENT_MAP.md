@@ -80,9 +80,10 @@ Bughouse mode is offered when its engine assets are present.
   `NavRow`) is on the card of the builder, the viewer and Study, bound to the
   shell's editing notifier, which keeps a side per mode
   (`ModeView.startsEditing`: the builder and Study). `ReadEdit`
-  (`app/read_edit.dart`), one in each of those modes, sets
-  `DocumentSession.holdsEdits` on Read and keeps the held edits first when
-  turned to Edit. Training reads `DocumentSession.savedChapter`, without them.
+  (`app/read_edit.dart`), one in each of those modes, answers their
+  `ModeView.handEdits` (held on Read) and keeps the held edits first when
+  turned to Edit; the shell gives the rule of the mode up to
+  `DocumentSession.handEdits`. Training reads `DocumentSession.savedChapter`, without them.
 - The viewer and Study share `_ReadingView` (`app/document_views.dart`). `DocumentSession.apply(writes:
   true)` is for Study's own commands, written even while edits are held. Both
   views supply Solitaire, My books, the book deviation line, `Analyze game` /
