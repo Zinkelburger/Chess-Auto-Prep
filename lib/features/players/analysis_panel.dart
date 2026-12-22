@@ -399,7 +399,7 @@ class _Status extends StatelessWidget {
     final theme = Theme.of(context);
     final status = analysis.status;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.m, 0, Space.m, Space.s),
+      padding: const EdgeInsets.fromLTRB(Space.m, Space.xs, Space.m, Space.s),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -414,11 +414,16 @@ class _Status extends StatelessWidget {
                 Expanded(
                   child: Text(status ?? '', style: theme.textTheme.labelSmall),
                 ),
-                Visibility.maintain(
-                  visible: analysis.busy,
-                  child: TextButton(
-                    onPressed: analysis.busy ? analysis.cancel : null,
-                    child: const Text('Cancel'),
+                ClipRect(
+                  child: Align(
+                    widthFactor: analysis.busy ? 1 : 0,
+                    child: Visibility.maintain(
+                      visible: analysis.busy,
+                      child: TextButton(
+                        onPressed: analysis.busy ? analysis.cancel : null,
+                        child: const Text('Cancel'),
+                      ),
+                    ),
                   ),
                 ),
               ],
