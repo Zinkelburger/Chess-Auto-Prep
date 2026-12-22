@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../storage/disk_problems.dart';
 import '../../storage/training_records.dart' as records;
 import '../../ui/status_bar.dart';
+import '../../workspace/document/document_access.dart';
 import '../../workspace/document/session_results.dart';
 import 'library_state.dart';
 
@@ -31,6 +32,7 @@ String? libraryMessage(
     'That $thing changed on disk while it was open. Reload it to take the '
         'version on disk, then try again.',
   LibraryBusy() => 'Another change is still running.',
+  LibraryUnsaved(:final name) => DocumentAccess.unsavedFirst(name),
   LibraryFailure() => failed,
   LibraryStoppedAt(:final chapter) => '$failed It stopped at "$chapter".',
 };
@@ -40,6 +42,7 @@ String? libraryMessage(
 /// user can act on, and otherwise only that they did not; the error itself
 /// is in the log.
 String linesNotMoved(LibraryResult result) => switch (result) {
+  LibraryUnsaved(:final name) => DocumentAccess.unsavedFirst(name),
   LibraryRefused(:final detail) => 'Could not move the lines: $detail',
   LibraryFailure(:final detail) => failedWithDetail(
     'Could not move the lines.',

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../chess/explorer_answer.dart';
 import '../../chess/explorer_choice.dart';
+import '../../chess/game_filter.dart';
 import '../../chess/openings.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/list_message.dart';
@@ -52,6 +53,7 @@ class ExplorerPane extends StatefulWidget {
     this.onOpenGame,
     this.onLogIn,
     this.onDownloadTwic,
+    this.onSearchGames,
     this.onOpenPlace,
     this.onEditBooks,
     this.fileBar,
@@ -88,6 +90,10 @@ class ExplorerPane extends StatefulWidget {
 
   final Future<bool> Function(BuildContext)? onLogIn;
   final Future<bool> Function(BuildContext)? onDownloadTwic;
+
+  /// Asked to show the master games some rules keep, on the Databases page:
+  /// the way on where TWIC's table stops. Null offers none.
+  final ValueChanged<GameFilter>? onSearchGames;
 
   @override
   State<ExplorerPane> createState() => _ExplorerPaneState();
@@ -194,7 +200,10 @@ class _ExplorerPaneState extends State<ExplorerPane>
             ? 'Reading the games…'
             : 'Reading the games… $done of $total',
       ),
-      ExplorerNothing(:final sentence) => _Sentence(sentence),
+      ExplorerNothing(:final sentence) => _Sentence(
+        sentence,
+        search: _search(),
+      ),
       ExplorerFailed(:final sentence) => _Sentence(
         sentence,
         retry: explorer.retry,
@@ -230,6 +239,13 @@ class _ExplorerPaneState extends State<ExplorerPane>
     }
     return () async =>
         explorer.choose(explorer.choice.copyWith(source: ExplorerSource.twic));
+  }
+
+  /// Past the moves TWIC's table counts: the games played down this line.
+  VoidCallback? _search() {
+    final rules = widget.explorer.deeperGames;
+    final search = widget.onSearchGames;
+    return rules == null || search == null ? null : () => search(rules);
   }
 
   Future<void> _downloadTwic() async {
@@ -269,6 +285,11 @@ class _ExplorerPaneState extends State<ExplorerPane>
           onTap: () => _play(row),
         ),
       (_) => _Totals(answer: answer),
+      if (explorer.deeperGames != null)
+        (_) => _Sentence(
+          'Only games that got here by move ${Explorer.countedMoves} are counted.',
+          search: _search(),
+        ),
       if (answer.games.isNotEmpty) (_) => const Divider(height: 1),
       for (final game in answer.games)
         (_) => ExplorerGameRow(
@@ -296,6 +317,7 @@ class _Sentence extends StatelessWidget {
     this.logIn,
     this.offline,
     this.download,
+    this.search,
   });
 
   final String words;
@@ -303,6 +325,7 @@ class _Sentence extends StatelessWidget {
   final Future<void> Function()? logIn;
   final Future<void> Function()? offline;
   final Future<void> Function()? download;
+  final VoidCallback? search;
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -333,6 +356,16 @@ class _Sentence extends StatelessWidget {
         onPressed: () => unawaited(start()),
         icon: const Icon(AppIcons.download, size: IconSize.action),
         label: const Text('Download TWIC…'),
+      );
+    }
+    if (search case final find?) {
+      return Tooltip(
+        message: 'Search whole games for the moves on the board',
+        child: TextButton.icon(
+          onPressed: find,
+          icon: const Icon(AppIcons.search, size: IconSize.action),
+          label: const Text('Search in Databases'),
+        ),
       );
     }
     if (retry case final again?) {
@@ -367,7 +400,14 @@ class _Header extends StatelessWidget {
             child: Text('Games', style: style, textAlign: TextAlign.right),
           ),
           const SizedBox(width: Space.m),
-          _BarColumn(bar: Text('White / Draw / Black', style: style)),
+          _BarColumn(
+            bar: Text(
+              'White / Draw / Black',
+              style: style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
     );

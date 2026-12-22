@@ -248,7 +248,7 @@ final class ChapterAudit extends ChangeNotifier {
       positions: positions,
       chessDb: askChessDb ? ChessDbMoves(_lookups.run()) : null,
     );
-    _jobs.take(run, 'Paused while auditing', kind: EngineJobKind.audit);
+    _jobs.take(run, 'auditing', kind: EngineJobKind.audit);
     _holding = run;
     try {
       final walk = await _gapWalk(ticket, chapter, source);

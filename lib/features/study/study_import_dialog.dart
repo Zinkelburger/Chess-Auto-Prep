@@ -143,7 +143,9 @@ class _ImportState extends State<_Import> with Attempting<_Import> {
   /// What was read, and the study it goes into.
   List<Widget> _destination(StudyImportData data) => [
     const SizedBox(height: Space.m),
-    Text('${data.chapter.lines.length} chapters · ${data.name}'),
+    Text(
+      '${data.chapter.lines.length == 1 ? '1 chapter' : '${data.chapter.lines.length} chapters'} · ${data.name}',
+    ),
     if (!data.complete)
       const Text(
         'Some games are incomplete. A new study preserves their original text.',

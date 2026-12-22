@@ -39,7 +39,7 @@ bool drawsIntoComment(DocumentSession session, {required bool editing}) =>
     session.readOnly == null &&
     session.cursor.commentLine.value == null &&
     session.shownTo == null &&
-    (editing || !session.holdsEdits);
+    (editing || !session.holdsEdits || session.isScratch);
 
 /// Draws [shape] over the shapes in the comment on the move under the
 /// cursor, through the session's one edit path: drawn again it goes, in

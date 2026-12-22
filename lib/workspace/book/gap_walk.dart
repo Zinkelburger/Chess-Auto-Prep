@@ -1,9 +1,10 @@
-import 'package:dartchess/dartchess.dart' show Move, NormalMove, Side;
+import 'package:dartchess/dartchess.dart' show NormalMove, Side;
 
 import '../../chess/fen.dart';
 import '../../chess/generation/terminal.dart';
 import '../../chess/pgn/game_tree.dart';
 import '../../chess/pgn/tree_edit.dart';
+import '../../chess/uci_move.dart';
 
 /// How likely the opponent is to play each legal move at [fen], as standard
 /// UCI to a share summing to one, or null when the model cannot say.
@@ -241,7 +242,7 @@ final class _Walk {
   /// The gap the opponent's [uci] at [at] opens, or null when the position
   /// it leads to is answered elsewhere in the repertoire.
   Gap? _missing(Fen fen, NodePath at, String uci, double reached) {
-    final move = Move.parse(uci);
+    final move = parseUci(uci);
     final node = move == null ? null : moveNode(fen, move);
     if (node != null &&
         (elsewhere.containsKey(node.fen.position) || _terminal(at, node.fen))) {
@@ -262,7 +263,7 @@ final class _Walk {
 /// dartchess, names it king to rook (`e1h1`). The position knows which is
 /// which, so the model's spelling is normalised before the two are compared.
 int indexOfReply(Fen fen, List<MoveNode> siblings, String uci) {
-  final move = Move.parse(uci);
+  final move = parseUci(uci);
   final position = positionOf(fen);
   if (move == null || position == null) return -1;
   final spelled = move is NormalMove ? position.normalizeMove(move).uci : uci;

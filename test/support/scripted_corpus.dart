@@ -1,4 +1,5 @@
 import 'package:chess_auto_prep/storage/master_corpus.dart';
+import 'package:chess_auto_prep/storage/master_players.dart';
 
 /// A master games database a test scripts: the parts it does not script
 /// count [counted] games and find nothing left to index.
@@ -18,6 +19,19 @@ abstract class ScriptedCorpus implements MasterCorpus {
     counts.add(filter);
     return CorpusRead(counted);
   }
+
+  @override
+  Future<CorpusResult<List<MasterPerson>>> people(
+    String path,
+    List<String> names, {
+    int? fide,
+  }) async => const CorpusRead([]);
+
+  @override
+  Future<CorpusResult<List<String>>> gamesOf(
+    String path,
+    List<MasterName> people,
+  ) async => const CorpusRead([]);
 
   @override
   Future<CorpusResult<({int indexed, int left})>> indexShapes(

@@ -40,7 +40,9 @@ final class BoardDoors {
   Future<void> paste({bool positionOnly = false}) async {
     final inspection = workspace.inspection;
     if (inspection == null || !inspecting()) {
-      await (positionOnly ? requests.pasteFen() : requests.paste());
+      await (positionOnly
+          ? requests.analysis.pasteFen()
+          : requests.analysis.paste());
       return;
     }
     final session = workspace.session;
@@ -94,7 +96,7 @@ final class BoardDoors {
     if (inspected && inspecting()) {
       return inspection.put(analysisBoard(side: side, root: fen));
     }
-    await requests.openPosition(fen, side: side);
+    await requests.analysis.openPosition(fen, side: side);
   }
 
   /// A find's position in the open chapter when the chapter plays its line
@@ -117,7 +119,7 @@ final class BoardDoors {
       }
     }
     unawaited(
-      requests.openLine(
+      requests.analysis.openLine(
         root: kept.rootFen,
         sans: kept.find.sans,
         ply: kept.find.ply,
@@ -241,8 +243,11 @@ Future<void> saveBoardToRepertoire(
     return;
   }
   final saved = await switch (into) {
-    _NewRepertoire() => requests.saveBoardAsRepertoire(name),
-    _Existing(:final folder) => requests.saveBoardToRepertoire(folder, name),
+    _NewRepertoire() => requests.analysis.saveBoardAsRepertoire(name),
+    _Existing(:final folder) => requests.analysis.saveBoardToRepertoire(
+      folder,
+      name,
+    ),
   };
   // The chapter opens at its start; the board was somewhere in it.
   final tree = session.tree;

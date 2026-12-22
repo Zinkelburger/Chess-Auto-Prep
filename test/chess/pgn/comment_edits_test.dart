@@ -291,6 +291,21 @@ void main() {
     expect(played.tree.children.single.san, 'e4');
   });
 
+  test('an arrow drawn at the start of an empty chapter is kept', () {
+    const arrow = BoardShape(Square.e2, Square.e4, ShapeColour.green);
+    final before = parseChapter(name: 'Sidelines', text: emptyChapter);
+    final edit = setShapes(
+      before,
+      at: const NodePath.root(),
+      shapes: const [arrow],
+    );
+    final after = reread((edit as ChapterEdited).chapter);
+    expect(shapesIn(after.tree.rootComment), [arrow]);
+    final played = reread(added(after, const NodePath.root(), 'e2e4'));
+    expect(played.lines, hasLength(1));
+    expect(shapesIn(played.tree.rootComment), [arrow]);
+  });
+
   test('clearing a root arrow lets an empty chapter accept an endgame', () {
     const arrow = BoardShape(Square.e2, Square.e4, ShapeColour.green);
     var chapter = parseChapter(name: 'Sidelines', text: emptyChapter);

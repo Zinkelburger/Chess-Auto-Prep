@@ -413,7 +413,7 @@ void main() {
         const explored = Fen(
           'rnbqkbnr/pp2pppp/3p4/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 1',
         );
-        await w.requests.openPosition(explored, side: Side.white);
+        await w.requests.analysis.openPosition(explored, side: Side.white);
         w.lichess.pgn =
             '[Event "Scripted"]\n\n1. e4 c5 2. Nf3 d6 3. d4 cxd4 1-0\n';
         expect(await openListed(), isA<RequestDone>());
@@ -528,7 +528,7 @@ void main() {
     test('is where the window starts, and Ctrl+V pastes onto it', () async {
       expect(w.session.isScratch, isTrue);
       input.clipboardText = '1.e4 c5 2.Nf3';
-      expect(await w.requests.paste(), isA<RequestDone>());
+      expect(await w.requests.analysis.paste(), isA<RequestDone>());
       expect(w.session.cursor.currentMove?.san, 'Nf3');
       expect(w.store.creates, isEmpty);
     });
@@ -540,7 +540,7 @@ void main() {
       input
         ..clipboardText = '1.e4 c5'
         ..beforeClipboard = gate.future;
-      final pasting = w.requests.paste();
+      final pasting = w.requests.analysis.paste();
       await pumpEventQueue();
       w.requests.switchTo(Mode.players);
       gate.complete();
@@ -551,12 +551,12 @@ void main() {
     test('a new empty tab preserves a pasted position with no moves', () async {
       const position = Fen('7k/8/8/8/8/8/8/K7 w - - 0 1');
       input.clipboardText = position.value;
-      expect(await w.requests.pasteFen(), isA<RequestDone>());
+      expect(await w.requests.analysis.pasteFen(), isA<RequestDone>());
       expect(w.session.cursor.fen, position);
       final tabs = w.requests.documents.tabs;
       final original = tabs.selected;
 
-      expect(await w.requests.newEmptyAnalysis(), isA<RequestDone>());
+      expect(await w.requests.analysis.newEmptyAnalysis(), isA<RequestDone>());
       expect(w.session.cursor.fen, Fen.initial);
       expect(tabs.selected, isNot(same(original)));
       expect(tabs.open, contains(original));
@@ -566,7 +566,7 @@ void main() {
 
     test('a paste with no game says why and changes nothing', () async {
       input.clipboardText = 'no moves here';
-      final result = await w.requests.paste();
+      final result = await w.requests.analysis.paste();
       expect(result, isA<RequestRefused>());
       expect(w.requests.status, startsWith('The clipboard holds no game'));
       expect(w.session.tree!.children, isEmpty);
@@ -577,7 +577,7 @@ void main() {
       w.session
         ..cursor.forward()
         ..cursor.forward();
-      expect(await w.requests.newAnalysisBoard(), isA<RequestDone>());
+      expect(await w.requests.analysis.newAnalysisBoard(), isA<RequestDone>());
       expect(w.session.isScratch, isTrue);
       expect(w.session.orientation, Side.black);
       expect(w.session.cursor.currentMove?.san, 'Nf3');
@@ -586,7 +586,7 @@ void main() {
     test('is gone back to as it was left', () async {
       w.session.playMove('d2d4');
       await w.requests.open(kid);
-      expect(await w.requests.analysisBoard(), isA<RequestDone>());
+      expect(await w.requests.analysis.analysisBoard(), isA<RequestDone>());
       expect(w.session.cursor.currentMove?.san, 'd4');
     });
 
@@ -595,7 +595,10 @@ void main() {
       () async {
         await freezeKid();
         w.question.answer = DraftChoice.keepWaiting;
-        expect(await w.requests.analysisBoard(), isA<RequestDropped>());
+        expect(
+          await w.requests.analysis.analysisBoard(),
+          isA<RequestDropped>(),
+        );
         expect(w.session.source, kid);
       },
     );
@@ -603,7 +606,7 @@ void main() {
     test('is gone back to over a frozen draft the user leaves', () async {
       await freezeKid();
       w.question.answer = DraftChoice.closeAnyway;
-      expect(await w.requests.analysisBoard(), isA<RequestDone>());
+      expect(await w.requests.analysis.analysisBoard(), isA<RequestDone>());
       expect(w.session.isScratch, isTrue);
       expect(w.question.asked, hasLength(1));
     });
@@ -616,15 +619,15 @@ void main() {
       );
       w.session.setComment(NodePath.of([0]), 'refused words');
       w.question.answer = DraftChoice.closeAnyway;
-      expect(await w.requests.newEmptyAnalysis(), isA<RequestDone>());
+      expect(await w.requests.analysis.newEmptyAnalysis(), isA<RequestDone>());
       expect(w.session.isScratch, isTrue);
       expect(w.session.tree!.children, isEmpty);
       expect(w.question.asked, hasLength(1));
     });
 
     for (final (name, ask) in [
-      ('as it was left', () => w.requests.analysisBoard()),
-      ('as a new one', () => w.requests.newEmptyAnalysis()),
+      ('as it was left', () => w.requests.analysis.analysisBoard()),
+      ('as a new one', () => w.requests.analysis.newEmptyAnalysis()),
     ]) {
       test('is not put up $name over a note nobody asked about that the '
           'disk refuses', () async {
@@ -658,7 +661,7 @@ void main() {
           ..playMove('e7e5');
         await w.library.refresh();
         final into = w.library.repertoires.firstWhere((f) => f.name == 'KID');
-        final result = await w.requests.saveBoardToRepertoire(
+        final result = await w.requests.analysis.saveBoardToRepertoire(
           into,
           'Open game',
         );
@@ -667,7 +670,7 @@ void main() {
         expect(w.session.source?.path, '/repertoires/KID/Open game.pgn');
         expect(w.session.chapter!.side, Side.white);
         expect(w.session.tree!.children.single.san, 'e4');
-        await w.requests.analysisBoard();
+        await w.requests.analysis.analysisBoard();
         expect(
           w.session.cursor.currentMove?.san,
           'e5',
@@ -682,7 +685,7 @@ void main() {
         w.session.playMove('e2e4');
         final write = w.store.createGate = Completer<void>();
         if (fails) w.store.creates.add(const IoFailure('disk full'));
-        final saving = w.requests.saveBoardAsRepertoire('Italian');
+        final saving = w.requests.analysis.saveBoardAsRepertoire('Italian');
         await pumpEventQueue();
         expect(w.store.createGate, isNull);
         w.requests.switchTo(Mode.databases);
@@ -839,7 +842,7 @@ void main() {
   });
 
   test('a line put on a new board is done', () async {
-    final result = await w.requests.openLine(
+    final result = await w.requests.analysis.openLine(
       root: Fen.initial,
       sans: const ['e4', 'e5'],
       ply: 1,

@@ -1,7 +1,6 @@
-import 'package:dartchess/dartchess.dart' show Move;
-
 import '../fen.dart';
 import '../generation/eval.dart' show winningChances;
+import '../uci_move.dart';
 import 'chapter.dart';
 import 'chapter_edit.dart';
 import 'comment_text.dart';
@@ -316,7 +315,7 @@ GameTree _reviewMove(
 }
 
 String? _san(Fen fen, String? uci) {
-  final move = uci == null ? null : Move.parse(uci);
+  final move = uci == null ? null : parseUci(uci);
   return move == null ? null : moveNode(fen, move)?.san;
 }
 
@@ -325,7 +324,7 @@ GameTree _withAlternative(GameTree tree, NodePath path, List<String> pv) {
   NodePath? head;
   var added = 0;
   for (final uci in pv.take(8)) {
-    final move = Move.parse(uci);
+    final move = parseUci(uci);
     final child = move == null ? null : moveNode(tree.fenAt(path), move);
     if (child == null) break;
     final children = path.isRoot ? tree.children : tree.nodeAt(path)!.children;

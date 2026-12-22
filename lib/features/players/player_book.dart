@@ -83,7 +83,7 @@ final class PlayerBook extends ChangeNotifier {
       if (ticket.overtaken) return;
       gaps = results;
       status =
-          '${indexes.length} games against your ${side.name} book · ${gaps.length} reach a gap';
+          '${indexes.length == 1 ? '1 game' : '${indexes.length} games'} against your ${side.name} book · ${gaps.length == 1 ? '1 reaches' : '${gaps.length} reach'} a gap';
     } on Object catch (e) {
       log.w('check the player\'s games against the book', e);
       if (ticket.current) {

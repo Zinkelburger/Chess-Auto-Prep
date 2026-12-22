@@ -64,7 +64,7 @@ void main() {
     final book = w.parts.players.book;
     await book.check();
     expect(book.busy, isFalse);
-    expect(book.status, '2 games against your black book · 1 reach a gap');
+    expect(book.status, '2 games against your black book · 1 reaches a gap');
     final gap = book.gaps.single;
     expect(analysis.corpus!.games[gap.game].tag('Black'), 'Bob');
     expect(gap.gap.kind, Deviation.theirs);

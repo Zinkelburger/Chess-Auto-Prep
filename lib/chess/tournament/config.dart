@@ -1,6 +1,7 @@
 import 'package:dartchess/dartchess.dart';
 
 import '../fen.dart';
+import '../uci_move.dart';
 
 Map<String, Object?> tournamentObject(Object? value) =>
     value is Map ? Map<String, Object?>.from(value) : const {};
@@ -166,7 +167,7 @@ final class TournamentConfig {
 }
 
 bool legalOpeningMove(String? uci) {
-  final move = uci == null ? null : Move.parse(uci);
+  final move = uci == null ? null : parseUci(uci);
   return move != null &&
       Chess.fromSetup(Setup.parseFen(Fen.initial.value)).isLegal(move);
 }

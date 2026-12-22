@@ -158,43 +158,51 @@ class _BoardSide extends StatelessWidget {
     final WorkspaceView(:workspace, :hooks, :editing, :moves) = view;
     return Padding(
       padding: const EdgeInsets.all(Space.l),
-      child: ValueListenableBuilder<BoardClaim?>(
-        valueListenable: hooks.boardClaim ?? const _NoClaim(),
-        builder: (context, claim, _) => claim == null
-            ? BoardAndCounter(
+      child: ListenableBuilder(
+        listenable: Listenable.merge([hooks.boardClaim, editing]),
+        builder: (context, _) => switch (hooks.boardClaim?.value) {
+          null => BoardAndCounter(
+            session: workspace.session,
+            // With `Read | Edit` on the card, that is what makes the
+            // note a field.
+            noteEditable:
+                hooks.builder &&
+                !view._notesUp &&
+                (!hooks.editSwitch || editing.value),
+            reserveNote: hooks.builder || hooks.noteEditing,
+            editing: hooks.noteEditing && !hooks.editSwitch && !view._notesUp
+                ? editing
+                : null,
+            quiet: hooks.quietBoard,
+            engineInBoard: !hooks.trainingTools,
+            noteShown: _NoteRoom.of(context),
+            settings: workspace.settings,
+            analysis: workspace.analysis,
+            onMove: hooks.onBoardMove ?? workspace.session.playMove,
+            counter: hooks.gameCounter,
+            ordering: hooks.gameOrdering,
+            moves: moves,
+            // While part of the game is hidden — a puzzle's answer — the
+            // engine would read it out, so it is not shown until the
+            // answer is found or shown.
+            engine: (settingsOpen) => _UnlessHidden(
+              session: workspace.session,
+              child: EnginePane(
                 session: workspace.session,
-                noteEditable: hooks.builder && !view._notesUp,
-                reserveNote: hooks.builder || hooks.noteEditing,
-                editing: hooks.noteEditing && !view._notesUp ? editing : null,
-                quiet: hooks.quietBoard,
-                engineInBoard: !hooks.trainingTools,
-                noteShown: _NoteRoom.of(context),
-                settings: workspace.settings,
                 analysis: workspace.analysis,
-                onMove: hooks.onBoardMove ?? workspace.session.playMove,
-                counter: hooks.gameCounter,
-                ordering: hooks.gameOrdering,
-                moves: moves,
-                // While part of the game is hidden — a puzzle's answer — the
-                // engine would read it out, so it is not shown until the
-                // answer is found or shown.
-                engine: (settingsOpen) => _UnlessHidden(
-                  session: workspace.session,
-                  child: EnginePane(
-                    session: workspace.session,
-                    analysis: workspace.analysis,
-                    settings: workspace.settings,
-                    settingsOpen: settingsOpen,
-                    coresAvailable: workspace.coresAvailable,
-                    onMove: hooks.onEngineMove,
-                  ),
-                ),
-              )
-            : ClaimedBoard(
-                claim: claim,
                 settings: workspace.settings,
-                moves: moves,
+                settingsOpen: settingsOpen,
+                coresAvailable: workspace.coresAvailable,
+                onMove: hooks.onEngineMove,
               ),
+            ),
+          ),
+          final claim => ClaimedBoard(
+            claim: claim,
+            settings: workspace.settings,
+            moves: moves,
+          ),
+        },
       ),
     );
   }
@@ -566,6 +574,7 @@ class _ExplorerTab extends StatelessWidget {
                   },
             onLogIn: hooks.onExplorerLogin,
             onDownloadTwic: hooks.onDownloadTwic,
+            onSearchGames: hooks.onSearchGames,
             onOpenPlace: hooks.onOpenPlace,
             onEditBooks: hooks.onEditBooks,
             fileBar: hooks.explorerFileBar,

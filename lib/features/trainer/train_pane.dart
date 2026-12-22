@@ -49,10 +49,19 @@ class TrainPane extends StatefulWidget {
 }
 
 class _TrainPaneState extends State<TrainPane> {
+  late final AppLifecycleListener _window;
+
   @override
   void initState() {
     super.initState();
     widget.trainer.show();
+    _window = AppLifecycleListener(onResume: () => widget.trainer.refreshDue());
+  }
+
+  @override
+  void dispose() {
+    _window.dispose();
+    super.dispose();
   }
 
   @override

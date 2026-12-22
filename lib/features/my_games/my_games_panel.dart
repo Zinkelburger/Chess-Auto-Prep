@@ -189,7 +189,7 @@ class _MyGamesPanelState extends State<MyGamesPanel> {
         ),
         CountLine(
           query.isEmpty
-              ? '$all games, newest first'
+              ? '${all == 1 ? '1 game' : '$all games'}, newest first'
               : '${shown.length} of $all games',
         ),
         Expanded(

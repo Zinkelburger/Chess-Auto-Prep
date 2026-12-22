@@ -122,14 +122,14 @@ class _AuditPaneState extends State<AuditPane> {
         false,
       ),
       AuditDone(complete: true, :final of) => (
-        'Checked $of positions · $found',
+        'Checked ${of == 1 ? '1 position' : '$of positions'} · $found',
         false,
       ),
       AuditDone(:final checked, :final of, :final chessDbDropped) => (
         [
           checked < of
               ? 'Stopped at $checked of $of positions'
-              : 'Checked $of positions',
+              : 'Checked ${of == 1 ? '1 position' : '$of positions'}',
           found,
           if (chessDbDropped) 'ChessDB stopped answering',
           'Audit again to finish',

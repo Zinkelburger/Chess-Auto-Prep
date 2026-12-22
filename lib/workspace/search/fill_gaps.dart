@@ -11,14 +11,12 @@ import '../../chess/generation/search.dart';
 import '../../chess/generation/search_config.dart';
 import '../../chess/generation/search_node.dart';
 import '../../chess/generation/search_result.dart';
-import '../../chess/generation/tree_wire_v4.dart';
 import '../../chess/pgn/chapter.dart' show Chapter;
 import '../../chess/pgn/game_tree.dart' show GameTree;
 import '../../chess/pgn/tree_edit.dart' show positionOf;
 import '../../diagnostics/log.dart';
 import '../../storage/chapter_files.dart';
 import '../../storage/generation_trees.dart';
-import '../../storage/operation_id.dart';
 import '../../storage/pending_writes.dart';
 import '../../storage/pgn_document_store.dart' as store;
 import '../analysis/engine_jobs.dart';
@@ -30,6 +28,8 @@ import 'fill_lines.dart';
 import 'fill_states.dart';
 import 'finds.dart';
 import 'search_opponents.dart';
+import 'search_tree_saver.dart';
+import 'search_trees.dart';
 
 /// The expectimax search from the board: the Search tab.
 ///
@@ -85,12 +85,7 @@ final class FillGaps extends ChangeNotifier {
   final OpeningNames? openings;
 
   FillState _state = const FillIdle();
-  FillFound? _found;
-
-  /// The same run searched for the other side, as far as it has got: what
-  /// each move is worth when that side is the prepared one. Only a search
-  /// asked for both sides builds one.
-  FillFound? _mirror;
+  late final _trees = SearchTrees(session: _session, load: _loadTree);
   LinesState? _lines;
   late final _drafts = FillLines(
     owner: this,
@@ -104,29 +99,17 @@ final class FillGaps extends ChangeNotifier {
     closed: () => _disposed,
     openings: openings,
   );
-  final _treeResource = Object();
-  String? treeSaveProblem;
-  bool get canRetryTree => _pending.unfinished(_treeResource).isNotEmpty;
-
-  Future<void> retryTree() async {
-    try {
-      await _pending.retry(_treeResource);
-    } on Object catch (error) {
-      log.w('retry search tree', error);
-    }
-    treeSaveProblem = !canRetryTree
-        ? null
-        : 'The search tree still needs saving.';
-    if (!_disposed) notifyListeners();
-  }
-
-  void discardTreeSave() {
-    for (final entry in _pending.unfinished(_treeResource)) {
-      entry.discard();
-    }
-    if (!canRetryTree) treeSaveProblem = null;
-    if (!_disposed) notifyListeners();
-  }
+  late final _keeper = SearchTreeSaver(
+    pending: _pending,
+    keep: _keepTree,
+    changed: () {
+      if (!_disposed) notifyListeners();
+    },
+  );
+  String? get treeSaveProblem => _keeper.problem;
+  bool get canRetryTree => _keeper.canRetry;
+  Future<void> retryTree() => _keeper.retry();
+  void discardTreeSave() => _keeper.discard();
 
   void discardDraftSave() {
     if (!_drafts.discard()) return;
@@ -166,7 +149,7 @@ final class FillGaps extends ChangeNotifier {
 
   /// The tree of the last run, as far as it has got: filled in while the
   /// run goes and kept until the next one starts.
-  FillFound? get found => _found;
+  FillFound? get found => _trees.found;
 
   /// What became of turning the last run into lines, once asked.
   LinesState? get lines => _lines;
@@ -190,7 +173,6 @@ final class FillGaps extends ChangeNotifier {
   /// The engine as the run under way asks it: one for both of its sides.
   EngineAnswers? _answers;
   CandidateAnswers? _shortlists;
-  final _history = <FillFound>[];
 
   /// The engine source and depth the cached scores and lines were found
   /// at: those of the last run started.
@@ -202,68 +184,10 @@ final class FillGaps extends ChangeNotifier {
     _session.orientation,
   );
 
-  /// Retain previous roots so going back can display and resume their values.
-  void _remember() {
-    for (final found in [?_found, ?_mirror]) {
-      _history.removeWhere(
-        (old) =>
-            old.tree.fen == found.tree.fen &&
-            old.side == found.side &&
-            old.request.compatibleWith(found.request),
-      );
-      _history.add(found);
-      if (_history.length > 32) _history.removeAt(0);
-    }
-  }
-
   /// The board's position in the newest tree searched for [side], the
   /// bottom of the board unless another is asked for.
   SearchNode? nodeAtBoard({FillRequest? request, Side? side}) =>
-      _foundAtBoard(request: request, side: side)?.node;
-
-  /// [nodeAtBoard] as a search goes on from it, playing [pins]: a choice
-  /// its run made by a chapter move since dropped is made again.
-  SearchNode? _seedAtBoard(
-    FillRequest request,
-    Side side,
-    Map<String, Set<String>> pins,
-  ) => switch (_foundAtBoard(request: request, side: side)) {
-    (:final node, :final found) => forgetDroppedPins(
-      node,
-      found.target.pins,
-      pins,
-    ),
-    null => null,
-  };
-
-  ({SearchNode node, FillFound found})? _foundAtBoard({
-    FillRequest? request,
-    Side? side,
-  }) {
-    final tree = _session.tree;
-    if (tree == null) return null;
-    side ??= _session.orientation;
-    final sans = [
-      for (final move in tree.lineTo(_session.cursor.value)) move.san,
-    ];
-    final searches = [?_found, ?_mirror, ..._history.reversed];
-    // Prefer an exact root, keeping newest-first order within each group.
-    // List.sort is not stable, so sorting only by root can show an older run.
-    ({SearchNode node, FillFound found})? subtree;
-    for (final found in searches) {
-      if (found.side != side ||
-          (request != null && !found.request.compatibleWith(request))) {
-        continue;
-      }
-      final node = found.at(tree.rootFen, sans);
-      if (node == null) continue;
-      if (found.tree.fen == _session.cursor.fen) {
-        return (node: node, found: found);
-      }
-      subtree ??= (node: node, found: found);
-    }
-    return subtree;
-  }
+      _trees.nodeAtBoard(request: request, side: side);
 
   /// A running search stays where it was started while the board moves
   /// within its document; it stops, keeping what it has, when the document
@@ -322,7 +246,7 @@ final class FillGaps extends ChangeNotifier {
   /// board when that holds the line the run started from, as an analysis
   /// board saved into a repertoire after its search does.
   (Chapter, ChapterRef)? get _draftsBeside {
-    final found = _found;
+    final found = _trees.found;
     if (found == null) return null;
     if (found.chapter case final own?) return own;
     final target = found.target;
@@ -361,13 +285,14 @@ final class FillGaps extends ChangeNotifier {
     if (root == null) return 'The position on the board cannot be searched.';
     final target = _boardTarget(chapter, tree);
     _starts.cancel();
-    seed ??= _seedAtBoard(request, target.side, target.pins);
+    seed ??= _trees.seedAtBoard(request, target.side, target.pins);
     final mirror = request.mirrored ? target.mirror : null;
     if (mirror != null) {
       mirrorSeed ??=
-          _seedAtBoard(request, mirror.side, mirror.pins) ?? mirrorStart(seed);
+          _trees.seedAtBoard(request, mirror.side, mirror.pins) ??
+          mirrorStart(seed);
     }
-    _remember();
+    _trees.remember();
     final scope = (request.source, request.evalDepth);
     if (_scope != scope) {
       // Scores' depths and principal variations share one evaluation scope.
@@ -378,10 +303,10 @@ final class FillGaps extends ChangeNotifier {
     }
     _scope = scope;
     _underway = _Run();
-    _found = seed == null
+    _trees.found = seed == null
         ? null
         : FillFound(target: target, request: request, tree: seed);
-    _mirror = mirror == null || mirrorSeed == null
+    _trees.mirror = mirror == null || mirrorSeed == null
         ? null
         : FillFound(target: mirror, request: request, tree: mirrorSeed);
     _lines = null;
@@ -393,7 +318,7 @@ final class FillGaps extends ChangeNotifier {
         of: request.depthPlies,
       ),
     );
-    _jobs.take(this, 'Paused while searching', kind: EngineJobKind.search);
+    _jobs.take(this, 'searching', kind: EngineJobKind.search);
     try {
       await _run(request, target, root, seed, mirrorSeed);
     } on Object catch (error) {
@@ -454,10 +379,14 @@ final class FillGaps extends ChangeNotifier {
     String changed() => board != _boardNow
         ? 'The board changed while loading the search.'
         : 'The search request changed while loading the saved tree.';
-    final seed = await _seedFor(request, side);
+    final target = switch ((_session.chapter, _session.tree)) {
+      (final chapter?, final tree?) => _boardTarget(chapter, tree),
+      _ => null,
+    };
+    final seed = await _trees.seedFor(request, side, target);
     if (moved()) return changed();
     final mirror = request.mirrored
-        ? await _seedFor(request, side.opposite)
+        ? await _trees.seedFor(request, side.opposite, target)
         : null;
     if (moved()) return changed();
     final mirrorSeed = mirror is SearchNode ? mirror : null;
@@ -468,32 +397,6 @@ final class FillGaps extends ChangeNotifier {
     log.i('search afresh: $seed');
     return start(request, mirrorSeed: mirrorSeed);
   }
-
-  /// The tree a search for [side] goes on from at this board: one this
-  /// window holds, else the newest saved beside the chapter; or why there
-  /// is none.
-  Future<Object> _seedFor(FillRequest request, Side side) async {
-    final chapter = _session.chapter;
-    final tree = _session.tree;
-    final pins = chapter == null || tree == null
-        ? const <String, Set<String>>{}
-        : _pinsFor(_boardTarget(chapter, tree), side);
-    if (_seedAtBoard(request, side, pins) case final node?) return node;
-    final source = _session.source;
-    final load = _loadTree;
-    return source == null || load == null
-        ? 'No saved search is available for this board.'
-        : savedSeed(
-            load(source, _session.cursor.fen),
-            request,
-            side,
-            pins: pins,
-          );
-  }
-
-  /// The chapter's moves a search for [side] from [target] plays.
-  static Map<String, Set<String>> _pinsFor(FillTarget target, Side side) =>
-      side == target.side ? target.pins : target.mirror.pins;
 
   Future<void> _run(
     FillRequest request,
@@ -525,7 +428,7 @@ final class FillGaps extends ChangeNotifier {
     await _released();
     if (_disposed) return;
     if (_discarded) {
-      _found = _mirror = null;
+      _trees.found = _trees.mirror = null;
       _set(const FillIdle());
       return;
     }
@@ -545,7 +448,7 @@ final class FillGaps extends ChangeNotifier {
       _ => null,
     };
     if (other == null) {
-      _mirror = null;
+      _trees.mirror = null;
     } else {
       _show(target.mirror, request, other, mirror: true);
     }
@@ -706,7 +609,6 @@ final class FillGaps extends ChangeNotifier {
   ) async {
     _set(done);
     final source = target.keptBeside;
-    final keep = _keepTree;
     final saving = <Future<void>>[
       if (finds?.record(
             tree,
@@ -717,13 +619,13 @@ final class FillGaps extends ChangeNotifier {
           )
           case final recording?)
         recording.then<void>((_) {}),
-      if (source != null && keep != null)
+      if (source != null && _keepTree != null)
         () async {
           for (final (tree, config, complete) in [
             ...mirrors,
             (tree, config, result is SearchComplete),
           ]) {
-            await _saveTree(source, tree, config, complete, request);
+            await _keeper.save(source, tree, config, complete, request);
           }
         }(),
     ];
@@ -735,39 +637,6 @@ final class FillGaps extends ChangeNotifier {
     await work;
   }
 
-  Future<void> _saveTree(
-    ChapterRef source,
-    SearchNode tree,
-    SearchConfig config,
-    bool complete,
-    FillRequest request,
-  ) async {
-    final runId = newOperationId();
-    final bytes = await encodeSearchTree(
-      tree,
-      config,
-      complete: complete,
-      evalDepth: request.evalDepth,
-      opponentRating: request.treeRating,
-      evaluationSource: request.treeSource,
-      replySource: request.replyKey,
-    );
-    final entry = _pending.accept<void>(
-      resource: _treeResource,
-      label: 'Search tree',
-      work: () => _keepTree!(source, bytes, runId: runId),
-      problem: (_) => null,
-    );
-    try {
-      await entry.run();
-      if (!canRetryTree) treeSaveProblem = null;
-    } on Object catch (error) {
-      treeSaveProblem = 'The search tree could not be saved. Retry saving it.';
-      log.w('save search tree', error);
-    }
-    if (!_disposed) notifyListeners();
-  }
-
   void _show(
     FillTarget target,
     FillRequest request,
@@ -777,9 +646,9 @@ final class FillGaps extends ChangeNotifier {
     if (_discarded) return;
     final found = FillFound(target: target, request: request, tree: tree);
     if (mirror) {
-      _mirror = found;
+      _trees.mirror = found;
     } else {
-      _found = found;
+      _trees.found = found;
     }
     notifyListeners();
   }
@@ -812,7 +681,7 @@ final class FillGaps extends ChangeNotifier {
   /// chapter beside the one it was started on. The chapter is read as it
   /// was when the run started: what it already plays is left out.
   Future<void> makeLines() async {
-    final found = _found;
+    final found = _trees.found;
     final drafting = _draftsBeside;
     if (found == null || drafting == null || !canMakeLines) return;
     final (chapter, source) = drafting;
@@ -827,7 +696,7 @@ final class FillGaps extends ChangeNotifier {
     _pending.watch(this, work);
     final (result, lines) = await work;
     if (_disposed) return;
-    if (!identical(_found, found)) {
+    if (!identical(_trees.found, found)) {
       log.i('lines from ${source.path}: written for a search since replaced');
       return;
     }

@@ -31,6 +31,12 @@ void main() {
     expect(pvText(Fen.initial, ['zz']), '');
   });
 
+  test('stops at a move broken off after any of its letters', () {
+    for (final cut in ['', 'e', 'e7', 'e7e']) {
+      expect(pvText(Fen.initial, ['e2e4', cut]), '1. e4', reason: '"$cut"');
+    }
+  });
+
   test('a PV stops at a pawn move missing its promotion piece', () {
     const fen = Fen('7k/P7/8/8/8/8/8/K7 w - - 0 1');
     expect(pvMoves(fen, ['a7a8']), isEmpty);

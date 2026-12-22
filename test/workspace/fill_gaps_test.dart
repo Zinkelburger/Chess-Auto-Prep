@@ -134,7 +134,7 @@ void main() {
     expect(await fill.start(request), isNull);
     expect(fill.state, isA<FillFailed>());
     expect(fill.canStart, isTrue);
-    expect(analysis.paused, isFalse);
+    expect(analysis.sharing, isFalse);
   });
 
   test(
@@ -147,7 +147,7 @@ void main() {
       expect(await fill.start(request), isNull);
       expect(fill.state, isA<FillFailed>());
       expect(releases, 1);
-      expect(analysis.paused, isFalse);
+      expect(analysis.sharing, isFalse);
     },
   );
 
@@ -164,7 +164,7 @@ void main() {
       expect(await fill.start(request), isNull);
       expect(fill.state, isA<FillFailed>());
       expect(releases, 1);
-      expect(analysis.paused, isFalse);
+      expect(analysis.sharing, isFalse);
       expect(fill.canStart, isTrue);
     },
   );
@@ -192,13 +192,13 @@ void main() {
       fill.cancel();
       await entered.future;
       await pumpEventQueue();
-      expect(analysis.paused, isTrue);
+      expect(analysis.sharing, isTrue);
       expect(fill.canStart, isFalse);
       release.complete();
       await running;
       expect(fill.state, isA<FillFailed>());
       expect(releases, 1);
-      expect(analysis.paused, isFalse);
+      expect(analysis.sharing, isFalse);
     },
   );
 
@@ -226,11 +226,11 @@ void main() {
       fill.dispose();
       await entered.future;
       await pumpEventQueue();
-      expect(analysis.paused, isTrue);
+      expect(analysis.sharing, isTrue);
       release.complete();
       await running;
       expect(releases, 1);
-      expect(analysis.paused, isFalse);
+      expect(analysis.sharing, isFalse);
     },
   );
 
@@ -535,42 +535,53 @@ void main() {
     expect(evaluator.asked, contains(afterUci(root, 'e2e3').fen));
   });
 
-  test('the engine pane is paused for the run and follows the board again '
-      'after it', () async {
+  test('the engine pane goes on beside the run on a few cores, and on its own '
+      'again after it', () async {
     final gate = GatedEvaluator();
     final fill = fillWith(gate);
     final run = fill.start(request);
     await pumpEventQueue();
-    expect(analysis.state, isA<EnginePaused>());
-    expect(analysis.paused, isTrue);
-    expect(engine.current.stopped, isTrue, reason: 'the pane stopped looking');
+    expect(
+      analysis.state,
+      isA<EngineRunning>().having(
+        (state) => state.notice,
+        'notice',
+        'Slower while searching',
+      ),
+    );
+    expect(analysis.sharing, isTrue);
+    expect(engine.current.stopped, isFalse, reason: 'the pane still looks');
+    expect(engine.current.threads, 1);
     expect(fill.state, isA<FillRunning>());
     gate.release();
     await run;
-    expect(analysis.paused, isFalse);
-    expect(engine.searches.last.stopped, isFalse, reason: 'looking again');
+    expect(analysis.sharing, isFalse);
+    expect(engine.current.stopped, isFalse);
+    expect(engine.current.threads, isNull, reason: 'its own again');
   });
 
-  test('the run holds its own pause: a training sitting that outlives it '
-      'keeps the engine hidden, and one that ends during it does not wake '
-      'the engine early', () async {
+  test('a training sitting keeps the engine hidden over a run: one that '
+      'outlives it, and one that ends during it, after which the engine '
+      'goes on beside the run', () async {
     final sitting = Object();
     analysis.pause(sitting, 'Hidden while training');
     await fillWith(ScriptedEvaluator(scores: e4Best())).start(request);
     expect(analysis.pausedFor, 'Hidden while training');
+    expect(analysis.state, isA<EnginePaused>());
     analysis.resume(sitting);
     expect(analysis.paused, isFalse);
 
     final gate = GatedEvaluator();
     final run = fillWith(gate).start(request);
     await pumpEventQueue();
-    analysis
-      ..pause(sitting, 'Hidden while training')
-      ..resume(sitting);
-    expect(analysis.pausedFor, 'Paused while searching');
+    analysis.pause(sitting, 'Hidden while training');
+    expect(analysis.state, isA<EnginePaused>());
+    analysis.resume(sitting);
+    expect(analysis.state, isA<EngineRunning>());
+    expect(engine.current.threads, 1);
     gate.release();
     await run;
-    expect(analysis.paused, isFalse);
+    expect(analysis.sharing, isFalse);
   });
 
   test('a second run is refused while one is running', () async {
@@ -600,7 +611,7 @@ void main() {
       expect(fixture.store.documents.keys.map((r) => r.path), [
         fixture.ref.path,
       ]);
-      expect(analysis.paused, isFalse);
+      expect(analysis.sharing, isFalse);
     },
   );
 
@@ -623,7 +634,7 @@ void main() {
           'Stockfish is not installed',
         ),
       );
-      expect(analysis.paused, isFalse);
+      expect(analysis.sharing, isFalse);
     },
   );
 
@@ -855,7 +866,7 @@ void main() {
       'one may once it is given back', () async {
     final fill = fillWith(ScriptedEvaluator());
     final audit = Object();
-    jobs.take(audit, 'Paused while auditing');
+    jobs.take(audit, 'auditing', kind: EngineJobKind.audit);
     expect(fill.canStart, isFalse);
     expect(await fill.start(const FillRequest(elo: 1500)), isNotNull);
     expect(fill.state, isA<FillIdle>());

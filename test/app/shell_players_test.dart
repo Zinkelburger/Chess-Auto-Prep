@@ -121,7 +121,7 @@ void main() {
     book.addListener(holdsAPort);
     addTearDown(() => book.removeListener(holdsAPort));
     await book.check();
-    expect(book.status, '1 games against your white book · 0 reach a gap');
+    expect(book.status, '1 game against your white book · 0 reach a gap');
   });
 
   testWidgets('editing prep notes preserves imported file and alias metadata', (
@@ -456,7 +456,7 @@ void main() {
       final saved = w.parts.players.directory.players.single;
       expect(saved.text('prep_file'), isNotEmpty);
       w.requests.switchTo(Mode.playerAnalysis);
-      await w.requests.analysisBoard();
+      await w.requests.analysis.analysisBoard();
       w.session.playMove('e2e4');
       w.session.playMove('c7c5');
       await w.parts.players.saveLine();
@@ -597,7 +597,7 @@ void main() {
     await w.pumpShell(tester);
     await w.parts.players.analysis.select(player);
     w.requests.switchTo(Mode.playerAnalysis);
-    await w.requests.analysisBoard();
+    await w.requests.analysis.analysisBoard();
     w.session.playMove('e2e4');
     w.session.playMove('c7c5');
     final gate = Completer<void>();

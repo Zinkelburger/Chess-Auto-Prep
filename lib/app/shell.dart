@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:multi_split_view/multi_split_view.dart';
 
+import '../chess/game_filter.dart';
 import '../features/databases/database_library.dart';
 import '../features/library/outline_panel.dart';
 import '../features/library/pgn_drop_region.dart';
@@ -11,6 +12,7 @@ import '../features/tournaments/tournament_run.dart';
 import '../features/trainer/train_pane.dart';
 import '../features/trainer/training_outline.dart';
 import '../storage/finds_store.dart';
+import '../storage/master_corpus.dart' show CorpusFilter;
 import '../ui/confirm_dialog.dart';
 import '../ui/listening_state.dart';
 import '../ui/move_notation.dart';
@@ -93,9 +95,9 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> with ListeningState<Shell> {
-  /// Whether the edit strip is open: `Read | Edit` in the viewer and
-  /// Study, Actions ▸ Edit and the strip's own Done elsewhere. Each mode keeps its
-  /// own, in [_editingIn] while another is on screen.
+  /// Whether the edit strip is open: `Read | Edit` in the builder, the
+  /// viewer and Study, Actions ▸ Edit and the strip's own Done elsewhere.
+  /// Each mode keeps its own, in [_editingIn] while another is on screen.
   final _editing = ValueNotifier(false);
   final _editingIn = <Mode, bool>{};
 
@@ -525,7 +527,8 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
                     tabs: _requests.documents.tabs,
                     onSelect: (id) => unawaited(_requests.documents.select(id)),
                     onClose: (id) => unawaited(_requests.documents.close(id)),
-                    onAdd: () => unawaited(_requests.newEmptyAnalysis()),
+                    onAdd: () =>
+                        unawaited(_requests.analysis.newEmptyAnalysis()),
                   ),
                   Expanded(child: _split()),
                 ],
@@ -580,6 +583,12 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     onOpen: (ref) => unawaited(_requests.open(ref)),
   );
 
+  /// The Databases page on the master games [rules] keep.
+  void _searchGames(GameFilter rules) {
+    unawaited(widget.databases.search(CorpusFilter(rules: rules)));
+    _requests.switchTo(Mode.databases);
+  }
+
   /// What a draft chapter on the board offers in the Expectimax tab, in
   /// the mode that keeps repertoires.
   DraftOffer? _draftOffer() => _requests.mode != Mode.repertoires
@@ -624,9 +633,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         noteEditing: _view is RepertoiresView,
         header: _view.header,
         underHeading: _inspecting ? null : _view.underHeading,
-        quietBoard: _inspecting
-            ? _view.editSwitch && !_boardEditing.value
-            : _view.quietBoard,
+        quietBoard: _view.quietReading && !_boardEditing.value,
         paneActions: _inspecting ? null : () => _view.paneActions(_editing),
         explorerFileBar: _inspecting ? null : _view.explorerFileBar,
         gameCounter: !_inspecting && _view.gameCounter,
@@ -645,6 +652,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         onSaveHeld: _inspecting ? null : _saveHeld,
         onExplorerLogin: widget.onExplorerLogin,
         onDownloadTwic: widget.onDownloadTwic,
+        onSearchGames: _searchGames,
         onExplorerGame: (game, source, ply) => unawaited(
           _requests.openExplorerGame(game, source: source, ply: ply),
         ),

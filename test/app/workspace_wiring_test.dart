@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // The workspace's wiring: the engine starts again only for a change to
 // which engine it is, its threads or its table, not for more lines.
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
@@ -57,6 +59,32 @@ void main() {
     expect(displayed.settings.value.engineThreat, isTrue);
     expect(inspection.engine.threatShown, isTrue);
     expect(find.byTooltip('Hide threat'), findsOneWidget);
+  });
+
+  test('a game review starts its engine without the cores the board keeps, '
+      'whether the board\'s engine is on or not', () async {
+    final asked = <int>[];
+    final w = WindowFixture(
+      launchEngine: ({required cores, required memoryMb}) async {
+        asked.add(cores);
+        return Started(ScriptedEngine());
+      },
+    );
+    addTearDown(w.dispose);
+    await w.parts.start();
+    final machine = w.parts.env.coresAvailable;
+    await w.settings.update(w.settings.value.copyWith(engineCores: machine));
+    final collection = collectionRef('Games');
+    w.store.documents[collection] = Opened(
+      threeGameFile,
+      scriptedRevision(threeGameFile),
+    );
+    await w.requests.openFile(collection, game: 0);
+    asked.clear();
+    unawaited(w.parts.workspace.review!.start());
+    await pumpEventQueue();
+    expect(asked, [w.settings.value.jobCoresOn(machine)]);
+    expect(w.analysis.enabled, isFalse);
   });
 
   test('the engine starts again for new threads, not for more lines', () async {

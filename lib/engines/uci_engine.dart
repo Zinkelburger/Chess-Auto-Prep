@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../chess/fen.dart';
+import '../chess/repetition.dart';
 import '../diagnostics/log.dart';
 import 'engine.dart';
 import 'engine_line.dart';
@@ -11,11 +12,15 @@ import 'uci_process.dart';
 ///
 /// Searches are serialised: a new one waits for the previous `bestmove`
 /// before sending `go`, and `info` lines go to whichever search the engine
-/// is on. That is what keeps a stale evaluation off the board. The wait is
+/// is on. That is what keeps a stale evaluation off the board. Before an
+/// analysis the engine is also asked whether it `isready`: all it had left to
+/// say of the search before, a second `bestmove` included, has been read by
+/// the time it answers, and is not taken for the new one's. Every wait is
 /// bounded: an engine that answers neither `bestmove` nor anything else is
 /// killed rather than waited on.
 final class UciEngine implements PlayingEngine, EngineProcess {
-  UciEngine._(this._process, this._finitePatience) {
+  UciEngine._(this._process, this._finitePatience, this._ownThreads)
+    : _threads = _ownThreads {
     _process.lines.listen(_onLine, onDone: _onExit);
   }
 
@@ -45,7 +50,11 @@ final class UciEngine implements PlayingEngine, EngineProcess {
       );
     }
     options = Map.unmodifiable(options);
-    final engine = UciEngine._(process, finitePatience);
+    final engine = UciEngine._(
+      process,
+      finitePatience,
+      int.tryParse(options['Threads'] ?? ''),
+    );
     // Each wait names its token, so a failed start can say which never came.
     Never silent(String token) => throw TimeoutException('no $token', patience);
     engine._send('uci');
@@ -74,6 +83,11 @@ final class UciEngine implements PlayingEngine, EngineProcess {
   /// The option names the engine listed in its handshake, lower case.
   final _options = <String>{};
 
+  /// The threads it was started with, null when nobody said, and those it
+  /// has been told to use last.
+  final int? _ownThreads;
+  int? _threads;
+
   bool _offers(String option) => _options.contains(option.toLowerCase());
 
   /// Set when we kill the engine for saying nothing, so its exit says why.
@@ -100,28 +114,46 @@ final class UciEngine implements PlayingEngine, EngineProcess {
   Future<EngineExit> get exited => _exited.future;
 
   @override
-  Search analyse(Fen fen, {required int multiPv, int? depth}) => _queue(
-    'position fen ${fen.value}',
+  Search analyse(
+    Fen fen, {
+    required int multiPv,
+    int? depth,
+    PlayedFrom? played,
+    int? threads,
+  }) => _queue(
+    played == null
+        ? 'position fen ${fen.value}'
+        : _position(played.root, played.moves),
     depth == null ? 'go infinite' : 'go depth $depth',
     multiPv,
     depth == null ? null : _finitePatience,
+    threads: threads,
+    settle: true,
   ).public;
 
   @override
   PlayingSearch play(Fen root, List<String> moves, MoveBudget budget) {
-    final position =
-        'position fen ${root.value}'
-        '${moves.isEmpty ? '' : ' moves ${moves.join(' ')}'}';
-    final search = _queue(position, budget.command, 1, budget.deadline);
+    final search = _queue(
+      _position(root, moves),
+      budget.command,
+      1,
+      budget.deadline,
+    );
     return PlayingSearch(search.public, search.move.future);
   }
+
+  static String _position(Fen root, List<String> moves) =>
+      'position fen ${root.value}'
+      '${moves.isEmpty ? '' : ' moves ${moves.join(' ')}'}';
 
   _UciSearch _queue(
     String position,
     String go,
     int multiPv,
-    Duration? patience,
-  ) {
+    Duration? patience, {
+    int? threads,
+    bool settle = false,
+  }) {
     final search = _UciSearch(_send, _expired, finitePatience: patience);
     final previous = _latest;
     _latest = search;
@@ -134,6 +166,8 @@ final class UciEngine implements PlayingEngine, EngineProcess {
             position: position,
             go: go,
             multiPv: multiPv,
+            threads: threads ?? _ownThreads,
+            settle: settle,
           )),
         )
         .catchError((Object error) {
@@ -146,7 +180,7 @@ final class UciEngine implements PlayingEngine, EngineProcess {
   Future<void> _begin(
     _UciSearch search,
     _UciSearch? previous,
-    ({String position, String go, int multiPv}) request,
+    _Request request,
   ) async {
     if (previous != null && !await _stopped(previous)) return search.finish();
     // A killed engine can take a while to be seen exiting, and what it
@@ -156,14 +190,43 @@ final class UciEngine implements PlayingEngine, EngineProcess {
       return search.finish();
     }
     if (search.isDone) return; // stopped before it began
+    // Not before a move of a game, whose clock is running.
+    if (request.settle && previous != null) {
+      if (!await _settled()) return search.finish();
+      if (search.isDone) return;
+    }
     _current = search;
     // An engine that lists its options and not MultiPV gives one line.
     if (_options.isEmpty || _offers('MultiPV')) {
       _send('setoption name MultiPV value ${request.multiPv}');
     }
+    // Only for an engine that can be put back on its own threads after.
+    if (_ownThreads != null &&
+        request.threads != _threads &&
+        (_options.isEmpty || _offers('Threads'))) {
+      _threads = request.threads;
+      _send('setoption name Threads value ${request.threads}');
+    }
     _send(request.position);
     _send(request.go);
     search.markRunning();
+  }
+
+  /// Whether the engine has said all it had to say of its last search. One
+  /// that does not answer in time is killed, as one that does not stop is.
+  Future<bool> _settled() async {
+    _send('isready');
+    try {
+      await _expect('readyok').timeout(_stopPatience);
+    } on TimeoutException {
+      if (_unresponsive || _exited.isCompleted) return false;
+      _unresponsive = true;
+      log.e('search on $_name', 'the engine did not answer isready');
+      unawaited(_process.kill());
+    } on EngineFailure {
+      return false; // it went
+    }
+    return !_unresponsive && !_exited.isCompleted && _quitting == null;
   }
 
   /// Whether [previous] really stopped, waiting as long as an engine that is
@@ -235,7 +298,7 @@ final class UciEngine implements PlayingEngine, EngineProcess {
     // Once killed, the rest of the pipe is the dead search's last words.
     if (_unresponsive) return;
     final awaited = _awaited;
-    if (awaited != null && line == awaited.token) {
+    if (awaited != null && line.trim() == awaited.token) {
       _awaited = null;
       awaited.completer.complete();
     } else if (line.startsWith('id name ')) {
@@ -246,8 +309,8 @@ final class UciEngine implements PlayingEngine, EngineProcess {
       _options.add(
         (type < 0 ? rest : rest.substring(0, type)).trim().toLowerCase(),
       );
-    } else if (line.startsWith('bestmove')) {
-      final words = line.trim().split(RegExp(r'\s+'));
+    } else if (line.trim().split(_spaces)
+        case ['bestmove', ...] && final words) {
       _current?.finish(bestMove: words.length > 1 ? words[1] : null);
       _current = null;
     } else if (parseInfoLine(line) case final info?) {
@@ -265,6 +328,17 @@ final class UciEngine implements PlayingEngine, EngineProcess {
     );
   }
 }
+
+final _spaces = RegExp(r'\s+');
+
+/// What one search sends, once it is its turn.
+typedef _Request = ({
+  String position,
+  String go,
+  int multiPv,
+  int? threads,
+  bool settle,
+});
 
 /// How long a search that has been told to stop may take to say `bestmove`.
 /// Stockfish answers within milliseconds; seconds of silence mean the engine

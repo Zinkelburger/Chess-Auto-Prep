@@ -165,7 +165,7 @@ void main() {
       // A position set up in Tactics goes to the builder on its own board.
       await go(Mode.tactics);
       expect(
-        await w.requests.openPosition(Fen.initial, side: Side.black),
+        await w.requests.analysis.openPosition(Fen.initial, side: Side.black),
         isA<RequestDone>(),
       );
       expect(w.requests.mode, Mode.repertoires);

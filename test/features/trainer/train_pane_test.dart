@@ -430,6 +430,34 @@ void main() {
     due: DateTime.now().subtract(const Duration(hours: 1)),
   );
 
+  testWidgets('a move another line plays is said to be one, without the '
+      'answer', (tester) async {
+    await pump(tester);
+    trainer.trainLine((trainer.state as TrainerReady).lines.first);
+    await tester.pumpAndSettle();
+    for (final uci in ['e2e4', 'g1f3', 'f1b5']) {
+      await key(tester, LogicalKeyboardKey.space);
+      await play(tester, uci);
+    }
+    for (final uci in ['e2e4', 'g1f3']) {
+      await play(tester, uci);
+    }
+    trainer.lesson!.play('f1c4');
+    await tester.pump();
+    const said =
+        '3.Bc4 is also in your repertoire. This line plays another move.';
+    expect(find.text(said), findsOneWidget);
+    expect(find.text('Find another move'), findsOneWidget);
+    expect(find.textContaining('Bb5'), findsNothing);
+    await tester.pump(const Duration(seconds: 3));
+    expect(trainer.board.value!.onMove, isNotNull, reason: 'asked again');
+    expect(find.text(said), findsOneWidget, reason: 'and still said');
+    expect(files.attempts.where((a) => !a.correct), isEmpty);
+    await play(tester, 'f1b5');
+    expect(find.text(said), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   testWidgets('rating myself, a review ends in the four ratings with the '
       "mistakes' grade filled, and a key picks one", (tester) async {
     final italian = (
@@ -517,6 +545,10 @@ void main() {
     await tester.tap(find.text('Learn more · 1 left'));
     await tester.pumpAndSettle();
     expect(trainer.lesson!.line.name, 'Ruy');
+    // The moves the learned Italian shares go by; only the new one is shown.
+    expect(find.text('Moves you already know'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Remember 3.Bb5'), findsOneWidget);
   });
 
   testWidgets('a move\'s letters typed in a lesson go to the move field; a '

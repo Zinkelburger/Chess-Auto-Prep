@@ -33,7 +33,7 @@ and is quarantined if unreadable; *derived* may be discarded and rebuilt.
 |---|---|---|---|
 | Repertoires | Documents `repertoires/<repertoire>/` | Chapter PGNs, or one course PGN with `[ChapterName]` games ([course files](ARCHITECTURE.md#course-files)) | Kept |
 | Studies | Documents `studies/` | Multi-chapter PGNs | Kept |
-| PGN collections | Documents `pgn_collections/` | Imported PGN copies | Kept |
+| PGN collections | Documents `pgn_collections/` | Imported PGN copies; `master games/` holds one file per player added from the master database | Kept |
 | Tactics | Documents `tactics_sets/Default.pgn` | Puzzle PGN with an analysed-games line | Kept |
 | Training | Documents root | Three CSVs and one JSONL ([below](#training-files)) | Kept |
 | Player directory | Documents `opponents/` | JSON ([below](#player-directory)) | Kept |
@@ -42,7 +42,7 @@ and is quarantined if unreadable; *derived* may be discarded and rebuilt.
 | Search trees | `.cap-generation/<chapter file>/v2-<run id>/tree.json` beside the chapter | JSON; newest 16 runs kept | Derived |
 | Books | Support `books.json` | JSON, written whole | Kept |
 | Settings | Support `settings.json` | JSON; unknown keys kept ([settings](ARCHITECTURE.md#settings-and-credentials)) | Defaults always valid |
-| Unsaved viewer edits | Support `viewer-drafts/<sha256 of path>.json` | JSON | Kept |
+| Edits held on Read, unsaved | Support `viewer-drafts/<sha256 of path>.json` | JSON | Kept |
 | Master games | Support `master_games.db` | SQLite, written by `master_games_import.dart` (and its `shapes` index by `master_shapes.dart`), also read by the Python MCP tools | Derived (re-importable) |
 | Engine evaluations | Support `eval_cache.db` | SQLite `evals`; other tables in the file are ignored | Derived |
 | Search finds | Support `finds.db` | SQLite | Derived |

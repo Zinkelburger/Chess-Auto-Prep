@@ -310,7 +310,7 @@ void main() {
       finish(async, 0);
       final expected = w.trainer.board.value!.fen;
       w.trainer.inspectAlternative();
-      unawaited(w.requests.newAnalysisBoard());
+      unawaited(w.requests.analysis.newAnalysisBoard());
       async.flushMicrotasks();
       expect(w.session.source, isNull);
       expect(w.session.cursor.fen, expected);

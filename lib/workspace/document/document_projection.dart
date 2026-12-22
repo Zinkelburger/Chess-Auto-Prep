@@ -1,4 +1,5 @@
 import '../../chess/pgn/chapter.dart';
+import '../../chess/pgn/chapter_edit.dart';
 import '../../chess/pgn/chapter_sections.dart';
 import '../../chess/pgn/games_written.dart';
 import '../../chess/pgn/line_id_pins.dart';
@@ -50,7 +51,8 @@ final class DocumentUnread extends DocumentRead {
 /// [game] reads one game of the file as the whole document, which is what a
 /// study chapter is; null merges its games, or takes the chapter [ref]
 /// names in a course file. The file's bytes are always read, and name the
-/// revision; [parsed] spares parsing text it has parsed before.
+/// revision; [parsed] spares parsing text it has parsed before. A game or
+/// chapter the file does not have is refused, unless [nearest] will do.
 ///
 /// Never throws: a read or parse that fails, off the UI isolate or not, is
 /// logged and answered [DocumentUnread], so the document already up stays.
@@ -59,9 +61,16 @@ Future<DocumentRead> readDocument(
   ChapterRef ref, {
   int? game,
   ParsedFiles? parsed,
+  bool nearest = false,
 }) async {
   try {
-    return await _readDocument(documents, ref, game: game, parsed: parsed);
+    return await _readDocument(
+      documents,
+      ref,
+      game: game,
+      parsed: parsed,
+      nearest: nearest,
+    );
   } on Object catch (error) {
     log.w('read ${ref.path}', error);
     return DocumentUnread(failedBecause('Could not read ${ref.name}.', error));
@@ -73,6 +82,7 @@ Future<DocumentRead> _readDocument(
   ChapterRef ref, {
   int? game,
   ParsedFiles? parsed,
+  required bool nearest,
 }) async {
   switch (await documents.open(ref)) {
     case store.Opened(:final text, :final revision, :final readOnly):
@@ -84,15 +94,20 @@ Future<DocumentRead> _readDocument(
       );
       // A chapter the file does not have would otherwise open as every
       // game merged, which looks like a chapter and is not one.
-      if (game != null && game >= file.lines.length) {
+      final noGame = game != null && game >= file.lines.length;
+      final noChapter = view != null && view.places.isEmpty;
+      if (noGame && !nearest) {
         return DocumentUnread('${ref.name} has no chapter ${game + 1}');
       }
-      if (view != null && view.places.isEmpty) {
+      if (noChapter && !nearest) {
         return DocumentUnread('${ref.name} is no longer in its file');
       }
+      final shown = noGame || noChapter
+          ? shownPart(file, game: game, section: ref.section)
+          : (chapter: view?.chapter ?? file, view: view);
       return DocumentShown(
-        chapter: view?.chapter ?? file,
-        view: view,
+        chapter: shown.chapter,
+        view: shown.view,
         revision: revision,
         readOnly: readOnly,
       );
@@ -117,6 +132,78 @@ Future<({Chapter file, SectionView? view})> readShown(
       ? await readChapter(name: name, text: text, game: game)
       : await parsed.read(path: ref.path, name: name, text: text, game: game);
   return (file: file, view: game == null ? partOf(file, ref.section) : null);
+}
+
+/// What the workspace shows of a document, and where in its file that is.
+typedef ShownDocument = ({Chapter chapter, SectionView? view});
+
+/// The file [shown] is of, whichever part of it is on the board.
+Chapter fileOf(ShownDocument shown) => shown.view?.file ?? shown.chapter;
+
+/// [file] on its game [game], or its last when it has fewer; with no game,
+/// on its chapter [section], or its first when no game is called by it.
+ShownDocument shownPart(Chapter file, {int? game, String? section}) {
+  final last = file.lines.length - 1;
+  if (game != null && last >= 0) {
+    final at = game > last ? last : game;
+    return (chapter: file.game == at ? file : withGame(file, at), view: null);
+  }
+  final whole = file.game == null ? file : withEveryGame(file);
+  final view = partOf(whole, sectionAfter(whole, section));
+  return (chapter: view?.chapter ?? whole, view: view);
+}
+
+/// [made], an edit of a file, still showing the game that was at [game]
+/// before it, or the one now nearest there when the edit took that out.
+ChapterEdit onItsGame(ChapterEdit made, int? game) {
+  if (made is! ChapterEdited || game == null) return made;
+  final last = made.chapter.lines.length - 1;
+  final now = made.games.order.indexOf(game);
+  final at = now >= 0
+      ? now
+      : game > last
+      ? last
+      : game;
+  return at < 0 ? made : ChapterEdited(withGame(made.chapter, at), made.games);
+}
+
+/// [version] of a file on the kind of part the board shows: a game while it
+/// shows games ([game] is up), else a chapter: [section], the one up — or,
+/// when it need not [stay] there, the one the version was on.
+ShownDocument partLike(
+  ShownDocument version, {
+  required int? game,
+  required String? section,
+  required bool stay,
+}) {
+  final onGame = version.chapter.game != null;
+  if (game != null) {
+    return onGame ? version : shownPart(fileOf(version), game: game);
+  }
+  if (!onGame && (!stay || version.view?.section == section)) return version;
+  return shownPart(fileOf(version), section: section);
+}
+
+/// [shown] of a file now called [name]. A chapter called by its own section
+/// keeps that name.
+ShownDocument renamedShown(ShownDocument shown, String name) {
+  final view = shown.view;
+  if (view == null) {
+    return (chapter: renamedChapter(shown.chapter, name), view: null);
+  }
+  final chapter = view.section == null
+      ? renamedChapter(view.chapter, name)
+      : view.chapter;
+  return (
+    chapter: chapter,
+    view: SectionView(
+      file: renamedChapter(view.file, name),
+      section: view.section,
+      places: view.places,
+      stamp: view.stamp,
+      chapter: chapter,
+    ),
+  );
 }
 
 // An undo meets what [readDocument] refuses to open — a game the file does

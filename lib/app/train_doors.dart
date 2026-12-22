@@ -64,7 +64,7 @@ final class TrainDoors {
     final line = lesson.line;
     final shown = lesson.drill.shown;
     trainer.suspend();
-    final result = await requests.openLine(
+    final result = await requests.analysis.openLine(
       root: line.start,
       sans: line.moves.map((m) => m.san).toList(),
       ply: shown,

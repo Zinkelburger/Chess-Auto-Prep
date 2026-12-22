@@ -10,6 +10,7 @@ import '../diagnostics/log.dart';
 import 'disk_problems.dart';
 import 'master_book.dart';
 import 'master_games_import.dart';
+import 'master_players.dart';
 import 'master_search.dart';
 import 'master_shapes.dart' as shapes;
 
@@ -120,6 +121,20 @@ abstract interface class MasterCorpus {
   Future<CorpusResult<String>> game(String path, int id);
   Future<CorpusResult<(int, int)>> importPgn(String source, String path);
 
+  /// Who in the database a player known by [names], and by their [fide] ID
+  /// when they have one, could be ([masterPeople]).
+  Future<CorpusResult<List<MasterPerson>>> people(
+    String path,
+    List<String> names, {
+    int? fide,
+  });
+
+  /// The games of [people], newest first, as PGN texts ([masterGamesOf]).
+  Future<CorpusResult<List<String>>> gamesOf(
+    String path,
+    List<MasterName> people,
+  );
+
   /// Reads the next few thousand games the material and castling rules
   /// cannot search yet, and says how many it read and how many are left.
   Future<CorpusResult<({int indexed, int left})>> indexShapes(String path);
@@ -229,6 +244,27 @@ final class SqliteMasterCorpus implements MasterCorpus {
             failedBecause('Could not index the master games database.', error),
         () => shapes.indexShapes(path),
       );
+
+  @override
+  Future<CorpusResult<List<MasterPerson>>> people(
+    String path,
+    List<String> names, {
+    int? fide,
+  }) => _read(
+    'find a player in the master games',
+    _unread,
+    () => _onDatabase(path, (db) => masterPeople(db, names, fide: fide)),
+  );
+
+  @override
+  Future<CorpusResult<List<String>>> gamesOf(
+    String path,
+    List<MasterName> people,
+  ) => _read(
+    'read a player’s master games',
+    _unread,
+    () => _onDatabase(path, (db) => masterGamesOf(db, people)),
+  );
 
   @override
   Future<CorpusResult<String>> game(String path, int id) async =>
@@ -346,6 +382,17 @@ Database _open(String path) {
   final db = sqlite3.open(path, mode: OpenMode.readOnly);
   db.execute('PRAGMA busy_timeout = 2000');
   return db;
+}
+
+/// [work] on the database at [path], or an empty list where there is none.
+List<T> _onDatabase<T>(String path, List<T> Function(Database) work) {
+  if (!File(path).existsSync()) return [];
+  final db = _open(path);
+  try {
+    return work(db);
+  } finally {
+    db.close();
+  }
 }
 
 (CorpusPage, ShapeHits?) _search(

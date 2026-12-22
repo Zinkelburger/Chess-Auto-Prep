@@ -140,85 +140,61 @@ void main() {
     timeout: const Timeout(Duration(minutes: 3)),
   );
 
-  test('held rename and draft undo never publish book references', () async {
+  test('on Read a rename is written at once, the books with it, and undo '
+      'takes both back', () async {
+    final json =
+        jsonDecode(await bookFile.readAsString()) as Map<String, Object?>;
+    json['future'] = {
+      'preserved': [1, 2],
+    };
+    await bookFile.writeAsString(jsonEncode(json));
+    await books.load();
     final before = await bookFile.readAsString();
     session.holdsEdits = true;
-    await library.renameChapter(original, 'B');
-    await books.settled;
+    expect(await library.renameChapter(original, 'B'), isA<LibraryDone>());
+    expect(session.hasHeldEdits, isFalse);
     expect(session.source?.section, 'B');
-    expect(await File(original.path).readAsString(), _course);
-    expect(await bookFile.readAsString(), before);
+    expect(
+      await File(original.path).readAsString(),
+      contains('[ChapterName "B"]'),
+    );
+    expect(books.includes(ChapterRef.at(original.path, section: 'B')), isTrue);
+    expect((jsonDecode(await bookFile.readAsString()) as Map)['future'], {
+      'preserved': [1, 2],
+    });
     expect(await session.undo(), isA<Restored>());
-    expect(session.source?.section, 'A');
+    expect(session.source, original);
+    expect(await File(original.path).readAsString(), _course);
     expect(await bookFile.readAsString(), before);
   });
 
-  test(
-    'keeping a held rename publishes both participants and committed undo restores them',
-    () async {
-      final before = await bookFile.readAsString();
-      session.holdsEdits = true;
-      expect(await library.renameChapter(original, 'B'), isA<LibraryDone>());
-      session.keepHeld();
-      await saver.flush();
-      expect(saver.settled, isTrue);
+  test('a rename is refused while moves are held, and neither it nor they '
+      'reach a file', () async {
+    final before = await bookFile.readAsString();
+    session.holdsEdits = true;
+    session.cursor.forward();
+    session.playMove('e7e5');
+    final shown = session.chapter;
+    for (final result in [
+      await library.renameChapter(original, 'B'),
+      await library.deleteChapter(original),
+    ]) {
       expect(
-        books.includes(ChapterRef.at(original.path, section: 'B')),
-        isTrue,
+        result,
+        isA<LibraryUnsaved>().having((r) => r.name, 'name', 'Course'),
       );
-      expect(await session.undo(), isA<Restored>());
-      expect(await bookFile.readAsString(), before);
-    },
-  );
-
-  test(
-    'held rename chain is one compound operation and preserves unknown book fields',
-    () async {
-      final json =
-          jsonDecode(await bookFile.readAsString()) as Map<String, Object?>;
-      json['future'] = {
-        'preserved': [1, 2],
-      };
-      await bookFile.writeAsString(jsonEncode(json));
-      await books.load();
-      final before = await bookFile.readAsString();
-      session.holdsEdits = true;
-      await library.renameChapter(original, 'B');
-      await library.renameChapter(
-        ChapterRef.at(original.path, section: 'B'),
-        'C',
-      );
-      session.keepHeld();
-      await saver.flush();
-      expect(saver.settled, isTrue);
-      expect(
-        books.includes(ChapterRef.at(original.path, section: 'C')),
-        isTrue,
-      );
-      expect((jsonDecode(await bookFile.readAsString()) as Map)['future'], {
-        'preserved': [1, 2],
-      });
-      expect(await session.undo(), isA<Restored>());
-      expect(await bookFile.readAsString(), before);
-    },
-  );
-
-  test(
-    'discarding held rename restores selection without any publication',
-    () async {
-      final before = await bookFile.readAsString();
-      session.holdsEdits = true;
-      await library.renameChapter(original, 'B');
-      session.discardHeld();
-      expect(session.source, original);
-      expect(await File(original.path).readAsString(), _course);
-      expect(await bookFile.readAsString(), before);
-      expect(
-        await Directory(p.join(disk.support.path, 'compound-writes')).exists(),
-        isFalse,
-      );
-    },
-  );
+    }
+    expect(session.chapter, same(shown));
+    expect(session.hasHeldEdits, isTrue);
+    expect(session.source, original);
+    expect(await File(original.path).readAsString(), _course);
+    expect(await bookFile.readAsString(), before);
+    // Saved, the rename goes through.
+    session.keepHeld();
+    await saver.flush();
+    expect(await library.renameChapter(original, 'B'), isA<LibraryDone>());
+    expect(await File(original.path).readAsString(), contains('e5'));
+  });
 
   test(
     'undo refuses an externally changed book without changing either participant',

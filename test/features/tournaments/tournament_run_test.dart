@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/repetition.dart';
 import 'package:chess_auto_prep/chess/tournament/config.dart';
 import 'package:chess_auto_prep/chess/tournament/result.dart';
 import 'package:chess_auto_prep/engines/engine.dart';
@@ -90,8 +91,13 @@ final class GatedEngine implements PlayingEngine {
   }
 
   @override
-  Search analyse(Fen fen, {required int multiPv, int? depth}) =>
-      throw UnimplementedError();
+  Search analyse(
+    Fen fen, {
+    required int multiPv,
+    int? depth,
+    PlayedFrom? played,
+    int? threads,
+  }) => throw UnimplementedError();
   @override
   PlayingSearch play(Fen root, List<String> history, MoveBudget budget) {
     final move = history.isEmpty ? 'e2e4' : 'e7e5';
@@ -188,7 +194,7 @@ void main() {
 
   test('does not start while another heavy engine job runs', () async {
     final audit = Object();
-    jobs.take(audit, 'Audit');
+    jobs.take(audit, 'auditing', kind: EngineJobKind.audit);
     await run.start(config(rules: {'maxMoves': 1}));
     expect(run.running, isFalse);
     expect(run.problem, contains('is running.'));

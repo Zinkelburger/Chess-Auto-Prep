@@ -14,6 +14,8 @@ Code: `lib/features/players/` (owners `Players`, `PlayerAnalysis`,
 Shared: `lib/chess/players/` (`Player`, `PlayerGroup`, `readPlayerList`,
 `PlayerDownloadRange`), `lib/storage/player_files.dart`,
 `lib/storage/player_reports.dart`, `lib/storage/saved_players.dart`,
+`lib/storage/master_players.dart` and `lib/chess/players/master_names.dart`
+(a player's games in the master database),
 `lib/storage/my_games_files.dart` (download cache), `lib/net/recent_games.dart`,
 `lib/net/player_ratings.dart`, and the Study owner
 (`lib/features/study/studies.dart`) for prep studies.
@@ -60,8 +62,8 @@ The column (`AnalysisPanel`) beside the shared board; pane tabs
 from the pane's `+`.
 
 - **Header** — the player's name and one `⋯` (`Player actions`: `Change
-  player…`, `Get games…` when they have an account, `Add PGN…`, `Refresh`,
-  `Players & prep`).
+  player…`, `Get games…` when they have an account, `Add PGN…`, `Add master
+  games…`, `Refresh`, `Players & prep`).
 - **Status** — `412 games · Chess.com (jdoe) · downloaded 3d ago`, plus
   `n unmatched` / `n unreadable or nonstandard`; while busy, the step with
   `Cancel` and a bar; errors with `Try again` and `Details`.
@@ -73,7 +75,8 @@ from the pane's `+`.
   `Add player…` and `Players & prep` on first run. After a restart the mode
   opens on the player it was last on (kept in `lastPlace`), the picker only
   when that player has been removed.
-- No game yet: `Get games…` (with an account) and `Add PGN…`.
+- No game yet: `Get games…` (with an account), `Add PGN…` and `Add master
+  games…`.
 
 Lists:
 
@@ -180,6 +183,24 @@ rest: the games that came down are saved and the line names what was not
 (`Chess.com: could not read 2026-08; the other games were saved.`). It does not
 change when the games last came down; the next download reads the gap again.
 
+**Add master games** — from `Player actions`, the empty state or Actions: the
+player's games out of the [master games database](databases.md), with no
+network. `Add <name>’s master games` lists every person there who could be
+them, found by their name, their `Names used in PGN files` and their FIDE ID,
+the certain ones first: `Carlsen, M / Carlsen, Magnus · 2310 games · 1999–2026 ·
+up to 2882 · FIDE 1503014`. `Carlsen,M` and `Carlsen, Magnus` are one person
+when one FIDE ID joins them; the same name under two IDs is two rows, and with
+the player's own FIDE ID known, games under any other ID are left out. One
+certain match, or the only one, starts ticked; otherwise nothing is, since
+people share names. `Add 2310 games` (the filled button counts what is ticked)
+writes them to a PGN file of the player's own and adds the ticked names to
+`Names used in PGN files`; the games are then read like any linked PGN file.
+Run again, it starts from the names chosen last time and brings the same file
+up to date: games already there stay as they are, notes included, new ones go
+before them, newest first, and those of a name no longer ticked go. `There are no master games
+on this computer. Download TWIC or import a PGN in Databases.` with `Open
+Databases`; `No master games by <names>. …` when none match.
+
 **Filters** — `Dates` (`All dates`, last 30/90/180/365 days), `Time controls`
 (none chosen = all; `Other` for an unreadable time control), `Minimum games`
 (default 1), `From move` (default 1; move N lists both sides' positions at
@@ -228,6 +249,10 @@ No chapter for that colour in the book: `Your book has no white repertoire to ch
   See [OPPONENT_PREP.md](../OPPONENT_PREP.md) for the MCP side.
 - Downloads: `Documents/games_library/<site>_<user>.pgn` — the same cache My
   games and Tactics use. Older archive copies: `games_library/player_archives/`.
+- Master games: `Documents/pgn_collections/master games/<name>.pgn`, written
+  through the guarded document store and linked in `pgn_files`. The person's
+  `master_games` field remembers `file` and the chosen `players` (`name`,
+  `fide_id`).
 - Engine reports: `<support>/player-reports/<sha256>.json`, disposable, keyed by
   source fingerprint, colour, filters and engine settings.
 - Prep and group studies are ordinary Study files under `Documents/studies/`;

@@ -47,6 +47,7 @@ class AnalysisPanel extends StatefulWidget {
     required this.onOpen,
     required this.onChoose,
     required this.onImport,
+    required this.onMasterGames,
     required this.onDownload,
     required this.onDirectory,
     required this.trailing,
@@ -57,6 +58,9 @@ class AnalysisPanel extends StatefulWidget {
   final void Function(int game, PlayerPosition? at) onOpen;
   final ValueChanged<Player> onChoose;
   final VoidCallback onImport, onDirectory;
+
+  /// Asks which of the master games are the player's and adds them.
+  final ValueChanged<BuildContext> onMasterGames;
   final void Function(PlayerDownloadRange range) onDownload;
   final Widget trailing;
   @override
@@ -176,6 +180,12 @@ class _AnalysisPanelState extends State<AnalysisPanel>
         icon: AppIcons.open,
       ),
       rowAction(
+        'Add master games…',
+        () => widget.onMasterGames(context),
+        busy: owner.busy,
+        icon: AppIcons.add,
+      ),
+      rowAction(
         'Refresh',
         () => unawaited(owner.select(player)),
         busy: owner.busy,
@@ -196,6 +206,7 @@ class _AnalysisPanelState extends State<AnalysisPanel>
             canDownload: player.accounts.isNotEmpty,
             onDownload: () => unawaited(_getGames(player)),
             onImport: widget.onImport,
+            onMasterGames: () => widget.onMasterGames(context),
           ),
         if (corpus != null && corpus.games.isNotEmpty) ...[
           Padding(
@@ -459,18 +470,19 @@ class _Status extends StatelessWidget {
   }
 }
 
-/// A player with no games yet: the two ways to get some.
+/// A player with no games yet: the ways to get some.
 class _NoGames extends StatelessWidget {
   const _NoGames({
     required this.canDownload,
     required this.onDownload,
     required this.onImport,
+    required this.onMasterGames,
   });
 
   /// Whether the player has an account to download from.
   final bool canDownload;
   final VoidCallback onDownload;
-  final VoidCallback onImport;
+  final VoidCallback onImport, onMasterGames;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -497,6 +509,11 @@ class _NoGames extends StatelessWidget {
             icon: const Icon(AppIcons.open, size: IconSize.action),
             label: const Text('Add PGN…'),
           ),
+        OutlinedButton.icon(
+          onPressed: onMasterGames,
+          icon: const Icon(AppIcons.add, size: IconSize.action),
+          label: const Text('Add master games…'),
+        ),
       ],
     ),
   );

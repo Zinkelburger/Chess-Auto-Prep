@@ -110,7 +110,7 @@ Future<void> confirmDiscardHeld(
   if (!session.hasHeldEdits) return;
   final yes = await confirmAction(
     context,
-    title: switch (chapter?.name) {
+    title: switch (session.source?.fileName) {
       final name? => 'Discard unsaved changes to “$name”?',
       null => 'Discard unsaved changes?',
     },

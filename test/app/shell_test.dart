@@ -127,7 +127,8 @@ void main() {
       await showLibrary(tester);
       await tester.tap(inLibrary(find.text('Main')).last);
       await tester.pumpAndSettle();
-      w.session.holdsEdits = true;
+      await tester.tap(find.text('Read'));
+      await tester.pumpAndSettle();
       w.session.cursor.forward();
       final at = w.session.cursor.value;
       w.session.setComment(at, 'Keep this draft');

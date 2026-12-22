@@ -28,6 +28,9 @@ final class ScriptedProgress implements ProgressFiles {
   /// What every log answers instead of logging, while set.
   ProgressWrite? logAs;
 
+  /// How long each write and log takes; none answers at once.
+  Duration takes = Duration.zero;
+
   var reads = 0;
 
   final _queued = <ProgressOperation, Future<ProgressWrite> Function()>{};
@@ -112,6 +115,7 @@ final class ScriptedProgress implements ProgressFiles {
   }) async {
     final scripted = nextWrite;
     nextWrite = null;
+    if (takes > Duration.zero) await Future<void>.delayed(takes);
     if (scripted != null) return scripted;
     reviewChanges.addAll(reviews);
     for (final change in reviews) {
@@ -130,7 +134,9 @@ final class ScriptedProgress implements ProgressFiles {
     Attempt attempt, {
     ProgressOperation? operation,
   }) async {
-    if (logAs case final failure?) return failure;
+    final failure = logAs;
+    if (takes > Duration.zero) await Future<void>.delayed(takes);
+    if (failure != null) return failure;
     attempts.add(attempt);
     return const ProgressWritten();
   }

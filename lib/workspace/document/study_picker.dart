@@ -88,7 +88,7 @@ class _StudyPickerState extends State<_StudyPicker> {
     return AlertDialog(
       title: Text(
         widget.chapter == null
-            ? 'Add ${widget.count} chapters to a study'
+            ? 'Add ${widget.count == 1 ? '1 chapter' : '${widget.count} chapters'} to a study'
             : 'Add to study',
       ),
       content: SizedBox(

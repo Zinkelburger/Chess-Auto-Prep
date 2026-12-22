@@ -18,7 +18,9 @@ and release builds. Use [the architecture contracts](ARCHITECTURE.md),
   [`app/native_desktop.dart`](../lib/app/native_desktop.dart). App
   composition passes concrete owners.
 - [`app/workspace_requests.dart`](../lib/app/workspace_requests.dart) coordinates
-  opens, mode changes and dirty-draft decisions. [`app/mode.dart`](../lib/app/mode.dart)
+  opens, mode changes and dirty-draft decisions; its `analysis`
+  ([`app/analysis_requests.dart`](../lib/app/analysis_requests.dart)) puts up
+  analysis boards. [`app/mode.dart`](../lib/app/mode.dart)
   defines every top-level mode.
 - [`workspace/document/document_session.dart`](../lib/workspace/document/document_session.dart)
   owns the active parsed document, edits and save state; its
@@ -74,11 +76,14 @@ Bughouse mode is offered when its engine assets are present.
   opens the shared `workspace/board/board_editor.dart` on the board's
   position and returns an analysis board the same way up. While the Analysis
   tab is up, both fill that tab's scratch game instead.
-- The viewer and Study share `_ReadingView` (`app/document_views.dart`): one
-  card with `Read | Edit` (`workspace/reading/edit_switch.dart`, at the start of
-  `NavRow`) bound to the shell's editing notifier, which keeps a side per mode
-  (`ModeView.startsEditing`: Study). Read sets `DocumentSession.holdsEdits`;
-  turning to Edit keeps the held edits first. `DocumentSession.apply(writes:
+- `Read | Edit` (`workspace/reading/edit_switch.dart`, at the start of
+  `NavRow`) is on the card of the builder, the viewer and Study, bound to the
+  shell's editing notifier, which keeps a side per mode
+  (`ModeView.startsEditing`: the builder and Study). `ReadEdit`
+  (`app/read_edit.dart`), one in each of those modes, sets
+  `DocumentSession.holdsEdits` on Read and keeps the held edits first when
+  turned to Edit. Training reads `DocumentSession.savedChapter`, without them.
+- The viewer and Study share `_ReadingView` (`app/document_views.dart`). `DocumentSession.apply(writes:
   true)` is for Study's own commands, written even while edits are held. Both
   views supply Solitaire, My books, the book deviation line, `Analyze game` /
   `Analyze all`, Play through, `Comment this move` and `Add line to study…`,
@@ -237,7 +242,9 @@ Bughouse mode is offered when its engine assets are present.
   board's lines and the Analysis tab through `engines/analysis_launch.dart`,
   with the same threads and table and only the UCI options the engine lists;
   one that is gone or does not start gives way to Stockfish with a
-  `Started.notice` the status ends with. Fills, reviews and audits keep
+  `Started.notice` the status ends with. A long job's engine
+  (`AppEnvironment.startJobEngine`) leaves the board's the cores
+  `Settings.boardCoresBesideJob` gives it. Fills, reviews and audits keep
   Stockfish. Stockfish install failures give the player one plain sentence;
   the file, checksum or `tools/fetch_assets.py` hint goes to the log. The
   Expectimax tab's gear does the

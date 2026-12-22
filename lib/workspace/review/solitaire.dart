@@ -243,7 +243,7 @@ final class Solitaire extends ChangeNotifier {
       final evaluator = SolitaireEvaluator(launch);
       if (_jobs?.take(
             evaluator,
-            'Checking Solitaire moves',
+            'checking Solitaire moves',
             kind: EngineJobKind.solitaire,
           ) ==
           false) {

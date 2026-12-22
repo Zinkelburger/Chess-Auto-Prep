@@ -73,7 +73,7 @@ void main() {
     expect(w.session.cursor.value, at);
     expect(w.session.refusedEdit, isA<MovesNotTaken>());
 
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     await tester.pumpAndSettle();
     expect(w.session.isScratch, isTrue);
     w.session.playMove('g8f6');
@@ -195,7 +195,7 @@ void main() {
     tester,
   ) async {
     await w.pumpShell(tester);
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     await tester.pumpAndSettle();
     expect(w.session.isScratch, isTrue);
     await clickField(tester);

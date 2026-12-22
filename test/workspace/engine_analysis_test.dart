@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
+import 'package:chess_auto_prep/chess/pv_text.dart';
 import 'package:chess_auto_prep/chess/threat.dart';
 import 'package:chess_auto_prep/engines/engine.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
@@ -83,6 +85,96 @@ void main() {
       async.flushMicrotasks();
       expect(analysis.snapshot!.fen, session.cursor.fen);
       expect(analysis.snapshot!.best!.score, const Centipawns(1));
+    });
+  });
+
+  test('the engine hears the moves that led here, the comment line\'s too, '
+      'so it sees a repetition', () async {
+    session = (await openSession(
+      '[Event "Shuffle"]\n[Result "*"]\n\n'
+      '1. e4 e5 2. Nf3 Nf6 3. Ng1 {then 3... Ng8 4. Nf3} *',
+    )).session;
+    fakeAsync((async) {
+      session.cursor.toStart();
+      running(async);
+      expect(engine.current.played, isNull);
+      session.cursor.toEnd();
+      final played = engine.current.played!;
+      expect(played.root.value, contains(' w KQkq - 0 2'));
+      expect(played.moves, ['g1f3', 'g8f6', 'f3g1']);
+
+      session.cursor.showCommentLine(
+        session.cursor.value,
+        pvMoves(session.cursor.fen, ['f6g8', 'g1f3']),
+        0,
+      );
+      expect(engine.current.fen, session.cursor.boardFen);
+      expect(engine.current.played!.moves, ['g1f3', 'g8f6', 'f3g1', 'f6g8']);
+    });
+  });
+
+  test('the same position by a road with other positions on it is searched '
+      'again', () async {
+    session = (await openSession(
+      '[Event "Two roads"]\n[Result "*"]\n\n'
+      '1. Nf3 (1. Nc3 Nc6 2. Nb1 Nb8 *) Nf6 2. Ng1 Ng8 *',
+    )).session;
+    fakeAsync((async) {
+      session.cursor.toEnd();
+      running(async);
+      final main = engine.current;
+      expect(main.played!.moves, ['g1f3', 'g8f6', 'f3g1', 'f6g8']);
+      session.cursor.goTo(
+        const NodePath.root().child(1).mainChild.mainChild.mainChild,
+      );
+      expect(engine.current.fen, main.fen);
+      expect(engine.current.played!.moves, ['b1c3', 'b8c6', 'c3b1', 'c6b8']);
+    });
+  });
+
+  test('whoever hears of a move first finds no lines of the position '
+      'before', () {
+    fakeAsync((async) {
+      running(async);
+      engine.current.emit(line());
+      async.elapse(tick);
+      expect(analysis.snapshot, isNotNull);
+      final at = session.cursor.fen;
+      final seen = <AnalysisSnapshot?>[];
+      void look() => seen.add(analysis.snapshot);
+      analysis.threat.addListener(look);
+      addTearDown(() => analysis.threat.removeListener(look));
+      analysis.showThreat(true);
+      engine.searches[engine.searches.length - 2]
+        ..emit(line(depth: threatDepth, pv: const ['d2d4']))
+        ..end();
+      engine.current.emit(line());
+      async.elapse(tick);
+      expect(analysis.threat.value!.fen, at);
+      expect(analysis.snapshot!.fen, at);
+      seen.clear();
+      session.cursor.forward();
+      expect(seen, [null], reason: 'the threat went, and the lines with it');
+    });
+  });
+
+  test('a line past those asked for is not shown, nor a move that cannot '
+      'be played here', () {
+    fakeAsync((async) {
+      running(async);
+      final legal = pvMoves(session.cursor.fen, const ['g8f6', 'g1f3']).isEmpty
+          ? const ['g1f3', 'g8f6']
+          : const ['g8f6', 'g1f3'];
+      engine.current
+        ..emit(line(pv: [...legal, 'a1a1', 'e2']))
+        ..emit(line(multiPv: 2, pv: const ['zz']))
+        ..emit(line(multiPv: 0, pv: legal))
+        ..emit(line(multiPv: 9, pv: legal));
+      async.elapse(tick);
+      final shown = analysis.snapshot!.lines;
+      expect([for (final line in shown) line.multiPv], [1, 2]);
+      expect(shown.first.pv, legal);
+      expect(shown.last.pv, isEmpty);
     });
   });
 

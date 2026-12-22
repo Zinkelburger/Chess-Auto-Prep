@@ -99,7 +99,7 @@ void main() {
       ..selected = second;
     final jobs = w.parts.workspace.jobs!;
     final owner = Object();
-    jobs.take(owner, 'Engine tournament', kind: EngineJobKind.tournament);
+    jobs.take(owner, 'a tournament runs', kind: EngineJobKind.tournament);
     addTearDown(() => jobs.release(owner));
     JobDoor(
       jobs: jobs,

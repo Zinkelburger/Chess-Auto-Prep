@@ -129,9 +129,7 @@ class _TrainingOutlineState extends State<TrainingOutline> {
               dense: true,
               selected: trainer.selection.chapter == null,
               title: const Text('Whole repertoire'),
-              subtitle: Text(
-                '${state.chapters.length} chapters · ${state.lines.where((l) => !l.modelGame && l.yourMoves > 0).length} lines',
-              ),
+              subtitle: Text(_size(state)),
               onTap: () => trainer.selection.select(),
             ),
             if (chapters.isEmpty)
@@ -146,6 +144,15 @@ class _TrainingOutlineState extends State<TrainingOutline> {
         );
       },
     );
+  }
+
+  static String _size(TrainerReady state) {
+    final chapters = state.chapters.length;
+    final lines = state.lines
+        .where((l) => !l.modelGame && l.yourMoves > 0)
+        .length;
+    return '${chapters == 1 ? '1 chapter' : '$chapters chapters'} · '
+        '${lines == 1 ? '1 line' : '$lines lines'}';
   }
 
   bool _matchesChapter(ChapterLines c) =>
