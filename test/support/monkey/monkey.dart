@@ -368,8 +368,9 @@ final class Monkey {
     await _click(tester.getCenter(menu.first));
     await _pass(const Duration(milliseconds: 300));
     final entry = find.widgetWithText(MenuItemButton, to.label);
-    if (entry.evaluate().isEmpty)
+    if (entry.evaluate().isEmpty) {
       fail('the mode menu did not open: ${_onTop()}');
+    }
     await tester.ensureVisible(entry.first);
     await tester.pump();
     await _click(tester.getCenter(entry.first));
