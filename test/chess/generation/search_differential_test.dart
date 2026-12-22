@@ -259,6 +259,7 @@ Future<void> _resumes(SearchCase made) async {
     held = await _interrupted(fitted, held, rand);
     if (held == null) continue;
     expectSolved(held, solved, whole: false);
+    _expectByDepth(held);
     // A pinned choice the loss window narrowed is not told from one the
     // chapter has changed, so that choice, and only that, is made again.
     final narrowed =

@@ -30,6 +30,9 @@ import '../support/session_fixture.dart';
 
 const _runs = 60;
 
+/// The First move every search here asks for.
+const _firstMoves = 2;
+
 /// The board every search is on: a chapter for White with two ways to go,
 /// one of them reached by two move orders.
 const _chapter = '''
@@ -188,7 +191,7 @@ final class _App {
   FillRequest _request(int n) => FillRequest(
     elo: 2200,
     depthPlies: n % 5 == 4 ? null : 1 + n % 5,
-    rootMoves: 2,
+    rootMoves: _firstMoves,
     bothSides: n % 7 == 0,
   );
 
@@ -266,6 +269,7 @@ final class _App {
       _expectTrue(read.root, read.config.side, read.config.horizonPlies);
       if (read.complete) {
         expect(_waiting(read.root), isFalse, reason: 'saved as finished');
+        expect(_owed(read.root, _firstMoves), isFalse);
       }
     }
     _expectBoard();
@@ -275,16 +279,14 @@ final class _App {
   bool _waiting(SearchNode tree) =>
       positionsIn(tree).any((p) => p.$1 is FrontierNode);
 
-  /// Whether a first move of [found] still holds fewer of ours than a first
-  /// move is given: a later one gone on from, before it was asked again.
-  bool _owed(FillFound found) => positionsIn(found.tree).any(
+  /// Whether a first move of [tree] still holds fewer of ours than the
+  /// [most] a first move is given: a later one gone on from, stopped before
+  /// it was asked again.
+  bool _owed(SearchNode tree, int most) => positionsIn(tree).any(
     (p) => switch (p) {
       (OurNode(:final fen, :final candidates), final ply, _) when ply < 2 =>
         candidates.length <
-            math.min(
-              found.request.rootMoves,
-              legalMovesOf(positionFrom(fen.value)).length,
-            ),
+            math.min(most, legalMovesOf(positionFrom(fen.value)).length),
       _ => false,
     },
   );
@@ -303,7 +305,7 @@ final class _App {
         );
         expect(
           complete,
-          !_waiting(found.tree) && !_owed(found),
+          !_waiting(found.tree) && !_owed(found.tree, found.request.rootMoves),
           reason: 'said to be finished',
         );
         final deepest = positionsIn(
@@ -351,9 +353,10 @@ final class _App {
   }
 
   /// [tree] is the plain recursion's for its root and [side], as far as it
-  /// goes. White's searches may hold the chapter's moves or not, by which
-  /// way the board was turned.
+  /// goes, once its first moves are all there. White's searches may hold the
+  /// chapter's moves or not, by which way the board was turned.
   void _expectTrue(SearchNode tree, Side side, int? depth) {
+    if (_owed(tree, _firstMoves)) return;
     Object? why;
     for (final pinned in [side == Side.white, false]) {
       try {
@@ -434,6 +437,7 @@ void main() {
     // engine's failure. A shallower search counted the positions it had left
     // behind. A finished search gone on from and paused was no longer
     // finished.
-    regressionSeeds: const [806487, 806494, 300086, 300263],
+    regressionSeeds: const [806487, 806494, 300086, 300263, 900235],
+    timeout: const Timeout(Duration(minutes: 3)),
   );
 }

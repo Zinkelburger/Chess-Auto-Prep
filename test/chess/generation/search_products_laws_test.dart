@@ -20,7 +20,7 @@ import '../../support/expectimax_oracle.dart' show expectedFrom;
 import '../../support/gen/search_world.dart';
 import '../../support/gen/tree_gen.dart' show illegalStep, nodesWithParents;
 import '../../support/props.dart';
-import 'solved_tree.dart' show near;
+import 'solved_tree.dart' show near, positionsIn;
 import 'tree_sameness.dart';
 
 const _runs = 120;
@@ -109,10 +109,54 @@ void _lines() {
       for (var i = 1; i < lines.length; i++) {
         expect(lines[i].reach, lessThanOrEqualTo(lines[i - 1].reach));
       }
+      _expectChapters(tree, decided, pins);
       _expectPlan(made, tree, lines, decided);
     },
     runs: _runs,
   );
+}
+
+/// A position is answered with the chapter's move where every way there
+/// holds it.
+void _expectChapters(
+  SearchNode tree,
+  Map<String, String> decided,
+  Map<String, Set<String>> pins,
+) {
+  final without = <String>{};
+  for (final (node, _, _) in positionsIn(tree)) {
+    if (node is! OurNode) continue;
+    final position = node.fen.position;
+    final held = {for (final c in node.candidates) c.move.uci};
+    if (held.intersection(pins[position] ?? const {}).isEmpty) {
+      without.add(position);
+    }
+  }
+  for (final MapEntry(key: position, value: move) in decided.entries) {
+    if (!without.contains(position)) expect(pins[position], contains(move));
+  }
+}
+
+/// Every reply that throws enough away is told as a trap, and no other.
+void _expectAllTraps(SearchNode tree) {
+  for (final (node, _, _) in positionsIn(tree)) {
+    if (node is! OpponentNode) continue;
+    final scored = [
+      for (final reply in node.replies)
+        if (reply.child.evaluated) (reply, reply.child.evalForUs.cp),
+    ];
+    if (scored.isEmpty) continue;
+    final best = scored.map((s) => s.$2).reduce(math.min);
+    expect(
+      {for (final (reply, loss) in trapRepliesAt(node)) reply.move.uci: loss},
+      {
+        for (final (reply, cp) in scored)
+          if (reply.probability >= trapMinShare &&
+              math.min(cp - best, trapLossCapCp) >= trapMinLossCp)
+            reply.move.uci: math.min(cp - best, trapLossCapCp),
+      },
+    );
+  }
 }
 
 void _expectPlan(
@@ -127,6 +171,7 @@ void _expectPlan(
       for (final decision in line.decisions)
         if (rand.chance(30)) decision,
   };
+  _expectAllTraps(tree);
   final traps = trapsOf(tree, decided: decided);
   final plan = planDraft(lines, known: known);
   expect(plan.lines, lessThanOrEqualTo(DraftPlan.cap));
