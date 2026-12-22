@@ -409,6 +409,10 @@ void main() {
         const link = 'https://lichess.org/study/abcdefgh/ijklmnop';
         return r.nextBool() ? _junk(r, link) : '$link${_junk(r, link)}';
       }),
+      regressions: const [
+        'https://lichess.org/study/abcdefgh/ijklmnop\ud800',
+        'https://lichess.org/study/abcdefgh/%ff',
+      ],
       (text) {
         final link = parseStudyLink(text);
         if (link == null) return;
