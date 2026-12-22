@@ -47,8 +47,8 @@ enum _Kind {
 const _weights = {
   _Kind.answer: 8,
   _Kind.fail: 3,
-  _Kind.markNew: 2,
-  _Kind.clock: 1,
+  _Kind.markNew: 4,
+  _Kind.clock: 2,
   _Kind.copyAway: 3,
   _Kind.comeBack: 2,
   _Kind.relocate: 3,
@@ -65,8 +65,9 @@ final _steps = Generator<_Step>(
       for (final MapEntry(:key, :value) in _weights.entries)
         for (var i = 0; i < value; i++) key,
     ]),
-    a: r.nextInt(12),
-    b: r.nextInt(12),
+    // Mostly one line, so that what happens to it adds up.
+    a: r.chance(60) ? 0 : r.nextInt(12),
+    b: r.chance(60) ? 0 : r.nextInt(12),
   ),
   shrinker: (step) sync* {
     if (step.a > 0) yield (kind: step.kind, a: 0, b: step.b);
@@ -364,7 +365,7 @@ final class _World {
     line.side
       ..passes += 1
       ..at = now
-      ..streaks = {clock};
+      ..streaks.add(clock);
     line.history.add(now.toIso8601String());
     final before = loaded.reviews[key];
     final streak = loaded.streaks[(line: key, ply: 4)];
@@ -399,6 +400,8 @@ final class _World {
       operation: operation,
     );
     expect(result, isA<ProgressWritten>());
+    final written = await training.read({source}) as ProgressLoaded;
+    expect(written.streaks[(line: key, ply: 4)]?.streak, clock);
   }
 
   void _addRow(_Side side) {
@@ -657,7 +660,10 @@ void main() {
         await world.dispose();
       }
     },
-    runs: 25,
+    runs: 40,
+    // A line marked new, and one trained by a clock since set back, in a copy
+    // that came back.
+    regressionSeeds: const [806574, 806817],
     timeout: const Timeout(Duration(minutes: 30)),
   );
 }

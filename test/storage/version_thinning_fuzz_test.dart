@@ -2,6 +2,7 @@
 // function, and the folder of versions it is carried out on.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:chess_auto_prep/storage/backups.dart';
 import 'package:chess_auto_prep/storage/version_age.dart';
@@ -37,7 +38,7 @@ const _pauses = [
 ];
 
 /// Clocks years out, and by less than a run of the app can notice.
-const _jumps = [400, 800, -400, -800, 3, -3];
+const _jumps = [400, 800, 400, 800, -400, -800, 3, -3];
 
 _Save _but(_Save s, {Duration? jump, int? size, bool? closed, bool? reached}) =>
     (
@@ -56,8 +57,9 @@ Generator<_Save> _saves(int largest) => Generator(
     return (
       after: Duration(seconds: r.between(lo, hi)),
       closed: closed,
-      jump: Duration(days: r.chance(5) ? r.pick(_jumps) : 0),
-      size: r.between(1, largest),
+      jump: Duration(days: r.chance(closed ? 25 : 5) ? r.pick(_jumps) : 0),
+      // A few large ones, so that some lists pass the limit and most do not.
+      size: r.between(1, r.chance(12) ? largest : min(largest, 20000)),
       text: r.nextInt(60),
       reached: r.chance(30),
     );
@@ -124,13 +126,13 @@ Set<String> _reach(List<_Save> saves) => {
 };
 
 /// Everything the policy promises about [kept], what is left of [all]. A
-/// clock moved by days while the app was closed is not [noticed]; then only
-/// the running time holds.
+/// clock moved by days while the app was closed, last before the version at
+/// [unnoticed], is not seen; for those before it only the running time holds.
 void _expectLaws(
   List<_Kept> all,
   List<_Kept> kept, {
   required Set<String> reach,
-  required bool noticed,
+  required int unnoticed,
 }) {
   final files = {for (final k in kept) k.version.file};
   if (all.isEmpty) return expect(kept, isEmpty);
@@ -150,7 +152,7 @@ void _expectLaws(
   for (final (at, gone) in all.indexed) {
     if (files.contains(gone.version.file)) continue;
     expect(recent(gone), isFalse, reason: '${gone.version.file} is recent');
-    if (!fits || !noticed) continue;
+    if (!fits || at < unnoticed) continue;
     final apart = spacingAt(newest.real - gone.real);
     expect(
       all
@@ -246,7 +248,9 @@ void main() {
     commandLists(_saves(8 * 1024 * 1024), max: 150),
     (saves) {
       final reach = _reach(saves);
-      final noticed = saves.every((s) => !s.closed || s.jump.inDays.abs() != 3);
+      final unnoticed = saves.lastIndexWhere(
+        (s) => s.closed && s.jump.inDays.abs() == 3,
+      );
       // Then one more save, after the app was left running for a while.
       for (final wait in const [0, 1, 30, 400]) {
         final all = _timeline([
@@ -270,7 +274,7 @@ void main() {
               if (files.contains(k.version.file)) k,
           ],
           reach: reach,
-          noticed: noticed,
+          unnoticed: unnoticed,
         );
         expect(_thin(once, reach), once, reason: 'again changes nothing');
         if (versions.fold(0, (sum, v) => sum + v.size) > olderVersionBytes) {

@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 import '../support/version_ages.dart';
 
 const _years = Duration(days: 730);
+const _torn = '{"versions": [';
 
 void main() {
   late Directory temporary;
@@ -179,9 +180,9 @@ void main() {
     test('leaves a list it cannot read for the next save to repair', () async {
       final all = await keepMany();
       final index = File(p.join(archive.folderFor(id).path, 'index.json'))
-        ..writeAsStringSync('{"versions": [');
+        ..writeAsStringSync(_torn);
       expect(await archive.thin(id), 0);
-      expect(index.readAsStringSync(), '{"versions": [');
+      expect(index.readAsStringSync(), _torn);
       for (final version in all) {
         expect(File(pathOf(id, version)).existsSync(), isTrue);
       }
@@ -228,6 +229,14 @@ void main() {
         expect(await left(), 120);
         await archive.folderFor(id).delete(recursive: true);
       }
+    });
+
+    test('years ahead makes no old version older', () async {
+      await session(today, 300);
+      final before = await left();
+      expect(before, inInclusiveRange(120, 140));
+      await session(today.add(_years), 1);
+      expect(await left(), before + 1);
     });
 
     test('leaves the last text either side of the step', () async {
