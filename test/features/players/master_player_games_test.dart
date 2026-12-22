@@ -11,6 +11,7 @@ import 'package:chess_auto_prep/storage/edit_scope.dart';
 import 'package:chess_auto_prep/storage/master_corpus.dart';
 import 'package:chess_auto_prep/storage/master_players.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/storage/player_files.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -96,14 +97,49 @@ class _Corpus extends ScriptedCorpus {
       const CorpusRead((0, 0));
 }
 
+/// A directory another window can change just before a save, which then is
+/// refused.
+class _Contested implements PlayerStore {
+  final _kept = MemoryPlayers();
+
+  /// How many saves go through before one is refused; null for all.
+  int? savesLeft;
+
+  @override
+  Future<PlayerDirectory> read() => _kept.read();
+  @override
+  Future<void> savePlayer(Player player, {Player? expected}) async {
+    if (savesLeft == 0) {
+      savesLeft = null;
+      throw const PlayerConflict('This player changed in another window.');
+    }
+    if (savesLeft case final left?) savesLeft = left - 1;
+    await _kept.savePlayer(player, expected: expected);
+  }
+
+  @override
+  Future<void> saveGroup(PlayerGroup group, {PlayerGroup? expected}) =>
+      _kept.saveGroup(group, expected: expected);
+  @override
+  Future<void> removePlayer(Player player) => _kept.removePlayer(player);
+  @override
+  Future<void> removeGroup(PlayerGroup group) => _kept.removeGroup(group);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late WindowFixture w;
   late _Corpus corpus;
+  late _Contested people;
 
   setUp(() async {
     corpus = _Corpus();
-    w = WindowFixture(masterGames: '/support/master.db', masterCorpus: corpus);
+    people = _Contested();
+    w = WindowFixture(
+      masterGames: '/support/master.db',
+      masterCorpus: corpus,
+      players: people,
+    );
     await w.parts.players.directory.save(Player.create('Magnus Carlsen'));
   });
   tearDown(() => w.dispose());
@@ -113,26 +149,29 @@ void main() {
       (w.store.documents[DocumentRef(player.masterFile!)]! as Opened).text;
   int gamesIn(String text) => splitChapterText(text).games.length;
 
-  test('the games are kept in one linked file, analysed with the names the '
-      'database uses, and adding again adds nothing twice', () async {
-    final players = w.parts.players;
-    await players.analysis.select(stored());
-    expect(await players.addMasterGames(stored(), [_magnus]), isNull);
-    await pumpEventQueue();
+  test(
+    'the games are kept in one linked file, analysed without the names '
+    'the database uses becoming the player’s, and adding again adds nothing twice',
+    () async {
+      final players = w.parts.players;
+      await players.analysis.select(stored());
+      expect(await players.addMasterGames(stored(), [_magnus]), isNull);
+      await pumpEventQueue();
 
-    final player = stored();
-    expect(player.files, [player.masterFile]);
-    expect(player.masterFile, contains('master games/Magnus Carlsen.pgn'));
-    expect(player.strings('aliases'), ['Carlsen,M', 'Carlsen, Magnus']);
-    expect(players.analysis.corpus!.games, hasLength(2));
-    expect(players.analysis.corpus!.unmatched, 0);
+      final player = stored();
+      expect(player.files, [player.masterFile]);
+      expect(player.masterFile, contains('master games/Magnus Carlsen.pgn'));
+      expect(player.strings('aliases'), isEmpty);
+      expect(players.analysis.corpus!.games, hasLength(2));
+      expect(players.analysis.corpus!.unmatched, 0);
 
-    final before = file(player);
-    expect(await players.addMasterGames(player, [_magnus]), isNull);
-    expect(file(stored()), before);
-    expect(stored().files, hasLength(1));
-    expect(stored().strings('aliases'), hasLength(2));
-  });
+      final before = file(player);
+      expect(await players.addMasterGames(player, [_magnus]), isNull);
+      expect(file(stored()), before);
+      expect(stored().files, hasLength(1));
+      expect(stored().strings('aliases'), isEmpty);
+    },
+  );
 
   test(
     'later games go before those there, and notes written into one stay',
@@ -181,6 +220,72 @@ void main() {
     final saved = players.directory.players.firstWhere((p) => p.id == twin.id);
     expect(saved.masterFile, endsWith('Magnus Carlsen (2).pgn'));
     expect(gamesIn(file(saved)), 1);
+  });
+
+  test('a file left by a removed player of the same name is theirs: a new '
+      'one starts a file of their own and touches nothing there', () async {
+    final players = w.parts.players;
+    await players.addMasterGames(stored(), [_magnus]);
+    final old = stored().masterFile!;
+    final before = file(stored());
+    await players.directory.remove(stored());
+
+    await players.directory.save(Player.create('Magnus Carlsen'));
+    await players.analysis.select(stored());
+    expect(await players.addMasterGames(stored(), [_other]), isNull);
+    await pumpEventQueue();
+    expect(stored().masterFile, isNot(old));
+    expect(gamesIn(file(stored())), 1);
+    expect(players.analysis.corpus!.games, hasLength(1));
+    expect(
+      (w.store.documents[DocumentRef(old)]! as Opened).text,
+      before,
+      reason: 'kept as it was',
+    );
+  });
+
+  test('a save refused at any point leaves no games of somebody no longer '
+      'chosen, and no second file', () async {
+    final players = w.parts.players;
+    for (var saves = 0; saves < 2; saves++) {
+      await players.directory.save(Player.create('Again $saves'));
+      Player again() => players.directory.players.firstWhere(
+        (player) => player.name == 'Again $saves',
+      );
+      people.savesLeft = saves;
+      expect(await players.addMasterGames(again(), [_magnus]), isNotNull);
+      people.savesLeft = null;
+      expect(await players.addMasterGames(again(), [_other]), isNull);
+      expect(file(again()), contains('Bob'));
+      expect(gamesIn(file(again())), 1, reason: 'after $saves saves');
+      expect(again().files, [again().masterFile]);
+      expect(
+        w.store.documents.keys.where(
+          (ref) => ref.path.contains('Again $saves'),
+        ),
+        hasLength(1),
+      );
+    }
+  });
+
+  test('a file somebody makes under the name meanwhile is not taken for '
+      'theirs', () async {
+    final players = w.parts.players;
+    w.store.creates.add(const Collision());
+    expect(await players.addMasterGames(stored(), [_magnus]), isNull);
+    expect(gamesIn(file(stored())), 2);
+
+    await players.directory.save(Player.create('Unlucky'));
+    Player unlucky() =>
+        players.directory.players.firstWhere((p) => p.name == 'Unlucky');
+    w.store.creates.addAll(List.filled(3, const Collision()));
+    expect(
+      await players.addMasterGames(unlucky(), [_magnus]),
+      'Could not save the games.',
+    );
+    expect(unlucky().masterFile, isNull);
+    expect(await players.addMasterGames(unlucky(), [_other]), isNull);
+    expect(gamesIn(file(unlucky())), 1);
   });
 
   test(

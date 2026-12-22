@@ -11,9 +11,11 @@ import '../../chess/pgn/chapter.dart' show readOffThreadFrom;
 import '../../chess/pgn/game_text.dart';
 import '../../chess/pgn/game_tree.dart';
 import '../../chess/pgn/pgn_reader.dart';
+import '../../chess/players/master_names.dart';
 import '../../chess/players/player.dart';
 import '../../chess/tactics/game_ids.dart';
 import '../../storage/document_ref.dart';
+import 'master_player_games.dart' show MasterRecord;
 
 final class PlayerGame {
   const PlayerGame({
@@ -118,20 +120,51 @@ final class PlayerCorpus {
   final int unmatched, unread;
 }
 
+/// What FIDE IDs say of a player: the ones that are theirs, and in their
+/// master games file the names chosen there that carry none.
+final class PlayerIds {
+  const PlayerIds({
+    this.fide = const {},
+    this.masterFile,
+    this.unnumbered = const {},
+  });
+
+  factory PlayerIds.of(Player player) => PlayerIds(
+    fide: {
+      ?fideIdOf(player.fields['fide_id']),
+      for (final name in player.masterNames) ?name.fide,
+    },
+    masterFile: player.masterFile,
+    unnumbered: {
+      for (final (:name, :fide) in player.masterNames)
+        if (fide == null) name.trim().toLowerCase(),
+    },
+  );
+
+  final Set<int> fide;
+  final String? masterFile;
+  final Set<String> unnumbered;
+}
+
 Future<PlayerCorpus> analyzePlayerGames(Player player, List<PlayerGame> games) {
+  final ids = PlayerIds.of(player);
   final names = player.names
       .map((s) => s.trim().toLowerCase())
       .where((s) => s.isNotEmpty)
       .toSet();
   if (games.fold<int>(0, (n, g) => n + g.text.length) < readOffThreadFrom) {
-    return Future.value(buildPlayerCorpus(names, games));
+    return Future.value(buildPlayerCorpus(names, games, ids: ids));
   }
-  return Isolate.run(() => buildPlayerCorpus(names, games));
+  return Isolate.run(() => buildPlayerCorpus(names, games, ids: ids));
 }
 
 /// Count each game once at a position, even after repetition or transposition.
 /// Unmatched identities are excluded, never attributed to both colours.
-PlayerCorpus buildPlayerCorpus(Set<String> names, List<PlayerGame> sources) {
+PlayerCorpus buildPlayerCorpus(
+  Set<String> names,
+  List<PlayerGame> sources, {
+  PlayerIds ids = const PlayerIds(),
+}) {
   final games = <AnalyzedGame>[];
   final positions = <String, PlayerPosition>{};
   final seen = <String>{};
@@ -143,12 +176,7 @@ PlayerCorpus buildPlayerCorpus(Set<String> names, List<PlayerGame> sources) {
       unread++;
       continue;
     }
-    final side =
-        names.contains(tagValue(read.tags, 'White')?.trim().toLowerCase())
-        ? Side.white
-        : names.contains(tagValue(read.tags, 'Black')?.trim().toLowerCase())
-        ? Side.black
-        : null;
+    final side = _sideOf(read.tags, source.file, names, ids);
     if (side == null) {
       unmatched++;
       continue;
@@ -201,6 +229,40 @@ PlayerCorpus buildPlayerCorpus(Set<String> names, List<PlayerGame> sources) {
     unmatched: unmatched,
     unread: unread,
   );
+}
+
+/// Which side the player had, or null when neither is them.
+///
+/// A FIDE ID in the headers decides: one of theirs is them whatever the
+/// name, and another is not, however like them the name is. A side without
+/// one is known by its name. Where both sides could be them, as when a file
+/// gives their ID to both, the name more like theirs is, and White when
+/// neither is.
+Side? _sideOf(
+  List<PgnHeader> tags,
+  DocumentRef file,
+  Set<String> names,
+  PlayerIds ids,
+) {
+  String nameOf(String colour) => tagValue(tags, colour)?.trim() ?? '';
+  int claimOf(String colour) {
+    final id = fideIdOf(tagValue(tags, '${colour}FideId'));
+    if (id != null && ids.fide.isNotEmpty) return ids.fide.contains(id) ? 2 : 0;
+    final name = nameOf(colour).toLowerCase();
+    return names.contains(name) ||
+            file.path == ids.masterFile && ids.unnumbered.contains(name)
+        ? 1
+        : 0;
+  }
+
+  final (white, black) = (claimOf('White'), claimOf('Black'));
+  if (white == 0 && black == 0) return null;
+  if (white != black) return white > black ? Side.white : Side.black;
+  int likeness(String colour) => names.fold(0, (best, name) {
+    final match = matchName(name, nameOf(colour)).index;
+    return match > best ? match : best;
+  });
+  return likeness('Black') > likeness('White') ? Side.black : Side.white;
 }
 
 Iterable<String> _moves(GameTree tree) sync* {

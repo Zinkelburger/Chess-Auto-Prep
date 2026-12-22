@@ -48,31 +48,26 @@ final class MasterPerson {
 /// whatever name they carry, and games under another ID are not.
 List<MasterPerson> masterPeople(Database db, List<String> names, {int? fide}) {
   final rows = <MasterName, _Tally>{};
-  void read(String where, List<Object?> args) {
-    for (final row in db.select(_tallySql(where), [...args, ...args])) {
+  void read(String where, Object value) {
+    for (final row in db.select(_tallySql(where), [value, value])) {
       final key = (name: row['name'] as String, fide: row['fide'] as int?);
       rows[key] = _Tally(row);
     }
   }
 
-  for (final word in {for (final name in names) ...firstWordsOf(name)}) {
-    read('{name} = ? COLLATE NOCASE', [word]);
-    // The word and what can end it. Bounds rather than LIKE, which would
-    // not use the index with a value bound to it.
-    for (final end in const [' ', ',', '-', '.', "'"]) {
-      read('{name} >= ? COLLATE NOCASE AND {name} < ? COLLATE NOCASE', [
-        '$word$end',
-        '$word${String.fromCharCode(end.codeUnitAt(0) + 1)}',
-      ]);
-    }
-  }
   NameMatch matchOf(String written) => names
       .map((name) => matchName(name, written))
       .fold(NameMatch.none, (a, b) => b.index > a.index ? b : a);
-  rows.removeWhere((key, _) => matchOf(key.name) == NameMatch.none);
+  final written = _namesLike(
+    db,
+    names,
+  ).where((name) => matchOf(name) != NameMatch.none);
+  for (final name in {for (final name in written) _folded(name)}) {
+    read('{name} = ? COLLATE NOCASE', name);
+  }
   // A person's games under names nothing like the ones asked for.
   for (final id in {?fide, for (final key in rows.keys) ?key.fide}) {
-    read('{fide} = ?', [id]);
+    read('{fide} = ?', id);
   }
 
   final people = <MasterPerson>[];
@@ -107,6 +102,69 @@ List<MasterPerson> masterPeople(Database db, List<String> names, {int? fide}) {
   });
 }
 
+/// Every name in [db] that starts as one fitting [names] could.
+///
+/// The name indexes are stepped from one name to the next, so a name costs
+/// one look however many games it has, and only the names that start with
+/// the right letters are looked at. For a surname alone that is all of them.
+Set<String> _namesLike(Database db, List<String> names) {
+  final letters = [for (final name in names) firstLettersOf(name)];
+  final whole = letters.contains(null);
+  final starts = whole
+      ? const {''}
+      : {for (final some in letters) ...?some?.map(_folded)};
+  final found = <String>{};
+  for (final colour in const ['white', 'black']) {
+    final first = db.prepare(nextNameSql(colour, '>=', bounded: !whole));
+    final next = db.prepare(nextNameSql(colour, '>', bounded: !whole));
+    try {
+      for (final start in starts) {
+        // Up to the character after it.
+        final end = [if (!whole) String.fromCharCode(start.runes.first + 1)];
+        found.addAll(_stepped(first, next, start, end));
+      }
+    } finally {
+      first.close();
+      next.close();
+    }
+  }
+  return found;
+}
+
+Iterable<String> _stepped(
+  PreparedStatement first,
+  PreparedStatement next,
+  String start,
+  List<String> end,
+) sync* {
+  var row = first.select([start, ...end]).firstOrNull;
+  while (row != null) {
+    final name = row['name'] as String;
+    yield name;
+    row = next.select([name, ...end]).firstOrNull;
+  }
+}
+
+/// The name after one, or at or after it, and before an end when [bounded];
+/// names that differ only in the case of plain letters are one.
+String nextNameSql(String colour, String after, {required bool bounded}) =>
+    'SELECT $colour AS name FROM games WHERE $colour $after ? COLLATE NOCASE '
+    '${bounded ? 'AND $colour < ? COLLATE NOCASE ' : ''}'
+    'ORDER BY $colour COLLATE NOCASE LIMIT 1';
+
+/// [name] with its plain letters in lower case, as the index compares it.
+String _folded(String name) =>
+    name.replaceAllMapped(RegExp('[A-Z]+'), (m) => m[0]!.toLowerCase());
+
+/// The games one name plays as [colour] beside one FIDE ID, 0 for none:
+/// found by the name. Left to compare the ID by its column, SQLite would go
+/// through every game in the database that has none.
+String gamesOfNameSql(String colour) =>
+    'SELECT id, event, site, date, round, white, black, result, white_elo, '
+    'black_elo, white_fide, black_fide, eco, movetext FROM games '
+    'WHERE $colour = ? COLLATE NOCASE AND $colour = ? '
+    'AND coalesce(${colour}_fide, 0) = ?';
+
 /// The games of [people] as PGN texts, each once, newest first as downloads
 /// are, so a list cut short shows what they play now. A game whose moves
 /// cannot be read is left out and logged.
@@ -114,13 +172,11 @@ List<String> masterGamesOf(Database db, List<MasterName> people) {
   final found = <int, Row>{};
   for (final (:name, :fide) in people) {
     for (final colour in const ['white', 'black']) {
-      for (final row in db.select(
-        'SELECT id, event, site, date, round, white, black, result, white_elo, '
-        'black_elo, white_fide, black_fide, eco, movetext FROM games '
-        'WHERE $colour = ? COLLATE NOCASE AND $colour = ? '
-        'AND ${colour}_fide IS ?',
-        [name, name, fide],
-      )) {
+      for (final row in db.select(gamesOfNameSql(colour), [
+        name,
+        name,
+        fide ?? 0,
+      ])) {
         found[row['id'] as int] = row;
       }
     }
@@ -148,7 +204,7 @@ List<String> masterGamesOf(Database db, List<MasterName> people) {
 /// and FIDE ID they are written with. The arguments are given twice.
 String _tallySql(String where) {
   String side(String colour) =>
-      'SELECT $colour AS name, ${colour}_fide AS fide, date, '
+      'SELECT $colour AS name, nullif(${colour}_fide, 0) AS fide, date, '
       '${colour}_elo AS elo FROM games WHERE '
       '${where.replaceAll('{name}', colour).replaceAll('{fide}', '${colour}_fide')}';
   return 'SELECT name, fide, count(*) AS games, max(elo) AS elo, '

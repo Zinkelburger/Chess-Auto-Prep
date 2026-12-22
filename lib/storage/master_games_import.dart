@@ -34,6 +34,7 @@ import '../chess/game_shape.dart';
 import '../chess/pgn/game_text.dart';
 import '../chess/pgn/game_tree.dart';
 import '../chess/pgn/pgn_reader.dart';
+import '../chess/players/player.dart' show fideIdOf;
 import 'disk_problems.dart';
 import 'master_shapes.dart';
 
@@ -566,8 +567,8 @@ final class _Writer {
       for (final key in _stringTags) game.tag(key),
       game.whiteElo,
       game.blackElo,
-      game.rating('WhiteFideId'),
-      game.rating('BlackFideId'),
+      fideIdOf(game.tag('WhiteFideId')),
+      fideIdOf(game.tag('BlackFideId')),
       game.tag('ECO'),
       game.line.length,
       Uint8List.fromList(encoder.convert(utf8.encode(game.movetext))),
