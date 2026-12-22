@@ -287,7 +287,7 @@ final class PlayerAnalysis extends ChangeNotifier {
         side = result.games.first.side;
       }
       status = result.games.isEmpty
-          ? 'No matching games. Add an account or PGN file, and check the player’s name and aliases.'
+          ? 'No matching games. Add an account, master games or a PGN file, and check the player’s name and aliases.'
           : [
               '${result.games.length} ${result.games.length == 1 ? 'game' : 'games'}',
               for (final a in next.accounts) '${a.site.label} (${a.username})',

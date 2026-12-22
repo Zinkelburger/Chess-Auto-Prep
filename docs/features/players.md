@@ -196,8 +196,8 @@ people share names. `Add 2310 games` (the filled button counts what is ticked)
 writes them to a PGN file of the player's own and adds the ticked names to
 `Names used in PGN files`; the games are then read like any linked PGN file.
 Run again, it starts from the names chosen last time and brings the same file
-up to date: games already there stay as they are, notes included, new ones
-follow, and those of a name no longer ticked go. `There are no master games
+up to date: games already there stay as they are, notes included, new ones go
+before them, newest first, and those of a name no longer ticked go. `There are no master games
 on this computer. Download TWIC or import a PGN in Databases.` with `Open
 Databases`; `No master games by <names>. …` when none match.
 

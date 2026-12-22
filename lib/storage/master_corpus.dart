@@ -129,7 +129,7 @@ abstract interface class MasterCorpus {
     int? fide,
   });
 
-  /// The games of [people], oldest first, as PGN texts ([masterGamesOf]).
+  /// The games of [people], newest first, as PGN texts ([masterGamesOf]).
   Future<CorpusResult<List<String>>> gamesOf(
     String path,
     List<MasterName> people,
