@@ -150,6 +150,7 @@ void main() {
       expect(w.parts.documents.viewer.followed, isNull);
       w.session.flip();
       await tester.pump();
+      await w.tactics.load();
       final before = w.tactics.puzzles.length;
       entry(view.actions(await menu(tester)), 'Add mistakes to puzzles').run!();
       await tester.pumpAndSettle();

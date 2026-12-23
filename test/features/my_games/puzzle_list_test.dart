@@ -4,7 +4,6 @@ import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle_queue.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
-import 'package:chess_auto_prep/features/my_games/my_games.dart';
 import 'package:chess_auto_prep/features/my_games/my_games_panel.dart';
 import 'package:chess_auto_prep/features/my_games/my_games_part.dart';
 import 'package:chess_auto_prep/features/my_games/puzzle_filters.dart';
@@ -254,7 +253,7 @@ void main() {
     unawaited(w.myGames.start());
     await tester.pump();
     await tester.pump();
-    expect(w.myGames.status, isA<MyGamesReviewing>());
+    expect(w.myGames.running, isTrue);
     expect(
       find.text('Your mistakes appear here as they are found.'),
       findsOneWidget,

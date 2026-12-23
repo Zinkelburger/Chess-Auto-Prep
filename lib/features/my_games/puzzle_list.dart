@@ -113,8 +113,9 @@ class _PuzzleListState extends State<PuzzleList> {
         SetMissing() when widget.myGames.accounts.isEmpty =>
           const SizedBox.shrink(),
         // While the games are gone through there is nothing to press.
-        SetMissing() when widget.myGames.status is MyGamesReviewing =>
-          const ListMessage('Your mistakes appear here as they are found.'),
+        SetMissing() when widget.myGames.running => const ListMessage(
+          'Your mistakes appear here as they are found.',
+        ),
         SetMissing() => const ListMessage(
           'Get games to turn your mistakes into puzzles.',
         ),
