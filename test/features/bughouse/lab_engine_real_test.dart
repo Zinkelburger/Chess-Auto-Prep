@@ -256,7 +256,8 @@ void main() {
       // Leaving the mode quits it; coming back starts another.
       engine.close();
       await _gone(first);
-      expect(engines.pids, isEmpty);
+      // The system can say so a moment before the app hears of it.
+      await _until(() => engines.pids.isEmpty, 'Hivemind $first still counted');
       engine.open();
       lab.play(BoardNumber.one, 'd2d4');
       await rested();
@@ -401,10 +402,13 @@ bool _alive(int pid) {
 }
 
 /// Waits for process [pid] to end.
-Future<void> _gone(int pid) async {
+Future<void> _gone(int pid) =>
+    _until(() => !_alive(pid), 'Hivemind $pid did not exit');
+
+Future<void> _until(bool Function() done, String otherwise) async {
   final until = DateTime.now().add(const Duration(seconds: 15));
-  while (_alive(pid)) {
-    if (DateTime.now().isAfter(until)) fail('Hivemind $pid did not exit');
+  while (!done()) {
+    if (DateTime.now().isAfter(until)) fail(otherwise);
     await Future<void>.delayed(const Duration(milliseconds: 50));
   }
 }
