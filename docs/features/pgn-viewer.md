@@ -221,6 +221,13 @@ reads evaluations already in the PGN. One rule marks a move for the graph,
 the counts and the annotations; a review read back from the file shows the
 marks it wrote.
 
+`Add mistakes to puzzles` (Actions, on a reviewed game) puts the marked moves
+into the puzzles of [My games](my-games.md), with the review's better line as
+the answer and no engine run: those of the followed player in every reviewed
+game of the file, or with nobody followed those of the side at the bottom in
+the game on the board. The status line says how many were new, with `Show
+puzzles`; a position already in the puzzles is not added again.
+
 **Solitaire** — `Solitaire chess` → the Solitaire tab: `Guess for` White /
 Black (default: the side at the bottom), `Start at` `Beginning` / `Current
 position`, `N <side> moves to guess.`, `Start solitaire`. Play follows the main
