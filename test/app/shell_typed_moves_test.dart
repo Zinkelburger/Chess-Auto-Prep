@@ -285,13 +285,15 @@ void main() {
     await key(tester, LogicalKeyboardKey.keyC);
     expect(words(tester), 'c');
     expect(fieldHasFocus(tester), isTrue);
-    // The rest arrives as text, as the platform types it into the field.
-    await tester.enterText(field, 'c5');
+    // The rest is typed into the field, after the letter that opened it.
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit5, character: '5');
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     final attempt = w.progress.attempts.single;
     expect(attempt.played, 'c5');
     expect(attempt.correct, isTrue);
     expect(fieldHasFocus(tester), isFalse, reason: 'the lesson has the keys');
-  });
+    // On a desktop a field selects its words as the focus comes, and the
+    // second letter would replace the first.
+  }, variant: TargetPlatformVariant.desktop());
 }

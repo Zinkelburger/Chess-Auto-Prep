@@ -231,6 +231,9 @@ class _MoveFieldState extends State<MoveField> with ListeningState<MoveField> {
               controller: _words,
               focusNode: widget.entry.focus,
               readOnly: widget.onMove == null,
+              // A letter typed on the lesson is in the words already when
+              // the focus comes; the next one goes after it.
+              selectAllOnFocus: false,
               onSubmitted: _entered,
               // Without this the field lets go of the focus on Enter; the
               // next move is typed into it too.
