@@ -77,9 +77,12 @@ final class DocumentTabs {
     board: session.isScratch ? session.analysisPage : null,
   )..remember(session);
 
+  /// The mode and the document, or a chapter's repertoire and the chapter:
+  /// most repertoires have a `Main`, and the tabs of two would be alike.
   String _title(_DocumentPage page) =>
       '${switch (page.mode) {
         Mode.pgnViewer => 'Viewer',
+        Mode.repertoires when page.source != null => p.basename(p.dirname(page.source!.path)),
         final mode => mode.label,
       }} · ${_isPuzzles(page) ? MyGamesPart.puzzles.label : page.title}';
 

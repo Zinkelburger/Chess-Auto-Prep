@@ -288,7 +288,7 @@ final class PlayerAnalysis extends ChangeNotifier {
         side = result.games.first.side;
       }
       status = result.games.isEmpty
-          ? 'No matching games. Add an account, master games or a PGN file, and check the player’s name and aliases.'
+          ? _noGames(next, result.unmatched)
           : [
               '${result.games.length} ${result.games.length == 1 ? 'game' : 'games'}',
               for (final a in next.accounts) '${a.site.label} (${a.username})',
@@ -482,6 +482,14 @@ final class PlayerAnalysis extends ChangeNotifier {
     super.dispose();
   }
 }
+
+/// What is said of [player] when none of their files has a game of theirs,
+/// [unmatched] being the games by others that were read.
+String _noGames(Player player, int unmatched) => unmatched == 0
+    ? 'No games yet. Add an account, master games or a PGN file.'
+    : '${unmatched == 1 ? 'The one game read does' : 'The $unmatched games '
+                    'read do'} not name ${player.name}. Edit player ▸ Names used in '
+          'PGN files takes the name they use.';
 
 /// The games of [text], split off the UI isolate once the file is large, as
 /// the saved-games count does. Top-level, so the closure sends only the text.

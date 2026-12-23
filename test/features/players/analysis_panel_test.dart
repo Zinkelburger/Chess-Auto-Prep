@@ -263,7 +263,7 @@ void main() {
       expect(find.text('2026.09.22 · Club'), findsOneWidget);
       opened.clear();
       await tester.tap(find.text('Dee'));
-      expect(opened.single, (2, null));
+      expect(opened.single, (0, null), reason: 'the newest game is first');
     });
 
     testWidgets('a game row names the opponent of either colour, and when, '

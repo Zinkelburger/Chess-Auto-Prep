@@ -15,13 +15,17 @@ import '../document/document_session.dart';
 /// then each variation's. Clicking one goes there; resting on one floats its
 /// position.
 ///
-/// A file with no variation has no line at all. In one that has any, the
-/// line keeps its place, blank between the forks, so nothing over it moves
-/// as the cursor does.
+/// A file with no variation has no line at all. In one that has any, and in
+/// one being edited, the line keeps its place, blank between the forks, so
+/// nothing over it moves as the cursor does or as the first variation is
+/// played.
 class ForkLine extends StatefulWidget {
-  const ForkLine({super.key, required this.session});
+  const ForkLine({super.key, required this.session, this.keepsRoom = false});
 
   final DocumentSession session;
+
+  /// Whether the line is there before the file has a variation.
+  final bool keepsRoom;
 
   @override
   State<ForkLine> createState() => _ForkLineState();
@@ -64,7 +68,9 @@ class _ForkLineState extends State<ForkLine> with ListeningState<ForkLine> {
   Widget build(BuildContext context) {
     final session = widget.session;
     final tree = session.tree;
-    if (tree == null || !_hasForks(tree)) return const SizedBox.shrink();
+    if (tree == null || !_hasForks(tree) && !widget.keepsRoom) {
+      return const SizedBox.shrink();
+    }
     final at = session.cursor.value;
     // Off the file's position, or while the cursor may not move, there is
     // nowhere to go from here.

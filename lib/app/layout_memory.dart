@@ -7,12 +7,15 @@ import 'mode.dart';
 
 /// Remembers deliberate layout changes for each board and document. File
 /// navigation restores a snapshot without writing untouched defaults back.
+/// A document with none of its own starts as the board was last arranged, so
+/// a tool opened once is there in the next chapter too.
 final class LayoutMemory {
   LayoutMemory(this.settings, Iterable<ActionLayout> layouts)
     : _defaults = {for (final layout in layouts) layout: layout.snapshot()};
   final SettingsStore settings;
   final Map<ActionLayout, String> _defaults;
   String? _key;
+  String? _latest;
   ActionLayout? _layout;
   bool _dirty = false;
   Timer? _timer;
@@ -20,7 +23,7 @@ final class LayoutMemory {
 
   /// [layout] as it was left on [path], under the [board]'s name in the
   /// settings ([Mode.boardName]); else as it was left under [before], the
-  /// name of a mode since joined to it.
+  /// name of a mode since joined to it, else as [board] was last arranged.
   void select(
     String board,
     String? path,
@@ -32,10 +35,12 @@ final class LayoutMemory {
     flush();
     _layout?.removeListener(_changed);
     _key = key;
+    _latest = jsonEncode([board]);
     _layout = layout;
     // Not listened to yet, so restoring it is no change of the user's.
     final layouts = settings.value.workspaceLayouts;
-    final saved = layouts[key] ?? layouts[jsonEncode([before, path])];
+    final saved =
+        layouts[key] ?? layouts[jsonEncode([before, path])] ?? layouts[_latest];
     if (saved == null || !layout.restore(saved)) {
       layout.restore(_defaults[layout]!);
     }
@@ -65,7 +70,8 @@ final class LayoutMemory {
     if (!_dirty || _key == null) return;
     _dirty = false;
     final value = settings.value;
-    final layouts = {...value.workspaceLayouts, _key!: _layout!.snapshot()};
+    final now = _layout!.snapshot();
+    final layouts = {...value.workspaceLayouts, _key!: now, _latest!: now};
     final queued = _queued;
     _queued = null;
     unawaited(

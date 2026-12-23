@@ -74,4 +74,21 @@ void main() {
     await tester.pump();
     expect(tester.getSize(find.byType(ForkLine)).height, 0);
   });
+
+  testWidgets('a game with no variation has the line while it is edited', (
+    tester,
+  ) async {
+    fixture.session.showGame(1);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Scaffold(
+          body: Column(
+            children: [ForkLine(session: fixture.session, keepsRoom: true)],
+          ),
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byType(ForkLine)).height, greaterThan(0));
+  });
 }

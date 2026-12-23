@@ -18,13 +18,25 @@ final class MoveEntry {
   final problem = ValueNotifier<String?>(null);
   final focus = FocusNode(debugLabel: 'move field');
   Fen? _position;
+  bool _played = false;
 
   /// The entry survives board widgets; notation belongs to its position.
+  /// What was typed since a move was [played] is for the position it led to.
   void follow(Fen fen) {
+    final next = _played;
+    _played = false;
     if (_position == fen) return;
     _position = fen;
+    if (next) return;
     words.clear();
     problem.value = null;
+  }
+
+  /// The words were a move, which is now played: they go, and the next ones
+  /// are the next move's, even those typed before the board shows it.
+  void played() {
+    _played = true;
+    words.clear();
   }
 
   /// [character] after the words, and the focus in the field, as if it had
@@ -98,8 +110,13 @@ class _MoveFieldState extends State<MoveField> with ListeningState<MoveField> {
   void _followBoard() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      // Words typed for another position mean nothing in this one.
+      // Words typed for another position mean nothing in this one; those
+      // typed ahead for it are read now that it is here.
       widget.entry.follow(widget.fen);
+      if (_words.text.isNotEmpty) {
+        _heard = '';
+        changed();
+      }
       // A board that stops taking moves gives the keys back.
       final focus = widget.entry.focus;
       if (widget.onMove == null && focus.hasFocus) {
@@ -135,7 +152,7 @@ class _MoveFieldState extends State<MoveField> with ListeningState<MoveField> {
   void _play(String uci) {
     final onMove = widget.onMove;
     if (onMove == null) return;
-    _words.clear();
+    widget.entry.played();
     onMove(uci);
   }
 
@@ -152,7 +169,37 @@ class _MoveFieldState extends State<MoveField> with ListeningState<MoveField> {
         : 'That move is not legal here.';
   }
 
+  /// A letter of a move goes into the words here rather than by way of the
+  /// system's text input. That keeps a copy of the words of its own and is
+  /// told of a cleared field only afterwards: letters typed meanwhile, the
+  /// next move's, were lost.
+  bool _typed(KeyEvent event) {
+    final letter = event is KeyUpEvent ? null : event.character;
+    final keys = HardwareKeyboard.instance;
+    if (letter == null ||
+        widget.onMove == null ||
+        !_oneCharacter.hasMatch(letter) ||
+        keys.isControlPressed ||
+        keys.isMetaPressed ||
+        keys.isAltPressed) {
+      return false;
+    }
+    final TextEditingValue(:text, :selection) = _words.value;
+    final at = selection.isValid
+        ? selection
+        : TextSelection.collapsed(offset: text.length);
+    final words = at.textBefore(text) + letter + at.textAfter(text);
+    if (words.length <= _longestMove) {
+      _words.value = TextEditingValue(
+        text: words,
+        selection: TextSelection.collapsed(offset: at.start + 1),
+      );
+    }
+    return true;
+  }
+
   KeyEventResult _key(FocusNode node, KeyEvent event) {
+    if (_typed(event)) return KeyEventResult.handled;
     if (!AppKey.clearMove.accepts(event)) return KeyEventResult.ignored;
     _words.clear();
     widget.entry.focus.unfocus(
@@ -184,6 +231,9 @@ class _MoveFieldState extends State<MoveField> with ListeningState<MoveField> {
               controller: _words,
               focusNode: widget.entry.focus,
               readOnly: widget.onMove == null,
+              // A letter typed on the lesson is in the words already when
+              // the focus comes; the next one goes after it.
+              selectAllOnFocus: false,
               onSubmitted: _entered,
               // Without this the field lets go of the focus on Enter; the
               // next move is typed into it too.
@@ -225,6 +275,7 @@ class _MoveFieldState extends State<MoveField> with ListeningState<MoveField> {
   /// What a move can be written with: SAN and UCI letters, digits, and the
   /// marks the reading ignores. Space is a key, never a word here.
   static final _moveCharacters = RegExp(r'[a-hA-HKkQqRrNnOox0-9=+#!?:-]');
+  static final _oneCharacter = RegExp('^${_moveCharacters.pattern}\$');
 
   /// `exd8=Q+!` is eight; nothing a move is written as is longer.
   static const _longestMove = 8;

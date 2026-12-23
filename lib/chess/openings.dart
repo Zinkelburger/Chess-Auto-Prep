@@ -95,8 +95,9 @@ final class Openings {
 /// The opening line over a board, the way lila names the position and a
 /// book heads a game: the last named position on the way to [at] in
 /// [chapter]. Before the first one, one game of a file is named by its own
-/// `ECO`, `Opening` and `Variation` tags, else by the last named position
-/// of its main line — unless [answerHidden], a puzzle's answer, whose moves
+/// `Opening` and `Variation` tags, else by the last named position of its
+/// main line, and by a bare `ECO` code when the book has no name for it —
+/// unless [answerHidden], a puzzle's answer, whose moves
 /// are not named before they are played. A merged chapter is many games
 /// and has no name of its own before the book gives one. Empty when
 /// nothing names it.
@@ -117,9 +118,9 @@ String openingLine(
   }
 
   final name = [?known('Opening'), ?known('Variation')].join(', ');
-  final tagged = [?known('ECO'), if (name.isNotEmpty) name].join(' ');
-  if (tagged.isNotEmpty) return tagged;
-  return answerHidden ? '' : book.ofMainLine(tree)?.label ?? '';
+  if (name.isNotEmpty) return [?known('ECO'), name].join(' ');
+  final played = answerHidden ? null : book.ofMainLine(tree)?.label;
+  return played ?? known('ECO') ?? '';
 }
 
 /// The position after [movetext] (`1. e4 c5 2. Nf3`) from the start, or

@@ -115,10 +115,10 @@ void main() {
     expect(find.text('25 positions checked · no findings'), findsOneWidget);
     hunt.findings = [_finding()];
     await show(tester);
-    expect(find.text('25 positions checked · 1 finding'), findsOneWidget);
+    expect(find.text('1 finding · 25 checked'), findsOneWidget);
     hunt.findings = [_finding(), _finding()];
     await show(tester);
-    expect(find.text('25 positions checked · 2 findings'), findsOneWidget);
+    expect(find.text('2 findings · 25 checked'), findsOneWidget);
   });
 
   testWidgets('a run over one position says so in the singular', (
@@ -131,7 +131,7 @@ void main() {
     expect(find.text('1 position checked · no findings'), findsOneWidget);
     hunt.findings = [_finding()];
     await show(tester);
-    expect(find.text('1 position checked · 1 finding'), findsOneWidget);
+    expect(find.text('1 finding · 1 checked'), findsOneWidget);
   });
 
   testWidgets('the findings put aside are counted and shown on request, and '

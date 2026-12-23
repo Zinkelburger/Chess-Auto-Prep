@@ -46,6 +46,12 @@ String opponentLine(PlayedGame game) => game.opponentElo.isEmpty
     ? 'vs ${game.opponent}'
     : 'vs ${game.opponent} (${game.opponentElo})';
 
+/// `Lost vs Rival (2105)`.
+String resultLine(PlayedGame game) => [
+  outcomeWord(game.outcome),
+  opponentLine(game),
+].where((words) => words.isNotEmpty).join(' ');
+
 /// `vs Rival (2105) · Lost · 2026.09.20`: who, how it went and when.
 String gameLine(PlayedGame game) => [
   opponentLine(game),

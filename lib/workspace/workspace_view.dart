@@ -296,7 +296,13 @@ class _ReadingCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (!hooks.trainingTools)
-                      ForkLine(session: workspace.session),
+                      ValueListenableBuilder(
+                        valueListenable: editing,
+                        builder: (context, editing, _) => ForkLine(
+                          session: workspace.session,
+                          keepsRoom: editing,
+                        ),
+                      ),
                     const Divider(height: 1),
                     NavRow(
                       session: workspace.session,

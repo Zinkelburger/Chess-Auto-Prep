@@ -55,7 +55,8 @@ Top to bottom, left to right:
   a tab that is not up, a rename, move or delete of the file and lines or
   chapters added to it are refused: `“X” has unsaved changes. Save or discard
   them first.`
-  Each tab belongs to a mode, named first (`Viewer · Classic games`): the mode
+  Each tab belongs to a mode, named first (`Viewer · Classic games`; a
+  repertoire chapter names its repertoire instead, `Najdorf · Main`): the mode
   its document came up in, or the one a handoff (`Open in Repertoires`, a pasted
   board, `Open study`) sent it to. Going to a mode never renames a tab and never
   brings another mode's document along: the mode's own latest tab comes back at
@@ -123,8 +124,9 @@ Top to bottom, left to right:
 - **Fork line** (`reading/fork_line.dart`) — over the arrows, where the file
   goes on in more than one way from the board: `3... Nf6 a6`, the main move
   bold and first. A click goes to a move, resting on one floats its board, and
-  Enter takes the second. A game without variations has no such line; in one
-  with any, it keeps its height, blank between the forks. Not on Train.
+  Enter takes the second. A game without variations has no such line but on
+  Edit; there, and in a game with any, it keeps its height, blank between the
+  forks. Not on Train.
 - **Notes** (`notes_pane.dart`) — the note on the move under the cursor (the
   chapter's introduction at the start) as a page: one box the height of the
   pane in the reading prose size, named `Note on 9... b5` or `Note before the
@@ -180,7 +182,7 @@ move menu's changes, the side, undo and redo follow one rule per mode
 | Where | Edits | Drawings |
 |---|---|---|
 | Repertoires, viewer and Study on Edit | written as made | written |
-| The same on Read; Players | held until saved | stay on the board |
+| The same on Read; Players | held until saved | stay on the board; held with the unsaved changes, once there are any |
 | My games, on a game | written as made | stay on the board |
 | Repertoires on Train; a puzzle in My games | none taken | stay on the board |
 | An analysis board, in any mode | taken, no file | taken |
@@ -237,8 +239,8 @@ drops what could be redone. A step leaves the board turned as it is. A text
 field with focus undoes and redoes its own typing.
 
 **Draw shapes** — a drawing is written into the move's comment on the
-analysis board and on Edit (the table above); elsewhere it stays until the
-position changes. Drawn twice a shape
+analysis board, on Edit (the table above), and on Read once there are unsaved
+changes, which it joins; elsewhere it stays until the position changes. Drawn twice a shape
 goes; another colour recolours it. A left click on the board wipes only a
 drawing that is in no comment; the comment's shapes and the threat stay, and
 no click changes the document. `Remove shapes` in the move's menu takes all of
@@ -343,8 +345,9 @@ the tooltip names the place.
 **Full screen** — F11 or Actions ▸ View ▸ `Full screen`, every mode.
 
 **Layout** — panes, open tabs and board size are remembered per mode and
-document in `settings.json` `workspaceLayouts`; Actions ▸ View ▸ `Reset
-workspace layout` restores the mode's default. The board and the panes are
+document in `settings.json` `workspaceLayouts`; a document never arranged
+starts as the mode was last arranged. Actions ▸ View ▸ `Reset workspace
+layout` restores the mode's default. The board and the panes are
 resized by dragging their dividers (a pane also from its `+`: `More room` /
 `Less room`). The list and the outline go no wider than leaves the board and
 the panes beside it their least width, and give way when the window shrinks.

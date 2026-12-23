@@ -72,15 +72,15 @@ void main() {
   test('tab titles name the mode the document is in, not the mode on '
       'screen', () async {
     await w.requests.open(kidMain);
-    expect(titleOf(kidMain), 'Repertoires · Main');
+    expect(titleOf(kidMain), 'KID · Main');
     await go(Mode.pgnViewer);
-    expect(titleOf(kidMain), 'Repertoires · Main');
+    expect(titleOf(kidMain), 'KID · Main');
     w.requests.openFromPage(Mode.players, 'alex');
     await pumpEventQueue();
-    expect(titleOf(kidMain), 'Repertoires · Main');
+    expect(titleOf(kidMain), 'KID · Main');
     await go(Mode.repertoires);
     expect(w.session.source, kidMain);
-    expect(shownTitle(), 'Repertoires · Main');
+    expect(shownTitle(), 'KID · Main');
   });
 
   test('visiting modes again opens no more tabs', () async {
@@ -133,7 +133,7 @@ void main() {
       await go(Mode.databases);
       await go(Mode.repertoires);
       expect(w.session.source, kidMain);
-      expect(shownTitle(), 'Repertoires · Main');
+      expect(shownTitle(), 'KID · Main');
     },
   );
 
@@ -184,7 +184,7 @@ void main() {
         isA<RequestDone>(),
       );
       expect(w.requests.mode, Mode.repertoires);
-      expect(titleOf(kidMain), 'Repertoires · Main');
+      expect(titleOf(kidMain), 'KID · Main');
       expect(titleOf(classics), 'Viewer · Classic games');
       expect(w.session.cursor.value, const NodePath.root());
     },
