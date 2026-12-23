@@ -324,9 +324,11 @@ List<int> _homes(
 /// Whether a game reading could not finish plays [sans].
 bool _playedByAPartialGame(Chapter chapter, List<String> sans) {
   for (final line in chapter.lines) {
-    if (line.isWhole) continue;
+    // Asked first, so that a game of a file shown game by game which is not
+    // the one on the board is not read for this.
     final tree = chapter.treeInChapter(line);
-    if (tree != null && pathOfSans(tree, sans) != null) return true;
+    if (tree == null || line.isWhole) continue;
+    if (pathOfSans(tree, sans) != null) return true;
   }
   return false;
 }

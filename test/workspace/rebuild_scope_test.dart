@@ -207,7 +207,7 @@ void main() {
   ) async {
     const games = 120, plies = 16;
     const chapterMoves = games * (plies - 2);
-    final text = bigChapter(games: games, plies: plies);
+    final text = bigChapter();
     expect(
       text.length,
       lessThan(64 * 1024),

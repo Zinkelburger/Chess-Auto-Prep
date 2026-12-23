@@ -4,6 +4,7 @@ import 'dart:isolate';
 import '../../chess/opening_index.dart';
 import '../../chess/pgn/chapter.dart' show movesBeingRead, readOffThreadFrom;
 import '../../chess/pgn/chapter_line.dart';
+import 'main_lines_read.dart';
 
 /// One [OpeningIndex] being built, which can be stopped.
 ///
@@ -16,7 +17,9 @@ import '../../chess/pgn/chapter_line.dart';
 /// More, given already read ([IndexBuild.ofLines]), are indexed here a
 /// turn at a time, with the screen and the keys served between turns:
 /// walking a tree in hand costs a small part of reading its text again,
-/// and less than copying the trees to another isolate would.
+/// and less than copying the trees to another isolate would. The games of a
+/// file too large to hold every tree of have their main lines read first
+/// ([MainLinesRead]).
 final class IndexBuild {
   IndexBuild._(this._done);
 
@@ -45,11 +48,18 @@ final class IndexBuild {
           }
         }),
       );
+    } else if (MainLinesRead.neededFor(lines)) {
+      unawaited(build._readFirst(lines, index, onProgress));
     } else {
       build._nextTurn(lines, index, 0, onProgress);
     }
     return build;
   }
+
+  /// Whether the games of [lines] are read, or being read, so that indexing
+  /// them costs little: worth doing before anyone asks.
+  static bool isCheapFor(List<ChapterLine> lines) =>
+      movesBeingRead(lines) != null || !MainLinesRead.neededFor(lines);
 
   /// How long one turn of [IndexBuild.ofLines] works before the event loop
   /// gets its own: a quarter of a frame.
@@ -86,6 +96,28 @@ final class IndexBuild {
   /// The index, or null when the build was cancelled. Fails with what went
   /// wrong when indexing threw.
   Future<OpeningIndex?> get result => _done.future;
+
+  MainLinesRead? _reading;
+
+  /// Reading the games is nearly all of the work here, so its progress is
+  /// what [onProgress] hears.
+  Future<void> _readFirst(
+    List<ChapterLine> lines,
+    OpeningIndexBuilder index,
+    void Function(int done)? onProgress,
+  ) async {
+    final reading = _reading = MainLinesRead.start(
+      lines,
+      onProgress: (done) => _guarded(() => onProgress?.call(done)),
+    );
+    try {
+      if (await reading.result && !_done.isCompleted) {
+        _nextTurn(lines, index, 0, null);
+      }
+    } on Object catch (error, stack) {
+      _fail(error, stack);
+    }
+  }
 
   /// Stops the build; [result] answers null if it had not finished.
   void cancel() => _finish(null);
@@ -185,6 +217,7 @@ final class IndexBuild {
   /// completer is the terminal-state flag; no separate cancellation state
   /// can drift away from what callers observe through [result].
   void _close() {
+    _reading?.cancel();
     _turn?.cancel();
     _port?.close();
     _isolate?.kill(priority: Isolate.immediate);
@@ -199,6 +232,10 @@ void _index((SendPort, List<String>, List<String>?) job) {
 }
 
 extension on OpeningIndexBuilder {
-  void addLine(ChapterLine line) =>
-      add(tags: line.tags, tree: line.tree, terminator: line.terminator);
+  void addLine(ChapterLine line) => switch (line.isRead
+      ? null
+      : MainLinesRead.knownFor(line)) {
+    null => add(tags: line.tags, tree: line.tree, terminator: line.terminator),
+    final known => addMainLine(tags: line.tags, line: known),
+  };
 }

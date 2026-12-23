@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:isolate';
 
-import '../../chess/fen.dart';
+import '../../chess/fen.dart' show positionKey;
 import '../../chess/game_filter.dart';
 import '../../chess/game_shape.dart';
-import '../../chess/move_sequence.dart';
 import '../../chess/pgn/game_text.dart';
 import '../../chess/pgn/game_tree.dart';
+import '../../chess/pgn/main_line.dart';
 
 /// A filter over one immutable header snapshot. Regex evaluation must never
 /// run on the UI isolate: even a short header can cause exponential work.
@@ -19,18 +19,21 @@ import '../../chess/pgn/game_tree.dart';
 /// twice. What a filter reads of a game's moves is small — whether its main
 /// line reaches a position, the moves of that line as text, and how its
 /// material changed — so that is taken from the trees on this isolate, a
-/// turn at a time ([turn]), and only that is sent.
+/// turn at a time ([turn]), and only that is sent. A game of a file too
+/// large to hold every tree of comes as its main line instead
+/// ([MainLine]), which holds the same.
 final class FilterRun {
   FilterRun.start(
     List<List<PgnHeader>> headers,
     GameFilter filter, {
     Duration timeout = const Duration(seconds: 2),
     List<GameTree?>? trees,
+    List<MainLine?>? mainLines,
   }) {
     _timer = Timer(timeout, () {
       _fail(TimeoutException('Filtering exceeded its time limit.'));
     });
-    unawaited(_run(headers, filter, trees));
+    unawaited(_run(headers, filter, trees, mainLines));
   }
 
   /// How long the trees are read before the event loop gets its own: a
@@ -55,10 +58,11 @@ final class FilterRun {
     List<List<PgnHeader>> headers,
     GameFilter filter,
     List<GameTree?>? trees,
+    List<MainLine?>? mainLines,
   ) async {
     final _MovesRead moves;
     try {
-      moves = await _movesRead(headers.length, filter, trees);
+      moves = await _movesRead(headers.length, filter, trees, mainLines);
     } on Object catch (error, stack) {
       return _fail(error, stack);
     }
@@ -67,13 +71,16 @@ final class FilterRun {
   }
 
   /// What [filter] reads of each game's moves, for as many games as there
-  /// are headers. A filter given no trees finds no position and no moves.
+  /// are headers: from its place in [mainLines] when that is given, else
+  /// from [trees]. A filter given neither finds no position and no moves.
   Future<_MovesRead> _movesRead(
     int games,
     GameFilter filter,
     List<GameTree?>? trees,
+    List<MainLine?>? mainLines,
   ) async {
     final position = filter.position;
+    final key = position == null ? null : positionKey(position);
     final reaches = position == null ? null : List.filled(games, false);
     final sans = filter.readsMoves
         ? List<List<String>>.filled(games, const [])
@@ -90,6 +97,12 @@ final class FilterRun {
         await Future<void>.delayed(Duration.zero);
         if (_done.isCompleted) break;
         clock.reset();
+      }
+      if (mainLines?[index] case final line?) {
+        reaches?[index] = line.positions.contains(key);
+        sans?[index] = line.sans;
+        shapes?[index] = line.shape;
+        continue;
       }
       if (position != null) {
         reaches?[index] = tree?.mainLineTo(position) != null;
@@ -167,24 +180,4 @@ void _filterHeaders(
           ) &&
           (moves.reaches?[index] ?? true),
   ]);
-}
-
-/// [tree]'s main line as the filter compares moves; empty for a game that
-/// could not be read.
-List<String> mainLineSans(GameTree? tree) => [
-  for (final node in tree?.mainLine ?? const <MoveNode>[]) normalSan(node.san),
-];
-
-/// [tree]'s main line as the material and castling rules read it; null for
-/// a game that could not be read.
-GameShape? mainLineShape(GameTree? tree) {
-  if (tree == null) return null;
-  final line = tree.mainLine.toList(growable: false);
-  final setUp = tree.rootFen != Fen.initial;
-  return GameShape.ofMoves(
-    line.map((node) => node.san),
-    (index) => line[index].fen.value,
-    startBoard: setUp ? tree.rootFen.value : null,
-    blackFirst: setUp && tree.rootFen.value.contains(' b '),
-  );
 }
