@@ -2,6 +2,8 @@
 // mistakes, under one switch. A sitting waits as it is while something else is
 // looked at, a game leads to its puzzles and a puzzle to its game, and the
 // answer of a puzzle not solved yet shows nowhere.
+import 'dart:async';
+
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle_run.dart';
@@ -274,7 +276,7 @@ void main() {
     expect(find.textContaining('Rg8', findRichText: true), findsNothing);
     expect(setText(), start);
     // Read as a file in the viewer it is a file like any other.
-    await w.requests.openFile(tacticsRef, game: 1);
+    unawaited(w.requests.openFile(tacticsRef, game: 1));
     await tester.pumpAndSettle();
     expect(w.requests.mode, Mode.pgnViewer);
     expect(w.session.shownTo, isNull);

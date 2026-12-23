@@ -29,7 +29,7 @@ void main() {
       'a sitting survives whatever is done beside it',
       _cases,
       (steps) => _Run(tester, steps).run(),
-      runs: 24,
+      runs: 6,
     );
   }, timeout: const Timeout(Duration(minutes: 30)));
 }

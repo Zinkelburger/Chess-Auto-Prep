@@ -684,4 +684,92 @@ void main() {
       expect(w.session.game, w.trainer.up!.puzzle.index);
     }),
   );
+
+  test(
+    'a puzzle put down while the reply is owed comes back with it owed, and '
+    'the time away is not counted',
+    () => fakeAsync((async) {
+      var clock = tacticsToday;
+      w = WindowFixture(now: () => clock);
+      unawaited(w.tactics.load());
+      async.flushMicrotasks();
+      unawaited(
+        w.trainer.start(
+          first: w.tactics.puzzles.singleWhere((p) => p.index == 1),
+        ),
+      );
+      async.flushMicrotasks();
+      clock = clock.add(const Duration(seconds: 3));
+      w.trainer.play('e7e5');
+      w.trainer.putDown();
+      clock = clock.add(const Duration(hours: 1));
+      async.elapse(const Duration(hours: 1));
+      expect(w.session.cursor.currentMove!.san, 'e5', reason: 'no reply');
+      w.trainer.comeBack();
+      async.flushMicrotasks();
+      expect(w.trainer.up!.waiting, isTrue);
+      expect(w.trainer.up!.found, 1);
+      async.elapse(replyDelay);
+      expect(w.session.cursor.currentMove!.san, 'Nf3');
+      clock = clock.add(const Duration(seconds: 2));
+      w.trainer.play('b8c6');
+      async.elapse(const Duration(seconds: 1));
+      expect(setText(), contains('[TimeToSolve "5.0"]'));
+      w.dispose();
+    }),
+  );
+
+  test(
+    "a game's own sitting ends in its recap, and the one before goes on "
+    'where it was with its results',
+    () => sitting((async) {
+      begin(async);
+      w.trainer.play('a7a6');
+      w.trainer.play('e7e5');
+      async.elapse(replyDelay);
+      final before = w.trainer.run!;
+      final up = w.trainer.up!;
+      expect(up.found, 2);
+
+      unawaited(w.trainer.startGame('lichess_abc'));
+      async.flushMicrotasks();
+      expect(w.trainer.run!.queue, hasLength(1));
+      expect(w.trainer.up!.puzzle.index, 0);
+      // Asked for again it goes on; it is not a third sitting.
+      unawaited(w.trainer.startGame('lichess_abc'));
+      async.flushMicrotasks();
+      w.trainer.end();
+      expect(w.trainer.recap, isNotNull);
+      expect(w.trainer.up, isNull);
+
+      expect(w.trainer.run!.queue, same(before.queue));
+      expect(w.trainer.run!.outcomes, before.outcomes);
+      w.trainer.comeBack();
+      async.flushMicrotasks();
+      expect(w.trainer.up, isNull, reason: 'the recap is being read');
+      w.trainer.closeRecap();
+      w.trainer.comeBack();
+      async.flushMicrotasks();
+      expect(w.trainer.up!.puzzle.fen, up.puzzle.fen);
+      expect(w.trainer.up!.found, 2);
+      expect(w.trainer.up!.feedback, isA<Correct>());
+      w.trainer.play('b8c6');
+      async.elapse(const Duration(seconds: 1));
+      expect(w.trainer.run!.outcomes.values, [Outcome.failed]);
+      expect(gameOnDisk(1), contains('[ReviewCount "1"]'));
+      w.trainer.end();
+      expect(w.trainer.run, isNull, reason: 'nothing waits any more');
+    }),
+  );
+
+  test(
+    'a game with no puzzles starts nothing',
+    () => sitting((async) {
+      unawaited(w.trainer.startGame('lichess_nobody'));
+      unawaited(w.trainer.startGame(''));
+      async.flushMicrotasks();
+      expect(w.trainer.run, isNull);
+      expect(w.session.source, isNull);
+    }),
+  );
 }

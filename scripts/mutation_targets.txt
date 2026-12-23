@@ -260,10 +260,10 @@
 #   lib/app/repertoire_views.dart (`_ => false` -> true): a trainer that is
 #     not ready has no lines, so learnCount and reviewCount are 0 and both
 #     entries stay off either way.
-#   lib/app/training_visibility.dart:32,40 (`_wasSuspended = false` -> true):
+#   lib/app/training_visibility.dart:37,45 (`_wasSuspended = false` -> true):
 #     it only matters on the first check of a sitting, when _mode is still
 #     null, and setting it to the mode on screen is what `??=` does next.
-#   lib/app/training_visibility.dart:79 `_puzzles.up != null` -> ==: a
+#   lib/app/training_visibility.dart:105 `_puzzles.up != null` -> ==: a
 #     puzzle is only up during a run, so the run alone decides; parking a
 #     trainer with no run is undone by the next run's first puzzle.
 #   lib/app/window_keys.dart:105,107 (`by > 0` -> `>=`): ↓ and ↑ pass 1 and
@@ -964,7 +964,7 @@ lib/app/top_bar.dart|test/ui/status_bar_test.dart|
 lib/app/tournament_view.dart|test/app/tournament_view_test.dart|test/app/shell_tournaments_test.dart
 lib/app/train_doors.dart|test/app/train_doors_test.dart|test/app/shell_trainer_navigation_test.dart
 lib/app/my_games_view.dart|test/app/my_games_view_test.dart|test/app/shell_puzzles_test.dart test/app/shell_my_games_test.dart
-lib/app/training_visibility.dart|test/app/training_visibility_test.dart|test/app/training_workspace_test.dart test/app/shell_puzzles_test.dart
+lib/app/training_visibility.dart|test/app/training_visibility_test.dart|test/app/my_games_laws_test.dart test/app/my_games_mode_test.dart test/app/training_workspace_test.dart test/app/shell_puzzles_test.dart
 lib/app/trap_training.dart|test/app/trap_training_test.dart|
 lib/app/window_actions.dart|test/app/window_actions_test.dart|test/app/shell_keys_test.dart
 lib/app/window_close.dart|test/app/window_close_test.dart|

@@ -9,9 +9,9 @@ import 'mode.dart';
 import 'workspace_requests.dart';
 
 /// Keeps a sitting beside its controls: in Repertoires on Train, or in
-/// Study, wherever it was started, with the Train tab open. Anywhere else the board would go on
-/// showing the lesson and taking moves for it with nothing to answer or
-/// leave it by, so the sitting pauses.
+/// Study, wherever it was started, with the Train tab open. Anywhere else
+/// the board would go on showing the lesson and taking moves for it with
+/// nothing to answer or leave it by, so the sitting pauses.
 final class SittingInView {
   SittingInView({
     required this._trainer,
