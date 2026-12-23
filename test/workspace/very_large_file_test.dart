@@ -2,7 +2,6 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/game_filter.dart';
 import 'package:chess_auto_prep/chess/opening_index.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';
-import 'package:chess_auto_prep/workspace/explorer/file_filter.dart';
 import 'package:chess_auto_prep/workspace/explorer/index_build.dart';
 import 'package:chess_auto_prep/workspace/explorer/local_games.dart';
 import 'package:chess_auto_prep/workspace/explorer/main_lines_read.dart';
