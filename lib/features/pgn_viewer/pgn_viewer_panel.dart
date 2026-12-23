@@ -585,13 +585,7 @@ class _GameRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (detailed)
-                    Text(
-                      game.detail,
-                      style: small,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                  if (detailed) _Detail(game),
                 ],
               ),
             ),
@@ -610,6 +604,38 @@ class _GameRow extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// The second line of a game's row: `1985 · World Champi… · round 1`, the
+/// event cut before the round.
+class _Detail extends StatelessWidget {
+  const _Detail(this.game);
+
+  final GameSummary game;
+
+  /// The longest round (`round 12.5`) that keeps its room; a file that
+  /// writes more there has it cut with the rest.
+  static const _longest = 10;
+
+  @override
+  Widget build(BuildContext context) {
+    final GameSummary(:place, :roundName, :detail) = game;
+    Text line(String words) => Text(
+      words,
+      style: Theme.of(context).textTheme.labelSmall,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    if (place.isEmpty || roundName.isEmpty || roundName.length > _longest) {
+      return line(detail);
+    }
+    return Row(
+      children: [
+        Flexible(child: line(place)),
+        line(' · $roundName'),
+      ],
     );
   }
 }

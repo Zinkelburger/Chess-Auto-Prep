@@ -46,8 +46,12 @@ final class GameSummary {
 
   /// What tells the game apart from others between the same players: the
   /// year first, since a long event is cut at its end.
-  String get detail =>
-      _joined([year, event, if (round.isNotEmpty) 'round $round']);
+  String get detail => _joined([place, roundName]);
+
+  /// The two halves of [detail]: a row cuts the first, so the round, which
+  /// may be all that parts two games of a match, stays in sight.
+  String get place => _joined([year, event]);
+  String get roundName => round.isEmpty ? '' : 'round $round';
 
   /// The same game called [title].
   GameSummary called(String title) => GameSummary(
@@ -67,7 +71,7 @@ final class GameSummary {
       title,
       result,
       setting,
-      if (round.isNotEmpty) 'round $round',
+      roundName,
       eco,
     ].where((word) => word.isNotEmpty).join(' ').toLowerCase();
     return result == '½-½' ? '$words 1/2-1/2' : words;

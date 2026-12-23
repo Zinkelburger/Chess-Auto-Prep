@@ -32,7 +32,8 @@ move list, engine and explorer are described in [workspace](workspace.md).
   moves; a draw is found by `½-½` or `1/2-1/2`); the game on the board is
   marked. Where the file's games differ in when or where they were played, or
   in ECO code, each row has a second line, `1985 · World Championship · round 1`
-  with the code under the result, and first names are cut to a letter
+  with the code under the result (a long event is cut before the round), and
+  first names are cut to a letter
   (`Karpov, A – Kasparov, G`; all of it on hover). A course's lines and games
   that all say the same keep one line. A finished game's players never title a chapter. A file with
   chapters (Lichess `ChapterName`, a course's player-header titles; rule in

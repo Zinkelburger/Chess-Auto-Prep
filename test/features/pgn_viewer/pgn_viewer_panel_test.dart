@@ -309,12 +309,14 @@ void main() {
     fixture = await viewerOver(_matchGames);
     await fixture.open();
     await pump(tester);
-    expect(find.text('1984 · World Championship · round 3'), findsOneWidget);
+    expect(find.text('1984 · World Championship'), findsOneWidget);
+    // The event is what is cut, never the round.
+    expect(find.text(' · round 3'), findsOneWidget);
     expect(find.text('B44'), findsOneWidget);
     expect(find.text('Karpov, A – Kasparov, G'), findsNWidgets(2));
     await tester.enterText(_searchBox, 'e20');
     await tester.pumpAndSettle();
-    expect(find.text('1985 · World Championship · round 1'), findsOneWidget);
+    expect(find.text(' · round 1'), findsOneWidget);
     expect(find.text('B44'), findsNothing);
     expect(tester.takeException(), isNull);
   });
