@@ -118,7 +118,8 @@ opened. Turning to the puzzles brings `Puzzle` up, and turning away from them
   compare it with your book.`; for a saved game older than the ones compared,
   `This game is not among the ones compared with your book: the newest 200 of
   the time controls you chose.`
-- **Review** — the engine review every mode has (`Game review` elsewhere), of the game on the board.
+- **Review** — the engine review every mode has (`Game review` elsewhere), of
+  the game on the board.
 - While a puzzle is on the board Book and Review say `Hidden while the
   puzzle is up.`, and once it is finished `Open the game to compare it with
   your book.` / `Open the game to review it.` with `Open the game`.
