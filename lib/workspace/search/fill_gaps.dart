@@ -467,13 +467,7 @@ final class FillGaps extends ChangeNotifier {
       database: request.replies != ReplySource.maia,
     );
     if (tree == null) {
-      // Stopped while the board itself was being scored: there is nothing to
-      // keep, and the engine quit under the question has not failed.
-      if (_stopping) {
-        _set(const FillIdle());
-      } else {
-        _failed('search ${target.label}', why!);
-      }
+      _endEmpty(result, request, target, why!);
       return;
     }
     _show(target, request, tree, complete: result is SearchComplete);
@@ -507,6 +501,23 @@ final class FillGaps extends ChangeNotifier {
     await _publish(target, request, tree, config, result, done, [
       if (other != null) (other, mirror!.$1, mirror.$2 is SearchComplete),
     ]);
+  }
+
+  /// Ends a run that has no tree. One stopped while the board itself was being
+  /// scored has nothing to keep, and the engine quit under the question has
+  /// not failed.
+  void _endEmpty(
+    SearchResult result,
+    FillRequest request,
+    FillTarget target,
+    String why,
+  ) {
+    if (_stopping) {
+      _set(const FillIdle());
+      return;
+    }
+    log.w('search ${target.label}', why);
+    _set(FillFailed(_notBegun(result, request.method)));
   }
 
   /// What a mainline book cost in questions, for the log; nothing to say of
@@ -608,7 +619,12 @@ final class FillGaps extends ChangeNotifier {
           config: book,
           movesAt: chessDb.bookAt,
           practiceAt: tools.practiceAt,
-          engineAt: (position) => tools.engineAt(position, lines: _bestLines),
+          engineAt: (position) async {
+            _thinking(true);
+            final move = await tools.engineAt(position, lines: _bestLines);
+            _thinking(false);
+            return move;
+          },
           isCancelled: () => _stopping,
           lastPly: lastPly,
           onProgress: _progress,
@@ -725,6 +741,11 @@ final class FillGaps extends ChangeNotifier {
       'Stockfish could not answer where ChessDB had nothing',
       'Stockfish gave no answer at a position ChessDB does not know',
     ),
+    SearchIncomplete(:final tree, reason: StopReason.unanswered) => (
+      tree,
+      'ChessDB left some positions unanswered; Resume asks again',
+      'ChessDB left some positions unanswered',
+    ),
     SearchComplete(:final tree) ||
     SearchIncomplete(:final tree) => (tree, null, null),
     PolicyMissing(:final fen, :final reason, :final tree) => (
@@ -738,6 +759,19 @@ final class FillGaps extends ChangeNotifier {
       'The engine could not score ${fen.value}: $reason',
     ),
   };
+
+  /// Why there is no tree at all, for the screen: the board itself could not
+  /// be answered. The position is on the board and need not be named.
+  static String _notBegun(SearchResult result, SearchMethod method) =>
+      switch (result) {
+        EvaluationFailed(:final reason) when method == SearchMethod.mainline =>
+          reason,
+        EvaluationFailed(:final reason) =>
+          'The engine could not score this position: $reason',
+        PolicyMissing(:final reason) =>
+          'The opponent model could not answer here: $reason',
+        SearchComplete() || SearchIncomplete() => 'Nothing was found here.',
+      };
 
   /// Writes the last run's best lines, and the traps on them, into a draft
   /// chapter beside the one it was started on. The chapter is read as it
@@ -843,6 +877,12 @@ final class FillGaps extends ChangeNotifier {
   void _progress(SearchProgress progress) {
     if (_state case final FillRunning running) {
       _set(running.copyWith(nodes: progress.nodes, depth: progress.depth));
+    }
+  }
+
+  void _thinking(bool thinking) {
+    if (_state case final FillRunning running) {
+      _set(running.copyWith(thinking: thinking));
     }
   }
 

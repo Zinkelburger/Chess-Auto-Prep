@@ -1,4 +1,5 @@
 import 'package:chess_auto_prep/chess/generation/sources.dart';
+import 'package:chess_auto_prep/engines/engine_line.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/engines/on_demand_evaluator.dart';
 import 'package:dartchess/dartchess.dart';
@@ -47,6 +48,40 @@ void main() {
       isA<EvaluationUnavailable>(),
     );
     expect(engine.searches, hasLength(1));
+  });
+
+  test('a search that has run long enough counts at the depth it reached, and '
+      'the engine is there for the next question', () async {
+    EngineLine line(int depth, int cp) => EngineLine(
+      multiPv: 1,
+      depth: depth,
+      score: Centipawns(cp),
+      pv: const ['e2e4'],
+    );
+    final hurried = OnDemandEvaluator(
+      () async => Started(engine),
+      depth: 30,
+      enough: (after: Duration.zero, depth: 20),
+    );
+    final asked = hurried.evaluate(Chess.initial);
+    await pumpEventQueue();
+    engine.current.emit(line(19, 10));
+    await pumpEventQueue();
+    expect(engine.current.stopped, isFalse, reason: 'not deep enough yet');
+    engine.current.emit(line(21, 30));
+    await pumpEventQueue();
+    expect(engine.current.stopped, isTrue);
+    engine.current.end();
+    final answer = await asked as Evaluated;
+    expect((answer.depth, answer.eval.cp), (21, 30));
+
+    final next = hurried.evaluate(Chess.initial);
+    await pumpEventQueue();
+    engine.current
+      ..emit(line(30, 5))
+      ..end();
+    expect((await next as Evaluated).depth, 30);
+    expect(engine.quitCalled, isFalse);
   });
 
   test('an engine still starting when it quits is ended, not left', () async {

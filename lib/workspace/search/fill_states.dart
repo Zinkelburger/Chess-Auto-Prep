@@ -328,6 +328,7 @@ final class FillRunning extends FillState {
     this.finishing = false,
     this.lastPly,
     this.levelShare,
+    this.thinking = false,
   });
 
   final int nodes;
@@ -336,6 +337,10 @@ final class FillRunning extends FillState {
   /// How much of the depth under way is done, from 0 to 1; null before the
   /// search says, and for the mainline book.
   final double? levelShare;
+
+  /// Whether a mainline book waits for Stockfish at a position ChessDB does
+  /// not know, which takes a minute or more.
+  final bool thinking;
 
   /// The depth asked for, or how long a mainline book's lines run; null when
   /// the search goes on until stopped.
@@ -360,6 +365,7 @@ final class FillRunning extends FillState {
     bool? finishing,
     int? lastPly,
     double? levelShare,
+    bool? thinking,
   }) => FillRunning(
     nodes: nodes ?? this.nodes,
     depth: depth ?? this.depth,
@@ -368,6 +374,7 @@ final class FillRunning extends FillState {
     finishing: finishing ?? this.finishing,
     lastPly: lastPly ?? this.lastPly,
     levelShare: levelShare ?? this.levelShare,
+    thinking: thinking ?? this.thinking,
   );
 }
 

@@ -53,6 +53,8 @@ class SearchStatusLine extends StatelessWidget {
     final (words, brief, error) = _said(state);
     final style = theme.textTheme.bodySmall?.copyWith(
       color: error ? theme.colorScheme.error : null,
+      // Figures of one width, so the count does not come and go as it ticks.
+      fontFeatures: const [FontFeature.tabularFigures()],
     );
     return SizedBox(
       height: searchStatusHeight,
@@ -97,7 +99,7 @@ class SearchStatusLine extends StatelessWidget {
   }
 
   /// What is said, what is said when that does not fit, and whether it is a
-  /// problem. The short wording drops the count, never the reason.
+  /// problem. The short wording of a run cut short is the reason alone.
   (String, String, bool) _said(FillState state) => switch (state) {
     _ when problem != null => (problem!, problem!, true),
     FillIdle() => (_summary(), _summary(brief: true), false),
@@ -112,22 +114,35 @@ class SearchStatusLine extends StatelessWidget {
       :final nodes,
       :final stopping,
       :final levelShare,
+      :final thinking,
     ) =>
       () {
         final progress =
             '${stopping ? 'Pausing at depth' : 'Depth'} $depth'
             '${of == null || stopping ? '' : ' of $of'}'
             '${levelShare == null || stopping ? '' : ' (${(levelShare * 100).floor()}%)'}';
+        if (thinking && !stopping) {
+          return (
+            '$progress · new to ChessDB, asking Stockfish',
+            'Asking Stockfish',
+            false,
+          );
+        }
         return ('$progress · ${_positions(nodes)}', progress, false);
       }(),
     FillDone(:final depth, :final nodes) => () {
-      final outcome = '${_ended(state)} $depth';
-      final rest =
-          '${state.sourceLost ? ' · ChessDB stopped answering' : ''}'
-          '${state.budgetReached ? ' · ${_budgetWords()}' : ''}'
-          '${state.stoppedBy == null ? '' : ' · ${state.stoppedBy}'}'
-          '${_findsWords()}';
-      return ('$outcome · ${_positions(nodes)}$rest', '$outcome$rest', false);
+      // A book's lines end where the games do, not all at one depth, and one
+      // gone on from has a depth only once it has looked.
+      final outcome = _ofBook && (state.complete || depth == 0)
+          ? _ended(state)
+          : '${_ended(state)}${state.complete ? '' : ' at'} depth $depth';
+      final (why, whyBrief) = _why(state);
+      final finds = _findsWords();
+      return (
+        '$outcome · ${_positions(nodes)}${why == null ? '' : ' · $why'}$finds',
+        '${whyBrief ?? why ?? outcome}$finds',
+        false,
+      );
     }(),
     FillFailed(:final reason) => (reason, reason, true),
   };
@@ -135,14 +150,28 @@ class SearchStatusLine extends StatelessWidget {
   /// How a run that is over ended: at its depth, by the player's Pause, or
   /// cut short by something else.
   static String _ended(FillDone done) {
-    if (done.complete) return 'Finished depth';
+    if (done.complete) return 'Finished';
     final paused =
         !done.budgetReached && !done.sourceLost && done.stoppedBy == null;
-    return paused ? 'Paused at depth' : 'Stopped at depth';
+    return paused ? 'Paused' : 'Stopped';
   }
 
+  /// What cut a run short, whole and in the few words a narrow line holds;
+  /// null when nothing did.
+  (String?, String?) _why(FillDone done) => switch (done) {
+    FillDone(sourceLost: true) => ('ChessDB stopped answering', null),
+    FillDone(budgetReached: true) => (_budgetWords(), 'Stopped at its limit'),
+    FillDone(:final stoppedBy?) => (
+      stoppedBy,
+      '${stoppedBy[0].toUpperCase()}${stoppedBy.substring(1)}',
+    ),
+    _ => (null, null),
+  };
+
+  bool get _ofBook => fill.found?.request.method == SearchMethod.mainline;
+
   /// What one run may ask for was used up. Resume starts another.
-  String _budgetWords() => fill.found?.request.method == SearchMethod.mainline
+  String _budgetWords() => _ofBook
       ? 'asked ChessDB all one build may; Resume goes on'
       : 'added all one search may; Resume goes on';
 
