@@ -168,6 +168,26 @@ void main() {
       expect(w.requests.myGames.puzzling, isTrue);
     });
 
+    testWidgets('says when the filters keep the new puzzles out of the list', (
+      tester,
+    ) async {
+      start();
+      final view = viewer();
+      final ref = collectionRef('open');
+      final text = reviewedGame();
+      w.store.documents[ref] = Opened(text, scriptedRevision(text));
+      await w.requests.openFile(ref);
+      await tester.pumpAndSettle();
+      w.session.flip();
+      w.tactics.setFilter(w.tactics.filter.copyWith(kinds: {}));
+      entry(view.actions(await menu(tester)), 'Add mistakes to puzzles').run!();
+      await tester.pumpAndSettle();
+      expect(w.requests.status, 'Added 1 puzzle. Your filters hide it.');
+      w.requests.statusAction!.onPressed();
+      await tester.pumpAndSettle();
+      expect(w.tactics.queue, isEmpty);
+    });
+
     testWidgets('offers no puzzles of a game no review has marked', (
       tester,
     ) async {

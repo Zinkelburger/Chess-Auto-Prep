@@ -376,15 +376,19 @@ final class ViewerView extends _ReadingView {
     if (found == 0) {
       return requests.say('No mistakes to add.', problem: false);
     }
-    final (:added, :problem) = await _myGames.addReviewed(mine);
+    final (:added, :hidden, :problem) = await _myGames.addReviewed(mine);
     if (problem != null) {
       return requests.say('The puzzles could not be saved: $problem.');
     }
     requests.say(
       switch (added) {
         0 => 'These mistakes are already in your puzzles.',
+        1 when hidden > 0 => 'Added 1 puzzle. Your filters hide it.',
         1 => 'Added 1 puzzle.',
-        _ => 'Added $added puzzles.',
+        _ when hidden == 0 => 'Added $added puzzles.',
+        _ when hidden >= added =>
+          'Added $added puzzles. Your filters hide them.',
+        _ => 'Added $added puzzles. Your filters hide $hidden of them.',
       },
       action: (label: 'Show puzzles', onPressed: _showPuzzles),
       problem: false,
