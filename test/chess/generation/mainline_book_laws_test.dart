@@ -19,13 +19,14 @@ import 'solved_tree.dart' show positionFrom;
 import 'tree_sameness.dart';
 
 /// A book to build in [world], branching first at [narrow] and in the end at
-/// [wide] half-moves.
+/// [wide] half-moves, following the replies met in [floor] of the games.
 typedef _Book = ({
   SearchWorld world,
   String root,
   Side side,
   int narrow,
   int wide,
+  double floor,
   int dice,
 });
 
@@ -40,6 +41,7 @@ final Generator<_Book> _books = Generator((rand) {
     side: rand.pick(Side.values),
     narrow: rand.between(0, wide),
     wide: wide,
+    floor: rand.pick(const [0, 0.02, 0.1, 0.3]),
     dice: rand.between(0, 1 << 30),
   );
 });
@@ -102,6 +104,7 @@ Future<SearchResult> _build(
       side: book.side,
       branchPlies: branchPlies,
       linePlies: 7,
+      replyFloor: book.floor,
     ),
     movesAt: (fen) async {
       asked++;

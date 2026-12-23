@@ -53,8 +53,7 @@ void main() {
     Fen root = Fen.initial,
     int linePlies = 4,
     int branchPlies = 8,
-    int maxReplies = 4,
-    double coverage = 0.8,
+    double replyFloor = 0.05,
     Future<BookAnswer> Function(Fen)? movesAt,
     Map<String, List<PlayedMove>>? played,
     SearchNode? seed,
@@ -67,8 +66,7 @@ void main() {
       side: Side.white,
       linePlies: linePlies,
       branchPlies: branchPlies,
-      maxReplies: maxReplies,
-      coverage: coverage,
+      replyFloor: replyFloor,
     ),
     movesAt: movesAt ?? (fen) async => known(fen),
     practiceAt: (fen) async => (played ?? masters())[fen.position] ?? const [],
@@ -314,13 +312,11 @@ void main() {
   group('the masters\' replies followed', () {
     Future<List<String>> followed(
       List<PlayedMove> replies, {
-      int maxReplies = 4,
-      double coverage = 0.8,
+      double replyFloor = 0.01,
     }) async {
       final result = await build(
         linePlies: 2,
-        maxReplies: maxReplies,
-        coverage: coverage,
+        replyFloor: replyFloor,
         played: {at('e2e4'): replies},
       );
       final tree = (result as SearchComplete).tree as OurNode;
@@ -329,34 +325,76 @@ void main() {
       ];
     }
 
-    test('stop once they cover exactly the share asked for', () async {
-      expect(
-        await followed([(uci: 'c7c5', games: 80), (uci: 'e7e5', games: 20)]),
-        ['c7c5'],
-      );
+    // One reply is most of the games, as 2.Nf3 is after 1.e4 e5, and the
+    // rest are still openings to have an answer to.
+    const played = [
+      (uci: 'e7e5', games: 880),
+      (uci: 'c7c5', games: 60),
+      (uci: 'e7e6', games: 40),
+      (uci: 'c7c6', games: 11),
+      (uci: 'd7d6', games: 9),
+    ];
+
+    test('are every one met in the share of games asked for', () async {
+      expect(await followed(played), ['e7e5', 'c7c5', 'e7e6', 'c7c6']);
+      expect(await followed(played, replyFloor: 0.05), ['e7e5', 'c7c5']);
     });
 
-    test('are at most the number asked for', () async {
-      expect(
-        await followed(coverage: 1, [
-          (uci: 'c7c5', games: 100),
-          (uci: 'e7e5', games: 100),
-          (uci: 'e7e6', games: 100),
-          (uci: 'c7c6', games: 100),
-          (uci: 'd7d6', games: 100),
-        ]),
-        ['c7c5', 'e7e5', 'e7e6', 'c7c6'],
-      );
+    test('are the most played one alone where all are rare', () async {
+      expect(await followed(played, replyFloor: 0.9), ['e7e5']);
     });
 
     test('leave out a reply played in fewer than ten games', () async {
       expect(
-        await followed(coverage: 1, [
+        await followed(replyFloor: 0, [
           (uci: 'c7c5', games: 100),
           (uci: 'e7e5', games: 9),
         ]),
         ['c7c5'],
       );
+    });
+
+    // 1.e4 c5 (one game in ten) 2.d4 and then cxd4 or e6, half each.
+    final deeper = {
+      at('e2e4'): const [(uci: 'e7e5', games: 90), (uci: 'c7c5', games: 10)],
+      at('e2e4 c7c5'): masters()[at('e2e4 c7c5')]!,
+      at('e2e4 c7c5 d2d4'): const [
+        (uci: 'c5d4', games: 50),
+        (uci: 'e7e6', games: 50),
+      ],
+    };
+    Future<SearchNode> built(double floor, {SearchNode? seed}) async {
+      final result = await build(
+        replyFloor: floor,
+        played: deeper,
+        seed: seed,
+        engineAt: (_) async => (uci: 'a2a3', cp: 0),
+      );
+      return (result as SearchComplete).tree;
+    }
+
+    test('are counted from the start: half of a rare line\'s games are not '
+        'half of all', () async {
+      Set<String> third(SearchNode tree) => {
+        for (final r
+            in ((((tree as OurNode).chosen.child as OpponentNode).replies
+                                .firstWhere((r) => r.move.san == 'c5')
+                                .child
+                            as OurNode)
+                        .chosen
+                        .child
+                    as OpponentNode)
+                .replies)
+          r.move.san,
+      };
+      expect(third(await built(0.06)), {'cxd4'});
+      expect(third(await built(0.05)), {'cxd4', 'e6'});
+    });
+
+    test('grow when a finished book is gone on from with rarer ones asked '
+        'for', () async {
+      final few = await built(0.06);
+      expectSameTree(await built(0.05, seed: few), await built(0.05));
     });
   });
 
@@ -473,6 +511,57 @@ void main() {
       );
       final tree = (built as SearchComplete).tree as OurNode;
       expect(tree.chosen.move.san, 'Nf3');
+    });
+
+    // Masters go on after 2.Nf3 with Nc6 and Nf6, a position ChessDB has
+    // never seen either.
+    final further = {
+      ...masters(),
+      at('e2e4 e7e5 g1f3'): [
+        (uci: 'b8c6', games: 60),
+        (uci: 'g8f6', games: 40),
+      ],
+    };
+    Future<ScoredBookMove?> deeper(Position position) async {
+      asked.add(Fen(position.fen).position);
+      return switch (asked.last) {
+        final p when p == at('e2e4 e7e5') => (uci: 'g1f3', cp: 80),
+        final p when p == at('e2e4 e7e5 g1f3 b8c6') => (uci: 'f1b5', cp: 50),
+        _ => (uci: 'f3e5', cp: 60),
+      };
+    }
+
+    test('answers the masters\' replies after its own move too', () async {
+      final built = await build(
+        movesAt: silentOnE5,
+        engineAt: deeper,
+        played: further,
+      );
+      final e5 = e5In((built as SearchComplete).tree) as OurNode;
+      final replies = (e5.chosen.child as OpponentNode).replies;
+      expect(replies.map((r) => r.move.san), ['Nc6', 'Nf6']);
+      expect(replies.map((r) => r.probability), [0.6, 0.4]);
+      expect(replies.map((r) => r.child.evalForUs.cp), [50, 60]);
+      expect(e5.chosen.child.evalForUs.cp, 80, reason: 'its own score stays');
+    });
+
+    test('goes on from a line that ended at its own move', () async {
+      final short = await build(movesAt: silentOnE5, engineAt: deeper);
+      final whole = await build(
+        movesAt: silentOnE5,
+        engineAt: deeper,
+        played: further,
+      );
+      final resumed = await build(
+        movesAt: silentOnE5,
+        engineAt: deeper,
+        played: further,
+        seed: (short as SearchComplete).tree,
+      );
+      expectSameTree(
+        (resumed as SearchComplete).tree,
+        (whole as SearchComplete).tree,
+      );
     });
 
     test('giving no answer leaves the replies there to do, never one '

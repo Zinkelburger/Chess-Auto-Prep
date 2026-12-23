@@ -1,0 +1,226 @@
+import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/generation/expectimax_options.dart';
+import 'package:chess_auto_prep/chess/generation/legal_moves.dart';
+import 'package:chess_auto_prep/chess/generation/mainline_book.dart';
+import 'package:chess_auto_prep/chess/pgn/analysis_board.dart';
+import 'package:chess_auto_prep/engines/engine_supervisor.dart';
+import 'package:chess_auto_prep/engines/on_demand_evaluator.dart';
+import 'package:chess_auto_prep/net/chessdb_moves.dart';
+import 'package:chess_auto_prep/net/remote_queue.dart';
+import 'package:chess_auto_prep/storage/settings_store.dart';
+import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
+import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
+import 'package:chess_auto_prep/workspace/search/fill_gaps.dart';
+import 'package:chess_auto_prep/workspace/search/fill_states.dart';
+import 'package:chess_auto_prep/workspace/search/search_pane.dart';
+import 'package:dartchess/dartchess.dart' show Side;
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import '../chess/generation/scripted_sources.dart' show positionOf;
+import '../support/scripted_engine.dart';
+import '../support/session_fixture.dart';
+
+/// White king and pawn against a bare king: few moves, so a book is small.
+const kingAndPawn = '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1';
+
+/// The Expectimax tab while a ChessDB mainline book is built: what its
+/// button offers and what its status says.
+void main() {
+  late SessionFixture fixture;
+  late EngineAnalysis analysis;
+  late SettingsStore settings;
+  late FillGaps fill;
+  late int asked;
+  late int limit;
+
+  /// Told each question ChessDB is asked, by its number.
+  late void Function(int asked) onAsked;
+
+  /// ChessDB scores the first two legal moves everywhere, the first best.
+  http.Response chessDb(http.Request request) {
+    onAsked(++asked);
+    final board = positionOf(request.url.queryParameters['board']!);
+    final moves = legalMovesOf(board).take(2).toList();
+    return http.Response(
+      [
+        for (final (i, move) in moves.indexed)
+          'move:${move.uci},score:${10 - i}',
+      ].join('|'),
+      200,
+    );
+  }
+
+  setUp(() async {
+    asked = 0;
+    limit = 1000;
+    onAsked = (_) {};
+    fixture = await openSession('[Event "x"]\n[Result "*"]\n\n*\n');
+    analysis = EngineAnalysis(
+      fixture.session,
+      () async => Started(ScriptedEngine()),
+    );
+    settings = SettingsStore();
+    await settings.update(
+      settings.value.copyWith(
+        expectimax: settings.value.expectimax
+            .copyWith(method: SearchMethod.mainline)
+            .withDepth(2),
+      ),
+    );
+    await fixture.session.showAnalysisBoard(
+      analysisBoard(side: Side.white, root: const Fen(kingAndPawn)),
+    );
+    fill = FillGaps(
+      session: fixture.session,
+      jobs: EngineJobs(analysis),
+      documents: fixture.store,
+      tools: (_) async => BookReady(
+        chessDb: ChessDbMoves(
+          RemoteQueue(
+            MockClient((request) async => chessDb(request)),
+          ).run(limit: limit),
+        ),
+        // Masters play the first two legal moves everywhere.
+        practiceAt: (fen) async => [
+          for (final move in legalMovesOf(positionOf(fen.value)).take(2))
+            (uci: move.uci, games: 100),
+        ],
+        engine: OnDemandEvaluator(
+          () async => fail('ChessDB knew every position'),
+          depth: 30,
+        ),
+      ),
+    );
+  });
+
+  tearDown(() {
+    fill.dispose();
+    settings.dispose();
+    analysis.dispose();
+    fixture.dispose();
+  });
+
+  Future<void> pump(WidgetTester tester) => tester.pumpWidget(
+    MaterialApp(
+      theme: darkTheme(),
+      home: Scaffold(
+        body: SizedBox(
+          width: 900,
+          height: 480,
+          child: SearchPane(
+            fill: fill,
+            session: fixture.session,
+            settings: settings,
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Finder button(String label) => find.widgetWithText(FilledButton, label);
+
+  /// Presses [label] and waits for the run it starts to end.
+  Future<void> run(WidgetTester tester, String label) async {
+    await tester.runAsync(() async {
+      await tester.tap(button(label));
+      while (!fill.running) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      while (fill.running) {
+        await Future<void>.delayed(Duration.zero);
+      }
+    });
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a book paused past its branching depth offers to go on with '
+      'its lines, and a finished one the next reply', (tester) async {
+    await pump(tester);
+    expect(find.widgetWithText(TextField, 'Branch to'), findsOneWidget);
+    String? running;
+    onAsked = (asked) {
+      if (asked != 20) return;
+      final state = fill.state as FillRunning;
+      running = '${state.depth} of ${state.of}';
+      fill.finish();
+    };
+    await run(tester, 'Build');
+    expect(running, matches(r'^\d+ of 40$'));
+    expect((fill.state as FillDone).depth, greaterThan(2));
+    expect(find.textContaining('Paused at depth'), findsOneWidget);
+    expect(button('Deeper'), findsNothing);
+
+    onAsked = (_) {};
+    await run(tester, 'Resume');
+    expect((fill.state as FillDone).complete, isTrue);
+    expect(find.textContaining('Finished depth 40'), findsOneWidget);
+    // White is to move, so the replies are the odd half-moves: branching
+    // three deep would follow nothing two does not.
+    expect(
+      find.byTooltip('Replies followed 2 half-moves deep here; follow 4'),
+      findsOneWidget,
+    );
+    await run(tester, 'Deeper');
+    expect(settings.value.expectimax.depth, 4);
+    expect(button('Deeper'), findsOneWidget);
+  });
+
+  testWidgets('settings the book does not ask about never cost it, and rarer '
+      'replies asked for are more to do', (tester) async {
+    await pump(tester);
+    await run(tester, 'Build');
+    expect(button('Deeper'), findsOneWidget);
+    await settings.update(
+      settings.value.copyWith(
+        opponentElo: 1500,
+        expectimax: settings.value.expectimax.copyWith(
+          evalDepth: 20,
+          replies: ReplySource.twic,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(button('Deeper'), findsOneWidget);
+    await settings.update(
+      settings.value.copyWith(
+        expectimax: settings.value.expectimax.copyWith(rareOnceIn: 500),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(button('Resume'), findsOneWidget);
+  });
+
+  testWidgets('a book that used its questions says so, and Resume goes on', (
+    tester,
+  ) async {
+    limit = 10;
+    await pump(tester);
+    await run(tester, 'Build');
+    expect(
+      find.textContaining('asked ChessDB all one build may; Resume goes on'),
+      findsOneWidget,
+    );
+    expect(button('Resume'), findsOneWidget);
+  });
+
+  test('the next depth worth asking for is where they next choose', () {
+    int next(int plies, {required bool oursToMove}) =>
+        MainlineConfig.nextBranch(plies, oursToMove: oursToMove);
+    expect(
+      [
+        for (final p in [0, 1, 7, 8]) next(p, oursToMove: true),
+      ],
+      [2, 2, 8, 10],
+    );
+    expect(
+      [
+        for (final p in [0, 1, 7, 8]) next(p, oursToMove: false),
+      ],
+      [1, 3, 9, 9],
+    );
+  });
+}

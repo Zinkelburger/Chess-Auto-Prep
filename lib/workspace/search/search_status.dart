@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../chess/generation/evaluation_source.dart';
 import '../../chess/generation/expectimax_options.dart';
+import '../../chess/generation/mainline_book.dart' show MainlineConfig;
 import '../../storage/settings_store.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/app_keys.dart';
@@ -121,6 +122,7 @@ class SearchStatusLine extends StatelessWidget {
       final outcome = '${_ended(state)} $depth';
       final rest =
           '${state.sourceLost ? ' · ChessDB stopped answering' : ''}'
+          '${state.budgetReached ? ' · ${_budgetWords()}' : ''}'
           '${state.stoppedBy == null ? '' : ' · ${state.stoppedBy}'}'
           '${_findsWords()}';
       return ('$outcome · ${_positions(nodes)}$rest', '$outcome$rest', false);
@@ -136,6 +138,11 @@ class SearchStatusLine extends StatelessWidget {
         !done.budgetReached && !done.sourceLost && done.stoppedBy == null;
     return paused ? 'Paused at depth' : 'Stopped at depth';
   }
+
+  /// What one run may ask for was used up. Resume starts another.
+  String _budgetWords() => fill.found?.request.method == SearchMethod.mainline
+      ? 'asked ChessDB all one build may; Resume goes on'
+      : 'added all one search may; Resume goes on';
 
   /// Whether [words] can be read whole in [width] on the one line.
   static bool _fits(
@@ -193,7 +200,8 @@ class SearchStatusLine extends StatelessWidget {
   String get _plan {
     if (_options.method == SearchMethod.mainline) {
       return 'Plays ChessDB\'s best move for you against the replies '
-          'masters played.';
+          'masters play for ${_options.depth ?? MainlineConfig.defaultBranchPlies} '
+          'half-moves.';
     }
     final e = _options;
     final model = settings.value.opponentModel.at(settings.value.opponentElo);

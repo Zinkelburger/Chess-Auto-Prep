@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:dartchess/dartchess.dart' show NormalMove, Side;
 
 import '../fen.dart';
@@ -10,6 +12,7 @@ import '../pgn/game_text.dart';
 import '../pgn/game_tree.dart';
 import '../pgn/games_written.dart';
 import '../pgn/line_id_pins.dart';
+import '../pgn/move_label.dart';
 import '../pgn/tree_edit.dart';
 import '../uci_move.dart';
 import 'draft_lines.dart';
@@ -25,7 +28,8 @@ import 'legal_moves.dart';
 ///
 /// Each line is named after the last position of it [openings] names —
 /// `Ruy Lopez: Closed` — so the lines of a draft can be told apart in a
-/// list; a line the book has no name for keeps the draft's [name].
+/// list; a line the book has no name for keeps the draft's [name]. Lines
+/// that come out with one name add the replies that part them ([partedBy]).
 String draftChapterText({
   required String name,
   required Side side,
@@ -52,6 +56,10 @@ String draftChapterText({
   ];
   final named = [for (final tree in trees) openings.ofMainLine(tree)];
   final family = sharedFamily([for (final opening in named) opening?.name]);
+  final events = partedBy([
+    for (final opening in named)
+      opening == null ? name : withoutFamily(opening.name, family),
+  ], trees);
   for (final (index, entry) in plan.entries.indexed) {
     final tree = trees[index];
     final sans = mainlineSans(tree);
@@ -59,10 +67,7 @@ String draftChapterText({
     taken.add(id);
     final opening = named[index];
     final tags = [
-      PgnTag(
-        'Event',
-        opening == null ? name : withoutFamily(opening.name, family),
-      ),
+      PgnTag('Event', events[index]),
       PgnTag('White', white ? 'Me' : 'Training'),
       PgnTag('Black', white ? 'Training' : 'Me'),
       const PgnTag('Result', '*'),
@@ -80,6 +85,59 @@ String draftChapterText({
       ..write('\n\n');
   }
   return buffer.toString();
+}
+
+/// [names] with the moves that part the lines of one name after it: two
+/// lines named `Open Defense` that differ at the fifth move are `Open
+/// Defense 5...a6` and `Open Defense 5...c5`. Only the last [partingMoves]
+/// are given, those nearest what a line is about. [trees] hold the lines, by
+/// their main line, in the same order.
+List<String> partedBy(List<String> names, List<GameTree> trees) {
+  final groups = <String, List<int>>{};
+  for (final (index, name) in names.indexed) {
+    groups.putIfAbsent(name, () => []).add(index);
+  }
+  final parted = [...names];
+  for (final MapEntry(key: name, value: group) in groups.entries) {
+    if (group.length < 2) continue;
+    // The moves that follow each way into the group's lines.
+    final next = <String, Set<String>>{};
+    void walk(int index, void Function(String way, MoveNode move) visit) {
+      var way = '';
+      for (final move in _mainLine(trees[index])) {
+        visit(way, move);
+        way = '$way ${move.uci}';
+      }
+    }
+
+    for (final index in group) {
+      walk(index, (way, move) => (next[way] ??= {}).add(move.uci));
+    }
+    for (final index in group) {
+      final forks = <String>[];
+      walk(index, (way, move) {
+        if (next[way]!.length < 2) return;
+        forks.add('${moveNumberLabel(move, startsLine: true)}${move.san}');
+      });
+      if (forks.isEmpty) continue;
+      final shown = forks.skip(math.max(0, forks.length - partingMoves));
+      parted[index] = '$name ${shown.join(' ')}';
+    }
+  }
+  return parted;
+}
+
+/// How many of the moves that part same-named lines a name holds.
+const partingMoves = 2;
+
+List<MoveNode> _mainLine(GameTree tree) {
+  final line = <MoveNode>[];
+  var at = tree.children;
+  while (at.isNotEmpty) {
+    line.add(at.first);
+    at = at.first.children;
+  }
+  return line;
 }
 
 /// The opening family most of [names] belong to — `Italian Game` of

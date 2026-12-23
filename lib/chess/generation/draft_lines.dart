@@ -18,7 +18,8 @@ import 'traps.dart' show trapRepliesAt;
 /// sideline, lines the chapter already has left out, and at most
 /// [DraftPlan.cap] of them, the lines that start with the same reply kept
 /// together. A position reached by two move orders is answered with one
-/// move ([draftDecisions]). Every move carries what the search thought the
+/// move ([draftDecisions]), and what follows it is written once: a line that
+/// comes to a position another line answers ends there. Every move carries what the search thought the
 /// position after it was worth, so the values travel with the line wherever
 /// it is dragged.
 
@@ -63,9 +64,17 @@ final class DraftMove {
 
 /// One line the search answered, from the search root to its last move.
 final class DraftLine {
-  const DraftLine({required this.moves, required this.reach});
+  const DraftLine({
+    required this.moves,
+    required this.reach,
+    this.joins = false,
+  });
 
   final List<DraftMove> moves;
+
+  /// Whether the last move answers a position another line answers too, and
+  /// goes on from: this line ends there.
+  final bool joins;
 
   /// How often a game from the root goes down this line: the product of the
   /// opponent's shares along it.
@@ -236,10 +245,11 @@ final class DraftEntry {
 const continuationPlies = 6;
 
 /// Where each of [plan]'s lines ends: the positions a continuation starts
-/// from.
+/// from. A line that joins another is continued by that one.
 Set<Fen> lineEnds(DraftPlan plan) => {
   for (final entry in plan.entries)
-    if (entry.line.moves.isNotEmpty) entry.line.moves.last.after,
+    if (entry.line.moves.isNotEmpty && !entry.line.joins)
+      entry.line.moves.last.after,
 };
 
 /// [plan] with each line followed by up to [continuationPlies] of the
@@ -253,13 +263,14 @@ DraftPlan withContinuations(
   entries: List.unmodifiable([
     for (final entry in plan.entries)
       switch (entry.line.moves.lastOrNull?.after) {
-        final end? when bestLines[end.position] != null => DraftEntry(
-          line: entry.line,
-          sidelines: entry.sidelines,
-          continuation: List.unmodifiable(
-            pvMoves(end, bestLines[end.position]!).take(continuationPlies),
+        final end? when !entry.line.joins && bestLines[end.position] != null =>
+          DraftEntry(
+            line: entry.line,
+            sidelines: entry.sidelines,
+            continuation: List.unmodifiable(
+              pvMoves(end, bestLines[end.position]!).take(continuationPlies),
+            ),
           ),
-        ),
         _ => entry,
       },
   ]),
@@ -279,14 +290,15 @@ final class DraftPlan {
   int get lines => entries.length;
 }
 
-/// How different a line must be from the lines already kept: the old
-/// builder's bar, `LineDiversity.standard`.
+/// How different a line must be from the lines already kept to be a game of
+/// its own: the old builder's bar, `LineDiversity.standard`.
 ///
 /// A line is kept when it shares no more than [maxOverlap] of its decisions
 /// with any one kept line (Jaccard) and at least [minNewShare] of them are
 /// decisions no kept line teaches. One that fails hangs off the kept line it
 /// shares the longest prefix with, as a sideline of at most [maxFoldPlies]
-/// plies; longer, or with no shared prefix, it is dropped.
+/// plies; longer, or with no shared prefix, it is a game all the same, so
+/// that no answer the search found is left out.
 const double maxOverlap = 0.7;
 const double minNewShare = 0.25;
 const int maxFoldPlies = 6;
@@ -295,24 +307,29 @@ const int maxFoldPlies = 6;
 ///
 /// [known] is every decision the chapter already makes, `position|uci` as
 /// [DraftMove.decision] spells it; a line with none of its own is not
-/// proposed again.
+/// proposed again. Every other line is written up to the last position only
+/// it answers ([_cut]), so past the cap alone is an answer left out.
 DraftPlan planDraft(List<DraftLine> lines, {Set<String> known = const {}}) {
   final entries = <_Kept>[];
   final taught = <String>{};
-  for (final line in lines) {
+  for (final whole in lines) {
+    if (whole.decisions.every(known.contains)) continue;
+    final host = _hostFor(entries, whole);
+    final line = _cut(whole, taught, known, from: host?.$2 ?? 0);
+    final tail = line.moves.length - (host?.$2 ?? 0);
+    if (tail <= 0) continue;
     final decisions = line.decisions;
-    if (decisions.every(known.contains)) continue;
-    if (!_tooClose(decisions, entries, taught) &&
-        entries.length < DraftPlan.cap) {
+    if (host != null &&
+        tail <= maxFoldPlies &&
+        (entries.length >= DraftPlan.cap ||
+            _tooClose(decisions, entries, taught))) {
+      host.$1.sidelines.add((host.$2, line));
+    } else if (entries.length < DraftPlan.cap) {
       entries.add(_Kept(line, decisions));
-      taught.addAll(decisions);
+    } else {
       continue;
     }
-    final host = _hostFor(entries, line);
-    if (host == null) continue;
-    final (kept, divergeAt) = host;
-    final tail = line.moves.length - divergeAt;
-    if (tail > 0 && tail <= maxFoldPlies) kept.sidelines.add((divergeAt, line));
+    taught.addAll(decisions);
   }
   return DraftPlan(
     entries: List.unmodifiable([
@@ -322,6 +339,42 @@ DraftPlan planDraft(List<DraftLine> lines, {Set<String> known = const {}}) {
           sidelines: List.unmodifiable(kept.sidelines),
         ),
     ]),
+  );
+}
+
+/// [line] up to the last position it alone answers, and the move after it
+/// that a kept line ([taught]) or the chapter ([known]) goes on from, so a
+/// reader sees where it joins. A line that answers nothing of its own past
+/// [from], where it leaves the kept lines, ends at its first move there. One
+/// that only goes round its own positions again ends before it does.
+DraftLine _cut(
+  DraftLine line,
+  Set<String> taught,
+  Set<String> known, {
+  required int from,
+}) {
+  final own = <String>{};
+  int? last;
+  int? join;
+  for (final (index, move) in line.moves.indexed) {
+    if (!move.ours) continue;
+    final elsewhere =
+        taught.contains(move.decision) || known.contains(move.decision);
+    final fresh = own.add(move.decision) && !elsewhere;
+    if (fresh) {
+      last = index;
+      join = null;
+    } else if (elsewhere && index >= from) {
+      join ??= index;
+    }
+  }
+  final end = join ?? last;
+  // A reply after our last move ends the game: there is nothing to cut.
+  if (end == null || end + 2 >= line.moves.length) return line;
+  return DraftLine(
+    moves: List.unmodifiable(line.moves.take(end + 1)),
+    reach: line.reach,
+    joins: join != null,
   );
 }
 
@@ -418,6 +471,7 @@ GameTree draftTree(
     entry.line.moves,
     first: true,
     reach: entry.line.reach,
+    joins: entry.line.joins,
   );
   for (final move in entry.continuation) {
     final next = _Branch(
@@ -438,6 +492,7 @@ GameTree draftTree(
       sideline.moves.skip(divergeAt).toList(),
       first: false,
       reach: sideline.reach,
+      joins: sideline.joins,
     );
   }
   return GameTree(rootFen: rootFen, children: root.build());
@@ -453,6 +508,7 @@ _Branch _graft(
   List<DraftMove> moves, {
   required bool first,
   required double reach,
+  required bool joins,
 }) {
   var here = at;
   for (final (index, move) in moves.indexed) {
@@ -466,6 +522,7 @@ _Branch _graft(
     final tokens = [
       // What a reader is told in words: why the reply is marked.
       ?trapNote(move),
+      if (joins && index == moves.length - 1) joinNote,
       if (first && index == 0)
         '[%cumProb ${(reach * 100).toStringAsFixed(1)}%]',
       '[%expectimax ${expectimaxText(move.value)}]',
@@ -497,6 +554,9 @@ String? trapNote(DraftMove move) {
   };
   return 'Trap: ${played}loses ${(loss / 100).toStringAsFixed(1)}.';
 }
+
+/// The words written beside the last move of a line that goes on in another.
+const joinNote = 'Transposes.';
 
 /// `$2`, the `?` a trap's reply is written with.
 const _mistakeNag = 2;

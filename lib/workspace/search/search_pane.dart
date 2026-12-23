@@ -154,12 +154,12 @@ class _SearchPaneState extends State<SearchPane>
     setState(() => _settingsOpen = !_settingsOpen);
   }
 
-  /// One half-move deeper than the depth asked for, then on from the tree.
+  /// Sets [depth], deeper than the one asked for, then on from the tree.
   Future<void> _deeper(int depth) async {
     if (_invalid != null) return;
     await widget.settings.update(
       widget.settings.value.copyWith(
-        expectimax: widget.settings.value.expectimax.withDepth(depth + 1),
+        expectimax: widget.settings.value.expectimax.withDepth(depth),
       ),
     );
     if (mounted) await _search();

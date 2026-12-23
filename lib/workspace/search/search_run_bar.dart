@@ -46,7 +46,7 @@ class SearchRunBar extends StatelessWidget {
   /// Starts or resumes the search from the board.
   final VoidCallback onSearch;
 
-  /// Searches one half-move deeper than the depth given.
+  /// Searches to the depth given, deeper than the one set.
   final ValueChanged<int> onDeeper;
 
   final VoidCallback? onShowPositions;
@@ -139,14 +139,14 @@ class SearchRunBar extends StatelessWidget {
 
   Widget _depthBox({required double width}) => Tooltip(
     message: _book
-        ? 'Follow the opponent\'s master replies this many '
-              'half-moves from the board; past it every line runs '
-              'on as ChessDB\'s mainline.'
+        ? 'Follow the replies masters play for this many half-moves '
+              'from the board; past it each line runs on as ChessDB\'s '
+              'mainline, ${MainlineConfig.fullLinePlies} half-moves in all.'
         : 'Half-moves searched from the board. Empty goes on '
               'until paused.',
     child: SearchNumberBox(
-      name: SearchSettingCopy.depth.$1,
-      label: SearchSettingCopy.depth.$1,
+      name: _book ? SearchSettingCopy.branch : SearchSettingCopy.depth.$1,
+      label: _book ? SearchSettingCopy.branch : SearchSettingCopy.depth.$1,
       empty: _book ? '${MainlineConfig.defaultBranchPlies}' : 'No limit',
       value: _options.depth,
       min: ExpectimaxOptions.minDepth,
@@ -220,15 +220,23 @@ class SearchRunBar extends StatelessWidget {
     final request = FillRequest.of(settings.value);
     final node = fill.nodeAtBoard(request: request);
     final resumable = node is OurNode || node is OpponentNode;
-    final depth = request.depthPlies;
+    final depth = _book ? request.branchPlies : request.depthPlies;
+    final deepest = _book
+        ? MainlineConfig.fullLinePlies
+        : ExpectimaxOptions.maxDepth;
     if (resumable &&
         depth != null &&
-        depth < ExpectimaxOptions.maxDepth &&
-        searchedTo(node!, depth, replyFloor: request.replyFloor)) {
+        depth < deepest &&
+        fill.doneAtBoard(request)) {
+      final next = _book
+          ? MainlineConfig.nextBranch(depth, oursToMove: node is OurNode)
+          : depth + 1;
       return Tooltip(
-        message: 'Searched $depth half-moves deep here; search ${depth + 1}',
+        message: _book
+            ? 'Replies followed $depth half-moves deep here; follow $next'
+            : 'Searched $depth half-moves deep here; search $next',
         child: FilledButton.icon(
-          onPressed: fill.canStart ? () => onDeeper(depth) : null,
+          onPressed: fill.canStart ? () => onDeeper(next) : null,
           icon: const Icon(AppIcons.run, size: IconSize.action),
           label: const Text('Deeper'),
         ),
