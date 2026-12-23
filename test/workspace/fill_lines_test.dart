@@ -46,9 +46,18 @@ const chapter =
 1. e4 Kd8 *
 ''';
 
+/// The same board where the chapter answers with 1.e3, as ChessDB does in
+/// the mainline books here: a book plays the chapter's own moves.
+final bookChapter = chapter.replaceFirst('1. e4 Kd8', '1. e3 Kf8');
+
 void main() {
   late SessionFixture fixture;
   late EngineAnalysis analysis;
+
+  Future<void> openBookChapter() async {
+    fixture.externalEdit(bookChapter);
+    await fixture.session.open(fixture.ref);
+  }
 
   setUp(() async {
     fixture = await openSession(chapter);
@@ -236,6 +245,7 @@ void main() {
 
   test('the ChessDB mainline book is built from ChessDB and the masters, '
       'with no engine, and becomes lines the same way', () async {
+    await openBookChapter();
     String at(List<String> ucis) {
       var fen = const Fen(kingAndPawn);
       for (final uci in ucis) {
@@ -284,6 +294,7 @@ void main() {
 
   test('a mainline book ChessDB stops answering is kept and says so, not '
       'finished', () async {
+    await openBookChapter();
     var asked = 0;
     final fill = FillGaps(
       session: fixture.session,
@@ -306,6 +317,7 @@ void main() {
 
   test('one position ChessDB does not answer leaves the book to resume, '
       'not stopped as an outage', () async {
+    await openBookChapter();
     final fill = FillGaps(
       session: fixture.session,
       jobs: EngineJobs(analysis),
@@ -329,7 +341,30 @@ void main() {
     expect(after, isA<FrontierNode>());
   });
 
+  test('a mainline book plays the move the chapter has, not ChessDB\'s, so '
+      'its lines can be added to the chapter', () async {
+    final fill = FillGaps(
+      session: fixture.session,
+      jobs: EngineJobs(analysis),
+      documents: fixture.store,
+      tools: (_) async => _bookOver(
+        (fen) => fen.position == const Fen(kingAndPawn).position
+            ? const [(uci: 'e2e3', cp: 100), (uci: 'e2e4', cp: 60)]
+            : const [],
+      ),
+    );
+    addTearDown(fill.dispose);
+    await fill.start(
+      const FillRequest(elo: 2200, method: SearchMethod.mainline),
+    );
+    final tree = fill.found!.tree as OurNode;
+    expect(tree.candidates.map((c) => c.move.san), ['e4']);
+    expect(tree.chosen.child.evalForUs.cp, 60);
+  });
+
   group('a master reply ChessDB does not know', () {
+    setUp(openBookChapter);
+
     // The board's own position is the one it does not know, the shortest
     // such book.
     Future<FillGaps> asking(Future<EngineStart> Function() engine) async {
@@ -357,14 +392,14 @@ void main() {
             depth: 30,
             multiPv: 1,
             score: Centipawns(120),
-            pv: ['e2e4'],
+            pv: ['e2e3'],
           ),
         )
         ..end();
       await run;
       expect((fill.state as FillDone).complete, isTrue);
       final tree = fill.found!.tree as OurNode;
-      expect(tree.chosen.move.san, 'e4');
+      expect(tree.chosen.move.san, 'e3');
       expect(tree.evalForUs.cp, 120);
       expect(engine.quitCalled, isTrue);
     });
@@ -443,6 +478,7 @@ void main() {
 
   test('a book run out of requests ends as the position budget, not as '
       'ChessDB going quiet', () async {
+    await openBookChapter();
     final fill = FillGaps(
       session: fixture.session,
       jobs: EngineJobs(analysis),

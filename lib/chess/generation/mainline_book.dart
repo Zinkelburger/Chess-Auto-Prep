@@ -159,13 +159,7 @@ Future<SearchResult> buildMainlineBook({
   final top = seed == null ? _Node(start, null) : _adopt(seed, start);
   final sources = _Sources(config, movesAt, practiceAt, engineAt);
   await _markOwed(top, sources);
-  // Shallowest first, so the build goes level by level from wherever a seed
-  // left off, and within a level where most games come, so a stop leaves the
-  // likeliest lines done.
-  final queue = HeapPriorityQueue<_Node>((a, b) {
-    final byPly = a.ply.compareTo(b.ply);
-    return byPly != 0 ? byPly : b.reach.compareTo(a.reach);
-  })..addAll(top.unexpanded());
+  final queue = HeapPriorityQueue(_nearestFirst)..addAll(top.unexpanded());
   var shown = DateTime.now();
   var level = queue.isEmpty ? 0 : queue.first.ply;
   var nodes = top.count();
@@ -224,6 +218,14 @@ Future<SearchResult> buildMainlineBook({
   return reason == null
       ? SearchComplete(tree)
       : SearchIncomplete(tree: tree, reason: reason);
+}
+
+/// Shallowest first, so the build goes level by level from wherever a seed
+/// left off, and within a level where most games come, so a stop leaves the
+/// likeliest lines done.
+int _nearestFirst(_Node a, _Node b) {
+  final byPly = a.ply.compareTo(b.ply);
+  return byPly != 0 ? byPly : b.reach.compareTo(a.reach);
 }
 
 /// Why [answer] leaves its position to do; null when it does not.
