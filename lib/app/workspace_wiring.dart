@@ -3,6 +3,7 @@ import 'dart:async';
 import '../chess/generation/evaluation_source.dart';
 import '../engines/engine_supervisor.dart';
 import '../engines/fixed_depth.dart';
+import '../engines/on_demand_evaluator.dart';
 import '../net/chessdb_moves.dart';
 import '../net/search_evaluator.dart';
 import '../storage/document_repository.dart'
@@ -262,11 +263,13 @@ final class WorkspaceWiring {
     );
   }
 
-  /// ChessDB through the environment's one client, a run of its own, and
-  /// the master games on this machine for the opponent's replies.
+  /// ChessDB through the environment's one client, a run of its own, the
+  /// master games on this machine for the opponent's replies, and a
+  /// Stockfish that starts only if ChessDB does not know a position.
   FillToolsResult _bookTools() => BookReady(
     chessDb: ChessDbMoves(_env.lookups.run()),
     practiceAt: MastersPlayed(_env.masterBook).at,
+    engine: OnDemandEvaluator(_env.startJobEngine, depth: bookEngineDepth),
   );
 
   /// Applies engine settings without launching analysis. Each app session

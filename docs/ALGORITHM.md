@@ -9,7 +9,9 @@ the app has no Fast and refuses to open Fast trees. The app's Search tab runs
 Pure with a narrower candidate policy, described under
 [Interactive Expectimax](#interactive-expectimax-search-tab). The ChessDB
 mainline book (`lib/chess/generation/mainline_book.dart`) and the C builder's
-database build modes are separate build sources.
+database build modes are separate build sources. In the mainline book a
+masters' reply ChessDB does not know is scored and answered by Stockfish at
+depth 30 (`lib/engines/on_demand_evaluator.dart`) before it joins the tree.
 
 ## What is optimized
 

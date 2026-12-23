@@ -1,4 +1,5 @@
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/generation/eval.dart';
 import 'package:chess_auto_prep/chess/generation/mainline_book.dart';
 import 'package:chess_auto_prep/chess/generation/search.dart'
     show SearchProgress;
@@ -9,7 +10,7 @@ import 'package:chess_auto_prep/chess/generation/tree_wire_v4.dart';
 import 'package:chess_auto_prep/chess/generation/tree_wire_v4_reader.dart';
 import 'package:chess_auto_prep/chess/pgn/tree_edit.dart' show positionOf;
 import 'package:chess_auto_prep/chess/pv_text.dart';
-import 'package:dartchess/dartchess.dart' show Side;
+import 'package:dartchess/dartchess.dart' show Position, Side;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'tree_sameness.dart';
@@ -59,6 +60,7 @@ void main() {
     SearchNode? seed,
     List<SearchProgress>? progress,
     List<SearchNode>? snapshots,
+    Future<ScoredBookMove?> Function(Position)? engineAt,
   }) => buildMainlineBook(
     root: positionOf(root)!,
     config: MainlineConfig(
@@ -70,6 +72,7 @@ void main() {
     ),
     movesAt: movesAt ?? (fen) async => known(fen),
     practiceAt: (fen) async => (played ?? masters())[fen.position] ?? const [],
+    engineAt: engineAt,
     seed: seed,
     onProgress: progress?.add,
     onSnapshot: snapshots?.add,
@@ -380,8 +383,8 @@ void main() {
     expect((stopped.tree as OurNode).candidates.single.move.san, 'e4');
   });
 
-  test('a masters\' reply ChessDB does not score is left unscored, not '
-      'given their best move\'s score', () async {
+  test('a masters\' reply ChessDB does not score is worth what ChessDB says '
+      'of its own position, not their best move\'s score', () async {
     final tree =
         (await build(
                       linePlies: 2,
@@ -395,8 +398,117 @@ void main() {
     final replies = (tree.chosen.child as OpponentNode).replies;
     final e5 = replies.firstWhere((r) => r.move.san == 'e5');
     final c5 = replies.firstWhere((r) => r.move.san == 'c5');
-    expect(e5.child.evaluated, isFalse);
-    expect(c5.child.evaluated, isTrue);
+    expect(e5.child.evaluated, isTrue);
+    expect(e5.child.evalForUs.cp, 40);
+    expect(c5.child.evalForUs.cp, 30);
+  });
+
+  group('where ChessDB knows nothing, the engine', () {
+    // Masters answer 1.e4 with e5, which ChessDB neither scores nor knows.
+    Future<BookAnswer> silentOnE5(Fen fen) async => switch (fen.position) {
+      final p when p == at('e2e4') => const BookMoves([(uci: 'c7c5', cp: -30)]),
+      final p when p.contains('/4p3/4P3/') => const BookMoves([]),
+      _ => known(fen),
+    };
+    late List<String> asked;
+    setUp(() => asked = []);
+
+    /// Plays 2.Nf3 after 1.e4 e5 and calls it +0.80 for us.
+    Future<ScoredBookMove?> engine(Position position) async {
+      asked.add(Fen(position.fen).position);
+      return (uci: 'g1f3', cp: 80);
+    }
+
+    SearchNode e5In(SearchNode tree) =>
+        ((tree as OurNode).chosen.child as OpponentNode).replies
+            .firstWhere((r) => r.move.san == 'e5')
+            .child;
+
+    test('scores a masters\' reply and gives our answer to it, once', () async {
+      final built = await build(movesAt: silentOnE5, engineAt: engine);
+      final tree = (built as SearchComplete).tree as OurNode;
+      final e5 = e5In(tree) as OurNode;
+      expect(e5.evalForUs.cp, 80);
+      expect(e5.chosen.move.san, 'Nf3');
+      expect(e5.valuation.value, expectedScore(const Eval(80)));
+      expect(
+        e5.chosen.child,
+        isA<HorizonNode>(),
+        reason: 'past our answer the line ends where ChessDB does',
+      );
+      expect(asked, [at('e2e4 e7e5')]);
+    });
+
+    test('scores a masters\' reply on a line\'s last move too', () async {
+      final built = await build(
+        linePlies: 2,
+        movesAt: silentOnE5,
+        engineAt: engine,
+      );
+      final e5 = e5In((built as SearchComplete).tree);
+      expect(e5, isA<HorizonNode>());
+      expect(e5.evalForUs.cp, 80);
+    });
+
+    test('is asked nothing while ChessDB knows the way', () async {
+      await build(engineAt: engine);
+      expect(asked, isEmpty);
+    });
+
+    test('answers a reply ChessDB scores but has no move against', () async {
+      final built = await build(
+        engineAt: engine,
+        movesAt: (fen) async =>
+            fen.position == at('e2e4 e7e5') ? const BookMoves([]) : known(fen),
+      );
+      final e5 = e5In((built as SearchComplete).tree) as OurNode;
+      expect(e5.chosen.move.san, 'Nf3');
+    });
+
+    test('starts a book from a position ChessDB has never seen', () async {
+      final built = await build(
+        root: after('e2e4 e7e5'),
+        movesAt: silentOnE5,
+        engineAt: engine,
+      );
+      final tree = (built as SearchComplete).tree as OurNode;
+      expect(tree.chosen.move.san, 'Nf3');
+    });
+
+    test('giving no answer leaves the replies there to do, never one '
+        'counted as level, and a resume asks again', () async {
+      final built = await build(
+        movesAt: silentOnE5,
+        engineAt: (_) async => null,
+      );
+      final incomplete = built as SearchIncomplete;
+      expect(incomplete.reason, StopReason.unscored);
+      final afterE4 = (incomplete.tree as OurNode).chosen.child;
+      expect(afterE4, isA<FrontierNode>());
+      expect(afterE4.evalForUs.cp, 30, reason: 'ChessDB\'s own score');
+
+      final resumed = await build(
+        seed: incomplete.tree,
+        movesAt: silentOnE5,
+        engineAt: engine,
+      );
+      final whole = await build(movesAt: silentOnE5, engineAt: engine);
+      expectSameTree(
+        (resumed as SearchComplete).tree,
+        (whole as SearchComplete).tree,
+      );
+    });
+
+    test('scores a dead end saved before the engine was asked', () async {
+      final old = (await build(movesAt: silentOnE5) as SearchComplete).tree;
+      expect(e5In(old).evaluated, isFalse);
+      final resumed = await build(
+        seed: old,
+        movesAt: silentOnE5,
+        engineAt: engine,
+      );
+      expect(e5In((resumed as SearchComplete).tree).evalForUs.cp, 80);
+    });
   });
 
   test('one position ChessDB does not answer is left to do while the rest '
