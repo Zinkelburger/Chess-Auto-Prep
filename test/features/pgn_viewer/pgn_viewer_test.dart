@@ -241,6 +241,7 @@ void main() {
 
   test('a document another mode opened is not listed until the viewer opens '
       'it', () async {
+    fixture = await viewerOver(threeGameFile);
     await fixture.session.open(fixture.ref, game: 0);
     final lines = fixture.session.chapter!.lines;
     expect(GameListing.madeFor(lines), isNull);
