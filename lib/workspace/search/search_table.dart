@@ -166,6 +166,7 @@ class SearchTable extends StatelessWidget {
     required this.ours,
     required this.sides,
     required this.engineDepthAt,
+    this.scoredBy = 'Engine',
     required this.onHover,
     required this.onLeave,
     required this.onPlay,
@@ -185,6 +186,10 @@ class SearchTable extends StatelessWidget {
 
   /// The depth the engine scored a position at, when this session knows.
   final int? Function(Fen after) engineDepthAt;
+
+  /// Who gave the last column's scores: the engine, or ChessDB in a mainline
+  /// book.
+  final String scoredBy;
   final void Function(SearchRow row, Offset anchor) onHover;
   final VoidCallback onLeave;
   final ValueChanged<SearchRow> onPlay;
@@ -220,6 +225,7 @@ class SearchTable extends StatelessWidget {
             wide: wide,
             played: played,
             valueTip: valueTip,
+            scoredBy: scoredBy,
           ),
           if (played && rows.any((row) => row.shareFrom == RepliesFrom.maia))
             Padding(
@@ -287,6 +293,7 @@ class _Header extends StatelessWidget {
     required this.sides,
     required this.wide,
     required this.played,
+    required this.scoredBy,
     this.valueTip,
   });
 
@@ -297,6 +304,7 @@ class _Header extends StatelessWidget {
   /// column's long name.
   final bool wide;
   final bool played;
+  final String scoredBy;
   final String? valueTip;
 
   /// What a side's column holds, in the header's tooltip.
@@ -362,7 +370,7 @@ class _Header extends StatelessWidget {
                     style: style,
                   ),
                 ),
-            _Cell('Engine', width: searchValueWidth, style: style),
+            _Cell(scoredBy, width: searchValueWidth, style: style),
           ],
         ),
       ),

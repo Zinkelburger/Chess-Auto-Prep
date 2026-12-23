@@ -157,6 +157,8 @@ void main() {
     await run(tester, 'Resume');
     expect((fill.state as FillDone).complete, isTrue);
     expect(find.textContaining('Finished depth 40'), findsOneWidget);
+    expect(find.text('ChessDB'), findsOneWidget, reason: 'who scored it');
+    expect(find.text('Engine'), findsNothing);
     // White is to move, so the replies are the odd half-moves: branching
     // three deep would follow nothing two does not.
     expect(

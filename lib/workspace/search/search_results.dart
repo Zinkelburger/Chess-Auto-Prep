@@ -86,6 +86,9 @@ class SearchResults extends StatelessWidget {
                   ? null
                   : searchValueTip(side),
               engineDepthAt: fill.engineDepthAt,
+              scoredBy: found.request.method == SearchMethod.mainline
+                  ? 'ChessDB'
+                  : 'Engine',
               model: found.request.model,
               shareTip: (from) => repliesFromTip(
                 from,
