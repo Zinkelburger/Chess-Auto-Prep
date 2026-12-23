@@ -28,6 +28,10 @@ jobs:
   desktop-contracts:
     uses: ./.github/workflows/desktop-contracts.yml
 
+  # The app's own client over the real engine, as the release gate runs it.
+  engine:
+    uses: ./.github/workflows/bughouse.yml
+
   build:
     uses: ./.github/workflows/windows-build.yml
     with:

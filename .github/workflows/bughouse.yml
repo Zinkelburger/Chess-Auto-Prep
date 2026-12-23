@@ -24,7 +24,7 @@
 
 name: Bughouse engine
 
-# Called by release.yml for tagged releases.
+# Called by release.yml for tagged releases, and by windows-check.yml.
 on:
   workflow_call:
 
