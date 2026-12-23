@@ -244,6 +244,15 @@ final class FillGaps extends ChangeNotifier {
     }
   }
 
+  /// Whether the last run was made on another file than the one on the board,
+  /// so what became of it says nothing about this board.
+  bool get isElsewhere {
+    final ran = _trees.found?.target.keptBeside;
+    final here = _session.source;
+    return ran != null &&
+        (here?.path != ran.path || here?.section != ran.section);
+  }
+
   /// The chapter the last run's lines are drafted beside: the repertoire
   /// chapter it was started on, for the chapter's side, when this app may
   /// write it. A run started anywhere else takes the chapter now on the
@@ -595,7 +604,7 @@ final class FillGaps extends ChangeNotifier {
           config: book,
           movesAt: chessDb.bookAt,
           practiceAt: tools.practiceAt,
-          engineAt: tools.engineAt,
+          engineAt: (position) => tools.engineAt(position, lines: _bestLines),
           isCancelled: () => _stopping,
           lastPly: lastPly,
           onProgress: _progress,

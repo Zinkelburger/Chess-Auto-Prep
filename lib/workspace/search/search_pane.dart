@@ -287,10 +287,8 @@ class _SearchPaneState extends State<SearchPane>
       if (widget.fill.treeSaveProblem case final problem?) _treeSave(problem),
       if (widget.draftOffer?.call() case final offer?)
         SearchLinesRow(fill: widget.fill, offer: offer)
-      else if (SearchLinesRow.shows(
-        widget.fill,
-        savesBoard: _saveBoard != null,
-      ))
+      else if (!widget.fill.isElsewhere &&
+          SearchLinesRow.shows(widget.fill, savesBoard: _saveBoard != null))
         SearchLinesRow(
           fill: widget.fill,
           onOpenChapter: widget.onOpenChapter,

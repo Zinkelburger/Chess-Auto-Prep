@@ -369,6 +369,31 @@ void main() {
       expect(engine.quitCalled, isTrue);
     });
 
+    test('is written with what Stockfish expects after its answer', () async {
+      final engine = ScriptedEngine();
+      final fill = await asking(() async => Started(engine));
+      final run = fill.start(request);
+      await pumpEventQueue();
+      engine.current
+        ..emit(
+          const EngineLine(
+            depth: 30,
+            multiPv: 1,
+            score: Centipawns(120),
+            pv: ['e2e3', 'e8d8', 'e1d2'],
+          ),
+        )
+        ..end();
+      await run;
+      await fill.makeLines();
+      final written = fill.lines as LinesWritten;
+      final text = (fixture.store.documents[written.draft]! as Opened).text;
+      expect(
+        text,
+        contains(RegExp(r'1\. e3 \{[^}]*\} (1\.\.\. )?Kd8 2\. Kd2')),
+      );
+    });
+
     test('does not hold up a pause while Stockfish thinks', () async {
       final engine = ScriptedEngine();
       final fill = await asking(() async => Started(engine));

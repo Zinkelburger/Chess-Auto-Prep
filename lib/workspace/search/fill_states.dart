@@ -13,6 +13,7 @@ import '../../chess/generation/tree_wire_v4_reader.dart';
 import '../../chess/opponent_model.dart';
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/game_tree.dart';
+import '../../chess/pv_text.dart';
 import '../../diagnostics/log.dart';
 import '../../engines/on_demand_evaluator.dart';
 import '../../net/chessdb_moves.dart';
@@ -278,15 +279,20 @@ final class BookReady extends FillToolsResult {
   final OnDemandEvaluator engine;
 
   /// The engine's best move at [position] and its score; null when it could
-  /// not say.
-  Future<ScoredBookMove?> engineAt(Position position) async =>
-      switch (await evaluationOf(engine, position)) {
-        Evaluated(:final eval, pv: [final best, ...]) => (
-          uci: best,
-          cp: eval.cp,
-        ),
-        _ => null,
-      };
+  /// not say. What it expects after the move goes into [lines] by the
+  /// position the move leads to, as the book's line often ends there.
+  Future<ScoredBookMove?> engineAt(
+    Position position, {
+    required Map<String, List<String>> lines,
+  }) async {
+    final answer = await evaluationOf(engine, position);
+    if (answer case Evaluated(:final eval, pv: [final best, ...final rest])) {
+      final after = pvMoves(Fen(position.fen), [best]).firstOrNull?.after;
+      if (after != null && rest.isNotEmpty) lines[after.position] = rest;
+      return (uci: best, cp: eval.cp);
+    }
+    return null;
+  }
 
   /// Ends the run's ChessDB lookups and its engine; called once, when the
   /// run is over.

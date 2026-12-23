@@ -46,7 +46,9 @@ class SearchStatusLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final state = fill.state;
+    final state = fill.state is FillDone && fill.isElsewhere
+        ? const FillIdle()
+        : fill.state;
     final problem = this.problem;
     final (words, brief, error) = _said(state);
     final style = theme.textTheme.bodySmall?.copyWith(

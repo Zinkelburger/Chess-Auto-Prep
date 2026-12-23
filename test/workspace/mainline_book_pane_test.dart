@@ -193,6 +193,28 @@ void main() {
     expect(button('Resume'), findsOneWidget);
   });
 
+  testWidgets('what became of a run is not said over another file', (
+    tester,
+  ) async {
+    fixture.externalEdit(
+      '// Color: White\n[Event "Main"]\n[Result "*"]\n[FEN "$kingAndPawn"]\n'
+      '[SetUp "1"]\n\n*',
+    );
+    await fixture.session.open(fixture.ref);
+    await pump(tester);
+    await run(tester, 'Build');
+    expect(find.textContaining('Finished depth'), findsOneWidget);
+    expect(find.text('Make lines'), findsOneWidget);
+    await fixture.session.showAnalysisBoard(analysisBoard(side: Side.white));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Finished depth'), findsNothing);
+    expect(find.text('Make lines'), findsNothing);
+    await fixture.session.open(fixture.ref);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Finished depth'), findsOneWidget);
+    expect(find.text('Make lines'), findsOneWidget);
+  });
+
   testWidgets('a book that used its questions says so, and Resume goes on', (
     tester,
   ) async {

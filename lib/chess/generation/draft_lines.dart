@@ -317,9 +317,14 @@ DraftPlan planDraft(List<DraftLine> lines, {Set<String> known = const {}}) {
     final host = _hostFor(entries, whole);
     final line = _cut(whole, taught, known, from: host?.$2 ?? 0);
     final tail = line.moves.length - (host?.$2 ?? 0);
-    if (tail <= 0) continue;
     final decisions = line.decisions;
+    // What is left may be the chapter's own, or a kept line's from the start.
+    if (decisions.every(known.contains) ||
+        tail <= 0 && decisions.every(taught.contains)) {
+      continue;
+    }
     if (host != null &&
+        tail > 0 &&
         tail <= maxFoldPlies &&
         (entries.length >= DraftPlan.cap ||
             _tooClose(decisions, entries, taught))) {

@@ -203,7 +203,8 @@ every move of ours the chapter already plays are left out; trap lines follow
 the lines. A position is answered with one move whatever the move order: the
 chapter's own where the search looked at it, else the move of the likeliest
 line through it. Each line is continued by up to 6 plies of Stockfish's best
-line, unvalued (not for the mainline book). Refusals: `The search found no
+line, unvalued (in the mainline book only where the line ends on
+Stockfish's own answer). Refusals: `The search found no
 line the chapter does not already have.`, `The chapter was moved, renamed or
 deleted since …`. A write with an uncertain outcome is retried with the same
 path and bytes, never written twice.

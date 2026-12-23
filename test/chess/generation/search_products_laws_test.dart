@@ -113,6 +113,7 @@ void _lines() {
       _expectPlan(made, tree, lines, decided);
     },
     runs: _runs,
+    regressionSeeds: const [806534],
   );
 }
 
