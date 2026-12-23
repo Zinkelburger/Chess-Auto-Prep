@@ -65,7 +65,7 @@ void main() {
       find.text('3...cxd4 book ended', findRichText: true),
       findsOneWidget,
     );
-    expect(find.text('Won vs Rival (2105)'), findsOneWidget);
+    expect(find.text('Won vs Rival (2105)'), findsNWidgets(4));
     // In the narrow column the date is beside the verdict, whole.
     final date = tester.renderObject<RenderBox>(find.text('2026.09.21'));
     expect(date.size.width, date.getMaxIntrinsicWidth(double.infinity));
