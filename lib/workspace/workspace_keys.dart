@@ -120,7 +120,7 @@ class _WorkspaceKeysState extends State<WorkspaceKeys> {
 
   /// A key the workspace answers to, unless the user is typing: in a text
   /// field the arrows move the caret and Ctrl+Z takes back a word, and those
-  /// keys are the field's. Ignoring the event leaves it to the field, which
+  /// keys are the field's; Ctrl+O and the like it has no use for. Ignoring the event leaves it to the field, which
   /// is why this is not [CallbackShortcuts]: that reports every bound key as
   /// handled and the field would never see it.
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
@@ -130,7 +130,9 @@ class _WorkspaceKeysState extends State<WorkspaceKeys> {
       (widget.save ?? _session.keepHeld)();
       return KeyEventResult.handled;
     }
-    if (typingInText()) return KeyEventResult.ignored;
+    if (typingInText() && !AppKey.worksWhileTyping(event)) {
+      return KeyEventResult.ignored;
+    }
     // Enter is the variation's only while the workspace itself has the
     // focus: a focused button, menu entry or lesson has its own use for it.
     if (AppKey.enterVariation.accepts(event)) {

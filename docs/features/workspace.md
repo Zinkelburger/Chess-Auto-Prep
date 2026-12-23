@@ -364,9 +364,10 @@ Shift+F10 or the Menu key for a move's or tab's menu. Window: Ctrl+,
 settings, Ctrl+O open, Ctrl+V paste (PGN or FEN), Ctrl+N Analysis tab,
 F11 full screen, Alt+← / Alt+→ history, Space play / show solution, ↑/↓ next or
 previous game or puzzle. Training: Space, ↓, Esc, 1–4. Board-square keyboard
-focus: arrows, Enter/Space, Esc. A text field with focus keeps its keys. An
-open menu or list of suggestions has every key: Esc closes it and nothing
-else, and no key reaches the board.
+focus: arrows, Enter/Space, Esc. A text field with focus keeps its keys, but
+for Ctrl+S, Ctrl+O, Ctrl+,, F11 and Ctrl+Tab; Esc clears a list's search box,
+and leaves it once it is empty. An open menu or list of suggestions has every
+key: Esc closes it and nothing else, and no key reaches the board.
 
 ## Data
 

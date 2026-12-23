@@ -3,6 +3,7 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/features/library/library_panel.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/ui/search_field.dart';
 import 'package:chess_auto_prep/workspace/board/game_counter.dart';
 import 'package:chess_auto_prep/workspace/reading/comment_field.dart';
 import 'package:dartchess/dartchess.dart' show Side;
@@ -85,6 +86,34 @@ void main() {
       (w.store.documents[ref] as Opened).text,
       contains('Review note not yet blurred'),
     );
+  });
+
+  testWidgets('in a search box Ctrl+O still opens a file, and Esc clears the '
+      'words, then gives the arrows back', (tester) async {
+    final ref = collectionRef('review');
+    w.store.documents[ref] = Opened(
+      threeGameFile,
+      scriptedRevision(threeGameFile),
+    );
+    await w.pumpShell(tester);
+    await w.requests.openFile(ref);
+    await tester.pumpAndSettle();
+    final search = find.descendant(
+      of: find.byType(SearchField).first,
+      matching: find.byType(TextField),
+    );
+    await tester.tap(search);
+    await tester.enterText(search, 'nobody');
+    await tester.pumpAndSettle();
+    final asked = w.viewerPicker.startedIn.length;
+    await ctrl(tester, LogicalKeyboardKey.keyO);
+    expect(w.viewerPicker.startedIn, hasLength(asked + 1));
+    await key(tester, LogicalKeyboardKey.escape);
+    expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+    await key(tester, LogicalKeyboardKey.escape);
+    expect(w.session.cursor.value, const NodePath.root());
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(w.session.cursor.value, isNot(const NodePath.root()));
   });
 
   testWidgets('Enter steps into the variation at the cursor; Esc goes back '
