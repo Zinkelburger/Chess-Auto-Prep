@@ -22,7 +22,6 @@ enum WorkspaceTab {
   search('Expectimax'),
   audit('Audit'),
   puzzle('Puzzle'),
-  source('Game'),
   book('Book'),
   filter('Filter'),
   player('Player openings'),
@@ -40,7 +39,6 @@ enum WorkspaceTab {
 List<PaneTab<WorkspaceTab>> get _documentTabs => [
   for (final tab in WorkspaceTab.values)
     if (tab != WorkspaceTab.puzzle &&
-        tab != WorkspaceTab.source &&
         tab != WorkspaceTab.book &&
         tab != WorkspaceTab.filter &&
         tab != WorkspaceTab.solitaire &&
@@ -119,29 +117,24 @@ PaneTabs<WorkspaceTab> trainerTabs() => PaneTabs(
   open: const [WorkspaceTab.moves],
 );
 
-/// The card's tabs in Tactics: the puzzle first and always there, the game
-/// it came from beside it, and the explorer to be shown when wanted. The
-/// repertoire's tabs mean nothing here and are not offered.
-PaneTabs<WorkspaceTab> puzzleTabs() => PaneTabs(
+/// My games' tabs: the game on the board, the puzzle, what the user's book
+/// says of the game, and its review; the explorer when wanted. While a
+/// puzzle is up the Game tab is the game it came from. The repertoire's
+/// tabs mean nothing here and are not offered.
+PaneTabs<WorkspaceTab> myGamesTabs() => PaneTabs(
   const [
-    PaneTab(WorkspaceTab.puzzle, 'Puzzle', pinned: true),
-    PaneTab(WorkspaceTab.source, 'Game'),
-    PaneTab(WorkspaceTab.moves, 'Moves'),
-    PaneTab(WorkspaceTab.explorer, 'Explorer'),
-  ],
-  open: const [WorkspaceTab.source],
-);
-
-/// My games starts on the game, with book comparison and review beside it.
-/// Browsing and engine review remain useful without a selected book.
-PaneTabs<WorkspaceTab> bookTabs() => PaneTabs(
-  const [
-    PaneTab(WorkspaceTab.moves, 'Game', pinned: true),
+    PaneTab(WorkspaceTab.moves, 'Game'),
+    PaneTab(WorkspaceTab.puzzle, 'Puzzle'),
     PaneTab(WorkspaceTab.book, 'Book'),
     PaneTab(WorkspaceTab.review, 'Game review'),
     PaneTab(WorkspaceTab.explorer, 'Explorer'),
   ],
-  open: const [WorkspaceTab.book, WorkspaceTab.review],
+  open: const [
+    WorkspaceTab.moves,
+    WorkspaceTab.puzzle,
+    WorkspaceTab.book,
+    WorkspaceTab.review,
+  ],
 );
 
 /// The card's tabs as a browser's menu has them: each one that can be

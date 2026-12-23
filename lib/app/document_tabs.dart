@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:dartchess/dartchess.dart' show Side;
-
 import 'package:path/path.dart' as p;
 
 import '../chess/pgn/game_tree.dart';
+import '../features/my_games/my_games_part.dart';
 import '../storage/chapter_files.dart';
 import '../storage/undo_reach.dart';
 import '../ui/pane_tabs.dart';
@@ -81,7 +81,12 @@ final class DocumentTabs {
       '${switch (page.mode) {
         Mode.pgnViewer => 'Viewer',
         final mode => mode.label,
-      }} · ${page.title}';
+      }} · ${_isPuzzles(page) ? MyGamesPart.puzzles.label : page.title}';
+
+  /// Whether [page] is the puzzles of My games, rather than their file read
+  /// as one in another mode.
+  bool _isPuzzles(_DocumentPage page) =>
+      page.mode == Mode.myGames && requests.myGames.isSet(page.source);
 
   /// Follows the session and the mode. Only a document coming up changes
   /// which mode a tab belongs to: switching mode never retitles a tab.
@@ -195,13 +200,40 @@ final class DocumentTabs {
   void entered(Mode mode) {
     if (_disposed || requests.onPageIn(mode)) return;
     if (_pages[_shown]?.mode == mode) return;
-    unawaited(_bringUp(mode));
+    unawaited(_bringUp(mode).then((_) => _puzzlesGoOn()));
   }
+
+  /// My games is back on its puzzles with something else up, their tab
+  /// closed since: the sitting that waits brings its puzzle itself.
+  void _puzzlesGoOn() {
+    final myGames = requests.myGames;
+    if (_disposed || !myGames.puzzling || myGames.isSet(session.source)) return;
+    myGames.resumeSitting?.call();
+  }
+
+  /// The mode the document on the board belongs to.
+  Mode get modeOnBoard =>
+      _pages[session.source ?? session.analysisPage]?.mode ?? requests.mode;
+
+  /// The puzzles leave the board of My games, or what brought them there is
+  /// called off, for the game it last had or an empty board.
+  void putSetAway() {
+    if (_disposed) return;
+    final setUp = requests.myGames.isSet(session.source);
+    if (!setUp && _pages[_shown]?.mode == Mode.myGames) return;
+    unawaited(_bringUp(Mode.myGames, leaving: setUp ? _shown : null));
+  }
+
+  /// Whether [page] can come up in its mode as it stands: beside the games
+  /// of My games the puzzle set, which holds the answers, never does.
+  bool _fits(_DocumentPage page) =>
+      requests.myGames.part == MyGamesPart.puzzles ||
+      !requests.myGames.isSet(page.source);
 
   /// [mode]'s latest tab other than [leaving]; else an empty board, the
   /// one up or one in a tab, taken into [mode]; else a new one.
   Future<void> _bringUp(Mode mode, {Object? leaving}) async {
-    final own = _latest((page) => page.mode == mode, leaving);
+    final own = _latest((page) => page.mode == mode && _fits(page), leaving);
     if (own == null && _shown != leaving && _blankNow) {
       carry(mode);
       return;
@@ -212,7 +244,7 @@ final class DocumentTabs {
       return;
     }
     page.mode = mode;
-    await select(page.id);
+    await _select(page.id);
   }
 
   _DocumentPage? _latest(bool Function(_DocumentPage) test, Object? leaving) {
@@ -229,7 +261,17 @@ final class DocumentTabs {
   bool get _blankNow =>
       session.isScratch && session.analysisPage.isBlank(session.chapter);
 
-  Future<void> select(Object id) async {
+  /// The user picks the tab [id]: its document comes up in its mode, and My
+  /// games turns to the part it belongs to.
+  Future<void> select(Object id) {
+    final page = _pages[id];
+    if (!_disposed && page?.mode == Mode.myGames && tabs.selected != id) {
+      requests.myGames.follow(page!.source);
+    }
+    return _select(id);
+  }
+
+  Future<void> _select(Object id) async {
     if (_disposed) return;
     if (tabs.selected == id) {
       requests.cancelPending();

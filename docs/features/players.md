@@ -282,7 +282,7 @@ No chapter for that colour in the book: `Your book has no white repertoire to ch
   `Use account` adds one to the person and marks it `confirmed_by: user`.
   See [OPPONENT_PREP.md](../OPPONENT_PREP.md) for the MCP side.
 - Downloads: `Documents/games_library/<site>_<user>.pgn` — the same cache My
-  games and Tactics use. Older archive copies: `games_library/player_archives/`.
+  games uses. Older archive copies: `games_library/player_archives/`.
 - Master games: `Documents/pgn_collections/master games/<name>.pgn`, written
   through the guarded document store and linked in `pgn_files`. The person's
   `master_games` field remembers `file` and the chosen `players` (`name`,

@@ -41,8 +41,8 @@ Places, in order:
   step 100, default 700), `Replay missed moves` (on), `Rate difficulty
   myself` (off; `Off: graded from your mistakes. On: 1–4 after each line.`).
   See [training](training.md).
-- **Tactics** — `Accept other winning moves` (off; `Checks alternative answers
-  at depth 14`). See [tactics](tactics.md).
+- **My games** — `Accept other winning moves` (off; `Checks alternative answers
+  at depth 14`). See [My games](my-games.md).
 - **Engine** — `Analysis engine` (typeable choice: `Stockfish 19 (built in)`
   plus engines registered in Engine tournament that can analyse), `CPU cores`
   (1 – this machine's cores; half of them until the user picks; hint `of N on
@@ -137,7 +137,7 @@ token…`) → signed in, or `Lichess rejected that token. Check it was copied
 fully and has not been revoked.`
 
 **Log out** — no confirmation; `Logging out…`, every Lichess account key is
-removed. Game-download usernames are not touched (they live in Tactics ▸ `My
+removed. Game-download usernames are not touched (they live in My games ▸ `My
 accounts…`).
 
 **Updates** — release builds check GitHub Releases 10 s after start and then

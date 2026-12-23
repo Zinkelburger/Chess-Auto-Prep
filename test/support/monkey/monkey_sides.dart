@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chess_auto_prep/app/app_parts.dart';
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/storage/saved_place.dart';
@@ -6,6 +8,7 @@ import 'package:chess_auto_prep/workspace/document/session_results.dart'
 import 'package:chess_auto_prep/workspace/reading/edit_switch.dart';
 
 import 'monkey_acts.dart';
+import 'monkey_puzzles.dart';
 
 /// Goes where [act] says, as what the list, the mode menu or a row asks for.
 void goWhere(AppParts parts, Act act) {
@@ -19,6 +22,14 @@ void goWhere(AppParts parts, Act act) {
       requests.showPage(mode);
     case Books(:final open):
       open ? requests.editBooks() : requests.closeBooks();
+    case Part(:final part):
+      requests
+        ..switchTo(Mode.myGames)
+        ..myGames.turnTo(part);
+    case Sit(:final what, :final n):
+      unawaited(sit(parts, what, n));
+    case Mine(:final what):
+      unawaited(withGames(parts, what));
     case _:
   }
 }
@@ -45,9 +56,15 @@ String? sideProblem(AppParts parts) {
 }
 
 /// What is wrong with the side the app opened again on, or null: Train is
-/// up when it was closed on it, and not otherwise.
+/// up when it was closed on it, and not otherwise, and so are the puzzles.
 String? sideLost(AppParts parts, SavedPlace? left) {
-  final training = left != null && (Mode.kept(left.mode)?.training ?? false);
+  final kept = left == null ? null : Mode.kept(left.mode);
+  final puzzles = kept?.puzzles ?? false;
+  if (parts.requests.myGames.puzzling != puzzles) {
+    return 'closed on ${left?.toJson()}, opened '
+        '${puzzles ? 'off' : 'on'} the puzzles';
+  }
+  final training = kept?.training ?? false;
   if (parts.requests.training == training) return null;
   return 'closed on ${left?.toJson()}, opened '
       '${training ? 'off' : 'on'} Train';

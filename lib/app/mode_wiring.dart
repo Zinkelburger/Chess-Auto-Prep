@@ -5,14 +5,14 @@ import '../features/bughouse/lab_engine.dart';
 import '../features/library/chapter_outline.dart';
 import '../features/library/library.dart';
 import '../features/my_games/game_book.dart';
+import '../features/my_games/my_games.dart';
+import '../features/my_games/puzzle_trainer.dart';
+import '../features/my_games/set_additions.dart';
+import '../features/my_games/source_games.dart';
+import '../features/my_games/tactics_set.dart';
 import '../features/pgn_viewer/auto_play.dart';
 import '../features/pgn_viewer/pgn_viewer.dart';
 import '../features/study/studies.dart';
-import '../features/tactics/my_games.dart';
-import '../features/tactics/puzzle_trainer.dart';
-import '../features/tactics/set_additions.dart';
-import '../features/tactics/source_games.dart';
-import '../features/tactics/tactics_set.dart';
 import '../features/trainer/due_today.dart';
 import '../features/trainer/trainer.dart';
 import '../features/trainer/training_scope.dart';
@@ -185,6 +185,7 @@ final class TrainingWiring {
         readMistakes: tactics.load,
       ),
     );
+    requests.myGames.resumeSitting = puzzles.comeBack;
     _catalog = catalog;
     _catalog.addListener(_repertoiresChanged);
     modes.myGames.addListener(_gamesMayHaveChanged);

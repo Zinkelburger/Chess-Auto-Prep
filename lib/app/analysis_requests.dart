@@ -167,7 +167,7 @@ final class AnalysisRequests {
   );
 
   /// The modes that show the analysis board where they are. The rest have
-  /// no board, or one a puzzle may hold, and send it to Repertoires.
+  /// no board and send it to Repertoires.
   static const _keepBoard = {
     Mode.repertoires,
     Mode.pgnViewer,
@@ -186,10 +186,12 @@ final class AnalysisRequests {
         ticket.overtaken) {
       return const RequestDropped();
     }
-    // On Train the board is the lesson's: a position is read beside it.
+    // On Train the board is the lesson's and on Puzzles the puzzle's: a
+    // position is read beside them.
     final stays =
         !_requests.onPage &&
         !_requests.training &&
+        !_requests.myGames.puzzling &&
         _keepBoard.contains(_requests._mode);
     if (!stays && !_requests._modeChosenSince) {
       _requests._inRepertoires(from);

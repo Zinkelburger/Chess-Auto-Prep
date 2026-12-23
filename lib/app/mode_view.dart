@@ -18,12 +18,12 @@ import 'bughouse_view.dart';
 import 'database_view.dart';
 import 'document_views.dart';
 import 'mode.dart';
+import 'my_games_view.dart';
 import 'player_views.dart';
 import 'player_wiring.dart';
 import 'repertoire_views.dart';
 import 'tournament_view.dart';
 import 'train_doors.dart';
-import 'training_views.dart';
 import 'workspace_requests.dart';
 
 /// What the window's own dialogs do, which the shell runs: they need its
@@ -158,7 +158,7 @@ abstract base class ModeView {
   void space() {}
 
   /// Esc, once the workspace has nothing left to leave; whether the mode
-  /// left anything. Tactics ends its sitting.
+  /// left anything. My games ends a sitting of puzzles.
   bool leave() => false;
 
   /// Called when this mode comes on screen in place of another, or its
@@ -227,7 +227,6 @@ Map<Mode, ModeView> modeViews({
         ),
         Mode.pgnViewer => ViewerView(workspace, requests, documents, editing),
         Mode.study => study,
-        Mode.tactics => TacticsView(workspace, requests, training),
         Mode.myGames => MyGamesView(workspace, requests, training),
         Mode.bughouse => BughouseView(workspace, labs, requests.input),
         Mode.players => PlayersView(

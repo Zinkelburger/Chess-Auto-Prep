@@ -100,8 +100,8 @@ final class Settings {
   /// and this is only where the choice is kept between launches.
   final ExplorerChoice explorer;
 
-  /// Which puzzles Tactics plays and in what order. Chosen on the Tactics
-  /// list, beside the count it changes; kept here between launches.
+  /// Which puzzles My games plays and in what order. Chosen on its
+  /// Puzzles list, beside the count it changes; kept here between launches.
   final PuzzleFilter puzzles;
 
   /// Whether a solved puzzle gives way to the next one by itself.
@@ -112,8 +112,8 @@ final class Settings {
 
   final TrainingOptions training;
 
-  /// The time controls of the user's games that Tactics mines and My games
-  /// checks against the book. Never empty.
+  /// The time controls of the user's games that My games mines
+  /// for puzzles and checks against the book. Never empty.
   final Set<GameSpeed> myGameSpeeds;
 
   static const allSpeeds = {

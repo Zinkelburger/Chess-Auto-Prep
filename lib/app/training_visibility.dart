@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
-import '../features/tactics/puzzle_trainer.dart';
+import '../features/my_games/puzzle_trainer.dart';
 import '../features/trainer/trainer.dart';
+import '../workspace/document/document_session.dart';
 import 'mode.dart';
 import 'workspace_requests.dart';
 
@@ -56,34 +59,87 @@ final class SittingInView {
   }
 }
 
-/// Keeps a puzzle on the board only while Tactics is on screen. Anywhere
-/// else the board would go on judging the moves made on it, Space would
-/// show its answer and the arrows walk the puzzles, with nothing on screen
-/// to say so; so it is put down, and the run is kept for Tactics.
+/// Keeps a puzzle on the board only while My games is on its puzzles.
+/// Anywhere else the board would go on judging the moves made on it, Space
+/// would show its answer and the arrows walk the puzzles, with nothing on
+/// screen to say so; so it is put down, and the sitting waits.
+///
+/// The set's games hold the answers, so while one is on the board of My
+/// games with no puzzle up — before a sitting, after its recap, on the way
+/// to a game — it shows no further than where it stands.
 final class PuzzleInView {
-  PuzzleInView({required this._puzzles, required this._requests}) {
+  PuzzleInView({
+    required this._puzzles,
+    required this._requests,
+    required this._session,
+  }) {
     for (final owner in _owners) {
       owner.addListener(check);
     }
+    _tabs.addListener(_handedOver);
   }
 
   final PuzzleTrainer _puzzles;
   final WorkspaceRequests _requests;
+  final DocumentSession _session;
+  bool _puzzling = false;
+  bool _hidden = false;
+  bool _disposed = false;
 
-  List<Listenable> get _owners => [_puzzles, _requests];
+  /// The trainer hears the session first, so a set game that arrives is a
+  /// puzzle by the time this looks at it.
+  List<Listenable> get _owners => [_puzzles, _requests, _session];
+  Listenable get _tabs => _requests.documents.tabs;
 
-  /// Puts the puzzle down if it is up out of Tactics: the mode changed, or
-  /// a set game came up in another mode's document. A run with no puzzle up
-  /// is parked too, so a set game opened in another mode is not taken for
-  /// the next puzzle.
+  /// Whether the puzzles are on the board as My games shows them, not as a
+  /// file read in another mode.
+  bool get _setUp =>
+      _requests.myGames.isSet(_session.source) &&
+      _requests.documents.modeOnBoard == Mode.myGames;
+
+  /// Puts the puzzle down when the mode or its part changed. A sitting with
+  /// no puzzle up is parked too, so a set game opened in another mode is not
+  /// taken for the next puzzle.
   void check() {
-    if (_requests.mode != Mode.tactics &&
-        (_puzzles.up != null || _puzzles.run != null)) {
+    final puzzling = _requests.myGames.puzzling;
+    if (!puzzling && (_puzzles.up != null || _puzzles.run != null)) {
       _puzzles.putDown();
+    }
+    final arrived = puzzling && !_puzzling;
+    _puzzling = puzzling;
+    if (arrived) scheduleMicrotask(_goOn);
+    _keepHidden();
+  }
+
+  /// Back on the puzzles: the sitting goes on at once when its puzzle is
+  /// still on the board, and otherwise as the document comes.
+  void _goOn() {
+    if (_disposed || !_requests.myGames.puzzling) return;
+    _setUp ? _puzzles.comeBack() : _puzzles.expect();
+  }
+
+  void _keepHidden() {
+    if (_puzzles.up != null) {
+      _hidden = false;
+    } else if (_setUp) {
+      if (_session.shownTo != null) return;
+      _hidden = true;
+      _session.showOnlyTo(_session.cursor.value);
+    } else {
+      _handedOver();
     }
   }
 
+  /// The file read as one in another mode is shown whole.
+  void _handedOver() {
+    if (!_hidden || _setUp) return;
+    _hidden = false;
+    if (_requests.myGames.isSet(_session.source)) _session.showOnlyTo(null);
+  }
+
   void dispose() {
+    _disposed = true;
+    _tabs.removeListener(_handedOver);
     for (final owner in _owners) {
       owner.removeListener(check);
     }

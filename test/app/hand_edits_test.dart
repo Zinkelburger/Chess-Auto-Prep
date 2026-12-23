@@ -21,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/book_fixture.dart' show myGame;
 import '../support/fixtures.dart';
+import '../support/my_games_parts.dart';
 import '../support/repertoire_sides.dart';
 import '../support/scripted_store.dart';
 import '../support/tactics_fixture.dart';
@@ -374,7 +375,7 @@ void main() {
     tester,
   ) async {
     await w.pumpShell(tester);
-    w.requests.switchTo(Mode.tactics);
+    w.requests.toPuzzles();
     await tester.pumpAndSettle();
     await w.requests.open(tacticsRef, game: 0);
     await tester.pumpAndSettle();

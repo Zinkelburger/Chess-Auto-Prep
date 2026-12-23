@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../features/books/books_panel.dart' show newBook;
+import '../features/my_games/my_games_block.dart';
 import '../features/pgn_viewer/export_dialog.dart';
 import '../features/settings/setting_rows.dart';
 import '../features/settings/settings_dialog.dart';
-import '../features/tactics/my_games_block.dart';
 import '../ui/app_action.dart';
 import '../ui/app_keys.dart';
 import '../workspace/document/document_actions.dart';

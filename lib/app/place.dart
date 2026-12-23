@@ -1,4 +1,5 @@
 import '../chess/pgn/game_tree.dart';
+import '../features/my_games/my_games_part.dart';
 import '../storage/chapter_files.dart';
 import '../workspace/document/document_history.dart';
 import 'mode.dart';
@@ -10,6 +11,7 @@ final class Place {
   const Place({
     required this.mode,
     this.training = false,
+    this.gamesPart,
     this.opened,
     this.openedName,
     this.source,
@@ -24,8 +26,12 @@ final class Place {
   /// Whether Repertoires was on Train.
   final bool training;
 
+  /// Which part of My games was up; null in another mode.
+  final MyGamesPart? gamesPart;
+
   /// What the mode had open from its page, by id, and what that is called:
-  /// the person in Players. Null for a mode with no page, or on it.
+  /// the person in Players. Null for a mode with no page, or on it. A
+  /// document with a name of its own here, as the puzzles have, goes by it.
   final String? opened;
   final String? openedName;
 
@@ -50,6 +56,7 @@ final class Place {
   bool sameAs(Place other) =>
       other.mode == mode &&
       other.training == training &&
+      other.gamesPart == gamesPart &&
       other.opened == opened &&
       other.source == source &&
       other.game == game &&

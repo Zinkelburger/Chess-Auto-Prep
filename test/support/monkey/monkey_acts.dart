@@ -9,11 +9,13 @@
 library;
 
 import 'package:chess_auto_prep/app/mode.dart';
+import 'package:chess_auto_prep/features/my_games/my_games_part.dart';
 import 'package:chess_auto_prep/ui/app_keys.dart';
 import 'package:chess_auto_prep/workspace/reading/edit_switch.dart'
     show CardSide;
 
 import '../props.dart';
+import 'monkey_puzzles.dart' show GamesAct, SitAct;
 import 'monkey_window.dart' show Profile;
 
 sealed class Act {
@@ -139,6 +141,37 @@ final class Books extends Act {
 
   @override
   String toString() => 'Books(open: $open)';
+}
+
+/// A part of My games, up in its column.
+final class Part extends Act {
+  Part(this.part);
+
+  final MyGamesPart part;
+
+  @override
+  String toString() => 'Part($part)';
+}
+
+/// A sitting of puzzles gone on with, the way its buttons do.
+final class Sit extends Act {
+  Sit(this.what, [this.n = 0]);
+
+  final SitAct what;
+  final int n;
+
+  @override
+  String toString() => 'Sit($what${n == 0 ? '' : ', $n'})';
+}
+
+/// The user's games got, or whose they are and which of them changed.
+final class Mine extends Act {
+  Mine(this.what);
+
+  final GamesAct what;
+
+  @override
+  String toString() => 'Mine($what)';
 }
 
 /// One of the keys bound to [key].
@@ -291,7 +324,15 @@ final _texts = [
   '.*(',
 ];
 
-Act _act(Rand r) {
+/// What is done to My games: mostly to a sitting.
+Act _mine(Rand r) => switch (r.nextInt(10)) {
+  < 3 => Part(r.pick(MyGamesPart.values)),
+  < 9 => Sit(r.chance(30) ? SitAct.play : r.pick(SitAct.values), r.nextInt(12)),
+  _ => Mine(r.pick(GamesAct.values)),
+};
+
+Act _act(Rand r, Profile profile) {
+  if (r.chance(profile == Profile.mine ? 45 : 4)) return _mine(r);
   final n = r.nextInt(1 << 30);
   return switch (r.nextInt(100)) {
     < 33 => Any(Pick.tap, n),
@@ -331,12 +372,12 @@ Press _press(Rand r) {
 }
 
 /// Sittings of up to [most] acts.
-Generator<Sitting> sittings({int most = 24}) => Generator(
-  (r) => Sitting(r.pick(Profile.values), hurried: r.nextBool(), [
-    for (var i = r.between(most ~/ 3, most); i > 0; i--) _act(r),
-  ]),
-  shrinker: _smaller,
-);
+Generator<Sitting> sittings({int most = 24}) => Generator((r) {
+  final profile = r.pick(Profile.values);
+  return Sitting(profile, hurried: r.nextBool(), [
+    for (var i = r.between(most ~/ 3, most); i > 0; i--) _act(r, profile),
+  ]);
+}, shrinker: _smaller);
 
 Iterable<Sitting> _smaller(Sitting sitting) sync* {
   final acts = sitting.acts;
@@ -410,6 +451,7 @@ bool mayWrite(Act act) => switch (act) {
   ToPage() ||
   Turn() ||
   Books() ||
+  Part() ||
   Wait() ||
   Resize() ||
   TextScale() ||
@@ -419,5 +461,5 @@ bool mayWrite(Act act) => switch (act) {
   On(pick: Pick.hover) => false,
   On(:final label) => !_readingLabels.hasMatch(label),
   Happens(:final what) => what == Outside.fileEdited,
-  Type() || Move() => true,
+  Type() || Move() || Sit() || Mine() => true,
 };

@@ -2,6 +2,7 @@ import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/app/workspace_requests.dart';
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
+import 'package:chess_auto_prep/features/my_games/my_games_part.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart' as store;
 import 'package:dartchess/dartchess.dart' show Side;
@@ -89,7 +90,6 @@ void main() {
     w.requests.openFromPage(Mode.players, 'alex');
     const tour = [
       Mode.study,
-      Mode.tactics,
       Mode.myGames,
       Mode.players,
       Mode.repertoires,
@@ -111,7 +111,7 @@ void main() {
 
   test('an empty board goes with the user rather than multiplying', () async {
     expect(w.requests.documents.tabs.open, hasLength(1));
-    for (final mode in [Mode.pgnViewer, Mode.study, Mode.tactics]) {
+    for (final mode in [Mode.pgnViewer, Mode.study, Mode.myGames]) {
       await go(mode);
       expect(w.requests.documents.tabs.open, hasLength(1));
       expect(
@@ -164,8 +164,10 @@ void main() {
       expect(w.session.source, study);
       expect(shownTitle(), 'Study · Openings');
 
-      // A position set up in Tactics goes to Repertoires on its own board.
-      await go(Mode.tactics);
+      // One set up on the puzzles goes to Repertoires on its own board.
+      await go(Mode.myGames);
+      w.requests.myGames.turnTo(MyGamesPart.puzzles);
+      await pumpEventQueue();
       expect(
         await w.requests.analysis.openPosition(Fen.initial, side: Side.black),
         isA<RequestDone>(),

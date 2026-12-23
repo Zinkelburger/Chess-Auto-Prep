@@ -74,7 +74,7 @@ move list, engine and explorer are described in [workspace](workspace.md).
 ## Actions
 
 **Open a file** — `+`, Ctrl+O, a recent entry, or a handoff (explorer game,
-Databases, Study, Tactics, Engine tournament) → the file becomes the
+Databases, Study, Engine tournament) → the file becomes the
 workspace document with its first (or the named) game on the board, and goes
 to the top of the recent list (10 kept). A file outside Documents is copied
 into `Documents/pgn_collections/` first when `Copy files from outside
@@ -274,6 +274,6 @@ Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+N (Analysis tab), Ctrl+O, F11 — all from
 - **Layout** — panes, open tabs and board size are remembered per mode and
   file in `settings.json` `workspaceLayouts` (`lib/app/layout_memory.dart`);
   Actions ▸ `Reset workspace layout` restores the default.
-- Evaluations written by a review are read back by the graph and Tactics;
+- Evaluations written by a review are read back by the graph;
   `My books` reads the book in use ([Repertoires](repertoires.md)); Add to study writes
   through the Study store.

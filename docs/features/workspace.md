@@ -169,8 +169,8 @@ move menu's changes, the side, undo and redo follow one rule per mode
 |---|---|---|
 | Repertoires, viewer and Study on Edit | written as made | written |
 | The same on Read; Players | held until saved | stay on the board |
-| My games | written as made | stay on the board |
-| Repertoires on Train, Tactics | none taken | stay on the board |
+| My games, on a game | written as made | stay on the board |
+| Repertoires on Train; a puzzle in My games | none taken | stay on the board |
 | An analysis board, in any mode | taken, no file | taken |
 | Any of these while the board shows something else (`BoardHold`), or a game is being guessed | none taken | stay on the board |
 
@@ -386,5 +386,5 @@ else, and no key reaches the board.
 - **Book source** — files indexed once and re-parsed only when their bytes
   change; each chapter of a course file indexed from its own games; the open
   file read live.
-- Repertoires, PGN Viewer, Study and Tactics read and write through this,
+- Repertoires, PGN Viewer, Study and My games read and write through this,
   and share the machine with jobs (`EngineJobs`).

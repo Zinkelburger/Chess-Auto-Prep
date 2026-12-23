@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/my_games_parts.dart';
 import '../support/window_fixture.dart';
 
 void main() {
@@ -44,7 +45,7 @@ void main() {
     final owner = Object();
     jobs.take(owner, 'Auditing', kind: EngineJobKind.audit);
     await tester.pumpAndSettle();
-    w.requests.switchTo(Mode.tactics);
+    w.requests.toPuzzles();
     await tester.pumpAndSettle();
     expect(jobs.blockingMessage, contains('Chapter audit'));
     await tester.tap(find.text('Chapter audit · running'));

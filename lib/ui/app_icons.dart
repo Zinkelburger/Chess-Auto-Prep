@@ -153,6 +153,6 @@ abstract final class AppIcons {
   static const files = Icons.folder_outlined;
   static const accounts = Icons.person_outline;
   static const expectimax = Icons.account_tree_outlined;
-  static const tactics = Icons.extension_outlined;
+  static const puzzles = Icons.extension_outlined;
   static const training = Icons.school_outlined;
 }

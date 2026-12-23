@@ -115,7 +115,7 @@ final class GameBook extends ChangeNotifier {
   final Books _books;
   final SettingsStore _settings;
 
-  /// The Tactics review's counts by game id, owned by the tactics set.
+  /// The review's counts by game id, owned by the puzzle set.
   final ValueListenable<Map<String, MistakeCounts>> _mistakes;
 
   /// Asks the set to read its counts again, as a pane comes up.
@@ -175,6 +175,13 @@ final class GameBook extends ChangeNotifier {
     return null;
   }
 
+  /// Whether [path] is a file of the user's own games, some of which the
+  /// last read compared.
+  bool reads(String path) => switch (_state) {
+    BookChecked(:final games) => games.any((c) => c.file.path == path),
+    _ => false,
+  };
+
   /// The game [by] places after the one [file] holds at [game] among the
   /// games the search finds, newest first, counted from where that game
   /// sits in the list even when the search hides it; null past either end
@@ -194,7 +201,7 @@ final class GameBook extends ChangeNotifier {
     return games[at];
   }
 
-  /// How many of the user's moves in [checked] the Tactics review marked,
+  /// How many of the user's moves in [checked] the review marked,
   /// or null when it has not reviewed the game.
   MistakeCounts? mistakesOf(CheckedGame checked) =>
       checked.game.id.isEmpty ? null : _mistakes.value[checked.game.id];

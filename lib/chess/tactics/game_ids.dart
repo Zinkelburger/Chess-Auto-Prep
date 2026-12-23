@@ -60,7 +60,7 @@ String playedAt(String gameText) {
 ///
 /// Every speed filter in the app classifies with [timeClassOfTags] and
 /// decides for itself what [unknown] does:
-/// - My games and Tactics ([keepsSpeed]) and a player download
+/// - My games ([keepsSpeed]) and a player download
 ///   (`PlayerDownloadRange.keeps`) let it through: none of their choices
 ///   names it, so leaving it out would hide the game with no way back;
 /// - Players offers it as its own choice, Other.

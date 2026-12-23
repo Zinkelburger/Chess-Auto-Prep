@@ -24,7 +24,7 @@ never has its own board or move tree.
 | Repertoires | The list, the opening books and the chapter outline beside the workspace; its card reads, edits or trains the chapter |
 | PGN Viewer | Workspace plus a game list (collections, filters) |
 | Study | Workspace plus chapters, Lichess import/export and quiz markers |
-| Tactics, My games | A puzzle session or your games against your book, on the shared board |
+| My games | Your games against your book, and a sitting of the puzzles made of their mistakes, on the shared board |
 | Players | A page of people and groups; a person opened from it is their games on the workspace |
 | Databases | Master games (TWIC, imports) and storage use |
 | Engine tournament, Bughouse | Their own screens on the same engine supervisor |
@@ -289,7 +289,7 @@ guarded file replacement for formats that must stay files.
 | Workspace, viewer, library, study | PGN bytes, kept versions, required references | Parsed tree, filter, cursor, selection |
 | Books | Book definitions and membership (`books.json`) | Expanded chapter set, counts |
 | Repertoire training | Schedule, streak, history and attempt files | Due queues, scope lists, lesson board |
-| Tactics | Puzzle PGN, review fields, analyzed-game markers | Puzzle queue, mining |
+| Puzzles | Puzzle PGN, review fields, analyzed-game markers | Puzzle queue, mining |
 | My games | Account usernames | Downloaded games cache, opening index, book comparison |
 | Generation and checks | Draft chapters written | Search trees, finds, gaps, coverage, evaluations |
 | Bughouse | Nothing: the table is a session scratchpad | The table, live search |

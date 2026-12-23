@@ -10,6 +10,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/my_games_parts.dart';
 import '../support/scripted_store.dart';
 import '../support/study_fixture.dart';
 import '../support/viewer_fixture.dart';
@@ -89,7 +90,7 @@ void main() {
       w.requests.switchTo(Mode.databases);
       await tester.pumpAndSettle();
       first = w.requests.mode;
-      w.requests.switchTo(Mode.tactics);
+      w.requests.toPuzzles();
       await tester.pumpAndSettle();
       expect(w.requests.backTo, isNotNull);
     }
@@ -110,7 +111,7 @@ void main() {
       await click(tester, kBackMouseButton);
       expect(w.requests.mode, first);
       await click(tester, kForwardMouseButton);
-      expect(w.requests.mode, Mode.tactics);
+      expect(w.requests.mode, Mode.myGames);
     });
 
     testWidgets('a plain click travels nowhere', (tester) async {

@@ -20,7 +20,7 @@ import 'players.dart';
 
 /// A person's account whose downloaded games stay when their games are
 /// deleted, because another reader shares the file: the user's own account
-/// ([otherPerson] null), which My games, Tactics and the book check read,
+/// ([otherPerson] null), which My games reads,
 /// or an account [otherPerson] holds too.
 typedef KeptDownload = ({GameSite site, String username, String? otherPerson});
 

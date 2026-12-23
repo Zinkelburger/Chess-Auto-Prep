@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/my_games_parts.dart';
 import '../support/scripted_store.dart';
 import '../support/viewer_fixture.dart';
 import '../support/window_fixture.dart';
@@ -140,9 +141,9 @@ void main() {
 
   testWidgets('Esc in Tactics ends the sitting', (tester) async {
     await w.pumpShell(tester);
-    w.requests.switchTo(Mode.tactics);
+    w.requests.toPuzzles();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Play (4)'));
+    await tester.tap(find.text('Play 4 puzzles'));
     await tester.pumpAndSettle();
     expect(w.trainer.run, isNotNull);
     await key(tester, LogicalKeyboardKey.escape);

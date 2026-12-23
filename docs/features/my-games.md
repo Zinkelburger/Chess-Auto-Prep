@@ -1,86 +1,189 @@
 # My games
 
-A player who has repertoires and plays online opens this to see where their
-own games left their book: their moves the book does not play, opponents'
-moves the book has no answer for, and places the book ran out. They leave
-knowing which lines to fix, one click from the file that holds them. With no
-book chosen the games are read against every repertoire.
+A player gives the app their Lichess and/or Chess.com username. It downloads
+their games and says two things about them: where each left their opening book,
+and which of their moves were mistakes, each of those a puzzle to replay. They
+leave having fixed a line or replayed their own blunders, one click from the
+game it happened in. With no book chosen the games are read against every
+repertoire.
 
-Code: `lib/features/my_games/` (`MyGamesPanel`, `BookPane`, owner `GameBook`,
-copy in `book_words.dart`), composed by `MyGamesView` in
-`lib/app/training_views.dart`. It reuses the Tactics accounts block and
-download (`lib/features/tactics/my_games_block.dart`, `MyGames`, passed in by
-the shell), the pure check `lib/chess/book/book_check.dart`, the verdict panel
-`lib/workspace/book/book_verdict_view.dart` (shared with the PGN Viewer's `My
-books` tab), the repertoire index `lib/workspace/book/repertoire_shelf.dart`, the
-book chip `lib/workspace/book/book_chip.dart` and the games cache
-`lib/storage/my_games_files.dart`.
+Code: `lib/features/my_games/`: the column (`MyGamesPanel`, `MyGamesBlock`,
+`GamesList`, `PuzzleList`, `PuzzleFilters`), the card (`PuzzlePane`,
+`SourceGamePane`, `BookPane`), the owners (`GameBook`, `TacticsSet`,
+`PuzzleTrainer`, `SourceGames`, `MyGames`, `SetAdditions`) and the copy
+(`book_words.dart`, `my_games_words.dart`). `MyGamesView`
+(`lib/app/my_games_view.dart`) composes them, `MyGamesRequests`
+(`lib/app/my_games_requests.dart`) holds which part is up and the ways between
+the games and the puzzles, `PuzzleInView` (`lib/app/training_visibility.dart`)
+keeps a puzzle on the board only beside its controls, and
+`lib/app/mode_wiring.dart` wires it all. Pure parts are in
+`lib/chess/tactics/` and `lib/chess/book/`; downloads in
+`lib/net/recent_games.dart`; the games cache and usernames in
+`lib/storage/my_games_files.dart` and `lib/storage/my_accounts.dart`; the
+alternative-answer check in `lib/engines/alternative_answer.dart`. The verdict
+panel, the repertoire index and the book chip are shared with other modes
+(`lib/workspace/book/`).
 
 ## Screen
 
-Reached from the mode menu (`My games`, under `Study & games`, after `Study`
-and before `Tactics`). Games column left,
-board middle, reading card right. No game counter under the board; ↑/↓ walk
-the list instead.
+Reached from the mode menu (`My games`, last under `Study & games`). One column
+left, board middle, reading card right; no game counter under the board. The
+column's switch changes what the column lists and what the board is for; the
+column, the board and the card stay where they are.
 
-- **Accounts block** — the same block as Tactics, worded `Add your Lichess or
-  Chess.com username to browse and review your games.` when empty: usernames
-  with `Change`, the `Bullet` / `Blitz` / `Rapid` / `Classical` chips, `Get
-  games` / `Pause` / `Resume` and its status line (see [Tactics](tactics.md)).
-- **Book chip** — the opening book in use ([Repertoires](repertoires.md)); switch or edit
-  it from here.
-- **Games | Openings** — a two-way switch over the rest of the column.
-- **Games** — `Search by opponent, date or move`, `{n} games, newest first`
-  (`{shown} of {n} games` while searching), then one row per game: `vs rival
-  (2105) · Won · 2026.09.22` with the Tactics review's counts at the right
-  (`1?? 2?`, `clean`; tooltip in words; nothing when the review has not seen
-  the game), over the verdict tag — `6.f3 left book`, `7.Nf3 not in book`,
-  `5.d3 book ended`, `in book to the end`, `another opening`, `no Black in
-  book`. The game on the board is highlighted.
-- **Openings** — games that left the book grouped by the same move at the
-  same position (or the same place the book ended), most games first, under
-  `You left book (n)`, `Not in your book (n)` and `Book ended (n)`. A row
-  reads `6.f3 · 3 games` over `Book 6.Be3 · {file}` (`after 5.d3` over the
-  file for a book that ended).
-- **Card tabs** — `Game` (pinned: the moves), `Book` and `Game review` open by
-  default, `Explorer` when opened.
-- **Book tab** — the verdict in full (`You left book: 6.f3 (book 6.Be3)`,
-  `Not in your book: 7.Nf3`, `Book ended after 5.d3`, `In book to the end`,
-  `Another opening`, `Your book has no Black chapters`) over the game line;
-  then `Played` and the move, `Your book` with each move the book plays there,
-  its line count, how the fullest file goes on and that file's name; `Show
-  the move` and `Open in
-  Repertoires`.
-- **Messages** — `Reading your games and repertoires…`; `No games saved yet.
-  Get games above to download them.`; `Nothing matches "{q}".`; `None of these
-  games left your book.`; `Could not compare your games.` with `Try again`
-  (a problem line over the last comparison when an earlier one is shown;
-  books that could not be read compare nothing until they can); on
-  the Book tab `Open one of your games from the list to compare it with your
-  book.`
+### Column
+
+- **Accounts** — with no username: `Add your Lichess or Chess.com username to
+  see where your games left your book and to turn your mistakes into puzzles.`
+  and `Add accounts…`, and nothing else while there are no puzzles either.
+  Otherwise each username (tooltip `Lichess username` / `Chess.com username`)
+  with `Change`, `Bullet` / `Blitz` / `Rapid` / `Classical` chips, the
+  transport button (`Get games` / `Pause` / `Resume`) and one status line.
+- **Play** — `Play {n} puzzles` for what the filters and the search let
+  through, `Resume puzzles` while a sitting waits, `Show puzzle` while one is
+  up. The only filled button of the column once there are puzzles, whichever
+  part is up; the accounts buttons are outlined then.
+- **Games | Openings | Puzzles** — what the rest of the column lists. Each
+  part keeps its search, filters and place while another is up.
+- **Games** — the book chip ([Repertoires](repertoires.md)) to switch or edit
+  the opening book in use; `Search by opponent, date or move`; `{n} games,
+  newest first` (`{shown} of {n} games` while searching); then one row per
+  game: `vs rival (2105) · Won · 2026.09.22` with the review's counts at the
+  right (`1?? 2?`, `clean`; nothing when the review has not seen the game),
+  over the verdict tag: `6.f3 left book`, `7.Nf3 not in book`, `5.d3 book
+  ended`, `in book to the end`, `another opening`, `no Black in book`. Counts
+  with puzzles behind them are in the accent and play those puzzles. The game
+  on the board is highlighted.
+- **Openings** — the book chip, then the games that left the book grouped by
+  the same move at the same position (or the same place the book ended), most
+  games first, under `You left book (n)`, `Not in your book (n)` and `Book
+  ended (n)`. A row reads `6.f3 · 3 games` over `Book 6.Be3 · {file}` (`after
+  5.d3` over the file for a book that ended).
+- **Puzzles** — `{queued} of {total}` with the `Filters` fold beside it, and
+  under it the kinds let through (`14 blunders, 12 mistakes`, or `none`); the
+  search box; then the rows: the move (`23... Nxe5??`) with the record (`2/3`,
+  tooltip `Solved 2 of 3 tries`; blank for a new puzzle, or `solved` /
+  `failed` in the current sitting) over `date · vs opponent`, and a `⋯` menu
+  (`Puzzle actions`). The puzzle on the board is highlighted.
+- **Filters** (inline, saved at once) — kind chips `Blunders ??`, `Mistakes
+  ?`, `Inaccuracies ?!`, `Custom`; `Order`: `Newest first`, `Least reviewed`,
+  `Worst success rate`, `Random`; `Group by game`, `Unreviewed only`, `Hide
+  one-star`; `Last [n] days` (tooltip `Counted from the date the game was
+  played.`).
+- **Messages, games** — `Reading your games and repertoires…`; `No games saved
+  yet. Get games above to download them.`; `Nothing matches "{q}".`; `None of
+  these games left your book.`; `Could not compare your games.` with `Try
+  again` (a problem line over the last comparison when an earlier one is
+  shown; books that could not be read compare nothing until they can).
+- **Messages, puzzles** — `Reading puzzles…`; with an account and no puzzles,
+  `Get games to turn your mistakes into puzzles.`; `Could not read the
+  puzzles: {detail}` with `Try again`; `No puzzles from the last {n} days.`
+  with `Include older puzzles`; `Your filters rule out every puzzle you have.
+  Open Filters to loosen them.`; `Nothing matches "{q}".`
+
+### Card
+
+One set of tabs: `Game`, `Puzzle`, `Book`, `Game review`, and `Explorer` when
+opened. Turning to the puzzles brings `Puzzle` up, and turning away from them
+`Game`.
+
+- **Game** — the moves of the game on the board, headed by its players. While
+  a puzzle is on the board it is the game the puzzle came from, read and not
+  played: `White (Elo) – Black (Elo)`, result and date, the review's counts,
+  and the moves with the puzzle's in bold with its mark, scrolled into view.
+  Until the answer is on view the moves stop at that one, over `The rest shows
+  with the answer.`; after it the whole game shows, a move clicked opens the
+  game there, `Open the game` opens it at the puzzle, and under `Answer` are
+  the answer's own moves. `Play a puzzle to see its game.` / `This puzzle has
+  no game.`
+- **Puzzle, idle** — one quiet line: `{n} puzzles ready to play.` (blank with
+  none), or `Session paused; your results are kept.` with `End session`.
+- **Puzzle, solving** — `White to play` (`· 2 moves` for a longer line), `vs
+  opponent · date`, `You played h5 (inaccuracy)` (after the answer: `, allowing
+  Be2   +0.6 → -0.1`), a fixed-height feedback line, the buttons (`Show
+  solution` → `Analyze` once finished; a reset icon `Try it again from the
+  start`; `Skip` → filled `Next` once scored), `Rate` with five stars after
+  finishing, then `‹ Puzzle 3 of 26 · 2 solved · 1 failed` with `End session`,
+  and `Go to the next puzzle after a solve`. Nothing moves as feedback changes.
+- **Recap** — `Session complete`, `Solved` / `Failed` / `Skipped` figures,
+  `Accuracy 78% · 4m 12s total · avg 21s per puzzle`, `Retry mistakes ({n})`
+  (filled; plays the failed and skipped puzzles again) and `Done`.
+- **Book** — the verdict in full (`You left book: 6.f3 (book 6.Be3)`, `Not in
+  your book: 7.Nf3`, `Book ended after 5.d3`, `In book to the end`, `Another
+  opening`, `Your book has no Black chapters`) over the game line; then
+  `Played` and the move, `Your book` with each move the book plays there, its
+  line count, how the fullest file goes on and that file's name; `Show the
+  move` and `Open in Repertoires`. `Open one of your games from the list to
+  compare it with your book.`; for a saved game older than the ones compared,
+  `This game is not among the ones compared with your book: the newest 200 of
+  the time controls you chose.`
+- **Game review** — the engine review every mode has, of the game on the board.
+- While a puzzle is on the board Book and Game review say `Hidden while the
+  puzzle is up.`, and once it is finished `Open the game to compare it with
+  your book.` / `Open the game to review it.` with `Open the game`.
+
+### While an answer is hidden
+
+The board shows the puzzle as far as it is found and the arrows go no further.
+The Game, Book, Game review and Explorer tabs, the Positions and the engine
+show nothing that follows, the engine cannot be turned on, and the puzzle's own
+row does not open its game. The puzzle set never shows its answers with no
+puzzle up either: before a sitting and after its recap it stands where it was.
 
 ## Actions
 
-**Get games** — the Tactics download and review, unchanged (see
-[Tactics](tactics.md)): 200 games are asked for while fewer than 200 of an
-account's games are saved, else 20. Actions: `Get games` / `Pause` / `Resume`, as the
-button says, and `Add accounts…` or `My accounts…`.
+**Add / change accounts** — `Add accounts…`, `Change` or Actions `My accounts…`
+→ dialog `My accounts` with `Lichess username`, `Chess.com username` and
+`Only your username: your games are public. Leave one blank if you do not play
+there.` → `Save` stores them (a profile address as the username in it); nothing
+downloads. A changed or cleared name drops games a paused review left queued.
+Failure: `Your account names could not be saved.` (the names are still used).
 
-**Check** — showing the column or Book tab, a download, a username change, a
-time-control change, another book in use or a repertoire file written → the
-newest 200 saved games of each account, of the chosen time controls, are read
-against the non-draft chapters of the book in use for the side the user
-played. A later read overtakes an earlier one. A game is in the book up to
-the *last* of its positions any chapter reaches, by any move order, so a
-transposition counts and a game that leaves and comes back is judged from
-where it last left. Fewer than two plies in the book is `another opening`,
-not a deviation. The move played from that last position is the verdict.
+**Time-control chips** — at least one stays on; locked while a review runs →
+saved in settings (`myGameSpeeds`), drops the paused queue. They decide both
+the games compared with the book and the ones reviewed. A game with no
+readable `TimeControl` always passes; daily/correspondence counts as
+`Classical`.
 
-**Open a game** — a row → the saved game on the board from the user's side,
-at the move that left the book (after the book's last move when it ended).
-↑/↓ walk the list as the search leaves it, newest first.
+**Get games** — the transport button or Actions `Get games` → one pausable
+job per press. For each account: download (200 games while fewer than 200 are
+saved, else 20), save into the games cache, then take the newest 20 saved
+games of the chosen speeds that no review has done. Each is judged by a
+Stockfish of its own at depth 15. The review is an engine job like a search or
+an audit: the top bar names it (`Review of your games · running`, which leads
+back here), the board engine goes on beside it on the cores it leaves, and
+while another job runs it says which one to stop first and keeps the games
+queued. A move is `?!`, `?` or `??` when it drops the mover's Lichess-style
+winning chance by 0.1, 0.2 or 0.3; each becomes a puzzle from the position
+before it, the engine's line as the answer. Status lines: `Getting your recent
+games…`, `Looking for your mistakes… 3 of 20`, `Review complete · 4 new
+puzzles`. Failures: `Set a username first.`; `Analysis failed: {detail}.`;
+`Analysis failed: the puzzles could not be read.`; per site `Could not reach
+{site}, and no games are saved.`, `{site} is limiting requests; try again in a
+few minutes.`, `{site} has no player by that username.`, `{site} could not
+answer (HTTP {n}).` A site that cannot be reached is answered from its saved
+games: `· Lichess not reached, using saved games`. A sitting goes on
+undisturbed while games come down and puzzles are added.
 
-**Open a group** — an Openings row → its newest game, the same way.
+**Pause / Resume** — `Pause` → `Pausing…`, stops after the game being judged →
+`Paused — {n} games left`; `Resume` carries on without downloading again. A
+game's puzzles, its done mark and its counts are one write, so a game cut off
+midway is judged again and none is mined twice.
+
+**Check** — showing the games, the openings or the Book tab, a download, a
+username or time-control change, another book in use or a repertoire file
+written → the newest 200 saved games of each account, of the chosen time
+controls, are read against the non-draft chapters of the book in use for the
+side the user played. A later read overtakes an earlier one. A game is in the
+book up to the *last* of its positions any chapter reaches, by any move order,
+so a transposition counts and a game that leaves and comes back is judged from
+where it last left. Fewer than two plies in the book is `another opening`, not
+a deviation. The move played from that last position is the verdict.
+
+**Open a game** — a row → the saved game on the board from the user's side, at
+the move that left the book (after the book's last move when it ended). An
+Openings row opens its newest game the same way. ↑/↓ walk the Games list as
+the search leaves it.
 
 **Show the move** — back to that moment after walking the game.
 
@@ -88,24 +191,116 @@ at the move that left the book (after the book's last move when it ended).
 in Repertoires at that position. Clicking a book move's file name (`Open
 {file} here`) opens it after that move.
 
+**Play** — `Play {n} puzzles`, or a puzzle's row → the puzzles come up with
+the Puzzle tab, and the queue (exactly the filtered, searched list, in its
+order) starts, from the clicked row when one was clicked.
+
+**Play a game's puzzles** — its counts in the Games list, or Actions `Play the
+puzzles of this game` with it on the board → a sitting of just those, in the
+order they were played, whatever the filters say (one-star puzzles are left
+out while `Hide one-star` is on). A sitting under way waits with its results,
+and `Resume puzzles` goes on with it after the recap.
+
+**Solve** — play on the board. The right move: `Correct! (1/2)` and the
+opponent's reply follows after 600 ms; the last one: `Correct!`. A wrong move:
+`Incorrect — {san} is not it.`, the board stays at the puzzle. Only the first
+attempt at a puzzle in a sitting is recorded (`ReviewCount`, `SuccessCount`,
+`LastReviewed`, `TimeToSolve` in its headers); a later solve reads `Solved,
+after a wrong try.` With auto-advance on (default) the next puzzle comes 3 s
+after a solve. A write that fails shows `Not saved: {reason}`.
+
+**Leave and come back** — another part, tab or mode puts the puzzle down: its
+sitting waits with its results, and nothing played elsewhere is judged. Coming
+back to the puzzles goes on by itself at the same puzzle, with the moves
+found, the words about the last one and the clock as they were. `Resume
+puzzles` and `Show puzzle` do the same from anywhere in the mode.
+
+**Open the game** — the Game, Book or Game review tab of a finished puzzle,
+Actions, or any row's `⋯` menu but that of the puzzle being solved → its game
+on the Games side, at the move the puzzle is about, from the user's side, with
+the engine on, its verdict in Book and its review a tab away. Back (Alt+←)
+returns to the puzzle. A game no longer saved comes up from what the puzzle
+kept of it, and a puzzle of no game (`Open on analysis board`) alone, both on
+an analysis board.
+
+**Accept other winning moves** — Settings → My games, off by default. On, a
+move that is not the stored answer reads `Checking…` with input locked; a
+private Stockfish (1 core, 64 MiB) scores both resulting positions at depth 14
+within 30 s. At most 50 cp worse passes: `Correct! {san} is just as good.` The
+stored answer is not changed; `Analyze` shows the accepted move as a
+temporary line. No verdict (timeout, no engine, cancelled) reads `Not checked
+— {reason}` and grades nothing. Reset, navigation, leaving the puzzle or
+closing cancels the check.
+
+**Show solution** — the button, Space or Actions → `Solution: {moves}` and the
+board steps to the next answer move. Nothing is written; the puzzle counts as
+skipped in the sitting.
+
+**Reset / Next / Previous / End** — reset icon (an attempt already made
+stands); `Skip`/`Next` or ↓; ↑ or `‹` goes back; `End session` or Esc ends the
+sitting and shows the recap.
+
+**Rate** — 1–5 stars after finishing, written as `StarRating`; clicking the
+current star clears it. One star means `hidden from training` (with `Hide
+one-star` on); the sitting under way is not changed.
+
+**Analyze** — after finishing, the Game tab with the engine on, the board
+still the puzzle's.
+
+**Row menu** — `Open the game`, `Copy FEN`, `Copy game PGN` (the saved game,
+else the puzzle's own text), `Add game to study…` (shared study picker; also
+in Actions for the puzzle up), `Delete puzzle…` → `Delete this puzzle?` /
+`{label} goes, with its review history.` The replaced file version is kept
+with the backups and the game stays reviewed. Failure: `Could not delete the
+puzzle: {reason}` (e.g. `The puzzles changed on disk. Try again.`).
+
+**Keys** — on the puzzles Space shows the solution, ↓/↑ are the next and the
+previous puzzle and Esc ends the sitting; elsewhere ↓/↑ walk the games.
+
 ## Data
 
-- Reads `Documents/games_library/{site}_{username}.pgn` (written by the
-  Tactics download), the repertoires through `RepertoireShelf` (drafts left
-  out), the book in use, the usernames (`lichess_username`,
-  `chesscom_username` preferences), `myGameSpeeds` from settings, and the
-  per-game counts from the `; ChessAutoPrep-Mistakes-v1: ` heading of
-  `Documents/tactics_sets/Default.pgn` via `TacticsSet.mistakes`.
-- Verdicts are not stored; they are worked out again on each read. A game
-  opened on the board is an ordinary document of the games cache, so moves and
-  notes made there save into that file; a drawing stays on the board.
-
-- How a game is compared (`chess/book/book_check.dart`): the book is a set
-  of positions, so a game is in book while it reaches a position any book line
-  reaches by any move order, and is judged from the last fork it never
-  returned to. Measured on 7,537 games against four course exports: a move-prefix walk reported "left book at move 1–2" for 12% of
-  White games, 15% against 1.d4 and 45% against 1.c4 that in fact left and
-  re-entered the book 6–10 plies deeper. The first move pair must match
-  (`bookEntryPlies`) before a game counts as in the book. Two hundred games
-  per account is where an opening leak starts to repeat; twenty gave one game
-  per entry.
+- **Puzzle set** `Documents/tactics_sets/Default.pgn`, one game per puzzle:
+  `Event`, `White`, `Black`, `Date`, `Result "*"`, `FEN`, `SetUp "1"`,
+  `GameId`, `UserMove`, `MistakeType` (`??`/`?`/`?!`; anything else is
+  custom), `OpponentBestResponse`, `SolutionPv`, `SourceMovetext`; the
+  trainable line is the mainline, the eval note a comment. Attempts add
+  `ReviewCount`, `SuccessCount`, `LastReviewed`, `TimeToSolve`, `StarRating`.
+  `HintsUsed`, `FlawTags`, `CorrectLine` are kept in place but not written or
+  read. A puzzle is identified by its FEN; mining skips FENs already present.
+  Every header and comment must survive a round trip; edits touch only the
+  puzzle's own game, and only attempts, ratings, deletions and mining edit the
+  file: the board writes nothing in it.
+- **Heading lines** at the top of the set: `; ChessAutoPrep-Analyzed-v1: `
+  (base64url JSON list of reviewed game ids; always the first line; an
+  unreadable one blocks mining) and `; ChessAutoPrep-Mistakes-v1: ` (base64url
+  JSON, game id → `[blunders, mistakes, inaccuracies]`; unreadable means no
+  counts). Written in the same save as the game's puzzles.
+- **One writer**: while the set is the workspace document the session saves
+  it; otherwise `TacticsSet`/`SetAdditions` write against the revision read
+  and retry a lost race up to 3 times.
+- **Games cache** `Documents/games_library/{site}_{username}.pgn` (`lichess_`,
+  `chesscom_`) with a `.fetched` note (ms since epoch). Downloads merge
+  without duplicates; appending new games keeps no version copy. Read by the
+  games lists, the explorer's `My games` source and Players. A game opened on
+  the board is an ordinary document of it, so moves and notes made there save
+  into that file; a drawing stays on the board. Lichess: one streamed export,
+  standard chess, no clocks, a connected token sent as a bearer header and
+  dropped if refused; 429 waits 60 s, 120 s, 240 s, then gives up; transport
+  errors retry after 2 s. Chess.com: monthly archives newest first.
+- **Settings**: `puzzles` (the filter; `days` null means every date, the
+  default), `autoAdvance` (on), `acceptAlternativeAnswers` (off),
+  `myGameSpeeds` (all four). Usernames and last-download dates are the shared
+  preferences `lichess_username` / `chesscom_username`. The last place is kept
+  as `myGames`, or as `tactics` on the puzzles.
+- Verdicts are not stored; they are worked out again on each read from the
+  repertoires (`RepertoireShelf`, drafts left out) and the book in use. The
+  book is a set of positions, so a game is in book while it reaches a position
+  any book line reaches by any move order, and is judged from the last fork it
+  never returned to (`chess/book/book_check.dart`). Measured on 7,537 games
+  against four course exports: a move-prefix walk reported "left book at move
+  1–2" for 12% of White games, 15% against 1.d4 and 45% against 1.c4 that in
+  fact left and re-entered the book 6–10 plies deeper. The first move pair must
+  match (`bookEntryPlies`) before a game counts as in the book. Two hundred
+  games per account is where an opening leak starts to repeat; twenty gave one
+  game per entry.
+- Network and offline rules: [Architecture](../ARCHITECTURE.md).

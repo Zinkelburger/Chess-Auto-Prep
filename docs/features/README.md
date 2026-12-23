@@ -14,8 +14,7 @@ the spec is rewritten to match.
 | Expectimax search and generated lines | [generation.md](generation.md) |
 | Training, in Repertoires and Study | [training.md](training.md) |
 | Study | [study.md](study.md) |
-| Tactics | [tactics.md](tactics.md) |
-| My games (your games against your book) | [my-games.md](my-games.md) |
+| My games (your games against your book, and the puzzles made of their mistakes) | [my-games.md](my-games.md) |
 | Players (the directory, and one person's games) | [players.md](players.md) |
 | Databases | [databases.md](databases.md) |
 | Engine tournament | [engine-tournament.md](engine-tournament.md) |

@@ -156,12 +156,17 @@ final class ActionLayout extends ChangeNotifier {
         final entry = panes['$i'] as Map;
         final names = entry['open'];
         final open = names is List ? names.whereType<String>() : <String>[];
-        final known = {for (final t in pane(i).tabs) t.id.name: t.id};
+        final known = {
+          for (final t in pane(i).tabs) t.id.name: t.id,
+          // The puzzle's game had a tab of its own while puzzles were a mode.
+          if (pane(i).tabs.any((t) => t.id == WorkspaceTab.moves))
+            'source': WorkspaceTab.moves,
+        };
         final kept = [
-          for (final name in open)
-            if ((analysisInPanes || name != 'analysis') &&
-                known.containsKey(name))
-              known[name]!,
+          ...{
+            for (final name in open)
+              if (analysisInPanes || name != 'analysis') ?known[name],
+          },
         ];
         pane(i).restore(
           kept,

@@ -154,6 +154,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
       _ => null,
     },
     _view.layout,
+    before: _requests.mode == Mode.myGames ? Mode.puzzlesName : null,
   );
 
   ModeView get _view =>
@@ -305,6 +306,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   late final _puzzle = PuzzleInView(
     puzzles: _train.puzzles,
     requests: _requests,
+    session: _ws.session,
   );
 
   /// Which columns are side by side, and how wide.
@@ -635,7 +637,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
               onTrain: _trainFind,
               onBack: _columns.togglePositions,
               trailing: trailing,
-              concealed: lesson != null,
+              concealed: lesson != null || _ws.session.shownTo != null,
             ),
           )
         : _view.list(trailing),

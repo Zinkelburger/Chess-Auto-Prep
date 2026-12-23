@@ -4,8 +4,8 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:ffi/ffi.dart';
 import 'package:crypto/crypto.dart';
+import 'package:ffi/ffi.dart';
 
 final class _Snapshot extends Struct {
   @Uint64()

@@ -8,6 +8,7 @@ import 'package:chess_auto_prep/workspace/review/game_review_pane.dart';
 import 'package:chess_auto_prep/workspace/search/search_pane.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/my_games_parts.dart';
 import '../support/window_fixture.dart';
 
 void main() {
@@ -30,7 +31,7 @@ void main() {
     jobs.take(owner, 'Working', kind: kind);
     addTearDown(() => jobs.release(owner));
     await tester.pumpAndSettle();
-    w.requests.switchTo(Mode.tactics);
+    w.requests.toPuzzles();
     await tester.pumpAndSettle();
     await tester.tap(find.text('${kind.label} · running'));
     await tester.pumpAndSettle();
@@ -89,7 +90,7 @@ void main() {
 
   for (final (from, to) in [
     (Mode.myGames, Mode.myGames),
-    (Mode.repertoires, Mode.tactics),
+    (Mode.repertoires, Mode.myGames),
   ]) {
     testWidgets('a review of your games started in ${from.label} is in '
         '${to.label}', (tester) async {

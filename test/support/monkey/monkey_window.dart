@@ -17,6 +17,7 @@ import 'package:chess_auto_prep/features/settings/setting_rows.dart';
 import 'package:chess_auto_prep/storage/book_file.dart';
 import 'package:chess_auto_prep/storage/book_list.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
+import 'package:chess_auto_prep/storage/document_text.dart';
 import 'package:chess_auto_prep/storage/eval_cache.dart';
 import 'package:chess_auto_prep/storage/my_accounts.dart';
 import 'package:chess_auto_prep/storage/pgn_export.dart';
@@ -41,13 +42,25 @@ import '../scripted_progress.dart';
 import '../scripted_tournaments.dart';
 import '../study_fixture.dart';
 import '../tactics_fixture.dart';
+import '../two_games_fixture.dart';
 import '../viewer_fixture.dart';
 import 'memory_disk.dart';
 import 'monkey_outside.dart';
 import 'monkey_players.dart';
+import 'monkey_puzzles.dart';
+import 'monkey_sides.dart';
 
 /// What a player has when the monkey sits down.
-enum Profile { empty, repertoire, training, study, games, players, broken }
+enum Profile {
+  empty,
+  repertoire,
+  training,
+  study,
+  games,
+  players,
+  mine,
+  broken,
+}
 
 /// The files the file dialogs pick from, outside Documents.
 const _downloaded = '/Downloads/new games.pgn';
@@ -96,6 +109,10 @@ Map<String, List<int>> _filesOf(Profile profile) {
       '$studiesAt/Openings.pgn': threeChapterStudy,
       '$repertoiresAt/KID/Main.pgn': blackChapter,
     },
+    Profile.mine => {
+      '$repertoiresAt/KID/Main.pgn': blackChapter,
+      tacticsAt: '$twoPuzzles$customPuzzle',
+    },
     Profile.broken => const {
       '$repertoiresAt/Broken/Bad.pgn': _brokenPgn,
       '$repertoiresAt/Broken/Good.pgn': whiteChapter,
@@ -138,7 +155,13 @@ final class MonkeyProfile {
   int diskTakes = 5;
 
   late final disk = MemoryDisk(
-    _filesOf(kind),
+    {
+      ..._filesOf(kind),
+      if (kind == Profile.mine)
+        p.join(scratch, 'games_library', 'lichess_me.pgn'): utf8.encode(
+          twoSavedGames,
+        ),
+    },
     now: now,
     wait: () => later(diskTakes),
   );
@@ -184,6 +207,11 @@ final class MonkeyProfile {
         mode: Mode.players.boardName,
         player: monkeyPeople.first.id,
       ),
+      Profile.mine => const SavedPlace(
+        mode: Mode.puzzlesName,
+        path: tacticsAt,
+        game: 1,
+      ),
       Profile.broken => SavedPlace(
         mode: Mode.pgnViewer.name,
         path: '$collectionsAt/bad.pgn',
@@ -191,7 +219,33 @@ final class MonkeyProfile {
     },
   );
 
+  /// What is always so of the puzzles, through every window opened.
+  late final PuzzleLaws puzzles;
+
+  /// The puzzle set as the disk has it; null when it is no text or was
+  /// never one.
+  String? _set() {
+    final bytes = disk.files[tacticsAt];
+    if (kind == Profile.broken || bytes == null) return null;
+    return switch (readDocumentText(bytes)) {
+      PlainText(:final text) => text,
+      _ => null,
+    };
+  }
+
+  /// What is wrong with the window as it stands, or null. Something may have
+  /// [deleted] a puzzle, or [edited] a file from outside.
+  String? problem(AppParts parts, bool deleted, bool edited) =>
+      levelProblem(parts) ??
+      sideProblem(parts) ??
+      puzzles.problem(
+        parts,
+        mayDelete: deleted,
+        mayLose: disk.wasFull || edited,
+      );
+
   void seed() {
+    puzzles = PuzzleLaws(_set, text: _set());
     if (kind == Profile.empty) return;
     accounts.accounts[GameSite.lichess] = const Account('Me');
     players.seed();

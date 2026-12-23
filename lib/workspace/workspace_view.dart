@@ -385,7 +385,6 @@ class _VisibleBody extends StatelessWidget {
     WorkspaceTab.playerBook => true,
     WorkspaceTab.train ||
     WorkspaceTab.puzzle ||
-    WorkspaceTab.source ||
     WorkspaceTab.book ||
     WorkspaceTab.filter ||
     WorkspaceTab.solitaire => false,
@@ -445,7 +444,13 @@ class _TabBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final book = this.book;
-    final moves = _MovesTab(workspace: workspace, hooks: hooks);
+    // A mode's own body for a tab every mode has comes first.
+    final own = switch (tab) {
+      WorkspaceTab.moves ||
+      WorkspaceTab.review => hooks.tabBody?.call(context, tab),
+      _ => null,
+    };
+    final moves = own ?? _MovesTab(workspace: workspace, hooks: hooks);
     final explorerTab = _ExplorerTab(
       workspace: workspace,
       hooks: hooks,
@@ -472,6 +477,7 @@ class _TabBody extends StatelessWidget {
       ),
       WorkspaceTab.moves || WorkspaceTab.analysis => moves,
       WorkspaceTab.notes => NotesPane(session: workspace.session),
+      WorkspaceTab.review when own != null => own,
       WorkspaceTab.review =>
         workspace.review == null
             ? const SizedBox.shrink()
@@ -497,7 +503,7 @@ class _TabBody extends StatelessWidget {
         workspace.audit == null
             ? const SizedBox.shrink()
             : AuditPane(audit: workspace.audit!, session: workspace.session),
-      WorkspaceTab.puzzle || WorkspaceTab.source => supplied,
+      WorkspaceTab.puzzle => supplied,
       WorkspaceTab.book || WorkspaceTab.solitaire => supplied,
       WorkspaceTab.filter => supplied,
       WorkspaceTab.player || WorkspaceTab.playerBook => supplied,

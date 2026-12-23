@@ -30,7 +30,7 @@ storage in `lib/storage/generation_trees.dart`, `finds_store.dart`,
 
 The `Expectimax` tab of the action panes: open and selected by default in the
 Repertoires on Read and Edit (on a chapter or the analysis board), and offered in Player
-analysis. Modes without the tab (Tactics, My games, Repertoires on Train) start no
+analysis. Modes without the tab (My games, Repertoires on Train) start no
 search.
 
 - **Bar** (never moves) — one filled button that reads `Expectimax`, `Pause`,

@@ -10,6 +10,7 @@ import 'package:chess_auto_prep/storage/saved_place.dart';
 import 'package:chess_auto_prep/storage/undo_reach.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/my_games_parts.dart';
 import '../support/scripted_store.dart';
 import '../support/viewer_fixture.dart';
 import '../support/window_fixture.dart';
@@ -386,7 +387,7 @@ void main() {
     expect(w.session.isScratch, isTrue);
     expect(w.session.canUndo, isFalse);
     expect(w.session.tree!.children, isNotEmpty);
-    w.requests.switchTo(Mode.tactics);
+    w.requests.toPuzzles();
     await pumpEventQueue();
     expect(w.session.tree!.children, isEmpty);
   });

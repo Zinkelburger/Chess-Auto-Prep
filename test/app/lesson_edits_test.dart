@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/my_games_parts.dart';
 import '../support/repertoire_sides.dart';
 import '../support/scripted_store.dart';
 import '../support/study_fixture.dart';
@@ -526,7 +527,7 @@ void main() {
   testWidgets('another answer on the puzzle\'s board changes nothing in the '
       'set', (tester) async {
     await w.pumpShell(tester);
-    w.requests.switchTo(Mode.tactics);
+    w.requests.toPuzzles();
     await tester.pumpAndSettle();
     await w.trainer.start(first: w.tactics.puzzles.first);
     await tester.pumpAndSettle();

@@ -3,12 +3,12 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/chess/repertoire_index.dart';
+import 'package:chess_auto_prep/features/my_games/puzzle_list.dart';
 import 'package:chess_auto_prep/features/players/analysis_panel.dart';
 import 'package:chess_auto_prep/features/players/player_analysis.dart';
 import 'package:chess_auto_prep/features/players/player_book_pane.dart';
 import 'package:chess_auto_prep/features/players/player_dialogs.dart';
 import 'package:chess_auto_prep/features/players/players_screen.dart';
-import 'package:chess_auto_prep/features/tactics/tactics_panel.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
@@ -69,13 +69,13 @@ void main() {
   testWidgets('the puzzle rows', (tester) async {
     await pumpScaled(
       tester,
-      TacticsPanel(
+      PuzzleList(
         set: w.tactics,
         trainer: w.trainer,
         myGames: w.myGames,
         sources: w.parts.training.sources,
-        onPlay: ({first}) {},
-        onAnalyze: (_) {},
+        onPlay: (_) {},
+        onOpenGame: (_) {},
         onAddToStudy: (_) {},
       ),
     );

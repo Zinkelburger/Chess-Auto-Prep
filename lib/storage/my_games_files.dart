@@ -88,8 +88,11 @@ sealed class GameLookup {
 }
 
 final class SavedGameFound extends GameLookup {
-  const SavedGameFound(this.text, this.ids);
+  const SavedGameFound(this.text, this.ids, {required this.index});
   final String text;
+
+  /// The game's place in the file.
+  final int index;
   final SavedIds ids;
 }
 
@@ -220,7 +223,7 @@ final class GamesCache {
           final read = (revision: revision, ids: ids);
           return found == null
               ? SavedGameMissing(read)
-              : SavedGameFound(found, read);
+              : SavedGameFound(found.text, read, index: found.index);
       }
     } on Object catch (error) {
       return SavedGameUnreadable('$error');
@@ -422,14 +425,14 @@ List<String> _gamesIn(String text) => [
 ];
 
 /// The ids of the games of [text], and the game whose id is [id].
-(Set<String>, String?) _findIn(String text, String id) {
+(Set<String>, CachedGame?) _findIn(String text, String id) {
   final ids = <String>{};
-  String? found;
-  for (final game in _gamesIn(text)) {
+  CachedGame? found;
+  for (final (index, game) in _gamesIn(text).indexed) {
     final gameId = gameIdIn(game);
     if (gameId.isEmpty) continue;
     ids.add(gameId);
-    if (gameId == id) found ??= game;
+    if (gameId == id) found ??= (index: index, text: game);
   }
   return (ids, found);
 }

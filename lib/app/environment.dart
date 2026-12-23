@@ -456,7 +456,7 @@ final class AppEnvironment {
   /// app does not update itself, as in tests.
   final UpdateOutside? updates;
 
-  /// The clock the tactics set and the trainer schedule by.
+  /// The clock the puzzles and the trainer schedule by.
   final DateTime Function() now;
 
   /// The trainer's spread of review dates, in −1…1.
@@ -591,7 +591,7 @@ StoragePlaces nativeStoragePlaces({
       (name: 'Studies', path: doc('studies'), removable: false),
       (name: 'PGN collections', path: doc('pgn_collections'), removable: false),
       (name: 'Games library', path: doc('games_library'), removable: false),
-      (name: 'Tactics', path: doc('tactics_sets'), removable: false),
+      (name: 'Puzzles', path: doc('tactics_sets'), removable: false),
       (
         name: 'Engine tournaments',
         path: doc('engine_tournaments'),

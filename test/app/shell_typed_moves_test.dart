@@ -1,4 +1,3 @@
-import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/features/library/library_panel.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
@@ -8,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/my_games_parts.dart';
 import '../support/repertoire_sides.dart';
 import '../support/window_fixture.dart';
 
@@ -230,9 +230,9 @@ void main() {
   testWidgets('in Tactics a typed move is judged as the board judges it, '
       'and nothing is written into the set', (tester) async {
     await w.pumpShell(tester);
-    w.requests.switchTo(Mode.tactics);
+    w.requests.toPuzzles();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Play (4)'));
+    await tester.tap(find.text('Play 4 puzzles'));
     await tester.pumpAndSettle();
     expect(find.text('Black to play · 2 moves'), findsOneWidget);
     await clickField(tester);

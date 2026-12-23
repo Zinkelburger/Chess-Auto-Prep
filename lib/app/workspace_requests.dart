@@ -14,6 +14,7 @@ import '../chess/pgn/tree_edit.dart' show pathAlong;
 import '../features/library/library.dart';
 import '../features/library/library_messages.dart';
 import '../features/library/library_state.dart';
+import '../features/my_games/my_games_part.dart';
 import '../features/pgn_viewer/pgn_viewer.dart';
 import '../features/study/studies.dart';
 import '../features/study/studies_state.dart';
@@ -41,6 +42,7 @@ export 'place.dart';
 export 'request_result.dart';
 
 part 'analysis_requests.dart';
+part 'my_games_requests.dart';
 
 /// The window's cross-mode requests: which mode fills the left column, the
 /// one line the status bar says, and every way a document comes onto the
@@ -66,11 +68,18 @@ final class WorkspaceRequests extends ChangeNotifier {
     required this._books,
     required this._studies,
     DraftKeeper? drafts,
+    ChapterRef? puzzleSet,
   }) : _session = session {
+    myGames = MyGamesRequests._(this, puzzleSet);
     documents = DocumentTabs(session: session, requests: this, drafts: drafts);
   }
 
   late final DocumentTabs documents;
+
+  /// What My games has up, and the ways between its games and its puzzles.
+  late final MyGamesRequests myGames;
+
+  void _partChanged() => notifyListeners();
 
   /// The analysis board's own requests.
   late final analysis = AnalysisRequests._(this);
@@ -254,6 +263,8 @@ final class WorkspaceRequests extends ChangeNotifier {
           ? _mode.name
           : training
           ? Mode.trainingName
+          : myGames.puzzling
+          ? Mode.puzzlesName
           : _mode.boardName,
       path: source?.path,
       section: source?.section,
@@ -273,13 +284,19 @@ final class WorkspaceRequests extends ChangeNotifier {
     // Left on its page, Players has nobody open, whoever was before.
     final player = kept.page && mode == Mode.players ? null : place.player;
     final path = place.path;
+    final puzzles =
+        kept.puzzles || path != null && path == myGames.puzzleSet?.path;
     if (mode != _mode ||
         player != _opened[Mode.players] ||
         kept.training ||
-        kept.books) {
+        kept.books ||
+        mode == Mode.myGames) {
       _mode = mode;
       _training = kept.training;
       _editingBooks = kept.books;
+      if (mode == Mode.myGames) {
+        myGames._part = puzzles ? MyGamesPart.puzzles : MyGamesPart.games;
+      }
       _resuming = kept.training && path != null;
       _setOpened(Mode.players, player);
       notifyListeners();
@@ -351,9 +368,12 @@ final class WorkspaceRequests extends ChangeNotifier {
   Place get _onBoard => Place(
     mode: _mode,
     training: training,
+    gamesPart: _mode == Mode.myGames ? myGames.part : null,
     opened: _opened[_mode],
     openedName: switch (_opened[_mode]) {
       final id? => openedName?.call(_mode, id),
+      null when _mode == Mode.myGames && myGames.isSet(_session.source) =>
+        MyGamesPart.puzzles.label,
       null => null,
     },
     source: _session.isScratch ? null : _session.source,
@@ -465,13 +485,16 @@ final class WorkspaceRequests extends ChangeNotifier {
     final left = _mode;
     final opened = {..._opened};
     final trained = _training;
+    final part = myGames._part;
     _mode = place.mode;
     if (_mode == Mode.repertoires) _training = place.training;
+    if (place.gamesPart case final shown?) myGames._part = shown;
     if (_mode.shape == ModeShape.pageAndBoard) _setOpened(_mode, place.opened);
     notifyListeners();
     return () {
       _mode = left;
       _training = trained;
+      myGames._part = part;
       _opened
         ..clear()
         ..addAll(opened);

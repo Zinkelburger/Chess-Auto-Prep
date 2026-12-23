@@ -1,0 +1,23 @@
+[Event "Rated blitz game"]
+[Site "https://lichess.org/EfGh5678"]
+[Date "2026.09.21"]
+[White "Me"]
+[Black "Other"]
+[Result "1-0"]
+[UTCDate "2026.09.21"]
+[UTCTime "10:00:00"]
+[TimeControl "300+0"]
+
+1. d4 d5 2. c4 e6 1-0
+
+[Event "Rated blitz game"]
+[Site "https://lichess.org/AbCd1234"]
+[Date "2026.09.20"]
+[White "Rival"]
+[Black "Me"]
+[Result "1-0"]
+[UTCDate "2026.09.20"]
+[UTCTime "10:00:00"]
+[TimeControl "300+0"]
+
+1. e4 e5 2. Qh5 g6 3. Qxe5+ Ne7 4. Bc4 Nbc6 5. Qxh8 d5 6. exd5 Nxd5 1-0

@@ -48,7 +48,7 @@ and release builds. Use [the architecture contracts](ARCHITECTURE.md),
 ## Modes and shared workflows
 
 All mode names are defined in `app/mode.dart`: Repertoires,
-PGN Viewer, Study, Tactics, My games, Players, Databases,
+PGN Viewer, Study, My games, Players, Databases,
 Engine tournament and Bughouse. The optional Bughouse mode is offered when its
 engine assets are present. `ModeShape` says what a mode fills the window with: a
 list beside the board, a page, or (Players) a page whose things each open on the
@@ -81,7 +81,7 @@ comes back to the level it was left on, and Back and Forward keep the id.
   except a PGN in Repertoires with a chapter up, which becomes a
   repertoire; Actions ▸ `Paste FEN` takes a FEN only. A FEN faces the side to move. A
   blank board (nothing played or edited) is reused rather than opening another
-  tab. Tactics and the modes without a board send the board to
+  tab. The puzzles of My games and the modes without a board send it to
   Repertoires; Bughouse names its own paste. `Edit position…`
   opens the shared `workspace/board/board_editor.dart` on the board's
   position and returns an analysis board the same way up. While the Analysis
@@ -131,12 +131,21 @@ comes back to the level it was left on, and Back and Forward keep the id.
   chapter links (`ChapterURL`) through the session, or through `Studies` on
   disk once the study is no longer open. See
   [Study](features/study.md).
-- Tactics mines downloaded games into `tactics_sets/Default.pgn`, trains puzzles
+- My games is one view (`app/my_games_view.dart`) over the games, the openings
+  and the puzzles made of the mistakes. `MyGamesRequests`
+  (`WorkspaceRequests.myGames`) holds which part is up: leaving the puzzles
+  takes their set off the board for the game last open, coming back goes on
+  with the sitting, and `openGame` leads from a puzzle to its game with Back to
+  return by. `PuzzleInView` puts the puzzle down away from its controls and
+  keeps the set's answers hidden while none is up; `Mode.kept` maps the
+  settings' `tactics` name to the puzzles.
+- It mines downloaded games into `tactics_sets/Default.pgn`, trains puzzles
   on the shared board and can inspect the source game. Text search and filters
   define both the visible puzzle list and Play's counted queue.
-  `PuzzleTrainer.continueSession` restores a parked run without clearing results. Alternative answers use
+  `PuzzleTrainer.continueSession` restores a parked run as it was left, and
+  `startGame` plays one game's puzzles with the run under way set aside. Alternative answers use
   a supervised finite engine job; unavailable checks do not invent grades.
-- My games reads saved games against the book in use, which is every
+- It reads saved games against the book in use, which is every
   repertoire (`Book.everything`) until a book is chosen. Its
   initial Game tab has Book and Game review beside it.
 - Players owns identities, groups, downloads, findings, prepared flags and

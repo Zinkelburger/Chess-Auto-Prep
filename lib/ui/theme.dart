@@ -706,7 +706,7 @@ const listRowHeight = 34.0;
 /// A row of two lines: a name over what is known of it.
 const twoLineRowHeight = 44.0;
 
-/// The box the Tactics filters take a number of days in.
+/// The box the puzzle filters take a number of days in.
 const dayCountWidth = 44.0;
 
 /// The Puzzle tab's feedback lines and its star row keep these heights

@@ -20,7 +20,7 @@ final class SearchDoor {
   final WorkspaceRequests requests;
 
   /// What refused the search goes in the bar. A mode without a Search tab
-  /// (Tactics, My games) starts nothing: the search would run where it
+  /// (My games) starts nothing: the search would run where it
   /// cannot be seen or stopped, with the engine pane paused for it.
   Future<void> search(ActionLayout layout) async {
     if (!fill.canStart) return;

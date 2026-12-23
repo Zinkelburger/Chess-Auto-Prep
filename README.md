@@ -29,8 +29,8 @@ on macOS, right-click the app and choose **Open** the first time.
 ## Use
 
 Open a PGN file to review games, or create a repertoire to build and practice
-your opening lines. Set your Lichess username in Settings to load tactics from
-your games.
+your opening lines. Add your Lichess or Chess.com username in My games to
+compare your games with your repertoires and train on your own mistakes.
 
 The app checks GitHub for new versions and offers to update now or when you
 close it (Windows installer, AppImage, .deb, .rpm and the Linux ZIP). Update

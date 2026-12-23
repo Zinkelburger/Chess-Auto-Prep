@@ -56,9 +56,7 @@ final class JobDoor {
       return _go(Mode.players, checkedPlayer());
     }
     if (kind == EngineJobKind.gamesReview) {
-      return requests.switchTo(
-        _jobMode == Mode.myGames ? Mode.myGames : Mode.tactics,
-      );
+      return requests.switchTo(Mode.myGames);
     }
     final tab = switch (kind) {
       EngineJobKind.search || EngineJobKind.makingLines => WorkspaceTab.search,

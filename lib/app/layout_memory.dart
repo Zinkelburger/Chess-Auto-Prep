@@ -19,8 +19,14 @@ final class LayoutMemory {
   Completer<void>? _queued;
 
   /// [layout] as it was left on [path], under the [board]'s name in the
-  /// settings ([Mode.boardName]).
-  void select(String board, String? path, ActionLayout layout) {
+  /// settings ([Mode.boardName]); else as it was left under [before], the
+  /// name of a mode since joined to it.
+  void select(
+    String board,
+    String? path,
+    ActionLayout layout, {
+    String? before,
+  }) {
     final key = jsonEncode([board, path]);
     if (key == _key) return;
     flush();
@@ -28,7 +34,8 @@ final class LayoutMemory {
     _key = key;
     _layout = layout;
     // Not listened to yet, so restoring it is no change of the user's.
-    final saved = settings.value.workspaceLayouts[key];
+    final layouts = settings.value.workspaceLayouts;
+    final saved = layouts[key] ?? layouts[jsonEncode([before, path])];
     if (saved == null || !layout.restore(saved)) {
       layout.restore(_defaults[layout]!);
     }

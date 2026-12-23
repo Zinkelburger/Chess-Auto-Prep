@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../chess/book/book_check.dart';
+import '../../storage/chapter_files.dart';
+import '../../storage/my_games_files.dart' show bookCheckWindow;
 import '../../ui/list_message.dart';
 import '../../ui/move_notation.dart';
 import '../../ui/theme.dart';
@@ -55,6 +57,10 @@ class _BookPaneState extends State<BookPane> {
     super.dispose();
   }
 
+  /// Whether [file] is one of the files the downloads keep.
+  bool _isMine(ChapterRef? file) =>
+      file != null && widget.book.reads(file.path);
+
   void _toMoment(CheckedGame checked) =>
       showBookMoment(widget.session, checked.verdict, checked.game);
 
@@ -70,6 +76,12 @@ class _BookPaneState extends State<BookPane> {
             GameBook(problem: _?) => 'Could not compare your games.',
             GameBook(state: BookReading()) =>
               'Reading your games and repertoires…',
+            // Opened from a puzzle, say: only the newest of each account's
+            // are compared.
+            GameBook(state: BookChecked()) when _isMine(session.source) =>
+              'This game is not among the ones compared with your book: '
+                  'the newest $bookCheckWindow of the time controls you '
+                  'chose.',
             _ =>
               'Open one of your games from the list to compare it with '
                   'your book.',

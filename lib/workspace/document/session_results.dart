@@ -19,8 +19,8 @@ import '../../storage/document_ref.dart';
 /// names what it changes, such as renaming a line in a list or rating a
 /// puzzle, is not one of them.
 enum HandEdits {
-  /// Nothing. The file's own moves are followed and no more: the Repertoire
-  /// trainer and Tactics.
+  /// Nothing. The file's own moves are followed and no more: the trainer's
+  /// lesson and the puzzles.
   none,
 
   /// It is held off the file until saved, and a drawing stays on the board

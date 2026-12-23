@@ -151,7 +151,7 @@ final class WorkspaceHooks {
   final ValueChanged<String>? onExplorerMove;
 
   /// Whether the moves are headed with the game's players and the board has
-  /// the file's game counter under it. Tactics has neither: the puzzle says
+  /// the file's game counter under it. My games on its puzzles has neither: the puzzle says
   /// whose game it was and the list is how to get to another.
   final bool header;
   final bool builder;

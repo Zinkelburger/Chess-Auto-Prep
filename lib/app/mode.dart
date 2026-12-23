@@ -3,13 +3,13 @@ import '../features/bughouse/lab_engine.dart';
 import '../features/library/chapter_outline.dart';
 import '../features/library/library.dart';
 import '../features/my_games/game_book.dart';
+import '../features/my_games/my_games.dart';
+import '../features/my_games/puzzle_trainer.dart';
+import '../features/my_games/source_games.dart';
+import '../features/my_games/tactics_set.dart';
 import '../features/pgn_viewer/auto_play.dart';
 import '../features/pgn_viewer/pgn_viewer.dart';
 import '../features/study/studies.dart';
-import '../features/tactics/my_games.dart';
-import '../features/tactics/puzzle_trainer.dart';
-import '../features/tactics/source_games.dart';
-import '../features/tactics/tactics_set.dart';
 import '../features/trainer/due_today.dart';
 import '../features/trainer/trainer.dart';
 import '../storage/pgn_file_import.dart';
@@ -28,7 +28,6 @@ enum Mode {
   repertoires('Repertoires'),
   pgnViewer('PGN Viewer'),
   study('Study'),
-  tactics('Tactics'),
   myGames('My games'),
   players('Players', ModeShape.pageAndBoard),
   databases('Databases', ModeShape.page),
@@ -57,6 +56,10 @@ enum Mode {
   /// What the settings call Repertoires with an opening book up in its list.
   static const booksName = 'books';
 
+  /// What the settings call My games on its puzzles, which were a mode of
+  /// their own.
+  static const puzzlesName = 'tactics';
+
   /// The place kept under [name]: the mode, and what of it was up. Null for
   /// a name that is no mode's.
   static KeptPlace? kept(String name) {
@@ -65,6 +68,9 @@ enum Mode {
     }
     if (name == booksName) {
       return const KeptPlace(Mode.repertoires, books: true);
+    }
+    if (name == puzzlesName) {
+      return const KeptPlace(Mode.myGames, puzzles: true);
     }
     for (final mode in values) {
       if (mode.name == name) {
@@ -77,25 +83,28 @@ enum Mode {
 }
 
 /// A place's mode as the settings name it: on its page, or on its board,
-/// and in Repertoires on Train or with an opening book up in the list.
+/// in Repertoires on Train or with an opening book up in the list, and in
+/// My games on its puzzles.
 final class KeptPlace {
   const KeptPlace(
     this.mode, {
     this.page = false,
     this.training = false,
     this.books = false,
+    this.puzzles = false,
   });
 
   final Mode mode;
   final bool page;
   final bool training;
   final bool books;
+  final bool puzzles;
 }
 
 /// Task groups share their names and membership across navigation surfaces.
 const modeGroups = {
   'Preparation': [Mode.repertoires, Mode.players],
-  'Study & games': [Mode.pgnViewer, Mode.study, Mode.myGames, Mode.tactics],
+  'Study & games': [Mode.pgnViewer, Mode.study, Mode.myGames],
   'Data & engines': [Mode.databases, Mode.engineTournament, Mode.bughouse],
 };
 
@@ -135,9 +144,9 @@ final class DocumentModes {
   }
 }
 
-/// The owners behind the modes that train: the tactics set and its
-/// sittings, training, and the user's own games — mined into
-/// puzzles in Tactics, read against the repertoires in My games.
+/// The owners behind the modes that train: training, and My games — the
+/// user's own games read against the repertoires, the set of puzzles made
+/// of their mistakes and its sittings.
 final class TrainingModes {
   const TrainingModes({
     required this.tactics,
@@ -165,7 +174,7 @@ final class TrainingModes {
   /// The usernames and the review that mines their games into the set.
   final MyGames myGames;
 
-  /// The user's games read against their repertoires: My games.
+  /// The user's games read against their repertoires.
   final GameBook book;
 
   /// A trap's line from the Positions list, trained in Repertoires.

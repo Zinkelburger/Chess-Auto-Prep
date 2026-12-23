@@ -247,7 +247,7 @@ final class FileTree extends ChangeNotifier implements LocalGames {
 
 /// `My games`: every game of the user's that is on this machine, as one tree:
 /// the files the downloads keep, `games_library/<site>_<user>.pgn` (what My
-/// games and Tactics read). A game in more than one of them counts once.
+/// games reads). A game in more than one of them counts once.
 /// Newest first, so the games list under the table starts with the latest.
 ///
 /// Read the first time the explorer asks, and again after [forget] — a
@@ -324,7 +324,7 @@ final class MyGamesTree extends ChangeNotifier implements SavedGames {
       _state = switch ((index, read.notice)) {
         (null, final String problem) => TreeFailed(problem),
         (null, null) => const TreeEmpty(
-          'No games of yours are saved yet. Get games in Tactics or My games.',
+          'No games of yours are saved yet. Get games in My games.',
         ),
         _ => TreeBuilt(notice: read.notice),
       };

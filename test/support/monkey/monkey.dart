@@ -248,8 +248,9 @@ final class Monkey {
     );
     expect(_nameless, isNull, reason: 'after $after: a control has no name');
     if (!_disposed) {
-      expect(levelProblem(_window.parts), isNull, reason: 'after $after');
-      expect(sideProblem(_window.parts), isNull, reason: 'after $after');
+      final edited = _editedOutside.isNotEmpty;
+      final wrong = _profile.problem(_window.parts, _saidDelete, edited);
+      expect(wrong, isNull, reason: 'after $after');
     }
     expect(
       _profile.players.problem(_people, mayRemove: _saidDelete),
@@ -363,7 +364,7 @@ final class Monkey {
   Future<void> _answers() async {
     final requests = _window.parts.requests;
     final before = requests.mode;
-    final to = before == Mode.study ? Mode.tactics : Mode.study;
+    final to = before == Mode.study ? Mode.myGames : Mode.study;
     // A menu left open takes the first click to close.
     await _click(const Offset(2, 2));
     await _pass(const Duration(milliseconds: 300));
@@ -613,9 +614,6 @@ final class Monkey {
         await _type(act);
       case Move(:final uci, :final drag):
         await _move(uci, drag: drag);
-      case Go() || Open() || ToPage() || Books():
-        // The mode menu and the list are behind an open dialog.
-        if (_window.routes.over.isEmpty) goWhere(_window.parts, act);
       case Turn(:final side):
         await _turn(side);
       case Press(:final key, :final which):
@@ -634,6 +632,8 @@ final class Monkey {
         if (milliseconds > 200) await _realTurn();
       case Happens(:final what):
         await _happens(what);
+      case _: // The mode menu and the list are behind an open dialog.
+        if (_window.routes.over.isEmpty) goWhere(_window.parts, act);
     }
   }
 

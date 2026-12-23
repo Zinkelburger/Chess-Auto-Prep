@@ -27,6 +27,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/my_games_parts.dart';
 import '../support/repertoire_sides.dart';
 import '../support/scripted_store.dart';
 import '../support/study_fixture.dart';
@@ -197,7 +198,7 @@ void main() {
     await tester.pump();
     expect(w.lineTrainer.board.value, isNotNull);
     final lesson = w.lineTrainer.lesson!;
-    w.requests.switchTo(Mode.tactics);
+    w.requests.toPuzzles();
     await tester.pump();
     expect(w.lineTrainer.lesson, same(lesson));
     expect(lesson.suspended, isTrue);
