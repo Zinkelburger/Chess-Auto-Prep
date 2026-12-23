@@ -16,6 +16,7 @@ TESTS=(
   tools/test_agent_worktree.py
   tools/test_agent_rules.py
   tools/test_agent_integrate.py
+  tools/test_agent_publish.py
   tools/test_file_mutation_lint.py
   tools/verify_maia_model.py
   tools/verify_dsc_model.py
