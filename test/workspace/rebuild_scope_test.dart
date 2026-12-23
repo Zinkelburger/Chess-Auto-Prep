@@ -205,8 +205,9 @@ void main() {
   testWidgets('a book of lines builds the rows on screen and walks cheaply', (
     tester,
   ) async {
-    const games = 120;
-    final text = bigChapter();
+    const games = 120, plies = 16;
+    const chapterMoves = games * (plies - 2);
+    final text = bigChapter(games: games, plies: plies);
     expect(
       text.length,
       lessThan(64 * 1024),
@@ -234,11 +235,14 @@ void main() {
     session.cursor.goTo(NodePath.of([0, 0]));
     await tester.pump();
     while (session.cursor.currentMove?.children.isNotEmpty ?? false) {
-      final moves = shown<Text>(tester, MoveTreeView);
       final rows = shown<LineRow>(tester, OutlinePanel);
       session.cursor.forward();
-      await tester.pump();
-      expect(rebuilt(moves, shown<Text>(tester, MoveTreeView)), 2);
+      await tester.pumpAndSettle();
+      expect(
+        shown<Text>(tester, MoveTreeView).length,
+        lessThan(chapterMoves ~/ 4),
+        reason: 'only the moves near the screen are built',
+      );
       expect(
         rebuilt(rows, shown<LineRow>(tester, OutlinePanel)),
         0,

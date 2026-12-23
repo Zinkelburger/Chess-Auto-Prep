@@ -449,4 +449,82 @@ void main() {
     await tester.pumpAndSettle();
     expect(position().pixels, 0);
   });
+
+  group('a game of hundreds of variations', () {
+    // Fourteen answers to each of sixty moves: the first is far from the last.
+    final replies = [
+      for (final from in ['a', 'b', 'c', 'd', 'e', 'f', 'g'])
+        for (final to in ['5', '6']) '$from$to',
+    ];
+    String variations(int move) => [
+      for (final (n, reply) in replies.indexed)
+        '($move... $reply {Answer ${move * 100 + n}})',
+    ].join(' ');
+    // White shuffles a knight and Black another, which no reply hinders.
+    final moves = [
+      for (var move = 1; move <= 60; move++)
+        '$move. ${move.isOdd ? 'Nf3' : 'Ng1'} '
+            '${move.isOdd ? 'Nh6' : 'Ng8'} ${variations(move)}',
+    ].join(' ');
+    final game = '[Event "Wide"]\n[Result "*"]\n\n$moves *\n';
+
+    Future<SessionFixture> openWide(WidgetTester tester) async {
+      final fixture = await openSession(game);
+      addTearDown(fixture.dispose);
+      await fixture.session.open(fixture.ref, game: 0);
+      await pumpTree(tester, fixture);
+      return fixture;
+    }
+
+    int built() => find
+        .descendant(
+          of: find.byType(MoveTreeView),
+          matching: find.byType(InkWell),
+        )
+        .evaluate()
+        .length;
+
+    testWidgets('builds only the lines near the screen', (tester) async {
+      await openWide(tester);
+      expect(find.text('Answer 100'), findsOneWidget);
+      expect(find.text('Answer 6013'), findsNothing);
+      expect(built(), lessThan(120));
+    });
+
+    testWidgets('goes straight to a move far down it, and back', (
+      tester,
+    ) async {
+      final fixture = await openWide(tester);
+      final screen = tester.getRect(find.byType(MoveTreeView));
+      bool onScreen(String text) =>
+          screen.contains(tester.getCenter(find.text(text)));
+
+      // 40... Ng8, then a variation beside it.
+      fixture.session.cursor.goTo(NodePath.of([...List.filled(79, 0), 7]));
+      await tester.pumpAndSettle();
+      expect(onScreen('Answer 4006'), isTrue);
+      expect(built(), lessThan(240));
+
+      fixture.session.cursor.goTo(NodePath.of(List.filled(120, 0)));
+      await tester.pumpAndSettle();
+      expect(onScreen('Answer 6000'), isTrue);
+
+      fixture.session.cursor.goTo(NodePath.of([0]));
+      await tester.pumpAndSettle();
+      expect(onScreen('Answer 100'), isTrue);
+    });
+
+    testWidgets('stays where it was scrolled when an edit is made', (
+      tester,
+    ) async {
+      final fixture = await openWide(tester);
+      fixture.session.cursor.goTo(NodePath.of(List.filled(80, 0)));
+      await tester.pumpAndSettle();
+      final before = tester.getTopLeft(find.text('Answer 4002'));
+
+      fixture.session.setComment(NodePath.of([0]), 'Far above');
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('Answer 4002')), before);
+    });
+  });
 }
