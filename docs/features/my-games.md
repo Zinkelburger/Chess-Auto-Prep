@@ -77,7 +77,8 @@ column, the board and the card stay where they are.
   again` (a problem line over the last comparison when an earlier one is
   shown; books that could not be read compare nothing until they can).
 - **Messages, puzzles** — `Reading puzzles…`; with an account and no puzzles,
-  `Get games to turn your mistakes into puzzles.`; `Could not read the
+  `Get games to turn your mistakes into puzzles.`, or while they are gone
+  through `Your mistakes appear here as they are found.`; `Could not read the
   puzzles: {detail}` with `Try again`; `No puzzles from the last {n} days.`
   with `Include older puzzles`; `Your filters rule out every puzzle you have.
   Open Filters to loosen them.`; `Nothing matches "{q}".`
@@ -166,6 +167,9 @@ few minutes.`, `{site} has no player by that username.`, `{site} could not
 answer (HTTP {n}).` A site that cannot be reached is answered from its saved
 games: `· Lichess not reached, using saved games`. A sitting goes on
 undisturbed while games come down and puzzles are added.
+
+Games that were never downloaded give puzzles too: `Add mistakes to puzzles`
+in the [PGN Viewer](pgn-viewer.md#actions), on games reviewed there.
 
 **Pause / Resume** — `Pause` → `Pausing…`, stops after the game being judged →
 `Paused — {n} games left`; `Resume` carries on without downloading again. A

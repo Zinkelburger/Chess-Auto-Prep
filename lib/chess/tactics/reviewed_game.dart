@@ -4,7 +4,6 @@ import '../fen.dart';
 import '../pgn/chapter_line.dart';
 import '../pgn/comment_text.dart' show reviewLineMarker;
 import '../pgn/game_review.dart';
-import '../pgn/game_text.dart';
 import '../pgn/game_tree.dart';
 import '../pgn/reading_place.dart' show readingGameKey;
 import 'game_ids.dart';

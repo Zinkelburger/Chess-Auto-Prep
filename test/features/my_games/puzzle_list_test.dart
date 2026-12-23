@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle_queue.dart';
+import 'package:chess_auto_prep/engines/engine_supervisor.dart';
+import 'package:chess_auto_prep/features/my_games/my_games.dart';
 import 'package:chess_auto_prep/features/my_games/my_games_panel.dart';
 import 'package:chess_auto_prep/features/my_games/my_games_part.dart';
 import 'package:chess_auto_prep/features/my_games/puzzle_filters.dart';
 import 'package:chess_auto_prep/features/my_games/puzzle_list.dart';
+import 'package:chess_auto_prep/net/recent_games.dart';
 import 'package:chess_auto_prep/storage/my_accounts.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/ui/list_row.dart';
@@ -13,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/my_games_fixture.dart';
 import '../../support/scripted_store.dart';
 import '../../support/status_host.dart';
 import '../../support/tactics_fixture.dart';
@@ -227,6 +233,34 @@ void main() {
     await w.myGames.load();
     await tester.pump();
     expect(find.text(words), findsOneWidget);
+  });
+
+  testWidgets('while the first games are gone through it says the puzzles are '
+      'on their way, not to get games', (tester) async {
+    w.dispose();
+    final engine = Completer<EngineStart>();
+    w = WindowFixture(
+      gameSites: [
+        ScriptedSite(GameSite.lichess, [
+          const GamesFetched([scholarsMate]),
+        ]),
+      ],
+      launchEngine: ({required cores, required memoryMb}) => engine.future,
+    );
+    w.store.documents.remove(tacticsRef);
+    w.accounts.accounts[GameSite.lichess] = const Account('Me');
+    await pumpPanel(tester);
+    await w.myGames.load();
+    unawaited(w.myGames.start());
+    await tester.pump();
+    await tester.pump();
+    expect(w.myGames.status, isA<MyGamesReviewing>());
+    expect(
+      find.text('Your mistakes appear here as they are found.'),
+      findsOneWidget,
+    );
+    engine.complete(const StartFailed('no engine'));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a set that cannot be read says why and reads it again on '
