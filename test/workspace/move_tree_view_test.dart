@@ -275,6 +275,32 @@ void main() {
     );
   });
 
+  testWidgets('the main line is bolder than its variations, and only where '
+      'there are any', (tester) async {
+    final fixture = await openSession(annotatedChapter);
+    addTearDown(fixture.dispose);
+    FontWeight? weightOf(String san) {
+      FontWeight? found;
+      for (final text in tester.widgetList<RichText>(find.byType(RichText))) {
+        text.text.visitChildren((span) {
+          if (span is TextSpan && span.text == san) {
+            found = span.style?.fontWeight;
+          }
+          return true;
+        });
+      }
+      return found;
+    }
+
+    await pumpTree(tester, fixture);
+    expect(weightOf('d4'), FontWeight.w600);
+    expect(weightOf('c4'), isNull);
+    deleteFrom(fixture.session, NodePath.of([1]));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('c4', findRichText: true), findsNothing);
+    expect(weightOf('d4'), isNull);
+  });
+
   testWidgets('with no moves, a heading taller than the pane scrolls', (
     tester,
   ) async {

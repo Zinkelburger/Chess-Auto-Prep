@@ -19,6 +19,17 @@ List<int> byRating(List<ChapterLine> lines, GameOrder order) =>
     orderGames(lines, [for (var i = 0; i < lines.length; i++) i], order);
 
 void main() {
+  test('by opening, codes go up and games without one come last', () {
+    final lines = parseChapter(
+      name: 'Games',
+      text: [
+        for (final eco in ['E12', null, 'B44/07', '?', 'b44', 'A00'])
+          '[Event "G"]\n${eco == null ? '' : '[ECO "$eco"]\n'}\n1. e4 *\n',
+      ].join('\n'),
+    ).lines;
+    expect(byRating(lines, GameOrder.opening), [5, 2, 4, 0, 1, 3]);
+  });
+
   test('unrated games come last, in file order', () {
     final lines = rated([(null, null), ('1500', null), (null, null)]);
     expect(byRating(lines, GameOrder.ratingDesc), [1, 0, 2]);

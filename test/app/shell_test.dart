@@ -388,7 +388,9 @@ void main() {
     expect(find.byType(OutlinePanel), findsNothing);
     // The header names the game rather than counting lines.
     // Once in the list, once as the heading.
-    expect(find.text('Carlsen, Magnus – Nakamura, Hikaru'), findsNWidgets(2));
+    // The heading in full, the row with first names cut to a letter.
+    expect(find.text('Carlsen, Magnus – Nakamura, Hikaru'), findsOneWidget);
+    expect(find.text('Carlsen, M – Nakamura, H'), findsOneWidget);
     expect(find.text('1-0 · Tata Steel · 2024'), findsOneWidget);
     await tester.tap(find.byTooltip('Next game (↓)'));
     await tester.pumpAndSettle();

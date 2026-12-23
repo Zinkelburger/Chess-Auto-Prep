@@ -86,6 +86,9 @@ final _machineToken = RegExp(r'\[%[^\]]*\]');
 final _whitespace = RegExp(r'\s+');
 
 /// The glyph for a numeric annotation, or null for the ones nobody prints.
+/// ChessBase writes some marks once for each side (`$44` and `$45`, `$132`
+/// and `$133`) and `=` three ways; a reader sees one mark for each. The
+/// novelty's `N` is a letter, so it stands apart from the move: `Nf6 N`.
 String? nagGlyph(int nag) => switch (nag) {
   1 => '!',
   2 => '?',
@@ -93,7 +96,8 @@ String? nagGlyph(int nag) => switch (nag) {
   4 => '??',
   5 => '!?',
   6 => '?!',
-  10 => '=',
+  7 || 8 => '□',
+  10 || 11 || 12 => '=',
   13 => '∞',
   14 => '⩲',
   15 => '⩱',
@@ -101,5 +105,44 @@ String? nagGlyph(int nag) => switch (nag) {
   17 => '∓',
   18 => '+−',
   19 => '−+',
+  22 || 23 => '⨀',
+  32 || 33 => '↑↑',
+  36 || 37 => '↑',
+  40 || 41 => '→',
+  44 || 45 => '=∞',
+  132 || 133 => '⇆',
+  138 || 139 => '⊕',
+  140 => '∆',
+  146 => ' N',
+  _ => null,
+};
+
+/// What a reader says for the mark [nagGlyph] draws, or null for the
+/// annotations it does not.
+String? nagMeaning(int nag) => switch (nag) {
+  1 => 'Good move',
+  2 => 'Mistake',
+  3 => 'Brilliant move',
+  4 => 'Blunder',
+  5 => 'Interesting move',
+  6 => 'Dubious move',
+  7 || 8 => 'Only move',
+  10 || 11 || 12 => 'Equal position',
+  13 => 'Unclear position',
+  14 => 'White is slightly better',
+  15 => 'Black is slightly better',
+  16 => 'White is better',
+  17 => 'Black is better',
+  18 => 'White is winning',
+  19 => 'Black is winning',
+  22 || 23 => 'Zugzwang',
+  32 || 33 => 'Lead in development',
+  36 || 37 => 'With the initiative',
+  40 || 41 => 'With an attack',
+  44 || 45 => 'With compensation',
+  132 || 133 => 'With counterplay',
+  138 || 139 => 'Time trouble',
+  140 => 'With the idea',
+  146 => 'Novelty',
   _ => null,
 };

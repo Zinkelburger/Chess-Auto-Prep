@@ -146,6 +146,16 @@ final class GameTree {
 
   bool get isEmpty => children.isEmpty;
 
+  /// Whether the game goes on in more than one way anywhere.
+  bool get hasVariations {
+    // Down to the first fork there is one line, the main one.
+    var siblings = children;
+    while (siblings.length == 1) {
+      siblings = siblings.single.children;
+    }
+    return siblings.isNotEmpty;
+  }
+
   /// The node at [path], or null when the path leaves the tree. The root is
   /// not a node, so the root path also returns null.
   MoveNode? nodeAt(NodePath path) {

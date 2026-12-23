@@ -1,4 +1,5 @@
 import 'chapter_line.dart';
+import 'game_order.dart' show ecoCode;
 import 'game_text.dart';
 import 'study.dart' show ownEvent;
 
@@ -13,23 +14,66 @@ final class GameSummary {
   const GameSummary({
     required this.title,
     required this.result,
-    required this.setting,
-  });
+    String? shortTitle,
+    this.event = '',
+    this.year = '',
+    this.round = '',
+    this.eco = '',
+  }) : shortTitle = shortTitle ?? title;
 
   /// `White – Black`, else the event, else `Game N`.
   final String title;
+
+  /// [title] for a narrow row: `Karpov, A – Kasparov, G`, so that the second
+  /// player is not what is cut off.
+  final String shortTitle;
 
   /// `1-0`, `0-1` or `½-½`; empty for a game with no result or an unfinished
   /// one, because `*` in a list is noise.
   final String result;
 
-  /// The event and the year, or whichever of them the file gave, or empty.
-  final String setting;
+  /// Where and when it was played; each empty when the file does not say.
+  /// A game named after its event does not repeat it here.
+  final String event;
+  final String year;
+  final String round;
 
-  /// The words a search over the games looks through, lowercased. A draw
-  /// is found by the `1/2-1/2` a file writes as well as the `½-½` shown.
+  /// The opening's code, `B44`, or empty.
+  final String eco;
+
+  /// The event and the year, or whichever of them the file gave, or empty.
+  String get setting => _joined([event, year]);
+
+  /// What tells the game apart from others between the same players: the
+  /// year first, since a long event is cut at its end.
+  String get detail => _joined([place, roundName]);
+
+  /// The two halves of [detail]: a row cuts the first, so the round, which
+  /// may be all that parts two games of a match, stays in sight.
+  String get place => _joined([year, event]);
+  String get roundName => round.isEmpty ? '' : 'round $round';
+
+  /// The same game called [title].
+  GameSummary called(String title) => GameSummary(
+    title: title,
+    result: result,
+    event: event,
+    year: year,
+    round: round,
+    eco: eco,
+  );
+
+  /// The words a search over the games looks through, lowercased: all a row
+  /// shows. A draw is found by the `1/2-1/2` a file writes as well as the
+  /// `½-½` shown.
   String get searchText {
-    final words = '$title $result $setting'.toLowerCase();
+    final words = [
+      title,
+      result,
+      setting,
+      roundName,
+      eco,
+    ].where((word) => word.isNotEmpty).join(' ').toLowerCase();
     return result == '½-½' ? '$words 1/2-1/2' : words;
   }
 }
@@ -59,13 +103,30 @@ GameSummary summarizeTags(
       : white ?? black;
   return GameSummary(
     title: players ?? event ?? 'Game ${index + 1}',
+    shortTitle: white != null && black != null
+        ? '${_shortName(white)} – ${_shortName(black)}'
+        : null,
     result: _result(result ?? tagValue(tags, 'Result')),
-    setting: [
-      if (players != null && played != null) played,
-      ?_year(tagValue(tags, 'Date')),
-    ].join(' · '),
+    event: players == null ? '' : played ?? '',
+    year: _year(tagValue(tags, 'Date')) ?? '',
+    round: switch (_known(tagValue(tags, 'Round'))) {
+      null || '-' => '',
+      final round => round,
+    },
+    eco: ecoCode(tags) ?? '',
   );
 }
+
+/// `Karpov, Anatoly` as `Karpov, A`; a name written any other way as it is.
+String _shortName(String name) {
+  final match = _lastFirst.firstMatch(name);
+  return match == null ? name : '${match[1]}, ${match[2]}';
+}
+
+final _lastFirst = RegExp(r'^([^,]+),\s*(\p{L})[^,]*$', unicode: true);
+
+String _joined(List<String> parts) =>
+    parts.where((part) => part.isNotEmpty).join(' · ');
 
 /// [value] trimmed, or null when the file wrote nothing or `?` there.
 String? _known(String? value) {

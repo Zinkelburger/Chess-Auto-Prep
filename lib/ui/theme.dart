@@ -133,6 +133,10 @@ const readingMoveText = TextStyle(
   fontSize: 16,
   height: 1.7,
 );
+
+/// The main line's moves among its variations': the same face, a step
+/// bolder.
+const mainLineWeight = TextStyle(fontWeight: FontWeight.w600);
 const readingProseText = TextStyle(fontSize: 16, height: 1.55);
 
 /// What a move's glyph means, beside the move under the board: the prose
@@ -172,6 +176,10 @@ const diagramSize = 160.0;
 /// Below this side the board is too small to play on: in a window that
 /// short it takes the room kept for the note under it.
 const boardCrampedSide = 300.0;
+
+/// While the engine is off a quiet board smaller than this grows into the
+/// engine's room, no further: a larger one keeps its size either way.
+const boardComfortSide = 480.0;
 
 /// The narrowest the rows under the board get, however small it is: the
 /// move field, the game counter and the engine.

@@ -191,7 +191,8 @@ The window is a top bar (mode name, Actions, Settings), a document tab strip,
 an optional left list column, then the workspace: the board column (board,
 the typed-move field named `Move` with its feedback line, compact engine
 lines, note card) beside the reading card's
-panes, first shared two parts board to three parts card. Panes split right or
+panes, first shared two parts board to three parts card; in the PGN Viewer and
+Study the board starts as large as the height allows, in up to half the width. Panes split right or
 below from a tab's context menu; each pane has a browser-style tab strip
 (34px tabs, the chosen one filled). The sentence about the last action sits
 in the top bar's empty middle on one line (all of it on hover), in the error
@@ -215,7 +216,7 @@ tool picked while the card is one pane opens under it, so a tool pane is laid
 out to work at half the card's height. A pane shorter
 than its content's minimum scrolls as a whole rather than squeezing a list to
 nothing. Rows are fixed: 34px list rows, 28px engine and reply rows, 32px
-search rows, 44px two-line rows (a name over what is known of it).
+search rows, 44px two-line rows (a name over what is known of it, or a game's players over when and where they played).
 
 ### Named Rules
 **The Still Page Rule.** Reading views never shift: fixed-height feedback lines, panes and rows keep their size whether they hold anything or not, and hover never resizes a row.
@@ -328,7 +329,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 ### Engine lines
 - **Style:** an inline bar, not a Lichess headline: a small switch and status, then 28px rows with a 54px score gutter and the moves after it. Hovering a move floats its board.
 - **Status:** depth, speed and nodes, then the engine's own name (`Depth 24 · 12 MN/s · 345M nodes · Stockfish 19`), in tabular figures; the rows carry no depth. The gear's rows are typeable steppers, as in Settings ▸ Engine.
-- **Room:** the switch's row and the rows below keep their height whether the engine is on, off, paused or showing its settings; empty rows are blank space, never a placeholder. The board above never changes size when the engine is switched.
+- **Room:** the switch's row and the rows below keep their height whether the engine is on, off, paused or showing its settings; empty rows are blank space, never a placeholder. The board above does not change size when the engine is switched, but for a quiet board under 480px (a low window, read as a book), which has the engine's room while it is off.
 - **Bughouse:** one block of rows per board, each row one move for the player on move there, the move in bold, its score in pawns for A + B (a line without one reads a muted `—`, a choice to wait a muted `sit` that says why on hover); with two boards the rows sit under their board and both move lists stand side by side in the panel. The engine's moves are drawn on the board as lila draws them: its choice in pale blue (`engineBestArrow`), close alternatives in thinner pale grey (`engineOtherArrow`).
 
 ### Bughouse reserve (lila's pocket)
@@ -337,8 +338,8 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Player and clock:** a game read from a file has, at the right end of each hand's row, the player's name (Body Small, full ink; rating muted) over the seat's clock in 16px mono, 600; the clock of the player on move in full ink, the other muted. Under 40px of height the name sits beside the clock. The name is cut short before the clock ever is.
 
 ### Reading card (signature)
-- **Style:** Reading Black card, 8px radius, 24px inset; movetext in 16px mono at 1.7, comments in 16px prose at a 640px measure. Mistakes are marked and clickable; no per-move evaluations in the movetext.
-- **Read | Edit | Train:** in Repertoires the card's foot starts with a compact `Read | Edit | Train` segmented button, in the PGN Viewer and Study with `Read | Edit`, then the four move arrows. It is the only control that opens and closes editing there, and turning it moves neither the board nor itself; the edit strip (glyphs, note) opens directly above it, so the strip has no Done of its own. In the viewer and Study, Read keeps the board quiet, as a book, and Edit gives it the engine row and the move field; Repertoires keeps them on both, and Train has the lesson in the card and no editing.
+- **Style:** Reading Black card, 8px radius, 24px inset; movetext in 16px mono at 1.7, the main line's moves at weight 600 where there are variations, comments in 16px prose at a 640px measure. Mistakes are marked and clickable; no per-move evaluations in the movetext.
+- **Read | Edit | Train:** in Repertoires the card's foot starts with a compact `Read | Edit | Train` segmented button, in the PGN Viewer and Study with `Read | Edit`, then the four move arrows. It is the only control that opens and closes editing there, and turning it moves neither the board (but for the small quiet board above) nor itself; the edit strip (glyphs, note) opens directly above it, so the strip has no Done of its own. In the viewer and Study, Read keeps the board quiet, as a book, and Edit gives it the engine row and the move field; Repertoires keeps them on both, and Train has the lesson in the card and no editing.
 
 ## Do's and Don'ts
 

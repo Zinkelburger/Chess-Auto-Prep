@@ -8,6 +8,10 @@ import '../ui/theme.dart' show builderMovesShare;
 import 'explorer/explorer.dart';
 import 'workspace_tabs.dart';
 
+/// The board's share until the player drags the divider, and again once they
+/// double-click it.
+const defaultBoardFraction = 0.4;
+
 enum PaneSplitDirection { right, below }
 
 sealed class ActionPaneNode {
@@ -80,7 +84,10 @@ final class ActionLayout extends ChangeNotifier {
   int _active = 0;
 
   bool _restoring = false;
-  double _boardFraction = 0.4;
+  double _boardFraction = defaultBoardFraction;
+
+  /// The board's share of the room it has with the card, as the divider was
+  /// dragged to; [defaultBoardFraction] until it is.
   double get boardFraction => _boardFraction;
 
   void resizeBoard(double share) {
@@ -188,7 +195,7 @@ final class ActionLayout extends ChangeNotifier {
       final share = data['board'];
       _boardFraction = share is num && share.isFinite
           ? share.toDouble().clamp(0.2, 0.8)
-          : 0.4;
+          : defaultBoardFraction;
       if (_book != null) _book!.value = data['book'] == true;
     } finally {
       _restoring = false;

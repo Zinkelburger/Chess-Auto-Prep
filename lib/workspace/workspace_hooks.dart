@@ -51,6 +51,7 @@ final class WorkspaceHooks {
     this.onEditBooks,
     this.onSaveHeld,
     this.quietBoard = false,
+    this.largeBoard = false,
     this.paneActions,
     this.explorerFileBar,
     this.underHeading,
@@ -84,6 +85,11 @@ final class WorkspaceHooks {
   /// move field while it is typed in, the move's note when there is one or
   /// while it is edited. The viewer's and Study's while reading.
   final bool quietBoard;
+
+  /// Whether the board starts as large as the window's height allows, taking
+  /// up to half the width from the card. The modes a game is read in; the
+  /// others have tools beside the moves that need the width.
+  final bool largeBoard;
 
   /// Under the explorer's databases while `This file` is chosen: the
   /// mode's way of narrowing the file's games.

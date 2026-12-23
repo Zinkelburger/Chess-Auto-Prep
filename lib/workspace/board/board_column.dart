@@ -83,6 +83,9 @@ class _BoardAndCounterState extends State<BoardAndCounter>
     with ListeningState<BoardAndCounter> {
   double _engineRoom = 0;
 
+  /// Whether the engine's room is blank: a quiet board with the engine off.
+  bool _engineAway = false;
+
   /// Whether the engine shows its settings in place of its lines, kept for
   /// as long as the board is.
   final _engineSettings = ValueNotifier(false);
@@ -91,6 +94,7 @@ class _BoardAndCounterState extends State<BoardAndCounter>
   void initState() {
     super.initState();
     _engineRoom = _room();
+    _engineAway = _away();
   }
 
   @override
@@ -101,14 +105,18 @@ class _BoardAndCounterState extends State<BoardAndCounter>
   }
 
   /// The engine's room, the same whether it is on, off, paused, showing
-  /// its settings or kept out of a hidden answer, so none of those changes
-  /// the board's size. Only the number of lines asked for changes it.
+  /// its settings or kept out of a hidden answer. Only the number of lines
+  /// asked for changes it. The board's size follows it alone, but for a
+  /// small quiet board, which has the room while the engine is off.
   double _room() => enginePaneHeight(widget.analysis);
+
+  bool _away() => widget.quiet && !widget.analysis.enabled;
 
   @override
   void didUpdateWidget(BoardAndCounter oldWidget) {
     super.didUpdateWidget(oldWidget);
     _engineRoom = _room();
+    _engineAway = _away();
   }
 
   @override
@@ -117,8 +125,12 @@ class _BoardAndCounterState extends State<BoardAndCounter>
   @override
   void changed() {
     final room = _room();
-    if (!mounted || room == _engineRoom) return;
-    setState(() => _engineRoom = room);
+    final away = _away();
+    if (!mounted || room == _engineRoom && away == _engineAway) return;
+    setState(() {
+      _engineRoom = room;
+      _engineAway = away;
+    });
   }
 
   /// The engine in its room; on a quiet board the room stays blank until
@@ -135,15 +147,21 @@ class _BoardAndCounterState extends State<BoardAndCounter>
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final side = _boardSide(
+        final beside = _boardSide(
           constraints,
           engineRoom: _engineRoom,
           note:
               widget.reserveNote ??
               (widget.editing != null || widget.noteEditable),
         );
+        final side = _engineAway ? _comfortable(beside, constraints) : beside;
+        // What a board grown into it leaves of the engine's room.
+        final engineRoom = min(
+          _engineRoom,
+          max(0.0, constraints.maxHeight - side - _underBoard),
+        );
         final below =
-            constraints.maxHeight - side - _underBoard - _engineRoom - Space.s;
+            constraints.maxHeight - side - _underBoard - engineRoom - Space.s;
         _tellNoteShown(below >= moveNoteMinHeight);
         return Align(
           alignment: Alignment.topCenter,
@@ -168,7 +186,7 @@ class _BoardAndCounterState extends State<BoardAndCounter>
                 // nothing here moves when the engine is switched.
                 _navigation(),
                 MoveFeedback(entry: widget.moves),
-                SizedBox(height: _engineRoom, child: _engine()),
+                SizedBox(height: engineRoom, child: _engine()),
                 if (below >= moveNoteMinHeight) _note(side, below),
               ],
             ),
@@ -269,6 +287,23 @@ class _ColumnBoard extends StatelessWidget {
 
 /// What is always under a board: the gap, the move field and what it says.
 const _underBoard = navRowHeight + moveFeedbackHeight + Space.m;
+
+/// How wide a column [height] tall has to be for the largest board that fits
+/// in it over its rows and the engine's room.
+double boardColumnWidth(double height, EngineAnalysis analysis) {
+  final most = max(0.0, height - _underBoard);
+  return max(most - enginePaneHeight(analysis), min(most, boardComfortSide));
+}
+
+/// [side], or up to [boardComfortSide] where the column has the room once
+/// the engine's is counted in.
+double _comfortable(double side, BoxConstraints constraints) => max(
+  side,
+  min(
+    boardComfortSide,
+    min(constraints.maxWidth, max(0.0, constraints.maxHeight - _underBoard)),
+  ),
+);
 
 /// How wide the board is over its rows, the engine's room and, where a
 /// [note] is written under it, the note's.

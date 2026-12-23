@@ -15,9 +15,16 @@ class BoardAndCard extends StatefulWidget {
     required this.board,
     required this.card,
     this.layout,
+    this.boardWidth,
   });
 
   final ActionLayout? layout;
+
+  /// How wide the board's side has to be for the largest board a room this
+  /// high takes. Until the divider is dragged the board's side is that wide,
+  /// between [defaultBoardFraction] and half the room; null keeps it at
+  /// [defaultBoardFraction].
+  final double Function(double height)? boardWidth;
 
   final WidgetBuilder board;
   final WidgetBuilder card;
@@ -28,7 +35,7 @@ class BoardAndCard extends StatefulWidget {
 
 class BoardAndCardState extends State<BoardAndCard>
     with ListeningState<BoardAndCard> {
-  double _share = 0.4;
+  double _share = defaultBoardFraction;
 
   @override
   Listenable? listenableOf(BoardAndCard widget) => widget.layout;
@@ -36,13 +43,13 @@ class BoardAndCardState extends State<BoardAndCard>
   @override
   void initState() {
     super.initState();
-    _share = widget.layout?.boardFraction ?? 0.4;
+    _share = widget.layout?.boardFraction ?? defaultBoardFraction;
   }
 
   @override
   void didUpdateWidget(BoardAndCard oldWidget) {
     if (oldWidget.layout != widget.layout) {
-      _share = widget.layout?.boardFraction ?? 0.4;
+      _share = widget.layout?.boardFraction ?? defaultBoardFraction;
     }
     super.didUpdateWidget(oldWidget);
   }
@@ -65,7 +72,12 @@ class BoardAndCardState extends State<BoardAndCard>
         width * boardPaneMinWidth / (boardPaneMinWidth + readingPaneMinWidth),
       );
       final maximum = width - min(readingPaneMinWidth, width - minimum);
-      final first = (width * _share).clamp(minimum, maximum);
+      final fit = _share == defaultBoardFraction ? widget.boardWidth : null;
+      final wanted = fit == null
+          ? width * _share
+          : fit(room.maxHeight).clamp(width * _share, width / 2);
+      final first = wanted.clamp(minimum, maximum);
+      final share = width == 0 ? _share : first / width;
       return Stack(
         children: [
           Row(
@@ -89,14 +101,14 @@ class BoardAndCardState extends State<BoardAndCard>
             width: 2 * paneDividerGrab + paneDividerWidth,
             child: Semantics(
               label: 'Board width',
-              onIncrease: () => _resize(_share + 0.05),
-              onDecrease: () => _resize(_share - 0.05),
+              onIncrease: () => _resize(share + 0.05),
+              onDecrease: () => _resize(share - 0.05),
               child: MouseRegion(
                 cursor: SystemMouseCursors.resizeColumn,
                 child: GestureDetector(
                   key: const ValueKey('board-card-divider'),
                   behavior: HitTestBehavior.opaque,
-                  onDoubleTap: () => _resize(0.4),
+                  onDoubleTap: () => _resize(defaultBoardFraction),
                   onHorizontalDragUpdate: width == 0
                       ? null
                       : (drag) => _resize(

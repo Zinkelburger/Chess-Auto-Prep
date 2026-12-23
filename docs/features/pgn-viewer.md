@@ -24,10 +24,18 @@ move list, engine and explorer are described in [workspace](workspace.md).
   file's name with a `+` (`Open PGN file…`, Ctrl+O), a `Search` box, a filter
   button (`Filter games`) and, while a filter narrows, `n of N` (`Filtering…`
   while it runs) with `Clear filters`; an `Order` field (`File order`, `Newest first`,
-  `Rating high`, `Rating low`; typeable) and `Follow a player`. Then the games:
+  `Rating high`, `Rating low`, `Opening`, which goes by ECO code; typeable) and
+  `Follow a player`. While a player is followed, a line says how they did in
+  the games listed: `192 games`, `+80 =90 −22  65%`; it follows the search and
+  the filter. Then the games:
   number, players, result (the `Result` tag, else the marker after the
   moves; a draw is found by `½-½` or `1/2-1/2`); the game on the board is
-  marked. A finished game's players never title a chapter. A file with
+  marked. Where the file's games differ in when or where they were played, or
+  in ECO code, each row has a second line, `1985 · World Championship · round 1`
+  with the code under the result (a long event is cut before the round), and
+  first names are cut to a letter
+  (`Karpov, A – Kasparov, G`; all of it on hover). A course's lines and games
+  that all say the same keep one line. A finished game's players never title a chapter. A file with
   chapters (Lichess `ChapterName`, a course's player-header titles; rule in
   `chess/pgn/chapter_grouping.dart`) lists games under folding chapter
   headings with `N games`; a one-game chapter is that game's row, called by
@@ -38,7 +46,9 @@ move list, engine and explorer are described in [workspace](workspace.md).
   file.`, `Nothing matches "<query>".`, `No games match the filter.`,
   `Filtering games…`.
 - **Board** with the game counter under it — `‹ [n] of N ›`, the number
-  typeable to jump. On Read the board is quiet: the engine row appears only
+  typeable to jump. It starts as large as the window's height allows, in up to
+  half the width beside the list; dragging the divider sets another size, and
+  a double click on the divider brings this one back. Study's board is the same. On Read the board is quiet: the engine row appears only
   while the engine is on, the move field while typed in, the
   move-note card when the move has a note. On Edit the engine row and the move
   field are always there.
@@ -92,7 +102,7 @@ counter and arrow keys walk the same visible order. Sort ties keep file order;
 unknown ratings sort last.
 
 **Search and filter** — the `Search` box narrows rows by the row's title (players),
-result, event line and chapter name (a matching chapter brings its games; matching chapters unfold
+result, event, year, round, ECO code and chapter name (a matching chapter brings its games; matching chapters unfold
 while searching and restore manual folds when cleared). The `Filter` tab
 holds rules: `Field` (`Player`, `Moves`, `White`, `Black`, `Both ratings`,
 `White rating`, `Black rating`, `Date`, `Event`, `Site`, `Result`, `ECO`,
