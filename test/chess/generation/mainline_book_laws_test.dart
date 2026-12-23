@@ -74,9 +74,12 @@ Iterable<SearchNode> _positions(SearchNode tree) sync* {
   };
 }
 
-/// Whether [node] is a game over the book has not looked at yet: it needs
-/// no score.
-bool _over(SearchNode node) => positionFrom(node.fen.value).isGameOver;
+/// Whether [node] is a game over the book has not looked at yet, by a mate, a
+/// stalemate or the fifty moves: it needs no score.
+bool _over(SearchNode node) {
+  final position = positionFrom(node.fen.value);
+  return position.isGameOver || position.halfmoves >= 100;
+}
 
 /// The masters' games in [world]: whole games, none at one position in three.
 List<PlayedMove> _masters(SearchWorld world, Fen fen) {
@@ -165,7 +168,8 @@ void main() {
     },
     runs: 120,
     // A game drawn on a line's last move, in a book paused before it looked
-    // there, read back as a line ChessDB scored.
-    regressionSeeds: const [5000160],
+    // there, read back as a line ChessDB scored; and one drawn by the fifty
+    // moves the book had not come to yet.
+    regressionSeeds: const [5000160, 806635],
   );
 }

@@ -53,7 +53,8 @@ search.
   · 95 positions`), the outcome (`Finished depth 8 · 412 positions`, `Paused
   at depth 5 · …` after Pause, `Stopped at depth 3 · … · ChessDB stopped
   answering` when something else ended it), or the failure in the error
-  colour. Where the line is too narrow for all of it the count of positions
+  colour. Neither the outcome nor the foot is shown over another file than the
+  one searched. Where the line is too narrow for all of it the count of positions
   is left out (`Finished depth 8`) and resting on the line says the rest. At
   its end: `Finish depth N` while a search with no depth runs;
   `N found` after a run that found positions (opens the Positions list).
