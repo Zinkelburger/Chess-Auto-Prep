@@ -55,7 +55,9 @@ search.
   answering` when something else ended it), or the failure in the error
   colour. Neither the outcome nor the foot is shown over another file than the
   one searched. Where the line is too narrow for all of it the count of positions
-  is left out (`Finished depth 8`) and resting on the line says the rest. At
+  is left out (`Finished depth 8`), a run cut short says only why (`ChessDB
+  stopped answering`, `Stopped at its limit`), and resting on the line says the
+  rest. At
   its end: `Finish depth N` while a search with no depth runs;
   `N found` after a run that found positions (opens the Positions list).
 - **Line** — one row over the table, written as an engine line is: what the
@@ -85,7 +87,8 @@ search.
   position.`, `Evaluating the first moves…`, `The game is over here.`,
   `Not reached yet.` / `The search ended before this position. Expectimax
   goes on from here.`,
-  `No saved results here yet.`, or `This position is outside the last
+  `No results open here. Build goes on from this board's last saved
+  search, or starts one.` (a saved search is read when the button is pressed), or `This position is outside the last
   search.` with `Go to where it started` when that line is in the document;
   where a search with other settings covers the
   board, `The results here are from a search with other settings. Expectimax
@@ -173,15 +176,22 @@ there) and played ten times or more. Past that the line goes on with the most
 played reply, and where masters never went with ChessDB's best, to at most 40
 half-moves. Where ChessDB does
 not know the board's position or a reply masters play, Stockfish gives the
-score and our answer (depth 30, up to a minute or two each; it starts only
-when first needed, and `Pause` does not wait for it), so no reply is counted
+score and our answer (depth 30, or after two minutes the depth reached once
+that is at least 20; it starts only when first needed, and `Pause` does not
+wait for it), so no reply is counted
 as level for want of a score. A position neither could answer is left to do:
 `Stopped at depth 8 · … · Stockfish could not answer where ChessDB had
-nothing`, and `Resume` asks again. Within `Branch to` the masters' replies
+nothing`, and `Resume` asks again. While Stockfish thinks the status line
+reads `Depth 3 of 40 · new to ChessDB, asking Stockfish` (`Asking Stockfish`
+where that does not fit). A position ChessDB is late with is asked about up to
+three times, and three misses in a row end the build (`Stopped at depth 8 · … ·
+ChessDB stopped answering`; at the board's own position `ChessDB did not
+answer.`). Within `Branch to` the masters' replies
 are followed from positions ChessDB does not know too. ChessDB refusing or
 1,000 requests stops it with what it built (`Stopped at depth 21 · … · asked
 ChessDB all one build may; Resume goes on`); `Resume` continues. Progress is
-said of the 40 half-moves (`Depth 13 of 40`). A finished book reads `Deeper`,
+said of the 40 half-moves (`Depth 13 of 40`), and a finished book is
+`Finished · 733 positions`. A finished book reads `Deeper`,
 which branches to the opponent's next choice; `Resume` with a greater `Branch
 to` or rarer replies asked for adds those and keeps the lines it has. The
 other settings behind the gear are not the book's: changing them never costs
@@ -238,7 +248,7 @@ the chapter's draft and trained there.
   Game: Two Knights Defense`), and lines that come out with one name add the
   last replies that part them (`Open Defense 5...Bb4+ 6...a5`). It carries `[CumProb]`. Every move's comment
   carries `[%expectimax +0.42]` (centipawn equivalent of the expected score)
-  and `[%score 53.8%]`; a line's first move `[%cumProb 29.3%]`; a trap reply
+  and `[%score 53.8%]`, both from the repertoire's own side; a line's first move `[%cumProb 29.3%]`; a trap reply
   is written with `?` and says why in words before its tokens (`Trap: played
   44%, loses 0.9.`). The values follow a line dragged into a real chapter.
 - **Search trees** — v4 `tree.json` under

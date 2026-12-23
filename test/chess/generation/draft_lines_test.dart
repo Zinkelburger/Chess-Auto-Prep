@@ -421,6 +421,28 @@ void main() {
       ]);
     });
 
+    test('names the last two replies do not tell apart go further back', () {
+      final trees = [
+        for (final sans in const [
+          'e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Be7',
+          'e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Bc5',
+          'e4 e5 Nf3 d6 Bb5+ Nd7 O-O Be7',
+          'e4 e5 Nf3 Nf6 Nxe5 Nxe4 Qe2',
+          'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7',
+          'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4',
+          'e4 e5 Nf3 d6 Bb5+ c6 Ba4 Nf6 O-O Be7',
+          'e4 e5 Nf3 d6 Bb5+ c6 Ba4 Nf6 O-O Nxe4',
+          'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 b5 Bb3',
+          'e4 e5 Nf3 d6 Bb5+ c6 Ba4 b5 Bb3',
+        ])
+          lineTree(Fen.initial, sans.split(' ')),
+      ];
+      final names = partedBy(List.filled(trees.length, 'Game'), trees);
+      expect(names.toSet(), hasLength(trees.length));
+      expect(names[4], 'Game 3...a6 4...Nf6 5...Be7');
+      expect(names[3], 'Game 2...Nf6');
+    });
+
     test('a line is named after the last position of its main line the '
         'opening book names', () {
       final book = Openings.parse([

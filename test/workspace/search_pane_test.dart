@@ -271,12 +271,20 @@ void main() {
       () => fill.start(const FillRequest(elo: 2200, depthPlies: 2)),
     );
     await tester.pump();
-    final status = find.textContaining('the opponent model could not answer');
-    expect(status, findsOneWidget);
-    final words = tester.widget<Text>(status).data!;
-    expect(words, startsWith('Stopped at depth '));
-    expect(words, isNot(contains('Resume')));
-    expect(words, isNot(contains('rated')));
+    // The line says why; resting on it says the rest.
+    expect(
+      find.textContaining('he opponent model could not answer'),
+      findsOneWidget,
+    );
+    expect(
+      find.byTooltip(
+        RegExp(
+          r'^Stopped at depth \d+ · \d+ positions? · '
+          r'the opponent model could not answer$',
+        ),
+      ),
+      findsOneWidget,
+    );
     expect(find.widgetWithText(FilledButton, 'Resume'), findsOne);
   });
 
@@ -857,10 +865,7 @@ void main() {
     // Off the search: another root.
     await fixture.session.showAnalysisBoard(analysisBoard(side: Side.white));
     await tester.pumpAndSettle();
-    expect(
-      find.text('No saved results here yet. Start Expectimax from this board.'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('No results open here.'), findsOneWidget);
     // Nothing to make lines of on the analysis board.
     expect(find.text('Make lines'), findsNothing);
   });

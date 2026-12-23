@@ -284,7 +284,7 @@ const searchRepliesRowHeight = 52.0;
 const searchHeaderHeight = 24.0;
 const searchRowHeight = 32.0;
 const searchShareWidth = 48.0;
-const searchValueWidth = 56.0;
+const searchValueWidth = 64.0;
 
 /// The least the move's own column keeps: a pane with less to spare than
 /// this leaves out Played.

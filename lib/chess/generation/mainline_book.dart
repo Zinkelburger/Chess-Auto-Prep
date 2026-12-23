@@ -43,8 +43,8 @@ import 'terminal.dart';
 /// out of requests ([StopReason.nodeBudget]), which the result says —
 /// leaves every line to the same depth and unexpanded positions a resume
 /// goes on from. One position ChessDB did not answer is not an outage: it is
-/// left unexpanded and the rest is built ([StopReason.unanswered]). Each position is walked
-/// with its [SearchPath], so a repetition is found against the whole line
+/// asked about up to [_asksEach] times, then left unexpanded while the rest is
+/// built ([StopReason.unanswered]). Each position is walked with its [SearchPath], so a repetition is found against the whole line
 /// that led to it, as the search finds one.
 
 /// One move a database scores, from the side to move, packed centipawns.
@@ -184,6 +184,10 @@ Future<SearchResult> buildMainlineBook({
     }
     final held = node.count();
     final answer = await _expand(node, sources);
+    if (answer is BookMissed && ++node.missed < _asksEach) {
+      queue.add(node);
+      continue;
+    }
     if (answer is! BookMoves && !node.expanded && identical(node, top)) {
       return _noRoot(root, answer);
     }
@@ -220,6 +224,10 @@ Future<SearchResult> buildMainlineBook({
       : SearchIncomplete(tree: tree, reason: reason);
 }
 
+/// How often ChessDB is asked about one position before the build goes on
+/// without it: an answer is late now and then.
+const _asksEach = 3;
+
 /// Shallowest first, so the build goes level by level from wherever a seed
 /// left off, and within a level where most games come, so a stop leaves the
 /// likeliest lines done.
@@ -242,30 +250,52 @@ EvaluationFailed _noRoot(Position root, BookAnswer answer) => EvaluationFailed(
   fen: Fen(root.fen),
   reason: answer is BookUnscored
       ? 'ChessDB does not know it and Stockfish gave no answer.'
-      : 'ChessDB could not be reached.',
+      : 'ChessDB did not answer.',
   tree: null,
 );
 
 /// Where the book's moves and scores come from.
 final class _Sources {
-  const _Sources(this.config, this._movesAt, this.practiceAt, this._engineAt);
+  _Sources(this.config, this._movesAt, this.practiceAt, this._engineAt);
 
   final MainlineConfig config;
   final Future<BookAnswer> Function(Fen fen) _movesAt;
   final Future<List<PlayedMove>> Function(Fen fen) practiceAt;
   final Future<ScoredBookMove?> Function(Position position)? _engineAt;
 
+  /// The engine's answers by position: a position scored and then played on
+  /// from, or reached by another move order, asks nothing new.
+  final _thought = <String, BookMoves>{};
+
+  /// Our move by position, the first the book chose there. Another move
+  /// order gets the same one, whatever ChessDB names first today among moves
+  /// it scores the same.
+  final _ourMoves = <String, String>{};
+
+  /// Our move at [node]'s position as the book already has it.
+  String? ourMove(_Node node) => _ourMoves[node.path.fen.position];
+
+  /// Notes the move held at [node] when it is ours.
+  void keep(_Node node) {
+    if (!ours(node) || node.children.isEmpty) return;
+    _ourMoves.putIfAbsent(
+      node.path.fen.position,
+      () => node.children.first.move.uci,
+    );
+  }
+
   /// The moves at [node], best first: ChessDB's, or the engine's one move
   /// where ChessDB knows none and the book [needs] one.
   Future<BookAnswer> at(_Node node) async {
-    if (node.engine case final known?) return known;
     final answer = await _movesAt(node.path.fen);
     if (answer is! BookMoves || answer.moves.isNotEmpty) return answer;
     final ask = _engineAt;
     if (ask == null || !needs(node)) return answer;
+    final key = node.path.fen.position;
+    if (_thought[key] case final known?) return known;
     final move = await ask(node.position);
     if (move == null) return const BookUnscored();
-    return node.engine = BookMoves([move]);
+    return _thought[key] = BookMoves([move]);
   }
 
   /// Whether a position ChessDB knows nothing of is the engine's to answer:
@@ -350,6 +380,7 @@ Future<BookAnswer> _expand(_Node node, _Sources sources) async {
     ..children.clear()
     ..children.addAll(grown)
     ..finish();
+  sources.keep(node);
   for (final gone in before.values) {
     gone.drop();
   }
@@ -389,6 +420,10 @@ Future<List<_Reply>> _chosen(
   final replies = await _followed(node, sources);
   if (replies.isNotEmpty || moves.isEmpty) return replies;
   final fen = node.path.fen;
+  final held = sources.ourMove(node);
+  if (held != null && moves.any((move) => move.uci == held)) {
+    return [(uci: held, share: 1, met: 1)];
+  }
   final best = await _best(moves, node.position, fen, sources.practiceAt);
   return [(uci: best, share: 1, met: 1)];
 }
@@ -432,6 +467,7 @@ Future<void> _markOwed(_Node node, _Sources sources) async {
   final replies = await _followed(node, sources);
   final held = {for (final child in node.children) child.move.uci};
   final pinned = sources.pinned(node);
+  sources.keep(node);
   if (node.expanded && node.terminal == null) {
     node.owed = pinned.isNotEmpty
         ? !pinned.any(held.contains)
@@ -510,8 +546,6 @@ final class _Node {
   /// ChessDB's verdict from our side, or the engine's, once known.
   Eval? eval;
 
-  /// The engine's move here, once it was asked for one.
-  BookMoves? engine;
   bool expanded = false;
   TerminalKind? terminal;
 
@@ -521,6 +555,9 @@ final class _Node {
   /// Whether the position is still to be given the replies this book
   /// branches at, though it holds one already.
   bool owed = false;
+
+  /// How often ChessDB left this position unanswered.
+  int missed = 0;
 
   /// Nothing is left to do here.
   void finish() {
