@@ -30,6 +30,18 @@ String emptyReason(NothingToTrain why) => switch (why) {
 /// The move a lesson is about, numbered as a book prints it: `5.Nf3`.
 String numbered(Drill drill) => numberedMoves([drill.line.moves[drill.ply]]);
 
+/// Whether the line's name may be read: a line is often named after its
+/// moves, so one asked from memory is named only once it is finished.
+bool lineNamed(Lesson lesson) =>
+    lesson.learning ||
+    lesson.state is! Drilling ||
+    lesson.drill.stage is Finished;
+
+/// What heads the lesson, on the card and while it is paused: the line, or
+/// its chapter until the line may be named.
+String lessonTitle(Lesson lesson) =>
+    lineNamed(lesson) ? lesson.line.name : lesson.line.chapter;
+
 /// The one line that says what the lesson wants now.
 String prompt(Lesson lesson) {
   final drill = lesson.drill;

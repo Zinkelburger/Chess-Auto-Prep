@@ -484,6 +484,45 @@ void main() {
     expect(find.text('Learned · in 10d'), findsOneWidget);
   });
 
+  testWidgets('a review says which chapter it asks from, and the name of the '
+      'line only once it is finished', (tester) async {
+    final italian = (
+      source: fixture.ref.path,
+      id: 'line_ZTQgZTUgTmYzIE5jNiBCYz',
+    );
+    files.reviews[italian] = dueItalian(italian);
+    await pump(tester, rateReviews: true);
+    await tester.tap(find.text('Review 1'));
+    await tester.pumpAndSettle();
+    final named = find.textContaining('Italian', findRichText: true);
+    expect(find.text(trainer.lesson!.line.chapter), findsOneWidget);
+    expect(named, findsNothing, reason: 'the name can be the moves asked for');
+    trainer.suspend();
+    await tester.pumpAndSettle();
+    expect(find.text('Paused · ${trainer.lesson!.line.chapter}'), findsOne);
+    expect(named, findsNothing);
+    await tester.tap(find.text('Resume'));
+    await tester.pumpAndSettle();
+    await play(tester, 'e2e4');
+    await play(tester, 'd2d4');
+    await tester.pumpAndSettle();
+    expect(named, findsNothing, reason: 'a miss is still being answered');
+    await play(tester, 'g1f3');
+    await play(tester, 'f1c4');
+    // The missed move is asked again before the line is done.
+    expect(find.text('Italian'), findsNothing);
+    await play(tester, 'g1f3');
+    expect(find.text('Line complete — with mistakes.'), findsOneWidget);
+    expect(find.text('Italian'), findsOneWidget);
+  });
+
+  testWidgets('a line learned for the first time is named', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('Learn 2'));
+    await tester.pumpAndSettle();
+    expect(find.text(trainer.lesson!.line.name), findsOneWidget);
+  });
+
   testWidgets('by default a review is graded without asking', (tester) async {
     final italian = (
       source: fixture.ref.path,

@@ -90,6 +90,10 @@ one. A line that comes round after Again asks what you missed in it, or, when
 you called a clean line Again, all it asked the first time. **Train this line**
 asks the whole line.
 
+A line is often named after its moves, so while one is asked from memory the
+lesson is headed with its chapter; the line's name appears once it is
+finished. A line being learned is named from the start.
+
 A move that is not this line's but that another line of the scope plays from
 the same position, by any move order, is not a mistake. It is not logged and
 changes neither the grade nor the move's streak: the lesson says
@@ -111,7 +115,7 @@ document behind it or moves its cursor, in every mode that trains
 sitting holds it. Incorrect moves show the expected move, then play the
 correction. Missed quiz moves are replayed at the end unless disabled.
 Nothing beyond the shown moves is printed in the lesson move list. Other
-answer-bearing panes start concealed, and the outline has the chapters' names alone. **Study position**, or **Reveal help and study** in an adjacent pane,
+answer-bearing panes start concealed, the Positions in the list column too, and the outline has the chapters' names alone. **Study position**, or **Reveal help and study** in an adjacent pane,
 suspends the lesson and opens a scratch copy of its line at the current
 position on the Analysis tab, with the engine on; exploring there never edits
 the repertoire. **Read** or **Edit** at the card's foot pauses the lesson and

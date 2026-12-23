@@ -626,13 +626,17 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   Widget _navigationList(Widget trailing) => KeyedSubtree(
     key: _listContentKey,
     child: _columns.positionsShown
-        ? FindsPanel(
-            finds: _ws.finds,
-            session: _ws.session,
-            onOpen: _doors.openFind,
-            onTrain: _trainFind,
-            onBack: _columns.togglePositions,
-            trailing: trailing,
+        ? ValueListenableBuilder(
+            valueListenable: _train.lines.board,
+            builder: (context, lesson, _) => FindsPanel(
+              finds: _ws.finds,
+              session: _ws.session,
+              onOpen: _doors.openFind,
+              onTrain: _trainFind,
+              onBack: _columns.togglePositions,
+              trailing: trailing,
+              concealed: lesson != null,
+            ),
           )
         : _view.list(trailing),
   );

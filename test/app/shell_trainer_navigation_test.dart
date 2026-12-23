@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:chess_auto_prep/app/mode.dart';
+import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/generation/eval.dart';
+import 'package:chess_auto_prep/chess/generation/search_node.dart';
 import 'package:chess_auto_prep/features/trainer/lesson_view.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
@@ -8,6 +11,8 @@ import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/workspace/document/chapter_commands.dart';
 import 'package:chess_auto_prep/workspace/reading/edit_switch.dart';
 import 'package:chess_auto_prep/workspace/reading/move_tree_view.dart';
+import 'package:chess_auto_prep/workspace/search/finds_panel.dart';
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/scripted_files.dart';
@@ -70,6 +75,49 @@ void main() {
     expect(w.lineTrainer.lesson, same(lesson));
     expect(lesson.suspended, isFalse);
     expect(w.lineTrainer.board.value!.fen, shown);
+  });
+
+  testWidgets('the Positions beside a lesson keep their moves to themselves '
+      'until it lets go of the board', (tester) async {
+    await w.parts.workspace.finds.record(
+      OurNode.over(
+        fen: const Fen(
+          'rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+        ),
+        evalForUs: const Eval(30),
+        candidates: [
+          for (final (uci, san, cp) in [
+            ('g1f3', 'Nf3', 30),
+            ('d1h5', 'Qh5', -200),
+          ])
+            CandidateMove(
+              move: MoveRef(uci: uci, san: san),
+              child: HorizonNode(
+                fen: Fen('$san w - - 0 1'),
+                evalForUs: Eval(cp),
+              ),
+            ),
+        ],
+      ),
+      rootFen: Fen.initial,
+      prefix: const ['e4', 'c5'],
+      side: Side.white,
+      elo: 1800,
+    );
+    await start(tester);
+    await choosePanel(tester, 'Positions');
+    final row = find.textContaining('2.Nf3!', findRichText: true);
+    expect(row, findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(FindsPanel),
+        matching: find.text('Hidden while training'),
+      ),
+      findsOneWidget,
+    );
+    w.lineTrainer.leave();
+    await tester.pumpAndSettle();
+    expect(row, findsOneWidget);
   });
 
   final course = ChapterRef.at('/repertoires/benko/Course.pgn');

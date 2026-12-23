@@ -46,6 +46,7 @@ class FindsPanel extends StatefulWidget {
     this.onTrain,
     this.onBack,
     this.trailing,
+    this.concealed = false,
   });
 
   final Finds finds;
@@ -64,6 +65,9 @@ class FindsPanel extends StatefulWidget {
 
   /// What sits in the toolbar's corner: the host's switch and toggle.
   final Widget? trailing;
+
+  /// Whether a lesson has the board: the rows are moves it may be asking.
+  final bool concealed;
 
   @override
   State<FindsPanel> createState() => _FindsPanelState();
@@ -245,7 +249,11 @@ class _FindsPanelState extends State<FindsPanel>
                   ),
                 ),
               ),
-            Expanded(child: _list(context, finds)),
+            Expanded(
+              child: widget.concealed
+                  ? const ListMessage('Hidden while training')
+                  : _list(context, finds),
+            ),
           ],
         ),
       ),

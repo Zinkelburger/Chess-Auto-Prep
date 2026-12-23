@@ -103,7 +103,7 @@ class _TrainPaneState extends State<TrainPane> {
   Widget _content(BuildContext context) {
     final trainer = widget.trainer;
     if (trainer.lesson case final lesson?) {
-      if (lesson.suspended) return _paused(trainer, lesson.line.name);
+      if (lesson.suspended) return _paused(trainer, lessonTitle(lesson));
       return LessonView(
         lesson: lesson,
         onStudy: widget.onStudy,

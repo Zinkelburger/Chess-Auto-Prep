@@ -316,7 +316,8 @@ class _RenderSqueezable extends RenderProxyBox {
   double computeMaxIntrinsicWidth(double height) => 0;
 }
 
-/// The line, its chapter, and how far the sitting has to go.
+/// The line, its chapter, and how far the sitting has to go. A line asked
+/// from memory goes by its chapter until it is finished ([lineNamed]).
 class _Heading extends StatelessWidget {
   const _Heading({required this.lesson});
 
@@ -325,18 +326,18 @@ class _Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final line = lesson.line;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          line.name,
+          lessonTitle(lesson),
           style: text.titleMedium,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
         Text(
-          '${line.chapter} · ${lesson.learning ? 'Learning' : 'Reviewing'}'
+          '${lineNamed(lesson) ? '${lesson.line.chapter} · ' : ''}'
+          '${lesson.learning ? 'Learning' : 'Reviewing'}'
           '${lesson.left > 0 ? ' · ${lesson.left} more after this' : ''}',
           style: text.bodySmall,
           maxLines: 1,
