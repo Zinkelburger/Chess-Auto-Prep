@@ -22,9 +22,10 @@ import 'terminal.dart';
 /// at least [MainlineConfig.replyFloor] of the games from the start, so a
 /// King's Gambit is answered while the fifth choice at a side line's end is
 /// not. It does so while the line is within [MainlineConfig.branchPlies] of
-/// the start; past that, or where masters never went, the opponent too plays
-/// ChessDB's best, so each line runs on as a single mainline until ChessDB
-/// knows no more or it is [MainlineConfig.linePlies] long.
+/// the start; past that it follows the most played alone, and where masters
+/// never went the opponent too plays ChessDB's best, so each line runs on as
+/// a single mainline until ChessDB knows no more or it is
+/// [MainlineConfig.linePlies] long.
 ///
 /// The result is a search tree like the expectimax search's, so the table,
 /// Make lines and the saved tree read it the same way: one candidate at each
@@ -110,8 +111,8 @@ final class MainlineConfig {
 
   final Side side;
 
-  /// The opponent's choices are followed only this many half-moves from
-  /// the start.
+  /// More than one of the opponent's replies is followed only this many
+  /// half-moves from the start.
   final int branchPlies;
 
   /// No line runs past this many half-moves from the start.
@@ -351,8 +352,8 @@ Future<BookAnswer> _score(_Node node, _Sources sources) async {
 /// share of all the games there it is [met] in.
 typedef _Reply = ({String uci, double share, double met});
 
-/// The moves the book follows at [node]: the masters' replies where it
-/// branches, whether or not ChessDB knows the position, else the best of
+/// The moves the book follows at [node]: the masters' replies where they
+/// have any, whether or not ChessDB knows the position, else the best of
 /// [moves] alone; none where there are neither.
 Future<List<_Reply>> _chosen(
   _Node node,
@@ -366,16 +367,13 @@ Future<List<_Reply>> _chosen(
   return [(uci: best, share: 1, met: 1)];
 }
 
-/// The masters' replies the book follows at [node], most played first; none
-/// at our own position, past the branching depth, at a line's full length or
-/// where masters never went.
+/// The masters' replies the book follows at [node], most played first, past
+/// the branching depth the first of them alone; none at our own position, at a
+/// line's full length or where masters never went.
 Future<List<_Reply>> _followed(_Node node, _Sources sources) async {
   final config = sources.config;
-  if (sources.ours(node) ||
-      node.ply >= config.branchPlies ||
-      node.ply >= config.linePlies) {
-    return const [];
-  }
+  if (sources.ours(node) || node.ply >= config.linePlies) return const [];
+  final branches = node.ply < config.branchPlies;
   final practice = legalPractice(
     node.position,
     await sources.practiceAt(node.path.fen),
@@ -386,7 +384,8 @@ Future<List<_Reply>> _followed(_Node node, _Sources sources) async {
   final taken = [
     for (final (index, move) in practice.indexed)
       if (move.games >= config.minGames &&
-          (index == 0 || node.reach * (move.games / all) >= config.replyFloor))
+          (index == 0 ||
+              branches && node.reach * (move.games / all) >= config.replyFloor))
         move,
   ];
   final followed = games(taken);

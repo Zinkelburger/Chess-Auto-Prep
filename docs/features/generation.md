@@ -168,8 +168,9 @@ masters played most); their replies are the masters' moves from
 `master_games.db` within `Branch to` half-moves of the board (empty is 8):
 the most played, and every other one met in at least one of `Search replies
 met once in` games (default 100, counted from the board over all the games
-there) and played ten times or more. Past that, or where masters never went,
-ChessDB's best reply, each line to at most 40 half-moves. Where ChessDB does
+there) and played ten times or more. Past that the line goes on with the most
+played reply, and where masters never went with ChessDB's best, to at most 40
+half-moves. Where ChessDB does
 not know the board's position or a reply masters play, Stockfish gives the
 score and our answer (depth 30, up to a minute or two each; it starts only
 when first needed, and `Pause` does not wait for it), so no reply is counted

@@ -140,8 +140,9 @@ class SearchRunBar extends StatelessWidget {
   Widget _depthBox({required double width}) => Tooltip(
     message: _book
         ? 'Follow the replies masters play for this many half-moves '
-              'from the board; past it each line runs on as ChessDB\'s '
-              'mainline, ${MainlineConfig.fullLinePlies} half-moves in all.'
+              'from the board; past it each line goes on with the most '
+              'played one, then as ChessDB\'s mainline, '
+              '${MainlineConfig.fullLinePlies} half-moves in all.'
         : 'Half-moves searched from the board. Empty goes on '
               'until paused.',
     child: SearchNumberBox(

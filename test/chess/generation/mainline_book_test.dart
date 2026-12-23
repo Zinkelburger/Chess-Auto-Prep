@@ -150,15 +150,25 @@ void main() {
     );
   });
 
-  test(
-    'past the branching depth the opponent plays ChessDB\'s best too',
-    () async {
-      final tree =
-          (await build(branchPlies: 1) as SearchComplete).tree as OurNode;
-      final replies = (tree.chosen.child as OpponentNode).replies;
-      expect(replies.single.move.san, 'c5');
-    },
-  );
+  test('past the branching depth the opponent plays what masters play most, '
+      'and ChessDB\'s best where they never went', () async {
+    // ChessDB would have Black answer 1.e4 with c5; masters prefer e5.
+    final played = {
+      at('e2e4'): const [(uci: 'e7e5', games: 690), (uci: 'c7c5', games: 190)],
+    };
+    List<String> replies(SearchNode tree) => [
+      for (final r in ((tree as OurNode).chosen.child as OpponentNode).replies)
+        r.move.san,
+    ];
+    final built = await build(branchPlies: 1, played: played);
+    expect(replies((built as SearchComplete).tree), ['e5']);
+    final off = await build(branchPlies: 1, played: {});
+    expect(replies((off as SearchComplete).tree), ['c5']);
+    // A book that ended with ChessDB's best takes up theirs when gone on
+    // from.
+    final resumed = await build(branchPlies: 1, played: played, seed: off.tree);
+    expectSameTree((resumed as SearchComplete).tree, built.tree);
+  });
 
   test('a book gone on from with a greater branching depth follows the '
       'masters\' replies that far, as one built at that depth does', () async {
