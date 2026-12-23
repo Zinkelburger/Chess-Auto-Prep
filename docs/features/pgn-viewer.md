@@ -283,6 +283,7 @@ Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+N (Analysis tab), Ctrl+O, F11 — all from
   removed when saved or discarded.
 - **Layout** — panes, open tabs and board size are remembered per mode and
   file in `settings.json` `workspaceLayouts` (`lib/app/layout_memory.dart`);
+  a file never arranged starts as the last one was left;
   Actions ▸ `Reset workspace layout` restores the default.
 - Evaluations written by a review are read back by the graph;
   `My books` reads the book in use ([Repertoires](repertoires.md)); Add to study writes

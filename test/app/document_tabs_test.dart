@@ -194,13 +194,13 @@ void main() {
     await w.requests.open(kidMain);
     expect(
       w.requests.documents.tabs.tabOf(kidMain).title,
-      'Repertoires · Main',
+      'KID · Main',
     );
     w.requests.switchTo(Mode.pgnViewer);
     await pumpEventQueue();
     expect(
       w.requests.documents.tabs.tabOf(kidMain).title,
-      'Repertoires · Main',
+      'KID · Main',
     );
     await w.requests.open(benkoMain);
     expect(w.requests.documents.tabs.tabOf(benkoMain).title, 'Viewer · Main');

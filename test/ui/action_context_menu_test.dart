@@ -86,4 +86,32 @@ void main() {
     expect(withKey('Flip board', 'F'), 'Flip board (F)');
     expect(withKey('Flip board', null), 'Flip board');
   });
+
+  testWidgets('opens to the right of the pointer, past the middle too', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showActionContextMenu(
+                context,
+                const Offset(500, 100),
+                [AppAction('Copy', () {})],
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pump();
+    expect(
+      tester.getTopLeft(find.byType(PopupMenuItem<VoidCallback>)).dx,
+      greaterThanOrEqualTo(500),
+    );
+  });
 }

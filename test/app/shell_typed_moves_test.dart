@@ -123,6 +123,25 @@ void main() {
       expect(kidOnDisk(), before);
     });
 
+    testWidgets('a move typed before the board shows the one before it is '
+        'played too', (tester) async {
+      await openKid(tester);
+      await clickField(tester);
+      for (final (letter, key) in [
+        ('c', LogicalKeyboardKey.keyC),
+        ('5', LogicalKeyboardKey.digit5),
+        ('N', LogicalKeyboardKey.keyN),
+        ('f', LogicalKeyboardKey.keyF),
+        ('3', LogicalKeyboardKey.digit3),
+      ]) {
+        // No frame between them: a fast typist, or a busy computer.
+        await tester.sendKeyEvent(key, character: letter);
+      }
+      await tester.pumpAndSettle();
+      expect(w.session.cursor.currentMove?.san, 'Nf3');
+      expect(words(tester), isEmpty);
+    });
+
     testWidgets('Enter plays the one move the words leave', (tester) async {
       await openKid(tester);
       await clickField(tester);
