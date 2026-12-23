@@ -15,7 +15,7 @@
 # them; none does yet):
 #   lib/app/board_doors.dart:49; lib/app/player_views.dart:87-88 (a race);
 #   lib/app/workspace_wiring.dart:234 (the evaluator choice);
-#   lib/features/my_games/source_game_pane.dart:138 (the Game tab's move
+#   lib/features/my_games/source_game_pane.dart:193 (the Game tab's move
 #     list brought to a new game's move when the list itself stays: each
 #     puzzle tried so far builds the list afresh).
 # Swept and not listed for other reasons: lib/app/app.dart and lib/main.dart
@@ -552,10 +552,10 @@
 # lib/features/my_games, with equivalent mutants a --max 30 sample can draw:
 #   lib/features/my_games/tactics_set.dart:86 the seed's start (the
 #     constructor draws one), :151 the queue memo's seed (it changes only
-#     with the filter, which already misses the memo), :177 `||` -> `&&`
+#     with the filter, which already misses the memo), :201 `||` -> `&&`
 #     before the parse (the same check after it drops an overtaken read,
-#     and being overtaken never clears), :180, :221 which game the chapter
-#     shows (the set reads every line), :276 `==` -> `!=` (a new seed on
+#     and being overtaken never clears), :204, :245 which game the chapter
+#     shows (the set reads every line), :300 `==` -> `!=` (a new seed on
 #     leaving Random instead of on picking it: each Random still gets its
 #     own order).
 #   lib/features/my_games/puzzle_filters.dart:169 `?? false` -> true (a
@@ -572,9 +572,9 @@
 #     are saved already and dropped), :537 the first progress count.
 #   lib/features/my_games/puzzle_state.dart:103 `found + 1` -> `+ 2` (it
 #     is read just after the solver's own move, when `found` is odd).
-#   lib/features/my_games/puzzle_trainer.dart:33 the advance delay, :522
+#   lib/features/my_games/puzzle_trainer.dart:33 the advance delay, :597
 #     `||` -> `&&` in `_bringUp` (every caller makes the same check just
-#     before, with no wait between), :646-648 the advance timer's checks
+#     before, with no wait between), :752-756 the advance timer's checks
 #     as it fires (disposing, suspending and turning auto-advance off each
 #     cancel it, and each change of the puzzle up cancels it or moves its
 #     target along).
