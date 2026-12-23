@@ -274,9 +274,17 @@ final class ViewerReading {
   }
 }
 
-/// [ReadingPlace.locate] on another isolate. Top level, so the closure sent
-/// carries only [place] and [games]: one made inside a [ViewerReading]
-/// method shares its context with the closures there that hold `this`, and
-/// so would try to send the session and everything it holds.
+/// [ReadingPlace.locate], on another isolate when the file has changed
+/// around the game. The games go as their texts: a string is shared, while
+/// thirty thousand games' headers and moves would be copied here first.
 Future<int> _locateElsewhere(ReadingPlace place, List<ChapterLine> games) =>
-    Isolate.run(() => place.locate(games));
+    place.isWhereItWas(games)
+    ? Future.value(place.game)
+    : _locateIn(place, [for (final line in games) line.text]);
+
+/// Top level, so the closure sent carries only [place] and [texts]: one made
+/// inside a [ViewerReading] method shares its context with the closures
+/// there that hold `this`, and so would try to send the session and
+/// everything it holds.
+Future<int> _locateIn(ReadingPlace place, List<String> texts) =>
+    Isolate.run(() => place.locateIn(texts));

@@ -26,6 +26,8 @@ import '../document/chapter_commands.dart';
 import '../document/document_session.dart';
 import '../review/game_review_pane.dart' show markColor;
 import 'comment_blocks.dart';
+import 'move_blocks.dart';
+import 'move_list.dart';
 
 /// The move list, read like a book: the main line as running text, each
 /// comment as a paragraph of its own under the move it is on, each
@@ -35,9 +37,10 @@ import 'comment_blocks.dart';
 /// and plays into the document when it follows on from the move the
 /// comment is on.
 ///
-/// The lines are built once for each tree and kept while the tree is the
-/// same value: moving the cursor rebuilds only the move it left and the
-/// move it reached, not a whole book of moves per arrow key.
+/// The lines are laid out once for each tree and kept while the tree is the
+/// same value, and only the ones near the screen are built ([MoveList]):
+/// moving the cursor rebuilds only the move it left and the move it reached,
+/// not a whole book of moves per arrow key.
 class MoveTreeView extends StatefulWidget {
   const MoveTreeView({
     super.key,
@@ -73,6 +76,7 @@ class _MoveTreeViewState extends State<MoveTreeView>
   DocumentSession get session => widget.session;
 
   final _selection = Selection<NodePath>();
+  final _found = ScrolledMove();
 
   /// The lines last built, and the tree and orientation they show.
   ({GameTree tree, Side side, Widget lines})? _built;
@@ -164,7 +168,7 @@ class _MoveTreeViewState extends State<MoveTreeView>
         }
         if (shownTo != null) {
           _built = null;
-          return _found(tree, shownTo);
+          return _foundSoFar(tree, shownTo);
         }
         final side = widget.session.orientation;
         final built = _built;
@@ -182,7 +186,7 @@ class _MoveTreeViewState extends State<MoveTreeView>
 
   /// The moves found so far of a line the user is asked to find: one row
   /// of moves and nothing else, so no note or variation gives the rest away.
-  Widget _found(GameTree tree, NodePath shownTo) {
+  Widget _foundSoFar(GameTree tree, NodePath shownTo) {
     _selection.reset();
     final builder = _LineBuilder(
       widget.session,
@@ -200,7 +204,7 @@ class _MoveTreeViewState extends State<MoveTreeView>
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [?widget.heading, _Row(builder.found(tree, shownTo))],
+        children: [?widget.heading, _Row(builder.found(tree, shownTo, _found))],
       ),
     );
   }
@@ -219,37 +223,18 @@ class _MoveTreeViewState extends State<MoveTreeView>
     return LinePreviewOverlay(
       preview: preview,
       orientation: side,
-      child: SingleChildScrollView(
+      child: MoveList(
         // Another game starts at the top: the scroll offset belongs to the
         // game it was scrolled in, and an edit keeps it.
         key: ValueKey((widget.session.source, widget.session.game)),
-        padding: const EdgeInsets.fromLTRB(
-          readingCardInset,
-          Space.s,
-          readingCardInset,
-          Space.l,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (widget.heading case final heading?)
-              SizedBox(width: double.infinity, child: heading),
-            if (displayComment(tree.rootComment ?? '').isNotEmpty)
-              _readComment(
-                tree.rootComment!,
-                tree.rootFen,
-                const NodePath.root(),
-              ),
-            ...builder.line(const NodePath.root(), tree.children),
-          ],
-        ),
+        blocks: MoveBlocks(tree),
+        cursor: widget.session.cursor,
+        heading: widget.heading,
+        build: builder.block,
       ),
     );
   }
 }
-
-/// Where a line is: one sibling list under one parent, and which sibling.
-typedef _Branch = ({NodePath parent, List<MoveNode> siblings, int branch});
 
 /// What a mode adds to the menu on the move at `path`.
 typedef MoveMenu = List<AppAction> Function(NodePath path);
@@ -287,66 +272,31 @@ final class _LineBuilder {
 
   final _CommentWidget comment;
 
-  /// The line that starts at `siblings[branch]` and follows main
-  /// continuations to the end. A comment is a paragraph of its own, so the
-  /// moves before it close their row and the move after it shows its number
-  /// again, as in print. The other siblings of a main move are its
-  /// variations and interrupt the line as indented blocks, each a line of
-  /// its own; the siblings of a variation's first move are not repeated.
-  List<Widget> line(
-    NodePath parent,
-    List<MoveNode> siblings, {
-    int branch = 0,
-  }) {
-    final blocks = <Widget>[];
-    var tokens = <Widget>[];
-    var numbered = true;
-    var at = (parent: parent, siblings: siblings, branch: branch);
-    void breakRow() {
-      if (tokens.isNotEmpty) blocks.add(_Row(tokens));
-      tokens = <Widget>[];
-      numbered = true;
-    }
-
-    while (true) {
-      final node = at.siblings[at.branch];
-      final path = at.parent.child(at.branch);
-      // A note the file wrote before the move introduces it, so it is read
-      // before it too.
-      if (displayComment(node.startingComment ?? '').isNotEmpty) {
-        breakRow();
-        blocks.add(
-          comment(
-            node.startingComment!,
-            preview?.tree.fenAt(at.parent) ?? at.parent.fenIn(session),
-            at.parent,
-          ),
-        );
-      }
-      tokens.add(
-        _token(node, path, numbered: numbered, main: boldMain && branch == 0),
-      );
-      numbered = false;
-      if (displayComment(node.comment ?? '').isNotEmpty) {
-        breakRow();
-        blocks.add(comment(node.comment!, node.fen, path));
-      }
-      if (at.branch == 0 && at.siblings.length > 1) {
-        breakRow();
-        blocks.addAll(_variations(at));
-      }
-      if (node.children.isEmpty) break;
-      at = (parent: path, siblings: node.children, branch: 0);
-    }
-    breakRow();
-    return blocks;
-  }
+  /// A comment, or a row of moves whose first shows its number, as in print.
+  Widget block(MoveBlock block, ShownMove shown) => switch (block) {
+    CommentBlock(comment: final words, :final on) => comment(
+      words,
+      (preview?.tree ?? session.tree)?.fenAt(on) ?? Fen.initial,
+      on,
+    ),
+    MoveRow(:final moves, :final main) => _Row([
+      for (final (index, node) in moves.indexed)
+        _token(
+          node,
+          block.pathOf(index),
+          numbered: index == 0,
+          main: boldMain && main,
+          shown: shown,
+        ),
+    ]),
+  };
 
   /// The moves from the start to [limit] as tokens that only move the
   /// cursor: nothing can be done to a move of a line still being found.
-  List<Widget> found(GameTree tree, NodePath limit) => [
+  List<Widget> found(GameTree tree, NodePath limit, ShownMove shown) => [
     for (final (depth, node) in tree.lineTo(limit).indexed)
       _MoveToken(
+        shown: shown,
         label: moveNumberLabel(node, startsLine: depth == 0),
         san: node.san,
         selected: selection.of(NodePath.of(limit.indexes.take(depth + 1))),
@@ -358,22 +308,16 @@ final class _LineBuilder {
       ),
   ];
 
-  Iterable<Widget> _variations(_Branch at) sync* {
-    for (var branch = 1; branch < at.siblings.length; branch++) {
-      yield _VariationBlock(
-        children: line(at.parent, at.siblings, branch: branch),
-      );
-    }
-  }
-
   /// [main]: the move is on the main line, not in a variation.
   Widget _token(
     MoveNode node,
     NodePath path, {
     required bool numbered,
     required bool main,
+    required ShownMove shown,
   }) {
     return _MoveToken(
+      shown: shown,
       label: moveNumberLabel(node, startsLine: numbered),
       san: node.san,
       nags: node.nags,
@@ -458,12 +402,6 @@ final class _LineBuilder {
 void _copy(String text) =>
     unawaited(Clipboard.setData(ClipboardData(text: text)));
 
-extension on NodePath {
-  /// The position at this path in the session's tree.
-  Fen fenIn(DocumentSession session) =>
-      session.tree?.fenAt(this) ?? Fen.initial;
-}
-
 /// A row of moves that wrap as text does.
 class _Row extends StatelessWidget {
   const _Row(this.tokens);
@@ -475,32 +413,9 @@ class _Row extends StatelessWidget {
       Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: tokens);
 }
 
-class _VariationBlock extends StatelessWidget {
-  const _VariationBlock({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: Space.xs),
-      padding: const EdgeInsets.only(left: variationIndent),
-      decoration: BoxDecoration(
-        border: Border(
-          left: BorderSide(color: Theme.of(context).colorScheme.outline),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: children,
-      ),
-    );
-  }
-}
-
 /// One clickable move, with what can be done to it on the right button.
-/// When it becomes the selected one it scrolls itself into view. The menu's
-/// entries are made when it opens: a list of a thousand moves has no use for
+/// When it becomes the selected one it says so to the list, which scrolls it
+/// into view. The menu's entries are made when it opens: a list of a thousand moves has no use for
 /// a thousand menus nobody opened.
 class _MoveToken extends StatefulWidget {
   const _MoveToken({
@@ -513,7 +428,11 @@ class _MoveToken extends StatefulWidget {
     required this.quizEnds,
     required this.onTap,
     required this.actions,
+    required this.shown,
   });
+
+  /// Told when this is the selected move.
+  final ShownMove shown;
 
   final String label;
   final String san;
@@ -543,8 +462,6 @@ class _MoveToken extends StatefulWidget {
 
 class _MoveTokenState extends State<_MoveToken>
     with ListeningState<_MoveToken> {
-  /// Whether this move was the selected one when last drawn, so a rebuilt
-  /// list does not scroll to a move that was already selected.
   bool _selected = false;
 
   @override
@@ -554,14 +471,20 @@ class _MoveTokenState extends State<_MoveToken>
   void initState() {
     super.initState();
     _selected = widget.selected.value;
-    if (_selected) _reveal();
+    if (_selected) widget.shown.on(context);
   }
 
   @override
   void changed() {
     final now = widget.selected.value;
-    if (now && !_selected) _reveal();
+    now ? widget.shown.on(context) : widget.shown.off(context);
     setState(() => _selected = now);
+  }
+
+  @override
+  void dispose() {
+    widget.shown.off(context);
+    super.dispose();
   }
 
   /// Opens the move's menu at [position], or just under the move when it
@@ -577,18 +500,6 @@ class _MoveTokenState extends State<_MoveToken>
         actions,
       ),
     );
-  }
-
-  /// After the frame, because the token has no position until it is laid out.
-  void _reveal() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      Scrollable.ensureVisible(
-        context,
-        alignment: 0.5,
-        duration: const Duration(milliseconds: 100),
-      );
-    });
   }
 
   /// The move's number and SAN, with a flag on either side when a quiz
