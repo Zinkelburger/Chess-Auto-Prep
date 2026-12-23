@@ -41,7 +41,7 @@ void main() {
 }
 
 enum _Do {
-  part(9),
+  turn(9),
   mode(4),
   sit(24),
   move(24),
@@ -143,7 +143,7 @@ final class _Run {
     _Do.sit => ' ${SitAct.values[n % SitAct.values.length].name}',
     _Do.games => ' ${GamesAct.values[n % GamesAct.values.length].name}',
     _Do.mode => ' ${_modes[n % _modes.length].name}',
-    _Do.part => ' ${MyGamesPart.values[n % 3].name}',
+    _Do.turn => ' ${MyGamesPart.values[n % 3].name}',
     _Do.key => ' ${_keys[n % _keys.length].keyLabel}',
     _ => '',
   };
@@ -152,7 +152,7 @@ final class _Run {
     final requests = w.requests;
     final documents = requests.documents;
     switch (what) {
-      case _Do.part:
+      case _Do.turn:
         requests.myGames.turnTo(MyGamesPart.values[n % 3]);
       case _Do.mode:
         requests.switchTo(_modes[n % _modes.length]);
