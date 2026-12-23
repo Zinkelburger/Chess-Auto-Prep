@@ -24,6 +24,26 @@ final clubGame = headers({
 bool keeps(HeaderRule rule, String? Function(String) game) => rule.keeps(game);
 
 void main() {
+  test('a rule asks only for the headers it says it reads', () {
+    for (final field in [...filterFields.keys, 'Annotator']) {
+      for (final rule in FilterRule.values) {
+        final asked = <String>{};
+        final asking = HeaderRule(field: field, rule: rule, value: '2; b');
+        asking.keeps((header) {
+          asked.add(header);
+          // Something every comparison goes on from.
+          return '2500';
+        });
+        expect(asking.headersRead, containsAll(asked), reason: asking.field);
+        expect(
+          GameFilter(rules: [asking, const HeaderRule()]).headersRead,
+          asking.headersRead.toSet(),
+        );
+      }
+    }
+    expect(const HeaderRule(field: 'Event').headersRead, isEmpty);
+  });
+
   test('text rules ignore case: contains, excludes, is', () {
     const contains = HeaderRule(field: 'Event', value: 'norway');
     expect(keeps(contains, carlsenWhite), isTrue);

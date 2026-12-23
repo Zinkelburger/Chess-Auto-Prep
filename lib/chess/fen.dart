@@ -15,7 +15,15 @@ extension type const Fen(String value) {
 
   /// Whose move it is, read from the second FEN field; a malformed FEN reads
   /// as White to move, which is the harmless default for display.
-  bool get whiteToMove => _field(1) != 'b';
+  bool get whiteToMove {
+    // Read in place: a walk over a book asks it of every position.
+    final at = value.indexOf(' ') + 1;
+    final after = at + 1;
+    return at == 0 ||
+        at >= value.length ||
+        value.codeUnitAt(at) != _b ||
+        after < value.length && value.codeUnitAt(after) != _space;
+  }
 
   /// The full-move number, 1 when the field is missing or not a number.
   int get fullMove => int.tryParse(_field(5) ?? '') ?? 1;
@@ -110,6 +118,7 @@ Fen fenOf(Position position) {
 }
 
 const _space = 0x20;
+const _b = 0x62;
 
 /// One FEN being written. Nothing reads it across a call.
 final _fenChars = Uint8List(128);

@@ -360,6 +360,7 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
   }) async {
     if (!keepQuery || _file != ref) _query = '';
     _file = ref;
+    _summarise(null);
     _sort = GameOrder.fileOrder;
     _sorted = null;
     _perspective = place?.perspective ?? const FollowCollectionPlayer();
@@ -475,7 +476,7 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
     if (!identical(lines, _rowsLines)) {
       final before = _rowsLines;
       _rowsLines = lines;
-      _summarise(lines ?? const [], before);
+      _summarise(before);
     }
     _orient();
     notifyListeners();
@@ -616,8 +617,12 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
     if (side != null && _session.orientation != side) _session.flip();
   }
 
-  void _summarise(List<ChapterLine> lines, List<ChapterLine>? before) {
-    final listing = GameListing.of(lines, before: before);
+  /// Another mode's document is not listed: a book of ten thousand lines
+  /// would be summarised for a list nobody can see. Its games are when the
+  /// viewer opens it ([opened]).
+  void _summarise(List<ChapterLine>? before) {
+    final lines = file == null ? null : _rowsLines;
+    final listing = GameListing.of(lines ?? const [], before: before);
     if (!identical(listing, _listing)) _sorted = null;
     _listing = listing;
     _collectionPlayer = listing.player;
