@@ -382,9 +382,23 @@ void main() {
   );
 }
 
-bool _alive(int pid) => Platform.isLinux
-    ? Directory('/proc/$pid').existsSync()
-    : Process.runSync('kill', ['-0', '$pid']).exitCode == 0;
+/// Whether process [pid] still runs. Windows is asked through `tasklist`: a
+/// `kill` found there is Git's, which knows only its own shell's processes.
+bool _alive(int pid) {
+  if (Platform.isLinux) return Directory('/proc/$pid').existsSync();
+  if (!Platform.isWindows) {
+    return Process.runSync('kill', ['-0', '$pid']).exitCode == 0;
+  }
+  final listed = Process.runSync('tasklist', [
+    '/FI',
+    'PID eq $pid',
+    '/FO',
+    'CSV',
+    '/NH',
+  ]);
+  if (listed.exitCode != 0) fail('tasklist: ${listed.stderr}');
+  return '${listed.stdout}'.contains('"$pid"');
+}
 
 /// Waits for process [pid] to end.
 Future<void> _gone(int pid) async {
