@@ -103,7 +103,9 @@ void main() {
       tester.widget<FilledButton>(playButton().first).onPressed,
       isNotNull,
     );
-    w.trainer.end();
+    w.trainer
+      ..end()
+      ..closeRecap();
     await tester.pump();
     expect(playLabel(tester), 'Play 0 puzzles');
     expect(tester.widget<FilledButton>(playButton().first).onPressed, isNull);
