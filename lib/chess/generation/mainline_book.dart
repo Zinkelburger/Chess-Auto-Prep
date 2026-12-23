@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:collection/collection.dart' show mergeSort;
+import 'package:collection/collection.dart' show HeapPriorityQueue, mergeSort;
 import 'package:dartchess/dartchess.dart' show Position, Side;
 
 import '../fen.dart';
@@ -150,10 +150,13 @@ Future<SearchResult> buildMainlineBook({
   final top = seed == null ? _Node(start, null) : _adopt(seed, start);
   final sources = _Sources(config, movesAt, practiceAt, engineAt);
   await _markOwed(top, sources);
-  // A seed's positions left to do come depth first; shallowest first keeps
-  // the build level by level from where it stopped.
-  final queue = <_Node>[...top.unexpanded()];
-  mergeSort(queue, compare: (a, b) => a.ply.compareTo(b.ply));
+  // Shallowest first, so the build goes level by level from wherever a seed
+  // left off, and within a level where most games come, so a stop leaves the
+  // likeliest lines done.
+  final queue = HeapPriorityQueue<_Node>((a, b) {
+    final byPly = a.ply.compareTo(b.ply);
+    return byPly != 0 ? byPly : b.reach.compareTo(a.reach);
+  })..addAll(top.unexpanded());
   var shown = DateTime.now();
   var level = queue.isEmpty ? 0 : queue.first.ply;
   var nodes = top.count();
@@ -161,7 +164,7 @@ Future<SearchResult> buildMainlineBook({
   var skipped = false;
   StopReason? missing;
   while (queue.isNotEmpty) {
-    final node = queue.removeAt(0);
+    final node = queue.removeFirst();
     if (node.dropped) continue;
     if (isCancelled?.call() ?? false) {
       stopped = StopReason.cancelled;

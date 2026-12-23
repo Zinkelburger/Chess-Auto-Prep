@@ -1,5 +1,6 @@
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/generation/eval.dart';
+import 'package:chess_auto_prep/chess/generation/legal_moves.dart';
 import 'package:chess_auto_prep/chess/generation/mainline_book.dart';
 import 'package:chess_auto_prep/chess/generation/search.dart'
     show SearchProgress;
@@ -288,6 +289,38 @@ void main() {
       expect(asked.first, at('e2e4 e7e5'));
     },
   );
+
+  test('replies added to a finished book are built level by level, the '
+      'likeliest first', () async {
+    // Every reply to 1.e4 but c5 is new, and each line runs on from there.
+    final finished = await build(branchPlies: 1, linePlies: 6);
+    final asked = <Fen>[];
+    await build(
+      linePlies: 6,
+      replyFloor: 0.01,
+      seed: (finished as SearchComplete).tree,
+      played: {
+        at('e2e4'): const [
+          (uci: 'c7c5', games: 600),
+          (uci: 'e7e6', games: 100),
+          (uci: 'e7e5', games: 90),
+        ],
+      },
+      movesAt: (fen) async {
+        asked.add(fen);
+        return BookMoves([
+          (uci: legalMovesOf(positionOf(fen)!).first.uci, cp: 0),
+        ]);
+      },
+    );
+    int ply(Fen fen) => 2 * (fen.fullMove - 1) + (fen.whiteToMove ? 0 : 1);
+    final plies = asked.map(ply).toList();
+    expect(plies, [...plies]..sort());
+    expect(
+      asked.map((fen) => fen.position).where((p) => p.contains(' w ')).take(2),
+      [at('e2e4 e7e6'), at('e2e4 e7e5')],
+    );
+  });
 
   test('a resume shows the tree each time it starts a deeper level, and '
       'counts what the seed already holds', () async {

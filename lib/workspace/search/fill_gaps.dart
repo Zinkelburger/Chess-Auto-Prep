@@ -346,8 +346,10 @@ final class FillGaps extends ChangeNotifier {
   }
 
   /// How deep a search that goes on from [seed] already is, no deeper than
-  /// it is asked to go.
+  /// it is asked to go. A mainline book may go on from its first moves,
+  /// however long its lines are, and says where once it has looked.
   static int _reached(SearchNode? seed, FillRequest request) {
+    if (request.method == SearchMethod.mainline) return 0;
     final plies = seed == null ? 0 : pliesIn(seed);
     final asked = _within(request);
     return asked == null || plies < asked ? plies : asked;
