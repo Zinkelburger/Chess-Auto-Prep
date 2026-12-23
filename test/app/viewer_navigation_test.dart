@@ -28,9 +28,11 @@ void main() {
         for (var i = 0; i < 500; i++)
           '[Event "Game $i"]\n[GameId "game$i"]\n[White "A"]\n[Black "B"]\n\n1. e4 *\n',
       ].join('\n');
+      // Kept before games were put above it: a game still where it was left
+      // is found without a lookup.
       final stored = _StoredPlace(
         ReadingPlace(
-          game: 499,
+          game: 3,
           key: 'game499',
           path: NodePath.of([0]),
           sort: GameOrder.dateDesc,
@@ -71,7 +73,8 @@ void main() {
         last,
       ].join('\n\n');
       final place = ReadingPlace(
-        game: 499,
+        // Moved since, so that it takes a lookup to find.
+        game: 3,
         key: readingGameKey(
           parseChapter(name: 'Last', text: last).lines.single,
         ),

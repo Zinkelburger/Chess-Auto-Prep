@@ -62,8 +62,13 @@ void main() {
   }
 
   /// No key moves the window while [menu] is up, and Esc takes only that
-  /// away; then the keys are the board's again.
-  Future<void> holdsTheKeys(WidgetTester tester, Finder menu) async {
+  /// away; then the keys are the board's again. Under a box being typed in
+  /// ([typing]) the keys a text field has no use for stay the window's.
+  Future<void> holdsTheKeys(
+    WidgetTester tester,
+    Finder menu, {
+    bool typing = false,
+  }) async {
     await tester.pumpAndSettle();
     expect(menu, findsWidgets);
     final before = state();
@@ -72,7 +77,7 @@ void main() {
       (LogicalKeyboardKey.keyZ, true),
       (LogicalKeyboardKey.keyW, true),
       (LogicalKeyboardKey.keyS, true),
-      (LogicalKeyboardKey.f11, false),
+      if (!typing) (LogicalKeyboardKey.f11, false),
       (LogicalKeyboardKey.home, false),
       (LogicalKeyboardKey.end, false),
       (LogicalKeyboardKey.pageUp, false),
@@ -183,6 +188,12 @@ void main() {
   testWidgets('the suggestions of a box', (tester) async {
     await inVariation(tester);
     await tester.tap(find.widgetWithText(TextField, 'Replies from'));
-    await holdsTheKeys(tester, find.byType(AutocompleteHighlightedOption));
+    final options = find.byType(AutocompleteHighlightedOption);
+    await tester.pumpAndSettle();
+    final asked = w.fullScreenAsked.length;
+    await key(tester, LogicalKeyboardKey.f11);
+    expect(w.fullScreenAsked, hasLength(asked + 1));
+    expect(options, findsWidgets, reason: 'open after F11');
+    await holdsTheKeys(tester, options, typing: true);
   });
 }
