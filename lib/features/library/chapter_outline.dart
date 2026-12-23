@@ -57,15 +57,16 @@ final class OutlineChapter {
 
 /// One line of the open chapter: one game merged into its tree.
 final class OutlineLine {
-  const OutlineLine({
+  OutlineLine({
     required this.game,
     required this.name,
-    required this.moves,
-    required this.at,
     required this.text,
     required GameTree moveTree,
+    required GameTree chapterTree,
+    required this._skip,
     this.shared = false,
-  }) : _moves = moveTree;
+  }) : _moves = moveTree,
+       _chapter = chapterTree;
 
   /// Where the line sits among the chapter's games, which is what an edit to
   /// it names.
@@ -80,17 +81,28 @@ final class OutlineLine {
   /// gives the space to the moves; renaming one still starts from it.
   final bool shared;
 
-  /// Its opening moves, for the row.
-  final String moves;
+  /// Its opening moves, for the row, from the move where it leaves the lines
+  /// above it. This and [at] are worked out when a row asks: few of ten
+  /// thousand lines are ever on screen.
+  late final String moves = movesFrom(
+    _moves,
+    plies: ChapterOutline.shownPlies,
+    skip: _skip,
+  );
 
   /// Its last move in the chapter's tree, which is where clicking it goes.
-  final NodePath at;
+  late final NodePath at =
+      pathOfSans(_chapter, mainlineSans(_moves)) ?? const NodePath.root();
 
   /// The line's name and all of its moves, lowercased: what the search
   /// matches, so a move deeper than the row shows is still findable.
   final String text;
 
   final GameTree _moves;
+  final GameTree _chapter;
+
+  /// How many of its first moves some line above plays too.
+  final int _skip;
 
   /// Whether the line passes through the position of [fen], its start
   /// included: what the "At this position" filter asks, so a line that
@@ -102,10 +114,10 @@ final class OutlineLine {
   OutlineLine _sharing() => OutlineLine(
     game: game,
     name: name,
-    moves: moves,
-    at: at,
     text: text,
     moveTree: _moves,
+    chapterTree: _chapter,
+    skip: _skip,
     shared: true,
   );
 }
@@ -482,17 +494,17 @@ List<OutlineLine> _linesOf(Chapter chapter) {
     final tree = chapter.treeInChapter(line);
     if (tree == null) continue;
     final sans = mainlineSans(tree);
-    final shared = above.sharedThenAdd(sans);
+    final skipped = above.sharedThenAdd(sans);
     final name = tagValue(line.tags, 'Event')?.trim();
     if (name != null) names.add(name);
     rows.add(
       OutlineLine(
         game: index,
         name: line.nameAt(index),
-        moves: movesFrom(tree, plies: ChapterOutline.shownPlies, skip: shared),
-        at: pathOfSans(chapter.tree, sans) ?? const NodePath.root(),
         text: '${name ?? ''} ${sans.join(' ')}'.toLowerCase(),
         moveTree: tree,
+        chapterTree: chapter.tree,
+        skip: skipped,
       ),
     );
   }
