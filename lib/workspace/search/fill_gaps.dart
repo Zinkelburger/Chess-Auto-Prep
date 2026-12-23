@@ -189,6 +189,10 @@ final class FillGaps extends ChangeNotifier {
   SearchNode? nodeAtBoard({FillRequest? request, Side? side}) =>
       _trees.nodeAtBoard(request: request, side: side);
 
+  /// Whether a search that covers the board has done all [request] asks
+  /// there, so going on would add nothing.
+  bool doneAtBoard(FillRequest request) => _trees.doneAtBoard(request);
+
   /// A running search stays where it was started while the board moves
   /// within its document; it stops, keeping what it has, when the document
   /// or the side at the bottom changes, or a puzzle hides the moves.
@@ -238,6 +242,15 @@ final class FillGaps extends ChangeNotifier {
       _lines = const LinesAdded();
       notifyListeners();
     }
+  }
+
+  /// Whether the last run was made on another file than the one on the board,
+  /// so what became of it says nothing about this board.
+  bool get isElsewhere {
+    final ran = _trees.found?.target.keptBeside;
+    final here = _session.source;
+    return ran != null &&
+        (here?.path != ran.path || here?.section != ran.section);
   }
 
   /// The chapter the last run's lines are drafted beside: the repertoire
@@ -315,7 +328,7 @@ final class FillGaps extends ChangeNotifier {
       FillRunning(
         nodes: _held(seed, request) ?? 1,
         depth: _reached(seed, request),
-        of: request.depthPlies,
+        of: request.linePlies,
       ),
     );
     _jobs.take(this, 'searching', kind: EngineJobKind.search);
@@ -333,8 +346,10 @@ final class FillGaps extends ChangeNotifier {
   }
 
   /// How deep a search that goes on from [seed] already is, no deeper than
-  /// it is asked to go.
+  /// it is asked to go. A mainline book may go on from its first moves,
+  /// however long its lines are, and says where once it has looked.
   static int _reached(SearchNode? seed, FillRequest request) {
+    if (request.method == SearchMethod.mainline) return 0;
     final plies = seed == null ? 0 : pliesIn(seed);
     final asked = _within(request);
     return asked == null || plies < asked ? plies : asked;
@@ -344,10 +359,8 @@ final class FillGaps extends ChangeNotifier {
   static int? _held(SearchNode? seed, FillRequest request) =>
       seed == null ? null : nodesIn(seed, plies: _within(request));
 
-  /// The half-moves [request] goes no deeper than; the mainline book runs on
-  /// past the depth it branches to.
-  static int? _within(FillRequest request) =>
-      request.method == SearchMethod.mainline ? null : request.depthPlies;
+  /// The half-moves [request] goes no deeper than.
+  static int? _within(FillRequest request) => request.linePlies;
 
   /// Why a search cannot start now, whatever is on the board; null when
   /// nothing stands in its way.
@@ -463,7 +476,7 @@ final class FillGaps extends ChangeNotifier {
       }
       return;
     }
-    _show(target, request, tree);
+    _show(target, request, tree, complete: result is SearchComplete);
     // A mirror with no move under the board has nothing to show or keep.
     final other = switch (mirror == null ? null : _treeOf(mirror.$2).$1) {
       final OurNode tree => tree,
@@ -477,10 +490,12 @@ final class FillGaps extends ChangeNotifier {
     }
     final reached = _state is FillRunning ? (_state as FillRunning).depth : 0;
     if (why != null) log.w('search ${target.label}', why);
-    log.i('search ${target.label}: ${nodesIn(tree)} positions');
+    log.i(
+      'search ${target.label}: ${nodesIn(tree)} positions${_askedOf(tools)}',
+    );
     final done = FillDone(
       nodes: nodesIn(tree),
-      depth: result is SearchComplete ? request.depthPlies ?? reached : reached,
+      depth: result is SearchComplete ? request.linePlies ?? reached : reached,
       complete: result is SearchComplete,
       budgetReached:
           result is SearchIncomplete && result.reason == StopReason.nodeBudget,
@@ -493,6 +508,14 @@ final class FillGaps extends ChangeNotifier {
       if (other != null) (other, mirror!.$1, mirror.$2 is SearchComplete),
     ]);
   }
+
+  /// What a mainline book cost in questions, for the log; nothing to say of
+  /// a search.
+  static String _askedOf(FillToolsResult tools) => switch (tools) {
+    BookReady(:final chessDb, :final engine) =>
+      ', ${chessDb.requests} questions to ChessDB, ${engine.asked} to Stockfish',
+    _ => '',
+  };
 
   /// The run's engine or book, kept to be released; null when there is
   /// none, or the run was given up while it started.
@@ -568,13 +591,16 @@ final class FillGaps extends ChangeNotifier {
     if (tools case BookReady(:final chessDb)) {
       final book = MainlineConfig(
         side: target.side,
-        branchPlies: request.depthPlies ?? MainlineConfig.defaultBranchPlies,
+        branchPlies: request.branchPlies,
+        replyFloor: request.replyFloor,
+        pins: target.pins,
       );
       return (
         SearchConfig(
           side: target.side,
           horizonPlies: book.linePlies,
           lossLimitCp: null,
+          pins: target.pins,
         ),
         await buildMainlineBook(
           root: root,
@@ -582,7 +608,7 @@ final class FillGaps extends ChangeNotifier {
           config: book,
           movesAt: chessDb.bookAt,
           practiceAt: tools.practiceAt,
-          engineAt: tools.engineAt,
+          engineAt: (position) => tools.engineAt(position, lines: _bestLines),
           isCancelled: () => _stopping,
           lastPly: lastPly,
           onProgress: _progress,
@@ -667,9 +693,15 @@ final class FillGaps extends ChangeNotifier {
     FillRequest request,
     SearchNode tree, {
     bool mirror = false,
+    bool complete = false,
   }) {
     if (_discarded) return;
-    final found = FillFound(target: target, request: request, tree: tree);
+    final found = FillFound(
+      target: target,
+      request: request,
+      tree: tree,
+      complete: complete,
+    );
     if (mirror) {
       _trees.mirror = found;
     } else {

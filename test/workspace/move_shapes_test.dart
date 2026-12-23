@@ -118,6 +118,19 @@ void main() {
     },
   );
 
+  test('on Read a drawing joins the unsaved changes there are', () {
+    final session = fixture.session;
+    session.holdsEdits = true;
+    expect(drawsIntoComment(session), isFalse);
+    session.cursor.goTo(const NodePath.root());
+    session.playMove('b7b6');
+    expect(session.hasHeldEdits, isTrue);
+    drawIntoComment(session, _arrow);
+    expect(shapesOnBoard(session), [_arrow]);
+    session.discardHeld();
+    expect(drawsIntoComment(session), isFalse);
+  });
+
   test('the analysis board keeps its shapes on Read too', () async {
     final session = fixture.session;
     session.holdsEdits = true;

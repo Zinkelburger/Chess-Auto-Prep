@@ -142,7 +142,8 @@ class _EngineRunState extends State<EngineRun> {
           child: Text(
             hunt.running
                 ? '$found ${found == 1 ? 'finding' : 'findings'} so far'
-                : '$checked · $found ${found == 1 ? 'finding' : 'findings'}',
+                : '$found ${found == 1 ? 'finding' : 'findings'} · '
+                      '${hunt.done} checked',
             style: theme.textTheme.labelSmall,
             maxLines: 2,
           ),

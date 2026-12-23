@@ -49,9 +49,9 @@ column, the board and the card stay where they are.
 - **Games** — the book chip ([Repertoires](repertoires.md)) to switch or edit
   the opening book in use; `Search by opponent, date or move`; `{n} games,
   newest first` (`{shown} of {n} games` while searching); then one row per
-  game: `vs rival (2105) · Won · 2026.09.22` with the review's counts at the
-  right (`1?? 2?`, `clean`; nothing when the review has not seen the game),
-  over the verdict tag: `6.f3 left book`, `7.Nf3 not in book`, `5.d3 book
+  game: `Won vs rival (2105)` with the review's counts at the right (`1?? 2?`,
+  `clean`; nothing when the review has not seen the game), over the verdict
+  tag with the date at its right, so a narrow column cuts only a long name: `6.f3 left book`, `7.Nf3 not in book`, `5.d3 book
   ended`, `in book to the end`, `another opening`, `no Black in book`. Counts
   with puzzles behind them are in the accent and play those puzzles. The game
   on the board is highlighted.

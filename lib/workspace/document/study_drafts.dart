@@ -26,6 +26,35 @@ ChapterDraft? gameDraft(DocumentSession session) {
   );
 }
 
+/// The moves to the one under the cursor, with their notes and drawings and
+/// whatever goes on from it in a side line: what was found in somebody's
+/// game, without the rest of that game. A board that holds no game, or is at
+/// its start, is taken whole.
+ChapterDraft? foundLineDraft(DocumentSession session) {
+  final whole = gameDraft(session);
+  final tree = session.tree;
+  final path = session.cursor.value;
+  if (whole == null || tree == null || path.isRoot) return whole;
+  final last = tree.nodeAt(path);
+  if (last == null) return whole;
+  final move = numberedMoves([last]);
+  if (_lineOnBoard(session) == null) return whole.named(move);
+  final aside = path.indexes.any((index) => index != 0);
+  var line = aside ? last : last.copyWith(children: const []);
+  for (final node in tree.lineTo(path.parent).toList().reversed) {
+    line = node.copyWith(children: [line]);
+  }
+  return ChapterDraft(
+    name: move,
+    orientation: session.orientation,
+    moves: GameTree(
+      rootFen: tree.rootFen,
+      rootComment: tree.rootComment,
+      children: [line],
+    ),
+  );
+}
+
 /// The line through the move at [path] — from the start, through it, and
 /// on along its main continuation — as a chapter of its own: the moves
 /// alone, the way a copied line reads. Called `White – Black, 12...Nf6`

@@ -249,7 +249,12 @@ class _Pane extends StatelessWidget {
           Positioned(
             top: Space.xs,
             right: Space.xs,
-            child: _PaneMenu(panes: panes, index: index, labeled: true),
+            // The card's own colour: moves scrolled under the button would
+            // be written through its words.
+            child: ColoredBox(
+              color: scheme.surfaceContainerLowest,
+              child: _PaneMenu(panes: panes, index: index, labeled: true),
+            ),
           ),
         ],
       );

@@ -35,7 +35,8 @@ search.
 
 - **Bar** (never moves) — one filled button that reads `Expectimax`, `Pause`,
   `Resume` or `Deeper` (`Build` for the mainline book) in the same place;
-  `Depth` (empty is `No limit`; 1–64); a Positions button; a gear
+  `Depth` (empty is `No limit`; 1–64; `Branch to`, empty 8, for the mainline
+  book); a Positions button; a gear
   (`Expectimax settings` / `Show results`); and the typeable `Replies from`
   field (`Maia`, `DSC`, `Lichess masters`, `Lichess players`, `TWIC games`),
   beside the depth when the pane is wide enough, else on its own line.
@@ -52,7 +53,8 @@ search.
   · 95 positions`), the outcome (`Finished depth 8 · 412 positions`, `Paused
   at depth 5 · …` after Pause, `Stopped at depth 3 · … · ChessDB stopped
   answering` when something else ended it), or the failure in the error
-  colour. Where the line is too narrow for all of it the count of positions
+  colour. Neither the outcome nor the foot is shown over another file than the
+  one searched. Where the line is too narrow for all of it the count of positions
   is left out (`Finished depth 8`) and resting on the line says the rest. At
   its end: `Finish depth N` while a search with no depth runs;
   `N found` after a run that found positions (opens the Positions list).
@@ -75,7 +77,8 @@ search.
   games are sparse.` (the model named is the one the search used); a trap reply is marked `?` (`Trap: Played 34%, loses 1.8
   against their best`). Hovering an Engine value names its depth (`Depth 22`,
   or `Depth unknown (saved or database result)`). A number nobody has given is
-  a dash (`Nothing has scored this move`). The mainline book shows one `Value` column. Clicking a row plays the move; hovering floats the position,
+  a dash (`Nothing has scored this move`). In a mainline book the last column is
+  `ChessDB`. Clicking a row plays the move; hovering floats the position,
   except over the rows that come up under the pointer after a click, until
   the pointer moves.
 - **Table states** — `Press ▶ Expectimax to evaluate moves from this
@@ -106,7 +109,8 @@ search.
   deepest), `Other side too` (off; the board searched for the other side as
   well, for its column, at about twice the time), `Search replies met once
   in` (default 100; 0 searches every reply), `Engine depth` (default 14,
-  1–40), `Evaluation` (`Engine`, `ChessDB`, `Lichess`). While running: `Pause
+  1–40), `Evaluation` (`Engine`, `ChessDB`, `Lichess`). ChessDB mainline has
+  `Search replies met once in` alone. While running: `Pause
   the search to change these.` The same settings are in Settings ▸ Expectimax
   (`Settings.expectimax` in `settings.json`, later moves as `laterMoves`).
 - **Positions list** — replaces the left list column (Actions ▸ View ▸
@@ -160,20 +164,28 @@ search from another position, pause and press the button there: `Resume` goes
 on from the board with the values already found, comparing `First move`
 candidates at it.
 
-**ChessDB mainline** — `Build` → our move is ChessDB's best (ties to the move
-masters played most); their replies are the masters' moves from
-`master_games.db` (at least 10 games, until 80% of games or 4 replies) within
-`Depth` half-moves (empty is 8); past that, or where masters never went,
-ChessDB's best reply, each line to at most 40 half-moves. Where ChessDB does
+**ChessDB mainline** — `Build` → our move is the chapter's own where it has
+one, else ChessDB's best (ties to the move masters played most); their replies are the masters' moves from
+`master_games.db` within `Branch to` half-moves of the board (empty is 8):
+the most played, and every other one met in at least one of `Search replies
+met once in` games (default 100, counted from the board over all the games
+there) and played ten times or more. Past that the line goes on with the most
+played reply, and where masters never went with ChessDB's best, to at most 40
+half-moves. Where ChessDB does
 not know the board's position or a reply masters play, Stockfish gives the
 score and our answer (depth 30, up to a minute or two each; it starts only
 when first needed, and `Pause` does not wait for it), so no reply is counted
 as level for want of a score. A position neither could answer is left to do:
 `Stopped at depth 8 · … · Stockfish could not answer where ChessDB had
-nothing`, and `Resume` asks again. ChessDB refusing or
-1,000 requests stops it with what it built; `Resume` continues. `Deeper`, or
-`Resume` with a greater `Depth`, adds the master replies that much further and
-keeps the lines it has.
+nothing`, and `Resume` asks again. Within `Branch to` the masters' replies
+are followed from positions ChessDB does not know too. ChessDB refusing or
+1,000 requests stops it with what it built (`Stopped at depth 21 · … · asked
+ChessDB all one build may; Resume goes on`); `Resume` continues. Progress is
+said of the 40 half-moves (`Depth 13 of 40`). A finished book reads `Deeper`,
+which branches to the opponent's next choice; `Resume` with a greater `Branch
+to` or rarer replies asked for adds those and keeps the lines it has. The
+other settings behind the gear are not the book's: changing them never costs
+it its lines.
 
 **Remote evaluation** — `Evaluation` ChessDB or Lichess sends positions only
 when chosen, one request at a time, at most 1,000 per run; misses fall back to
@@ -186,12 +198,16 @@ still holding the line searched) → a draft chapter `<chapter> (draft)` (then `
 section's name becomes `_`) beside it: one game
 per line the search answered, at most 100, the lines that start with the same
 reply together and the reply games take most often first; near-copies fold
-into a kept line as a sideline of at most 6 plies or are dropped; lines whose
+into a kept line as a sideline of at most 6 plies. A line that comes to a
+position another line or the chapter answers is written up to that answer,
+which says `Transposes.`, so no answer found is left out and none is written
+twice; lines whose
 every move of ours the chapter already plays are left out; trap lines follow
 the lines. A position is answered with one move whatever the move order: the
 chapter's own where the search looked at it, else the move of the likeliest
 line through it. Each line is continued by up to 6 plies of Stockfish's best
-line, unvalued (not for the mainline book). Refusals: `The search found no
+line, unvalued (in the mainline book only where the line ends on
+Stockfish's own answer). Refusals: `The search found no
 line the chapter does not already have.`, `The chapter was moved, renamed or
 deleted since …`. A write with an uncertain outcome is retried with the same
 path and bytes, never written twice.
@@ -219,7 +235,8 @@ the chapter's draft and trained there.
   `ECO`) after the last position of its main line the bundled opening book
   names, else the draft's name; the opening family two or more lines and
   most of the draft share is left off (`Two Knights Defense`, not `Italian
-  Game: Two Knights Defense`). It carries `[CumProb]`. Every move's comment
+  Game: Two Knights Defense`), and lines that come out with one name add the
+  last replies that part them (`Open Defense 5...Bb4+ 6...a5`). It carries `[CumProb]`. Every move's comment
   carries `[%expectimax +0.42]` (centipawn equivalent of the expected score)
   and `[%score 53.8%]`; a line's first move `[%cumProb 29.3%]`; a trap reply
   is written with `?` and says why in words before its tokens (`Trap: played
@@ -251,7 +268,8 @@ the chapter's draft and trained there.
 - A search never writes into the chapter it was started from.
 - Resume reuses a tree only when side, rating, reply source (and fallback),
   evaluation source, engine depth, candidate counts and reply coverage match;
-  values of different settings are never mixed.
+  values of different settings are never mixed. A mainline book goes on from
+  any book of its side.
 - An engine or model that cannot answer one position stops the run, not the
   tree: what was built is saved, offered to `Make lines` and resumable. Only a
   board that cannot be scored at all fails the run.

@@ -20,12 +20,17 @@ final class OnDemandEvaluator implements PositionEvaluator {
   final Future<EngineStart> Function() _start;
   final int depth;
 
+  /// How many positions the engine was asked about.
+  int get asked => _asked;
+  int _asked = 0;
+
   Future<EngineStart>? _started;
   bool _quit = false;
 
   @override
   Future<EvaluationResult> evaluate(Position position) async {
     if (_quit) return _stopped;
+    _asked++;
     final started = await (_started ??= _start());
     if (_quit) return _stopped;
     return switch (started) {

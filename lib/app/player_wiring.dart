@@ -585,22 +585,36 @@ final class PlayerModes {
     final player = analysis.player;
     if (player == null) return;
     final side = analysis.side.opposite;
-    // Capture the line on the shared analysis board before opening the study.
-    if (await requests.analysis.newAnalysisBoard() is! RequestDone ||
-        _disposed) {
+    final cursor = workspace.session.cursor;
+    // A line shown from a comment becomes moves on an analysis board first.
+    if (cursor.commentLine.value != null &&
+        await requests.analysis.newAnalysisBoard() is! RequestDone) {
       return;
     }
+    if (_disposed) return;
     // Taken now: the user may open another document while the study is made.
-    final board = gameDraft(workspace.session);
+    final board = foundLineDraft(workspace.session);
     if (board == null) return;
-    final chapter = board.named(
-      '${player.name} · ${side == Side.white ? 'As White' : 'As Black'}',
+    final at = [
+      for (final move in workspace.session.tree!.lineTo(cursor.value)) move.san,
+    ];
+    final as = side == Side.white ? 'As White' : 'As Black';
+    final added = await _owed(
+      _addToStudy(
+        player,
+        ChapterDraft(
+          name: board.name.isEmpty ? as : '$as, ${board.name}',
+          orientation: side,
+          moves: board.moves,
+          tags: board.tags,
+          result: board.result,
+        ),
+      ),
     );
-    final added = await _owed(_addToStudy(player, chapter));
     if (_disposed || added == null) return;
     switch (added.result) {
       case StudyDone(:final chapter):
-        await requests.openStudy(added.ref, chapter: chapter ?? 0);
+        await requests.openStudy(added.ref, chapter: chapter ?? 0, at: at);
       case StudyProblem(:final sentence):
         requests.say(sentence);
     }
