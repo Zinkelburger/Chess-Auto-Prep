@@ -370,12 +370,10 @@ class _Segments<T extends Object> extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: name,
     child: Segments<T>(
+      narrow: true,
       segments: [
         for (final (value, label) in options)
-          ButtonSegment(
-            value: value,
-            label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
+          ButtonSegment(value: value, label: Text(label)),
       ],
       selected: value,
       onChanged: onChanged == null ? null : (chosen) => onChanged!(chosen),
