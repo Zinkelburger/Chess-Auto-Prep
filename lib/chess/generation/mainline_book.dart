@@ -17,7 +17,8 @@ import 'terminal.dart';
 ///
 /// Nothing here weighs how likely anyone is to go wrong. At each of our
 /// positions the book plays the move ChessDB scores best (a tie goes to the
-/// move masters played most). At the opponent's it follows the replies
+/// move masters played most), but where the chapter it is for already has a
+/// move ([MainlineConfig.pins]) it plays that one. At the opponent's it follows the replies
 /// masters actually play there: the most played, and every other one met in
 /// at least [MainlineConfig.replyFloor] of the games from the start, so a
 /// King's Gambit is answered while the fifth choice at a side line's end is
@@ -94,6 +95,7 @@ final class MainlineConfig {
     this.linePlies = fullLinePlies,
     this.replyFloor = 0.01,
     this.minGames = 10,
+    this.pins = const {},
   });
 
   /// How far the book branches on the opponent's choices when nobody said.
@@ -126,6 +128,12 @@ final class MainlineConfig {
 
   /// A reply played fewer times than this is not a choice anyone recorded.
   final int minGames;
+
+  /// The moves we have already decided on, by the position they are played
+  /// from ([Fen.position]), in either spelling of a castle. Of several the
+  /// one ChessDB scores best is played; one that names no legal move is
+  /// ignored.
+  final Map<String, Set<String>> pins;
 }
 
 /// Builds the book from [root], or goes on from [seed], a book built from
@@ -260,14 +268,25 @@ final class _Sources {
 
   /// Whether a position ChessDB knows nothing of is the engine's to answer:
   /// one nothing has scored, the one the book starts from, and one the
-  /// masters' replies lead to, where we need a move. Past those a line ends
-  /// where ChessDB does.
+  /// masters' replies lead to, where we need a move and have none. Past
+  /// those a line ends where ChessDB does.
   bool needs(_Node node) =>
       _engineAt != null &&
       (node.eval == null ||
           (node.ply < config.linePlies &&
+              pinned(node).isEmpty &&
               (node.ply == 0 ||
                   (ours(node) && node.ply <= config.branchPlies))));
+
+  /// The moves already decided on at [node], by the tree's names.
+  List<String> pinned(_Node node) {
+    final pins = ours(node) ? config.pins[node.path.fen.position] : null;
+    if (pins == null || pins.isEmpty) return const [];
+    return [
+      for (final move in legalMovesOf(node.position))
+        if (pins.contains(move.uci) || pins.contains(move.move.uci)) move.uci,
+    ];
+  }
 
   bool ours(_Node node) => node.position.turn == config.side;
 
@@ -352,14 +371,19 @@ Future<BookAnswer> _score(_Node node, _Sources sources) async {
 /// share of all the games there it is [met] in.
 typedef _Reply = ({String uci, double share, double met});
 
-/// The moves the book follows at [node]: the masters' replies where they
-/// have any, whether or not ChessDB knows the position, else the best of
-/// [moves] alone; none where there are neither.
+/// The moves the book follows at [node]: the move already decided on, or the
+/// masters' replies where they have any, whether or not ChessDB knows the
+/// position; else the best of [moves] alone; none where there are neither.
 Future<List<_Reply>> _chosen(
   _Node node,
   List<ScoredBookMove> moves,
   _Sources sources,
 ) async {
+  final pinned = sources.pinned(node);
+  if (pinned.isNotEmpty) {
+    final best = moves.where((move) => pinned.contains(move.uci)).firstOrNull;
+    return [(uci: best?.uci ?? pinned.first, share: 1, met: 1)];
+  }
   final replies = await _followed(node, sources);
   if (replies.isNotEmpty || moves.isEmpty) return replies;
   final fen = node.path.fen;
@@ -397,15 +421,19 @@ Future<List<_Reply>> _followed(_Node node, _Sources sources) async {
 
 /// Marks the positions of an adopted book that this one goes further at: an
 /// opponent's position where the masters play a reply it does not hold, being
-/// deeper than it branched or met less often than it followed; and a line's
-/// end the engine now answers ([_Sources.needs]). Such a position is asked
+/// deeper than it branched or met less often than it followed; one of ours
+/// where a move has been decided on since; and a line's end the engine now
+/// answers ([_Sources.needs]). Such a position is asked
 /// about again in its turn, and until then keeps what it has. Works out how
 /// often each position is met on the way, which a saved book does not say.
 Future<void> _markOwed(_Node node, _Sources sources) async {
   final replies = await _followed(node, sources);
   final held = {for (final child in node.children) child.move.uci};
+  final pinned = sources.pinned(node);
   if (node.expanded && node.terminal == null) {
-    node.owed = replies.isEmpty
+    node.owed = pinned.isNotEmpty
+        ? !pinned.any(held.contains)
+        : replies.isEmpty
         ? held.isEmpty && sources.needs(node)
         : replies.any((reply) => !held.contains(reply.uci));
   }

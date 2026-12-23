@@ -593,12 +593,14 @@ final class FillGaps extends ChangeNotifier {
         side: target.side,
         branchPlies: request.branchPlies,
         replyFloor: request.replyFloor,
+        pins: target.pins,
       );
       return (
         SearchConfig(
           side: target.side,
           horizonPlies: book.linePlies,
           lossLimitCp: null,
+          pins: target.pins,
         ),
         await buildMainlineBook(
           root: root,

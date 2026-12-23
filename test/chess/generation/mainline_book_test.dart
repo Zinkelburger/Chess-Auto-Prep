@@ -55,6 +55,7 @@ void main() {
     int linePlies = 4,
     int branchPlies = 8,
     double replyFloor = 0.05,
+    Map<String, Set<String>> pins = const {},
     Future<BookAnswer> Function(Fen)? movesAt,
     Map<String, List<PlayedMove>>? played,
     SearchNode? seed,
@@ -68,6 +69,7 @@ void main() {
       linePlies: linePlies,
       branchPlies: branchPlies,
       replyFloor: replyFloor,
+      pins: pins,
     ),
     movesAt: movesAt ?? (fen) async => known(fen),
     practiceAt: (fen) async => (played ?? masters())[fen.position] ?? const [],
@@ -672,6 +674,56 @@ void main() {
     final stopped = result as SearchIncomplete;
     expect(stopped.reason, StopReason.nodeBudget);
     expect((stopped.tree as OurNode).candidates.single.move.san, 'e4');
+  });
+
+  group('where the chapter already has a move the book', () {
+    // The chapter answers 1.e4 c5 with 2.Nc3, which ChessDB does not score,
+    // and 1.e4 e5 with 2.Nf3 as ChessDB does.
+    final pins = {
+      at('e2e4 c7c5'): {'b1c3'},
+      at('e2e4 e7e5'): {'g1f3'},
+    };
+    Future<SearchNode> pinned(
+      Map<String, Set<String>> pins, {
+      SearchNode? seed,
+    }) async {
+      final result = await build(
+        pins: pins,
+        seed: seed,
+        movesAt: (fen) async => fen.position == at('e2e4 c7c5 b1c3')
+            ? const BookMoves([(uci: 'b8c6', cp: -15)])
+            : known(fen),
+      );
+      return (result as SearchComplete).tree;
+    }
+
+    OurNode sicilian(SearchNode tree) =>
+        ((tree as OurNode).chosen.child as OpponentNode).replies
+                .firstWhere((r) => r.move.san == 'c5')
+                .child
+            as OurNode;
+
+    test('plays it, scored by its own position', () async {
+      final node = sicilian(await pinned(pins));
+      expect(node.candidates.map((c) => c.move.san), ['Nc3']);
+      expect(node.chosen.child.evalForUs.cp, 15);
+      expect(node.evalForUs.cp, 35, reason: 'ChessDB\'s verdict stays its own');
+    });
+
+    test('changes to it when gone on from', () async {
+      final before = await pinned(const {});
+      expect(sicilian(before).chosen.move.san, 'd4');
+      expectSameTree(await pinned(pins, seed: before), await pinned(pins));
+    });
+
+    test('ignores a move that is not legal there', () async {
+      expectSameTree(
+        await pinned({
+          at('e2e4 c7c5'): {'e1e3'},
+        }),
+        await pinned(const {}),
+      );
+    });
   });
 
   group('castling, which masters spell king onto rook', () {

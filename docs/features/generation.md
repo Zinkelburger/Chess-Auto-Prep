@@ -163,8 +163,8 @@ search from another position, pause and press the button there: `Resume` goes
 on from the board with the values already found, comparing `First move`
 candidates at it.
 
-**ChessDB mainline** — `Build` → our move is ChessDB's best (ties to the move
-masters played most); their replies are the masters' moves from
+**ChessDB mainline** — `Build` → our move is the chapter's own where it has
+one, else ChessDB's best (ties to the move masters played most); their replies are the masters' moves from
 `master_games.db` within `Branch to` half-moves of the board (empty is 8):
 the most played, and every other one met in at least one of `Search replies
 met once in` games (default 100, counted from the board over all the games

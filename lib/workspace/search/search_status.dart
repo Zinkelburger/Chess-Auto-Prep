@@ -201,7 +201,7 @@ class SearchStatusLine extends StatelessWidget {
   /// against replies from Maia 2200.`
   String get _plan {
     if (_options.method == SearchMethod.mainline) {
-      return 'Plays ChessDB\'s best move for you against the replies '
+      return 'Plays the chapter\'s move, else ChessDB\'s best, against the replies '
           'masters play for ${_options.depth ?? MainlineConfig.defaultBranchPlies} '
           'half-moves.';
     }
