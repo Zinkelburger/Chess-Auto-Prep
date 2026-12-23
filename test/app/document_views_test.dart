@@ -26,6 +26,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/repertoire_sides.dart';
+import '../support/reviewed_game.dart';
 import '../support/scripted_engine.dart';
 import '../support/scripted_store.dart';
 import '../support/scripted_study_writer.dart';
@@ -52,6 +53,7 @@ void main() {
       w.requests,
       w.parts.documents,
       editing,
+      w.parts.training.myGames,
     );
     addTearDown(view.dispose);
     return view;
@@ -132,6 +134,50 @@ void main() {
       }
       expect(view.fileEntry.run, isNotNull);
       expect(view.walk(1), isTrue);
+    });
+
+    testWidgets('puts the mistakes a review marked into the puzzles, once', (
+      tester,
+    ) async {
+      start();
+      final view = viewer();
+      final ref = collectionRef('open');
+      final text = reviewedGame();
+      w.store.documents[ref] = Opened(text, scriptedRevision(text));
+      await w.requests.openFile(ref);
+      await tester.pumpAndSettle();
+      // The side at the bottom is whose mistakes are asked for.
+      expect(w.parts.documents.viewer.followed, isNull);
+      w.session.flip();
+      await tester.pump();
+      await w.tactics.load();
+      final before = w.tactics.puzzles.length;
+      entry(view.actions(await menu(tester)), 'Add mistakes to puzzles').run!();
+      await tester.pumpAndSettle();
+      expect(w.requests.status, 'Added 1 puzzle.');
+      await w.tactics.load();
+      expect(w.tactics.puzzles.length, before + 1);
+      expect(w.tactics.puzzles.last.answer.first, 'g6');
+
+      entry(view.actions(await menu(tester)), 'Add mistakes to puzzles').run!();
+      await tester.pumpAndSettle();
+      expect(w.requests.status, 'These mistakes are already in your puzzles.');
+      w.requests.statusAction!.onPressed();
+      await tester.pumpAndSettle();
+      expect(w.requests.mode, Mode.myGames);
+      expect(w.requests.myGames.puzzling, isTrue);
+    });
+
+    testWidgets('offers no puzzles of a game no review has marked', (
+      tester,
+    ) async {
+      start();
+      final view = viewer();
+      await openThreeGames(tester);
+      expect(
+        on(view.actions(await menu(tester)), 'Add mistakes to puzzles'),
+        isFalse,
+      );
     });
 
     testWidgets('keeps the board and file entries, but makes no copy of a '

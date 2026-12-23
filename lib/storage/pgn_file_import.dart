@@ -1,10 +1,12 @@
 import 'dart:io';
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:document_file_io/document_file_io.dart';
 import 'package:path/path.dart' as p;
 
 import '../diagnostics/log.dart';
 import 'atomic_write.dart';
+import 'copied_files.dart';
 import 'document_text.dart';
 import 'file_lock.dart';
 import 'recovery_gate.dart';
@@ -16,12 +18,13 @@ import 'save_preparation.dart' show decodedDocument;
 /// a file outside it could never be written. Rather than open such a file
 /// to read and say so, it is copied into `pgn_collections` and the copy is
 /// opened: the user's Downloads stay as they were, and what is on the board
-/// can be edited and kept. A real boundary — it reads and writes the disk —
+/// can be edited and kept. The same file opened again is that copy, with
+/// what was written in it. A real boundary — it reads and writes the disk —
 /// so it is an interface: [NativePgnFileImport] in the app, a scripted one
 /// in tests.
 abstract interface class PgnFileImport {
   /// The path to open for [path]: [path] itself when it is inside
-  /// Documents, else the copy made of it.
+  /// Documents, else the copy made of it, now or before.
   Future<ImportResult> insideDocuments(String path);
 
   /// The text of [path], read where it is and written nowhere: for an
@@ -78,7 +81,11 @@ final class NativePgnFileImport implements PgnFileImport {
     required this.documents,
     required this.into,
     required this._recovery,
+    this._copies,
   });
+
+  /// Which copies were made of what; null remembers none.
+  final CopiedFiles? _copies;
 
   final RecoveryGate _recovery;
 
@@ -125,6 +132,11 @@ final class NativePgnFileImport implements PgnFileImport {
       return FileToOpen(path, copied: false);
     }
     try {
+      final digest = '${await sha256.bind(File(path).openRead()).first}';
+      if (await _copies?.copyOf(digest) case final name?) {
+        final copy = p.join(into, p.basename(name));
+        if (await File(copy).exists()) return FileToOpen(copy, copied: false);
+      }
       final bytes = await File(path).readAsBytes();
       final folder = Directory(into);
       await folder.create(recursive: true);
@@ -136,6 +148,7 @@ final class NativePgnFileImport implements PgnFileImport {
         return _copyUnderFreeName(p.basename(path), bytes);
       });
       log.i('copied $path into $copy');
+      await _copies?.remember(digest, p.basename(copy));
       return FileToOpen(copy, copied: true);
     } on Object catch (error) {
       log.e('copy $path into $into', error);

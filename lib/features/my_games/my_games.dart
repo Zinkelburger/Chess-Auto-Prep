@@ -8,6 +8,7 @@ import '../../chess/tactics/analyzed_games.dart' show isAnalyzed;
 import '../../chess/tactics/game_ids.dart';
 import '../../chess/tactics/mining.dart';
 import '../../chess/tactics/mistake_counts.dart';
+import '../../chess/tactics/reviewed_game.dart';
 import '../../diagnostics/log.dart';
 import '../../engines/engine.dart';
 import '../../engines/engine_line.dart';
@@ -146,6 +147,25 @@ final class MyGames extends ChangeNotifier {
        _set = set;
 
   final PendingWrites pendingWrites;
+
+  /// Puts the mistakes a review marked in [games] into the puzzles, one
+  /// write a game, as the review of the downloaded games does. Answers how
+  /// many puzzles were new, and what went wrong when a game was not saved.
+  Future<({int added, String? problem})> addReviewed(
+    List<ReviewedMistakes> games,
+  ) async {
+    var added = 0;
+    for (final game in games) {
+      switch (await _set.add(game.id, game.puzzles, counts: game.counts)) {
+        case Added(added: final more):
+          added += more;
+          _set.acknowledge(game.id);
+        case NotAdded(:final reason):
+          return (added: added, problem: reason);
+      }
+    }
+    return (added: added, problem: null);
+  }
 
   final SettingsStore _settings;
   final AccountStore _store;

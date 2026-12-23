@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:chess_auto_prep/features/study/studies.dart';
 import 'package:chess_auto_prep/features/study/studies_state.dart';
 import 'package:chess_auto_prep/net/lichess_studies.dart';
+import 'package:chess_auto_prep/storage/copied_files.dart';
 import 'package:chess_auto_prep/storage/pgn_file_import.dart';
 import 'package:chess_auto_prep/storage/pgn_file_store.dart';
 import 'package:chess_auto_prep/storage/recovery_gate.dart';
@@ -11,6 +12,7 @@ import 'package:chess_auto_prep/workspace/document/document_saver.dart';
 import 'package:chess_auto_prep/workspace/document/document_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/other_copy_lock.dart';
 import '../support/study_fixture.dart' show ScriptedLichess;
@@ -75,6 +77,62 @@ void main() {
     expect(p.basename(second.path), 'course (2).pgn');
     expect(await File(first.path).readAsString(), '1. e4 *\n');
     expect(await File(second.path).readAsString(), '1. d4 *\n');
+  });
+
+  group('a file opened again', () {
+    late NativePgnFileImport remembering;
+    late File source;
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      remembering = NativePgnFileImport(
+        recovery: RecoveryGate(
+          documents: documents,
+          support: Directory(p.join(root.path, 'Support')),
+        ),
+        documents: documents.path,
+        into: p.join(documents.path, 'pgn_collections'),
+        copies: const CopiedFiles(),
+      );
+      source = File(p.join(root.path, 'open.pgn'));
+      await source.writeAsString('1. e4 *\n');
+    });
+    Future<String> open() async =>
+        (await remembering.insideDocuments(source.path) as FileToOpen).path;
+
+    test('is the copy made of it, with what was written there', () async {
+      final copy = await open();
+      await File(copy).writeAsString('1. e4 { My note. } *\n');
+      expect(await open(), copy);
+      expect(await File(copy).readAsString(), contains('My note.'));
+      expect(await Directory(p.dirname(copy)).list().length, 1);
+    });
+
+    test('is a copy of its own once it holds something else', () async {
+      final copy = await open();
+      await source.writeAsString('1. e4 *\n\n1. d4 *\n');
+      expect(p.basename(await open()), 'open (2).pgn');
+      expect(await File(copy).readAsString(), '1. e4 *\n');
+    });
+
+    test('is copied anew when its copy is gone, and a file that took the '
+        'name since is not taken for it', () async {
+      final copy = await open();
+      await File(copy).delete();
+      expect(await open(), copy);
+      await File(copy).delete();
+      final other = File(p.join(root.path, 'later', 'open.pgn'));
+      await other.create(recursive: true);
+      await other.writeAsString('1. c4 *\n');
+      await remembering.insideDocuments(other.path);
+      expect(p.basename(await open()), 'open (2).pgn');
+    });
+
+    test('is copied when the record of copies cannot be read', () async {
+      await open();
+      SharedPreferences.setMockInitialValues({CopiedFiles.key: '{broken'});
+      expect(p.basename(await open()), 'open (2).pgn');
+      expect(p.basename(await open()), 'open (2).pgn');
+    });
   });
 
   test('a file with no extension is copied as a .pgn, into a folder made '

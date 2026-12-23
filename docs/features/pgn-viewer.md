@@ -88,7 +88,9 @@ Databases, Study, Engine tournament) → the file becomes the
 workspace document with its first (or the named) game on the board, and goes
 to the top of the recent list (10 kept). A file outside Documents is copied
 into `Documents/pgn_collections/` first when `Copy files from outside
-Documents when opened` is on (default); `Could not copy <name> into your
+Documents when opened` is on (default); opened again unchanged, it is that
+copy, with everything written in it, and a changed file is a copy of its own;
+`Could not copy <name> into your
 Documents: <detail>` otherwise. With copying off, or for a file whose
 encoding is not UTF-8, it opens read-only. The saved reading place for that
 path (game, cursor, variation, sort, filter rules, followed player) is
@@ -222,6 +224,13 @@ reads evaluations already in the PGN. One rule marks a move for the graph,
 the counts and the annotations; a review read back from the file shows the
 marks it wrote.
 
+`Add mistakes to puzzles` (Actions, on a reviewed game) puts the marked moves
+into the puzzles of [My games](my-games.md), with the review's better line as
+the answer and no engine run: those of the followed player in every reviewed
+game of the file, or with nobody followed those of the side at the bottom in
+the game on the board. The status line says how many were new, with `Show
+puzzles`; a position already in the puzzles is not added again.
+
 **Solitaire** — `Solitaire chess` → the Solitaire tab: `Guess for` White /
 Black (default: the side at the bottom), `Start at` `Beginning` / `Current
 position`, `N <side> moves to guess.`, `Start solitaire`. Play follows the main
@@ -284,7 +293,6 @@ Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+N (Analysis tab), Ctrl+O, F11 — all from
   removed when saved or discarded.
 - **Layout** — panes, open tabs and board size are remembered per mode and
   file in `settings.json` `workspaceLayouts` (`lib/app/layout_memory.dart`);
-  a file never arranged starts as the last one was left;
   Actions ▸ `Reset workspace layout` restores the default.
 - Evaluations written by a review are read back by the graph;
   `My books` reads the book in use ([Repertoires](repertoires.md)); Add to study writes
