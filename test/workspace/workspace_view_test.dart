@@ -443,20 +443,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a quiet board keeps the engine\'s room blank until it is on, '
-      'at the same size', (tester) async {
+  testWidgets('a quiet board large enough keeps its size as the engine comes '
+      'on; a small one has the engine\'s room until then', (tester) async {
     analysis.dispose();
-    final engine = ScriptedEngine();
-    analysis = EngineAnalysis(session, () async => Started(engine));
+    analysis = EngineAnalysis(session, () async => Started(ScriptedEngine()));
     await pump(tester, hooks: const WorkspaceHooks(quietBoard: true));
-    await short(tester);
-    final off = boardAndField(tester);
-    expect(find.text('Engine'), findsNothing);
-    unawaited(analysis.enable());
-    await tester.pumpAndSettle();
-    expect(find.text('Engine'), findsOneWidget);
-    expect(boardAndField(tester), off);
-    expect(tester.takeException(), isNull);
+    Future<(Rect, Rect)> offThenOn(Size size) async {
+      await tester.binding.setSurfaceSize(size);
+      await tester.pumpAndSettle();
+      expect(find.text('Engine'), findsNothing);
+      final off = tester.getRect(find.byType(BoardView));
+      unawaited(analysis.enable());
+      await tester.pumpAndSettle();
+      expect(find.text('Engine'), findsOneWidget);
+      final on = tester.getRect(find.byType(BoardView));
+      unawaited(analysis.disable());
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byType(BoardView)), off);
+      expect(tester.takeException(), isNull);
+      return (off, on);
+    }
+
+    final (large, largeOn) = await offThenOn(const Size(1800, 900));
+    expect(large.width, greaterThan(boardComfortSide));
+    expect(largeOn, large);
+    final (small, smallOn) = await offThenOn(const Size(1400, 600));
+    expect(small.width, greaterThan(smallOn.width));
+    expect(small.width, lessThanOrEqualTo(boardComfortSide));
   });
 
   testWidgets('a mode to read in starts with the largest board its height '

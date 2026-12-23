@@ -14,14 +14,19 @@ final class GameSummary {
   const GameSummary({
     required this.title,
     required this.result,
+    String? shortTitle,
     this.event = '',
     this.year = '',
     this.round = '',
     this.eco = '',
-  });
+  }) : shortTitle = shortTitle ?? title;
 
   /// `White – Black`, else the event, else `Game N`.
   final String title;
+
+  /// [title] for a narrow row: `Karpov, A – Kasparov, G`, so that the second
+  /// player is not what is cut off.
+  final String shortTitle;
 
   /// `1-0`, `0-1` or `½-½`; empty for a game with no result or an unfinished
   /// one, because `*` in a list is noise.
@@ -94,6 +99,9 @@ GameSummary summarizeTags(
       : white ?? black;
   return GameSummary(
     title: players ?? event ?? 'Game ${index + 1}',
+    shortTitle: white != null && black != null
+        ? '${_shortName(white)} – ${_shortName(black)}'
+        : null,
     result: _result(result ?? tagValue(tags, 'Result')),
     event: players == null ? '' : played ?? '',
     year: _year(tagValue(tags, 'Date')) ?? '',
@@ -104,6 +112,14 @@ GameSummary summarizeTags(
     eco: ecoCode(tags) ?? '',
   );
 }
+
+/// `Karpov, Anatoly` as `Karpov, A`; a name written any other way as it is.
+String _shortName(String name) {
+  final match = _lastFirst.firstMatch(name);
+  return match == null ? name : '${match[1]}, ${match[2]}';
+}
+
+final _lastFirst = RegExp(r'^([^,]+),\s*(\p{L})[^,]*$', unicode: true);
 
 String _joined(List<String> parts) =>
     parts.where((part) => part.isNotEmpty).join(' · ');

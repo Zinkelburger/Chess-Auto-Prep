@@ -580,7 +580,8 @@ class _GameRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    followed?.opponent ?? game.title,
+                    followed?.opponent ??
+                        (detailed ? game.shortTitle : game.title),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

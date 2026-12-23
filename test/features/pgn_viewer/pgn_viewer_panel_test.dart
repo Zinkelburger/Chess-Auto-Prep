@@ -209,9 +209,9 @@ void main() {
     await fixture.open();
     await pump(tester);
     expect(find.text('games'), findsOneWidget);
-    expect(find.text('Carlsen, Magnus – Nakamura, Hikaru'), findsOneWidget);
+    expect(find.text('Carlsen, M – Nakamura, H'), findsOneWidget);
     expect(find.text('½-½'), findsOneWidget);
-    await tester.tap(find.text('Ding, Liren – Giri, Anish'));
+    await tester.tap(find.text('Ding, L – Giri, A'));
     await tester.pumpAndSettle();
     expect(fixture.session.game, 1);
   });
@@ -224,7 +224,7 @@ void main() {
     await pump(tester);
     await tester.enterText(_searchBox, 'giri');
     await tester.pumpAndSettle();
-    expect(find.text('Ding, Liren – Giri, Anish'), findsOneWidget);
+    expect(find.text('Ding, L – Giri, A'), findsOneWidget);
     expect(find.text('Club night'), findsNothing);
     await tester.enterText(_searchBox, 'fischer');
     await tester.pumpAndSettle();
@@ -263,10 +263,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('1 of 3'), findsOneWidget);
-    expect(find.text('Ding, Liren – Giri, Anish'), findsNothing);
+    expect(find.text('Ding, L – Giri, A'), findsNothing);
     await tester.tap(find.text('Clear filters'));
     await tester.pumpAndSettle();
-    expect(find.text('Ding, Liren – Giri, Anish'), findsOneWidget);
+    expect(find.text('Ding, L – Giri, A'), findsOneWidget);
     expect(fixture.filter.narrowing, isFalse);
   });
 
@@ -311,6 +311,7 @@ void main() {
     await pump(tester);
     expect(find.text('1984 · World Championship · round 3'), findsOneWidget);
     expect(find.text('B44'), findsOneWidget);
+    expect(find.text('Karpov, A – Kasparov, G'), findsNWidgets(2));
     await tester.enterText(_searchBox, 'e20');
     await tester.pumpAndSettle();
     expect(find.text('1985 · World Championship · round 1'), findsOneWidget);

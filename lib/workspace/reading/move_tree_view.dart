@@ -210,6 +210,7 @@ class _MoveTreeViewState extends State<MoveTreeView>
     final builder = _LineBuilder(
       widget.session,
       _selection,
+      boldMain: tree.hasVariations,
       (path) => widget.moveMenu?.call(path) ?? const [],
       _deleteFrom,
       _readComment,
@@ -265,7 +266,12 @@ final class _LineBuilder {
     this.onDeleteFrom,
     this.comment, {
     this.preview,
+    this.boldMain = false,
   });
+
+  /// Whether there are variations for the main line to stand out from. A
+  /// game without any is one line, and bold throughout would say nothing.
+  final bool boldMain;
 
   final DocumentSession session;
   final ({GameTree tree, ValueChanged<NodePath> onRead})? preview;
@@ -317,7 +323,9 @@ final class _LineBuilder {
           ),
         );
       }
-      tokens.add(_token(node, path, numbered: numbered, main: branch == 0));
+      tokens.add(
+        _token(node, path, numbered: numbered, main: boldMain && branch == 0),
+      );
       numbered = false;
       if (displayComment(node.comment ?? '').isNotEmpty) {
         breakRow();
@@ -341,7 +349,6 @@ final class _LineBuilder {
       _MoveToken(
         label: moveNumberLabel(node, startsLine: depth == 0),
         san: node.san,
-        main: true,
         selected: selection.of(NodePath.of(limit.indexes.take(depth + 1))),
         quizStarts: false,
         quizEnds: false,
@@ -500,7 +507,7 @@ class _MoveToken extends StatefulWidget {
     required this.label,
     required this.san,
     this.nags = const [],
-    required this.main,
+    this.main = false,
     required this.selected,
     required this.quizStarts,
     required this.quizEnds,

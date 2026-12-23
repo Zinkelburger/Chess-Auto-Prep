@@ -96,7 +96,9 @@ Top to bottom, left to right:
   per line: a score gutter (White's view, `+0.35`, `#5`) and the moves clipped
   to a row; a chevron (`Show full line`) opens it out. Resting on a move floats
   a 200 px board; clicking plays the line up to it. The pane keeps its height
-  on, off, paused or showing settings, so the board never changes size; a
+  on, off, paused or showing settings, so the board keeps its size; only a
+  quiet board under 480 px (`boardComfortSide`) grows into the pane's room, up
+  to that size, while the engine is off. A
   quiet board (the viewer and Study on Read; Repertoires keeps its tools on
   both) keeps it blank until the engine
   is on, and a hidden
@@ -110,9 +112,19 @@ Top to bottom, left to right:
   each comment a paragraph under its move (laid out: paragraphs, headings,
   quotes, bare-FEN diagrams, inline moves that float a board on hover and play
   when they follow on), each variation an indented block after the move it
-  replaces. Glyphs follow the SAN. The editing strip opens under it from Actions ▸
+  replaces. Where there are variations, the main line's moves are bold.
+  Glyphs follow the SAN: the six for a move, `=` (`$10`, `$11` and `$12`
+  alike), `∞`, `⩲` to `−+`, and ChessBase's `□` only move, `⨀` zugzwang, `↑↑`
+  development, `↑` initiative, `→` attack, `=∞` compensation, `⇆` counterplay,
+  `⊕` time trouble, `∆` with the idea and `N` novelty; any other number in the
+  file is kept and not drawn. The editing strip opens under it from Actions ▸
   `Edit`, or with `Edit` at the card's foot in Repertoires, the viewer
   and Study (see [pgn-viewer](pgn-viewer.md) for `Read | Edit` and held edits).
+- **Fork line** (`reading/fork_line.dart`) — over the arrows, where the file
+  goes on in more than one way from the board: `3... Nf6 a6`, the main move
+  bold and first. A click goes to a move, resting on one floats its board, and
+  Enter takes the second. A game without variations has no such line; in one
+  with any, it keeps its height, blank between the forks. Not on Train.
 - **Notes** (`notes_pane.dart`) — the note on the move under the cursor (the
   chapter's introduction at the start) as a page: one box the height of the
   pane in the reading prose size, named `Note on 9... b5` or `Note before the

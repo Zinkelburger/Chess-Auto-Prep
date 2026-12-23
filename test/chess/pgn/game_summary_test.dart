@@ -27,9 +27,26 @@ void main() {
     );
     expect(game.detail, '1985 · Wch · round 1');
     expect(game.eco, 'E20');
+    expect(game.shortTitle, 'Karpov – Kasparov');
     expect(game.searchText, contains('round 1 e20'));
     final bare = of('[Event "?"]\n[Round "-"]\n[ECO "?"]\n');
     expect((bare.detail, bare.eco), ('', ''));
+  });
+
+  test('a short title keeps a first name to its letter', () {
+    expect(
+      summarizeGame(lines[0], index: 0).shortTitle,
+      'Carlsen, M – Nakamura, H',
+    );
+    final handles = parseChapter(
+      name: 'x',
+      text:
+          '[Event "?"]\n[White "DrNykterstein"]\n[Black "Smith, J., Jr"]\n\n1. e4 *\n',
+    ).lines.single;
+    expect(
+      summarizeGame(handles, index: 0).shortTitle,
+      'DrNykterstein – Smith, J., Jr',
+    );
   });
 
   test('a draw reads as halves', () {

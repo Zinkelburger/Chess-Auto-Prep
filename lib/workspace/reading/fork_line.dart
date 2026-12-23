@@ -85,7 +85,7 @@ class _ForkLineState extends State<ForkLine> with ListeningState<ForkLine> {
         preview: _preview,
         orientation: widget.session.orientation,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Space.m),
+          padding: const EdgeInsets.symmetric(horizontal: readingCardInset),
           child: Row(
             children: [
               Tooltip(

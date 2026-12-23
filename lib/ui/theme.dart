@@ -177,6 +177,10 @@ const diagramSize = 160.0;
 /// short it takes the room kept for the note under it.
 const boardCrampedSide = 300.0;
 
+/// While the engine is off a quiet board smaller than this grows into the
+/// engine's room, no further: a larger one keeps its size either way.
+const boardComfortSide = 480.0;
+
 /// The narrowest the rows under the board get, however small it is: the
 /// move field, the game counter and the engine.
 const underBoardMinWidth = 280.0;
