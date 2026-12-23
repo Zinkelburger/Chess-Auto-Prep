@@ -91,6 +91,9 @@ final class RemoteRun {
   /// Whether the service stopped answering this run.
   bool get dropped => _dropped;
 
+  /// How many requests the run has made.
+  int get requests => _requests;
+
   /// Whether the run used every request it was allowed.
   bool get spent => _requests >= limit;
 

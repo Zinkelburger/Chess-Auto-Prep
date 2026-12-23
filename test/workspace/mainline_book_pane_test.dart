@@ -1,5 +1,4 @@
 import 'package:chess_auto_prep/chess/fen.dart';
-import 'package:chess_auto_prep/chess/generation/expectimax_options.dart';
 import 'package:chess_auto_prep/chess/generation/legal_moves.dart';
 import 'package:chess_auto_prep/chess/generation/mainline_book.dart';
 import 'package:chess_auto_prep/chess/pgn/analysis_board.dart';

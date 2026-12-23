@@ -479,7 +479,9 @@ final class FillGaps extends ChangeNotifier {
     }
     final reached = _state is FillRunning ? (_state as FillRunning).depth : 0;
     if (why != null) log.w('search ${target.label}', why);
-    log.i('search ${target.label}: ${nodesIn(tree)} positions');
+    log.i(
+      'search ${target.label}: ${nodesIn(tree)} positions${_askedOf(tools)}',
+    );
     final done = FillDone(
       nodes: nodesIn(tree),
       depth: result is SearchComplete ? request.linePlies ?? reached : reached,
@@ -495,6 +497,14 @@ final class FillGaps extends ChangeNotifier {
       if (other != null) (other, mirror!.$1, mirror.$2 is SearchComplete),
     ]);
   }
+
+  /// What a mainline book cost in questions, for the log; nothing to say of
+  /// a search.
+  static String _askedOf(FillToolsResult tools) => switch (tools) {
+    BookReady(:final chessDb, :final engine) =>
+      ', ${chessDb.requests} questions to ChessDB, ${engine.asked} to Stockfish',
+    _ => '',
+  };
 
   /// The run's engine or book, kept to be released; null when there is
   /// none, or the run was given up while it started.
