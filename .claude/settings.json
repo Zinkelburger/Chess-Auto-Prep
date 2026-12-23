@@ -23,6 +23,7 @@
       "Bash(python3 scripts/app_driver.py:*)",
       "Bash(python3 scripts/agent_worktree.py:*)",
       "Bash(python3 scripts/agent_integrate.py:*)",
+      "Bash(python3 scripts/agent_publish.py prepare:*)",
       "Bash(scripts/setup_agent_display.sh:*)"
     ]
   },

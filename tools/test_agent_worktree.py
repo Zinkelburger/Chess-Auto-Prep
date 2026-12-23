@@ -84,25 +84,57 @@ class AgentWorktreeTests(unittest.TestCase):
             Path('/tmp/disposable-preview'), None,
         )
 
-    def test_new_task_starts_from_local_main_not_callers_branch(self):
+    def test_new_task_starts_from_dev_not_callers_branch(self):
         with tempfile.TemporaryDirectory(dir=ROOT.parent) as temp:
             checkout, remote = self.make_repository(Path(temp))
+            run(checkout, 'switch', '-c', 'dev')
             run(checkout, 'branch', 'codex/older-task')
             (checkout / 'README').write_text('unpublished development\n')
             run(checkout, 'add', 'README')
             run(checkout, 'commit', '-m', 'local development')
-            local_main = run(checkout, 'rev-parse', 'HEAD')
+            local_dev = run(checkout, 'rev-parse', 'HEAD')
             run(checkout, 'switch', 'codex/older-task')
-            fake_home = Path(temp) / 'home'
+            worktrees = Path(temp) / 'worktrees'
             with patch.object(agent_worktree, 'ROOT', checkout), \
-                    patch.object(agent_worktree.Path, 'home', return_value=fake_home), \
+                    patch.object(agent_worktree, 'WORKTREES', worktrees), \
                     patch.object(agent_worktree, 'prepare'), \
                     patch('sys.argv', ['agent_worktree.py', 'new-task']):
                 agent_worktree.main()
-            target = fake_home / '.local/share/chess-prep/worktrees/new-task'
-            self.assertEqual(run(target, 'rev-parse', 'HEAD'), local_main)
-            self.assertEqual(run(remote, 'rev-parse', 'refs/heads/codex/new-task'), local_main)
-            self.assertNotEqual(run(remote, 'rev-parse', 'refs/heads/main'), local_main)
+            target = worktrees / 'new-task'
+            self.assertEqual(run(target, 'rev-parse', 'HEAD'), local_dev)
+            self.assertEqual(run(remote, 'rev-parse', 'refs/heads/codex/new-task'), local_dev)
+            self.assertNotEqual(run(remote, 'rev-parse', 'refs/heads/main'), local_dev)
+
+    def test_new_task_has_what_another_machine_pushed(self):
+        with tempfile.TemporaryDirectory(dir=ROOT.parent) as temp:
+            checkout, remote = self.make_repository(Path(temp))
+            run(checkout, 'switch', '-c', 'dev')
+            run(checkout, 'push', 'origin', 'dev')
+            here = run(checkout, 'rev-parse', 'HEAD')
+            self.assertEqual(agent_worktree.newest_dev(checkout), here)
+            other = Path(temp) / 'other machine'
+            run(checkout, 'clone', '-q', '-b', 'dev', str(remote), str(other))
+            run(other, 'config', 'user.name', 'Agent Test')
+            run(other, 'config', 'user.email', 'agent@example.invalid')
+            run(other, 'commit', '-q', '--allow-empty', '-m', 'elsewhere')
+            run(other, 'push', '-q', 'origin', 'dev')
+            there = run(other, 'rev-parse', 'HEAD')
+            self.assertEqual(agent_worktree.newest_dev(checkout), there)
+            self.assertEqual(run(checkout, 'rev-parse', 'dev'), here)
+            run(checkout, 'commit', '-q', '--allow-empty', '-m', 'only here')
+            with self.assertRaisesRegex(RuntimeError, 'the other does not'):
+                agent_worktree.newest_dev(checkout)
+            run(checkout, 'remote', 'set-url', 'origin', str(Path(temp) / 'gone'))
+            self.assertEqual(agent_worktree.newest_dev(checkout),
+                             run(checkout, 'rev-parse', 'dev'))
+
+    def test_checkout_still_on_main_is_told_how_to_rename(self):
+        with tempfile.TemporaryDirectory(dir=ROOT.parent) as temp:
+            checkout, _ = self.make_repository(Path(temp))
+            with self.assertRaisesRegex(RuntimeError, 'git branch -m main dev'):
+                agent_worktree.dev_checkout(checkout)
+            run(checkout, 'branch', '-m', 'main', 'dev')
+            self.assertEqual(agent_worktree.dev_checkout(checkout), checkout)
 
     def test_prepare_migrates_rules_and_preserves_local_changes(self):
         with tempfile.TemporaryDirectory(dir=ROOT.parent) as temp:
