@@ -167,13 +167,7 @@ Future<SearchResult> buildMainlineBook({
     if (answer is! BookMoves && !node.expanded && identical(node, top)) {
       return _noRoot(root, answer);
     }
-    final gap = switch (answer) {
-      BookMoves() => null,
-      BookLost() => StopReason.sourceUnavailable,
-      BookSpent() => StopReason.nodeBudget,
-      BookMissed() => StopReason.unanswered,
-      BookUnscored() => StopReason.unscored,
-    };
+    final gap = _gapIn(answer);
     if (answer is BookMissed || answer is BookUnscored) {
       missing = gap;
       continue;
@@ -202,6 +196,15 @@ Future<SearchResult> buildMainlineBook({
       ? SearchComplete(tree)
       : SearchIncomplete(tree: tree, reason: reason);
 }
+
+/// Why [answer] leaves its position to do; null when it does not.
+StopReason? _gapIn(BookAnswer answer) => switch (answer) {
+  BookMoves() => null,
+  BookLost() => StopReason.sourceUnavailable,
+  BookSpent() => StopReason.nodeBudget,
+  BookMissed() => StopReason.unanswered,
+  BookUnscored() => StopReason.unscored,
+};
 
 /// A book with nothing in it: [answer] is why its first position has no move.
 EvaluationFailed _noRoot(Position root, BookAnswer answer) => EvaluationFailed(
