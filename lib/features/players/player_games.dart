@@ -195,19 +195,7 @@ PlayerCorpus buildPlayerCorpus(
       unmatched++;
       continue;
     }
-    final id = gameIdIn(source.text);
-    final fallback = [
-      for (final key in ['White', 'Black', 'Date', 'Round', 'Result'])
-        tagValue(game.tags, key),
-      // The same moves from another set-up position are another game.
-      tree.rootFen.position,
-      _moves(tree).join(' '),
-    ].join('|');
-    if (!seen.add(
-      id.isEmpty ? sha256.convert(utf8.encode(fallback)).toString() : id,
-    )) {
-      continue;
-    }
+    if (!seen.add(_identity(source, game.tags, tree))) continue;
     final result = tagValue(game.tags, 'Result') ?? game.terminator ?? '*';
     read.add((AnalyzedGame(source, game.tags, side, result), tree));
   }
@@ -250,6 +238,21 @@ PlayerCorpus buildPlayerCorpus(
     unmatched: unmatched,
     unread: unread,
   );
+}
+
+/// What makes a game the same one in two files: its site's id, else its
+/// players, day, round, result and moves.
+String _identity(PlayerGame source, List<PgnHeader> tags, GameTree tree) {
+  final id = gameIdIn(source.text);
+  if (id.isNotEmpty) return id;
+  final said = [
+    for (final key in ['White', 'Black', 'Date', 'Round', 'Result'])
+      tagValue(tags, key),
+    // The same moves from another set-up position are another game.
+    tree.rootFen.position,
+    _moves(tree).join(' '),
+  ].join('|');
+  return sha256.convert(utf8.encode(said)).toString();
 }
 
 /// The names in one file that are the player's.
