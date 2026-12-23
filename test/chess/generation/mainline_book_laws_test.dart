@@ -172,9 +172,9 @@ void main() {
     runs: 120,
     // A game drawn on a line's last move, in a book paused before it looked
     // there, read back as a line ChessDB scored; and one drawn by the fifty
-    // moves the book had not come to yet. Then one whose engine scored a
+    // moves the book had not come to yet. Then two whose engine scored a
     // reply past the branching depth just before a pause.
-    regressionSeeds: const [5000160, 806635, 4680],
+    regressionSeeds: const [5000160, 806635, 4680, 707172],
   );
 
   // Only a deep book has lines that are near-copies of another for most of
