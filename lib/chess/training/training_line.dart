@@ -1,8 +1,11 @@
+import 'dart:isolate';
+
 import 'package:dartchess/dartchess.dart' show Side;
 
 import '../fen.dart';
 import '../pgn/chapter.dart';
 import '../pgn/chapter_line.dart';
+import '../pgn/chapter_sections.dart' show sectionView;
 import '../pgn/comment_text.dart' show hasToken;
 import '../pgn/game_text.dart';
 import '../pgn/game_tree.dart';
@@ -80,7 +83,7 @@ final class TrainingLine {
       moverAt(ply) == side;
 
   /// How many of the line's moves are the user's to find.
-  int get yourMoves => [
+  late final int yourMoves = [
     for (var ply = quizStart; ply < quizEnd; ply++)
       if (isYours(ply)) ply,
   ].length;
@@ -115,6 +118,28 @@ List<TrainingLine> trainingLines(Chapter chapter, {required String source}) {
             side: ownSides ? studyTrainingSide(line)! : chapter.side,
           ),
   ];
+}
+
+/// The lines of the chapters [sections] of the file [text], called [name]
+/// and keyed under [source], each as [trainingLines] gives them. A large
+/// file is read and its lines worked out where the screen does not wait.
+Future<List<List<TrainingLine>>> readTrainingLines({
+  required String name,
+  required String text,
+  required List<String?> sections,
+  required String source,
+}) {
+  List<List<TrainingLine>> read() {
+    final file = parseChapter(name: name, text: text);
+    return [
+      for (final section in sections)
+        trainingLines(sectionView(file, section).chapter, source: source),
+    ];
+  }
+
+  return text.length < readOffThreadFrom
+      ? Future.value(read())
+      : Isolate.run(read);
 }
 
 TrainingLine _lineOf(

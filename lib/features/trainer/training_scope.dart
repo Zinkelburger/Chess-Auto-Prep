@@ -1,5 +1,3 @@
-import '../../chess/pgn/chapter.dart';
-import '../../chess/pgn/chapter_sections.dart';
 import '../../chess/training/training_line.dart';
 import '../../diagnostics/log.dart';
 import '../../storage/chapter_files.dart';
@@ -98,31 +96,37 @@ final class ScopeReader {
     ChapterLines? open,
   ) async {
     // A file of several chapters is read once for all of them.
-    final files = <String, Future<({Chapter chapter, Revision revision})?>>{};
+    final wanted = <String, List<ChapterRef>>{};
+    for (final ref in refs) {
+      if (ref != open?.ref && !ref.heading.draft) {
+        (wanted[ref.path] ??= []).add(ref);
+      }
+    }
+    final files = <String, Future<Map<ChapterRef, ChapterLines>?>>{};
     return [
       for (final ref in refs)
         if (ref == open?.ref)
           open!
-        else if (!ref.heading.draft)
-          if (await (files[ref.path] ??= _file(ref)) case final file?)
-            (
-              ref: ref,
-              revision: file.revision,
-              lines: trainingLines(
-                sectionView(file.chapter, ref.section).chapter,
-                source: ref.path,
-              ),
-            ),
+        else if (wanted[ref.path] case final chapters?)
+          ?(await (files[ref.path] ??= _file(chapters)))?[ref],
     ];
   }
 
-  Future<({Chapter chapter, Revision revision})?> _file(ChapterRef ref) async {
+  /// The lines of [refs], chapters of one file; null when it cannot be read.
+  Future<Map<ChapterRef, ChapterLines>?> _file(List<ChapterRef> refs) async {
+    final ref = refs.first;
     switch (await _documents.open(ref)) {
       case Opened(:final text, :final revision):
-        return (
-          chapter: await readChapter(name: ref.fileName, text: text),
-          revision: revision,
+        final lines = await readTrainingLines(
+          name: ref.fileName,
+          text: text,
+          sections: [for (final ref in refs) ref.section],
+          source: ref.path,
         );
+        return {
+          for (final (at, ref) in refs.indexed)
+            ref: (ref: ref, revision: revision, lines: lines[at]),
+        };
       case Absent():
         return null;
       case Unreadable(:final detail):
