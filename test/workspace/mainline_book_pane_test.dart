@@ -234,9 +234,10 @@ void main() {
     await pump(tester);
     await run(tester, 'Build');
     expect(
-      find.textContaining('asked ChessDB all one build may; Resume goes on'),
+      find.byTooltip(RegExp('asked ChessDB all one build may; Resume goes on')),
       findsOneWidget,
     );
+    expect(find.text('Stopped at its limit'), findsOneWidget);
     expect(button('Resume'), findsOneWidget);
   });
 

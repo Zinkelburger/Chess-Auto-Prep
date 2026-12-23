@@ -271,9 +271,15 @@ void main() {
       () => fill.start(const FillRequest(elo: 2200, depthPlies: 2)),
     );
     await tester.pump();
-    final status = find.textContaining('the opponent model could not answer');
-    expect(status, findsOneWidget);
-    final words = tester.widget<Text>(status).data!;
+    // The line says why; resting on it says the rest.
+    expect(
+      find.textContaining('he opponent model could not answer'),
+      findsOneWidget,
+    );
+    final status = find.byTooltip(
+      RegExp('the opponent model could not answer'),
+    );
+    final words = tester.widget<Tooltip>(status).message!;
     expect(words, startsWith('Stopped at depth '));
     expect(words, isNot(contains('Resume')));
     expect(words, isNot(contains('rated')));
