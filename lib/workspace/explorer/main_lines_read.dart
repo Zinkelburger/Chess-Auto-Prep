@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 import 'dart:isolate';
 import 'dart:math';
 
@@ -76,12 +75,9 @@ final class _Reading {
   final _isolates = <Isolate>[];
   late final List<int> _progress;
 
-  /// Enough isolates to shorten the wait, few enough to leave the machine
-  /// to its other work; one for no more text than one reads in a moment.
-  static int _workersFor(int size) => min(
-    (Platform.numberOfProcessors ~/ 4).clamp(1, 4),
-    size ~/ (2 * 1024 * 1024) + 1,
-  );
+  /// Enough isolates to shorten the wait, few enough to leave a laptop to
+  /// its other work; one for no more text than one reads in a moment.
+  static int _workersFor(int size) => min(3, size ~/ (2 * 1024 * 1024) + 1);
 
   void start() {
     final size = missing.fold(0, (n, line) => n + line.text.length);

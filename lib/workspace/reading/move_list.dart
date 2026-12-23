@@ -150,12 +150,17 @@ class _MoveListState extends State<MoveList> {
     );
   }
 
+  /// The room over the first item and under the last; none between them.
+  double _above(int item) => item == 0 ? Space.s : 0;
+  double _below(int item) =>
+      item == widget.blocks.length + _before - 1 ? Space.l : 0;
+
   Widget _item(int item) => Padding(
-    padding: EdgeInsets.fromLTRB(
-      readingCardInset,
-      item == 0 ? Space.s : 0,
-      readingCardInset,
-      item == widget.blocks.length + _before - 1 ? Space.l : 0,
+    padding: EdgeInsets.only(
+      left: readingCardInset,
+      right: readingCardInset,
+      top: _above(item),
+      bottom: _below(item),
     ),
     child: item < _before
         ? widget.heading

@@ -515,7 +515,7 @@ isolate (`packages/document_file_io`); parsing large chapters does too.
 The trees of a file's games take some forty times its size in memory, so a
 file over `readEveryGameUpTo` (8 million characters) shown game by game keeps
 only the trees somebody asks for. Work over all its games takes their main
-lines (`MainLinesRead`, on up to four isolates), which stay with the games;
+lines (`MainLinesRead`, on up to three isolates), which stay with the games;
 nothing asks every line of such a file for its `tree` on the UI isolate
 (`manyUnread` says when that would be). What the list says about the games
 (`GameListing`) comes with the headers and outlives an edit that changes
