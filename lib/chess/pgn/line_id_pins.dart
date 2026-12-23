@@ -111,16 +111,16 @@ String _idSpelling(String spelling) {
 /// its id, so the file's other games are not read to find that out.
 bool _mayChangeIds(Chapter before, Chapter after, GamesArranged games) {
   final focused = before.game != null || after.game != null;
-  if (focused && !_trainable(before)) return false;
-  for (final (place, from) in games.order.indexed) {
-    if (from == null || place >= after.lines.length) continue;
-    if (from != place) return true;
-    if (games.rewritten.contains(from) &&
-        (!focused || !_sameLine(before.lines[from], after.lines[place]))) {
-      return true;
-    }
-  }
-  return false;
+  final moved = games.order.indexed.any((game) {
+    final (place, from) = game;
+    if (from == null || place >= after.lines.length) return false;
+    return from != place ||
+        games.rewritten.contains(from) &&
+            (!focused || !_sameLine(before.lines[from], after.lines[place]));
+  });
+  // Asked last: it reads the headers of every game of the file, and most
+  // edits are a note.
+  return moved && (!focused || _trainable(before));
 }
 
 /// Whether [a] and [b] are trained under the same id wherever they stand.

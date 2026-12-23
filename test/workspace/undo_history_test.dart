@@ -106,19 +106,22 @@ void main() {
         const WholeDocument(),
       );
     }
-    Iterable<bool> shared(List<KeptSave> saves) =>
-        saves.map((save) => save.receipt.isShared);
+    // The newest of a pile holds its text whole and each other shares with
+    // the one above it: with any other receipt it would keep that one alive.
+    void expectShared(List<KeptSave> pile) {
+      for (final (n, save) in pile.indexed) {
+        expect(
+          save.receipt.sharesWith,
+          n == pile.length - 1 ? isNull : same(pile[n + 1].receipt),
+        );
+      }
+    }
+
     void checkBoth(int taken) {
       final (:saves, :undone) = history.takeAll();
       expect(saves, hasLength(6 - taken));
-      expect(
-        shared(saves).where((held) => !held),
-        hasLength(taken == 6 ? 0 : 1),
-      );
-      expect(
-        shared(undone).where((held) => !held),
-        hasLength(taken == 0 ? 0 : 1),
-      );
+      expectShared(saves);
+      expectShared(undone);
       for (final (n, save) in saves.indexed) {
         expect(save.receipt.beforeLength, version(n).length);
         expect(save.receipt.before == version(n), isTrue, reason: 'save $n');

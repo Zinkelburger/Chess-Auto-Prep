@@ -190,8 +190,9 @@ final class Receipt {
   /// How long [before] is, asked without putting it together.
   int get beforeLength => _before?.length ?? _difference!.length;
 
-  /// Whether [before] is held as a difference from a later save's.
-  bool get isShared => _difference != null;
+  /// The later save's receipt [before] is held as a difference from; null
+  /// when this one holds it whole.
+  Receipt? get sharesWith => _difference?._other;
 
   /// The revision the file now has.
   final Revision committed;

@@ -165,26 +165,31 @@ final class UndoHistory {
       ),
       scope: next.scope,
     );
-    // The ones below follow the entry just made, not the one it replaces:
-    // else each step would leave another text to go through to theirs.
-    for (var i = from.length - 2; i >= 0; i--) {
-      from[i] = (
-        receipt: from[i].receipt.nowUnder(from[i + 1].receipt),
-        scope: from[i].scope,
-      );
-    }
+    _shareUnder(from);
   }
 
-  /// Lets the save under the newest of [saves] hold its text as what the
-  /// newest one's does not have. The newest always holds its own whole.
+  /// Lets every save of a large file under the newest of [saves] hold its
+  /// text as what the one above it does not have. The newest holds its own
+  /// whole.
+  ///
+  /// Each is pointed at the entry above it as that entry is now: one left
+  /// sharing with a receipt since replaced would keep that one's text too.
   static void _shareUnder(List<KeptSave> saves) {
-    if (saves.length < 2) return;
-    final (:receipt, :scope) = saves[saves.length - 2];
-    if (receipt.beforeLength < shareFrom || receipt.compound != null) return;
-    saves[saves.length - 2] = (
-      receipt: receipt.sharedWith(saves.last.receipt),
-      scope: scope,
-    );
+    for (var i = saves.length - 2; i >= 0; i--) {
+      final (:receipt, :scope) = saves[i];
+      final above = saves[i + 1].receipt;
+      if (receipt.sharesWith == above) return;
+      if (receipt.sharesWith == null &&
+          (receipt.beforeLength < shareFrom || receipt.compound != null)) {
+        continue;
+      }
+      saves[i] = (
+        receipt: receipt.sharesWith == null
+            ? receipt.sharedWith(above)
+            : receipt.nowUnder(above),
+        scope: scope,
+      );
+    }
   }
 }
 
