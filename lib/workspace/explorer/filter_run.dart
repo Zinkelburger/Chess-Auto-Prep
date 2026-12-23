@@ -19,7 +19,8 @@ import '../../chess/pgn/main_line.dart';
 /// twice. What a filter reads of a game's moves is small — whether its main
 /// line reaches a position, the moves of that line as text, and how its
 /// material changed — so that is taken from the trees on this isolate, a
-/// turn at a time ([turn]), and only that is sent. A game of a file too
+/// turn at a time ([turn]), and only that is sent. Of its headers only the
+/// values the rules read go too, in one list. A game of a file too
 /// large to hold every tree of comes as its main line instead
 /// ([MainLine]), which holds the same.
 final class FilterRun {
@@ -133,7 +134,7 @@ final class FilterRun {
     try {
       final isolate = await Isolate.spawn(
         _filterHeaders,
-        (port.sendPort, headers, filter, moves),
+        (port.sendPort, _HeadersRead.of(headers, filter), filter, moves),
         onError: port.sendPort,
         onExit: port.sendPort,
         debugName: 'PGN filter',
@@ -167,14 +168,36 @@ typedef _MovesRead = ({
   List<GameShape?>? shapes,
 });
 
-void _filterHeaders(
-  (SendPort, List<List<PgnHeader>>, GameFilter, _MovesRead) job,
-) {
+/// The values the rules read of every game's headers, [names] of the first
+/// game and then of the next: one list to copy to the isolate, where thirty
+/// thousand games' headers are half a million objects.
+final class _HeadersRead {
+  const _HeadersRead(this.games, this.names, this.values);
+
+  factory _HeadersRead.of(List<List<PgnHeader>> headers, GameFilter filter) {
+    final names = filter.headersRead.toList();
+    return _HeadersRead(headers.length, names, [
+      for (final tags in headers)
+        for (final name in names) tagValue(tags, name),
+    ]);
+  }
+
+  final int games;
+  final List<String> names;
+  final List<String?> values;
+
+  String? value(int game, String name) {
+    final at = names.indexOf(name);
+    return at < 0 ? null : values[game * names.length + at];
+  }
+}
+
+void _filterHeaders((SendPort, _HeadersRead, GameFilter, _MovesRead) job) {
   final (port, headers, filter, moves) = job;
   Isolate.exit(port, [
-    for (final (index, tags) in headers.indexed)
+    for (var index = 0; index < headers.games; index++)
       filter.keeps(
-            (name) => tagValue(tags, name),
+            (name) => headers.value(index, name),
             moves: moves.sans?[index],
             shape: moves.shapes?[index],
           ) &&

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'compound_commit.dart';
 import 'document_ref.dart';
 import 'edit_scope.dart';
@@ -151,17 +153,55 @@ final class Unreadable extends DocumentRead {
 final class Receipt {
   const Receipt({
     required this.committed,
-    required this.before,
+    required String this._before,
     required this.beforeRevision,
     this.compound,
     this.secondaryRef,
-  });
+  }) : _difference = null;
+
+  const Receipt._from(
+    this._difference, {
+    required this.committed,
+    required this.beforeRevision,
+    required this.compound,
+    required this.secondaryRef,
+  }) : _before = null;
+
+  /// The same receipt, holding of [before] only what [next], the receipt of
+  /// a save made after it, does not hold already. Two versions of a large
+  /// file differ by the game that was edited, and an evening's undo would
+  /// otherwise keep the whole file once for each save.
+  Receipt sharedWith(Receipt next) =>
+      _sharing(TextDifference.between(before, next));
+
+  /// The same receipt, sharing with [next], which has the text of the one it
+  /// shared with until now.
+  Receipt nowUnder(Receipt next) =>
+      _difference == null ? this : _sharing(_difference._to(next));
+
+  Receipt _sharing(TextDifference difference) => Receipt._from(
+    difference,
+    committed: committed,
+    beforeRevision: beforeRevision,
+    compound: compound,
+    secondaryRef: secondaryRef,
+  );
+
+  /// How long [before] is, asked without putting it together.
+  int get beforeLength => _before?.length ?? _difference!.length;
+
+  /// The later save's receipt [before] is held as a difference from; null
+  /// when this one holds it whole.
+  Receipt? get sharesWith => _difference?._other;
 
   /// The revision the file now has.
   final Revision committed;
 
   /// The exact text that was replaced, as it was read from disk.
-  final String before;
+  String get before => _before ?? _difference!.text;
+
+  final String? _before;
+  final TextDifference? _difference;
 
   final Revision beforeRevision;
 
@@ -172,6 +212,58 @@ final class Receipt {
   /// for committed-change notifications. The journal's canonical path remains
   /// the authority for recovery and undo.
   final DocumentRef? secondaryRef;
+}
+
+/// A text as another one's start, words of its own and that other's end.
+final class TextDifference {
+  const TextDifference._(this._other, this._start, this.middle, this._end);
+
+  /// [text] by what it shares with the text [other] replaced.
+  factory TextDifference.between(String text, Receipt other) {
+    final base = other.before;
+    final most = min(text.length, base.length);
+    final start = _alike(most, (at, by) {
+      return text.substring(at, at + by) == base.substring(at, at + by);
+    });
+    final end = _alike(most - start, (at, by) {
+      final (a, b) = (text.length - at, base.length - at);
+      return text.substring(a - by, a) == base.substring(b - by, b);
+    });
+    return TextDifference._(
+      other,
+      start,
+      text.substring(start, text.length - end),
+      end,
+    );
+  }
+
+  TextDifference _to(Receipt other) =>
+      TextDifference._(other, _start, middle, _end);
+
+  /// How far two texts are alike, up to [most], compared a run at a time:
+  /// one character at a time takes ten times as long.
+  static int _alike(int most, bool Function(int at, int by) same) {
+    var at = 0;
+    for (var run = 1 << 16; run > 0; run >>= 4) {
+      while (at + run <= most && same(at, run)) {
+        at += run;
+      }
+    }
+    return at;
+  }
+
+  final Receipt _other;
+  final int _start;
+  final String middle;
+  final int _end;
+
+  int get length => _start + middle.length + _end;
+
+  String get text {
+    final base = _other.before;
+    return '${base.substring(0, _start)}$middle'
+        '${base.substring(base.length - _end)}';
+  }
 }
 
 sealed class CreateResult {

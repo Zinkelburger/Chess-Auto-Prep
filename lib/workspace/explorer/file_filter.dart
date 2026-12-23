@@ -128,20 +128,20 @@ final class FileFilter extends ChangeNotifier {
   /// the file changes.
   List<String> valuesOf(String field) => _values.putIfAbsent(
     field,
-    () => _sorted([
+    () => _sorted({
       for (final line in _lines)
         for (final header
             in field == playerField ? const ['White', 'Black'] : [field])
-          tagValue(line.tags, header) ?? '',
-    ]),
+          ?tagValue(line.tags, header),
+    }),
   );
 
   /// Every header name the file's games use, for the field box.
-  List<String> get fields => _headerNames ??= _sorted([
+  List<String> get fields => _headerNames ??= _sorted({
     for (final line in _lines)
       for (final tag in line.tags)
         if (tag is PgnTag) tag.key,
-  ]);
+  });
 
   void _apply() {
     _pending = null;
@@ -327,7 +327,7 @@ final class FileFilter extends ChangeNotifier {
 bool sameFile(ChapterRef? now, ChapterRef? was) => now != null && now == was;
 
 /// [values] trimmed, without blanks, `?` or repeats, in order.
-List<String> _sorted(Iterable<String> values) => List.unmodifiable(
+List<String> _sorted(Set<String> values) => List.unmodifiable(
   {
     for (final value in values)
       if (value.trim() case final v when v.isNotEmpty && v != '?') v,
