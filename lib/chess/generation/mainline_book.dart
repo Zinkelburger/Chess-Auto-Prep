@@ -263,7 +263,8 @@ final class _Sources {
   final Future<List<PlayedMove>> Function(Fen fen) practiceAt;
   final Future<ScoredBookMove?> Function(Position position)? _engineAt;
 
-  /// The engine's answers by position: another move order asks nothing new.
+  /// The engine's answers by position: a position scored and then played on
+  /// from, or reached by another move order, asks nothing new.
   final _thought = <String, BookMoves>{};
 
   /// Our move by position, the first the book chose there. Another move
@@ -286,16 +287,15 @@ final class _Sources {
   /// The moves at [node], best first: ChessDB's, or the engine's one move
   /// where ChessDB knows none and the book [needs] one.
   Future<BookAnswer> at(_Node node) async {
-    if (node.engine case final known?) return known;
     final answer = await _movesAt(node.path.fen);
     if (answer is! BookMoves || answer.moves.isNotEmpty) return answer;
     final ask = _engineAt;
     if (ask == null || !needs(node)) return answer;
     final key = node.path.fen.position;
-    if (_thought[key] case final known?) return node.engine = known;
+    if (_thought[key] case final known?) return known;
     final move = await ask(node.position);
     if (move == null) return const BookUnscored();
-    return node.engine = _thought[key] = BookMoves([move]);
+    return _thought[key] = BookMoves([move]);
   }
 
   /// Whether a position ChessDB knows nothing of is the engine's to answer:
@@ -546,8 +546,6 @@ final class _Node {
   /// ChessDB's verdict from our side, or the engine's, once known.
   Eval? eval;
 
-  /// The engine's move here, once it was asked for one.
-  BookMoves? engine;
   bool expanded = false;
   TerminalKind? terminal;
 

@@ -276,13 +276,15 @@ void main() {
       find.textContaining('he opponent model could not answer'),
       findsOneWidget,
     );
-    final status = find.byTooltip(
-      RegExp('the opponent model could not answer'),
+    expect(
+      find.byTooltip(
+        RegExp(
+          r'^Stopped at depth \d+ · \d+ positions? · '
+          r'the opponent model could not answer$',
+        ),
+      ),
+      findsOneWidget,
     );
-    final words = tester.widget<Tooltip>(status).message!;
-    expect(words, startsWith('Stopped at depth '));
-    expect(words, isNot(contains('Resume')));
-    expect(words, isNot(contains('rated')));
     expect(find.widgetWithText(FilledButton, 'Resume'), findsOne);
   });
 
