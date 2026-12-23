@@ -88,4 +88,66 @@ void main() {
     expect(keptOf(1000 * 1000), 50);
     expect(keptOf(5000 * 1000), 20);
   });
+
+  test('saves of a large file hold one whole text between them, and each '
+      'gives back its own', () {
+    const games = 100 * 1000;
+    // Every save replaces a text that differs from the next in one place.
+    String version(int n) =>
+        '${'a note\n' * games}edit ${'#' * n}\n${'a game\n' * games}';
+    final history = UndoHistory();
+    for (var n = 0; n < 6; n++) {
+      history.keep(
+        Receipt(
+          committed: Revision('v${n + 1}'),
+          before: version(n),
+          beforeRevision: Revision('v$n'),
+        ),
+        const WholeDocument(),
+      );
+    }
+    Iterable<bool> shared(List<KeptSave> saves) =>
+        saves.map((save) => save.receipt.isShared);
+    void checkBoth(int taken) {
+      final (:saves, :undone) = history.takeAll();
+      expect(saves, hasLength(6 - taken));
+      expect(
+        shared(saves).where((held) => !held),
+        hasLength(taken == 6 ? 0 : 1),
+      );
+      expect(
+        shared(undone).where((held) => !held),
+        hasLength(taken == 0 ? 0 : 1),
+      );
+      for (final (n, save) in saves.indexed) {
+        expect(save.receipt.beforeLength, version(n).length);
+        expect(save.receipt.before == version(n), isTrue, reason: 'save $n');
+      }
+      for (final (n, save) in undone.indexed) {
+        expect(
+          save.receipt.before == version(6 - n),
+          isTrue,
+          reason: '$n back',
+        );
+      }
+      history.putBack(saves, undone);
+    }
+
+    checkBoth(0);
+    for (var n = 5; n >= 0; n--) {
+      final newest = history.newest!.receipt;
+      expect(newest.before == version(n), isTrue);
+      // Taking it back writes that text over the one after it.
+      history.tookBack(
+        newest,
+        Receipt(
+          committed: Revision('v$n'),
+          before: version(n + 1),
+          beforeRevision: Revision('v${n + 1}'),
+        ),
+      );
+      checkBoth(6 - n);
+    }
+    expect(history.newestUndone!.receipt.before == version(1), isTrue);
+  });
 }
