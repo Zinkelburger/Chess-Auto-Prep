@@ -145,6 +145,8 @@ Top to bottom, left to right:
   12: the strongest played by each move, then the newest by date, each with
   at least half the room when it has the games; with `Classical OTB only`
   only classical ones). `This file` and `My games` show `40 games` / `12 of 40 games`.
+  `This file` is read when the file opens; one of more than 8 million characters
+  when the explorer first shows it, counting its games as they are read.
 - **Explorer `Book`** — the book in use as an explorer (see
   [Repertoires](repertoires.md)); every repertoire while none is chosen. For the board's position,
   every move any chapter of the book for the board's side plays, matched by
