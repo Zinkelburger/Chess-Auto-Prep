@@ -69,11 +69,13 @@ class PlayerTreePane extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          if (onSave != null && session.cursor.value.indexes.isNotEmpty)
+          // There at the first move too, with nothing to add yet, so the
+          // moves under it stay put when one is played.
+          if (onSave != null)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                onPressed: onSave,
+                onPressed: session.cursor.value.indexes.isEmpty ? null : onSave,
                 icon: const Icon(AppIcons.add, size: IconSize.action),
                 label: const Text('Add line to prep study'),
               ),

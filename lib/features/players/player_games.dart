@@ -2,12 +2,14 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:isolate';
 
+import 'package:collection/collection.dart' show mergeSort;
 import 'package:crypto/crypto.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 
 import '../../chess/fen.dart';
 import '../../chess/opening_index.dart';
 import '../../chess/pgn/chapter.dart' show readOffThreadFrom;
+import '../../chess/pgn/collection_player.dart' show collectionPlayer;
 import '../../chess/pgn/game_text.dart';
 import '../../chess/pgn/game_tree.dart';
 import '../../chess/pgn/pgn_reader.dart';
@@ -37,6 +39,10 @@ final class AnalyzedGame {
   String tag(String key) => tagValue(tags, key) ?? '';
   String get title => '${tag('White')} – ${tag('Black')}';
   String get date => tag('UTCDate').isEmpty ? tag('Date') : tag('UTCDate');
+
+  /// When it was played, to be compared: unknown days and months are the
+  /// earliest they can be.
+  String get played => date.replaceAll('?', '0');
   String get search =>
       '$title $date ${tag('Event')} ${tag('ECO')} ${tag('Opening')}'
           .toLowerCase();
@@ -165,18 +171,26 @@ PlayerCorpus buildPlayerCorpus(
   List<PlayerGame> sources, {
   PlayerIds ids = const PlayerIds(),
 }) {
-  final games = <AnalyzedGame>[];
-  final positions = <String, PlayerPosition>{};
+  final read = <(AnalyzedGame, GameTree)>[];
   final seen = <String>{};
+  final known = <String, _NamesOf>{};
   var unmatched = 0, unread = 0;
   for (final source in sources) {
-    final read = readGame(source.text);
-    final tree = read.tree;
-    if (tree == null || tree.isEmpty || !isStandardChess(read.tags)) {
+    final game = readGame(source.text);
+    final tree = game.tree;
+    if (tree == null || tree.isEmpty || !isStandardChess(game.tags)) {
       unread++;
       continue;
     }
-    final side = _sideOf(read.tags, source.file, names, ids);
+    final side = _sideOf(
+      game.tags,
+      source.file,
+      known[source.file.path] ??= _NamesOf(names, [
+        for (final other in sources)
+          if (other.file.path == source.file.path) other,
+      ]),
+      ids,
+    );
     if (side == null) {
       unmatched++;
       continue;
@@ -184,7 +198,7 @@ PlayerCorpus buildPlayerCorpus(
     final id = gameIdIn(source.text);
     final fallback = [
       for (final key in ['White', 'Black', 'Date', 'Round', 'Result'])
-        tagValue(read.tags, key),
+        tagValue(game.tags, key),
       // The same moves from another set-up position are another game.
       tree.rootFen.position,
       _moves(tree).join(' '),
@@ -194,9 +208,16 @@ PlayerCorpus buildPlayerCorpus(
     )) {
       continue;
     }
-    final result = tagValue(read.tags, 'Result') ?? read.terminator ?? '*';
-    final index = games.length;
-    games.add(AnalyzedGame(source, read.tags, side, result));
+    final result = tagValue(game.tags, 'Result') ?? game.terminator ?? '*';
+    read.add((AnalyzedGame(source, game.tags, side, result), tree));
+  }
+  // The newest first, as what they play now is what to prepare for; games
+  // of one day, or of none, stay as their files have them.
+  mergeSort(read, compare: (a, b) => b.$1.played.compareTo(a.$1.played));
+  final games = [for (final (game, _) in read) game];
+  final positions = <String, PlayerPosition>{};
+  for (final (index, (game, tree)) in read.indexed) {
+    final side = game.side;
     var fen = tree.rootFen;
     MoveNode? node = tree.children.firstOrNull;
     final line = <String>[];
@@ -214,7 +235,7 @@ PlayerCorpus buildPlayerCorpus(
             start: tree.rootFen,
           ),
         );
-        at.addGame(index, result, move: node?.uci);
+        at.addGame(index, game.result, move: node?.uci);
       }
       if (node == null) break;
       line.add(node.san);
@@ -231,6 +252,51 @@ PlayerCorpus buildPlayerCorpus(
   );
 }
 
+/// The names in one file that are the player's.
+///
+/// `Oskar Lindqvist` and `Lindqvist, Oskar` are one name. A file four games
+/// in five of which could be theirs, as `Lindqvist,O` could, is their
+/// collection, so that spelling is them there; elsewhere it may be a
+/// namesake. So is the player of a file that is all one person's games and
+/// has nobody by their name: it was added for them.
+final class _NamesOf {
+  _NamesOf(this.names, List<PlayerGame> games) {
+    if (games.length < _collectionFrom) return;
+    final headers = [for (final game in games) readHeaders(game.text)];
+    bool like(String? name, NameMatch least) =>
+        name != null && _likeness(name).index >= least.index;
+    final theirs = headers.where(
+      (tags) =>
+          like(tagValue(tags, 'White'), NameMatch.possible) ||
+          like(tagValue(tags, 'Black'), NameMatch.possible),
+    );
+    _least = theirs.length >= (games.length * 0.8).ceil()
+        ? NameMatch.possible
+        : NameMatch.exact;
+    if (theirs.isEmpty) _owner = collectionPlayer(headers)?.toLowerCase();
+  }
+
+  /// The fewest games that say whose collection a file is.
+  static const _collectionFrom = 5;
+
+  final Set<String> names;
+  NameMatch _least = NameMatch.exact;
+  String? _owner;
+  final _matches = <String, NameMatch>{};
+
+  NameMatch _likeness(String written) =>
+      _matches[written] ??= names.fold(NameMatch.none, (best, name) {
+        final match = matchName(name, written);
+        return match.index > best.index ? match : best;
+      });
+
+  bool have(String written) =>
+      written.isNotEmpty &&
+      (names.contains(written.toLowerCase()) ||
+          _likeness(written).index >= _least.index ||
+          written.toLowerCase() == _owner);
+}
+
 /// Which side the player had, or null when neither is them.
 ///
 /// A FIDE ID in the headers decides: one of theirs is them whatever the
@@ -241,16 +307,17 @@ PlayerCorpus buildPlayerCorpus(
 Side? _sideOf(
   List<PgnHeader> tags,
   DocumentRef file,
-  Set<String> names,
+  _NamesOf names,
   PlayerIds ids,
 ) {
   String nameOf(String colour) => tagValue(tags, colour)?.trim() ?? '';
   int claimOf(String colour) {
     final id = fideIdOf(tagValue(tags, '${colour}FideId'));
     if (id != null && ids.fide.isNotEmpty) return ids.fide.contains(id) ? 2 : 0;
-    final name = nameOf(colour).toLowerCase();
-    return names.contains(name) ||
-            file.path == ids.masterFile && ids.unnumbered.contains(name)
+    final name = nameOf(colour);
+    return names.have(name) ||
+            file.path == ids.masterFile &&
+                ids.unnumbered.contains(name.toLowerCase())
         ? 1
         : 0;
   }
@@ -258,10 +325,7 @@ Side? _sideOf(
   final (white, black) = (claimOf('White'), claimOf('Black'));
   if (white == 0 && black == 0) return null;
   if (white != black) return white > black ? Side.white : Side.black;
-  int likeness(String colour) => names.fold(0, (best, name) {
-    final match = matchName(name, nameOf(colour)).index;
-    return match > best ? match : best;
-  });
+  int likeness(String colour) => names._likeness(nameOf(colour)).index;
   return likeness('Black') > likeness('White') ? Side.black : Side.white;
 }
 
