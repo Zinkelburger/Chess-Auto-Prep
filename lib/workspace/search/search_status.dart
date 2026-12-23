@@ -53,6 +53,8 @@ class SearchStatusLine extends StatelessWidget {
     final (words, brief, error) = _said(state);
     final style = theme.textTheme.bodySmall?.copyWith(
       color: error ? theme.colorScheme.error : null,
+      // Figures of one width, so the count does not come and go as it ticks.
+      fontFeatures: const [FontFeature.tabularFigures()],
     );
     return SizedBox(
       height: searchStatusHeight,
@@ -112,12 +114,20 @@ class SearchStatusLine extends StatelessWidget {
       :final nodes,
       :final stopping,
       :final levelShare,
+      :final thinking,
     ) =>
       () {
         final progress =
             '${stopping ? 'Pausing at depth' : 'Depth'} $depth'
             '${of == null || stopping ? '' : ' of $of'}'
             '${levelShare == null || stopping ? '' : ' (${(levelShare * 100).floor()}%)'}';
+        if (thinking && !stopping) {
+          return (
+            '$progress · new to ChessDB, asking Stockfish',
+            'Asking Stockfish',
+            false,
+          );
+        }
         return ('$progress · ${_positions(nodes)}', progress, false);
       }(),
     FillDone(:final depth, :final nodes) => () {

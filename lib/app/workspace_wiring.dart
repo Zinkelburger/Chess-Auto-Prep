@@ -269,7 +269,11 @@ final class WorkspaceWiring {
   FillToolsResult _bookTools() => BookReady(
     chessDb: ChessDbMoves(_env.lookups.run()),
     practiceAt: MastersPlayed(_env.masterBook).at,
-    engine: OnDemandEvaluator(_env.startJobEngine, depth: bookEngineDepth),
+    engine: OnDemandEvaluator(
+      _env.startJobEngine,
+      depth: bookEngineDepth,
+      enough: bookEngineEnough,
+    ),
   );
 
   /// Applies engine settings without launching analysis. Each app session

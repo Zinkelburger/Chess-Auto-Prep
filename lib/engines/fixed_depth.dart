@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dartchess/dartchess.dart' show Position;
 
 import '../chess/fen.dart';
@@ -22,24 +24,50 @@ import 'engine_line.dart';
 /// engine may report with or without the moves proving it when it stops
 /// iterating early, and a line without moves when the game is already over
 /// (Stockfish answers checkmate or stalemate at depth 0).
+///
+/// With [enough], a search still short of [depth] after that long stops at
+/// the first verdict of at least that depth, which then counts.
 final class FixedDepthEvaluator implements PositionEvaluator {
-  const FixedDepthEvaluator(this.engine, {required this.depth});
+  const FixedDepthEvaluator(this.engine, {required this.depth, this.enough});
 
   final Engine engine;
   final int depth;
+  final ({Duration after, int depth})? enough;
 
   @override
   Future<EvaluationResult> evaluate(Position position) async {
     final search = engine.analyse(Fen(position.fen), multiPv: 1, depth: depth);
     EngineLine? verdict;
-    await for (final line in search.lines) {
-      if (line.multiPv == 1) verdict = line;
+    var late = false;
+    var wanted = depth;
+    void settle() {
+      final (enough, reached) = (this.enough, verdict?.depth ?? 0);
+      if (!late || enough == null || reached < enough.depth) return;
+      if (wanted > enough.depth) unawaited(search.stop());
+      wanted = enough.depth;
+    }
+
+    final timer = switch (enough) {
+      final enough? => Timer(enough.after, () {
+        late = true;
+        settle();
+      }),
+      null => null,
+    };
+    try {
+      await for (final line in search.lines) {
+        if (line.multiPv != 1) continue;
+        verdict = line;
+        settle();
+      }
+    } finally {
+      timer?.cancel();
     }
     if (verdict == null) {
       return EvaluationUnavailable('${engine.name} gave no evaluation');
     }
     final settled =
-        verdict.depth >= depth ||
+        verdict.depth >= wanted ||
         verdict.score is MateIn ||
         (verdict.pv.isEmpty && position.isGameOver);
     if (!settled) {

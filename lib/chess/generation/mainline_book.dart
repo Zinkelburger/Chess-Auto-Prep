@@ -43,8 +43,8 @@ import 'terminal.dart';
 /// out of requests ([StopReason.nodeBudget]), which the result says —
 /// leaves every line to the same depth and unexpanded positions a resume
 /// goes on from. One position ChessDB did not answer is not an outage: it is
-/// left unexpanded and the rest is built ([StopReason.unanswered]). Each position is walked
-/// with its [SearchPath], so a repetition is found against the whole line
+/// asked about up to [_asksEach] times, then left unexpanded while the rest is
+/// built ([StopReason.unanswered]). Each position is walked with its [SearchPath], so a repetition is found against the whole line
 /// that led to it, as the search finds one.
 
 /// One move a database scores, from the side to move, packed centipawns.
@@ -184,6 +184,10 @@ Future<SearchResult> buildMainlineBook({
     }
     final held = node.count();
     final answer = await _expand(node, sources);
+    if (answer is BookMissed && ++node.missed < _asksEach) {
+      queue.add(node);
+      continue;
+    }
     if (answer is! BookMoves && !node.expanded && identical(node, top)) {
       return _noRoot(root, answer);
     }
@@ -219,6 +223,10 @@ Future<SearchResult> buildMainlineBook({
       ? SearchComplete(tree)
       : SearchIncomplete(tree: tree, reason: reason);
 }
+
+/// How often ChessDB is asked about one position before the build goes on
+/// without it: an answer is late now and then.
+const _asksEach = 3;
 
 /// Shallowest first, so the build goes level by level from wherever a seed
 /// left off, and within a level where most games come, so a stop leaves the
@@ -521,6 +529,9 @@ final class _Node {
   /// Whether the position is still to be given the replies this book
   /// branches at, though it holds one already.
   bool owed = false;
+
+  /// How often ChessDB left this position unanswered.
+  int missed = 0;
 
   /// Nothing is left to do here.
   void finish() {

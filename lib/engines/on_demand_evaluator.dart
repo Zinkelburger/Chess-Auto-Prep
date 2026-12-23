@@ -9,16 +9,23 @@ import 'fixed_depth.dart';
 /// is far deeper than a search's.
 const bookEngineDepth = 30;
 
+/// When a position has had enough of the engine short of [bookEngineDepth]: a
+/// tangled one on few cores can take longer than the engine is given.
+const bookEngineEnough = (after: Duration(minutes: 2), depth: 20);
+
 /// A fixed-depth engine started at the first question, for a job that
 /// seldom has one: most mainline books never need theirs.
 ///
 /// Once [quit], or once it would not start, every question is
 /// [EvaluationUnavailable]; one under way when it quits is too.
 final class OnDemandEvaluator implements PositionEvaluator {
-  OnDemandEvaluator(this._start, {required this.depth});
+  OnDemandEvaluator(this._start, {required this.depth, this.enough});
 
   final Future<EngineStart> Function() _start;
   final int depth;
+
+  /// See [FixedDepthEvaluator.enough].
+  final ({Duration after, int depth})? enough;
 
   /// How many positions the engine was asked about.
   int get asked => _asked;
@@ -38,6 +45,7 @@ final class OnDemandEvaluator implements PositionEvaluator {
       Started(:final engine) => FixedDepthEvaluator(
         engine,
         depth: depth,
+        enough: enough,
       ).evaluate(position),
     };
   }

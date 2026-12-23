@@ -39,9 +39,14 @@ void main() {
   /// Told each question ChessDB is asked, by its number.
   late void Function(int asked) onAsked;
 
+  /// Whether ChessDB knows no position at all, and the engine then asked.
+  late bool unknown;
+  late ScriptedEngine engine;
+
   /// ChessDB scores the first two legal moves everywhere, the first best.
   http.Response chessDb(http.Request request) {
     onAsked(++asked);
+    if (unknown) return http.Response('unknown', 200);
     final board = positionOf(request.url.queryParameters['board']!);
     final moves = legalMovesOf(board).take(2).toList();
     return http.Response(
@@ -57,6 +62,8 @@ void main() {
     asked = 0;
     limit = 1000;
     onAsked = (_) {};
+    unknown = false;
+    engine = ScriptedEngine();
     fixture = await openSession('[Event "x"]\n[Result "*"]\n\n*\n');
     analysis = EngineAnalysis(
       fixture.session,
@@ -89,7 +96,8 @@ void main() {
             (uci: move.uci, games: 100),
         ],
         engine: OnDemandEvaluator(
-          () async => fail('ChessDB knew every position'),
+          () async =>
+              unknown ? Started(engine) : fail('ChessDB knew every position'),
           depth: 30,
         ),
       ),
@@ -125,8 +133,9 @@ void main() {
   /// Presses [label] and waits for the run it starts to end.
   Future<void> run(WidgetTester tester, String label) async {
     await tester.runAsync(() async {
+      final paused = fill.running;
       await tester.tap(button(label));
-      while (!fill.running) {
+      while (!paused && !fill.running) {
         await Future<void>.delayed(Duration.zero);
       }
       while (fill.running) {
@@ -228,6 +237,35 @@ void main() {
       findsOneWidget,
     );
     expect(button('Resume'), findsOneWidget);
+  });
+
+  testWidgets('the wait for Stockfish at a position new to ChessDB is said, '
+      'and Pause ends it', (tester) async {
+    unknown = true;
+    await pump(tester);
+    await tester.runAsync(() async {
+      await tester.tap(button('Build'));
+      while (engine.searches.isEmpty) {
+        await Future<void>.delayed(Duration.zero);
+      }
+    });
+    await tester.pump();
+    expect(find.textContaining('asking Stockfish'), findsOneWidget);
+    await run(tester, 'Pause');
+    expect(fill.running, isFalse);
+    expect(engine.quitCalled, isTrue);
+    expect(find.textContaining('Stockfish'), findsNothing);
+  });
+
+  testWidgets('ChessDB out of reach from the start is said in plain words', (
+    tester,
+  ) async {
+    onAsked = (_) => throw http.ClientException('no network');
+    await pump(tester);
+    await run(tester, 'Build');
+    expect(find.text('ChessDB could not be reached.'), findsOneWidget);
+    expect(asked, 3, reason: 'a slow answer is asked for again, then no more');
+    expect(button('Build'), findsOneWidget);
   });
 
   test('the next depth worth asking for is where they next choose', () {

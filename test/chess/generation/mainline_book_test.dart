@@ -455,6 +455,19 @@ void main() {
     );
   });
 
+  test('a position ChessDB was slow at is asked about again, the first one '
+      'too', () async {
+    final slow = <String>{};
+    final result = await build(
+      movesAt: (fen) async =>
+          slow.add(fen.position) ? const BookMissed() : known(fen),
+    );
+    expectSameTree(
+      (result as SearchComplete).tree,
+      (await build() as SearchComplete).tree,
+    );
+  });
+
   test('ChessDB going quiet part way stops the book as incomplete, for that '
       'reason, keeping what it built', () async {
     var asked = 0;
