@@ -272,6 +272,9 @@ final class GameReview extends ChangeNotifier {
       }
       return const [];
     }
+    // The games of a very large file are not read to count them: reviewing
+    // them all would take weeks.
+    if (manyUnread(chapter.lines)) return const [];
     final games = List<int>.unmodifiable([
       for (final (index, line) in chapter.lines.indexed)
         if (line.isWhole &&

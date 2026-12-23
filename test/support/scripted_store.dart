@@ -84,6 +84,15 @@ final class ScriptedDocumentStore implements PgnDocumentStore {
   /// outside the store's typed answers.
   Object? throwOnOpen;
 
+  /// Why the file at [path] cannot be read, as the disk would say without
+  /// reading it.
+  Future<Object?> readProblem(String path) async {
+    for (final MapEntry(:key, :value) in documents.entries) {
+      if (key.path == path) return value is Opened ? null : value;
+    }
+    return const Absent();
+  }
+
   @override
   Future<DocumentRead> open(DocumentRef ref) async {
     opens++;

@@ -10,6 +10,8 @@ and release builds. Use [the architecture contracts](ARCHITECTURE.md),
 
 - [`main.dart`](../lib/main.dart) configures native directories, logging,
   bundled licenses, the optional agent driver and packaged-app self-tests.
+- [`app/app_binding.dart`](../lib/app/app_binding.dart) hands keys over after the
+  clicks made before them, which the desktop engines do not while a frame is slow.
 - [`app/app.dart`](../lib/app/app.dart) owns the Flutter app lifetime.
   [`app/environment.dart`](../lib/app/environment.dart) wires filesystem,
   engine and network boundaries; the native engine launches (Stockfish,
@@ -185,6 +187,13 @@ comes back to the level it was left on, and Back and Forward keep the id.
   and isolate messages use the same guarded completion: success, failure and
   cancellation close the timer, receive port and worker. Progress-consumer failures
   reach the result future, and late worker handles are stopped after completion.
+- `workspace/explorer/main_lines_read.dart` reads the main lines (`chess/pgn/main_line.dart`)
+  of a file too large to hold every game's tree of, for `IndexBuild` and `FileFilter`;
+  both asking at once share one reading. `chess/pgn/game_listing.dart` is what the
+  viewer's list says about a file's games.
+- `workspace/reading/move_tree_view.dart` draws a game or chapter as rows and notes:
+  `move_blocks.dart` lays them out as values, `move_list.dart` builds the ones near
+  the screen and brings a move into view.
 - Repertoires starts with two panes on Read and Edit: Moves on the left, Expectimax
   on the right (`ActionLayout.startBuilding`), the moves at 45% of the card
   (`builderMovesShare`). Below 1480px (scaled with text size), library and

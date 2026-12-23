@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import '../chess/pgn/game_tree.dart';
 import '../features/my_games/my_games_part.dart';
 import '../storage/chapter_files.dart';
+import '../storage/saved_place.dart';
 import '../storage/undo_reach.dart';
 import '../ui/pane_tabs.dart';
 import '../workspace/document/document_history.dart';
@@ -66,6 +67,63 @@ final class DocumentTabs {
   bool _disposed = false;
   int _analysisCount = 1;
 
+  /// The files in the tabs, left to right, for the next launch. An analysis
+  /// board is in no file, and the puzzles come back with their sitting.
+  List<SavedPlace> get files => [
+    for (final id in tabs.open)
+      if (_pages[id] case final page? when !_isPuzzles(page))
+        if (page.source case final source?)
+          SavedPlace(
+            mode: page.mode.boardName,
+            path: source.path,
+            section: source.section,
+            game: page.game,
+            player: page.opened,
+          ),
+  ];
+
+  /// The tabs of the last run, left of the board the window starts on. Each
+  /// file is read when its tab is picked.
+  void bringBack(List<SavedPlace> files) {
+    if (_disposed) return;
+    final back = <Object>[];
+    for (final file in files) {
+      final mode = Mode.kept(file.mode)?.mode;
+      if (mode == null || file.path == null) continue;
+      final source = ChapterRef.at(file.path!, section: file.section);
+      if (_pages.containsKey(source)) continue;
+      final page = _DocumentPage(
+        id: source,
+        title: source.name,
+        mode: mode,
+        source: source,
+        viewedFile: mode == Mode.pgnViewer && file.game != null,
+      );
+      page
+        ..game = file.game
+        ..opened = file.player;
+      _pages[source] = page;
+      tabs.tabs.add(PaneTab(source, _title(page)));
+      back.add(source);
+    }
+    _recent.insertAll(0, back);
+    tabs.restore([...back, ...tabs.open], tabs.selected);
+  }
+
+  /// Takes away the tab of [file], whose file cannot be read, unless its
+  /// document is up all the same.
+  void drop(SavedPlace file) {
+    final id = ChapterRef.at(file.path!, section: file.section);
+    if (_disposed || id == _shown || id == _selecting) return;
+    _forget(id);
+  }
+
+  void _forget(Object id) {
+    tabs.remove(id);
+    _pages.remove(id);
+    _recent.remove(id);
+  }
+
   _DocumentPage _page() => _DocumentPage(
     id: session.source ?? session.analysisPage,
     title:
@@ -77,9 +135,12 @@ final class DocumentTabs {
     board: session.isScratch ? session.analysisPage : null,
   )..remember(session);
 
+  /// The mode and the document, or a chapter's repertoire and the chapter:
+  /// most repertoires have a `Main`, and the tabs of two would be alike.
   String _title(_DocumentPage page) =>
       '${switch (page.mode) {
         Mode.pgnViewer => 'Viewer',
+        Mode.repertoires when page.source != null => p.basename(p.dirname(page.source!.path)),
         final mode => mode.label,
       }} · ${_isPuzzles(page) ? MyGamesPart.puzzles.label : page.title}';
 
@@ -201,6 +262,16 @@ final class DocumentTabs {
     if (_disposed || requests.onPageIn(mode)) return;
     if (_pages[_shown]?.mode == mode) return;
     unawaited(_bringUp(mode).then((_) => _puzzlesGoOn()));
+  }
+
+  /// [mode] comes on screen at launch with no file to put up: the empty
+  /// board the window was made with is its own, whatever tabs of it are back.
+  void startEmpty(Mode mode) {
+    if (_disposed || requests.onPageIn(mode)) return;
+    if (!_blankNow) return entered(mode);
+    if (_pages[_shown]?.mode == mode) return;
+    carry(mode);
+    _puzzlesGoOn();
   }
 
   /// My games is back on its puzzles with something else up, their tab
@@ -341,8 +412,8 @@ final class DocumentTabs {
       if (_selecting == id) _selecting = null;
     }
     if (done && choice.current) _comeTo(mode, opened, from);
-    session.cursor.goTo(cursor);
-    if (session.orientation != side) session.flip();
+    if (cursor != null) session.cursor.goTo(cursor);
+    if (side != null && session.orientation != side) session.flip();
   }
 
   /// [mode] for a tab last up beside [opened]: a mode on its page has no
@@ -420,9 +491,7 @@ final class DocumentTabs {
         tabs.selected == id) {
       return;
     }
-    tabs.remove(id);
-    _pages.remove(id);
-    _recent.remove(id);
+    _forget(id);
   }
 
   /// Whether the tab [id] may close: the edits it holds, if any, are in
@@ -467,8 +536,10 @@ final class _DocumentPage {
   final bool viewedFile;
   final KeptBoard? board;
   int? game;
-  NodePath cursor = const NodePath.root();
-  Side side = Side.white;
+
+  /// Where the board was left; null in a tab of the last run not yet read.
+  NodePath? cursor;
+  Side? side;
   RetainedDraft? draft;
 
   /// The undo of saves this tab's file made, while another document is up.

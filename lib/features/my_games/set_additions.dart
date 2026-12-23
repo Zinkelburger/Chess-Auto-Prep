@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../chess/fen.dart';
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/chapter_edit.dart';
 import '../../chess/pgn/chapter_line.dart';
@@ -78,6 +79,19 @@ final class SetAdditions {
       ),
       Unreadable(:final detail) => _unreadable(detail),
     };
+  }
+
+  /// The positions the set has a puzzle of now.
+  Future<Set<Fen>> positions() async {
+    await _set.load();
+    return {for (final puzzle in _set.puzzles) puzzle.fen};
+  }
+
+  /// How many puzzles added since the set held [known] its filters hide.
+  Future<int> hidden(Set<Fen> known) async {
+    final added = (await positions()).difference(known);
+    final listed = {for (final puzzle in _set.filteredQueue) puzzle.fen};
+    return added.difference(listed).length;
   }
 
   /// An accepted checkpoint is retained until its caller consumes its receipt.

@@ -167,6 +167,15 @@ final class HeaderRule {
   /// Whether the rule reads the game's shape rather than its headers.
   bool get readsShape => shapeFields.contains(field);
 
+  /// The headers [keeps] may ask a game for.
+  List<String> get headersRead => switch (field) {
+    _ when isBlank || field == movesField || readsShape => const [],
+    ratingField => const ['WhiteElo', 'BlackElo'],
+    gameTypeField => const ['Site', 'Event'],
+    playerField => const ['White', 'Black'],
+    _ => [field],
+  };
+
   /// What the rule asks of a shape; null when it is not a shape rule or
   /// its value names nothing, which keeps no game.
   ShapeTest? get shapeTest {
@@ -378,6 +387,11 @@ final class GameFilter {
   /// Whether some rule reads the games' shapes, which then have to be
   /// given to [keeps].
   bool get readsShape => active.any((rule) => rule.readsShape);
+
+  /// The headers [keeps] may ask a game for, each once.
+  Set<String> get headersRead => {
+    for (final rule in rules) ...rule.headersRead,
+  };
 
   bool keeps(
     String? Function(String header) headers, {

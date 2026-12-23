@@ -63,6 +63,11 @@ final class UndoHistory {
   static const room = 50 * 1000 * 1000;
   static const leastDepth = 20;
 
+  /// From this many characters on, a save under a newer one holds only what
+  /// that one does not ([store.Receipt.sharedWith]): twenty whole texts of a
+  /// thirty megabyte collection are more than everything else the app holds.
+  static const shareFrom = 1000 * 1000;
+
   final _saves = <KeptSave>[];
   final _undone = <KeptSave>[];
 
@@ -110,13 +115,14 @@ final class UndoHistory {
       return;
     }
     _saves.add((receipt: receipt, scope: scope));
+    _shareUnder(_saves);
     var held = 0;
     for (final save in _saves) {
-      held += save.receipt.before.length;
+      held += save.receipt.beforeLength;
     }
     while (_saves.length > depth ||
         (_saves.length > leastDepth && held > room)) {
-      held -= _saves.removeAt(0).receipt.before.length;
+      held -= _saves.removeAt(0).receipt.beforeLength;
     }
   }
 
@@ -146,6 +152,7 @@ final class UndoHistory {
   }) {
     final moved = from.removeLast();
     to.add((receipt: written, scope: moved.scope));
+    _shareUnder(to);
     final next = from.lastOrNull;
     if (next == null || next.receipt.committed != step.beforeRevision) return;
     from[from.length - 1] = (
@@ -158,6 +165,31 @@ final class UndoHistory {
       ),
       scope: next.scope,
     );
+    _shareUnder(from);
+  }
+
+  /// Lets every save of a large file under the newest of [saves] hold its
+  /// text as what the one above it does not have. The newest holds its own
+  /// whole.
+  ///
+  /// Each is pointed at the entry above it as that entry is now: one left
+  /// sharing with a receipt since replaced would keep that one's text too.
+  static void _shareUnder(List<KeptSave> saves) {
+    for (var i = saves.length - 2; i >= 0; i--) {
+      final (:receipt, :scope) = saves[i];
+      final above = saves[i + 1].receipt;
+      if (receipt.sharesWith == above) return;
+      if (receipt.sharesWith == null &&
+          (receipt.beforeLength < shareFrom || receipt.compound != null)) {
+        continue;
+      }
+      saves[i] = (
+        receipt: receipt.sharesWith == null
+            ? receipt.sharedWith(above)
+            : receipt.nowUnder(above),
+        scope: scope,
+      );
+    }
   }
 }
 

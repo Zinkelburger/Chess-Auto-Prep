@@ -5,6 +5,7 @@ import 'package:dartchess/dartchess.dart' show Side;
 import '../fen.dart';
 import 'chapter_heading.dart';
 import 'chapter_line.dart';
+import 'game_listing.dart';
 import 'game_text.dart';
 import 'game_tree.dart';
 import 'pgn_issue.dart';
@@ -155,25 +156,55 @@ Future<Chapter> readChapter({
 /// another isolate and handed to the same lines when they are done, and
 /// [movesBeingRead] says when that is, for whoever needs them all.
 ///
+/// The trees of a file's games take some forty times its size in memory, so
+/// of a file longer than [readEveryGameUpTo] only the games somebody asks
+/// for are read; a search or an index over all of them reads their main
+/// lines and keeps no trees (`workspace/explorer/main_lines_read.dart`).
+///
 /// The chapter is the one [readChapter] gives. A small file is read whole.
 Future<Chapter> readChapterShowing({
   required String name,
   required String text,
   required int game,
+  int everyGameUpTo = readEveryGameUpTo,
 }) async {
   if (text.length < readOffThreadFrom) {
     return parseChapter(name: name, text: text, game: game);
   }
   // A read that fails leaves each game to read its own moves, which gives
   // the same answer later: nothing is waited on that cannot be done here.
-  final moves = Isolate.run(() => _gamesRead(text))..ignore();
-  final heads = await Isolate.run(() => _headsRead(text));
-  final lines = heads.lines;
-  final taken = _take(lines, moves);
-  for (final line in lines) {
-    _reading[line] = taken;
+  final moves = text.length <= everyGameUpTo
+      ? (Isolate.run(() => _gamesRead(text))..ignore())
+      : null;
+  final (:shown, :listing) = await Isolate.run(
+    () => _headsRead(name, text, game),
+  );
+  final lines = shown.lines;
+  GameListing.keep(lines, listing);
+  if (moves != null) {
+    final taken = _take(lines, moves);
+    for (final line in lines) {
+      _reading[line] = taken;
+    }
   }
-  return _built(name: name, preamble: heads.preamble, lines: lines, game: game);
+  return shown;
+}
+
+/// The longest file, in characters, that [readChapterShowing] goes on to
+/// read every game of: about ten thousand games.
+const readEveryGameUpTo = 8 * 1024 * 1024;
+
+/// Whether the games of [lines] nobody has read come to more than is read
+/// on the calling isolate, so that asking every line for its moves would
+/// hold the window. [but] leaves out a line for which it answers true.
+bool manyUnread(List<ChapterLine> lines, {bool Function(ChapterLine)? but}) {
+  var unread = 0;
+  for (final line in lines) {
+    if (line.isRead || (but?.call(line) ?? false)) continue;
+    unread += line.text.length;
+    if (unread >= readOffThreadFrom) return true;
+  }
+  return false;
 }
 
 /// The reading on its way to each line made by [readChapterShowing].
@@ -208,18 +239,31 @@ Future<void> _take(
 
 /// The lines are made here, off the calling isolate, because each one
 /// without a `Result` header lexes its moves for [ChapterLine.result].
-({String preamble, List<ChapterLine> lines}) _headsRead(String text) {
+/// The game to be shown is read here as well, and what a list says about
+/// the games is worked out: a long game's moves or thirty thousand rows
+/// would hold the window that asked.
+({Chapter shown, GameListing listing}) _headsRead(
+  String name,
+  String text,
+  int game,
+) {
   final document = splitChapterText(text);
+  final lines = List<ChapterLine>.unmodifiable([
+    for (final span in document.games)
+      ChapterLine.unread(
+        tags: readHeaders(span.text),
+        text: span.text,
+        trailer: span.trailer,
+      ),
+  ]);
   return (
-    preamble: document.preamble,
-    lines: List<ChapterLine>.unmodifiable([
-      for (final span in document.games)
-        ChapterLine.unread(
-          tags: readHeaders(span.text),
-          text: span.text,
-          trailer: span.trailer,
-        ),
-    ]),
+    shown: _built(
+      name: name,
+      preamble: document.preamble,
+      lines: lines,
+      game: game,
+    ),
+    listing: GameListing.of(lines),
   );
 }
 

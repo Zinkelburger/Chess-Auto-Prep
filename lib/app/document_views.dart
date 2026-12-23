@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../chess/explorer_choice.dart';
 import '../chess/pgn/game_tree.dart' show NodePath;
+import '../chess/tactics/reviewed_game.dart';
+import '../features/my_games/my_games.dart';
+import '../features/my_games/my_games_part.dart';
 import '../features/pgn_viewer/filter_pane.dart';
 import '../features/pgn_viewer/pgn_viewer_panel.dart';
 import '../features/pgn_viewer/player_side_choice.dart';
@@ -302,6 +305,7 @@ final class ViewerView extends _ReadingView {
     WorkspaceRequests requests,
     DocumentModes modes,
     ValueNotifier<bool> editing,
+    this._myGames,
   ) : super(
         workspace,
         viewerTabs(),
@@ -314,6 +318,8 @@ final class ViewerView extends _ReadingView {
           starting: ExplorerSource.thisFile,
         ),
       );
+
+  final MyGames _myGames;
 
   @override
   Listenable get changes => Listenable.merge([super.changes, _modes.viewer]);
@@ -347,6 +353,53 @@ final class ViewerView extends _ReadingView {
     return true;
   }
 
+  /// The mistakes a review marked, into the puzzles of My games: those of
+  /// the player followed, in every game of theirs in the file; with nobody
+  /// followed, those of the side at the bottom, in the game on the board.
+  Future<void> _addMistakes() async {
+    final session = workspace.session;
+    session.snapshot();
+    final lines = session.chapter?.lines ?? const [];
+    final viewer = _modes.viewer;
+    final mine = [
+      if (viewer.followed == null)
+        if (session.game case final game? when game < lines.length)
+          ?mistakesOf(lines[game], session.orientation)
+        else if (lines.length == 1)
+          ?mistakesOf(lines.single, session.orientation),
+      if (viewer.followed != null)
+        for (final (index, line) in lines.indexed)
+          if (viewer.followedIn(index) case (:final side, opponent: _))
+            ?mistakesOf(line, side),
+    ];
+    final found = mine.fold(0, (sum, game) => sum + game.puzzles.length);
+    if (found == 0) {
+      return requests.say('No mistakes to add.', problem: false);
+    }
+    final (:added, :hidden, :problem) = await _myGames.addReviewed(mine);
+    if (problem != null) {
+      return requests.say('The puzzles could not be saved: $problem.');
+    }
+    requests.say(
+      switch (added) {
+        0 => 'These mistakes are already in your puzzles.',
+        1 when hidden > 0 => 'Added 1 puzzle. Your filters hide it.',
+        1 => 'Added 1 puzzle.',
+        _ when hidden == 0 => 'Added $added puzzles.',
+        _ when hidden >= added =>
+          'Added $added puzzles. Your filters hide them.',
+        _ => 'Added $added puzzles. Your filters hide $hidden of them.',
+      },
+      action: (label: 'Show puzzles', onPressed: _showPuzzles),
+      problem: false,
+    );
+  }
+
+  void _showPuzzles() {
+    requests.switchTo(Mode.myGames);
+    requests.myGames.turnTo(MyGamesPart.puzzles);
+  }
+
   /// A study read here goes to Study on the same chapter.
   @override
   AppAction get _otherMode =>
@@ -365,6 +418,14 @@ final class ViewerView extends _ReadingView {
   @override
   List<AppAction> actions(ModeMenu menu) => [
     ...super.actions(menu),
+    AppAction(
+      'Add mistakes to puzzles',
+      workspace.review?.annotated == true && !workspace.review!.running
+          ? () => unawaited(_addMistakes())
+          : null,
+      icon: AppIcons.add,
+      group: 'Game',
+    ),
     AppAction(
       'Filter games',
       _modes.viewer.file == null ? null : () => show(WorkspaceTab.filter),

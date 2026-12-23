@@ -184,13 +184,26 @@ void main() {
       expect(divergeAt, 1);
     });
 
-    test('a near-copy that leaves at the first move shares nothing and is '
-        'dropped', () {
+    test('a near-copy that leaves at the first move is a line of its own, '
+        'ending where it joins the other', () {
       final plan = planDraft([
         fake(base, reach: 0.5),
         fake(['other', ...base.skip(1), 'm16', 'm17'], reach: 0.4),
       ]);
-      expect(plan.entries.single.sidelines, isEmpty);
+      // Its first move and its last are its own: it is written to the end.
+      expect(plan.entries.last.line.ucis, [
+        'other',
+        ...base.skip(1),
+        'm16',
+        'm17',
+      ]);
+      final joining = planDraft([
+        fake(base, reach: 0.5),
+        fake(['other', ...base.skip(1)], reach: 0.4),
+      ]);
+      expect(joining.lines, 2);
+      expect(joining.entries.last.line.ucis, ['other', 'm1', 'm2']);
+      expect(joining.entries.last.line.joins, isTrue);
     });
 
     test('a near-copy folds into the kept line it shares the longest '
@@ -218,22 +231,75 @@ void main() {
       expect(plan.lines, 2);
     });
 
-    test('a near-copy with a long tail, or no shared prefix, is dropped', () {
+    test('a near-copy with a long tail of its own is a line, not a sideline '
+        'and not lost', () {
       final host = fake([for (var i = 0; i < 40; i++) 'm$i'], reach: 0.4);
-      // Sixteen of twenty decisions already taught, and eight plies of tail:
-      // too little that is new for a line, too long for a sideline.
+      // Sixteen of twenty decisions already taught, and eight plies of tail.
       final longTail = fake([
         for (var i = 0; i < 32; i++) 'm$i',
         for (var i = 32; i < 40; i++) 'x$i',
       ], reach: 0.3);
-      // The same, sharing no first move: nothing to hang off.
-      final elsewhere = fake([
-        'y0',
-        for (var i = 1; i < 40; i++) 'm$i',
-      ], reach: 0.2);
-      final plan = planDraft([host, longTail, elsewhere]);
-      expect(plan.lines, 1);
-      expect(plan.entries.single.sidelines, isEmpty, reason: 'both dropped');
+      final plan = planDraft([host, longTail]);
+      expect(plan.lines, 2);
+      expect(plan.entries.last.line.ucis, longTail.ucis);
+    });
+  });
+
+  group('a line that comes to a position another line answers', () {
+    // 1.d4 Nf6 2.c4 e6 3.g3 d5 4.Bg2 Be7 is also reached by 3...Be7 4.Bg2 d5.
+    final main = line(
+      'd4 Nf6 c4 e6 g3 d5 Bg2 Be7 Nf3 O-O O-O dxc4 Qc2 a6 a4 Bd7 Qxc4',
+      reach: 0.5,
+    );
+    final other = line(
+      'd4 Nf6 c4 e6 g3 Be7 Bg2 d5 Nf3 O-O O-O dxc4 Qc2 a6 a4 Bd7 Qxc4',
+      reach: 0.2,
+    );
+
+    test('ends at the answer there, said in words, whatever is left of it', () {
+      final plan = planDraft([main, other]);
+      final (divergeAt, side) = plan.entries.single.sidelines.single;
+      expect(side.ucis.skip(divergeAt), ['f8e7', 'f1g2', 'd7d5', 'g1f3']);
+      final text = draftChapterText(
+        name: 'Main (draft)',
+        side: Side.white,
+        rootFen: Fen.initial,
+        rootMoves: const [],
+        prefix: const [],
+        plan: plan,
+        created: DateTime(2026, 12, 23),
+        openings: Openings.none,
+      );
+      expect(RegExp(r'5\. Nf3 \{Transposes\.').allMatches(text), hasLength(1));
+      expect(joinNote.allMatches(text), hasLength(1));
+    });
+
+    test('is not continued by the engine: the other line goes on', () {
+      final first = line('e4 e5 Nf3 Nc6 Bb5', reach: 0.5);
+      final joining = DraftLine(
+        moves: first.moves.take(3).toList(),
+        reach: 0.5,
+        joins: true,
+      );
+      final plan = DraftPlan(entries: [DraftEntry(line: joining)]);
+      expect(lineEnds(plan), isEmpty);
+      final continued = withContinuations(plan, {
+        joining.moves.last.after.position: ['b8c6'],
+      });
+      expect(continued.entries.single.continuation, isEmpty);
+    });
+
+    test('a line that goes round its own positions again stops before', () {
+      final round = line('d4 d5 Nf3 Nf6 Ng1 Ng8 Nf3 Nf6 Ng1 Ng8 Nf3');
+      final kept = planDraft([round]).entries.single.line;
+      expect(kept.moves.map((m) => m.move.san), [
+        'd4',
+        'd5',
+        'Nf3',
+        'Nf6',
+        'Ng1',
+      ]);
+      expect(kept.joins, isFalse);
     });
   });
 
@@ -334,6 +400,47 @@ void main() {
           '(5. d3 {[%expectimax +0.54] [%score 55.0%]}) *',
         ),
       );
+    });
+
+    test('lines that come out with one name add the replies that part '
+        'them', () {
+      final trees = [
+        for (final sans in const [
+          'e4 e5 Nf3 Nc6 Bb5 a6 Ba4',
+          'e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Nxe4 d4',
+          'e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Bc5 c3',
+          'e4 c5 Nf3',
+        ])
+          lineTree(Fen.initial, sans.split(' ')),
+      ];
+      expect(partedBy(['Ruy', 'Ruy', 'Ruy', 'Sicilian'], trees), [
+        'Ruy 3...a6',
+        'Ruy 3...Nf6 4...Nxe4',
+        'Ruy 3...Nf6 4...Bc5',
+        'Sicilian',
+      ]);
+    });
+
+    test('names the last two replies do not tell apart go further back', () {
+      final trees = [
+        for (final sans in const [
+          'e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Be7',
+          'e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Bc5',
+          'e4 e5 Nf3 d6 Bb5+ Nd7 O-O Be7',
+          'e4 e5 Nf3 Nf6 Nxe5 Nxe4 Qe2',
+          'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7',
+          'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4',
+          'e4 e5 Nf3 d6 Bb5+ c6 Ba4 Nf6 O-O Be7',
+          'e4 e5 Nf3 d6 Bb5+ c6 Ba4 Nf6 O-O Nxe4',
+          'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 b5 Bb3',
+          'e4 e5 Nf3 d6 Bb5+ c6 Ba4 b5 Bb3',
+        ])
+          lineTree(Fen.initial, sans.split(' ')),
+      ];
+      final names = partedBy(List.filled(trees.length, 'Game'), trees);
+      expect(names.toSet(), hasLength(trees.length));
+      expect(names[4], 'Game 3...a6 4...Nf6 5...Be7');
+      expect(names[3], 'Game 2...Nf6');
     });
 
     test('a line is named after the last position of its main line the '

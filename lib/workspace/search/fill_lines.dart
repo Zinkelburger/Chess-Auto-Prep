@@ -162,7 +162,8 @@ final class FillLines {
   /// saved tree — so every drafted line can be continued. The board's
   /// engine waits meanwhile, as it does for a search. A line whose end the
   /// engine cannot read is written as it is. A mainline book ends where
-  /// ChessDB knows no more, and is written so.
+  /// ChessDB knows no more, and is written so, with what the engine expected
+  /// where the last move is the engine's.
   Future<void> _scoreLineEnds(FillRequest request, Set<Fen> ends) async {
     if (request.method == SearchMethod.mainline) return;
     final missing = [

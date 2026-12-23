@@ -113,6 +113,7 @@ void _lines() {
       _expectPlan(made, tree, lines, decided);
     },
     runs: _runs,
+    regressionSeeds: const [806534],
   );
 }
 
@@ -182,11 +183,29 @@ void _expectPlan(
       expect(side.ucis.take(from), entry.line.ucis.take(from));
     }
   }
+  _expectAnswered(lines, plan, known);
   for (final entry in withTraps(plan, traps).entries) {
     _expectWritten(tree, entry);
   }
   for (final trap in traps) {
     _expectTrap(tree, trap);
+  }
+}
+
+/// No answer the lines give is left out of the draft, but for the chapter's
+/// own and what the cap keeps out; and a line that joins ends at an answer
+/// given elsewhere.
+void _expectAnswered(List<DraftLine> lines, DraftPlan plan, Set<String> known) {
+  if (plan.lines == DraftPlan.cap) return;
+  final written = {
+    for (final entry in plan.entries) ...[
+      ...entry.line.decisions,
+      for (final (_, side) in entry.sidelines) ...side.decisions,
+    ],
+  };
+  for (final line in lines) {
+    if (line.decisions.every(known.contains)) continue;
+    expect({...written, ...known}, containsAll(line.decisions));
   }
 }
 

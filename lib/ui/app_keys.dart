@@ -196,6 +196,20 @@ enum AppKey {
 
   const AppKey(this.action, this.place, this.keys, {this._named});
 
+  /// The keys a text field has no use for, so they are the window's while
+  /// one has the caret too: a search does not have to be left to open a file.
+  static const _whileTyping = {
+    openFile,
+    settings,
+    fullScreen,
+    nextTab,
+    previousTab,
+  };
+
+  /// Whether [event] is one of the window's keys that work while typing.
+  static bool worksWhileTyping(KeyEvent event) =>
+      _whileTyping.any((key) => key.accepts(event));
+
   /// What the key does, as the Shortcuts list says it.
   final String action;
   final KeyPlace place;

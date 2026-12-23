@@ -49,7 +49,13 @@ List<String?> trainedIds(List<ChapterLine> lines) {
 
 /// The id each game of [chapter] is trained under, each game placed by its
 /// index among the chapter's games.
-List<String?> trainedIdsOf(Chapter chapter) => trainedIds(chapter.lines);
+///
+/// Worked out once for a list of games: a course asks for each of its
+/// chapters in turn, and an edit for the version before it.
+List<String?> trainedIdsOf(Chapter chapter) =>
+    _trainedIds[chapter.lines] ??= List.unmodifiable(trainedIds(chapter.lines));
+
+final _trainedIds = Expando<List<String?>>('trained ids');
 
 /// Every id a game of [chapter] is known by: the id header it carries, and
 /// the id it is trained under, which for a game with no header is worked
@@ -111,16 +117,16 @@ String _idSpelling(String spelling) {
 /// its id, so the file's other games are not read to find that out.
 bool _mayChangeIds(Chapter before, Chapter after, GamesArranged games) {
   final focused = before.game != null || after.game != null;
-  if (focused && !_trainable(before)) return false;
-  for (final (place, from) in games.order.indexed) {
-    if (from == null || place >= after.lines.length) continue;
-    if (from != place) return true;
-    if (games.rewritten.contains(from) &&
-        (!focused || !_sameLine(before.lines[from], after.lines[place]))) {
-      return true;
-    }
-  }
-  return false;
+  final moved = games.order.indexed.any((game) {
+    final (place, from) = game;
+    if (from == null || place >= after.lines.length) return false;
+    return from != place ||
+        games.rewritten.contains(from) &&
+            (!focused || !_sameLine(before.lines[from], after.lines[place]));
+  });
+  // Asked last: it reads the headers of every game of the file, and most
+  // edits are a note.
+  return moved && (!focused || _trainable(before));
 }
 
 /// Whether [a] and [b] are trained under the same id wherever they stand.

@@ -274,6 +274,7 @@ final class WindowFixture {
       bughouse: bughouse.outside,
       now: now ?? () => tacticsToday,
       saveDelay: Duration.zero,
+      readProblem: _store.readProblem,
       explorerDelay: Duration.zero,
       exitWait: exitWait,
     );

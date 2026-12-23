@@ -120,6 +120,34 @@ void main() {
     },
   );
 
+  test('a chapter never arranged starts as its repertoire was last arranged, '
+      'another repertoire does not', () async {
+    final fixture = await openSession('[Result "*"]\n\n1. e4 *');
+    addTearDown(fixture.dispose);
+    final settings = SettingsStore();
+    addTearDown(settings.dispose);
+    final explorer = explorerOver(fixture.session, settings: settings);
+    addTearDown(explorer.dispose);
+    final builder = ActionLayout(newWorkspaceTabs(), explorer);
+    addTearDown(builder.dispose);
+    final untouched = builder.snapshot();
+    final memory = LayoutMemory(settings, [builder]);
+    addTearDown(memory.dispose);
+    void open(String repertoire, String chapter) => memory.select(
+      Mode.repertoires.name,
+      '/$repertoire/$chapter.pgn',
+      builder,
+      among: '/$repertoire',
+    );
+    open('KID', 'Main');
+    builder.split(0, WorkspaceTab.explorer, PaneSplitDirection.right);
+    final arranged = builder.snapshot();
+    open('KID', 'Sidelines');
+    expect(builder.snapshot(), arranged);
+    open('Benko', 'Main');
+    expect(builder.snapshot(), untouched);
+  });
+
   group('only what the user changed is written', () {
     late SettingsStore settings;
     late PendingWrites pending;

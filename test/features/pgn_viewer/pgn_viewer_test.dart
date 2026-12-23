@@ -1,3 +1,4 @@
+import 'package:chess_auto_prep/chess/pgn/game_listing.dart';
 import 'package:chess_auto_prep/features/pgn_viewer/pgn_viewer.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/recent_pgn_files.dart';
@@ -236,6 +237,18 @@ void main() {
     await fixture.open(game: 1);
     expect(fixture.viewer.games, same(rows));
     expect(fixture.viewer.current, 1);
+  });
+
+  test('a document another mode opened is not listed until the viewer opens '
+      'it', () async {
+    fixture = await viewerOver(threeGameFile);
+    await fixture.session.open(fixture.ref, game: 0);
+    final lines = fixture.session.chapter!.lines;
+    expect(GameListing.madeFor(lines), isNull);
+    expect(fixture.viewer.games, isEmpty);
+    await fixture.viewer.opened(fixture.ref);
+    expect(fixture.viewer.games, hasLength(3));
+    expect(fixture.viewer.visible, hasLength(3));
   });
 
   test('closing the file empties the list', () async {

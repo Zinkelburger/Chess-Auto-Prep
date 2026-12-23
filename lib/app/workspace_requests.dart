@@ -311,7 +311,7 @@ final class WorkspaceRequests extends ChangeNotifier {
   Future<void> _resumeFile(SavedPlace place, Mode mode) async {
     if (onPage) return;
     final path = place.path;
-    if (path == null) return documents.entered(mode);
+    if (path == null) return documents.startEmpty(mode);
     final ticket = _nextRequest();
     final ref = ChapterRef.at(path, section: place.section);
     // The empty board the window was made with, which the file replaces.
@@ -328,7 +328,7 @@ final class WorkspaceRequests extends ChangeNotifier {
       return documents.closeIfBlank(blank);
     }
     if (result is RequestRefused) say(null);
-    documents.entered(mode);
+    documents.startEmpty(mode);
   }
 
   /// The opening books in the list of Repertoires, at the one in use: where
@@ -812,9 +812,20 @@ final class WorkspaceRequests extends ChangeNotifier {
     }
   }
 
-  /// [study] in Study, on [chapter].
-  Future<RequestResult> openStudy(ChapterRef study, {int chapter = 0}) =>
-      _openIn(Mode.study, _nextRequest(), study, game: chapter);
+  /// [study] in Study, on [chapter] at the position the moves [at] reach.
+  Future<RequestResult> openStudy(
+    ChapterRef study, {
+    int chapter = 0,
+    List<String> at = const [],
+  }) async {
+    final ticket = _nextRequest();
+    final result = await _openIn(Mode.study, ticket, study, game: chapter);
+    if (at.isEmpty || ticket.overtaken || result is! RequestDone) return result;
+    if (_session.tree case final tree?) {
+      _session.cursor.goTo(pathAlong(tree, at));
+    }
+    return result;
+  }
 
   /// The answer to the draft question when a file is up, or [Go] at once
   /// when the analysis board is: it has no file to ask about. Null when the

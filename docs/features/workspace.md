@@ -55,7 +55,8 @@ Top to bottom, left to right:
   a tab that is not up, a rename, move or delete of the file and lines or
   chapters added to it are refused: `“X” has unsaved changes. Save or discard
   them first.`
-  Each tab belongs to a mode, named first (`Viewer · Classic games`): the mode
+  Each tab belongs to a mode, named first (`Viewer · Classic games`; a
+  repertoire chapter names its repertoire instead, `Najdorf · Main`): the mode
   its document came up in, or the one a handoff (`Open in Repertoires`, a pasted
   board, `Open study`) sent it to. Going to a mode never renames a tab and never
   brings another mode's document along: the mode's own latest tab comes back at
@@ -123,8 +124,9 @@ Top to bottom, left to right:
 - **Fork line** (`reading/fork_line.dart`) — over the arrows, where the file
   goes on in more than one way from the board: `3... Nf6 a6`, the main move
   bold and first. A click goes to a move, resting on one floats its board, and
-  Enter takes the second. A game without variations has no such line; in one
-  with any, it keeps its height, blank between the forks. Not on Train.
+  Enter takes the second. A game without variations has no such line but on
+  Edit; there, and in a game with any, it keeps its height, blank between the
+  forks. Not on Train.
 - **Notes** (`notes_pane.dart`) — the note on the move under the cursor (the
   chapter's introduction at the start) as a page: one box the height of the
   pane in the reading prose size, named `Note on 9... b5` or `Note before the
@@ -145,6 +147,8 @@ Top to bottom, left to right:
   12: the strongest played by each move, then the newest by date, each with
   at least half the room when it has the games; with `Classical OTB only`
   only classical ones). `This file` and `My games` show `40 games` / `12 of 40 games`.
+  `This file` is read when the file opens; one of more than 8 million characters
+  when the explorer first shows it, counting its games as they are read.
 - **Explorer `Book`** — the book in use as an explorer (see
   [Repertoires](repertoires.md)); every repertoire while none is chosen. For the board's position,
   every move any chapter of the book for the board's side plays, matched by
@@ -180,7 +184,7 @@ move menu's changes, the side, undo and redo follow one rule per mode
 | Where | Edits | Drawings |
 |---|---|---|
 | Repertoires, viewer and Study on Edit | written as made | written |
-| The same on Read; Players | held until saved | stay on the board |
+| The same on Read; Players | held until saved | stay on the board; held with the unsaved changes, once there are any |
 | My games, on a game | written as made | stay on the board |
 | Repertoires on Train; a puzzle in My games | none taken | stay on the board |
 | An analysis board, in any mode | taken, no file | taken |
@@ -237,8 +241,8 @@ drops what could be redone. A step leaves the board turned as it is. A text
 field with focus undoes and redoes its own typing.
 
 **Draw shapes** — a drawing is written into the move's comment on the
-analysis board and on Edit (the table above); elsewhere it stays until the
-position changes. Drawn twice a shape
+analysis board, on Edit (the table above), and on Read once there are unsaved
+changes, which it joins; elsewhere it stays until the position changes. Drawn twice a shape
 goes; another colour recolours it. A left click on the board wipes only a
 drawing that is in no comment; the comment's shapes and the threat stay, and
 no click changes the document. `Remove shapes` in the move's menu takes all of
@@ -330,8 +334,10 @@ dialog and the tournament's position dialog.
 chapter, game and the person open in Players; written when the place changes). A file gone since leaves
 that mode on an empty analysis board, with nothing said. Players opens at
 the level it was left on, and reads the person's games when the mode is first
-shown; a person removed since leaves its list and is logged. The first launch opens
-Repertoires.
+shown; a person removed since leaves its list and is logged. The files in the
+other tabs come back beside it in their order (`openTabs`), each read when its
+tab is picked; one that is gone or cannot be read is left out and logged.
+Analysis boards do not come back. The first launch opens Repertoires.
 
 **Back / Forward** — the arrows in the top bar, Alt+← / Alt+→, or the mouse's
 back and forward buttons. A mode switch or a jump into Repertoires (`Open in
@@ -343,8 +349,9 @@ the tooltip names the place.
 **Full screen** — F11 or Actions ▸ View ▸ `Full screen`, every mode.
 
 **Layout** — panes, open tabs and board size are remembered per mode and
-document in `settings.json` `workspaceLayouts`; Actions ▸ View ▸ `Reset
-workspace layout` restores the mode's default. The board and the panes are
+document in `settings.json` `workspaceLayouts`; a chapter never arranged
+starts as its repertoire was last arranged. Actions ▸ View ▸ `Reset workspace
+layout` restores the mode's default. The board and the panes are
 resized by dragging their dividers (a pane also from its `+`: `More room` /
 `Less room`). The list and the outline go no wider than leaves the board and
 the panes beside it their least width, and give way when the window shrinks.
@@ -361,9 +368,10 @@ Shift+F10 or the Menu key for a move's or tab's menu. Window: Ctrl+,
 settings, Ctrl+O open, Ctrl+V paste (PGN or FEN), Ctrl+N Analysis tab,
 F11 full screen, Alt+← / Alt+→ history, Space play / show solution, ↑/↓ next or
 previous game or puzzle. Training: Space, ↓, Esc, 1–4. Board-square keyboard
-focus: arrows, Enter/Space, Esc. A text field with focus keeps its keys. An
-open menu or list of suggestions has every key: Esc closes it and nothing
-else, and no key reaches the board.
+focus: arrows, Enter/Space, Esc. A text field with focus keeps its keys, but
+for Ctrl+S, Ctrl+O, Ctrl+,, F11 and Ctrl+Tab; Esc clears a list's search box,
+and leaves it once it is empty. An open menu or list of suggestions has every
+key: Esc closes it and nothing else, and no key reaches the board.
 
 ## Data
 

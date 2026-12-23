@@ -357,6 +357,8 @@ final class MonkeyWindow {
     playerRating: (id) async => (name: 'Player $id', rating: 2100),
     models: OpponentModels.same(MonkeyPolicy(_later)),
     launchEngine: _launch,
+    readProblem: (path) async =>
+        profile.disk.files.containsKey(path) ? null : 'gone',
     coresAvailable: 8,
     stopEngines: () async {},
     evalCache: () => _evals,

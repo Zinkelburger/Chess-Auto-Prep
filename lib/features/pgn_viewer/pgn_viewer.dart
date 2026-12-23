@@ -3,13 +3,14 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../../chess/pgn/chapter.dart';
-import '../../chess/pgn/chapter_grouping.dart';
 import '../../chess/pgn/chapter_line.dart';
 import '../../chess/pgn/collection_player.dart';
+import '../../chess/pgn/game_listing.dart';
 import '../../chess/pgn/game_order.dart';
 import '../../chess/pgn/game_summary.dart';
 import '../../chess/pgn/game_text.dart';
 import '../../chess/pgn/game_tree.dart' show NodePath;
+import '../../chess/pgn/main_line.dart' show mainLineSans;
 import '../../chess/pgn/reading_place.dart';
 import '../../chess/pgn/study.dart' show ChapterDraft;
 import '../../storage/chapter_files.dart';
@@ -23,7 +24,6 @@ import '../../storage/viewer_places.dart';
 import '../../workspace/document/document_session.dart';
 import '../../workspace/document/game_ordering.dart';
 import '../../workspace/explorer/file_filter.dart';
-import '../../workspace/explorer/filter_run.dart' show mainLineSans;
 import 'viewer_reading.dart';
 
 /// The PGN Viewer's own state: the files opened before, which file the
@@ -58,7 +58,7 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
   static const maxRecent = 10;
 
   /// How many players the follow box suggests.
-  static const maxPlayers = 50;
+  static const maxPlayers = GameListing.maxPlayers;
 
   final ViewerPlaces? places;
   late final _reading = ViewerReading(
@@ -99,6 +99,11 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
   ChapterRef? _file;
   Chapter? _rowsOf;
   List<ChapterLine>? _rowsLines;
+  GameListing? _listing;
+
+  /// Every game in the order of [sort], whatever the search and the filter
+  /// leave of them; null until asked for.
+  List<int>? _sorted;
   List<GameSummary> _rows = const [];
 
   /// Whether the rows say where and when each game was played.
@@ -135,6 +140,7 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
   void sortBy(GameOrder order) {
     if (_sort == order) return;
     _sort = order;
+    _sorted = null;
     _reading.capture();
     _selection = null;
     _order = null;
@@ -229,7 +235,12 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
     final needle = _query.trim().toLowerCase();
     final selected = <(int, GameSummary)>[];
     final grouped = <String, List<(int, GameSummary)>>{};
-    for (final index in orderGames(
+    final titles = {
+      if (needle.isNotEmpty)
+        for (final title in _chapterSizes.keys)
+          if (title.toLowerCase().contains(needle)) title,
+    };
+    for (final index in _sorted ??= orderGames(
       _rowsLines ?? const [],
       Iterable.generate(_rows.length),
       _sort,
@@ -238,8 +249,8 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
       if (!_filter.keeps(index)) continue;
       final title = _chapterOf?[index];
       if (needle.isNotEmpty &&
-          !game.searchText.contains(needle) &&
-          !(title?.toLowerCase().contains(needle) ?? false)) {
+          !_listing!.searchTexts[index].contains(needle) &&
+          !titles.contains(title)) {
         continue;
       }
       final row = (index, game);
@@ -349,7 +360,9 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
   }) async {
     if (!keepQuery || _file != ref) _query = '';
     _file = ref;
+    _summarise(null);
     _sort = GameOrder.fileOrder;
+    _sorted = null;
     _perspective = place?.perspective ?? const FollowCollectionPlayer();
     _orientedFor = null;
     _orient();
@@ -461,8 +474,9 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
     _rowsOf = chapter;
     final lines = chapter?.lines;
     if (!identical(lines, _rowsLines)) {
+      final before = _rowsLines;
       _rowsLines = lines;
-      _summarise(lines ?? const []);
+      _summarise(before);
     }
     _orient();
     notifyListeners();
@@ -603,14 +617,14 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
     if (side != null && _session.orientation != side) _session.flip();
   }
 
-  /// What the list says about each list of games, by that very list: a
-  /// file gone back to with its games unchanged — another tab and back —
-  /// is not summarised again, which for ten thousand games is most of
-  /// what putting it back up costs.
-  static final _listings = Expando<_Listing>('game listing');
-
-  void _summarise(List<ChapterLine> lines) {
-    final listing = _listings[lines] ??= _Listing.of(lines);
+  /// Another mode's document is not listed: a book of ten thousand lines
+  /// would be summarised for a list nobody can see. Its games are when the
+  /// viewer opens it ([opened]).
+  void _summarise(List<ChapterLine>? before) {
+    final lines = file == null ? null : _rowsLines;
+    final listing = GameListing.of(lines ?? const [], before: before);
+    if (!identical(listing, _listing)) _sorted = null;
+    _listing = listing;
     _collectionPlayer = listing.player;
     _players = listing.players;
     _chapterOf = listing.chapterOf;
@@ -675,83 +689,4 @@ final class ViewerChapter {
 
   /// How many games the chapter holds, whatever the search shows of it.
   final int size;
-}
-
-/// What the viewer's list says about one list of games: each game's row,
-/// the chapters they fall under and the players they are by.
-final class _Listing {
-  _Listing._({
-    required this.player,
-    required this.players,
-    required this.chapterOf,
-    required this.chapterSizes,
-    required this.rows,
-    required this.detailed,
-  });
-
-  factory _Listing.of(List<ChapterLine> lines) {
-    final tags = [for (final line in lines) line.tags];
-    final grouping = groupChapters(
-      tags,
-      isComplete: (index) => isFinishedResult(lines[index].result),
-    );
-    final chapterOf = grouping.hasChapters ? grouping.titles : null;
-    final sizes = <String, int>{};
-    for (final title in chapterOf ?? const <String>[]) {
-      sizes[title] = (sizes[title] ?? 0) + 1;
-    }
-    final rows = List<GameSummary>.unmodifiable([
-      for (final (index, line) in lines.indexed)
-        _summary(line, index, grouping),
-    ]);
-    return _Listing._(
-      player: collectionPlayer(tags),
-      players: List.unmodifiable(
-        playerCounts(tags).keys.take(PgnViewer.maxPlayers),
-      ),
-      chapterOf: chapterOf,
-      chapterSizes: sizes,
-      rows: rows,
-      detailed:
-          !grouping.hasChapters &&
-          rows.map((game) => (game.detail, game.eco)).toSet().length > 1,
-    );
-  }
-
-  /// The file's player, when one plays in most of its games.
-  final String? player;
-
-  /// The file's players, those in the most games first.
-  final List<String> players;
-
-  /// Each game's chapter, when the file has chapters; else null.
-  final List<String>? chapterOf;
-  final Map<String, int> chapterSizes;
-
-  /// One summary per game, in file order.
-  final List<GameSummary> rows;
-
-  /// Whether where and when a game was played, and its opening, tell the
-  /// games apart. Not in a course, whose lines are called by their chapters,
-  /// nor where every game would say the same.
-  final bool detailed;
-
-  /// A game's row. Under a chapter a course's line is called by its own
-  /// title — the header [ChapterGrouping.titleKey] names — rather than
-  /// `Chapter – Line` as its player tags would read.
-  static GameSummary _summary(
-    ChapterLine line,
-    int index,
-    ChapterGrouping grouping,
-  ) {
-    final game = summarizeGame(line, index: index);
-    if (!grouping.hasChapters) return game;
-    final title = tagValue(line.tags, grouping.titleKey)?.trim() ?? '';
-    if (isPlaceholderTitle(title) ||
-        title == grouping.titles[index] ||
-        !game.title.contains(grouping.titles[index])) {
-      return game;
-    }
-    return game.called(title);
-  }
 }

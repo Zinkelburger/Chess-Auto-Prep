@@ -112,6 +112,10 @@ class _PuzzleListState extends State<PuzzleList> {
         // do; saying it again here would be the same words twice.
         SetMissing() when widget.myGames.accounts.isEmpty =>
           const SizedBox.shrink(),
+        // While the games are gone through there is nothing to press.
+        SetMissing() when widget.myGames.running => const ListMessage(
+          'Your mistakes appear here as they are found.',
+        ),
         SetMissing() => const ListMessage(
           'Get games to turn your mistakes into puzzles.',
         ),

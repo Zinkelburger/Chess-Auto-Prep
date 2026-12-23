@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'app/app.dart';
+import 'app/app_binding.dart';
 import 'app/bundled_licences.dart';
 import 'app/error_log.dart';
 import 'app/self_test.dart';
@@ -17,7 +18,7 @@ import 'diagnostics/log.dart';
 import 'storage/log_file.dart';
 
 Future<void> main(List<String> args) async {
-  WidgetsFlutterBinding.ensureInitialized();
+  AppBinding();
   installAgentDriver();
   if (desktopReportPath(args) case final report?) {
     await runDesktopSelfTest(report);

@@ -52,6 +52,26 @@ final class SearchTrees {
   SearchNode? nodeAtBoard({FillRequest? request, Side? side}) =>
       _foundAtBoard(request: request, side: side)?.node;
 
+  /// Whether going on from the board with [request] would add nothing to the
+  /// tree that holds it: a search is that deep there, and a mainline book was
+  /// finished from this very board, following as many replies as far. A book
+  /// branches from where it was started, so from a position inside it there
+  /// is always more to follow.
+  bool doneAtBoard(FillRequest request) {
+    final at = _foundAtBoard(request: request);
+    if (at == null) return false;
+    if (request.method == SearchMethod.mainline) {
+      final (:node, :found) = at;
+      return found.complete &&
+          identical(node, found.tree) &&
+          found.request.branchPlies >= request.branchPlies &&
+          found.request.replyFloor <= request.replyFloor;
+    }
+    final depth = request.depthPlies;
+    return depth != null &&
+        searchedTo(at.node, depth, replyFloor: request.replyFloor);
+  }
+
   /// [nodeAtBoard] as a search goes on from it, playing [pins]: a choice
   /// its run made by a chapter move since dropped is made again.
   SearchNode? seedAtBoard(

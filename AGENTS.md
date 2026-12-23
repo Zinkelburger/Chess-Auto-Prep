@@ -24,25 +24,28 @@ under `test/`. What each mode does is in
 - Debug from evidence: reproduce the failure and find its cause before
   changing code. A change that only hides the symptom is not a fix.
 
-## Local-first workflow
+## Branches: dev is the work, main is what is published
 
-- The user's working checkout on local `main` is where completed changes belong.
-  Routine tasks need no PR or separate merge approval. Read
-  [Local integration and publishing](docs/agents/git.md) before integrating.
-- Edit/test in an isolated task worktree, then automatically integrate into
-  local `main` with `python3 scripts/agent_integrate.py` from the task worktree.
-  A pushed task branch alone is not completion: report when it is visible on main.
-  Integration then deletes the task worktree and branch (local and origin);
-  pass `--keep` only when more work in that worktree is planned.
-- `origin/dev` is the automatic development backup of local `main`.
-  `origin/main` is the published version: update it only when the user asks to
-  publish/release. Never use a plain `git push` from local main.
+Two names, meaning the same on every machine and on GitHub:
+
+- `dev`: all finished work. The owner's own checkout is on it.
+- `main`: the published version. It moves only when the owner asks to publish.
+
+1. **Start**: `python3 scripts/agent_worktree.py <task-name>` gives the task its
+   own worktree and `codex/*` branch from the newest `dev`.
+2. **Land**: `python3 scripts/agent_integrate.py` from that worktree puts tested,
+   pushed work on `dev` here and on GitHub, then deletes the worktree and branch
+   (`--keep` when more work there is planned). No PR or approval is needed. Work
+   on a task branch alone is not finished: report when it is on `dev`.
+3. **Publish**, only when asked: `python3 scripts/agent_publish.py`.
+
+Read [Start, land, publish](docs/agents/git.md) before landing or publishing.
 
 ## Work safely
 
 - Use one worktree per editing task:
   `python3 scripts/agent_worktree.py <task-name>`.
-  It branches from current local `main` and pushes the task branch before work.
+  It pushes the task branch before work.
 - Prepare an existing agent-created worktree with
   `python3 scripts/agent_worktree.py --prepare . --assets-from /path/to/main-checkout`.
 - Keep all worktrees and detached snapshots on disk, including tests, previews
@@ -72,19 +75,16 @@ under `test/`. What each mode does is in
   Use focused local checks; a full local suite before each commit is not required.
 - Before stopping, waiting for later or reporting completion, commit all
   intended files and push. Push checkpoint commits during long tasks.
-- Keep useful local commits/checkpoints; do not rewrite shared local main to
-  tidy history. Every publish is squashed: build it in a separate publication
-  worktree, never by pushing local main's commits to `origin/main`.
-  Release/version changes stay a separate commit.
+- Keep useful commits; never rewrite `dev` or `main`, and never commit on
+  either directly. A version change is a commit of its own on `dev`.
 - Before handing off, run `python3 scripts/agent_worktree.py --verify .`.
   It must confirm a clean tree and the exact HEAD on the remote. Report the
   branch, commit SHA, checks (including failures/skips) and branch dependencies.
-- Integrate against current local main, preserving its unpublished commits and
-  unrelated working edits. Resolve conflicts in your task worktree and retest.
-  Never stash/reset someone else's edits or force-push either main or its backup.
-  Verify the main backup with `python3 scripts/agent_integrate.py --verify`.
-  If integration is blocked by overlapping unfinished edits, identify the paths;
-  keep the task backed up and explicitly say it is not yet visible on main.
+- When `dev` moved, merge it into the task branch, resolve there and retest.
+  Never stash or reset someone else's edits, and never force-push. Check with
+  `python3 scripts/agent_integrate.py --verify` that `dev` is the same here and
+  on GitHub. If unfinished edits in the owner's checkout block landing, name the
+  paths, keep the task pushed and say it is not on `dev` yet.
 
 ## Load only guidance relevant to the task
 

@@ -1,0 +1,82 @@
+import 'package:chess_auto_prep/chess/pgn/chapter.dart';
+import 'package:chess_auto_prep/chess/pgn/chapter_line.dart';
+import 'package:chess_auto_prep/chess/pgn/game_listing.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/big_chapter.dart';
+
+const _file = '''
+[Event "?"]
+[White "One, A"]
+[Black "Two, B"]
+[Result "1-0"]
+
+1. e4 1-0
+
+[Event "?"]
+[White "One, A"]
+[Black "Three, C"]
+[Result "*"]
+
+1. d4 *
+''';
+
+List<ChapterLine> _lines(String text) =>
+    parseChapter(name: 'games', text: text, game: 0).lines;
+
+List<ChapterLine> _with(List<ChapterLine> lines, int at, String text) =>
+    [...lines]..[at] = _lines(text).single;
+
+void main() {
+  test('a note or a move changes nothing a list says, so nothing is worked '
+      'out again', () {
+    final before = _lines(_file);
+    final said = GameListing.of(before);
+    final after = _with(
+      before,
+      0,
+      '[Event "?"]\n[White "One, A"]\n[Black "Two, B"]\n[Result "1-0"]\n\n'
+      '1. e4 {A note.} e5 1-0\n',
+    );
+    expect(GameListing.of(after, before: before), same(said));
+  });
+
+  test('a header, a result, a game more or games in another order is '
+      'another list', () {
+    final before = _lines(_file);
+    final said = GameListing.of(before);
+    String second(String black, String result) =>
+        '[Event "?"]\n[White "One, A"]\n[Black "$black"]\n[Result "$result"]\n\n1. d4 *\n';
+    final renamed = _with(before, 1, second('Four, D', '*'));
+    expect(
+      GameListing.of(renamed, before: before).rows[1].title,
+      'One, A – Four, D',
+    );
+    final finished = _with(before, 1, second('Three, C', '0-1'));
+    expect(GameListing.of(finished, before: before).rows[1].result, '0-1');
+    final more = [...before, before.last];
+    expect(GameListing.of(more, before: before).rows, hasLength(3));
+    final turned = before.reversed.toList();
+    expect(
+      GameListing.of(turned, before: before).rows.first.title,
+      said.rows.last.title,
+    );
+  });
+
+  test('a result written only after the moves is part of what the list '
+      'says', () {
+    final before = _lines('[Event "?"]\n\n1. e4 *\n');
+    GameListing.of(before);
+    final after = _with(before, 0, '[Event "?"]\n\n1. e4 1-0\n');
+    expect(GameListing.of(after, before: before).rows.single.result, '1-0');
+  });
+
+  test('a large file arrives with its listing made', () async {
+    final text = bigChapter(games: 1500);
+    final shown = await readChapterShowing(name: 'g', text: text, game: 0);
+    final made = GameListing.madeFor(shown.lines)!;
+    final here = GameListing.of(_lines(text));
+    expect(made.rows.map((r) => r.title), here.rows.map((r) => r.title));
+    expect(made.searchTexts, here.searchTexts);
+  });
+}

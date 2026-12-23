@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import random
 import select
 import shutil
 import signal
@@ -234,27 +235,57 @@ def xvfb_binary() -> str:
     raise RuntimeError('Xvfb is missing. Run scripts/setup_agent_display.sh; headless jobs never open the real display as a fallback.')
 
 
+X_FILES = Path('/tmp')
+
+
+def unused_displays() -> list[int]:
+    """Display numbers nothing on this machine has claimed, in random order.
+
+    Xvfb picking its own number tries the network socket first. A job without
+    a network sees none of the desktop's, so it took :0 and replaced the
+    socket file the desktop's own X clients connect to.
+    """
+    numbers = [n for n in range(100, 1000)
+               if not os.path.lexists(X_FILES / f'.X11-unix/X{n}')
+               and not os.path.lexists(X_FILES / f'.X{n}-lock')]
+    random.shuffle(numbers)
+    return numbers
+
+
+def start_xvfb(binary: str, env: dict) -> tuple[subprocess.Popen, int, str]:
+    """A running private display: its process, its ready pipe, its number.
+
+    Another job may claim a number between the look and the start; Xvfb's
+    lock file then makes this one exit, and the next number is tried.
+    """
+    for number in unused_displays()[:10]:
+        read_fd, write_fd = os.pipe()
+        proc = subprocess.Popen([binary, f':{number}', '-displayfd', str(write_fd),
+                                 '-screen', '0', '1280x720x24', '-nolisten', 'tcp', '-noreset'],
+                                pass_fds=(write_fd,), env=env,
+                                stdout=subprocess.DEVNULL, stderr=sys.stderr)
+        os.close(write_fd)
+        if select.select([read_fd], [], [], 10)[0]:
+            answer = os.read(read_fd, 64).decode().strip()
+            if answer == str(number) and proc.poll() is None:
+                return proc, read_fd, answer
+        os.close(read_fd)
+        proc.kill()
+        proc.wait()
+    raise RuntimeError('Xvfb failed to start on a private display')
+
+
 @contextlib.contextmanager
 def display(env: dict, headless: bool):
     if not headless:
         yield env
         return
     binary = xvfb_binary()
-    read_fd, write_fd = os.pipe()
     child_env = dict(env)
     local_lib = str(Path(binary).parent.parent / 'lib64')
     child_env['LD_LIBRARY_PATH'] = local_lib + ':' + env.get('LD_LIBRARY_PATH', '')
-    proc = subprocess.Popen([binary, '-displayfd', str(write_fd), '-screen', '0',
-                             '1280x720x24', '-nolisten', 'tcp', '-noreset'],
-                            pass_fds=(write_fd,), env=child_env,
-                            stdout=subprocess.DEVNULL, stderr=sys.stderr)
-    os.close(write_fd)
+    proc, read_fd, number = start_xvfb(binary, child_env)
     try:
-        if not select.select([read_fd], [], [], 10)[0]:
-            raise RuntimeError('Xvfb did not start within 10 seconds')
-        number = os.read(read_fd, 64).decode().strip()
-        if not number.isdecimal() or proc.poll() is not None:
-            raise RuntimeError('Xvfb failed to allocate a private display')
         isolated = dict(env, DISPLAY=f':{number}', GDK_BACKEND='x11', LIBGL_ALWAYS_SOFTWARE='1')
         isolated.pop('WAYLAND_DISPLAY', None)
         # A private session bus prevents GTK/file-open handoffs to the user's app.

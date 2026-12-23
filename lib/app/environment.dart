@@ -30,6 +30,7 @@ import '../storage/backup_history.dart';
 import '../storage/book_file.dart';
 import '../storage/chapter_directory.dart';
 import '../storage/chapter_files.dart';
+import '../storage/copied_files.dart';
 import '../storage/disk_usage.dart';
 import '../storage/document_repository.dart';
 import '../storage/eval_cache.dart';
@@ -55,6 +56,7 @@ import '../storage/study_files.dart';
 import '../storage/text_export.dart';
 import '../storage/tournaments.dart';
 import '../storage/training_store.dart';
+import '../storage/unreadable.dart';
 import '../storage/viewer_drafts.dart';
 import '../storage/viewer_places.dart';
 import 'native_desktop.dart';
@@ -158,6 +160,7 @@ final class AppEnvironment {
     this.now = DateTime.now,
     this.jitter = _noJitter,
     this.saveDelay = const Duration(seconds: 1),
+    this.readProblem = whyUnreadable,
     this.explorerDelay = const Duration(milliseconds: 250),
     this.exitWait = const Duration(seconds: 5),
     this.close = _nothingToClose,
@@ -234,6 +237,7 @@ final class AppEnvironment {
       viewerPicker: const NativePgnFilePicker(),
       recentFiles: PreferencesRecentFiles(documents: documents),
       fileImport: NativePgnFileImport(
+        copies: const CopiedFiles(),
         recovery: documentsStore.recovery,
         documents: documents.path,
         into: collections,
@@ -464,6 +468,9 @@ final class AppEnvironment {
 
   /// How long a draft waits before it is written.
   final Duration saveDelay;
+
+  /// Why the file at a path cannot be read; null when it can.
+  final Future<Object?> Function(String path) readProblem;
 
   /// How long the explorer waits for the cursor to settle.
   final Duration explorerDelay;

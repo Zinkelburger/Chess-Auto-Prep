@@ -262,6 +262,7 @@ final class AppParts {
     unawaited(_startUpdates());
     await _workspace.start();
     if (_disposed) return;
+    _bringTabsBack();
     // The mode is put up at once; its file is read behind the window, so a
     // large or unreachable file never holds the window back. The
     // person open in Players has their games read once it is on screen.
@@ -271,6 +272,24 @@ final class AppParts {
         .whenComplete(() {
           if (!_disposed) _place.start();
         });
+  }
+
+  /// The tabs of the last run, unread. One whose file is gone or cannot be
+  /// read is taken away again once the disk has said so.
+  void _bringTabsBack() {
+    final files = settings.value.openTabs;
+    requests.documents.bringBack(files);
+    for (final file in files) {
+      final path = file.path;
+      if (path == null) continue;
+      unawaited(
+        env.readProblem(path).then((problem) {
+          if (_disposed || problem == null) return;
+          log.w('reopen the tab of $path', problem);
+          requests.documents.drop(file);
+        }),
+      );
+    }
   }
 
   /// The last run's file on the board, or found gone; starting does not

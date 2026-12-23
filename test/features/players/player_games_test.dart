@@ -121,6 +121,77 @@ void main() {
     });
   });
 
+  group('whose games a file has', () {
+    PlayerCorpus read(String name, List<(String, String)> players) =>
+        buildPlayerCorpus(
+          {name.toLowerCase()},
+          [
+            for (final (i, (white, black)) in players.indexed)
+              _numbered(i, (white, null), (black, null)),
+          ],
+        );
+
+    test('a name is the same with the surname first or last', () {
+      final corpus = read('Oskar Lindqvist', [
+        ('Lindqvist, Oskar', 'Bob'),
+        ('Bob', 'OSKAR LINDQVIST'),
+        ('Lindqvist, Olga', 'Bob'),
+      ]);
+      expect(corpus.games.map((g) => g.side), [Side.white, Side.black]);
+      expect(corpus.unmatched, 1);
+    });
+
+    test('an initial is them only in a file that is their collection', () {
+      final others = [for (var i = 0; i < 4; i++) ('Eve $i', 'Bob')];
+      expect(
+        read('Oskar Lindqvist', [
+          for (final (_, them) in others) ('Lindqvist,O', them),
+          ('Lindqvist, Oskar', 'Bob'),
+        ]).games,
+        hasLength(5),
+      );
+      expect(
+        read('Oskar Lindqvist', [('Lindqvist,O', 'Bob'), ...others]).games,
+        isEmpty,
+      );
+    });
+
+    test('a file of one player\'s games is theirs under a name of its own, '
+        'and not when somebody in it has their name', () {
+      final mine = [for (var i = 0; i < 5; i++) ('kingside99', 'Eve $i')];
+      expect(read('Oskar Lindqvist', mine).games, hasLength(5));
+      expect(
+        read('Oskar Lindqvist', [
+          ...mine,
+          ('Bob', 'Lindqvist, Oskar'),
+        ]).games.map((g) => g.side),
+        [Side.black],
+      );
+      // Too few games to say so.
+      expect(read('Oskar Lindqvist', mine.sublist(1)).games, isEmpty);
+    });
+  });
+
+  test('the newest games come first, and those of one day stay in order', () {
+    PlayerGame on(int index, String date) => _game(
+      index,
+      '[White "Alex"]\n[Black "Bob"]\n[Date "$date"]\n[Result "1-0"]\n',
+      '1. e4 1-0',
+    );
+    final corpus = buildPlayerCorpus(
+      {'alex'},
+      [
+        on(0, '????.??.??'),
+        on(1, '2025.??.??'),
+        on(2, '2026.03.01'),
+        on(3, '2026.03.01'),
+        on(4, '2026.11.30'),
+        on(5, '2025.01.02'),
+      ],
+    );
+    expect(corpus.games.map((g) => g.source.index), [4, 2, 3, 5, 1, 0]);
+  });
+
   test('a position scores wins and losses alike, so one of each is half', () {
     final corpus = buildPlayerCorpus(
       {'alex'},

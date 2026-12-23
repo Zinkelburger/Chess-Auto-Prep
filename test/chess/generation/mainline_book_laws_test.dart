@@ -1,8 +1,10 @@
 // The mainline book over made-up worlds: stopped anywhere, saved, and gone
 // on from to a greater branching depth, it is the book built that deep at
-// once; and no position in it goes without a score.
+// once; no position in it goes without a score; and its draft leaves no
+// answer of it out.
 
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/generation/draft_lines.dart';
 import 'package:chess_auto_prep/chess/generation/mainline_book.dart';
 import 'package:chess_auto_prep/chess/generation/search_config.dart';
 import 'package:chess_auto_prep/chess/generation/search_node.dart';
@@ -19,13 +21,14 @@ import 'solved_tree.dart' show positionFrom;
 import 'tree_sameness.dart';
 
 /// A book to build in [world], branching first at [narrow] and in the end at
-/// [wide] half-moves.
+/// [wide] half-moves, following the replies met in [floor] of the games.
 typedef _Book = ({
   SearchWorld world,
   String root,
   Side side,
   int narrow,
   int wide,
+  double floor,
   int dice,
 });
 
@@ -40,15 +43,16 @@ final Generator<_Book> _books = Generator((rand) {
     side: rand.pick(Side.values),
     narrow: rand.between(0, wide),
     wide: wide,
+    floor: rand.pick(const [0, 0.02, 0.1, 0.3]),
     dice: rand.between(0, 1 << 30),
   );
 });
 
 /// ChessDB in [world]: a few moves with scores, best first, some level; one
-/// position in eight it does not know.
-BookMoves _chessDb(SearchWorld world, Fen fen) {
+/// position in eight it does not know, unless it knows [all].
+BookMoves _chessDb(SearchWorld world, Fen fen, {bool all = false}) {
   final hash = stableHash(fen.position, world.seed);
-  if (hash % 8 == 0) return const BookMoves([]);
+  if (!all && hash % 8 == 0) return const BookMoves([]);
   final moves = world.ranking(positionFrom(fen.value))!.take(6).toList();
   return BookMoves([
     for (final (index, uci) in moves.indexed)
@@ -72,9 +76,12 @@ Iterable<SearchNode> _positions(SearchNode tree) sync* {
   };
 }
 
-/// Whether [node] is a game over the book has not looked at yet: it needs
-/// no score.
-bool _over(SearchNode node) => positionFrom(node.fen.value).isGameOver;
+/// Whether [node] is a game over the book has not looked at yet, by a mate, a
+/// stalemate or the fifty moves: it needs no score.
+bool _over(SearchNode node) {
+  final position = positionFrom(node.fen.value);
+  return position.isGameOver || position.halfmoves >= 100;
+}
 
 /// The masters' games in [world]: whole games, none at one position in three.
 List<PlayedMove> _masters(SearchWorld world, Fen fen) {
@@ -91,6 +98,7 @@ Future<SearchResult> _build(
   int branchPlies, {
   SearchNode? seed,
   Rand? stops,
+  int linePlies = 7,
 }) {
   final how = stops?.nextInt(5);
   final until = stops?.between(1, 12) ?? 0;
@@ -101,13 +109,14 @@ Future<SearchResult> _build(
     config: MainlineConfig(
       side: book.side,
       branchPlies: branchPlies,
-      linePlies: 7,
+      linePlies: linePlies,
+      replyFloor: book.floor,
     ),
     movesAt: (fen) async {
       asked++;
       if (how == 0 && asked > until) return const BookLost();
       if (how == 1 && asked > 1 && asked % 3 == 0) return const BookMissed();
-      return _chessDb(book.world, fen);
+      return _chessDb(book.world, fen, all: linePlies > 7);
     },
     practiceAt: (fen) async => _masters(book.world, fen),
     engineAt: (position) async =>
@@ -162,7 +171,35 @@ void main() {
     },
     runs: 120,
     // A game drawn on a line's last move, in a book paused before it looked
-    // there, read back as a line ChessDB scored.
-    regressionSeeds: const [5000160],
+    // there, read back as a line ChessDB scored; and one drawn by the fifty
+    // moves the book had not come to yet. Then two whose engine scored a
+    // reply past the branching depth just before a pause.
+    regressionSeeds: const [5000160, 806635, 4680, 707172],
+  );
+
+  // Only a deep book has lines that are near-copies of another for most of
+  // their length and still have a long end of their own.
+  forAllAsync(
+    'every answer in a deep book is in the draft made of it',
+    _books,
+    (book) async {
+      // Following every reply eight deep would take all day.
+      if (book.floor == 0) return;
+      final built = await _build(book, 4 + book.wide, linePlies: 26);
+      final tree = _treeIn(built)!;
+      final lines = linesOf(tree, decided: draftDecisions(tree));
+      final plan = planDraft(lines);
+      if (plan.entries.length == DraftPlan.cap) return;
+      final written = {
+        for (final entry in plan.entries) ...[
+          ...entry.line.decisions,
+          for (final (_, side) in entry.sidelines) ...side.decisions,
+        ],
+      };
+      for (final line in lines) {
+        expect(written, containsAll(line.decisions));
+      }
+    },
+    runs: 60,
   );
 }

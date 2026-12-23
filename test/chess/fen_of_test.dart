@@ -117,4 +117,22 @@ void main() {
     const Position position = Crazyhouse.initial;
     expect(fenOf(position).value, position.fen);
   });
+
+  test('whose move it is reads the second field and nothing else', () {
+    for (final (fen, white) in [
+      (Fen.initial.value, true),
+      ('8/8/8/8/8/8/8/8 b - - 0 1', false),
+      ('8/8/8/8/8/8/8/8 b', false),
+      ('8/8/8/8/8/8/8/8 bw - - 0 1', true),
+      ('8/8/8/8/8/8/8/8  b - - 0 1', true),
+      ('8/8/8/8/8/8/8/8 ', true),
+      ('bbbbbbbb', true),
+      ('b', true),
+      ('', true),
+    ]) {
+      expect(Fen(fen).whiteToMove, white, reason: '"$fen"');
+      final fields = fen.split(' ');
+      expect(white, fields.length < 2 || fields[1] != 'b', reason: '"$fen"');
+    }
+  });
 }

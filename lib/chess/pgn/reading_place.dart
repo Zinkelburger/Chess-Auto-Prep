@@ -9,6 +9,7 @@ import 'collection_player.dart';
 import 'game_order.dart';
 import 'game_text.dart';
 import 'game_tree.dart';
+import 'pgn_reader.dart' show readHeaders;
 import 'tree_edit.dart' show nullMoveSan, positionOf;
 
 /// Where a file is being read. `gameIndex`, `gameKey`, `ply` and `sort` are
@@ -87,14 +88,24 @@ final class ReadingPlace {
     }
   }
 
-  int locate(List<ChapterLine> games) {
-    if (game >= 0 &&
-        game < games.length &&
-        readingGameKey(games[game]) == key) {
-      return game;
-    }
-    return games.indexWhere((g) => readingGameKey(g) == key);
-  }
+  int locate(List<ChapterLine> games) => isWhereItWas(games)
+      ? game
+      : games.indexWhere((g) => readingGameKey(g) == key);
+
+  /// Whether the game is still at the place in the file it was kept at,
+  /// which reads that one game only.
+  bool isWhereItWas(List<ChapterLine> games) =>
+      game >= 0 && game < games.length && readingGameKey(games[game]) == key;
+
+  /// [locate] over the games whose texts are [texts], none of them read yet
+  /// and none kept afterwards.
+  int locateIn(List<String> texts) => texts.indexWhere(
+    (text) =>
+        readingGameKey(
+          ChapterLine.unread(tags: readHeaders(text), text: text, trailer: ''),
+        ) ==
+        key,
+  );
 }
 
 GameFilter _filter(Object? data) {

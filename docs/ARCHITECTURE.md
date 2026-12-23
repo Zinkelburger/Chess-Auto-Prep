@@ -129,7 +129,7 @@ Actions menu; a panel takes the one or two owners it reads.
 | `ActionLayout` | Which tool tabs sit in which pane and the split shares; `LayoutMemory` persists deliberate choices | Data |
 | `FileFilter` | The game filter's rules for the open file and which games pass; cleared when another file opens | The games |
 | `FileTree` / `MyGamesTree` | The explorer's `This file` and `My games` indexes (`IndexBuild`), kept with the game list they number | The document, the cursor |
-| `ParsedFiles` (in `DocumentSession`) | Parses of recently read files keyed by path and identical text, bounded by characters; large files open from headers (`readChapterShowing`) and read other games' moves on an isolate | Revisions, drafts |
+| `ParsedFiles` (in `DocumentSession`) | Parses of recently read files keyed by path and identical text, bounded by characters; large files open from headers (`readChapterShowing`) and read other games' moves on an isolate, up to `readEveryGameUpTo` characters | Revisions, drafts |
 | A panel's owner (`FillGaps`, `Lesson`, `PuzzleTrainer`, `ChapterAudit`, …) | That tool's state, keyed to a document revision | A second copy of the tree or cursor |
 
 An owner notifies only for what its listeners show. `DocumentSession`
@@ -512,6 +512,14 @@ disappear, or a changed `//` heading, refuses the save and names the game.
 A revision is the SHA-256 of the exact bytes on disk. Reading, hashing,
 encoding, decoding large files and the game-by-game comparison run off the UI
 isolate (`packages/document_file_io`); parsing large chapters does too.
+The trees of a file's games take some forty times its size in memory, so a
+file over `readEveryGameUpTo` (8 million characters) shown game by game keeps
+only the trees somebody asks for. Work over all its games takes their main
+lines (`MainLinesRead`, on up to three isolates), which stay with the games;
+nothing asks every line of such a file for its `tree` on the UI isolate
+(`manyUnread` says when that would be). What the list says about the games
+(`GameListing`) comes with the headers and outlives an edit that changes
+none.
 Work goes to another isolate through a top-level or static function that
 takes only plain data. A closure shares its context with every closure in
 the same member, so one made inside an instance member sends `this` along
@@ -667,8 +675,7 @@ Regression contracts and open risks, not a feature list:
   (opening, edits, held edits, the analysis board) writes the same shown
   document and file, so a further split would scatter one owner's state. Extract a collaborator only when it owns
   a complete responsibility; do not loosen caps or fragment files to pass
-  them. Retained memory across repeated large-file navigation and searches
-  is unmeasured.
+  them.
 
 ## References
 

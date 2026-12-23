@@ -270,6 +270,17 @@ class JobTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'bounded systemd'):
                 jobs.worker(argparse.Namespace())
 
+    def test_a_private_display_never_takes_a_number_in_use(self):
+        # A job without a network cannot see the desktop's display by asking
+        # for its socket: only the files say that the number is taken.
+        with tempfile.TemporaryDirectory() as directory, patch.object(jobs, 'X_FILES', Path(directory)):
+            (Path(directory) / '.X11-unix').mkdir()
+            (Path(directory) / '.X11-unix/X101').touch()
+            (Path(directory) / '.X102-lock').touch()
+            free = jobs.unused_displays()
+        self.assertTrue(free)
+        self.assertTrue({0, 1, 101, 102}.isdisjoint(free))
+
     def test_headless_display_is_private_and_process_is_cleaned_up(self):
         try:
             jobs.xvfb_binary()

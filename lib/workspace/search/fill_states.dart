@@ -13,6 +13,7 @@ import '../../chess/generation/tree_wire_v4_reader.dart';
 import '../../chess/opponent_model.dart';
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/game_tree.dart';
+import '../../chess/pv_text.dart';
 import '../../diagnostics/log.dart';
 import '../../engines/on_demand_evaluator.dart';
 import '../../net/chessdb_moves.dart';
@@ -114,14 +115,27 @@ final class FillRequest {
   /// for, and never for the mainline book.
   bool get mirrored => bothSides && method == SearchMethod.practical;
 
+  bool get _book => method == SearchMethod.mainline;
+
+  /// Whether a tree [other] built can be gone on from for this. A mainline
+  /// book goes on from any: it asks none of what the rest set, and gains
+  /// the replies a lower [replyFloor] or a greater depth follows.
   bool compatibleWith(FillRequest other) =>
       method == other.method &&
-      replyKey == other.replyKey &&
-      evalDepth == other.evalDepth &&
-      elo == other.elo &&
-      source == other.source &&
-      candidateMoves == other.candidateMoves &&
-      replyFloor == other.replyFloor;
+      (_book ||
+          replyKey == other.replyKey &&
+              evalDepth == other.evalDepth &&
+              elo == other.elo &&
+              source == other.source &&
+              candidateMoves == other.candidateMoves &&
+              replyFloor == other.replyFloor);
+
+  /// How far a mainline book branches on the opponent's replies.
+  int get branchPlies => depthPlies ?? MainlineConfig.defaultBranchPlies;
+
+  /// The half-moves no line goes past; null has no limit. A mainline book's
+  /// lines run on past the depth it branches to.
+  int? get linePlies => _book ? MainlineConfig.fullLinePlies : depthPlies;
 
   /// The rating the opponent's replies are predicted for.
   final int elo;
@@ -136,12 +150,11 @@ final class FillRequest {
 
   /// What a saved tree names as its evaluation source, so a resume never
   /// mixes a book into an expectimax search or one source into another.
-  String get treeSource =>
-      method == SearchMethod.mainline ? 'chessDbMainline' : source.name;
+  String get treeSource => _book ? 'chessDbMainline' : source.name;
 
   /// The rating a saved tree records: none for the book, which asks no
   /// model.
-  int get treeRating => method == SearchMethod.mainline ? 0 : elo;
+  int get treeRating => _book ? 0 : elo;
 
   /// The expectimax search this request asks for, playing [side], on top of
   /// the [seeded] positions a resumed tree already holds, with the moves
@@ -185,8 +198,8 @@ Future<Object> savedSeed(
             opponentRating: request.treeRating,
             side: side,
             evaluationSource: request.treeSource,
-            replySource: request.replyKey,
-            evalDepth: request.evalDepth,
+            replySource: book ? null : request.replyKey,
+            evalDepth: book ? null : request.evalDepth,
             candidateMoves: request.candidateMoves,
             replyFloor: request.replyFloor,
             replyMass: book ? null : fillReplyMass,
@@ -266,15 +279,20 @@ final class BookReady extends FillToolsResult {
   final OnDemandEvaluator engine;
 
   /// The engine's best move at [position] and its score; null when it could
-  /// not say.
-  Future<ScoredBookMove?> engineAt(Position position) async =>
-      switch (await evaluationOf(engine, position)) {
-        Evaluated(:final eval, pv: [final best, ...]) => (
-          uci: best,
-          cp: eval.cp,
-        ),
-        _ => null,
-      };
+  /// not say. What it expects after the move goes into [lines] by the
+  /// position the move leads to, as the book's line often ends there.
+  Future<ScoredBookMove?> engineAt(
+    Position position, {
+    required Map<String, List<String>> lines,
+  }) async {
+    final answer = await evaluationOf(engine, position);
+    if (answer case Evaluated(:final eval, pv: [final best, ...final rest])) {
+      final after = pvMoves(Fen(position.fen), [best]).firstOrNull?.after;
+      if (after != null && rest.isNotEmpty) lines[after.position] = rest;
+      return (uci: best, cp: eval.cp);
+    }
+    return null;
+  }
 
   /// Ends the run's ChessDB lookups and its engine; called once, when the
   /// run is over.
@@ -310,6 +328,7 @@ final class FillRunning extends FillState {
     this.finishing = false,
     this.lastPly,
     this.levelShare,
+    this.thinking = false,
   });
 
   final int nodes;
@@ -319,7 +338,12 @@ final class FillRunning extends FillState {
   /// search says, and for the mainline book.
   final double? levelShare;
 
-  /// The depth asked for; null when the search goes on until stopped.
+  /// Whether a mainline book waits for Stockfish at a position ChessDB does
+  /// not know, which takes a minute or more.
+  final bool thinking;
+
+  /// The depth asked for, or how long a mainline book's lines run; null when
+  /// the search goes on until stopped.
   final int? of;
   final bool cancelling;
 
@@ -341,6 +365,7 @@ final class FillRunning extends FillState {
     bool? finishing,
     int? lastPly,
     double? levelShare,
+    bool? thinking,
   }) => FillRunning(
     nodes: nodes ?? this.nodes,
     depth: depth ?? this.depth,
@@ -349,14 +374,15 @@ final class FillRunning extends FillState {
     finishing: finishing ?? this.finishing,
     lastPly: lastPly ?? this.lastPly,
     levelShare: levelShare ?? this.levelShare,
+    thinking: thinking ?? this.thinking,
   );
 }
 
 /// The run is over and its tree is in `FillGaps.found`: [depth] half-moves
 /// deep over [nodes] positions, the whole way when [complete].
 /// [budgetReached], [sourceLost] and [stoppedBy] say why it stopped short:
-/// the position budget, ChessDB no longer answering the mainline book, or
-/// the engine or the model giving up on one position.
+/// the position or request budget, ChessDB no longer answering the mainline
+/// book, or the engine or the model giving up on one position.
 final class FillDone extends FillState {
   const FillDone({
     required this.nodes,
@@ -471,6 +497,7 @@ final class FillFound {
     required this.target,
     required this.request,
     required this.tree,
+    this.complete = false,
   });
 
   final FillTarget target;
@@ -478,6 +505,9 @@ final class FillFound {
 
   /// The search tree from the position the run started at.
   final SearchNode tree;
+
+  /// Whether the run did all it was asked.
+  final bool complete;
 
   Side get side => target.side;
 

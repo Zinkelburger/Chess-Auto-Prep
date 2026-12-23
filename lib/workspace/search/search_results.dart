@@ -86,6 +86,9 @@ class SearchResults extends StatelessWidget {
                   ? null
                   : searchValueTip(side),
               engineDepthAt: fill.engineDepthAt,
+              scoredBy: found.request.method == SearchMethod.mainline
+                  ? 'ChessDB'
+                  : 'Engine',
               model: found.request.model,
               shareTip: (from) => repliesFromTip(
                 from,
@@ -140,7 +143,8 @@ class SearchResults extends StatelessWidget {
                       '$_run searches again with these.'
                 : canGo
                 ? 'This position is outside the last search.'
-                : 'No saved results here yet. Start $_run from this board.',
+                : 'No results open here. $_run goes on from this board\'s last saved '
+                      'search, or starts one.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           if (canGo) ...[

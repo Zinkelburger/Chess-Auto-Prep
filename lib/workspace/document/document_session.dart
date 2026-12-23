@@ -202,8 +202,9 @@ final class DocumentSession extends ChangeNotifier {
   }
 
   /// Whether what is up takes edits made by hand at all, and whether it
-  /// takes a drawing into the move's comment. A document whose move is not on
-  /// the board, or is shown only in part, takes neither.
+  /// takes a drawing into the move's comment: while reading, only once there
+  /// are changes to save, which the drawing is then one of. A document whose
+  /// move is not on the board, or is shown only in part, takes neither.
   bool get takesHandEdits =>
       _boardHold == BoardHold.none && _shownTo == null && _modeTakesHandEdits;
   bool get takesDrawings =>
@@ -211,7 +212,7 @@ final class DocumentSession extends ChangeNotifier {
       (isScratch ||
           (_chapter != null &&
               _readOnly == null &&
-              _handEdits == HandEdits.edit));
+              (_handEdits == HandEdits.edit || hasHeldEdits)));
   bool get _modeTakesHandEdits => isScratch || _handEdits != HandEdits.none;
 
   /// Whether the document would take edits made by hand were its move on the
