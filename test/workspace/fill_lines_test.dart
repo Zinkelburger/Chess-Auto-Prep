@@ -381,6 +381,31 @@ void main() {
       expect(engine.quitCalled, isTrue);
     });
 
+    test('is left to do, and the status says why, when Stockfish cannot '
+        'answer it', () async {
+      final fill = FillGaps(
+        session: fixture.session,
+        jobs: EngineJobs(analysis),
+        documents: fixture.store,
+        tools: (_) async => _bookOver(
+          (fen) => fen.position == const Fen(kingAndPawn).position
+              ? const [(uci: 'e2e3', cp: 100)]
+              : fen.value.contains(' b ')
+              ? const [(uci: 'e8d8', cp: -100)]
+              : const [],
+          engine: () async => const StartFailed('not here'),
+        ),
+      );
+      addTearDown(fill.dispose);
+      await fill.start(request);
+      final done = fill.state as FillDone;
+      expect(done.complete, isFalse);
+      expect(
+        done.stoppedBy,
+        'Stockfish could not answer where ChessDB had nothing',
+      );
+    });
+
     test('says so when Stockfish does not start', () async {
       final fill = await asking(() async => const StartFailed('not here'));
       await fill.start(request);

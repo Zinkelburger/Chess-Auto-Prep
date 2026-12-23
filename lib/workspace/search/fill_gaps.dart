@@ -487,10 +487,7 @@ final class FillGaps extends ChangeNotifier {
       sourceLost:
           result is SearchIncomplete &&
           result.reason == StopReason.sourceUnavailable,
-      stoppedBy:
-          result is SearchIncomplete && result.reason == StopReason.unscored
-          ? 'Stockfish could not answer where ChessDB had nothing'
-          : stoppedBy,
+      stoppedBy: stoppedBy,
     );
     await _publish(target, request, tree, config, result, done, [
       if (other != null) (other, mirror!.$1, mirror.$2 is SearchComplete),
@@ -691,6 +688,11 @@ final class FillGaps extends ChangeNotifier {
     SearchResult result, {
     bool database = false,
   }) => switch (result) {
+    SearchIncomplete(:final tree, reason: StopReason.unscored) => (
+      tree,
+      'Stockfish could not answer where ChessDB had nothing',
+      'Stockfish gave no answer at a position ChessDB does not know',
+    ),
     SearchComplete(:final tree) ||
     SearchIncomplete(:final tree) => (tree, null, null),
     PolicyMissing(:final fen, :final reason, :final tree) => (

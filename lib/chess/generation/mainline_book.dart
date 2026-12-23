@@ -165,13 +165,7 @@ Future<SearchResult> buildMainlineBook({
     final held = node.count();
     final answer = await _expand(node, sources);
     if (answer is! BookMoves && !node.expanded && identical(node, top)) {
-      return EvaluationFailed(
-        fen: Fen(root.fen),
-        reason: answer is BookUnscored
-            ? 'ChessDB does not know it and Stockfish gave no answer.'
-            : 'ChessDB could not be reached.',
-        tree: null,
-      );
+      return _noRoot(root, answer);
     }
     if (answer is BookMissed || answer is BookUnscored) {
       missing = answer is BookUnscored
@@ -196,21 +190,26 @@ Future<SearchResult> buildMainlineBook({
       shown = DateTime.now();
     }
   }
+  // An engine quit under its question by a pause has not failed.
+  final paused = missing != null && (isCancelled?.call() ?? false);
+  final reason =
+      stopped ??
+      (skipped ? StopReason.levelDone : null) ??
+      (paused ? StopReason.cancelled : missing);
   final tree = top.tree(config.side);
-  if (stopped != null) return SearchIncomplete(tree: tree, reason: stopped);
-  if (skipped) {
-    return SearchIncomplete(tree: tree, reason: StopReason.levelDone);
-  }
-  if (missing != null) {
-    // An engine quit under its question by a pause has not failed.
-    final paused = isCancelled?.call() ?? false;
-    return SearchIncomplete(
-      tree: tree,
-      reason: paused ? StopReason.cancelled : missing,
-    );
-  }
-  return SearchComplete(tree);
+  return reason == null
+      ? SearchComplete(tree)
+      : SearchIncomplete(tree: tree, reason: reason);
 }
+
+/// A book with nothing in it: [answer] is why its first position has no move.
+EvaluationFailed _noRoot(Position root, BookAnswer answer) => EvaluationFailed(
+  fen: Fen(root.fen),
+  reason: answer is BookUnscored
+      ? 'ChessDB does not know it and Stockfish gave no answer.'
+      : 'ChessDB could not be reached.',
+  tree: null,
+);
 
 /// Where the book's moves and scores come from.
 final class _Sources {
