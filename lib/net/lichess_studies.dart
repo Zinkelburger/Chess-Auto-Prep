@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../chess/pgn/game_text.dart' show splitChapterText;
 import '../diagnostics/log.dart';
 import 'lichess_http.dart';
 
@@ -47,15 +48,16 @@ LichessStudyLink? parseStudyLink(String input) {
   final trimmed = input.trim();
   if (trimmed.isEmpty) return null;
   final Uri uri;
+  final List<String> segments;
   try {
     uri = Uri.parse(_scheme.hasMatch(trimmed) ? trimmed : 'https://$trimmed');
+    segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
   } on FormatException {
     return null;
   }
   if (uri.host.toLowerCase().replaceFirst('www.', '') != 'lichess.org') {
     return null;
   }
-  final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
   if (segments.length < 2 || segments.first != 'study') return null;
   if (!_lichessId.hasMatch(segments[1])) return null;
   return LichessStudyLink(
@@ -175,6 +177,13 @@ final class LichessStudyApi implements LichessStudies {
     if (pgn.trim().isEmpty) {
       log.w('download the Lichess study ${link.studyId}', 'no games returned');
       return const StudyNotFetched(StudyFetchProblem.empty);
+    }
+    if (splitChapterText(pgn).games.isEmpty) {
+      log.w(
+        'download the Lichess study ${link.studyId}',
+        'the answer is not a study',
+      );
+      return const StudyNotFetched(StudyFetchProblem.http);
     }
     return StudyFetched(pgn);
   }

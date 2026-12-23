@@ -62,7 +62,7 @@ final class Incomplete extends OfferCheck {
 /// Release tags are `vMAJOR.MINOR.PATCH`. Never `+BUILD`: the app reads
 /// its own version without the build number, so such a release would stay
 /// newer after it was installed.
-final _releaseTag = RegExp(r'^v\d+\.\d+\.\d+$');
+final _releaseTag = RegExp(r'^v\d{1,9}\.\d{1,9}\.\d{1,9}$');
 
 /// GitHub's asset digest: `sha256:` and 64 hex digits.
 final _sha256Digest = RegExp(r'^sha256:([a-fA-F0-9]{64})$');

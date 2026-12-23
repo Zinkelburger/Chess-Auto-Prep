@@ -1,11 +1,23 @@
 import 'package:dartchess/dartchess.dart';
 
 import '../fen.dart';
+import '../uci_move.dart';
 
 Map<String, Object?> tournamentObject(Object? value) =>
     value is Map ? Map<String, Object?>.from(value) : const {};
+
+/// A field of the wrong type reads as absent and stays in the record as it
+/// is, so one bad value costs a run or an engine only itself.
 int tournamentInt(Map<String, Object?> data, String key, int fallback) =>
-    (data[key] as num?)?.toInt() ?? fallback;
+    switch (data[key]) {
+      final num value when value.isFinite => value.toInt(),
+      _ => fallback,
+    };
+String? tournamentText(Map<String, Object?> data, String key) =>
+    switch (data[key]) {
+      final String value => value,
+      _ => null,
+    };
 
 Map<String, Object?> tournamentSnapshot(Map<String, Object?> value) =>
     Map<String, Object?>.unmodifiable(
@@ -30,13 +42,15 @@ final class TournamentEngine {
         'threads': 1,
         'ponder': false,
       });
-  String get id => json['id'] as String? ?? 'bundled-stockfish';
-  String get name => json['name'] as String? ?? 'Engine';
-  String? get executable => json['executablePath'] as String?;
+  String get id => tournamentText(json, 'id') ?? 'bundled-stockfish';
+  String get name => tournamentText(json, 'name') ?? 'Engine';
+  String? get executable => tournamentText(json, 'executablePath');
   int get threads => tournamentInt(json, 'threads', 1);
   int get memory => tournamentInt(json, 'hashMb', 128);
-  List<String> get arguments =>
-      (json['arguments'] as List? ?? const []).cast<String>();
+  List<String> get arguments => [
+    if (json['arguments'] case final List<Object?> arguments)
+      ...arguments.whereType<String>(),
+  ];
   Map<String, String> get options => {
     'Threads': '$threads',
     'Hash': '$memory',
@@ -58,8 +72,8 @@ final class TournamentConfig {
       ]);
   final Map<String, Object?> json;
   final List<TournamentEngine> engines;
-  String get name => json['name'] as String? ?? 'Engine match';
-  Fen get root => Fen(json['startFen'] as String? ?? Fen.initial.value);
+  String get name => tournamentText(json, 'name') ?? 'Engine match';
+  Fen get root => Fen(tournamentText(json, 'startFen') ?? Fen.initial.value);
   int get gamesPerPairing => tournamentInt(json, 'gamesPerPairing', 10);
   int get concurrency => tournamentInt(json, 'concurrency', 1);
   bool get alternate => json['alternateColors'] != false;
@@ -68,7 +82,7 @@ final class TournamentConfig {
   Map<String, Object?> get adjudication =>
       tournamentObject(json['adjudication']);
   int get maxMoves => tournamentInt(adjudication, 'maxMoves', 300);
-  String get kind => time['kind'] as String? ?? 'movetime';
+  String get kind => tournamentText(time, 'kind') ?? 'movetime';
   int timeNumber(String key, int fallback) =>
       tournamentInt(time, key, fallback);
 
@@ -166,7 +180,7 @@ final class TournamentConfig {
 }
 
 bool legalOpeningMove(String? uci) {
-  final move = uci == null ? null : Move.parse(uci);
+  final move = uci == null ? null : parseUci(uci);
   return move != null &&
       Chess.fromSetup(Setup.parseFen(Fen.initial.value)).isLegal(move);
 }
@@ -207,7 +221,7 @@ const tournamentTimePresets = <({String label, Map<String, Object?> time})>[
 /// `Depth 12`, `1M nodes`. Two objects that read the same play the same.
 String describeTime(Map<String, Object?> time) {
   int number(String key, int fallback) => tournamentInt(time, key, fallback);
-  return switch (time['kind'] ?? 'movetime') {
+  return switch (tournamentText(time, 'kind')) {
     'incremental' => [
       if (number('movesPerSession', 0) case final moves when moves > 0)
         '$moves moves in',

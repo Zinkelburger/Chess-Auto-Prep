@@ -21,7 +21,7 @@ const tightInset = 3.0;
 const listColumnWidth = 260.0;
 
 /// Below this width, library and chapters share a navigation column so the
-/// board and the builder's two reading/tool panes retain useful space.
+/// board and Repertoires' two reading/tool panes retain useful space.
 /// The breakpoint follows the text scale.
 const navigationSideBySideMinWidth = 1480.0;
 
@@ -29,7 +29,7 @@ const navigationSideBySideMinWidth = 1480.0;
 const movesPaneComfortWidth = 280.0;
 
 /// How wide the chapter outline between the list and the board starts out:
-/// 220 leaves the builder's two tool panes their room at 1280px.
+/// 220 leaves Repertoires' two tool panes their room at 1280px.
 const outlineColumnWidth = 220.0;
 
 /// How tall one row of the outline is, and how far a line sits in under the
@@ -133,6 +133,10 @@ const readingMoveText = TextStyle(
   fontSize: 16,
   height: 1.7,
 );
+
+/// The main line's moves among its variations': the same face, a step
+/// bolder.
+const mainLineWeight = TextStyle(fontWeight: FontWeight.w600);
 const readingProseText = TextStyle(fontSize: 16, height: 1.55);
 
 /// What a move's glyph means, beside the move under the board: the prose
@@ -173,6 +177,14 @@ const diagramSize = 160.0;
 /// short it takes the room kept for the note under it.
 const boardCrampedSide = 300.0;
 
+/// While the engine is off a quiet board smaller than this grows into the
+/// engine's room, no further: a larger one keeps its size either way.
+const boardComfortSide = 480.0;
+
+/// The narrowest the rows under the board get, however small it is: the
+/// move field, the game counter and the engine.
+const underBoardMinWidth = 280.0;
+
 /// The least room under the board worth showing the move's note in: its
 /// move row and two lines of prose.
 const moveNoteMinHeight = 120.0;
@@ -182,6 +194,18 @@ const variationIndent = 14.0;
 
 /// The row of first / back / forward / end buttons under the moves.
 const navRowHeight = 36.0;
+
+/// The least height the card's panes keep over the edit strip: a pane's tabs
+/// and a few lines under them.
+const cardPanesMinHeight = 3 * paneTabHeight;
+
+/// What one of that row's buttons takes, and `Read | Edit` before them at
+/// the normal text size: with less room the buttons go on a row of their own.
+const navButtonWidth = 40.0;
+const navSwitchWidth = 170.0;
+
+/// The same for `Read | Edit | Train`.
+const navTrainSwitchWidth = 230.0;
 
 /// The compact engine header: a small switch and status, then one row per
 /// line, each with a gutter this
@@ -212,14 +236,22 @@ const paneTabUnderline = 2.0;
 /// squeezing it: [actionPaneMinWidth] for most tabs, less for the two the
 /// builder shows side by side, which are laid out to fit narrower.
 const actionPaneMinWidth = 320.0;
+
+/// The Audit tab's controls, its status and a finding or two; in a lower
+/// pane they scroll as one.
+const auditPaneMinHeight = 200.0;
 const searchPaneMinWidth = 240.0;
 
-/// How much of the builder's card the moves start with, beside Expectimax:
+/// How much of Repertoires' card the moves start with, beside Expectimax:
 /// at the default 1280px window with the outline open that leaves the
 /// Expectimax table its three value columns.
 const builderMovesShare = 0.45;
 
 const reviewGraphHeight = 160.0;
+
+/// The room the review's button, its progress and `Annotate PGN` need on one
+/// line; in less, the tick goes under the button.
+const reviewControlsBreak = 340.0;
 
 /// The review's marks, as the old viewer coloured them: blue ?!, amber ?,
 /// red ??. The graph fills White's advantage light and Black's dark.
@@ -438,9 +470,23 @@ const boardPaneMinWidth = 320.0;
 
 const readingPaneMinWidth = 300.0;
 
+/// The board and the card beside it: the least the columns left of them
+/// leave.
+const workspaceMinWidth =
+    boardPaneMinWidth + paneDividerWidth + readingPaneMinWidth;
+
+/// The room the edit strip needs to stay on one line: its own buttons and
+/// the save state, and those with Discard and Save after them. In less, they
+/// go under each other.
+const editStripBreak = 200.0;
+const editStripHeldBreak = 360.0;
+
 /// One of the six glyph buttons in the edit strip.
 const glyphButtonWidth = 36.0;
 const glyphButtonHeight = 30.0;
+
+/// The six on one line, with the rules between and around them.
+const glyphRowWidth = 6 * glyphButtonWidth + 7;
 
 /// What the dividers between panes look like: the outline colour, the
 /// accent while one is being dragged.
@@ -586,8 +632,14 @@ final _slider = SliderThemeData(
 );
 
 /// Button words are medium weight at the body size: thin words in a thin
-/// outline are what made the old buttons look switched off.
-const _buttonLabel = TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
+/// outline are what made the old buttons look switched off. A button's style
+/// replaces the text around it instead of adding to it, so it names the font.
+const _buttonLabel = TextStyle(
+  fontFamily: 'Inter',
+  fontFamilyFallback: figurineFont,
+  fontSize: 14,
+  fontWeight: FontWeight.w600,
+);
 
 /// Filled: white on the darker accent.
 final _filled = ButtonStyle(
@@ -662,7 +714,7 @@ const listRowHeight = 34.0;
 /// A row of two lines: a name over what is known of it.
 const twoLineRowHeight = 44.0;
 
-/// The box the Tactics filters take a number of days in.
+/// The box the puzzle filters take a number of days in.
 const dayCountWidth = 44.0;
 
 /// The Puzzle tab's feedback lines and its star row keep these heights
@@ -693,6 +745,10 @@ const explorerGamesWidth = 96.0;
 /// databases keep the rest of the row.
 const explorerTrailingMaxWidth = 220.0;
 const explorerBarMaxWidth = 220.0;
+
+/// The narrowest table with room for a result bar; in less, the move takes
+/// the rest of the row.
+const explorerBarBreak = 240.0;
 const explorerBarHeight = 16.0;
 const explorerHeaderHeight = 22.0;
 const explorerChipHeight = 32.0;
@@ -846,27 +902,31 @@ const labPocketCountText = TextStyle(
 TextStyle labPocketCountStyle(double slot) =>
     labPocketCountText.copyWith(fontSize: (slot * 0.28).clamp(12, 17));
 
-/// The Books mode: a repertoire's or a chapter's row, and how far a
+/// The opening books: a repertoire's or a chapter's row, and how far a
 /// chapter sits in from its repertoire.
 const bookRowHeight = 36.0;
 const bookChapterIndent = 28.0;
 
-/// The Player analysis column: room for a line of moves beside its two
+/// A person’s column in Players: room for a line of moves beside its two
 /// number gutters, and for the three names of its list switch.
 const double playerColumnWidth = 300;
+
+/// A choice held at the top of that column while its lists scroll.
+const pinnedChoiceHeight = 40.0;
 
 /// The gutters of the positions table: how many games reached a position,
 /// and how the player scored from it.
 const positionGamesWidth = 56.0;
 const positionScoreWidth = 52.0;
 
-/// The Players & prep page: how wide its list grows in a wide window, the
+/// The Players page: how wide its list grows in a wide window, the
 /// search box at the head of its actions, the column a person's saved games
-/// are written in, and the row width under which that column goes below the
-/// name instead of beside it.
+/// are written in and their Prepared tick's, and the row width under which
+/// the games go below the name instead of beside it.
 const playersPageWidth = 1040.0;
 const playersSearchWidth = 320.0;
 const personGamesWidth = 280.0;
+const personPreparedWidth = 104.0;
 const personRowBreak = 720.0;
 
 /// A named control on one line of a column or a dialog: the row, and the

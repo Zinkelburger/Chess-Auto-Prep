@@ -18,8 +18,9 @@ Future<String> prepSheet(
   text.writeln(
     [
       ?group.date,
-      if (group.rounds case final rounds?) '$rounds rounds',
-      '${people.length} players',
+      if (group.rounds case final rounds?)
+        rounds == 1 ? '1 round' : '$rounds rounds',
+      people.length == 1 ? '1 player' : '${people.length} players',
       '${people.where((e) => group.prepared(e.id)).length} prepared',
     ].join(' · '),
   );

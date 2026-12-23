@@ -10,14 +10,12 @@ the spec is rewritten to match.
 |---|---|
 | The workspace (board, moves, engine, explorer, panes, tabs) | [workspace.md](workspace.md) |
 | PGN Viewer | [pgn-viewer.md](pgn-viewer.md) |
-| Repertoire builder (library, chapter outline, Replies, Audit, import) | [repertoires.md](repertoires.md) |
+| Repertoires (the list, opening books, chapter outline, Replies, Audit, import) | [repertoires.md](repertoires.md) |
 | Expectimax search and generated lines | [generation.md](generation.md) |
-| Opening books (named sets of repertoires and chapters) | [books.md](books.md) |
-| Repertoire trainer and the shared Train tab | [trainer.md](trainer.md) |
+| Training, in Repertoires and Study | [training.md](training.md) |
 | Study | [study.md](study.md) |
-| Tactics | [tactics.md](tactics.md) |
-| My games (your games against your book) | [my-games.md](my-games.md) |
-| Player analysis, Players & prep | [players.md](players.md) |
+| My games (your games against your book, and the puzzles made of their mistakes) | [my-games.md](my-games.md) |
+| Players (the directory, and one person's games) | [players.md](players.md) |
 | Databases | [databases.md](databases.md) |
 | Engine tournament | [engine-tournament.md](engine-tournament.md) |
 | Bughouse | [bughouse.md](bughouse.md) |

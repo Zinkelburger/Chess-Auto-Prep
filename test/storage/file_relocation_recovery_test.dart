@@ -433,6 +433,36 @@ void main() {
     },
     skip: !Platform.isLinux,
   );
+
+  // A new user name between the crash and the next start: the record names
+  // folders that are gone, so it cannot be finished and must not stay in
+  // the way of every later start either.
+  test('a move left unfinished when Documents itself moved is set aside, '
+      'and every file stays as it was', () async {
+    expect(
+      await move(engine(interrupt: FileRelocationStep.intent)),
+      isA<IoFailure>(),
+    );
+    final moved = await fixture.documents.rename(
+      p.join(fixture.root.path, 'Elsewhere'),
+    );
+    await FileRelocations(documents: moved, support: fixture.support).recover();
+    expect(await note().exists(), isFalse);
+    expect(quarantined(), isNotEmpty);
+    expect(
+      await File(
+        p.join(moved.path, 'repertoires', 'Course', 'Before.pgn'),
+      ).readAsString(),
+      documentText,
+    );
+    for (final entry in before.entries) {
+      expect(
+        await File(p.join(moved.path, entry.key)).readAsBytes(),
+        utf8.encode(entry.value!),
+      );
+    }
+    expect(await books().readAsString(), booksBefore);
+  });
 }
 
 String _attemptWithUnknownFields(String path) => jsonEncode({

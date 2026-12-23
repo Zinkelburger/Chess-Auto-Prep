@@ -27,7 +27,7 @@ void main() {
         person,
         Player.create('Not in this event'),
       ], store);
-      expect(sheet, contains('5 rounds · 1 players · 1 prepared'));
+      expect(sheet, contains('5 rounds · 1 player · 1 prepared'));
       expect(sheet, contains(r'Alex \| Rivera'));
       expect(sheet, contains('Review the Sicilian.'));
       expect(sheet, contains('1. e4 c5 {Check the move order.}'));

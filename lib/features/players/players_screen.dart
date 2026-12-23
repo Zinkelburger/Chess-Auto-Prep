@@ -16,41 +16,36 @@ import '../../ui/segments.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
 import 'group_dialog.dart';
+import 'person_actions.dart';
 import 'person_row.dart';
 import 'player_dialogs.dart';
 import 'players.dart';
+import 'players_problem.dart';
 import 'saved_games.dart';
 
-/// The Players & prep page: everyone the user prepares for, or the groups
-/// they are collected in for an event, as one dense list. A row has the two
-/// things done with a person; the page has one filled button, which adds to
-/// whatever is listed.
+/// The page of Players: everyone the user prepares for, or the groups they
+/// are collected in for an event, as one dense list. A click opens a person
+/// or a group; the page has one filled button, which adds to whatever is
+/// listed. The list, its search and how far it is scrolled are as they were
+/// when the user comes back from a person.
 class PlayersScreen extends StatefulWidget {
   const PlayersScreen({
     super.key,
     required this.players,
-    required this.saved,
-    required this.onAnalyze,
-    required this.onDeleteGames,
-    required this.onStudy,
-    required this.onLink,
-    required this.onLinkedStudy,
+    required this.person,
+    this.lastOpen,
+    required this.onOpen,
     required this.onGroupStudy,
     required this.onTrainGroup,
     required this.onExport,
     required this.onCopy,
   });
   final Players players;
-  final SavedGames saved;
-  final ValueChanged<Player> onAnalyze;
+  final PersonActions person;
 
-  /// Deletes [person]'s downloads as the summary the user confirmed says;
-  /// true when they were deleted.
-  final Future<bool> Function(Player person, GamesSummary confirmed)
-  onDeleteGames;
-  final ValueChanged<Player> onStudy;
-  final ValueChanged<Player> onLink;
-  final void Function(String path, String? chapter) onLinkedStudy;
+  /// The id of the person last open, whose row says so.
+  final String? lastOpen;
+  final ValueChanged<Player> onOpen;
   final ValueChanged<PlayerGroup> onGroupStudy, onTrainGroup, onExport, onCopy;
   @override
   State<PlayersScreen> createState() => _PlayersScreenState();
@@ -68,64 +63,11 @@ class _PlayersScreenState extends State<PlayersScreen> {
   Future<void> _group({PlayerGroup? old}) =>
       saveGroupFrom(context, owner, old: old);
 
-  Future<void> _remove(Player player) async {
-    final group = owner.group;
-    if (group != null) {
-      if (!await confirmAction(
-            context,
-            title: 'Remove “${player.name}” from “${group.name}”?',
-            message: 'Saved games and studies stay on disk.',
-            confirm: 'Remove',
-          ) ||
-          !mounted) {
-        return;
-      }
-      await owner.saveGroup(
-        group.member(player.id, remove: true),
-        expected: group,
-      );
-      return;
-    }
-    final saved = await widget.saved.current(player);
-    if (!mounted) return;
-    final answer = await removePlayer(context, player, saved: saved);
-    if (answer == null || !mounted) return;
-    // The owners outlive this screen: the removal the user chose goes ahead,
-    // but a person whose downloads could not go stays, so they are not left
-    // behind with nobody to delete them.
-    if (answer == Removal.withGames &&
-        !await widget.onDeleteGames(player, saved!)) {
-      return;
-    }
-    await owner.remove(player);
-  }
-
-  Future<void> _deleteGames(Player player) async {
-    final saved = await widget.saved.current(player);
-    if (saved == null || saved.deletable == 0 || !mounted) return;
-    final deleted = saved.deletable;
-    if (await confirmAction(
-          context,
-          title: 'Delete the saved games of “${player.name}”?',
-          message: [
-            'Moves $deleted downloaded ${deleted == 1 ? 'game' : 'games'} to '
-                'the recovery folder and deletes their analysis. Linked PGN '
-                'files stay.',
-            if (saved.kept.isNotEmpty) keptLine(saved.kept),
-          ].join(' '),
-          confirm: 'Delete games',
-        ) &&
-        mounted) {
-      await widget.onDeleteGames(player, saved);
-    }
-  }
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([owner, widget.saved]),
+    listenable: Listenable.merge([owner, widget.person.saved]),
     builder: (context, _) {
       final group = owner.group;
-      final groups = owner.showingGroups && group == null;
       return Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: playersPageWidth),
@@ -136,9 +78,9 @@ class _PlayersScreenState extends State<PlayersScreen> {
               children: [
                 group == null ? _viewSwitch() : _groupHeading(group),
                 const SizedBox(height: Space.m),
-                _toolbar(group, groups),
-                _Notices(players: owner, saved: widget.saved),
-                Expanded(child: groups ? _groups() : _people()),
+                _toolbar(group),
+                _Notices(players: owner, saved: widget.person.saved),
+                Expanded(child: owner.showsGroups ? _groups() : _people()),
               ],
             ),
           ),
@@ -206,8 +148,10 @@ class _PlayersScreenState extends State<PlayersScreen> {
   /// The search, the one filled button — adding to whatever is listed — and
   /// the few things done to the list as a whole. The rest is behind `⋯`,
   /// which a group keeps beside its name.
-  Widget _toolbar(PlayerGroup? group, bool groups) {
+  Widget _toolbar(PlayerGroup? group) {
     final blocked = owner.busy || owner.needsRetry;
+    final groups = owner.showsGroups;
+    final adds = addToList(context, owner, onAdded: widget.onOpen);
     return Wrap(
       spacing: Space.s,
       runSpacing: Space.s,
@@ -222,21 +166,9 @@ class _PlayersScreenState extends State<PlayersScreen> {
           ),
         ),
         FilledButton.icon(
-          onPressed: blocked
-              ? null
-              : groups
-              ? () => _group()
-              : group != null
-              ? () => addToGroup(context, owner, group)
-              : () => editPlayer(context, owner),
+          onPressed: blocked ? null : adds.run,
           icon: const Icon(AppIcons.add, size: IconSize.action),
-          label: Text(
-            groups
-                ? 'New group…'
-                : group != null
-                ? 'Add players…'
-                : 'Add player…',
-          ),
+          label: Text(adds.label),
         ),
         if (!groups)
           OutlinedButton.icon(
@@ -317,6 +249,7 @@ class _PlayersScreenState extends State<PlayersScreen> {
       );
     }
     return ListView.separated(
+      key: const PageStorageKey('groups'),
       itemCount: groups.length,
       separatorBuilder: (context, _) => const Divider(height: 1),
       itemBuilder: (context, i) => _GroupRow(
@@ -351,24 +284,22 @@ class _PlayersScreenState extends State<PlayersScreen> {
         owner.query.isNotEmpty
             ? 'Nothing matches "${owner.query}".'
             : owner.group == null
-            ? 'No players yet.'
+            ? 'No players yet. Add the player you are preparing for: their '
+                  'games come from Lichess, Chess.com, the master games '
+                  'database or a PGN.'
             : 'Nobody in this group yet.',
       );
     }
     return ListView.separated(
+      key: PageStorageKey('players in ${owner.groupId}'),
       itemCount: players.length,
       separatorBuilder: (context, _) => const Divider(height: 1),
       itemBuilder: (context, i) => PersonRow(
         player: players[i],
         group: owner.group,
-        owner: owner,
-        saved: widget.saved,
-        onAnalyze: widget.onAnalyze,
-        onStudy: widget.onStudy,
-        onLink: widget.onLink,
-        onLinkedStudy: widget.onLinkedStudy,
-        onRemove: _remove,
-        onDeleteGames: _deleteGames,
+        person: widget.person,
+        selected: players[i].id == widget.lastOpen,
+        onOpen: () => widget.onOpen(players[i]),
       ),
     );
   }
@@ -477,32 +408,40 @@ class _Notices extends StatelessWidget {
               child: const Text('Try again'),
             ),
           ),
-        if (players.error case final error?)
-          ProblemLine(
-            error,
-            action: players.needsRetry
-                ? Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      OutlinedButton(
-                        onPressed: players.busy ? null : players.retry,
-                        child: const Text('Retry save'),
-                      ),
-                      const SizedBox(width: Space.s),
-                      TextButton(
-                        onPressed: players.busy ? null : players.discardFailed,
-                        child: const Text('Discard failed edit and reload'),
-                      ),
-                    ],
-                  )
-                : OutlinedButton(
-                    onPressed: players.load,
-                    child: const Text('Try again'),
-                  ),
-          ),
+        PlayersProblem(players),
       ],
     );
   }
+}
+
+/// The one thing that adds to whatever [players] lists, for its filled
+/// button and the Actions menu: a group among the groups, someone saved
+/// already in a group, and otherwise a new player, who is then opened
+/// ([onAdded]) since getting their games comes next.
+({String label, VoidCallback run}) addToList(
+  BuildContext context,
+  Players players, {
+  required ValueChanged<Player> onAdded,
+}) {
+  if (players.showsGroups) {
+    return (
+      label: 'New group…',
+      run: () => unawaited(saveGroupFrom(context, players)),
+    );
+  }
+  if (players.group case final group?) {
+    return (
+      label: 'Add players…',
+      run: () => unawaited(addToGroup(context, players, group)),
+    );
+  }
+  return (
+    label: 'Add player…',
+    run: () async {
+      final added = await editPlayer(context, players);
+      if (added != null) onAdded(added);
+    },
+  );
 }
 
 /// A group made, or [old] changed, from its dialog; the group then shown.

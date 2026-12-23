@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../chess/training/drill.dart';
 import '../../chess/training/schedule.dart';
 import '../../chess/training/sitting.dart';
+import '../../chess/training/sitting_moves.dart';
 import '../../chess/training/training_line.dart';
 import '../../chess/training/training_options.dart';
 import '../../storage/training_progress.dart';
@@ -19,6 +20,10 @@ enum SittingKind { learn, review, line }
 const correctionDelay = Duration(milliseconds: 1200);
 const rewindDelay = Duration(milliseconds: 800);
 const replayDelay = Duration(milliseconds: 500);
+
+/// How long a move that plays itself is seen: as long as the board takes to
+/// slide the piece.
+const passingDelay = Duration(milliseconds: 120);
 
 /// How long a graded line stays on the board, whole, before the next one.
 const finishedPause = Duration(milliseconds: 1000);
@@ -71,28 +76,54 @@ final class SittingOver extends LessonState {
 /// its mistakes — Good when the quiz went clean, Again when not — unless
 /// the user rates reviews themselves ([TrainingOptions.rateReviews]); a line
 /// never trained is walked through before its quiz.
+///
+/// A move already answered right in this sitting plays itself in the lines
+/// that share it ([SittingMoves]); a sitting of one picked line asks all of
+/// it. A move another line of the repertoire plays is never a mistake: it is
+/// taken back, counts for nothing, and this line's is asked for again.
 /// [lines] is never empty: the trainer starts no sitting with nothing in it.
 class Lesson extends ChangeNotifier {
   Lesson({
     required SittingKind kind,
     required List<TrainingLine> lines,
     required TrainingProgress progress,
+    List<TrainingLine>? scope,
     TrainingOptions options = TrainingOptions.defaults,
-  }) : this._(kind, lines, progress, options, _isNew(progress, lines.first));
+  }) : this._over(
+         kind,
+         lines,
+         progress,
+         options,
+         SittingMoves(
+           scope: scope ?? lines,
+           learned: (scope ?? lines).where((l) => _isKnown(progress, l)),
+         ),
+       );
+
+  Lesson._over(
+    SittingKind kind,
+    List<TrainingLine> lines,
+    TrainingProgress progress,
+    TrainingOptions options,
+    SittingMoves moves,
+  ) : this._(
+        kind,
+        lines.sublist(1),
+        progress,
+        options,
+        moves,
+        _begun(lines.first, kind, progress, options, moves),
+      );
 
   Lesson._(
     this.kind,
-    List<TrainingLine> lines,
+    this._left,
     this._progress,
     this.options,
-    bool learning,
-  ) : _left = lines.sublist(1),
-      _learning = learning,
-      _drill = Drill.start(
-        lines.first,
-        learn: learning,
-        replayMistakes: options.replayMistakes,
-      ) {
+    this._moves,
+    ({bool learning, Drill drill}) first,
+  ) : _learning = first.learning,
+      _drill = first.drill {
     _arm();
   }
 
@@ -100,6 +131,9 @@ class Lesson extends ChangeNotifier {
   final TrainingOptions options;
   final TrainingProgress _progress;
   final List<TrainingLine> _left;
+
+  /// What the sitting has covered, and what the repertoire around it plays.
+  final SittingMoves _moves;
   Drill _drill;
 
   /// Whether the line on the board began as one never trained, and so is
@@ -154,6 +188,7 @@ class Lesson extends ChangeNotifier {
 
   /// The line's row as it stands, for what each rating would schedule.
   Review get review => _progress.reviewOf(line);
+  DateTime get now => _progress.now;
 
   ProgressWrite? get unlogged => _unlogged;
 
@@ -175,9 +210,13 @@ class Lesson extends ChangeNotifier {
   void play(String uci) {
     if (_disposed || _suspended) return;
     if (_state is! Drilling) return;
+    if (_drill.playedElsewhere(uci, _moves.plays) case final drill?) {
+      return _changed(drill);
+    }
     final answered = _drill.answer(uci);
     if (answered == null) return;
     final (drill, answer) = answered;
+    _moves.answered(line, answer);
     // The quiz is what counts: a replayed miss is not a second one.
     if (_drill.pass == Pass.quiz) {
       _tally = answer.correct
@@ -188,13 +227,16 @@ class Lesson extends ChangeNotifier {
     unawaited(_log(line, answer));
   }
 
-  /// Goes on from a move being shown.
+  /// Goes on from a move being shown, or past moves playing themselves.
   void next() {
     if (_disposed || _suspended) return;
-    if (_state is Drilling && _drill.stage is Showing) _changed(_drill.next());
+    if (_state is Drilling &&
+        (_drill.stage is Showing || _drill.stage is Passing)) {
+      _changed(_drill.next());
+    }
   }
 
-  /// Space: goes on from a move being shown, or takes the grade the line's
+  /// Space: goes on as [next] does, or takes the grade the line's
   /// mistakes earned when a rating is asked for.
   void proceed() {
     if (_disposed || _suspended) return;
@@ -244,7 +286,8 @@ class Lesson extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The line again from its start, walkthrough and all if it is still new.
+  /// The line again from its start, as it began: walkthrough and all if it is
+  /// still new, with what was just missed shown again.
   void restart() {
     if (_disposed || _suspended) return;
     if (_state is SavingLine || _state is SittingOver) return;
@@ -253,6 +296,7 @@ class Lesson extends ChangeNotifier {
       Drill.start(
         line,
         learn: _learning,
+        plan: _drill.plan.teachingAlso(_drill.missed),
         replayMistakes: options.replayMistakes,
       ),
     );
@@ -260,20 +304,37 @@ class Lesson extends ChangeNotifier {
 
   void _nextLine() {
     _timer?.cancel();
+    // One paused from the outline since the sitting started is not asked.
+    _left.removeWhere((line) => _progress.status(line) == LineStatus.excluded);
     if (_left.isEmpty) {
       _state = const SittingOver();
       return;
     }
-    final line = _left.removeAt(0);
-    _learning = _isNew(_progress, line);
-
+    final next = _begun(_left.removeAt(0), kind, _progress, options, _moves);
+    _learning = next.learning;
+    _drill = next.drill;
     _state = const Drilling();
-    _drill = Drill.start(
-      line,
-      learn: _learning,
-      replayMistakes: options.replayMistakes,
-    );
     _arm();
+  }
+
+  /// The drill of [line] as it comes up, and whether it is still new.
+  static ({bool learning, Drill drill}) _begun(
+    TrainingLine line,
+    SittingKind kind,
+    TrainingProgress progress,
+    TrainingOptions options,
+    SittingMoves moves,
+  ) {
+    final learning = progress.status(line) == LineStatus.untrained;
+    return (
+      learning: learning,
+      drill: Drill.start(
+        line,
+        learn: learning,
+        plan: kind == SittingKind.line ? DrillPlan.whole : moves.planFor(line),
+        replayMistakes: options.replayMistakes,
+      ),
+    );
   }
 
   void _changed(Drill drill) {
@@ -290,7 +351,8 @@ class Lesson extends ChangeNotifier {
     if (_disposed || _suspended) return;
     final wait = switch (_drill.stage) {
       Finished() => _graded && _state is Drilling ? finishedPause : null,
-      Missed() => correctionDelay,
+      Missed() || Elsewhere() => correctionDelay,
+      Passing() => passingDelay,
       Corrected() when _drill.pass == Pass.walkthrough => rewindDelay,
       Answered() when _drill.pass == Pass.replay => replayDelay,
       Corrected() || Answered() => Duration(milliseconds: options.replyMillis),
@@ -336,6 +398,7 @@ class Lesson extends ChangeNotifier {
       return;
     }
     _rated.add(line.key);
+    _moves.rated(_drill, rating);
     _tally = (lines: _rated.length, right: _tally.right, wrong: _tally.wrong);
     if (rating == Rating.again &&
         (kind == SittingKind.learn || kind == SittingKind.review)) {
@@ -353,8 +416,13 @@ class Lesson extends ChangeNotifier {
   /// rated by the user.
   bool get _graded => !options.rateReviews;
 
-  static bool _isNew(TrainingProgress progress, TrainingLine line) =>
-      progress.status(line) == LineStatus.untrained;
+  /// Whether [line] was learned and not forgotten at its last review.
+  static bool _isKnown(TrainingProgress progress, TrainingLine line) {
+    final review = progress.reviewOf(line);
+    return !line.modelGame &&
+        !review.untrained &&
+        review.lastRating != Rating.again.name;
+  }
 
   @override
   void dispose() {

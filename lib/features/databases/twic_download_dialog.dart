@@ -9,11 +9,11 @@ import '../../ui/theme.dart';
 import 'database_library.dart';
 
 /// Downloads through [library], which keeps it from running beside an
-/// import. Shown only where the library offers a download.
+/// import. Shown only where the library offers a download. While one runs
+/// the dialog stays: only its Stop ends it.
 Future<void> showTwicDownload(BuildContext context, DatabaseLibrary library) =>
     showDialog<void>(
       context: context,
-      barrierDismissible: false,
       builder: (_) => _TwicDialog(library: library),
     );
 

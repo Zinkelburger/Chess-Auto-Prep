@@ -1,10 +1,10 @@
-import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/features/trainer/lesson_view.dart';
-import 'package:chess_auto_prep/features/trainer/training_outline.dart';
+import 'package:chess_auto_prep/features/trainer/training_home.dart';
+import 'package:chess_auto_prep/features/trainer/training_selection.dart';
 import 'package:chess_auto_prep/workspace/analysis/training_analysis_pane.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/repertoire_sides.dart';
 import '../support/window_fixture.dart';
 
 void main() {
@@ -15,19 +15,18 @@ void main() {
   Future<void> open(WidgetTester tester) async {
     await w.pumpShell(tester);
     await w.requests.open(kidMain);
-    w.requests.switchTo(Mode.trainer);
+    w.requests.toTrain();
     await tester.pumpAndSettle();
   }
 
   testWidgets(
-    'trainer opens at repertoire scope and Learn starts without picking a line',
+    'Train takes the chapter on the board, and Learn starts it at once',
     (tester) async {
       await open(tester);
-      expect(find.byType(TrainingOutline), findsOneWidget);
-      expect(find.text('Whole repertoire'), findsOneWidget);
-      expect(find.text('Your repertoires'), findsNothing);
-      expect(w.lineTrainer.selection.chapter, isNull);
-      await tester.tap(find.widgetWithText(FilledButton, 'Learn'));
+      expect(find.byType(TrainingHome), findsOneWidget);
+      expect(w.lineTrainer.selection.scope, TrainScope.chapter);
+      expect(w.lineTrainer.selection.chapter, kidMain);
+      await tester.tap(find.textContaining('Learn '));
       await tester.pumpAndSettle();
       expect(find.byType(LessonView), findsOneWidget);
       expect(w.lineTrainer.lesson!.left, greaterThan(0));
@@ -39,13 +38,13 @@ void main() {
     'analysis stays beside Train and returning restores the lesson position',
     (tester) async {
       await open(tester);
-      await tester.tap(find.widgetWithText(FilledButton, 'Learn'));
+      await tester.tap(find.textContaining('Learn '));
       await tester.pumpAndSettle();
       final lesson = w.lineTrainer.lesson!;
       final fen = lesson.drill.fen;
       await tester.tap(find.text('Study position'));
       await tester.pumpAndSettle();
-      expect(w.requests.mode, Mode.trainer);
+      expect(w.requests.training, isTrue);
       expect(lesson.suspended, isTrue);
       expect(w.session.isScratch, isTrue);
       expect(w.session.cursor.fen, fen);
@@ -65,7 +64,7 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    await tester.tap(find.widgetWithText(FilledButton, 'Learn'));
+    await tester.tap(find.textContaining('Learn '));
     await tester.pumpAndSettle();
     final lesson = w.lineTrainer.lesson!;
     w.parts.prepareToClose();

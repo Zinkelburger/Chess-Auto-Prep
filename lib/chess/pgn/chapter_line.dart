@@ -108,6 +108,11 @@ final class ChapterLine {
   /// rewrite it is refused instead.
   bool get isWhole => tree != null && issues.isEmpty;
 
+  /// Whether the game's text ends inside a `{` comment nobody closed. Only a
+  /// file's last game can: every game written after it would be read as more
+  /// of the comment.
+  bool get endsInComment => issues.any((issue) => issue is UnterminatedComment);
+
   /// The identity every later lookup uses — training progress, rename,
   /// delete: the game's `[LineID]` ([idHeaderAt]).
   String? get lineId {

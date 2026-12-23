@@ -1,0 +1,404 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../chess/book/book_check.dart';
+import '../../chess/tactics/mistake_counts.dart';
+import '../../ui/list_message.dart';
+import '../../ui/list_row.dart';
+import '../../ui/pane_header.dart';
+import '../../ui/problem_line.dart';
+import '../../ui/search_field.dart';
+import '../../ui/theme.dart';
+import '../../workspace/document/document_session.dart';
+import 'book_words.dart';
+import 'game_book.dart';
+
+/// The user's saved games, each with what their book says about it, or the
+/// places the games keep leaving the book. Clicking either opens the game at
+/// that moment; a game's mistakes, where the review made puzzles of them,
+/// play those puzzles.
+///
+/// Everything is the book's, including the search, since ↑ and ↓ walk the
+/// games it finds.
+class GamesList extends StatefulWidget {
+  const GamesList({
+    super.key,
+    required this.book,
+    required this.session,
+    required this.bookChip,
+    required this.onOpen,
+    this.byOpening = false,
+    this.puzzlesOf,
+    this.onPuzzles,
+  });
+
+  /// Whether the games are grouped by where they left the book.
+  final bool byOpening;
+
+  /// The book the games are read against, to switch or edit.
+  final Widget bookChip;
+
+  final GameBook book;
+
+  /// Which game is on the board, so its row is marked.
+  final DocumentSession session;
+
+  /// Opens a game at its [CheckedGame.moment].
+  final ValueChanged<CheckedGame> onOpen;
+
+  /// How many puzzles there are to play from a game.
+  final int Function(CheckedGame checked)? puzzlesOf;
+
+  /// Plays the puzzles made of a game's mistakes.
+  final ValueChanged<CheckedGame>? onPuzzles;
+
+  @override
+  State<GamesList> createState() => _GamesListState();
+}
+
+class _GamesListState extends State<GamesList> {
+  final _search = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    // A column built again, after another mode, shows the search the list
+    // is still narrowed by.
+    _search.text = widget.book.query;
+    widget.book.watch();
+  }
+
+  @override
+  void didUpdateWidget(GamesList old) {
+    super.didUpdateWidget(old);
+    if (old.book != widget.book) {
+      old.book.unwatch();
+      _search.text = widget.book.query;
+      widget.book.watch();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.book.unwatch();
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([widget.book, widget.session]),
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.book.state is! BookNoAccounts)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.s),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: widget.bookChip,
+              ),
+            ),
+          Expanded(
+            child: switch (widget.book.state) {
+              BookReading() when widget.book.problem != null => ListMessage(
+                'Could not compare your games.',
+                action: OutlinedButton(
+                  onPressed: () => unawaited(widget.book.retry()),
+                  child: const Text('Try again'),
+                ),
+              ),
+              BookReading() => const ListMessage.loading(
+                'Reading your games and repertoires…',
+              ),
+              BookNoAccounts() => const SizedBox.shrink(),
+              BookChecked(:final games) when games.isEmpty => const ListMessage(
+                'No games saved yet. Get games above to download them.',
+              ),
+              final BookChecked checked => _checked(checked),
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _checked(BookChecked checked) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      // A later comparison that failed: the last one stays, said to be old.
+      if (widget.book.problem != null)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.m),
+          child: ProblemLine(
+            'Could not compare your games.',
+            action: OutlinedButton(
+              onPressed: () => unawaited(widget.book.retry()),
+              child: const Text('Try again'),
+            ),
+          ),
+        ),
+      Expanded(
+        child: widget.byOpening
+            ? _Openings(checked: checked, onOpen: widget.onOpen)
+            : _games(checked),
+      ),
+    ],
+  );
+
+  bool _isOpen(CheckedGame checked) =>
+      widget.session.source == checked.file &&
+      widget.session.game == checked.game.index;
+
+  Widget _games(BookChecked checked) {
+    final all = checked.games.length;
+    final query = widget.book.query;
+    final shown = widget.book.shown;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.s, 0),
+          child: SearchField(
+            controller: _search,
+            hint: 'Search by opponent, date or move',
+            onChanged: widget.book.search,
+          ),
+        ),
+        CountLine(
+          query.isEmpty
+              ? '${all == 1 ? '1 game' : '$all games'}, newest first'
+              : '${shown.length} of $all games',
+        ),
+        Expanded(
+          child: shown.isEmpty
+              ? ListMessage('Nothing matches "$query".')
+              : ListView.builder(
+                  key: const PageStorageKey('games'),
+                  itemCount: shown.length,
+                  itemExtent: rowExtent(context, twoLineRowHeight),
+                  itemBuilder: (context, at) => _GameRow(
+                    checked: shown[at],
+                    mistakes: widget.book.mistakesOf(shown[at]),
+                    open: _isOpen(shown[at]),
+                    puzzles: widget.puzzlesOf?.call(shown[at]) ?? 0,
+                    onOpen: () => widget.onOpen(shown[at]),
+                    onPuzzles: switch (widget.onPuzzles) {
+                      final play? => () => play(shown[at]),
+                      null => null,
+                    },
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One game: who it was against, how it went and when on the first line,
+/// cut short in a narrow column; what the book says on the second.
+class _GameRow extends StatelessWidget {
+  const _GameRow({
+    required this.checked,
+    required this.mistakes,
+    required this.puzzles,
+    required this.open,
+    required this.onOpen,
+    required this.onPuzzles,
+  });
+
+  final CheckedGame checked;
+
+  /// What the review marked in the game, when it went through it.
+  final MistakeCounts? mistakes;
+
+  /// How many puzzles there are to play from it.
+  final int puzzles;
+  final VoidCallback? onPuzzles;
+
+  /// This is the game on the board.
+  final bool open;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final game = checked.game;
+    return ListRow(
+      selected: open,
+      onTap: onOpen,
+      height: twoLineRowHeight,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  gameLine(game),
+                  style: theme.textTheme.bodySmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (mistakes != null || puzzles > 0) ...[
+                const SizedBox(width: Space.s),
+                _Mistakes(
+                  counts: mistakes,
+                  puzzles: puzzles,
+                  onPlay: onPuzzles,
+                ),
+              ],
+            ],
+          ),
+          _Tag(checked: checked),
+        ],
+      ),
+    );
+  }
+}
+
+/// What the review marked in a game: `1?? 2?`. Where puzzles were made of
+/// it, it plays just those.
+class _Mistakes extends StatelessWidget {
+  const _Mistakes({
+    required this.counts,
+    required this.puzzles,
+    required this.onPlay,
+  });
+
+  final MistakeCounts? counts;
+  final int puzzles;
+  final VoidCallback? onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final many = puzzles == 1 ? '1 puzzle' : '$puzzles puzzles';
+    final said = counts?.words;
+    final words = counts?.glyphs ?? many;
+    if (puzzles == 0 || onPlay == null) {
+      return Tooltip(
+        message: said ?? many,
+        child: Text(words, style: monoText),
+      );
+    }
+    return Tooltip(
+      message: said == null ? 'Play $many' : '$said: play $many',
+      child: InkWell(
+        onTap: onPlay,
+        child: Text(
+          words,
+          style: monoText.copyWith(
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The move a verdict is about in full ink, then what happened there in
+/// muted words: `6.f3 left book`.
+class _Tag extends StatelessWidget {
+  const _Tag({required this.checked});
+
+  final CheckedGame checked;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final (move, words) = verdictTag(checked);
+    return Text.rich(
+      TextSpan(
+        children: [
+          if (move.isNotEmpty)
+            TextSpan(
+              text: '$move ',
+              style: monoText.copyWith(color: theme.colorScheme.onSurface),
+            ),
+          TextSpan(text: words, style: theme.textTheme.labelSmall),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+}
+
+/// The places the games left the book, in three groups — the user's own
+/// moves, the opponents' moves the book has no answer for, and where the
+/// book ran out — each most often first.
+class _Openings extends StatelessWidget {
+  const _Openings({required this.checked, required this.onOpen});
+
+  final BookChecked checked;
+  final ValueChanged<CheckedGame> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = <Widget>[];
+    for (final kind in Deviation.values) {
+      final ways = checked.waysOf(kind);
+      if (ways.isEmpty) continue;
+      items.add(SectionLabel('${deviationHeading(kind)} (${ways.length})'));
+      for (final way in ways) {
+        items.add(_WayRow(way: way, onOpen: () => onOpen(way.games.first)));
+      }
+    }
+    if (items.isEmpty) {
+      return const ListMessage('None of these games left your book.');
+    }
+    return ListView(key: const PageStorageKey('openings'), children: items);
+  }
+}
+
+/// One way games left the book: the move and how many games, then what the
+/// book has there and in which file. Opens the newest of those games.
+class _WayRow extends StatelessWidget {
+  const _WayRow({required this.way, required this.onOpen});
+
+  final SameWay way;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final count = way.games.length;
+    final (move, book) = wayLines(way.verdict, way.games.first.game);
+    return ListRow(
+      onTap: onOpen,
+      height: twoLineRowHeight,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  move,
+                  style: monoText.copyWith(color: theme.colorScheme.onSurface),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: Space.s),
+              Text(
+                count == 1 ? '1 game' : '$count games',
+                style: theme.textTheme.labelSmall,
+              ),
+            ],
+          ),
+          Text(
+            book,
+            style: theme.textTheme.labelSmall,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+}

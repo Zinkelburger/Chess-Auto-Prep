@@ -1,4 +1,3 @@
-import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/features/library/library_panel.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
@@ -8,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/my_games_parts.dart';
+import '../support/repertoire_sides.dart';
 import '../support/window_fixture.dart';
 
 /// The move field under the board, in each place the user plays moves:
@@ -58,11 +59,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('in the trainer a new move is not added to the repertoire; a '
+  testWidgets('on Train a new move is not added to the repertoire; a '
       'new analysis tab takes it', (tester) async {
     await openKid(tester);
     final original = kidOnDisk();
-    w.requests.switchTo(Mode.trainer);
+    w.requests.toTrain();
     await tester.pumpAndSettle();
     final at = w.session.cursor.value;
 
@@ -71,9 +72,9 @@ void main() {
     await w.saver.flush();
     expect(kidOnDisk(), original);
     expect(w.session.cursor.value, at);
-    expect(w.session.refusedEdit, isA<MovesNotTaken>());
+    expect(w.session.refusedEdit, isA<FileOnlyFollowed>());
 
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     await tester.pumpAndSettle();
     expect(w.session.isScratch, isTrue);
     w.session.playMove('g8f6');
@@ -82,9 +83,9 @@ void main() {
     await w.saver.flush();
     expect(kidOnDisk(), original);
 
-    w.requests.switchTo(Mode.repertoires);
+    w.requests.offTrain();
     await tester.pumpAndSettle();
-    expect(w.session.followsOnly, isFalse);
+    expect(w.session.handEdits, HandEdits.edit);
   });
 
   group('on a chapter', () {
@@ -182,9 +183,25 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(find.text('That move is not legal here.'), findsOneWidget);
-    w.requests.switchTo(Mode.trainer);
+    w.requests.toTrain();
     await tester.pumpAndSettle();
     w.lineTrainer.learn();
+    await tester.pumpAndSettle();
+    expect(words(tester), isEmpty);
+    expect(find.text('That move is not legal here.'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('words refused in one position are gone in the next', (
+    tester,
+  ) async {
+    await openKid(tester);
+    await clickField(tester);
+    await tester.enterText(field, 'Ke7');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('That move is not legal here.'), findsOneWidget);
+    w.session.cursor.forward();
     await tester.pumpAndSettle();
     expect(words(tester), isEmpty);
     expect(find.text('That move is not legal here.'), findsNothing);
@@ -195,7 +212,7 @@ void main() {
     tester,
   ) async {
     await w.pumpShell(tester);
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     await tester.pumpAndSettle();
     expect(w.session.isScratch, isTrue);
     await clickField(tester);
@@ -210,12 +227,12 @@ void main() {
     expect(w.session.tree?.children, isEmpty);
   });
 
-  testWidgets('in Tactics a typed move is judged as the board judges it, '
+  testWidgets('on a puzzle a typed move is judged as the board judges it, '
       'and nothing is written into the set', (tester) async {
     await w.pumpShell(tester);
-    w.requests.switchTo(Mode.tactics);
+    w.requests.toPuzzles();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Play (4)'));
+    await tester.tap(find.text('Play 4 puzzles'));
     await tester.pumpAndSettle();
     expect(find.text('Black to play · 2 moves'), findsOneWidget);
     await clickField(tester);

@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 
 import '../../chess/fen.dart';
 import '../../storage/settings_store.dart';
@@ -60,7 +59,8 @@ class BoardAndCounter extends StatefulWidget {
   /// until they are used ([WorkspaceHooks.quietBoard]).
   final bool quiet;
 
-  /// Training provides the shared engine in its Analysis tool pane.
+  /// Whether the engine is under the board. Training has it in its Analysis
+  /// pane, and the room under the board stays blank.
   final bool engineInBoard;
 
   /// Where a move made on the board or typed into the field goes.
@@ -83,6 +83,9 @@ class _BoardAndCounterState extends State<BoardAndCounter>
     with ListeningState<BoardAndCounter> {
   double _engineRoom = 0;
 
+  /// Whether the engine's room is blank: a quiet board with the engine off.
+  bool _engineAway = false;
+
   /// Whether the engine shows its settings in place of its lines, kept for
   /// as long as the board is.
   final _engineSettings = ValueNotifier(false);
@@ -91,6 +94,7 @@ class _BoardAndCounterState extends State<BoardAndCounter>
   void initState() {
     super.initState();
     _engineRoom = _room();
+    _engineAway = _away();
   }
 
   @override
@@ -101,15 +105,18 @@ class _BoardAndCounterState extends State<BoardAndCounter>
   }
 
   /// The engine's room, the same whether it is on, off, paused, showing
-  /// its settings or kept out of a hidden answer, so none of those changes
-  /// the board's size. Only the number of lines asked for changes it.
-  double _room() =>
-      widget.engineInBoard ? enginePaneHeight(widget.analysis) : 0;
+  /// its settings or kept out of a hidden answer. Only the number of lines
+  /// asked for changes it. The board's size follows it alone, but for a
+  /// small quiet board, which has the room while the engine is off.
+  double _room() => enginePaneHeight(widget.analysis);
+
+  bool _away() => widget.quiet && !widget.analysis.enabled;
 
   @override
   void didUpdateWidget(BoardAndCounter oldWidget) {
     super.didUpdateWidget(oldWidget);
     _engineRoom = _room();
+    _engineAway = _away();
   }
 
   @override
@@ -118,15 +125,20 @@ class _BoardAndCounterState extends State<BoardAndCounter>
   @override
   void changed() {
     final room = _room();
-    if (!mounted || room == _engineRoom) return;
-    setState(() => _engineRoom = room);
+    final away = _away();
+    if (!mounted || room == _engineRoom && away == _engineAway) return;
+    setState(() {
+      _engineRoom = room;
+      _engineAway = away;
+    });
   }
 
   /// The engine in its room; on a quiet board the room stays blank until
   /// the engine is on.
   Widget _engine() => ListenableBuilder(
     listenable: widget.analysis,
-    builder: (context, _) => widget.quiet && !widget.analysis.enabled
+    builder: (context, _) =>
+        !widget.engineInBoard || widget.quiet && !widget.analysis.enabled
         ? const SizedBox.shrink()
         : SingleChildScrollView(child: widget.engine(_engineSettings)),
   );
@@ -135,32 +147,37 @@ class _BoardAndCounterState extends State<BoardAndCounter>
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final room = navRowHeight + moveFeedbackHeight + Space.m + _engineRoom;
-        final noteRoom =
-            widget.reserveNote ??
-                (widget.editing != null || widget.noteEditable)
-            ? moveNoteMinHeight + Space.s
-            : 0.0;
-        final most = max(0.0, constraints.maxHeight - room);
-        var side = min(constraints.maxWidth, max(0.0, most - noteRoom));
-        // In a short window the board comes before the note's box: a
-        // board too small to play on takes the note's room, and the note is
-        // written in the Notes tab or the edit strip.
-        if (side < boardCrampedSide) side = min(constraints.maxWidth, most);
-        final below = constraints.maxHeight - side - room - Space.s;
+        final beside = _boardSide(
+          constraints,
+          engineRoom: _engineRoom,
+          note:
+              widget.reserveNote ??
+              (widget.editing != null || widget.noteEditable),
+        );
+        final side = _engineAway ? _comfortable(beside, constraints) : beside;
+        // What a board grown into it leaves of the engine's room.
+        final engineRoom = min(
+          _engineRoom,
+          max(0.0, constraints.maxHeight - side - _underBoard),
+        );
+        final below =
+            constraints.maxHeight - side - _underBoard - engineRoom - Space.s;
         _tellNoteShown(below >= moveNoteMinHeight);
         return Align(
           alignment: Alignment.topCenter,
           child: SizedBox(
-            width: side,
+            // A low pane squeezes the board, not what is read under it.
+            width: max(side, min(constraints.maxWidth, underBoardMinWidth)),
             child: Column(
               children: [
-                _ColumnBoard(
-                  session: widget.session,
-                  settings: widget.settings,
-                  analysis: widget.analysis,
-                  editing: widget.editing,
-                  onMove: widget.onMove,
+                SizedBox(
+                  width: side,
+                  child: _ColumnBoard(
+                    session: widget.session,
+                    settings: widget.settings,
+                    analysis: widget.analysis,
+                    onMove: widget.onMove,
+                  ),
                 ),
                 // Room for the field's name on its border.
                 const SizedBox(height: Space.m),
@@ -169,7 +186,7 @@ class _BoardAndCounterState extends State<BoardAndCounter>
                 // nothing here moves when the engine is switched.
                 _navigation(),
                 MoveFeedback(entry: widget.moves),
-                SizedBox(height: _engineRoom, child: _engine()),
+                SizedBox(height: engineRoom, child: _engine()),
                 if (below >= moveNoteMinHeight) _note(side, below),
               ],
             ),
@@ -235,14 +252,12 @@ class _ColumnBoard extends StatelessWidget {
     required this.session,
     required this.settings,
     required this.analysis,
-    required this.editing,
     required this.onMove,
   });
 
   final DocumentSession session;
   final SettingsStore settings;
   final EngineAnalysis analysis;
-  final ValueNotifier<bool>? editing;
   final ValueChanged<String> onMove;
 
   @override
@@ -251,11 +266,10 @@ class _ColumnBoard extends StatelessWidget {
       session.anyChange,
       settings,
       analysis.threat,
-      ?editing,
     ]),
     // A comment's line on the board is read, not played on.
     builder: (context, _) {
-      final keeps = drawsIntoComment(session, editing: editing?.value ?? false);
+      final keeps = drawsIntoComment(session);
       return BoardView(
         fen: session.cursor.boardFen,
         orientation: session.orientation,
@@ -266,32 +280,77 @@ class _ColumnBoard extends StatelessWidget {
         shapes: shapesOnBoard(session),
         threat: threatOnBoard(session, analysis.threat.value),
         onDraw: keeps ? (shape) => drawIntoComment(session, shape) : null,
-        onClear: keeps ? () => clearCommentShapes(session) : null,
       );
     },
   );
 }
 
+/// What is always under a board: the gap, the move field and what it says.
+const _underBoard = navRowHeight + moveFeedbackHeight + Space.m;
+
+/// How wide a column [height] tall has to be for the largest board that fits
+/// in it over its rows and the engine's room.
+double boardColumnWidth(double height, EngineAnalysis analysis) {
+  final most = max(0.0, height - _underBoard);
+  return max(most - enginePaneHeight(analysis), min(most, boardComfortSide));
+}
+
+/// [side], or up to [boardComfortSide] where the column has the room once
+/// the engine's is counted in.
+double _comfortable(double side, BoxConstraints constraints) => max(
+  side,
+  min(
+    boardComfortSide,
+    min(constraints.maxWidth, max(0.0, constraints.maxHeight - _underBoard)),
+  ),
+);
+
+/// How wide the board is over its rows, the engine's room and, where a
+/// [note] is written under it, the note's.
+double _boardSide(
+  BoxConstraints constraints, {
+  required double engineRoom,
+  required bool note,
+}) {
+  final most = max(0.0, constraints.maxHeight - _underBoard - engineRoom);
+  final noteRoom = note ? moveNoteMinHeight + Space.s : 0.0;
+  final side = min(constraints.maxWidth, max(0.0, most - noteRoom));
+  // In a short window the board comes before the note's box: a board too
+  // small to play on takes the note's room, and the note is written in the
+  // Notes tab or the edit strip.
+  return side < boardCrampedSide ? min(constraints.maxWidth, most) : side;
+}
+
 /// The board while another owner holds it: its position and the move
-/// field alone. No engine space is reserved while a lesson owns the board.
+/// field alone.
 class ClaimedBoard extends StatelessWidget {
   const ClaimedBoard({
     super.key,
     required this.claim,
     required this.settings,
     required this.moves,
+    this.sizedFor,
   });
 
   final BoardClaim claim;
   final SettingsStore settings;
   final MoveEntry moves;
 
+  /// The engine whose room, and the note's, are kept free under the board,
+  /// so it is as large as the document's board it takes the place of. Null
+  /// gives the board the room there is.
+  final EngineAnalysis? sizedFor;
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        const room = navRowHeight + moveFeedbackHeight + Space.s;
-        final side = min(constraints.maxWidth, constraints.maxHeight - room);
+        final sizedFor = this.sizedFor;
+        final side = _boardSide(
+          constraints,
+          engineRoom: sizedFor == null ? 0 : enginePaneHeight(sizedFor),
+          note: sizedFor != null,
+        );
         return Align(
           alignment: Alignment.topCenter,
           child: SizedBox(
@@ -310,7 +369,7 @@ class ClaimedBoard extends StatelessWidget {
                     coordinates: settings.value.boardCoordinates,
                   ),
                 ),
-                const SizedBox(height: Space.s),
+                const SizedBox(height: Space.m),
                 SizedBox(
                   height: navRowHeight,
                   child: _Typed(
@@ -394,17 +453,9 @@ class _WhenUsedState extends State<_WhenUsed> with ListeningState<_WhenUsed> {
     super.dispose();
   }
 
-  /// The field under this clears its own words while it is being built, on
-  /// a new position; that is heard here, above it, so the change is shown
-  /// once the frame is done.
   @override
   void changed() {
     if (!mounted || _usedNow == _used) return;
-    if (SchedulerBinding.instance.schedulerPhase ==
-        SchedulerPhase.persistentCallbacks) {
-      SchedulerBinding.instance.addPostFrameCallback((_) => changed());
-      return;
-    }
     setState(() => _used = _usedNow);
   }
 

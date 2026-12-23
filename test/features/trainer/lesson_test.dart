@@ -295,6 +295,9 @@ final class _GatedProgress implements ProgressFiles {
       inner.commit(operation);
 
   @override
+  Future<ProgressRead> recorded(Set<String> sources) => inner.recorded(sources);
+
+  @override
   Future<ProgressRead> read(
     Set<String> sources, {
     Map<String, Revision>? observed,

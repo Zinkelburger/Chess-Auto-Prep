@@ -25,10 +25,12 @@ tabs and layout (`workspace_tabs.dart`, `action_layout.dart`,
 out and how wide), `lib/app/window_keys.dart` (the window's keys and mouse
 back/forward), `lib/app/window_actions.dart` (the Actions menu and
 settings), `lib/app/top_bar.dart`, `lib/app/mode_view.dart`
-(`ModeView`; each mode's view in its own file), `lib/app/save_held.dart`,
+(`ModeView`; each mode's view in its own file), `lib/app/read_edit.dart`
+(`Read | Edit`), `lib/app/save_held.dart`,
 `lib/app/board_doors.dart`, `lib/app/train_doors.dart`, `lib/app/job_door.dart`,
 `lib/app/document_tabs.dart`,
-`lib/app/workspace_requests.dart`, `lib/app/layout_memory.dart`. Keys:
+`lib/app/workspace_requests.dart`, `lib/app/analysis_requests.dart` (analysis
+boards, Paste), `lib/app/layout_memory.dart`. Keys:
 `lib/ui/app_keys.dart`. Architecture: [ARCHITECTURE](../ARCHITECTURE.md).
 
 ## Screen
@@ -44,20 +46,23 @@ Top to bottom, left to right:
 - **Document tabs** — one per open file or analysis board, with close buttons
   and a `+` that opens an empty analysis board. Closing the last one leaves an
   empty analysis board. Each tab keeps its place, its held edits with
-  their undo, and the undo of edits already written; a file's tab coming back
+  their undo and redo, and those of edits already written; a file's tab coming back
   reads the file again (`DocumentTabs`, `lib/app/document_tabs.dart`), and
   keeps that undo only while the file is what the tab last wrote: a file
-  changed outside meanwhile is shown as it is now, with no undo.
+  changed outside meanwhile is shown as it is now, with neither. A file has
+  one set of held edits, whichever of its chapters or games is up: opened
+  from a list, it comes back with the ones its tab holds. While they wait in
+  a tab that is not up, a rename, move or delete of the file and lines or
+  chapters added to it are refused: `“X” has unsaved changes. Save or discard
+  them first.`
   Each tab belongs to a mode, named first (`Viewer · Classic games`): the mode
-  its document came up in, or the one a handoff (`Open in builder`, a pasted
+  its document came up in, or the one a handoff (`Open in Repertoires`, a pasted
   board, `Open study`) sent it to. Going to a mode never renames a tab and never
   brings another mode's document along: the mode's own latest tab comes back at
   its game, move and held edits, and a mode with none gets the empty analysis
   board, which travels with the user rather than multiplying. Picking another
   mode's tab goes to that mode, a viewer tab with the file's game list;
-  closing a tab brings up the next one of the same mode. The builder and the trainer share their documents (one repertoire
-  list), so a shared tab is named for whichever of the two is up (`Builder ·
-  Main`, `Trainer · Main`); modes with a screen of their own leave the board
+  closing a tab brings up the next one of the same mode. Modes with a screen of their own leave the board
   as it is.
 - **List column** (`«` in its corner hides it) — the mode's own list,
   or `Positions`, the searches' finds (Actions ▸ View ▸ `Positions`,
@@ -91,8 +96,11 @@ Top to bottom, left to right:
   per line: a score gutter (White's view, `+0.35`, `#5`) and the moves clipped
   to a row; a chevron (`Show full line`) opens it out. Resting on a move floats
   a 200 px board; clicking plays the line up to it. The pane keeps its height
-  on, off, paused or showing settings, so the board never changes size; a
-  quiet board (the viewer and Study on Read) keeps it blank until the engine
+  on, off, paused or showing settings, so the board keeps its size; only a
+  quiet board under 480 px (`boardComfortSide`) grows into the pane's room, up
+  to that size, while the engine is off. A
+  quiet board (the viewer and Study on Read; Repertoires keeps its tools on
+  both) keeps it blank until the engine
   is on, and a hidden
   puzzle answer keeps it blank too.
 - **Reading card** — the pane tabs (`WorkspaceTab`: `Moves`, `Notes`, `Analysis`, `Game
@@ -104,9 +112,19 @@ Top to bottom, left to right:
   each comment a paragraph under its move (laid out: paragraphs, headings,
   quotes, bare-FEN diagrams, inline moves that float a board on hover and play
   when they follow on), each variation an indented block after the move it
-  replaces. Glyphs follow the SAN. The editing strip opens under it from Actions ▸
-  `Edit`, or with `Edit` at the card's foot in the viewer and Study (see
-  [pgn-viewer](pgn-viewer.md) for `Read | Edit` and held edits).
+  replaces. Where there are variations, the main line's moves are bold.
+  Glyphs follow the SAN: the six for a move, `=` (`$10`, `$11` and `$12`
+  alike), `∞`, `⩲` to `−+`, and ChessBase's `□` only move, `⨀` zugzwang, `↑↑`
+  development, `↑` initiative, `→` attack, `=∞` compensation, `⇆` counterplay,
+  `⊕` time trouble, `∆` with the idea and `N` novelty; any other number in the
+  file is kept and not drawn. The editing strip opens under it from Actions ▸
+  `Edit`, or with `Edit` at the card's foot in Repertoires, the viewer
+  and Study (see [pgn-viewer](pgn-viewer.md) for `Read | Edit` and held edits).
+- **Fork line** (`reading/fork_line.dart`) — over the arrows, where the file
+  goes on in more than one way from the board: `3... Nf6 a6`, the main move
+  bold and first. A click goes to a move, resting on one floats its board, and
+  Enter takes the second. A game without variations has no such line; in one
+  with any, it keeps its height, blank between the forks. Not on Train.
 - **Notes** (`notes_pane.dart`) — the note on the move under the cursor (the
   chapter's introduction at the start) as a page: one box the height of the
   pane in the reading prose size, named `Note on 9... b5` or `Note before the
@@ -124,9 +142,11 @@ Top to bottom, left to right:
   `Move` (ticked when the chapter plays it), `Games` (count and share, `<1%`),
   `White / Draw / Black` bar, a `Σ` totals row; no rating column, no sorting.
   Under it, the games here (Masters 15, Lichess four top and four recent, TWIC
-  12). `This file` and `My games` show `40 games` / `12 of 40 games`.
+  12: the strongest played by each move, then the newest by date, each with
+  at least half the room when it has the games; with `Classical OTB only`
+  only classical ones). `This file` and `My games` show `40 games` / `12 of 40 games`.
 - **Explorer `Book`** — the book in use as an explorer (see
-  [books](books.md)); every repertoire while none is chosen. For the board's position,
+  [Repertoires](repertoires.md)); every repertoire while none is chosen. For the board's position,
   every move any chapter of the book for the board's side plays, matched by
   position: `Move` · `Lines` · `Goes on` · `Found in` (a click opens that
   file there); a pane too narrow for all four drops `Goes on`. While it is up the board is free: a move the file does not play
@@ -150,9 +170,38 @@ Top to bottom, left to right:
 
 **Play a move** — board, move field, or an explorer row → an existing move
 only moves the cursor; a new one at a branch point is added as the last
-variation, with no notice even when it transposes. Where the document takes
-edits it is written (the builder, and the viewer and Study on Edit, autosave;
-on Read it is held).
+variation, with no notice even when it transposes. Whether it goes into the
+file is the mode's rule for every edit made by hand (next).
+
+**What an edit made by hand does** — a move, a note, a glyph, a drawing, the
+move menu's changes, the side, undo and redo follow one rule per mode
+(`HandEdits` in `session_results.dart`; each `ModeView` names its own):
+
+| Where | Edits | Drawings |
+|---|---|---|
+| Repertoires, viewer and Study on Edit | written as made | written |
+| The same on Read; Players | held until saved | stay on the board |
+| My games, on a game | written as made | stay on the board |
+| Repertoires on Train; a puzzle in My games | none taken | stay on the board |
+| An analysis board, in any mode | taken, no file | taken |
+| Any of these while the board shows something else (`BoardHold`), or a game is being guessed | none taken | stay on the board |
+
+An edit made by hand only ever changes the move the board shows. A lesson, the
+explorer Book's free board, another answer to a puzzle and the Analysis tab's
+board each have the board in the document's place, and the document behind
+takes none until they let go; the Analysis tab's board takes its own. The open
+edit strip keeps its height meanwhile, with its save line and Undo and Redo
+off, and the glyphs and the note blank. Under a lesson the document's move stays
+too: the arrows under the moves, their keys and `Flip board` are off, and Esc
+leaves the lesson. A step in the file gives the free board back to it.
+
+Where none are taken the moves' menu, `Edit`, Undo and Redo are off, a move the
+file holds is followed, and anything else is answered on the edit strip:
+`Training does not change the file. Switch to Edit to change it.`, or off the file on the free board, `The board is off the file, so nothing
+in it was changed. Go back to the file to edit it.` A note still being typed
+when the mode changes, or something else takes the board, goes where it was
+typed to go, and `Retry save` finishes an undo or a redo begun in another mode. A command that names what it changes (renaming a line in a list, rating a
+puzzle, a game review) is not an edit made by hand.
 
 **Type a move** — SAN or UCI in any case (`nf3`, `g1f3`, `0-0`, `e1h1`,
 `e8=Q`, `e7e8q`, `N1f3`; marks and needless disambiguation optional) → played
@@ -162,24 +211,38 @@ clears and gives the keys back; words no move is written as turn the box red.
 In a drill, a move's first letter typed on the lesson goes to the field.
 
 **Move menu** (right-click a move, Shift+F10) — `Promote variation`, `Make
-main line`, `Delete from here` (no confirmation; Ctrl+Z restores), `Copy line
-PGN`, `Copy FEN`, plus the mode's entries (`Comment this move` and `Add line
+main line`, `Delete from here` (no confirmation; Ctrl+Z restores), `Remove
+shapes` (a move whose comment has arrows or circles), `Copy line PGN`, `Copy
+FEN`, plus the mode's entries (`Comment this move` and `Add line
 to study…` in the viewer and Study, the quiz markers in Study).
 
-**Edit a note or glyph** — Actions ▸ `Edit`, or `Edit` at the card's
-foot in the viewer and Study opens the strip; in the builder also the pencil on
-the move note; the `Notes` tab from a pane's `+` gives the note a whole pane. The comment field edits the prose only; machine
+**Edit a note or glyph** — Actions ▸ `Edit`, or `Edit` at the card's foot in
+Repertoires, the viewer and Study opens the strip; Repertoires writes the note
+under the board; the `Notes` tab from a pane's `+` gives the note a whole pane. The comment field edits the prose only; machine
 tokens are re-attached after the prose on save, clearing the prose keeps them,
 and a comment left empty is removed rather than written as `{}`. Clicking
 another move while typing goes there in one click, and the note stays on the
-move it was typed for. Undo is Ctrl+Z.
+move it was typed for. A note the file cannot take (one with `}` in it, or on a
+game that could not be read whole) is not written; its words are in the field
+again whenever it is on that move, with the reason on the edit strip, through
+other moves, chapters, files and modes, until they are put right or taken back.
+Closing the window with one asks first and shows its words.
 
-**Draw shapes** — a drawing is written into the move's comment where the
-document takes edits (the builder, the analysis board, the viewer and Study on
-Edit); elsewhere it stays until the position changes. Drawn twice a shape
-goes; another colour recolours it. A left click on the board takes the
-comment's shapes out where edits are taken, else hides them until the
-position changes; the threat stays.
+**Undo and redo** — Ctrl+Z, and Ctrl+Shift+Z or Ctrl+Y (Cmd on a Mac), or the
+Actions menu. Both step through the analysis board's last 200 changes, the
+last 100 held edits and a file's last 100 saves; a file over half a megabyte
+keeps fewer saves, at least 20. A step over a file is a save of its own: refused when the
+file changed underneath, and one that failed is offered again. Any new edit
+drops what could be redone. A step leaves the board turned as it is. A text
+field with focus undoes and redoes its own typing.
+
+**Draw shapes** — a drawing is written into the move's comment on the
+analysis board and on Edit (the table above); elsewhere it stays until the
+position changes. Drawn twice a shape
+goes; another colour recolours it. A left click on the board wipes only a
+drawing that is in no comment; the comment's shapes and the threat stay, and
+no click changes the document. `Remove shapes` in the move's menu takes all of
+a move's shapes out.
 
 **Engine** — the switch or Actions ▸ `Engine on` → starts or retries a
 failed start. The switch is remembered (`engineOn`): a launch starts the
@@ -188,8 +251,15 @@ engine when it was left on, and a mode that turns it off to hide an answer
 restarts it; lines apply to the next search. Show threat (setting
 `engineThreat`, off by default) runs a depth-12 search of the turn-passed
 position just before the position's lines and draws its best move red; a
-stopped search's answer is dropped. A paused engine (another job holds it)
-or a failed start shows its reason in the status.
+stopped search's answer is dropped. The engine is told the moves that led to
+the position (the file's, a comment line's, the free board's), so it sees a
+repetition. While a search, its lines, an audit or a game review runs, the
+engine goes on, on an eighth of the machine's cores (at least one, never more
+than `CPU cores`; paused on a single core), and the status ends `Slower while
+searching`; the job's engine starts without those cores whether the board's
+is on or not, so its results never depend on it. An engine tournament pauses
+it (`Paused while a tournament runs, to keep it fair`), as do modes that hide
+an answer. A failed start shows its reason in the status.
 
 **Explorer** — pick a source → the table reloads and the choice is kept in
 `settings.json` (the viewer starts on `This file` in its own explorer). A
@@ -205,15 +275,28 @@ TWIC`; `Download the TWIC database to explore master games offline.` with
 index for this database is not built. Turn off Classical OTB only to see all
 games.`
 
+TWIC's table counts each game's first 15 moves (`bookPlies`), so an empty
+answer never says there are no games: up to move 15 it reads `No TWIC games
+reached this position by move 15.` (`No classical TWIC games …`), past it `The
+TWIC table stops at move 15.` with `Search in Databases`, which opens
+[Databases](databases.md) with the board's line as a `Moves` rule (and `Game
+type is Classical` with the filter on) and searches whole games. Past move 15
+a position a quicker order reached keeps its rows, with `Only games that got
+here by move 15 are counted.` and the same button. A line from a position of
+its own has no button: every master game starts at the start.
+
+Past move 25 an empty `This file` or `My games` table reads `Only the first 25
+moves of each game are counted.`
+
 **Analysis board** — a document no file holds (`DocumentSession.isScratch`,
-`lib/chess/pgn/analysis_board.dart`): moves, variations, comments, glyphs and
-undo work as on a chapter; the strip says `Not saved`. The document tab `+`
+`lib/chess/pgn/analysis_board.dart`): moves, variations, comments, glyphs, undo
+and redo work as on a chapter; the strip says `Not saved`. The document tab `+`
 opens an empty one. Ctrl+V (`Paste PGN or FEN`) puts a pasted PGN (first
 game, variations and comments kept; `Pasted the first of N games.` when
 there were more), bare moves or a FEN on a new analysis board from any mode;
 a game with a move that cannot be read comes as far as it was read, with its
 variations, comments and players (`Pasted the game as far as it could be
-read: …`), except that in the builder and trainer a PGN becomes a
+read: …`), except that in Repertoires a PGN becomes a
 repertoire (Actions ▸ `Paste PGN as repertoire`; there Actions ▸ `Paste FEN`
 takes a FEN only). A FEN may be quoted, a `[FEN "…"]` tag or cut short; one that cannot be
 played says why (`Not a playable FEN. …`); `Nothing to paste: copy a PGN or
@@ -223,7 +306,7 @@ writes the source. Its Read or Edit is its own, starting as the source's, so
 turning on Edit there leaves the source's held edits held. A move or an undo
 made while the copy is still on its way is not taken, so it never lands on
 the source. While that tab is up, paste and set-up fill it instead. In
-the builder `Save to repertoire…` and in Study `Add game to study…` ask where,
+Repertoires `Save to repertoire…` and in Study `Add game to study…` ask where,
 then a chapter name; `Save to repertoire…` also offers `New repertoire…`,
 which asks its name and makes the board's lines its first chapter, and a name
 typed into its list that no repertoire has is offered as `New repertoire
@@ -243,12 +326,19 @@ is a new analysis board. The same editor is embedded in Study's new-chapter
 dialog and the tournament's position dialog.
 
 **Where the app opens** — on the mode and the file the last run was left on
-(`lastPlace` in `settings.json`: mode, path, chapter, game and the player
-under analysis; written when the place changes). A file gone since leaves
-that mode on an empty analysis board, with nothing said. Player analysis
-opens on its last player when the mode is first shown; a player removed
-since leaves its picker and is logged. The first launch opens the Repertoire
-builder.
+(`lastPlace` in `settings.json`: mode, whether Repertoires was on Train, path,
+chapter, game and the person open in Players; written when the place changes). A file gone since leaves
+that mode on an empty analysis board, with nothing said. Players opens at
+the level it was left on, and reads the person's games when the mode is first
+shown; a person removed since leaves its list and is logged. The first launch opens
+Repertoires.
+
+**Back / Forward** — the arrows in the top bar, Alt+← / Alt+→, or the mouse's
+back and forward buttons. A mode switch or a jump into Repertoires (`Open in
+Repertoires`, a book move's file, a lesson left for its file) is remembered
+with its file and position, whether Train was up, or which analysis board was;
+Back reopens them, with unsaved reading edits their tab kept. Up to 30 places;
+the tooltip names the place.
 
 **Full screen** — F11 or Actions ▸ View ▸ `Full screen`, every mode.
 
@@ -256,20 +346,24 @@ builder.
 document in `settings.json` `workspaceLayouts`; Actions ▸ View ▸ `Reset
 workspace layout` restores the mode's default. The board and the panes are
 resized by dragging their dividers (a pane also from its `+`: `More room` /
-`Less room`).
+`Less room`). The list and the outline go no wider than leaves the board and
+the panes beside it their least width, and give way when the window shrinks.
+In a low window the board gets smaller; the rows under it keep their width.
 
 ### Keys
 
 Every binding is an `AppKey`: handlers bind it, tooltips name it and Settings ▸
 Shortcuts lists it. Board: ←/→, Home/End (also PgUp/PgDn), Enter (into the
 variation at the cursor), Esc (out of the variation, then the edit strip
-where there is no `Read | Edit`, then a sitting), F flip, Ctrl+Z undo, Ctrl+S
-save, Ctrl+Tab / Ctrl+Shift+Tab / Ctrl+W tabs, Ctrl+Enter finish a comment,
+where there is no `Read | Edit`, then a sitting), F flip, Ctrl+Z undo,
+Ctrl+Shift+Z or Ctrl+Y redo, Ctrl+S save, Ctrl+Tab / Ctrl+Shift+Tab / Ctrl+W tabs, Ctrl+Enter finish a comment,
 Shift+F10 or the Menu key for a move's or tab's menu. Window: Ctrl+,
 settings, Ctrl+O open, Ctrl+V paste (PGN or FEN), Ctrl+N Analysis tab,
 F11 full screen, Alt+← / Alt+→ history, Space play / show solution, ↑/↓ next or
-previous game or puzzle. Trainer: Space, ↓, Esc, 1–4. Board-square keyboard
-focus: arrows, Enter/Space, Esc. A text field with focus keeps its keys.
+previous game or puzzle. Training: Space, ↓, Esc, 1–4. Board-square keyboard
+focus: arrows, Enter/Space, Esc. A text field with focus keeps its keys. An
+open menu or list of suggestions has every key: Esc closes it and nothing
+else, and no key reaches the board.
 
 ## Data
 
@@ -292,7 +386,8 @@ focus: arrows, Enter/Space, Esc. A text field with focus keeps its keys.
   429 shuts the door for 60 s, then doubling to 240 s, during which every
   position answers `Lichess is rate-limiting requests.` at once. Asked only
   while an Explorer tab shows it, a quarter second after the cursor rests; not past ply 50, nor deeper after
-  three empty answers in a row on a line. Answers cached in memory only (2000
+  three empty answers in a row on a line (TWIC, on this machine, is asked
+  everywhere). Answers cached in memory only (2000
   entries); nothing on disk.
 - **Local sources** — TWIC reads `master_games.db` with no network; `This
   file` indexes the open file's main lines to ply 50 (`indexedPlies`) and
@@ -303,5 +398,5 @@ focus: arrows, Enter/Space, Esc. A text field with focus keeps its keys.
 - **Book source** — files indexed once and re-parsed only when their bytes
   change; each chapter of a course file indexed from its own games; the open
   file read live.
-- Builder, PGN Viewer, Study, Trainer and Tactics read and write through this,
-  and share the engine with jobs (`EngineJobs`).
+- Repertoires, PGN Viewer, Study and My games read and write through this,
+  and share the machine with jobs (`EngineJobs`).

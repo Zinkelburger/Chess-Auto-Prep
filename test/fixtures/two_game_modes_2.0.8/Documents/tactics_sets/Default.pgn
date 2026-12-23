@@ -1,0 +1,38 @@
+; ChessAutoPrep-Analyzed-v1: WyJsaWNoZXNzX0FiQ2QxMjM0IiwibGljaGVzc19FZkdoNTY3OCJd
+; ChessAutoPrep-Mistakes-v1: eyJsaWNoZXNzX0FiQ2QxMjM0IjpbMSwxLDBdLCJsaWNoZXNzX0VmR2g1Njc4IjpbMCwwLDFdfQ==
+[Event "Default #1"]
+[White "Rival"]
+[Black "Me"]
+[Date "2026.09.20"]
+[Result "*"]
+[FEN "rnbqkbnr/pppp1ppp/8/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR b KQkq - 1 2"]
+[SetUp "1"]
+[GameId "lichess_AbCd1234"]
+[UserMove "g6"]
+[MistakeType "?"]
+[OpponentBestResponse "Qxe5+"]
+[ReviewCount "2"]
+[SuccessCount "1"]
+[LastReviewed "2026-09-22T09:00:00.000"]
+[TimeToSolve "12.5"]
+[StarRating "4"]
+[SolutionPv "Nc6 Bc4"]
+[SourceMovetext "1. e4 e5 2. Qh5 g6 3. Qxe5+ Ne7 4. Bc4 Nbc6 5. Qxh8 d5 6. exd5 Nxd5"]
+
+{g6 +0.0 → +1.9, Nc6 +0.0} 2... Nc6 *
+
+[Event "Default #2"]
+[White "Rival"]
+[Black "Me"]
+[Date "2026.09.20"]
+[Result "*"]
+[FEN "rnbqkb1r/ppppnp1p/6p1/4Q3/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 2 4"]
+[SetUp "1"]
+[GameId "lichess_AbCd1234"]
+[UserMove "Nbc6"]
+[MistakeType "??"]
+[OpponentBestResponse "Qxh8"]
+[SolutionPv "Rg8 Qf6"]
+[SourceMovetext "1. e4 e5 2. Qh5 g6 3. Qxe5+ Ne7 4. Bc4 Nbc6 5. Qxh8 d5 6. exd5 Nxd5"]
+
+{Nbc6 +2.0 → +6.1, Rg8 +2.0} 4... Rg8 *

@@ -30,7 +30,7 @@ DeletedChapter _deletedAt(String path, {String folder = studiesRoot}) =>
     );
 
 void main() {
-  test('a study a group in Players & prep links to is not deleted', () async {
+  test('a study a group in Players links to is not deleted', () async {
     final people = MemoryPlayers();
     await people.saveGroup(
       PlayerGroup({

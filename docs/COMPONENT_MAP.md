@@ -18,7 +18,9 @@ and release builds. Use [the architecture contracts](ARCHITECTURE.md),
   [`app/native_desktop.dart`](../lib/app/native_desktop.dart). App
   composition passes concrete owners.
 - [`app/workspace_requests.dart`](../lib/app/workspace_requests.dart) coordinates
-  opens, mode changes and dirty-draft decisions. [`app/mode.dart`](../lib/app/mode.dart)
+  opens, mode changes and dirty-draft decisions; its `analysis`
+  ([`app/analysis_requests.dart`](../lib/app/analysis_requests.dart)) puts up
+  analysis boards. [`app/mode.dart`](../lib/app/mode.dart)
   defines every top-level mode.
 - [`workspace/document/document_session.dart`](../lib/workspace/document/document_session.dart)
   owns the active parsed document, edits and save state; its
@@ -45,40 +47,56 @@ and release builds. Use [the architecture contracts](ARCHITECTURE.md),
 
 ## Modes and shared workflows
 
-All mode names are defined in `app/mode.dart`: Repertoire builder, Opening books,
-PGN Viewer, Repertoire trainer, Study, Tactics, My games, Player analysis,
-Players & prep, Databases, Engine tournament and Bughouse. The optional
-Bughouse mode is offered when its engine assets are present.
+All mode names are defined in `app/mode.dart`: Repertoires,
+PGN Viewer, Study, My games, Players, Databases,
+Engine tournament and Bughouse. The optional Bughouse mode is offered when its
+engine assets are present. `ModeShape` says what a mode fills the window with: a
+list beside the board, a page, or (Players) a page whose things each open on the
+board. `WorkspaceRequests` holds what is open from such a page:
+`openFromPage(mode, id)` and `showPage(mode)` move between the two, `switchTo`
+comes back to the level it was left on, and Back and Forward keep the id.
 
 - Library and chapter outline share guarded PGN storage; edits, moves, deletes,
   restore and accepted training outcomes use the existing recovery owners.
-- Trainer Learn/Review and the shared Train tab use the same scheduling and
-  lesson owners. `TrainingSelection` keeps the dedicated trainer's repertoire,
-  browsing scope and session picks independent of the board document;
-  `TrainingOutline` and `TrainingHome` live inside the existing three panels.
-  `TrainingOptions` persists the repertoire, review choice and parent pauses.
+- Repertoires has two views over one list, one set of documents and one switch
+  at the card's foot (`app/repertoire_views.dart`): `RepertoiresView` on Read
+  and Edit, `TrainingView` on Train. `WorkspaceRequests.training` says which is
+  up and `TrainDoors` turns the card; `Mode.kept` maps the settings' `trainer`
+  and `books` names to it. `BooksPanel` takes the list's place while
+  `WorkspaceRequests.editingBooks`, which every book chip's pencil asks for.
+- Train in Repertoires and in Study share one owner (`Trainer`) and one home
+  (`TrainingHome`). `TrainingSelection` follows the chapter on the board and
+  keeps the scope, picks and pauses; `TrainingOptions` persists the repertoire,
+  review choice and pauses. `DueToday` counts what is due for the list
+  (`TodayStrip`), reading only the files with a line due.
   Analysis/Explorer help opens a scratch study detour at the lesson position;
-  Resume restores the retained lesson. A mode, tab or file detour suspends the current lesson and its
-  timers; Resume reclaims the board in the visible Train pane. Back to lines
-  ends it explicitly. Accepted ratings finish saving while paused; a changed
+  Resume restores the retained lesson. A mode, card, tab or file detour suspends the current
+  lesson and its timers; Resume reclaims the board in the visible Train pane.
+  `Stop for now` ends it. Accepted ratings finish saving while paused; a changed
   source invalidates the retained lesson. Training records remain under Documents.
 - The analysis board (`chess/pgn/analysis_board.dart`, `DocumentSession.showAnalysisBoard`)
   takes the clipboard and the board editor through `app/board_doors.dart`.
   Ctrl+V reads by content: a FEN (quoted, a `[FEN "…"]` tag, or cut short and
   filled in as `w - - 0 1`), a PGN or bare moves becomes an analysis board,
-  except a PGN in the builder or trainer with a chapter up, which becomes a
+  except a PGN in Repertoires with a chapter up, which becomes a
   repertoire; Actions ▸ `Paste FEN` takes a FEN only. A FEN faces the side to move. A
   blank board (nothing played or edited) is reused rather than opening another
-  tab. Tactics, the trainer and the modes without a board send the board to the
-  Repertoire builder; Bughouse names its own paste. `Edit position…`
+  tab. The puzzles of My games and the modes without a board send it to
+  Repertoires; Bughouse names its own paste. `Edit position…`
   opens the shared `workspace/board/board_editor.dart` on the board's
   position and returns an analysis board the same way up. While the Analysis
   tab is up, both fill that tab's scratch game instead.
-- The viewer and Study share `_ReadingView` (`app/document_views.dart`): one
-  card with `Read | Edit` (`workspace/reading/edit_switch.dart`, at the start of
-  `NavRow`) bound to the shell's editing notifier, which keeps a side per mode
-  (`ModeView.startsEditing`: Study). Read sets `DocumentSession.holdsEdits`;
-  turning to Edit keeps the held edits first. `DocumentSession.apply(writes:
+- `Read | Edit`, with `Train` in Repertoires (`workspace/reading/edit_switch.dart`,
+  at the start of `NavRow`), is on the card of Repertoires, the viewer and Study, bound to the
+  shell's editing notifier, which keeps a side per mode
+  (`ModeView.startsEditing`: Repertoires and Study). `ReadEdit`
+  (`app/read_edit.dart`), one in each of those modes, answers their
+  `ModeView.handEdits` (held on Read) and keeps the held edits first when
+  turned to Edit; the shell gives the rule of the mode up to
+  `DocumentSession.handEdits`, and what has the board in the document's place
+  (a `BoardClaim`, the Analysis tab) to `DocumentSession.boardHold`, under which
+  the document takes no edit by hand in any mode. Training reads `DocumentSession.savedChapter`, without them.
+- The viewer and Study share `_ReadingView` (`app/document_views.dart`). `DocumentSession.apply(writes:
   true)` is for Study's own commands, written even while edits are held. Both
   views supply Solitaire, My books, the book deviation line, `Analyze game` /
   `Analyze all`, Play through, `Comment this move` and `Add line to study…`,
@@ -113,16 +131,25 @@ Bughouse mode is offered when its engine assets are present.
   chapter links (`ChapterURL`) through the session, or through `Studies` on
   disk once the study is no longer open. See
   [Study](features/study.md).
-- Tactics mines downloaded games into `tactics_sets/Default.pgn`, trains puzzles
+- My games is one view (`app/my_games_view.dart`) over the games, the openings
+  and the puzzles made of the mistakes. `MyGamesRequests`
+  (`WorkspaceRequests.myGames`) holds which part is up: leaving the puzzles
+  takes their set off the board for the game last open, coming back goes on
+  with the sitting, and `openGame` leads from a puzzle to its game with Back to
+  return by. `PuzzleInView` puts the puzzle down away from its controls and
+  keeps the set's answers hidden while none is up; `Mode.kept` maps the
+  settings' `tactics` name to the puzzles.
+- It mines downloaded games into `tactics_sets/Default.pgn`, trains puzzles
   on the shared board and can inspect the source game. Text search and filters
   define both the visible puzzle list and Play's counted queue.
-  `PuzzleTrainer.continueSession` restores a parked run without clearing results. Alternative answers use
+  `PuzzleTrainer.continueSession` restores a parked run as it was left, and
+  `startGame` plays one game's puzzles with the run under way set aside. Alternative answers use
   a supervised finite engine job; unavailable checks do not invent grades.
-- My games reads saved games against the book in use, which is every
+- It reads saved games against the book in use, which is every
   repertoire (`Book.everything`) until a book is chosen. Its
   initial Game tab has Book and Game review beside it.
-- Players/prep owns identities, groups, downloads, findings, prepared flags and
-  linked prep studies. Player analysis exposes My book beside Game, and Player
+- Players owns identities, groups, downloads, findings, prepared flags and
+  linked prep studies. An open person has My book beside Game, and Player
   openings offers saving the current line to a prep study. Failed analysis offers Try again and diagnostic Details;
   an unsuccessful refresh retains the previous corpus and its source revisions.
   `PlayerPosition.addGame` owns result counting for both the corpus and filtered
@@ -158,12 +185,13 @@ Bughouse mode is offered when its engine assets are present.
   and isolate messages use the same guarded completion: success, failure and
   cancellation close the timer, receive port and worker. Progress-consumer failures
   reach the result future, and late worker handles are stopped after completion.
-- The Repertoire builder starts with two panes: Moves on the left, Expectimax
+- Repertoires starts with two panes on Read and Edit: Moves on the left, Expectimax
   on the right (`ActionLayout.startBuilding`), the moves at 45% of the card
   (`builderMovesShare`). Below 1480px (scaled with text size), library and
   chapter navigation share one column with Repertoires/Chapters tabs
   (`NavigationPages`); wider windows show both columns. Both pages retain their
-  search and selection while switching or resizing. Hiding the compact column
+  search and selection while switching or resizing, and what is due stands over
+  both (`ModeView.pagedList`). Hiding the compact column
   hides both pages; Positions selects the list page. Full names remain available
   in tooltips, and outline rows grow with larger text.
   The gap between two panes is a divider: dragged, it sets
@@ -173,9 +201,9 @@ Bughouse mode is offered when its engine assets are present.
   space permits; insufficient space divides proportionally. A pane narrower than
   its tab's least width scrolls
   sideways: 320px for most tabs, 180px for Moves, 240px for Expectimax, whose
-  bar moves fields down when their text-scaled widths and the gear no longer fit. The builder, the trainer and
+  bar moves fields down when their text-scaled widths and the gear no longer fit. Repertoires and
   the viewer open a tab picked from `+` under a lone pane
-  (`ActionLayout.opensBeside`); the trainer's lesson (`LessonView`) fits half
+  (`ActionLayout.opensBeside`); the lesson (`LessonView`) fits half
   the card, its moves taking the height left and scrolling to the latest
   move. As on Lichess, a book button
   leading the nav row shows the main Explorer under the moves
@@ -200,15 +228,20 @@ Bughouse mode is offered when its engine assets are present.
   widths. A dialog or field that does one slow thing at a time mixes in
   `Attempting` (`ui/attempting.dart`): `busy`, the `problem` sentence, and
   `attempt()`, which refuses while busy and logs what threw; its `busy` and
-  `problem` feed `FormDialog` directly.
+  `problem` feed `FormDialog` directly. `DialogFocus` (`ui/dialog_focus.dart`),
+  on the app's navigator, gives the focus back to the open dialog when
+  something under it takes it, so Escape and every other key stay its own.
+  `AppMenu` (`ui/app_menu.dart`) is the one button-and-menu: open, it has the
+  focus and keeps every key, and Escape closes it alone.
 - `AccessibleBoard` adds named squares, side-to-move/check announcements,
   orientation-aware arrow navigation, Enter/Space selection and keyboard promotion
   to the shared pointer board. Modified history shortcuts still pass through.
   Submitted notation errors use a stable feedback row below the board controls.
-- `PlaceMemory` keeps the mode, the file on the board and the analysed
-  player in Settings (`lastPlace`) as they change; `WorkspaceRequests.resume`
-  opens there at launch and `PlayerModes.resumePlayer` reopens the player
-  once Player analysis is shown.
+- `PlaceMemory` keeps the mode, the file on the board and the person
+  open in Players in Settings (`lastPlace`) as they change; `WorkspaceRequests.resume`
+  opens there at launch, and `PlayerModes` reads the person's games once they
+  are on screen. A mode with a page and a board keeps the page under its name
+  and the board under `Mode.boardName` (`playerAnalysis` for Players).
 - `LayoutMemory` stores deliberate tool/split/board-width choices in Settings,
   per mode and, for document views, per file. Auxiliary modes keep their layout
   while browsing source games. Writes participate in exit settling. Actions ▸
@@ -237,7 +270,9 @@ Bughouse mode is offered when its engine assets are present.
   board's lines and the Analysis tab through `engines/analysis_launch.dart`,
   with the same threads and table and only the UCI options the engine lists;
   one that is gone or does not start gives way to Stockfish with a
-  `Started.notice` the status ends with. Fills, reviews and audits keep
+  `Started.notice` the status ends with. A long job's engine
+  (`AppEnvironment.startJobEngine`) leaves the board's the cores
+  `Settings.boardCoresBesideJob` gives it. Fills, reviews and audits keep
   Stockfish. Stockfish install failures give the player one plain sentence;
   the file, checksum or `tools/fetch_assets.py` hint goes to the log. The
   Expectimax tab's gear does the

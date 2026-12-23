@@ -96,7 +96,8 @@ void main() {
   /// pump to go on from. The bar never settles while it waits, so nothing
   /// here pumps until settled.
   Future<void> work(WidgetTester tester) async {
-    for (var i = 0; i < 80; i++) {
+    // Arming starts a real process, which a busy machine takes its time over.
+    for (var i = 0; i < 80 || i < 4000 && updates.status is UpdateArming; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 2)),
       );

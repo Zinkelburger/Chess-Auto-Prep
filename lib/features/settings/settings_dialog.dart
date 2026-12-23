@@ -250,7 +250,7 @@ class _Place extends StatelessWidget {
       'App' => AppIcons.settings,
       'Shortcuts' => AppIcons.keyboard,
       'Expectimax' => AppIcons.expectimax,
-      'Tactics' => AppIcons.tactics,
+      'My games' => AppIcons.puzzles,
       'Training' => AppIcons.training,
       _ => AppIcons.settings,
     };

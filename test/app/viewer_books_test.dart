@@ -46,7 +46,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.parts.session.cursor.value.indexes, hasLength(6));
     expect(find.text('As Black · Test book'), findsOneWidget);
-    expect(find.text('Open in builder'), findsOneWidget);
+    expect(find.text('Open in Repertoires'), findsOneWidget);
 
     await app.requests.openFile(ref, game: 1);
     await tester.pumpAndSettle();

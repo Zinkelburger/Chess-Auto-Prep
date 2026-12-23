@@ -8,7 +8,6 @@ import '../../ui/segments.dart';
 import '../../ui/status_bar.dart';
 import '../../ui/theme.dart';
 import 'trainer.dart';
-import 'trainer_state.dart';
 
 /// Study scope and practice identity remain available before training is ready.
 class StudyTrainingControls extends StatelessWidget {
@@ -40,21 +39,13 @@ class StudyTrainingControls extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Segments<TrainScope>(
+            Segments<bool>(
               segments: const [
-                ButtonSegment(
-                  value: TrainScope.studyChapter,
-                  label: Text('This chapter'),
-                ),
-                ButtonSegment(
-                  value: TrainScope.chapter,
-                  label: Text('Whole study'),
-                ),
+                ButtonSegment(value: false, label: Text('This chapter')),
+                ButtonSegment(value: true, label: Text('Whole study')),
               ],
-              selected: trainer.scope == TrainScope.studyChapter
-                  ? TrainScope.studyChapter
-                  : TrainScope.chapter,
-              onChanged: (value) => trainer.setScope(value),
+              selected: trainer.wholeStudy,
+              onChanged: (whole) => trainer.trainStudy(whole: whole),
             ),
             const SizedBox(width: Space.s),
             TextButton(

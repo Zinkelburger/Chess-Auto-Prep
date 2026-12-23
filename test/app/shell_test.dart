@@ -4,11 +4,15 @@ import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/diagnostics/log.dart';
 import 'package:chess_auto_prep/features/library/library_panel.dart';
 import 'package:chess_auto_prep/features/library/outline_panel.dart';
+import 'package:chess_auto_prep/features/library/outline_rows.dart';
+import 'package:chess_auto_prep/features/trainer/training_home.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/recent_pgn_files.dart';
 import 'package:chess_auto_prep/ui/app_keys.dart';
+import 'package:chess_auto_prep/ui/navigation_pages.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:chess_auto_prep/workspace/action_panes.dart';
 import 'package:chess_auto_prep/workspace/board/board_column.dart';
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
 import 'package:chess_auto_prep/workspace/document/document_saver.dart';
@@ -23,6 +27,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/my_games_parts.dart';
+import '../support/repertoire_sides.dart';
 import '../support/scripted_store.dart';
 import '../support/study_fixture.dart';
 import '../support/viewer_fixture.dart';
@@ -44,7 +50,10 @@ void main() {
   Future<void> pump(WidgetTester tester) => w.pumpShell(tester);
 
   Future<void> showLibrary(WidgetTester tester) async {
-    final tab = find.widgetWithText(TextButton, 'Repertoires');
+    final tab = find.descendant(
+      of: find.byType(NavigationPages),
+      matching: find.text('Repertoires'),
+    );
     if (tab.evaluate().isNotEmpty) {
       await tester.tap(tab);
       await tester.pumpAndSettle();
@@ -127,7 +136,8 @@ void main() {
       await showLibrary(tester);
       await tester.tap(inLibrary(find.text('Main')).last);
       await tester.pumpAndSettle();
-      w.session.holdsEdits = true;
+      await tester.tap(find.text('Read'));
+      await tester.pumpAndSettle();
       w.session.cursor.forward();
       final at = w.session.cursor.value;
       w.session.setComment(at, 'Keep this draft');
@@ -153,31 +163,27 @@ void main() {
     },
   );
 
-  testWidgets(
-    'training hides answer previews and restores the outline on leaving',
-    (tester) async {
-      await pump(tester);
-      await showLibrary(tester);
-      await tester.tap(inLibrary(find.text('Main')).last);
-      await tester.pumpAndSettle();
-      expect(find.byType(OutlinePanel), findsOneWidget);
-      if (find.text('Train').evaluate().isEmpty) {
-        await tester.tap(find.byTooltip('Open tools and arrange panes').first);
-        await tester.pumpAndSettle();
-      }
-      await tester.tap(find.text('Train'));
-      await tester.pumpAndSettle();
-      w.lineTrainer.learn();
-      await tester.pumpAndSettle();
-      expect(w.lineTrainer.board.value, isNotNull);
-      expect(find.byType(OutlinePanel), findsNothing);
-      await tester.ensureVisible(find.text('Back to lines'));
-      await tester.tap(find.text('Back to lines'));
-      await tester.pumpAndSettle();
-      expect(find.byType(OutlinePanel), findsOneWidget);
-      expect(w.lineTrainer.board.value, isNull);
-    },
-  );
+  testWidgets('training hides answer previews and restores them on leaving', (
+    tester,
+  ) async {
+    await pump(tester);
+    await showLibrary(tester);
+    await tester.tap(inLibrary(find.text('Main')).last);
+    await tester.pumpAndSettle();
+    expect(find.byType(LineRow), findsWidgets);
+    await tester.tap(find.text('Train'));
+    await tester.pumpAndSettle();
+    w.lineTrainer.learn();
+    await tester.pumpAndSettle();
+    expect(w.lineTrainer.board.value, isNotNull);
+    expect(find.byType(OutlinePanel), findsOneWidget);
+    expect(find.byType(LineRow), findsNothing);
+    await tester.ensureVisible(find.text('Stop for now'));
+    await tester.tap(find.text('Stop for now'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LineRow), findsWidgets);
+    expect(w.lineTrainer.board.value, isNull);
+  });
 
   testWidgets('a sitting pauses across a mode detour and resumes on request', (
     tester,
@@ -186,22 +192,19 @@ void main() {
     await showLibrary(tester);
     await tester.tap(inLibrary(find.text('Main')).last); // KID
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Open tools and arrange panes').first);
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Train'));
-    w.lineTrainer.show();
     await tester.pumpAndSettle();
     w.lineTrainer.learn();
     await tester.pump();
     expect(w.lineTrainer.board.value, isNotNull);
     final lesson = w.lineTrainer.lesson!;
-    w.requests.switchTo(Mode.tactics);
+    w.requests.toPuzzles();
     await tester.pump();
     expect(w.lineTrainer.lesson, same(lesson));
     expect(lesson.suspended, isTrue);
     expect(w.lineTrainer.board.value, isNull, reason: 'the board is back');
     expect(w.analysis.pausedFor, isNull);
-    w.requests.switchTo(Mode.trainer);
+    w.requests.toTrain();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Resume'));
     await tester.pump();
@@ -210,24 +213,19 @@ void main() {
     expect(w.lineTrainer.board.value, isNotNull);
   });
 
-  testWidgets('a sitting pauses with its Train tab closed', (tester) async {
+  testWidgets('a sitting pauses with another tab over it', (tester) async {
     await pump(tester);
     await showLibrary(tester);
     await tester.tap(inLibrary(find.text('Main')).last); // KID
     await tester.pumpAndSettle();
-    if (find.text('Train').evaluate().isEmpty) {
-      await tester.tap(find.byTooltip('Open tools and arrange panes').first);
-      await tester.pumpAndSettle();
-    }
     await tester.tap(find.text('Train'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'the tab fits');
     w.lineTrainer.learn();
     await tester.pump();
     expect(w.lineTrainer.lesson, isNotNull);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    final layout = tester.widget<ActionPanes>(find.byType(ActionPanes)).layout;
+    layout.show(0, WorkspaceTab.moves);
     await tester.pump();
     expect(w.lineTrainer.lesson?.suspended, isTrue);
     expect(w.lineTrainer.board.value, isNull);
@@ -390,7 +388,9 @@ void main() {
     expect(find.byType(OutlinePanel), findsNothing);
     // The header names the game rather than counting lines.
     // Once in the list, once as the heading.
-    expect(find.text('Carlsen, Magnus – Nakamura, Hikaru'), findsNWidgets(2));
+    // The heading in full, the row with first names cut to a letter.
+    expect(find.text('Carlsen, Magnus – Nakamura, Hikaru'), findsOneWidget);
+    expect(find.text('Carlsen, M – Nakamura, H'), findsOneWidget);
     expect(find.text('1-0 · Tata Steel · 2024'), findsOneWidget);
     await tester.tap(find.byTooltip('Next game (↓)'));
     await tester.pumpAndSettle();
@@ -516,6 +516,23 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(textOf(w.store, kid), isNot(contains('[Event "Closed"]')));
+
+    // Both keys of redo, one round each.
+    for (final (key, shift) in [
+      (LogicalKeyboardKey.keyZ, true),
+      (LogicalKeyboardKey.keyY, false),
+    ]) {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(key);
+      if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(textOf(w.store, kid), contains('[Event "Closed"]'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(textOf(w.store, kid), isNot(contains('[Event "Closed"]')));
+    }
   });
 
   testWidgets('the Actions menu closes and shows the Replies tab', (
@@ -596,7 +613,7 @@ void main() {
     await open();
     expect(w.session.isScratch, isTrue);
     expect(entry('New repertoire…'), isNotNull);
-    expect(entry('Import course PGN…'), isNotNull);
+    expect(entry('Edit opening books'), isNotNull);
     expect(entry('New chapter…'), isNull, reason: 'no repertoire open');
     for (final label in ['Train this chapter', 'Next gap', 'Play as Black']) {
       if (find.text(label).evaluate().isEmpty) continue;
@@ -615,7 +632,7 @@ void main() {
 
   testWidgets('Actions sits beside the mode menu, at the left', (tester) async {
     await pump(tester);
-    final mode = tester.getTopRight(find.text('Repertoire builder').first);
+    final mode = tester.getTopRight(find.text('Repertoires').first);
     final actions = tester.getTopLeft(find.text('Actions'));
     expect(actions.dx, greaterThan(mode.dx));
     expect(actions.dx - mode.dx, lessThan(Space.xl * 2));
@@ -641,12 +658,12 @@ void main() {
       final backAt = tester.getTopLeft(back());
       expect(
         tester.getTopRight(forward()).dx,
-        lessThan(tester.getTopLeft(find.text('Repertoire builder').first).dx),
+        lessThan(tester.getTopLeft(find.text('Repertoires').first).dx),
       );
       expect(tester.widget<IconButton>(back()).onPressed, isNull);
       expect(tester.widget<IconButton>(forward()).onPressed, isNull);
 
-      await w.requests.readInBuilder(kid, const ['e4', 'c5']);
+      await w.requests.readInRepertoires(kid, const ['e4', 'c5']);
       await tester.pumpAndSettle();
       expect(tester.getTopLeft(find.text('Actions')), actionsAt);
       expect(tester.getTopLeft(back()), backAt);
@@ -662,30 +679,24 @@ void main() {
     },
   );
 
-  testWidgets('Actions opens chapter training even after its tab was closed', (
+  testWidgets('Actions turns to Train, whose Train tab cannot be closed', (
     tester,
   ) async {
     await pump(tester);
     await showLibrary(tester);
     await tester.tap(inLibrary(find.text('Main')).last);
     await tester.pumpAndSettle();
-    if (find.text('Train').evaluate().isEmpty) {
-      await tester.tap(find.byTooltip('Open tools and arrange panes').first);
-      await tester.pumpAndSettle();
-    }
-    await tester.tap(find.text('Train'));
-    await tester.pumpAndSettle();
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pumpAndSettle();
-    expect(find.text('Train'), findsNothing);
     await tester.tap(find.text('Actions'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Train this chapter'));
     await tester.pumpAndSettle();
-    expect(find.text('Train'), findsOneWidget);
-    expect(find.text('Actions'), findsOneWidget);
+    expect(w.requests.training, isTrue);
+    expect(find.byType(TrainingHome), findsOneWidget);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(find.byType(TrainingHome), findsOneWidget);
   });
 
   testWidgets('Close file in Study takes off the chapter its own list '

@@ -172,11 +172,7 @@ final class FillLines {
     // Another job holding the machine keeps it: the lines are written as
     // they are.
     if (missing.isEmpty ||
-        !_jobs.take(
-          _owner,
-          'Paused while making lines',
-          kind: EngineJobKind.makingLines,
-        )) {
+        !_jobs.take(_owner, 'making lines', kind: EngineJobKind.makingLines)) {
       return;
     }
     try {

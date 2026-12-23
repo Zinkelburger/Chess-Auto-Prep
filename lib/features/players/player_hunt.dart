@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-import 'package:dartchess/dartchess.dart' show Move, Side;
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart';
 
 import '../../chess/fen.dart';
@@ -10,12 +10,14 @@ import '../../chess/generation/eval.dart';
 import '../../chess/opponent_model.dart';
 import '../../chess/pgn/tree_edit.dart' show moveNode;
 import '../../chess/pv_text.dart';
+import '../../chess/uci_move.dart';
 import '../../engines/engine.dart';
 import '../../engines/engine_line.dart';
 import '../../engines/engine_supervisor.dart';
 import '../../engines/fixed_depth.dart';
 import '../../engines/move_policy.dart';
 import '../../storage/player_reports.dart';
+import '../../workspace/analysis/engine_jobs.dart';
 import '../../workspace/latest.dart';
 import 'player_analysis.dart';
 import 'player_games.dart';
@@ -53,6 +55,7 @@ final class PlayerHunt extends ChangeNotifier {
     this.launch, {
     this.model,
     this.chosenModel,
+    this._jobs,
     PlayerReports? reports,
   }) : reports = reports ?? PlayerReports() {
     analysis.addListener(_inputsChanged);
@@ -73,6 +76,14 @@ final class PlayerHunt extends ChangeNotifier {
   int _probed = 0;
   String? practicalWarning;
   final Future<EngineStart> Function() launch;
+
+  /// The check is one of the heavy engine jobs: it does not start while
+  /// another holds the machine.
+  final EngineJobs? _jobs;
+
+  /// What the run under way holds the machine as: each run its own, so one
+  /// still ending never gives away what the next has taken.
+  Object? _holding;
   Engine? _engine;
   Search? _search;
   bool running = false, _disposed = false;
@@ -228,6 +239,7 @@ final class PlayerHunt extends ChangeNotifier {
   Future<void> start() async {
     if (running || analysis.busy || analysis.corpus == null) return;
     if (analysis.deletingPlayer) return;
+    if (!_takeMachine()) return _notify();
     _corpus = analysis.corpus;
     final ticket = _hunts.begin();
     _activeReportKey = _reportKey;
@@ -295,6 +307,7 @@ final class PlayerHunt extends ChangeNotifier {
     } finally {
       await engine?.quit();
       if (ticket.current) {
+        _release();
         running = false;
         _engine = null;
         _search = null;
@@ -417,8 +430,28 @@ final class PlayerHunt extends ChangeNotifier {
     }
   }
 
+  /// Whether the run may start; [error] says what it waits for when not.
+  bool _takeMachine() {
+    final jobs = _jobs;
+    if (jobs == null) return true;
+    final run = Object();
+    const kind = EngineJobKind.playerCheck;
+    if (!jobs.take(run, 'checking a player', kind: kind)) {
+      error = jobs.blockingMessage;
+      return false;
+    }
+    _holding = run;
+    return true;
+  }
+
+  void _release() {
+    if (_holding case final run?) _jobs?.release(run);
+    _holding = null;
+  }
+
   void stop() {
     if (running) _keep();
+    _release();
     _activeReportKey = null;
     _hunts.cancel();
     final search = _search, engine = _engine;
@@ -442,7 +475,7 @@ final class PlayerHunt extends ChangeNotifier {
 
 /// [uci] spelled as the games' moves are: castling king onto rook (`e8h8`)
 /// where the engine names it king to its square (`e8g8`).
-String _asPlayed(Fen fen, String uci) => switch (Move.parse(uci)) {
+String _asPlayed(Fen fen, String uci) => switch (parseUci(uci)) {
   final move? => moveNode(fen, move)?.uci ?? uci,
   null => uci,
 };

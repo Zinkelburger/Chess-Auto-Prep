@@ -138,8 +138,10 @@ class _Sources extends StatelessWidget {
       final sources = explorer.sources;
       if (_widthOf(context, sources) <= room.maxWidth) return _buttons();
       final choice = explorer.choice;
-      return SizedBox(
+      return Container(
         width: explorerSourceFieldWidth,
+        // The box's name sits on its edge, half of it above.
+        padding: const EdgeInsets.only(top: Space.s),
         child: ChoiceField(
           text: choice.source.title,
           options: [for (final source in sources) source.title],

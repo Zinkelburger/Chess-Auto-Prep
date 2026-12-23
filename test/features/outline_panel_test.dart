@@ -453,7 +453,7 @@ void main() {
 
     expect(picked(), {'Indian', 'Slav'});
     final dragged = rows().firstWhere((row) => row.line.name == 'Slav').drag;
-    expect(dragged.games, {1, 2});
+    expect(dragged!.games, {1, 2});
 
     deleteLine(fixture.session, 0);
     await tester.pumpAndSettle();

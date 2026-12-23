@@ -169,7 +169,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.parts.documents.filter.kept, 2);
 
-    await app.requests.newAnalysisBoard();
+    await app.requests.analysis.newAnalysisBoard();
     await tester.pumpAndSettle();
     await app.requests.documents.select(ref);
     await tester.pumpAndSettle();
@@ -181,7 +181,7 @@ void main() {
   });
 
   testWidgets(
-    'Back from the builder restores the viewer search and reading place',
+    'Back from Repertoires restores the viewer search and reading place',
     (tester) async {
       final stored = _StoredPlace(
         const ReadingPlace(
@@ -210,7 +210,7 @@ void main() {
       final cursor = NodePath.of([0]);
       app.session.cursor.goTo(cursor);
       await tester.pumpAndSettle();
-      await app.requests.readInBuilder(kidMain, []);
+      await app.requests.readInRepertoires(kidMain, []);
       await app.requests.back();
       await tester.pumpAndSettle();
       expect(app.viewer.file, ref);

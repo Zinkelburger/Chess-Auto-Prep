@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/my_games_parts.dart';
 import '../support/scripted_store.dart';
 import '../support/viewer_fixture.dart';
 import '../support/window_fixture.dart';
@@ -138,11 +139,11 @@ void main() {
     expect(w.fullScreenAsked, [true, false], reason: 'nothing left to leave');
   });
 
-  testWidgets('Esc in Tactics ends the sitting', (tester) async {
+  testWidgets('Esc on a puzzle ends the sitting', (tester) async {
     await w.pumpShell(tester);
-    w.requests.switchTo(Mode.tactics);
+    w.requests.toPuzzles();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Play (4)'));
+    await tester.tap(find.text('Play 4 puzzles'));
     await tester.pumpAndSettle();
     expect(w.trainer.run, isNotNull);
     await key(tester, LogicalKeyboardKey.escape);
@@ -177,7 +178,7 @@ void main() {
   group('Ctrl+V', () {
     const fen = '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1';
 
-    testWidgets('a FEN in the builder is an analysis board, not a repertoire', (
+    testWidgets('a FEN in Repertoires is an analysis board, not a repertoire', (
       tester,
     ) async {
       await openKid(tester);

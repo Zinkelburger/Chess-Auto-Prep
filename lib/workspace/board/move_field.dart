@@ -87,12 +87,26 @@ class _MoveFieldState extends State<MoveField> with ListeningState<MoveField> {
   @override
   void initState() {
     super.initState();
-    // A replaced board may still have an inactive field listening to the
-    // shared controller. Clear only after that old element has detached.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.entry.follow(widget.fen);
-    });
+    _followBoard();
     _heard = _words.text;
+  }
+
+  /// Puts the entry in step with the board once the frame is built. The
+  /// words and the problem under them are shown by others too — the problem
+  /// beside the field, the words by a replaced board's field not yet gone —
+  /// and none of them can be told while the window is being built.
+  void _followBoard() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // Words typed for another position mean nothing in this one.
+      widget.entry.follow(widget.fen);
+      // A board that stops taking moves gives the keys back.
+      final focus = widget.entry.focus;
+      if (widget.onMove == null && focus.hasFocus) {
+        _words.clear();
+        focus.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
+      }
+    });
   }
 
   @override
@@ -103,14 +117,7 @@ class _MoveFieldState extends State<MoveField> with ListeningState<MoveField> {
     // Another field's words are where this one starts, not a change.
     if (old.entry != widget.entry) _heard = widget.entry.words.text;
     super.didUpdateWidget(old);
-    // Words typed for another position mean nothing in this one.
-    widget.entry.follow(widget.fen);
-    // A board that stops taking moves gives the keys back.
-    final focus = widget.entry.focus;
-    if (widget.onMove == null && focus.hasFocus) {
-      _words.clear();
-      focus.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
-    }
+    _followBoard();
   }
 
   /// Heard on the controller rather than from the field, so words a lesson

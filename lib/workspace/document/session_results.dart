@@ -11,6 +11,46 @@ import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/comment_edits.dart';
 import '../../storage/document_ref.dart';
 
+/// What an edit the user makes by hand does to a file: a move played, a note
+/// or a glyph, a drawing, moves deleted or put in another order, the side,
+/// and undo and redo. The mode on screen says which
+/// ([DocumentSession.handEdits]) and nothing else asks the mode. An analysis
+/// board, which no file holds, takes them all in every mode; a command that
+/// names what it changes, such as renaming a line in a list or rating a
+/// puzzle, is not one of them.
+enum HandEdits {
+  /// Nothing. The file's own moves are followed and no more: the trainer's
+  /// lesson and the puzzles.
+  none,
+
+  /// It is held off the file until saved, and a drawing stays on the board
+  /// until the position changes: Read, and Players.
+  held,
+
+  /// It is written as it is made, but for a drawing, which stays on the
+  /// board as on Read: a mode without `Read | Edit`, as My games.
+  written,
+
+  /// It is written as it is made, a drawing too: Edit.
+  edit,
+}
+
+/// What is on the board in place of the document's own move. While anything
+/// is, an edit made by hand would land where nobody sees it, so whatever the
+/// mode says ([HandEdits]) the document takes none. The window says which
+/// ([DocumentSession.boardHold]).
+enum BoardHold {
+  /// Nothing: the board shows the move the cursor is on.
+  none,
+
+  /// Another position, until the user moves in the document: the explorer
+  /// Book's free board, another answer to a puzzle, the Analysis tab's board.
+  aside,
+
+  /// A lesson. The cursor stays where it is until the lesson lets go.
+  lesson,
+}
+
 sealed class OpenResult {
   const OpenResult();
 }
@@ -141,10 +181,16 @@ final class EditNotWritten extends EditRefused {
   final String reason;
 }
 
-/// The board only follows the file's moves just now, as it does while
-/// training: a move tried there is not one the file was meant to take.
-final class MovesNotTaken extends EditRefused {
-  const MovesNotTaken();
+/// The mode up only follows the file ([HandEdits.none]), as training does,
+/// or a lesson or a game being guessed has the board: what is tried there is
+/// not meant for the file.
+final class FileOnlyFollowed extends EditRefused {
+  const FileOnlyFollowed();
+}
+
+/// The board shows a position off the file ([BoardHold.aside]).
+final class BoardOffTheFile extends EditRefused {
+  const BoardOffTheFile();
 }
 
 /// The chapter came back without the move that was played, so nothing was

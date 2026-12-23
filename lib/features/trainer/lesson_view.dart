@@ -9,7 +9,6 @@ import '../../chess/pgn/move_label.dart';
 import '../../chess/training/drill.dart';
 import '../../chess/training/schedule.dart';
 import '../../ui/app_action.dart';
-import '../../ui/app_icons.dart';
 import '../../ui/app_keys.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/move_notation.dart';
@@ -145,6 +144,8 @@ class _LessonViewState extends State<LessonView>
       focusNode: _focus,
       onKeyEvent: _key,
       child: GestureDetector(
+        // Not a control: a click beside them gives the lesson its keys.
+        excludeFromSemantics: true,
         behavior: HitTestBehavior.translucent,
         onTap: _focus.requestFocus,
         child: ListenableBuilder(
@@ -186,31 +187,30 @@ class _OnLine extends StatelessWidget {
   final Trainer trainer;
   final ValueChanged<LineToRead> onRead;
 
-  /// Whether the whole line and its notes show instead of the moves so far.
   final VoidCallback? onStudy;
+
+  /// Whether the whole line and its notes show instead of the moves so far.
   final bool peeking;
   final ValueChanged<bool> onPeek;
+
+  Widget get _away => Tooltip(
+    message: onStudy == null
+        ? 'End this sitting and read the line'
+        : 'Explore this position with analysis and databases, then return to training',
+    child: TextButton(
+      onPressed: onStudy ?? (trainer.lessonToRead == null ? null : _read),
+      child: Text(
+        onStudy != null ? 'Study position' : 'Read line',
+        overflow: TextOverflow.ellipsis,
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final drill = lesson.drill;
     final wrong = drill.stage is Missed || drill.stage is Corrected;
-    final openInBuilder = Tooltip(
-      message: onStudy == null
-          ? 'End this sitting and inspect the shown position'
-          : 'Explore this position with analysis and databases, then return to training',
-      child: TextButton(
-        onPressed: onStudy ?? (trainer.lessonToRead == null ? null : _read),
-        child: Text(
-          onStudy != null
-              ? 'Study position'
-              : trainer.lessonToRead?.place == ReadIn.moves
-              ? 'Read line'
-              : 'Open in builder',
-        ),
-      ),
-    );
     final moves = peeking
         ? _LinePeek(drill: drill, onClose: () => onPeek(false))
         : _MovesSoFar(drill: drill);
@@ -232,7 +232,12 @@ class _OnLine extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(child: _Heading(lesson: lesson)),
-                      openInBuilder,
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: room.maxWidth * 0.6,
+                        ),
+                        child: _away,
+                      ),
                     ],
                   ),
                   SizedBox(height: short ? Space.s : Space.l),
@@ -261,7 +266,6 @@ class _OnLine extends StatelessWidget {
                   _Footer(
                     lesson: lesson,
                     trainer: trainer,
-                    onBuilder: onStudy == null ? null : _read,
                     onPeek: peeking ? null : () => onPeek(true),
                   ),
                 ],
@@ -312,7 +316,8 @@ class _RenderSqueezable extends RenderProxyBox {
   double computeMaxIntrinsicWidth(double height) => 0;
 }
 
-/// The line, its chapter, and how far the sitting has to go.
+/// The line, its chapter, and how far the sitting has to go. A line asked
+/// from memory goes by its chapter until it is finished ([lineNamed]).
 class _Heading extends StatelessWidget {
   const _Heading({required this.lesson});
 
@@ -321,18 +326,18 @@ class _Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final line = lesson.line;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          line.name,
+          lessonTitle(lesson),
           style: text.titleMedium,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
         Text(
-          '${line.chapter} · ${lesson.learning ? 'Learning' : 'Reviewing'}'
+          '${lineNamed(lesson) ? '${lesson.line.chapter} · ' : ''}'
+          '${lesson.learning ? 'Learning' : 'Reviewing'}'
           '${lesson.left > 0 ? ' · ${lesson.left} more after this' : ''}',
           style: text.bodySmall,
           maxLines: 1,
@@ -343,8 +348,9 @@ class _Heading extends StatelessWidget {
   }
 }
 
-/// The moves on the board, and the note on the last of them: nothing from
-/// further down the line, which is what is being asked.
+/// The moves on the board, why the last one tried is asked again, and the note
+/// on the last of them: nothing from further down the line, which is what is
+/// being asked.
 class _MovesSoFar extends StatelessWidget {
   const _MovesSoFar({required this.drill});
 
@@ -372,6 +378,10 @@ class _MovesSoFar extends StatelessWidget {
                   displaySan(context, numberedMoves(moves.take(drill.shown))),
                   style: monoText,
                 ),
+                if (elsewhere(drill) case final words?) ...[
+                  const SizedBox(height: Space.s),
+                  Text(displaySan(context, words)),
+                ],
                 if (note != null && note.isNotEmpty) ...[
                   const SizedBox(height: Space.s),
                   Text(note, style: Theme.of(context).textTheme.bodyMedium),
@@ -506,43 +516,47 @@ class _Ratings extends StatelessWidget {
   final bool asked;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      if (asked) ...[
-        Text(
-          'How well did you know this?',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: Space.s),
-      ],
-      Wrap(
-        spacing: Space.s,
-        runSpacing: Space.s,
-        children: [
-          for (final (i, rating) in Rating.values.indexed)
-            Tooltip(
-              message: withKey(
-                ratingLabel(rating, lesson.review),
-                [
-                  keyName(AppKey.rate.keys[i]),
-                  if (rating == graded) AppKey.nextStep.label,
-                ].join(', '),
-              ),
-              child: rating == graded
-                  ? FilledButton(
-                      onPressed: () => lesson.rate(rating),
-                      child: Text(ratingLabel(rating, lesson.review)),
-                    )
-                  : OutlinedButton(
-                      onPressed: () => lesson.rate(rating),
-                      child: Text(ratingLabel(rating, lesson.review)),
-                    ),
-            ),
+  Widget build(BuildContext context) {
+    String label(Rating rating) =>
+        ratingLabel(rating, lesson.review, now: lesson.now);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (asked) ...[
+          Text(
+            'How well did you know this?',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: Space.s),
         ],
-      ),
-    ],
-  );
+        Wrap(
+          spacing: Space.s,
+          runSpacing: Space.s,
+          children: [
+            for (final (i, rating) in Rating.values.indexed)
+              Tooltip(
+                message: withKey(
+                  label(rating),
+                  [
+                    keyName(AppKey.rate.keys[i]),
+                    if (rating == graded) AppKey.nextStep.label,
+                  ].join(', '),
+                ),
+                child: rating == graded
+                    ? FilledButton(
+                        onPressed: () => lesson.rate(rating),
+                        child: Text(label(rating)),
+                      )
+                    : OutlinedButton(
+                        onPressed: () => lesson.rate(rating),
+                        child: Text(label(rating)),
+                      ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 class _Footer extends StatelessWidget {
@@ -550,10 +564,8 @@ class _Footer extends StatelessWidget {
     required this.lesson,
     required this.trainer,
     required this.onPeek,
-    this.onBuilder,
   });
 
-  final VoidCallback? onBuilder;
   final Lesson lesson;
   final Trainer trainer;
 
@@ -582,12 +594,6 @@ class _Footer extends StatelessWidget {
             RowActions(
               tooltip: 'Line actions',
               children: [
-                if (onBuilder != null)
-                  rowAction(
-                    'Open in builder',
-                    onBuilder,
-                    icon: AppIcons.openElsewhere,
-                  ),
                 rowAction('View moves and notes', onPeek),
                 rowAction(
                   'Exclude from training',
@@ -602,9 +608,7 @@ class _Footer extends StatelessWidget {
         message: AppKey.leaveLesson.tip('Back to lines'),
         child: TextButton(
           onPressed: trainer.leave,
-          child: Text(
-            trainer.selection.active ? 'Stop for now' : 'Back to lines',
-          ),
+          child: const Text('Stop for now'),
         ),
       ),
     ],

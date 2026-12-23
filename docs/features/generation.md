@@ -13,6 +13,8 @@ Code: `lib/workspace/search/fill_gaps.dart` (`FillGaps`, the one run at a time),
 and `search_results.dart`), `search_settings.dart`, `search_line.dart`,
 `search_table.dart`,
 `fill_states.dart`, `fill_lines.dart` (a run's draft lines),
+`search_trees.dart` (the trees found, and where the board is in them),
+`search_tree_saver.dart`,
 `search_opponents.dart`, `generated_draft.dart`,
 `finds.dart`, `finds_panel.dart`, `engine_jobs.dart`; `lib/app/search_door.dart`,
 `lib/app/draft_lines.dart` and `lib/app/trap_training.dart`; the pure core in
@@ -27,8 +29,8 @@ storage in `lib/storage/generation_trees.dart`, `finds_store.dart`,
 ## Screen
 
 The `Expectimax` tab of the action panes: open and selected by default in the
-Repertoire builder (on a chapter or the analysis board), and offered in Player
-analysis. Modes without the tab (Tactics, My games, the trainer) start no
+Repertoires on Read and Edit (on a chapter or the analysis board), and offered in Player
+analysis. Modes without the tab (My games, Repertoires on Train) start no
 search.
 
 - **Bar** (never moves) — one filled button that reads `Expectimax`, `Pause`,
@@ -72,8 +74,8 @@ search.
   model stand-in share reads `~38%` with `~ Estimated by Maia where database
   games are sparse.` (the model named is the one the search used); a trap reply is marked `?` (`Trap: Played 34%, loses 1.8
   against their best`). Hovering an Engine value names its depth (`Depth 22`,
-  or `Depth unknown (saved or database result)`). The mainline book shows one
-  `Value` column. Clicking a row plays the move; hovering floats the position,
+  or `Depth unknown (saved or database result)`). A number nobody has given is
+  a dash (`Nothing has scored this move`). The mainline book shows one `Value` column. Clicking a row plays the move; hovering floats the position,
   except over the rows that come up under the pointer after a click, until
   the pointer moves.
 - **Table states** — `Press ▶ Expectimax to evaluate moves from this
@@ -88,7 +90,7 @@ search.
 - **Foot** — `Make lines` (`Write the best moves as lines in a draft chapter
   beside this one, traps marked ?`), then `8 lines in Main (draft)` with
   `Open`. While a draft chapter is on the board: `8 lines proposed` with
-  `Add to Main` (the chapter the draft was made for). After a search of the analysis board in the Repertoire builder,
+  `Add to Main` (the chapter the draft was made for). After a search of the analysis board in Repertoires,
   which has no chapter to draft beside, the foot offers `Save to
   repertoire…` instead. Save failures show `Retry save` / `Discard tree save` and
   `Discard draft save`.
@@ -129,8 +131,8 @@ positions of each depth first. On a repertoire chapter the search plays the
 moves the chapter already has for its side, and at its first move sets the
 chapter's move beside the engine's best. With `Other side too` the board is
 searched for the other side as well, roles swapped, on the one engine; that
-second tree's failure never fails the run. The engine pane reads `Paused
-while searching`. Values appear level by level. Refusals: `A search is already running.`,
+second tree's failure never fails the run. The board's engine goes on beside
+it, on a few cores ([workspace](workspace.md#actions)). Values appear level by level. Refusals: `A search is already running.`,
 `Nothing is on the board.`, `Finish the puzzle first.`,
 `Finish saving the previous search tree first.`
 
@@ -162,8 +164,16 @@ candidates at it.
 masters played most); their replies are the masters' moves from
 `master_games.db` (at least 10 games, until 80% of games or 4 replies) within
 `Depth` half-moves (empty is 8); past that, or where masters never went,
-ChessDB's best reply, each line to at most 40 half-moves. ChessDB refusing or
-1,000 requests stops it with what it built; `Resume` continues.
+ChessDB's best reply, each line to at most 40 half-moves. Where ChessDB does
+not know the board's position or a reply masters play, Stockfish gives the
+score and our answer (depth 30, up to a minute or two each; it starts only
+when first needed, and `Pause` does not wait for it), so no reply is counted
+as level for want of a score. A position neither could answer is left to do:
+`Stopped at depth 8 · … · Stockfish could not answer where ChessDB had
+nothing`, and `Resume` asks again. ChessDB refusing or
+1,000 requests stops it with what it built; `Resume` continues. `Deeper`, or
+`Resume` with a greater `Depth`, adds the master replies that much further and
+keeps the lines it has.
 
 **Remote evaluation** — `Evaluation` ChessDB or Lichess sends positions only
 when chosen, one request at a time, at most 1,000 per run; misses fall back to
@@ -220,7 +230,7 @@ the chapter's draft and trained there.
   newest 16 earlier `v2-*` runs of the chapter; `v2-agent-*` runs and other entries are never pruned.
   A tree with no horizon is written as `max_depth` 512. Narrowed trees carry
   algorithm version 4. A search not started on a repertoire chapter (the
-  analysis board, Player analysis) keeps its tree in memory only.
+  analysis board, Players) keeps its tree in memory only.
 - **Finds** — `finds.db` in the support folder: one row per kind, side and
   position, replaced by a newer finding; at most 1,000 per run.
 - **Engine cache** — `eval_cache.db` in the support folder, keyed by position
@@ -235,8 +245,9 @@ the chapter's draft and trained there.
 
 ## Invariants
 
-- One heavy engine job at a time (`EngineJobs`: a search, its draft lines, or
-  an audit); the board's engine waits.
+- One heavy engine job at a time (`EngineJobs`: a search, its draft lines, an
+  audit, a review of the user's games or a check of a player); the board's engine goes on beside it on the few cores the job's
+  engine is started without.
 - A search never writes into the chapter it was started from.
 - Resume reuses a tree only when side, rating, reply source (and fallback),
   evaluation source, engine depth, candidate counts and reply coverage match;

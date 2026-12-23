@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_icons.dart';
+import 'app_menu.dart';
 import 'menu_entry.dart';
 import 'tool_button.dart';
 
@@ -30,9 +31,9 @@ class RowActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MenuAnchor(
+    return AppMenu(
       controller: controller,
-      menuChildren: alignMenu(children),
+      children: alignMenu(children),
       builder: (context, controller, _) => ToolButton(
         icon: AppIcons.more,
         tooltip: tooltip,

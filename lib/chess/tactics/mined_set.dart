@@ -95,6 +95,9 @@ ChapterEdit withMined(
   }
   final before = set.lines.length;
   final lines = [...set.lines, ...added];
+  if (swallowsAGame(set, lines)) {
+    return const ChapterEditRefused(openCommentReason);
+  }
   return ChapterEdited(
     withLines(set, _spaced(lines, before), preamble: preamble),
     GamesArranged(

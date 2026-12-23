@@ -1,5 +1,6 @@
 import 'package:chess_auto_prep/features/settings/lichess_account.dart';
 import 'package:chess_auto_prep/features/settings/lichess_login_dialog.dart';
+import 'package:chess_auto_prep/net/lichess_login.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -78,5 +79,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(login.waiting, isFalse);
     expect(result, isFalse);
+  });
+
+  testWidgets('logging in again that fails stays open and says why', (
+    tester,
+  ) async {
+    final login = ScriptedLogin();
+    final account = LichessAccountState(
+      login: login,
+      read: () async => someone(),
+      write: (_) async => true,
+    );
+    addTearDown(account.dispose);
+    await account.load();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showLichessLogin(context, account),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    login.browserBack(const LoginFailed(LoginProblem.unreachable));
+    await tester.pumpAndSettle();
+    expect(find.text(LoginProblem.unreachable.sentence), findsOneWidget);
+    expect(account.status, isA<SignedIn>());
   });
 }

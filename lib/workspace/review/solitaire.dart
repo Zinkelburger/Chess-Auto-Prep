@@ -231,6 +231,8 @@ final class Solitaire extends ChangeNotifier {
   void goTo(NodePath at) => _session.cursor.goTo(at);
 
   void _begin(NodePath from) {
+    // A note still being typed belongs to the game this one is guessed from.
+    _session.snapshot();
     if (!canOffer || _session.tree?.nodeAt(from.mainChild) == null) return;
     if (_evaluator != null) {
       problem = 'The previous engine check is closing. Try again.';
@@ -243,7 +245,7 @@ final class Solitaire extends ChangeNotifier {
       final evaluator = SolitaireEvaluator(launch);
       if (_jobs?.take(
             evaluator,
-            'Checking Solitaire moves',
+            'checking Solitaire moves',
             kind: EngineJobKind.solitaire,
           ) ==
           false) {

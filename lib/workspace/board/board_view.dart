@@ -23,10 +23,9 @@ import 'accessible_board.dart';
 /// A right-drag draws an arrow and a right-click a circle, as on Lichess:
 /// green, or red with Shift, blue with Alt, yellow with Ctrl. What is drawn
 /// goes to [onDraw] when the board has somewhere to keep it; otherwise it
-/// stays on this board until the position changes. The left button pressed
-/// on the board wipes the shapes, as a click does on Lichess: kept ones
-/// through [onClear], the rest from this board until the position changes.
-/// The [threat] stays.
+/// stays on this board until the position changes or the left button is
+/// pressed on it. A left press takes nothing else away: the kept [shapes]
+/// are the document's, and a click never changes the document.
 class BoardView extends StatefulWidget {
   const BoardView({
     super.key,
@@ -39,7 +38,6 @@ class BoardView extends StatefulWidget {
     this.shapes = const [],
     this.threat,
     this.onDraw,
-    this.onClear,
   });
 
   final Fen fen;
@@ -61,14 +59,11 @@ class BoardView extends StatefulWidget {
   /// The arrows and circles someone else keeps: the move's comment.
   final List<BoardShape> shapes;
 
-  /// The engine's threat, which a click does not wipe.
+  /// The engine's threat.
   final BoardShape? threat;
 
   /// Where a shape the user draws goes; null keeps it on this board alone.
   final ValueChanged<BoardShape>? onDraw;
-
-  /// Takes the kept [shapes] away; null hides them on this board alone.
-  final VoidCallback? onClear;
 
   @override
   State<BoardView> createState() => _BoardViewState();
@@ -82,9 +77,6 @@ class _BoardViewState extends State<BoardView> {
 
   /// The shape under a right-drag in progress, drawn as it goes.
   BoardShape? _drawing;
-
-  /// Whether a click hid [BoardView.shapes] with nowhere to take them from.
-  bool _hidden = false;
 
   @override
   void initState() {
@@ -101,7 +93,6 @@ class _BoardViewState extends State<BoardView> {
     if (old.fen != widget.fen) {
       _drawn = const [];
       _drawing = null;
-      _hidden = false;
       // Clear package-owned selection/drag state before replacing a position,
       // even when the new position has the same side to move. Keeping the old
       // FEN here preserves the animation into the new position below.
@@ -210,18 +201,18 @@ class _BoardViewState extends State<BoardView> {
     );
   }
 
-  /// Everything on the board now: the kept shapes unless a click hid them,
-  /// the threat, what was drawn here and the shape under the drag.
+  /// Everything on the board now: the kept shapes, the threat, what was
+  /// drawn here and the shape under the drag.
   List<BoardShape> _shown() => [
-    if (!_hidden) ...widget.shapes,
+    ...widget.shapes,
     ?widget.threat,
     ..._drawn,
     ?_drawing,
   ];
 
   /// The right button starts a shape on the square under it; the left one
-  /// wipes what was drawn with nowhere to keep it, as a click does on
-  /// Lichess, and then plays on as usual.
+  /// wipes what was drawn with nowhere to keep it and then plays on as
+  /// usual.
   void _down(PointerDownEvent event, double size) {
     if (event.buttons == kSecondaryButton) {
       final square = squareAt(event.localPosition, size, widget.orientation);
@@ -229,13 +220,6 @@ class _BoardViewState extends State<BoardView> {
       setState(() => _drawing = BoardShape.circle(square, heldShapeColour()));
     } else if (event.buttons == kPrimaryButton) {
       if (_drawn.isNotEmpty) setState(() => _drawn = const []);
-      if (_hidden || widget.shapes.isEmpty) return;
-      final clear = widget.onClear;
-      if (clear != null) {
-        clear();
-      } else {
-        setState(() => _hidden = true);
-      }
     }
   }
 

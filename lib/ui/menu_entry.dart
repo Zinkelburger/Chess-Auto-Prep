@@ -77,6 +77,8 @@ class MenuEntry extends StatelessWidget {
     );
     if (alternatives.isEmpty) return entry;
     return GestureDetector(
+      // Else a screen reader finds a second, nameless button here.
+      excludeFromSemantics: true,
       onSecondaryTapUp: (details) =>
           showActionContextMenu(context, details.globalPosition, alternatives),
       child: entry,

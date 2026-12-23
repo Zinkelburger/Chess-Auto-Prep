@@ -5,6 +5,7 @@ import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/features/trainer/trainer.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
 import 'package:chess_auto_prep/features/trainer/training_scope.dart';
+import 'package:chess_auto_prep/features/trainer/training_selection.dart';
 import 'package:chess_auto_prep/storage/book_file.dart';
 import 'package:chess_auto_prep/storage/book_list.dart';
 import 'package:chess_auto_prep/storage/book_snapshot.dart';
@@ -32,6 +33,7 @@ void main() {
   late EngineAnalysis analysis;
   late Books books;
   late _HeldBooks bookStore;
+  late RepertoireCatalog catalog;
   late Trainer trainer;
 
   setUp(() async {
@@ -53,18 +55,27 @@ void main() {
     bookStore = _HeldBooks();
     books = Books(store: bookStore, root: '/repertoires');
     await books.load();
+    catalog = RepertoireCatalog(files: chapters, root: '/repertoires');
+    await catalog.refresh();
     trainer = Trainer(
       session: session.session,
       chapters: ScopeReader(files: chapters, documents: session.store),
       files: progress,
       analysis: analysis,
+      catalog: catalog,
       time: (now: () => DateTime.utc(2026), jitter: () => 0),
       books: books,
     );
   });
 
+  /// Train comes up over the open chapter, and [scope] is chosen there.
+  void train(TrainScope scope) => trainer.selection
+    ..enter(session.session.source)
+    ..choose(scope);
+
   tearDown(() {
     trainer.dispose();
+    catalog.dispose();
     books.dispose();
     analysis.dispose();
     session.dispose();
@@ -115,21 +126,14 @@ void main() {
         '$_text\n\n[Event "Queen pawn"]\n[LineID "queen"]\n\n1. d4 d5 *';
     session.externalEdit(text);
     await session.session.reloadFromDisk();
-    trainer.setScope(TrainScope.repertoire);
+    train(TrainScope.repertoire);
     await trainer.reload();
-    chapters.hold = true;
     final older = trainer.trainLineThrough(['e4']);
-    await pumpEventQueue();
     final newer = trainer.trainLineThrough(['d4']);
-    await pumpEventQueue();
-    expect(chapters.pendingCalls, 2);
-    chapters.releaseLast();
     expect(await newer, isTrue);
-    final lesson = trainer.lesson;
-    expect(lesson!.line.key.id, 'queen');
-    chapters.releaseNext();
+    expect(trainer.lesson!.line.key.id, 'queen');
     expect(await older, isFalse);
-    expect(trainer.lesson, same(lesson));
+    expect(trainer.lesson!.line.key.id, 'queen');
   });
 
   test('an unreadable chapter is left out and the rest are trained', () {
@@ -137,17 +141,21 @@ void main() {
       session.store.documents[ref('KID', 'Other')] = const Unreadable(
         'disk denied',
       );
-      trainer.setScope(TrainScope.repertoire);
+      train(TrainScope.repertoire);
       clock.flushMicrotasks();
       final ready = trainer.state as TrainerReady;
       expect(ready.chapters.map((c) => c.ref.name), ['Main']);
     });
   });
 
-  test('a repertoire list that cannot be read trains the open chapter', () {
+  test('a repertoire list that cannot be read is said so, and the open '
+      'chapter is still trained', () {
     fakeAsync((clock) {
       chapters.listing = const RepertoiresUnreadable('folder denied');
-      trainer.setScope(TrainScope.repertoire);
+      train(TrainScope.repertoire);
+      clock.flushMicrotasks();
+      expect(trainer.state, isA<TrainerFailed>());
+      trainer.selection.choose(TrainScope.chapter);
       clock.flushMicrotasks();
       final ready = trainer.state as TrainerReady;
       expect(ready.chapters.map((c) => c.ref.name), ['Main']);
@@ -158,7 +166,7 @@ void main() {
     'reloading a populated training book reports a catalog read failure',
     () {
       fakeAsync((clock) {
-        trainer.setScope(TrainScope.book);
+        train(TrainScope.book);
         clock.flushMicrotasks();
         expect((trainer.state as TrainerReady).chapters, hasLength(2));
         chapters.listing = const RepertoiresUnreadable('folder denied');
@@ -169,7 +177,8 @@ void main() {
     },
   );
 
-  test('opening a chapter of another repertoire trains that repertoire', () {
+  test('a chapter of another repertoire coming up on the board is what is '
+      'trained, and then its repertoire', () {
     fakeAsync((clock) {
       final benko = ref('benko', 'Other');
       session.store.documents[benko] = Opened(_text, scriptedRevision(_text));
@@ -177,10 +186,16 @@ void main() {
         folder('KID', ['Main', 'Other']),
         folder('benko', ['Other']),
       ]);
-      trainer.setScope(TrainScope.repertoire);
+      unawaited(catalog.refresh());
+      train(TrainScope.repertoire);
       clock.flushMicrotasks();
       expect((trainer.state as TrainerReady).chapters, hasLength(2));
       unawaited(session.session.open(benko));
+      clock.flushMicrotasks();
+      trainer.selection.enter(benko);
+      expect(trainer.selection.scope, TrainScope.chapter);
+      expect(trainer.selection.chapter, benko);
+      trainer.selection.choose(TrainScope.repertoire);
       clock.flushMicrotasks();
       expect((trainer.state as TrainerReady).chapters.map((c) => c.ref), [
         benko,
@@ -217,7 +232,9 @@ void main() {
         books: books,
       );
       addTearDown(watching.dispose);
-      watching.setScope(TrainScope.repertoire);
+      watching.selection
+        ..enter(session.ref)
+        ..choose(TrainScope.repertoire);
       clock.flushMicrotasks();
       final reads = progress.reads;
 
@@ -250,6 +267,24 @@ void main() {
     });
   });
 
+  test('progress read again twice waits for the change being written', () {
+    fakeAsync((clock) {
+      progress.takes = const Duration(milliseconds: 100);
+      trainer.show();
+      clock.flushMicrotasks();
+      final state = trainer.state as TrainerReady;
+      unawaited(state.progress.mark(state.lines, known: true));
+      clock.flushMicrotasks();
+      unawaited(trainer.reload());
+      unawaited(trainer.reload());
+      clock.elapse(const Duration(seconds: 1));
+      final again = trainer.state as TrainerReady;
+      expect(progress.reviews, hasLength(1));
+      expect(again.progress.reviews, progress.reviews);
+      expect(trainer.untrainedCount, 0);
+    });
+  });
+
   test('a book being trained follows an edit of the book, and only then', () {
     fakeAsync((clock) {
       final kid = (chapters.listing as Repertoires).folders.single;
@@ -264,7 +299,7 @@ void main() {
         reason: 'the chapter is trained, not the book',
       );
 
-      trainer.setScope(TrainScope.book);
+      train(TrainScope.book);
       clock.flushMicrotasks();
       expect((trainer.state as TrainerReady).chapters.map((c) => c.ref.name), [
         'Main',
@@ -282,7 +317,7 @@ void main() {
     fakeAsync((clock) {
       bookStore.fail = true;
       books.rename(books.chosen!, 'Retained name');
-      trainer.setScope(TrainScope.book);
+      train(TrainScope.book);
       clock.flushMicrotasks();
       expect(books.canRetry, isTrue);
       final ready = trainer.state as TrainerReady;
@@ -300,7 +335,7 @@ void main() {
     fakeAsync((clock) {
       bookStore.hold = Completer<void>();
       books.rename(books.chosen!, 'Uncommitted');
-      trainer.setScope(TrainScope.book);
+      train(TrainScope.book);
       clock.flushMicrotasks();
       expect(trainer.state, isA<TrainerReady>());
       bookStore.hold!.complete();

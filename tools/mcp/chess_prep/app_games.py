@@ -1,6 +1,6 @@
 """Read access to the user's own games database (``app_games.db``).
 
-Every game the Flutter app downloads or imports — Player Analysis downloads
+Every game the Flutter app downloads or imports — Players' downloads
 (``analysis:<player>``), the home games library (``library:<platform>_<user>``)
 and the tactics archive (``tactics``) — is parsed once into this SQLite file
 with indexed headers and an opening position index (first 30 plies), keyed
@@ -184,7 +184,7 @@ def register_app_games_tools(registry: Any) -> None:
 
     registry._add(
         "my_games_status",
-        "Collections in the user's own games database (Player Analysis "
+        "Collections in the user's own games database (Players' "
         "downloads, games library, tactics archive) with game counts.",
         _obj({"db": _s("Path to app_games.db (default: the app's)")}),
         my_games_status,

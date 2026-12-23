@@ -119,14 +119,20 @@ final class AppParts {
   /// What has to reach the disk before the window closes: the writes the
   /// modes accepted, and the checkpoint of held viewer edits, which is
   /// written now rather than when its second is up. Answers what did not
-  /// get there, or null.
+  /// get there, notes their files would not take included, or null.
   Future<String?> _settleWrites() async {
+    session.snapshot();
     final drafts = _started ? _drafts : null;
     await drafts?.settle();
     final pending = await env.pendingWrites.settle();
     // A producer can leave a fresh checkpoint while its write is settling.
     final kept = await drafts?.settle();
-    final problems = [kept, pending].nonNulls;
+    final problems = [
+      kept,
+      pending,
+      for (final (:text, :file) in session.refusedNotes)
+        'A note in $file was not saved: “$text”.',
+    ].nonNulls;
     return problems.isEmpty ? null : problems.join('\n');
   }
 
@@ -151,6 +157,7 @@ final class AppParts {
   }
 
   late final WorkspaceRequests requests = WorkspaceRequests(
+    puzzleSet: env.folders.tacticsSet,
     session: session,
     library: documents.library,
     viewer: documents.viewer,
@@ -256,9 +263,8 @@ final class AppParts {
     await _workspace.start();
     if (_disposed) return;
     // The mode is put up at once; its file is read behind the window, so a
-    // large or unreachable file never holds the window back. Player
-    // analysis reopens on its player once that mode is on screen.
-    players.resumePlayer(settings.value.lastPlace?.player);
+    // large or unreachable file never holds the window back. The
+    // person open in Players has their games read once it is on screen.
     _resumed = requests
         .resume(settings.value.lastPlace)
         .catchError((Object error) => log.w('reopen the last place', error))
@@ -276,8 +282,6 @@ final class AppParts {
     settings: settings,
     requests: requests,
     session: session,
-    player: () => players.rememberedPlayer,
-    playerChanges: players.analysis,
   );
 
   /// Starts the update checks and says once when the last install failed.

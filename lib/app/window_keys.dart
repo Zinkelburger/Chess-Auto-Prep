@@ -4,7 +4,7 @@ import 'package:flutter/gestures.dart'
     show kBackMouseButton, kForwardMouseButton;
 import 'package:flutter/widgets.dart';
 
-import '../features/tactics/puzzle_trainer.dart';
+import '../features/my_games/puzzle_trainer.dart';
 import '../ui/app_keys.dart';
 import '../workspace/workspace.dart';
 import '../workspace/workspace_tabs.dart';

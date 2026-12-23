@@ -6,6 +6,15 @@ import 'package:chess_auto_prep/chess/pgn/tree_edit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('a blank FEN tag is no starting position of its own', () {
+    for (final blank in ['', ' ']) {
+      final read = readGame('[Event "x"]\n[FEN "$blank"]\n\n1. e4 e5 *');
+      expect(read.issues, isEmpty);
+      expect(read.tree!.rootFen, Fen.initial);
+      expect(mainlineSans(read.tree!), ['e4', 'e5']);
+    }
+  });
+
   test(
     'reads moves, variations, comments and NAGs with the position after each',
     () {
@@ -113,5 +122,28 @@ void main() {
       expect(mainlineSans(read.tree!), ['e4', 'e5']);
       expect(read.issues, isEmpty);
     });
+  });
+
+  test('a ; line between the tags leaves the game readable and editable', () {
+    const text =
+        '[Event "A"]\n; from my notes\n[White "W"]\n[Black "B"]\n\n'
+        '; before the moves\n1. e4 e5 *';
+    final read = readGame(text);
+    expect(read.issues, isEmpty);
+    expect(tagValue(read.tags, 'White'), 'W');
+    expect(tagValue(read.tags, 'Black'), 'B');
+    expect(tagValue(readHeaders(text), 'Black'), 'B');
+    expect(read.tree!.rootComment, ' before the moves');
+
+    final written = writeGameText(
+      read.tags,
+      read.tree!,
+      terminator: read.terminator,
+      separator: read.separator,
+    );
+    expect(
+      written,
+      startsWith('[Event "A"]\n; from my notes\n[White "W"]\n[Black "B"]\n\n'),
+    );
   });
 }

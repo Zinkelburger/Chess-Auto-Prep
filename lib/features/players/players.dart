@@ -34,15 +34,34 @@ final class Players extends ChangeNotifier {
   String? _failedSaid;
 
   PlayerGroup? get group => groups.where((g) => g.id == groupId).firstOrNull;
-  List<Player> get visible =>
-      players
-          .where(
-            (p) =>
-                (group == null || group!.contains(p.id)) &&
-                p.search.contains(query.toLowerCase()),
-          )
-          .toList()
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+  /// Whether the list is of the groups rather than of people.
+  bool get showsGroups => showingGroups && group == null;
+
+  /// What the list shows, as a place to go back to.
+  String get listName =>
+      group?.name ?? (showingGroups ? 'Groups' : 'All players');
+
+  /// Everyone in the group shown, in its list's order: who a player
+  /// preparing for the event steps through. Empty outside a group.
+  List<Player> get members => switch (group) {
+    final group? => [
+      for (final player in _byName)
+        if (group.contains(player.id)) player,
+    ],
+    null => const [],
+  };
+
+  List<Player> get _byName => [...players]
+    ..sort((a, b) {
+      final by = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      return by != 0 ? by : a.id.compareTo(b.id);
+    });
+
+  List<Player> get visible => [
+    for (final player in group == null ? _byName : members)
+      if (player.search.contains(query.toLowerCase())) player,
+  ];
   void changed() {
     if (!_disposed) notifyListeners();
   }
@@ -52,8 +71,10 @@ final class Players extends ChangeNotifier {
     changed();
   }
 
+  /// The group with [id] in the list, or with null all the groups again.
   void showGroup(String? id) {
     groupId = id;
+    if (id != null) showingGroups = true;
     query = '';
     changed();
   }

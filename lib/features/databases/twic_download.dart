@@ -33,6 +33,13 @@ class TwicDownload extends ChangeNotifier {
   /// download until the next issue.
   bool finished = false;
 
+  /// The issues this run went past: TWIC does not have them, or what it
+  /// sent cannot be read. The next run asks for them again.
+  final _leftOut = <int>[];
+
+  /// So many issues in a row TWIC does not give mean the site, not them.
+  static const _missingInARow = 3;
+
   /// The unreadable database this run set aside, if it had to.
   String? setAside;
 
@@ -58,6 +65,7 @@ class TwicDownload extends ChangeNotifier {
     done = 0;
     total = weeks;
     skipped = 0;
+    _leftOut.clear();
     setAside = null;
     status = 'Finding the latest TWIC issue…';
     _notify();
@@ -77,7 +85,7 @@ class TwicDownload extends ChangeNotifier {
         if (_stopping) break;
         final newFile = kept.contains(issue)
             ? false
-            : await _issue(client, issue, weeks);
+            : await _issueOrLeftOut(client, issue, weeks);
         if (newFile == null) break;
         if (newFile && firstCopy != null) return _unreadableAgain(firstCopy);
         if (newFile) {
@@ -87,23 +95,14 @@ class TwicDownload extends ChangeNotifier {
           kept = {issue};
           issue = latest + 1;
           done = 0;
+          _leftOut.clear();
           continue;
         }
         done++;
         _notify();
       }
       finished = !_stopping;
-      status = _stopping
-          ? 'Stopped. Download again to resume.'
-          : 'TWIC database ready.';
-      if (skipped > 0) {
-        status += ' Skipped $skipped unsupported or unfinished games.';
-      }
-      if (setAside case final copy?) {
-        status +=
-            ' The database could not be read, so it was set aside as '
-            '${p.basename(copy)} and a new one started.';
-      }
+      status = _ended();
     } on Object catch (error) {
       log.w('download TWIC', error);
       problem = [
@@ -117,6 +116,23 @@ class TwicDownload extends ChangeNotifier {
       _notify();
     }
   }
+
+  /// What a run that was not cut short says at its end.
+  String _ended() => [
+    _stopping ? 'Stopped. Download again to resume.' : 'TWIC database ready.',
+    if (skipped > 0) 'Skipped $skipped unsupported or unfinished games.',
+    if (_leftOut.isNotEmpty)
+      'Left out TWIC ${_listed(_leftOut)}, which could not be read.',
+    if (setAside case final copy?)
+      'The database could not be read, so it was set aside as '
+          '${p.basename(copy)} and a new one started.',
+  ].join(' ');
+
+  /// `1603`, `1603 and 1602`, `1603, 1602 and 1590`.
+  static String _listed(List<int> issues) => [
+    if (issues.length > 1) issues.take(issues.length - 1).join(', '),
+    '${issues.last}',
+  ].join(' and ');
 
   /// Why the run stopped, in words: no connection, TWIC's own answer, or
   /// what the import says (a full disk among them); null when the error
@@ -151,13 +167,34 @@ class TwicDownload extends ChangeNotifier {
     }
     final issues =
         RegExp(
-            r'twic(\d+)g\.zip',
+            r'twic(\d{1,6})g\.zip',
           ).allMatches(index.body).map((match) => int.parse(match[1]!)).toList()
           ..sort();
     if (issues.isEmpty) {
       throw const FormatException('Could not find TWIC downloads.');
     }
     return issues.last;
+  }
+
+  /// [_issue], going past one that cannot be had: it is left out as any
+  /// other issue is done. Throws what is wrong at the third in a row.
+  Future<bool?> _issueOrLeftOut(
+    http.Client client,
+    int issue,
+    int weeks,
+  ) async {
+    try {
+      return await _issue(client, issue, weeks);
+    } on _BadIssue catch (bad) {
+      log.w('download TWIC $issue', bad.reason);
+      _leftOut.add(issue);
+      const row = _missingInARow;
+      if (_leftOut.length >= row &&
+          _leftOut[_leftOut.length - row] == issue + row - 1) {
+        throw StateError(bad.reason);
+      }
+      return false;
+    }
   }
 
   /// Downloads and imports one issue: null when a stop arrived before the
@@ -169,17 +206,21 @@ class TwicDownload extends ChangeNotifier {
     final response = await client
         .get(Uri.https('theweekinchess.com', '/zips/twic${issue}g.zip'))
         .timeout(const Duration(seconds: 60));
-    if (response.statusCode != 200) {
-      throw StateError('TWIC $issue answered HTTP ${response.statusCode}.');
+    if (response.statusCode case final code when code != 200) {
+      final answer = 'TWIC $issue answered HTTP $code.';
+      if (code == 404 || code == 410) throw _BadIssue(answer);
+      throw StateError(answer);
     }
     if (_stopping) return null;
     status = 'Importing TWIC $issue · ${done + 1} of $weeks';
     _notify();
-    final (counts, copy) = await _importElsewhere(
-      path,
-      issue,
-      response.bodyBytes,
-    );
+    final ((int, int), String?) imported;
+    try {
+      imported = await _importElsewhere(path, issue, response.bodyBytes);
+    } on FormatException catch (error) {
+      throw _BadIssue(error.message);
+    }
+    final (counts, copy) = imported;
     setAside = copy ?? setAside;
     skipped += counts.$2;
     return copy != null;
@@ -195,6 +236,12 @@ class TwicDownload extends ChangeNotifier {
     _stopping = true;
     super.dispose();
   }
+}
+
+/// One issue that cannot be had, which costs only itself.
+final class _BadIssue implements Exception {
+  const _BadIssue(this.reason);
+  final String reason;
 }
 
 // The two below are top level, so the closure each sends carries only its

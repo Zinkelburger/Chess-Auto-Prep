@@ -9,19 +9,21 @@ import '../ui/pane_tabs.dart';
 import '../workspace/action_layout.dart';
 import '../workspace/document/document_actions.dart';
 import '../workspace/document/game_ordering.dart';
+import '../workspace/document/session_results.dart';
 import '../workspace/explorer/explorer.dart';
 import '../workspace/reading/move_tree_view.dart' show MoveMenu;
 import '../workspace/workspace.dart';
 import '../workspace/workspace_tabs.dart';
-import 'books_view.dart';
 import 'bughouse_view.dart';
 import 'database_view.dart';
 import 'document_views.dart';
 import 'mode.dart';
+import 'my_games_view.dart';
 import 'player_views.dart';
 import 'player_wiring.dart';
+import 'repertoire_views.dart';
 import 'tournament_view.dart';
-import 'training_views.dart';
+import 'train_doors.dart';
 import 'workspace_requests.dart';
 
 /// What the window's own dialogs do, which the shell runs: they need its
@@ -33,7 +35,6 @@ typedef ShellDialogs = ({
   VoidCallback search,
   VoidCallback accounts,
   VoidCallback newBook,
-  VoidCallback importCourse,
 });
 
 /// What the Actions menu is built from besides the mode: whether the edit
@@ -90,6 +91,11 @@ abstract base class ModeView {
   /// The left column, with [toggle] — the `«` that hides it — in its corner.
   Widget list(Widget toggle);
 
+  /// The left column when the outline shares its room, a page each: the
+  /// list, and what stands over both pages.
+  ({Widget? over, Widget list}) get pagedList =>
+      (over: null, list: list(const SizedBox.shrink()));
+
   /// Everything the Actions menu offers in this mode now.
   List<AppAction> actions(ModeMenu menu);
 
@@ -104,18 +110,18 @@ abstract base class ModeView {
   bool get gameCounter => true;
   GameOrdering? get gameOrdering => null;
 
-  /// Whether the Train tab offers to read a line in the builder: from
-  /// anywhere but the builder itself.
-  bool get offersBuilder => true;
-
   /// Whether the Actions menu offers the game on a new analysis tab. The
   /// viewer and Study do not: moves played while reading already stay off
   /// the file.
   bool get offersNewAnalysis => true;
 
   /// Whether the card has `Read | Edit` at its foot: the modes that read a
-  /// game and write in it.
+  /// document and write in it.
   bool get editSwitch => false;
+
+  /// What an edit made by hand does to the file on the board here: the
+  /// window tells the session as the mode comes on screen.
+  HandEdits get handEdits => HandEdits.written;
 
   /// Whether the mode opens on Edit the first time it comes on screen;
   /// after that it keeps the side the user left it on.
@@ -131,8 +137,8 @@ abstract base class ModeView {
   /// read; null for nothing.
   Widget? get underHeading => null;
 
-  /// Whether the board has only what is in use under it.
-  bool get quietBoard => false;
+  /// Whether the board has only what is in use under it while reading.
+  bool get quietReading => false;
 
   /// Under the explorer's databases while `This file` is chosen.
   Widget? get explorerFileBar => null;
@@ -152,19 +158,19 @@ abstract base class ModeView {
   void space() {}
 
   /// Esc, once the workspace has nothing left to leave; whether the mode
-  /// left anything. Tactics ends its sitting.
+  /// left anything. My games ends a sitting of puzzles.
   bool leave() => false;
 
-  /// Called when this mode comes on screen in place of another, whoever
-  /// switched to it.
+  /// Called when this mode comes on screen in place of another, or its
+  /// page in place of its board or the other way, whoever switched to it.
   void entered() {}
 
-  /// Called when another mode comes on screen instead of this one.
+  /// Called when what [entered] was called for goes off the screen.
   void left() {}
 
-  /// The whole of the window under the top bar, for a mode that is a
-  /// screen of its own rather than a list beside the workspace; null for
-  /// the rest. The screen binds [windowKeys] beside its own.
+  /// The whole of the window under the top bar, for a mode on a page of
+  /// its own rather than a list beside the workspace; null for the rest.
+  /// The page binds [windowKeys] beside its own.
   Widget? screen(Map<ShortcutActivator, VoidCallback> windowKeys) => null;
 
   void dispose() {
@@ -185,7 +191,8 @@ abstract base class ModeView {
   );
 }
 
-/// The view of each mode, made once for the window.
+/// The view of each mode, made once for the window. Repertoires is seen on
+/// Read and Edit here; on Train it is a [TrainingView].
 Map<Mode, ModeView> modeViews({
   required Workspace workspace,
   required WorkspaceRequests requests,
@@ -195,6 +202,7 @@ Map<Mode, ModeView> modeViews({
   required PlayerModes players,
   required DatabaseLibrary databases,
   required ValueNotifier<bool> editing,
+  required TrainDoors Function() trainDoors,
   TournamentRun? tournaments,
   Future<bool> Function(BuildContext)? lichessLogin,
 }) {
@@ -209,22 +217,21 @@ Map<Mode, ModeView> modeViews({
   return {
     for (final mode in Mode.values)
       mode: switch (mode) {
-        Mode.repertoires => RepertoiresView(workspace, requests, documents),
-        Mode.trainer => TrainerView(
+        Mode.repertoires => RepertoiresView(
           workspace,
           requests,
           documents,
-          training.lines,
+          training,
+          editing,
+          trainDoors,
         ),
-        Mode.books => BooksView(workspace, requests, documents),
         Mode.pgnViewer => ViewerView(workspace, requests, documents, editing),
         Mode.study => study,
-        Mode.tactics => TacticsView(workspace, requests, training),
         Mode.myGames => MyGamesView(workspace, requests, training),
         Mode.bughouse => BughouseView(workspace, labs, requests.input),
-        Mode.playerAnalysis => PlayerAnalysisView(workspace, requests, players),
         Mode.players => PlayersView(
           workspace,
+          requests,
           players,
           onTrainStudy: study.train,
         ),

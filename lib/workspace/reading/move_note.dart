@@ -201,7 +201,7 @@ class _MoveRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final glyphs = move.nags.map(nagGlyph).nonNulls.join();
-    final meaning = move.nags.map(_meaning).nonNulls.firstOrNull;
+    final meaning = move.nags.map(nagMeaning).nonNulls.join(' · ');
     final ink = upcoming ? scheme.onSurfaceVariant : scheme.onSurface;
     final row = Text.rich(
       TextSpan(
@@ -214,7 +214,7 @@ class _MoveRow extends StatelessWidget {
             text: '${displaySan(context, move.san)}$glyphs',
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
-          if (meaning != null)
+          if (meaning.isNotEmpty)
             TextSpan(
               text: '   $meaning',
               style: readingGlossText.copyWith(color: scheme.onSurfaceVariant),
@@ -245,14 +245,3 @@ class _MoveRow extends StatelessWidget {
     );
   }
 }
-
-/// What a reader says for each of the six glyphs.
-String? _meaning(int nag) => switch (nag) {
-  1 => 'Good move',
-  2 => 'Mistake',
-  3 => 'Brilliant move',
-  4 => 'Blunder',
-  5 => 'Interesting move',
-  6 => 'Dubious move',
-  _ => null,
-};

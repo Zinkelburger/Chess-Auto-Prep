@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pv_text.dart';
+import 'package:chess_auto_prep/chess/repetition.dart';
 import 'package:chess_auto_prep/engines/engine.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
 import 'package:chess_auto_prep/engines/move_policy.dart';
@@ -79,7 +80,13 @@ final class TableEngine implements Engine {
   String get name => 'Table';
 
   @override
-  Search analyse(Fen fen, {required int multiPv, int? depth}) {
+  Search analyse(
+    Fen fen, {
+    required int multiPv,
+    int? depth,
+    PlayedFrom? played,
+    int? threads,
+  }) {
     asked.add(fen.position);
     final controller = StreamController<EngineLine>();
     if (dieAfter case final searches? when asked.length > searches) {

@@ -44,10 +44,11 @@ abstract final class AppIcons {
   /// Back to the place this one was reached from.
   static const back = Icons.arrow_back;
 
-  /// Opens the thing in another mode or pane: `Open in builder`.
+  /// Opens the thing in another mode or pane: `Open in Repertoires`.
   static const openElsewhere = Icons.open_in_new;
   static const restore = Icons.restore_from_trash_outlined;
   static const undo = Icons.undo;
+  static const redo = Icons.redo;
   static const refresh = Icons.refresh;
   static const search = Icons.search;
 
@@ -152,6 +153,6 @@ abstract final class AppIcons {
   static const files = Icons.folder_outlined;
   static const accounts = Icons.person_outline;
   static const expectimax = Icons.account_tree_outlined;
-  static const tactics = Icons.extension_outlined;
+  static const puzzles = Icons.extension_outlined;
   static const training = Icons.school_outlined;
 }

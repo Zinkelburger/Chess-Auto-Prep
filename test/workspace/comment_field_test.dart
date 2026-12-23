@@ -101,6 +101,73 @@ void main() {
     expect(fixture.onDisk, contains('{Our Sicilian [%eval 0.30]}'));
   });
 
+  testWidgets('words written as the field goes reach what still shows the '
+      'document', (tester) async {
+    fixture.session.cursor.goTo(sicilian);
+    final open = ValueNotifier(true);
+    addTearDown(open.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              ListenableBuilder(
+                listenable: fixture.session,
+                builder: (_, _) =>
+                    Text('now: ${fixture.session.commentAt(sicilian)}'),
+              ),
+              ValueListenableBuilder(
+                valueListenable: open,
+                builder: (_, shown, _) => shown
+                    ? CommentField(session: fixture.session)
+                    : const SizedBox(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'Our Sicilian');
+    open.value = false;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('now: Our Sicilian [%eval 0.30]'), findsOneWidget);
+  });
+
+  testWidgets('words written as the field turns to another document reach what '
+      'still shows the first', (tester) async {
+    final other = await openSession(blackChapter);
+    addTearDown(other.dispose);
+    fixture.session.cursor.goTo(sicilian);
+    final shown = ValueNotifier(fixture.session);
+    addTearDown(shown.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              ListenableBuilder(
+                listenable: fixture.session,
+                builder: (_, _) =>
+                    Text('now: ${fixture.session.commentAt(sicilian)}'),
+              ),
+              ValueListenableBuilder(
+                valueListenable: shown,
+                builder: (_, session, _) => CommentField(session: session),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'Our Sicilian');
+    shown.value = other.session;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('now: Our Sicilian [%eval 0.30]'), findsOneWidget);
+    expect(other.session.commentAt(sicilian), isNot(contains('Our')));
+  });
+
   testWidgets('the lines the user broke stay broken', (tester) async {
     fixture.session.cursor.goTo(sicilian);
     await pump(tester);
@@ -170,6 +237,49 @@ void main() {
     expect(fixture.onDisk, blackChapter);
   });
 
+  testWidgets('refused words are there again on their move until they are put '
+      'right or taken back', (tester) async {
+    final closed = NodePath.of([0, 1]);
+    String shown() => tester
+        .widget<EditableText>(find.byType(EditableText).first)
+        .controller
+        .text;
+    Future<void> goTo(NodePath at) async {
+      fixture.session.cursor.goTo(at);
+      await tester.pump();
+    }
+
+    await goTo(sicilian);
+    await pump(tester);
+    await tester.enterText(find.byType(TextField).first, 'a } b');
+    await goTo(closed);
+    await goTo(sicilian);
+    expect(shown(), 'a } b');
+    expect(fixture.session.refusedEdit, isA<WordsRefused>());
+    // The panel gone and back, as when another tab of the pane is up.
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+    await pump(tester);
+    expect(shown(), 'a } b');
+
+    await tester.enterText(find.byType(TextField).first, 'The Sicilian');
+    await blur(tester);
+    expect(fixture.session.refusedEdit, isNull);
+    expect(fixture.onDisk, blackChapter);
+    await goTo(closed);
+    await goTo(sicilian);
+    expect(shown(), 'The Sicilian');
+
+    await tester.enterText(find.byType(TextField).first, 'a } b');
+    await goTo(closed);
+    await goTo(sicilian);
+    await tester.enterText(find.byType(TextField).first, 'a b');
+    await goTo(closed);
+    expect(fixture.onDisk, contains('{a b [%eval 0.30]}'));
+    await goTo(sicilian);
+    expect(shown(), 'a b');
+  });
+
   group('when another document goes up while words are in the field', () {
     Future<SessionFixture> gamesOf(WidgetTester tester, String text) async {
       final games = await openSession(text, name: 'Games');
@@ -227,6 +337,13 @@ void main() {
       games.session.showGame(1);
       await tester.pumpAndSettle();
       expect(games.onDisk, _brokenThenWhole, reason: 'nothing was written');
+      final field = tester.widget<EditableText>(find.byType(EditableText));
+      expect(field.controller.text, isNot('mine'));
+      expect(games.session.refusedEdit, isA<LineNotWhole>());
+      games.session.showGame(0);
+      games.session.cursor.goTo(NodePath.of([0]));
+      await tester.pumpAndSettle();
+      expect(field.controller.text, 'mine', reason: 'still the user’s');
     });
   });
 

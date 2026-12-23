@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../chess/fen.dart';
+import '../../chess/pgn/board_shapes.dart';
 import '../../chess/pgn/comment_text.dart';
 import '../../chess/pgn/game_review.dart';
 import '../../chess/pgn/game_tree.dart';
@@ -131,30 +132,34 @@ class _MoveTreeViewState extends State<MoveTreeView>
         final shownTo = widget.preview == null ? widget.session.shownTo : null;
         if (tree == null || tree.isEmpty || shownTo?.isRoot == true) {
           _built = null;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.heading case final heading?)
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: readingCardInset,
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (widget.heading case final heading?)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: readingCardInset,
+                    ),
+                    child: heading,
                   ),
-                  child: heading,
+                // Where the first move will be, as every empty list says so.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    readingCardInset,
+                    Space.s,
+                    readingCardInset,
+                    0,
+                  ),
+                  child: Text(
+                    widget.preview == null
+                        ? 'No moves'
+                        : 'Make your first move',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ),
-              // Where the first move will be, as every empty list says so.
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  readingCardInset,
-                  Space.s,
-                  readingCardInset,
-                  0,
-                ),
-                child: Text(
-                  widget.preview == null ? 'No moves' : 'Make your first move',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-            ],
+              ],
+            ),
           );
         }
         if (shownTo != null) {
@@ -205,6 +210,7 @@ class _MoveTreeViewState extends State<MoveTreeView>
     final builder = _LineBuilder(
       widget.session,
       _selection,
+      boldMain: tree.hasVariations,
       (path) => widget.moveMenu?.call(path) ?? const [],
       _deleteFrom,
       _readComment,
@@ -260,7 +266,12 @@ final class _LineBuilder {
     this.onDeleteFrom,
     this.comment, {
     this.preview,
+    this.boldMain = false,
   });
+
+  /// Whether there are variations for the main line to stand out from. A
+  /// game without any is one line, and bold throughout would say nothing.
+  final bool boldMain;
 
   final DocumentSession session;
   final ({GameTree tree, ValueChanged<NodePath> onRead})? preview;
@@ -312,7 +323,9 @@ final class _LineBuilder {
           ),
         );
       }
-      tokens.add(_token(node, path, numbered: numbered));
+      tokens.add(
+        _token(node, path, numbered: numbered, main: boldMain && branch == 0),
+      );
       numbered = false;
       if (displayComment(node.comment ?? '').isNotEmpty) {
         breakRow();
@@ -353,11 +366,18 @@ final class _LineBuilder {
     }
   }
 
-  Widget _token(MoveNode node, NodePath path, {required bool numbered}) {
+  /// [main]: the move is on the main line, not in a variation.
+  Widget _token(
+    MoveNode node,
+    NodePath path, {
+    required bool numbered,
+    required bool main,
+  }) {
     return _MoveToken(
       label: moveNumberLabel(node, startsLine: numbered),
       san: node.san,
       nags: node.nags,
+      main: main,
       selected: selection.of(path),
       quizStarts: hasToken(node.comment, quizStartMarker),
       quizEnds: hasToken(node.comment, quizEndMarker),
@@ -367,22 +387,31 @@ final class _LineBuilder {
         final tree = session.tree;
         if (preview != null || tree == null) return const [];
         final still = _stillAt(path);
+        // Off, not missing, where the file is only followed.
+        VoidCallback? edit(VoidCallback run) =>
+            session.takesHandEdits ? still(run) : null;
         return [
           AppAction(
             'Promote variation',
-            still(() => promoteVariation(session, path)),
+            edit(() => promoteVariation(session, path)),
             icon: AppIcons.promote,
           ),
           AppAction(
             'Make main line',
-            still(() => makeMainLine(session, path)),
+            edit(() => makeMainLine(session, path)),
             icon: AppIcons.mainLine,
           ),
           AppAction(
             'Delete from here',
-            still(() => onDeleteFrom(path)),
+            edit(() => onDeleteFrom(path)),
             icon: AppIcons.delete,
           ),
+          if (shapesIn(node.comment).isNotEmpty)
+            AppAction(
+              'Remove shapes',
+              edit(() => removeShapes(session, path)),
+              icon: AppIcons.remove,
+            ),
           AppAction(
             'Copy line PGN',
             () => _copy(writeLineTo(tree, path)),
@@ -478,6 +507,7 @@ class _MoveToken extends StatefulWidget {
     required this.label,
     required this.san,
     this.nags = const [],
+    this.main = false,
     required this.selected,
     required this.quizStarts,
     required this.quizEnds,
@@ -490,6 +520,10 @@ class _MoveToken extends StatefulWidget {
 
   /// The move's glyphs; the review's ?!, ? and ?? read in their colours.
   final List<int> nags;
+
+  /// On the main line, whose moves are set bolder than a variation's, as in
+  /// print. The face is monospaced, so a promoted move keeps its width.
+  final bool main;
   final ValueListenable<bool> selected;
 
   /// A quiz starts at this move, or ends after it. Shown as a small flag, so
@@ -577,7 +611,10 @@ class _MoveTokenState extends State<_MoveToken>
                   text: '${widget.label} ',
                   style: TextStyle(color: scheme.onSurfaceVariant),
                 ),
-              TextSpan(text: displaySan(context, widget.san)),
+              TextSpan(
+                text: displaySan(context, widget.san),
+                style: widget.main ? mainLineWeight : null,
+              ),
               for (final nag in widget.nags)
                 if (nagGlyph(nag) case final glyph?)
                   TextSpan(

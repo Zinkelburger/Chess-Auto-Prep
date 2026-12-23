@@ -50,7 +50,7 @@ class _AuditPaneState extends State<AuditPane> {
       listenable: Listenable.merge([audit, widget.session]),
       builder: (context, _) {
         final findings = audit.findings;
-        return Column(
+        final pane = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _controls(context),
@@ -60,6 +60,16 @@ class _AuditPaneState extends State<AuditPane> {
             if (audit.dismissalsNotKept) _notKept(context),
             if (audit.dismissedCount > 0) _dismissedRow(context),
           ],
+        );
+        final least = MediaQuery.textScalerOf(
+          context,
+        ).scale(auditPaneMinHeight);
+        return LayoutBuilder(
+          builder: (context, room) => room.maxHeight >= least
+              ? pane
+              : SingleChildScrollView(
+                  child: SizedBox(height: least, child: pane),
+                ),
         );
       },
     );
@@ -122,14 +132,14 @@ class _AuditPaneState extends State<AuditPane> {
         false,
       ),
       AuditDone(complete: true, :final of) => (
-        'Checked $of positions · $found',
+        'Checked ${of == 1 ? '1 position' : '$of positions'} · $found',
         false,
       ),
       AuditDone(:final checked, :final of, :final chessDbDropped) => (
         [
           checked < of
               ? 'Stopped at $checked of $of positions'
-              : 'Checked $of positions',
+              : 'Checked ${of == 1 ? '1 position' : '$of positions'}',
           found,
           if (chessDbDropped) 'ChessDB stopped answering',
           'Audit again to finish',

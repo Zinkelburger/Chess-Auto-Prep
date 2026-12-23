@@ -14,7 +14,8 @@ typedef ChessDbMove = ({String uci, int cp});
 /// audit's strong replies and the mainline book. Asked through the run's
 /// share of the environment's [RemoteQueue], which keeps the requests to
 /// ChessDB's manners. A position is asked once per run while it has an
-/// answer; one that could not be asked is asked again next time.
+/// answer; one that could not be asked, or was answered with something
+/// other than moves, is asked again next time.
 ///
 /// See <https://www.chessdb.cn/cloudbookc_api_en.html>. `learn=0` asks
 /// ChessDB not to queue the position for its own analysis.
@@ -41,9 +42,10 @@ final class ChessDbMoves {
           'learn': '0',
         }),
       );
+      final moves = body == null ? null : chessDbMoves(body);
       // The entry removed is this lookup, which is finishing now.
-      if (body == null) unawaited(_answers.remove(key));
-      return body == null ? null : chessDbMoves(body);
+      if (moves == null) unawaited(_answers.remove(key));
+      return moves;
     }();
   }
 
@@ -62,21 +64,36 @@ final class ChessDbMoves {
 }
 
 /// `move:e2e4,score:32,rank:2,…|move:d2d4,score:25,…` as moves, best first.
-/// `unknown`, `checkmate`, `stalemate` and anything unreadable are no moves.
-List<ChessDbMove> chessDbMoves(String body) {
+/// `unknown`, `checkmate` and the other words ChessDB has for a position it
+/// has no move for are no moves, as are moves it has not scored; a move that
+/// cannot be read costs only itself. Null when nothing in [body] is
+/// ChessDB's, such as a page that came in its place.
+List<ChessDbMove>? chessDbMoves(String body) {
+  final text = body.replaceFirst(_trailing, '').trim();
+  if (_noMoves.contains(text)) return const [];
   final moves = <ChessDbMove>[];
-  for (final entry in body.trim().split('|')) {
+  var known = false;
+  for (final entry in text.split('|')) {
     final fields = {
       for (final field in entry.split(','))
         if (field.indexOf(':') case final at when at > 0)
           field.substring(0, at): field.substring(at + 1),
     };
     final uci = fields['move'];
+    if (uci == null || !_uci.hasMatch(uci)) continue;
+    known = true;
     final raw = int.tryParse(fields['score'] ?? '');
     final cp = raw == null ? null : chessDbCp(raw);
-    if (uci == null || cp == null) continue;
+    if (cp == null) continue;
     moves.add((uci: uci, cp: cp.cp));
   }
+  if (!known) return null;
   moves.sort((a, b) => b.cp.compareTo(a.cp));
   return moves;
 }
+
+const _noMoves = {'unknown', 'checkmate', 'stalemate', 'invalid board'};
+
+/// ChessDB ends an answer with a zero byte.
+final _trailing = RegExp(r'[\x00\s]+$');
+final _uci = RegExp(r'^[a-h][1-8][a-h][1-8][qrbn]?$');

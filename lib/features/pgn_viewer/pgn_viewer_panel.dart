@@ -205,6 +205,7 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
           ),
         ],
         if (widget.filter.narrowing) _narrowed(context),
+        if (_viewer.followedScore case final score?) _Score(score),
         const SizedBox(height: Space.xs),
         Expanded(child: _rows()),
       ],
@@ -242,7 +243,10 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
     if (chapters.isEmpty) {
       return ListView.builder(
         itemCount: rows.length,
-        itemExtent: rowExtent(context, listRowHeight),
+        itemExtent: rowExtent(
+          context,
+          _viewer.detailed ? twoLineRowHeight : listRowHeight,
+        ),
         itemBuilder: (context, at) {
           final (index, game) = rows[at];
           return _gameRow(index, game, current, indented: false);
@@ -285,6 +289,7 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
     followed: _viewer.followedIn(index),
     open: index == current,
     indented: indented,
+    detailed: _viewer.detailed,
     onOpen: () => _viewer.showGame(index),
   );
 
@@ -355,7 +360,7 @@ typedef _ChapterItem = ({
   bool holds,
 });
 
-/// A chapter of the open file, as the builder's outline shows one: its name,
+/// A chapter of the open file, as Repertoires' outline shows one: its name,
 /// bold and accented while the game on the board is in it, and how many
 /// games it holds. A chapter of several games folds; one of a single game
 /// opens it.
@@ -471,9 +476,43 @@ class _Toolbar extends StatelessWidget {
   }
 }
 
-/// One game of the open file: its number, its players and how it ended. In
-/// a followed player's collection the row is the colour they had and who
-/// they played: their own name on every row says nothing.
+/// How the followed player did in the games listed: `192 games`, then
+/// `+80 =90 −22` and their points out of a hundred. It follows the search
+/// and the filter, so it answers how they do in whatever is asked for.
+class _Score extends StatelessWidget {
+  const _Score(this.score);
+
+  final PlayerScore score;
+
+  @override
+  Widget build(BuildContext context) {
+    final PlayerScore(:games, :wins, :draws, :losses, :percent) = score;
+    return CountLine(
+      games == 1 ? '1 game' : '$games games',
+      action: percent == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(right: Space.s),
+              child: Tooltip(
+                message:
+                    'Won $wins, drew $draws, lost $losses of the games listed',
+                child: Text(
+                  '+$wins =$draws −$losses  $percent%',
+                  key: const ValueKey('followed-score'),
+                  style: resultBarText.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+/// One game of the open file: its number, its players and how it ended, and
+/// under them when and where it was played and its opening's code. In a
+/// followed player's collection the row is the colour they had and who they
+/// played: their own name on every row says nothing.
 class _GameRow extends StatelessWidget {
   const _GameRow({
     required this.index,
@@ -483,6 +522,7 @@ class _GameRow extends StatelessWidget {
     required this.onOpen,
     this.followed,
     this.indented = false,
+    this.detailed = false,
   });
 
   final int index;
@@ -499,14 +539,18 @@ class _GameRow extends StatelessWidget {
   /// It is listed under its chapter's heading.
   final bool indented;
 
+  /// The row has the second line, as every row of the list then does.
+  final bool detailed;
+
   final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final small = Theme.of(context).textTheme.labelSmall;
     return ListRow(
       selected: open,
       onTap: onOpen,
+      height: detailed ? twoLineRowHeight : listRowHeight,
       padding: EdgeInsets.fromLTRB(
         indented ? Space.m + IconSize.action : Space.m,
         0,
@@ -519,7 +563,7 @@ class _GameRow extends StatelessWidget {
             width: gameOrdinalWidth,
             child: Tooltip(
               message: 'Game ${index + 1} in file',
-              child: Text('${ordinal + 1}', style: theme.textTheme.labelSmall),
+              child: Text('${ordinal + 1}', style: small),
             ),
           ),
           if (followed case (:final side, opponent: _)) ...[
@@ -528,20 +572,70 @@ class _GameRow extends StatelessWidget {
           ],
           Expanded(
             child: Tooltip(
-              message: game.title,
-              child: Text(
-                followed?.opponent ?? game.title,
-                overflow: TextOverflow.ellipsis,
+              message: detailed && game.detail.isNotEmpty
+                  ? '${game.title}\n${game.detail}'
+                  : game.title,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    followed?.opponent ??
+                        (detailed ? game.shortTitle : game.title),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (detailed) _Detail(game),
+                ],
               ),
             ),
           ),
-          if (game.result.isNotEmpty)
+          if (game.result.isNotEmpty || detailed && game.eco.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(left: Space.s),
-              child: Text(game.result, style: theme.textTheme.labelSmall),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(game.result, style: small),
+                  if (detailed) Text(game.eco, style: small),
+                ],
+              ),
             ),
         ],
       ),
+    );
+  }
+}
+
+/// The second line of a game's row: `1985 · World Champi… · round 1`, the
+/// event cut before the round.
+class _Detail extends StatelessWidget {
+  const _Detail(this.game);
+
+  final GameSummary game;
+
+  /// The longest round (`round 12.5`) that keeps its room; a file that
+  /// writes more there has it cut with the rest.
+  static const _longest = 10;
+
+  @override
+  Widget build(BuildContext context) {
+    final GameSummary(:place, :roundName, :detail) = game;
+    Text line(String words) => Text(
+      words,
+      style: Theme.of(context).textTheme.labelSmall,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    if (place.isEmpty || roundName.isEmpty || roundName.length > _longest) {
+      return line(detail);
+    }
+    return Row(
+      children: [
+        Flexible(child: line(place)),
+        line(' · $roundName'),
+      ],
     );
   }
 }

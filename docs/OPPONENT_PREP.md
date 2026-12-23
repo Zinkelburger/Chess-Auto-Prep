@@ -4,7 +4,7 @@ Keep one saved record per person, link their online accounts and prep studies,
 and include them in any number of groups. A group can be a tournament entry
 list, club regulars, or any other list of players to prepare against.
 
-The **Players & prep** mode is the editable directory and its groups; see
+The **Players** mode is the editable directory and its groups; see
 [the players spec](features/players.md) for the app side. This page covers
 the optional MCP tools that help identify accounts and build lists before
 importing; ordinary editing and prep run in the app.
@@ -33,7 +33,7 @@ claude mcp add chess-prep -- python3 /abs/path/to/tools/mcp/chess_prep/__main__.
 | `identity_confirm` | Promote a proposal to usable — the human-in-the-loop step |
 | `constraint_add` | Two entrants who must never be paired |
 | `pairing_simulate` | Monte Carlo → P(face) per entrant, by colour and round |
-| `opponents_export` | Write `opponents.json` for Players & prep → Paste players |
+| `opponents_export` | Write `opponents.json` for Players → Paste players |
 | `roster_export` | The field as CSV, provenance included |
 | `player_lookup` | One person through every source in a fixed order; status, accounts, scored candidates, OTB identity, next steps. Writes nothing |
 | `people_populate` | The whole roster into the app's players directory, plus a group for the event |
@@ -53,7 +53,7 @@ claude mcp add chess-prep -- python3 /abs/path/to/tools/mcp/chess_prep/__main__.
 | `master_book` | What titled players play from a position, with a cited game per move |
 | `master_game` | One master game by id, as PGN |
 | `master_games` | A player's recent master games |
-| `my_games_status` | Collections in the user's own games database (Player Analysis, library, tactics) |
+| `my_games_status` | Collections in the user's own games database (Players, library, tactics) |
 | `my_games_at` | The user's / an analysed opponent's games reaching a position |
 | `my_games_by_player` | Games in the user's database by player |
 | `my_game` | One of those games, as PGN |
@@ -268,7 +268,7 @@ master_games {player: "Carlsen"}                       # recent games by a playe
 ```
 
 The user's own games live next to it in `app_games.db`: everything the app
-downloads or imports (Player Analysis downloads as `analysis:<player>`, the
+downloads or imports (Players downloads as `analysis:<player>`, the
 home games library as `library:<platform>_<user>`, the tactics archive as
 `tactics`), with an opening position index. `my_games_at {moves: "1. e4 c5",
 collection: "analysis:chesscom_hikaru"}` answers "which of this opponent's
@@ -388,7 +388,7 @@ tools/mcp/requirements.txt   python-chess (opening-tree tools only)
 
 lib/chess/players/                   player, group and download-range values
 lib/storage/player_files.dart        people.json and tournaments/<id>.json
-lib/features/players/                Players & prep and Player analysis
+lib/features/players/                the Players mode
 ```
 
 Tests: `python3 tools/mcp/test_chess_prep.py`, `test_chesscom.py`,

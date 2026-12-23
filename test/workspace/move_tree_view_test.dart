@@ -229,6 +229,31 @@ void main() {
     expect(fixture.onDisk, contains('[Event "Renamed"]'));
   });
 
+  testWidgets('a move with arrows offers to remove them; one without does '
+      'not', (tester) async {
+    final fixture = await openSession('''
+// Color: White
+
+[Event "Drawn"]
+[Result "*"]
+
+1. e4 {Hold d5. [%cal Ge4d5,Rf1c4]} 1... e5 *
+''');
+    addTearDown(fixture.dispose);
+    await pumpTree(tester, fixture);
+    await tester.tap(find.text('1... e5'), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Copy FEN'), findsOneWidget);
+    expect(find.text('Remove shapes'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('e4'), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove shapes'));
+    await tester.pumpAndSettle();
+    expect(fixture.onDisk, contains('1. e4 {Hold d5.}'));
+  });
+
   testWidgets('a move offers what can be done to it, and does it', (
     tester,
   ) async {
@@ -248,6 +273,56 @@ void main() {
       fixture.onDisk.indexOf('[Event "Indian"]'),
       lessThan(fixture.onDisk.indexOf('[Event "Queen\'s"]')),
     );
+  });
+
+  testWidgets('the main line is bolder than its variations, and only where '
+      'there are any', (tester) async {
+    final fixture = await openSession(annotatedChapter);
+    addTearDown(fixture.dispose);
+    FontWeight? weightOf(String san) {
+      FontWeight? found;
+      for (final text in tester.widgetList<RichText>(find.byType(RichText))) {
+        text.text.visitChildren((span) {
+          if (span is TextSpan && span.text == san) {
+            found = span.style?.fontWeight;
+          }
+          return true;
+        });
+      }
+      return found;
+    }
+
+    await pumpTree(tester, fixture);
+    expect(weightOf('d4'), FontWeight.w600);
+    expect(weightOf('c4'), isNull);
+    deleteFrom(fixture.session, NodePath.of([1]));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('c4', findRichText: true), findsNothing);
+    expect(weightOf('d4'), isNull);
+  });
+
+  testWidgets('with no moves, a heading taller than the pane scrolls', (
+    tester,
+  ) async {
+    final fixture = await openSession('[Event "Empty"]\n\n*\n');
+    addTearDown(fixture.dispose);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(400, 60));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Scaffold(
+          body: MoveTreeView(
+            session: fixture.session,
+            heading: const SizedBox(height: 80, child: Text('Title')),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(find.text('No moves'), 40);
+    expect(find.text('No moves').hitTestable(), findsOneWidget);
   });
 
   testWidgets('the menu opens where the move was right-clicked, and no move '

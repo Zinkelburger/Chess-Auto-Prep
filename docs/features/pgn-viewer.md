@@ -24,10 +24,18 @@ move list, engine and explorer are described in [workspace](workspace.md).
   file's name with a `+` (`Open PGN file…`, Ctrl+O), a `Search` box, a filter
   button (`Filter games`) and, while a filter narrows, `n of N` (`Filtering…`
   while it runs) with `Clear filters`; an `Order` field (`File order`, `Newest first`,
-  `Rating high`, `Rating low`; typeable) and `Follow a player`. Then the games:
+  `Rating high`, `Rating low`, `Opening`, which goes by ECO code; typeable) and
+  `Follow a player`. While a player is followed, a line says how they did in
+  the games listed: `192 games`, `+80 =90 −22  65%`; it follows the search and
+  the filter. Then the games:
   number, players, result (the `Result` tag, else the marker after the
   moves; a draw is found by `½-½` or `1/2-1/2`); the game on the board is
-  marked. A finished game's players never title a chapter. A file with
+  marked. Where the file's games differ in when or where they were played, or
+  in ECO code, each row has a second line, `1985 · World Championship · round 1`
+  with the code under the result (a long event is cut before the round), and
+  first names are cut to a letter
+  (`Karpov, A – Kasparov, G`; all of it on hover). A course's lines and games
+  that all say the same keep one line. A finished game's players never title a chapter. A file with
   chapters (Lichess `ChapterName`, a course's player-header titles; rule in
   `chess/pgn/chapter_grouping.dart`) lists games under folding chapter
   headings with `N games`; a one-game chapter is that game's row, called by
@@ -38,7 +46,9 @@ move list, engine and explorer are described in [workspace](workspace.md).
   file.`, `Nothing matches "<query>".`, `No games match the filter.`,
   `Filtering games…`.
 - **Board** with the game counter under it — `‹ [n] of N ›`, the number
-  typeable to jump. On Read the board is quiet: the engine row appears only
+  typeable to jump. It starts as large as the window's height allows, in up to
+  half the width beside the list; dragging the divider sets another size, and
+  a double click on the divider brings this one back. Study's board is the same. On Read the board is quiet: the engine row appears only
   while the engine is on, the move field while typed in, the
   move-note card when the move has a note. On Edit the engine row and the move
   field are always there.
@@ -57,12 +67,12 @@ move list, engine and explorer are described in [workspace](workspace.md).
   cursor, engine on; Ctrl+N), `Game review`, `Solitaire`, `My books` (what the
   book in use says about the game, from the side the board is seen from).
 - **Edit strip** (under the moves on Edit, or while edits are held) — Undo
-  (on Edit), the save state (`Saved`, `Unsaved changes`, `Unsaved changes · this file is
+  and Redo (on Edit), the save state (`Saved`, `Unsaved changes`, `Unsaved changes · this file is
   read-only`, `Edits stay unsaved until you save them`), `Discard` and `Save`
   while edits are held, then on Edit the glyphs and the comment field. `Read`
   closes it; there is no `Done`.
-- **Actions menu** — Document: `Edit` / `Done editing`, `Undo`, `Save`
-  (Ctrl+S) and `Discard changes` while edits are held; Board: `Flip board`,
+- **Actions menu** — Document: `Edit` / `Done editing`, `Undo`, `Redo`,
+  `Save` (Ctrl+S) and `Discard changes` while edits are held; Board: `Flip board`,
   `Engine on`/`off`, `Paste PGN or FEN`, `Edit position…`, `Play through` /
   `Stop playing`; Game: `Analyze game` / `Stop analysis`, `Analyze all games`
   (the review's `Analyze all N games`), `Solitaire chess` / `Stop
@@ -74,7 +84,7 @@ move list, engine and explorer are described in [workspace](workspace.md).
 ## Actions
 
 **Open a file** — `+`, Ctrl+O, a recent entry, or a handoff (explorer game,
-Databases, Study, Tactics, Engine tournament) → the file becomes the
+Databases, Study, Engine tournament) → the file becomes the
 workspace document with its first (or the named) game on the board, and goes
 to the top of the recent list (10 kept). A file outside Documents is copied
 into `Documents/pgn_collections/` first when `Copy files from outside
@@ -92,7 +102,7 @@ counter and arrow keys walk the same visible order. Sort ties keep file order;
 unknown ratings sort last.
 
 **Search and filter** — the `Search` box narrows rows by the row's title (players),
-result, event line and chapter name (a matching chapter brings its games; matching chapters unfold
+result, event, year, round, ECO code and chapter name (a matching chapter brings its games; matching chapters unfold
 while searching and restore manual folds when cleared). The `Filter` tab
 holds rules: `Field` (`Player`, `Moves`, `White`, `Black`, `Both ratings`,
 `White rating`, `Black rating`, `Date`, `Event`, `Site`, `Result`, `ECO`,
@@ -132,16 +142,19 @@ games first) and follows the one picked or entered, never one half typed;
 Enter on an empty box follows nobody. Each game turns to that player's side;
 a manual flip stands until the next game.
 
-**Read and edit** — the viewer and Study share this card and its rule.
+**Read and edit** — the viewer and Study share this card, and Repertoires its
+switch and rule.
 `Read | Edit` at the card's foot or Actions ▸ `Edit` turns it; each
-mode keeps its own side (the viewer starts on Read, Study on Edit). On Read,
+mode keeps its own side (the viewer starts on Read, Study and Repertoires on
+Edit). On Read,
 moves played, review annotations and the like show at once but are held in
-memory (`DocumentSession.holdsEdits`): the strip says `Unsaved changes` with
+memory (`HandEdits.held`): the strip says `Unsaved changes` with
 `Discard` (asks `Discard unsaved changes to “<chapter>”?`) and `Save` / Ctrl+S. On Edit every
-change is written as it is made, as in the builder, and turning to Edit writes
+change is written as it is made, and turning to Edit writes
 what Read held first. While the file cannot take them (a rename still going,
 a conflict), Save and Edit leave the edits held and say so, and the switch
-stays on Read. Ctrl+Z undoes either way (100 steps held); on Read, edits wait
+stays on Read. Undo and Redo work either way (100 steps held); after Discard
+or Save they are the file's again. On Read, edits wait
 until an undo of the file lands, except a note handed over by Save, which is
 written at once and, as on Edit, wins over the undo. Coming to the
 mode, or to a document tab that held edits, never writes them. A read-only
@@ -244,7 +257,7 @@ filtering to finish and select at least one game.`
 **Close file** — Actions ▸ `Close file` → back to the recent list.
 
 Keys: ←/→, Home/End, ↑/↓ (game), Enter/Esc (variation), F, Space, Ctrl+S,
-Ctrl+Z, Ctrl+N (Analysis tab), Ctrl+O, F11 — all from
+Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+N (Analysis tab), Ctrl+O, F11 — all from
 `AppKey`.
 
 ## Data
@@ -271,6 +284,6 @@ Ctrl+Z, Ctrl+N (Analysis tab), Ctrl+O, F11 — all from
 - **Layout** — panes, open tabs and board size are remembered per mode and
   file in `settings.json` `workspaceLayouts` (`lib/app/layout_memory.dart`);
   Actions ▸ `Reset workspace layout` restores the default.
-- Evaluations written by a review are read back by the graph and Tactics;
-  `My books` reads the book in use ([books](books.md)); Add to study writes
+- Evaluations written by a review are read back by the graph;
+  `My books` reads the book in use ([Repertoires](repertoires.md)); Add to study writes
   through the Study store.

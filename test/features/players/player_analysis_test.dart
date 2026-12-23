@@ -534,7 +534,7 @@ void main() {
       expect(await owner.currentSources(), false);
     },
   );
-  test('Player analysis tells correspondence from Other and classes a '
+  test('Players tells correspondence from Other and classes a '
       'Lichess game by Lichess\'s limits', () async {
     final store = ScriptedDocumentStore();
     const ref = DocumentRef('/games.pgn');

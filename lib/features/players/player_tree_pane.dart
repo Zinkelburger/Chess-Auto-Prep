@@ -43,7 +43,9 @@ class PlayerTreePane extends StatelessWidget {
     builder: (context, _) {
       final corpus = analysis.corpus;
       if (corpus == null) {
-        return const ListMessage('Choose a player to see what they play.');
+        return analysis.busy
+            ? const ListMessage.loading('Reading games…')
+            : const ListMessage('No games read yet.');
       }
       if (corpus.games.isEmpty) {
         return const ListMessage('This player has no games yet.');
@@ -102,7 +104,7 @@ class PlayerTreePane extends StatelessWidget {
   );
 
   /// The board is somewhere the player's games never were, as it is when
-  /// the mode is entered from another one.
+  /// they are opened with another game up.
   Widget _offBook() => ListMessage(
     analysis.gameIndexes.isEmpty
         ? 'No games match. Try the other colour or loosen the filters.'
@@ -141,20 +143,15 @@ class _TableHeader extends StatelessWidget {
         alignment: Alignment.bottomCenter,
         child: SizedBox(
           height: explorerHeaderHeight,
-          child: Row(
-            children: [
-              const SizedBox(width: Space.m),
-              SizedBox(
-                width: explorerMoveWidth,
-                child: Text('Move', style: style),
-              ),
-              SizedBox(
-                width: explorerGamesWidth,
-                child: Text('Games', style: style, textAlign: TextAlign.right),
-              ),
-              const SizedBox(width: Space.m),
-              Expanded(child: Text('White / Draw / Black', style: style)),
-            ],
+          child: ExplorerColumns(
+            move: Text('Move', style: style),
+            games: Text('Games', style: style, textAlign: TextAlign.right),
+            bar: Text(
+              'White / Draw / Black',
+              style: style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ),
       ),
@@ -185,43 +182,22 @@ class _MoveRow extends StatelessWidget {
       onTap: onTap,
       child: SizedBox(
         height: replyRowHeight,
-        child: Row(
-          children: [
-            const SizedBox(width: Space.m),
-            SizedBox(
-              width: explorerMoveWidth,
-              child: Text(
-                displaySan(context, san),
-                style: monoText.copyWith(color: scheme.onSurface),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            SizedBox(
-              width: explorerGamesWidth,
-              child: Text(
-                '${move.games} · $share%',
-                textAlign: TextAlign.right,
-                style: monoText.copyWith(color: scheme.onSurfaceVariant),
-              ),
-            ),
-            const SizedBox(width: Space.m),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: explorerBarMaxWidth,
-                  ),
-                  child: ResultBar(
-                    white: move.white,
-                    draws: move.draws,
-                    black: move.black,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: Space.m),
-          ],
+        child: ExplorerColumns(
+          move: Text(
+            displaySan(context, san),
+            style: monoText.copyWith(color: scheme.onSurface),
+            overflow: TextOverflow.ellipsis,
+          ),
+          games: Text(
+            '${move.games} · $share%',
+            textAlign: TextAlign.right,
+            style: monoText.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          bar: ResultBar(
+            white: move.white,
+            draws: move.draws,
+            black: move.black,
+          ),
         ),
       ),
     );

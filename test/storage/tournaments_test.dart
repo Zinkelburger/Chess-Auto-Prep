@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate' show ReceivePort;
@@ -88,6 +89,89 @@ void main() {
     expect(opened.copied, isFalse);
     expect(opened.path, path);
   }, skip: Platform.isWindows ? 'symlink privileges not assumed' : false);
+  test('a run is live while its process plays it, and not after', () async {
+    FileTournaments copy() => FileTournaments(
+      root: root,
+      support: files.support,
+      documents: files.store,
+    );
+    Future<Tournament> seenBy(FileTournaments copy) async =>
+        (await copy.list() as TournamentSaved<List<Tournament>>).value.single;
+    final other = copy();
+    await store.create(initial());
+    expect((await seenBy(store)).live, isTrue);
+    expect((await seenBy(other)).live, isTrue);
+    final before = File(p.join(root.path, 'test', 'tournament.json'));
+    final bytes = before.readAsBytesSync();
+    store.left('test');
+    expect((await seenBy(other)).live, isFalse);
+    expect((await seenBy(store)).status, 'pending');
+    expect(before.readAsBytesSync(), bytes, reason: 'looking writes nothing');
+  });
+
+  test('a finished run is never live', () async {
+    final before = initial();
+    await store.create(before);
+    await store.save(
+      before,
+      before.changed({'status': 'completed'}),
+      pgn,
+      expectedPgn: null,
+    );
+    final listed = await store.list() as TournamentSaved<List<Tournament>>;
+    expect(listed.value.single.live, isFalse);
+  });
+
+  test(
+    'a run whose process was killed is not live, and its games stay',
+    () async {
+      final child = await Process.start('dart', [
+        'run',
+        '--packages=${p.join(Directory.current.path, '.dart_tool', 'package_config.json')}',
+        'test/storage/harness/tournament_player.dart',
+        root.path,
+        files.support.path,
+        files.documents.path,
+      ], workingDirectory: Directory.current.path);
+      addTearDown(() => child.kill(ProcessSignal.sigkill));
+      unawaited(stderr.addStream(child.stderr));
+      final player = await child.stdout
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())
+          .firstWhere((line) => line.startsWith('playing '))
+          .timeout(const Duration(minutes: 2));
+      Future<Tournament> listed() async =>
+          (await store.list() as TournamentSaved<List<Tournament>>)
+              .value
+              .single;
+      expect((await listed()).live, isTrue);
+      Process.killPid(int.parse(player.substring(8)), ProcessSignal.sigkill);
+      await child.exitCode;
+      for (var i = 0; i < 100 && (await listed()).live; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      final left = await listed();
+      expect((left.live, left.status), (false, 'running'));
+      final folder = Directory(p.join(root.path, 'test'));
+      expect(
+        {
+          for (final file in folder.listSync())
+            p.basename(file.path): file.statSync().size == 0,
+        },
+        {
+          'tournament.json': false,
+          'games.pgn': false,
+          '.playing.sqlite3': true,
+        },
+      );
+      expect(left.games.single.result, '1-0');
+      expect(
+        await File(store.games('test').path).readAsString(),
+        contains('1. e4 1-0'),
+      );
+    },
+  );
+
   test(
     'one damaged record reports its name without hiding other tournaments',
     () async {

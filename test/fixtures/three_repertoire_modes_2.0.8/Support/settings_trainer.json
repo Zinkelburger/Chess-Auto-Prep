@@ -1,0 +1,85 @@
+{
+  "boardCoordinates": true,
+  "figurines": false,
+  "tournamentFinalPositions": true,
+  "engineCores": 0,
+  "engineMemoryMb": 256,
+  "analysisEngine": "",
+  "engineLines": 3,
+  "engineThreat": false,
+  "copyFilesIntoDocuments": true,
+  "opponentElo": 2200,
+  "coverOnceIn": 50,
+  "expectimax": {
+    "method": "practical",
+    "depth": null,
+    "rootMoves": 4,
+    "laterMoves": 1,
+    "bothSides": false,
+    "rareOnceIn": 100,
+    "evalDepth": 14,
+    "source": "stockfish",
+    "replies": "maia",
+    "maiaFallback": true,
+    "fallbackUnder": 10
+  },
+  "explorer": {
+    "source": "masters",
+    "speeds": [
+      "blitz",
+      "rapid",
+      "classical"
+    ],
+    "ratings": [
+      2000,
+      2200,
+      2500
+    ],
+    "classicalOnly": false
+  },
+  "puzzles": {
+    "order": "newest",
+    "groupByGame": true,
+    "kinds": [
+      "blunder",
+      "mistake",
+      "custom"
+    ],
+    "unreviewedOnly": false,
+    "hideOneStar": true,
+    "days": null
+  },
+  "autoAdvance": true,
+  "acceptAlternativeAnswers": false,
+  "training": {
+    "learnLimit": 10,
+    "reviewLimit": 0,
+    "replyMillis": 700,
+    "replayMistakes": true,
+    "rateReviews": false,
+    "repertoirePath": "{root}/Documents/repertoires/KID",
+    "reviewAll": false,
+    "pausedScopes": [
+      "[\"{root}/Documents/repertoires/KID/Sidelines.pgn\",null]"
+    ]
+  },
+  "myGameSpeeds": [
+    "bullet",
+    "blitz",
+    "rapid",
+    "classical"
+  ],
+  "updates": {
+    "checkAutomatically": true,
+    "downloadAutomatically": true
+  },
+  "workspaceLayouts": {
+    "[\"repertoires\",\"{root}/Documents/repertoires/KID/Main.pgn\"]": "{\"tree\":{\"direction\":\"right\",\"share\":0.45,\"first\":0,\"second\":1},\"active\":1,\"board\":0.55,\"book\":false,\"panes\":{\"0\":{\"open\":[\"moves\"],\"selected\":\"moves\",\"empty\":false},\"1\":{\"open\":[\"search\"],\"selected\":\"search\",\"empty\":false}}}",
+    "[\"trainer\",\"{root}/Documents/repertoires/KID\"]": "{\"tree\":0,\"active\":0,\"board\":0.35,\"book\":null,\"panes\":{\"0\":{\"open\":[\"train\",\"moves\"],\"selected\":\"train\",\"empty\":false}}}"
+  },
+  "lastPlace": {
+    "mode": "trainer",
+    "path": "{root}/Documents/repertoires/KID/Main.pgn"
+  },
+  "engineOn": false
+}

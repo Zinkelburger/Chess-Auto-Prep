@@ -5,34 +5,39 @@ import '../storage/settings_store.dart';
 import '../workspace/action_layout.dart';
 import 'mode.dart';
 
-/// Remembers deliberate layout changes for each mode and document. File
+/// Remembers deliberate layout changes for each board and document. File
 /// navigation restores a snapshot without writing untouched defaults back.
 final class LayoutMemory {
-  LayoutMemory(this.settings, Map<Mode, ActionLayout> layouts)
-    : _defaults = {
-        for (final entry in layouts.entries) entry.key: entry.value.snapshot(),
-      };
+  LayoutMemory(this.settings, Iterable<ActionLayout> layouts)
+    : _defaults = {for (final layout in layouts) layout: layout.snapshot()};
   final SettingsStore settings;
-  final Map<Mode, String> _defaults;
+  final Map<ActionLayout, String> _defaults;
   String? _key;
-  Mode? _mode;
   ActionLayout? _layout;
   bool _dirty = false;
   Timer? _timer;
   Completer<void>? _queued;
 
-  void select(Mode mode, String? path, ActionLayout layout) {
-    final key = jsonEncode([mode.name, path]);
+  /// [layout] as it was left on [path], under the [board]'s name in the
+  /// settings ([Mode.boardName]); else as it was left under [before], the
+  /// name of a mode since joined to it.
+  void select(
+    String board,
+    String? path,
+    ActionLayout layout, {
+    String? before,
+  }) {
+    final key = jsonEncode([board, path]);
     if (key == _key) return;
     flush();
     _layout?.removeListener(_changed);
     _key = key;
-    _mode = mode;
     _layout = layout;
     // Not listened to yet, so restoring it is no change of the user's.
-    final saved = settings.value.workspaceLayouts[key];
+    final layouts = settings.value.workspaceLayouts;
+    final saved = layouts[key] ?? layouts[jsonEncode([before, path])];
     if (saved == null || !layout.restore(saved)) {
-      layout.restore(_defaults[mode]!);
+      layout.restore(_defaults[layout]!);
     }
     layout.addListener(_changed);
   }
@@ -40,7 +45,7 @@ final class LayoutMemory {
   void reset() {
     final layout = _layout;
     if (layout == null) return;
-    layout.restore(_defaults[_mode]!);
+    layout.restore(_defaults[layout]!);
   }
 
   /// The layout says nothing while it restores, so whatever it says is a

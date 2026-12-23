@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'puzzle.dart';
 
 /// The order a session plays its puzzles in.
@@ -75,7 +77,11 @@ final class PuzzleFilter {
     if (window == null || played == null || puzzle.kind == MistakeKind.custom) {
       return true;
     }
-    final cutoff = DateTime(today.year, today.month, today.day - (window - 1));
+    final cutoff = DateTime(
+      today.year,
+      today.month,
+      today.day - min<int>(window, _mostDays) + 1,
+    );
     return !played.isBefore(cutoff);
   }
 
@@ -134,6 +140,10 @@ final class PuzzleFilter {
     days,
   );
 }
+
+/// A century, which is every game: a typed number may be longer than a date
+/// can count back.
+const _mostDays = 36500;
 
 bool _bool(Object? value, bool fallback) => value is bool ? value : fallback;
 

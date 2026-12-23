@@ -40,7 +40,9 @@ final class BoardDoors {
   Future<void> paste({bool positionOnly = false}) async {
     final inspection = workspace.inspection;
     if (inspection == null || !inspecting()) {
-      await (positionOnly ? requests.pasteFen() : requests.paste());
+      await (positionOnly
+          ? requests.analysis.pasteFen()
+          : requests.analysis.paste());
       return;
     }
     final session = workspace.session;
@@ -57,7 +59,7 @@ final class BoardDoors {
 
   /// [screen], a mode's own, with Ctrl+V answered there too — it says why
   /// such a mode cannot take what the clipboard holds, or takes it to the
-  /// builder — unless a text field has the caret, whose paste it is then.
+  /// Repertoires — unless a text field has the caret, whose paste it is then.
   Widget? onScreen(Widget? screen) => screen == null
       ? null
       : Focus(
@@ -94,7 +96,7 @@ final class BoardDoors {
     if (inspected && inspecting()) {
       return inspection.put(analysisBoard(side: side, root: fen));
     }
-    await requests.openPosition(fen, side: side);
+    await requests.analysis.openPosition(fen, side: side);
   }
 
   /// A find's position in the open chapter when the chapter plays its line
@@ -117,7 +119,7 @@ final class BoardDoors {
       }
     }
     unawaited(
-      requests.openLine(
+      requests.analysis.openLine(
         root: kept.rootFen,
         sans: kept.find.sans,
         ply: kept.find.ply,
@@ -162,8 +164,7 @@ List<AppAction> boardActions(
   final requests = doors.requests;
   final session = doors.workspace.session;
   final scratch = session.isScratch;
-  final inLibrary =
-      requests.mode == Mode.repertoires || requests.mode == Mode.trainer;
+  final inLibrary = requests.mode == Mode.repertoires;
   return [
     if (onAnalyze != null)
       AppAction(
@@ -172,8 +173,7 @@ List<AppAction> boardActions(
         shortcut: AppKey.analysisBoard.label,
         group: 'Board',
       ),
-    // In the builder and the trainer Ctrl+V makes a repertoire of a PGN,
-    // which the file entry offers; the board takes a FEN.
+    // In Repertoires Ctrl+V makes a repertoire of a PGN, which the file entry offers; the board takes a FEN.
     ...doors.entries(context, paste: scratch || !inLibrary),
     if (scratch && requests.mode == Mode.repertoires)
       AppAction(
@@ -241,8 +241,11 @@ Future<void> saveBoardToRepertoire(
     return;
   }
   final saved = await switch (into) {
-    _NewRepertoire() => requests.saveBoardAsRepertoire(name),
-    _Existing(:final folder) => requests.saveBoardToRepertoire(folder, name),
+    _NewRepertoire() => requests.analysis.saveBoardAsRepertoire(name),
+    _Existing(:final folder) => requests.analysis.saveBoardToRepertoire(
+      folder,
+      name,
+    ),
   };
   // The chapter opens at its start; the board was somewhere in it.
   final tree = session.tree;

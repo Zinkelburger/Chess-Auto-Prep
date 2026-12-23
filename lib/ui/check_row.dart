@@ -29,6 +29,7 @@ class CheckRow extends StatelessWidget {
         children: [
           Checkbox(
             value: value,
+            semanticLabel: label,
             onChanged: change == null ? null : (on) => change(on ?? false),
             visualDensity: VisualDensity.compact,
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,

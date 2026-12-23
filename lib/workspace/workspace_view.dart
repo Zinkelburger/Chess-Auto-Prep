@@ -22,6 +22,7 @@ import 'explorer/explorer.dart';
 import 'explorer/explorer_pane.dart';
 import 'reading/edit_strip.dart';
 import 'reading/edit_switch.dart';
+import 'reading/fork_line.dart';
 import 'reading/move_tree_view.dart';
 import 'reading/notes_pane.dart';
 import 'reading/reading_header.dart';
@@ -85,10 +86,25 @@ class WorkspaceView extends StatelessWidget {
     return _NoteRoom(
       child: ValueListenableBuilder<bool>(
         valueListenable: _Changes(layout ?? tabs, () => _notesUp),
-        builder: (context, _, _) => BoardAndCard(
-          board: (_) => _BoardSide(view: this),
-          card: (_) => _ReadingCard(view: this),
-          layout: layout,
+        builder: (context, _, _) => ValueListenableBuilder<double>(
+          // Rebuilt when the engine's room changes, not on its every line.
+          valueListenable: _Changes(
+            workspace.analysis,
+            () => enginePaneHeight(workspace.analysis),
+          ),
+          builder: (context, _, _) => BoardAndCard(
+            board: (_) => _BoardSide(view: this),
+            card: (_) => _ReadingCard(view: this),
+            layout: layout,
+            boardWidth: hooks.largeBoard
+                ? (height) =>
+                      boardColumnWidth(
+                        height - 2 * Space.l,
+                        workspace.analysis,
+                      ) +
+                      2 * Space.l
+                : null,
+          ),
         ),
       ),
     );
@@ -158,43 +174,53 @@ class _BoardSide extends StatelessWidget {
     final WorkspaceView(:workspace, :hooks, :editing, :moves) = view;
     return Padding(
       padding: const EdgeInsets.all(Space.l),
-      child: ValueListenableBuilder<BoardClaim?>(
-        valueListenable: hooks.boardClaim ?? const _NoClaim(),
-        builder: (context, claim, _) => claim == null
-            ? BoardAndCounter(
+      child: ListenableBuilder(
+        listenable: Listenable.merge([hooks.boardClaim, editing]),
+        builder: (context, _) => switch (hooks.boardClaim?.value) {
+          null => BoardAndCounter(
+            session: workspace.session,
+            // With `Read | Edit` on the card, that is what makes the
+            // note a field.
+            noteEditable:
+                hooks.builder &&
+                !view._notesUp &&
+                (!hooks.editSwitch || editing.value),
+            reserveNote:
+                hooks.builder || hooks.noteEditing || hooks.trainingTools,
+            editing: hooks.noteEditing && !hooks.editSwitch && !view._notesUp
+                ? editing
+                : null,
+            quiet: hooks.quietBoard,
+            engineInBoard: !hooks.trainingTools,
+            noteShown: _NoteRoom.of(context),
+            settings: workspace.settings,
+            analysis: workspace.analysis,
+            onMove: hooks.onBoardMove ?? workspace.session.playMove,
+            counter: hooks.gameCounter,
+            ordering: hooks.gameOrdering,
+            moves: moves,
+            // While part of the game is hidden — a puzzle's answer — the
+            // engine would read it out, so it is not shown until the
+            // answer is found or shown.
+            engine: (settingsOpen) => _UnlessHidden(
+              session: workspace.session,
+              child: EnginePane(
                 session: workspace.session,
-                noteEditable: hooks.builder && !view._notesUp,
-                reserveNote: hooks.builder || hooks.noteEditing,
-                editing: hooks.noteEditing && !view._notesUp ? editing : null,
-                quiet: hooks.quietBoard,
-                engineInBoard: !hooks.trainingTools,
-                noteShown: _NoteRoom.of(context),
-                settings: workspace.settings,
                 analysis: workspace.analysis,
-                onMove: hooks.onBoardMove ?? workspace.session.playMove,
-                counter: hooks.gameCounter,
-                ordering: hooks.gameOrdering,
-                moves: moves,
-                // While part of the game is hidden — a puzzle's answer — the
-                // engine would read it out, so it is not shown until the
-                // answer is found or shown.
-                engine: (settingsOpen) => _UnlessHidden(
-                  session: workspace.session,
-                  child: EnginePane(
-                    session: workspace.session,
-                    analysis: workspace.analysis,
-                    settings: workspace.settings,
-                    settingsOpen: settingsOpen,
-                    coresAvailable: workspace.coresAvailable,
-                    onMove: hooks.onEngineMove,
-                  ),
-                ),
-              )
-            : ClaimedBoard(
-                claim: claim,
                 settings: workspace.settings,
-                moves: moves,
+                settingsOpen: settingsOpen,
+                coresAvailable: workspace.coresAvailable,
+                onMove: hooks.onEngineMove,
               ),
+            ),
+          ),
+          final claim => ClaimedBoard(
+            claim: claim,
+            settings: workspace.settings,
+            moves: moves,
+            sizedFor: hooks.trainingTools ? workspace.analysis : null,
+          ),
+        },
       ),
     );
   }
@@ -208,6 +234,13 @@ class _ReadingCard extends StatelessWidget {
 
   final WorkspaceView view;
 
+  Widget get _switch => EditSwitch(
+    session: view.workspace.session,
+    editing: view.editing,
+    training: view.hooks.onTurn == null ? null : view.hooks.trainingTools,
+    onTurn: view.hooks.onTurn,
+  );
+
   @override
   Widget build(BuildContext context) {
     final WorkspaceView(:workspace, :tabs, :layout, :editing, :hooks) = view;
@@ -217,53 +250,68 @@ class _ReadingCard extends StatelessWidget {
         color: Theme.of(context).colorScheme.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(readingCardRadius),
         clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: _Tabbed(
-                workspace: workspace,
-                tabs: tabs,
-                hooks: hooks,
-                layout: layout,
+        child: LayoutBuilder(
+          builder: (context, card) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _Tabbed(
+                  workspace: workspace,
+                  tabs: tabs,
+                  hooks: hooks,
+                  layout: layout,
+                ),
               ),
-            ),
-            // The note is written under the board only where it fits
-            // there; in a short window the strip writes it.
-            ValueListenableBuilder<bool>(
-              valueListenable: _NoteRoom.of(context),
-              builder: (context, noteShown, _) => EditStrip(
-                session: workspace.session,
-                saver: workspace.saver,
-                editing: editing,
-                onSave: hooks.onSaveHeld,
-                commentInNote:
-                    (hooks.noteEditing && noteShown) || view._notesUp,
-                studyTools: hooks.studyTools,
-                done: !hooks.editSwitch,
-              ),
-            ),
-            // While part of the game is hidden the arrows would walk into it.
-            _UnlessHidden(
-              session: workspace.session,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Divider(height: 1),
-                  NavRow(
-                    session: workspace.session,
-                    book: layout?.book,
-                    leading: hooks.editSwitch
-                        ? EditSwitch(
-                            session: workspace.session,
-                            editing: editing,
-                          )
-                        : null,
+              // The note is written under the board only where it fits
+              // there; in a short window the strip writes it. However long the
+              // note, the strip leaves the panes over it their least height
+              // and scrolls.
+              ValueListenableBuilder<bool>(
+                valueListenable: _NoteRoom.of(context),
+                builder: (context, noteShown, _) => ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: max(
+                      0,
+                      card.maxHeight - 2 * navRowHeight - cardPanesMinHeight,
+                    ),
                   ),
-                ],
+                  child: SingleChildScrollView(
+                    child: EditStrip(
+                      session: workspace.session,
+                      saver: workspace.saver,
+                      editing: editing,
+                      onSave: hooks.onSaveHeld,
+                      commentInNote:
+                          (hooks.noteEditing && noteShown) || view._notesUp,
+                      studyTools: hooks.studyTools,
+                      done: !hooks.editSwitch,
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ],
+              // While part of the game is hidden the arrows would walk into it.
+              _UnlessHidden(
+                session: workspace.session,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!hooks.trainingTools)
+                      ForkLine(session: workspace.session),
+                    const Divider(height: 1),
+                    NavRow(
+                      session: workspace.session,
+                      book: layout?.book,
+                      bookRoom: hooks.trainingTools,
+                      leadingWidth: hooks.onTurn == null
+                          ? navSwitchWidth
+                          : navTrainSwitchWidth,
+                      leading: hooks.editSwitch ? _switch : null,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -355,7 +403,6 @@ class _VisibleBody extends StatelessWidget {
     WorkspaceTab.playerBook => true,
     WorkspaceTab.train ||
     WorkspaceTab.puzzle ||
-    WorkspaceTab.source ||
     WorkspaceTab.book ||
     WorkspaceTab.filter ||
     WorkspaceTab.solitaire => false,
@@ -415,7 +462,13 @@ class _TabBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final book = this.book;
-    final moves = _MovesTab(workspace: workspace, hooks: hooks);
+    // A mode's own body for a tab every mode has comes first.
+    final own = switch (tab) {
+      WorkspaceTab.moves ||
+      WorkspaceTab.review => hooks.tabBody?.call(context, tab),
+      _ => null,
+    };
+    final moves = own ?? _MovesTab(workspace: workspace, hooks: hooks);
     final explorerTab = _ExplorerTab(
       workspace: workspace,
       hooks: hooks,
@@ -442,6 +495,7 @@ class _TabBody extends StatelessWidget {
       ),
       WorkspaceTab.moves || WorkspaceTab.analysis => moves,
       WorkspaceTab.notes => NotesPane(session: workspace.session),
+      WorkspaceTab.review when own != null => own,
       WorkspaceTab.review =>
         workspace.review == null
             ? const SizedBox.shrink()
@@ -467,7 +521,7 @@ class _TabBody extends StatelessWidget {
         workspace.audit == null
             ? const SizedBox.shrink()
             : AuditPane(audit: workspace.audit!, session: workspace.session),
-      WorkspaceTab.puzzle || WorkspaceTab.source => supplied,
+      WorkspaceTab.puzzle => supplied,
       WorkspaceTab.book || WorkspaceTab.solitaire => supplied,
       WorkspaceTab.filter => supplied,
       WorkspaceTab.player || WorkspaceTab.playerBook => supplied,
@@ -566,6 +620,7 @@ class _ExplorerTab extends StatelessWidget {
                   },
             onLogIn: hooks.onExplorerLogin,
             onDownloadTwic: hooks.onDownloadTwic,
+            onSearchGames: hooks.onSearchGames,
             onOpenPlace: hooks.onOpenPlace,
             onEditBooks: hooks.onEditBooks,
             fileBar: hooks.explorerFileBar,

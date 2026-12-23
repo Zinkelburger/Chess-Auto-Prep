@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'app_icons.dart';
 import 'app_keys.dart';
+import 'app_menu.dart';
 import 'listening_state.dart';
 import 'menu_entry.dart';
 import 'theme.dart';
@@ -312,8 +313,8 @@ class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
           if (widget.showAdd &&
               (widget.onAdd != null ||
                   tabs.tabs.any((tab) => !tabs.isOpen(tab.id))))
-            MenuAnchor(
-              menuChildren: [
+            AppMenu(
+              children: [
                 for (final tab in tabs.tabs)
                   if (!tabs.isOpen(tab.id))
                     MenuEntry(tab.title, () => tabs.show(tab.id)),
@@ -421,6 +422,8 @@ class _TabSlot<K extends Object> extends StatelessWidget {
         return KeyEventResult.handled;
       },
       child: GestureDetector(
+        // Else a screen reader finds a second, nameless button here.
+        excludeFromSemantics: true,
         onSecondaryTapUp: onContextMenu == null
             ? null
             : (details) => onContextMenu!(tab.id, details.globalPosition),

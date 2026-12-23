@@ -189,6 +189,9 @@ class _PlayerDialogState extends State<_PlayerDialog>
           !RegExp(r'^\d+$').hasMatch(text)) {
         return 'Use digits only.';
       }
+      if ({'fide_id', 'rating'}.contains(key) && text.length > 10) {
+        return 'Use 10 digits at most.';
+      }
       if ({'chesscom', 'lichess'}.contains(key) &&
           text.isNotEmpty &&
           !RegExp(r'^[a-zA-Z0-9_,;\s-]+$').hasMatch(text)) {

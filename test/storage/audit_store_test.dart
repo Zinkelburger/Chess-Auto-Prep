@@ -92,4 +92,25 @@ void main() {
     other.execute('COMMIT');
     expect(store.dismiss('weak|x|e2e4'), isTrue);
   });
+
+  // Another copy of the app holds the file for a moment as this one opens
+  // it: only that moment's dismissal may go unkept, not the whole day's.
+  test('a file that would not open is tried again when next asked', () async {
+    final support = await Directory.systemTemp.createTemp('audit_store');
+    addTearDown(() => support.delete(recursive: true));
+    final audits = AuditStoreOnDemand(support);
+    addTearDown(audits.close);
+    final other = sqlite3.open(p.join(support.path, 'audit_dismissed.db'))
+      ..execute('CREATE TABLE held(x)')
+      ..execute('BEGIN EXCLUSIVE');
+    addTearDown(other.close);
+    final running = audits.store;
+    expect(running.dismiss('weak|x|e2e4'), isFalse);
+    other.execute('COMMIT');
+    expect(audits.store.dismiss('weak|x|e2e4'), isTrue);
+    expect(audits.store.dismissed(), {'weak|x|e2e4'});
+    // An audit already running keeps the lines file it holds.
+    running.keepLines('fen', const [(uci: 'e2e4', cp: 1)], depth: 1, count: 1);
+    expect(audits.store.lines('fen', depth: 1, count: 1), isNotNull);
+  });
 }

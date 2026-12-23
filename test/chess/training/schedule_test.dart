@@ -80,10 +80,117 @@ void main() {
     expect(rate(fresh.copyWith(ease: 5), Rating.good).ease, maxEase);
   });
 
+  test('training a line again before it is due does not push it away', () {
+    final learned = rate(fresh, Rating.easy);
+    expect(learned.intervalDays, 3);
+    var row = learned;
+    for (final rating in [Rating.good, Rating.good, Rating.easy, Rating.hard]) {
+      expect(intervalFor(row, rating, now: now), 3);
+      row = rate(row, rating);
+      expect((row.intervalDays, row.due), (3, learned.due));
+    }
+    Review after(int days, Rating rating) => rated(
+      learned,
+      rating,
+      now: now.add(Duration(days: days)),
+      clean: true,
+      jitter: 0,
+    );
+    expect(after(2, Rating.good).intervalDays, closeTo(2 * 2.65, 1e-9));
+    expect(after(3, Rating.good).intervalDays, closeTo(3 * 2.65, 1e-9));
+    expect(after(1, Rating.again).intervalDays, 0, reason: 'still a lapse');
+  });
+
+  test('an early review never brings a line back sooner, however the '
+      'schedule is spread', () {
+    for (final days in [10.0, 100.0, 360.0]) {
+      for (final jitter in [-1.0, -0.4, 0.4, 1.0]) {
+        var row = fresh.copyWith(
+          intervalDays: days,
+          lastRating: 'good',
+          lastReviewed: now,
+          // A due date moved out by hand stays out.
+          due: now.add(Duration(days: days.round() + 2)),
+        );
+        final due = row.due;
+        for (var hour = 1; hour < 6; hour++) {
+          row = rated(
+            row,
+            hour.isEven ? Rating.hard : Rating.good,
+            now: now.add(Duration(hours: hour)),
+            clean: true,
+            jitter: jitter,
+          );
+          expect(row.intervalDays, days, reason: 'jitter $jitter');
+          expect(row.due, due, reason: 'jitter $jitter');
+        }
+        // Halfway there it may grow, but the spread never takes it below.
+        final later = rated(
+          row,
+          Rating.good,
+          now: now.add(Duration(days: (days * 0.41).round())),
+          clean: true,
+          jitter: jitter,
+        );
+        expect(later.intervalDays, greaterThanOrEqualTo(days));
+        expect(later.due!.isBefore(due!), isFalse);
+      }
+    }
+  });
+
   test('a rating button shows the interval without the spread', () {
     final tenDays = fresh.copyWith(intervalDays: 10, lastRating: 'good');
-    expect(intervalFor(tenDays, Rating.good), 25);
-    expect(intervalFor(fresh, Rating.easy), 3);
+    expect(intervalFor(tenDays, Rating.good, now: now), 25);
+    expect(intervalFor(fresh, Rating.easy, now: now), 3);
+  });
+
+  test('a due day a wrong clock put years away does not outlast the next '
+      'review', () {
+    final wrong = rated(
+      fresh.copyWith(
+        lastRating: 'good',
+        intervalDays: 6,
+        lastReviewed: DateTime(2030, 3, 2),
+        due: DateTime(2030, 3, 8),
+      ),
+      Rating.good,
+      now: now,
+      clean: true,
+      jitter: 0,
+    );
+    expect(calendarDays(now, wrong.due!), wrong.intervalDays.round());
+    // The furthest a day can be put on purpose still stands.
+    final far = DateTime(now.year, now.month, now.day + 365, now.hour);
+    final kept = rated(
+      wrong.copyWith(lastReviewed: now, intervalDays: 10, due: far),
+      Rating.good,
+      now: now,
+      clean: true,
+      jitter: 0,
+    );
+    expect(kept.due, far);
+  });
+
+  test('a second pass the same evening changes no interval of three days or '
+      'more; Easy gives a shorter one its three days', () {
+    for (final days in [1.0, 2.0, 3.0, 10.0]) {
+      final line = fresh.copyWith(
+        lastRating: 'good',
+        intervalDays: days,
+        lastReviewed: now,
+        due: DateTime(now.year, now.month, now.day + days.round(), now.hour),
+      );
+      double after(Rating rating) => rated(
+        line,
+        rating,
+        now: now.add(const Duration(hours: 1)),
+        clean: true,
+        jitter: 0,
+      ).intervalDays;
+      expect(after(Rating.good), days);
+      expect(after(Rating.hard), days);
+      expect(after(Rating.easy), days < 3 ? 3 : days);
+    }
   });
 
   test('an untrained line is never due; a trained one is due on its day', () {
@@ -93,7 +200,57 @@ void main() {
     expect(good.dueAt(now.add(const Duration(days: 1))), isTrue);
   });
 
-  test('lines marked known are staggered over five days', () {
+  group('days are the user\'s calendar days', () {
+    Review due(DateTime at) => fresh.copyWith(lastRating: 'good', due: at);
+    DateTime clock(int day, int hour, [int minute = 0]) =>
+        DateTime(2026, 9, day, hour, minute);
+
+    test('a line reviewed in the evening is due from the next morning', () {
+      final evening = rated(
+        fresh,
+        Rating.good,
+        now: clock(22, 20).toUtc(),
+        clean: true,
+        jitter: 0,
+      );
+      expect(evening.dueAt(clock(22, 23, 59).toUtc()), isFalse);
+      expect(evening.dueAt(clock(23, 0).toUtc()), isTrue);
+      expect(evening.dueAt(clock(23, 19, 30).toUtc()), isTrue);
+    });
+
+    test('a row already on disk is due all through its day', () {
+      final row = due(clock(23, 20).toUtc());
+      expect(row.dueAt(clock(22, 23, 59)), isFalse);
+      expect(row.dueAt(clock(23, 0)), isTrue);
+      expect(row.dueAt(clock(30, 12)), isTrue, reason: 'and after it');
+    });
+
+    test('counted from any hour to any hour', () {
+      expect(calendarDays(clock(22, 23, 59), clock(23, 0)), 1);
+      expect(calendarDays(clock(22, 0), clock(22, 23, 59)), 0);
+      expect(calendarDays(clock(23, 1), clock(22, 23)), -1);
+      expect(calendarDays(clock(1, 12), clock(30, 1)), 29);
+    });
+
+    // Every hour of two years takes in the clock changes of whichever zone
+    // the machine is in; run with another TZ to check another.
+    test('whatever the clocks do in between', () {
+      for (final (rating, days) in [(Rating.good, 1), (Rating.easy, 3)]) {
+        for (var hour = 0; hour < 2 * 365 * 24; hour++) {
+          final at = DateTime.utc(2026).add(Duration(hours: hour, minutes: 30));
+          final row = rated(fresh, rating, now: at, clean: true, jitter: 0);
+          final day = at.toLocal();
+          final before = DateTime(day.year, day.month, day.day + days - 1, 23);
+          final on = DateTime(day.year, day.month, day.day + days, 3);
+          expect(calendarDays(at, row.due!), days, reason: '$day');
+          expect(row.dueAt(before), isFalse, reason: '$day');
+          expect(row.dueAt(on), isTrue, reason: '$day');
+        }
+      }
+    });
+  });
+
+  test('lines marked known are staggered by half days', () {
     final days = [
       for (var nth = 0; nth < 6; nth++)
         markedKnown(fresh, now: now, nth: nth).intervalDays,

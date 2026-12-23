@@ -7,7 +7,7 @@ import '../pgn/study.dart' show ChapterDraft;
 import '../pgn/tree_edit.dart' show lineTree;
 import 'puzzle.dart';
 
-/// The game a puzzle was mined from, as the Tactics Game tab shows it: its
+/// The game a puzzle was mined from, as the Game tab shows it beside the puzzle: its
 /// headers, its main line and which move the puzzle is about.
 final class PuzzleGame {
   const PuzzleGame({

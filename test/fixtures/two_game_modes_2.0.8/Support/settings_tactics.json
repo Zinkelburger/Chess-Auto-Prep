@@ -1,0 +1,79 @@
+{
+  "boardCoordinates": true,
+  "figurines": false,
+  "tournamentFinalPositions": true,
+  "engineCores": 0,
+  "engineMemoryMb": 256,
+  "analysisEngine": "",
+  "engineLines": 3,
+  "engineThreat": false,
+  "copyFilesIntoDocuments": true,
+  "opponentElo": 2200,
+  "coverOnceIn": 50,
+  "expectimax": {
+    "method": "practical",
+    "depth": null,
+    "rootMoves": 4,
+    "laterMoves": 1,
+    "bothSides": false,
+    "rareOnceIn": 100,
+    "evalDepth": 14,
+    "source": "stockfish",
+    "replies": "maia",
+    "maiaFallback": true,
+    "fallbackUnder": 10
+  },
+  "explorer": {
+    "source": "masters",
+    "speeds": [
+      "blitz",
+      "rapid",
+      "classical"
+    ],
+    "ratings": [
+      2000,
+      2200,
+      2500
+    ],
+    "classicalOnly": false
+  },
+  "puzzles": {
+    "order": "leastReviewed",
+    "groupByGame": true,
+    "kinds": [
+      "blunder",
+      "mistake"
+    ],
+    "unreviewedOnly": false,
+    "hideOneStar": true,
+    "days": null
+  },
+  "autoAdvance": false,
+  "acceptAlternativeAnswers": false,
+  "training": {
+    "learnLimit": 10,
+    "reviewLimit": 0,
+    "replyMillis": 700,
+    "replayMistakes": true,
+    "rateReviews": false,
+    "reviewAll": false,
+    "pausedScopes": []
+  },
+  "myGameSpeeds": [
+    "blitz",
+    "rapid"
+  ],
+  "updates": {
+    "checkAutomatically": true,
+    "downloadAutomatically": true
+  },
+  "workspaceLayouts": {
+    "[\"tactics\",null]": "{\"tree\":0,\"active\":0,\"board\":0.55,\"book\":null,\"panes\":{\"0\":{\"open\":[\"puzzle\",\"source\",\"moves\"],\"selected\":\"source\",\"empty\":false}}}"
+  },
+  "lastPlace": {
+    "mode": "tactics",
+    "path": "{root}/Documents/tactics_sets/Default.pgn",
+    "game": 1
+  },
+  "engineOn": false
+}

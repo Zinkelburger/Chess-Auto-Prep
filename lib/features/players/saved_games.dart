@@ -20,7 +20,7 @@ import 'players.dart';
 
 /// A person's account whose downloaded games stay when their games are
 /// deleted, because another reader shares the file: the user's own account
-/// ([otherPerson] null), which My games, Tactics and the book check read,
+/// ([otherPerson] null), which My games reads,
 /// or an account [otherPerson] holds too.
 typedef KeptDownload = ({GameSite site, String username, String? otherPerson});
 
@@ -92,12 +92,29 @@ final class SavedGames extends ChangeNotifier {
   GamesSummary? of(Player person) => _summaries[person.id];
 
   /// [person]'s summary counted against the user's accounts as they are
-  /// now: recounted first when those changed since the last count, or
-  /// could not be read then. What a delete is confirmed with.
+  /// now, and everyone's games files: recounted first when the accounts
+  /// changed since the last count or could not be read then, and after any
+  /// count under way, which a change to a person began. What a delete is
+  /// confirmed with.
   Future<GamesSummary?> current(Player person) async {
-    if (_countedWith == null || _countedWith != mine.revision) await refresh();
+    await _counted();
+    if (_countedWith == null || _countedWith != mine.revision) {
+      unawaited(refresh());
+      await _counted();
+    }
     return of(person);
   }
+
+  /// Once no count is under way: one overtaken by another ends early, and
+  /// the other is waited for.
+  Future<void> _counted() async {
+    while (_counting != null) {
+      await _counting;
+    }
+  }
+
+  /// The latest count, while it is under way.
+  Future<void>? _counting;
 
   void _peopleChanged() {
     final inputs = _inputsOf(players.players);
@@ -122,7 +139,15 @@ final class SavedGames extends ChangeNotifier {
 
   /// Counts everyone again. Never throws: a count that fails is logged and
   /// said in [problem].
-  Future<void> refresh() async {
+  Future<void> refresh() {
+    final counting = _refresh();
+    _counting = counting;
+    return counting.whenComplete(() {
+      if (identical(_counting, counting)) _counting = null;
+    });
+  }
+
+  Future<void> _refresh() async {
     final ticket = _refreshes.begin();
     final people = players.players;
     final revision = mine.revision;

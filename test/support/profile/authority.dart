@@ -74,7 +74,13 @@ Authority classifyAny(String relative) {
 /// is SQLite's, so it is left out of traces and projections.
 bool sqliteManaged(String relative) =>
     p.posix.split(relative).first == 'Support' &&
-    RegExp(r'\.db(-wal|-shm|-journal)?$').hasMatch(relative);
+        RegExp(r'\.db(-wal|-shm|-journal)?$').hasMatch(relative) ||
+    _playing.hasMatch(relative);
+
+/// The empty file whose SQLite lock says a tournament is being played.
+final _playing = RegExp(
+  r'^Documents/engine_tournaments/[^/]+/\.playing\.sqlite3$',
+);
 
 /// Whether [relative] is under `Support/recovery-quarantine/`, where a
 /// record or file goes that recovery could not finish.
@@ -126,6 +132,9 @@ Authority? _documents(
   if (parts.contains('.cap-generation')) return Authority.derived;
   if (parts.first == 'games_library') return Authority.derived;
   if (name == 'games.bpgn') return Authority.derived;
+  if (_playing.hasMatch('Documents/${parts.join('/')}')) {
+    return Authority.derived;
+  }
   if (name == '.v2-pending.json') return Authority.journal;
   if (parts.length == 1) {
     if (_trainingFiles.contains(name)) return Authority.authoritative;

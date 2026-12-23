@@ -1,12 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math';
 
 import 'package:sqlite3/sqlite3.dart';
 
 import '../chess/explorer_answer.dart';
 import '../chess/fen.dart';
 import '../chess/pgn/game_text.dart';
+import '../chess/players/player.dart' show fideIdOf;
 import '../diagnostics/log.dart';
 
 /// The master games on this machine, read as an opening book:
@@ -62,7 +64,9 @@ abstract interface class MasterBook {
   Future<String?> gamePgn(String id);
 }
 
-/// How many games the answer names for TWIC.
+/// How many games the answer names for TWIC: the strongest played by each
+/// move, then the newest, each group with at least half the room when it
+/// has the games for it.
 const twicGamesListed = 12;
 
 /// SQLite can wait on the importer or a cold disk. Run reads off the UI
@@ -102,7 +106,6 @@ final class _SqliteMasterReader implements MasterBook {
   final String path;
 
   Database? _db;
-  List<int>? _dictionary;
 
   @override
   Future<bool> available() async {
@@ -127,38 +130,70 @@ final class _SqliteMasterReader implements MasterBook {
       }
       final rows = db.select(_bookSql, [positionKey(fen)]);
       final moves = <ExplorerMove>[];
-      final citedBy = <String, int>{};
+      final strongestOf = <String, int>{};
+      final newest = <int>{};
       for (final row in rows) {
         final move = _moveOf(row, classicalOnly: classicalOnly);
         if (move.games == 0) continue;
         moves.add(move);
         final column = classicalOnly ? 'topClassical' : 'top';
-        citedBy[move.uci] = row[column] as int;
+        strongestOf[move.uci] = row[column] as int;
+        newest.add(row['recent'] as int);
       }
       moves.sort((a, b) => b.games.compareTo(a.games));
-      // The games in the moves' order, most played first, each once.
-      final gameIds = <int>{
-        for (final move in moves)
-          if (citedBy[move.uci] case final id? when id != 0) id,
-      };
-      final games = [
-        for (final id in gameIds.take(twicGamesListed))
-          if (_gameRow(db, id) case final game?) _summaryOf(game),
-      ];
-      return BookFound(ExplorerAnswer(moves: moves, games: games));
+      final games = _listed(
+        // In the moves' order, most played first.
+        strongest: _gameRows(db, {
+          for (final move in moves) ?strongestOf[move.uci],
+        }),
+        newest: [
+          for (final game in _gameRows(db, newest))
+            // The book keeps no newest classical game of its own.
+            if (!classicalOnly || game['authority'] == 0) game,
+        ],
+      );
+      return BookFound(
+        ExplorerAnswer(moves: moves, games: games.map(_summaryOf).toList()),
+      );
     } on Object catch (error) {
       log.w('read the master book at $path', error);
       return BookUnreadable('$error');
     }
   }
 
+  /// Up to [twicGamesListed] games, none twice: [strongest] as given, then
+  /// [newest] by date.
+  static List<Row> _listed({
+    required List<Row> strongest,
+    required List<Row> newest,
+  }) {
+    // `2026.??.??` counts as the start of the year, not past its December.
+    String playedOn(Row game) => (game['date'] as String).replaceAll('?', '0');
+    final cited = {for (final game in strongest) game['id']};
+    final others = newest.where((game) => !cited.contains(game['id'])).length;
+    final top = strongest
+        .take(max(twicGamesListed ~/ 2, twicGamesListed - others))
+        .toList();
+    final shown = {for (final game in top) game['id']};
+    final recent = newest.where((game) => !shown.contains(game['id'])).toList()
+      ..sort((a, b) => playedOn(b).compareTo(playedOn(a)));
+    return [...top, ...recent.take(twicGamesListed - top.length)];
+  }
+
+  List<Row> _gameRows(Database db, Set<int> ids) => [
+    for (final id in ids) ?_gameRow(db, id),
+  ];
+
   @override
   Future<String?> gamePgn(String id) async {
     final number = int.tryParse(id);
     if (number == null || !await available()) return null;
     try {
-      final row = _gameRow(_open(), number);
-      return row == null ? null : _pgnOf(row);
+      final db = _open();
+      final row = _gameRow(db, number);
+      return row == null
+          ? null
+          : masterGamePgn(row, MasterMovetext(db).of(row));
     } on Object catch (error) {
       log.w('read game $id from the master book', error);
       return null;
@@ -180,13 +215,14 @@ final class _SqliteMasterReader implements MasterBook {
 
   static const _bookSql =
       'SELECT move, games, white_wins, draws, black_wins, top_game AS top, '
-      'top_classical_game AS topClassical, classical_games, '
+      'top_classical_game AS topClassical, recent_game AS recent, '
+      'classical_games, '
       'classical_white_wins, classical_draws, classical_black_wins '
       'FROM book WHERE pos = ?';
 
   static const _gameSql =
       'SELECT id, event, site, date, round, white, black, result, '
-      'white_elo, black_elo, eco, movetext FROM games WHERE id = ?';
+      'white_elo, black_elo, eco, authority, movetext FROM games WHERE id = ?';
 
   ExplorerMove _moveOf(Row row, {required bool classicalOnly}) {
     final uci = row['move'] as String;
@@ -226,39 +262,6 @@ final class _SqliteMasterReader implements MasterBook {
   static int? _yearOf(String date) =>
       date.length >= 4 ? int.tryParse(date.substring(0, 4)) : null;
 
-  /// The seven tags and the ratings, then the stored main line and the
-  /// result, which the database keeps in its column rather than the moves.
-  String _pgnOf(Row game) {
-    final tags = <String, Object?>{
-      'Event': game['event'],
-      'Site': game['site'],
-      'Date': game['date'],
-      'Round': game['round'],
-      'White': game['white'],
-      'Black': game['black'],
-      'Result': game['result'],
-      'WhiteElo': game['white_elo'],
-      'BlackElo': game['black_elo'],
-      'ECO': game['eco'],
-    };
-    // Through [PgnTag], which escapes a backslash as well as a quote: a
-    // value ending in one would otherwise swallow its closing quote.
-    final lines = [
-      for (final MapEntry(:key, :value) in tags.entries)
-        if (value != null && '$value'.isNotEmpty) PgnTag(key, '$value').text,
-    ];
-    final movetext = _decode(game['movetext'] as List<int>);
-    return '${lines.join('\n')}\n\n$movetext ${game['result']}\n';
-  }
-
-  String _decode(List<int> blob) {
-    final dictionary = _dictionary ??= _readDictionary();
-    final decoder = ZLibDecoder(
-      dictionary: dictionary.isEmpty ? null : dictionary,
-    );
-    return utf8.decode(decoder.convert(blob));
-  }
-
   /// Whether every row's classical counts are built. A migrated or
   /// rebuilding file is marked `incomplete`; a missing key reads as built,
   /// as older files have none.
@@ -274,15 +277,58 @@ final class _SqliteMasterReader implements MasterBook {
     };
     return marker == 'complete';
   }
+}
 
-  List<int> _readDictionary() {
-    final rows = _open().select('SELECT value FROM meta WHERE key = ?', [
+/// A row of `games` as a PGN game: the seven tags, the ratings and the ECO
+/// code, then [movetext] and the
+/// result, which the database keeps in its column rather than the moves.
+/// Among other games ([collected]) it says its FIDE IDs, which tell players
+/// of one name apart, and always has an event, where a file's games begin.
+String masterGamePgn(Row game, String movetext, {bool collected = false}) {
+  final event = game['event'] as String;
+  final tags = <String, Object?>{
+    'Event': collected && event.isEmpty ? '?' : event,
+    'Site': game['site'],
+    'Date': game['date'],
+    'Round': game['round'],
+    'White': game['white'],
+    'Black': game['black'],
+    'Result': game['result'],
+    'WhiteElo': game['white_elo'],
+    'BlackElo': game['black_elo'],
+    if (collected) ...{
+      'WhiteFideId': fideIdOf(game['white_fide']),
+      'BlackFideId': fideIdOf(game['black_fide']),
+    },
+    'ECO': game['eco'],
+  };
+  // Through [PgnTag], which escapes a backslash as well as a quote: a
+  // value ending in one would otherwise swallow its closing quote.
+  final lines = [
+    for (final MapEntry(:key, :value) in tags.entries)
+      if (value != null && '$value'.isNotEmpty) PgnTag(key, '$value').text,
+  ];
+  return '${lines.join('\n')}\n\n$movetext ${game['result']}\n';
+}
+
+/// Unpacks `games.movetext`: zlib, with the dictionary `meta` keeps.
+final class MasterMovetext {
+  MasterMovetext(this._db);
+
+  final Database _db;
+  late final _zlib = ZLibDecoder(dictionary: _dictionary());
+
+  /// The main line of [game]; throws [FormatException] when it is damaged.
+  String of(Row game) =>
+      utf8.decode(_zlib.convert(game['movetext'] as List<int>));
+
+  List<int>? _dictionary() {
+    final rows = _db.select('SELECT value FROM meta WHERE key = ?', [
       'movetext_dict',
     ]);
-    if (rows.isEmpty) return const [];
-    return switch (rows.first['value']) {
-      final List<int> bytes => bytes,
-      _ => const [],
+    return switch (rows.firstOrNull?['value']) {
+      final List<int> bytes when bytes.isNotEmpty => bytes,
+      _ => null,
     };
   }
 }

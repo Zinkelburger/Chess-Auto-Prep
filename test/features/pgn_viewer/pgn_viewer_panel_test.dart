@@ -20,6 +20,39 @@ final _searchBox = find.descendant(
   matching: find.byType(TextField),
 );
 
+/// Three games of one match, alike but for when they were played and what.
+const _matchGames = '''
+[Event "World Championship"]
+[Date "1984.09.17"]
+[Round "3"]
+[White "Karpov, Anatoly"]
+[Black "Kasparov, Gary"]
+[Result "1-0"]
+[ECO "B44"]
+
+1. e4 c5 1-0
+
+[Event "World Championship"]
+[Date "1985.09.03"]
+[Round "1"]
+[White "Kasparov, Gary"]
+[Black "Karpov, Anatoly"]
+[Result "1-0"]
+[ECO "E20"]
+
+1. d4 Nf6 1-0
+
+[Event "World Championship"]
+[Date "1985.09.05"]
+[Round "2"]
+[White "Karpov, Anatoly"]
+[Black "Kasparov, Gary"]
+[Result "1/2-1/2"]
+[ECO "B80"]
+
+1. e4 c5 1/2-1/2
+''';
+
 /// About as wide as the list pane opens.
 const _panelWidth = 300.0;
 
@@ -176,9 +209,9 @@ void main() {
     await fixture.open();
     await pump(tester);
     expect(find.text('games'), findsOneWidget);
-    expect(find.text('Carlsen, Magnus – Nakamura, Hikaru'), findsOneWidget);
+    expect(find.text('Carlsen, M – Nakamura, H'), findsOneWidget);
     expect(find.text('½-½'), findsOneWidget);
-    await tester.tap(find.text('Ding, Liren – Giri, Anish'));
+    await tester.tap(find.text('Ding, L – Giri, A'));
     await tester.pumpAndSettle();
     expect(fixture.session.game, 1);
   });
@@ -191,7 +224,7 @@ void main() {
     await pump(tester);
     await tester.enterText(_searchBox, 'giri');
     await tester.pumpAndSettle();
-    expect(find.text('Ding, Liren – Giri, Anish'), findsOneWidget);
+    expect(find.text('Ding, L – Giri, A'), findsOneWidget);
     expect(find.text('Club night'), findsNothing);
     await tester.enterText(_searchBox, 'fischer');
     await tester.pumpAndSettle();
@@ -230,10 +263,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('1 of 3'), findsOneWidget);
-    expect(find.text('Ding, Liren – Giri, Anish'), findsNothing);
+    expect(find.text('Ding, L – Giri, A'), findsNothing);
     await tester.tap(find.text('Clear filters'));
     await tester.pumpAndSettle();
-    expect(find.text('Ding, Liren – Giri, Anish'), findsOneWidget);
+    expect(find.text('Ding, L – Giri, A'), findsOneWidget);
     expect(fixture.filter.narrowing, isFalse);
   });
 
@@ -269,6 +302,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip('Had White'), findsNothing);
     expect(find.text('Kasparov, Gary – Galle, Andre'), findsOneWidget);
+  });
+
+  testWidgets('games between the same players are told apart by a second '
+      'line, and the search finds what it says', (tester) async {
+    fixture = await viewerOver(_matchGames);
+    await fixture.open();
+    await pump(tester);
+    expect(find.text('1984 · World Championship'), findsOneWidget);
+    // The event is what is cut, never the round.
+    expect(find.text(' · round 3'), findsOneWidget);
+    expect(find.text('B44'), findsOneWidget);
+    expect(find.text('Karpov, A – Kasparov, G'), findsNWidgets(2));
+    await tester.enterText(_searchBox, 'e20');
+    await tester.pumpAndSettle();
+    expect(find.text(' · round 1'), findsOneWidget);
+    expect(find.text('B44'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('games the file says the same of keep one line', (tester) async {
+    fixture = await viewerOver(
+      _matchGames.replaceAll(RegExp(r'\[(Date|Round|ECO) .*\]\n'), ''),
+    );
+    await fixture.open();
+    await pump(tester);
+    expect(find.text('World Championship'), findsNothing);
+  });
+
+  testWidgets('a followed player\'s score is of the games listed', (
+    tester,
+  ) async {
+    fixture = await viewerOver(_matchGames);
+    await fixture.open();
+    await pump(tester);
+    final score = find.byKey(const ValueKey('followed-score'));
+    expect(score, findsNothing);
+    fixture.viewer.follow('Karpov, Anatoly');
+    await tester.pumpAndSettle();
+    expect(find.text('3 games'), findsOneWidget);
+    expect(tester.widget<Text>(score).data, '+1 =1 −1  50%');
+    fixture.viewer.search('1985');
+    await tester.pumpAndSettle();
+    expect(find.text('2 games'), findsOneWidget);
+    expect(tester.widget<Text>(score).data, '+0 =1 −1  25%');
   });
 
   testWidgets('the order of the games is typed or picked, not a menu', (

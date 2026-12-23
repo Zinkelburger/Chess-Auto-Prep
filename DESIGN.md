@@ -191,21 +191,22 @@ The window is a top bar (mode name, Actions, Settings), a document tab strip,
 an optional left list column, then the workspace: the board column (board,
 the typed-move field named `Move` with its feedback line, compact engine
 lines, note card) beside the reading card's
-panes, first shared two parts board to three parts card. Panes split right or
+panes, first shared two parts board to three parts card; in the PGN Viewer and
+Study the board starts as large as the height allows, in up to half the width. Panes split right or
 below from a tab's context menu; each pane has a browser-style tab strip
 (34px tabs, the chosen one filled). The sentence about the last action sits
 in the top bar's empty middle on one line (all of it on hover), in the error
-colour only when the action could not be done; it never pushes the page down. The Repertoire builder starts split:
+colour only when the action could not be done; it never pushes the page down. Repertoires starts split on Read and Edit:
 Moves on the left, Expectimax on the right; the book opens under the moves
 from its button.
 
 Spacing is a five-step scale (4, 8, 12, 16, 24); every gap is one of them,
 except `tightInset` (3), the room around the smallest labels.
-The list column starts 260px wide (300px in Player analysis) and the outline
+The list column starts 260px wide (300px in Players) and the outline
 220px. Below 1480px, scaled with text size, the repertoire list and chapter
 outline share one 260px column with Repertoires/Chapters tabs; both remain
 available and keep their searches. Wider windows show both columns. The
-dividers drag, and so does the gap between two tool panes. The builder's Moves
+dividers drag, and so does the gap between two tool panes. Repertoires' Moves
 start at 45% of the card beside Expectimax, with a preferred 280px reading width
 before text scaling. Rendered pane widths respect their contents, including
 nested splits, while keeping the player's saved proportions for wider windows. Minimums keep
@@ -215,7 +216,7 @@ tool picked while the card is one pane opens under it, so a tool pane is laid
 out to work at half the card's height. A pane shorter
 than its content's minimum scrolls as a whole rather than squeezing a list to
 nothing. Rows are fixed: 34px list rows, 28px engine and reply rows, 32px
-search rows, 44px two-line rows (a name over what is known of it).
+search rows, 44px two-line rows (a name over what is known of it, or a game's players over when and where they played).
 
 ### Named Rules
 **The Still Page Rule.** Reading views never shift: fixed-height feedback lines, panes and rows keep their size whether they hold anything or not, and hover never resizes a row.
@@ -271,8 +272,8 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 | Settings | settings_outlined | tooltip `<Pane> settings` |
 | Filter | filter_list | `Filters (n)` |
 | Back | arrow_back | icon only, tooltip `Back to <place>` |
-| Open elsewhere | open_in_new | `Open in builder` |
-| Restore / Undo / Refresh / Search | restore_from_trash_outlined / undo / refresh / search | `Refresh` |
+| Open elsewhere | open_in_new | `Open in Repertoires` |
+| Restore / Undo / Redo / Refresh / Search | restore_from_trash_outlined / undo / redo / refresh / search | `Refresh` |
 | Try again / Retry save | none | `Try again` reads again, `Retry save` writes again; always outlined |
 | Cancel / Close / Done | none | Cancel discards input; Close when there is nothing to lose |
 
@@ -297,6 +298,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 ### Menus
 - **Style:** Graphite Panel, 1px outline, 8px radius, 32px rows with the body-small label. Every menu row is a `menu_entry` (the top bar's Actions and mode menus, a row's `⋯`, a pane's `+`) or a `showActionContextMenu` row (right-click menus), and they look the same.
 - **Opening:** at once, with no fade, grow or slide; a right-click menu, a move's included, appears under the pointer on the release.
+- **Keys:** while a menu is open the keys are its own: the arrows walk its rows, Enter picks one, Esc closes it and nothing else. A button's menu is an `app_menu`.
 - **Symbols:** an entry's symbol sits in muted ink in a 16px slot before the label, the verb table's symbol where it has one: copy for Copy line PGN / Copy FEN, a bin for Delete from here, an up arrow for Promote variation, a tick for Make main line, a speech mark for Comment this move, the move list's play and stop marks for the quiz markers. In every menu, once one row has a symbol, rows without one keep the slot empty so the labels line up.
 - **Actions menu:** named sections for the work, then two submenus: `Copy`, and `View` for everything about the window itself (splits, tabs, Positions, full screen, Reset workspace layout). Each mode's own create, import and run buttons are there too, with the button's label, symbol and enabled state; an entry with nothing to act on (Train this chapter on the analysis board) is shown off.
 
@@ -310,6 +312,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 
 ### Lists and tables
 - **Column top:** `pane_header`: the column's name in the label style, its `+` or `⋯` right after the name, the `«` in the corner; a way back (`Back to studies`) before the name. Headings inside a list are `SectionLabel`s; the count over a list (`12 of 340`), with its `Filters` or `Clear filters` at the end, is a `CountLine`.
+- **Page and board:** a mode with a page and a board (Players) opens a row of the page on the board. The board's column starts with the back arrow and the name of the list left, which is found as it was: its group, search and place. In a group it ends that line with `‹ 3 of 18 ›`, so the next one needs no way back.
 - **Rows:** `list_row`: fixed height, the whole row a click target, ink on charcoal, the selected row filled in Selection Grey. A row with actions ends in its `⋯` button, and a right click or Shift+F10 opens the same menu. Numbers right-aligned in mono gutters (engine score 54px, explorer games 96px).
 - **Empty, reading, failed:** `list_message`, one sentence at the list's top left where the first row would be, never centred. An empty list adds the one labelled button that fills it (`No repertoires yet.` + `New repertoire…`), and the header's `+` appears only once the list has something in it, so the two never show together. A list being read says `Reading repertoires…`, no spinner. A list that could not be read says `Could not read …` with `Try again`, without asking the player to try again. A search with no result: `Nothing matches "q".` The button is as wide as its words; the Moves pane with no moves says `No moves` at its top left the same way.
 - **Problem line:** `problem_line`, what could not be done in the error colour on a fixed-height line (all of it on hover), its one fix (`Try again`, `Retry save`) at its end; screen readers say it as it appears.
@@ -326,7 +329,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 ### Engine lines
 - **Style:** an inline bar, not a Lichess headline: a small switch and status, then 28px rows with a 54px score gutter and the moves after it. Hovering a move floats its board.
 - **Status:** depth, speed and nodes, then the engine's own name (`Depth 24 · 12 MN/s · 345M nodes · Stockfish 19`), in tabular figures; the rows carry no depth. The gear's rows are typeable steppers, as in Settings ▸ Engine.
-- **Room:** the switch's row and the rows below keep their height whether the engine is on, off, paused or showing its settings; empty rows are blank space, never a placeholder. The board above never changes size when the engine is switched.
+- **Room:** the switch's row and the rows below keep their height whether the engine is on, off, paused or showing its settings; empty rows are blank space, never a placeholder. The board above does not change size when the engine is switched, but for a quiet board under 480px (a low window, read as a book), which has the engine's room while it is off.
 - **Bughouse:** one block of rows per board, each row one move for the player on move there, the move in bold, its score in pawns for A + B (a line without one reads a muted `—`, a choice to wait a muted `sit` that says why on hover); with two boards the rows sit under their board and both move lists stand side by side in the panel. The engine's moves are drawn on the board as lila draws them: its choice in pale blue (`engineBestArrow`), close alternatives in thinner pale grey (`engineOtherArrow`).
 
 ### Bughouse reserve (lila's pocket)
@@ -335,14 +338,14 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Player and clock:** a game read from a file has, at the right end of each hand's row, the player's name (Body Small, full ink; rating muted) over the seat's clock in 16px mono, 600; the clock of the player on move in full ink, the other muted. Under 40px of height the name sits beside the clock. The name is cut short before the clock ever is.
 
 ### Reading card (signature)
-- **Style:** Reading Black card, 8px radius, 24px inset; movetext in 16px mono at 1.7, comments in 16px prose at a 640px measure. Mistakes are marked and clickable; no per-move evaluations in the movetext.
-- **Read | Edit:** in the PGN Viewer and Study the card's foot starts with a compact `Read | Edit` segmented button, then the four move arrows. It is the only control that opens and closes editing there; the edit strip (glyphs, note) opens directly above it, so the strip has no Done of its own. Read keeps the board quiet, as a book; Edit gives it the engine row and the move field.
+- **Style:** Reading Black card, 8px radius, 24px inset; movetext in 16px mono at 1.7, the main line's moves at weight 600 where there are variations, comments in 16px prose at a 640px measure. Mistakes are marked and clickable; no per-move evaluations in the movetext.
+- **Read | Edit | Train:** in Repertoires the card's foot starts with a compact `Read | Edit | Train` segmented button, in the PGN Viewer and Study with `Read | Edit`, then the four move arrows. It is the only control that opens and closes editing there, and turning it moves neither the board (but for the small quiet board above) nor itself; the edit strip (glyphs, note) opens directly above it, so the strip has no Done of its own. In the viewer and Study, Read keeps the board quiet, as a book, and Edit gives it the engine row and the move field; Repertoires keeps them on both, and Train has the lesson in the card and no editing.
 
 ## Do's and Don'ts
 
 ### Do:
 - **Do** keep every gap on the 4 / 8 / 12 / 16 / 24 scale and every size in `lib/ui/theme.dart`.
-- **Do** reuse the controls in `lib/ui/` (search_field, choice_field, number_field, field_row, check_row, toggle_chip, segments, tool_button, game_stepper, pane_header, list_row, list_message, problem_line, progress_line, form_dialog, name_dialog, confirm_dialog, options_dialog, choice_dialog, menu_entry, row_actions, action_context_menu, pane_tabs, selection, app_action). A stepper or choice sits in a `field_row` that names it; a set of on/off choices is `toggle_chip`s, which never grow a tick.
+- **Do** reuse the controls in `lib/ui/` (search_field, choice_field, number_field, field_row, check_row, toggle_chip, segments, tool_button, game_stepper, pane_header, list_row, list_message, problem_line, progress_line, form_dialog, name_dialog, confirm_dialog, options_dialog, choice_dialog, app_menu, menu_entry, row_actions, action_context_menu, pane_tabs, selection, app_action). A stepper or choice sits in a `field_row` that names it; a set of on/off choices is `toggle_chip`s, which never grow a tick.
 - **Do** write labels and tooltips behaviour-first: the first sentence says what the control does; the binding comes from `ui/app_keys.dart`.
 - **Do** follow Lichess conventions for the board, arrows, explorer and engine lines.
 - **Do** give feedback lines, rows and panes fixed heights so nothing jumps.

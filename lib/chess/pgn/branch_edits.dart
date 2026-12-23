@@ -257,11 +257,12 @@ ChapterEdit _reordered(
   if (written.isEmpty && mover.game == first.game) {
     return const ChapterUnchanged();
   }
+  final moved = [for (final index in order) lines[index]];
+  if (swallowsAGame(chapter, moved)) {
+    return const ChapterEditRefused(openCommentReason);
+  }
   return ChapterEdited(
-    withLines(
-      chapter,
-      spacedAsBefore(chapter, [for (final index in order) lines[index]]),
-    ),
+    withLines(chapter, spacedAsBefore(chapter, moved)),
     GamesArranged(
       order: order,
       rewritten: written,

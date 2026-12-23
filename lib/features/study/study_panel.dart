@@ -163,7 +163,7 @@ class _StudyPanelState extends State<StudyPanel> {
         context,
         title: 'Replace starting position?',
         message:
-            'Replace the starting position of "${chapter.name}" and remove its ${count.moves} moves? This edit can be undone.',
+            'Replace the starting position of "${chapter.name}" and remove its ${count.moves == 1 ? '1 move' : '${count.moves} moves'}? This edit can be undone.',
         confirm: 'Replace position',
       );
       if (!yes || !_same(chapter, line)) return;
@@ -180,8 +180,8 @@ class _StudyPanelState extends State<StudyPanel> {
       context,
       title: annotations ? 'Clear annotations?' : 'Clear variations?',
       message: annotations
-          ? 'Remove ${count.comments} comments and all glyphs and shapes from "${chapter.name}"? The moves stay.'
-          : 'Remove ${count.sidelines} sideline moves and their annotations from "${chapter.name}"? The main line and its notes stay.',
+          ? 'Remove ${count.comments == 1 ? '1 comment' : '${count.comments} comments'} and all glyphs and shapes from "${chapter.name}"? The moves stay.'
+          : 'Remove ${count.sidelines == 1 ? '1 sideline move and its' : '${count.sidelines} sideline moves and their'} annotations from "${chapter.name}"? The main line and its notes stay.',
       confirm: 'Clear',
     );
     if (!yes || !_same(chapter, line!)) return;

@@ -33,8 +33,8 @@ and is quarantined if unreadable; *derived* may be discarded and rebuilt.
 |---|---|---|---|
 | Repertoires | Documents `repertoires/<repertoire>/` | Chapter PGNs, or one course PGN with `[ChapterName]` games ([course files](ARCHITECTURE.md#course-files)) | Kept |
 | Studies | Documents `studies/` | Multi-chapter PGNs | Kept |
-| PGN collections | Documents `pgn_collections/` | Imported PGN copies | Kept |
-| Tactics | Documents `tactics_sets/Default.pgn` | Puzzle PGN with an analysed-games line | Kept |
+| PGN collections | Documents `pgn_collections/` | Imported PGN copies; `master games/` holds one file per player added from the master database | Kept |
+| Puzzles | Documents `tactics_sets/Default.pgn` | Puzzle PGN with an analysed-games line | Kept |
 | Training | Documents root | Three CSVs and one JSONL ([below](#training-files)) | Kept |
 | Player directory | Documents `opponents/` | JSON ([below](#player-directory)) | Kept |
 | Engine tournaments | Documents `engine_tournaments/` | Per run `tournament.json` + `games.pgn`; root `engines.json` | Kept |
@@ -42,7 +42,7 @@ and is quarantined if unreadable; *derived* may be discarded and rebuilt.
 | Search trees | `.cap-generation/<chapter file>/v2-<run id>/tree.json` beside the chapter | JSON; newest 16 runs kept | Derived |
 | Books | Support `books.json` | JSON, written whole | Kept |
 | Settings | Support `settings.json` | JSON; unknown keys kept ([settings](ARCHITECTURE.md#settings-and-credentials)) | Defaults always valid |
-| Unsaved viewer edits | Support `viewer-drafts/<sha256 of path>.json` | JSON | Kept |
+| Edits held on Read, unsaved | Support `viewer-drafts/<sha256 of path>.json` | JSON | Kept |
 | Master games | Support `master_games.db` | SQLite, written by `master_games_import.dart` (and its `shapes` index by `master_shapes.dart`), also read by the Python MCP tools | Derived (re-importable) |
 | Engine evaluations | Support `eval_cache.db` | SQLite `evals`; other tables in the file are ignored | Derived |
 | Search finds | Support `finds.db` | SQLite | Derived |
@@ -78,7 +78,24 @@ row and quote commas, quotes and newlines. Each file is replaced atomically,
 touching only the rows a write names; a row changed since it was read refuses
 the write.
 
-### Tactics set
+`repertoire_id` is an absolute path, so rows name an earlier Documents folder
+after [Documents moves](#when-documents-moves). A row then belongs to the
+chapter at the same place below the present Documents
+(`storage/training_spellings.dart`). Of several reviews of one line, under
+any spelling or twice under one, the latest stands, and of equals the one under
+the present spelling (`storage/training_standing.dart`). A line marked new
+counts from the time its history says, so older training does not undo that;
+an exclusion says no time and goes with the row that stands. Streaks say no
+time either: one under the present spelling comes first, or else the last in
+the file. Every history row and answer counts, once. A read rewrites nothing.
+A write replaces the row it read, or the present spelling's where it read an
+older one, spelled as the chapter is now; other rows stay as they are, except
+one dated after the write, as a wrong clock leaves it, which takes the new
+values. Renaming, moving,
+deleting or restoring a chapter, or moving a line, carries each row along in
+its own spelling, so another machine sharing the folder still finds its rows.
+
+### Puzzle set
 
 The first line of `tactics_sets/Default.pgn` is
 `; ChessAutoPrep-Analyzed-v1: ` followed by the analysed game ids as a sorted
@@ -102,6 +119,28 @@ groups still read. The chess-prep MCP tools write the same files under the same
 folder lock and keep the same rules (see
 [Shared files](OPPONENT_PREP.md#shared-files)).
 
+## When Documents moves
+
+A new computer or user name, a restored backup, or one folder synced between
+machines moves Documents as a whole. Books, kept versions, tournaments and
+search trees name files by their place below it and need nothing. What names
+a file by absolute path is looked for again (`storage/moved_documents.dart`):
+the path is taken below its library folder (`repertoires`, `studies`,
+`pgn_collections`, `games_library`, `tactics_sets`), in Windows or POSIX
+spelling, and means the file at that place in the present Documents, when
+there is one. Where a path names several library folders, only the outermost
+one that holds files as deep as this counts, so a repertoire called `studies`
+is not the studies folder. A path whose own file still exists is another folder's and is
+left alone, unless a link there leads to that same file. This covers the
+training files, the last place, the repertoire last trained, the pauses and the
+layouts in `settings.json`, recent files, viewer places, unsaved viewer edits,
+and the studies and PGN files linked to players and groups. Each store keeps
+the stored path until that record is next written; an unsaved viewer edit is
+renamed when its file opens.
+
+Moves and edits still recorded as unfinished when Documents moved cannot be
+matched to it and are set aside in `recovery-quarantine/`.
+
 ## Recovery files
 
 How they are written and finished is [Save and recovery](ARCHITECTURE.md#save-and-recovery)
@@ -109,7 +148,7 @@ and [Backups](ARCHITECTURE.md#backups).
 
 | Name | Where | Holds |
 |---|---|---|
-| `backups/<document id>/` | Support | Kept versions (`<time>-<hash8>.pgn`) and `index.json` |
+| `backups/<document id>/` | Support | Kept versions (`<time>-<hash8>.pgn`) and `index.json` (each version's file, time, size, hash and [age](ARCHITECTURE.md#backups)), [thinned out with age](ARCHITECTURE.md#backups) |
 | `compound-writes/<id>.json` | Support | Multi-file edits in flight (`CompoundWrites`) |
 | `relocation-writes/<id>.json` | Support | Renames, moves and deletes in flight (`FileRelocations`) |
 | `<id>.following`, `<id>.aside` | Beside a record | It landed and lets plain saves pass; it is set aside, to be moved |
@@ -122,6 +161,7 @@ and [Backups](ARCHITECTURE.md#backups).
 | `.trash/` | `engine_tournaments/` | Deleted tournaments |
 | `.removed/` | `opponents/` | Removed player groups (`<group>-<id>.json`) |
 | `.v2-pending.json` | A tournament's folder | A results save in flight |
+| `.playing.sqlite3` | A tournament's folder | Empty; locked by the process that plays it, free once that ends |
 
 ## Writes and locks
 

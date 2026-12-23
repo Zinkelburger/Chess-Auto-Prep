@@ -12,7 +12,7 @@ import '../support/window_fixture.dart';
 
 /// My games in the window: the user's games in the left column, each game
 /// on the shared board from their side, the Game tab first on the reading
-/// card with Book and Game review beside it, and the way into the builder
+/// card with Book and Review beside it, and the way into Repertoires
 /// where a game left the book.
 void main() {
   late WindowFixture w;
@@ -42,7 +42,7 @@ void main() {
 
   Future<void> toMyGames(WidgetTester tester) async {
     await w.pumpShell(tester);
-    await tester.tap(find.text('Repertoire builder'));
+    await tester.tap(find.text('Repertoires').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('My games').hitTestable());
     await tester.pumpAndSettle();
@@ -55,7 +55,7 @@ void main() {
   }
 
   testWidgets('lists the games with their verdicts beside the Game, Book and '
-      'Game review tabs', (tester) async {
+      'Review tabs', (tester) async {
     await toMyGames(tester);
     expect(w.requests.mode, Mode.myGames);
     expect(find.text('2...e6 left book', findRichText: true), findsOneWidget);
@@ -63,7 +63,7 @@ void main() {
       find.text('3...cxd4 book ended', findRichText: true),
       findsOneWidget,
     );
-    for (final tab in ['Game', 'Book', 'Game review']) {
+    for (final tab in ['Game', 'Book', 'Review']) {
       expect(find.text(tab), findsOneWidget, reason: tab);
     }
     expect(
@@ -106,14 +106,14 @@ void main() {
     expect(w.session.game, 1, reason: 'the other game is not in the list');
   });
 
-  testWidgets('Open in builder reads the book where the game left it', (
+  testWidgets('Open in Repertoires reads the book where the game left it', (
     tester,
   ) async {
     await toMyGames(tester);
     await tester.tap(find.text('3...cxd4 book ended', findRichText: true));
     await tester.pumpAndSettle();
     await toBookTab(tester);
-    await tester.tap(find.text('Open in builder'));
+    await tester.tap(find.text('Open in Repertoires'));
     await tester.pumpAndSettle();
     expect(w.requests.mode, Mode.repertoires);
     expect(w.session.source, kidMain);

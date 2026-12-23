@@ -7,8 +7,10 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart' as store;
 import 'package:chess_auto_prep/storage/saved_place.dart';
+import 'package:chess_auto_prep/storage/undo_reach.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/my_games_parts.dart';
 import '../support/scripted_store.dart';
 import '../support/viewer_fixture.dart';
 import '../support/window_fixture.dart';
@@ -25,7 +27,7 @@ void main() {
       final original = w.session.chapter!;
       w.session.cursor.forward();
       final cursor = w.session.cursor.value;
-      await w.requests.newAnalysisBoard();
+      await w.requests.analysis.newAnalysisBoard();
       final analysis = w.requests.documents.tabs.selected;
       expect(w.session.cursor.value, cursor);
       expect(
@@ -54,7 +56,7 @@ void main() {
     () async {
       w.session.playMove('e2e4');
       final first = w.requests.documents.tabs.selected;
-      await w.requests.newAnalysisBoard();
+      await w.requests.analysis.newAnalysisBoard();
       final second = w.requests.documents.tabs.selected;
       w.session.playMove('c7c5');
       await w.requests.documents.select(first);
@@ -94,7 +96,7 @@ void main() {
       'them again; a file changed since is read', () async {
     await w.requests.open(kidMain);
     final games = w.session.chapter!.lines;
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     final analysis = w.requests.documents.tabs.selected;
     await w.requests.documents.select(kidMain);
     expect(w.session.source, kidMain);
@@ -131,11 +133,18 @@ void main() {
     );
     expect(w.session.commentAt(const NodePath.root()), isNot('Saved note'));
 
+    // What was taken back can be put back after another visit elsewhere.
+    await w.requests.open(benkoMain);
+    expect(w.session.canRedo, isFalse);
+    await w.requests.documents.select(kidMain);
+    await w.session.redo();
+    expect((w.store.documents[kidMain] as store.Opened).text, written);
+
     // Written again, then changed outside while another tab is up: the
     // reading of the file wins and nothing of the old history comes back.
     w.session.setComment(const NodePath.root(), 'Saved note');
     await w.saver.flush();
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     const changed =
         '// Color: White\n\n[Event "Changed elsewhere"]\n\n1. g3 *\n';
     w.store.documents[kidMain] = store.Opened(
@@ -152,7 +161,7 @@ void main() {
     await w.requests.open(kidMain);
     w.session.setComment(const NodePath.root(), 'Saved note');
     await w.saver.flush();
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     await w.requests.open(benkoMain);
     expect(w.session.canUndo, isFalse);
     await w.requests.documents.select(kidMain);
@@ -168,7 +177,7 @@ void main() {
     w.session.cursor.forward();
     final cursor = w.session.cursor.value;
     w.session.setComment(cursor, 'Held note');
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     await w.requests.documents.select(kidMain);
     expect(w.session.hasHeldEdits, isTrue);
     w.session.discardHeld();
@@ -183,10 +192,16 @@ void main() {
 
   test('file tabs show and restore the mode they were opened in', () async {
     await w.requests.open(kidMain);
-    expect(w.requests.documents.tabs.tabOf(kidMain).title, 'Builder · Main');
+    expect(
+      w.requests.documents.tabs.tabOf(kidMain).title,
+      'Repertoires · Main',
+    );
     w.requests.switchTo(Mode.pgnViewer);
     await pumpEventQueue();
-    expect(w.requests.documents.tabs.tabOf(kidMain).title, 'Builder · Main');
+    expect(
+      w.requests.documents.tabs.tabOf(kidMain).title,
+      'Repertoires · Main',
+    );
     await w.requests.open(benkoMain);
     expect(w.requests.documents.tabs.tabOf(benkoMain).title, 'Viewer · Main');
     w.requests.switchTo(Mode.repertoires);
@@ -205,7 +220,7 @@ void main() {
     final cursor = w.session.cursor.value;
     w.session.setComment(cursor, 'Unsaved viewer note');
     expect(w.session.hasHeldEdits, isTrue);
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     await w.requests.documents.select(kidMain);
     expect(w.session.hasHeldEdits, isTrue);
     expect(w.session.cursor.value, cursor);
@@ -246,7 +261,7 @@ void main() {
     w.session.cursor.forward();
     final cursor = w.session.cursor.value;
     w.session.setComment(cursor, 'Parked note');
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     final gate = Completer<void>();
     w.recent.beforeSave = gate.future;
     final selecting = w.requests.documents.select(games);
@@ -274,7 +289,7 @@ void main() {
     await w.requests.openFile(games, game: 1);
     w.session.holdsEdits = true;
     w.session.setComment(const NodePath.root(), 'Parked note');
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     final gate = Completer<void>();
     w.recent.beforeSave = gate.future;
     final selecting = w.requests.documents.select(games);
@@ -333,7 +348,7 @@ void main() {
       await w.requests.open(kidMain);
       w.session.holdsEdits = true;
       w.session.setComment(const NodePath.root(), 'Parked note');
-      await w.requests.newAnalysisBoard();
+      await w.requests.analysis.newAnalysisBoard();
       await w.requests.documents.select(kidMain);
       expect(w.session.hasHeldEdits, isTrue);
       if (keep) {
@@ -341,7 +356,7 @@ void main() {
       } else {
         w.session.discardHeld();
       }
-      await w.requests.newAnalysisBoard();
+      await w.requests.analysis.newAnalysisBoard();
       await w.requests.documents.select(kidMain);
       expect(w.session.hasHeldEdits, isFalse, reason: 'keep: $keep');
     }
@@ -349,7 +364,10 @@ void main() {
 
   test('Builder keeps a manually set position after visiting Study', () async {
     const position = Fen('8/5k2/8/3K4/3P4/8/8/8 w - - 0 1');
-    await w.requests.openPosition(position, side: w.session.orientation);
+    await w.requests.analysis.openPosition(
+      position,
+      side: w.session.orientation,
+    );
     expect(w.session.tree!.rootFen, position);
 
     w.requests.switchTo(Mode.study);
@@ -365,11 +383,11 @@ void main() {
   test('a mode with no tab of its own gets an empty board, not an analysis '
       'with a game on it', () async {
     await w.requests.open(kidMain);
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     expect(w.session.isScratch, isTrue);
     expect(w.session.canUndo, isFalse);
     expect(w.session.tree!.children, isNotEmpty);
-    w.requests.switchTo(Mode.tactics);
+    w.requests.toPuzzles();
     await pumpEventQueue();
     expect(w.session.tree!.children, isEmpty);
   });
@@ -427,7 +445,7 @@ void main() {
     expect(w.session.game, 2);
     expect(w.session.hasHeldEdits, isTrue);
     // The tab parks the edits and brings them back.
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     await w.requests.documents.select(games);
     expect(w.session.hasHeldEdits, isTrue);
     w.session.showGame(1);
@@ -441,7 +459,7 @@ void main() {
       await w.requests.open(kidMain);
       w.session.holdsEdits = true;
       w.session.setComment(const NodePath.root(), 'My draft');
-      await w.requests.newAnalysisBoard();
+      await w.requests.analysis.newAnalysisBoard();
       final before = (w.store.documents[kidMain] as store.Opened).text;
       final changed = before.replaceFirst(
         '[Event ',
@@ -459,10 +477,30 @@ void main() {
     },
   );
 
+  test('the versions a file tab can put back are kept while another document '
+      'is up, until it closes', () async {
+    await w.requests.open(kidMain);
+    final versions = [w.saver.revision!.contentHash];
+    for (final words in ['One', 'Two']) {
+      w.session.setComment(NodePath.of(const [0]), words);
+      await w.saver.flush();
+      versions.add(w.saver.revision!.contentHash);
+    }
+    await w.session.undo();
+    await w.requests.open(benkoMain);
+    expect(w.saver.canUndo, isFalse);
+    // The one undo writes, and the one redo writes.
+    final reach = [versions.first, versions.last];
+    expect(UndoReach.hashes, containsAll(reach));
+
+    await w.requests.documents.close(kidMain);
+    expect(UndoReach.hashes.intersection(reach.toSet()), isEmpty);
+  });
+
   test('analysis tabs are numbered from the second', () async {
     // A blank board is reused; one with a move on it is not.
     w.session.playMove('e2e4');
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     final titles = [
       for (final tab in w.requests.documents.tabs.tabs) tab.title,
     ];
@@ -474,7 +512,7 @@ void main() {
   test('a tab comes back the way round its board was', () async {
     await w.requests.open(kidMain);
     final side = w.session.orientation;
-    await w.requests.newAnalysisBoard();
+    await w.requests.analysis.newAnalysisBoard();
     w.session.flip();
     await w.requests.documents.select(kidMain);
     expect(w.session.orientation, side);
@@ -482,14 +520,14 @@ void main() {
 
   test('a document handed to another mode is retitled for it', () async {
     await w.requests.open(kidMain);
-    w.requests.documents.carry(Mode.trainer);
-    expect(w.requests.documents.tabs.tabOf(kidMain).title, 'Trainer · Main');
+    w.requests.documents.carry(Mode.study);
+    expect(w.requests.documents.tabs.tabOf(kidMain).title, 'Study · Main');
   });
 
   test('taken down, it hands nothing on', () async {
     await w.requests.open(kidMain);
     final tabs = DocumentTabs(session: w.session, requests: w.requests)
       ..dispose();
-    tabs.carry(Mode.trainer);
+    tabs.carry(Mode.study);
   });
 }

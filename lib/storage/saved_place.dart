@@ -1,5 +1,5 @@
 /// Where the window was when the app was last used: the mode by its name,
-/// the file on the board, if one was, and the player under analysis. Kept in
+/// the file on the board, if one was, and the person open in Players. Kept in
 /// the settings so the next launch opens there rather than on an empty board.
 final class SavedPlace {
   const SavedPlace({
@@ -10,6 +10,7 @@ final class SavedPlace {
     this.player,
   });
 
+  /// The mode by its name, or by its board's where it has a page too.
   final String mode;
 
   /// The file on the board, absolute; null for an analysis board or a mode
@@ -22,9 +23,18 @@ final class SavedPlace {
   /// The game of a file read game by game.
   final int? game;
 
-  /// The id of the player Player analysis was last on, whatever the mode,
-  /// so that mode opens on them again.
+  /// The id of the person open in Players, whatever the mode, so that mode
+  /// opens on them again; null when it was left on its page.
   final String? player;
+
+  /// The same place in a file now at [path].
+  SavedPlace at(String path) => SavedPlace(
+    mode: mode,
+    path: path,
+    section: section,
+    game: game,
+    player: player,
+  );
 
   Map<String, Object?> toJson() => {
     'mode': mode,

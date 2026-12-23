@@ -4,20 +4,22 @@ import 'dart:io';
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/pgn/pgn_reader.dart';
+import 'package:chess_auto_prep/chess/repetition.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/chess/tactics/mining.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle.dart';
 import 'package:chess_auto_prep/engines/engine.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
-import 'package:chess_auto_prep/features/tactics/my_games.dart';
-import 'package:chess_auto_prep/features/tactics/set_additions.dart';
-import 'package:chess_auto_prep/features/tactics/tactics_set.dart';
+import 'package:chess_auto_prep/features/my_games/my_games.dart';
+import 'package:chess_auto_prep/features/my_games/set_additions.dart';
+import 'package:chess_auto_prep/features/my_games/tactics_set.dart';
 import 'package:chess_auto_prep/net/recent_games.dart';
 import 'package:chess_auto_prep/storage/my_accounts.dart';
 import 'package:chess_auto_prep/storage/my_games_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
+import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
 import 'package:chess_auto_prep/workspace/document/document_saver.dart';
 import 'package:chess_auto_prep/workspace/document/document_session.dart';
 import 'package:dartchess/dartchess.dart' show Side;
@@ -136,7 +138,13 @@ final class AnsweringEngine implements Engine {
   String get name => 'Answering';
 
   @override
-  Search analyse(Fen fen, {required int multiPv, int? depth}) {
+  Search analyse(
+    Fen fen, {
+    required int multiPv,
+    int? depth,
+    PlayedFrom? played,
+    int? threads,
+  }) {
     asked.add(fen);
     onSearch?.call();
     final line = lines[fen.position] ?? _line();
@@ -245,6 +253,7 @@ final class ReviewRig {
     GamesFetch? lichess,
     GamesFetch? chesscom,
     ReviewEngine? engine,
+    EngineJobs? jobs,
     Map<GameSite, Account>? accounts,
     Map<String, EngineLine>? lines,
     DateTime Function() now = DateTime.now,
@@ -274,6 +283,7 @@ final class ReviewRig {
       cache: cache,
       set: additions,
       engine: engine ?? () async => Started(this.engine),
+      jobs: jobs,
       settings: settings,
       now: now,
     );

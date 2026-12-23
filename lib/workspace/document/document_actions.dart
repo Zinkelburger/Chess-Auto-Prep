@@ -27,18 +27,18 @@ List<AppAction> documentActions({
   return [
     AppAction(
       editing.value ? 'Done editing' : 'Edit',
-      when(open, () => editing.value = !editing.value),
+      when(
+        open && (editing.value || session.takesHandEdits),
+        () => editing.value = !editing.value,
+      ),
       icon: editing.value ? AppIcons.done : AppIcons.edit,
       group: 'Document',
     ),
-    if (!session.holdsEdits || session.canUndo || editing.value)
-      AppAction(
-        'Undo',
-        when(session.canUndo, () => unawaited(session.undo())),
-        shortcut: AppKey.undo.label,
-        group: 'Document',
-        icon: AppIcons.undo,
-      ),
+    if (!session.holdsEdits ||
+        session.canUndo ||
+        session.canRedo ||
+        editing.value)
+      ..._steps(session),
     if (session.hasHeldEdits) ...[
       AppAction(
         AppKey.save.action,
@@ -57,7 +57,7 @@ List<AppAction> documentActions({
     ),
     AppAction(
       'Flip board',
-      when(open, session.flip),
+      when(open && !session.cursorStays, session.flip),
       shortcut: AppKey.flip.label,
       group: 'Board',
     ),
@@ -86,6 +86,24 @@ List<AppAction> documentActions({
   ];
 }
 
+/// Undo and Redo, each off while it has nothing to step to.
+List<AppAction> _steps(DocumentSession session) => [
+  AppAction(
+    AppKey.undo.action,
+    session.canUndo ? () => unawaited(session.undo()) : null,
+    shortcut: AppKey.undo.label,
+    group: 'Document',
+    icon: AppIcons.undo,
+  ),
+  AppAction(
+    AppKey.redo.action,
+    session.canRedo ? () => unawaited(session.redo()) : null,
+    shortcut: AppKey.redo.label,
+    group: 'Document',
+    icon: AppIcons.redo,
+  ),
+];
+
 Future<void> confirmDiscardHeld(
   BuildContext context,
   DocumentSession Function() currentSession,
@@ -95,7 +113,7 @@ Future<void> confirmDiscardHeld(
   if (!session.hasHeldEdits) return;
   final yes = await confirmAction(
     context,
-    title: switch (chapter?.name) {
+    title: switch (session.source?.fileName) {
       final name? => 'Discard unsaved changes to “$name”?',
       null => 'Discard unsaved changes?',
     },

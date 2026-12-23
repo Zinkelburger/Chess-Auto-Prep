@@ -1,13 +1,19 @@
 import '../chess/pgn/game_tree.dart';
+import '../features/my_games/my_games_part.dart';
 import '../storage/chapter_files.dart';
 import '../workspace/document/document_history.dart';
 import 'mode.dart';
 
-/// Where the user was, for Back and Forward: the mode, and the document on
-/// the board and where in it.
+/// Where the user was, for Back and Forward: the mode, what it had open
+/// from its page, and the document on the board and where in it. A place on
+/// a page has no document: going back to it leaves the board alone.
 final class Place {
   const Place({
     required this.mode,
+    this.training = false,
+    this.gamesPart,
+    this.opened,
+    this.openedName,
     this.source,
     this.game,
     this.cursor = const NodePath.root(),
@@ -16,6 +22,18 @@ final class Place {
   });
 
   final Mode mode;
+
+  /// Whether Repertoires was on Train.
+  final bool training;
+
+  /// Which part of My games was up; null in another mode.
+  final MyGamesPart? gamesPart;
+
+  /// What the mode had open from its page, by id, and what that is called:
+  /// the person in Players. Null for a mode with no page, or on it. A
+  /// document with a name of its own here, as the puzzles have, goes by it.
+  final String? opened;
+  final String? openedName;
 
   /// The document on the board, or null for none or the analysis board.
   final ChapterRef? source;
@@ -28,14 +46,18 @@ final class Place {
   /// Which analysis board was up, when [scratch]: each mode has its own.
   final KeptBoard? board;
 
-  /// `My games`, `Repertoire builder · Najdorf`: what Back's tooltip names.
-  String get label => switch (source) {
-    final source? => '${mode.label} · ${source.name}',
+  /// `My games`, `Repertoires · Najdorf`, `Players · Jane Doe`: what
+  /// Back's tooltip names.
+  String get label => switch (openedName ?? source?.name) {
+    final name? => '${mode.label} · $name',
     null => mode.label,
   };
 
   bool sameAs(Place other) =>
       other.mode == mode &&
+      other.training == training &&
+      other.gamesPart == gamesPart &&
+      other.opened == opened &&
       other.source == source &&
       other.game == game &&
       other.scratch == scratch &&

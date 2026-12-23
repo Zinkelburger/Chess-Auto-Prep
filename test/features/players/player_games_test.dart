@@ -2,8 +2,10 @@
 // scores, how often each move was played from it, how deep positions are
 // listed, and which games are not read at all. (Identity, duplicates,
 // repetition and set-up positions are in player_analysis_test.dart.)
+import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/features/players/player_games.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
+import 'package:chess_auto_prep/storage/master_players.dart' show MasterName;
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -15,7 +17,110 @@ PlayerGame _game(int index, String tags, String moves) => PlayerGame(
   text: '[Round "$index"]\n$tags\n$moves',
 );
 
+/// A game between [white] and [black], each a name and the FIDE ID beside it.
+PlayerGame _numbered(
+  int index,
+  (String, int?) white,
+  (String, int?) black, {
+  DocumentRef file = _file,
+}) => PlayerGame(
+  file: file,
+  index: index,
+  text: [
+    '[Round "$index"]',
+    '[White "${white.$1}"]',
+    '[Black "${black.$1}"]',
+    '[Result "1-0"]',
+    if (white.$2 case final id?) '[WhiteFideId "$id"]',
+    if (black.$2 case final id?) '[BlackFideId "$id"]',
+    '',
+    '1. e4 1-0',
+  ].join('\n'),
+);
+
 void main() {
+  group('where the games carry FIDE IDs, they say which side is theirs', () {
+    const master = DocumentRef('/master games/Magnus.pgn');
+    PlayerIds idsOf(List<MasterName> chosen, {int? own}) => PlayerIds.of(
+      Player.create('Magnus Carlsen').edited({
+        'fide_id': ?own,
+        'master_games': {
+          'file': master.path,
+          'players': [
+            for (final (:name, :fide) in chosen)
+              {'name': name, 'fide_id': ?fide},
+          ],
+        },
+      }),
+    );
+    List<Side> sides(
+      PlayerIds ids,
+      List<PlayerGame> games, {
+      Set<String> names = const {'magnus carlsen'},
+    }) => [
+      for (final game in buildPlayerCorpus(names, games, ids: ids).games)
+        game.side,
+    ];
+
+    test('one game with the ID under another name moves no other', () {
+      final ids = idsOf([
+        (name: 'Carlsen,M', fide: 1503014),
+        (name: 'Caruana,F', fide: 1503014),
+      ]);
+      expect(
+        sides(ids, [
+          _numbered(0, ('Caruana,F', 2020009), ('Carlsen,M', 1503014)),
+          _numbered(1, ('Carlsen,M', 1503014), ('Caruana,F', 2020009)),
+          // The game with the wrong ID itself: the name tells.
+          _numbered(2, ('Caruana,F', 1503014), ('Carlsen,M', 1503014)),
+        ]),
+        [Side.black, Side.white, Side.black],
+      );
+    });
+
+    test('a namesake with another ID, or with none in another file, is not '
+        'them', () {
+      final ids = idsOf([(name: 'Wang,Y', fide: 1)]);
+      final corpus = buildPlayerCorpus(
+        {'yue wang'},
+        [
+          _numbered(0, ('Wang,Y', 1), ('Bob', null), file: master),
+          _numbered(1, ('Wang,Y', 2), ('Bob', null)),
+          _numbered(2, ('Wang,Y', null), ('Bob', null)),
+        ],
+        ids: ids,
+      );
+      expect(corpus.games.map((game) => game.source.index), [0]);
+      expect(corpus.unmatched, 2);
+    });
+
+    test('someone chosen without an ID is them in the master games only', () {
+      final ids = idsOf([(name: 'Carlsen,M', fide: null)]);
+      expect(
+        sides(ids, [
+          _numbered(0, ('Bob', null), ('Carlsen,M', null), file: master),
+          _numbered(1, ('Bob', null), ('Carlsen,M', null)),
+          _numbered(2, ('Magnus Carlsen', null), ('Bob', null)),
+        ]),
+        [Side.black, Side.white],
+      );
+    });
+
+    test('the ID in their record counts in every file, and 0 is none', () {
+      expect(
+        sides(idsOf(const [], own: 1503014), [
+          _numbered(0, ('M. C.', 1503014), ('Bob', 0)),
+          _numbered(1, ('Bob', 5), ('Magnus Carlsen', 0)),
+        ]),
+        [Side.white, Side.black],
+      );
+      expect(
+        PlayerIds.of(Player.create('A').edited({'fide_id': 0})).fide,
+        isEmpty,
+      );
+    });
+  });
+
   test('a position scores wins and losses alike, so one of each is half', () {
     final corpus = buildPlayerCorpus(
       {'alex'},

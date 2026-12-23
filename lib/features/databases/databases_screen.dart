@@ -156,16 +156,20 @@ class DatabasesScreen extends StatelessWidget {
       DatabaseActivity.reading => 'Reading games…',
       DatabaseActivity.idle => '',
     };
+    final said =
+        library.slow &&
+            !library.indexing &&
+            library.activity != DatabaseActivity.importing
+        ? 'This search is taking long. Change or clear the rules to stop it.'
+        : library.indexing
+        ? message
+        : library.message ?? message;
     if (problem != null) return ProblemLine(problem);
     return SizedBox(
       height: problemLineHeight,
       child: Align(
         alignment: Alignment.centerLeft,
-        child: Text(
-          library.indexing ? message : library.message ?? message,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
+        child: Text(said, maxLines: 2, overflow: TextOverflow.ellipsis),
       ),
     );
   }
@@ -197,7 +201,11 @@ class DatabasesScreen extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
           subtitle: Text(
-            '${game.date} · ${game.event} · ${game.eco} · $ratings',
+            [
+              for (final fact in [game.date, game.event, game.eco])
+                if (fact.isNotEmpty) fact,
+              ratings,
+            ].join(' · '),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -342,8 +350,11 @@ class _IndexPrompt extends StatelessWidget {
     children: [
       const SizedBox(height: Space.m),
       Text(
-        '${_count(library.size.unindexed)} games are not indexed for '
-        'the material and castling rules, which skip them.',
+        library.size.unindexed == 1
+            ? '1 game is not indexed for the material and castling rules, '
+                  'which skip it.'
+            : '${_count(library.size.unindexed)} games are not indexed for '
+                  'the material and castling rules, which skip them.',
         style: Theme.of(context).textTheme.bodySmall,
       ),
       const SizedBox(height: Space.xs),
@@ -373,7 +384,7 @@ String _summary(CorpusSize size) {
   if (size.games == 0) return 'Master games · empty';
   return [
     'Master games',
-    '${_count(size.games)} games',
+    size.games == 1 ? '1 game' : '${_count(size.games)} games',
     _bytes(size.bytes),
     ?_span(size),
     if (size.firstIssue > 0)

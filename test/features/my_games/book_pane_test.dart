@@ -70,7 +70,7 @@ void main() {
     session.cursor.toEnd();
     await tester.tap(find.text('Show the move'));
     expect(session.cursor.value.indexes, [0, 0, 0]);
-    await tester.tap(find.text('Open in builder'));
+    await tester.tap(find.text('Open in Repertoires'));
     expect(read.single.file.path, sicilianRef.path);
     expect(read.single.sans, ['e4', 'c5']);
     await tester.tap(find.text('Sicilian'));
@@ -83,7 +83,7 @@ void main() {
     await pumpPane(tester, 0);
     expect(find.text('Another opening'), findsOneWidget);
     expect(find.textContaining('not a mistake'), findsOneWidget);
-    expect(find.text('Open in builder'), findsNothing);
+    expect(find.text('Open in Repertoires'), findsNothing);
   });
 
   testWidgets('a document that is not one of the games asks for one', (

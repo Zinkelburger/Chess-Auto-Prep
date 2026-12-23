@@ -1,8 +1,9 @@
+import 'dart:math' show max;
+
 import 'package:flutter/foundation.dart';
 import 'package:multi_split_view/multi_split_view.dart';
 
 import '../ui/theme.dart';
-import '../workspace/board/board_claim.dart';
 import '../workspace/workspace.dart';
 import 'mode.dart';
 import 'workspace_requests.dart';
@@ -25,17 +26,10 @@ enum WindowPane { list, outline, workspace }
 /// the chapter and the window's width changing the arrangement only set the
 /// split view's areas, which redraws the columns itself.
 final class WindowColumns extends ChangeNotifier {
-  WindowColumns({
-    required this.requests,
-    required this.workspace,
-    required this.lesson,
-  });
+  WindowColumns({required this.requests, required this.workspace});
 
   final WorkspaceRequests requests;
   final Workspace workspace;
-
-  /// The lesson on the board, while the user is asked to recall its moves.
-  final ValueListenable<BoardClaim?> lesson;
 
   final controller = MultiSplitViewController();
   final _list = Area(
@@ -53,11 +47,10 @@ final class WindowColumns extends ChangeNotifier {
     size: outlineColumnWidth,
     min: paneMinWidth,
   );
-  final _workspace = Area(
-    data: WindowPane.workspace,
-    flex: 1,
-    min: boardPaneMinWidth,
-  );
+  final _workspace = Area(data: WindowPane.workspace, flex: 1);
+
+  /// How wide all the columns are together, as last laid out.
+  double _width = double.infinity;
 
   /// Whether the window is too narrow for the list and the outline side by
   /// side: they share one column, a page each.
@@ -90,13 +83,11 @@ final class WindowColumns extends ChangeNotifier {
   /// a chapter that is a whole file is open. A study chapter is one game of
   /// its file, its chapters are already in its own left column, and the line
   /// operations do not mean the same thing there — so it has no outline,
-  /// whichever mode the user switches to. Hide it during a lesson too: its
-  /// line previews would reveal the moves the user is being asked to recall.
+  /// whichever mode the user switches to.
   bool get wantsOutline =>
       (requests.mode == Mode.repertoires) &&
       workspace.session.source != null &&
-      workspace.session.game == null &&
-      lesson.value == null;
+      workspace.session.game == null;
 
   /// Puts the outline in or takes it out as the mode on screen wants, and
   /// the mode's list column with it.
@@ -114,17 +105,52 @@ final class WindowColumns extends ChangeNotifier {
     arrange();
   }
 
-  void arrange() => controller.areas = [
-    if (listShown) requests.mode == Mode.playerAnalysis ? _playerList : _list,
-    if (outlineShown && !compact) _outline,
-    _workspace,
-  ];
+  void arrange() {
+    controller.areas = [
+      if (listShown) requests.mode == Mode.players ? _playerList : _list,
+      if (outlineShown && !compact) _outline,
+      _workspace,
+    ];
+    keepWorkspaceRoom();
+  }
+
+  /// Holds the list and the outline to what leaves the workspace its board
+  /// and the card beside it. The split view takes no least width for the
+  /// column that fills the rest, so the ones before it have a most: it is
+  /// worked out again when the window changes and as a divider is taken up.
+  void keepWorkspaceRoom() {
+    if (_disposed) return;
+    final sized = [
+      for (final area in controller.areas)
+        if (area != _workspace) area,
+    ];
+    if (sized.isEmpty || !_width.isFinite) return;
+    final spare = _width - workspaceMinWidth - sized.length * paneDividerWidth;
+    for (final area in sized.reversed) {
+      final others = sized.fold(-area.size!, (sum, area) => sum + area.size!);
+      final most = max(area.min!, spare - others);
+      if (area.size! > most) area.size = most;
+    }
+    // The list may push the outline down to its least.
+    final outline = sized.contains(_outline) ? _outline : null;
+    final list = sized.first == outline ? null : sized.first;
+    _hold(list, spare - (outline?.min ?? 0));
+    _hold(outline, spare - (list?.size ?? 0));
+  }
+
+  static void _hold(Area? area, double most) {
+    if (area == null) return;
+    final next = max(area.min!, most);
+    if (area.max != next) area.max = next;
+  }
 
   /// Folds the list and the outline into one column when [width] has no
   /// room for both at the text's [scale].
   void fit(double width, double scale) {
     final narrow = width < navigationSideBySideMinWidth * scale;
-    if (narrow == compact) return;
+    if (narrow == compact && width == _width) return;
+    _width = width;
+    if (narrow == compact) return keepWorkspaceRoom();
     compact = narrow;
     arrange();
   }
@@ -151,6 +177,16 @@ final class WindowColumns extends ChangeNotifier {
   void showPositions() {
     if (positionsUp) return;
     togglePositions();
+  }
+
+  /// The mode's own list, whatever was in the column.
+  void showList() {
+    if (_disposed) return;
+    positionsShown = false;
+    listShown = true;
+    page = 0;
+    arrange();
+    notifyListeners();
   }
 
   void showPage(int page) {

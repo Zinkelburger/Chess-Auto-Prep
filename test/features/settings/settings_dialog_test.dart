@@ -103,7 +103,7 @@ void main() {
     for (final place in [
       'Look',
       'Training',
-      'Tactics',
+      'My games',
       'Engine',
       'Repertoire',
       'Expectimax',
@@ -134,7 +134,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    await selectPlace(tester, 'Tactics');
+    await selectPlace(tester, 'My games');
     await tester.pumpAndSettle();
     expect(find.text('Accept other winning moves'), findsOneWidget);
     await tester.tap(find.byType(Switch));

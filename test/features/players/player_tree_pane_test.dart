@@ -68,16 +68,16 @@ void main() {
   }
 
   Future<void> board(WidgetTester tester, List<String> moves) async {
-    await tester.runAsync(() => w.requests.newEmptyAnalysis());
+    await tester.runAsync(() => w.requests.analysis.newEmptyAnalysis());
     for (final move in moves) {
       w.session.playMove(move);
     }
     await tester.pump();
   }
 
-  testWidgets('with nobody chosen, asks for a player', (tester) async {
+  testWidgets('before any games are read, says so', (tester) async {
     await show(tester);
-    expect(find.text('Choose a player to see what they play.'), findsOneWidget);
+    expect(find.text('No games read yet.'), findsOneWidget);
   });
 
   testWidgets('a player with no games says so', (tester) async {

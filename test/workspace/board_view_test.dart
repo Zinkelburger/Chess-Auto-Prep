@@ -313,7 +313,6 @@ void main() {
       List<BoardShape> shapes = const [],
       BoardShape? threat,
       bool keeps = false,
-      VoidCallback? onClear,
     }) async {
       await tester.binding.setSurfaceSize(const Size(400, 400));
       await tester.pumpWidget(
@@ -326,7 +325,6 @@ void main() {
             shapes: shapes,
             threat: threat,
             onDraw: keeps ? kept.add : null,
-            onClear: onClear,
           ),
         ),
       );
@@ -405,41 +403,17 @@ void main() {
       });
     });
 
-    testWidgets('a left click asks for kept shapes to go and leaves the '
-        'threat', (tester) async {
-      var cleared = 0;
-      const threat = BoardShape(Square.d8, Square.h4, ShapeColour.red);
-      await board(
-        tester,
-        keeps: true,
-        shapes: const [BoardShape(Square.e2, Square.e4, ShapeColour.green)],
-        threat: threat,
-        onClear: () => cleared++,
-      );
-      await tester.tapAt(at('e5'));
-      await tester.pump();
-      expect(cleared, 1);
-    });
-
-    testWidgets('with nowhere to take them from, a left click hides the '
-        'shapes until the position changes; the threat stays', (tester) async {
+    testWidgets('a left click wipes only what was drawn here: kept shapes '
+        'and the threat stay', (tester) async {
       const arrow = BoardShape(Square.e2, Square.e4, ShapeColour.green);
       const threat = BoardShape(Square.d8, Square.h4, ShapeColour.red);
       await board(tester, shapes: const [arrow], threat: threat);
-      expect(drawn(tester), {arrow, threat});
+      await rightDrag(tester, 'g1', 'f3');
+      expect(drawn(tester), hasLength(3));
       await tester.tapAt(at('e5'));
       await tester.pump();
-      expect(drawn(tester), {threat});
-      expect(played, isEmpty);
-      await board(
-        tester,
-        fen: const Fen(
-          'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
-        ),
-        shapes: const [arrow],
-        threat: threat,
-      );
       expect(drawn(tester), {arrow, threat});
+      expect(played, isEmpty);
     });
   });
 }

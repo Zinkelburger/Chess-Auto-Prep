@@ -16,6 +16,7 @@ import '../features/settings/update_prompt.dart';
 import '../storage/chapter_files.dart';
 import '../storage/diagnostic_report.dart';
 import '../storage/pgn_file_picker.dart';
+import '../ui/dialog_focus.dart';
 import '../ui/move_notation.dart';
 import '../ui/theme.dart';
 import '../workspace/document/document_session.dart';
@@ -196,6 +197,7 @@ class _ChessAutoPrepState extends State<ChessAutoPrep> {
     );
   }
 
+  final _dialogFocus = DialogFocus();
   final _diagnostics = ValueNotifier(DiagnosticCopyState.idle);
   late final _settingsAlso = Listenable.merge([
     _parts.account,
@@ -261,6 +263,7 @@ class _ChessAutoPrepState extends State<ChessAutoPrep> {
     return MaterialApp(
       title: 'Chess Auto Prep',
       navigatorKey: _navigator,
+      navigatorObservers: [_dialogFocus],
       theme: darkTheme(),
       debugShowCheckedModeBanner: false,
       // Above the navigator, so dialogs write moves the chosen way too.

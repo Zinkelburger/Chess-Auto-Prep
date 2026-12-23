@@ -32,6 +32,7 @@ void main() {
   });
 
   test('a rating button names the rating and the interval it schedules', () {
+    final now = DateTime.utc(2026, 11, 20, 12);
     const review = Review(
       key: (source: '/r/Main.pgn', id: 'a'),
       lineName: 'Main line',
@@ -39,10 +40,10 @@ void main() {
       lastRating: 'good',
     );
     expect(
-      ratingLabel(Rating.good, review),
-      'Good · ${spanWords(intervalFor(review, Rating.good))}',
+      ratingLabel(Rating.good, review, now: now),
+      'Good · ${spanWords(intervalFor(review, Rating.good, now: now))}',
     );
-    expect(ratingLabel(Rating.good, review), 'Good · 4w');
+    expect(ratingLabel(Rating.good, review, now: now), 'Good · 4w');
   });
 
   test('a learned line says how long until it is due', () {
@@ -54,5 +55,9 @@ void main() {
     );
     expect(statusWord(LineStatus.learned, review, now), 'Learned · in 3d');
     expect(statusWord(LineStatus.learned, null, now), 'Learned · in a while');
+    // Due tomorrow evening is due tomorrow, not in so many hours.
+    final late = DateTime(2026, 11, 20, 23);
+    final tomorrow = review.copyWith(due: DateTime(2026, 11, 21, 20).toUtc());
+    expect(statusWord(LineStatus.learned, tomorrow, late), 'Learned · in 1d');
   });
 }

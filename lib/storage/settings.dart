@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import 'package:flutter/foundation.dart' show setEquals, mapEquals;
 
@@ -79,7 +79,7 @@ final class Settings {
   final bool copyFilesIntoDocuments;
 
   /// The network that predicts the opponent's replies, everywhere one is
-  /// asked: the Replies table, the gaps, the search and Player analysis.
+  /// asked: the Replies table, the gaps, the search and Players.
   final OpponentModel opponentModel;
 
   /// The rating the opponent's replies are predicted for, everywhere a
@@ -100,8 +100,8 @@ final class Settings {
   /// and this is only where the choice is kept between launches.
   final ExplorerChoice explorer;
 
-  /// Which puzzles Tactics plays and in what order. Chosen on the Tactics
-  /// list, beside the count it changes; kept here between launches.
+  /// Which puzzles My games plays and in what order. Chosen on its
+  /// Puzzles list, beside the count it changes; kept here between launches.
   final PuzzleFilter puzzles;
 
   /// Whether a solved puzzle gives way to the next one by itself.
@@ -112,8 +112,8 @@ final class Settings {
 
   final TrainingOptions training;
 
-  /// The time controls of the user's games that Tactics mines and My games
-  /// checks against the book. Never empty.
+  /// The time controls of the user's games that My games mines
+  /// for puzzles and checks against the book. Never empty.
   final Set<GameSpeed> myGameSpeeds;
 
   static const allSpeeds = {
@@ -164,6 +164,21 @@ final class Settings {
         ? max(1, most ~/ 2)
         : engineCores.clamp(1, most);
   }
+
+  /// The threads the board's engine keeps while a long job has an engine of
+  /// its own on a machine with [available] cores: an eighth of them, at
+  /// least one and never more than [coresOn]. None on a single core, which
+  /// the job needs.
+  int boardCoresBesideJob(int available) =>
+      available < 2 ? 0 : min(coresOn(available), max(1, available ~/ 8));
+
+  /// The threads such a job gets: [coresOn], less what would leave the board
+  /// none. The same with the board's engine off, so a job never finds
+  /// something else because it was on.
+  int jobCoresOn(int available) => min(
+    coresOn(available),
+    max(1, available - boardCoresBesideJob(available)),
+  );
 
   /// The most the engine rows accept: a table bigger than this or more
   /// lines than this is a tuning job, not a setting.
@@ -268,8 +283,8 @@ final class Settings {
     'hivemind': hivemind.toJson(),
   });
 
-  /// Reads [text]; a field that is missing or of the wrong type keeps its
-  /// default. Throws
+  /// Reads [text]; a field that is missing, of the wrong type or too small
+  /// keeps its default, and one too big is the most there is. Throws
   /// [FormatException] when the text is not a JSON object at all.
   factory Settings.fromJson(String text) {
     final decoded = jsonDecode(text);
@@ -281,9 +296,9 @@ final class Settings {
       return value is T ? value : fallback;
     }
 
-    int engine(String key, int fallback) {
+    int number(String key, int fallback, int least, int most) {
       final value = pick<int?>(key, null);
-      return value == null || value < 1 ? fallback : value;
+      return value == null || value < least ? fallback : min(value, most);
     }
 
     return Settings(
@@ -293,10 +308,15 @@ final class Settings {
         'tournamentFinalPositions',
         defaults.tournamentFinalPositions,
       ),
-      engineCores: engine('engineCores', defaults.engineCores),
-      engineMemoryMb: engine('engineMemoryMb', defaults.engineMemoryMb),
+      engineCores: number('engineCores', defaults.engineCores, 1, _mostCores),
+      engineMemoryMb: number(
+        'engineMemoryMb',
+        defaults.engineMemoryMb,
+        1,
+        _mostMemoryMb,
+      ),
       analysisEngine: pick('analysisEngine', defaults.analysisEngine),
-      engineLines: pick('engineLines', defaults.engineLines),
+      engineLines: number('engineLines', defaults.engineLines, 1, maxLines),
       engineThreat: pick('engineThreat', defaults.engineThreat),
       copyFilesIntoDocuments: pick(
         'copyFilesIntoDocuments',
@@ -305,8 +325,13 @@ final class Settings {
       opponentModel:
           OpponentModel.values.asNameMap()[decoded['opponentModel']] ??
           defaults.opponentModel,
-      opponentElo: pick('opponentElo', defaults.opponentElo),
-      coverOnceIn: pick('coverOnceIn', defaults.coverOnceIn),
+      opponentElo: number('opponentElo', defaults.opponentElo, minElo, maxElo),
+      coverOnceIn: number(
+        'coverOnceIn',
+        defaults.coverOnceIn,
+        minCoverOnceIn,
+        maxCoverOnceIn,
+      ),
       expectimax: ExpectimaxOptions.fromJson(decoded['expectimax']),
       explorer: ExplorerChoice.fromJson(decoded['explorer']),
       puzzles: PuzzleFilter.fromJson(decoded['puzzles']),
@@ -333,6 +358,11 @@ final class Settings {
       },
     );
   }
+
+  /// A hand edit may ask for more memory than the rows offer, as far as
+  /// Stockfish takes a number.
+  static const _mostMemoryMb = 33554432;
+  static const _mostCores = 1024;
 
   /// Every top-level key [toJson] writes.
   static const _keys = {

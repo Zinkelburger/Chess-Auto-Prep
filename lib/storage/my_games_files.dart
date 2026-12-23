@@ -88,8 +88,11 @@ sealed class GameLookup {
 }
 
 final class SavedGameFound extends GameLookup {
-  const SavedGameFound(this.text, this.ids);
+  const SavedGameFound(this.text, this.ids, {required this.index});
   final String text;
+
+  /// The game's place in the file.
+  final int index;
   final SavedIds ids;
 }
 
@@ -107,7 +110,7 @@ final class SavedGameUnreadable extends GameLookup {
 /// The user's downloaded games, one PGN per site and username under
 /// `Documents/games_library/` — `lichess_bob.pgn`, `chesscom_bob.pgn` —
 /// with a `.fetched` file beside it saying when they came down. The old
-/// app's cache, read by its PGN Viewer and Player analysis; a download that
+/// app's cache, read by its PGN Viewer and Players; a download that
 /// does not happen is answered from it however old it is.
 final class GamesCache {
   GamesCache(this._store, {required this.folder});
@@ -220,7 +223,7 @@ final class GamesCache {
           final read = (revision: revision, ids: ids);
           return found == null
               ? SavedGameMissing(read)
-              : SavedGameFound(found, read);
+              : SavedGameFound(found.text, read, index: found.index);
       }
     } on Object catch (error) {
       return SavedGameUnreadable('$error');
@@ -237,7 +240,7 @@ final class GamesCache {
   Future<String?> _textOf(GameSite site, String username) async {
     final read = await _store.open(refFor(site, username));
     if (read is Unreadable) {
-      log.w('read the ${site.label} games of $username', read.detail);
+      log.w('read the ${site.label} games', read.detail);
     }
     return read is Opened ? read.text : null;
   }
@@ -276,7 +279,7 @@ final class GamesCache {
       if (complete) await _stamp(ref, when);
       return const GamesKept();
     } on Object catch (error) {
-      log.w('keep the ${site.label} games of $username', error);
+      log.w('keep the ${site.label} games', error);
       return GamesNotKept('$error');
     }
   }
@@ -330,7 +333,7 @@ final class GamesCache {
       final ms = int.tryParse((await file.readAsString()).trim());
       return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
     } on Object catch (error) {
-      log.w('read when the ${site.label} games of $username came down', error);
+      log.w('read when the ${site.label} games came down', error);
       return null;
     }
   }
@@ -367,7 +370,7 @@ final class GamesCache {
       }
       return GamesDiscarded(recoveredTo);
     } on Object catch (error) {
-      log.w('delete the ${site.label} games of $username', error);
+      log.w('delete the ${site.label} games', error);
       return GamesNotDiscarded('$error');
     }
   }
@@ -422,14 +425,14 @@ List<String> _gamesIn(String text) => [
 ];
 
 /// The ids of the games of [text], and the game whose id is [id].
-(Set<String>, String?) _findIn(String text, String id) {
+(Set<String>, CachedGame?) _findIn(String text, String id) {
   final ids = <String>{};
-  String? found;
-  for (final game in _gamesIn(text)) {
+  CachedGame? found;
+  for (final (index, game) in _gamesIn(text).indexed) {
     final gameId = gameIdIn(game);
     if (gameId.isEmpty) continue;
     ids.add(gameId);
-    if (gameId == id) found ??= game;
+    if (gameId == id) found ??= (index: index, text: game);
   }
   return (ids, found);
 }

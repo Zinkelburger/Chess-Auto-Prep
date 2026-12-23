@@ -7,6 +7,7 @@ import 'package:chess_auto_prep/storage/disk_problems.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/pending_writes.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/workspace/document/chapter_commands.dart';
 import 'package:chess_auto_prep/workspace/document/document_saver.dart'
     as editor;
 import 'package:chess_auto_prep/workspace/document/session_results.dart';
@@ -364,24 +365,97 @@ void main() {
     );
   });
 
-  test('a chapter edited while the lines are written keeps them', () async {
-    await open();
+  /// Starts moving the Indian line, does [meanwhile] while the store has not
+  /// answered yet, then lets it.
+  Future<LibraryResult> during(
+    Future<LibraryResult> Function() move,
+    void Function() meanwhile,
+  ) async {
     fixture.store.hold = true;
-    final moved = fixture.library.moveLines(
-      games: {1},
-      to: ref('KID', 'Sidelines'),
-    );
+    final moved = move();
     await pumpEventQueue();
-    fixture.session.playMove('c2c4');
+    meanwhile();
     await pumpEventQueue();
     fixture.store.hold = false;
     fixture.store.releaseAll();
+    return moved;
+  }
 
-    expect(await moved, isA<LibraryFailure>());
+  Future<LibraryResult> toSidelines() =>
+      fixture.library.moveLines(games: {1}, to: ref('KID', 'Sidelines'));
+  Future<LibraryResult> toNewChapter() => fixture.library.moveLinesToNewChapter(
+    games: {1},
+    into: kid,
+    name: 'Indian',
+  );
+
+  for (final (where, move, target) in [
+    ('another chapter', toSidelines, '/repertoires/KID/Sidelines.pgn'),
+    ('a new chapter', toNewChapter, '/repertoires/KID/Indian.pgn'),
+  ]) {
+    test('a move played while lines go to $where is kept, and so is the '
+        'line move', () async {
+      await open();
+      expect(
+        await during(move, () => fixture.session.playMove('c2c4')),
+        isA<LibraryDone>(),
+      );
+      await fixture.saver.flush();
+      expect(fixture.textAt(target), endsWith('1. d4 Nf6 *\n'));
+      final here = fixture.textAt('/repertoires/KID/Main.pgn')!;
+      expect(here, isNot(contains('[Event "Indian"]')));
+      expect(here, contains("[Event \"Queen's\"]"));
+      expect(here, contains('1. c4'));
+      expect(fixture.session.chapter!.lines, hasLength(2));
+      expect(fixture.session.refusedEdit, isNull);
+    });
+
+    test(
+      'a move played on the very line going to $where goes with it',
+      () async {
+        await open();
+        fixture.session.cursor.goTo(NodePath.of([0, 1]));
+        expect(
+          await during(move, () => fixture.session.playMove('g1f3')),
+          isA<LibraryDone>(),
+        );
+        await fixture.saver.flush();
+        expect(fixture.textAt(target), endsWith('1. d4 Nf6 2. Nf3 *\n'));
+        expect(
+          fixture.textAt('/repertoires/KID/Main.pgn'),
+          isNot(contains('Nf3')),
+        );
+      },
+    );
+
+    test('a move only held while lines go to $where keeps both chapters as '
+        'they were', () async {
+      await open();
+      fixture.session.handEdits = HandEdits.held;
+      expect(
+        await during(move, () => fixture.session.playMove('c2c4')),
+        isA<LibraryUnsaved>(),
+      );
+      expect(fixture.session.hasHeldEdits, isTrue);
+      expect(fixture.session.chapter!.lines, hasLength(3));
+      expect(fixture.textAt('/repertoires/KID/Main.pgn'), twoLines);
+      expect(fixture.textAt('/repertoires/KID/Sidelines.pgn'), sidelines);
+      expect(fixture.textAt('/repertoires/KID/Indian.pgn'), isNull);
+    });
+  }
+
+  test('a line deleted while others are written keeps them', () async {
+    await open();
+    expect(
+      await during(toSidelines, () => deleteLine(fixture.session, 0)),
+      isA<LibraryFailure>(),
+    );
     await fixture.saver.flush();
-    final here = fixture.textAt('/repertoires/KID/Main.pgn')!;
-    expect(here, contains('[Event "Indian"]'));
-    expect(here, contains('1. c4'));
+    expect(
+      fixture.textAt('/repertoires/KID/Main.pgn'),
+      contains('[Event "Indian"]'),
+    );
+    expect(fixture.textAt('/repertoires/KID/Sidelines.pgn'), sidelines);
   });
 
   test('a target that changed on disk takes nothing and the open chapter '
@@ -447,22 +521,13 @@ void main() {
     },
   );
 
-  test('a chapter edited while the new chapter is made moves nothing and '
+  test('a line deleted while the new chapter is made moves nothing and '
       'leaves no empty chapter behind', () async {
     await open();
-    fixture.store.hold = true;
-    final moved = fixture.library.moveLinesToNewChapter(
-      games: {1},
-      into: kid,
-      name: 'Indian',
+    expect(
+      await during(toNewChapter, () => deleteLine(fixture.session, 0)),
+      isA<LibraryFailure>(),
     );
-    await pumpEventQueue();
-    fixture.session.playMove('c2c4');
-    await pumpEventQueue();
-    fixture.store.hold = false;
-    fixture.store.releaseAll();
-
-    expect(await moved, isA<LibraryFailure>());
     await fixture.saver.flush();
     expect(fixture.textAt('/repertoires/KID/Indian.pgn'), isNull);
     expect(
@@ -470,13 +535,11 @@ void main() {
       isEmpty,
       reason: 'a chapter nobody saw leaves no recovery copy',
     );
-    final here = fixture.textAt('/repertoires/KID/Main.pgn')!;
-    expect(here, contains('[Event "Indian"]'));
     expect(
-      fixture.session.chapter!.lines,
-      hasLength(3),
-      reason: 'both lines stay, beside the one 1.c4 started',
+      fixture.textAt('/repertoires/KID/Main.pgn'),
+      contains('[Event "Indian"]'),
     );
+    expect(fixture.session.chapter!.lines, hasLength(1));
   });
 
   test('a new chapter whose name is taken moves nothing', () async {
@@ -493,22 +556,10 @@ void main() {
     expect(fixture.session.chapter!.lines.length, 2);
   });
 
-  /// Moves the Indian line to a new chapter while the open one is edited,
-  /// so the move is refused and the new chapter is taken back.
-  Future<LibraryResult> refusedMove() async {
-    fixture.store.hold = true;
-    final moved = fixture.library.moveLinesToNewChapter(
-      games: {1},
-      into: kid,
-      name: 'Indian',
-    );
-    await pumpEventQueue();
-    fixture.session.playMove('c2c4');
-    await pumpEventQueue();
-    fixture.store.hold = false;
-    fixture.store.releaseAll();
-    return moved;
-  }
+  /// Moves the Indian line to a new chapter while the line before it is
+  /// deleted, so the move is refused and the new chapter is taken back.
+  Future<LibraryResult> refusedMove() =>
+      during(toNewChapter, () => deleteLine(fixture.session, 0));
 
   test('a new chapter the list already shows goes to recovery when the '
       'move is refused', () async {

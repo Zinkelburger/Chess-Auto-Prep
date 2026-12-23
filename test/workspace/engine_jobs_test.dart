@@ -18,7 +18,8 @@ import '../support/scripted_files.dart';
 import '../support/session_fixture.dart';
 
 /// The heavy engine jobs share one machine: a game review and a chapter
-/// audit never run at once, and the board engines wait while either runs.
+/// audit never run at once, and the board engines go on beside either on
+/// the few threads it leaves them.
 void main() {
   late SessionFixture chapter;
   late SessionFixture game;
@@ -100,17 +101,17 @@ void main() {
     var heard = 0;
     own.addListener(() => heard++);
     final job = Object();
-    expect(own.take(job, 'Searching', kind: EngineJobKind.search), isTrue);
+    expect(own.take(job, 'searching', kind: EngineJobKind.search), isTrue);
     expect(heard, 1);
     expect(
-      own.take(job, 'Still searching', kind: EngineJobKind.search),
+      own.take(job, 'still searching', kind: EngineJobKind.search),
       isTrue,
     );
     expect(heard, 1);
-    own.take(job, 'Paused while making lines', kind: EngineJobKind.makingLines);
+    own.take(job, 'making lines', kind: EngineJobKind.makingLines);
     expect(heard, 2);
     expect(own.activeKind, EngineJobKind.makingLines);
-    expect(own.take(Object(), 'Another', kind: EngineJobKind.audit), isFalse);
+    expect(own.take(Object(), 'another', kind: EngineJobKind.audit), isFalse);
     expect(heard, 2);
     own.release(job);
     expect(heard, 3);
@@ -120,16 +121,60 @@ void main() {
       'does so quietly', () {
     final gone = EngineJobs(board)..dispose();
     final job = Object();
-    expect(gone.take(job, 'Late', kind: EngineJobKind.review), isTrue);
+    expect(gone.take(job, 'late', kind: EngineJobKind.review), isTrue);
     gone.release(job);
     expect(gone.heldByOther(Object()), isFalse);
   });
 
+  test('the board engines go on beside a long job, wait for a tournament, '
+      'and say which', () async {
+    var cores = 3;
+    final own = EngineJobs(
+      board,
+      analysisTab: analysisTab,
+      boardCores: () => cores,
+    );
+    addTearDown(own.dispose);
+    await board.enable();
+    final job = Object();
+    String? said() => switch (board.state) {
+      EngineRunning(:final notice) => notice,
+      EnginePaused(:final reason) => reason,
+      _ => fail('the engine is off'),
+    };
+    for (final (kind, expected) in [
+      (EngineJobKind.search, 'Slower while working'),
+      (EngineJobKind.makingLines, 'Slower while working'),
+      (EngineJobKind.audit, 'Slower while working'),
+      (EngineJobKind.review, 'Slower while working'),
+      (EngineJobKind.solitaire, 'Paused while working'),
+      (EngineJobKind.tournament, 'Paused while working'),
+    ]) {
+      own.take(job, 'working', kind: kind);
+      expect(said(), expected, reason: kind.label);
+      expect(analysisTab.sharing, kind.sharesBoard);
+      own.release(job);
+      expect(said(), isNull);
+    }
+    // One job after another without letting go.
+    own.take(job, 'working', kind: EngineJobKind.search);
+    own.take(job, 'playing', kind: EngineJobKind.tournament);
+    expect(said(), 'Paused while playing');
+    expect(board.sharing, isFalse);
+    own.release(job);
+    // A machine with nothing to spare gives the job all of it.
+    cores = 0;
+    own.take(job, 'working', kind: EngineJobKind.search);
+    expect(said(), 'Paused while working');
+    own.release(job);
+    expect(said(), isNull);
+  });
+
   test('a game review does not start while an audit holds the machine; the '
-      'board engines wait for the audit', () async {
+      'board engines go on beside the audit', () async {
     final auditing = audit.start();
-    expect(board.paused, isTrue);
-    expect(analysisTab.paused, isTrue, reason: 'the Analysis tab waits too');
+    expect(board.sharing, isTrue);
+    expect(analysisTab.sharing, isTrue, reason: 'the Analysis tab too');
 
     await review.start();
     expect(review.running, isFalse);
@@ -138,8 +183,8 @@ void main() {
 
     expect(await auditing, isNull);
     expect(jobs.heldByOther(review), isFalse);
-    expect(board.paused, isFalse);
-    expect(analysisTab.paused, isFalse);
+    expect(board.sharing, isFalse);
+    expect(analysisTab.sharing, isFalse);
   });
 
   test('an audit does not start while a game review holds the machine, and '

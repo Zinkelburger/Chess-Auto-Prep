@@ -1,20 +1,20 @@
 import 'dart:async';
 
 import 'package:chess_auto_prep/app/mode.dart';
-import 'package:chess_auto_prep/features/books/books_screen.dart';
+import 'package:chess_auto_prep/features/books/books_panel.dart';
 import 'package:chess_auto_prep/features/library/library_panel.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/ui/choice_field.dart';
 import 'package:chess_auto_prep/workspace/explorer/explorer_pane.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/scripted_files.dart';
 import '../support/window_fixture.dart';
 
-/// Books in the window: the mode that edits them, the pencil beside the
-/// book wherever it is read, and Back to where the user came from.
+/// Opening books in the window: edited in the list column of Repertoires,
+/// reached from its menu and from the pencil beside the book wherever it is
+/// read, and Back to where the user came from.
 void main() {
   late WindowFixture w;
   setUp(() => w = WindowFixture());
@@ -30,13 +30,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the Books mode lists the books and ticks a repertoire out', (
-    tester,
-  ) async {
+  /// `Edit opening books` in the Actions menu.
+  Future<void> editBooks(WidgetTester tester) =>
+      chooseAction(tester, 'Edit opening books');
+
+  testWidgets('the books take the list\'s place, a repertoire is ticked out, '
+      'and the arrow brings the list back', (tester) async {
     await w.pumpShell(tester);
-    await toMode(tester, 'Opening books');
-    expect(w.requests.mode, Mode.books);
-    expect(find.byType(BooksScreen), findsOneWidget);
+    await editBooks(tester);
+    expect(w.requests.mode, Mode.repertoires);
+    expect(find.byType(LibraryPanel), findsNothing);
+    expect(find.byType(BooksPanel), findsOneWidget);
     expect(find.text('In use'), findsWidgets);
     expect(find.text('benko'), findsOneWidget);
     expect(find.text('KID'), findsOneWidget);
@@ -52,6 +56,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(w.parts.books.includes(kidMain), isFalse);
     expect(w.parts.books.includes(benkoMain), isTrue);
+    await tester.tap(find.byTooltip('Back to repertoires'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LibraryPanel), findsOneWidget);
   });
 
   testWidgets(
@@ -72,7 +79,7 @@ void main() {
       final books = w.parts.books;
       books.setRepertoire(books.chosen!, kid, false);
       books.setChapter(books.chosen!, kid, nested, true);
-      await toMode(tester, 'Opening books');
+      await editBooks(tester);
       expect(books.includes(nested), isTrue);
       final kidRow = find.ancestor(
         of: find.text('KID'),
@@ -99,11 +106,11 @@ void main() {
   );
 
   testWidgets('the explorer\'s Book shows the book in use, and its pencil '
-      'goes to Books; Back comes back', (tester) async {
+      'opens the books beside the chapter still up', (tester) async {
     await w.pumpShell(tester);
     await tester.tap(inLibrary(find.text('Main')).last); // KID
     await tester.pumpAndSettle();
-    // The builder's book starts shut: its button shows the explorer under
+    // Repertoires' book starts shut: its button shows the explorer under
     // the moves.
     expect(find.byType(ExplorerPane), findsNothing);
     await tester.tap(find.byTooltip('Show the opening book under the moves'));
@@ -120,23 +127,33 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Book').last);
     await tester.pumpAndSettle();
-    expect(find.text('Test book'), findsOneWidget);
-    await tester.tap(find.byTooltip('Edit opening books'));
+    Finder inExplorer(Finder what) =>
+        find.descendant(of: find.byType(ExplorerPane), matching: what);
+    expect(inExplorer(find.text('Test book')), findsOneWidget);
+    await tester.tap(inExplorer(find.byTooltip('Edit opening books')));
     await tester.pumpAndSettle();
-    expect(w.requests.mode, Mode.books);
-    expect(w.requests.backTo?.mode, Mode.repertoires);
-
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
-    await tester.pumpAndSettle();
+    expect(find.byType(BooksPanel), findsOneWidget);
     expect(w.requests.mode, Mode.repertoires);
     expect(w.session.source, kidMain);
-    expect(w.requests.forwardTo?.mode, Mode.books);
+    expect(find.byType(ExplorerPane), findsOneWidget);
+  });
 
-    await tester.tap(find.byIcon(Icons.arrow_forward));
+  testWidgets('from another mode the books open in Repertoires, and Back '
+      'comes back', (tester) async {
+    await w.pumpShell(tester);
+    await toMode(tester, 'My games');
+    w.requests.editBooks();
     await tester.pumpAndSettle();
-    expect(w.requests.mode, Mode.books);
+    expect(w.requests.mode, Mode.repertoires);
+    expect(find.byType(BooksPanel), findsOneWidget);
+    expect(w.requests.backTo?.mode, Mode.myGames);
+    unawaited(w.requests.back());
+    await tester.pumpAndSettle();
+    expect(w.requests.mode, Mode.myGames);
+    unawaited(w.requests.forward());
+    await tester.pumpAndSettle();
+    expect(w.requests.mode, Mode.repertoires);
+    expect(find.byType(BooksPanel), findsOneWidget);
   });
 
   testWidgets('Back returns to the file and position a jump left', (
@@ -149,7 +166,7 @@ void main() {
     await tester.pumpAndSettle();
     final at = w.session.cursor.value;
     await toMode(tester, 'My games');
-    unawaited(w.requests.readInBuilder(benkoMain, const []));
+    unawaited(w.requests.readInRepertoires(benkoMain, const []));
     await tester.pumpAndSettle();
     expect(w.session.source, benkoMain);
     unawaited(w.requests.back());

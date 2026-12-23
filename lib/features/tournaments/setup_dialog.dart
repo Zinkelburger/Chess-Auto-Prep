@@ -280,7 +280,10 @@ class _SetupState extends State<_Setup> {
     bool value,
   ) => CheckRow(
     label: name,
-    value: data[key] as bool? ?? value,
+    value: switch (data[key]) {
+      final bool set => set,
+      _ => value,
+    },
     onChanged: (n) => _change(() => data[key] = n),
   );
   Widget _choices(

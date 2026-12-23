@@ -1,26 +1,36 @@
-# Player analysis, Players & prep
+# Players
 
-Two modes for preparing against named people — a tournament field, a club
-regular, or yourself. **Players & prep** is the directory: people, their
-accounts and notes, groups for an event, and each person's prep study.
-**Player analysis** loads one person's games onto the shared board and finds
-what they play and where they go wrong. The user leaves with the games on disk,
+One mode for preparing against named people: a tournament field, a club
+regular, or yourself. It has two levels. The **list** is a page of everyone
+the user prepares for and the groups they are in. Choosing a person opens the
+**board** with what they play, their games and where they go wrong, and
+everything kept about them beside it. The user leaves with the games on disk,
 the weak spots found, and their answer saved in a prep study or a prep sheet.
 
 Code: `lib/features/players/` (owners `Players`, `PlayerAnalysis`,
-`PlayerHunt`, `PlayerBook`, `SavedGames`; screens `PlayersScreen`,
-`AnalysisPanel`, `PlayerTreePane`, `PlayerBookPane`), composed in
+`PlayerHunt`, `PlayerBook`, `SavedGames`; `PlayersScreen` is the list,
+`AnalysisPanel` the open person's column with `person_header.dart` and
+`PersonAbout`; `PersonActions` is what both do with a person; tabs
+`PlayerTreePane` and `PlayerBookPane`), composed in
 `lib/app/player_wiring.dart` (`PlayerModes`) and `lib/app/player_views.dart`.
+Who is open is the window's to know (`WorkspaceRequests.opened`).
 Shared: `lib/chess/players/` (`Player`, `PlayerGroup`, `readPlayerList`,
 `PlayerDownloadRange`), `lib/storage/player_files.dart`,
 `lib/storage/player_reports.dart`, `lib/storage/saved_players.dart`,
+`lib/storage/master_players.dart` and `lib/chess/players/master_names.dart`
+(a player's games in the master database),
 `lib/storage/my_games_files.dart` (download cache), `lib/net/recent_games.dart`,
 `lib/net/player_ratings.dart`, and the Study owner
 (`lib/features/study/studies.dart`) for prep studies.
 
 ## Screen
 
-### Players & prep
+The mode opens at the level it was left on, on the same person, also after a
+restart (`lastPlace`); someone removed since leaves it on the list. Back and
+Forward go between the list and the people opened, and name them (`Players ·
+Jane Doe`).
+
+### The list
 
 A full page (no board), capped at `playersPageWidth`.
 
@@ -40,40 +50,49 @@ A full page (no board), capped at `playersPageWidth`.
   (`Could not save.`, plus what the disk says, such as `The disk is full.`)
   with `Retry save` / `Discard failed edit and reload` (or `Try again` for a
   failed load). A failed save stays on screen, through reloads, until one of
-  those settles it.
-- **Person row** — name and rating; accounts by site and `US Chess <id>` (or
-  `No online accounts`); notes (two lines); linked studies as chips (× unlinks);
-  saved-research suggestions (`PlayerLookup`, see Data); the saved-games line
-  (`412 saved games · 2 PGN files · downloaded 3d ago`, `No saved games`) in its
-  own column when wide, under the name when narrow; in a group a `Prepared`
-  tick. Buttons `Analyze games` and `New prep study` / `Open prep study`; the
-  row's `⋯` holds `Edit player…`, `Link study…`, `Unlink prep study`,
-  `Delete saved games…` (only when some download can go) and `Remove player…` /
-  `Remove from group…`.
+  those settles it. The open person's column says it too.
+- **Person row** — a click opens the person. Name and rating; accounts by site
+  and `US Chess <id>` (or `No online accounts`), with how many accounts are
+  suggested; the first line of the notes; the saved-games line (`412 saved
+  games · 2 PGN files · downloaded 3d ago`, `No saved games`) over `Prep study ·
+  2 linked studies`, in its own column when wide, under the name when narrow;
+  in a group a `Prepared` tick. The row's `⋯` holds `New prep study` / `Open
+  prep study`, `Edit player…`, `Link study…`, `Unlink prep study`, `Delete
+  saved games…` (only when some download can go) and `Remove player…`, or in a
+  group `Remove from group…`. The person opened last has the selected row.
 - **Group row** — name over the event line; `⋯` with `Edit group…`,
   `Remove group…`. A click opens the group.
 
-### Player analysis
+### A person
 
 The column (`AnalysisPanel`) beside the shared board; pane tabs
 `Player openings` (pinned), `Game`, `My book` and `Explorer` open, `Expectimax`
 from the pane's `+`.
 
-- **Header** — the player's name and one `⋯` (`Player actions`: `Change
-  player…`, `Get games…` when they have an account, `Add PGN…`, `Refresh`,
-  `Players & prep`).
+- **Top** — the back arrow (`Back to all players`, `Back to Club Open`) and the
+  name of the list, which is found as it was left: the same group, search and
+  place in it. In a group, `‹ 3 of 18 ›` steps to the player before and after
+  in the list's order, whatever the search shows of it.
+- **Name and rating**, with one `⋯` (`Player actions`): `Edit player…`, `Get
+  games…` when they have an account, `Add PGN…`, `Add master games…`,
+  `Refresh`, `Unlink prep study`, `Delete saved games…`, `Remove player…`.
+- **`New prep study` / `Open prep study`**, and in a group the `Prepared` tick.
+- **About** — one line of the notes, the suggested accounts and the accounts.
+  It unfolds, and stays unfolded from person to person: accounts and IDs,
+  saved-research suggestions (`PlayerLookup`, see Data), the whole notes, the
+  groups they are in (a click steps through that group from here, × removes
+  them from it, `Add to group…`), and the linked studies (a click opens one, ×
+  unlinks it, `Link study…`).
 - **Status** — `412 games · Chess.com (jdoe) · downloaded 3d ago`, plus
   `n unmatched` / `n unreadable or nonstandard`; while busy, the step with
   `Cancel` and a bar; errors with `Try again` and `Details`.
 - **`As White` / `As Black`**, `Search games`, the game count beside a
-  `Filters` fold (`Filters (n)` when some are on).
-- **`Positions` / `Games` / `Findings`** switch, pinned while its list scrolls.
-- With nobody chosen: the searchable saved-player list (`PlayerPicker`, with
-  `Retry save` for a failed save), or
-  `Add player…` and `Players & prep` on first run. After a restart the mode
-  opens on the player it was last on (kept in `lastPlace`), the picker only
-  when that player has been removed.
-- No game yet: `Get games…` (with an account) and `Add PGN…`.
+  `Filters` fold (`Filters (n)` when some are on). They are there while the
+  games are read, so nothing moves when they come.
+- **`Positions` / `Games` / `Findings`** switch. It and the colour stay in sight
+  while the rest scrolls.
+- No game yet: `Get games…` (with an account), `Add PGN…` and `Add master
+  games…`.
 
 Lists:
 
@@ -101,16 +120,20 @@ Tabs:
 
 ## Actions
 
-The page's add button (`Add player…`, `Add players…` in a group, `New group…`
-on Groups), `Paste players…` and `Refresh` are also in the Actions menu's
-`Players` group.
+On the list, its add button, `Paste players…` and `Refresh` are also in the
+Actions menu's `Players` group. With a person open the menu has `Back to …`,
+`Get games…`, `Add PGN…` and `Add master games…`; `Analyze with engine` and
+`Check against my book`; and `New prep study` / `Open prep study` and `Add line
+to prep study`.
 
 **Add or edit a player** — `Add player…` / `Edit player…` → dialog with `Name`,
 `Chess.com usernames`, `Lichess usernames` (comma-separated), `Names used in PGN
 files` (semicolon-separated), `US Chess ID`, `FIDE ID`, `Rating`, `Prep notes`,
 and linked `PGN files` as removable chips → `Save player`. Refusals:
-`Enter a player name.`, `Use digits only.`, `Enter usernames, not profile URLs.`
-Nothing saves per keystroke.
+`Enter a player name.`, `Use digits only.`, `Use 10 digits at most.` (FIDE ID and
+rating), `Enter usernames, not profile URLs.`
+Nothing saves per keystroke. A player added is opened, since getting their games
+comes next.
 
 **Paste players** — `Table or opponents JSON` → `Preview players` → `Add players`
 (`Add to group` inside a group). Tables: tab, pipe or comma delimited with a
@@ -118,8 +141,12 @@ Nothing saves per keystroke.
 `Rating`, `Notes`, `FIDE ID`. JSON: a list, or `people` / `opponents` / `players`.
 Rows match an existing person by US Chess ID, then account, then exact name or
 alias, and fill only empty fields; aliases, PGN files and game sets are unioned.
-Refusals: `Include column headings, such as Name, Rating, Chess.com and
-Lichess.`, `Include a Name column.`, `Every player needs a name.`
+A cell in quotes may hold the delimiter, a doubled quote or a line break; a
+profile address counts as its username, and a rating such as `1850P7` or
+`1850/7` as 1850. Refusals: `Include column headings, such as Name, Rating,
+Chess.com and Lichess.`, `Include a Name column.`, `Every player needs a name.`,
+`Line 3 has more cells than there are headings. Put a name with a comma in it in
+quotes.`, `A quote on line 3 is never closed.`, `Entry 3 is not a player.`
 
 **Groups** — `New group…` / `Edit group…` → `Group name`, `Event date (YYYY-MM-DD,
 optional)`, `Rounds` (default 5) → `Save group`. `Add players` picks from the
@@ -163,10 +190,13 @@ file); the confirm names
 each one kept. `Remove player…` offers `Remove and delete games` /
 `Remove, keep games`, and removes them from every group.
 
-**Analyze games** — row button or picker → Player analysis reads the person's
-corpus: each account's download and linked PGN files. Games are deduplicated; the player's colour
+**Their games** — opening a person reads each account's download and their
+linked PGN files; none are read while the list is up. Games are deduplicated; the player's colour
 comes from exact name, alias or handle, and unmatched games are excluded and
-counted.
+counted. Where a game carries FIDE IDs and the person's is known, from their
+record or from the master games chosen for them, the ID decides: the side with
+it is theirs, and a side of their name with another ID is not. A game giving
+both sides to them goes to the one spelled most like their name.
 
 **Get games** — `Get <name>'s games` dialog: `Last games` (`Games per account`,
 1–10000, default 500) or `Recent months` (1–120), and time controls (Bullet …
@@ -179,6 +209,28 @@ cannot be read, or a Lichess export that keeps breaking off, does not cost the
 rest: the games that came down are saved and the line names what was not
 (`Chess.com: could not read 2026-08; the other games were saved.`). It does not
 change when the games last came down; the next download reads the gap again.
+
+**Add master games** — from the `⋯`, the empty state or Actions: the
+player's games out of the [master games database](databases.md), with no
+network. `Add <name>’s master games` lists every person there who could be
+them, found by their name, their `Names used in PGN files` and their FIDE ID,
+the certain ones first: `Carlsen, M / Carlsen, Magnus · 2310 games · 1999–2026 ·
+up to 2882 · FIDE 1503014`. `Carlsen,M` and `Carlsen, Magnus` are one person
+when one FIDE ID joins them; the same name under two IDs is two rows, and with
+the player's own FIDE ID known, games under any other ID are left out. One
+certain match, or the only one, starts ticked; otherwise nothing is, since
+people share names. `Add 2310 games` (the filled button counts what is ticked)
+writes them to a PGN file of the player's own, `<name>.pgn` or the next free
+`<name> (2).pgn`: a file no player's record names, such as one kept when its
+player was removed, is left as it is. The games are read like any linked PGN
+file; the ticked names and IDs say which side is the player's in it and in no
+other file, so `Names used in PGN files` stays what the user typed. Run again, it starts from the names chosen last time and brings the same file
+up to date: games already there stay as they are, notes included, new ones go
+before them, newest first, and those of a name no longer ticked go. Names are
+matched without regard to case, accents, apostrophes or `ü`/`ue` spellings, and
+a FIDE ID of 0 counts as none. `There are no master games
+on this computer. Download TWIC or import a PGN in Databases.` with `Open
+Databases`; `No master games by <names>. …` when none match.
 
 **Filters** — `Dates` (`All dates`, last 30/90/180/365 days), `Time controls`
 (none chosen = all; `Other` for an unreadable time control), `Minimum games`
@@ -195,7 +247,10 @@ model, the one Settings ▸ Repertoire chooses) adds
 `Player rating` (default 1800) and `Positions to probe` (default 10): up to
 three engine moves within 50 cp of best, each against the model's five likely
 replies. A report with practical chances is one model's: choosing the other
-starts a new one. Changing source, colour, filters or settings stops the run; a stopped
+starts a new one. It is an engine job like a search or an audit: the top bar
+names it (`Player check · running`), the board engine goes on beside it on the
+cores it leaves, and while another job runs the button says which one to stop
+first. Changing source, colour, filters or settings stops the run; a stopped
 run keeps its partial report. Findings can be dismissed and restored.
 
 **Check against my book** — My book tab or Actions → walks the filtered games
@@ -227,8 +282,13 @@ No chapter for that colour in the book: `Your book has no white repertoire to ch
   `Use account` adds one to the person and marks it `confirmed_by: user`.
   See [OPPONENT_PREP.md](../OPPONENT_PREP.md) for the MCP side.
 - Downloads: `Documents/games_library/<site>_<user>.pgn` — the same cache My
-  games and Tactics use. Older archive copies: `games_library/player_archives/`.
+  games uses. Older archive copies: `games_library/player_archives/`.
+- Master games: `Documents/pgn_collections/master games/<name>.pgn`, written
+  through the guarded document store and linked in `pgn_files`. The person's
+  `master_games` field remembers `file` and the chosen `players` (`name`,
+  `fide_id`). It is saved before the file is written, so a try that stops half
+  way is taken up again in the same file.
 - Engine reports: `<support>/player-reports/<sha256>.json`, disposable, keyed by
   source fingerprint, colour, filters and engine settings.
 - Prep and group studies are ordinary Study files under `Documents/studies/`;
-  Study, the Trainer and the PGN Viewer read them.
+  Study, Repertoires and the PGN Viewer read them.

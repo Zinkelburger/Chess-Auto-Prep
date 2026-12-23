@@ -1,4 +1,4 @@
-// More of the Player analysis column: the player's menu offers Get games
+// More of the column of the person open: the player's menu offers Get games
 // only for a player with an account, the search box keeps what is typed, a
 // position row opens the first game that reached it, and the list switch
 // lights the list shown.
@@ -14,6 +14,7 @@ import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/players_fixture.dart';
 import '../../support/scripted_store.dart';
 import '../../support/window_fixture.dart';
 
@@ -56,11 +57,13 @@ void main() {
             players: w.parts.players.directory,
             analysis: analysis(),
             hunt: w.parts.players.hunt,
+            person: personActions(w),
             onOpen: (game, at) => opened.add((game, at)),
-            onChoose: (_) {},
+            onStep: (_) {},
             onImport: () {},
+            onMasterGames: (_) {},
             onDownload: (_) {},
-            onDirectory: () {},
+            onBack: () {},
             trailing: const SizedBox.shrink(),
           ),
         ),
@@ -90,10 +93,11 @@ void main() {
     await choose(tester, Player.create('Alex').edited(files));
     await show(tester);
     expect(await menu(tester), [
-      'Change player…',
+      'Edit player…',
       'Add PGN…',
+      'Add master games…',
       'Refresh',
-      'Players & prep',
+      'Remove player…',
     ]);
     await choose(
       tester,

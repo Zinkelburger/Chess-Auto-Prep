@@ -11,7 +11,7 @@ enum KeyPlace {
   tabs('Focused tabs and list rows'),
   comment('Comment box'),
   moveBox('Move box'),
-  trainer('Repertoire trainer'),
+  trainer('Training'),
   bughouse('Bughouse');
 
   const KeyPlace(this.label);
@@ -125,6 +125,12 @@ enum AppKey {
   undo('Undo', KeyPlace.board, [
     SingleActivator(LogicalKeyboardKey.keyZ, control: true),
     SingleActivator(LogicalKeyboardKey.keyZ, meta: true),
+  ]),
+  redo('Redo', KeyPlace.board, [
+    SingleActivator(LogicalKeyboardKey.keyZ, control: true, shift: true),
+    SingleActivator(LogicalKeyboardKey.keyY, control: true),
+    SingleActivator(LogicalKeyboardKey.keyZ, meta: true, shift: true),
+    SingleActivator(LogicalKeyboardKey.keyY, meta: true),
   ]),
   save('Save', KeyPlace.board, [
     SingleActivator(LogicalKeyboardKey.keyS, control: true),

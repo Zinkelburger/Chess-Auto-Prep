@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/repetition.dart';
 import 'package:chess_auto_prep/chess/tournament/config.dart';
 import 'package:chess_auto_prep/chess/tournament/result.dart';
 import 'package:chess_auto_prep/engines/engine.dart';
@@ -53,8 +54,13 @@ final class ScriptEngine implements PlayingEngine {
   }
 
   @override
-  Search analyse(Fen fen, {required int multiPv, int? depth}) =>
-      throw UnimplementedError();
+  Search analyse(
+    Fen fen, {
+    required int multiPv,
+    int? depth,
+    PlayedFrom? played,
+    int? threads,
+  }) => throw UnimplementedError();
   @override
   PlayingSearch play(Fen root, List<String> history, MoveBudget budget) {
     requests.add(history);
@@ -123,7 +129,7 @@ void main() {
     },
   );
   test('illegal bestmove forfeits; null bestmove is engine failure', () async {
-    for (final move in ['e2e5', null]) {
+    for (final move in ['e2e5', '0', '', null]) {
       final result = await game(config(), [
         ScriptEngine([move]),
         ScriptEngine([]),

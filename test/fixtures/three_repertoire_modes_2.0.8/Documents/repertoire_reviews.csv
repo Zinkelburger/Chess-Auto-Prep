@@ -1,0 +1,3 @@
+repertoire_id,line_id,line_name,difficulty,interval_days,due_utc,last_rating,last_reviewed_utc,pass_count,fail_count,excluded
+{root}/Documents/repertoires/KID/Main.pgn,line_YzUgTmYzIGQ2IGQ0IGN4ZD,Test: Repertoire for Black,2.50,1.00,2026-09-26T00:00:00.000Z,good,2026-09-25T00:00:00.000Z,1,0,false
+{root}/Documents/repertoires/KID/Sidelines.pgn,najdorf,Najdorf,2.50,1.00,2026-09-26T00:00:00.000Z,good,2026-09-25T00:00:00.000Z,1,0,false

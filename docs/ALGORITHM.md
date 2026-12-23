@@ -9,7 +9,9 @@ the app has no Fast and refuses to open Fast trees. The app's Search tab runs
 Pure with a narrower candidate policy, described under
 [Interactive Expectimax](#interactive-expectimax-search-tab). The ChessDB
 mainline book (`lib/chess/generation/mainline_book.dart`) and the C builder's
-database build modes are separate build sources.
+database build modes are separate build sources. In the mainline book a
+masters' reply ChessDB does not know is scored and answered by Stockfish at
+depth 30 (`lib/engines/on_demand_evaluator.dart`) before it joins the tree.
 
 ## What is optimized
 
@@ -88,7 +90,9 @@ the Maia or Stockfish model files can still affect newly evaluated positions.
 Each node retains its full path from the root. Identical piece placements can
 have different remaining horizons, half-move clocks, or repetition histories;
 Pure never borrows their backed-up values or merges their policies by FEN.
-Starting a new search from an old Pure subtree rebuilds it with the new history.
+Starting a new search from an old Pure subtree rebuilds it with the new history:
+a position that was a draw by repetition on the old path, and is not one from
+the new root, is scored by the engine and searched like any other.
 
 Checkmate and stalemate are exact terminals. A terminal's value is chess, not
 an estimate, but it still carries the score an engine would report there, so
@@ -133,7 +137,7 @@ An incomplete result is labeled as such and does not claim its leader is solved.
 The app bundles two networks and one setting, `Opponent model`
 (`Settings.opponentModel`, `chess/opponent_model.dart`), chooses between them
 for everything that asks one: the Replies table, the gaps, the audit, the
-search and Player analysis. The C builder, the MCP tools and the website use
+search and Players. The C builder, the MCP tools and the website use
 Maia only.
 
 - **Maia** (the default) is Maia 3, trained on Lichess games at every
@@ -271,6 +275,15 @@ chess benchmark or a wall-clock claim.
   `pure_search_oracle_test.dart`; the rest of `test/chess/generation/` covers
   legal enumeration, terminals, the reply cut, shortlists, pins and reply
   floor, budgets, resume and the wire format.
+- Fuzzer: `test/support/expectimax_oracle.dart` is a second expectimax, a
+  plain recursion written from this document. `search_differential_test.dart`
+  compares the search with it over made-up worlds
+  (`test/support/gen/search_world.dart`), and checks that the order of answers,
+  the colours, stopping, saving and going on from any position change nothing.
+  `mainline_book_laws_test.dart` does the same for the book,
+  `search_products_laws_test.dart` for drafted lines, traps, finds and the
+  table, and `test/workspace/fill_commands_test.dart` for the Expectimax tab
+  under random commands. Soak them with `CAP_PROP_RUNS` and `CAP_PROP_SEED`.
 - C: `make test-pure` in `tree_builder/` runs the Pure oracle, the Fast oracle,
   the real builder against a deterministic UCI process, and the parallel-pool
   checks.
@@ -352,11 +365,15 @@ played, whatever the engine ranks them, so the search continues the chapter
 instead of choosing again. The first move of the search is the exception,
 because it is the position the user asked about: there the chapter's move is
 searched beside the engine's First move shortlist and is never cut from it.
-The other side's tree has no pins. Pins are not saved with a tree. A resumed
-tree is corrected where it matters: a saved choice at a pinned position that
-is not exactly the pinned moves is expanded again, and a first move missing a
-pin is topped up; a position whose pin has since been removed keeps the move
-it was searched with until a fresh search.
+The other side's tree has no pins. A saved tree records the pins it played
+(`v2_pins`), and a search going on from a tree makes the choices the chapter
+has since changed again: a position whose saved choice is not exactly the
+pinned moves is expanded afresh, and so is one that was pinned and no longer
+is (`forgetDroppedPins`). At the first move of the new search the chapter's
+moves and the engine's First move shortlist are both there, whichever the
+earlier search had played: a missing pin or shortlist is added beside the
+saved moves. Only there can a move the chapter has dropped stay, as one more
+candidate beside the engine's, valued as truly as they are.
 
 A draft then answers each position with one move (`draftDecisions` in
 `draft_lines.dart`). Positions are decided most reached first: the chapter's
@@ -415,8 +432,9 @@ Saved v4 configuration records `v2_max_our_moves`, `v2_root_moves`,
 matching settings, except that a tree saved before the reply cut is cut on load
 (`cutReplies`) rather than refused. An exhaustive tree with no loss window can
 seed an interactive run; its completed branches are retained, cut to the
-likeliest replies, while new expansions use the shortlist. A tree saved with a
-loss window, which includes every C and MCP build, is refused. Shortlisted
+likeliest replies, while new expansions use the shortlist. The MCP's chapter
+searches (`expectimax_run {chapter}`) are such trees. A tree saved with a loss
+window, which includes every other C and MCP build, is refused. Shortlisted
 trees carry algorithm version 4, which the MCP's chapter reader
 (`expectimax_chapters.py`) refuses; exhaustive trees stay at version 3.
 

@@ -260,6 +260,8 @@ class _LineRow extends StatelessWidget {
       onEnter: (_) => onEnter(),
       onExit: (_) => onExit(),
       child: GestureDetector(
+        // Else a screen reader finds a second, nameless button here.
+        excludeFromSemantics: true,
         onSecondaryTapUp: (details) => unawaited(
           showActionContextMenu(context, details.globalPosition, menu()),
         ),

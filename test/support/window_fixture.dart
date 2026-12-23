@@ -13,22 +13,24 @@ import 'package:chess_auto_prep/features/bughouse/lab_engine.dart';
 import 'package:chess_auto_prep/features/library/chapter_outline.dart';
 import 'package:chess_auto_prep/features/library/library.dart';
 import 'package:chess_auto_prep/features/my_games/game_book.dart';
+import 'package:chess_auto_prep/features/my_games/my_games.dart';
+import 'package:chess_auto_prep/features/my_games/puzzle_trainer.dart';
+import 'package:chess_auto_prep/features/my_games/tactics_set.dart';
 import 'package:chess_auto_prep/features/pgn_viewer/pgn_viewer.dart';
 import 'package:chess_auto_prep/features/settings/app_updates.dart';
 import 'package:chess_auto_prep/features/settings/setting_rows.dart';
 import 'package:chess_auto_prep/features/study/studies.dart';
-import 'package:chess_auto_prep/features/tactics/my_games.dart';
-import 'package:chess_auto_prep/features/tactics/puzzle_trainer.dart';
-import 'package:chess_auto_prep/features/tactics/tactics_set.dart';
 import 'package:chess_auto_prep/features/tournaments/game_runner.dart';
 import 'package:chess_auto_prep/features/trainer/trainer.dart';
 import 'package:chess_auto_prep/net/lichess_login.dart';
 import 'package:chess_auto_prep/net/lichess_studies.dart';
 import 'package:chess_auto_prep/net/lichess_study_writes.dart';
+import 'package:chess_auto_prep/net/recent_games.dart';
 import 'package:chess_auto_prep/storage/book_file.dart';
 import 'package:chess_auto_prep/storage/book_list.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/lichess_token.dart';
+import 'package:chess_auto_prep/storage/master_corpus.dart';
 import 'package:chess_auto_prep/storage/my_games_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/player_files.dart';
@@ -103,7 +105,17 @@ final class WindowFixture {
     this.login,
     this.readAccount,
     this.writeAccount,
+    this.masterGames,
+    this.masterCorpus,
+    this.gameSites = const [],
   });
+
+  /// The sites the user's games come down from.
+  final List<RecentGames> gameSites;
+
+  /// The master games database and how it is read; none by default.
+  final String? masterGames;
+  final MasterCorpus? masterCorpus;
 
   /// The Lichess studies are written to; none, so no Send to Lichess,
   /// unless the test gives one.
@@ -183,6 +195,11 @@ final class WindowFixture {
     )
     ..documents[tacticsRef] = Opened(tacticsSet, scriptedRevision(tacticsSet));
 
+  static Future<EngineStart> _noEngine({
+    required int cores,
+    required int memoryMb,
+  }) async => const StartFailed('no engine in this test');
+
   AppEnvironment _environment(ScriptedBughouse bughouse) {
     final lichess = ScriptedExplorerApi();
     return AppEnvironment(
@@ -227,7 +244,9 @@ final class WindowFixture {
       },
       lichessExplorer: lichess,
       masterBook: ScriptedBook(),
-      gameSites: const [],
+      masterGames: masterGames,
+      masterCorpus: masterCorpus ?? const SqliteMasterCorpus(),
+      gameSites: gameSites,
       // The usernames, in memory: none until a test sets them.
       accounts: MemoryAccounts(),
       // One book in use, with both repertoires in it.
@@ -242,10 +261,7 @@ final class WindowFixture {
       progressFiles: ScriptedProgress(),
       players: _players,
       models: OpponentModels.same(_maia),
-      launchEngine:
-          _launchEngine ??
-          ({required cores, required memoryMb}) async =>
-              const StartFailed('no engine in this test'),
+      launchEngine: _launchEngine ?? _noEngine,
       launchRegisteredEngine:
           launchRegisteredEngine ??
           (engine, {required cores, required memoryMb}) async =>
@@ -305,35 +321,35 @@ final class WindowFixture {
   BughouseLab get lab => parts.labs.lab;
   LabEngine get labEngine => parts.labs.engine;
 
-  /// The window over these parts, the library listed and both
-  /// repertoires' rows opened, since the chapters are what tests click.
-  /// The window over the parts. [openFolders] opens the benko and KID
-  /// folders of the repertoire list, which a window opening on a mode
-  /// without the list leaves out.
+  /// The window over these parts.
+  Widget window() => MaterialApp(
+    navigatorKey: navigator,
+    theme: darkTheme(),
+    home: Shell(
+      requests: parts.requests,
+      workspace: parts.workspace,
+      documents: parts.documents,
+      training: parts.training,
+      labs: parts.labs,
+      players: parts.players,
+      databases: parts.databases,
+      tournaments: parts.tournaments,
+      fullScreen: parts.fullScreen,
+      settingRows: settingRows ?? () => const [],
+      settingsAlso: settings,
+    ),
+  );
+
+  /// Pumps [window], the library listed and both repertoires' rows opened,
+  /// since the chapters are what tests click. [openFolders] opens the benko
+  /// and KID folders of the repertoire list, which a window opening on a
+  /// mode without the list leaves out.
   Future<void> pumpShell(WidgetTester tester, {bool openFolders = true}) async {
     // The app reads the books as it starts; the rest of the start (the
     // engine, the settings file) the tests leave out.
     unawaited(parts.books.load());
     await tester.binding.setSurfaceSize(const Size(1400, 800));
-    await tester.pumpWidget(
-      MaterialApp(
-        navigatorKey: navigator,
-        theme: darkTheme(),
-        home: Shell(
-          requests: parts.requests,
-          workspace: parts.workspace,
-          documents: parts.documents,
-          training: parts.training,
-          labs: parts.labs,
-          players: parts.players,
-          databases: parts.databases,
-          tournaments: parts.tournaments,
-          fullScreen: parts.fullScreen,
-          settingRows: settingRows ?? () => const [],
-          settingsAlso: settings,
-        ),
-      ),
-    );
+    await tester.pumpWidget(window());
     await library.refresh();
     await tester.pumpAndSettle();
     if (!openFolders) return;

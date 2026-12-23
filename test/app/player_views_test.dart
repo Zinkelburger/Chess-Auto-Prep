@@ -1,9 +1,10 @@
-// Player analysis and Players as modes: what their menus offer for the
+// Players on its page and with someone open: what their menus offer for the
 // player or list in hand; a game opened from the analysis at its start, at
 // the board's position or where it left the book, and nothing for a game
 // that is not there; and a group's prep sheet copied.
 import 'dart:io';
 
+import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/app/mode_view.dart';
 import 'package:chess_auto_prep/app/player_views.dart';
 import 'package:chess_auto_prep/chess/book/book_check.dart';
@@ -84,20 +85,17 @@ void main() {
   });
   tearDown(() => w.dispose());
 
-  PlayerAnalysisView analysis() {
-    final view = PlayerAnalysisView(
-      w.parts.workspace,
-      w.requests,
-      w.parts.players,
-    );
+  PlayersView playersView() {
+    final view = PlayersView(w.parts.workspace, w.requests, w.parts.players);
     addTearDown(view.dispose);
     return view;
   }
 
-  PlayersView playersView() {
-    final view = PlayersView(w.parts.workspace, w.parts.players);
-    addTearDown(view.dispose);
-    return view;
+  /// The view with [player] open, whose games are not read yet.
+  PlayersView analysis() {
+    w.parts.players.analysis.player = player;
+    w.requests.openFromPage(Mode.players, player.id);
+    return playersView();
   }
 
   Future<ModeMenu> menu(WidgetTester tester) async {
@@ -113,7 +111,6 @@ void main() {
         search: none,
         accounts: none,
         newBook: none,
-        importCourse: none,
       ),
       context: tester.element(find.byType(SizedBox)),
     );
@@ -150,7 +147,7 @@ void main() {
     }
   }
 
-  group('Player analysis', () {
+  group('someone open', () {
     const forAPlayer = [
       'Add PGN…',
       'Analyze with engine',
@@ -158,14 +155,20 @@ void main() {
       'Add line to prep study',
     ];
 
-    testWidgets('with no player, offers nothing to do to one', (tester) async {
-      final actions = analysis().actions(await menu(tester));
-      for (final label in [...forAPlayer, 'Get games']) {
+    testWidgets('until the directory is read, offers nothing to do to '
+        'them but going back', (tester) async {
+      final view = analysis();
+      w.parts.players.analysis.player = null;
+      final actions = view.actions(await menu(tester));
+      for (final label in [...forAPlayer, 'Get games…']) {
         expect(on(actions, label), isFalse, reason: label);
       }
+      entry(actions, 'Back to all players')!.run!();
+      expect(w.requests.onPage, isTrue);
+      expect(view.screen(const {}), isNotNull);
     });
 
-    testWidgets('the picker retries the pending save after entry reloads '
+    testWidgets('the column retries the pending save after entry reloads '
         'the directory', (tester) async {
       final directory = w.parts.players.directory;
       const notes = 'Review the endgame';
@@ -190,7 +193,8 @@ void main() {
       expect(loadError, findsNothing);
     });
 
-    testWidgets('with a player, offers their games; Get games only where '
+    testWidgets('with their games read, offers what is done with them; Get '
+        'games only where '
         'they have an account', (tester) async {
       final view = analysis();
       await choose(tester, player);
@@ -198,7 +202,7 @@ void main() {
       for (final label in forAPlayer) {
         expect(on(actions, label), isTrue, reason: label);
       }
-      expect(on(actions, 'Get games'), isFalse);
+      expect(on(actions, 'Get games…'), isFalse);
       final now = w.parts.players.directory.players.single;
       final online = now.edited({'lichess': 'alex'});
       await tester.runAsync(
@@ -207,10 +211,16 @@ void main() {
       await tester.pump();
       expect(w.parts.players.analysis.player?.accounts, isNotEmpty);
       actions = view.actions(await menu(tester));
-      expect(on(actions, 'Get games'), isTrue);
-      entry(actions, 'Get games')!.run!();
-      expect(w.parts.players.analysis.status, startsWith('Downloading'));
+      expect(on(actions, 'Get games…'), isTrue);
+      entry(actions, 'Get games…')!.run!();
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Get games'));
+      await tester.pump();
       await settle(tester);
+      expect(
+        w.parts.players.directory.players.single.fields['download'],
+        isNotNull,
+      );
     });
 
     testWidgets('a game opens at its start, without a word', (tester) async {
@@ -242,7 +252,7 @@ void main() {
     ) async {
       final view = analysis();
       await choose(tester, player);
-      await w.requests.newEmptyAnalysis();
+      await w.requests.analysis.newEmptyAnalysis();
       w.session
         ..playMove('e2e4')
         ..playMove('e7e5');
@@ -261,7 +271,7 @@ void main() {
     /// the book at its second move, pressed.
     Future<void> openGap(
       WidgetTester tester,
-      PlayerAnalysisView view, {
+      PlayersView view, {
       int game = 0,
     }) async {
       await show(
@@ -328,8 +338,8 @@ void main() {
     });
   });
 
-  group('Players', () {
-    testWidgets('re-entering Players & prep keeps a failed edit available '
+  group('the page', () {
+    testWidgets('re-entering the page keeps a failed edit available '
         'to retry or discard', (tester) async {
       tester.view
         ..physicalSize = const Size(1400, 900)
@@ -337,7 +347,7 @@ void main() {
       addTearDown(tester.view.reset);
       final view = playersView();
       final directory = w.parts.players.directory;
-      await show(tester, view.screen(const {}));
+      await show(tester, view.screen(const {})!);
 
       const notes = 'Prepare the Sicilian';
       store.failNextSave = true;
@@ -352,7 +362,7 @@ void main() {
       view.left();
       await tester.pumpWidget(const SizedBox.shrink());
       view.entered();
-      await show(tester, view.screen(const {}));
+      await show(tester, view.screen(const {})!);
       expect(retry, findsOneWidget);
       expect(find.text('Discard failed edit and reload'), findsOneWidget);
 
@@ -408,7 +418,7 @@ void main() {
         ..physicalSize = const Size(1400, 900)
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await show(tester, playersView().screen(const {}));
+      await show(tester, playersView().screen(const {})!);
       tester.widget<PlayersScreen>(find.byType(PlayersScreen)).onCopy(group);
       await settle(tester);
       expect(w.requests.status, 'Prep sheet copied, including saved lines.');

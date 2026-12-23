@@ -9,7 +9,7 @@ import 'library_messages.dart';
 import 'library_state.dart';
 import 'new_chapter_dialog.dart';
 
-/// The builder's two ways to make something, which the list's buttons and
+/// The two ways to make something in Repertoires, which the list's buttons and
 /// the Actions menu both run.
 ///
 /// One question, the name. Which side a repertoire is for is asked when its

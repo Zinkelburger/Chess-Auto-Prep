@@ -72,11 +72,11 @@ class _HistoryState extends State<TournamentHistory> {
                     selected: widget.run.selected?.id == t.id,
                     title: Text(t.config.name),
                     subtitle: Text(
-                      '${t.status} · ${t.games.length}/${t.config.gameCount} games\n${_scores(t)}',
+                      '${widget.run.statusOf(t)} · ${t.games.length}/${t.config.gameCount} games\n${_scores(t)}',
                     ),
                     onTap: () => widget.run.select(t),
                   ),
-                  if (t.status == 'running' && t.config.gameCount > 0)
+                  if (widget.run.plays(t) && t.config.gameCount > 0)
                     ProgressLine(value: t.games.length / t.config.gameCount),
                 ],
               );

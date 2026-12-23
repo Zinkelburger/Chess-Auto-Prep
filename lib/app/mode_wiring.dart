@@ -5,14 +5,15 @@ import '../features/bughouse/lab_engine.dart';
 import '../features/library/chapter_outline.dart';
 import '../features/library/library.dart';
 import '../features/my_games/game_book.dart';
+import '../features/my_games/my_games.dart';
+import '../features/my_games/puzzle_trainer.dart';
+import '../features/my_games/set_additions.dart';
+import '../features/my_games/source_games.dart';
+import '../features/my_games/tactics_set.dart';
 import '../features/pgn_viewer/auto_play.dart';
 import '../features/pgn_viewer/pgn_viewer.dart';
 import '../features/study/studies.dart';
-import '../features/tactics/my_games.dart';
-import '../features/tactics/puzzle_trainer.dart';
-import '../features/tactics/set_additions.dart';
-import '../features/tactics/source_games.dart';
-import '../features/tactics/tactics_set.dart';
+import '../features/trainer/due_today.dart';
 import '../features/trainer/trainer.dart';
 import '../features/trainer/training_scope.dart';
 import '../storage/my_accounts.dart';
@@ -119,10 +120,11 @@ final class TrainingWiring {
           await requests.open(set, game: game) is RequestDone,
       now: env.now,
     );
+    final reader = ScopeReader(files: env.chapterFiles, documents: env.store);
     final trainer = Trainer(
       session: session,
       settings: env.settings,
-      chapters: ScopeReader(files: env.chapterFiles, documents: env.store),
+      chapters: reader,
       files: env.progressFiles,
       analysis: workspace.analysis,
       time: (now: env.now, jitter: env.jitter),
@@ -148,6 +150,14 @@ final class TrainingWiring {
         accounts: env.accounts,
       ),
       lines: trainer,
+      due: DueToday(
+        trainer: trainer,
+        files: env.progressFiles,
+        reader: reader,
+        catalog: catalog,
+        books: workspace.books,
+        now: env.now,
+      ),
       myGames: MyGames(
         pendingWrites: env.pendingWrites,
         accounts: env.accounts,
@@ -160,8 +170,8 @@ final class TrainingWiring {
           saver: workspace.saver,
           set: tactics,
         ),
-        // A Stockfish of its own, with the pane's threads and table.
-        engine: env.startEngine,
+        engine: env.startJobEngine,
+        jobs: workspace.jobs,
         settings: env.settings,
         now: env.now,
       ),
@@ -175,6 +185,7 @@ final class TrainingWiring {
         readMistakes: tactics.load,
       ),
     );
+    requests.myGames.resumeSitting = puzzles.comeBack;
     _catalog = catalog;
     _catalog.addListener(_repertoiresChanged);
     modes.myGames.addListener(_gamesMayHaveChanged);

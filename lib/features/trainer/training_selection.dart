@@ -12,8 +12,13 @@ import '../../storage/document_repository.dart';
 import '../../storage/settings_store.dart';
 import '../../workspace/book/repertoire_catalog.dart';
 
-/// The trainer's chosen repertoire and browsing scope, independent of the
-/// document on the board. Browsing never starts or replaces a lesson.
+/// How much Train in Repertoires takes in: a chapter, every chapter of its
+/// repertoire, or every chapter of the opening book in use.
+enum TrainScope { chapter, repertoire, book }
+
+/// What Train in Repertoires takes in. A chapter that comes up on the board
+/// is what is trained ([enter]); the wider scopes last while the same one
+/// stays up. Browsing never starts or replaces a lesson.
 final class TrainingSelection extends ChangeNotifier {
   TrainingSelection(this.catalog, this.settings)
     : _seen = catalog?.inputsRevision ?? 0 {
@@ -22,12 +27,23 @@ final class TrainingSelection extends ChangeNotifier {
 
   final RepertoireCatalog? catalog;
   final SettingsStore? settings;
+
+  /// Whether this says what is trained: not in Study, which trains the
+  /// document on the board.
   bool active = false;
+
+  /// The repertoire's folder, and the chapter on Train last; empty and null
+  /// while there is none.
   String root = '';
   ChapterRef? chapter;
-  LineKey? line;
+  TrainScope _scope = TrainScope.repertoire;
   final Set<LineKey> picked = {};
   bool choosing = false;
+
+  /// The chapter on the board that the scope has taken account of.
+  ChapterRef? _taken;
+
+  TrainScope get scope => _scope;
 
   void chooseLines(bool on) {
     choosing = on;
@@ -35,35 +51,83 @@ final class TrainingSelection extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _endChoosing() {
+    choosing = false;
+    picked.clear();
+  }
+
   TrainingOptions get options => settings?.value.training ?? _options;
   TrainingOptions _options = TrainingOptions.defaults;
   List<RepertoireFolder> get repertoires => catalog?.repertoires ?? const [];
   RepertoireFolder? get repertoire =>
       repertoires.where((r) => r.path == root).firstOrNull;
-  String get title =>
-      chapter?.name ?? repertoire?.name ?? 'Choose a repertoire';
 
-  void enter(ChapterRef? current) {
-    if (active) return;
+  /// Train comes up, or the board changes under it, with [board] the chapter
+  /// there. One not seen before is what is trained from now on; the same one
+  /// leaves the scope as it was. With no repertoire's chapter up, the
+  /// repertoire last trained is offered whole.
+  void enter(ChapterRef? board) {
+    final came = !active;
     active = true;
-    root = options.repertoirePath;
-    if (root.isEmpty && current != null) {
-      root = catalog?.repertoireOf(current.path) ?? '';
-    }
-    chapter = null;
-    line = null;
-    picked.clear();
-    choosing = false;
-    if (root.isNotEmpty) update(options.copyWith(repertoirePath: root));
+    if (came) _endChoosing();
+    final at = _inRepertoire(board) ? board : null;
+    if (at != null && at != _taken) return showChapter(at);
+    if (!came) return;
+    if (root.isEmpty) root = options.repertoirePath;
     notifyListeners();
     _adoptOnly();
   }
 
+  bool _inRepertoire(ChapterRef? ref) =>
+      ref != null && catalog?.repertoireOf(ref.path) != null;
+
+  /// [board] is up only to be looked at, such as the place of a mistake, or
+  /// as the last run left it: the scope does not follow it.
+  void looksAt(ChapterRef? board) => _taken = board;
+
+  /// Trains [ref] alone.
+  void showChapter(ChapterRef ref) {
+    chapter = ref;
+    _taken = ref;
+    _show(TrainScope.chapter, catalog?.repertoireOf(ref.path) ?? root);
+  }
+
+  /// Trains every chapter of [repertoire].
+  void showRepertoire(RepertoireFolder repertoire) {
+    if (repertoire.path != root) chapter = null;
+    _show(TrainScope.repertoire, repertoire.path);
+  }
+
+  /// Trains the opening book in use.
+  void showBook() => _show(TrainScope.book, root);
+
+  /// The scope control: the chapter last trained, or its repertoire, or the
+  /// book. A repertoire with no chapter seen yet starts at its first.
+  void choose(TrainScope scope) {
+    if (scope == TrainScope.chapter) {
+      chapter ??= repertoire?.chapters.firstOrNull;
+      if (chapter == null) return;
+    }
+    _show(scope, root);
+  }
+
+  void _show(TrainScope scope, String at) {
+    active = true;
+    _scope = scope;
+    root = at;
+    _endChoosing();
+    if (root != options.repertoirePath && root.isNotEmpty) {
+      update(options.copyWith(repertoirePath: root));
+    } else {
+      notifyListeners();
+    }
+  }
+
   /// With nothing chosen and one repertoire to train, that one is the
-  /// choice: the list may be read after the trainer is entered.
+  /// choice: the list may be read after Train is entered.
   void _adoptOnly() {
     if (!active || root.isNotEmpty || repertoires.length != 1) return;
-    choose(repertoires.single);
+    showRepertoire(repertoires.single);
   }
 
   /// The catalog's [RepertoireCatalog.inputsRevision] last followed.
@@ -95,15 +159,17 @@ final class TrainingSelection extends ChangeNotifier {
       final source? => (source: source, id: key.id),
       null => key,
     };
-    final before = (root, chapter, line, {...picked});
+    final before = (root, chapter, {...picked});
     root = moved(root) ?? root;
     if (chapter case final ref?) {
       chapter = ref.inFile(moved(ref.path) ?? ref.path);
     }
-    if (line case final key?) line = followed(key);
+    if (_taken case final ref?) {
+      _taken = ref.inFile(moved(ref.path) ?? ref.path);
+    }
     picked
       ..clear()
-      ..addAll(before.$4.map(followed));
+      ..addAll(before.$3.map(followed));
     final scopes = {
       for (final key in options.pausedScopes) _movedScope(key, moved) ?? key,
     };
@@ -111,8 +177,7 @@ final class TrainingSelection extends ChangeNotifier {
     if (path == null && setEquals(scopes, options.pausedScopes)) {
       if (before.$1 != root ||
           before.$2?.path != chapter?.path ||
-          before.$3 != line ||
-          !setEquals(before.$4, picked)) {
+          !setEquals(before.$3, picked)) {
         notifyListeners();
       }
       return;
@@ -149,34 +214,11 @@ final class TrainingSelection extends ChangeNotifier {
     super.dispose();
   }
 
+  /// Study's Train tab trains the document on the board instead.
   void followDocument() {
     if (!active && !choosing) return;
     active = false;
-    chapter = null;
-    line = null;
-    picked.clear();
-    // Choosing lines belongs to the trainer mode; left on, it would hide
-    // every line from the builder's and Study's Train tabs.
-    choosing = false;
-    notifyListeners();
-  }
-
-  void choose(RepertoireFolder repertoire) {
-    active = true;
-    root = repertoire.path;
-    chapter = null;
-    line = null;
-    picked.clear();
-    choosing = false;
-    update(options.copyWith(repertoirePath: root));
-    notifyListeners();
-  }
-
-  void select({ChapterRef? chapter, LineKey? line}) {
-    this.chapter = chapter;
-    this.line = line;
-    picked.clear();
-    choosing = false;
+    _endChoosing();
     notifyListeners();
   }
 
@@ -187,16 +229,46 @@ final class TrainingSelection extends ChangeNotifier {
 
   static String chapterKey(ChapterRef ref) =>
       jsonEncode([ref.path, ref.section]);
-  bool get repertoirePaused => options.pausedScopes.contains(root);
-  bool chapterPaused(ChapterRef ref) =>
-      repertoirePaused || options.pausedScopes.contains(chapterKey(ref));
-  bool get scopePaused =>
-      chapter == null ? repertoirePaused : chapterPaused(chapter!);
 
+  /// Whether the whole repertoire holding [ref] is paused.
+  bool repertoirePausedFor(ChapterRef ref) =>
+      options.pausedScopes.contains(catalog?.repertoireOf(ref.path) ?? root) ||
+      _loose(ref.path) && options.pausedScopes.contains(catalog!.root);
+
+  /// Whether [path] is a PGN directly in the repertoires folder. Older
+  /// versions kept the pause of one under that folder.
+  bool _loose(String path) =>
+      catalog != null && p.equals(p.dirname(path), catalog!.root);
+  bool chapterPaused(ChapterRef ref) =>
+      repertoirePausedFor(ref) ||
+      options.pausedScopes.contains(chapterKey(ref));
+
+  /// Whether what is trained is paused as a whole: its chapters or their
+  /// repertoire. A book is not paused; its chapters may be.
+  bool get scopePaused => switch (scope) {
+    TrainScope.chapter => chapter != null && chapterPaused(chapter!),
+    TrainScope.repertoire =>
+      options.pausedScopes.contains(root) ||
+          _loose(root) && options.pausedScopes.contains(catalog!.root),
+    TrainScope.book => false,
+  };
+
+  /// Pauses or resumes what is trained. Resuming a chapter whose repertoire
+  /// is paused resumes that; its own pause, if any, stays.
+  void pause(bool paused) {
+    final ref = scope == TrainScope.chapter ? chapter : null;
+    pauseScope(
+      paused,
+      chapter: ref == null || !paused && repertoirePausedFor(ref) ? null : ref,
+    );
+  }
+
+  /// Pauses or resumes [chapter], or with none the repertoire.
   void pauseScope(bool paused, {ChapterRef? chapter}) {
     final key = chapter == null ? root : chapterKey(chapter);
     final next = {...options.pausedScopes};
     paused ? next.add(key) : next.remove(key);
+    if (!paused && chapter == null && _loose(root)) next.remove(catalog!.root);
     update(options.copyWith(pausedScopes: Set.unmodifiable(next)));
   }
 

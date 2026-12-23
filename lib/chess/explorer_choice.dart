@@ -122,22 +122,25 @@ final class ExplorerChoice {
     final classical = json['classicalOnly'];
     return ExplorerChoice(
       source: source ?? defaults.source,
-      speeds: speeds is List
-          ? {
-              for (final name in speeds)
-                for (final speed in LichessSpeed.values)
-                  if (speed.name == name) speed,
-            }
-          : defaults.speeds,
-      ratings: ratings is List
-          ? {
-              for (final rating in ratings)
-                if (rating is int && lichessRatings.contains(rating)) rating,
-            }
-          : defaults.ratings,
+      speeds: _some({
+        if (speeds is List)
+          for (final name in speeds)
+            for (final speed in LichessSpeed.values)
+              if (speed.name == name) speed,
+      }, defaults.speeds),
+      ratings: _some({
+        if (ratings is List)
+          for (final rating in ratings)
+            if (rating is int && lichessRatings.contains(rating)) rating,
+      }, defaults.ratings),
       classicalOnly: classical is bool ? classical : defaults.classicalOnly,
     );
   }
+
+  /// The tab keeps one of each on: with none Lichess has no games to count,
+  /// which would read as a position nobody played.
+  static Set<T> _some<T>(Set<T> read, Set<T> fallback) =>
+      read.isEmpty ? fallback : read;
 
   @override
   bool operator ==(Object other) => other is ExplorerChoice && other.key == key;

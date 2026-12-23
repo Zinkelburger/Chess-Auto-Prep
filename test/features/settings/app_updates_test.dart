@@ -451,6 +451,19 @@ void main() {
     expect(releases.checks, 2);
   });
 
+  test('a check made offline is made again without waiting a day', () async {
+    releases.answer = const ReleaseCheckFailed(ReleaseProblem.unreachable);
+    final updates = await started(
+      automatic: true,
+      poll: const Duration(milliseconds: 10),
+    );
+    await until(() => releases.checks >= 2);
+    expect(settings.value.updates.lastChecked, isNull);
+    releases.answer = LatestRelease(parseRelease(releaseJson()));
+    await until(() => updates.prompt != null);
+    expect(settings.value.updates.lastChecked, isNotNull);
+  });
+
   test('nothing is published after the owner is gone', () async {
     final slow = Completer<ReleaseCheck>();
     final updates = scriptedUpdates(

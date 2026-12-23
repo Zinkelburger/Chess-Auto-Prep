@@ -3,12 +3,11 @@ import 'package:chess_auto_prep/workspace/workspace_tabs.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('the builder offers no tab that belongs to another mode', () {
+  test('Repertoires offers no tab that belongs to another mode', () {
     final offered = {for (final tab in newWorkspaceTabs().tabs) tab.id};
     expect(
       offered.intersection({
         WorkspaceTab.puzzle,
-        WorkspaceTab.source,
         WorkspaceTab.book,
         WorkspaceTab.filter,
         WorkspaceTab.solitaire,
@@ -20,16 +19,20 @@ void main() {
     expect(offered, containsAll([WorkspaceTab.moves, WorkspaceTab.search]));
   });
 
-  test('Train, the puzzle and the game are always there in their modes', () {
-    for (final (tabs, pinned) in [
-      (trainerTabs(), WorkspaceTab.train),
-      (puzzleTabs(), WorkspaceTab.puzzle),
-      (bookTabs(), WorkspaceTab.moves),
-    ]) {
-      expect(tabs.isOpen(pinned), isTrue);
-      tabs.close(pinned);
-      expect(tabs.isOpen(pinned), isTrue, reason: '$pinned cannot be closed');
-    }
+  test('Train is always there on its side of Repertoires', () {
+    final tabs = trainerTabs();
+    expect(tabs.isOpen(WorkspaceTab.train), isTrue);
+    tabs.close(WorkspaceTab.train);
+    expect(tabs.isOpen(WorkspaceTab.train), isTrue, reason: 'cannot be closed');
+  });
+
+  test('My games has one Game tab, and the puzzle beside it', () {
+    final tabs = myGamesTabs();
+    expect(
+      [for (final tab in tabs.tabs) tab.title],
+      ['Game', 'Puzzle', 'Book', 'Review', 'Explorer'],
+    );
+    expect(tabs.selected, WorkspaceTab.moves);
   });
 
   test('the menu shows or closes each tab that can go, by name, with the '

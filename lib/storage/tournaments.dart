@@ -35,6 +35,13 @@ final class TournamentFailed<T> extends TournamentResult<T> {
   final String message;
 }
 
+/// Which tournaments are being played right now, by any copy of the app or
+/// by the runner under `tools/`.
+abstract interface class TournamentPresence {
+  /// This process plays [id] no more.
+  void left(String id);
+}
+
 abstract interface class TournamentPreviews {
   Future<TournamentResult<List<String?>>> positions(String id);
 }
@@ -62,7 +69,11 @@ abstract interface class TournamentStore {
 /// replaces until the document store and JSON commit.
 /// Replays accept an already-applied participant and refuse unrelated edits.
 final class FileTournaments
-    implements TournamentStore, TournamentNotifications, TournamentPreviews {
+    implements
+        TournamentStore,
+        TournamentNotifications,
+        TournamentPreviews,
+        TournamentPresence {
   FileTournaments({
     required Directory root,
     required this.support,
@@ -88,6 +99,22 @@ final class FileTournaments
       return const TournamentFailed('Could not read the final positions.');
     }
   }
+
+  @override
+  void left(String id) => _playing.remove(id)?.release();
+
+  /// The marks of the tournaments this process plays, from [create] until
+  /// [left] or the end of the process.
+  final _playing = <String, LiveMark>{};
+  String _mark(String id) => p.join(_folder(id), '.playing.sqlite3');
+
+  void _enter(String id) {
+    if (_playing.containsKey(id)) return;
+    if (LiveMark.take(_mark(id)) case final mark?) _playing[id] = mark;
+  }
+
+  bool _isLive(String id) =>
+      _playing.containsKey(id) || LiveMark.held(_mark(id));
 
   @override
   Stream<void> changes() => TournamentInbox(root).changes();
@@ -178,7 +205,9 @@ final class FileTournaments
         throw const FormatException('Mismatched tournament identity.');
       }
       _validateHistoryFields(tournament);
-      return tournament;
+      return tournament.isOver
+          ? tournament
+          : Tournament(tournament.json, live: _isLive(id));
     } on Object catch (error) {
       log.w('read tournament $id', _reason(error));
       warnings.add('Cannot read tournament $id: ${_reason(error)}');
@@ -202,6 +231,7 @@ final class FileTournaments
         if (current == null) {
           await _publish(_metadata(initial.id), _encoded(initial));
         }
+        _enter(initial.id);
         return initial;
       });
     },
@@ -328,53 +358,82 @@ final class FileTournaments
 
   @override
   Future<TournamentResult<List<TournamentEngine>>> engines() async {
-    var setAside = false;
+    String? warning;
     final result = await _guard('read tournament engines', () async {
       _checkRoot();
       if (!await recoveryDirectory(root)) return <TournamentEngine>[];
       return withDirectoryLock(root, () async {
-        final (engines, aside) = await _registry(_enginesPath);
-        setAside = aside;
-        return engines ?? <TournamentEngine>[];
+        final read = await _registry(_enginesPath);
+        warning = read.setAside
+            ? 'The engine registry could not be read and was set aside.'
+            : switch (read.unread.length) {
+                0 => null,
+                1 =>
+                  'An engine in engines.json could not be read. It is kept '
+                      'in the file as it is.',
+                final n =>
+                  '$n engines in engines.json could not be read. They are '
+                      'kept in the file as they are.',
+              };
+        return read.engines ?? <TournamentEngine>[];
       });
     });
     return switch (result) {
-      TournamentSaved(:final value) when setAside => TournamentSaved(
+      TournamentSaved(:final value) => TournamentSaved(
         value,
-        warnings: const [
-          'The engine registry could not be read and was set aside.',
-        ],
+        warnings: [?warning],
       ),
-      _ => result,
+      TournamentFailed() => result,
     };
   }
 
   String get _enginesPath => p.join(root.path, 'engines.json');
 
-  /// The engines `engines.json` lists, or null when there is none. One that
-  /// cannot be read is moved into quarantine, logged, and read as none, so
-  /// one broken file never stops the registry; a file that cannot be moved
-  /// aside fails the call instead, so nothing is ever written over it. The
+  /// The engines `engines.json` lists, or null when there is none. A file
+  /// that cannot be read is moved into quarantine, logged, and read as none,
+  /// so one broken file never stops the registry; a file that cannot be moved
+  /// aside fails the call instead, so nothing is ever written over it. A row
+  /// that is no engine is only left out, and a save writes it back. The
   /// caller holds the directory lock.
-  Future<(List<TournamentEngine>?, bool)> _registry(String path) async {
+  Future<_Registry> _registry(String path) async {
     try {
       final text = await _readRecord(path);
-      if (text == null) return (null, false);
+      if (text == null) return _noRegistry;
       final data = jsonDecode(text);
       if (data is! List) {
         throw const FormatException('Invalid engine registry.');
       }
+      final unread = [
+        for (final row in data)
+          if (!_isEngine(row)) row,
+      ];
+      if (unread.isNotEmpty) {
+        log.w('read $path', '${unread.length} rows that are no engine');
+      }
       return (
-        [for (final row in data) TournamentEngine(tournamentObject(row))],
-        false,
+        engines: [
+          for (final row in data)
+            if (_isEngine(row)) TournamentEngine(tournamentObject(row)),
+        ],
+        unread: unread,
+        setAside: false,
       );
     } on Exception catch (error) {
       if (error is! FormatException && error is! RecoveryRequired) rethrow;
       final reason = 'Unreadable engine registry: $error';
       if (!await quarantine(support, File(path), reason)) rethrow;
-      return (null, true);
+      return (engines: null, unread: const <Object?>[], setAside: true);
     }
   }
+
+  /// Whether a registry row can be run and named: an id, and text where the
+  /// program and its name go.
+  static bool _isEngine(Object? row) =>
+      row is Map &&
+      row['id'] is String? &&
+      row['name'] is String? &&
+      row['executablePath'] is String? &&
+      (row['id'] ?? row['executablePath']) != null;
 
   @override
   Future<TournamentResult<void>> saveEngines(
@@ -385,21 +444,29 @@ final class FileTournaments
     await recoveryDirectory(root, create: true);
     await withDirectoryLock(root, () async {
       final path = _enginesPath;
-      final (engines, _) = await _registry(path);
+      final (:engines, :unread, setAside: _) = await _registry(path);
       final current = engines == null
           ? null
           : jsonEncode([for (final e in engines) e.json]);
       final expected = jsonEncode([for (final e in before) e.json]);
       final target = jsonEncode([for (final e in after) e.json]);
       if (current == target) return;
+      final rows = jsonEncode([for (final e in after) e.json, ...unread]);
       if ((current == null && before.isNotEmpty) ||
           (current != null && current != expected)) {
         throw StateError('The engine registry changed. Refresh before saving.');
       }
-      await _publish(path, target);
+      await _publish(path, rows);
     });
   });
 }
+
+typedef _Registry = ({
+  List<TournamentEngine>? engines,
+  List<Object?> unread,
+  bool setAside,
+});
+const _Registry _noRegistry = (engines: null, unread: [], setAside: false);
 
 /// History reads these fields lazily, including the seats used for standings.
 /// Check them while a decoding failure can still be attributed to one file.

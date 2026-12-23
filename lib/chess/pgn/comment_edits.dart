@@ -3,7 +3,7 @@ import 'package:collection/collection.dart';
 import 'board_shapes.dart';
 import 'chapter.dart';
 import 'chapter_edit.dart';
-import 'chapter_edits.dart' show withIntroductionGame;
+import 'chapter_edits.dart' show holdsOnlyIntroduction, withIntroductionGame;
 import 'chapter_line.dart';
 import 'comment_text.dart';
 import 'game_tree.dart';
@@ -79,15 +79,6 @@ CommentResult setComment(
   final unwritable = text == null ? null : commentRefusal(text);
   if (unwritable != null) return CommentUnwritable(unwritable);
   if (at.isRoot) {
-    final words = withProse(null, text);
-    if (chapter.lines.isEmpty && words != null && words.isNotEmpty) {
-      // A chapter with no games has nowhere to keep its introduction but a
-      // game of no moves, which the first move played then extends.
-      return CommentWritten(
-        withIntroductionGame(chapter, words),
-        written: GamesWritten(appended: 1),
-      );
-    }
     return _withIntroduction(chapter, (comment) => withProse(comment, text));
   }
   // Games can hold different notes on one move, and the chapter shows the
@@ -134,7 +125,7 @@ CommentResult setGlyph(
 bool isGlyph(int nag) => nag >= 1 && nag <= 6;
 
 bool isPositionGlyph(int nag) =>
-    const {10, 13, 14, 15, 16, 17, 18, 19}.contains(nag);
+    const {10, 11, 12, 13, 14, 15, 16, 17, 18, 19}.contains(nag);
 
 MoveNode _glyphed(MoveNode node, int? nag, {required bool position}) {
   final inGroup = position ? isPositionGlyph : isGlyph;
@@ -262,6 +253,17 @@ ChapterEdit setShapes(
   required List<BoardShape> shapes,
 }) {
   String? drawn(String? comment) => withShapes(comment, shapes);
+  // A game made only to hold the arrows goes with the last of them, so the
+  // chapter can start from any position again.
+  if (at.isRoot &&
+      holdsOnlyIntroduction(chapter) &&
+      shapesIn(chapter.tree.rootComment).isNotEmpty &&
+      (drawn(chapter.tree.rootComment) ?? '').isEmpty) {
+    return ChapterEdited(
+      withLines(chapter, const []),
+      GamesArranged(order: const [], before: 1),
+    );
+  }
   // Only games drawing what the board shows are redrawn, as with words;
   // the order the shapes were written in does not matter.
   final shown = at.isRoot ? null : shapesIn(chapter.tree.nodeAt(at)?.comment);
@@ -354,6 +356,16 @@ CommentResult _withIntroduction(
   Chapter chapter,
   String? Function(String? comment) change,
 ) {
+  if (chapter.lines.isEmpty) {
+    final words = change(null);
+    if (words == null || words.isEmpty) return _unchanged(chapter);
+    // A chapter with no games has nowhere to keep its introduction but a
+    // game of no moves, which the first move played then extends.
+    return CommentWritten(
+      withIntroductionGame(chapter, words),
+      written: GamesWritten(appended: 1),
+    );
+  }
   final first = chapter.lines.firstWhereOrNull(
     (line) => chapter.treeInChapter(line) != null,
   );

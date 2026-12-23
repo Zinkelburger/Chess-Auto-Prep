@@ -40,9 +40,9 @@ Places, in order:
   sitting` (0–1000, default 0; `0 = all lines`), `Move delay` (200–2000 ms,
   step 100, default 700), `Replay missed moves` (on), `Rate difficulty
   myself` (off; `Off: graded from your mistakes. On: 1–4 after each line.`).
-  See [trainer](trainer.md).
-- **Tactics** — `Accept other winning moves` (off; `Checks alternative answers
-  at depth 14`). See [tactics](tactics.md).
+  See [training](training.md).
+- **My games** — `Accept other winning moves` (off; `Checks alternative answers
+  at depth 14`). See [My games](my-games.md).
 - **Engine** — `Analysis engine` (typeable choice: `Stockfish 19 (built in)`
   plus engines registered in Engine tournament that can analyse), `CPU cores`
   (1 – this machine's cores; half of them until the user picks; hint `of N on
@@ -72,7 +72,7 @@ Places, in order:
   analysis; with both teams on move, their searches share it`).
 - **Repertoire** — `Opponent model` (`Maia` | `DSC`, default Maia; `predicts
   their replies: Maia for any rating, DSC for masters`; the one network the
-  Replies table, the gaps, the audit, Expectimax and Player analysis all ask),
+  Replies table, the gaps, the audit, Expectimax and Players all ask),
   `Opponent rating` (1100–2900, step 100, default 2200; the
   Elo replies, gaps and coverage are predicted for, shared with Expectimax)
   and `Cover replies met once in` (5–1000 games, step 5, default 50).
@@ -87,7 +87,8 @@ Places, in order:
   control is the one button it needs now (see Actions). `Personal access
   token` (a secret field) shows only while signed out or checking.
 - **App** — `Version` (`2.1.0 · up to date · checked 3h ago`) with `Check
-  now`; `Check for updates automatically` (`At startup and once a day`);
+  now`; `Check for updates automatically` (`At startup and once a day`; one made
+  offline is made again within the hour);
   `Download updates automatically` (hidden for a copy that updates by hand);
   while there is a release, a `Chess Auto Prep X.Y.Z` row (see Actions);
   `Previous update did not finish` with `Show log` after a failed install;
@@ -117,7 +118,8 @@ hint reads `Waiting for the browser…` with `Cancel`, or `The browser did not
 open. Copy the link and open it.` with `Copy link` and `Cancel`. `Cancel`
 puts back what the row showed before, so a login started again over a saved
 account leaves that account signed in, and a grant that arrives after it is
-not saved; because logging in again is asked for when Lichess refused the
+not saved. A login or token that fails puts it back too, with the reason;
+because logging in again is asked for when Lichess refused the
 saved login, the row then says `Lichess turned this login away. Log in again
 to renew it.` Signed in:
 `Logged in as <name> · until <date>` (or `· personal access token`) with `Log
@@ -135,7 +137,7 @@ token…`) → signed in, or `Lichess rejected that token. Check it was copied
 fully and has not been revoked.`
 
 **Log out** — no confirmation; `Logging out…`, every Lichess account key is
-removed. Game-download usernames are not touched (they live in Tactics ▸ `My
+removed. Game-download usernames are not touched (they live in My games ▸ `My
 accounts…`).
 
 **Updates** — release builds check GitHub Releases 10 s after start and then
@@ -161,7 +163,8 @@ asked about nor downloaded again. Failed automatic checks are only logged.
 `app.log` (at most 32 KiB / 160 lines; `DiagnosticReport`) to the clipboard;
 the hint reads `Preparing diagnostics…`, `Diagnostics copied.` or `Could not
 copy diagnostics. Try again.` It reads no account preferences or chess data
-and drops recognisable credential lines.
+and drops recognisable credential lines. The Lichess and Chess.com names
+games were downloaded for are replaced by `…` in file names and addresses.
 
 **View licences** — Flutter's licence page with every Dart package plus the
 bundled components in `lib/app/bundled_licences.dart` (Stockfish, Hivemind 3
@@ -187,7 +190,10 @@ be read is logged and left out.
   `acceptAlternativeAnswers`, `training`, `myGameSpeeds`, `updates` (switches,
   last check, skipped version), `workspaceLayouts`, `lastPlace` (where the
   window was, which the next launch opens on), `engineOn` (the board's
-  engine switch) and `hivemind` (`runOn`, `executable`, `thinkSeconds`). Unknown keys are kept and written back. Several have no row
+  engine switch) and `hivemind` (`runOn`, `executable`, `thinkSeconds`). Unknown
+  keys, also inside these, and values this build cannot read are kept and
+  written back. A number outside its range reads as the nearest limit or the
+  default. Several have no row
   and are set where they are used (explorer source and filters, puzzle
   filters, threat arrow, pane layouts, last place, engine switch).
 - **Fail open** — settings never block startup. A file that cannot be read is

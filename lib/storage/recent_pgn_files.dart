@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../diagnostics/log.dart';
+import 'moved_documents.dart';
 
 /// The files the PGN Viewer opened last, newest first.
 ///
@@ -41,8 +42,14 @@ final class RecentFilesUnreadable extends RecentFilesRead {
 const recentPgnFilesKey = 'pgn_viewer_recent_files';
 
 final class PreferencesRecentFiles implements RecentFiles {
-  PreferencesRecentFiles({this._preferences = SharedPreferences.getInstance});
+  PreferencesRecentFiles({
+    this._preferences = SharedPreferences.getInstance,
+    this.documents,
+  });
 
+  /// The present Documents folder, where files listed under an earlier one
+  /// are looked for.
+  final Directory? documents;
   final Future<SharedPreferences> Function() _preferences;
 
   @override
@@ -50,13 +57,27 @@ final class PreferencesRecentFiles implements RecentFiles {
     final List<String> saved;
     try {
       final prefs = await _preferences();
-      saved = prefs.getStringList(recentPgnFilesKey) ?? const [];
+      final value = prefs.get(recentPgnFilesKey);
+      saved = [
+        // An entry a path cannot be is only itself lost.
+        if (value is List)
+          for (final path in value)
+            if (path is String && path.isNotEmpty && !path.contains('\x00'))
+              path,
+      ];
     } on Object catch (error) {
       log.w('read the recent PGN files', error);
       return RecentFilesUnreadable('$error');
     }
+    final moved = switch (documents) {
+      final documents? => MovedDocuments(documents),
+      null => null,
+    };
+    await moved?.look(saved);
     return RecentFilesListed([
-      for (final path in saved)
+      for (final path in {
+        for (final path in saved) moved?.current(path) ?? path,
+      })
         if (await File(path).exists()) path,
     ]);
   }

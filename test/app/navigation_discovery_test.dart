@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/my_games_parts.dart';
 import '../support/window_fixture.dart';
 
 void main() {
@@ -16,19 +17,19 @@ void main() {
     tester,
   ) async {
     await w.pumpShell(tester);
-    await tester.tap(find.text('Repertoire builder'));
+    await tester.tap(find.text('Repertoires').first);
     await tester.pumpAndSettle();
-    expect(find.text('Opponent preparation'), findsOneWidget);
+    expect(find.text('Preparation'), findsOneWidget);
     await tester.tap(find.text('Find a mode…'));
     await tester.pumpAndSettle();
     final field = find.descendant(
       of: find.byType(AlertDialog),
       matching: find.byType(TextField),
     );
-    await tester.enterText(field, 'Repertoire trainer');
+    await tester.enterText(field, 'Databases');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(w.requests.mode, Mode.trainer);
+    expect(w.requests.mode, Mode.databases);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
@@ -44,7 +45,7 @@ void main() {
     final owner = Object();
     jobs.take(owner, 'Auditing', kind: EngineJobKind.audit);
     await tester.pumpAndSettle();
-    w.requests.switchTo(Mode.tactics);
+    w.requests.toPuzzles();
     await tester.pumpAndSettle();
     expect(jobs.blockingMessage, contains('Chapter audit'));
     await tester.tap(find.text('Chapter audit · running'));

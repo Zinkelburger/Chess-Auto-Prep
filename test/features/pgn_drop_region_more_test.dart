@@ -1,4 +1,4 @@
-// The builder's drop region: it shows where to drop only while a file is
+// Repertoires’ drop region: it shows where to drop only while a file is
 // over it, says so when nothing dropped was a PGN, and takes no drop while
 // the library is busy.
 import 'dart:async';
@@ -120,7 +120,7 @@ void main() {
       settled = true;
       return problem;
     });
-    // The user leaves the builder while the first file is being read.
+    // The user leaves Repertoires while the first file is being read.
     await tester.pumpWidget(const SizedBox.shrink());
     final secondRead = fixture.store.readEarly = Completer<void>();
     gate.complete();

@@ -197,7 +197,7 @@ List<SettingGroup> settingGroups({
   return [
     SettingGroup('Look', _lookRows(s, change)),
     SettingGroup('Training', _trainingRows(s, change)),
-    SettingGroup('Tactics', [
+    SettingGroup('My games', [
       SettingRow(
         'Accept other winning moves',
         ToggleSetting(

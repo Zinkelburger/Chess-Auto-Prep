@@ -94,13 +94,16 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
 
   Future<void> _discard() => confirmDiscardHeld(context, () => widget.session);
 
-  Future<void> _undo() async {
-    final result = await widget.session.undo();
+  void _undo() => _step(widget.session.undo(), 'Nothing to undo right now');
+  void _redo() => _step(widget.session.redo(), 'Nothing to redo right now');
+
+  Future<void> _step(Future<UndoResult> going, String nothing) async {
+    final result = await going;
     if (!mounted) return;
     setState(
       () => _notice = switch (result) {
         Restored() => null,
-        UndoRefused(:final reason) => reason ?? 'Nothing to undo right now',
+        UndoRefused(:final reason) => reason ?? nothing,
       },
     );
   }
@@ -139,11 +142,15 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
       ]),
       builder: (context, _) {
         // While part of the game is hidden — a puzzle's answer — the note
-        // on the start and the moves' glyphs would give it away.
+        // on the start and the moves' glyphs would give it away. While
+        // something else has the board they would too, but it lets go again,
+        // so the strip keeps its room with nothing about the move in it.
+        final waits = widget.session.handEditsWait;
         final editing =
             widget.editing.value &&
             widget.session.chapter != null &&
-            widget.session.shownTo == null;
+            widget.session.shownTo == null &&
+            (widget.session.takesHandEdits || waits);
         // Held edits on a file this app may not write are the plan, not a
         // refusal: Save offers a copy or a study instead.
         final holding =
@@ -183,22 +190,18 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
                 ),
               if (refusal != null) _Notice(_refusalNotice(refusal)),
               if (_notice case final notice?) _Notice(notice),
-              if (editing) ...[
-                const SizedBox(height: Space.s),
-                Wrap(
-                  spacing: Space.m,
-                  runSpacing: Space.xs,
-                  children: [
-                    _Glyphs(session: widget.session),
-                    _Glyphs(session: widget.session, position: true),
-                  ],
+              if (editing)
+                Visibility(
+                  visible: !waits,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  maintainSize: true,
+                  child: _MoveTools(
+                    session: widget.session,
+                    studyTools: widget.studyTools,
+                    note: !widget.commentInNote,
+                  ),
                 ),
-                if (widget.studyTools && !widget.session.cursor.value.isRoot)
-                  _QuizControls(session: widget.session),
-                const SizedBox(height: Space.s),
-                if (!widget.commentInNote)
-                  CommentField(session: widget.session),
-              ],
             ],
           ),
         );
@@ -209,78 +212,110 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
   /// Whether the strip offers Save: edits are held off the file.
   bool get _held => widget.session.hasHeldEdits || widget.session.holdsEdits;
 
-  Widget _stateRow(bool editing, SaveState state) => Row(
-    children: [
-      if (editing) ...[
-        if (widget.done) ...[
-          // Save, while there is something to save, is the filled one.
-          _held
-              ? OutlinedButton(
-                  onPressed: () => widget.editing.value = false,
-                  style: OutlinedButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  child: const Text('Done'),
-                )
-              : FilledButton(
-                  onPressed: () => widget.editing.value = false,
-                  style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  child: const Text('Done'),
-                ),
-          const SizedBox(width: Space.s),
+  /// Done, Undo and Redo, then what became of the words, then what can be
+  /// done about them: on one line, or under each other in a pane too narrow
+  /// for the words to be read between the buttons.
+  Widget _stateRow(bool editing, SaveState state) => LayoutBuilder(
+    builder: (context, box) {
+      final before = editing ? _editingButtons() : const <Widget>[];
+      final after = _wayButtons(state);
+      final needed = after.isEmpty ? editStripBreak : editStripHeldBreak;
+      if (box.maxWidth >= MediaQuery.textScalerOf(context).scale(needed)) {
+        return Row(
+          children: [
+            ...before,
+            if (before.isNotEmpty) const SizedBox(width: Space.s),
+            Expanded(child: _stateWords(state)),
+            for (final button in after) ...[
+              const SizedBox(width: Space.s),
+              button,
+            ],
+          ],
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (before.isNotEmpty) Wrap(children: before),
+          _stateWords(state),
+          if (after.isNotEmpty) Wrap(spacing: Space.s, children: after),
         ],
-        ToolButton(
-          icon: AppIcons.undo,
-          tooltip: AppKey.undo.tip('Undo'),
-          onPressed: widget.session.canUndo ? _undo : null,
-        ),
-        const SizedBox(width: Space.s),
-      ],
-      Expanded(
-        child: switch (widget.session) {
-          DocumentSession(isScratch: true) => const _Notice('Not saved'),
-          DocumentSession(hasHeldEdits: true, readOnly: _?) => const _Notice(
-            'Unsaved changes · this file is read-only',
-          ),
-          DocumentSession(hasHeldEdits: true) => const _Notice(
-            'Unsaved changes',
-          ),
-          // Held edits are off the file, so there is nothing for the save
-          // line to report until one is made.
-          DocumentSession(holdsEdits: true) => const _Notice(
-            'Edits stay unsaved until you save them',
-          ),
-          _ => Semantics(liveRegion: true, child: _SaveLine(state: state)),
-        },
-      ),
-      if (state is SaveFailed)
-        OutlinedButton(
-          onPressed: widget.session.retrySave,
-          child: const Text('Retry save'),
-        ),
-      if (_held) ...[
-        TextButton(
-          onPressed: widget.session.hasHeldEdits ? _discard : null,
-          child: const Text('Discard'),
-        ),
-        const SizedBox(width: Space.s),
-        Tooltip(
-          message: AppKey.save.tip(
-            widget.session.readOnly == null
-                ? 'Save to the file'
-                : 'Save as a copy or to a study',
-          ),
-          child: FilledButton(
-            onPressed: widget.onSave ?? widget.session.keepHeld,
-            style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
-            child: const Text('Save'),
-          ),
-        ),
-      ],
-    ],
+      );
+    },
   );
+
+  List<Widget> _editingButtons() => [
+    if (widget.done)
+      Padding(
+        padding: const EdgeInsets.only(right: Space.s),
+        // Save, while there is something to save, is the filled one.
+        child: _held
+            ? OutlinedButton(
+                onPressed: () => widget.editing.value = false,
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                ),
+                child: const Text('Done'),
+              )
+            : FilledButton(
+                onPressed: () => widget.editing.value = false,
+                style: FilledButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                ),
+                child: const Text('Done'),
+              ),
+      ),
+    ToolButton(
+      icon: AppIcons.undo,
+      tooltip: AppKey.undo.tip('Undo'),
+      onPressed: widget.session.canUndo ? _undo : null,
+    ),
+    ToolButton(
+      icon: AppIcons.redo,
+      tooltip: AppKey.redo.tip('Redo'),
+      onPressed: widget.session.canRedo ? _redo : null,
+    ),
+  ];
+
+  Widget _stateWords(SaveState state) => switch (widget.session) {
+    DocumentSession(isScratch: true) => const _Notice('Not saved'),
+    DocumentSession(hasHeldEdits: true, readOnly: _?) => const _Notice(
+      'Unsaved changes · this file is read-only',
+    ),
+    DocumentSession(hasHeldEdits: true) => const _Notice('Unsaved changes'),
+    // Held edits are off the file, so there is nothing for the save
+    // line to report until one is made.
+    DocumentSession(holdsEdits: true) => const _Notice(
+      'Edits stay unsaved until you save them',
+    ),
+    _ => Semantics(liveRegion: true, child: _SaveLine(state: state)),
+  };
+
+  List<Widget> _wayButtons(SaveState state) => [
+    if (state is SaveFailed)
+      OutlinedButton(
+        onPressed: widget.session.retrySave,
+        child: const Text('Retry save'),
+      ),
+    if (_held) ...[
+      TextButton(
+        onPressed: widget.session.hasHeldEdits ? _discard : null,
+        child: const Text('Discard'),
+      ),
+      Tooltip(
+        message: AppKey.save.tip(
+          widget.session.readOnly == null
+              ? 'Save to the file'
+              : 'Save as a copy or to a study',
+        ),
+        child: FilledButton(
+          onPressed: widget.onSave ?? widget.session.keepHeld,
+          style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+          child: const Text('Save'),
+        ),
+      ),
+    ],
+  ];
 }
 
 bool _trouble(SaveState state) =>
@@ -289,6 +324,39 @@ bool _trouble(SaveState state) =>
     state is SaveStopped ||
     state is DocumentReadOnly ||
     state is DocumentFollowing;
+
+/// The glyphs, the quiz markers and the note of the move the board is on.
+class _MoveTools extends StatelessWidget {
+  const _MoveTools({
+    required this.session,
+    required this.studyTools,
+    required this.note,
+  });
+
+  final DocumentSession session;
+  final bool studyTools;
+  final bool note;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SizedBox(height: Space.s),
+      Wrap(
+        spacing: Space.m,
+        runSpacing: Space.xs,
+        children: [
+          _Glyphs(session: session),
+          _Glyphs(session: session, position: true),
+        ],
+      ),
+      if (studyTools && !session.cursor.value.isRoot)
+        _QuizControls(session: session),
+      const SizedBox(height: Space.s),
+      if (note) CommentField(session: session),
+    ],
+  );
+}
 
 /// What the screen tells the user about an edit that did not happen.
 String _refusalNotice(EditRefused refusal) => switch (refusal) {
@@ -302,9 +370,11 @@ String _refusalNotice(EditRefused refusal) => switch (refusal) {
   EditNotWritten(:final reason) =>
     'That change was not made: $reason. The chapter is as it was.',
   MoveLost() => 'That move could not be written, so nothing was saved.',
-  MovesNotTaken() =>
-    'Training does not add moves to the repertoire. New analysis tab opens '
-        'a copy to try them on.',
+  FileOnlyFollowed() =>
+    'Training does not change the file. Switch to Edit to change it.',
+  BoardOffTheFile() =>
+    'The board is off the file, so nothing in it was changed. Go back to the '
+        'file to edit it.',
 };
 
 /// The save state in words. Only a failure and a conflict take a colour:
@@ -430,10 +500,11 @@ class _Glyphs extends StatelessWidget {
         children: [
           for (final nag in _nags)
             Tooltip(
-              message: _glyphMeaning(nag),
+              message: nagMeaning(nag)!,
               child: ToggleChip(
                 label: nagGlyph(nag)!,
-                selected: nag == current,
+                // The file may write `=` another way than this strip does.
+                selected: current != null && nagGlyph(nag) == nagGlyph(current),
                 onSelected: move == null
                     ? null
                     : (on) =>
@@ -443,50 +514,44 @@ class _Glyphs extends StatelessWidget {
         ],
       );
     }
-    return ToggleButtons(
-      isSelected: [for (final nag in _nags) nag == current],
-      onPressed: move == null
-          ? null
-          : (index) {
-              final nag = _nags[index];
-              session.setGlyph(
-                at,
-                nag == current ? null : nag,
-                position: position,
-              );
-            },
-      constraints: const BoxConstraints(
-        minWidth: glyphButtonWidth,
-        minHeight: glyphButtonHeight,
-      ),
-      children: [
-        for (final nag in _nags)
-          Tooltip(
-            message: _glyphMeaning(nag),
-            child: Text(nagGlyph(nag)!, style: monoText),
-          ),
-      ],
+    return LayoutBuilder(
+      builder: (context, box) => box.maxWidth >= glyphRowWidth
+          ? _joined(at, move, current, _nags)
+          // The narrowest pane has room for three: good marks over poor.
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              spacing: Space.xs,
+              children: [
+                _joined(at, move, current, _nags.sublist(0, 3)),
+                _joined(at, move, current, _nags.sublist(3)),
+              ],
+            ),
     );
   }
-}
 
-String _glyphMeaning(int nag) => switch (nag) {
-  1 => 'Good move',
-  2 => 'Mistake',
-  3 => 'Brilliant move',
-  4 => 'Blunder',
-  5 => 'Interesting move',
-  6 => 'Dubious move',
-  10 => 'Equal position',
-  13 => 'Unclear position',
-  14 => 'White is slightly better',
-  15 => 'Black is slightly better',
-  16 => 'White is better',
-  17 => 'Black is better',
-  18 => 'White is winning',
-  19 => 'Black is winning',
-  _ => '',
-};
+  Widget _joined(NodePath at, MoveNode? move, int? current, List<int> nags) =>
+      ToggleButtons(
+        isSelected: [for (final nag in nags) nag == current],
+        onPressed: move == null
+            ? null
+            : (index) => session.setGlyph(
+                at,
+                nags[index] == current ? null : nags[index],
+              ),
+        constraints: const BoxConstraints(
+          minWidth: glyphButtonWidth,
+          minHeight: glyphButtonHeight,
+        ),
+        children: [
+          for (final nag in nags)
+            Tooltip(
+              message: nagMeaning(nag)!,
+              child: Text(nagGlyph(nag)!, style: monoText),
+            ),
+        ],
+      );
+}
 
 class _QuizControls extends StatelessWidget {
   const _QuizControls({required this.session});

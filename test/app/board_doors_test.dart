@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/repertoire_sides.dart';
 import '../support/scripted_files.dart';
 import '../support/window_fixture.dart';
 
@@ -122,7 +123,7 @@ void main() {
         inspection.session.tree!.lineTo(variation).map((move) => move.san);
     inspection.hide();
 
-    await w.requests.newEmptyAnalysis();
+    await w.requests.analysis.newEmptyAnalysis();
     expect(documents.tabs.selected, isNot(sicilianTab));
     inspecting = await inspection.show();
     expect(inspecting, isTrue);
@@ -291,7 +292,7 @@ void main() {
       await tester.runAsync(() => w.requests.open(kidMain));
       expect(board(), contains('Paste FEN'));
       expect(board(), isNot(contains('Save to repertoire…')));
-      w.requests.switchTo(Mode.trainer);
+      w.requests.toTrain();
       expect(board(), contains('Paste FEN'));
       w.requests.switchTo(Mode.pgnViewer);
       expect(board(), contains(AppKey.paste.action));

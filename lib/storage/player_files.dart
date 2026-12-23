@@ -9,6 +9,7 @@ import '../chess/players/player.dart';
 import '../diagnostics/log.dart';
 import 'atomic_write.dart';
 import 'file_lock.dart';
+import 'moved_documents.dart';
 
 typedef PlayerDirectory = ({
   List<Player> players,
@@ -35,9 +36,16 @@ final class PlayerConflict implements Exception {
 
 /// Updates the shared formats under their folder lock, rereading before every
 /// edit. A stale row is refused; unrelated rows and unknown fields survive.
+///
+/// The files a player or group links are named by absolute path. Links from
+/// before Documents moved are read where their files are now, and an edit of
+/// that player or group writes them so; every other row keeps its own.
 final class PlayerFiles implements PlayerStore {
-  PlayerFiles(this.root);
+  PlayerFiles(this.root, {this.documents});
   final Directory root;
+
+  /// The present Documents folder; none in a test that links no files.
+  final Directory? documents;
   Directory get _groups => Directory(p.join(root.path, 'tournaments'));
   static const _equal = DeepCollectionEquality();
 
@@ -51,6 +59,32 @@ final class PlayerFiles implements PlayerStore {
       );
     }
     return Map<String, Object?>.from(raw);
+  }
+
+  /// Reads the links of a row where their files are now, for one pass.
+  Map<String, Object?> Function(Map<String, Object?>) _linksHere() {
+    final documents = this.documents;
+    if (documents == null) return (row) => row;
+    final moved = MovedDocuments(documents);
+    String here(String path) => path.isEmpty ? path : moved.current(path);
+    Object? link(Object? entry) => switch (entry) {
+      {'path': final String path} => {
+        ...Map<String, Object?>.from(entry as Map),
+        'path': here(path),
+      },
+      _ => entry,
+    };
+    return (row) => {
+      for (final MapEntry(:key, :value) in row.entries)
+        key: switch ((key, value)) {
+          ('prep_file' || 'study', final String path) => here(path),
+          ('pgn_files', final List<Object?> files) => [
+            for (final file in files) file is String ? here(file) : file,
+          ],
+          ('studies', final List<Object?> links) => [...links.map(link)],
+          _ => value,
+        },
+    };
   }
 
   String get _people => p.join(root.path, 'people.json');
@@ -86,6 +120,7 @@ final class PlayerFiles implements PlayerStore {
   /// writes them back untouched.
   static ({List<Player> players, int unread, String reasons}) _rows(
     Map<String, Object?> json,
+    Map<String, Object?> Function(Map<String, Object?>) linksHere,
   ) {
     final players = <Player>[];
     final seen = <String>{};
@@ -101,7 +136,7 @@ final class PlayerFiles implements PlayerStore {
         continue;
       }
       seen.add(_id(row)! as String);
-      players.add(Player(Map<String, Object?>.from(row! as Map)));
+      players.add(Player(linksHere(Map<String, Object?>.from(row! as Map))));
     }
     return (
       players: players,
@@ -125,10 +160,11 @@ final class PlayerFiles implements PlayerStore {
   @override
   Future<PlayerDirectory> read() async {
     final warnings = <String>[];
+    final linksHere = _linksHere();
     var players = <Player>[];
     try {
       final json = await _read(_people, 'chess-auto-prep/people@1');
-      final rows = _rows(json);
+      final rows = _rows(json, linksHere);
       players = rows.players;
       for (final player in players) {
         _logUnread('people.json', 'player ${player.id}', player.unreadFields);
@@ -156,12 +192,11 @@ final class PlayerFiles implements PlayerStore {
     if (!await _groups.exists()) {
       return (players: players, groups: groups, warnings: warnings);
     }
-    await for (final file in _groups.list()) {
-      if (file is! File || p.extension(file.path) != '.json') continue;
+    for (final file in await _groupFiles(warnings)) {
       try {
         final data = await _read(file.path, 'chess-auto-prep/tournament@1');
         data['id'] ??= p.basenameWithoutExtension(file.path);
-        final group = PlayerGroup(data);
+        final group = PlayerGroup(linksHere(data));
         if (group.id != p.basenameWithoutExtension(file.path) ||
             group.entries.any((e) => e['person'] is! String)) {
           throw const FormatException('Invalid group or member ID.');
@@ -173,6 +208,21 @@ final class PlayerFiles implements PlayerStore {
       }
     }
     return (players: players, groups: groups, warnings: warnings);
+  }
+
+  /// The files the groups are in; none, with a warning, when the folder
+  /// cannot be listed, so the players still show.
+  Future<List<File>> _groupFiles(List<String> warnings) async {
+    try {
+      return [
+        await for (final file in _groups.list())
+          if (file is File && p.extension(file.path) == '.json') file,
+      ];
+    } on FileSystemException catch (e) {
+      log.w('list ${_groups.path}', e);
+      warnings.add('Could not read the groups: ${e.osError?.message ?? e}');
+      return const [];
+    }
   }
 
   /// A field of the wrong type reads as absent and stays in the file as it
@@ -201,7 +251,7 @@ final class PlayerFiles implements PlayerStore {
       final at = rows.indexWhere((row) => _readable(row) && _id(row) == id);
       final current = at < 0
           ? null
-          : Map<String, Object?>.from(rows[at] as Map);
+          : _linksHere()(Map<String, Object?>.from(rows[at] as Map));
       if (_equal.equals(current, next?.fields)) return; // Lost acknowledgement.
       if (!_equal.equals(current, expected?.fields)) {
         throw const PlayerConflict(
@@ -225,7 +275,7 @@ final class PlayerFiles implements PlayerStore {
     await withDirectoryLock(_groups, () async {
       final path = _group(group.id);
       final current = await File(path).exists()
-          ? await _read(path, 'chess-auto-prep/tournament@1')
+          ? _linksHere()(await _read(path, 'chess-auto-prep/tournament@1'))
           : null;
       if (current != null) current['id'] ??= group.id;
       if (_equal.equals(current, group.fields)) return;
@@ -243,7 +293,9 @@ final class PlayerFiles implements PlayerStore {
     await withDirectoryLock(_groups, () async {
       final path = _group(group.id);
       if (!await File(path).exists()) return;
-      final current = await _read(path, 'chess-auto-prep/tournament@1');
+      final current = _linksHere()(
+        await _read(path, 'chess-auto-prep/tournament@1'),
+      );
       current['id'] ??= group.id;
       if (!_equal.equals(current, group.fields)) {
         throw const PlayerConflict(

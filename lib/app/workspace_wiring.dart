@@ -3,6 +3,7 @@ import 'dart:async';
 import '../chess/generation/evaluation_source.dart';
 import '../engines/engine_supervisor.dart';
 import '../engines/fixed_depth.dart';
+import '../engines/on_demand_evaluator.dart';
 import '../net/chessdb_moves.dart';
 import '../net/search_evaluator.dart';
 import '../storage/document_repository.dart'
@@ -103,7 +104,7 @@ final class WorkspaceWiring {
   late final _review = GameReview(
     session: _session,
     jobs: _jobs,
-    launch: _env.startEngine,
+    launch: _env.startJobEngine,
   );
 
   late final _solitaire = Solitaire(
@@ -173,7 +174,12 @@ final class WorkspaceWiring {
 
   /// The one heavy engine job at a time: a search, its lines, an audit, a
   /// game review, a tournament.
-  late final _jobs = EngineJobs(_analysis, analysisTab: _inspection.engine);
+  late final _jobs = EngineJobs(
+    _analysis,
+    analysisTab: _inspection.engine,
+    boardCores: () =>
+        _env.settings.value.boardCoresBesideJob(_env.coresAvailable),
+  );
 
   /// For owners outside the workspace whose engines are one of the jobs.
   EngineJobs get jobs => _jobs;
@@ -181,7 +187,7 @@ final class WorkspaceWiring {
   late final _audit = ChapterAudit(
     session: _session,
     jobs: _jobs,
-    launch: _env.startEngine,
+    launch: _env.startJobEngine,
     evalCache: _env.evalCache,
     store: _env.audits,
     model: _replyModel,
@@ -219,13 +225,12 @@ final class WorkspaceWiring {
     pendingWrites: _env.pendingWrites,
   );
 
-  /// A second Stockfish for the fill, with the pane's threads and table:
-  /// the pane's own engine is paused for the run, so the machine is not
-  /// shared, and quitting this one when the run ends costs nothing the pane
-  /// has to rebuild.
+  /// A second Stockfish for the fill, with the pane's table and all but the
+  /// few cores the pane's own engine keeps for the run. Quitting it when the
+  /// run ends costs nothing the pane has to rebuild.
   Future<FillToolsResult> _fillTools(FillRequest request) async {
     if (request.method == SearchMethod.mainline) return _bookTools();
-    final started = await _env.startEngine();
+    final started = await _env.startJobEngine();
     if (started is StartFailed) return FillUnavailable(started.reason);
     final engine = (started as Started).engine;
     final local = CachedEvaluator(
@@ -258,11 +263,13 @@ final class WorkspaceWiring {
     );
   }
 
-  /// ChessDB through the environment's one client, a run of its own, and
-  /// the master games on this machine for the opponent's replies.
+  /// ChessDB through the environment's one client, a run of its own, the
+  /// master games on this machine for the opponent's replies, and a
+  /// Stockfish that starts only if ChessDB does not know a position.
   FillToolsResult _bookTools() => BookReady(
     chessDb: ChessDbMoves(_env.lookups.run()),
     practiceAt: MastersPlayed(_env.masterBook).at,
+    engine: OnDemandEvaluator(_env.startJobEngine, depth: bookEngineDepth),
   );
 
   /// Applies engine settings without launching analysis. Each app session

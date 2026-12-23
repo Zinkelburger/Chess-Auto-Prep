@@ -8,6 +8,10 @@ import '../ui/theme.dart' show builderMovesShare;
 import 'explorer/explorer.dart';
 import 'workspace_tabs.dart';
 
+/// The board's share until the player drags the divider, and again once they
+/// double-click it.
+const defaultBoardFraction = 0.4;
+
 enum PaneSplitDirection { right, below }
 
 sealed class ActionPaneNode {
@@ -80,7 +84,10 @@ final class ActionLayout extends ChangeNotifier {
   int _active = 0;
 
   bool _restoring = false;
-  double _boardFraction = 0.4;
+  double _boardFraction = defaultBoardFraction;
+
+  /// The board's share of the room it has with the card, as the divider was
+  /// dragged to; [defaultBoardFraction] until it is.
   double get boardFraction => _boardFraction;
 
   void resizeBoard(double share) {
@@ -150,40 +157,63 @@ final class ActionLayout extends ChangeNotifier {
     try {
       _root = tree;
       _empty.clear();
+      final bare = <int>{};
       for (final i in visible) {
         _ensure(i, fallback);
         final entry = panes['$i'] as Map;
         final names = entry['open'];
         final open = names is List ? names.whereType<String>() : <String>[];
-        final known = {for (final t in pane(i).tabs) t.id.name: t.id};
-        pane(i).restore(
-          [
+        final known = {
+          for (final t in pane(i).tabs) t.id.name: t.id,
+          // The puzzle's game had a tab of its own while puzzles were a mode.
+          if (pane(i).tabs.any((t) => t.id == WorkspaceTab.moves))
+            'source': WorkspaceTab.moves,
+        };
+        final kept = [
+          ...{
             for (final name in open)
-              if ((analysisInPanes || name != 'analysis') &&
-                  known.containsKey(name))
-                known[name]!,
-          ],
+              if (analysisInPanes || name != 'analysis') ?known[name],
+          },
+        ];
+        pane(i).restore(
+          kept,
           !analysisInPanes && entry['selected'] == 'analysis'
               ? null
               : known[entry['selected']],
         );
-        if (entry['empty'] == true && !pane(i).tabs.any((t) => t.pinned)) {
+        if (pane(i).tabs.any((t) => t.pinned)) continue;
+        if (entry['empty'] == true) {
           _empty.add(i);
+        } else if (kept.isEmpty) {
+          bare.add(i);
         }
       }
+      _dropBare(bare);
       _active = data['active'] is int && visible.contains(data['active'])
           ? data['active'] as int
           : visible.first;
       final share = data['board'];
       _boardFraction = share is num && share.isFinite
           ? share.toDouble().clamp(0.2, 0.8)
-          : 0.4;
+          : defaultBoardFraction;
       if (_book != null) _book!.value = data['book'] == true;
     } finally {
       _restoring = false;
     }
     notifyListeners();
     return true;
+  }
+
+  /// Closes the panes of a layout read back whose every tab is one the card
+  /// no longer has; the main pane takes another's tabs instead.
+  void _dropBare(Set<int> bare) {
+    for (final i in bare) {
+      if (i != 0) _root = _without(_root, i)!;
+    }
+    final heir = _heir;
+    if (!bare.contains(0) || heir == null) return;
+    pane(0).restore(openIn(heir), pane(heir).selected);
+    _root = _without(_swapped(_root, 0, heir), heir)!;
   }
 
   void resizeActive(double change) {
@@ -604,7 +634,7 @@ final class ActionLayout extends ChangeNotifier {
   ValueNotifier<bool>? get book => _book;
   ValueNotifier<bool>? _book;
 
-  /// The builder's start: Moves on the left, Expectimax on the right, the
+  /// Repertoires' start: Moves on the left, Expectimax on the right, the
   /// moves a little narrower ([builderMovesShare]) since they wrap and the
   /// Expectimax table's columns do not. The
   /// book starts shut and opens under the moves from its button; it is the

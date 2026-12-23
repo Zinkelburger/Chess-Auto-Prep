@@ -70,9 +70,9 @@ const _familyLimit = Timeout(Duration(minutes: 10));
 const _crashFaults = [('before', CrashBefore()), ('after', CrashAfter())];
 
 /// Registers [scenario]'s families as tests: `record` for the clean run's
-/// trace, then one test per family, each failing on a violation the
-/// scenario's ledger does not name or on a ledger entry that no longer
-/// shows.
+/// trace, then one test per family, and of the perturbed one a test per
+/// perturbation, each failing on a violation the scenario's ledger does not
+/// name or on a ledger entry that no longer shows.
 void faultMatrix<S, R>(
   StorageScenario<S, R> scenario, {
   Set<Family>? families,
@@ -83,12 +83,24 @@ void faultMatrix<S, R>(
   tearDownAll(matrix.dispose);
   group(scenario.name, () {
     test('record', () => matrix.check('record', matrix.record));
+    // A full run tries every fault inside every recovery: no limit.
+    final limit = matrix.options.exhaustive ? Timeout.none : _familyLimit;
     for (final family in families ?? scenario.families) {
+      if (family == Family.perturbed) {
+        for (final change in scenario.perturbations) {
+          final name = '${family.name}/${change.name}';
+          test(
+            name,
+            () => matrix.check(name, () => matrix.perturbed(change)),
+            timeout: limit,
+          );
+        }
+        continue;
+      }
       test(
         family.name,
         () => matrix.check(family.name, () => matrix.run(family)),
-        // A full run tries every fault inside every recovery: no limit.
-        timeout: matrix.options.exhaustive ? Timeout.none : _familyLimit,
+        timeout: limit,
       );
     }
   });
@@ -276,7 +288,7 @@ final class _Matrix<S, R> {
     Family.recoveryFault => _recoveryFamily(),
     Family.recoveryMissing => _missingFamily(),
     Family.recoveryCrash => _secondCrashFamily(),
-    Family.perturbed => _perturbedFamily(),
+    Family.perturbed => throw StateError('one perturbation at a time'),
   };
 
   // Crashes.
@@ -637,21 +649,14 @@ final class _Matrix<S, R> {
 
   // Another program's change between the crash and the reopen.
 
-  Future<List<Violation>> _perturbedFamily() async {
+  Future<List<Violation>> perturbed(Perturbation perturbation) async {
+    final family = 'perturbed/${perturbation.name}';
     final violations = <Violation>[];
-    final pending = await _pendingStates(
-      (crashAt) => scenario.perturbations.any(
-        (perturbation) => _mayRun('perturbed/${perturbation.name}/$crashAt'),
-      ),
-    );
-    for (final c in pending) {
-      for (final perturbation in scenario.perturbations) {
-        final crashAt = c.at.substring('crash/'.length);
-        final at = 'perturbed/${perturbation.name}/$crashAt';
-        if (!_selected(at)) continue;
-        _ran.add(at);
-        violations.addAll(await _perturbedCase(at, c, perturbation));
-      }
+    for (final c in await _pendingStates((at) => _mayRun('$family/$at'))) {
+      final at = '$family/${c.at.substring('crash/'.length)}';
+      if (!_selected(at)) continue;
+      _ran.add(at);
+      violations.addAll(await _perturbedCase(at, c, perturbation));
     }
     return violations;
   }

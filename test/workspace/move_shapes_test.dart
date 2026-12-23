@@ -2,6 +2,8 @@ import 'package:chess_auto_prep/chess/pgn/board_shapes.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/chess/pv_text.dart';
 import 'package:chess_auto_prep/workspace/board/move_shapes.dart';
+import 'package:chess_auto_prep/workspace/document/chapter_commands.dart';
+import 'package:chess_auto_prep/workspace/document/session_results.dart';
 import 'package:dartchess/dartchess.dart' show Square;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -21,7 +23,7 @@ void main() {
     final session = fixture.session;
     // 1... c5 {The Sicilian [%eval 0.30]}
     session.cursor.goTo(NodePath.of(const [0]));
-    expect(drawsIntoComment(session, editing: false), isTrue);
+    expect(drawsIntoComment(session), isTrue);
     drawIntoComment(session, _arrow);
     expect(
       session.commentAt(session.cursor.value),
@@ -53,21 +55,20 @@ void main() {
     expect(shapesOnBoard(session), [_arrow]);
   });
 
-  test('clearing takes every shape out of the comment and keeps the words', () {
+  test('Remove shapes takes every shape out of the move it was asked for '
+      'and keeps the words', () {
     final session = fixture.session;
-    session.cursor.goTo(NodePath.of(const [0]));
+    final move = NodePath.of(const [0]);
+    session.cursor.goTo(move);
     drawIntoComment(session, _arrow);
     drawIntoComment(
       session,
       const BoardShape.circle(Square.d4, ShapeColour.red),
     );
     expect(shapesOnBoard(session), hasLength(2));
-    clearCommentShapes(session);
-    expect(
-      session.commentAt(session.cursor.value),
-      'The Sicilian [%eval 0.30]',
-    );
-    expect(shapesOnBoard(session), isEmpty);
+    session.cursor.toStart();
+    removeShapes(session, move);
+    expect(session.commentAt(move), 'The Sicilian [%eval 0.30]');
   });
 
   test('the threat is drawn in red only on the position it is for', () {
@@ -97,23 +98,32 @@ void main() {
     () async {
       final session = fixture.session;
       session.cursor.goTo(NodePath.of(const [0]));
-      // The viewer holds its edits: only while its editing is open.
-      session.holdsEdits = true;
-      expect(drawsIntoComment(session, editing: false), isFalse);
-      expect(drawsIntoComment(session, editing: true), isTrue);
-      session.holdsEdits = false;
+      // Only on Edit, whatever else a mode takes.
+      for (final to in HandEdits.values) {
+        session.handEdits = to;
+        expect(drawsIntoComment(session), to == HandEdits.edit, reason: '$to');
+      }
       // A line read out of a comment is not the move's position.
       session.cursor.showCommentLine(
         session.cursor.value,
         pvMoves(session.cursor.fen, const ['f2f4']),
         0,
       );
-      expect(drawsIntoComment(session, editing: false), isFalse);
+      expect(drawsIntoComment(session), isFalse);
       expect(shapesOnBoard(session), isEmpty);
 
       final readOnly = await openSession(blackChapter, readOnly: 'outside');
       addTearDown(readOnly.dispose);
-      expect(drawsIntoComment(readOnly.session, editing: true), isFalse);
+      expect(drawsIntoComment(readOnly.session), isFalse);
     },
   );
+
+  test('the analysis board keeps its shapes on Read too', () async {
+    final session = fixture.session;
+    session.holdsEdits = true;
+    await session.showAnalysisBoard();
+    expect(drawsIntoComment(session), isTrue);
+    drawIntoComment(session, _arrow);
+    expect(shapesOnBoard(session), [_arrow]);
+  });
 }

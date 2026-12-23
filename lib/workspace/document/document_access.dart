@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:path/path.dart' as p;
 
+import 'document_history.dart' show RetainedDraft;
+
 /// Admission and generations for document and folder commands. Navigation
 /// waits through accepted changes and rejects reads begun before a later
 /// change, including time spent draining participants before storage locks.
@@ -10,6 +12,18 @@ final class DocumentAccess {
   final _folderVersions = <String, int>{};
   final _pending = <String, ({bool folder, Completer<void> done})>{};
   int _generation = 0;
+
+  /// The name of a file at or under a path with unsaved changes in a tab
+  /// that is not up, or null. A change to that file from outside its tab
+  /// would leave them made on a version the file no longer has. The tabs say.
+  String? Function(String path) unsavedIn = (_) => null;
+
+  /// Those changes to the file at a path, or null. The tabs say.
+  RetainedDraft? Function(String path) parkedIn = (_) => null;
+
+  /// What a command that would do that answers instead of running.
+  static String unsavedFirst(String name) =>
+      '“$name” has unsaved changes. Save or discard them first.';
 
   int versionOf(String path) {
     path = p.normalize(path);

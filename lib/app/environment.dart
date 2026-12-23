@@ -221,7 +221,7 @@ final class AppEnvironment {
         ),
       ),
       store: documentsStore,
-      settings: SettingsStore(support: support),
+      settings: SettingsStore(support: support, documents: documents),
       chapterFiles: ChapterDirectory(
         Directory(repertoires),
         recovery: documentsStore.recovery,
@@ -232,7 +232,7 @@ final class AppEnvironment {
       ),
       libraryPicker: const NativePgnFilePicker(),
       viewerPicker: const NativePgnFilePicker(),
-      recentFiles: PreferencesRecentFiles(),
+      recentFiles: PreferencesRecentFiles(documents: documents),
       fileImport: NativePgnFileImport(
         recovery: documentsStore.recovery,
         documents: documents.path,
@@ -295,15 +295,18 @@ final class AppEnvironment {
       audits: () => audits.store,
       lookups: RemoteQueue(client),
       books: documentsStore.books,
-      players: PlayerFiles(Directory(p.join(documents.path, 'opponents'))),
+      players: PlayerFiles(
+        Directory(p.join(documents.path, 'opponents')),
+        documents: documents,
+      ),
       playerReports: PlayerReports(
         Directory(p.join(support.path, 'player-reports')),
       ),
       playerRating: PlayerRatings(client).lookup,
       exportText: saveTextExport,
       exportPgn: const PgnExport(),
-      viewerPlaces: PreferencesViewerPlaces(),
-      viewerDrafts: ViewerDraftFiles(support),
+      viewerPlaces: PreferencesViewerPlaces(documents: documents),
+      viewerDrafts: ViewerDraftFiles(support, documents: documents),
       openingBook: _bundledOpeningBook,
       setFullScreen: setWindowFullScreen,
       bughouse: (
@@ -353,7 +356,7 @@ final class AppEnvironment {
   /// that does not ask for them.
   final ViewerDrafts? viewerDrafts;
 
-  /// The file dialogs of the builder's import and of the PGN Viewer.
+  /// The file dialogs of Repertoires' import and of the PGN Viewer.
   final PgnFilePicker libraryPicker;
   final PgnFilePicker viewerPicker;
   final RecentFiles recentFiles;
@@ -394,7 +397,7 @@ final class AppEnvironment {
   final ProgressFiles progressFiles;
 
   /// The human-move models, asked by name: the Replies tab, the gaps,
-  /// the fill and Player analysis ask the one the settings choose.
+  /// the fill and Players ask the one the settings choose.
   final OpponentModels models;
   final EngineLauncher launchEngine;
 
@@ -453,7 +456,7 @@ final class AppEnvironment {
   /// app does not update itself, as in tests.
   final UpdateOutside? updates;
 
-  /// The clock the tactics set and the trainer schedule by.
+  /// The clock the puzzles and the trainer schedule by.
   final DateTime Function() now;
 
   /// The trainer's spread of review dates, in −1…1.
@@ -474,6 +477,13 @@ final class AppEnvironment {
   /// A Stockfish with the threads and the table the settings give it now.
   Future<EngineStart> startEngine() => launchEngine(
     cores: settings.value.coresOn(coresAvailable),
+    memoryMb: settings.value.engineMemoryMb,
+  );
+
+  /// A Stockfish for a long job, which leaves the board's engine its few
+  /// cores ([Settings.jobCoresOn]).
+  Future<EngineStart> startJobEngine() => launchEngine(
+    cores: settings.value.jobCoresOn(coresAvailable),
     memoryMb: settings.value.engineMemoryMb,
   );
 
@@ -581,7 +591,7 @@ StoragePlaces nativeStoragePlaces({
       (name: 'Studies', path: doc('studies'), removable: false),
       (name: 'PGN collections', path: doc('pgn_collections'), removable: false),
       (name: 'Games library', path: doc('games_library'), removable: false),
-      (name: 'Tactics', path: doc('tactics_sets'), removable: false),
+      (name: 'Puzzles', path: doc('tactics_sets'), removable: false),
       (
         name: 'Engine tournaments',
         path: doc('engine_tournaments'),

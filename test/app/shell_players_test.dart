@@ -121,7 +121,7 @@ void main() {
     book.addListener(holdsAPort);
     addTearDown(() => book.removeListener(holdsAPort));
     await book.check();
-    expect(book.status, '1 games against your white book · 0 reach a gap');
+    expect(book.status, '1 game against your white book · 0 reach a gap');
   });
 
   testWidgets('editing prep notes preserves imported file and alias metadata', (
@@ -214,14 +214,15 @@ void main() {
     await w.pumpShell(tester);
     w.requests.switchTo(Mode.players);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Analyze games'));
+    await tester.tap(find.text('Alex'));
     await tester.pumpAndSettle();
     // Real isolate work is run outside the fake widget clock.
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );
     await tester.pumpAndSettle();
-    expect(w.requests.mode, Mode.playerAnalysis);
+    expect(w.requests.mode, Mode.players);
+    expect(w.requests.opened(Mode.players), player.id);
     expect(find.text('Player openings'), findsOneWidget);
     expect(find.text('2 games'), findsOneWidget);
     await tester.tap(find.text('As Black'));
@@ -232,9 +233,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(w.session.game, 1);
     expect(w.session.orientation, Side.black);
-    w.requests.switchTo(Mode.players);
+    await tester.tap(find.byTooltip('Back to all players'));
     await tester.pumpAndSettle();
-    w.requests.switchTo(Mode.playerAnalysis);
+    expect(w.requests.onPage, isTrue);
+    await tester.tap(find.text('Alex'));
     await tester.pumpAndSettle();
     expect(w.parts.players.analysis.player!.id, player.id);
     expect(w.parts.players.analysis.side, Side.black);
@@ -260,7 +262,7 @@ void main() {
       'instead of overflowing it', (tester) async {
     await w.pumpShell(tester);
     await tester.runAsync(() => w.parts.players.analysis.select(player));
-    w.requests.switchTo(Mode.playerAnalysis);
+    w.requests.openFromPage(Mode.players, player.id);
     await tester.pumpAndSettle();
     expect(find.text('1 game'), findsOneWidget);
     await tester.tap(find.text('Filters'));
@@ -285,7 +287,7 @@ void main() {
   ) async {
     await w.pumpShell(tester);
     await tester.runAsync(() => w.parts.players.analysis.select(player));
-    w.requests.switchTo(Mode.playerAnalysis);
+    w.requests.openFromPage(Mode.players, player.id);
     await tester.pumpAndSettle();
     final analysis = w.parts.players.analysis;
     expect(analysis.order, PositionOrder.frequent);
@@ -307,7 +309,7 @@ void main() {
   ) async {
     await w.pumpShell(tester);
     await tester.runAsync(() => w.parts.players.analysis.select(player));
-    w.requests.switchTo(Mode.playerAnalysis);
+    w.requests.openFromPage(Mode.players, player.id);
     await tester.pumpAndSettle();
     w.session.playMove('a2a3');
     await tester.pumpAndSettle();
@@ -410,6 +412,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Bea'), findsOneWidget);
+    expect(find.text('2 linked studies'), findsOneWidget);
+    await tester.tap(find.text('Alex'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('No online accounts'));
+    await tester.pumpAndSettle();
     expect(find.text('najdorf'), findsOneWidget);
     expect(find.text('Main line'), findsOneWidget);
     await tester.tap(
@@ -455,8 +465,8 @@ void main() {
       expect(w.session.chapter!.lines, hasLength(2));
       final saved = w.parts.players.directory.players.single;
       expect(saved.text('prep_file'), isNotEmpty);
-      w.requests.switchTo(Mode.playerAnalysis);
-      await w.requests.analysisBoard();
+      w.requests.openFromPage(Mode.players, player.id);
+      await w.requests.analysis.analysisBoard();
       w.session.playMove('e2e4');
       w.session.playMove('c7c5');
       await w.parts.players.saveLine();
@@ -596,8 +606,8 @@ void main() {
       'opens while the prep study is made', (tester) async {
     await w.pumpShell(tester);
     await w.parts.players.analysis.select(player);
-    w.requests.switchTo(Mode.playerAnalysis);
-    await w.requests.analysisBoard();
+    w.requests.openFromPage(Mode.players, player.id);
+    await w.requests.analysis.analysisBoard();
     w.session.playMove('e2e4');
     w.session.playMove('c7c5');
     final gate = Completer<void>();
@@ -844,7 +854,7 @@ void main() {
     // Tall enough that the finding is on screen under the engine controls.
     await tester.binding.setSurfaceSize(const Size(1400, 1400));
     await tester.runAsync(() => w.parts.players.analysis.select(player));
-    w.requests.switchTo(Mode.playerAnalysis);
+    w.requests.openFromPage(Mode.players, player.id);
     final analysis = w.parts.players.analysis;
     final hunt = w.parts.players.hunt;
     analysis.configure(list: PlayerList.weaknesses, minPly: 0);
@@ -892,7 +902,7 @@ void main() {
     w.store.documents[prep] = Opened(text, scriptedRevision(text));
     final group = PlayerGroup.create('Club Open').member(player.id);
     await w.parts.players.directory.saveGroup(group);
-    w.parts.training.lines.setScope(TrainScope.book);
+    w.parts.training.lines.selection.showBook();
     w.requests.switchTo(Mode.players);
     w.parts.players.directory.showGroup(group.id);
     await tester.pumpAndSettle();

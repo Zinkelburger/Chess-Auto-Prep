@@ -3,6 +3,7 @@ import 'package:dartchess/dartchess.dart' show Move, Side;
 
 import '../fen.dart';
 import 'chapter.dart';
+import 'chapter_edit.dart' show openCommentReason;
 import 'chapter_grouping.dart';
 import 'chapter_line.dart';
 import 'game_text.dart';
@@ -101,9 +102,12 @@ AddMoveResult addMove(
     }
     edited = inGame;
   } else {
-    edited =
-        (siblings.isEmpty ? _extended(chapter, prefix, node) : null) ??
-        _appended(chapter, prefix, node, seed);
+    final extended = siblings.isEmpty ? _extended(chapter, prefix, node) : null;
+    if (extended == null &&
+        (chapter.lines.lastOrNull?.endsInComment ?? false)) {
+      return const MoveRefused(openCommentReason);
+    }
+    edited = extended ?? _appended(chapter, prefix, node, seed);
   }
   // Merging keeps the order of the moves a chapter already had and puts the
   // ones only the edited game plays after them, so a move no sibling matched
@@ -242,9 +246,20 @@ Chapter withIntroductionGame(Chapter chapter, String comment) => _withNewGame(
     const NodePath.root(),
     comment,
   ),
-  'Repertoire Line',
+  _introductionTitle,
   null,
 );
+
+/// Whether the only game of [chapter] is one [withIntroductionGame] made and
+/// holds no moves: with nothing before the first move either, it is no line.
+bool holdsOnlyIntroduction(Chapter chapter) =>
+    chapter.game == null &&
+    chapter.lines.length == 1 &&
+    chapter.lines.single.isWhole &&
+    chapter.tree.isEmpty &&
+    tagValue(chapter.lines.single.tags, 'Event') == _introductionTitle;
+
+const _introductionTitle = 'Repertoire Line';
 
 /// [chapter] with a new game of [tree], called [title], at the end of the
 /// file.

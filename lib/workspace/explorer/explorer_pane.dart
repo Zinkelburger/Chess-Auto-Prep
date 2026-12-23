@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../chess/explorer_answer.dart';
 import '../../chess/explorer_choice.dart';
+import '../../chess/game_filter.dart';
 import '../../chess/openings.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/list_message.dart';
@@ -52,6 +53,7 @@ class ExplorerPane extends StatefulWidget {
     this.onOpenGame,
     this.onLogIn,
     this.onDownloadTwic,
+    this.onSearchGames,
     this.onOpenPlace,
     this.onEditBooks,
     this.fileBar,
@@ -71,7 +73,7 @@ class ExplorerPane extends StatefulWidget {
   /// Asked to open the chapter a book move was found in, where it leads.
   final ValueChanged<TreePlace>? onOpenPlace;
 
-  /// Asked to show the Books mode; null hides the pencil.
+  /// Asked to show the opening books; null hides the pencil.
   final VoidCallback? onEditBooks;
 
   final DocumentSession session;
@@ -88,6 +90,10 @@ class ExplorerPane extends StatefulWidget {
 
   final Future<bool> Function(BuildContext)? onLogIn;
   final Future<bool> Function(BuildContext)? onDownloadTwic;
+
+  /// Asked to show the master games some rules keep, on the Databases page:
+  /// the way on where TWIC's table stops. Null offers none.
+  final ValueChanged<GameFilter>? onSearchGames;
 
   @override
   State<ExplorerPane> createState() => _ExplorerPaneState();
@@ -159,7 +165,7 @@ class _ExplorerPaneState extends State<ExplorerPane>
               child: widget.explorer.choice.source == ExplorerSource.book
                   // The book's columns are fixed, and its file a link: a
                   // pane narrower than they need, such as the moves' half
-                  // of the builder's card, scrolls them sideways.
+                  // of Repertoires' card, scrolls them sideways.
                   ? LayoutBuilder(
                       builder: (context, room) => SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
@@ -194,7 +200,10 @@ class _ExplorerPaneState extends State<ExplorerPane>
             ? 'Reading the games…'
             : 'Reading the games… $done of $total',
       ),
-      ExplorerNothing(:final sentence) => _Sentence(sentence),
+      ExplorerNothing(:final sentence) => _Sentence(
+        sentence,
+        search: _search(),
+      ),
       ExplorerFailed(:final sentence) => _Sentence(
         sentence,
         retry: explorer.retry,
@@ -230,6 +239,13 @@ class _ExplorerPaneState extends State<ExplorerPane>
     }
     return () async =>
         explorer.choose(explorer.choice.copyWith(source: ExplorerSource.twic));
+  }
+
+  /// Past the moves TWIC's table counts: the games played down this line.
+  VoidCallback? _search() {
+    final rules = widget.explorer.deeperGames;
+    final search = widget.onSearchGames;
+    return rules == null || search == null ? null : () => search(rules);
   }
 
   Future<void> _downloadTwic() async {
@@ -269,6 +285,11 @@ class _ExplorerPaneState extends State<ExplorerPane>
           onTap: () => _play(row),
         ),
       (_) => _Totals(answer: answer),
+      if (explorer.deeperGames != null)
+        (_) => _Sentence(
+          'Only games that got here by move ${Explorer.countedMoves} are counted.',
+          search: _search(),
+        ),
       if (answer.games.isNotEmpty) (_) => const Divider(height: 1),
       for (final game in answer.games)
         (_) => ExplorerGameRow(
@@ -296,6 +317,7 @@ class _Sentence extends StatelessWidget {
     this.logIn,
     this.offline,
     this.download,
+    this.search,
   });
 
   final String words;
@@ -303,6 +325,7 @@ class _Sentence extends StatelessWidget {
   final Future<void> Function()? logIn;
   final Future<void> Function()? offline;
   final Future<void> Function()? download;
+  final VoidCallback? search;
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -335,6 +358,16 @@ class _Sentence extends StatelessWidget {
         label: const Text('Download TWIC…'),
       );
     }
+    if (search case final find?) {
+      return Tooltip(
+        message: 'Search whole games for the moves on the board',
+        child: TextButton.icon(
+          onPressed: find,
+          icon: const Icon(AppIcons.search, size: IconSize.action),
+          label: const Text('Search in Databases'),
+        ),
+      );
+    }
     if (retry case final again?) {
       return OutlinedButton(
         onPressed: () => unawaited(again()),
@@ -355,20 +388,15 @@ class _Header extends StatelessWidget {
     final style = theme.textTheme.labelSmall;
     return SizedBox(
       height: explorerHeaderHeight,
-      child: Row(
-        children: [
-          const SizedBox(width: Space.m),
-          SizedBox(
-            width: explorerMoveWidth,
-            child: Text('Move', style: style),
-          ),
-          SizedBox(
-            width: explorerGamesWidth,
-            child: Text('Games', style: style, textAlign: TextAlign.right),
-          ),
-          const SizedBox(width: Space.m),
-          _BarColumn(bar: Text('White / Draw / Black', style: style)),
-        ],
+      child: ExplorerColumns(
+        move: Text('Move', style: style),
+        games: Text('Games', style: style, textAlign: TextAlign.right),
+        bar: Text(
+          'White / Draw / Black',
+          style: style,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
     );
   }
@@ -399,28 +427,19 @@ class _MoveRow extends StatelessWidget {
         onTap: onTap,
         child: SizedBox(
           height: replyRowHeight,
-          child: Row(
-            children: [
-              const SizedBox(width: Space.m),
-              SizedBox(width: explorerMoveWidth, child: _move(context, scheme)),
-              SizedBox(
-                width: explorerGamesWidth,
-                child: Text(
-                  '${formatGameCount(row.games)} · ${row.share}',
-                  textAlign: TextAlign.right,
-                  style: monoText.copyWith(color: scheme.onSurfaceVariant),
-                ),
-              ),
-              const SizedBox(width: Space.m),
-              _BarColumn(
-                bar: ResultBar(
-                  white: row.white,
-                  draws: row.draws,
-                  black: row.black,
-                ),
-                tick: _tick(scheme),
-              ),
-            ],
+          child: ExplorerColumns(
+            move: _move(context, scheme),
+            games: Text(
+              '${formatGameCount(row.games)} · ${row.share}',
+              textAlign: TextAlign.right,
+              style: monoText.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            bar: ResultBar(
+              white: row.white,
+              draws: row.draws,
+              black: row.black,
+            ),
+            tick: _tick(scheme),
           ),
         ),
       ),
@@ -457,62 +476,24 @@ class _Totals extends StatelessWidget {
         answer.undecidedTotal;
     return SizedBox(
       height: replyRowHeight,
-      child: Row(
-        children: [
-          const SizedBox(width: Space.m),
-          SizedBox(
-            width: explorerMoveWidth,
-            child: Text(
-              'Σ',
-              style: monoText.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ),
-          SizedBox(
-            width: explorerGamesWidth,
-            child: Text(
-              formatGameCount(total),
-              textAlign: TextAlign.right,
-              style: monoText.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ),
-          const SizedBox(width: Space.m),
-          _BarColumn(
-            bar: ResultBar(
-              white: answer.whiteTotal,
-              draws: answer.drawTotal,
-              black: answer.blackTotal,
-            ),
-          ),
-        ],
+      child: ExplorerColumns(
+        move: Text(
+          'Σ',
+          style: monoText.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        games: Text(
+          formatGameCount(total),
+          textAlign: TextAlign.right,
+          style: monoText.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        bar: ResultBar(
+          white: answer.whiteTotal,
+          draws: answer.drawTotal,
+          black: answer.blackTotal,
+        ),
       ),
     );
   }
-}
-
-/// The rest of a table row: the bar at its capped width, then the tick
-/// or the room for one, so every row's bar starts and ends in one place.
-class _BarColumn extends StatelessWidget {
-  const _BarColumn({required this.bar, this.tick});
-
-  final Widget bar;
-  final Widget? tick;
-
-  @override
-  Widget build(BuildContext context) => Expanded(
-    child: Row(
-      children: [
-        Flexible(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: explorerBarMaxWidth),
-            child: bar,
-          ),
-        ),
-        const SizedBox(width: Space.s),
-        SizedBox(width: IconSize.menu, child: tick),
-        const SizedBox(width: Space.m),
-      ],
-    ),
-  );
 }
 
 /// The name of the opening the board is in, lila's line over its explorer

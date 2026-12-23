@@ -21,20 +21,34 @@ String progressProblem(Object failure, {required String doing}) =>
     };
 
 String emptyReason(NothingToTrain why) => switch (why) {
-  NothingToTrain.noChapter => 'Open a repertoire chapter to train it.',
+  NothingToTrain.noChapter => 'Open a chapter from the list to train it.',
   NothingToTrain.studyChapter =>
     'Choose training sides to practice this study.',
-  NothingToTrain.emptyBook => 'Your book has no chapters yet.',
+  NothingToTrain.emptyBook => 'This opening book has no chapters yet.',
 };
 
 /// The move a lesson is about, numbered as a book prints it: `5.Nf3`.
 String numbered(Drill drill) => numberedMoves([drill.line.moves[drill.ply]]);
+
+/// Whether the line's name may be read: a line is often named after its
+/// moves, so one asked from memory is named only once it is finished.
+bool lineNamed(Lesson lesson) =>
+    lesson.learning ||
+    lesson.state is! Drilling ||
+    lesson.drill.stage is Finished;
+
+/// What heads the lesson, on the card and while it is paused: the line, or
+/// its chapter until the line may be named.
+String lessonTitle(Lesson lesson) =>
+    lineNamed(lesson) ? lesson.line.name : lesson.line.chapter;
 
 /// The one line that says what the lesson wants now.
 String prompt(Lesson lesson) {
   final drill = lesson.drill;
   return switch (drill.stage) {
     Showing() => 'Remember ${numbered(drill)}',
+    Elsewhere() || Asking(elsewhere: _?) => 'Find another move',
+    Passing() => 'Moves you already know',
     Missed() || Corrected() => 'Play ${numbered(drill)}',
     Asking() when drill.pass == Pass.replay =>
       'Replay — ${drill.replaying.length} left',
@@ -44,6 +58,16 @@ String prompt(Lesson lesson) {
       clean ? 'Line complete!' : 'Line complete — with mistakes.',
   };
 }
+
+/// Why the last move tried is asked for again, when another line of the
+/// repertoire plays it: `3.Bc4 is also in your repertoire. This line plays
+/// another move.` It does not say which.
+String? elsewhere(Drill drill) => switch (drill.stage) {
+  Elsewhere(:final move) || Asking(elsewhere: final move?) =>
+    '${numberedMoves([move])} is also in your repertoire. This line plays '
+        'another move.',
+  _ => null,
+};
 
 String orderName(LineOrder order) => switch (order) {
   LineOrder.training => 'Training order',
@@ -70,7 +94,7 @@ String statusWord(LineStatus status, Review? review, DateTime now) =>
 String _days(Review? review, DateTime now) {
   final due = review?.due;
   if (due == null) return 'a while';
-  return spanWords(due.difference(now).inMinutes / Duration.minutesPerDay);
+  return spanWords(calendarDays(now, due).toDouble());
 }
 
 /// A number of days as a button has room for: `now`, `1d`, `3w`, `4mo`.
@@ -82,8 +106,8 @@ String spanWords(double days) {
   return '${(days / 30).round()}mo';
 }
 
-/// A rating button's label: the rating and what it schedules.
-String ratingLabel(Rating rating, Review review) {
+/// A rating button's label: the rating and what it schedules at [now].
+String ratingLabel(Rating rating, Review review, {required DateTime now}) {
   final name = '${rating.name[0].toUpperCase()}${rating.name.substring(1)}';
-  return '$name · ${spanWords(intervalFor(review, rating))}';
+  return '$name · ${spanWords(intervalFor(review, rating, now: now))}';
 }

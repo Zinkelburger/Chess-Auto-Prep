@@ -46,4 +46,29 @@ void main() {
             as DeletedChapters;
     expect(listed.chapters.map((c) => c.name), ['Kept']);
   });
+
+  // Another drive holds the studies: with it unplugged the link leads
+  // nowhere, which is not the same as having no studies.
+  test('a studies link that leads nowhere is unreadable, not empty', () async {
+    await root.delete();
+    await Link(root.path).create(p.join(profile.path, 'unplugged', 'studies'));
+    final studies = StudyDirectory(root, recovery: recovery);
+    expect(await studies.list(), isA<StudiesUnreadable>());
+    expect(await studies.deleted(), isA<DeletedUnreadable>());
+  });
+
+  test('a file named studies is unreadable, not empty', () async {
+    await root.delete();
+    await File(root.path).writeAsString('');
+    final studies = StudyDirectory(root, recovery: recovery);
+    expect(await studies.list(), isA<StudiesUnreadable>());
+    expect(await studies.deleted(), isA<DeletedUnreadable>());
+  });
+
+  test('a studies folder not made yet holds no studies', () async {
+    await root.delete();
+    final studies = StudyDirectory(root, recovery: recovery);
+    expect((await studies.list() as StudiesListed).studies, isEmpty);
+    expect((await studies.deleted() as DeletedChapters).chapters, isEmpty);
+  });
 }

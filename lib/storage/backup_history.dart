@@ -33,13 +33,4 @@ final class BackupHistory {
   Future<String> text(DocumentRef ref, BackupVersion version) => _read(
     () async => utf8.decode(await archive.readVersion(_id(ref), version)),
   );
-
-  /// Explicit cleanup keeps at least 100 versions and everything from 90 days.
-  /// Recent undo receipts therefore retain their preimages.
-  Future<int> prune(DocumentRef ref) => _read(
-    () => archive.prune(
-      _id(ref),
-      olderThan: DateTime.now().toUtc().subtract(const Duration(days: 90)),
-    ),
-  );
 }

@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import '../../chess/players/download_range.dart';
 import '../../chess/players/player.dart';
 import '../../ui/app_icons.dart';
-import '../../ui/choice_dialog.dart';
 import '../../ui/list_message.dart';
 import '../../ui/list_row.dart';
 import '../../ui/listening_state.dart';
@@ -17,46 +16,58 @@ import '../../ui/row_actions.dart';
 import '../../ui/search_field.dart';
 import '../../ui/segments.dart';
 import '../../ui/theme.dart';
-import '../../ui/tool_button.dart';
 import 'analysis_filters.dart';
 import 'analysis_rows.dart';
 import 'download_dialog.dart';
 import 'findings_view.dart';
+import 'person_about.dart';
+import 'person_actions.dart';
+import 'person_header.dart';
 import 'player_analysis.dart';
-import 'player_dialogs.dart';
 import 'player_games.dart';
 import 'player_hunt.dart';
-import 'player_picker.dart';
 import 'players.dart';
+import 'players_problem.dart';
 
-/// The Player analysis column: who is being prepared for and where their
-/// games stand, the colour they are looked at from, then the search and the
-/// filters over the three lists they narrow — positions, games and the
-/// engine's findings. A row clicked opens its game on the board.
+/// The column of the person open in Players: the way back to the list, who
+/// they are and what is known of them, where their games stand, the colour
+/// they are looked at from, then the search and the filters over the three
+/// lists they narrow — positions, games and the engine's findings. A row
+/// clicked opens its game on the board.
 ///
-/// Everything under the colour scrolls as one, so opening the filters in a
-/// short window never squeezes the list away; the list switch stays in view
-/// at the top of it. With nobody chosen the column is the list of saved
-/// players.
+/// Everything under the name scrolls as one, so opening a fold in a short
+/// window never squeezes the list away; the colour and the list switch stay
+/// in view at the top of it.
 class AnalysisPanel extends StatefulWidget {
   const AnalysisPanel({
     super.key,
     required this.players,
     required this.analysis,
     required this.hunt,
+    required this.person,
     required this.onOpen,
-    required this.onChoose,
+    required this.onStep,
     required this.onImport,
+    required this.onMasterGames,
     required this.onDownload,
-    required this.onDirectory,
+    required this.onBack,
     required this.trailing,
   });
   final Players players;
   final PlayerAnalysis analysis;
   final PlayerHunt hunt;
+  final PersonActions person;
   final void Function(int game, PlayerPosition? at) onOpen;
-  final ValueChanged<Player> onChoose;
-  final VoidCallback onImport, onDirectory;
+
+  /// Opens another player of the group.
+  final ValueChanged<Player> onStep;
+  final VoidCallback onImport;
+
+  /// Back to the list, as it was left.
+  final VoidCallback onBack;
+
+  /// Asks which of the master games are the player's and adds them.
+  final ValueChanged<BuildContext> onMasterGames;
   final void Function(PlayerDownloadRange range) onDownload;
   final Widget trailing;
   @override
@@ -66,6 +77,7 @@ class AnalysisPanel extends StatefulWidget {
 class _AnalysisPanelState extends State<AnalysisPanel>
     with ListeningState<AnalysisPanel> {
   late final _search = TextEditingController(text: widget.analysis.query);
+  bool _aboutOpen = false;
   bool _filtersOpen = false;
 
   /// Whether the findings list shows the ones put aside instead.
@@ -88,26 +100,13 @@ class _AnalysisPanelState extends State<AnalysisPanel>
     if (owner.query.isEmpty && _search.text.isNotEmpty) _search.clear();
   }
 
-  Future<void> _choose() async {
-    final player = await showChoiceDialog<Player>(
-      context,
-      title: 'Choose a player',
-      options: widget.players.players,
-      label: (p) => p.name,
-      hint: 'Search players',
-      empty: 'No players saved. Add a player first.',
-    );
-    if (player != null && mounted) widget.onChoose(player);
-  }
-
-  Future<void> _add() async {
-    final player = await editPlayer(context, widget.players);
-    if (player != null && mounted) widget.onChoose(player);
-  }
-
   Future<void> _getGames(Player player) async {
     final range = await downloadRange(context, player);
     if (range != null && mounted) widget.onDownload(range);
+  }
+
+  void _toggleAbout() {
+    if (mounted) setState(() => _aboutOpen = !_aboutOpen);
   }
 
   void _toggleFilters() {
@@ -120,143 +119,182 @@ class _AnalysisPanelState extends State<AnalysisPanel>
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([owner, widget.players, widget.hunt]),
+    listenable: Listenable.merge([
+      owner,
+      widget.players,
+      widget.hunt,
+      widget.person.saved,
+    ]),
     builder: (context, _) {
       final player = owner.player;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Header(
-            name: player?.name,
-            actions: [
-              if (player != null)
-                _menu(player)
-              else if (widget.players.players.isNotEmpty)
-                ToolButton(
-                  icon: AppIcons.add,
-                  tooltip: 'Add player…',
-                  onPressed: _add,
-                ),
-            ],
+          PersonNavigation(
+            players: widget.players,
+            openId: player?.id,
+            onBack: widget.onBack,
+            onStep: widget.onStep,
             trailing: widget.trailing,
           ),
+          if (player != null) PersonTitle(player: player, menu: _menu(player)),
+          if (widget.players.error != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.m),
+              child: PlayersProblem(widget.players),
+            ),
           Expanded(
             child: player == null
-                ? PlayerPicker(
-                    players: widget.players,
-                    onChoose: widget.onChoose,
-                    onAdd: _add,
-                    onDirectory: widget.onDirectory,
-                  )
-                : _chosen(player),
+                ? _nobody()
+                : CustomScrollView(slivers: _person(player)),
           ),
         ],
       );
     },
   );
 
-  /// What can be done about the player and their games, out of the way of
-  /// the lists: none of it is needed to read them.
+  /// Until the directory is read there is nobody to show yet; whoever was
+  /// open last comes up once it is.
+  Widget _nobody() => widget.players.error == null
+      ? const ListMessage.loading('Reading players…')
+      : const SizedBox.shrink();
+
+  /// What is seldom done to the person, with the ways to get their games.
   Widget _menu(Player player) => RowActions(
     tooltip: 'Player actions',
-    children: [
-      rowAction('Change player…', _choose),
-      // Only a player with an account has games to download.
-      if (player.accounts.isNotEmpty)
+    children: widget.person.openMenu(
+      context,
+      player,
+      games: [
+        // Only a player with an account has games to download.
+        if (player.accounts.isNotEmpty)
+          rowAction(
+            'Get games…',
+            () => unawaited(_getGames(player)),
+            busy: owner.busy || owner.deletingPlayer,
+            icon: AppIcons.download,
+          ),
         rowAction(
-          'Get games…',
-          () => unawaited(_getGames(player)),
-          busy: owner.busy || owner.deletingPlayer,
-          icon: AppIcons.download,
+          'Add PGN…',
+          widget.onImport,
+          busy: owner.busy,
+          icon: AppIcons.open,
         ),
-      rowAction(
-        'Add PGN…',
-        widget.onImport,
-        busy: owner.busy,
-        icon: AppIcons.open,
-      ),
-      rowAction(
-        'Refresh',
-        () => unawaited(owner.select(player)),
-        busy: owner.busy,
-        icon: AppIcons.refresh,
-      ),
-      rowAction('Players & prep', widget.onDirectory),
-    ],
+        rowAction(
+          'Add master games…',
+          () => widget.onMasterGames(context),
+          busy: owner.busy,
+          icon: AppIcons.add,
+        ),
+        rowAction(
+          'Refresh',
+          () => unawaited(owner.select(player)),
+          busy: owner.busy,
+          icon: AppIcons.refresh,
+        ),
+      ],
+    ),
   );
 
-  Widget _chosen(Player player) {
+  List<Widget> _person(Player player) {
     final corpus = owner.corpus;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _Status(analysis: owner),
-        if (corpus != null && corpus.games.isEmpty)
-          _NoGames(
+    return [
+      SliverToBoxAdapter(
+        child: PersonPrep(player: player, person: widget.person),
+      ),
+      SliverToBoxAdapter(
+        child: PersonAbout(
+          player: player,
+          person: widget.person,
+          open: _aboutOpen,
+          onToggle: _toggleAbout,
+        ),
+      ),
+      SliverToBoxAdapter(child: _Status(analysis: owner)),
+      if (corpus != null && corpus.games.isEmpty)
+        SliverToBoxAdapter(
+          child: _NoGames(
             canDownload: player.accounts.isNotEmpty,
             onDownload: () => unawaited(_getGames(player)),
             onImport: widget.onImport,
+            onMasterGames: () => widget.onMasterGames(context),
           ),
-        if (corpus != null && corpus.games.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Space.m, 0, Space.m, Space.s),
-            child: Segments<Side>(
-              segments: const [
-                ButtonSegment(value: Side.white, label: Text('As White')),
-                ButtonSegment(value: Side.black, label: Text('As Black')),
-              ],
-              selected: owner.side,
-              narrow: true,
-              onChanged: (v) => owner.setSide(v),
-            ),
-          ),
-          Expanded(child: _lists(player)),
-        ],
-      ],
-    );
+        )
+      // The controls are there while the games are read, so the lists come
+      // up under them without moving anything.
+      else if (corpus != null || owner.busy)
+        ..._lists(player),
+    ];
   }
 
-  Widget _lists(Player player) {
+  List<Widget> _lists(Player player) {
     final shown = owner.gameIndexes;
-    return CustomScrollView(
-      slivers: [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.m),
-            child: SearchField(
-              controller: _search,
-              hint: 'Search games',
-              onChanged: owner.search,
+    return [
+      _pinned(
+        Segments<Side>(
+          segments: const [
+            ButtonSegment(value: Side.white, label: Text('As White')),
+            ButtonSegment(value: Side.black, label: Text('As Black')),
+          ],
+          selected: owner.side,
+          narrow: true,
+          onChanged: (v) => owner.setSide(v),
+        ),
+      ),
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.m),
+          child: SearchField(
+            controller: _search,
+            hint: 'Search games',
+            onChanged: owner.search,
+          ),
+        ),
+      ),
+      SliverToBoxAdapter(
+        child: _GameCount(
+          games: owner.corpus == null ? null : shown.length,
+          filters: AnalysisFilters.active(owner),
+          filtersOpen: _filtersOpen,
+          onFilters: _toggleFilters,
+        ),
+      ),
+      if (_filtersOpen)
+        SliverToBoxAdapter(child: AnalysisFilters(analysis: owner)),
+      _pinned(
+        Segments<PlayerList>(
+          segments: const [
+            ButtonSegment(value: PlayerList.openings, label: Text('Positions')),
+            ButtonSegment(value: PlayerList.games, label: Text('Games')),
+            ButtonSegment(
+              value: PlayerList.weaknesses,
+              label: Text('Findings'),
             ),
-          ),
+          ],
+          selected: owner.list,
+          narrow: true,
+          onChanged: (v) => owner.configure(list: v),
         ),
-        SliverToBoxAdapter(
-          child: _GameCount(
-            games: shown.length,
-            filters: AnalysisFilters.active(owner),
-            filtersOpen: _filtersOpen,
-            onFilters: _toggleFilters,
-          ),
-        ),
-        if (_filtersOpen)
-          SliverToBoxAdapter(child: AnalysisFilters(analysis: owner)),
-        SliverPersistentHeader(
-          pinned: true,
-          delegate: _ListSwitch(
-            list: owner.list,
-            onChanged: (list) => owner.configure(list: list),
-            color: Theme.of(context).colorScheme.surface,
-            height: rowExtent(context, twoLineRowHeight),
-          ),
-        ),
+      ),
+      if (owner.corpus != null)
         ...switch (owner.list) {
           PlayerList.openings => _positions(),
           PlayerList.games => _games(shown),
           PlayerList.weaknesses => _findings(player),
         },
-      ],
-    );
+    ];
   }
+
+  /// A choice that stays at the top of the column while the lists scroll
+  /// under it.
+  Widget _pinned(Widget choice) => SliverPersistentHeader(
+    pinned: true,
+    delegate: _PinnedChoice(
+      choice,
+      color: Theme.of(context).colorScheme.surface,
+      height: rowExtent(context, pinnedChoiceHeight),
+    ),
+  );
 }
 
 extension on _AnalysisPanelState {
@@ -349,42 +387,6 @@ extension on _AnalysisPanelState {
   }
 }
 
-/// The mode's name, or the chosen player's, with the column's actions and
-/// the host's toggle in the corner.
-class _Header extends StatelessWidget {
-  const _Header({
-    required this.name,
-    required this.actions,
-    required this.trailing,
-  });
-
-  final String? name;
-  final List<Widget> actions;
-  final Widget trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.s, Space.xs),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              name ?? 'Player analysis',
-              style: name == null ? text.labelSmall : text.titleMedium,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          ...actions,
-          trailing,
-        ],
-      ),
-    );
-  }
-}
-
 /// Where the player's games stand: how many and how fresh, what is being
 /// read or downloaded with the way to stop it, and anything that went wrong.
 class _Status extends StatelessWidget {
@@ -397,30 +399,37 @@ class _Status extends StatelessWidget {
     final theme = Theme.of(context);
     final status = analysis.status;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.m, 0, Space.m, Space.s),
+      padding: const EdgeInsets.fromLTRB(Space.m, Space.xs, Space.m, Space.s),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (analysis.busy) ...[
-            Row(
+          // The same room whatever it says and with Cancel or without, so
+          // the end of a read does not move the lists.
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: rowExtent(context, listRowHeight),
+            ),
+            child: Row(
               children: [
                 Expanded(
-                  child: Text(
-                    status ?? '',
-                    style: theme.textTheme.labelSmall,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  child: Text(status ?? '', style: theme.textTheme.labelSmall),
                 ),
-                TextButton(
-                  onPressed: analysis.cancel,
-                  child: const Text('Cancel'),
+                ClipRect(
+                  child: Align(
+                    widthFactor: analysis.busy ? 1 : 0,
+                    child: Visibility.maintain(
+                      visible: analysis.busy,
+                      child: TextButton(
+                        onPressed: analysis.busy ? analysis.cancel : null,
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
-            const ProgressLine(),
-          ] else if (status != null)
-            Text(status, style: theme.textTheme.labelSmall),
+          ),
+          ProgressLine(active: analysis.busy),
           if (analysis.error case final error?) ...[
             ProblemLine(error),
             Wrap(
@@ -459,18 +468,19 @@ class _Status extends StatelessWidget {
   }
 }
 
-/// A player with no games yet: the two ways to get some.
+/// A player with no games yet: the ways to get some.
 class _NoGames extends StatelessWidget {
   const _NoGames({
     required this.canDownload,
     required this.onDownload,
     required this.onImport,
+    required this.onMasterGames,
   });
 
   /// Whether the player has an account to download from.
   final bool canDownload;
   final VoidCallback onDownload;
-  final VoidCallback onImport;
+  final VoidCallback onImport, onMasterGames;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -497,6 +507,11 @@ class _NoGames extends StatelessWidget {
             icon: const Icon(AppIcons.open, size: IconSize.action),
             label: const Text('Add PGN…'),
           ),
+        OutlinedButton.icon(
+          onPressed: onMasterGames,
+          icon: const Icon(AppIcons.add, size: IconSize.action),
+          label: const Text('Add master games…'),
+        ),
       ],
     ),
   );
@@ -512,7 +527,8 @@ class _GameCount extends StatelessWidget {
     required this.onFilters,
   });
 
-  final int games;
+  /// Null until the games are read.
+  final int? games;
 
   /// How many filters are on.
   final int filters;
@@ -521,7 +537,7 @@ class _GameCount extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CountLine(
-    '$games ${games == 1 ? 'game' : 'games'}',
+    games == null ? '' : '$games ${games == 1 ? 'game' : 'games'}',
     action: TextButton.icon(
       onPressed: onFilters,
       icon: Icon(
@@ -534,24 +550,17 @@ class _GameCount extends StatelessWidget {
   );
 }
 
-/// Positions, Games or Findings: which list is under the search. It stays
-/// at the top of the column while its list scrolls under it.
-class _ListSwitch extends SliverPersistentHeaderDelegate {
-  const _ListSwitch({
-    required this.list,
-    required this.onChanged,
-    required this.color,
-    required this.height,
-  });
+/// One of the column's choices, held at its top while the lists pass under.
+class _PinnedChoice extends SliverPersistentHeaderDelegate {
+  const _PinnedChoice(this.choice, {required this.color, required this.height});
 
-  final PlayerList list;
+  final Widget choice;
 
-  /// Two rows' height at the text size in use, so larger text still fits.
-  final double height;
-  final ValueChanged<PlayerList> onChanged;
-
-  /// The column's own colour, so the rows pass under the switch unseen.
+  /// The column's own colour, so the rows pass under the choice unseen.
   final Color color;
+
+  /// Taller at a larger text size, so the words still fit.
+  final double height;
 
   @override
   double get minExtent => height;
@@ -572,33 +581,13 @@ class _ListSwitch extends SliverPersistentHeaderDelegate {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Segments<PlayerList>(
-                  segments: const [
-                    ButtonSegment(
-                      value: PlayerList.openings,
-                      label: Text('Positions'),
-                    ),
-                    ButtonSegment(
-                      value: PlayerList.games,
-                      label: Text('Games'),
-                    ),
-                    ButtonSegment(
-                      value: PlayerList.weaknesses,
-                      label: Text('Findings'),
-                    ),
-                  ],
-                  selected: list,
-                  narrow: true,
-                  onChanged: (v) => onChanged(v),
-                ),
-              ],
+              children: [choice],
             ),
           ),
         ),
       );
 
   @override
-  bool shouldRebuild(_ListSwitch old) =>
-      old.list != list || old.color != color || old.height != height;
+  bool shouldRebuild(_PinnedChoice old) =>
+      old.choice != choice || old.color != color || old.height != height;
 }

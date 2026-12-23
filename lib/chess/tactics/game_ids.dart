@@ -15,6 +15,20 @@ enum GameSite {
   final String label;
 }
 
+/// The username in what was typed or pasted for one: `@name` and the address
+/// of a profile on either site are the name, anything else is itself.
+String usernameIn(String typed) {
+  final text = typed.trim();
+  final profile = _profile.firstMatch(text);
+  return profile?[1] ?? (text.startsWith('@') ? text.substring(1) : text);
+}
+
+final _profile = RegExp(
+  r'^(?:https?://)?(?:www\.)?(?:lichess\.org/@/|chess\.com/(?:[a-z]{2}/)?member/)'
+  r'([A-Za-z0-9_-]+)(?:[/?#].*)?$',
+  caseSensitive: false,
+);
+
 /// The id a downloaded game is filed under — `lichess_AbCd1234`,
 /// `chesscom_173321420294` — read off its header lines, or an empty string
 /// when it has none, in which case nothing can say it was reviewed.
@@ -46,10 +60,10 @@ String playedAt(String gameText) {
 ///
 /// Every speed filter in the app classifies with [timeClassOfTags] and
 /// decides for itself what [unknown] does:
-/// - My games and Tactics ([keepsSpeed]) and a player download
+/// - My games ([keepsSpeed]) and a player download
 ///   (`PlayerDownloadRange.keeps`) let it through: none of their choices
 ///   names it, so leaving it out would hide the game with no way back;
-/// - Player analysis offers it as its own choice, Other.
+/// - Players offers it as its own choice, Other.
 enum TimeClass {
   bullet('Bullet'),
   blitz('Blitz'),
@@ -162,7 +176,8 @@ bool isStandardChess(List<PgnHeader> tags) {
 }
 
 final _header = RegExp(
-  r'^\s*\[(\w+)\s+"((?:[^"\\]|\\.)*)"\s*\]',
+  // Blanks but no line ends, so a run of empty lines is gone through once.
+  r'^[^\S\n]*\[(\w+)\s+"((?:[^"\\]|\\.)*)"\s*\]',
   multiLine: true,
 );
 

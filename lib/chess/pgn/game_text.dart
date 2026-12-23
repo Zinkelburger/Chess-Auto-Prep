@@ -255,10 +255,11 @@ int _pastQuoted(String text, int i, int end) {
 }
 
 /// Whether [result], a `Result` header or the marker ending the moves, is
-/// a finished game's: anything but `*` or nothing.
+/// a finished game's: anything but `*`, the `?` of a tag nobody filled in,
+/// or nothing.
 bool isFinishedResult(String? result) {
   final value = result?.trim();
-  return value != null && value.isNotEmpty && value != '*';
+  return value != null && value.isNotEmpty && value != '*' && value != '?';
 }
 
 /// The value of the first tag named [key], or null.

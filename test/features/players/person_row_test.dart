@@ -1,4 +1,4 @@
-// One person in Players & prep: who they are and where their games come
+// One person in the list of Players: who they are and where their games come
 // from, the count of their saved games, and what the row and its menu offer
 // for the prep and the downloads they have. (Deleting downloads, removing a
 // person and the prepared tick are driven in shell_players_test.dart.)
@@ -12,6 +12,7 @@ import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/players_fixture.dart';
 import '../../support/scripted_store.dart';
 import '../../support/window_fixture.dart';
 
@@ -30,7 +31,11 @@ GamesSummary _summary({int downloaded = 0, int linked = 0, DateTime? at}) => (
 
 void main() {
   late WindowFixture w;
-  setUp(() => w = WindowFixture());
+  var opened = 0;
+  setUp(() {
+    opened = 0;
+    w = WindowFixture();
+  });
   tearDown(() => w.dispose());
 
   Future<Player> saved(WidgetTester tester, Player player) async {
@@ -48,14 +53,8 @@ void main() {
           body: PersonRow(
             player: player,
             group: null,
-            owner: w.parts.players.directory,
-            saved: w.parts.players.saved,
-            onAnalyze: (_) {},
-            onStudy: (_) {},
-            onLink: (_) {},
-            onLinkedStudy: (_, _) {},
-            onRemove: (_) {},
-            onDeleteGames: (_) {},
+            person: personActions(w),
+            onOpen: () => opened++,
           ),
         ),
       ),
@@ -96,6 +95,51 @@ void main() {
     expect(find.text('Plays the French'), findsOneWidget);
   });
 
+  testWidgets('a click anywhere on the row opens the person', (tester) async {
+    await show(tester, Player.create('Alex Kim'));
+    await tester.tap(find.text('No online accounts'));
+    expect(opened, 1);
+  });
+
+  testWidgets('says that research suggests accounts, and what is linked', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      Player.create('Alex Kim').edited({
+        'prep_file': '/studies/Prep – Alex.pgn',
+        'studies': [
+          {'path': '/studies/najdorf.pgn'},
+        ],
+        'lookup': {
+          'candidates': [
+            {'site': 'lichess', 'username': 'alexk'},
+          ],
+        },
+      }),
+    );
+    expect(
+      find.text('No online accounts · 1 suggested account'),
+      findsOneWidget,
+    );
+    expect(find.text('Prep study · 1 linked study'), findsOneWidget);
+  });
+
+  testWidgets('at twice the text size the games go under the name', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final alex = await saved(tester, Player.create('Alex Kim'));
+    await tester.runAsync(w.parts.players.saved.refresh);
+    await show(tester, alex);
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getTopLeft(find.text('No saved games')).dy,
+      greaterThan(tester.getBottomLeft(find.text('Alex Kim')).dy),
+    );
+  });
+
   testWidgets('a person with nothing known says they have no accounts', (
     tester,
   ) async {
@@ -108,16 +152,17 @@ void main() {
       'makes one', (tester) async {
     final alex = await saved(tester, Player.create('Alex'));
     await show(tester, alex);
-    expect(find.text('New prep study'), findsOneWidget);
-    expect((await menu(tester)).keys, isNot(contains('Unlink prep study')));
+    final before = await menu(tester);
+    expect(before.keys, contains('New prep study'));
+    expect(before.keys, isNot(contains('Unlink prep study')));
 
     final prepared = await saved(
       tester,
       alex.edited({'prep_file': '/studies/Prep – Alex.pgn'}),
     );
     await show(tester, prepared);
-    expect(find.text('Open prep study'), findsOneWidget);
     final entries = await menu(tester);
+    expect(entries['Open prep study'], isNotNull);
     expect(entries['Unlink prep study'], isNotNull);
     expect(entries['Remove player…'], isNotNull);
   });

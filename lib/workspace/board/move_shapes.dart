@@ -20,7 +20,7 @@ List<BoardShape> shapesOnBoard(DocumentSession session) {
 }
 
 /// The engine's threat as a red arrow, while it is for the position shown
-/// and nothing of the game is hidden; a click on the board leaves it.
+/// and nothing of the game is hidden.
 BoardShape? threatOnBoard(DocumentSession session, Threat? threat) {
   if (session.shownTo != null || threat == null) return null;
   if (threat.fen != session.cursor.boardFen) return null;
@@ -32,14 +32,12 @@ BoardShape? threatOnBoard(DocumentSession session, Threat? threat) {
 
 /// Whether a shape drawn on the board is written into the move's comment,
 /// or stays on the board until the position changes: written where the
-/// document takes edits as they are made, and in the viewer, which holds
-/// its edits until saved, only while [editing].
-bool drawsIntoComment(DocumentSession session, {required bool editing}) =>
-    session.chapter != null &&
-    session.readOnly == null &&
+/// document takes drawings, unless the board shows a comment's line or part
+/// of the game is hidden.
+bool drawsIntoComment(DocumentSession session) =>
+    session.takesDrawings &&
     session.cursor.commentLine.value == null &&
-    session.shownTo == null &&
-    (editing || !session.holdsEdits);
+    session.shownTo == null;
 
 /// Draws [shape] over the shapes in the comment on the move under the
 /// cursor, through the session's one edit path: drawn again it goes, in
@@ -52,13 +50,5 @@ void drawIntoComment(DocumentSession session, BoardShape shape) {
         : chapter.tree.nodeAt(at)?.comment;
     final shapes = withShapeDrawn(shapesIn(comment), shape);
     return setShapes(chapter, at: at, shapes: shapes);
-  });
-}
-
-/// Takes every shape out of the comment on the move under the cursor, as a
-/// left click on Lichess's analysis board does; nothing when there are none.
-void clearCommentShapes(DocumentSession session) {
-  final at = session.cursor.value;
-  if (shapesIn(session.commentAt(at)).isEmpty) return;
-  session.apply((chapter) => setShapes(chapter, at: at, shapes: const []));
+  }, byHand: true);
 }

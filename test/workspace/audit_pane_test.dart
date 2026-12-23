@@ -133,6 +133,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('in a low pane the controls and the findings scroll as one', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final scale in [1.0, 2.0]) {
+      await tester.binding.setSurfaceSize(const Size(320, 60));
+      await pump(tester, textScale: scale);
+      expect(tester.takeException(), isNull, reason: 'at $scale');
+    }
+    await pump(tester);
+    await runAudit(tester);
+    await tester.ensureVisible(find.textContaining('Mistake'));
+    await tester.pump();
+    expect(find.textContaining('Mistake').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a dismissal that cannot be saved says it lasts only until '
       'the app closes', (tester) async {
     final support = Directory.systemTemp.createTempSync('audit_pane');

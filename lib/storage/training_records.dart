@@ -7,10 +7,11 @@
 /// user's scheduling, streaks, history and answers belong to nothing.
 ///
 /// So the store repoints them in the same operation. A row is matched by the
-/// chapter's own path, or any path inside a folder that moved. A third
-/// spelling of the same file — a different absolute prefix, left behind by a
-/// Documents folder that moved as a whole — is left alone: guessing which
-/// prefix is stale would be a way to lose somebody's schedule.
+/// chapter's own path, or any path inside a folder that moved. Rows written
+/// before Documents moved as a whole name the chapter under another folder:
+/// those that [ChapterSpellings] says are its own follow too, each in the
+/// spelling it was written in ([TrainingRepointPlan.elsewhere]). Any other
+/// path is somebody else's and is left alone.
 ///
 /// Deleting is a move as well. The store quarantines a chapter rather than
 /// unlinking it, so its rows follow it into the recovery folder and come back
@@ -27,10 +28,12 @@ import '../diagnostics/log.dart';
 import 'atomic_write.dart';
 import 'csv_records.dart';
 import 'document_ref.dart';
+import 'moved_documents.dart' show commonStyle;
 import 'operation_id.dart';
 import 'operation_participants.dart';
 import 'recovery_files.dart';
 import 'training_rows.dart';
+import 'training_spellings.dart';
 
 /// The training records under one Documents folder.
 final class TrainingRecords {
@@ -53,12 +56,19 @@ final class TrainingRecords {
     for (final name in trainingParticipants) {
       before[name] = await _read(name, from.path);
     }
+    final spelled = await ChapterSpellings(
+      documents,
+    ).movesOf(before, from.path, to.path);
     return TrainingRepointPlan.fromSnapshots(
       from: from,
       to: to,
       before: before,
       alternateFrom: alternateFrom,
       alternateTo: alternateTo,
+      elsewhere: [
+        for (final move in spelled)
+          if (move.$1 != alternateFrom?.path) move,
+      ],
     );
   }
 
@@ -156,20 +166,26 @@ final class TrainingRecords {
 
 /// A complete immutable read set for one training reference relocation.
 final class TrainingRepointPlan {
-  TrainingRepointPlan._(List<TrainingRepointFile> files, this.rowsChanged)
-    : files = List.unmodifiable(files);
+  TrainingRepointPlan._(
+    List<TrainingRepointFile> files,
+    this.rowsChanged,
+    List<SpelledMove> elsewhere,
+  ) : files = List.unmodifiable(files),
+      elsewhere = List.unmodifiable(elsewhere);
 
   /// Reconstructs the deterministic transformation from a journal's complete
   /// captured read set. No paths are read and no caller-owned collection is
   /// retained. Missing or extra participant names are an invalid envelope.
   /// A trusted configured root alias can supply a second path spelling; both
-  /// mappings are applied before publishing one final snapshot per file.
+  /// mappings are applied before publishing one final snapshot per file. So
+  /// are those of [elsewhere], the spellings from before Documents moved.
   factory TrainingRepointPlan.fromSnapshots({
     required DocumentRef from,
     required DocumentRef to,
     required Map<String, String?> before,
     DocumentRef? alternateFrom,
     DocumentRef? alternateTo,
+    List<SpelledMove> elsewhere = const [],
   }) {
     if ((alternateFrom == null) != (alternateTo == null)) {
       throw ArgumentError(
@@ -185,28 +201,25 @@ final class TrainingRepointPlan {
     final files = <TrainingRepointFile>[];
     var rows = 0;
     for (final name in trainingParticipants) {
-      final planned = _planSnapshot(name, before[name], from.path, to.path);
-      final alternate = alternateFrom == null
-          ? null
-          : _planSnapshot(
-              name,
-              planned.file.after,
-              alternateFrom.path,
-              alternateTo!.path,
-            );
-      files.add(
-        TrainingRepointFile._(
-          name,
-          planned.file.before,
-          alternate == null ? planned.file.after : alternate.file.after,
-        ),
-      );
-      rows += planned.rowsChanged + (alternate?.rowsChanged ?? 0);
+      var text = before[name];
+      for (final (was, now) in [
+        (from.path, to.path),
+        if (alternateFrom != null) (alternateFrom.path, alternateTo!.path),
+        ...elsewhere,
+      ]) {
+        final planned = _planSnapshot(name, text, was, now);
+        text = planned.file.after;
+        rows += planned.rowsChanged;
+      }
+      files.add(TrainingRepointFile._(name, before[name], text));
     }
-    return TrainingRepointPlan._(files, rows);
+    return TrainingRepointPlan._(files, rows, elsewhere);
   }
 
   final List<TrainingRepointFile> files;
+
+  /// The same move as rows from before Documents moved spell it.
+  final List<SpelledMove> elsewhere;
   final int rowsChanged;
 }
 
@@ -328,13 +341,20 @@ final class TrainingRows implements Reference {
   }
 
   /// [text], the training file [name] as it holds now, with the rows naming
-  /// [from] under either Documents spelling moved, as
+  /// [from] under any Documents spelling moved, as
   /// [TrainingRepointPlan.fromSnapshots] plans them. Throws [Malformed].
   String? _planAgain(String name, String? text) {
     String under(String path) =>
         p.join(trainingRoot, p.relative(path, from: documents.path));
-    final planned = _planSnapshot(name, text, from, to).file.after;
-    return _planSnapshot(name, planned, under(from), under(to)).file.after;
+    var planned = text;
+    for (final (was, now) in [
+      (from, to),
+      (under(from), under(to)),
+      ...plan.elsewhere,
+    ]) {
+      planned = _planSnapshot(name, planned, was, now).file.after;
+    }
+    return planned;
   }
 }
 
@@ -565,12 +585,19 @@ String? _rewritten(
 }
 
 /// Where [path] is once [from] moved to [to], or null when that move did not
-/// take it. Every repoint of the training files uses this one rule.
+/// take it. Every repoint of the training files uses this one rule. Paths
+/// spelled for another system, from before Documents moved here from one,
+/// are compared the way that system compares them.
 String? movedPath(String path, String from, String to) {
-  if (p.equals(from, to)) return null;
-  if (p.equals(path, from)) return to;
-  if (p.isWithin(from, path)) return p.join(to, p.relative(path, from: from));
-  return null;
+  final style = commonStyle(path, from);
+  if (style == null || style.equals(from, to)) return null;
+  if (style.equals(path, from)) return to;
+  if (!style.isWithin(from, path)) return null;
+  final inside = style.relative(path, from: from);
+  return switch (commonStyle(from, to)) {
+    final same? => same.join(to, inside),
+    null => p.joinAll([to, ...style.split(inside)]),
+  };
 }
 
 String _detail(Object error) => error is FileSystemException

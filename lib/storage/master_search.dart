@@ -183,7 +183,9 @@ final class GameQuery {
     final sql = switch (rule) {
       FilterRule.atLeast => '$column >= ?',
       FilterRule.atMost => '$column <= ?',
-      FilterRule.equals when '$number' == value => '$column = ?',
+      // A file holds the rating as it is written, so 2600.0 is not 2600.
+      FilterRule.equals when number is int && '$number' == value =>
+        '$column = ?',
       _ => null,
     };
     if (sql != null) args.add(number);

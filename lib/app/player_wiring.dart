@@ -11,6 +11,7 @@ import '../chess/players/download_range.dart';
 import '../chess/players/player.dart';
 import '../diagnostics/log.dart';
 import '../engines/move_policy.dart';
+import '../features/players/master_player_games.dart';
 import '../features/players/player_analysis.dart';
 import '../features/players/player_book.dart';
 import '../features/players/player_hunt.dart';
@@ -20,8 +21,8 @@ import '../features/players/saved_games.dart';
 import '../features/study/studies.dart';
 import '../features/study/studies_state.dart';
 import '../features/trainer/trainer.dart';
-import '../features/trainer/trainer_state.dart';
 import '../storage/chapter_files.dart';
+import '../storage/master_players.dart' show MasterPerson;
 import '../storage/my_games_files.dart';
 import '../storage/pgn_document_store.dart';
 import '../storage/pgn_file_import.dart';
@@ -33,7 +34,9 @@ import 'environment.dart';
 import 'mode.dart';
 import 'workspace_requests.dart';
 
-/// Composition and cross-mode doors for the shared player directory and corpus.
+/// Composition and cross-mode doors for the shared player directory and
+/// corpus. Who is open is the window's to know ([WorkspaceRequests.opened]);
+/// this reads their games once they are on screen.
 final class PlayerModes {
   PlayerModes(
     this.env,
@@ -56,7 +59,8 @@ final class PlayerModes {
     );
     hunt = PlayerHunt(
       analysis,
-      () => env.startEngine(),
+      () => env.startJobEngine(),
+      jobs: workspace.jobs,
       model: ChosenModel(env.models, _chosenModel),
       chosenModel: _chosenModel,
       reports: env.playerReports,
@@ -69,7 +73,12 @@ final class PlayerModes {
       env.playerReports,
       env.accounts,
     );
-    directory.addListener(_followDirectory);
+    requests
+      ..openedName = _nameOf
+      ..addListener(_followOpened);
+    directory
+      ..addListener(_followDirectory)
+      ..addListener(_followOpened);
     env.settings.addListener(_followSettings);
   }
 
@@ -88,11 +97,20 @@ final class PlayerModes {
   late final PlayerHunt hunt;
   late final PlayerBook book;
   late final SavedGames saved;
+
+  /// Players' games out of the master games database.
+  late final master = MasterPlayerGames(
+    corpus: env.masterCorpus,
+    database: env.masterGames,
+    documents: env.store,
+    folder: p.join(env.folders.collections, 'master games'),
+    pending: env.pendingWrites,
+  );
   bool _disposed = false;
 
   /// The player under analysis as the directory has them now: accounts,
-  /// aliases and a download range edited in Players & prep are what the
-  /// next reload, download or retry uses, not the record as it was chosen.
+  /// aliases and a download range edited since are what the next reload,
+  /// download or retry uses, not the record as it was opened.
   void _followDirectory() {
     final chosen = analysis.player;
     if (_disposed || chosen == null) return;
@@ -105,54 +123,39 @@ final class PlayerModes {
       ..changed();
   }
 
-  /// The player the last run was on, until Player analysis opens on them
-  /// or they are found gone.
-  String? _resuming;
+  String? _nameOf(Mode mode, String id) => mode == Mode.players
+      ? directory.players.where((p) => p.id == id).firstOrNull?.name
+      : null;
 
-  /// The player Player analysis is on, or will reopen on; what the next
-  /// launch comes back to.
-  String? get rememberedPlayer => analysis.player?.id ?? _resuming;
-
-  /// Opens Player analysis on the player with [id], as the last run left
-  /// it, once the mode is on screen and the directory is read; their games
-  /// are not read before then. A player removed since is let go and logged,
-  /// leaving the picker; one chosen meanwhile wins.
-  void resumePlayer(String? id) {
-    if (_disposed || id == null || _resuming != null) return;
-    _resuming = id;
-    requests.addListener(_resume);
-    directory.addListener(_resume);
-    _resume();
-  }
-
-  void _resume() {
-    final id = _resuming;
-    if (_disposed || id == null) return;
-    if (analysis.player != null) return _resumed();
-    if (requests.mode != Mode.playerAnalysis || !directory.loaded) return;
+  /// Reads the games of the person open in Players once they are on screen
+  /// and the directory is read, not before. Someone removed since is let go,
+  /// which leaves the mode on its list.
+  void _followOpened() {
+    final id = requests.opened(Mode.players);
+    if (_disposed || id == null || !directory.loaded) return;
     final player = directory.players.where((p) => p.id == id).firstOrNull;
-    _resumed();
     if (player == null) {
-      log.i('reopen player analysis: the last player is no longer saved');
-      analysis.changed();
-      return;
+      log.i('players: the person open is no longer saved');
+      return requests.openedGone(Mode.players);
     }
-    unawaited(analysis.select(player));
-  }
-
-  void _resumed() {
-    _resuming = null;
-    requests.removeListener(_resume);
-    directory.removeListener(_resume);
-  }
-
-  void choose(Player player) {
+    if (requests.mode != Mode.players || analysis.player?.id == id) return;
     hunt.stop();
-    requests.switchTo(Mode.playerAnalysis);
     unawaited(analysis.select(player));
   }
 
-  void showDirectory() => requests.switchTo(Mode.players);
+  /// Opens [player]. Their games are read again when they are the person
+  /// opened last, since they may have changed on disk, but a read or an
+  /// engine run under way goes on.
+  void choose(Player player) {
+    final again =
+        analysis.player?.id == player.id && !analysis.busy && !hunt.running;
+    requests.openFromPage(Mode.players, player.id);
+    if (again) unawaited(analysis.select(player));
+  }
+
+  /// Back to the list, as it was left.
+  void showDirectory() => requests.showPage(Mode.players);
+
   Future<void> download(PlayerDownloadRange range) async {
     final chosen = analysis.player;
     if (chosen == null || analysis.busy) return;
@@ -171,22 +174,84 @@ final class PlayerModes {
     if (player == null) return;
     final path = await env.viewerPicker.pickPgn();
     if (path == null || _disposed) return;
+    final linked = await _owed(
+      _link(player, path, (now, file) => now.withStrings('pgn_files', [file])),
+    );
+    if (linked != null && !_disposed && analysis.player?.id == player.id) {
+      await analysis.select(linked);
+    }
+  }
+
+  /// The app waits for [work] before it closes: it is several writes, each
+  /// begun after the one before, and stopping between them would leave a
+  /// file that nothing names.
+  Future<T> _owed<T>(Future<T> work) {
+    env.pendingWrites.watch(this, work);
+    return work;
+  }
+
+  /// Brings the PGN at [path] into Documents and links it to [player] as
+  /// [edit] says; the player with the link, or null after saying why not.
+  Future<Player?> _link(
+    Player player,
+    String path,
+    Player? Function(Player now, String file) edit,
+  ) async {
     final imported = await env.fileImport.insideDocuments(path);
-    if (_disposed) return;
+    if (_disposed) return null;
     switch (imported) {
-      case FileToOpen(:final path):
+      case ImportFailed(:final detail):
+        requests.say(detail);
+        return null;
+      case FileToOpen(path: final inside):
         final current = directory.players
             .where((p) => p.id == player.id)
             .firstOrNull;
-        if (current == null) return;
-        final next = current.withStrings('pgn_files', [path]);
-        if (await directory.save(next, expected: current) &&
-            !_disposed &&
-            analysis.player?.id == player.id) {
-          await analysis.select(next);
+        if (current == null) return null;
+        final next = edit(current, inside);
+        if (next == null) return null;
+        return await directory.save(next, expected: current) ? next : null;
+    }
+  }
+
+  /// Adds the master games of [chosen], who are [player], to the player's
+  /// file of them, links it and analyses the games with the rest. What
+  /// went wrong, or null when they are added.
+  Future<String?> addMasterGames(
+    Player player,
+    List<MasterPerson> chosen,
+  ) async {
+    Player? now() =>
+        directory.players.where((p) => p.id == player.id).firstOrNull;
+    final current = now();
+    if (current == null) return '${player.name} is no longer saved.';
+    final kept = await master.keep(
+      current,
+      chosen,
+      linkedElsewhere: (path) => directory.players.any(
+        (other) =>
+            other.id != player.id &&
+            [...other.files, ?other.masterFile].any(
+              // Names differing only by case share a file on some systems.
+              (file) => p.equals(file.toLowerCase(), path.toLowerCase()),
+            ),
+      ),
+      // The record may have been saved meanwhile; the edit is refused
+      // rather than written over it.
+      save: (next, {required expected}) async =>
+          await directory.save(next, expected: expected)
+          ? null
+          : directory.error ?? 'The games are not linked. Add them again.',
+    );
+    if (_disposed) return null;
+    switch (kept) {
+      case MasterGamesNotKept(:final sentence):
+        return sentence;
+      case MasterGamesKept(player: final next):
+        if (analysis.player?.id == player.id) {
+          unawaited(analysis.select(now() ?? next));
         }
-      case ImportFailed(:final detail):
-        requests.say(detail);
+        return null;
     }
   }
 
@@ -282,7 +347,7 @@ final class PlayerModes {
   }
 
   Future<void> openStudy(Player player) async {
-    final ref = await _study(player);
+    final ref = await _owed(_study(player));
     if (_disposed || ref == null) return;
     await requests.openStudy(ref);
   }
@@ -290,20 +355,15 @@ final class PlayerModes {
   Future<void> linkStudy(Player player) async {
     final path = await env.viewerPicker.pickPgn(startIn: env.folders.studies);
     if (_disposed || path == null) return;
-    final imported = await env.fileImport.insideDocuments(path);
-    if (_disposed) return;
-    if (imported is ImportFailed) {
-      requests.say(imported.detail);
-      return;
-    }
-    final inside = (imported as FileToOpen).path;
-    final current = directory.players
-        .where((p) => p.id == player.id)
-        .firstOrNull;
-    if (current == null) return;
-    player = current;
-    if (player.studies.any((link) => link.path == inside)) return;
-    await directory.save(player.withStudy(inside), expected: player);
+    await _owed(
+      _link(
+        player,
+        path,
+        (now, file) => now.studies.any((link) => link.path == file)
+            ? null
+            : now.withStudy(file),
+      ),
+    );
   }
 
   Future<void> openLinkedStudy(String path, String? chapter) async {
@@ -332,7 +392,7 @@ final class PlayerModes {
   }
 
   Future<void> openGroupStudy(PlayerGroup group) async {
-    final made = await _groupStudy(group);
+    final made = await _owed(_groupStudy(group));
     if (_disposed || made == null) return;
     await openLinkedStudy(made.ref.path, null);
     _sayLeftOut(made.leftOut);
@@ -344,11 +404,11 @@ final class PlayerModes {
     PlayerGroup group, {
     VoidCallback? onOpened,
   }) async {
-    final made = await _groupStudy(group);
+    final made = await _owed(_groupStudy(group));
     if (_disposed || made == null) return;
     final opened = await requests.openStudy(made.ref);
     if (_disposed || opened is! RequestDone) return;
-    trainer.setScope(TrainScope.chapter);
+    trainer.trainStudy();
     onOpened?.call();
     _sayLeftOut(made.leftOut);
   }
@@ -526,24 +586,36 @@ final class PlayerModes {
     if (player == null) return;
     final side = analysis.side.opposite;
     // Capture the line on the shared analysis board before opening the study.
-    if (await requests.newAnalysisBoard() is! RequestDone || _disposed) return;
+    if (await requests.analysis.newAnalysisBoard() is! RequestDone ||
+        _disposed) {
+      return;
+    }
     // Taken now: the user may open another document while the study is made.
     final board = gameDraft(workspace.session);
     if (board == null) return;
-    final ref = await _study(player);
-    if (_disposed || ref == null) return;
-    final added = await studies.addChapters(IntoStudy(ref), [
-      board.named(
-        '${player.name} · ${side == Side.white ? 'As White' : 'As Black'}',
-      ),
-    ]);
-    if (_disposed) return;
-    switch (added) {
+    final chapter = board.named(
+      '${player.name} · ${side == Side.white ? 'As White' : 'As Black'}',
+    );
+    final added = await _owed(_addToStudy(player, chapter));
+    if (_disposed || added == null) return;
+    switch (added.result) {
       case StudyDone(:final chapter):
-        await requests.openStudy(ref, chapter: chapter ?? 0);
+        await requests.openStudy(added.ref, chapter: chapter ?? 0);
       case StudyProblem(:final sentence):
         requests.say(sentence);
     }
+  }
+
+  /// [chapter] added to [player]'s prep study, made first when they have
+  /// none; null when it could not be, which has been said.
+  Future<({ChapterRef ref, StudyResult result})?> _addToStudy(
+    Player player,
+    ChapterDraft chapter,
+  ) async {
+    final ref = await _study(player);
+    if (_disposed || ref == null) return null;
+    final result = await studies.addChapters(IntoStudy(ref), [chapter]);
+    return (ref: ref, result: result);
   }
 
   void stop() {
@@ -554,8 +626,10 @@ final class PlayerModes {
 
   void dispose() {
     _disposed = true;
-    _resumed();
-    directory.removeListener(_followDirectory);
+    requests.removeListener(_followOpened);
+    directory
+      ..removeListener(_followDirectory)
+      ..removeListener(_followOpened);
     env.settings.removeListener(_followSettings);
     book.dispose();
     saved.dispose();

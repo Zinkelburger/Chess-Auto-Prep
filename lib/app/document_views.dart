@@ -1,12 +1,9 @@
 import 'dart:async';
 
-import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
 import '../chess/explorer_choice.dart';
 import '../chess/pgn/game_tree.dart' show NodePath;
-import '../features/library/library_actions.dart';
-import '../features/library/library_panel.dart';
 import '../features/pgn_viewer/filter_pane.dart';
 import '../features/pgn_viewer/pgn_viewer_panel.dart';
 import '../features/pgn_viewer/player_side_choice.dart';
@@ -15,7 +12,6 @@ import '../features/study/studies_state.dart';
 import '../features/study/study_actions.dart';
 import '../features/study/study_panel.dart';
 import '../features/trainer/trainer.dart';
-import '../features/trainer/trainer_state.dart';
 import '../ui/app_action.dart';
 import '../ui/app_icons.dart';
 import '../ui/app_keys.dart';
@@ -23,9 +19,9 @@ import '../workspace/book/board_book.dart';
 import '../workspace/book/board_book_pane.dart';
 import '../workspace/book/book_chip.dart';
 import '../workspace/book/repertoire_shelf.dart' show BookFileRef;
-import '../workspace/document/chapter_commands.dart';
 import '../workspace/document/document_actions.dart';
 import '../workspace/document/game_ordering.dart';
+import '../workspace/document/session_results.dart';
 import '../workspace/document/study_drafts.dart';
 import '../workspace/reading/move_tree_view.dart' show MoveMenu;
 import '../workspace/review/solitaire.dart';
@@ -34,13 +30,14 @@ import '../workspace/workspace.dart';
 import '../workspace/workspace_tabs.dart';
 import 'mode.dart';
 import 'mode_view.dart';
+import 'read_edit.dart';
 import 'workspace_requests.dart';
 
-/// The three modes whose list opens a document: the builder, the viewer and
+/// The three modes whose list opens a document: Repertoires, the viewer and
 /// Study. They share the Actions menu and differ in the list and in the one
 /// file entry.
-abstract base class _DocumentModeView extends ModeView {
-  _DocumentModeView(
+abstract base class DocumentModeView extends ModeView {
+  DocumentModeView(
     super.workspace,
     super.tabs,
     this.requests, {
@@ -51,7 +48,7 @@ abstract base class _DocumentModeView extends ModeView {
 
   final WorkspaceRequests requests;
 
-  /// Pasting a repertoire in the builder, closing the file elsewhere.
+  /// Pasting a repertoire in Repertoires, closing the file elsewhere.
   AppAction get fileEntry;
 
   @override
@@ -67,6 +64,9 @@ abstract base class _DocumentModeView extends ModeView {
   /// the File group.
   List<AppAction> makes(ModeMenu menu) => const [];
 
+  /// What the mode does with the document, after the file entries.
+  List<AppAction> works(ModeMenu menu) => const [];
+
   @override
   List<AppAction> actions(ModeMenu menu) => [
     ...makes(menu),
@@ -78,226 +78,18 @@ abstract base class _DocumentModeView extends ModeView {
       group: 'File',
     ),
     fileEntry,
-    if (this is _LibraryView) ..._repertoire(menu.dialogs),
+    ...works(menu),
     ...documentEntries(menu),
     ...menu.board(),
     ...tabActions(tabs, layout: layout),
   ];
-
-  /// The chapter as a repertoire — its gaps, its side and the fill — or,
-  /// on the analysis board, the search from it.
-  List<AppAction> _repertoire(ShellDialogs dialogs) {
-    final session = workspace.session;
-    return [
-      AppAction(
-        'Expectimax from here',
-        workspace.fill.canStart ? dialogs.search : null,
-        group: 'Repertoire',
-      ),
-      // The analysis board is no repertoire: nothing to train, no gaps.
-      AppAction(
-        'Train this chapter',
-        session.chapter == null || session.isScratch
-            ? null
-            : () => show(WorkspaceTab.train),
-        group: 'Repertoire',
-      ),
-      AppAction(
-        'Next gap',
-        workspace.gaps.canNextGap && !session.isScratch
-            ? workspace.gaps.nextGap
-            : null,
-        group: 'Repertoire',
-      ),
-      if (workspace.audit case final audit?)
-        AppAction(
-          'Audit this chapter',
-          audit.canStart
-              ? () {
-                  show(WorkspaceTab.audit);
-                  unawaited(audit.start());
-                }
-              : null,
-          group: 'Repertoire',
-        ),
-      if (session.chapter case final chapter? when chapter.game == null)
-        AppAction(
-          chapter.side == Side.white ? 'Play as Black' : 'Play as White',
-          session.isScratch
-              ? null
-              : () => setSide(session, chapter.side.opposite),
-          group: 'Repertoire',
-        ),
-    ];
-  }
-}
-
-/// The two modes with the user's repertoires on the left: the builder and
-/// the trainer. A file opened or pasted in either becomes a repertoire.
-/// As in the viewer, a tool picked while the card is one pane opens under
-/// it, so the moves or the lesson stay in view.
-abstract base class _LibraryView extends _DocumentModeView {
-  _LibraryView(
-    super.workspace,
-    super.tabs,
-    super.requests,
-    this._modes, {
-    super.analysisInPanes,
-  }) : super(opensBeside: true);
-
-  final DocumentModes _modes;
-
-  @override
-  Listenable get changes =>
-      Listenable.merge([super.changes, _modes.library, _modes.outline]);
-
-  /// The builder's list makes repertoires and chapters; the trainer's
-  /// only brings a course in.
-  @override
-  List<AppAction> makes(ModeMenu menu) => [
-    if (this is RepertoiresView) ..._creates(menu.context),
-    AppAction(
-      'Import course PGN…',
-      menu.dialogs.importCourse,
-      icon: AppIcons.open,
-      group: 'File',
-    ),
-  ];
-
-  List<AppAction> _creates(BuildContext context) => [
-    AppAction(
-      'New repertoire…',
-      _modes.library.busy
-          ? null
-          : () => unawaited(
-              newRepertoire(
-                context,
-                _modes.library,
-                (ref) => unawaited(requests.open(ref)),
-              ),
-            ),
-      icon: AppIcons.add,
-      group: 'File',
-    ),
-    AppAction(
-      'New chapter…',
-      _modes.library.busy || _modes.outline.repertoire == null
-          ? null
-          : () => unawaited(
-              newChapter(
-                context,
-                _modes.library,
-                _modes.outline,
-                workspace.session,
-                (ref) => unawaited(requests.open(ref)),
-              ),
-            ),
-      icon: AppIcons.add,
-      group: 'File',
-    ),
-  ];
-
-  @override
-  Widget list(Widget toggle) => ListenableBuilder(
-    listenable: workspace.session,
-    builder: (context, _) => LibraryPanel(
-      library: _modes.library,
-      selected: workspace.session.source,
-      onOpen: (ref) => unawaited(requests.open(ref)),
-      trailing: toggle,
-    ),
-  );
-
-  @override
-  AppAction get fileEntry => AppAction(
-    'Paste PGN as repertoire',
-    () => unawaited(requests.pasteRepertoire()),
-    // On the analysis board Ctrl+V pastes onto the board instead.
-    shortcut: workspace.session.isScratch ? null : AppKey.paste.label,
-    group: 'File',
-  );
-}
-
-/// The Repertoire builder: the user's repertoires on the left.
-final class RepertoiresView extends _LibraryView {
-  RepertoiresView(
-    Workspace workspace,
-    WorkspaceRequests requests,
-    DocumentModes modes,
-  ) : super(workspace, newWorkspaceTabs(), requests, modes) {
-    layout.startBuilding();
-  }
-
-  @override
-  bool get offersBuilder => false;
-}
-
-/// The Repertoire trainer: the same repertoires on the left, and the Train
-/// tab first on the card and always there. It is the builder's Train tab
-/// with the building put away, for someone who came to drill.
-final class TrainerView extends _LibraryView {
-  TrainerView(
-    Workspace workspace,
-    WorkspaceRequests requests,
-    DocumentModes modes,
-    this._trainer,
-  ) : super(workspace, trainerTabs(), requests, modes, analysisInPanes: true);
-
-  final Trainer _trainer;
-
-  /// Coming here is coming to train, whichever tab was left up. Nothing
-  /// played on the board here is added to the repertoire.
-  @override
-  void entered() {
-    workspace.session.followsOnly = true;
-    show(WorkspaceTab.train);
-  }
-
-  @override
-  void left() {
-    workspace.session.followsOnly = false;
-    super.left();
-  }
-
-  @override
-  Listenable get changes => Listenable.merge([super.changes, _trainer]);
-
-  /// The Train tab's two sittings, as its buttons start them.
-  @override
-  List<AppAction> actions(ModeMenu menu) {
-    final ready = switch (_trainer.state) {
-      TrainerReady(:final progress) => !progress.stale,
-      _ => false,
-    };
-    void sit(VoidCallback start) {
-      show(WorkspaceTab.train);
-      start();
-    }
-
-    return [
-      AppAction(
-        'Learn',
-        ready && _trainer.learnCount > 0 ? () => sit(_trainer.learn) : null,
-        group: 'Training',
-      ),
-      AppAction(
-        'Review',
-        ready && _trainer.reviewCount > 0 ? () => sit(_trainer.review) : null,
-        group: 'Training',
-      ),
-      ...super.actions(menu),
-    ];
-  }
 }
 
 /// The PGN Viewer and Study: one card for reading a game and editing it.
-/// `Read | Edit` at the foot of the card is the one difference in what a
-/// move does there. Reading, the board is quiet and what is done on it is
-/// held off the file until saved; editing, the board has its tools and
-/// every change is written as it is made, the held ones first. A file
-/// this app may not write holds edits either way, for Save to place.
-/// Each mode remembers its own side of the switch.
-abstract base class _ReadingView extends _DocumentModeView {
+/// `Read | Edit` at the foot of the card ([ReadEdit]) is the one difference
+/// in what a move does there. Reading also quiets the board; editing gives
+/// it its tools.
+abstract base class _ReadingView extends DocumentModeView {
   _ReadingView(
     super.workspace,
     super.tabs,
@@ -309,11 +101,15 @@ abstract base class _ReadingView extends _DocumentModeView {
 
   final DocumentModes _modes;
   final ValueNotifier<bool> editing;
+  late final _readEdit = ReadEdit(workspace, editing, say: requests.say);
 
   Solitaire? get _solitaire => workspace.solitaire;
 
   @override
   bool get editSwitch => true;
+
+  @override
+  HandEdits get handEdits => _readEdit.handEdits;
 
   @override
   Listenable get changes => Listenable.merge([
@@ -324,43 +120,13 @@ abstract base class _ReadingView extends _DocumentModeView {
   ]);
 
   @override
-  void entered() {
-    editing.addListener(_switched);
-    workspace.session.addListener(_hold);
-    _hold();
-  }
+  void entered() => _readEdit.enter();
 
   @override
   void left() {
-    editing.removeListener(_switched);
-    workspace.session.removeListener(_hold);
     _modes.autoplay.stop();
     _solitaire?.stop();
-    workspace.session.holdsEdits = false;
-  }
-
-  /// Turning to Edit writes what reading held: the switch is the user
-  /// saying they want what is on screen. Another mode or document coming
-  /// up never does, so its edits are not written by arriving.
-  void _switched() {
-    final session = workspace.session;
-    if (editing.value &&
-        session.readOnly == null &&
-        session.hasHeldEdits &&
-        !session.keepHeld()) {
-      // Edit writes every change, which the file cannot take yet: the
-      // edits stay held on Read rather than be dropped.
-      editing.value = false;
-      requests.say('Stayed in Read: the file cannot take your edits yet.');
-      return;
-    }
-    _hold();
-  }
-
-  void _hold() {
-    workspace.session.holdsEdits =
-        !editing.value || workspace.session.readOnly != null;
-    workspace.review?.followReadEdit();
+    _readEdit.leave();
   }
 
   @override
@@ -414,7 +180,7 @@ abstract base class _ReadingView extends _DocumentModeView {
 
   /// Reading, a file is a book: what is not in use is not under the board.
   @override
-  bool get quietBoard => !editing.value;
+  bool get quietReading => true;
 
   /// The engine, which a quiet board has no control on screen for: here,
   /// so it can be found.
@@ -447,7 +213,7 @@ abstract base class _ReadingView extends _DocumentModeView {
       book: workspace.boardBook!,
       session: workspace.session,
       onReadBook: (place) =>
-          unawaited(requests.readInBuilder(place.file.ref, place.sans)),
+          unawaited(requests.readInRepertoires(place.file.ref, place.sans)),
       bookChip: BookChip(books: workspace.books, onEdit: requests.editBooks),
     ),
     _ => null,
@@ -671,16 +437,13 @@ final class StudyView extends _ReadingView {
   final Future<bool> Function(BuildContext)? lichessLogin;
 
   @override
-  bool get offersBuilder => false;
-
-  @override
   bool get startsEditing => true;
 
   @override
   bool get studyTools => true;
 
   void train() {
-    _trainer.setScope(TrainScope.chapter);
+    _trainer.trainStudy();
     show(WorkspaceTab.train);
   }
 
@@ -689,7 +452,7 @@ final class StudyView extends _ReadingView {
   @override
   void entered() {
     super.entered();
-    _trainer.setScope(TrainScope.chapter);
+    _trainer.trainStudy();
     unawaited(_modes.studies.refresh());
   }
 

@@ -1,0 +1,249 @@
+part of 'workspace_requests.dart';
+
+/// The requests that put an analysis board up — the one left behind, an
+/// empty one, a copy of the game on the board, a line, a pasted game or
+/// position — and the ones that keep it as a repertoire chapter.
+///
+/// A complete part of [WorkspaceRequests], whose tickets, draft question and
+/// status bar they go through like every other request.
+final class AnalysisRequests {
+  AnalysisRequests._(this._requests);
+
+  final WorkspaceRequests _requests;
+  DocumentSession get _session => _requests._session;
+
+  /// The analysis board as it was left, in place of the file that is up,
+  /// with the same question about a draft the file never took as opening
+  /// another one asks.
+  Future<RequestResult> analysisBoard({KeptBoard? page}) =>
+      _analysisBoard(_requests._nextRequest(), page: page);
+
+  /// [analysisBoard] for the request counted as [ticket], with [left] the
+  /// answer to the draft question when the caller asked it.
+  Future<RequestResult> _analysisBoard(
+    Ticket ticket, {
+    KeptBoard? page,
+    Go? left,
+  }) async {
+    if (_session.isScratch && page == null) return const RequestDone();
+    final leave = left ?? await _requests._leaving.mayLeaveDocument();
+    if (ticket.overtaken || leave is! Go) return const RequestDropped();
+    final shown = page == null
+        ? await _session.showAnalysisBoard(null, leave.copy)
+        : await _session.restoreAnalysisPage(page, leave.copy);
+    if (!shown || ticket.overtaken) return const RequestDropped();
+    _requests._saidCopy(leave);
+    return const RequestDone();
+  }
+
+  Future<RequestResult> newEmptyAnalysis() async {
+    final ticket = _requests._nextRequest();
+    final leave = await _requests._leavingFile();
+    if (ticket.overtaken || leave == null) return const RequestDropped();
+    if (!await _session.showAnalysisBoard(
+          boards.analysisBoard(side: Side.white),
+          leave.copy,
+        ) ||
+        ticket.overtaken) {
+      return const RequestDropped();
+    }
+    _requests._saidCopy(leave);
+    return const RequestDone();
+  }
+
+  /// A separate analysis tab with the entire current game, its variations
+  /// and comments, positioned and oriented exactly like the source.
+  Future<RequestResult> newAnalysisBoard() async {
+    if (_session.shownTo != null) return const RequestDropped();
+    final ticket = _requests._nextRequest();
+    _session.snapshot();
+    final cursor = _session.cursor.value;
+    final preview = _session.cursor.commentLine.value;
+    final side = _session.orientation;
+    final Go? leave;
+    final bool shown;
+    // The tab says Analysis from the keypress on, so nothing played or
+    // taken back before the copy is up goes to the document being copied.
+    _session.copyOut();
+    try {
+      final board = withSide(
+        await readChapter(
+          name: boards.analysisBoardName,
+          text: gameText(_session),
+        ),
+        side,
+      );
+      if (ticket.overtaken) return const RequestDropped();
+      leave = await _requests._leavingFile();
+      if (ticket.overtaken || leave == null) return const RequestDropped();
+      shown = await _session.showAnalysisBoard(board, leave.copy);
+    } finally {
+      _session.copiedOut();
+    }
+    if (!shown || ticket.overtaken) return const RequestDropped();
+    _session.cursor.goTo(cursor);
+    // A read-only line preview belongs only in the new scratch tab. Preserve
+    // the full source game and insert the visible line as a variation there.
+    if (preview != null) {
+      for (final move in preview.moves.take(preview.at + 1)) {
+        _session.playMove(move.uci);
+      }
+    }
+    _requests._saidCopy(leave);
+    return const RequestDone();
+  }
+
+  /// A line on a new analysis board, from [root] seen from [side], with the
+  /// board at the position [ply] moves in: a position the searches pointed
+  /// out, with the moves to it and on past it to read, play over or save.
+  Future<RequestResult> openLine({
+    required Fen root,
+    required List<String> sans,
+    required int ply,
+    required Side side,
+  }) async {
+    final ticket = _requests._nextRequest();
+    final leave = await _requests._leavingFile();
+    if (ticket.overtaken || leave == null) return const RequestDropped();
+    final shown = await _session.showAnalysisBoard(
+      boards.analysisBoard(side: side, root: root, sans: sans),
+      leave.copy,
+    );
+    if (!shown || ticket.overtaken) return const RequestDropped();
+    if (_session.tree case final tree?) {
+      _session.cursor.goTo(pathAlong(tree, sans.take(ply).toList()));
+    }
+    _requests._saidCopy(leave);
+    return const RequestDone();
+  }
+
+  /// Ctrl+V: the clipboard, taken for what it holds. A FEN, a PGN or bare
+  /// moves come up as a new analysis board, except that in
+  /// Repertoires, with a chapter up, a PGN becomes a new repertoire.
+  Future<RequestResult> paste() => _paste(repertoire: true);
+
+  /// Actions ▸ Paste FEN: a FEN on the clipboard, and nothing else, as a
+  /// new analysis board.
+  Future<RequestResult> pasteFen() => _paste(positionOnly: true);
+
+  Future<RequestResult> _paste({
+    bool positionOnly = false,
+    bool repertoire = false,
+  }) async {
+    final ticket = _requests._nextRequest();
+    final text = await _requests._input.clipboard() ?? '';
+    if (ticket.overtaken) return const RequestDropped();
+    if (_requests._mode == Mode.bughouse) {
+      return _requests._refused(
+        'Bughouse pastes from Actions: Paste FEN or dual FEN, or Paste moves.',
+      );
+    }
+    if (repertoire &&
+        _requests._inLibrary &&
+        !_session.isScratch &&
+        text.trim().isNotEmpty &&
+        boards.pastedFen(text) == null) {
+      return _requests._importPasted(ticket, text.trim());
+    }
+    switch (positionOnly
+        ? boards.pastedPosition(text)
+        : boards.pastedBoard(text, side: _session.orientation)) {
+      case boards.PasteRefused(:final reason):
+        return _requests._refused(reason);
+      case boards.PastedBoard(:final chapter, :final note):
+        final result = await _toBoard(ticket, chapter);
+        // What the paste left out is said, not silently dropped.
+        if (result is RequestDone && note != null) {
+          _requests.say(note, problem: false);
+        }
+        return result;
+    }
+  }
+
+  /// A position set up by hand as a new analysis board, seen from [side].
+  Future<RequestResult> openPosition(Fen fen, {required Side side}) => _toBoard(
+    _requests._nextRequest(),
+    boards.analysisBoard(side: side, root: fen),
+  );
+
+  /// The modes that show the analysis board where they are. The rest have
+  /// no board and send it to Repertoires.
+  static const _keepBoard = {
+    Mode.repertoires,
+    Mode.pgnViewer,
+    Mode.study,
+    Mode.myGames,
+    Mode.players,
+  };
+
+  /// [board] up as the analysis board, with the question about a file's
+  /// draft asked only now, so a clipboard that holds nothing costs nothing.
+  Future<RequestResult> _toBoard(Ticket ticket, Chapter board) async {
+    final leave = await _requests._leavingFile();
+    if (ticket.overtaken || leave == null) return const RequestDropped();
+    final from = _requests._here;
+    if (!await _session.showAnalysisBoard(board, leave.copy) ||
+        ticket.overtaken) {
+      return const RequestDropped();
+    }
+    // On Train the board is the lesson's and on Puzzles the puzzle's: a
+    // position is read beside them.
+    final stays =
+        !_requests.onPage &&
+        !_requests.training &&
+        !_requests.myGames.puzzling &&
+        _keepBoard.contains(_requests._mode);
+    if (!stays && !_requests._modeChosenSince) {
+      _requests._inRepertoires(from);
+    }
+    _requests._saidCopy(leave);
+    return const RequestDone();
+  }
+
+  /// The analysis board as a new chapter [name] of [into], then that chapter
+  /// open in Repertoires. The board stays as it was, to go back to.
+  Future<RequestResult> saveBoardToRepertoire(
+    RepertoireFolder into,
+    String name,
+  ) async {
+    final ticket = _requests._nextRequest();
+    final board = _session.chapter;
+    if (!_session.isScratch || board == null) return const RequestDropped();
+    final result = await _requests._library.saveBoard(into, name, board);
+    if (ticket.overtaken) return const RequestDropped();
+    if (result is LibraryAdded) {
+      return _requests._openIn(Mode.repertoires, ticket, result.first);
+    }
+    final sentence = libraryMessage(
+      result,
+      thing: 'chapter',
+      name: name,
+      failed: 'Could not save the analysis board.',
+    );
+    return sentence == null
+        ? const RequestDropped()
+        : _requests._refused(sentence);
+  }
+
+  /// The analysis board as the first chapter of a new repertoire [name],
+  /// opened in Repertoires.
+  Future<RequestResult> saveBoardAsRepertoire(String name) async {
+    final ticket = _requests._nextRequest();
+    final board = _session.chapter;
+    if (!_session.isScratch || board == null) return const RequestDropped();
+    final result = await _requests._library.saveBoardAsRepertoire(name, board);
+    if (ticket.overtaken) return const RequestDropped();
+    if (result is LibraryAdded) {
+      return _requests._openIn(Mode.repertoires, ticket, result.first);
+    }
+    final sentence = libraryMessage(
+      result,
+      thing: 'repertoire',
+      name: name,
+      failed: 'Could not save the analysis board.',
+    );
+    return sentence == null
+        ? const RequestDropped()
+        : _requests._refused(sentence);
+  }
+}

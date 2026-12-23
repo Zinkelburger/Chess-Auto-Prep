@@ -42,7 +42,11 @@ final class DatabaseLibrary extends ChangeNotifier {
     this.places,
     this.measureWith = _measure,
     this.delay = const Duration(milliseconds: 300),
+    this.patience = const Duration(seconds: 10),
   });
+
+  /// How long the rules may take before the page says so and how to stop.
+  final Duration patience;
 
   /// How long typing a rule's value must rest before the games are
   /// searched.
@@ -79,6 +83,10 @@ final class DatabaseLibrary extends ChangeNotifier {
   /// they are being counted or could not be.
   int? total;
 
+  /// Whether the rules have been read against the games, or counted, for
+  /// longer than [patience].
+  bool slow = false;
+
   /// Whether games are being indexed for the material and castling rules.
   bool indexing = false;
   bool _stopIndexing = false;
@@ -91,6 +99,7 @@ final class DatabaseLibrary extends ChangeNotifier {
   bool _reading = false;
   bool _disposed = false;
   Timer? _typing;
+  Timer? _waiting;
 
   /// Completed when a newer search starts, which stops the one running.
   var _overtaken = Completer<void>();
@@ -142,6 +151,7 @@ final class DatabaseLibrary extends ChangeNotifier {
     _revision++;
     _overtaken.complete();
     _overtaken = Completer<void>();
+    _answered();
     if (_reading || _disposed || activity == DatabaseActivity.importing) return;
     _reading = true;
     try {
@@ -155,6 +165,22 @@ final class DatabaseLibrary extends ChangeNotifier {
     }
   }
 
+  /// Starts the wait for what the rules keep. It is never cut short: a
+  /// count over every game takes a minute and is still wanted.
+  void _asked() {
+    _answered();
+    if (filter.rules.isEmpty) return;
+    _waiting = Timer(patience, () {
+      slow = true;
+      _notify();
+    });
+  }
+
+  void _answered() {
+    _waiting?.cancel();
+    slow = false;
+  }
+
   Future<void> _readLatest() async {
     final path = this.path;
     if (path == null) return;
@@ -162,6 +188,7 @@ final class DatabaseLibrary extends ChangeNotifier {
       final revision = _revision;
       activity = DatabaseActivity.reading;
       problem = null;
+      _asked();
       _notify();
       final count = await corpus.size(path);
       if (_disposed) return;
@@ -187,6 +214,7 @@ final class DatabaseLibrary extends ChangeNotifier {
           page = (games: const [], more: false);
           total = null;
           _counted = null;
+          _answered();
           problem = detail;
       }
       return;
@@ -203,7 +231,7 @@ final class DatabaseLibrary extends ChangeNotifier {
       _counted = search;
       return;
     }
-    if (_counted == search) return;
+    if (_counted == search) return _answered();
     _counted = search;
     total = null;
     final result = await corpus.count(path, filter, cancel: _overtaken.future);
@@ -215,6 +243,7 @@ final class DatabaseLibrary extends ChangeNotifier {
       CorpusRead(:final value) => value,
       CorpusFailure() => null,
     };
+    _answered();
     _notify();
   }
 
@@ -342,7 +371,7 @@ final class DatabaseLibrary extends ChangeNotifier {
         case CorpusRead(value: final counts):
           message = counts.$1 == 0
               ? 'This file was already imported.'
-              : 'Imported ${counts.$1} games · ${counts.$2} skipped.';
+              : 'Imported ${counts.$1 == 1 ? '1 game' : '${counts.$1} games'} · ${counts.$2} skipped.';
           filter = const CorpusFilter();
         case CorpusFailure(:final detail):
           problem = detail;
@@ -459,6 +488,7 @@ final class DatabaseLibrary extends ChangeNotifier {
     _disposed = true;
     _revision++;
     _typing?.cancel();
+    _waiting?.cancel();
     _overtaken.complete();
     download?.dispose();
     super.dispose();

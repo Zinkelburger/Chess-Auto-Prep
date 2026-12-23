@@ -52,7 +52,6 @@ void main() {
         search: none,
         accounts: none,
         newBook: none,
-        importCourse: none,
       ),
       context: tester.element(find.byType(SizedBox)),
     );
@@ -99,12 +98,13 @@ void main() {
       ..selected = second;
     final jobs = w.parts.workspace.jobs!;
     final owner = Object();
-    jobs.take(owner, 'Engine tournament', kind: EngineJobKind.tournament);
+    jobs.take(owner, 'a tournament runs', kind: EngineJobKind.tournament);
     addTearDown(() => jobs.release(owner));
     JobDoor(
       jobs: jobs,
       requests: w.requests,
       views: const {},
+      checkedPlayer: () => null,
       tournaments: run,
     ).show();
     expect(run.selected?.id, 'second');

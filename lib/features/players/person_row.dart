@@ -1,22 +1,19 @@
 import 'package:flutter/material.dart';
-import 'package:path/path.dart' as p;
 
 import '../../chess/players/player.dart';
-import '../../chess/tactics/game_ids.dart';
-import '../../ui/app_icons.dart';
 import '../../ui/check_row.dart';
+import '../../ui/list_row.dart';
 import '../../ui/relative_time.dart';
-import '../../ui/row_actions.dart';
 import '../../ui/theme.dart';
-import 'player_dialogs.dart';
+import 'person_about.dart';
+import 'person_actions.dart';
 import 'player_lookup.dart';
-import 'players.dart';
 import 'saved_games.dart';
 
-/// One person in the directory or in a group: who they are and where their
-/// games come from, how many games are saved, and the two things done with
-/// a person — look at their games, write the prep. Everything else about
-/// them is behind the row's `⋯`.
+/// One person in the directory or in a group: who they are, where they
+/// play and what is noted of them, then how many games are saved and, in a
+/// group, whether their prep is done. A click opens them; the rest is
+/// behind the row's `⋯`.
 ///
 /// In a wide window the saved games sit in a column of their own, so the
 /// counts of a whole field read down the page; in a narrow one they go
@@ -26,14 +23,9 @@ class PersonRow extends StatelessWidget {
     super.key,
     required this.player,
     required this.group,
-    required this.owner,
-    required this.saved,
-    required this.onAnalyze,
-    required this.onStudy,
-    required this.onLink,
-    required this.onLinkedStudy,
-    required this.onRemove,
-    required this.onDeleteGames,
+    required this.person,
+    required this.onOpen,
+    this.selected = false,
   });
 
   final Player player;
@@ -41,200 +33,165 @@ class PersonRow extends StatelessWidget {
   /// The group being shown, whose prepared ticks the row carries; null in
   /// the directory.
   final PlayerGroup? group;
-  final Players owner;
-  final SavedGames saved;
-  final ValueChanged<Player> onAnalyze, onStudy, onLink, onRemove;
-  final ValueChanged<Player> onDeleteGames;
-  final void Function(String path, String? chapter) onLinkedStudy;
+  final PersonActions person;
+  final VoidCallback onOpen;
+
+  /// Whether they are the person last open.
+  final bool selected;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: Space.s),
+  Widget build(BuildContext context) => ListRow(
+    onTap: onOpen,
+    selected: selected,
+    // As tall as its words: notes and a narrow window add lines.
+    height: null,
+    padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.s, Space.s),
+    menu: person.rowMenu(context, player, group),
+    menuTooltip: 'Player actions',
     child: LayoutBuilder(
-      builder: (context, box) => box.maxWidth >= personRowBreak
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: _who(context)),
-                const SizedBox(width: Space.l),
-                SizedBox(width: personGamesWidth, child: _games(context)),
-                _actions(context),
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [_who(context), _games(context), _actions(context)],
-            ),
+      // Larger text needs the room of a wider window.
+      builder: (context, box) {
+        final scaler = MediaQuery.textScalerOf(context);
+        final prepared = group == null
+            ? null
+            : SizedBox(
+                width: scaler.scale(personPreparedWidth),
+                child: PreparedTick(
+                  player: player,
+                  group: group!,
+                  person: person,
+                ),
+              );
+        return box.maxWidth >= scaler.scale(personRowBreak)
+            ? Row(
+                children: [
+                  Expanded(child: _who(context)),
+                  const SizedBox(width: Space.l),
+                  SizedBox(width: personGamesWidth, child: _games(context)),
+                  ?prepared,
+                ],
+              )
+            : Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [_who(context), _games(context)],
+                    ),
+                  ),
+                  ?prepared,
+                ],
+              );
+      },
     ),
   );
 
   /// The name with the rating beside it, the accounts and the federation
-  /// number, the prep notes, the studies linked, and any account research.
+  /// number, and the first line of the notes.
   Widget _who(BuildContext context) {
     final theme = Theme.of(context);
-    final rating = player.text('rating');
-    final notes = player.text('notes');
-    final links = _studyLinks(theme);
+    final notes = player.text('notes').trim();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Flexible(
-              child: Text(
-                player.name,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (rating.isNotEmpty) ...[
-              const SizedBox(width: Space.s),
-              Text(
-                rating,
-                style: monoText.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ],
-        ),
+        PersonName(player, style: theme.textTheme.bodyMedium),
         Text(
-          [
-            if (player.accounts.isEmpty) 'No online accounts',
-            // A site once, with every username there.
-            for (final site in GameSite.values)
-              if (_usernames(site) case final names when names.isNotEmpty)
-                '${site.label} $names',
-            if (player.text('uscf_id').isNotEmpty)
-              'US Chess ${player.text('uscf_id')}',
-          ].join(' · '),
+          [accountsLine(player), ?suggestedAccounts(player)].join(' · '),
           style: theme.textTheme.bodySmall,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
         ),
         if (notes.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: Space.xs),
-            child: Text(
-              notes,
-              style: bodySmallInk(theme),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
+          Text(
+            notes,
+            style: bodySmallInk(theme),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-        if (links.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: Space.xs),
-            child: Wrap(
-              spacing: Space.xs,
-              runSpacing: Space.xs,
-              children: links,
-            ),
-          ),
-        PlayerLookup(player: player, owner: owner),
       ],
     );
   }
 
-  String _usernames(GameSite site) => player.accounts
-      .where((a) => a.site == site)
-      .map((a) => a.username)
-      .join(', ');
-
-  /// How many games are saved and how fresh; in a group, whether the prep
-  /// for this person is done.
+  /// How many games are saved and how fresh, and whether there is a prep
+  /// study.
   Widget _games(BuildContext context) {
-    final group = this.group;
+    final style = Theme.of(context).textTheme.bodySmall;
+    final linked = player.studies.length;
+    final studies = [
+      if (PersonActions.hasPrep(player)) 'Prep study',
+      if (linked > 0) '$linked linked ${linked == 1 ? 'study' : 'studies'}',
+    ].join(' · ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          savedLine(saved.of(player), player.files.length),
-          style: Theme.of(context).textTheme.bodySmall,
+          savedLine(person.saved.of(player), player.files.length),
+          style: style,
         ),
-        if (group != null)
-          CheckRow(
-            label: 'Prepared',
-            value: group.prepared(player.id),
-            onChanged: owner.busy
-                ? null
-                : (on) => owner.saveGroup(
-                    group.member(player.id, prepared: on),
-                    expected: group,
-                  ),
-          ),
+        if (studies.isNotEmpty) Text(studies, style: style),
       ],
     );
   }
+}
 
-  Widget _actions(BuildContext context) {
-    final prep = player.text('prep_file').isNotEmpty;
-    final deletable = (saved.of(player)?.deletable ?? 0) > 0;
+/// A person's name with the rating beside it, on one line.
+class PersonName extends StatelessWidget {
+  const PersonName(this.player, {super.key, required this.style});
+
+  final Player player;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final rating = player.text('rating');
     return Row(
-      mainAxisSize: MainAxisSize.min,
       children: [
-        TextButton(
-          onPressed: () => onAnalyze(player),
-          child: const Text('Analyze games'),
+        Flexible(
+          child: Text(
+            player.name,
+            style: style?.copyWith(fontWeight: FontWeight.w600),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
-        TextButton(
-          onPressed: () => onStudy(player),
-          child: Text(prep ? 'Open prep study' : 'New prep study'),
-        ),
-        RowActions(
-          tooltip: 'Player actions',
-          children: [
-            rowAction(
-              'Edit player…',
-              () => editPlayer(context, owner, player: player),
-              busy: owner.busy,
-              icon: AppIcons.edit,
+        if (rating.isNotEmpty) ...[
+          const SizedBox(width: Space.s),
+          Text(
+            rating,
+            style: monoText.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
-            rowAction('Link study…', () => onLink(player)),
-            if (prep)
-              rowAction(
-                'Unlink prep study',
-                () => owner.unlinkPrep(player),
-                busy: owner.busy,
-              ),
-            if (deletable)
-              rowAction(
-                'Delete saved games…',
-                () => onDeleteGames(player),
-                busy: owner.busy || saved.deleting.contains(player.id),
-                icon: AppIcons.delete,
-              ),
-            rowAction(
-              group == null ? 'Remove player…' : 'Remove from group…',
-              () => onRemove(player),
-              busy: owner.busy,
-              icon: AppIcons.remove,
-            ),
-          ],
-        ),
+          ),
+        ],
       ],
     );
   }
+}
 
-  /// The studies and chapters linked to the person, each a chip that opens
-  /// it and can be taken off.
-  List<Widget> _studyLinks(ThemeData theme) => [
-    for (final link in player.studies)
-      InputChip(
-        label: Text(link.chapter ?? p.basenameWithoutExtension(link.path)),
-        labelStyle: bodySmallInk(theme),
-        visualDensity: VisualDensity.compact,
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        padding: EdgeInsets.zero,
-        labelPadding: const EdgeInsets.only(left: Space.s),
-        deleteButtonTooltipMessage: 'Unlink study',
-        onPressed: () => onLinkedStudy(link.path, link.chapter),
-        onDeleted: owner.busy
-            ? null
-            : () => owner.save(player.withoutStudy(link), expected: player),
-      ),
-  ];
+/// Whether [group]'s prep for [player] is done, kept on the group.
+class PreparedTick extends StatelessWidget {
+  const PreparedTick({
+    super.key,
+    required this.player,
+    required this.group,
+    required this.person,
+  });
+
+  final Player player;
+  final PlayerGroup group;
+  final PersonActions person;
+
+  @override
+  Widget build(BuildContext context) => CheckRow(
+    label: 'Prepared',
+    value: group.prepared(player.id),
+    onChanged: person.players.busy
+        ? null
+        : (on) => person.players.saveGroup(
+            group.member(player.id, prepared: on),
+            expected: group,
+          ),
+  );
 }
 
 /// `412 saved games · 2 PGN files · downloaded 3d ago`; blank until counted,

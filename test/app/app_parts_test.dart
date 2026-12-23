@@ -76,16 +76,17 @@ void main() {
       'on', () async {
     await leftAt(
       Settings(
-        lastPlace: SavedPlace(mode: Mode.trainer.name, path: benkoMain.path),
+        lastPlace: SavedPlace(mode: 'trainer', path: benkoMain.path),
       ),
     );
     await w.parts.start();
     await w.parts.resumed;
-    expect(w.parts.requests.mode, Mode.trainer);
+    expect(w.parts.requests.mode, Mode.repertoires);
+    expect(w.parts.requests.training, isTrue);
     expect(w.parts.session.source, benkoMain);
     expect(w.parts.requests.backTo, isNull);
     expect(w.parts.requests.documents.tabs.tabs.map((tab) => tab.title), [
-      'Trainer · Main',
+      'Repertoires · Main',
     ], reason: 'the empty board the window was made with is gone');
   });
 
@@ -106,7 +107,7 @@ void main() {
     expect(w.parts.requests.status, isNull);
   });
 
-  group('Player analysis reopens on its player', () {
+  group('Players reopens where it was left', () {
     final alex = Player({'id': 'alex', 'name': 'Alex'});
 
     /// The window again, over a directory holding Alex, left at [place].
@@ -124,17 +125,13 @@ void main() {
       await pumpEventQueue();
     }
 
-    test(
-      'a launch on Player analysis opens the player it was left on',
-      () async {
-        await launch(
-          SavedPlace(mode: Mode.playerAnalysis.name, player: 'alex'),
-        );
-        expect(w.parts.requests.mode, Mode.playerAnalysis);
-        expect(w.parts.players.analysis.player?.id, 'alex');
-        await written();
-      },
-    );
+    test('a launch with someone open opens them again', () async {
+      await launch(SavedPlace(mode: Mode.players.boardName, player: 'alex'));
+      expect(w.parts.requests.mode, Mode.players);
+      expect(w.parts.requests.opened(Mode.players), 'alex');
+      expect(w.parts.players.analysis.player?.id, 'alex');
+      await written();
+    });
 
     test(
       'a launch elsewhere reads no games until the mode is opened',
@@ -143,22 +140,20 @@ void main() {
         await launch(left);
         expect(w.parts.players.analysis.player, isNull);
         expect(w.settings.value.lastPlace, left);
-        w.parts.requests.switchTo(Mode.playerAnalysis);
+        w.parts.requests.switchTo(Mode.players);
         await pumpEventQueue();
         expect(w.parts.players.analysis.player?.id, 'alex');
         await written();
       },
     );
 
-    test('a player removed since leaves the picker, and the place lets them '
+    test('a player removed since leaves the list, and the place lets them '
         'go', () async {
-      await launch(SavedPlace(mode: Mode.playerAnalysis.name, player: 'gone'));
-      expect(w.parts.requests.mode, Mode.playerAnalysis);
+      await launch(SavedPlace(mode: Mode.players.boardName, player: 'gone'));
+      expect(w.parts.requests.mode, Mode.players);
+      expect(w.parts.requests.onPage, isTrue);
       expect(w.parts.players.analysis.player, isNull);
-      expect(
-        w.settings.value.lastPlace,
-        SavedPlace(mode: Mode.playerAnalysis.name),
-      );
+      expect(w.settings.value.lastPlace, SavedPlace(mode: Mode.players.name));
       await written();
     });
 

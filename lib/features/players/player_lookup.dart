@@ -8,7 +8,18 @@ import '../../ui/app_icons.dart';
 import '../../ui/theme.dart';
 import 'players.dart';
 
-/// What the account research found for a person, folded under their row:
+/// `2 suggested accounts` where research found accounts nobody has linked
+/// yet, or null.
+String? suggestedAccounts(Player player) {
+  final lookup = player.fields['lookup'];
+  final candidates = lookup is Map ? lookup['candidates'] : null;
+  final count = candidates is List ? candidates.whereType<Map>().length : 0;
+  return count == 0
+      ? null
+      : '$count suggested ${count == 1 ? 'account' : 'accounts'}';
+}
+
+/// What the account research found for a person, folded among what is known of them:
 /// each suggested account with the evidence for it and the button that
 /// links it. Nothing is linked until the user presses that button.
 class PlayerLookup extends StatefulWidget {
@@ -42,10 +53,7 @@ class _PlayerLookupState extends State<PlayerLookup> {
       '_',
       ' ',
     );
-    final count = candidates.length;
-    final words = count == 0
-        ? 'Account lookup'
-        : '$count suggested ${count == 1 ? 'account' : 'accounts'}';
+    final words = suggestedAccounts(widget.player) ?? 'Account lookup';
     // With nothing to open it is one quiet line, not a button.
     if (candidates.isEmpty && steps.isEmpty) {
       return Text('$words · $status', style: small);

@@ -1,4 +1,4 @@
-// Players & prep: switching to the groups and back, a group made, opened,
+// The page of Players: switching to the groups and back, a group made, opened,
 // added to, taken from and removed — each removal asked first and kept on
 // Cancel — the list held while a failed save waits, a single downloaded
 // game deleted, and the entries offered only where they can work. (Editing
@@ -16,6 +16,7 @@ import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/players_fixture.dart';
 import '../../support/scripted_store.dart';
 import '../../support/window_fixture.dart';
 
@@ -46,10 +47,11 @@ final class _FlakyPlayers implements PlayerStore {
 void main() {
   late _FlakyPlayers store;
   late WindowFixture w;
-  final deletes = <Player>[];
+  final deletes = <Player>[], opened = <Player>[];
 
   setUp(() {
     deletes.clear();
+    opened.clear();
     store = _FlakyPlayers();
     w = WindowFixture(players: store);
   });
@@ -81,15 +83,15 @@ void main() {
         home: Scaffold(
           body: PlayersScreen(
             players: players ?? directory(),
-            saved: w.parts.players.saved,
-            onAnalyze: (_) {},
-            onDeleteGames: (person, summary) async {
-              deletes.add(person);
-              return true;
-            },
-            onStudy: (_) {},
-            onLink: (_) {},
-            onLinkedStudy: (_, _) {},
+            person: personActions(
+              w,
+              players: players,
+              onDeleteGames: (person, summary) async {
+                deletes.add(person);
+                return true;
+              },
+            ),
+            onOpen: opened.add,
             onGroupStudy: (_) {},
             onTrainGroup: (_) {},
             onExport: (_) {},
@@ -159,7 +161,18 @@ void main() {
     await tester.tap(find.text('All players'));
     await tester.pumpAndSettle();
     expect(directory().showingGroups, isFalse);
-    expect(find.text('No players yet.'), findsOneWidget);
+    expect(find.textContaining('No players yet.'), findsOneWidget);
+  });
+
+  testWidgets('a player added is opened, since getting their games comes '
+      'next', (tester) async {
+    await show(tester);
+    await tester.tap(find.text('Add player…'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Name'), 'Alex');
+    await tester.tap(find.text('Save player'));
+    await settle(tester);
+    expect(opened.map((p) => p.name), ['Alex']);
   });
 
   testWidgets('New group… makes a group and opens it', (tester) async {

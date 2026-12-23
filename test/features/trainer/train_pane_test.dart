@@ -10,6 +10,7 @@ import 'package:chess_auto_prep/features/trainer/train_pane.dart';
 import 'package:chess_auto_prep/features/trainer/trainer.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
 import 'package:chess_auto_prep/features/trainer/training_scope.dart';
+import 'package:chess_auto_prep/features/trainer/training_selection.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/edit_scope.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
@@ -19,6 +20,7 @@ import 'package:chess_auto_prep/storage/training_progress.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/board/move_field.dart';
+import 'package:chess_auto_prep/workspace/book/repertoire_catalog.dart';
 import 'package:chess_auto_prep/workspace/document/chapter_commands.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -74,8 +76,19 @@ void main() {
     ScriptedFiles? chapters,
     VoidCallback? onImport,
     Widget? bookChip,
+    bool inRepertoires = false,
   }) async {
     reads = [];
+    final listed =
+        chapters ??
+        ScriptedFiles(
+          listing: Repertoires([
+            folder('KID', ['Main']),
+          ]),
+        );
+    final catalog = RepertoireCatalog(files: listed, root: '/repertoires');
+    addTearDown(catalog.dispose);
+    await catalog.refresh();
     final settings = SettingsStore(
       initial: Settings(
         training: TrainingOptions(
@@ -88,15 +101,14 @@ void main() {
     trainer = Trainer(
       session: fixture.session,
       settings: settings,
-      chapters: ScopeReader(
-        files: chapters ?? ScriptedFiles(),
-        documents: fixture.store,
-      ),
+      chapters: ScopeReader(files: listed, documents: fixture.store),
+      catalog: catalog,
       files: files,
       analysis: analysis,
       time: (now: DateTime.now, jitter: () => 0),
       books: booksWith(),
     );
+    if (inRepertoires) trainer.selection.enter(fixture.session.source);
     await tester.binding.setSurfaceSize(const Size(700, 700));
     await tester.pumpWidget(
       MaterialApp(
@@ -128,6 +140,7 @@ void main() {
       chapters: ScriptedFiles(
         listing: const RepertoiresUnreadable('disk denied'),
       ),
+      inRepertoires: true,
     );
     await tester.tap(find.text('Book'));
     await tester.pumpAndSettle();
@@ -135,19 +148,26 @@ void main() {
     expect(find.text('Try again'), findsOneWidget);
     await tester.tap(find.text('Chapter'));
     await tester.pumpAndSettle();
-    expect(trainer.scope, TrainScope.chapter);
+    expect(trainer.selection.scope, TrainScope.chapter);
     expect(find.text('Learn 2'), findsOneWidget);
   });
 
-  testWidgets('with no chapter open, a course can be imported', (tester) async {
+  testWidgets('with no repertoires, a course can be imported', (tester) async {
     fixture.session.closed();
     var imports = 0;
     await pump(
       tester,
+      chapters: ScriptedFiles(),
       onImport: () => imports++,
       bookChip: const Text('Book in use'),
+      inRepertoires: true,
     );
-    expect(find.text('Open a repertoire chapter to train it.'), findsOneWidget);
+    expect(
+      find.text(
+        'Import a course, or make a repertoire in the list, to train it.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Book in use'), findsNothing, reason: 'not the book');
     await tester.tap(find.text('Import course PGN…'));
     expect(imports, 1);
@@ -158,28 +178,33 @@ void main() {
       tester,
       chapters: ScriptedFiles(),
       bookChip: const Text('Book in use'),
+      inRepertoires: true,
     );
     await tester.tap(find.text('Book'));
     await tester.pumpAndSettle();
-    expect(find.text('Your book has no chapters yet.'), findsOneWidget);
+    expect(find.text('This opening book has no chapters yet.'), findsOneWidget);
     expect(find.text('Book in use'), findsOneWidget);
-    expect(find.text('Import course PGN…'), findsNothing);
   });
 
-  testWidgets('the trainer mode with no repertoire chosen asks for one', (
-    tester,
-  ) async {
-    var imports = 0;
-    await pump(tester, onImport: () => imports++);
-    trainer.selection.enter(null);
-    await tester.pumpAndSettle();
-    expect(find.text('Choose your repertoire'), findsOneWidget);
-    await tester.tap(find.text('Import course PGN…'));
-    expect(imports, 1);
-
-    trainer.selection.choose(folder('Empty', []));
-    await tester.pumpAndSettle();
-    expect(find.text('No training lines available'), findsOneWidget);
+  testWidgets('with repertoires in the list, none open and none trained '
+      'before, it asks for a chapter', (tester) async {
+    fixture.session.closed();
+    await pump(
+      tester,
+      onImport: () {},
+      chapters: ScriptedFiles(
+        listing: Repertoires([
+          folder('Benko', ['Main']),
+          folder('KID', ['Main']),
+        ]),
+      ),
+      inRepertoires: true,
+    );
+    expect(
+      find.text('Open a chapter from the list to train it.'),
+      findsOneWidget,
+    );
+    expect(find.text('Import course PGN…'), findsNothing);
   });
 
   testWidgets('a rating that did not save does not stop the next sitting', (
@@ -266,50 +291,45 @@ void main() {
           folder('KID', ['Main', 'Short']),
         ]),
       ),
+      inRepertoires: true,
     );
     await tester.tap(find.text('Repertoire'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lines'));
     await tester.pumpAndSettle();
     expect(find.text('Main · 1.e4 e5 2.Nf3 Nc6 3.Bb5'), findsOneWidget);
     expect(find.text('Short · 1.d4 d5 2.c4'), findsOneWidget);
     expect(find.text('Short · 1.d4 d5'), findsOneWidget);
   });
 
-  testWidgets('a line\'s menu marks it known, forgets it, and leaves an '
-      'excluded line untrainable', (tester) async {
+  testWidgets('a line\'s box marks it learned and forgets it, and an excluded '
+      'line cannot be trained', (tester) async {
     await pump(tester);
-    Future<void> menu(Finder actions) async {
-      await tester.tap(actions);
+    Future<void> tap(Finder finder) async {
+      await tester.tap(finder);
       await tester.pumpAndSettle();
     }
 
-    await menu(find.byTooltip('Actions').first);
-    expect(find.text('Train this line'), findsOneWidget);
-    expect(find.text('Forget this line'), findsNothing);
-    await tester.tap(find.text('I know this line'));
-    await tester.pumpAndSettle();
+    await tap(find.byType(Checkbox).first);
     expect(find.text('1 learned · 0 due · 1 untrained'), findsOneWidget);
-
     // A learned line sorts after the untrained one.
-    await menu(find.byTooltip('Actions').last);
-    expect(find.text('I know this line'), findsNothing);
-    await tester.tap(find.text('Forget this line'));
-    await tester.pumpAndSettle();
+    await tap(find.byType(Checkbox).last);
     expect(find.text('0 learned · 0 due · 2 untrained'), findsOneWidget);
 
-    await menu(find.byTooltip('Actions').first);
-    await tester.tap(find.text('Exclude from training'));
-    await tester.pumpAndSettle();
-    await menu(find.byTooltip('Actions').last);
+    await tap(find.byTooltip('Actions').first);
+    expect(find.text('Train this line'), findsOneWidget);
+    await tap(find.text('Exclude from training'));
+    await tap(find.byTooltip('Actions').last);
     expect(find.text('Train this line'), findsNothing);
     expect(find.text('Include in training'), findsOneWidget);
   });
 
-  testWidgets('every line marked known leaves nothing due; a mark that did '
+  testWidgets('every line marked learned leaves nothing due; a mark that did '
       'not save is said', (tester) async {
     await pump(tester);
     await tester.tap(find.byTooltip('Training actions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Mark every line known'));
+    await tester.tap(find.text('Mark every line learned'));
     await tester.pumpAndSettle();
     expect(find.text('2 learned · 0 due · 0 untrained'), findsOneWidget);
     expect(
@@ -355,43 +375,18 @@ void main() {
     expect(find.text('Learn 2'), findsOneWidget);
   });
 
-  testWidgets('inspect a lesson ends it at the shown move without grading', (
+  testWidgets('a removed lesson line has no place to be read at', (
     tester,
   ) async {
     await pump(tester);
     trainer.learn();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Open in builder'));
-    await tester.pumpAndSettle();
-    expect(reads.single.ref, fixture.ref);
-    expect(reads.single.sans, ['e4']);
-    expect(reads.single.place, ReadIn.builder);
-    expect(trainer.lesson, isNull);
-    expect(trainer.board.value, isNull);
-    await tester.pump(const Duration(seconds: 10));
-    expect(files.reviews, isEmpty);
-    expect(files.history, isEmpty);
-  });
-
-  testWidgets('a removed lesson line cannot open a different line', (
-    tester,
-  ) async {
-    await pump(tester);
-    trainer.learn();
     final sitting = trainer.lesson;
+    expect(trainer.lessonToRead!.sans, ['e4']);
     deleteLine(fixture.session, 0);
     await tester.pumpAndSettle();
     expect(trainer.lesson, same(sitting));
     expect(trainer.lessonToRead, isNull);
-    expect(
-      tester
-          .widget<TextButton>(
-            find.widgetWithText(TextButton, 'Open in builder'),
-          )
-          .onPressed,
-      isNull,
-    );
-    expect(reads, isEmpty);
   });
 
   testWidgets('a sitting started over the one on screen takes the keys, '
@@ -430,6 +425,34 @@ void main() {
     due: DateTime.now().subtract(const Duration(hours: 1)),
   );
 
+  testWidgets('a move another line plays is said to be one, without the '
+      'answer', (tester) async {
+    await pump(tester);
+    trainer.trainLine((trainer.state as TrainerReady).lines.first);
+    await tester.pumpAndSettle();
+    for (final uci in ['e2e4', 'g1f3', 'f1b5']) {
+      await key(tester, LogicalKeyboardKey.space);
+      await play(tester, uci);
+    }
+    for (final uci in ['e2e4', 'g1f3']) {
+      await play(tester, uci);
+    }
+    trainer.lesson!.play('f1c4');
+    await tester.pump();
+    const said =
+        '3.Bc4 is also in your repertoire. This line plays another move.';
+    expect(find.text(said), findsOneWidget);
+    expect(find.text('Find another move'), findsOneWidget);
+    expect(find.textContaining('Bb5'), findsNothing);
+    await tester.pump(const Duration(seconds: 3));
+    expect(trainer.board.value!.onMove, isNotNull, reason: 'asked again');
+    expect(find.text(said), findsOneWidget, reason: 'and still said');
+    expect(files.attempts.where((a) => !a.correct), isEmpty);
+    await play(tester, 'f1b5');
+    expect(find.text(said), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   testWidgets('rating myself, a review ends in the four ratings with the '
       "mistakes' grade filled, and a key picks one", (tester) async {
     final italian = (
@@ -459,6 +482,45 @@ void main() {
     await tester.tap(find.text('Back to lines'));
     await tester.pumpAndSettle();
     expect(find.text('Learned · in 10d'), findsOneWidget);
+  });
+
+  testWidgets('a review says which chapter it asks from, and the name of the '
+      'line only once it is finished', (tester) async {
+    final italian = (
+      source: fixture.ref.path,
+      id: 'line_ZTQgZTUgTmYzIE5jNiBCYz',
+    );
+    files.reviews[italian] = dueItalian(italian);
+    await pump(tester, rateReviews: true);
+    await tester.tap(find.text('Review 1'));
+    await tester.pumpAndSettle();
+    final named = find.textContaining('Italian', findRichText: true);
+    expect(find.text(trainer.lesson!.line.chapter), findsOneWidget);
+    expect(named, findsNothing, reason: 'the name can be the moves asked for');
+    trainer.suspend();
+    await tester.pumpAndSettle();
+    expect(find.text('Paused · ${trainer.lesson!.line.chapter}'), findsOne);
+    expect(named, findsNothing);
+    await tester.tap(find.text('Resume'));
+    await tester.pumpAndSettle();
+    await play(tester, 'e2e4');
+    await play(tester, 'd2d4');
+    await tester.pumpAndSettle();
+    expect(named, findsNothing, reason: 'a miss is still being answered');
+    await play(tester, 'g1f3');
+    await play(tester, 'f1c4');
+    // The missed move is asked again before the line is done.
+    expect(find.text('Italian'), findsNothing);
+    await play(tester, 'g1f3');
+    expect(find.text('Line complete — with mistakes.'), findsOneWidget);
+    expect(find.text('Italian'), findsOneWidget);
+  });
+
+  testWidgets('a line learned for the first time is named', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('Learn 2'));
+    await tester.pumpAndSettle();
+    expect(find.text(trainer.lesson!.line.name), findsOneWidget);
   });
 
   testWidgets('by default a review is graded without asking', (tester) async {
@@ -517,6 +579,10 @@ void main() {
     await tester.tap(find.text('Learn more · 1 left'));
     await tester.pumpAndSettle();
     expect(trainer.lesson!.line.name, 'Ruy');
+    // The moves the learned Italian shares go by; only the new one is shown.
+    expect(find.text('Moves you already know'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Remember 3.Bb5'), findsOneWidget);
   });
 
   testWidgets('a move\'s letters typed in a lesson go to the move field; a '
@@ -583,22 +649,15 @@ void main() {
     expect(trainer.order, LineOrder.course);
   });
 
-  testWidgets('a line is read from its menu, in the builder or here', (
-    tester,
-  ) async {
+  testWidgets('a line is read from its menu', (tester) async {
     await pump(tester);
     await tester.tap(find.byTooltip('Actions').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Read'));
+    await tester.tap(find.text('Read moves and notes'));
     await tester.pumpAndSettle();
     expect(reads.single.place, ReadIn.moves);
     expect(reads.single.ref, fixture.ref);
     expect(reads.single.sans, ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4']);
-    await tester.tap(find.byTooltip('Actions').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Open in builder'));
-    await tester.pumpAndSettle();
-    expect(reads.last.place, ReadIn.builder);
   });
 
   testWidgets('a mistake puts its position on the board', (tester) async {

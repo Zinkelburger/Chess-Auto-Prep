@@ -199,7 +199,9 @@ class _ScreenState extends State<TournamentsScreen> {
           ),
         ],
       ),
-      Text('${t.status} · ${t.games.length}/${t.config.gameCount} games'),
+      Text(
+        '${run.statusOf(t)} · ${t.games.length}/${t.config.gameCount} games',
+      ),
       Text('${t.config.timeLabel} · ${t.config.formatLabel}'),
       if (t.error case final error?) SelectableText(error),
       const SizedBox(height: Space.m),

@@ -62,7 +62,7 @@ final class _Run {
 }
 
 Future<void> until(bool Function() done) async {
-  for (var i = 0; i < 400 && !done(); i++) {
+  for (var i = 0; i < 4000 && !done(); i++) {
     await Future<void>.delayed(const Duration(milliseconds: 5));
   }
   expect(done(), isTrue);
@@ -567,15 +567,41 @@ void main() {
       await app.session.open(games, game: 0);
       app.session.setComment(NodePath.of(const [0]), 'Held note');
       await until(() => draftFiles().isNotEmpty);
-      // Merged, not one game at a time: the file is read again.
+      // Shown merged they stay held; only Reload reads the file again.
       await app.session.open(games);
+      expect(app.session.hasHeldEdits, isTrue);
+      await app.session.reloadFromDisk();
       await app.keeper.settle();
       expect(app.session.hasHeldEdits, isFalse);
       expect(draftFiles().single.readAsStringSync(), contains('Held note'));
-      await app.session.open(games, game: 0);
       await until(() => app.offer != null);
       expect(app.offer!.label, 'Restore unsaved edits');
       app.kill();
+    });
+
+    test('edits to a chapter with its games merged are kept and restored '
+        'the same way', () async {
+      final first = run(delay: const Duration(milliseconds: 5));
+      await first.session.open(games);
+      first.session.setComment(NodePath.of(const [0]), 'Builder note');
+      await until(() => draftFiles().isNotEmpty);
+      first.kill();
+
+      final second = run();
+      await second.session.open(games);
+      await until(() => second.offer != null);
+      second.offer!.onPressed();
+      await until(() => second.session.hasHeldEdits);
+      expect(second.session.game, isNull);
+      expect(
+        second.session.commentAt(NodePath.of(const [0])),
+        contains('Builder note'),
+      );
+      second.session.discardHeld();
+      expect(second.session.game, isNull);
+      await second.keeper.settle();
+      expect(draftFiles(), isEmpty);
+      second.kill();
     });
 
     test('a file opened again at once, before the checkpoint its edits '

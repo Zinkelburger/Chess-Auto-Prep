@@ -77,7 +77,7 @@ final class TrainingLine {
       ply >= quizStart &&
       ply < quizEnd &&
       moves[ply].san != nullMoveSan &&
-      _moverAt(ply) == side;
+      moverAt(ply) == side;
 
   /// How many of the line's moves are the user's to find.
   int get yourMoves => [
@@ -85,7 +85,8 @@ final class TrainingLine {
       if (isYours(ply)) ply,
   ].length;
 
-  Side _moverAt(int ply) {
+  /// The side the move at [ply] falls to.
+  Side moverAt(int ply) {
     final first = start.whiteToMove ? Side.white : Side.black;
     return ply.isEven ? first : first.opposite;
   }

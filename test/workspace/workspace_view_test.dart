@@ -233,8 +233,8 @@ void main() {
   });
 
   testWidgets('a right-drag on the board draws an arrow into the comment of '
-      'the move under the cursor, the board shows it, and a left click takes '
-      'it out again', (tester) async {
+      'the move under the cursor, the board shows it, and only drawing it '
+      'again takes it out', (tester) async {
     await pump(tester);
     session.cursor.goTo(NodePath.of(const [0]));
     await tester.pump();
@@ -244,14 +244,18 @@ void main() {
     // Black's chapter: the board has Black below, so files run h to a.
     Offset at(int file, int rank) =>
         corner + Offset((7 - file + 0.5) * side, (rank + 0.5) * side);
-    final gesture = await tester.startGesture(
-      at(6, 0),
-      kind: PointerDeviceKind.mouse,
-      buttons: kSecondaryButton,
-    );
-    await gesture.moveTo(at(5, 2));
-    await gesture.up();
-    await tester.pump();
+    Future<void> draw() async {
+      final gesture = await tester.startGesture(
+        at(6, 0),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryButton,
+      );
+      await gesture.moveTo(at(5, 2));
+      await gesture.up();
+      await tester.pump();
+    }
+
+    await draw();
     expect(
       session.commentAt(session.cursor.value),
       'The Sicilian [%eval 0.30] [%cal Gg1f3]',
@@ -263,6 +267,12 @@ void main() {
     expect(find.textContaining('[%cal'), findsNothing);
     await tester.tapAt(at(4, 4));
     await tester.pump();
+    expect(
+      session.commentAt(session.cursor.value),
+      'The Sicilian [%eval 0.30] [%cal Gg1f3]',
+      reason: 'a left click changes no words',
+    );
+    await draw();
     expect(
       session.commentAt(session.cursor.value),
       'The Sicilian [%eval 0.30]',
@@ -433,19 +443,60 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a quiet board keeps the engine\'s room blank until it is on, '
-      'at the same size', (tester) async {
+  testWidgets('a quiet board large enough keeps its size as the engine comes '
+      'on; a small one has the engine\'s room until then', (tester) async {
     analysis.dispose();
-    final engine = ScriptedEngine();
-    analysis = EngineAnalysis(session, () async => Started(engine));
+    analysis = EngineAnalysis(session, () async => Started(ScriptedEngine()));
     await pump(tester, hooks: const WorkspaceHooks(quietBoard: true));
-    await short(tester);
-    final off = boardAndField(tester);
-    expect(find.text('Engine'), findsNothing);
-    unawaited(analysis.enable());
+    Future<(Rect, Rect)> offThenOn(Size size) async {
+      await tester.binding.setSurfaceSize(size);
+      await tester.pumpAndSettle();
+      expect(find.text('Engine'), findsNothing);
+      final off = tester.getRect(find.byType(BoardView));
+      unawaited(analysis.enable());
+      await tester.pumpAndSettle();
+      expect(find.text('Engine'), findsOneWidget);
+      final on = tester.getRect(find.byType(BoardView));
+      unawaited(analysis.disable());
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byType(BoardView)), off);
+      expect(tester.takeException(), isNull);
+      return (off, on);
+    }
+
+    final (large, largeOn) = await offThenOn(const Size(1800, 900));
+    expect(large.width, greaterThan(boardComfortSide));
+    expect(largeOn, large);
+    final (small, smallOn) = await offThenOn(const Size(1400, 600));
+    expect(small.width, greaterThan(smallOn.width));
+    expect(small.width, lessThanOrEqualTo(boardComfortSide));
+  });
+
+  testWidgets('a mode to read in starts with the largest board its height '
+      'takes, never more than half the room, until the divider is dragged', (
+    tester,
+  ) async {
+    final layout = ActionLayout(viewerTabs(), explorer);
+    addTearDown(layout.dispose);
+    double side() =>
+        tester.getSize(find.byKey(const ValueKey('board-area'))).width;
+    await pump(tester, layout: layout);
+    await tester.binding.setSurfaceSize(const Size(1400, 820));
     await tester.pumpAndSettle();
-    expect(find.text('Engine'), findsOneWidget);
-    expect(boardAndField(tester), off);
+    final plain = side();
+    await pump(
+      tester,
+      layout: layout,
+      hooks: const WorkspaceHooks(largeBoard: true),
+    );
+    await tester.binding.setSurfaceSize(const Size(1400, 820));
+    await tester.pumpAndSettle();
+    final large = side();
+    expect(large, greaterThan(plain));
+    expect(large, lessThanOrEqualTo(700));
+    layout.resizeBoard(0.3);
+    await tester.pumpAndSettle();
+    expect(side(), closeTo(1399 * 0.3, 1));
     expect(tester.takeException(), isNull);
   });
 
@@ -466,7 +517,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('in the builder the note is written under the board where it '
+  testWidgets('in Repertoires the note is written under the board where it '
       'fits, and in the edit strip in a window too short for it', (
     tester,
   ) async {
@@ -563,6 +614,18 @@ void main() {
       reason: 'Ctrl+Z belongs to the field, not the document',
     );
     expect(saver.canUndo, isTrue);
+
+    // Redo is the field's too: a saved edit taken back stays taken back.
+    await tester.runAsync(session.undo);
+    await tester.pumpAndSettle();
+    await tester.tap(field);
+    await tester.pump();
+    expect(session.canRedo, isTrue);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyY);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(session.canRedo, isTrue);
   });
 
   testWidgets('Ctrl+Tab walks the tabs, Ctrl+W closes the one that is up '
@@ -571,7 +634,7 @@ void main() {
       tabs.tabs,
       open: const [
         WorkspaceTab.moves,
-        WorkspaceTab.train,
+        WorkspaceTab.notes,
         WorkspaceTab.replies,
         WorkspaceTab.explorer,
         WorkspaceTab.search,
@@ -585,7 +648,7 @@ void main() {
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pumpAndSettle();
-    expect(tabs.selected, WorkspaceTab.train);
+    expect(tabs.selected, WorkspaceTab.notes);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
     await tester.pumpAndSettle();
     expect(tabs.selected, WorkspaceTab.moves);

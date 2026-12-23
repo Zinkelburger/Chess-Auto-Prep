@@ -89,7 +89,7 @@ Future<void> _addAll({
   final lines = count == 1 ? '1 line' : '$count lines';
   // The draft is deleted only once another chapter is on the board, and
   // only when it could be: an empty draft left behind loses nothing.
-  if (await requests.readInBuilder(into, const []) is RequestDone) {
+  if (await requests.readInRepertoires(into, const []) is RequestDone) {
     await requests.documents.close(open);
     if (await library.deleteChapter(draft) is LibraryDone) {
       fill.draftAdded(draft);

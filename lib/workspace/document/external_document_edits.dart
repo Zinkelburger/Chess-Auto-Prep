@@ -50,11 +50,15 @@ final class ExternalDocumentEdits {
         shown == null ||
         ref == null ||
         session._reads.pending != null ||
-        session._restoring ||
-        session._readOnly != null ||
-        session._held != null ||
+        session._steps.restoring ||
         session._saver.referencesPending) {
-      return const ExternalEditRefused('Keep or discard pending edits first.');
+      return const ExternalEditRefused('The chapter is still being saved.');
+    }
+    if (session._readOnly case final reason?) {
+      return ExternalEditRefused('The file is read-only: $reason');
+    }
+    if (session._held != null) {
+      return ExternalEditRefused(DocumentAccess.unsavedFirst(ref.fileName));
     }
     if (session._saver.state is DocumentFollowing) {
       return const ExternalEditRefused('Reload the chapter first.');
@@ -116,7 +120,7 @@ final class ExternalDocumentEdits {
       !_session._disposed &&
       _session._document == generation &&
       _session._reads.pending == null &&
-      !_session._restoring &&
+      !_session._steps.restoring &&
       _session._held == null &&
       _session._source == ref &&
       _session._shown == shown;
@@ -211,6 +215,7 @@ final class ExternalDocumentEdits {
     );
     // Lines moved with another file: no game is taken to be where
     // it was.
+    session._steps.forget();
     session._arrangement++;
     session._follow(command.landing.view);
     session._clearRefusal();

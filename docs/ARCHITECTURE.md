@@ -21,13 +21,11 @@ never has its own board or move tree.
 
 | Mode (`app/mode.dart`) | Shape |
 |---|---|
-| Repertoire builder | Library list, chapter outline and the Replies/Expectimax/Audit tabs over the workspace |
-| Opening books | Named sets of repertoires and chapters; one book is in use |
+| Repertoires | The list, the opening books and the chapter outline beside the workspace; its card reads, edits or trains the chapter |
 | PGN Viewer | Workspace plus a game list (collections, filters) |
-| Repertoire trainer | A training session driving the workspace as a quiz |
 | Study | Workspace plus chapters, Lichess import/export and quiz markers |
-| Tactics, My games | A puzzle session or your games against your book, on the shared board |
-| Player analysis, Players & prep | Opponents, prep studies, tournaments; games open in the workspace |
+| My games | Your games against your book, and a sitting of the puzzles made of their mistakes, on the shared board |
+| Players | A page of people and groups; a person opened from it is their games on the workspace |
 | Databases | Master games (TWIC, imports) and storage use |
 | Engine tournament, Bughouse | Their own screens on the same engine supervisor |
 
@@ -88,19 +86,24 @@ A widget file outside `app/` never imports `dart:io` or `net/`. From
   order and disposes it in reverse, calling `app/mode_wiring.dart` and
   `app/workspace_wiring.dart`. Window tests build a scripted environment and
   the same `AppParts` (`test/support/window_fixture.dart`), so they test the
-  real wiring. A new owner goes in the wiring it belongs to.
+  real wiring. `test/app/window_monkey_test.dart` plays random sittings on
+  that window (`test/support/monkey/`): nothing may throw, overflow, stay busy
+  or lose words, no key may pass an open dialog or menu, and every control has
+  a name. A new owner goes in the wiring it belongs to.
 - A mode is a `ModeView` (`app/mode_view.dart`): it owns its card tabs and
   answers for its list, Actions menu, tab bodies and flags. `Shell` asks the
   mode on screen instead of switching on which mode it is; a new mode is a
-  subclass in its own file (`document_views.dart` holds the builder,
-  trainer, viewer and Study, which share a base) and one arm of
+  subclass in its own file (`document_views.dart` holds the
+  viewer and Study, `repertoire_views.dart` Repertoires, which share a base) and one arm of
   `modeViews`. `WorkspaceView` takes one
   `WorkspaceHooks` value (`workspace/workspace_hooks.dart`) for what the
   window adds.
 - `WorkspaceRequests` (`app/workspace_requests.dart`) owns the mode, the
   status line and every cross-mode request that puts a document on the board
   or takes it off (a list click, Open/Import/Paste, an explorer game, Close
-  file), each answering a sealed `RequestResult`. Questions to the user come
+  file), each answering a sealed `RequestResult`. Those that put up an
+  analysis board or keep it as a chapter are its `analysis`
+  (`AnalysisRequests`, `analysis_requests.dart`). Questions to the user come
   through interfaces (`ExitGuard`'s `DraftQuestion`, `WindowInput`), so flows
   are tested without widgets. Request tickets cancel superseded opens, and
   a document still on its way to another mode is dropped once the user
@@ -286,7 +289,7 @@ guarded file replacement for formats that must stay files.
 | Workspace, viewer, library, study | PGN bytes, kept versions, required references | Parsed tree, filter, cursor, selection |
 | Books | Book definitions and membership (`books.json`) | Expanded chapter set, counts |
 | Repertoire training | Schedule, streak, history and attempt files | Due queues, scope lists, lesson board |
-| Tactics | Puzzle PGN, review fields, analyzed-game markers | Puzzle queue, mining |
+| Puzzles | Puzzle PGN, review fields, analyzed-game markers | Puzzle queue, mining |
 | My games | Account usernames | Downloaded games cache, opening index, book comparison |
 | Generation and checks | Draft chapters written | Search trees, finds, gaps, coverage, evaluations |
 | Bughouse | Nothing: the table is a session scratchpad | The table, live search |
@@ -359,10 +362,11 @@ Paths, course sections and `[LineID]` are document identity. A content hash
 identifies a version, not a document. Rename or move produces an explicit
 old-to-new mapping that books and training follow; copy makes a new document;
 delete moves the file into the repertoire's quarantine and restore brings it
-and its references back. Draft undo changes only the draft; committed undo is
-a new guarded operation, refused when a participant changed since. Undo
+and its references back. Undo and redo of a draft change only the draft; over
+the file each is a new guarded operation, refused when a participant changed
+since. A new edit drops what could be redone. Undo
 history is built from store receipts (before-content and committed revision),
-never from controller memory; a failed or uncertain undo never pops history.
+never from controller memory; a failed or uncertain step never pops history.
 A document tab put aside keeps its receipts and gives them back to the saver
 only when the file reads again at the revision the last of them committed.
 
@@ -390,7 +394,7 @@ recovery files.
 |---|---|---|
 | Repertoires and chapters | Documents `repertoires/`: chapter PGNs, or one course PGN whose games name their chapter | Comments, variations, NAGs, unknown headers, `[%eval]`, `[%pv]`, `[%clk]`, `[%cal]`/`[%csl]` |
 | Studies | Multi-chapter PGNs in Documents `studies/` | Lichess export tags, root comments, per-chapter orientation, quiz markers |
-| Training | Review, progress and history CSVs and attempt JSONL, keyed by file path and line id | Schedules across chapter rename, move, split and delete, and edits that would change a derived line id |
+| Training | Review, progress and history CSVs and attempt JSONL, keyed by file path and line id | Schedules across chapter rename, move, split and delete, a Documents folder that moved, and edits that would change a derived line id |
 | Settings and accounts | Support `settings.json`; SharedPreferences account and token keys | Unknown keys and values |
 | Recovery | Journals, `recovery-quarantine/`, backups, `.cap-reference-history/` in Documents | Each keeps its own purpose; none is the version history |
 
@@ -446,10 +450,31 @@ The user never asks for a backup and never names one.
   move; a history that cannot move at once is noted under `backup-moves/` and
   moved by the next recovery pass.
 - Content equal to the newest kept version records nothing while that copy
-  is still there; a copy moved away is written again. Saves do not prune: the builder's
-  `Version history` previews each version (checksum-verified), restores one as
-  a separate repertoire, and offers explicit cleanup keeping the newest 100
-  versions and everything from the last 90 days.
+  is still there; a copy moved away is written again. The outline's
+  `Version history` previews each version (checksum-verified) and restores one
+  as a separate repertoire.
+- **Versions thin out with age** (`storage/version_thinning.dart`): all from
+  the last 2 hours, then the newest of each 15 minutes for a day, of each hour
+  for a week, of each day for 30 days, and of each week after that. Versions
+  past 2 hours take at most 100 MB per document; beyond that they are kept
+  further apart. The oldest, the newest and every version undo or redo can
+  still put back, on the board or in a tab, always stay: their holders answer
+  for them in `storage/undo_reach.dart`.
+- **Versions age by what the app saw, not by the computer's clock**
+  (`storage/version_age.dart`). Within one run of the app a timer that no
+  clock setting moves gives the time between two versions; between two runs
+  the clock does, but a step backwards, or of more than 7 days forward, counts
+  as no time, and versions either side of it are never thinned as neighbours.
+  The 2 hours are counted only while the app runs between saves of the
+  document, so a wrong clock cannot shorten them, and versions listed without
+  an age start with none of them. A clock wrong by up to 7 days from one run
+  to the next cannot be told from days away: versions past the 2 hours may
+  then thin that much too early.
+  A save that leaves versions past keeping deletes them after it has finished,
+  on another isolate under the Documents lock, at most every 10 minutes per
+  document. Only listed copies of the listed size are deleted, files before
+  the index, so a stop between them is finished by the next thinning. A
+  failure is logged. A document that is not saved again keeps what it has.
 - SQLite databases are never backed up by copying db/WAL/SHM files; use
   SQLite's backup API.
 
@@ -463,7 +488,7 @@ Every PGN write goes through `PgnDocumentStore` (`storage/pgn_document_store.dar
 | Create or copy | Exclusive create; a name collision replaces nothing |
 | Save | Requires the loaded revision and an `EditScope`; a changed file is a conflict. No overwrite flag |
 | Append, import, edit | A locked transformation of current content, returning before-content and the new revision |
-| Undo | Restores the receipt's before-content only while storage still holds the revision it expects |
+| Undo, redo | Restores the receipt's before-content only while storage still holds the revision it expects; its own receipt is what the opposite step takes back |
 | Rename, move, delete | Same store and lock, collision checks, training references updated in the same operation; delete is recoverable |
 
 Only `Saved` clears the dirty state. A conflict keeps the draft and offers
@@ -471,7 +496,11 @@ keep editing, save a copy or reload; dismissing a dialog never grants
 overwrite. A document leaves the board only with words the user was asked
 about: a copy made on the way out lets it go while the copy still holds what
 is up (`DocumentSession.coveredBy`), and words an editor hands over that the
-file will not take keep it up, with the words still in their field.
+file will not take keep it up, with the words still in their field. A field
+that goes anyway (another move, a mode with no field) leaves them with the
+session, which keeps each note for the move it was typed on
+(`workspace/document/refused_notes.dart`) until it is put right, and closing
+the window asks about those typed for a file.
 
 A save declares its `EditScope`: the games of the on-disk version it rewrites
 and how many it appends, or `WholeDocument` (restore, import, or a caller that
@@ -500,8 +529,8 @@ it back and compares everything, answering `LineRewritten` or `LineRefused`;
 an edit commits nothing until every game it touches comes back.
 `writeMoveText` states the canonical form: SAN as spelled, every comment,
 move and variation order, NAG numbers and marker kept; redundant move numbers,
-several comments on one move, `;` comments, symbolic annotations and `e.p.`
-normalised. Writing twice gives the same bytes.
+several comments on one move, `;` comments among the moves, symbolic
+annotations and `e.p.` normalised. Writing twice gives the same bytes.
 
 A comment lives where it lived: an edit rewrites the games holding that note,
 or the first game playing the move when none does; a game holding a different
@@ -536,13 +565,14 @@ note keeps it. Arrows and circles follow the same rule.
 - One writer, `SettingsStore` (`storage/settings_store.dart`), for
   `settings.json` in Support. A save reads the file again under its lock and
   writes only the keys changed in this window over it, so two copies of the
-  app do not undo each other. Top-level keys this build does not know are
-  written back unchanged.
+  app do not undo each other. Keys this build does not know, at the top level
+  or inside a value it does, and values it cannot read are written back
+  unchanged.
 - Preferences never block startup: a file that cannot be understood is moved
   into `recovery-quarantine/`, logged, and the app starts on defaults. One the
-  disk will not read stays where it is: the app starts on defaults, says so,
-  and saves nothing over it until a save can read it, which then keeps every
-  key it held. A symlinked `settings.json` is followed.
+  disk will not read, or that cannot be moved aside, stays where it is: the app
+  starts on defaults, says so, and saves nothing over it until a save can read
+  it, which then keeps every key it held. A symlinked `settings.json` is followed.
 - A failed save keeps the choice on screen with one line saying so; the next
   change writes again. Jobs capture their configuration when they start.
 - Lichess and account credentials live in SharedPreferences
@@ -621,7 +651,7 @@ Regression contracts and open risks, not a feature list:
   crash/retry and guarded-undo tests green. A trained line folded into another
   file is refused; moved as its own line it keeps its progress. Raw `LineID`
   tags do not identify progress; transfers use the source training id.
-- **Linked studies.** Players & prep links studies by path; a linked study's
+- **Linked studies.** Players links studies by path; a linked study's
   rename and delete are refused (`features/study/study_file_changes.dart`). Any new
   command over linked studies must complete the reference change recoverably or
   refuse before mutating.
@@ -632,9 +662,10 @@ Regression contracts and open risks, not a feature list:
   cleanup after the app is killed, or power-loss durability anywhere.
 - **Size pressure.** No file sits at the 1,000-line cap.
   `workspace/document/document_session.dart` has room since navigation moved to
-  `DocumentCursor`; what is left (opening, edits, held edits, the analysis
-  board, undo) writes the same shown document and file, so a further split
-  would scatter one owner's state. Extract a collaborator only when it owns
+  `DocumentCursor`, undo and redo to `document_steps.dart` and the analysis
+  board to `analysis_pages.dart`; what is left
+  (opening, edits, held edits, the analysis board) writes the same shown
+  document and file, so a further split would scatter one owner's state. Extract a collaborator only when it owns
   a complete responsibility; do not loosen caps or fragment files to pass
   them. Retained memory across repeated large-file navigation and searches
   is unmeasured.

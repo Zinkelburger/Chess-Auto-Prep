@@ -1,4 +1,4 @@
-// The builder's repertoire list: one button for a new repertoire, the one
+// The list of repertoires: one button for a new repertoire, the one
 // the empty list shows or the toolbar's once there is a list; and Deleted
 // chapters a way out of the list and back into it.
 import 'package:chess_auto_prep/features/library/library_panel.dart';
