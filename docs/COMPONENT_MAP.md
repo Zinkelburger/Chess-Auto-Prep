@@ -10,6 +10,8 @@ and release builds. Use [the architecture contracts](ARCHITECTURE.md),
 
 - [`main.dart`](../lib/main.dart) configures native directories, logging,
   bundled licenses, the optional agent driver and packaged-app self-tests.
+- [`app/app_binding.dart`](../lib/app/app_binding.dart) hands keys over after the
+  clicks made before them, which the desktop engines do not while a frame is slow.
 - [`app/app.dart`](../lib/app/app.dart) owns the Flutter app lifetime.
   [`app/environment.dart`](../lib/app/environment.dart) wires filesystem,
   engine and network boundaries; the native engine launches (Stockfish,
