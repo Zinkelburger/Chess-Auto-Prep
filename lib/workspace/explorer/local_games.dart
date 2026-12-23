@@ -96,7 +96,8 @@ abstract interface class SavedGames implements LocalGames {
 /// A file is indexed when it opens, before the explorer asks, from the
 /// games as they were read ([IndexBuild.ofLines]), so `This file` answers
 /// by the time it is looked at. An edit to it is indexed again only when
-/// the explorer next looks.
+/// the explorer next looks, and so is a file so large that its games are
+/// not read when it opens.
 ///
 /// Another file, a paste onto the board or the file closed stops a build
 /// still running and drops the tree at once. Any changed game list also
@@ -228,7 +229,7 @@ final class FileTree extends ChangeNotifier implements LocalGames {
     final index = _index = lines.isEmpty ? null : _indexes[lines];
     _state = index == null ? const TreeUnbuilt() : _built(index);
     notifyListeners();
-    if (opened) want();
+    if (opened && IndexBuild.isCheapFor(lines)) want();
   }
 
   void _stop() {

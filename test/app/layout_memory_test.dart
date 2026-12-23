@@ -66,7 +66,8 @@ void main() {
       builder.reveal(WorkspaceTab.train);
       final original = builder.snapshot();
       memory.select(Mode.repertoires.name, '/b.pgn', builder);
-      expect(builder.snapshot(), original, reason: 'as last arranged');
+      expect(builder.boardFraction, 0.4);
+      expect(builder.book!.value, isFalse);
       builder.resizeBoard(0.3);
       memory.select(Mode.pgnViewer.name, '/a.pgn', viewer);
       viewer.resizeBoard(0.5);
@@ -119,8 +120,8 @@ void main() {
     },
   );
 
-  test('a document never arranged starts as the board was last arranged, '
-      'another board does not', () async {
+  test('a chapter never arranged starts as its repertoire was last arranged, '
+      'another repertoire does not', () async {
     final fixture = await openSession('[Result "*"]\n\n1. e4 *');
     addTearDown(fixture.dispose);
     final settings = SettingsStore();
@@ -128,19 +129,23 @@ void main() {
     final explorer = explorerOver(fixture.session, settings: settings);
     addTearDown(explorer.dispose);
     final builder = ActionLayout(newWorkspaceTabs(), explorer);
-    final viewer = ActionLayout(viewerTabs(), explorer);
     addTearDown(builder.dispose);
-    addTearDown(viewer.dispose);
-    final untouched = viewer.snapshot();
-    final memory = LayoutMemory(settings, [builder, viewer]);
+    final untouched = builder.snapshot();
+    final memory = LayoutMemory(settings, [builder]);
     addTearDown(memory.dispose);
-    memory.select(Mode.repertoires.name, '/a.pgn', builder);
+    void open(String repertoire, String chapter) => memory.select(
+      Mode.repertoires.name,
+      '/$repertoire/$chapter.pgn',
+      builder,
+      among: '/$repertoire',
+    );
+    open('KID', 'Main');
     builder.split(0, WorkspaceTab.explorer, PaneSplitDirection.right);
     final arranged = builder.snapshot();
-    memory.select(Mode.repertoires.name, '/b.pgn', builder);
+    open('KID', 'Sidelines');
     expect(builder.snapshot(), arranged);
-    memory.select(Mode.pgnViewer.name, '/b.pgn', viewer);
-    expect(viewer.snapshot(), untouched);
+    open('Benko', 'Main');
+    expect(builder.snapshot(), untouched);
   });
 
   group('only what the user changed is written', () {
@@ -161,7 +166,6 @@ void main() {
       memory = LayoutMemory(settings, [layout]);
     });
     String key(String path) => jsonEncode(['pgnViewer', path]);
-    final last = jsonEncode(['pgnViewer']);
 
     test('files only looked at write nothing', () async {
       memory
@@ -178,13 +182,13 @@ void main() {
       memory.select(Mode.pgnViewer.name, '/a.pgn', layout);
       layout.resizeBoard(0.6);
       await pending.settleFor(memory);
-      expect(settings.value.workspaceLayouts.keys, [key('/a.pgn'), last]);
+      expect(settings.value.workspaceLayouts.keys, [key('/a.pgn')]);
       memory
         ..select(Mode.pgnViewer.name, '/b.pgn', layout)
         ..select(Mode.pgnViewer.name, '/c.pgn', layout)
         ..dispose();
       await pending.settle();
-      expect(settings.value.workspaceLayouts.keys, [key('/a.pgn'), last]);
+      expect(settings.value.workspaceLayouts.keys, [key('/a.pgn')]);
     });
   });
 }

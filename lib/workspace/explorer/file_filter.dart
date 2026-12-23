@@ -7,9 +7,11 @@ import '../../chess/game_filter.dart';
 import '../../chess/pgn/chapter.dart' show movesBeingRead;
 import '../../chess/pgn/chapter_line.dart';
 import '../../chess/pgn/game_text.dart';
+import '../../diagnostics/log.dart';
 import '../../storage/chapter_files.dart';
 import '../document/document_session.dart';
 import 'filter_run.dart';
+import 'main_lines_read.dart';
 
 /// Which games of the open file pass the filter: the one filter both the
 /// PGN Viewer's game list and the explorer's `This file` read. It is also
@@ -39,6 +41,7 @@ final class FileFilter extends ChangeNotifier {
   final Duration delay;
   final Duration timeout;
   FilterRun? _run;
+  MainLinesRead? _reading;
   bool _disposed = false;
   bool _busy = false;
   String? _problem;
@@ -170,7 +173,9 @@ final class FileFilter extends ChangeNotifier {
       // from the isolate reading them; a search of the moves starts when
       // they are here rather than read every game on this one.
       final read = moves ? movesBeingRead(_lines) : null;
-      if (read == null) {
+      if (moves && read == null && MainLinesRead.neededFor(_lines)) {
+        unawaited(_readMainLines());
+      } else if (read == null) {
         _start(moves: moves);
       } else {
         final revision = _revision;
@@ -189,12 +194,41 @@ final class FileFilter extends ChangeNotifier {
     ]);
   }
 
+  /// The games of a large file are read for the first search of their moves,
+  /// which starts when they are: its time limit is for the rules.
+  Future<void> _readMainLines() async {
+    final reading = _reading = MainLinesRead.start(_lines);
+    try {
+      if (!await reading.result) return;
+    } on Object catch (error) {
+      log.w('read the games of ${_file?.path ?? 'the board'}', error);
+      if (_disposed || reading != _reading) return;
+      _reading = null;
+      _busy = false;
+      _problem = 'Could not read the games of this file.';
+      _revision++;
+      notifyListeners();
+      return;
+    }
+    if (_disposed || reading != _reading) return;
+    _reading = null;
+    _start(moves: true);
+  }
+
   void _start({required bool moves}) {
     final run = _run = FilterRun.start(
       [for (final line in _lines) line.tags],
       _applied,
       timeout: moves ? const Duration(seconds: 15) : timeout,
-      trees: moves ? [for (final line in _lines) line.tree] : null,
+      trees: moves
+          ? [
+              for (final line in _lines)
+                MainLinesRead.knownFor(line) == null ? line.tree : null,
+            ]
+          : null,
+      mainLines: moves
+          ? [for (final line in _lines) MainLinesRead.knownFor(line)]
+          : null,
     );
     unawaited(_receive(run));
   }
@@ -251,6 +285,8 @@ final class FileFilter extends ChangeNotifier {
   void _cancelRun() {
     _run?.cancel();
     _run = null;
+    _reading?.cancel();
+    _reading = null;
   }
 
   /// Another file clears the rules; the same file edited is filtered again.

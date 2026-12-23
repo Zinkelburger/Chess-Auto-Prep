@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Drive the running Chess Auto Prep desktop app from a shell.
 
-    driver.py start [--src DIR] [--worktree] [--visible] [--offline] [--target FILE]   build + launch (queues on the
+    driver.py start [--src DIR] [--worktree] [--visible] [--offline] [--profile] [--target FILE]   build + launch (queues on the
                                                two-slot resource runner), daemonised
     driver.py dump [kinds=text,key,tooltip,field]
     driver.py tap text=Play | tooltip=… | key=… | x=10 y=20 [index=N] [count=2]
@@ -9,6 +9,8 @@
     driver.py scroll text=… [dy=300] [dx=0]
     driver.py drag x=10 y=20 | text=… [dx=0] [dy=0]   press, move, release
     driver.py ss [name]                         screenshot → SHOTS/<name>.png
+    driver.py wait text=… [gone=true]           ms from the last tap (settle=false) or typing to it showing
+    driver.py stalls [over=50]                  worst main-thread pauses since the last call, and memory
     driver.py settle | reload | restart | log [n=80] | status | stop
 
 Stdlib only. Talks to `flutter run --machine` over its JSON-RPC stdio, and to
@@ -121,13 +123,15 @@ def default_target(src: Path) -> str:
 # ---------------------------------------------------------------------------
 class Daemon:
     def __init__(self, src: Path, visible: bool = False, target: str = "lib/main.dart",
-                 offline: bool = False):
+                 offline: bool = False, profile: bool = False):
         self.src = src
         self.visible = visible
         # Launch the app with no network at all, to see what a screen says
         # when a service cannot be reached. The build must already be warm:
         # a cold build inside the namespace cannot fetch packages.
         self.offline = offline
+        # As fast as a release, for measuring; no reload and no screenshots.
+        self.profile = profile
         self.target = target
         self.proc: subprocess.Popen | None = None
         self.app_id: str | None = None
@@ -222,6 +226,7 @@ class Daemon:
             # With no network `pub get` cannot even check the lock file, so an
             # offline launch runs the packages the last online one resolved.
             *(["--no-pub"] if self.offline else []),
+            *(["--profile"] if self.profile else []),
         ]
         launch_cmd = resource_scoped_command(cmd, self.visible, self.offline)
         self.logline(f"launch: {shlex.join(cmd)} (cwd {self.src})")
@@ -319,8 +324,9 @@ class Daemon:
             path = SHOTS / (name if name.endswith(".png") else f"{name}.png")
             r = self.ext("screenshot", {"path": str(path)})
             return {"result": r}
-        if cmd in ("dump", "tap", "type", "scroll", "drag", "settle", "ping"):
-            return {"result": self.ext(cmd, args)}
+        if cmd in ("dump", "tap", "type", "scroll", "drag", "settle", "wait", "stalls", "ping"):
+            seconds = int(args.get("timeout", 30_000)) / 1000 + 10
+            return {"result": self.ext(cmd, args, timeout=seconds)}
         return {"error": f"unknown command {cmd!r}"}
 
 
@@ -440,7 +446,8 @@ def cmd_start(argv: list[str]) -> None:
             child = subprocess.Popen(
                 [sys.executable, str(Path(__file__).resolve()), "_serve", str(src), "--target", target,
                  *(["--visible"] if "--visible" in rest else []),
-                 *(["--offline"] if "--offline" in rest else [])],
+                 *(["--offline"] if "--offline" in rest else []),
+                 *(["--profile"] if "--profile" in rest else [])],
                 start_new_session=True,
                 stdin=subprocess.DEVNULL,
                 stdout=daemon_log,
@@ -502,7 +509,7 @@ def main(argv: list[str]) -> None:
         src = Path(rest[0])
         target = rest[rest.index("--target") + 1] if "--target" in rest else default_target(src)
         d = Daemon(src, visible="--visible" in rest, target=target,
-                   offline="--offline" in rest)
+                   offline="--offline" in rest, profile="--profile" in rest)
         d.launch()
         d.serve()
         return

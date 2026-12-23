@@ -36,6 +36,13 @@ after a normal `start` has warmed the build — a cold build inside the namespac
 cannot fetch packages. `unshare` around the driver would not do this: the app
 runs in a user-manager unit, not as a child of the caller.
 
+To judge speed, use `start --profile`: a debug build is several times slower.
+It has no `ss` and no `reload`. `stalls` prints every pause of the window's
+isolate since it was last asked (`over=` milliseconds, 50 by default) and the
+memory in use; `wait text="…"` prints the milliseconds from the last tap or
+typing until that target is shown (`gone=true` until it is not); `settle=false`
+on `tap` or `type` returns at once instead of waiting for the screen to rest.
+
 The default target is the production app, `lib/main.dart`.
 `--target` accepts a Dart entrypoint inside the selected source checkout. The
 same headless display, isolated profile and bounded runner still apply. Stop the

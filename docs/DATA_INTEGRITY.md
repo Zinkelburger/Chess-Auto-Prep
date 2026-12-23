@@ -63,7 +63,9 @@ SharedPreferences keys: `lichess_username`, `chesscom_username`,
 `lichess_last_fetch_ms`, `chesscom_last_fetch_ms` (`storage/my_accounts.dart`);
 `lichess_access_token`, `lichess_auth_username`, `lichess_token_expiry`,
 `lichess_is_pat` (`storage/lichess_token.dart`);
-`pgn_viewer_recent_files`; `pgn_viewer.session:<path>` (viewer places).
+`pgn_viewer_recent_files`; `pgn_viewer_copies` (which copy in
+`pgn_collections` was made of which file, by SHA-256; losing it costs a second
+copy); `pgn_viewer.session:<path>` (viewer places).
 
 ## Formats
 

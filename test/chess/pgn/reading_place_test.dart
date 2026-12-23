@@ -68,6 +68,23 @@ void main() {
     expect(place.locate(games), 1);
   });
 
+  test('a place is found the same way in the games\' texts', () {
+    final games = [
+      game('[White "A"]\n\n1. e4 e5 *'),
+      game('[White "A"]\n\n1. e4 0-0 *'),
+      game('[White "A"]\n\n1. d4 *'),
+    ];
+    for (final (index, line) in games.indexed) {
+      final place = ReadingPlace.decode(
+        jsonEncode({'gameIndex': index, 'gameKey': readingGameKey(line)}),
+      )!;
+      expect(place.isWhereItWas(games), isTrue);
+      expect(place.isWhereItWas(games.sublist(1)), isFalse);
+      expect(place.locateIn([for (final g in games) g.text]), index);
+      expect(place.locateIn(const []), -1);
+    }
+  });
+
   test('a saved filter keeps whether any rule is enough, and a position only '
       'when it is one', () {
     const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';

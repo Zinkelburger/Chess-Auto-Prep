@@ -12,7 +12,9 @@ import '../../chess/pgn/chapter.dart';
 /// worked out from them — the viewer's rows, `This file`'s index — holds.
 ///
 /// Kept by how lately each was read, up to [budget] characters of text in
-/// all. A file larger than that is not kept.
+/// all. A file so large that its games are read only when asked for
+/// ([readEveryGameUpTo]) costs a small part of what the others do and is
+/// counted at an eighth; one still over the budget is not kept.
 final class ParsedFiles {
   ParsedFiles({this.budget = 8 * 1024 * 1024});
 
@@ -54,11 +56,20 @@ final class ParsedFiles {
 
   void _keep(String path, String text, Chapter file) {
     _kept.remove(path);
-    if (text.length > budget) return;
+    if (_cost(text, file) > budget) return;
     _kept[path] = (text: text, file: file);
-    var size = _kept.values.fold(0, (n, kept) => n + kept.text.length);
+    var size = _kept.values.fold(
+      0,
+      (n, kept) => n + _cost(kept.text, kept.file),
+    );
     while (size > budget) {
-      size -= _kept.remove(_kept.keys.first)!.text.length;
+      final oldest = _kept.remove(_kept.keys.first)!;
+      size -= _cost(oldest.text, oldest.file);
     }
   }
+
+  static int _cost(String text, Chapter file) =>
+      file.game != null && text.length > readEveryGameUpTo
+      ? text.length ~/ 8
+      : text.length;
 }

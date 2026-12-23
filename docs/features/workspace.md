@@ -147,6 +147,8 @@ Top to bottom, left to right:
   12: the strongest played by each move, then the newest by date, each with
   at least half the room when it has the games; with `Classical OTB only`
   only classical ones). `This file` and `My games` show `40 games` / `12 of 40 games`.
+  `This file` is read when the file opens; one of more than 8 million characters
+  when the explorer first shows it, counting its games as they are read.
 - **Explorer `Book`** — the book in use as an explorer (see
   [Repertoires](repertoires.md)); every repertoire while none is chosen. For the board's position,
   every move any chapter of the book for the board's side plays, matched by
@@ -345,8 +347,8 @@ the tooltip names the place.
 **Full screen** — F11 or Actions ▸ View ▸ `Full screen`, every mode.
 
 **Layout** — panes, open tabs and board size are remembered per mode and
-document in `settings.json` `workspaceLayouts`; a document never arranged
-starts as the mode was last arranged. Actions ▸ View ▸ `Reset workspace
+document in `settings.json` `workspaceLayouts`; a chapter never arranged
+starts as its repertoire was last arranged. Actions ▸ View ▸ `Reset workspace
 layout` restores the mode's default. The board and the panes are
 resized by dragging their dividers (a pane also from its `+`: `More room` /
 `Less room`). The list and the outline go no wider than leaves the board and
@@ -364,9 +366,10 @@ Shift+F10 or the Menu key for a move's or tab's menu. Window: Ctrl+,
 settings, Ctrl+O open, Ctrl+V paste (PGN or FEN), Ctrl+N Analysis tab,
 F11 full screen, Alt+← / Alt+→ history, Space play / show solution, ↑/↓ next or
 previous game or puzzle. Training: Space, ↓, Esc, 1–4. Board-square keyboard
-focus: arrows, Enter/Space, Esc. A text field with focus keeps its keys. An
-open menu or list of suggestions has every key: Esc closes it and nothing
-else, and no key reaches the board.
+focus: arrows, Enter/Space, Esc. A text field with focus keeps its keys, but
+for Ctrl+S, Ctrl+O, Ctrl+,, F11 and Ctrl+Tab; Esc clears a list's search box,
+and leaves it once it is empty. An open menu or list of suggestions has every
+key: Esc closes it and nothing else, and no key reaches the board.
 
 ## Data
 

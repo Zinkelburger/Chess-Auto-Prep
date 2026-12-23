@@ -1,9 +1,11 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'explorer_answer.dart';
 import 'fen.dart';
 import 'pgn/game_text.dart';
 import 'pgn/game_tree.dart';
+import 'pgn/main_line.dart';
 import 'pgn/pgn_reader.dart';
 
 /// How deep into each game the index reads: move 25, the depth the
@@ -141,6 +143,25 @@ final class OpeningIndexBuilder {
       _unread++;
     } else {
       _addMainLine(_moves, index, tree.rootFen, tree.children.first);
+    }
+  }
+
+  /// Adds the next game from its main line alone, as [add] adds it from its
+  /// tree.
+  void addMainLine({required List<PgnHeader> tags, required MainLine line}) {
+    final index = _games.length;
+    _results.add(_resultOf(tags, line.terminator).index);
+    _games.add(_gameOf(tags, '$index'));
+    if (line.ucis.isEmpty) {
+      _unread++;
+      return;
+    }
+    final seen = <int>{};
+    for (var ply = 0; ply < min(line.ucis.length, indexedPlies); ply++) {
+      final key = line.positions[ply];
+      if (seen.add(key)) {
+        (_moves[key] ??= {}).putIfAbsent(line.ucis[ply], () => []).add(index);
+      }
     }
   }
 

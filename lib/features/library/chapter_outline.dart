@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../chess/fen.dart';
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/game_text.dart';
 import '../../chess/pgn/game_tree.dart';
@@ -62,9 +63,9 @@ final class OutlineLine {
     required this.moves,
     required this.at,
     required this.text,
-    this.positions = const {},
+    required GameTree moveTree,
     this.shared = false,
-  });
+  }) : _moves = moveTree;
 
   /// Where the line sits among the chapter's games, which is what an edit to
   /// it names.
@@ -89,10 +90,24 @@ final class OutlineLine {
   /// matches, so a move deeper than the row shows is still findable.
   final String text;
 
-  /// Every position the line passes through, root included, as the four
-  /// FEN fields: what the "At this position" filter matches, so a line that
-  /// reaches the board's position by another move order is kept too.
-  final Set<String> positions;
+  final GameTree _moves;
+
+  /// Whether the line passes through the position of [fen], its start
+  /// included: what the "At this position" filter asks, so a line that
+  /// reaches the board's position by another move order is kept too. Looked
+  /// for when asked: ten thousand lines go through half a million positions.
+  bool reaches(Fen fen) => _moves.mainLineTo(fen) != null;
+
+  /// The same line, called what every other line is called.
+  OutlineLine _sharing() => OutlineLine(
+    game: game,
+    name: name,
+    moves: moves,
+    at: at,
+    text: text,
+    moveTree: _moves,
+    shared: true,
+  );
 }
 
 /// The chapters of the repertoire the workspace has open, the lines of the
@@ -247,11 +262,10 @@ final class ChapterOutline extends ChangeNotifier {
   /// The lines of the open chapter that match the search, in file order,
   /// and, while [atPosition] is on, pass through the board's position.
   List<OutlineLine> get lines {
-    final at = _atPosition ? _session.cursor.fen.position : null;
+    final at = _atPosition ? _session.cursor.fen : null;
     return [
       for (final line in _lines)
-        if (_matches(line.text) && (at == null || line.positions.contains(at)))
-          line,
+        if (_matches(line.text) && (at == null || line.reaches(at))) line,
     ];
   }
 
@@ -478,32 +492,10 @@ List<OutlineLine> _linesOf(Chapter chapter) {
         moves: movesFrom(tree, plies: ChapterOutline.shownPlies, skip: shared),
         at: pathOfSans(chapter.tree, sans) ?? const NodePath.root(),
         text: '${name ?? ''} ${sans.join(' ')}'.toLowerCase(),
-        positions: _positionsOf(tree),
+        moveTree: tree,
       ),
     );
   }
   if (names.length != 1 || rows.length < 2) return rows;
-  return [
-    for (final row in rows)
-      OutlineLine(
-        game: row.game,
-        name: row.name,
-        moves: row.moves,
-        at: row.at,
-        text: row.text,
-        positions: row.positions,
-        shared: true,
-      ),
-  ];
-}
-
-/// The positions [tree]'s main line passes through, its root included.
-Set<String> _positionsOf(GameTree tree) {
-  final positions = {tree.rootFen.position};
-  var children = tree.children;
-  while (children.isNotEmpty) {
-    positions.add(children.first.fen.position);
-    children = children.first.children;
-  }
-  return positions;
+  return [for (final row in rows) row._sharing()];
 }
