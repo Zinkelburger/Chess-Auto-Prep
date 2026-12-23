@@ -332,8 +332,10 @@ dialog and the tournament's position dialog.
 chapter, game and the person open in Players; written when the place changes). A file gone since leaves
 that mode on an empty analysis board, with nothing said. Players opens at
 the level it was left on, and reads the person's games when the mode is first
-shown; a person removed since leaves its list and is logged. The first launch opens
-Repertoires.
+shown; a person removed since leaves its list and is logged. The files in the
+other tabs come back beside it in their order (`openTabs`), each read when its
+tab is picked; one that is gone or cannot be read is left out and logged.
+Analysis boards do not come back. The first launch opens Repertoires.
 
 **Back / Forward** — the arrows in the top bar, Alt+← / Alt+→, or the mouse's
 back and forward buttons. A mode switch or a jump into Repertoires (`Open in

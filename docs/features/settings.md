@@ -188,7 +188,8 @@ be read is logged and left out.
   (`maia` or `dsc`), `opponentElo`,
   `coverOnceIn`, `expectimax`, `explorer`, `puzzles`, `autoAdvance`,
   `acceptAlternativeAnswers`, `training`, `myGameSpeeds`, `updates` (switches,
-  last check, skipped version), `workspaceLayouts`, `lastPlace` (where the
+  last check, skipped version), `workspaceLayouts`, `openTabs` (the files
+  in tabs), `lastPlace` (where the
   window was, which the next launch opens on), `engineOn` (the board's
   engine switch) and `hivemind` (`runOn`, `executable`, `thinkSeconds`). Unknown
   keys, also inside these, and values this build cannot read are kept and

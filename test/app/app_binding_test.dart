@@ -31,7 +31,10 @@ void main() {
 
     // The click waits in the queue; the letters do not.
     final at = tester.getCenter(box);
-    Timer.run(() => unawaited(tester.tapAt(at)));
+    final mouse = TestPointer(1, ui.PointerDeviceKind.mouse);
+    for (final event in [mouse.down(at), mouse.up()]) {
+      Timer.run(() => tester.binding.handlePointerEvent(event));
+    }
     const words = 'plan';
     for (final letter in words.split('')) {
       typed.press(letter);
@@ -40,7 +43,7 @@ void main() {
 
     expect(tester.widget<TextField>(box).controller!.text, words);
     expect(typed.answered, words.length);
-  });
+  }, variant: TargetPlatformVariant.desktop());
 
   testWidgets('a key the app takes is answered as taken', (tester) async {
     final heard = <String?>[];

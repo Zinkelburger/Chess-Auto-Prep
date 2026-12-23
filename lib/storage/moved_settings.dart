@@ -4,7 +4,7 @@ import 'moved_documents.dart';
 import 'settings.dart';
 
 /// [settings] with every path in them where [moved] finds it now, so the
-/// place last worked at, the trainer's repertoire, its pauses and the layouts
+/// place last worked at, the open tabs, the trainer's repertoire, its pauses and the layouts
 /// chosen for a file outlive a Documents folder that moved. A path that is
 /// not found again stays as it is.
 Settings settingsHere(Settings settings, MovedDocuments moved) {
@@ -15,6 +15,10 @@ Settings settingsHere(Settings settings, MovedDocuments moved) {
     lastPlace: path == null
         ? null
         : settings.lastPlace!.at(moved.current(path)),
+    openTabs: [
+      for (final tab in settings.openTabs)
+        if (tab.path case final path?) tab.at(moved.current(path)) else tab,
+    ],
     training: training.copyWith(
       repertoirePath: moved.current(training.repertoirePath),
       pausedScopes: Set.unmodifiable({

@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:math' show max, min;
 
-import 'package:flutter/foundation.dart' show setEquals, mapEquals;
+import 'package:flutter/foundation.dart' show listEquals, mapEquals, setEquals;
 
 import '../chess/bughouse/hivemind_options.dart';
 import '../chess/explorer_choice.dart';
@@ -43,6 +43,7 @@ final class Settings {
     this.updates = UpdateChoices.defaults,
     this.workspaceLayouts = const {},
     this.lastPlace,
+    this.openTabs = const [],
     this.engineOn = false,
     this.hivemind = HivemindOptions.defaults,
     this._extra = const {},
@@ -133,6 +134,9 @@ final class Settings {
   /// before the first.
   final SavedPlace? lastPlace;
 
+  /// The files open in tabs, left to right, for the next launch.
+  final List<SavedPlace> openTabs;
+
   /// Whether the engine switch under the board was left on.
   final bool engineOn;
 
@@ -217,6 +221,7 @@ final class Settings {
     UpdateChoices? updates,
     Map<String, String>? workspaceLayouts,
     SavedPlace? lastPlace,
+    List<SavedPlace>? openTabs,
     bool? engineOn,
     HivemindOptions? hivemind,
   }) => Settings(
@@ -245,6 +250,7 @@ final class Settings {
     updates: updates ?? this.updates,
     workspaceLayouts: workspaceLayouts ?? this.workspaceLayouts,
     lastPlace: lastPlace ?? this.lastPlace,
+    openTabs: openTabs ?? this.openTabs,
     engineOn: engineOn ?? this.engineOn,
     hivemind: hivemind ?? this.hivemind,
     extra: _extra,
@@ -279,6 +285,7 @@ final class Settings {
     'updates': updates.toJson(),
     'workspaceLayouts': workspaceLayouts,
     'lastPlace': ?lastPlace?.toJson(),
+    'openTabs': [for (final tab in openTabs) tab.toJson()],
     'engineOn': engineOn,
     'hivemind': hivemind.toJson(),
   });
@@ -350,6 +357,10 @@ final class Settings {
               entry.key as String: entry.value as String,
       },
       lastPlace: SavedPlace.fromJson(decoded['lastPlace']),
+      openTabs: [
+        if (decoded['openTabs'] case final List<Object?> tabs)
+          for (final tab in tabs) ?SavedPlace.fromJson(tab),
+      ],
       engineOn: pick('engineOn', defaults.engineOn),
       hivemind: HivemindOptions.fromJson(decoded['hivemind']),
       extra: {
@@ -388,6 +399,7 @@ final class Settings {
     'updates',
     'workspaceLayouts',
     'lastPlace',
+    'openTabs',
     'engineOn',
     'hivemind',
   };
@@ -430,6 +442,7 @@ final class Settings {
       other.updates == updates &&
       mapEquals(other.workspaceLayouts, workspaceLayouts) &&
       other.lastPlace == lastPlace &&
+      listEquals(other.openTabs, openTabs) &&
       other.engineOn == engineOn &&
       other.hivemind == hivemind;
 
@@ -459,6 +472,7 @@ final class Settings {
         workspaceLayouts.entries.map((e) => Object.hash(e.key, e.value)),
       ),
       lastPlace,
+      Object.hashAll(openTabs),
       engineOn,
       hivemind,
       opponentModel,

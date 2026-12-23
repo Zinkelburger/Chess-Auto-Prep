@@ -311,7 +311,7 @@ final class WorkspaceRequests extends ChangeNotifier {
   Future<void> _resumeFile(SavedPlace place, Mode mode) async {
     if (onPage) return;
     final path = place.path;
-    if (path == null) return documents.entered(mode);
+    if (path == null) return documents.startEmpty(mode);
     final ticket = _nextRequest();
     final ref = ChapterRef.at(path, section: place.section);
     // The empty board the window was made with, which the file replaces.
@@ -328,7 +328,7 @@ final class WorkspaceRequests extends ChangeNotifier {
       return documents.closeIfBlank(blank);
     }
     if (result is RequestRefused) say(null);
-    documents.entered(mode);
+    documents.startEmpty(mode);
   }
 
   /// The opening books in the list of Repertoires, at the one in use: where

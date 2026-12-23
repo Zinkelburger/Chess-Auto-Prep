@@ -134,7 +134,7 @@ there is one. Where a path names several library folders, only the outermost
 one that holds files as deep as this counts, so a repertoire called `studies`
 is not the studies folder. A path whose own file still exists is another folder's and is
 left alone, unless a link there leads to that same file. This covers the
-training files, the last place, the repertoire last trained, the pauses and the
+training files, the last place, the open tabs, the repertoire last trained, the pauses and the
 layouts in `settings.json`, recent files, viewer places, unsaved viewer edits,
 and the studies and PGN files linked to players and groups. Each store keeps
 the stored path until that record is next written; an unsaved viewer edit is
