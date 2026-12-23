@@ -902,7 +902,7 @@ void main() {
     w.store.documents[prep] = Opened(text, scriptedRevision(text));
     final group = PlayerGroup.create('Club Open').member(player.id);
     await w.parts.players.directory.saveGroup(group);
-    w.parts.training.lines.setScope(TrainScope.book);
+    w.parts.training.lines.selection.showBook();
     w.requests.switchTo(Mode.players);
     w.parts.players.directory.showGroup(group.id);
     await tester.pumpAndSettle();

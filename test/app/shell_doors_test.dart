@@ -64,7 +64,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the builder offers Open PGN file and Paste PGN, the viewer '
+  testWidgets('Repertoires offers Open PGN file and Paste PGN, the viewer '
       'Open and Close file', (tester) async {
     await pump(tester);
     await tester.tap(find.text('Actions'));
@@ -77,7 +77,7 @@ void main() {
     expect(find.text('Close file'), findsNothing);
     await tester.tap(find.text('Actions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Repertoire builder'));
+    await tester.tap(find.text('Repertoires').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('PGN Viewer'));
     await tester.pumpAndSettle();
@@ -100,7 +100,7 @@ void main() {
     );
   });
 
-  testWidgets('Ctrl+V in the builder makes a repertoire of the clipboard and '
+  testWidgets('Ctrl+V in Repertoires makes a repertoire of the clipboard and '
       'opens it, asking which side it is for', (tester) async {
     await pumpWithChapter(tester);
     clipboardHolds(tester, pasted);
@@ -236,7 +236,7 @@ void main() {
     await tester.pumpAndSettle();
     final before = w.session.chapter!.lines.length;
     expect(find.textContaining('proposed'), findsNothing);
-    await w.requests.readInBuilder(draft, const []);
+    await w.requests.readInRepertoires(draft, const []);
     await tester.pumpAndSettle();
     expect(w.session.source?.path, draft.path);
     expect(find.text('2 lines proposed'), findsOneWidget);
@@ -325,7 +325,7 @@ void main() {
     );
   });
 
-  testWidgets('Ctrl+O in the builder imports the chosen file as a repertoire', (
+  testWidgets('Ctrl+O in Repertoires imports the chosen file as a repertoire', (
     tester,
   ) async {
     await pump(tester);
@@ -356,7 +356,7 @@ void main() {
     w.session.cursor.forward();
     final ply = w.explorer.ply;
     expect(ply, greaterThan(0));
-    // The builder's book starts shut: its button shows the explorer under
+    // Repertoires' book starts shut: its button shows the explorer under
     // the moves.
     expect(find.byType(ExplorerPane), findsNothing);
     await tester.tap(find.byTooltip('Show the opening book under the moves'));
@@ -386,7 +386,7 @@ void main() {
     await tester.tap(inLibrary(find.text('Main')).last); // KID
     await tester.pumpAndSettle();
     w.lichess.pgn = null;
-    // The builder's book starts shut: its button shows the explorer under
+    // Repertoires' book starts shut: its button shows the explorer under
     // the moves.
     expect(find.byType(ExplorerPane), findsNothing);
     await tester.tap(find.byTooltip('Show the opening book under the moves'));

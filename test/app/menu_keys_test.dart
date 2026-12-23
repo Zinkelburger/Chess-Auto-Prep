@@ -137,7 +137,9 @@ void main() {
 
   testWidgets('the mode menu', (tester) async {
     await inVariation(tester);
-    await tester.tap(find.widgetWithText(TextButton, w.requests.mode.label));
+    await tester.tap(
+      find.widgetWithText(TextButton, w.requests.mode.label).first,
+    );
     await holdsTheKeys(tester, find.byType(MenuItemButton));
     await thenTheBoardsAgain(tester);
   });

@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:multi_split_view/multi_split_view.dart';
 
 import '../ui/theme.dart';
-import '../workspace/board/board_claim.dart';
 import '../workspace/workspace.dart';
 import 'mode.dart';
 import 'workspace_requests.dart';
@@ -27,17 +26,10 @@ enum WindowPane { list, outline, workspace }
 /// the chapter and the window's width changing the arrangement only set the
 /// split view's areas, which redraws the columns itself.
 final class WindowColumns extends ChangeNotifier {
-  WindowColumns({
-    required this.requests,
-    required this.workspace,
-    required this.lesson,
-  });
+  WindowColumns({required this.requests, required this.workspace});
 
   final WorkspaceRequests requests;
   final Workspace workspace;
-
-  /// The lesson on the board, while the user is asked to recall its moves.
-  final ValueListenable<BoardClaim?> lesson;
 
   final controller = MultiSplitViewController();
   final _list = Area(
@@ -91,13 +83,11 @@ final class WindowColumns extends ChangeNotifier {
   /// a chapter that is a whole file is open. A study chapter is one game of
   /// its file, its chapters are already in its own left column, and the line
   /// operations do not mean the same thing there — so it has no outline,
-  /// whichever mode the user switches to. Hide it during a lesson too: its
-  /// line previews would reveal the moves the user is being asked to recall.
+  /// whichever mode the user switches to.
   bool get wantsOutline =>
       (requests.mode == Mode.repertoires) &&
       workspace.session.source != null &&
-      workspace.session.game == null &&
-      lesson.value == null;
+      workspace.session.game == null;
 
   /// Puts the outline in or takes it out as the mode on screen wants, and
   /// the mode's list column with it.
@@ -187,6 +177,16 @@ final class WindowColumns extends ChangeNotifier {
   void showPositions() {
     if (positionsUp) return;
     togglePositions();
+  }
+
+  /// The mode's own list, whatever was in the column.
+  void showList() {
+    if (_disposed) return;
+    positionsShown = false;
+    listShown = true;
+    page = 0;
+    arrange();
+    notifyListeners();
   }
 
   void showPage(int page) {

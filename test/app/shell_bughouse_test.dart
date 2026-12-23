@@ -29,7 +29,7 @@ void main() {
 
   Future<void> toBughouse(WidgetTester tester) async {
     await w.pumpShell(tester);
-    await tester.tap(find.text('Repertoire builder'));
+    await tester.tap(find.text('Repertoires').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bughouse'));
     await tester.pumpAndSettle();
@@ -202,7 +202,7 @@ void main() {
     expect(w.bughouse.engine.gone, isFalse);
     await tester.tap(find.text('Bughouse').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Repertoire builder').last);
+    await tester.tap(find.text('Repertoires').last);
     await tester.pumpAndSettle();
     expect(w.bughouse.engine.gone, isTrue);
     expect(w.analysis.pausedFor, isNull);

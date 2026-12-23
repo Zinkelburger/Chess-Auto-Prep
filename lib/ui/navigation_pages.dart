@@ -10,6 +10,7 @@ class NavigationPages extends StatefulWidget {
     required this.list,
     required this.outline,
     required this.trailing,
+    this.over,
     this.listLabel = 'Repertoires',
     this.selected,
     this.onSelected,
@@ -18,6 +19,9 @@ class NavigationPages extends StatefulWidget {
   final Widget list;
   final Widget outline;
   final Widget trailing;
+
+  /// What stands over both pages, under the tabs.
+  final Widget? over;
   final String listLabel;
 
   /// Zero selects the repertoire list; one selects its chapters. When omitted,
@@ -101,6 +105,7 @@ class _NavigationPagesState extends State<NavigationPages> {
         ),
       ),
       const Divider(height: 1),
+      ?widget.over,
       Expanded(
         child: IndexedStack(
           index: _selected,

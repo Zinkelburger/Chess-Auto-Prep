@@ -1,26 +1,22 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:chess_auto_prep/chess/fen.dart';
-import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter_heading.dart';
 import 'package:chess_auto_prep/chess/training/drill.dart';
 import 'package:chess_auto_prep/chess/training/line_order.dart';
 import 'package:chess_auto_prep/chess/training/records.dart';
 import 'package:chess_auto_prep/chess/training/schedule.dart';
-import 'package:chess_auto_prep/chess/training/training_line.dart';
 import 'package:chess_auto_prep/chess/training/training_options.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/features/trainer/lesson.dart';
-import 'package:chess_auto_prep/features/trainer/progress.dart';
 import 'package:chess_auto_prep/features/trainer/trainer.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
 import 'package:chess_auto_prep/features/trainer/training_scope.dart';
+import 'package:chess_auto_prep/features/trainer/training_selection.dart';
 import 'package:chess_auto_prep/storage/book_file.dart';
 import 'package:chess_auto_prep/storage/chapter_directory.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/edit_scope.dart';
-import 'package:chess_auto_prep/storage/pending_writes.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/settings.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
@@ -59,6 +55,8 @@ const _other = '''
 ''';
 
 final _now = DateTime.utc(2026, 9, 22, 12);
+
+const _kid = ['Ruy', 'Italian', "Queen's Gambit"];
 
 void main() {
   late SessionFixture fixture;
@@ -115,10 +113,29 @@ void main() {
       initial: Settings(training: TrainingOptions(rateReviews: rateReviews)),
     );
     addTearDown(settings.dispose);
-    final trainer = trainerOver(listing: listing, settings: settings)..show();
+    final catalog = RepertoireCatalog(
+      files: listing ?? ScriptedFiles(),
+      root: '/repertoires',
+    );
+    addTearDown(catalog.dispose);
+    unawaited(catalog.refresh());
+    async.flushMicrotasks();
+    final trainer = trainerOver(
+      listing: listing,
+      settings: settings,
+      catalog: catalog,
+    )..show();
     async.flushMicrotasks();
     expect(trainer.state, isA<TrainerReady>());
     return trainer;
+  }
+
+  /// Trains every chapter of the open chapter's repertoire.
+  void wholeRepertoire(FakeAsync async, Trainer trainer) {
+    trainer.selection
+      ..enter(fixture.session.source)
+      ..choose(TrainScope.repertoire);
+    async.flushMicrotasks();
   }
 
   TrainerReady readyState(Trainer trainer) => trainer.state as TrainerReady;
@@ -594,11 +611,11 @@ void main() {
     }
 
     trainer.addListener(onLoad);
-    trainer.selection.choose(selected);
+    trainer.selection.showRepertoire(selected);
     await loaded.future;
 
     expect(
-      trainer.scopeLines.map((line) => (line.key.source, line.name)),
+      readyState(trainer).lines.map((line) => (line.key.source, line.name)),
       unorderedEquals([(course.path, 'Ruy'), (course.path, 'Italian')]),
     );
     trainer.learn();
@@ -626,16 +643,11 @@ void main() {
           ),
         ]),
       );
-      final trainer = ready(async, listing: listing)
-        ..setScope(TrainScope.repertoire);
-      async.flushMicrotasks();
+      final trainer = ready(async, listing: listing);
+      wholeRepertoire(async, trainer);
       final state = readyState(trainer);
       expect(state.chapters.map((c) => c.ref.name), ['Main', 'QGD']);
-      expect(state.lines.map((l) => l.name), [
-        'Ruy',
-        'Italian',
-        "Queen's Gambit",
-      ]);
+      expect(state.lines.map((l) => l.name), _kid);
       expect(files.reads, 2);
     });
   });
@@ -646,28 +658,18 @@ void main() {
       fixture.store.documents[qgd] = Opened(_other, scriptedRevision(_other));
       final listing = ScriptedFiles(
         listing: Repertoires([
-          RepertoireFolder(
-            name: 'KID',
-            path: '/repertoires/KID',
-            modified: _now,
-            chapters: [fixture.ref, qgd],
-          ),
+          folder('KID', ['Main', 'QGD']),
         ]),
       );
-      final trainer = ready(async, listing: listing)
-        ..setScope(TrainScope.repertoire);
-      async.flushMicrotasks();
+      final trainer = ready(async, listing: listing);
+      wholeRepertoire(async, trainer);
       final before = readyState(trainer);
       unawaited(fixture.session.open(qgd));
       async.flushMicrotasks();
       expect(fixture.session.source, qgd);
       expect(files.reads, 2, reason: 'the chapter and the repertoire');
       expect(readyState(trainer).progress, same(before.progress));
-      expect(readyState(trainer).lines.map((l) => l.name), [
-        'Ruy',
-        'Italian',
-        "Queen's Gambit",
-      ]);
+      expect(readyState(trainer).lines.map((l) => l.name), _kid);
     });
   });
 
@@ -930,71 +932,5 @@ void main() {
       expect(fixture.onDisk, '$_chapter\n');
       expect(trainer.lesson, same(lesson), reason: 'the sitting goes on');
     });
-  });
-
-  group('an answer the log did not take', () {
-    late PendingWrites pending;
-    late TrainingProgress progress;
-    late TrainingLine line;
-
-    setUp(() {
-      pending = PendingWrites();
-      line = trainingLines(
-        parseChapter(name: 'Main', text: _chapter),
-        source: '/repertoires/main.pgn',
-      ).first;
-      progress = TrainingProgress(
-        files: files,
-        loaded: const ProgressLoaded(reviews: {}, streaks: {}, mistakes: []),
-        time: (now: () => _now, jitter: () => 0),
-        pendingWrites: pending,
-      );
-      addTearDown(progress.dispose);
-    });
-
-    /// White's second move answered wrong.
-    Future<ProgressWrite> answerWrong() => progress.answered(line, (
-      ply: 2,
-      fen: const Fen(
-        'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
-      ),
-      played: 'Nc3',
-      expected: 'Nf3',
-      correct: false,
-      phase: AttemptPhase.drilling,
-    ));
-
-    test('is written by the retry, and its problem clears', () async {
-      files.logAs = const ProgressFailed('Documents unreachable');
-      expect(await answerWrong(), isA<ProgressFailed>());
-      files.nextWrite = const ProgressFailed('disk full');
-      await progress.finished(line, Rating.hard, clean: false);
-      expect(await pending.settle(), contains('An answer could not be'));
-      expect(files.attempts, isEmpty);
-      files.logAs = null;
-      expect(await progress.retry(line), isA<ProgressWritten>());
-      expect(await pending.settle(), isNull);
-      expect(files.attempts.single.played, 'Nc3');
-      expect(files.history.single.rating, 'hard');
-      expect(progress.mistakes.single.played, 'Nc3');
-    });
-
-    test(
-      'lands with the line\'s rating, once, and its problem clears',
-      () async {
-        files.logAs = const ProgressFailed('disk full');
-        await answerWrong();
-        expect(progress.mistakes, isEmpty, reason: 'not logged yet');
-        files.logAs = null;
-        expect(
-          await progress.finished(line, Rating.hard, clean: false),
-          isA<ProgressWritten>(),
-        );
-        expect(await pending.settle(), isNull);
-        await progress.retry(line);
-        expect(files.attempts, hasLength(1));
-        expect(progress.mistakes, hasLength(1));
-      },
-    );
   });
 }

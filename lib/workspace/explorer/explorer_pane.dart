@@ -73,7 +73,7 @@ class ExplorerPane extends StatefulWidget {
   /// Asked to open the chapter a book move was found in, where it leads.
   final ValueChanged<TreePlace>? onOpenPlace;
 
-  /// Asked to show the Books mode; null hides the pencil.
+  /// Asked to show the opening books; null hides the pencil.
   final VoidCallback? onEditBooks;
 
   final DocumentSession session;
@@ -165,7 +165,7 @@ class _ExplorerPaneState extends State<ExplorerPane>
               child: widget.explorer.choice.source == ExplorerSource.book
                   // The book's columns are fixed, and its file a link: a
                   // pane narrower than they need, such as the moves' half
-                  // of the builder's card, scrolls them sideways.
+                  // of Repertoires' card, scrolls them sideways.
                   ? LayoutBuilder(
                       builder: (context, room) => SingleChildScrollView(
                         scrollDirection: Axis.horizontal,

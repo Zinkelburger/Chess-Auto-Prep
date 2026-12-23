@@ -15,6 +15,7 @@ import 'package:chess_auto_prep/ui/screen_keys.dart' show typingInText;
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
 import 'package:chess_auto_prep/workspace/document/document_projection.dart'
     show fileOf;
+import 'package:chess_auto_prep/workspace/reading/edit_switch.dart';
 import 'package:dartchess/dartchess.dart' show Side, Square;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -27,6 +28,7 @@ import '../props.dart' show Rand;
 import 'memory_disk.dart' show diskFull;
 import 'monkey_acts.dart';
 import 'monkey_players.dart';
+import 'monkey_sides.dart';
 import 'monkey_window.dart';
 
 /// Something the pointer can be put on.
@@ -171,6 +173,7 @@ final class Monkey {
     await _open();
     await tester.pump(const Duration(milliseconds: 50));
     _always('opening the app');
+    _sameLevel();
     for (final (index, act) in sitting.acts.indexed) {
       final what = 'act $index, $act';
       try {
@@ -246,6 +249,7 @@ final class Monkey {
     expect(_nameless, isNull, reason: 'after $after: a control has no name');
     if (!_disposed) {
       expect(levelProblem(_window.parts), isNull, reason: 'after $after');
+      expect(sideProblem(_window.parts), isNull, reason: 'after $after');
     }
     expect(
       _profile.players.problem(_people, mayRemove: _saidDelete),
@@ -472,11 +476,13 @@ final class Monkey {
     );
   }
 
-  /// Players has the person open, or the list up, as it was closed.
-  void _sameLevel() => expect(
-    levelLost(_window.parts, _profile.settings.lastPlace, _profile.players.ids),
-    isNull,
-  );
+  /// Players has the person open, or the list up, as it was closed, and
+  /// Repertoires is on Train if it was.
+  void _sameLevel() {
+    final left = _profile.settings.lastPlace;
+    expect(levelLost(_window.parts, left, _profile.players.ids), isNull);
+    expect(sideLost(_window.parts, left), isNull);
+  }
 
   /// What each question on the way out offered, as it was asked.
   final _questions = <String>[];
@@ -607,15 +613,11 @@ final class Monkey {
         await _type(act);
       case Move(:final uci, :final drag):
         await _move(uci, drag: drag);
-      case Go(:final mode):
-        // The mode menu is behind an open dialog.
-        if (_window.routes.over.isEmpty) _window.parts.requests.switchTo(mode);
-      case Open(:final mode, :final id):
-        if (_window.routes.over.isEmpty) {
-          _window.parts.requests.openFromPage(mode, id);
-        }
-      case ToPage(:final mode):
-        if (_window.routes.over.isEmpty) _window.parts.requests.showPage(mode);
+      case Go() || Open() || ToPage() || Books():
+        // The mode menu and the list are behind an open dialog.
+        if (_window.routes.over.isEmpty) goWhere(_window.parts, act);
+      case Turn(:final side):
+        await _turn(side);
       case Press(:final key, :final which):
         await _pressed(key.keys[which] as SingleActivator);
       case Sweep():
@@ -633,6 +635,19 @@ final class Monkey {
       case Happens(:final what):
         await _happens(what);
     }
+  }
+
+  /// The card turned with its own switch, in Repertoires.
+  Future<void> _turn(CardSide side) async {
+    if (_window.routes.over.isNotEmpty) return;
+    _window.parts.requests.switchTo(Mode.repertoires);
+    await tester.pump();
+    final place = find.descendant(
+      of: find.byType(EditSwitch),
+      matching: find.text(sideLabel(side)),
+    );
+    if (place.evaluate().isEmpty) return;
+    await _click(tester.getCenter(place.first));
   }
 
   /// A bound key, which belongs to what has the focus: under an open dialog,
@@ -710,7 +725,8 @@ final class Monkey {
   /// Where the window is, for telling whether a key moved it.
   String _underneath() {
     final parts = _window.parts;
-    return '${parts.requests.mode} ${parts.requests.opened(Mode.players)} '
+    return '${parts.requests.mode} ${parts.requests.training} '
+        '${parts.requests.opened(Mode.players)} '
         '${parts.session.source} '
         '${parts.session.cursor.value} ${parts.session.flipped} '
         '${_window.routes.over.length}';

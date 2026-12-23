@@ -9,7 +9,6 @@ import '../../chess/pgn/move_label.dart';
 import '../../chess/training/drill.dart';
 import '../../chess/training/schedule.dart';
 import '../../ui/app_action.dart';
-import '../../ui/app_icons.dart';
 import '../../ui/app_keys.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/move_notation.dart';
@@ -188,31 +187,30 @@ class _OnLine extends StatelessWidget {
   final Trainer trainer;
   final ValueChanged<LineToRead> onRead;
 
-  /// Whether the whole line and its notes show instead of the moves so far.
   final VoidCallback? onStudy;
+
+  /// Whether the whole line and its notes show instead of the moves so far.
   final bool peeking;
   final ValueChanged<bool> onPeek;
+
+  Widget get _away => Tooltip(
+    message: onStudy == null
+        ? 'End this sitting and read the line'
+        : 'Explore this position with analysis and databases, then return to training',
+    child: TextButton(
+      onPressed: onStudy ?? (trainer.lessonToRead == null ? null : _read),
+      child: Text(
+        onStudy != null ? 'Study position' : 'Read line',
+        overflow: TextOverflow.ellipsis,
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final drill = lesson.drill;
     final wrong = drill.stage is Missed || drill.stage is Corrected;
-    final openInBuilder = Tooltip(
-      message: onStudy == null
-          ? 'End this sitting and inspect the shown position'
-          : 'Explore this position with analysis and databases, then return to training',
-      child: TextButton(
-        onPressed: onStudy ?? (trainer.lessonToRead == null ? null : _read),
-        child: Text(
-          onStudy != null
-              ? 'Study position'
-              : trainer.lessonToRead?.place == ReadIn.moves
-              ? 'Read line'
-              : 'Open in builder',
-        ),
-      ),
-    );
     final moves = peeking
         ? _LinePeek(drill: drill, onClose: () => onPeek(false))
         : _MovesSoFar(drill: drill);
@@ -234,7 +232,12 @@ class _OnLine extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(child: _Heading(lesson: lesson)),
-                      openInBuilder,
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: room.maxWidth * 0.6,
+                        ),
+                        child: _away,
+                      ),
                     ],
                   ),
                   SizedBox(height: short ? Space.s : Space.l),
@@ -263,7 +266,6 @@ class _OnLine extends StatelessWidget {
                   _Footer(
                     lesson: lesson,
                     trainer: trainer,
-                    onBuilder: onStudy == null ? null : _read,
                     onPeek: peeking ? null : () => onPeek(true),
                   ),
                 ],
@@ -561,10 +563,8 @@ class _Footer extends StatelessWidget {
     required this.lesson,
     required this.trainer,
     required this.onPeek,
-    this.onBuilder,
   });
 
-  final VoidCallback? onBuilder;
   final Lesson lesson;
   final Trainer trainer;
 
@@ -593,12 +593,6 @@ class _Footer extends StatelessWidget {
             RowActions(
               tooltip: 'Line actions',
               children: [
-                if (onBuilder != null)
-                  rowAction(
-                    'Open in builder',
-                    onBuilder,
-                    icon: AppIcons.openElsewhere,
-                  ),
                 rowAction('View moves and notes', onPeek),
                 rowAction(
                   'Exclude from training',
@@ -613,9 +607,7 @@ class _Footer extends StatelessWidget {
         message: AppKey.leaveLesson.tip('Back to lines'),
         child: TextButton(
           onPressed: trainer.leave,
-          child: Text(
-            trainer.selection.active ? 'Stop for now' : 'Back to lines',
-          ),
+          child: const Text('Stop for now'),
         ),
       ),
     ],

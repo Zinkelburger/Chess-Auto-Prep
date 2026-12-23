@@ -4,16 +4,18 @@ import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/workspace/document/chapter_commands.dart';
+import 'package:chess_auto_prep/workspace/reading/edit_switch.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fixtures.dart';
+import '../support/repertoire_sides.dart';
 import '../support/scripted_files.dart';
 import '../support/scripted_store.dart';
 import '../support/window_fixture.dart';
 
-/// `Read | Edit` in the Repertoire builder: the viewer's and Study's switch,
+/// `Read | Edit` in Repertoires: the viewer's and Study's switch,
 /// starting on Edit. On Read a move tried is held off the file until saved.
 void main() {
   late WindowFixture w;
@@ -37,10 +39,14 @@ void main() {
     _ => '',
   };
 
-  bool editing(WidgetTester tester) => tester
-      .widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>))
-      .selected
-      .single;
+  bool editing(WidgetTester tester) =>
+      tester
+          .widget<SegmentedButton<CardSide>>(
+            find.byType(SegmentedButton<CardSide>),
+          )
+          .selected
+          .single ==
+      CardSide.edit;
 
   Future<void> onRead(WidgetTester tester) async {
     await w.pumpShell(tester);
@@ -168,7 +174,7 @@ void main() {
     expect(w.session.tree!.children.single.san, 'g6');
 
     // Back comes to it as well.
-    await w.requests.readInBuilder(side, const []);
+    await w.requests.readInRepertoires(side, const []);
     await tester.pumpAndSettle();
     expect(w.session.source, side);
     await w.requests.back();
@@ -179,9 +185,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the trainer beside the builder does not offer held lines', (
-    tester,
-  ) async {
+  testWidgets('Train beside Edit does not offer held lines', (tester) async {
     await onRead(tester);
     w.lineTrainer.show();
     await tester.pumpAndSettle();
@@ -196,7 +200,7 @@ void main() {
     expect(w.lineTrainer.availableLines.map((l) => l.key), lines);
 
     // The trainer shares the document, held moves and all.
-    w.requests.switchTo(Mode.trainer);
+    w.requests.toTrain();
     await tester.pumpAndSettle();
     expect(w.session.hasHeldEdits, isTrue);
     expect(onDisk(), blackChapter);

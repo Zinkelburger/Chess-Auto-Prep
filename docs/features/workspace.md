@@ -56,15 +56,13 @@ Top to bottom, left to right:
   chapters added to it are refused: `“X” has unsaved changes. Save or discard
   them first.`
   Each tab belongs to a mode, named first (`Viewer · Classic games`): the mode
-  its document came up in, or the one a handoff (`Open in builder`, a pasted
+  its document came up in, or the one a handoff (`Open in Repertoires`, a pasted
   board, `Open study`) sent it to. Going to a mode never renames a tab and never
   brings another mode's document along: the mode's own latest tab comes back at
   its game, move and held edits, and a mode with none gets the empty analysis
   board, which travels with the user rather than multiplying. Picking another
   mode's tab goes to that mode, a viewer tab with the file's game list;
-  closing a tab brings up the next one of the same mode. The builder and the trainer share their documents (one repertoire
-  list), so a shared tab is named for whichever of the two is up (`Builder ·
-  Main`, `Trainer · Main`); modes with a screen of their own leave the board
+  closing a tab brings up the next one of the same mode. Modes with a screen of their own leave the board
   as it is.
 - **List column** (`«` in its corner hides it) — the mode's own list,
   or `Positions`, the searches' finds (Actions ▸ View ▸ `Positions`,
@@ -99,7 +97,7 @@ Top to bottom, left to right:
   to a row; a chevron (`Show full line`) opens it out. Resting on a move floats
   a 200 px board; clicking plays the line up to it. The pane keeps its height
   on, off, paused or showing settings, so the board never changes size; a
-  quiet board (the viewer and Study on Read; the builder keeps its tools on
+  quiet board (the viewer and Study on Read; Repertoires keeps its tools on
   both) keeps it blank until the engine
   is on, and a hidden
   puzzle answer keeps it blank too.
@@ -113,8 +111,8 @@ Top to bottom, left to right:
   quotes, bare-FEN diagrams, inline moves that float a board on hover and play
   when they follow on), each variation an indented block after the move it
   replaces. Glyphs follow the SAN. The editing strip opens under it from Actions ▸
-  `Edit`, or with `Edit` at the card's foot in the builder, the viewer and
-  Study (see [pgn-viewer](pgn-viewer.md) for `Read | Edit` and held edits).
+  `Edit`, or with `Edit` at the card's foot in Repertoires, the viewer
+  and Study (see [pgn-viewer](pgn-viewer.md) for `Read | Edit` and held edits).
 - **Notes** (`notes_pane.dart`) — the note on the move under the cursor (the
   chapter's introduction at the start) as a page: one box the height of the
   pane in the reading prose size, named `Note on 9... b5` or `Note before the
@@ -136,7 +134,7 @@ Top to bottom, left to right:
   at least half the room when it has the games; with `Classical OTB only`
   only classical ones). `This file` and `My games` show `40 games` / `12 of 40 games`.
 - **Explorer `Book`** — the book in use as an explorer (see
-  [books](books.md)); every repertoire while none is chosen. For the board's position,
+  [Repertoires](repertoires.md)); every repertoire while none is chosen. For the board's position,
   every move any chapter of the book for the board's side plays, matched by
   position: `Move` · `Lines` · `Goes on` · `Found in` (a click opens that
   file there); a pane too narrow for all four drops `Goes on`. While it is up the board is free: a move the file does not play
@@ -169,10 +167,10 @@ move menu's changes, the side, undo and redo follow one rule per mode
 
 | Where | Edits | Drawings |
 |---|---|---|
-| Builder, viewer and Study on Edit | written as made | written |
+| Repertoires, viewer and Study on Edit | written as made | written |
 | The same on Read; Players | held until saved | stay on the board |
 | My games | written as made | stay on the board |
-| Repertoire trainer, Tactics | none taken | stay on the board |
+| Repertoires on Train, Tactics | none taken | stay on the board |
 | An analysis board, in any mode | taken, no file | taken |
 | Any of these while the board shows something else (`BoardHold`), or a game is being guessed | none taken | stay on the board |
 
@@ -187,8 +185,7 @@ leaves the lesson. A step in the file gives the free board back to it.
 
 Where none are taken the moves' menu, `Edit`, Undo and Redo are off, a move the
 file holds is followed, and anything else is answered on the edit strip:
-`Training does not change the file. New analysis tab opens a copy to try moves
-on.`, or off the file on the free board, `The board is off the file, so nothing
+`Training does not change the file. Switch to Edit to change it.`, or off the file on the free board, `The board is off the file, so nothing
 in it was changed. Go back to the file to edit it.` A note still being typed
 when the mode changes, or something else takes the board, goes where it was
 typed to go, and `Retry save` finishes an undo or a redo begun in another mode. A command that names what it changes (renaming a line in a list, rating a
@@ -207,9 +204,9 @@ shapes` (a move whose comment has arrows or circles), `Copy line PGN`, `Copy
 FEN`, plus the mode's entries (`Comment this move` and `Add line
 to study…` in the viewer and Study, the quiz markers in Study).
 
-**Edit a note or glyph** — Actions ▸ `Edit`, or `Edit` at the card's
-foot in the builder, the viewer and Study opens the strip; the builder writes
-the note under the board; the `Notes` tab from a pane's `+` gives the note a whole pane. The comment field edits the prose only; machine
+**Edit a note or glyph** — Actions ▸ `Edit`, or `Edit` at the card's foot in
+Repertoires, the viewer and Study opens the strip; Repertoires writes the note
+under the board; the `Notes` tab from a pane's `+` gives the note a whole pane. The comment field edits the prose only; machine
 tokens are re-attached after the prose on save, clearing the prose keeps them,
 and a comment left empty is removed rather than written as `{}`. Clicking
 another move while typing goes there in one click, and the note stays on the
@@ -287,7 +284,7 @@ game, variations and comments kept; `Pasted the first of N games.` when
 there were more), bare moves or a FEN on a new analysis board from any mode;
 a game with a move that cannot be read comes as far as it was read, with its
 variations, comments and players (`Pasted the game as far as it could be
-read: …`), except that in the builder and trainer a PGN becomes a
+read: …`), except that in Repertoires a PGN becomes a
 repertoire (Actions ▸ `Paste PGN as repertoire`; there Actions ▸ `Paste FEN`
 takes a FEN only). A FEN may be quoted, a `[FEN "…"]` tag or cut short; one that cannot be
 played says why (`Not a playable FEN. …`); `Nothing to paste: copy a PGN or
@@ -297,7 +294,7 @@ writes the source. Its Read or Edit is its own, starting as the source's, so
 turning on Edit there leaves the source's held edits held. A move or an undo
 made while the copy is still on its way is not taken, so it never lands on
 the source. While that tab is up, paste and set-up fill it instead. In
-the builder `Save to repertoire…` and in Study `Add game to study…` ask where,
+Repertoires `Save to repertoire…` and in Study `Add game to study…` ask where,
 then a chapter name; `Save to repertoire…` also offers `New repertoire…`,
 which asks its name and makes the board's lines its first chapter, and a name
 typed into its list that no repertoire has is offered as `New repertoire
@@ -317,12 +314,19 @@ is a new analysis board. The same editor is embedded in Study's new-chapter
 dialog and the tournament's position dialog.
 
 **Where the app opens** — on the mode and the file the last run was left on
-(`lastPlace` in `settings.json`: mode, path, chapter, game and the person
-open in Players; written when the place changes). A file gone since leaves
+(`lastPlace` in `settings.json`: mode, whether Repertoires was on Train, path,
+chapter, game and the person open in Players; written when the place changes). A file gone since leaves
 that mode on an empty analysis board, with nothing said. Players opens at
 the level it was left on, and reads the person's games when the mode is first
-shown; a person removed since leaves its list and is logged. The first launch opens the Repertoire
-builder.
+shown; a person removed since leaves its list and is logged. The first launch opens
+Repertoires.
+
+**Back / Forward** — the arrows in the top bar, Alt+← / Alt+→, or the mouse's
+back and forward buttons. A mode switch or a jump into Repertoires (`Open in
+Repertoires`, a book move's file, a lesson left for its file) is remembered
+with its file and position, whether Train was up, or which analysis board was;
+Back reopens them, with unsaved reading edits their tab kept. Up to 30 places;
+the tooltip names the place.
 
 **Full screen** — F11 or Actions ▸ View ▸ `Full screen`, every mode.
 
@@ -344,7 +348,7 @@ Ctrl+Shift+Z or Ctrl+Y redo, Ctrl+S save, Ctrl+Tab / Ctrl+Shift+Tab / Ctrl+W tab
 Shift+F10 or the Menu key for a move's or tab's menu. Window: Ctrl+,
 settings, Ctrl+O open, Ctrl+V paste (PGN or FEN), Ctrl+N Analysis tab,
 F11 full screen, Alt+← / Alt+→ history, Space play / show solution, ↑/↓ next or
-previous game or puzzle. Trainer: Space, ↓, Esc, 1–4. Board-square keyboard
+previous game or puzzle. Training: Space, ↓, Esc, 1–4. Board-square keyboard
 focus: arrows, Enter/Space, Esc. A text field with focus keeps its keys. An
 open menu or list of suggestions has every key: Esc closes it and nothing
 else, and no key reaches the board.
@@ -382,5 +386,5 @@ else, and no key reaches the board.
 - **Book source** — files indexed once and re-parsed only when their bytes
   change; each chapter of a course file indexed from its own games; the open
   file read live.
-- Builder, PGN Viewer, Study, Trainer and Tactics read and write through this,
+- Repertoires, PGN Viewer, Study and Tactics read and write through this,
   and share the machine with jobs (`EngineJobs`).

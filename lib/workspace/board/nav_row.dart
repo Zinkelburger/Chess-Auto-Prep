@@ -10,7 +10,14 @@ import '../document/document_session.dart';
 /// forward, end. Each says its key, because each has one. Off while a lesson
 /// has the board: the line is not on it.
 class NavRow extends StatelessWidget {
-  const NavRow({super.key, required this.session, this.book, this.leading});
+  const NavRow({
+    super.key,
+    required this.session,
+    this.book,
+    this.bookRoom = false,
+    this.leading,
+    this.leadingWidth = navSwitchWidth,
+  });
 
   final DocumentSession session;
 
@@ -18,9 +25,16 @@ class NavRow extends StatelessWidget {
   /// has one.
   final Widget? leading;
 
+  /// The room [leading] takes at the normal text size.
+  final double leadingWidth;
+
   /// Whether the opening book shows under the moves; its button leads the
   /// row, as Lichess's does, where the layout offers it.
   final ValueNotifier<bool>? book;
+
+  /// Whether the book button's place is kept without a [book], so the arrows
+  /// stay where they are when a layout that has one comes back.
+  final bool bookRoom;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -38,8 +52,8 @@ class NavRow extends StatelessWidget {
       return LayoutBuilder(
         builder: (context, constraints) {
           final needed =
-              MediaQuery.textScalerOf(context).scale(navSwitchWidth) +
-              navButtonWidth * (book == null ? 4 : 5);
+              MediaQuery.textScalerOf(context).scale(leadingWidth) +
+              navButtonWidth * (book == null && !bookRoom ? 4 : 5);
           return constraints.maxWidth < needed
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -72,6 +86,20 @@ class NavRow extends StatelessWidget {
                     : 'Show the opening book under the moves',
                 selected: open,
                 onPressed: () => book.value = !open,
+              ),
+            ),
+          ),
+        if (book == null && bookRoom)
+          const Flexible(
+            child: Visibility(
+              visible: false,
+              maintainState: true,
+              maintainAnimation: true,
+              maintainSize: true,
+              child: ToolButton(
+                icon: AppIcons.book,
+                tooltip: '',
+                onPressed: null,
               ),
             ),
           ),

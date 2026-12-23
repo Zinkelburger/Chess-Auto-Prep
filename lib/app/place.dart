@@ -9,6 +9,7 @@ import 'mode.dart';
 final class Place {
   const Place({
     required this.mode,
+    this.training = false,
     this.opened,
     this.openedName,
     this.source,
@@ -19,6 +20,9 @@ final class Place {
   });
 
   final Mode mode;
+
+  /// Whether Repertoires was on Train.
+  final bool training;
 
   /// What the mode had open from its page, by id, and what that is called:
   /// the person in Players. Null for a mode with no page, or on it.
@@ -36,7 +40,7 @@ final class Place {
   /// Which analysis board was up, when [scratch]: each mode has its own.
   final KeptBoard? board;
 
-  /// `My games`, `Repertoire builder · Najdorf`, `Players · Jane Doe`: what
+  /// `My games`, `Repertoires · Najdorf`, `Players · Jane Doe`: what
   /// Back's tooltip names.
   String get label => switch (openedName ?? source?.name) {
     final name? => '${mode.label} · $name',
@@ -45,6 +49,7 @@ final class Place {
 
   bool sameAs(Place other) =>
       other.mode == mode &&
+      other.training == training &&
       other.opened == opened &&
       other.source == source &&
       other.game == game &&

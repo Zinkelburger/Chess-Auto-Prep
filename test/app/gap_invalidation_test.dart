@@ -1,5 +1,6 @@
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
+import 'package:chess_auto_prep/features/trainer/training_selection.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/edit_scope.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
@@ -33,7 +34,9 @@ void main() {
       await fixture.session.open(benkoMain);
       final workspace = fixture.parts.workspace;
       final trainer = fixture.parts.training.lines;
-      trainer.setScope(TrainScope.repertoire);
+      trainer.selection
+        ..enter(benkoMain)
+        ..choose(TrainScope.repertoire);
       await trainer.reload();
       await pumpEventQueue();
       trainer.learn();
@@ -65,7 +68,7 @@ void main() {
         folder('KID', ['Main']),
       ]);
       await fixture.parts.env.store.create(ref('benko', 'Sibling'), sicilian);
-      expect(trainer.lesson, isNull);
+      expect(trainer.lesson, same(lesson), reason: 'its file is as it was');
       expect(workspace.gaps.currentWalk, isNull);
       expect(workspace.gaps.canNextGap, isFalse);
       // Let the affected trainer finish its pending-write barrier and begin

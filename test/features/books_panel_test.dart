@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:chess_auto_prep/features/books/books_screen.dart';
+import 'package:chess_auto_prep/features/books/books_panel.dart';
 import 'package:chess_auto_prep/storage/book_file.dart';
 import 'package:chess_auto_prep/storage/book_list.dart';
 import 'package:chess_auto_prep/storage/book_snapshot.dart';
@@ -64,10 +64,11 @@ void main() {
                     alignment: Alignment.topLeft,
                     child: BookChip(books: books, onEdit: () {}),
                   )
-                : BooksScreen(
+                : BooksPanel(
                     books: books,
                     catalog: catalog,
                     onOpenChapter: (_) {},
+                    onBack: () {},
                   ),
           ),
         ),
@@ -98,9 +99,7 @@ void main() {
       );
       expect(
         tester
-            .widget<OutlinedButton>(
-              find.widgetWithText(OutlinedButton, 'Use this book'),
-            )
+            .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Use'))
             .onPressed,
         isNull,
       );

@@ -10,6 +10,7 @@ import '../features/tactics/my_games.dart';
 import '../features/tactics/puzzle_trainer.dart';
 import '../features/tactics/source_games.dart';
 import '../features/tactics/tactics_set.dart';
+import '../features/trainer/due_today.dart';
 import '../features/trainer/trainer.dart';
 import '../storage/pgn_file_import.dart';
 import '../storage/pgn_file_picker.dart';
@@ -24,9 +25,7 @@ enum ModeShape { board, page, pageAndBoard }
 /// workspace; the documents each has open are its own, so going to a mode
 /// brings back what it had on the board (`DocumentTabs`).
 enum Mode {
-  repertoires('Repertoire builder'),
-  trainer('Repertoire trainer'),
-  books('Opening books', ModeShape.page),
+  repertoires('Repertoires'),
   pgnViewer('PGN Viewer'),
   study('Study'),
   tactics('Tactics'),
@@ -51,30 +50,52 @@ enum Mode {
     _ => name,
   };
 
-  /// The mode a place is kept under as [name], and whether that is its page.
-  static ({Mode mode, bool page})? kept(String name) {
+  /// What the settings call Repertoires on Train: a place there, and the
+  /// layout of its card.
+  static const trainingName = 'trainer';
+
+  /// What the settings call Repertoires with an opening book up in its list.
+  static const booksName = 'books';
+
+  /// The place kept under [name]: the mode, and what of it was up. Null for
+  /// a name that is no mode's.
+  static KeptPlace? kept(String name) {
+    if (name == trainingName) {
+      return const KeptPlace(Mode.repertoires, training: true);
+    }
+    if (name == booksName) {
+      return const KeptPlace(Mode.repertoires, books: true);
+    }
     for (final mode in values) {
       if (mode.name == name) {
-        return (mode: mode, page: mode.shape != ModeShape.board);
+        return KeptPlace(mode, page: mode.shape != ModeShape.board);
       }
-      if (mode.boardName == name) return (mode: mode, page: false);
+      if (mode.boardName == name) return KeptPlace(mode);
     }
     return null;
   }
+}
 
-  /// Whether this mode and [other] share their documents: the trainer
-  /// drills the builder's repertoires from the same list, so a chapter up in
-  /// one is up in the other.
-  bool sharesDocumentsWith(Mode other) => _shelf == other._shelf;
+/// A place's mode as the settings name it: on its page, or on its board,
+/// and in Repertoires on Train or with an opening book up in the list.
+final class KeptPlace {
+  const KeptPlace(
+    this.mode, {
+    this.page = false,
+    this.training = false,
+    this.books = false,
+  });
 
-  Mode get _shelf => this == Mode.trainer ? Mode.repertoires : this;
+  final Mode mode;
+  final bool page;
+  final bool training;
+  final bool books;
 }
 
 /// Task groups share their names and membership across navigation surfaces.
 const modeGroups = {
-  'Repertoires': [Mode.repertoires, Mode.books, Mode.trainer],
+  'Preparation': [Mode.repertoires, Mode.players],
   'Study & games': [Mode.pgnViewer, Mode.study, Mode.myGames, Mode.tactics],
-  'Opponent preparation': [Mode.players],
   'Data & engines': [Mode.databases, Mode.engineTournament, Mode.bughouse],
 };
 
@@ -115,13 +136,14 @@ final class DocumentModes {
 }
 
 /// The owners behind the modes that train: the tactics set and its
-/// sittings, the repertoire trainer, and the user's own games — mined into
+/// sittings, training, and the user's own games — mined into
 /// puzzles in Tactics, read against the repertoires in My games.
 final class TrainingModes {
   const TrainingModes({
     required this.tactics,
     required this.puzzles,
     required this.lines,
+    required this.due,
     required this.myGames,
     required this.book,
     required this.sources,
@@ -134,8 +156,11 @@ final class TrainingModes {
   /// The games the puzzles came from: the Game tab's and the list's.
   final SourceGames sources;
 
-  /// The Train tab's owner: the repertoire's lines and the sitting.
+  /// Training's owner: the lines in scope and the sitting.
   final Trainer lines;
+
+  /// How many lines are due, for the list of repertoires.
+  final DueToday due;
 
   /// The usernames and the review that mines their games into the set.
   final MyGames myGames;
@@ -143,11 +168,12 @@ final class TrainingModes {
   /// The user's games read against their repertoires: My games.
   final GameBook book;
 
-  /// A trap's line from the Positions list, trained in the builder.
+  /// A trap's line from the Positions list, trained in Repertoires.
   final TrapTraining traps;
 
   void dispose() {
     sources.dispose();
+    due.dispose();
     lines.dispose();
     myGames.dispose();
     book.dispose();

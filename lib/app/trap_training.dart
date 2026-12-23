@@ -13,12 +13,11 @@ import '../storage/operation_id.dart';
 import '../storage/pgn_document_store.dart';
 import '../workspace/document/document_session.dart';
 import '../workspace/document/generated_draft.dart';
-import 'mode.dart';
 import 'workspace_requests.dart';
 
 /// `Train this line` on a trap in the Positions list: the trap's whole line
-/// — our moves, their mistake and our answer — drilled in the builder's
-/// Train tab.
+/// — our moves, their mistake and our answer — drilled in
+/// Repertoires.
 ///
 /// The line is looked for in the open repertoire chapter, then in the other
 /// chapters of its repertoire; the first that plays it is opened at its end
@@ -49,9 +48,9 @@ final class TrapTraining {
   final DateTime Function() _now;
 
   /// Trains [kept]'s line, asking [addToDraft] with the draft's name first
-  /// when it has to go into one. The window's [showTrain] puts the
-  /// builder's Train tab up just before the sitting starts, which it needs:
-  /// a sitting ends when its tab is not open.
+  /// when it has to go into one. The window's [showTrain] turns
+  /// Repertoires to Train just before the sitting starts, which it needs:
+  /// a sitting pauses where its tab is not open.
   Future<void> train(
     KeptFind kept, {
     required Future<bool> Function(String draft) addToDraft,
@@ -84,10 +83,9 @@ final class TrapTraining {
     // the moves as a line it can ask. A chapter can hold them only as a
     // variation, a model game or a line the user paused.
     for (final holder in holders.where((held) => held.drills)) {
-      if (await requests.readInBuilder(holder.ref, sans) is! RequestDone) {
+      if (await requests.readInRepertoires(holder.ref, sans) is! RequestDone) {
         return;
       }
-      requests.switchTo(Mode.repertoires);
       showTrain();
       if (await trainer.trainLineThrough(sans)) return;
     }
@@ -139,7 +137,7 @@ final class TrapTraining {
       requests.say('Could not make the draft ${target.name}.');
       return;
     }
-    if (await requests.readInBuilder(draft, const []) is! RequestDone ||
+    if (await requests.readInRepertoires(draft, const []) is! RequestDone ||
         session.source != draft) {
       return;
     }
@@ -221,7 +219,6 @@ final class TrapTraining {
   }
 
   Future<void> _trainOpen(List<String> sans, void Function() showTrain) async {
-    requests.switchTo(Mode.repertoires);
     showTrain();
     if (!await trainer.trainLineThrough(sans)) {
       requests.say('Could not start training that line.');

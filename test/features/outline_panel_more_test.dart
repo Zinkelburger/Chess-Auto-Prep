@@ -146,7 +146,7 @@ void main() {
     final target = tester
         .widgetList<ChapterRow>(find.byType(ChapterRow))
         .singleWhere((row) => row.chapter.name == 'Sidelines');
-    target.onDrop!(drag);
+    target.onDrop!(drag!);
     await tester.pumpAndSettle();
     expect(fixture.textAt('/repertoires/KID/Main.pgn'), source);
     expect(fixture.textAt('/repertoires/KID/Sidelines.pgn'), _threeLines);

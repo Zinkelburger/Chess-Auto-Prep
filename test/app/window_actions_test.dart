@@ -10,10 +10,12 @@ import 'package:chess_auto_prep/features/settings/setting_rows.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
+import 'package:chess_auto_prep/workspace/reading/edit_switch.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/repertoire_sides.dart';
 import '../support/scripted_store.dart';
 import '../support/viewer_fixture.dart';
 import '../support/window_fixture.dart';
@@ -172,7 +174,7 @@ void main() {
     );
     await w.pumpShell(tester);
     await w.requests.open(kidMain);
-    w.requests.switchTo(Mode.trainer);
+    w.requests.toTrain();
     await tester.pumpAndSettle();
     if (find.byTooltip('Training actions').evaluate().isEmpty) {
       await tester.tap(find.text('Train'));
@@ -219,10 +221,10 @@ void main() {
 
     await tester.tap(find.byTooltip('Close Analysis').last);
     await tester.pumpAndSettle();
-    final readEdit = tester.widget<SegmentedButton<bool>>(
-      find.byType(SegmentedButton<bool>),
+    final readEdit = tester.widget<SegmentedButton<CardSide>>(
+      find.byType(SegmentedButton<CardSide>),
     );
-    expect(readEdit.selected, {false});
+    expect(readEdit.selected, {CardSide.read});
   });
 
   testWidgets('no pane splits while the Analysis tab holds its own board', (

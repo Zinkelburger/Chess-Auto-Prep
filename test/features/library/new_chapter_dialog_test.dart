@@ -1,4 +1,4 @@
-// The builder's New chapter: what it offers to start from, and what the
+// Repertoires’ New chapter: what it offers to start from, and what the
 // dialog answers for each choice.
 
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';

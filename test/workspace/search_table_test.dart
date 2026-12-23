@@ -424,7 +424,7 @@ void main() {
           home: Scaffold(
             body: Center(
               child: SizedBox(
-                // What a pane of the builder is at a 1280-wide window.
+                // What a pane of Repertoires is at a 1280-wide window.
                 width: 280,
                 height: 300,
                 child: SearchTable(

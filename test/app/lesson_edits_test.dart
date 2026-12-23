@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/repertoire_sides.dart';
 import '../support/scripted_store.dart';
 import '../support/study_fixture.dart';
 import '../support/tactics_fixture.dart';
@@ -33,6 +34,15 @@ const _two = '''
 [Event "Queen's pawn"]
 
 1. d4 {The other one} d5 2. c4 *
+''';
+
+const _study = '''
+[Event "Endgames: Pawns"]
+[StudyName "Endgames"]
+[ChapterName "Pawns"]
+[Orientation "white"]
+
+1. e4 (1. d4 {The other one} d5 2. c4) 1... e5 2. Nf3 Nc6 *
 ''';
 
 /// While something else is on the board — a lesson, the Book's free board,
@@ -81,7 +91,7 @@ void main() {
     matching: find.byType(TextField),
   );
 
-  /// The builder on Edit, on 1. d4 of a chapter of 1. e4 and 1. d4.
+  /// Repertoires on Edit, on 1. d4 of a chapter of 1. e4 and 1. d4.
   Future<void> onD4(WidgetTester tester) async {
     w.store.documents[kidMain] = Opened(_two, scriptedRevision(_two));
     await w.pumpShell(tester);
@@ -92,11 +102,26 @@ void main() {
     expect(w.session.cursor.currentMove?.san, 'd4');
   }
 
-  /// Actions ▸ Train this chapter; the lesson starts with [learn].
-  Future<void> trainTab(WidgetTester tester) async {
-    await tester.tap(find.text('Actions'));
+  final study = studyRef('Endgames');
+
+  /// Study on Edit, on 1. d4, a variation of the one chapter.
+  Future<void> inStudy(WidgetTester tester) async {
+    w.store.documents[study] = Opened(_study, scriptedRevision(_study));
+    w.studyFiles.listing = StudiesListed([study]);
+    await w.pumpShell(tester, openFolders: false);
+    await w.requests.openStudy(study);
+    w.session.cursor.goTo(d4);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(MenuItemButton, 'Train this chapter'));
+    expect(w.session.handEdits, HandEdits.edit);
+    expect(w.session.cursor.currentMove?.san, 'd4');
+  }
+
+  /// Study's Train tab, beside the moves; the lesson starts with [learn].
+  Future<void> trainTab(WidgetTester tester) async {
+    tester
+        .widget<WorkspaceView>(find.byType(WorkspaceView))
+        .layout!
+        .reveal(WorkspaceTab.train);
     await tester.pumpAndSettle();
   }
 
@@ -152,21 +177,21 @@ void main() {
     expect(find.byType(MenuItemButton), findsNothing);
   }
 
-  group('a lesson in the builder', () {
+  group('a lesson in Study', () {
     testWidgets('has the board to itself: nothing changes the file', (
       tester,
     ) async {
-      await onD4(tester);
+      await inStudy(tester);
       w.session.setComment(NodePath.of(const [0]), 'Before the lesson');
       await tester.pumpAndSettle();
-      final before = text(kidMain);
+      final before = text(study);
       await trainTab(tester);
       await learn(tester);
 
       await everything(tester);
       await w.saver.flush();
       expect(w.lineTrainer.board.value, isNotNull);
-      expect(text(kidMain), before);
+      expect(text(study), before);
       expect(shown(), before);
       expect(w.session.cursor.value, d4);
       await menuIsOff(tester);
@@ -174,7 +199,7 @@ void main() {
 
     testWidgets('nor do the keys and the row of arrows move the document\'s '
         'move', (tester) async {
-      await onD4(tester);
+      await inStudy(tester);
       await trainTab(tester);
       await learn(tester);
       for (final key in [
@@ -211,7 +236,7 @@ void main() {
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
-      await onD4(tester);
+      await inStudy(tester);
       await trainTab(tester);
       Rect strip() => tester.getRect(find.byType(EditStrip));
       Rect row() => tester.getRect(find.byType(NavRow));
@@ -222,8 +247,11 @@ void main() {
       await learn(tester);
       expect(strip(), stripBefore);
       expect(row(), rowBefore);
-      expect(find.bySemanticsLabel(RegExp('Move notes')), findsNothing);
-      expect(find.bySemanticsLabel(RegExp('Note on')), findsNothing);
+      // Kept in its room, neither seen, touched nor read out.
+      expect(
+        find.semantics.byLabel(RegExp('Move notes|Note on')),
+        findsNothing,
+      );
       expect(find.text('!!').hitTestable(), findsNothing);
       expect(noteField().hitTestable(), findsNothing);
 
@@ -235,14 +263,14 @@ void main() {
       await tester.tap(find.text('!!'));
       await tester.pumpAndSettle();
       await w.saver.flush();
-      expect(text(kidMain), contains(r'1. d4 $3 {The other one}'));
+      expect(text(study), contains(r'1. d4 $3 {The other one}'));
       semantics.dispose();
     });
 
     for (final read in [false, true]) {
       testWidgets('takes a note still being typed as another mode does, on '
           '${read ? 'Read' : 'Edit'}', (tester) async {
-        await onD4(tester);
+        await inStudy(tester);
         final view = tester.widget<WorkspaceView>(find.byType(WorkspaceView));
         await trainTab(tester);
         if (read) {
@@ -259,20 +287,33 @@ void main() {
         await w.saver.flush();
         expect(w.session.commentAt(d4), contains('Typed before'));
         expect(w.session.hasHeldEdits, read);
-        expect(text(kidMain), read ? _two : contains('Typed before'));
+        expect(text(study), read ? _study : contains('Typed before'));
         expect(tester.takeException(), isNull);
       });
     }
 
+    testWidgets('pauses when its tab is closed', (tester) async {
+      await inStudy(tester);
+      await trainTab(tester);
+      await learn(tester);
+      final layout = tester
+          .widget<WorkspaceView>(find.byType(WorkspaceView))
+          .layout!;
+      layout.closeTab(layout.paneOf(WorkspaceTab.train)!, WorkspaceTab.train);
+      await tester.pumpAndSettle();
+      expect(w.lineTrainer.lesson!.suspended, isTrue);
+      expect(w.lineTrainer.board.value, isNull);
+    });
+
     testWidgets('keeps a note the file will not take for its move', (
       tester,
     ) async {
-      await onD4(tester);
+      await inStudy(tester);
       await trainTab(tester);
       await tester.enterText(noteField(), 'a } b');
       w.lineTrainer.learn();
       await tester.pumpAndSettle();
-      expect(text(kidMain), _two);
+      expect(text(study), _study);
       w.lineTrainer.leave();
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(noteField()).controller!.text, 'a } b');
@@ -283,10 +324,9 @@ void main() {
     tester,
   ) async {
     await onD4(tester);
-    w.requests.switchTo(Mode.trainer);
+    w.requests.toTrain();
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Learn'));
-    await tester.pumpAndSettle();
+    await learn(tester);
     await tester.tap(find.text('Study position'));
     await tester.pumpAndSettle();
     expect(w.session.isScratch, isTrue);

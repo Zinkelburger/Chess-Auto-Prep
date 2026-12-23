@@ -1,3 +1,5 @@
+import 'package:chess_auto_prep/app/mode.dart';
+import 'package:chess_auto_prep/app/request_result.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/pgn/game_text.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
@@ -22,7 +24,8 @@ import '../support/window_fixture.dart';
 /// redo of a held edit show the chapter it was made in; a chapter asked for
 /// comes up, or what was up stays, never another one. A note the document
 /// would not take is on the move it was typed for, and on no other, until it
-/// takes one there.
+/// takes one there. Turning the card of Repertoires to Train and back is none
+/// of these: it leaves the document as it is.
 void main() {
   forAllAsync(
     'a file is one document whichever of its tabs is up',
@@ -42,6 +45,8 @@ enum _Do {
   board(1),
   back(3),
   forward(2),
+  turn(4),
+  mode(3),
   play(4),
   comment(3),
   refused(3),
@@ -271,10 +276,24 @@ final class _Run {
         if (!held) await documents.close(id);
       case _Do.board:
         await w.requests.analysis.newEmptyAnalysis();
-      case _Do.back:
-        await w.requests.back();
-      case _Do.forward:
-        await w.requests.forward();
+      case _Do.back || _Do.forward:
+        final requests = w.requests;
+        final to = what == _Do.back ? requests.backTo : requests.forwardTo;
+        final went = await (what == _Do.back
+            ? requests.back()
+            : requests.forward());
+        if (to != null && went is RequestDone) {
+          expect(requests.training, to.training, reason: 'the side it was on');
+        }
+      case _Do.turn:
+        final before = (documents.tabs.selected, session.cursor.value);
+        final back = w.requests.backTo;
+        w.requests.train(!w.requests.training);
+        await pumpEventQueue();
+        expect((documents.tabs.selected, session.cursor.value), before);
+        expect(w.requests.backTo, same(back), reason: 'no step for Back');
+      case _Do.mode:
+        w.requests.switchTo(n.isEven ? Mode.repertoires : Mode.study);
       case _Do.play:
         await _edits(() {
           session.cursor.goTo(paths[n % paths.length]);

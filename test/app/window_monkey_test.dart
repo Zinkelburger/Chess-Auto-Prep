@@ -43,6 +43,8 @@ void main() {
             Type('Elsewhere', 0, true),
             Move('f7f6'),
           ], hurried: true),
+          // Closed on Train, and opened on it again.
+          const Sitting(Profile.training, [], hurried: true),
           // The edit strip grew under the panes of the smallest window.
           Sitting(Profile.empty, [
             TextScale(2.0),

@@ -30,7 +30,7 @@ void main() {
 
   Future<void> toTactics(WidgetTester tester) async {
     await w.pumpShell(tester);
-    await tester.tap(find.text('Repertoire builder'));
+    await tester.tap(find.text('Repertoires').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tactics'));
     await tester.pumpAndSettle();
@@ -130,7 +130,7 @@ void main() {
     expect(w.trainer.up, isNull);
     expect(w.trainer.run, isNotNull, reason: 'the run is kept for Tactics');
     expect(w.session.shownTo, isNull);
-    expect(w.session.source, isNot(tacticsRef), reason: 'the builder\'s board');
+    expect(w.session.source, isNot(tacticsRef), reason: 'Repertoires’ board');
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
     expect(

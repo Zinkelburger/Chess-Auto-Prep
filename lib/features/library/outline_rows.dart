@@ -19,9 +19,13 @@ class ChapterRow extends StatelessWidget {
     required this.chapter,
     required this.onOpen,
     this.onDrop,
+    this.asking = false,
   });
 
   final OutlineChapter chapter;
+
+  /// Whether a lesson asks for moves, so the chapter's own are blank.
+  final bool asking;
   final ValueChanged<ChapterRef> onOpen;
 
   /// Lines dropped on this chapter become lines of it. Null for a chapter
@@ -61,9 +65,9 @@ class ChapterRow extends StatelessWidget {
               _nameRow(theme),
               if (rooted)
                 Tooltip(
-                  message: heading.rootText,
+                  message: asking ? '' : heading.rootText,
                   child: Text(
-                    heading.rootText,
+                    asking ? '' : heading.rootText,
                     overflow: TextOverflow.ellipsis,
                     style: outlineRootText.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
@@ -139,18 +143,22 @@ class LineRow extends StatelessWidget {
   /// Picked with Ctrl or Shift, so it moves with the others picked.
   final bool selected;
 
-  /// What a drag starting on this row carries.
-  final LineDrag drag;
+  /// What a drag starting on this row carries; null when the lines stay
+  /// where they are, and none can be dropped here.
+  final LineDrag? drag;
 
   final VoidCallback onTap;
 
   /// Lines dropped on this one fold into it as variations.
   final ValueChanged<LineDrag> onDrop;
 
-  final List<Widget> actions;
+  /// What can be done to the line; null for nothing.
+  final List<Widget>? actions;
 
   @override
   Widget build(BuildContext context) {
+    final drag = this.drag;
+    if (drag == null) return _row(context);
     return LineDropTarget(
       accepts: (dropped) => !dropped.games.contains(line.game),
       onDrop: onDrop,

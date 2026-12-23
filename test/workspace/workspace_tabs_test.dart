@@ -3,7 +3,7 @@ import 'package:chess_auto_prep/workspace/workspace_tabs.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('the builder offers no tab that belongs to another mode', () {
+  test('Repertoires offers no tab that belongs to another mode', () {
     final offered = {for (final tab in newWorkspaceTabs().tabs) tab.id};
     expect(
       offered.intersection({

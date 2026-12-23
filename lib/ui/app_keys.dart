@@ -11,7 +11,7 @@ enum KeyPlace {
   tabs('Focused tabs and list rows'),
   comment('Comment box'),
   moveBox('Move box'),
-  trainer('Repertoire trainer'),
+  trainer('Training'),
   bughouse('Bughouse');
 
   const KeyPlace(this.label);

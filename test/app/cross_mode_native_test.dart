@@ -8,6 +8,7 @@ import 'package:chess_auto_prep/chess/training/schedule.dart';
 import 'package:chess_auto_prep/features/library/library_state.dart';
 import 'package:chess_auto_prep/features/trainer/trainer.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
+import 'package:chess_auto_prep/features/trainer/training_selection.dart';
 import 'package:chess_auto_prep/storage/atomic_write.dart';
 import 'package:chess_auto_prep/storage/book_list.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
@@ -124,7 +125,7 @@ void main() {
         await parts.saver.flush();
         expect(parts.saver.settled, isTrue);
         final trainer = parts.training.lines;
-        trainer.setScope(TrainScope.book);
+        trainer.selection.showBook();
         await trainer.reload();
         await _ready(trainer);
         expect(trainer.state, isA<TrainerReady>());
@@ -150,9 +151,9 @@ void main() {
         final rating = ready.progress.finished(line, Rating.good, clean: true);
         await published.future;
         final beforeRename = await File(original.path).readAsString();
-        trainer.setScope(TrainScope.repertoire);
+        trainer.selection.choose(TrainScope.repertoire);
         final firstReload = trainer.reload();
-        trainer.setScope(TrainScope.book);
+        trainer.selection.showBook();
         final secondReload = trainer.reload();
         var renamedFinished = false;
         final rename = parts.documents.library
@@ -301,7 +302,7 @@ void main() {
         app = NativeWindowFixture(disk, policy: TwoPositions());
         await app.ready();
         await app.parts.session.open(expected);
-        app.parts.training.lines.setScope(TrainScope.book);
+        app.parts.training.lines.selection.showBook();
         await app.parts.training.lines.reload();
         await _ready(app.parts.training.lines);
         expect(

@@ -177,7 +177,7 @@ void main() {
   group('Ctrl+V', () {
     const fen = '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1';
 
-    testWidgets('a FEN in the builder is an analysis board, not a repertoire', (
+    testWidgets('a FEN in Repertoires is an analysis board, not a repertoire', (
       tester,
     ) async {
       await openKid(tester);

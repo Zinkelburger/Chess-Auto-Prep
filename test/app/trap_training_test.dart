@@ -9,6 +9,7 @@ import 'package:chess_auto_prep/chess/pgn/tree_edit.dart';
 import 'package:chess_auto_prep/chess/training/schedule.dart';
 import 'package:chess_auto_prep/features/trainer/lesson.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
+import 'package:chess_auto_prep/features/trainer/training_selection.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:dartchess/dartchess.dart' show Side;
@@ -153,7 +154,9 @@ void main() {
         '1. e4 f6 *\n';
     w.chapterFiles.listing = kidWith([first, second]);
     await openWith(tester, course, listed: false, source: first);
-    w.lineTrainer.setScope(TrainScope.repertoire);
+    w.lineTrainer.selection
+      ..enter(w.session.source)
+      ..choose(TrainScope.repertoire);
     await tester.pumpAndSettle();
     await trainTheTrap(tester);
 
@@ -189,7 +192,9 @@ void main() {
         '1. e4 f6 *\n';
     w.chapterFiles.listing = kidWith([ChapterRef.at(path, section: 'A')]);
     await openWith(tester, course, listed: false, source: ChapterRef.at(path));
-    w.lineTrainer.setScope(TrainScope.repertoire);
+    w.lineTrainer.selection
+      ..enter(w.session.source)
+      ..choose(TrainScope.repertoire);
     await tester.pumpAndSettle();
     await trainTheTrap(tester);
 
@@ -233,7 +238,9 @@ $moves *
 
 1. e4 f6 2. d4 *
 ''', listed: false);
-      w.lineTrainer.setScope(TrainScope.repertoire);
+      w.lineTrainer.selection
+        ..enter(w.session.source)
+        ..choose(TrainScope.repertoire);
       await tester.pumpAndSettle();
       await trainTheTrap(tester);
 

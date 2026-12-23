@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:chess_auto_prep/app/app_parts.dart';
 import 'package:chess_auto_prep/app/environment.dart';
+import 'package:chess_auto_prep/app/shell.dart';
 import 'package:chess_auto_prep/app/window_input.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/engines/move_policy.dart';
@@ -11,6 +12,7 @@ import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_file_store.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/storage/training_store.dart';
+import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
@@ -100,6 +102,25 @@ final class NativeWindowFixture {
     await parts.books.load();
     await parts.catalog.synchronize();
   }
+
+  /// The window over [parts].
+  Widget window() => MaterialApp(
+    navigatorKey: navigator,
+    theme: darkTheme(),
+    home: Shell(
+      requests: parts.requests,
+      workspace: parts.workspace,
+      documents: parts.documents,
+      training: parts.training,
+      labs: parts.labs,
+      players: parts.players,
+      databases: parts.databases,
+      tournaments: parts.tournaments,
+      fullScreen: parts.fullScreen,
+      settingRows: () => const [],
+      settingsAlso: parts.settings,
+    ),
+  );
 
   void dispose() => parts.dispose();
 }

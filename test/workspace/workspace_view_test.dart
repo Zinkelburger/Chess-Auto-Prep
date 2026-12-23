@@ -476,7 +476,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('in the builder the note is written under the board where it '
+  testWidgets('in Repertoires the note is written under the board where it '
       'fits, and in the edit strip in a window too short for it', (
     tester,
   ) async {
@@ -593,7 +593,7 @@ void main() {
       tabs.tabs,
       open: const [
         WorkspaceTab.moves,
-        WorkspaceTab.train,
+        WorkspaceTab.notes,
         WorkspaceTab.replies,
         WorkspaceTab.explorer,
         WorkspaceTab.search,
@@ -607,7 +607,7 @@ void main() {
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pumpAndSettle();
-    expect(tabs.selected, WorkspaceTab.train);
+    expect(tabs.selected, WorkspaceTab.notes);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
     await tester.pumpAndSettle();
     expect(tabs.selected, WorkspaceTab.moves);

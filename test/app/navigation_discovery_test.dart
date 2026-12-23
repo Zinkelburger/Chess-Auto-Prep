@@ -16,19 +16,19 @@ void main() {
     tester,
   ) async {
     await w.pumpShell(tester);
-    await tester.tap(find.text('Repertoire builder'));
+    await tester.tap(find.text('Repertoires').first);
     await tester.pumpAndSettle();
-    expect(find.text('Opponent preparation'), findsOneWidget);
+    expect(find.text('Preparation'), findsOneWidget);
     await tester.tap(find.text('Find a mode…'));
     await tester.pumpAndSettle();
     final field = find.descendant(
       of: find.byType(AlertDialog),
       matching: find.byType(TextField),
     );
-    await tester.enterText(field, 'Repertoire trainer');
+    await tester.enterText(field, 'Databases');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(w.requests.mode, Mode.trainer);
+    expect(w.requests.mode, Mode.databases);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);

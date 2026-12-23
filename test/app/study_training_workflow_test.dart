@@ -9,6 +9,7 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/repertoire_sides.dart';
 import '../support/scripted_store.dart';
 import '../support/study_fixture.dart';
 import '../support/window_fixture.dart';
@@ -133,7 +134,7 @@ void main() {
   });
 
   testWidgets(
-    'Study starts marked quizzes after visiting the repertoire trainer',
+    'Study starts marked quizzes after visiting Repertoires on Train',
     (tester) async {
       final w = WindowFixture();
       addTearDown(w.dispose);
@@ -146,7 +147,7 @@ void main() {
       w.studyFiles.listing = StudiesListed([ref]);
       await w.pumpShell(tester);
       await w.requests.open(kidMain);
-      w.requests.switchTo(Mode.trainer);
+      w.requests.toTrain();
       await tester.pumpAndSettle();
       expect(w.lineTrainer.selection.active, isTrue);
       await w.requests.openStudy(ref);
@@ -165,7 +166,7 @@ void main() {
       expect(find.byType(LessonView), findsOneWidget);
       expect(w.lineTrainer.lesson, isNotNull);
       expect(tester.takeException(), isNull);
-      expect(find.text('Open in builder'), findsNothing);
+      expect(find.text('Open in Repertoires'), findsNothing);
       expect(w.lineTrainer.lessonToRead!.place, ReadIn.moves);
       await tester.tap(find.text('Read line'));
       await tester.pumpAndSettle();

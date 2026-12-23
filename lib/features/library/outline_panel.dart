@@ -41,7 +41,10 @@ class OutlinePanel extends StatefulWidget {
     required this.library,
     required this.session,
     required this.onOpen,
-  });
+    ValueChanged<ChapterRef>? onMade,
+    this.fixed = false,
+    this.asking = false,
+  }) : onMade = onMade ?? onOpen;
 
   final ChapterOutline outline;
   final Library library;
@@ -50,6 +53,17 @@ class OutlinePanel extends StatefulWidget {
   /// Opening a chapter is the host's, because it has to ask about a draft
   /// the file never took first.
   final ValueChanged<ChapterRef> onOpen;
+
+  /// Opens a chapter just made, to be written in.
+  final ValueChanged<ChapterRef> onMade;
+
+  /// Whether the lines are only gone to, as while training: none is moved,
+  /// renamed or deleted from here.
+  final bool fixed;
+
+  /// Whether a lesson is asking for the moves: the chapters are shown by
+  /// name alone, for the lines would answer it.
+  final bool asking;
 
   @override
   State<OutlinePanel> createState() => _OutlinePanelState();
@@ -95,7 +109,7 @@ class _OutlinePanelState extends State<OutlinePanel> {
     widget.library,
     widget.outline,
     widget.session,
-    widget.onOpen,
+    widget.onMade,
   );
 
   Future<void> _rename(OutlineLine line) async {
@@ -127,6 +141,7 @@ class _OutlinePanelState extends State<OutlinePanel> {
   /// removes the line; Shift takes every line between the anchor and it.
   void _pick(OutlineLine line) {
     if (!mounted) return;
+    if (widget.fixed) return widget.session.cursor.goTo(line.at);
     final keys = HardwareKeyboard.instance;
     final toggle = keys.isControlPressed || keys.isMetaPressed;
     setState(() {
@@ -380,11 +395,15 @@ class _OutlinePanelState extends State<OutlinePanel> {
   ) {
     Widget row(BuildContext context) => ChapterRow(
       chapter: chapter,
+      asking: widget.asking,
       onOpen: widget.onOpen,
       // Lines are dragged out of the open chapter, so every other chapter
       // can take them and the open one cannot.
-      onDrop: chapter.open ? null : (drag) => _move(drag, chapter.ref),
+      onDrop: chapter.open || widget.fixed
+          ? null
+          : (drag) => _move(drag, chapter.ref),
     );
+    if (widget.asking) return [row];
     if (!chapter.open) {
       return [
         row,
@@ -442,15 +461,25 @@ class _OutlinePanelState extends State<OutlinePanel> {
       line: line,
       current: current,
       selected: _selected.contains(line.game),
-      drag: _dragOf(line),
+      drag: widget.fixed ? null : _dragOf(line),
       onTap: () => _pick(line),
       onDrop: (drag) => _move(drag, open, asSidelineOf: line.game),
-      actions: [
-        rowAction('Move to chapter…', () => _moveTo(line)),
-        rowAction('Rename line…', () => _rename(line), icon: AppIcons.edit),
-        rowAction('Delete line', () => _delete(line), icon: AppIcons.delete),
-        rowAction('New chapter…', _newChapter),
-      ],
+      actions: widget.fixed
+          ? null
+          : [
+              rowAction('Move to chapter…', () => _moveTo(line)),
+              rowAction(
+                'Rename line…',
+                () => _rename(line),
+                icon: AppIcons.edit,
+              ),
+              rowAction(
+                'Delete line',
+                () => _delete(line),
+                icon: AppIcons.delete,
+              ),
+              rowAction('New chapter…', _newChapter),
+            ],
     );
   }
 }

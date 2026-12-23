@@ -11,14 +11,14 @@ import 'books.dart';
 
 /// The one control wherever the book is read: the active book's name
 /// (`All repertoires` while none is chosen), which switches to another book,
-/// and a pencil into the Books mode to edit them. With no books yet the name
-/// goes straight to the Books mode.
+/// and a pencil to edit them in the list of Repertoires. With no books yet
+/// the name goes straight there.
 class BookChip extends StatelessWidget {
   const BookChip({super.key, required this.books, required this.onEdit});
 
   final Books books;
 
-  /// Shows the Books mode, at the active book.
+  /// Shows the opening books in the list of Repertoires, at the active one.
   final VoidCallback onEdit;
 
   Future<void> _choose(BuildContext context) async {

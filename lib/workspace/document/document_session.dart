@@ -165,7 +165,7 @@ final class DocumentSession extends ChangeNotifier {
   HeldEdits? _held;
 
   /// Edits made while reading stay in memory; edits made while editing, and
-  /// the builder's, autosave. Once held, all further edits join the draft
+  /// My games', autosave. Once held, all further edits join the draft
   /// until keepHeld or discardHeld, in any mode; a file this app may not
   /// write holds them too, to be kept as a copy.
   bool get holdsEdits => _handEdits == HandEdits.held;

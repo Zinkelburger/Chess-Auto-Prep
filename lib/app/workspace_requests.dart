@@ -108,6 +108,34 @@ final class WorkspaceRequests extends ChangeNotifier {
 
   Mode get mode => _mode;
 
+  /// Whether Repertoires is on Train: the third state of the switch at the
+  /// foot of its card, kept while another mode is up.
+  bool _training = false;
+  bool get training => _mode == Mode.repertoires && _training;
+
+  /// Whether the list of Repertoires shows an opening book to edit in place
+  /// of the repertoires.
+  bool get editingBooks => _editingBooks;
+  bool _editingBooks = false;
+
+  /// Counts the times the opening books were asked for, so the list column
+  /// comes out for them each time.
+  int get booksAsked => _booksAsked;
+  int _booksAsked = 0;
+
+  /// Whether the last run's file is still on its way to the board. What the
+  /// trainer was left on does not follow it.
+  bool get resuming => _resuming;
+  bool _resuming = false;
+
+  /// Turns Repertoires to Train, or back to its chapter. Like Read and Edit
+  /// it is a side of the card, so Back does not stop at it.
+  void train(bool on) {
+    if (_disposed || _mode != Mode.repertoires || on == _training) return;
+    _training = on;
+    notifyListeners();
+  }
+
   /// A ticket a newer request overtakes.
   Ticket get navigation => _asked.now;
 
@@ -191,6 +219,7 @@ final class WorkspaceRequests extends ChangeNotifier {
     if (_disposed || mode == left) return () {};
     final back = [..._back];
     final forward = [..._forward];
+    final trained = _training;
     _showMode(mode);
     return () {
       if (_disposed || _mode != mode) return;
@@ -201,16 +230,19 @@ final class WorkspaceRequests extends ChangeNotifier {
         ..clear()
         ..addAll(forward);
       _mode = left;
+      _training = trained;
       notifyListeners();
     };
   }
 
   /// [mode] on screen for a document a request is about to put up in it,
-  /// so the mode's own is not brought back first.
+  /// so the mode's own is not brought back first. A chapter put up in
+  /// Repertoires is there to be read.
   void _showMode(Mode mode) {
     if (_disposed || mode == _mode) return;
     _remember(_here);
     _mode = mode;
+    if (mode == Mode.repertoires) _training = false;
     notifyListeners();
   }
 
@@ -218,7 +250,11 @@ final class WorkspaceRequests extends ChangeNotifier {
   SavedPlace get place {
     final source = onPage || _session.isScratch ? null : _session.source;
     return SavedPlace(
-      mode: onPage ? _mode.name : _mode.boardName,
+      mode: onPage
+          ? _mode.name
+          : training
+          ? Mode.trainingName
+          : _mode.boardName,
       path: source?.path,
       section: source?.section,
       game: source == null ? null : _session.game,
@@ -236,11 +272,26 @@ final class WorkspaceRequests extends ChangeNotifier {
     final mode = kept.mode;
     // Left on its page, Players has nobody open, whoever was before.
     final player = kept.page && mode == Mode.players ? null : place.player;
-    if (mode != _mode || player != _opened[Mode.players]) {
+    final path = place.path;
+    if (mode != _mode ||
+        player != _opened[Mode.players] ||
+        kept.training ||
+        kept.books) {
       _mode = mode;
+      _training = kept.training;
+      _editingBooks = kept.books;
+      _resuming = kept.training && path != null;
       _setOpened(Mode.players, player);
       notifyListeners();
     }
+    try {
+      await _resumeFile(place, mode);
+    } finally {
+      _resuming = false;
+    }
+  }
+
+  Future<void> _resumeFile(SavedPlace place, Mode mode) async {
     if (onPage) return;
     final path = place.path;
     if (path == null) return documents.entered(mode);
@@ -261,10 +312,22 @@ final class WorkspaceRequests extends ChangeNotifier {
     documents.entered(mode);
   }
 
-  /// The Books mode, at the active book: where every "Edit books" goes.
+  /// The opening books in the list of Repertoires, at the one in use: where
+  /// every "Edit opening books" goes.
   void editBooks() {
+    if (_disposed) return;
     if (_books.chosen case final chosen?) _books.edit(chosen);
-    switchTo(Mode.books);
+    _booksAsked++;
+    _editingBooks = true;
+    if (_mode == Mode.repertoires) notifyListeners();
+    switchTo(Mode.repertoires);
+  }
+
+  /// The repertoires back in their list, from the opening books.
+  void closeBooks() {
+    if (_disposed || !_editingBooks) return;
+    _editingBooks = false;
+    notifyListeners();
   }
 
   /// How many places Back and Forward keep.
@@ -287,6 +350,7 @@ final class WorkspaceRequests extends ChangeNotifier {
 
   Place get _onBoard => Place(
     mode: _mode,
+    training: training,
     opened: _opened[_mode],
     openedName: switch (_opened[_mode]) {
       final id? => openedName?.call(_mode, id),
@@ -367,7 +431,7 @@ final class WorkspaceRequests extends ChangeNotifier {
     if (source == null) return const RequestDone();
     // The viewer is told its file again, as when it was read there first,
     // so its game list and reading place come back with it.
-    // A file the viewer still names but the board left (for the builder,
+    // A file the viewer still names but the board left (for a repertoire,
     // say) lost its filter with the board: its reading place restores it.
     final viewing = place.mode == Mode.pgnViewer;
     final away = _session.source != source;
@@ -400,11 +464,14 @@ final class WorkspaceRequests extends ChangeNotifier {
   VoidCallback _showModeOf(Place place) {
     final left = _mode;
     final opened = {..._opened};
+    final trained = _training;
     _mode = place.mode;
+    if (_mode == Mode.repertoires) _training = place.training;
     if (_mode.shape == ModeShape.pageAndBoard) _setOpened(_mode, place.opened);
     notifyListeners();
     return () {
       _mode = left;
+      _training = trained;
       _opened
         ..clear()
         ..addAll(opened);
@@ -526,10 +593,10 @@ final class WorkspaceRequests extends ChangeNotifier {
     return result;
   }
 
-  /// [ref] in the Repertoire builder at the position [sans] reach: a file
-  /// another mode found a move in.
-  /// Back returns to where the user was, in the builder too.
-  Future<RequestResult> readInBuilder(
+  /// [ref] in Repertoires at the position [sans] reach, to read or edit: a
+  /// file another mode found a move in.
+  /// Back returns to where the user was, in Repertoires too.
+  Future<RequestResult> readInRepertoires(
     ChapterRef ref,
     List<String> sans, {
     int? game,
@@ -543,16 +610,17 @@ final class WorkspaceRequests extends ChangeNotifier {
     if (_modeChosenSince) return const RequestDropped();
     // Commit navigation only after the document was accepted, but keep the
     // departure captured before the read so Back returns to the original file.
-    _inBuilder(from);
+    _inRepertoires(from);
     return result;
   }
 
-  /// The builder on screen with the document just put up, Back going to
-  /// [from].
-  void _inBuilder(Place from) {
+  /// Repertoires on screen with the document just put up, off Train, Back
+  /// going to [from].
+  void _inRepertoires(Place from) {
     _remember(from);
     documents.carry(Mode.repertoires);
     _mode = Mode.repertoires;
+    _training = false;
     notifyListeners();
   }
 
@@ -593,13 +661,12 @@ final class WorkspaceRequests extends ChangeNotifier {
       _inViewer(_nextRequest(), study, game: game);
 
   /// Ctrl+O and `Open PGN file…` are one door whose other side depends on
-  /// the mode: in the builder a file becomes a repertoire, everywhere else
+  /// the mode: in Repertoires a file becomes a repertoire, everywhere else
   /// it is read in the viewer.
   Future<RequestResult> openPgnFile() => _inLibrary ? importFile() : browse();
 
-  /// The builder and the trainer both list the repertoires: a file opened
-  /// or pasted in either becomes one, and stays in the mode that took it.
-  bool get _inLibrary => _mode == Mode.repertoires || _mode == Mode.trainer;
+  /// A file opened or pasted where the repertoires are listed becomes one.
+  bool get _inLibrary => _mode == Mode.repertoires;
 
   /// The desktop's file dialog, then the same door as the recent list.
   Future<RequestResult> browse() async {

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/repertoire_sides.dart';
 import '../support/window_fixture.dart';
 
 /// The move field under the board, in each place the user plays moves:
@@ -58,11 +59,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('in the trainer a new move is not added to the repertoire; a '
+  testWidgets('on Train a new move is not added to the repertoire; a '
       'new analysis tab takes it', (tester) async {
     await openKid(tester);
     final original = kidOnDisk();
-    w.requests.switchTo(Mode.trainer);
+    w.requests.toTrain();
     await tester.pumpAndSettle();
     final at = w.session.cursor.value;
 
@@ -82,7 +83,7 @@ void main() {
     await w.saver.flush();
     expect(kidOnDisk(), original);
 
-    w.requests.switchTo(Mode.repertoires);
+    w.requests.offTrain();
     await tester.pumpAndSettle();
     expect(w.session.handEdits, HandEdits.edit);
   });
@@ -182,7 +183,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(find.text('That move is not legal here.'), findsOneWidget);
-    w.requests.switchTo(Mode.trainer);
+    w.requests.toTrain();
     await tester.pumpAndSettle();
     w.lineTrainer.learn();
     await tester.pumpAndSettle();

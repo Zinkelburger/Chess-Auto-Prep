@@ -12,13 +12,9 @@ import '../../storage/training_progress.dart';
 import 'progress.dart';
 import 'training_scope.dart';
 
-/// How much the trainer takes in: the chapter on the board, every chapter
-/// of its repertoire, or every chapter of the book in use.
-enum TrainScope { chapter, repertoire, book, studyChapter }
-
-/// Where a line sent to be read goes: the board alone, the tab staying
-/// where it is; the Moves tab; or the builder.
-enum ReadIn { board, moves, builder }
+/// Where a line sent to be read goes: the board alone, the lines staying
+/// where they are, or the moves in its chapter.
+enum ReadIn { board, moves }
 
 /// A line sent to be read: its chapter, the moves up to the position to
 /// show, and where.

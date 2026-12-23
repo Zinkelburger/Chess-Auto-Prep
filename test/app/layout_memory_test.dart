@@ -58,23 +58,20 @@ void main() {
       final viewer = ActionLayout(viewerTabs(), explorer);
       addTearDown(builder.dispose);
       addTearDown(viewer.dispose);
-      final memory = LayoutMemory(settings, {
-        Mode.repertoires: builder,
-        Mode.pgnViewer: viewer,
-      });
+      final memory = LayoutMemory(settings, [builder, viewer]);
       addTearDown(memory.dispose);
-      memory.select(Mode.repertoires, '/a.pgn', builder);
+      memory.select(Mode.repertoires.name, '/a.pgn', builder);
       builder.resizeBoard(0.6);
       builder.book!.value = true;
       builder.reveal(WorkspaceTab.train);
       final original = builder.snapshot();
-      memory.select(Mode.repertoires, '/b.pgn', builder);
+      memory.select(Mode.repertoires.name, '/b.pgn', builder);
       expect(builder.boardFraction, 0.4);
       expect(builder.book!.value, isFalse);
       builder.resizeBoard(0.3);
-      memory.select(Mode.pgnViewer, '/a.pgn', viewer);
+      memory.select(Mode.pgnViewer.name, '/a.pgn', viewer);
       viewer.resizeBoard(0.5);
-      memory.select(Mode.repertoires, '/a.pgn', builder);
+      memory.select(Mode.repertoires.name, '/a.pgn', builder);
       expect(builder.snapshot(), original);
       memory.reset();
       expect(builder.boardFraction, 0.4);
@@ -138,15 +135,15 @@ void main() {
       addTearDown(explorer.dispose);
       layout = ActionLayout(viewerTabs(), explorer);
       addTearDown(layout.dispose);
-      memory = LayoutMemory(settings, {Mode.pgnViewer: layout});
+      memory = LayoutMemory(settings, [layout]);
     });
     String key(String path) => jsonEncode(['pgnViewer', path]);
 
     test('files only looked at write nothing', () async {
       memory
-        ..select(Mode.pgnViewer, '/a.pgn', layout)
-        ..select(Mode.pgnViewer, '/b.pgn', layout)
-        ..select(Mode.pgnViewer, '/a.pgn', layout)
+        ..select(Mode.pgnViewer.name, '/a.pgn', layout)
+        ..select(Mode.pgnViewer.name, '/b.pgn', layout)
+        ..select(Mode.pgnViewer.name, '/a.pgn', layout)
         ..dispose();
       await pending.settle();
       expect(settings.value.workspaceLayouts, isEmpty);
@@ -154,13 +151,13 @@ void main() {
 
     test('a change is waited for until it is written, and a file looked at '
         'after it writes nothing', () async {
-      memory.select(Mode.pgnViewer, '/a.pgn', layout);
+      memory.select(Mode.pgnViewer.name, '/a.pgn', layout);
       layout.resizeBoard(0.6);
       await pending.settleFor(memory);
       expect(settings.value.workspaceLayouts.keys, [key('/a.pgn')]);
       memory
-        ..select(Mode.pgnViewer, '/b.pgn', layout)
-        ..select(Mode.pgnViewer, '/c.pgn', layout)
+        ..select(Mode.pgnViewer.name, '/b.pgn', layout)
+        ..select(Mode.pgnViewer.name, '/c.pgn', layout)
         ..dispose();
       await pending.settle();
       expect(settings.value.workspaceLayouts.keys, [key('/a.pgn')]);

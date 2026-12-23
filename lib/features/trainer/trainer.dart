@@ -28,11 +28,14 @@ import '../../workspace/latest.dart';
 import 'lesson.dart';
 import 'progress.dart';
 import 'trainer_state.dart';
+import 'trainer_words.dart' as words;
 import 'training_scope.dart';
 import 'training_selection.dart';
 
-/// The Train tab's owner: the lines of the open chapter, or of its whole
-/// repertoire, with their progress, and the sitting being trained.
+/// Training's owner, for Train in Repertoires and Study's Train tab: the
+/// lines in scope with their progress, and the sitting being trained. In
+/// Repertoires the [selection] says what is in scope; in Study it is the
+/// document on the board.
 ///
 /// It follows the document session, and trains what the chapter's file
 /// holds or is about to ([DocumentSession.savedChapter]): moves held unsaved
@@ -77,41 +80,47 @@ class Trainer extends ChangeNotifier {
     if (_disposed) return;
     progressProblem = result is ProgressWritten
         ? null
-        : 'Training progress could not be saved. Reload progress and try again.';
+        : words.progressProblem(result, doing: 'save training progress');
+    trained.value++;
     notifyListeners();
   }
 
+  /// Counts the times progress may have changed outside a running lesson: a
+  /// sitting ended, or lines were marked by hand.
+  final trained = ValueNotifier(0);
+
   final TrainingSelection selection;
-  String? _selectedRoot;
+
+  /// What of the [selection] the lines were last read for.
+  Object? _selected;
+  Object? get _wantedSelection => selection.active
+      ? (
+          selection.scope,
+          switch (selection.scope) {
+            TrainScope.chapter => selection.chapter,
+            TrainScope.repertoire => selection.root,
+            TrainScope.book => null,
+          },
+        )
+      : null;
 
   void _selectionChanged() {
-    final root = selection.active ? selection.root : null;
-    if (root != _selectedRoot) {
-      _selectedRoot = root;
+    final wanted = _wantedSelection;
+    if (wanted != _selected) {
+      _selected = wanted;
       unawaited(_load(force: true));
     } else {
       notifyListeners();
     }
   }
 
-  /// Lines in the browsing scope; picking rows narrows the next session only.
-  List<TrainingLine> get scopeLines {
-    final state = _state;
-    if (state is! TrainerReady) return const [];
-    if (!selection.active) return state.lines;
-    return [
-      for (final c in state.chapters)
-        if (selection.chapter == null || selection.chapter == c.ref)
-          for (final line in c.lines)
-            if (selection.line == null || selection.line == line.key) line,
-    ];
-  }
-
+  /// The lines a sitting may take: those of paused chapters never, and only
+  /// the picked ones while lines are being chosen.
   List<TrainingLine> get availableLines {
     final state = _state;
     if (state is! TrainerReady) return const [];
     final paused = _pausedLines(state);
-    return scopeLines
+    return state.lines
         .where(
           (line) =>
               !paused.contains(line.key) &&
@@ -130,7 +139,7 @@ class Trainer extends ChangeNotifier {
           for (final line in c.lines) line.key,
   };
 
-  /// How many lines of the browsing scope are due, whichever are picked.
+  /// How many lines of the scope are due, whichever are picked.
   int get scopeDueCount {
     final state = _state;
     if (state is! TrainerReady) return 0;
@@ -138,7 +147,7 @@ class Trainer extends ChangeNotifier {
     final progress = state.progress;
     return dueNow(
       [
-        for (final line in scopeLines)
+        for (final line in state.lines)
           if (!paused.contains(line.key)) line,
       ],
       progress.reviews,
@@ -155,9 +164,7 @@ class Trainer extends ChangeNotifier {
   List<TrainingLine> get reviewLines {
     final state = _state;
     if (state is! TrainerReady) return const [];
-    if (!options.reviewAll &&
-        selection.line == null &&
-        selection.picked.isEmpty) {
+    if (!options.reviewAll && selection.picked.isEmpty) {
       return dueNow(availableLines, state.progress.reviews, state.progress.now);
     }
     // Soonest due first, so a limit does not take the same lines each time.
@@ -194,64 +201,58 @@ class Trainer extends ChangeNotifier {
   /// file outside the scope do not count.
   void _catalogChanged() {
     if (_state is TrainerIdle) return;
-    if (selection.active) {
-      final catalog = _catalog!;
-      if (_catalogInputs == catalog.inputsRevision) {
-        notifyListeners();
-        return;
-      }
-      _catalogInputs = catalog.inputsRevision;
-      final change = catalog.admittedChange;
-      if (change != null && !change.touches(selection.root)) return;
-      if (_lesson != null && _state is TrainerReady) {
-        unawaited(_checkRetained(_lesson!, _state as TrainerReady));
-      } else {
-        unawaited(_load(force: true));
-      }
+    final catalog = _catalog!;
+    if (_catalogInputs == catalog.inputsRevision) {
+      // The list read again may have named what is selected.
+      if (selection.active) notifyListeners();
       return;
     }
-    final catalog = _catalog!;
-    if (_catalogInputs == catalog.inputsRevision) return;
     _catalogInputs = catalog.inputsRevision;
     final change = catalog.admittedChange;
-    if (change == null &&
-        _retained &&
-        _lesson != null &&
-        _state is TrainerReady) {
-      unawaited(_checkRetained(_lesson!, _state as TrainerReady));
+    if (change != null) {
+      if (!_inputs.any(change.touches)) return;
+      if (_followedSave(change, catalog)) return;
+    }
+    if (_lesson case final lesson?
+        when _state is TrainerReady &&
+            (selection.active || (change == null && _retained))) {
+      unawaited(_checkRetained(lesson, _state as TrainerReady));
       return;
     }
-    if (change != null) {
-      final source = _retained ? _read?.ref : _session.source;
-      final inputs = switch (_scope) {
-        TrainScope.book => _books.inputs(_books.active),
-        TrainScope.chapter ||
-        TrainScope.studyChapter => {if (source != null) source.path},
-        TrainScope.repertoire => {
-          if (source != null) ?catalog.repertoireOf(source.path),
-        },
-      };
-      if (!inputs.any(change.touches)) return;
-      // Sections of the file outside the scope do not count: the receipt in
-      // [_saved] already moved the one revision the scope trains against.
-      final state = _state;
-      final chaptersAtPath = state is TrainerReady
-          ? state.chapters.where((c) => c.ref.path == source?.path).length
-          : catalog.repertoires
-                .expand((folder) => folder.chapters)
-                .where((chapter) => chapter.path == source?.path)
-                .length;
-      final wholeFile =
-          (_retained ? _read?.chapter?.game : _session.game) == null &&
-          chaptersAtPath <= 1;
-      if (wholeFile &&
-          _session.source == source &&
-          change.kind == DocumentChangeKind.saved &&
-          change.path == source?.path) {
-        return;
-      }
-    }
     unawaited(_load(force: true));
+  }
+
+  /// The files and folders the lines in scope are read from.
+  Set<String> get _inputs => !selection.active
+      ? {?(_retained ? _read?.ref : _session.source)?.path}
+      : switch (selection.scope) {
+          TrainScope.book => _books.inputs(_books.active),
+          TrainScope.repertoire => {selection.root},
+          TrainScope.chapter => {?selection.chapter?.path},
+        };
+
+  /// Whether [change] is the workspace's save of the open chapter, which
+  /// [_saved] and [_follow] take in without reading anything again. A file
+  /// that holds other chapters of the scope too is read again.
+  bool _followedSave(DocumentChange change, RepertoireCatalog catalog) {
+    final source = _retained && !selection.active
+        ? _read?.ref
+        : _session.source;
+    if (source == null ||
+        _session.source != source ||
+        change.kind != DocumentChangeKind.saved ||
+        change.path != source.path) {
+      return false;
+    }
+    final state = _state;
+    final chaptersAtPath = state is TrainerReady
+        ? state.chapters.where((c) => c.ref.path == source.path).length
+        : catalog.repertoires
+              .expand((folder) => folder.chapters)
+              .where((chapter) => chapter.path == source.path)
+              .length;
+    final game = _retained ? _read?.chapter?.game : _session.game;
+    return game == null && chaptersAtPath <= 1;
   }
 
   Future<void> _checkRetained(Lesson lesson, TrainerReady state) async {
@@ -332,13 +333,15 @@ class Trainer extends ChangeNotifier {
   final EngineAnalysis _analysis;
   final TrainerTime _time;
   TrainerState _state = const TrainerIdle();
-  TrainScope _scope = TrainScope.chapter;
+
+  /// Whether Study trains the whole study, or its open chapter alone.
+  bool _wholeStudy = true;
   LineOrder _order = LineOrder.training;
   Lesson? _lesson;
 
-  /// What was last read: the chapter and scope a load was for, which a
+  /// What was last read: the chapter on the board a load was for, which a
   /// later load or a newer chapter overtakes.
-  ({ChapterRef? ref, TrainScope scope, Chapter? chapter})? _read;
+  ({ChapterRef? ref, bool wholeStudy, Chapter? chapter})? _read;
 
   /// Counts loads, so an older one that finishes late is not taken for the
   /// newest when both asked for the same thing.
@@ -379,7 +382,7 @@ class Trainer extends ChangeNotifier {
     return queue(availableLines, progress.reviews, progress.now);
   }
 
-  TrainScope get scope => _scope;
+  bool get wholeStudy => _wholeStudy;
 
   /// A study is a file opened one game at a time, independent of readiness.
   Chapter? get studyDocument =>
@@ -396,6 +399,9 @@ class Trainer extends ChangeNotifier {
 
   Lesson? get lesson => _lesson;
 
+  /// Whether a sitting still has something to ask, running or paused.
+  bool get underWay => _lesson != null && _lesson!.state is! SittingOver;
+
   /// The shown lesson position in its source chapter. Resolve membership by
   /// line identity, not game index: a course file can contain several sections,
   /// and an edit can remove a line while its fixed sitting is still running.
@@ -405,11 +411,7 @@ class Trainer extends ChangeNotifier {
     if (lesson == null || state is! TrainerReady) return null;
     final line = state.lineOf(lesson.line.key);
     if (line == null) return null;
-    return state.toRead(
-      lesson.line,
-      state.study ? ReadIn.moves : ReadIn.builder,
-      ply: lesson.drill.shown,
-    );
+    return state.toRead(lesson.line, ReadIn.moves, ply: lesson.drill.shown);
   }
 
   /// How the tab lists the lines. Kept here, not in the list, so a sitting
@@ -427,37 +429,123 @@ class Trainer extends ChangeNotifier {
     if (_state is TrainerIdle) unawaited(_load());
   }
 
-  void setScope(TrainScope scope) {
+  /// Trains the document on the board: the whole study, or its open chapter.
+  /// A sitting of Repertoires that is not over is kept until it is stopped.
+  void trainStudy({bool whole = true}) {
+    if (selection.active && underWay) return;
     selection.followDocument();
-    if (scope == _scope) return;
-    _scope = scope;
+    if (whole == _wholeStudy) return;
+    _wholeStudy = whole;
     unawaited(_load());
   }
 
   /// Reads the progress again: after another session changed it, or to
   /// try a file that could not be read. A book is read again with it.
   Future<void> reload() async {
-    if (_scope == TrainScope.book && !_disposed) {
+    if (_trainsBook && !_disposed) {
       await (_books.canRetry ? _books.retry() : _books.load());
     }
     await _load(force: true);
     await _loadsSettled();
   }
 
-  /// A sitting of the lines never trained, up to the configured limit.
-  void learn() => _sit(SittingKind.learn, (lines, progress) {
-    return toLearn(
-      availableLines,
-      progress.reviews,
-      progress.now,
-    ).take(learnCount).toList();
+  /// A sitting of the lines never trained, up to the configured limit: of
+  /// the scope, or of the chapter [only].
+  void learn({ChapterRef? only}) => _sit(SittingKind.learn, (_, progress) {
+    final lines = toLearn(availableLines, progress.reviews, progress.now);
+    return _limited(lines, only, options.learnLimit);
   });
 
-  /// A sitting of the lines due now, up to the configured limit.
-  void review() => _sit(
+  /// A sitting of the lines due now, up to the configured limit: of the
+  /// scope, or of the chapter [only].
+  void review({ChapterRef? only}) => _sit(
     SittingKind.review,
-    (lines, progress) => reviewLines.take(reviewCount).toList(),
+    (_, _) => _limited(reviewLines, only, options.reviewLimit),
   );
+
+  List<TrainingLine> _limited(
+    List<TrainingLine> lines,
+    ChapterRef? only,
+    int limit,
+  ) {
+    final state = _state;
+    if (only != null && state is TrainerReady) {
+      final own = {
+        for (final chapter in state.chapters)
+          if (chapter.ref == only)
+            for (final line in chapter.lines) line.key,
+      };
+      lines = [
+        for (final line in lines)
+          if (own.contains(line.key)) line,
+      ];
+    }
+    return lines.take(sittingCount(lines.length, limit)).toList();
+  }
+
+  /// Where the lines of [chapter] stand. Paused, it
+  /// has nothing due.
+  ({int learned, int due, int lines}) standing(ChapterLines chapter) {
+    final state = _state;
+    if (state is! TrainerReady) return (learned: 0, due: 0, lines: 0);
+    final progress = state.progress;
+    final counts = countsOf(chapter.lines, progress.reviews, progress.now);
+    final due = counts[LineStatus.due]!;
+    final learned = counts[LineStatus.learned]! + due;
+    return (
+      learned: learned,
+      due: selection.chapterPaused(chapter.ref) ? 0 : due,
+      lines: learned + counts[LineStatus.untrained]!,
+    );
+  }
+
+  /// The chapter of the scope whose file has not taken every change made to
+  /// it, so the lines here are not all of them; null when there is none.
+  String? get unsaved {
+    final state = _state;
+    if (state is! TrainerReady) return null;
+    for (final chapter in state.chapters) {
+      final path = chapter.ref.path;
+      final held = path == _session.source?.path
+          ? _session.hasHeldEdits
+          : _session.access.unsavedIn(path) != null;
+      if (held) return chapter.ref.name;
+    }
+    return null;
+  }
+
+  /// What [unsaved] was when listeners last heard of it.
+  String? _unsavedSaid;
+
+  /// Starts a sitting over the opening book in use: the lines due, or with
+  /// [due] false the ones never trained. False when there are none, or
+  /// something else was asked for before they were read, or [wanted] no
+  /// longer holds.
+  Future<bool> startBook({required bool due, bool Function()? wanted}) async {
+    final request = _lineRequests.begin();
+    selection.showBook();
+    show();
+    await _loadsSettled();
+    final state = _state;
+    if (request.overtaken ||
+        state is! TrainerReady ||
+        !_trainsBook ||
+        wanted?.call() == false) {
+      return false;
+    }
+    if (!due) {
+      learn();
+    } else {
+      _sit(SittingKind.review, (_, progress) {
+        final lines = dueNow(availableLines, progress.reviews, progress.now);
+        return _limited(lines, null, options.reviewLimit);
+      });
+    }
+    return _lesson != null;
+  }
+
+  bool get _trainsBook =>
+      selection.active && selection.scope == TrainScope.book;
 
   /// A retained row action selects its key in the current scope, never the
   /// old moves captured before a reload or document replacement.
@@ -484,6 +572,9 @@ class Trainer extends ChangeNotifier {
   /// it stands now is read first. False when no such line can be trained.
   Future<bool> trainLineThrough(List<String> sans) async {
     final request = _lineRequests.begin();
+    if (_session.source case final open? when selection.active) {
+      selection.showChapter(open);
+    }
     await _load(force: true);
     await _loadsSettled();
     final state = _state;
@@ -574,6 +665,7 @@ class Trainer extends ChangeNotifier {
     }
     board.value = null;
     _analysis.resume(this);
+    trained.value++;
     notifyListeners();
   }
 
@@ -604,22 +696,27 @@ class Trainer extends ChangeNotifier {
 
   void _lessonChanged() {
     final lesson = _lesson;
+    final held = board.value != null;
     board.value =
         lesson == null || lesson.suspended || lesson.state is SittingOver
         ? null
         : lesson.claim;
     if (board.value == null) _analysis.resume(this);
+    if (held && lesson?.state is SittingOver) trained.value++;
     notifyListeners();
   }
 
   /// Keeps up with the session: another chapter reads everything again,
-  /// an edit to this one works its lines out again. Another chapter of the
-  /// repertoire being trained whole is one already read — a line sent to be
-  /// read from the list — so only its lines are worked out again. One game
-  /// of the file on its own is another document. Studies retain all their
+  /// an edit to this one works its lines out again. In Repertoires the
+  /// [selection] says what is read, and an edit to a chapter of it works
+  /// that chapter's lines out again. Studies retain all their
   /// training lines. With a sitting active, document detours suspend it and
   /// preserve the original source until it changes or Back to lines is chosen.
   void _follow() {
+    if (unsaved case final name when name != _unsavedSaid) {
+      _unsavedSaid = name;
+      notifyListeners();
+    }
     if (selection.active) {
       if (_lesson != null &&
           _session.source != _read?.ref &&
@@ -629,6 +726,7 @@ class Trainer extends ChangeNotifier {
       final state = _state;
       if (state is TrainerReady &&
           _session.source != null &&
+          _session.game == null &&
           state.chapters.any((c) => c.ref == _session.source) &&
           !identical(_session.savedChapter, _read?.chapter)) {
         _relined();
@@ -646,13 +744,6 @@ class Trainer extends ChangeNotifier {
     if (read == null ||
         _session.source != read.ref ||
         chapter?.game != read.chapter?.game) {
-      if (_inRepertoire(_session.source)) return _relined();
-      // A book is trained whatever is on the board: another chapter that
-      // is not in it changes nothing.
-      if (_scope == TrainScope.book && _state is TrainerReady) {
-        _read = (ref: _session.source, scope: _scope, chapter: chapter);
-        return;
-      }
       if (_state is! TrainerIdle) unawaited(_load());
       return;
     }
@@ -671,19 +762,9 @@ class Trainer extends ChangeNotifier {
     final seen = (_books.revision, _books.current);
     if (seen == _bookSeen) return;
     _bookSeen = seen;
-    if (_scope == TrainScope.book && _state is! TrainerIdle) {
+    if (_trainsBook && _state is! TrainerIdle) {
       unawaited(_load(force: true));
     }
-  }
-
-  bool _inRepertoire(ChapterRef? ref) {
-    final state = _state;
-    return ref != null &&
-        _scope != TrainScope.chapter &&
-        _scope != TrainScope.studyChapter &&
-        _session.chapter?.game == null &&
-        state is TrainerReady &&
-        state.chapters.any((c) => c.ref == ref);
   }
 
   /// The open chapter's lines again, after an edit: the progress stays.
@@ -692,7 +773,7 @@ class Trainer extends ChangeNotifier {
     final chapter = _session.savedChapter;
     final ref = _session.source;
     if (state is! TrainerReady || chapter == null || ref == null) return;
-    _read = (ref: ref, scope: _scope, chapter: chapter);
+    _read = (ref: ref, wholeStudy: _wholeStudy, chapter: chapter);
     final lines = _studyLines(chapter, ref);
     _state = TrainerReady(
       chapters: [
@@ -715,7 +796,7 @@ class Trainer extends ChangeNotifier {
       trainingLines(chapter, source: ref.path)
           .where(
             (line) =>
-                _scope != TrainScope.studyChapter || line.game == chapter.game,
+                selection.active || _wholeStudy || line.game == chapter.game,
           )
           .toList();
 
@@ -723,10 +804,8 @@ class Trainer extends ChangeNotifier {
     if (_disposed) return;
     final chapter = _session.savedChapter;
     final ref = _session.source;
-    if (_scope == TrainScope.studyChapter && chapter?.game == null) {
-      _scope = TrainScope.chapter;
-    }
-    final wanted = (ref: ref, scope: _scope, chapter: chapter);
+    if (!selection.active && chapter?.game == null) _wholeStudy = true;
+    final wanted = (ref: ref, wholeStudy: _wholeStudy, chapter: chapter);
     if (!force && _read == wanted && _state is! TrainerIdle) return;
     _read = wanted;
     final load = _loads.begin();
@@ -740,7 +819,6 @@ class Trainer extends ChangeNotifier {
     if (load.overtaken) return;
     _written = null;
     if (selection.active) return _loadSelected(load, chapter, ref);
-    if (_scope == TrainScope.book) return _loadBook(load, chapter, ref);
     if (chapter == null || ref == null) {
       return _become(const TrainerEmpty(NothingToTrain.noChapter));
     }
@@ -753,20 +831,20 @@ class Trainer extends ChangeNotifier {
       lines: _studyLines(chapter, ref),
       revision: _session.trainingSourceRevision,
     );
-    final chapters = _scope == TrainScope.chapter || chapter.game != null
-        ? [open]
-        : await _chapters.repertoireOf(open);
-    if (load.overtaken) return;
-    await _loaded(load, chapters, study: chapter.game != null);
+    await _loaded(load, [open], study: chapter.game != null);
   }
 
+  /// The chapters the [selection] names, the one on the board as it stands
+  /// when it is one of them.
   Future<void> _loadSelected(
     Ticket load,
     Chapter? chapter,
     ChapterRef? ref,
   ) async {
-    final root = selection.root;
-    if (root.isEmpty) {
+    _selected = _wantedSelection;
+    _bookSeen = (_books.revision, _books.current);
+    final wanted = _wants();
+    if (wanted == null) {
       return _become(const TrainerEmpty(NothingToTrain.noChapter));
     }
     final open = chapter != null && ref != null && chapter.game == null
@@ -776,46 +854,46 @@ class Trainer extends ChangeNotifier {
             revision: _session.trainingSourceRevision,
           )
         : null;
-    // Older versions remembered the repertoires folder itself while a PGN
-    // directly under it was open: that choice still trains those PGNs.
-    final looseRoot = root == _catalog?.root;
-    final (:chapters, :problem) = await _chapters.chaptersWhere(
-      (ref) =>
-          ref.path == root ||
-          _catalog?.repertoireOf(ref.path) == root ||
-          (looseRoot && p.dirname(ref.path) == root),
-      open,
-    );
+    // The chapter on the board needs no list to be trained: one that cannot
+    // be read does not stand in its way.
+    if (open != null &&
+        selection.scope == TrainScope.chapter &&
+        open.ref == selection.chapter) {
+      return _loaded(load, [open]);
+    }
+    final (:chapters, :problem) = await _chapters.chaptersWhere(wanted, open);
     if (load.overtaken) return;
     if (problem != null) return _become(TrainerFailed.source(problem));
     if (chapters.isEmpty) {
-      return _become(const TrainerEmpty(NothingToTrain.noChapter));
+      return _become(
+        TrainerEmpty(
+          _trainsBook ? NothingToTrain.emptyBook : NothingToTrain.noChapter,
+        ),
+      );
     }
     await _loaded(load, chapters);
   }
 
-  /// The chapters of the book in use, the one on the board as it stands
-  /// when it is one of them.
-  Future<void> _loadBook(Ticket load, Chapter? chapter, ChapterRef? ref) async {
-    final book = _books.active;
-    _bookSeen = (_books.revision, _books.current);
-    final open = chapter != null && ref != null && chapter.game == null
-        ? (
-            ref: ref,
-            lines: trainingLines(chapter, source: ref.path),
-            revision: _session.trainingSourceRevision,
-          )
-        : null;
-    final (:chapters, :problem) = await _chapters.chaptersWhere(
-      (ref) => _books.contains(book, ref),
-      open,
-    );
-    if (load.overtaken) return;
-    if (problem != null) return _become(TrainerFailed.source(problem));
-    if (chapters.isEmpty) {
-      return _become(const TrainerEmpty(NothingToTrain.emptyBook));
+  /// Which chapters the [selection] takes in; null while it names none.
+  bool Function(ChapterRef ref)? _wants() {
+    switch (selection.scope) {
+      case TrainScope.book:
+        final book = _books.active;
+        return (ref) => _books.contains(book, ref);
+      case TrainScope.chapter:
+        final chapter = selection.chapter;
+        return chapter == null ? null : (ref) => ref == chapter;
+      case TrainScope.repertoire:
+        final root = selection.root;
+        if (root.isEmpty) return null;
+        // Older versions remembered the repertoires folder itself while a
+        // PGN directly under it was open: that still trains those PGNs.
+        final loose = root == _catalog?.root;
+        return (ref) =>
+            ref.path == root ||
+            _catalog?.repertoireOf(ref.path) == root ||
+            (loose && p.dirname(ref.path) == root);
     }
-    await _loaded(load, chapters);
   }
 
   /// The progress of [chapters], read for the load [load] stands for.
@@ -893,6 +971,7 @@ class Trainer extends ChangeNotifier {
     final state = _state;
     if (state is TrainerReady) state.progress.dispose();
     board.dispose();
+    trained.dispose();
     for (final waiting in _settling) {
       if (!waiting.isCompleted) waiting.complete();
     }

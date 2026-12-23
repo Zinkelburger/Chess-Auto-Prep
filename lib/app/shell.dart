@@ -10,7 +10,6 @@ import '../features/library/pgn_drop_region.dart';
 import '../features/settings/setting_rows.dart';
 import '../features/tournaments/tournament_run.dart';
 import '../features/trainer/train_pane.dart';
-import '../features/trainer/training_outline.dart';
 import '../storage/finds_store.dart';
 import '../storage/master_corpus.dart' show CorpusFilter;
 import '../ui/confirm_dialog.dart';
@@ -24,6 +23,7 @@ import '../workspace/board/board_claim.dart';
 import '../workspace/board/move_field.dart';
 import '../workspace/book/book_chip.dart';
 import '../workspace/document/session_results.dart' show BoardHold;
+import '../workspace/reading/edit_switch.dart' show CardSide;
 import '../workspace/search/finds_panel.dart';
 import '../workspace/search/search_results.dart' show DraftOffer;
 import '../workspace/workspace.dart';
@@ -32,7 +32,6 @@ import '../workspace/workspace_keys.dart';
 import '../workspace/workspace_tabs.dart';
 import '../workspace/workspace_view.dart';
 import 'board_doors.dart';
-import 'document_views.dart';
 import 'draft_lines.dart';
 import 'full_screen.dart';
 import 'job_door.dart';
@@ -40,6 +39,7 @@ import 'layout_memory.dart';
 import 'mode.dart';
 import 'mode_view.dart';
 import 'player_wiring.dart';
+import 'repertoire_views.dart';
 import 'search_door.dart';
 import 'top_bar.dart';
 import 'train_doors.dart';
@@ -96,11 +96,11 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> with ListeningState<Shell> {
-  /// Whether the edit strip is open: `Read | Edit` in the builder, the
+  /// Whether the edit strip is open: `Read | Edit` in Repertoires, the
   /// viewer and Study, Actions ▸ Edit and the strip's own Done elsewhere.
   /// Each mode keeps its own, in [_editingIn] while another is on screen.
   final _editing = ValueNotifier(false);
-  final _editingIn = <Mode, bool>{};
+  final _editingIn = <ModeView, bool>{};
 
   /// The words and the focus of the move field under the board, which a
   /// lesson reaches as well as the field.
@@ -125,57 +125,101 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     players: widget.players,
     databases: widget.databases,
     editing: _editing,
+    trainDoors: () => _trainDoors,
     tournaments: widget.tournaments,
     lichessLogin: widget.onExplorerLogin,
   );
 
-  late final _layoutMemory = LayoutMemory(_ws.settings, {
-    for (final entry in _views.entries) entry.key: entry.value.layout,
-  });
+  /// Repertoires on Train: the same mode, with a card of its own.
+  late final _training = TrainingView(
+    _ws,
+    _requests,
+    _docs,
+    _train,
+    () => _trainDoors,
+  );
+  Iterable<ModeView> get _allViews => [..._views.values, _training];
 
-  void _selectLayout() =>
-      _layoutMemory.select(_requests.mode, switch (_requests.mode) {
-        Mode.repertoires ||
-        Mode.study ||
-        Mode.pgnViewer => _ws.session.source?.path,
-        Mode.trainer => _train.lines.selection.root,
-        _ => null,
-      }, _view.layout);
+  late final _layoutMemory = LayoutMemory(_ws.settings, [
+    for (final view in _allViews) view.layout,
+  ]);
 
-  ModeView get _view => _views[_requests.mode]!;
+  void _selectLayout() => _layoutMemory.select(
+    _requests.training ? Mode.trainingName : _requests.mode.boardName,
+    switch (_requests.mode) {
+      Mode.repertoires when _requests.training => _train.lines.selection.root,
+      Mode.repertoires ||
+      Mode.study ||
+      Mode.pgnViewer => _ws.session.source?.path,
+      _ => null,
+    },
+    _view.layout,
+  );
 
-  /// The mode on screen as last seen, and whether on its page, so the one
-  /// left and the one come to can be told: they change through the requests,
-  /// whoever asked — the mode menu, or a list that opens its file in another
-  /// mode. A mode's page and its board are left and entered like two modes.
-  (Mode, bool)? _shown;
+  ModeView get _view =>
+      _requests.training ? _training : _views[_requests.mode]!;
+
+  /// What was on screen as last seen, and whether it was the mode's page, so
+  /// what is left and what is come to can be told: they change through the
+  /// requests, whoever asked — the mode menu, or a list that opens its file
+  /// in another mode. A mode's page and its board are left and entered like
+  /// two modes, and so are Repertoires on Train and off it.
+  (ModeView, bool)? _shown;
+
+  /// The last [WorkspaceRequests.booksAsked] the list column answered.
+  int _booksShown = 0;
+
+  void _requestsChanged() {
+    _modeMayHaveChanged();
+    if (_booksShown == _requests.booksAsked) return;
+    _booksShown = _requests.booksAsked;
+    _columns.showList();
+  }
 
   void _modeMayHaveChanged() {
-    final mode = _requests.mode;
-    final shown = (mode, _requests.onPage);
+    final view = _view;
+    final shown = (view, _requests.onPage);
     if (shown == _shown) return;
-    if (_shown case (final left, _)?) {
-      final previous = _views[left]!;
-      if (left != Mode.trainer &&
+    final previous = _shown?.$1;
+    if (previous != null) {
+      if (previous != _training &&
           previous.tabs.selected == WorkspaceTab.analysis) {
         previous.tabs.show(WorkspaceTab.moves);
       }
       previous.left();
-      _editingIn[left] = _editing.value;
+      _editingIn[previous] = _editing.value;
     }
     _ws.inspection?.hide();
     _shown = shown;
-    _editing.value = _editingIn[mode] ?? _views[mode]!.startsEditing;
+    _editing.value = _editingIn[view] ?? view.startsEditing;
+    _aimTraining();
     _selectLayout();
-    if (mode == Mode.trainer && _train.lines.lesson == null) {
-      _train.lines.selection.enter(_ws.session.source);
-    } else if (mode == Mode.repertoires && _train.lines.lesson == null) {
-      _train.lines.selection.followDocument();
+    // Turning the card of Repertoires leaves the board as wide as it was;
+    // the window opening on Train has it as it was left there.
+    if (!_requests.resuming &&
+        (previous is RepertoiresView && view == _training ||
+            previous == _training && view is RepertoiresView)) {
+      view.layout.resizeBoard(previous!.layout.boardFraction);
     }
-    _ws.session.handEdits = _views[mode]!.handEdits;
-    _views[mode]!.entered();
+    _ws.session.handEdits = view.handEdits;
+    view.entered();
+    _train.due.watch(_requests.mode == Mode.repertoires);
     _innerTabChanged();
     _columns.arrangeForMode();
+  }
+
+  /// What is trained follows what is on the board, in the two modes that
+  /// train, while no sitting is under way.
+  void _aimTraining() {
+    final lines = _train.lines;
+    if (lines.underWay) return;
+    final board = _ws.session.source;
+    if (_requests.training) {
+      if (_requests.resuming) lines.selection.looksAt(board);
+      lines.selection.enter(_ws.session.game == null ? board : null);
+    } else if (_requests.mode == Mode.study) {
+      lines.trainStudy(whole: lines.wholeStudy);
+    }
   }
 
   /// The engine job named in the top bar, and the way back to it.
@@ -196,7 +240,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   PaneTabs<WorkspaceTab> get _tabs => _view.tabs;
 
   bool get _inspecting =>
-      _requests.mode != Mode.trainer &&
+      !_requests.training &&
       _tabs.selected == WorkspaceTab.analysis &&
       (_ws.inspection?.active ?? false);
   Workspace get _boardWorkspace => _inspecting ? _ws.inspecting : _ws;
@@ -208,8 +252,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
 
   void _innerTabChanged() {
     if (!mounted) return;
-    if (_requests.mode != Mode.trainer &&
-        _tabs.selected == WorkspaceTab.analysis) {
+    if (!_requests.training && _tabs.selected == WorkspaceTab.analysis) {
       if (!(_ws.inspection?.active ?? false)) unawaited(_showAnalysis());
     } else {
       _ws.inspection?.hide();
@@ -241,7 +284,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
 
   void _analysisChanged() {
     if (!mounted) return;
-    if (_requests.mode != Mode.trainer &&
+    if (!_requests.training &&
         !(_ws.inspection?.active ?? false) &&
         _tabs.selected == WorkspaceTab.analysis) {
       _tabs.show(WorkspaceTab.moves);
@@ -265,11 +308,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   );
 
   /// Which columns are side by side, and how wide.
-  late final _columns = WindowColumns(
-    requests: _requests,
-    workspace: _ws,
-    lesson: _train.lines.board,
-  );
+  late final _columns = WindowColumns(requests: _requests, workspace: _ws);
   final _listContentKey = GlobalKey();
   final _outlineContentKey = GlobalKey();
 
@@ -289,7 +328,6 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     inspecting: () => _inspecting,
     settingRows: widget.settingRows,
     settingsAlso: widget.settingsAlso,
-    importCourse: () => unawaited(_trainDoors.importCourse()),
   );
 
   /// The window's keys over the workspace's, and the mouse's buttons.
@@ -315,23 +353,23 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     super.initState();
     _selectLayout();
     _columns.arrangeForMode();
-    for (final view in _views.values) {
+    for (final view in _allViews) {
       view.layout.addListener(_sitting.check);
       view.layout.addListener(_innerTabChanged);
     }
     _sitting.check();
     _puzzle.check();
-    _shown = (_requests.mode, _requests.onPage);
-    if (_requests.mode == Mode.trainer) {
-      _train.lines.selection.enter(_ws.session.source);
-    }
+    _shown = (_view, _requests.onPage);
+    _booksShown = _requests.booksAsked;
+    _aimTraining();
     // The mode the window opens on is entered as one switched to is: its
     // side of `Read | Edit` decides what a move on the board does, and its
     // own start (Bughouse's engine, a page's refresh) runs.
     if (_view.editSwitch) _editing.value = _view.startsEditing;
     _ws.session.handEdits = _view.handEdits;
     _view.entered();
-    _requests.addListener(_modeMayHaveChanged);
+    _train.due.watch(_requests.mode == Mode.repertoires);
+    _requests.addListener(_requestsChanged);
     _ws.inspection?.addListener(_analysisChanged);
     _claim.addListener(_tellWhoHasTheBoard);
     _tellWhoHasTheBoard();
@@ -340,7 +378,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
 
   @override
   void dispose() {
-    _requests.removeListener(_modeMayHaveChanged);
+    _requests.removeListener(_requestsChanged);
     _ws.jobs?.removeListener(_jobChanged);
     _ws.inspection?.removeListener(_analysisChanged);
     _layoutMemory.dispose();
@@ -349,7 +387,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     _editing.dispose();
     _moves.dispose();
     _claim.dispose();
-    for (final view in _views.values) {
+    for (final view in _allViews) {
       view.layout.removeListener(_innerTabChanged);
       view.dispose();
     }
@@ -362,12 +400,14 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     widget.workspace.session,
     widget.training.lines.board,
     widget.training.lines.selection,
+    widget.training.lines.trained,
   ]);
 
-  /// The open chapter decides the layout remembered for it and whether
-  /// the outline column is there.
+  /// The open chapter decides what is trained, the layout remembered for it
+  /// and whether the outline column is there.
   @override
   void changed() {
+    _aimTraining();
     _selectLayout();
     _columns.followOutline();
   }
@@ -382,6 +422,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     requests: _requests,
     workspace: _ws,
     trainer: _train.lines,
+    editing: _editing,
     view: () => _view,
     mounted: () => mounted,
   );
@@ -411,7 +452,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
       switch (tab) {
         WorkspaceTab.train => TrainPane(
           trainer: _train.lines,
-          onStudy: _requests.mode == Mode.trainer
+          onStudy: _requests.training
               ? () => unawaited(_trainDoors.studyLesson())
               : null,
           onImport: _requests.mode == Mode.study
@@ -420,13 +461,13 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
           onSettings: () => unawaited(_actions.trainingSettings(context)),
           moves: _moves,
           onRead: (line) => unawaited(_trainDoors.readLine(line)),
-          offerBuilder: _view.offersBuilder,
+          onChapter: (ref) => unawaited(_trainDoors.trainChapter(ref)),
           bookChip: BookChip(books: _ws.books, onEdit: _requests.editBooks),
         ),
         _ => null,
       };
 
-  /// A trap's line trained in the builder, put in the draft first when no
+  /// A trap's line trained in Repertoires, put in the draft first when no
   /// chapter plays it yet and the user agrees.
   void _trainFind(KeptFind kept) => unawaited(
     _train.traps.train(
@@ -441,7 +482,11 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
             destructive: false,
           ),
       showTrain: () {
-        if (mounted) _views[Mode.repertoires]!.show(WorkspaceTab.train);
+        if (!mounted) return;
+        _requests
+          ..switchTo(Mode.repertoires)
+          ..train(true);
+        _training.show(WorkspaceTab.train);
       },
     ),
   );
@@ -589,22 +634,38 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
             onBack: _columns.togglePositions,
             trailing: trailing,
           )
-        : _requests.mode == Mode.trainer
-        ? TrainingOutline(
-            trainer: _train.lines,
-            trailing: trailing,
-            onRead: (line) => unawaited(_trainDoors.readLine(line)),
-            onImport: () => unawaited(_trainDoors.importCourse()),
-          )
         : _view.list(trailing),
   );
 
-  Widget _navigationOutline() => OutlinePanel(
-    key: _outlineContentKey,
-    outline: _docs.outline,
-    library: _docs.library,
-    session: _ws.session,
-    onOpen: (ref) => unawaited(_requests.open(ref)),
+  /// The list and the outline in one column, a page each.
+  Widget _pages() {
+    final (:over, :list) = _view.pagedList;
+    final positions = _columns.positionsShown;
+    return NavigationPages(
+      over: positions ? null : over,
+      list: positions
+          ? _navigationList(const SizedBox.shrink())
+          : KeyedSubtree(key: _listContentKey, child: list),
+      outline: _navigationOutline(),
+      trailing: ListToggle(shown: true, onPressed: _columns.toggleList),
+      listLabel: positions ? 'Positions' : 'Repertoires',
+      selected: _columns.page,
+      onSelected: _columns.showPage,
+    );
+  }
+
+  Widget _navigationOutline() => ValueListenableBuilder(
+    valueListenable: _train.lines.board,
+    builder: (context, lesson, _) => OutlinePanel(
+      key: _outlineContentKey,
+      outline: _docs.outline,
+      library: _docs.library,
+      session: _ws.session,
+      onOpen: (ref) => unawaited(_requests.open(ref)),
+      onMade: (ref) => unawaited(_trainDoors.write(ref)),
+      fixed: _requests.training,
+      asking: lesson != null,
+    ),
   );
 
   /// The Databases page on the master games [rules] keep.
@@ -629,14 +690,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     // column in its top right corner.
     WindowPane.list =>
       _columns.paged
-          ? NavigationPages(
-              list: _navigationList(const SizedBox.shrink()),
-              outline: _navigationOutline(),
-              trailing: ListToggle(shown: true, onPressed: _columns.toggleList),
-              listLabel: _columns.positionsShown ? 'Positions' : 'Repertoires',
-              selected: _columns.page,
-              onSelected: _columns.showPage,
-            )
+          ? _pages()
           : _navigationList(
               ListToggle(shown: true, onPressed: _columns.toggleList),
             ),
@@ -650,9 +704,14 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
       hooks: WorkspaceHooks(
         builder: _view is RepertoiresView,
         onAnnotate: !_inspecting && _view.editSwitch
-            ? () => _editing.value = true
+            ? _requests.training
+                  ? () => unawaited(_trainDoors.turn(CardSide.edit))
+                  : () => _editing.value = true
             : null,
         editSwitch: !_inspecting && _view.editSwitch,
+        onTurn: !_inspecting && _requests.mode == Mode.repertoires
+            ? (side) => unawaited(_trainDoors.turn(side))
+            : null,
         studyTools: !_inspecting && _view.studyTools,
         noteEditing: _view is RepertoiresView,
         header: _view.header,
@@ -666,8 +725,8 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         tabBody: _tabBody,
         boardClaim: _inspecting ? null : _claim,
         lesson: _inspecting ? null : _train.lines.board,
-        trainingTools: _requests.mode == Mode.trainer,
-        onStudyLesson: _requests.mode == Mode.trainer
+        trainingTools: _requests.training,
+        onStudyLesson: _requests.training
             ? () => unawaited(_trainDoors.studyLesson())
             : null,
         onBoardMove: _inspecting ? null : _boardMove,
@@ -680,7 +739,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         onExplorerGame: (game, source, ply) => unawaited(
           _requests.openExplorerGame(game, source: source, ply: ply),
         ),
-        onOpenChapter: (ref) => unawaited(_requests.readInBuilder(ref, [])),
+        onOpenChapter: (ref) => unawaited(_requests.readInRepertoires(ref, [])),
         onSaveBoard: _inspecting || _requests.mode != Mode.repertoires
             ? null
             : () => unawaited(
@@ -689,10 +748,10 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         draftOffer: _inspecting ? null : _draftOffer,
         onShowPositions: _columns.showPositions,
         onTogglePositions: _columns.togglePositions,
-        // The chapter a book move was found in: in the builder, at the
+        // The chapter a book move was found in: in Repertoires, at the
         // position the move leads to.
         onOpenPlace: (place) =>
-            unawaited(_requests.readInBuilder(place.ref, place.sans)),
+            unawaited(_requests.readInRepertoires(place.ref, place.sans)),
         onEditBooks: _requests.editBooks,
       ),
     ),

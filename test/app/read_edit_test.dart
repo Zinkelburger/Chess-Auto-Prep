@@ -4,6 +4,7 @@ import 'package:chess_auto_prep/features/study/study_commands.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/study_files.dart';
+import 'package:chess_auto_prep/workspace/reading/edit_switch.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,10 +24,14 @@ void main() {
         _ => '',
       };
 
-  bool editing(WidgetTester tester) => tester
-      .widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>))
-      .selected
-      .single;
+  bool editing(WidgetTester tester) =>
+      tester
+          .widget<SegmentedButton<CardSide>>(
+            find.byType(SegmentedButton<CardSide>),
+          )
+          .selected
+          .single ==
+      CardSide.edit;
 
   Future<(WindowFixture, ChapterRef)> openStudy(WidgetTester tester) async {
     final w = WindowFixture();

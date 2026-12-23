@@ -12,6 +12,7 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/repertoire_sides.dart';
 import '../support/window_fixture.dart';
 
 Finder _pane(int index) => find.byKey(ValueKey('action-pane-$index'));
@@ -45,7 +46,7 @@ void main() {
     await tester.drag(divider, const Offset(600, 0));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    w.requests.switchTo(Mode.trainer);
+    w.requests.toTrain();
     await tester.pumpAndSettle();
     w.lineTrainer.learn();
     await tester.pumpAndSettle();
@@ -95,7 +96,12 @@ void main() {
     expect(layout.snapshot(), snapshot);
     await tester.binding.setSurfaceSize(const Size(1280, 720));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Repertoires'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationPages),
+        matching: find.text('Repertoires'),
+      ),
+    );
     await tester.pumpAndSettle();
     final librarySearch = find.descendant(
       of: find.byType(LibraryPanel),
@@ -146,9 +152,14 @@ void main() {
     expect(find.byType(NavigationPages), findsOneWidget);
     expect(tester.getRect(_pane(0)).width, greaterThan(300));
     expect(tester.getRect(_pane(1)).width, greaterThan(240));
-    await tester.tap(find.text('Repertoires'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationPages),
+        matching: find.text('Repertoires'),
+      ),
+    );
     await tester.pumpAndSettle();
-    expect(find.text('Your repertoires'), findsOneWidget);
+    expect(find.byType(LibraryPanel), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -156,7 +167,7 @@ void main() {
   for (final window in [const Size(1280, 720), const Size(1280, 800)]) {
     final name = '${window.width.round()}×${window.height.round()}';
 
-    testWidgets('at $name the builder with a chapter open gives Moves and '
+    testWidgets('at $name Repertoires with a chapter open gives Moves and '
         'Expectimax readable room beside compact navigation', (tester) async {
       await open(tester, Mode.repertoires, window);
       expect(find.byType(OutlinePanel), findsOneWidget);
@@ -173,9 +184,11 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('at $name a tool opened in the trainer goes under the '
+    testWidgets('at $name a tool opened on Train goes under the '
         'lesson, which keeps its control and way out in view', (tester) async {
-      await open(tester, Mode.trainer, window);
+      await open(tester, Mode.repertoires, window);
+      w.requests.train(true);
+      await tester.pumpAndSettle();
       w.lineTrainer.learn();
       await tester.pumpAndSettle();
       expect(find.byType(LessonView), findsOneWidget);

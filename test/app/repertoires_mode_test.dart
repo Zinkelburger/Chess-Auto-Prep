@@ -1,0 +1,385 @@
+// Repertoires in the window: what there is to train today, over the list; the
+// card turned between Read, Edit and Train without anything moving; a lesson
+// that nothing on screen answers; and a sitting that outlives a look
+// elsewhere, with Back and Forward going through Train.
+import 'dart:async';
+
+import 'package:chess_auto_prep/app/mode.dart';
+import 'package:chess_auto_prep/chess/pgn/chapter.dart';
+import 'package:chess_auto_prep/chess/training/schedule.dart';
+import 'package:chess_auto_prep/chess/training/training_line.dart';
+import 'package:chess_auto_prep/features/books/books_panel.dart';
+import 'package:chess_auto_prep/features/trainer/lesson.dart';
+import 'package:chess_auto_prep/features/trainer/lesson_view.dart';
+import 'package:chess_auto_prep/features/trainer/today_strip.dart';
+import 'package:chess_auto_prep/features/trainer/training_selection.dart';
+import 'package:chess_auto_prep/storage/chapter_files.dart';
+import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/storage/training_progress.dart';
+import 'package:chess_auto_prep/ui/app_keys.dart';
+import 'package:chess_auto_prep/workspace/board/board_view.dart';
+import 'package:chess_auto_prep/workspace/board/move_field.dart';
+import 'package:chess_auto_prep/workspace/reading/edit_switch.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../support/app_fonts.dart';
+import '../support/fixtures.dart';
+import '../support/repertoire_sides.dart';
+import '../support/scripted_files.dart';
+import '../support/window_fixture.dart';
+
+void main() {
+  late WindowFixture w;
+  late DateTime now;
+  final lines = trainingLines(
+    parseChapter(name: 'Main', text: blackChapter),
+    source: kidMain.path,
+  );
+
+  setUpAll(loadAppFonts);
+  setUp(() {
+    now = DateTime.utc(2026, 9, 25, 9);
+    w = WindowFixture(now: () => now);
+  });
+  tearDown(() => w.dispose());
+
+  /// Line [i] of KID, learned and due on [day].
+  void due(int i, DateTime day) => w.progress.reviews[lines[i].key] = Review(
+    key: lines[i].key,
+    lineName: lines[i].name,
+    intervalDays: 1,
+    lastRating: 'good',
+    due: day,
+  );
+
+  Future<void> show(
+    WidgetTester tester, {
+    ChapterRef? open,
+    Size size = const Size(1400, 800),
+    double text = 1,
+  }) async {
+    if (open != null) await w.requests.open(open);
+    await w.pumpShell(tester, openFolders: false);
+    tester.platformDispatcher.textScaleFactorTestValue = text;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.binding.setSurfaceSize(size);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpAndSettle();
+  }
+
+  Finder side(String name) =>
+      find.descendant(of: find.byType(EditSwitch), matching: find.text(name));
+
+  Future<void> turn(WidgetTester tester, String name) async {
+    await tester.tap(side(name));
+    await tester.pumpAndSettle();
+  }
+
+  Finder inStrip(Finder what) =>
+      find.descendant(of: find.byType(TodayStrip), matching: what);
+  Finder button(String label) =>
+      inStrip(find.widgetWithText(FilledButton, label));
+
+  group('today', () {
+    testWidgets('says how many lines are due, and Review starts them', (
+      tester,
+    ) async {
+      due(0, now);
+      due(1, now.add(const Duration(days: 9)));
+      await show(tester);
+      expect(inStrip(find.text('1 line due')), findsOneWidget);
+      expect(
+        find.textContaining(' · 1 due'),
+        findsOneWidget,
+        reason: 'on its repertoire',
+      );
+      expect(inStrip(find.byType(FilledButton)), findsOneWidget);
+
+      await tester.tap(button('Review'));
+      await tester.pumpAndSettle();
+      expect(w.requests.training, isTrue);
+      expect(w.lineTrainer.lesson?.line.key, lines[0].key);
+      expect(w.lineTrainer.selection.scope, TrainScope.book);
+      expect(find.byType(LessonView), findsOneWidget);
+    });
+
+    testWidgets('with none due, Learn starts new ones', (tester) async {
+      await show(tester);
+      expect(inStrip(find.text('No lines due')), findsOneWidget);
+      await tester.tap(button('Learn'));
+      await tester.pumpAndSettle();
+      expect(w.lineTrainer.lesson?.kind, SittingKind.learn);
+    });
+
+    testWidgets('counts the opening book in use, and no paused chapter', (
+      tester,
+    ) async {
+      due(0, now);
+      await show(tester);
+      final books = w.parts.books;
+      final kid = w.library.repertoires.firstWhere((r) => r.name == 'KID');
+      books.setRepertoire(books.active, kid, false);
+      await tester.pumpAndSettle();
+      expect(inStrip(find.text('No lines due')), findsOneWidget);
+      expect(
+        find.textContaining(' · 1 due'),
+        findsOneWidget,
+        reason: 'still due in KID',
+      );
+
+      books.activate(null);
+      await tester.pumpAndSettle();
+      expect(inStrip(find.text('1 line due')), findsOneWidget);
+      w.lineTrainer.selection.pauseScope(true, chapter: kidMain);
+      await tester.pumpAndSettle();
+      expect(inStrip(find.text('No lines due')), findsOneWidget);
+    });
+
+    testWidgets('is counted again when the window is returned to on another '
+        'day, and when a sitting ends', (tester) async {
+      due(0, now.add(const Duration(days: 1)));
+      await show(tester);
+      expect(inStrip(find.text('No lines due')), findsOneWidget);
+      now = now.add(const Duration(days: 1));
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pumpAndSettle();
+      expect(inStrip(find.text('1 line due')), findsOneWidget);
+
+      await tester.tap(button('Review'));
+      await tester.pumpAndSettle();
+      due(0, now.add(const Duration(days: 3)));
+      w.lineTrainer.leave();
+      await tester.pumpAndSettle();
+      expect(inStrip(find.text('No lines due')), findsOneWidget);
+    });
+
+    testWidgets('says when the progress cannot be read', (tester) async {
+      w.progress.readAs = const ProgressUnreadable(
+        'repertoire_reviews.csv',
+        1,
+        wholeFile: true,
+      );
+      await show(tester);
+      expect(
+        inStrip(find.text('Training progress could not be read')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a repertoire with no chapters yet is not counted for ever', (
+      tester,
+    ) async {
+      w.chapterFiles.listing = Repertoires([folder('New', const [])]);
+      await show(tester);
+      expect(inStrip(find.text('No lines due')), findsOneWidget);
+    });
+
+    testWidgets('a paused lesson is what there is to go on with', (
+      tester,
+    ) async {
+      due(0, now);
+      await show(tester, open: kidMain);
+      w.requests.toTrain();
+      await tester.pumpAndSettle();
+      w.lineTrainer.review();
+      final lesson = w.lineTrainer.lesson;
+      await tester.pumpAndSettle();
+      w.requests.switchTo(Mode.study);
+      await tester.pumpAndSettle();
+      w.requests.offTrain();
+      await tester.pumpAndSettle();
+      expect(inStrip(find.text('Training is paused')), findsOneWidget);
+      await tester.tap(button('Resume'));
+      await tester.pumpAndSettle();
+      expect(w.requests.training, isTrue);
+      expect(w.lineTrainer.lesson, same(lesson));
+      expect(lesson!.suspended, isFalse);
+    });
+  });
+
+  for (final (size, text) in const [
+    (Size(1400, 800), 1.0),
+    (Size(1280, 720), 1.0),
+    (Size(960, 600), 1.0),
+    (Size(1280, 720), 2.0),
+    (Size(960, 1080), 2.0),
+  ]) {
+    testWidgets('Read, Edit and Train turn with the board and the switch '
+        'where they were, at $size and $text× text', (tester) async {
+      await show(tester, open: kidMain, size: size, text: text);
+      Rect board() => tester.getRect(find.byType(BoardView).first);
+      final foot = tester.getRect(find.byType(EditSwitch));
+      final before = board();
+      final end = find.byTooltip(AppKey.end.tip('End'));
+      final arrow = tester.getCenter(end);
+      for (final to in ['Train', 'Read', 'Edit', 'Train', 'Edit', 'Read']) {
+        await turn(tester, to);
+        expect(tester.takeException(), isNull);
+        expect(board(), before, reason: to);
+        expect(tester.getRect(find.byType(EditSwitch)), foot, reason: to);
+        expect(tester.getCenter(end), arrow, reason: to);
+        expect(w.requests.training, to == 'Train');
+      }
+    });
+  }
+
+  for (final size in const [Size(1280, 720), Size(1920, 900)]) {
+    testWidgets('a lesson leaves the board and the move field where they '
+        'were, at $size', (tester) async {
+      due(0, now);
+      await show(tester, open: kidMain, size: size);
+      List<Rect> places() => [
+        tester.getRect(find.byType(BoardView).first),
+        tester.getRect(find.byType(MoveField)),
+      ];
+      final before = places();
+      await turn(tester, 'Train');
+      w.lineTrainer.review();
+      await tester.pumpAndSettle();
+      expect(w.lineTrainer.board.value, isNotNull);
+      expect(places(), before);
+      await turn(tester, 'Edit');
+      expect(places(), before);
+    });
+  }
+
+  /// Every word on screen, and every word a screen reader says.
+  Set<String> said(WidgetTester tester) => {
+    for (final text in tester.widgetList<RichText>(find.byType(RichText)))
+      text.text.toPlainText(),
+    for (final tip in tester.widgetList<Tooltip>(find.byType(Tooltip)))
+      ?tip.message,
+  };
+
+  testWidgets('nothing on screen answers a lesson: not the list, the '
+      'chapters, the tabs or the strip', (tester) async {
+    due(0, now);
+    due(1, now);
+    await show(tester, open: kidMain);
+    await turn(tester, 'Train');
+    w.lineTrainer.review();
+    await tester.pumpAndSettle();
+    expect(w.lineTrainer.lesson!.drill.expected, 'c5');
+    final giving = said(tester)
+        .where((text) => RegExp(r'c5|Sicilian|Nf3|Nc3|♞|♘').hasMatch(text))
+        .toList();
+    expect(giving, isEmpty);
+  });
+
+  group('a sitting', () {
+    Future<Lesson> start(WidgetTester tester) async {
+      due(0, now);
+      await show(tester, open: kidMain);
+      await turn(tester, 'Train');
+      w.lineTrainer.review();
+      await tester.pumpAndSettle();
+      return w.lineTrainer.lesson!;
+    }
+
+    testWidgets('waits while another mode, or Study’s own lines, are looked '
+        'at', (tester) async {
+      final lesson = await start(tester);
+      for (final mode in [Mode.pgnViewer, Mode.study, Mode.players]) {
+        w.requests.switchTo(mode);
+        await tester.pumpAndSettle();
+        expect(w.lineTrainer.lesson, same(lesson));
+        expect(lesson.suspended, isTrue, reason: '$mode');
+        w.requests.switchTo(Mode.repertoires);
+        await tester.pumpAndSettle();
+        expect(w.requests.training, isTrue, reason: 'as it was left');
+        w.lineTrainer.resume();
+        await tester.pumpAndSettle();
+        expect(find.byType(LessonView), findsOneWidget);
+      }
+    });
+
+    testWidgets('goes on over a move written into its file on Edit', (
+      tester,
+    ) async {
+      final lesson = await start(tester);
+      await turn(tester, 'Edit');
+      w.session.playMove('a7a6');
+      await tester.runAsync(w.saver.flush);
+      await tester.pumpAndSettle();
+      expect((w.store.documents[kidMain] as Opened).text, contains('a6'));
+      await turn(tester, 'Train');
+      expect(w.lineTrainer.lesson, same(lesson));
+      await tester.tap(find.widgetWithText(FilledButton, 'Resume'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LessonView), findsOneWidget);
+      expect(w.lineTrainer.board.value, isNotNull);
+    });
+  });
+
+  testWidgets('Back and Forward go between Train and where it was left for', (
+    tester,
+  ) async {
+    await show(tester, open: kidMain);
+    await turn(tester, 'Train');
+    w.requests.switchTo(Mode.study);
+    await tester.pumpAndSettle();
+    unawaited(w.requests.back());
+    await tester.pumpAndSettle();
+    expect((w.requests.mode, w.requests.training), (Mode.repertoires, true));
+    unawaited(w.requests.forward());
+    await tester.pumpAndSettle();
+    expect(w.requests.mode, Mode.study);
+    // Turned off Train since, Back still goes to the side the user was on.
+    w.requests.offTrain();
+    await tester.pumpAndSettle();
+    expect(w.requests.training, isFalse);
+    expect(w.session.source, kidMain);
+    unawaited(w.requests.back());
+    await tester.pumpAndSettle();
+    expect(w.requests.mode, Mode.study);
+    unawaited(w.requests.back());
+    await tester.pumpAndSettle();
+    expect((w.requests.mode, w.requests.training), (Mode.repertoires, true));
+  });
+
+  group('left on Train, it comes up to be read when', () {
+    Future<void> leaveOnTrain(WidgetTester tester) async {
+      await show(tester, open: kidMain);
+      await turn(tester, 'Train');
+      w.requests.switchTo(Mode.players);
+      await tester.pumpAndSettle();
+    }
+
+    void isRead() {
+      expect((w.requests.mode, w.requests.training), (Mode.repertoires, false));
+      expect(w.requests.backTo?.mode, Mode.players);
+    }
+
+    testWidgets('a book move found elsewhere is opened', (tester) async {
+      await leaveOnTrain(tester);
+      await w.requests.readInRepertoires(kidMain, const ['c5', 'Nf3']);
+      await tester.pumpAndSettle();
+      isRead();
+      expect(w.session.cursor.currentMove?.san, 'Nf3');
+      expect(find.byType(LessonView), findsNothing);
+    });
+  });
+
+  testWidgets('the pencil beside any book chip brings the books up in the '
+      'list, on Train as it was left', (tester) async {
+    await show(tester, open: kidMain);
+    await turn(tester, 'Train');
+    w.requests.switchTo(Mode.myGames);
+    await tester.pumpAndSettle();
+    w.requests.editBooks();
+    await tester.pumpAndSettle();
+    expect(w.requests.mode, Mode.repertoires);
+    expect(find.byType(BooksPanel), findsOneWidget);
+    expect(find.byType(TodayStrip), findsNothing);
+    await tester.tap(find.byTooltip('Back to repertoires'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BooksPanel), findsNothing);
+    expect(find.byType(TodayStrip), findsOneWidget);
+  });
+}

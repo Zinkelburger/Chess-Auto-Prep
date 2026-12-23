@@ -115,7 +115,7 @@ void main() {
     },
   );
 
-  testWidgets('the builder starts with Moves beside Expectimax and the '
+  testWidgets('Repertoires starts with Moves beside Expectimax and the '
       'book shut', (tester) async {
     final layout = await pumpPanes(tester);
     layout.startBuilding();

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "active": "hpbw8ee59t0",
+  "books": [
+    {
+      "id": "hpbw8ee59t0",
+      "name": "Club Open",
+      "repertoires": [
+        "KID"
+      ],
+      "chapters": []
+    }
+  ]
+}

@@ -71,15 +71,15 @@ void main() {
   test('tab titles name the mode the document is in, not the mode on '
       'screen', () async {
     await w.requests.open(kidMain);
-    expect(titleOf(kidMain), 'Builder · Main');
+    expect(titleOf(kidMain), 'Repertoires · Main');
     await go(Mode.pgnViewer);
-    expect(titleOf(kidMain), 'Builder · Main');
+    expect(titleOf(kidMain), 'Repertoires · Main');
     w.requests.openFromPage(Mode.players, 'alex');
     await pumpEventQueue();
-    expect(titleOf(kidMain), 'Builder · Main');
+    expect(titleOf(kidMain), 'Repertoires · Main');
     await go(Mode.repertoires);
     expect(w.session.source, kidMain);
-    expect(shownTitle(), 'Builder · Main');
+    expect(shownTitle(), 'Repertoires · Main');
   });
 
   test('visiting modes again opens no more tabs', () async {
@@ -128,12 +128,12 @@ void main() {
     'a mode with a screen of its own leaves the document where it is',
     () async {
       await w.requests.open(kidMain);
-      await go(Mode.books);
+      await go(Mode.players);
       expect(w.session.source, kidMain);
       await go(Mode.databases);
       await go(Mode.repertoires);
       expect(w.session.source, kidMain);
-      expect(shownTitle(), 'Builder · Main');
+      expect(shownTitle(), 'Repertoires · Main');
     },
   );
 
@@ -164,7 +164,7 @@ void main() {
       expect(w.session.source, study);
       expect(shownTitle(), 'Study · Openings');
 
-      // A position set up in Tactics goes to the builder on its own board.
+      // A position set up in Tactics goes to Repertoires on its own board.
       await go(Mode.tactics);
       expect(
         await w.requests.analysis.openPosition(Fen.initial, side: Side.black),
@@ -172,17 +172,17 @@ void main() {
       );
       expect(w.requests.mode, Mode.repertoires);
       expect(w.session.isScratch, isTrue);
-      expect(shownTitle(), startsWith('Builder · '));
+      expect(shownTitle(), startsWith('Repertoires · '));
 
-      // A line read in the builder from the viewer is the builder's.
+      // A line read in Repertoires from the viewer is Repertoires’.
       await go(Mode.pgnViewer);
       expect(w.session.source, classics);
       expect(
-        await w.requests.readInBuilder(kidMain, const []),
+        await w.requests.readInRepertoires(kidMain, const []),
         isA<RequestDone>(),
       );
       expect(w.requests.mode, Mode.repertoires);
-      expect(titleOf(kidMain), 'Builder · Main');
+      expect(titleOf(kidMain), 'Repertoires · Main');
       expect(titleOf(classics), 'Viewer · Classic games');
       expect(w.session.cursor.value, const NodePath.root());
     },
@@ -266,7 +266,7 @@ void main() {
     expect(w.requests.mode, Mode.repertoires);
     expect(w.requests.documents.tabs.selected, builderBoard);
     expect(w.session.tree!.children.single.san, 'e4');
-    expect(shownTitle(), startsWith('Builder · '));
+    expect(shownTitle(), startsWith('Repertoires · '));
     expect(titleOf(studyBoard), startsWith('Study · '));
 
     expect(await w.requests.forward(), isA<RequestDone>());

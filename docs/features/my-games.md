@@ -27,7 +27,7 @@ the list instead.
   Chess.com username to browse and review your games.` when empty: usernames
   with `Change`, the `Bullet` / `Blitz` / `Rapid` / `Classical` chips, `Get
   games` / `Pause` / `Resume` and its status line (see [Tactics](tactics.md)).
-- **Book chip** — the opening book in use ([Books](books.md)); switch or edit
+- **Book chip** — the opening book in use ([Repertoires](repertoires.md)); switch or edit
   it from here.
 - **Games | Openings** — a two-way switch over the rest of the column.
 - **Games** — `Search by opponent, date or move`, `{n} games, newest first`
@@ -49,7 +49,8 @@ the list instead.
   `Another opening`, `Your book has no Black chapters`) over the game line;
   then `Played` and the move, `Your book` with each move the book plays there,
   its line count, how the fullest file goes on and that file's name; `Show
-  the move` and `Open in builder`.
+  the move` and `Open in
+  Repertoires`.
 - **Messages** — `Reading your games and repertoires…`; `No games saved yet.
   Get games above to download them.`; `Nothing matches "{q}".`; `None of these
   games left your book.`; `Could not compare your games.` with `Try again`
@@ -83,15 +84,15 @@ at the move that left the book (after the book's last move when it ended).
 
 **Show the move** — back to that moment after walking the game.
 
-**Open in builder** — the file with the most lines through the position, in
-Repertoire builder at that position. Clicking a book move's file name (`Open
+**Open in Repertoires** — the file with the most lines through the position,
+in Repertoires at that position. Clicking a book move's file name (`Open
 {file} here`) opens it after that move.
 
 ## Data
 
 - Reads `Documents/games_library/{site}_{username}.pgn` (written by the
   Tactics download), the repertoires through `RepertoireShelf` (drafts left
-  out), the book in use from Books, the usernames (`lichess_username`,
+  out), the book in use, the usernames (`lichess_username`,
   `chesscom_username` preferences), `myGameSpeeds` from settings, and the
   per-game counts from the `; ChessAutoPrep-Mistakes-v1: ` heading of
   `Documents/tactics_sets/Default.pgn` via `TacticsSet.mistakes`.

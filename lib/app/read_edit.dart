@@ -4,7 +4,7 @@ import '../workspace/document/session_results.dart';
 import '../workspace/workspace.dart';
 
 /// What `Read | Edit` at the foot of the card does to the document in the
-/// modes that have it: the PGN Viewer, Study and the Repertoire builder.
+/// modes that have it: the PGN Viewer, Study and Repertoires.
 /// Reading, what is done on the board is held off the file until saved;
 /// editing, every change is written as it is made, the held ones first. A
 /// file this app may not write holds edits either way, for Save to place.

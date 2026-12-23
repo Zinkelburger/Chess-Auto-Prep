@@ -21,8 +21,12 @@ class LibraryPanel extends StatefulWidget {
     required this.library,
     required this.selected,
     required this.onOpen,
+    ValueChanged<ChapterRef>? onMade,
+    this.today,
+    this.dueIn,
+    this.onTrain,
     this.trailing,
-  });
+  }) : onMade = onMade ?? onOpen;
 
   final Library library;
 
@@ -30,6 +34,18 @@ class LibraryPanel extends StatefulWidget {
   final ChapterRef? selected;
 
   final ValueChanged<ChapterRef> onOpen;
+
+  /// Opens a chapter just made, to be written in.
+  final ValueChanged<ChapterRef> onMade;
+
+  /// What there is to train today, over the list once there is one.
+  final Widget? today;
+
+  /// How many lines of a repertoire are due; null while that is not known.
+  final int? Function(RepertoireFolder repertoire)? dueIn;
+
+  /// Trains a repertoire whole.
+  final ValueChanged<RepertoireFolder>? onTrain;
 
   /// What sits in the toolbar's corner: the host's toggle for the pane.
   final Widget? trailing;
@@ -67,7 +83,7 @@ class _LibraryPanelState extends State<LibraryPanel> {
   }
 
   Future<void> _newRepertoire() =>
-      newRepertoire(context, widget.library, widget.onOpen);
+      newRepertoire(context, widget.library, widget.onMade);
 
   @override
   Widget build(BuildContext context) {
@@ -93,6 +109,7 @@ class _LibraryPanelState extends State<LibraryPanel> {
             },
             search: _search,
             onSearch: widget.library.search,
+            today: widget.library.repertoires.isEmpty ? null : widget.today,
             trailing: widget.trailing,
           ),
           Expanded(child: _body(context)),
@@ -160,6 +177,12 @@ class _LibraryPanelState extends State<LibraryPanel> {
         onToggle: () => _toggle(folder),
         selected: widget.selected,
         onOpen: widget.onOpen,
+        onMade: widget.onMade,
+        due: widget.dueIn?.call(folder) ?? 0,
+        onTrain: switch (widget.onTrain) {
+          final train? => () => train(folder),
+          null => null,
+        },
       );
     },
   );
@@ -171,6 +194,7 @@ class _Toolbar extends StatelessWidget {
     required this.onCreate,
     required this.search,
     required this.onSearch,
+    required this.today,
     required this.trailing,
   });
 
@@ -180,6 +204,7 @@ class _Toolbar extends StatelessWidget {
   final VoidCallback? onCreate;
   final TextEditingController search;
   final ValueChanged<String> onSearch;
+  final Widget? today;
   final Widget? trailing;
 
   @override
@@ -198,6 +223,7 @@ class _Toolbar extends StatelessWidget {
         ],
         trailing: trailing,
       ),
+      ?today,
       Padding(
         padding: const EdgeInsets.fromLTRB(Space.m, Space.xs, Space.m, Space.s),
         child: SearchField(

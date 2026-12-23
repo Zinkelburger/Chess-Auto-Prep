@@ -9,6 +9,7 @@ import '../../ui/confirm_dialog.dart';
 import '../../ui/list_message.dart';
 import '../../ui/list_row.dart';
 import '../../ui/name_dialog.dart';
+import '../../ui/pane_header.dart';
 import '../../ui/problem_line.dart';
 import '../../ui/row_actions.dart';
 import '../../ui/search_field.dart';
@@ -18,57 +19,116 @@ import '../../ui/tool_button.dart';
 import '../../workspace/book/books.dart';
 import '../../workspace/book/repertoire_catalog.dart';
 
-/// The Books mode: the user's books on the left, the one picked on the
-/// right with every repertoire and its chapters to tick in or out. A book
-/// is the set of lines being prepared — for one tournament, say — and the
-/// one in use is what the explorer's Book, My games and the trainer read.
-class BooksScreen extends StatelessWidget {
-  const BooksScreen({
+/// The opening books, in the list column of Repertoires in place of the
+/// repertoires: every book, and under them the one picked with every
+/// repertoire and its chapters to tick in or out. A book is the set of lines
+/// being prepared — for one tournament, say — and the one in use is what the
+/// explorer's Book, My games and training read.
+class BooksPanel extends StatelessWidget {
+  const BooksPanel({
     super.key,
     required this.books,
     required this.catalog,
     required this.onOpenChapter,
-    this.onAddRepertoire,
+    required this.onBack,
+    this.trailing,
   });
 
   final Books books;
-
-  /// The repertoires, as the builder lists them.
   final RepertoireCatalog catalog;
 
-  /// Opens a chapter in the builder.
+  /// Puts a chapter on the board.
   final ValueChanged<ChapterRef> onOpenChapter;
-  final VoidCallback? onAddRepertoire;
+
+  /// Shows the repertoires again.
+  final VoidCallback onBack;
+
+  /// What sits in the header's corner: the host's toggle for the column.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([books, catalog]),
-    builder: (context, _) {
-      final editing = books.editing;
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: listColumnWidth,
-            child: _BookList(books: books, editing: editing),
+    builder: (context, _) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PaneHeader(
+          'Opening books',
+          leading: ToolButton(
+            icon: AppIcons.back,
+            tooltip: 'Back to repertoires',
+            onPressed: onBack,
           ),
-          const VerticalDivider(width: 1),
-          Expanded(
-            child: editing == null
-                ? const SizedBox.shrink()
-                : _BookEditor(
-                    key: ValueKey(editing.id),
-                    books: books,
-                    book: editing,
-                    catalog: catalog,
-                    onOpenChapter: onOpenChapter,
-                    onAddRepertoire: onAddRepertoire,
-                  ),
+          actions: [
+            // With none yet the sentence has its own button; one is enough.
+            if (books.books.isNotEmpty)
+              ToolButton(
+                icon: AppIcons.add,
+                tooltip: 'New opening book…',
+                onPressed: books.changingReferences
+                    ? null
+                    : () => unawaited(newBook(context, books)),
+              ),
+          ],
+          trailing: trailing,
+        ),
+        if (books.changingReferences)
+          Padding(
+            padding: const EdgeInsets.all(Space.m),
+            child: Text(
+              'Updating book chapters…',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ),
-        ],
-      );
-    },
+        if (books.problem case final problem?)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.m),
+            child: ProblemLine(
+              problem,
+              action: books.canRetry
+                  ? OutlinedButton(
+                      onPressed: books.changingReferences
+                          ? null
+                          : () => unawaited(books.retry()),
+                      child: const Text('Retry save'),
+                    )
+                  : null,
+            ),
+          ),
+        Expanded(child: _books(context)),
+      ],
+    ),
   );
+
+  Widget _books(BuildContext context) {
+    if (!books.loaded) {
+      return const ListMessage.loading(
+        'Reading opening books…',
+        inset: Space.m,
+      );
+    }
+    final editing = books.editing;
+    if (editing == null) {
+      return ListMessage(
+        'An opening book is the repertoires and chapters you mean to play.',
+        inset: Space.m,
+        action: FilledButton.icon(
+          onPressed: books.changingReferences
+              ? null
+              : () => unawaited(newBook(context, books)),
+          icon: const Icon(AppIcons.add, size: IconSize.action),
+          label: const Text('New opening book…'),
+        ),
+      );
+    }
+    return _BookEditor(
+      key: ValueKey(editing.id),
+      books: books,
+      book: editing,
+      catalog: catalog,
+      onOpenChapter: onOpenChapter,
+    );
+  }
 }
 
 /// Asks a name for a new book and makes it. What went wrong goes to [say],
@@ -149,117 +209,9 @@ Future<void> _delete(BuildContext context, Books books, Book book) async {
   }
 }
 
-class _BookList extends StatelessWidget {
-  const _BookList({required this.books, required this.editing});
-
-  final Books books;
-  final Book? editing;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final empty = books.books.isEmpty;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.s, 0),
-          child: SizedBox(
-            height: listRowHeight,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Opening books',
-                    style: theme.textTheme.titleSmall,
-                  ),
-                ),
-                // The empty list has its own button; one is enough.
-                if (!empty)
-                  ToolButton(
-                    icon: AppIcons.add,
-                    tooltip: 'New opening book…',
-                    onPressed: books.changingReferences
-                        ? null
-                        : () => unawaited(newBook(context, books)),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        if (books.changingReferences)
-          Padding(
-            padding: const EdgeInsets.all(Space.m),
-            child: Text(
-              'Updating book chapters…',
-              style: theme.textTheme.bodySmall,
-            ),
-          ),
-        if (books.problem case final problem?)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.m),
-            child: ProblemLine(
-              problem,
-              action: books.canRetry
-                  ? OutlinedButton(
-                      onPressed: books.changingReferences
-                          ? null
-                          : () => unawaited(books.retry()),
-                      child: const Text('Retry save'),
-                    )
-                  : null,
-            ),
-          ),
-        Expanded(child: _list(context)),
-      ],
-    );
-  }
-
-  /// The books, or the one sentence and button in their place.
-  Widget _list(BuildContext context) {
-    if (!books.loaded) {
-      return const ListMessage.loading(
-        'Reading opening books…',
-        inset: Space.m,
-      );
-    }
-    if (books.books.isEmpty) {
-      return ListMessage(
-        'No opening books yet.',
-        inset: Space.m,
-        action: FilledButton.icon(
-          onPressed: books.changingReferences
-              ? null
-              : () => unawaited(newBook(context, books)),
-          icon: const Icon(AppIcons.add, size: IconSize.action),
-          label: const Text('New opening book…'),
-        ),
-      );
-    }
-    final inUse = Theme.of(context).textTheme.labelSmall;
-    return ListView(
-      children: [
-        for (final book in books.books)
-          ListRow(
-            key: ValueKey(book.id),
-            selected: book.id == editing?.id,
-            onTap: () => books.edit(book),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(book.name, overflow: TextOverflow.ellipsis),
-                ),
-                if (book.id == books.chosen?.id) Text('In use', style: inUse),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-/// One book: its name, whether it is in use, and every repertoire with a
-/// box to tick it in whole or chapter by chapter.
+/// The books to pick from, then the one picked: whether it is in use, and
+/// every repertoire with a box to tick it in whole or chapter by chapter.
+/// It all scrolls as one, so a short window reaches every row.
 class _BookEditor extends StatefulWidget {
   const _BookEditor({
     super.key,
@@ -267,14 +219,12 @@ class _BookEditor extends StatefulWidget {
     required this.book,
     required this.catalog,
     required this.onOpenChapter,
-    this.onAddRepertoire,
   });
 
   final Books books;
   final Book book;
   final RepertoireCatalog catalog;
   final ValueChanged<ChapterRef> onOpenChapter;
-  final VoidCallback? onAddRepertoire;
 
   @override
   State<_BookEditor> createState() => _BookEditorState();
@@ -365,17 +315,17 @@ class _BookEditorState extends State<_BookEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final rows = _rows();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return ListView(
       children: [
+        for (final book in widget.books.books) _bookRow(context, book),
+        const Divider(height: Space.l),
         _heading(context),
         Padding(
           padding: const EdgeInsets.fromLTRB(
-            Space.l,
             Space.m,
-            Space.l,
+            Space.s,
+            Space.m,
             Space.s,
           ),
           child: SearchField(
@@ -384,35 +334,31 @@ class _BookEditorState extends State<_BookEditor> {
             onChanged: _typed,
           ),
         ),
-        Expanded(
-          child: rows.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(Space.l),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.catalog.repertoires.isEmpty
-                            ? 'Create or import a repertoire, then choose its chapters for this book.'
-                            : 'Nothing matches "${_search.text.trim()}".',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                      if (widget.catalog.repertoires.isEmpty &&
-                          widget.onAddRepertoire != null) ...[
-                        const SizedBox(height: Space.m),
-                        OutlinedButton(
-                          onPressed: widget.onAddRepertoire,
-                          child: const Text('Open repertoire builder'),
-                        ),
-                      ],
-                    ],
-                  ),
-                )
-              : ListView(children: rows),
-        ),
+        if (rows.isEmpty)
+          ListMessage(
+            widget.catalog.repertoires.isEmpty
+                ? 'Make or import a repertoire, then choose its chapters '
+                      'for this book.'
+                : 'Nothing matches "${_search.text.trim()}".',
+            inset: Space.m,
+          ),
+        ...rows,
       ],
     );
   }
+
+  Widget _bookRow(BuildContext context, Book book) => ListRow(
+    key: ValueKey(book.id),
+    selected: book.id == widget.book.id,
+    onTap: () => widget.books.edit(book),
+    child: Row(
+      children: [
+        Expanded(child: Text(book.name, overflow: TextOverflow.ellipsis)),
+        if (book.id == widget.books.chosen?.id)
+          Text('In use', style: Theme.of(context).textTheme.labelSmall),
+      ],
+    ),
+  );
 
   Widget _heading(BuildContext context) {
     final books = widget.books;
@@ -420,28 +366,24 @@ class _BookEditorState extends State<_BookEditor> {
     final theme = Theme.of(context);
     final inUse = books.chosen?.id == book.id;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.l, Space.m, Space.s, 0),
+      padding: const EdgeInsets.fromLTRB(Space.m, 0, Space.xs, 0),
       child: Row(
         children: [
           Expanded(
             child: Text(
               book.name,
-              style: theme.textTheme.titleMedium,
+              style: theme.textTheme.titleSmall,
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          if (inUse)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.m),
-              child: Text('In use', style: theme.textTheme.bodySmall),
-            )
-          else
-            // One per row, so never the filled one.
-            OutlinedButton(
-              onPressed: books.changingReferences
-                  ? null
-                  : () => books.activate(book),
-              child: const Text('Use this book'),
+          if (!inUse)
+            Flexible(
+              child: OutlinedButton(
+                onPressed: books.changingReferences
+                    ? null
+                    : () => books.activate(book),
+                child: const Text('Use', overflow: TextOverflow.ellipsis),
+              ),
             ),
           RowActions(
             tooltip: 'Book actions',
@@ -500,7 +442,7 @@ class _FolderRow extends StatelessWidget {
     return ListRow(
       onTap: onToggle,
       height: bookRowHeight,
-      padding: const EdgeInsets.only(left: Space.s, right: Space.l),
+      padding: const EdgeInsets.only(left: Space.s, right: Space.m),
       child: Row(
         children: [
           Checkbox(
@@ -521,8 +463,19 @@ class _FolderRow extends StatelessWidget {
             size: IconSize.menu,
           ),
           const SizedBox(width: Space.xs),
-          Expanded(child: Text(folder.name, overflow: TextOverflow.ellipsis)),
-          Text('$chapters of $of', style: theme.textTheme.bodySmall),
+          Expanded(
+            flex: 3,
+            child: Text(folder.name, overflow: TextOverflow.ellipsis),
+          ),
+          const SizedBox(width: Space.xs),
+          Flexible(
+            flex: 2,
+            child: Text(
+              '$chapters of $of',
+              style: theme.textTheme.bodySmall,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
     );
@@ -562,7 +515,7 @@ class _ChapterRow extends StatelessWidget {
         Expanded(child: Text(chapter.name, overflow: TextOverflow.ellipsis)),
         ToolButton(
           icon: AppIcons.openElsewhere,
-          tooltip: 'Open in builder',
+          tooltip: 'Open this chapter',
           size: IconSize.menu,
           onPressed: onOpen,
         ),

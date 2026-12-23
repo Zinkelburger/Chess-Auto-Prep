@@ -40,7 +40,7 @@ Places, in order:
   sitting` (0–1000, default 0; `0 = all lines`), `Move delay` (200–2000 ms,
   step 100, default 700), `Replay missed moves` (on), `Rate difficulty
   myself` (off; `Off: graded from your mistakes. On: 1–4 after each line.`).
-  See [trainer](trainer.md).
+  See [training](training.md).
 - **Tactics** — `Accept other winning moves` (off; `Checks alternative answers
   at depth 14`). See [tactics](tactics.md).
 - **Engine** — `Analysis engine` (typeable choice: `Stockfish 19 (built in)`

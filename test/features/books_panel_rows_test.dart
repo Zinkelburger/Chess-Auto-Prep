@@ -1,10 +1,10 @@
-// The Books screen's lists: which book is in use and which is open, the
+// The opening books in the list column: which book is in use and which is open, the
 // repertoires with their boxes and their chapters, the search over both,
 // and what it says when there is nothing to list.
 import 'dart:async';
 
 import 'package:chess_auto_prep/chess/pgn/chapter_heading.dart';
-import 'package:chess_auto_prep/features/books/books_screen.dart';
+import 'package:chess_auto_prep/features/books/books_panel.dart';
 import 'package:chess_auto_prep/storage/book_file.dart';
 import 'package:chess_auto_prep/storage/book_list.dart';
 import 'package:chess_auto_prep/storage/book_snapshot.dart';
@@ -90,7 +90,9 @@ void main() {
   Future<void> show(
     WidgetTester tester, {
     bool load = true,
-    VoidCallback? onAddRepertoire,
+    VoidCallback? onBack,
+    ValueChanged<ChapterRef>? onOpen,
+    double width = 300,
   }) async {
     if (load) {
       await books.load();
@@ -101,11 +103,17 @@ void main() {
         theme: darkTheme(),
         home: Scaffold(
           body: StatusHost(
-            child: BooksScreen(
-              books: books,
-              catalog: catalog,
-              onOpenChapter: (_) {},
-              onAddRepertoire: onAddRepertoire,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: width,
+                child: BooksPanel(
+                  books: books,
+                  catalog: catalog,
+                  onOpenChapter: onOpen ?? (_) {},
+                  onBack: onBack ?? () {},
+                ),
+              ),
             ),
           ),
         ),
@@ -266,29 +274,24 @@ void main() {
       expect(find.text('Course'), findsNothing);
     });
 
-    testWidgets('matching nothing says so, and offers no builder', (
-      tester,
-    ) async {
+    testWidgets('matching nothing says so', (tester) async {
       start();
-      await show(tester, onAddRepertoire: () {});
+      await show(tester);
       await search(tester, 'grob');
       expect(find.text('Nothing matches "grob".'), findsOneWidget);
-      expect(find.text('Open repertoire builder'), findsNothing);
     });
   });
 
-  testWidgets('with no repertoires, says how to make one and offers the '
-      'builder', (tester) async {
+  testWidgets('with no repertoires, says how to make one', (tester) async {
     start(repertoires: const []);
-    await show(tester, onAddRepertoire: () {});
+    await show(tester);
     expect(
       find.text(
-        'Create or import a repertoire, then choose its chapters for this '
+        'Make or import a repertoire, then choose its chapters for this '
         'book.',
       ),
       findsOneWidget,
     );
-    expect(find.text('Open repertoire builder'), findsOneWidget);
   });
 
   testWidgets('a new book is made without a word', (tester) async {
@@ -301,5 +304,54 @@ void main() {
     await tester.pumpAndSettle();
     expect(books.books.map((b) => b.name), contains('Next event'));
     expect(find.text('Could not make the book.'), findsNothing);
+  });
+
+  testWidgets('a book is put to use and out of use, and none is in use then', (
+    tester,
+  ) async {
+    start();
+    await show(tester);
+    await tester.tap(find.text('Club'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use'));
+    await tester.pumpAndSettle();
+    expect(books.chosen?.name, 'Club');
+    expect(find.text('Use'), findsNothing, reason: 'it is in use');
+    await tester.tap(find.byTooltip('Book actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Stop using'));
+    await tester.pumpAndSettle();
+    expect(books.chosen, isNull);
+    expect(books.books, hasLength(2));
+  });
+
+  testWidgets('a chapter is opened from its row, and the arrow goes back to '
+      'the repertoires', (tester) async {
+    final opened = <ChapterRef>[];
+    var back = 0;
+    start();
+    await show(tester, onOpen: opened.add, onBack: () => back++);
+    await tester.tap(find.text('Openings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Open this chapter'));
+    expect(opened, [openings.chapters.single]);
+    await tester.tap(find.byTooltip('Back to repertoires'));
+    expect(back, 1);
+  });
+
+  testWidgets('the books fit the list column at its narrowest and at 200% '
+      'text', (tester) async {
+    start();
+    await books.load();
+    books.setChapter(named('Event'), course, course.chapters.first, true);
+    await show(tester, width: paneMinWidth);
+    expect(tester.takeException(), isNull);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Club'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

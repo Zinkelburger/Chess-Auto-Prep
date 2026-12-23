@@ -358,6 +358,9 @@ final class _HeldProgress implements ProgressFiles {
   final release = Completer<void>();
   final delegate = ScriptedProgress();
   @override
+  Future<ProgressRead> recorded(Set<String> sources) =>
+      delegate.recorded(sources);
+  @override
   Future<ProgressRead> read(
     Set<String> sources, {
     Map<String, Revision>? observed,

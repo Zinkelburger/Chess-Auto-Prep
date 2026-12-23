@@ -19,6 +19,7 @@ import 'package:chess_auto_prep/workspace/document/study_picker.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/repertoire_sides.dart';
 import '../support/scripted_store.dart';
 import '../support/study_fixture.dart';
 import '../support/viewer_fixture.dart';
@@ -90,10 +91,10 @@ void main() {
         final reloading = w.session.reloadFromDisk();
         await pumpEventQueue();
         expect(w.store.readEarly, isNull);
-        w.requests.switchTo(Mode.trainer);
+        w.requests.toTrain();
         read.complete();
         expect(await reloading, isA<DocumentOpened>());
-        expect(w.requests.mode, Mode.trainer);
+        expect(w.requests.training, isTrue);
         expect(w.session.tree!.children.single.san, 'g3');
         expect(w.saver.settled, isTrue);
       },
@@ -105,10 +106,10 @@ void main() {
       final copying = w.session.saveCopy('Editable');
       await pumpEventQueue();
       expect(w.store.createGate, isNull);
-      w.requests.switchTo(Mode.trainer);
+      w.requests.toTrain();
       write.complete();
       expect((await copying as CopySaved).nowEditing, isTrue);
-      expect(w.requests.mode, Mode.trainer);
+      expect(w.requests.training, isTrue);
       expect(w.session.source?.path, '/repertoires/KID/Editable.pgn');
       expect(w.session.commentAt(NodePath.of([0])), contains('frozen words'));
     });
@@ -141,11 +142,11 @@ void main() {
       expect(w.session.cursor.value, NodePath.of([0, 1]));
     });
 
-    test('a file read for the builder leaves the user in a mode they chose '
+    test('a file read for Repertoires leaves the user in a mode they chose '
         'meanwhile', () async {
       w.requests.switchTo(Mode.databases);
       w.store.hold = true;
-      final reading = w.requests.readInBuilder(kid, ['c5']);
+      final reading = w.requests.readInRepertoires(kid, ['c5']);
       await pumpEventQueue();
       expect(w.store.waiting, greaterThan(0));
       w.requests.switchTo(Mode.players);
@@ -206,7 +207,7 @@ void main() {
   });
 
   group('new repertoires', () {
-    test('the clipboard becomes a repertoire, opened in the builder', () async {
+    test('the clipboard becomes a repertoire, opened in Repertoires', () async {
       w.requests.switchTo(Mode.study);
       input.clipboardText = pasted;
       expect(await w.requests.pasteRepertoire(), isA<RequestDone>());
@@ -261,7 +262,7 @@ void main() {
     });
 
     test(
-      'Open PGN file outside the builder reads the file in the viewer',
+      'Open PGN file outside Repertoires reads the file in the viewer',
       () async {
         w.requests.switchTo(Mode.study);
         w.viewerPicker.answer = games.path;
@@ -653,7 +654,7 @@ void main() {
 
   group('keeping the analysis board', () {
     test(
-      'saved to a repertoire becomes a chapter open in the builder',
+      'saved to a repertoire becomes a chapter open in Repertoires',
       () async {
         w.requests.switchTo(Mode.study);
         w.session

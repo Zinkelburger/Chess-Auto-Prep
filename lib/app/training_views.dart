@@ -211,9 +211,9 @@ final class MyGamesView extends ModeView {
     ),
   );
 
-  /// The file of the book at [place], in the builder.
+  /// The file of the book at [place], in Repertoires.
   void _readBook(BookPlace place) =>
-      unawaited(_requests.readInBuilder(place.file.ref, place.sans));
+      unawaited(_requests.readInRepertoires(place.file.ref, place.sans));
 
   @override
   bool walk(int by) {

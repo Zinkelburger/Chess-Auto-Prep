@@ -191,10 +191,16 @@ void main() {
 
   test('file tabs show and restore the mode they were opened in', () async {
     await w.requests.open(kidMain);
-    expect(w.requests.documents.tabs.tabOf(kidMain).title, 'Builder · Main');
+    expect(
+      w.requests.documents.tabs.tabOf(kidMain).title,
+      'Repertoires · Main',
+    );
     w.requests.switchTo(Mode.pgnViewer);
     await pumpEventQueue();
-    expect(w.requests.documents.tabs.tabOf(kidMain).title, 'Builder · Main');
+    expect(
+      w.requests.documents.tabs.tabOf(kidMain).title,
+      'Repertoires · Main',
+    );
     await w.requests.open(benkoMain);
     expect(w.requests.documents.tabs.tabOf(benkoMain).title, 'Viewer · Main');
     w.requests.switchTo(Mode.repertoires);
@@ -513,14 +519,14 @@ void main() {
 
   test('a document handed to another mode is retitled for it', () async {
     await w.requests.open(kidMain);
-    w.requests.documents.carry(Mode.trainer);
-    expect(w.requests.documents.tabs.tabOf(kidMain).title, 'Trainer · Main');
+    w.requests.documents.carry(Mode.study);
+    expect(w.requests.documents.tabs.tabOf(kidMain).title, 'Study · Main');
   });
 
   test('taken down, it hands nothing on', () async {
     await w.requests.open(kidMain);
     final tabs = DocumentTabs(session: w.session, requests: w.requests)
       ..dispose();
-    tabs.carry(Mode.trainer);
+    tabs.carry(Mode.study);
   });
 }

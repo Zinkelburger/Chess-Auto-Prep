@@ -10,6 +10,8 @@ library;
 
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/ui/app_keys.dart';
+import 'package:chess_auto_prep/workspace/reading/edit_switch.dart'
+    show CardSide;
 
 import '../props.dart';
 import 'monkey_window.dart' show Profile;
@@ -117,6 +119,26 @@ final class ToPage extends Act {
 
   @override
   String toString() => 'ToPage($mode)';
+}
+
+/// The switch at the foot of the card in Repertoires, whatever is on screen.
+final class Turn extends Act {
+  Turn(this.side);
+
+  final CardSide side;
+
+  @override
+  String toString() => 'Turn($side)';
+}
+
+/// The opening books, up in the list of Repertoires or put away.
+final class Books extends Act {
+  Books({required this.open});
+
+  final bool open;
+
+  @override
+  String toString() => 'Books(open: $open)';
 }
 
 /// One of the keys bound to [key].
@@ -272,7 +294,9 @@ final _texts = [
 Act _act(Rand r) {
   final n = r.nextInt(1 << 30);
   return switch (r.nextInt(100)) {
-    < 38 => Any(Pick.tap, n),
+    < 33 => Any(Pick.tap, n),
+    < 37 => Turn(r.pick(CardSide.values)),
+    < 38 => Books(open: r.chance(70)),
     < 41 => Any(Pick.doubleTap, n),
     < 45 => Any(Pick.rightTap, n),
     < 48 => Any(Pick.hover, n),
@@ -373,7 +397,7 @@ final _readingKeys = {
 final _readingLabels = RegExp(
   r'^(Start|Back|Forward|End|Actions|Cancel|Close|Dismiss|Settings|'
   r'Hide|Show|Flip|Search|Engine|Expectimax settings|Explorer|Moves|'
-  r'Chapters|Repertoires|Open tools|Find a mode|All players|Groups|'
+  r'Chapters|Repertoires|Read|Edit|Train|Open tools|Find a mode|All players|Groups|'
   r'Previous player|Next player|Positions|Games|Findings|As White|As Black|'
   r'Filters|About)\b',
 );
@@ -384,6 +408,8 @@ bool mayWrite(Act act) => switch (act) {
   Go() ||
   Open() ||
   ToPage() ||
+  Turn() ||
+  Books() ||
   Wait() ||
   Resize() ||
   TextScale() ||

@@ -143,7 +143,7 @@ games are excluded from study training.
 Practice side comes from `[TrainingSide "white|black"]`, falling back to a valid
 imported `[Orientation "white|black"]`. Missing or invalid metadata requires a
 choice; the board's visual default is not silently treated as a training side.
-The trainer honors quiz ranges and retains the selected scope after edits.
+Training honors quiz ranges and retains the selected scope after edits.
 This is line practice, not Lichess interactive-lesson authoring.
 
 ## Save and recover
@@ -179,5 +179,5 @@ chapter; Send to Lichess reads and writes it.
 Unchanged chapters keep their original text, while edits refuse incomplete
 content that cannot be safely rewritten. Undo and recovery use the shared
 storage system ([architecture](../ARCHITECTURE.md)). Training progress for
-study lines goes to the same files as the repertoire trainer
-([trainer.md](trainer.md)); Players links prep and group studies by path.
+study lines goes to the same files as a repertoire's
+([training.md](training.md)); Players links prep and group studies by path.

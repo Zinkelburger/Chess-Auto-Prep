@@ -21,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/book_fixture.dart' show myGame;
 import '../support/fixtures.dart';
+import '../support/repertoire_sides.dart';
 import '../support/scripted_store.dart';
 import '../support/tactics_fixture.dart';
 import '../support/window_fixture.dart';
@@ -61,21 +62,21 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> inTheTrainer(WidgetTester tester) async {
+  Future<void> onTrain(WidgetTester tester) async {
     await w.pumpShell(tester);
     await w.requests.open(kidMain);
     await tester.pumpAndSettle();
-    w.requests.switchTo(Mode.trainer);
+    w.requests.toTrain();
     await tester.pumpAndSettle();
     expect(w.session.source, kidMain);
     expect(w.lineTrainer.board.value, isNull, reason: 'no lesson');
   }
 
-  group('the trainer changes nothing in the repertoire', () {
+  group('Train changes nothing in the repertoire', () {
     testWidgets('an arrow drawn on its board stays on the board', (
       tester,
     ) async {
-      await inTheTrainer(tester);
+      await onTrain(tester);
       final shown = w.session.chapter;
       await drawArrow(tester);
       await w.saver.flush();
@@ -86,7 +87,7 @@ void main() {
     testWidgets('nor do the moves\' menu, the notes or the side', (
       tester,
     ) async {
-      await inTheTrainer(tester);
+      await onTrain(tester);
       final view = tester.widget<WorkspaceView>(find.byType(WorkspaceView));
       view.tabs.show(WorkspaceTab.moves);
       await tester.pumpAndSettle();
@@ -108,15 +109,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Actions'));
       await tester.pumpAndSettle();
-      for (final label in ['Edit', 'Play as White']) {
-        final entry = find.widgetWithText(MenuItemButton, label);
-        expect(entry, findsOneWidget, reason: label);
-        expect(
-          tester.widget<MenuItemButton>(entry).onPressed,
-          isNull,
-          reason: label,
-        );
-      }
+      expect(find.text('Play as White'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
       final move = NodePath.of(const [0]);
       w.session.setComment(move, 'Written while training');
       w.session.setGlyph(move, 1);
@@ -128,24 +123,24 @@ void main() {
       expect(text(kidMain), blackChapter);
     });
 
-    testWidgets('nor does undo take back what was done in the builder', (
+    testWidgets('nor does undo take back what was done on Edit', (
       tester,
     ) async {
       await w.pumpShell(tester);
       await w.requests.open(kidMain);
       await tester.pumpAndSettle();
-      w.session.setComment(NodePath.of(const [0]), 'From the builder');
+      w.session.setComment(NodePath.of(const [0]), 'From Edit');
       await tester.pumpAndSettle();
       final written = text(kidMain);
-      expect(written, contains('From the builder'));
-      w.requests.switchTo(Mode.trainer);
+      expect(written, contains('From Edit'));
+      w.requests.toTrain();
       await tester.pumpAndSettle();
       expect(w.session.canUndo, isFalse);
       await ctrl(tester, LogicalKeyboardKey.keyZ);
       expect(text(kidMain), written);
       expect(find.textContaining('Training does not change'), findsOneWidget);
 
-      w.requests.switchTo(Mode.repertoires);
+      w.requests.offTrain();
       await tester.pumpAndSettle();
       expect(find.textContaining('Training does not change'), findsNothing);
       await ctrl(tester, LogicalKeyboardKey.keyZ);
@@ -153,7 +148,7 @@ void main() {
     });
 
     testWidgets('and its analysis boards take every edit', (tester) async {
-      await inTheTrainer(tester);
+      await onTrain(tester);
       await w.requests.analysis.newAnalysisBoard();
       await tester.pumpAndSettle();
       await drawArrow(tester);
@@ -176,13 +171,13 @@ void main() {
   String typed(WidgetTester tester) =>
       tester.widget<TextField>(noteField()).controller!.text;
 
-  group('a step the disk refused is tried again from the trainer', () {
+  group('a step the disk refused is tried again on Train', () {
     for (final undo in [true, false]) {
       testWidgets(undo ? 'an undo' : 'a redo', (tester) async {
         await w.pumpShell(tester);
         await w.requests.open(kidMain);
         await tester.pumpAndSettle();
-        w.session.setComment(NodePath.of(const [0]), 'From the builder');
+        w.session.setComment(NodePath.of(const [0]), 'From Edit');
         await tester.pumpAndSettle();
         final written = text(kidMain);
         if (!undo) {
@@ -195,7 +190,7 @@ void main() {
           undo ? LogicalKeyboardKey.keyZ : LogicalKeyboardKey.keyY,
         );
         expect(w.saver.state, isA<SaveFailed>());
-        w.requests.switchTo(Mode.trainer);
+        w.requests.toTrain();
         await tester.pumpAndSettle();
         await tester.tap(find.text('Retry save'));
         await tester.pumpAndSettle();
@@ -204,7 +199,7 @@ void main() {
         expect(find.textContaining('Could not save'), findsNothing);
         expect(find.textContaining('Training does not change'), findsNothing);
         final note = w.session.commentAt(NodePath.of(const [0]));
-        expect(note, undo ? contains('Sicilian') : contains('the builder'));
+        expect(note, undo ? contains('Sicilian') : contains('From Edit'));
       });
     }
   });
@@ -220,9 +215,9 @@ void main() {
       await tester.enterText(noteField(), 'a } b');
     }
 
-    testWidgets('while another mode is up, which says why', (tester) async {
+    testWidgets('while Train is up, which says why', (tester) async {
       await typeRefused(tester);
-      w.requests.switchTo(Mode.trainer);
+      w.requests.toTrain();
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(noteField(), findsNothing);
@@ -230,7 +225,7 @@ void main() {
       expect(find.textContaining('Training does not change'), findsNothing);
       expect(text(kidMain), blackChapter);
 
-      w.requests.switchTo(Mode.repertoires);
+      w.requests.offTrain();
       await tester.pumpAndSettle();
       expect(typed(tester), 'a } b');
       expect(find.textContaining('The note was not saved'), findsOneWidget);
@@ -266,16 +261,16 @@ void main() {
       w.question.answer = DraftChoice.keepWaiting;
       expect(await w.parts.exit.mayClose(), isFalse);
       expect(w.question.asked.single, contains('a } b'));
-      w.requests.switchTo(Mode.trainer);
+      w.requests.toTrain();
       await tester.pumpAndSettle();
       w.question.answer = DraftChoice.closeAnyway;
       expect(await w.parts.exit.mayClose(), isTrue);
       expect(w.question.asked, hasLength(2));
     });
 
-    testWidgets('while another document is up in another mode', (tester) async {
+    testWidgets('while another document is up on Train', (tester) async {
       await typeRefused(tester);
-      w.requests.switchTo(Mode.trainer);
+      w.requests.toTrain();
       await tester.pumpAndSettle();
       await w.requests.open(benkoMain);
       await tester.pumpAndSettle();
@@ -283,7 +278,7 @@ void main() {
       w.session.cursor.goTo(c5);
       await tester.pumpAndSettle();
       expect(find.textContaining('The note was not saved'), findsNothing);
-      w.requests.switchTo(Mode.repertoires);
+      w.requests.offTrain();
       await w.requests.open(kidMain);
       w.session.cursor.goTo(c5);
       await tester.pumpAndSettle();
@@ -291,8 +286,8 @@ void main() {
     });
   });
 
-  testWidgets('a note still being typed is written as the mode it was typed '
-      'in writes', (tester) async {
+  testWidgets('a note still being typed is written as the side it was typed '
+      'on writes', (tester) async {
     await w.pumpShell(tester);
     await w.requests.open(kidMain);
     w.session.cursor.goTo(NodePath.of(const [0]));
@@ -302,12 +297,12 @@ void main() {
         of: find.byType(CommentField),
         matching: find.byType(TextField),
       ),
-      'Typed in the builder',
+      'Typed on Edit',
     );
-    w.requests.switchTo(Mode.trainer);
+    w.requests.toTrain();
     await tester.pumpAndSettle();
     await w.saver.flush();
-    expect(text(kidMain), contains('Typed in the builder'));
+    expect(text(kidMain), contains('Typed on Edit'));
   });
 
   testWidgets('a note being typed on Read is held when the mode changes', (
@@ -331,7 +326,7 @@ void main() {
       ),
       'Typed on Read',
     );
-    w.requests.switchTo(Mode.trainer);
+    w.requests.toTrain();
     await tester.pumpAndSettle();
     await w.saver.flush();
     expect(text(kidMain), blackChapter);

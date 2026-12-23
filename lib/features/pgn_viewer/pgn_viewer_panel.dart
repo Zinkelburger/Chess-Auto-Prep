@@ -355,7 +355,7 @@ typedef _ChapterItem = ({
   bool holds,
 });
 
-/// A chapter of the open file, as the builder's outline shows one: its name,
+/// A chapter of the open file, as Repertoires' outline shows one: its name,
 /// bold and accented while the game on the board is in it, and how many
 /// games it holds. A chapter of several games folds; one of a single game
 /// opens it.

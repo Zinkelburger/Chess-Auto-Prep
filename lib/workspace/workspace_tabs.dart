@@ -36,7 +36,7 @@ enum WorkspaceTab {
 }
 
 /// The tabs that mean something with any document on the board; the
-/// puzzle and the book verdict belong to their modes.
+/// puzzle, the lesson and the book verdict belong to their modes.
 List<PaneTab<WorkspaceTab>> get _documentTabs => [
   for (final tab in WorkspaceTab.values)
     if (tab != WorkspaceTab.puzzle &&
@@ -44,13 +44,14 @@ List<PaneTab<WorkspaceTab>> get _documentTabs => [
         tab != WorkspaceTab.book &&
         tab != WorkspaceTab.filter &&
         tab != WorkspaceTab.solitaire &&
+        tab != WorkspaceTab.train &&
         tab != WorkspaceTab.player &&
         tab != WorkspaceTab.playerBook)
       tab.tab,
 ];
 
-/// Builder starts with its building tools, which `ActionLayout.startBuilding`
-/// then sets side by side. Training remains opt-in.
+/// Repertoires on Read and Edit start with the building tools, which
+/// `ActionLayout.startBuilding` then sets side by side.
 PaneTabs<WorkspaceTab> newWorkspaceTabs() => PaneTabs(
   _documentTabs,
   open: const [WorkspaceTab.moves, WorkspaceTab.explorer, WorkspaceTab.search],
@@ -59,7 +60,7 @@ PaneTabs<WorkspaceTab> newWorkspaceTabs() => PaneTabs(
 
 /// The card's tabs as the PGN Viewer and Study start: the moves, the
 /// explorer.
-/// Repertoire operations stay in the builder.
+/// Repertoire operations stay in Repertoires.
 PaneTabs<WorkspaceTab> readingTabs() => PaneTabs(
   [
     WorkspaceTab.moves.tab,
@@ -105,7 +106,7 @@ PaneTabs<WorkspaceTab> viewerTabs() => PaneTabs(
   open: const [WorkspaceTab.moves],
 );
 
-/// The card's tabs in the Repertoire trainer: Train first and always
+/// The card's tabs in Repertoires on Train: Train first and always
 /// there, the moves beside it to read a line in, and the explorer to be
 /// shown when wanted.
 PaneTabs<WorkspaceTab> trainerTabs() => PaneTabs(

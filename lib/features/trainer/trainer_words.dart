@@ -21,10 +21,10 @@ String progressProblem(Object failure, {required String doing}) =>
     };
 
 String emptyReason(NothingToTrain why) => switch (why) {
-  NothingToTrain.noChapter => 'Open a repertoire chapter to train it.',
+  NothingToTrain.noChapter => 'Open a chapter from the list to train it.',
   NothingToTrain.studyChapter =>
     'Choose training sides to practice this study.',
-  NothingToTrain.emptyBook => 'Your book has no chapters yet.',
+  NothingToTrain.emptyBook => 'This opening book has no chapters yet.',
 };
 
 /// The move a lesson is about, numbered as a book prints it: `5.Nf3`.

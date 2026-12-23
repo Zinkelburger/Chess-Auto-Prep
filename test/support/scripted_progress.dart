@@ -87,24 +87,30 @@ final class ScriptedProgress implements ProgressFiles {
   }
 
   @override
+  Future<ProgressRead> recorded(Set<String> sources) async => _rows(sources);
+
+  @override
   Future<ProgressRead> read(
     Set<String> sources, {
     Map<String, Revision>? observed,
   }) async {
     reads++;
-    return readAs ??
-        ProgressLoaded(
-          reviews: {
-            for (final r in reviews.values)
-              if (sources.contains(r.key.source)) r.key: r,
-          },
-          streaks: {...streaks},
-          mistakes: [
-            for (final a in attempts)
-              if (!a.correct && sources.contains(a.key.source)) a,
-          ],
-        );
+    return _rows(sources);
   }
+
+  ProgressRead _rows(Set<String> sources) =>
+      readAs ??
+      ProgressLoaded(
+        reviews: {
+          for (final r in reviews.values)
+            if (sources.contains(r.key.source)) r.key: r,
+        },
+        streaks: {...streaks},
+        mistakes: [
+          for (final a in attempts)
+            if (!a.correct && sources.contains(a.key.source)) a,
+        ],
+      );
 
   @override
   Future<ProgressWrite> write({

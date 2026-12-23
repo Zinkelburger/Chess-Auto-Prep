@@ -23,6 +23,9 @@ class RepertoireTile extends StatelessWidget {
     required this.onToggle,
     required this.selected,
     required this.onOpen,
+    required this.onMade,
+    this.due = 0,
+    this.onTrain,
   });
 
   final Library library;
@@ -31,6 +34,15 @@ class RepertoireTile extends StatelessWidget {
   final VoidCallback onToggle;
   final ChapterRef? selected;
   final ValueChanged<ChapterRef> onOpen;
+
+  /// Opens a chapter just made.
+  final ValueChanged<ChapterRef> onMade;
+
+  /// How many of its lines are due.
+  final int due;
+
+  /// Trains the repertoire whole; null where nothing is trained.
+  final VoidCallback? onTrain;
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +54,9 @@ class RepertoireTile extends StatelessWidget {
           folder: folder,
           expanded: expanded,
           onToggle: onToggle,
-          onOpen: onOpen,
+          onMade: onMade,
+          due: due,
+          onTrain: onTrain,
         ),
         if (expanded)
           for (final chapter in folder.chapters)
@@ -63,7 +77,9 @@ class _RepertoireRow extends StatelessWidget {
     required this.folder,
     required this.expanded,
     required this.onToggle,
-    required this.onOpen,
+    required this.onMade,
+    required this.due,
+    required this.onTrain,
   });
 
   final Library library;
@@ -71,13 +87,18 @@ class _RepertoireRow extends StatelessWidget {
   final bool expanded;
   final VoidCallback onToggle;
 
-  /// Opens a chapter made from the row, as the list's own rows do.
-  final ValueChanged<ChapterRef> onOpen;
+  final ValueChanged<ChapterRef> onMade;
+  final int due;
+  final VoidCallback? onTrain;
 
   String get _subtitle {
     final chapters = folder.chapters.length;
     final counted = chapters == 1 ? '1 chapter' : '$chapters chapters';
-    return '$counted · Modified ${relativeTime(folder.modified)}';
+    return [
+      counted,
+      if (due > 0) '$due due',
+      'Modified ${relativeTime(folder.modified)}',
+    ].join(' · ');
   }
 
   Future<void> _rename(BuildContext context) async {
@@ -113,7 +134,7 @@ class _RepertoireRow extends StatelessWidget {
       name: name,
       failed: 'Could not create the chapter.',
     );
-    if (context.mounted && result is LibraryAdded) onOpen(result.first);
+    if (context.mounted && result is LibraryAdded) onMade(result.first);
   }
 
   Future<void> _delete(BuildContext context) async {
@@ -138,6 +159,7 @@ class _RepertoireRow extends StatelessWidget {
   /// What can be done to the repertoire itself, off while a catalog change
   /// is in flight.
   List<Widget> _actions(BuildContext context) => [
+    if (onTrain != null) rowAction('Train this repertoire', onTrain),
     rowAction(
       'Rename…',
       () => _rename(context),

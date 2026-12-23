@@ -25,7 +25,7 @@ class BoardBookPane extends StatefulWidget {
   final BoardBook book;
   final DocumentSession session;
 
-  /// Opens a place in a repertoire file in the builder.
+  /// Opens a place in a repertoire file in Repertoires.
   final ValueChanged<BookPlace> onReadBook;
 
   /// The book in use and the way to change it.

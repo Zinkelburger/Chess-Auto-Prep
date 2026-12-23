@@ -118,8 +118,8 @@ final class AnalysisRequests {
   }
 
   /// Ctrl+V: the clipboard, taken for what it holds. A FEN, a PGN or bare
-  /// moves come up as a new analysis board, except that in the builder and
-  /// the trainer, with a chapter up, a PGN becomes a new repertoire.
+  /// moves come up as a new analysis board, except that in
+  /// Repertoires, with a chapter up, a PGN becomes a new repertoire.
   Future<RequestResult> paste() => _paste(repertoire: true);
 
   /// Actions ▸ Paste FEN: a FEN on the clipboard, and nothing else, as a
@@ -167,8 +167,7 @@ final class AnalysisRequests {
   );
 
   /// The modes that show the analysis board where they are. The rest have
-  /// no board, or one a lesson or a puzzle may hold, and send it to the
-  /// builder.
+  /// no board, or one a puzzle may hold, and send it to Repertoires.
   static const _keepBoard = {
     Mode.repertoires,
     Mode.pgnViewer,
@@ -187,16 +186,20 @@ final class AnalysisRequests {
         ticket.overtaken) {
       return const RequestDropped();
     }
-    final stays = !_requests.onPage && _keepBoard.contains(_requests._mode);
+    // On Train the board is the lesson's: a position is read beside it.
+    final stays =
+        !_requests.onPage &&
+        !_requests.training &&
+        _keepBoard.contains(_requests._mode);
     if (!stays && !_requests._modeChosenSince) {
-      _requests._inBuilder(from);
+      _requests._inRepertoires(from);
     }
     _requests._saidCopy(leave);
     return const RequestDone();
   }
 
   /// The analysis board as a new chapter [name] of [into], then that chapter
-  /// open in the builder. The board stays as it was, to go back to.
+  /// open in Repertoires. The board stays as it was, to go back to.
   Future<RequestResult> saveBoardToRepertoire(
     RepertoireFolder into,
     String name,
@@ -221,7 +224,7 @@ final class AnalysisRequests {
   }
 
   /// The analysis board as the first chapter of a new repertoire [name],
-  /// opened in the builder.
+  /// opened in Repertoires.
   Future<RequestResult> saveBoardAsRepertoire(String name) async {
     final ticket = _requests._nextRequest();
     final board = _session.chapter;

@@ -12,8 +12,8 @@ import '../../storage/pending_writes.dart';
 import '../../storage/pgn_document_store.dart' as documents;
 
 /// The user's books and the one in use. Every reader of "the book" — the
-/// explorer's Book, My games, the trainer — asks [includes]; the Books
-/// mode makes and edits them.
+/// explorer's Book, My games, the trainer — asks [includes]; the
+/// list of Repertoires makes and edits them.
 ///
 /// Read once and written whole after every change, one write at a time,
 /// the newest carried by the next. Each edit is kept until the file takes
@@ -95,7 +95,7 @@ final class Books extends ChangeNotifier {
   /// Why the books could not be read or written, or null.
   String? get problem => _problem;
 
-  /// The book the Books mode has open: the one asked for, else the active
+  /// The book up to be edited: the one asked for, else the active
   /// one, else the first.
   Book? get editing =>
       _list.byId(_editing) ?? chosen ?? _list.books.firstOrNull;
@@ -162,7 +162,7 @@ final class Books extends ChangeNotifier {
     return inBook == chapters.length ? BookShare.all : BookShare.some;
   }
 
-  /// Opens [book] in the Books mode.
+  /// Puts [book] up to be edited.
   void edit(Book book) {
     if (_editing == book.id) return;
     _editing = book.id;

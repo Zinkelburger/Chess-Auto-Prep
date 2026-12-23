@@ -356,7 +356,7 @@ final class AppEnvironment {
   /// that does not ask for them.
   final ViewerDrafts? viewerDrafts;
 
-  /// The file dialogs of the builder's import and of the PGN Viewer.
+  /// The file dialogs of Repertoires' import and of the PGN Viewer.
   final PgnFilePicker libraryPicker;
   final PgnFilePicker viewerPicker;
   final RecentFiles recentFiles;

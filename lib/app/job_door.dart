@@ -71,6 +71,8 @@ final class JobDoor {
       mode = Mode.repertoires;
     }
     _go(mode, mode == _jobMode ? _jobOpened : null);
+    // The tools that run jobs are on the card of Read and Edit.
+    requests.train(false);
     views[mode]!.layout.reveal(tab);
   }
 

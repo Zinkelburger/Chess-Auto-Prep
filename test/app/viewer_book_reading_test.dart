@@ -3,6 +3,7 @@ import 'package:chess_auto_prep/chess/explorer_choice.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/workspace/document/session_results.dart';
 import 'package:chess_auto_prep/workspace/explorer/explorer_pane.dart';
+import 'package:chess_auto_prep/workspace/reading/edit_switch.dart';
 import 'package:chess_auto_prep/workspace/reading/notes_pane.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -145,21 +146,22 @@ void main() {
   testWidgets('Edit turns the card to Edit: the strip and the board\'s '
       'tools come, and Read puts them away again', (tester) async {
     await openViewer(tester);
-    SegmentedButton<bool> switchOf() => tester.widget<SegmentedButton<bool>>(
-      find.byType(SegmentedButton<bool>),
-    );
-    expect(switchOf().selected, {false});
+    SegmentedButton<CardSide> switchOf() =>
+        tester.widget<SegmentedButton<CardSide>>(
+          find.byType(SegmentedButton<CardSide>),
+        );
+    expect(switchOf().selected, {CardSide.read});
     expect(find.byTooltip('Good move'), findsNothing);
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
-    expect(switchOf().selected, {true});
+    expect(switchOf().selected, {CardSide.edit});
     expect(find.byTooltip('Good move'), findsOneWidget);
     expect(find.text('Engine').hitTestable(), findsOneWidget);
     // The switch is the way out; the strip has no Done of its own.
     expect(find.widgetWithText(FilledButton, 'Done'), findsNothing);
     await tester.tap(find.text('Read'));
     await tester.pumpAndSettle();
-    expect(switchOf().selected, {false});
+    expect(switchOf().selected, {CardSide.read});
     expect(find.byTooltip('Good move'), findsNothing);
     expect(find.text('Engine').hitTestable(), findsNothing);
     expect(tester.takeException(), isNull);

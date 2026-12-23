@@ -52,7 +52,6 @@ void main() {
         search: none,
         accounts: none,
         newBook: none,
-        importCourse: none,
       ),
       context: tester.element(find.byType(SizedBox)),
     );

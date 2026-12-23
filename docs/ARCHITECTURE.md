@@ -21,10 +21,8 @@ never has its own board or move tree.
 
 | Mode (`app/mode.dart`) | Shape |
 |---|---|
-| Repertoire builder | Library list, chapter outline and the Replies/Expectimax/Audit tabs over the workspace |
-| Opening books | Named sets of repertoires and chapters; one book is in use |
+| Repertoires | The list, the opening books and the chapter outline beside the workspace; its card reads, edits or trains the chapter |
 | PGN Viewer | Workspace plus a game list (collections, filters) |
-| Repertoire trainer | A training session driving the workspace as a quiz |
 | Study | Workspace plus chapters, Lichess import/export and quiz markers |
 | Tactics, My games | A puzzle session or your games against your book, on the shared board |
 | Players | A page of people and groups; a person opened from it is their games on the workspace |
@@ -95,8 +93,8 @@ A widget file outside `app/` never imports `dart:io` or `net/`. From
 - A mode is a `ModeView` (`app/mode_view.dart`): it owns its card tabs and
   answers for its list, Actions menu, tab bodies and flags. `Shell` asks the
   mode on screen instead of switching on which mode it is; a new mode is a
-  subclass in its own file (`document_views.dart` holds the builder,
-  trainer, viewer and Study, which share a base) and one arm of
+  subclass in its own file (`document_views.dart` holds the
+  viewer and Study, `repertoire_views.dart` Repertoires, which share a base) and one arm of
   `modeViews`. `WorkspaceView` takes one
   `WorkspaceHooks` value (`workspace/workspace_hooks.dart`) for what the
   window adds.
@@ -452,7 +450,7 @@ The user never asks for a backup and never names one.
   move; a history that cannot move at once is noted under `backup-moves/` and
   moved by the next recovery pass.
 - Content equal to the newest kept version records nothing while that copy
-  is still there; a copy moved away is written again. The builder's
+  is still there; a copy moved away is written again. The outline's
   `Version history` previews each version (checksum-verified) and restores one
   as a separate repertoire.
 - **Versions thin out with age** (`storage/version_thinning.dart`): all from

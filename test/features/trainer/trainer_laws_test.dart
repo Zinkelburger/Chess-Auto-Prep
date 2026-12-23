@@ -10,11 +10,13 @@ import 'package:chess_auto_prep/features/trainer/lesson.dart';
 import 'package:chess_auto_prep/features/trainer/trainer.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
 import 'package:chess_auto_prep/features/trainer/training_scope.dart';
+import 'package:chess_auto_prep/features/trainer/training_selection.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/storage/training_progress.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
+import 'package:chess_auto_prep/workspace/book/repertoire_catalog.dart';
 import 'package:chess_auto_prep/workspace/document/chapter_commands.dart';
 import 'package:dartchess/dartchess.dart' show Chess, Setup;
 import 'package:fake_async/fake_async.dart';
@@ -60,6 +62,7 @@ enum Act {
   openMain,
   reload,
   scope,
+  pauseChapter,
   order,
   limits,
   failWrite,
@@ -126,17 +129,18 @@ final class _Run {
       fixture.session,
       () async => const StartFailed('no engine in this test'),
     );
+    final listed = ScriptedFiles(
+      listing: Repertoires([
+        folder('KID', ['Main', 'Other']),
+      ]),
+    );
+    catalog = RepertoireCatalog(files: listed, root: '/repertoires');
+    unawaited(catalog.refresh());
     trainer = Trainer(
       session: fixture.session,
       settings: settings,
-      chapters: ScopeReader(
-        files: ScriptedFiles(
-          listing: Repertoires([
-            folder('KID', ['Main', 'Other']),
-          ]),
-        ),
-        documents: fixture.store,
-      ),
+      catalog: catalog,
+      chapters: ScopeReader(files: listed, documents: fixture.store),
       files: files,
       analysis: analysis,
       time: (now: () => _start.add(skipped + async.elapsed), jitter: () => 0),
@@ -152,6 +156,7 @@ final class _Run {
   final other = chapterRef('KID', 'Other');
   late SessionFixture fixture;
   late final EngineAnalysis analysis;
+  late final RepertoireCatalog catalog;
   late final Trainer trainer;
   var skipped = Duration.zero;
 
@@ -184,6 +189,7 @@ final class _Run {
     trainer.lesson?.next();
     async.elapse(Duration(milliseconds: 100 * (c.steps.length % 20)));
     trainer.dispose();
+    catalog.dispose();
     analysis.dispose();
     fixture.dispose();
     settings.dispose();
@@ -276,12 +282,25 @@ final class _Run {
       case Act.reload:
         unawaited(trainer.reload());
       case Act.scope:
-        trainer.setScope(
-          const [
-            TrainScope.chapter,
-            TrainScope.repertoire,
-            TrainScope.book,
-          ][pick % 3],
+        switch (pick % 5) {
+          // Study's Train tab, and back.
+          case 0:
+            trainer.trainStudy(whole: pick.isEven);
+          case 1:
+            trainer.selection.enter(fixture.session.source);
+          default:
+            trainer.selection
+              ..enter(fixture.session.source)
+              ..choose(TrainScope.values[pick % 5 - 2]);
+        }
+      case Act.pauseChapter:
+        trainer.selection.pauseScope(
+          pick.isEven,
+          chapter: switch (pick % 3) {
+            0 => null,
+            1 => other,
+            _ => fixture.ref,
+          },
         );
       case Act.order:
         trainer.order = LineOrder.values[pick % LineOrder.values.length];
@@ -369,8 +388,14 @@ final class _Run {
     expect(analysis.paused, held, reason: 'the engine would tell');
     expect(trainer.learnCount, lessThanOrEqualTo(trainer.untrainedCount));
     if (ready case final ready?) {
+      // A paused chapter's lines are in no queue and no count of what is due.
+      final selection = trainer.selection;
       final counts = countsOf(
-        ready.lines,
+        [
+          for (final chapter in ready.chapters)
+            if (!selection.active || !selection.chapterPaused(chapter.ref))
+              ...chapter.lines,
+        ],
         ready.progress.reviews,
         ready.progress.now,
       );

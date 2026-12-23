@@ -169,7 +169,8 @@ class _BoardSide extends StatelessWidget {
                 hooks.builder &&
                 !view._notesUp &&
                 (!hooks.editSwitch || editing.value),
-            reserveNote: hooks.builder || hooks.noteEditing,
+            reserveNote:
+                hooks.builder || hooks.noteEditing || hooks.trainingTools,
             editing: hooks.noteEditing && !hooks.editSwitch && !view._notesUp
                 ? editing
                 : null,
@@ -201,6 +202,7 @@ class _BoardSide extends StatelessWidget {
             claim: claim,
             settings: workspace.settings,
             moves: moves,
+            sizedFor: hooks.trainingTools ? workspace.analysis : null,
           ),
         },
       ),
@@ -215,6 +217,13 @@ class _ReadingCard extends StatelessWidget {
   const _ReadingCard({required this.view});
 
   final WorkspaceView view;
+
+  Widget get _switch => EditSwitch(
+    session: view.workspace.session,
+    editing: view.editing,
+    training: view.hooks.onTurn == null ? null : view.hooks.trainingTools,
+    onTurn: view.hooks.onTurn,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -274,12 +283,11 @@ class _ReadingCard extends StatelessWidget {
                     NavRow(
                       session: workspace.session,
                       book: layout?.book,
-                      leading: hooks.editSwitch
-                          ? EditSwitch(
-                              session: workspace.session,
-                              editing: editing,
-                            )
-                          : null,
+                      bookRoom: hooks.trainingTools,
+                      leadingWidth: hooks.onTurn == null
+                          ? navSwitchWidth
+                          : navTrainSwitchWidth,
+                      leading: hooks.editSwitch ? _switch : null,
                     ),
                   ],
                 ),

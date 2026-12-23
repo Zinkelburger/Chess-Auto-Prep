@@ -21,7 +21,6 @@ import '../features/players/saved_games.dart';
 import '../features/study/studies.dart';
 import '../features/study/studies_state.dart';
 import '../features/trainer/trainer.dart';
-import '../features/trainer/trainer_state.dart';
 import '../storage/chapter_files.dart';
 import '../storage/master_players.dart' show MasterPerson;
 import '../storage/my_games_files.dart';
@@ -409,7 +408,7 @@ final class PlayerModes {
     if (_disposed || made == null) return;
     final opened = await requests.openStudy(made.ref);
     if (_disposed || opened is! RequestDone) return;
-    trainer.setScope(TrainScope.chapter);
+    trainer.trainStudy();
     onOpened?.call();
     _sayLeftOut(made.leftOut);
   }

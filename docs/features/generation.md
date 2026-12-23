@@ -29,8 +29,8 @@ storage in `lib/storage/generation_trees.dart`, `finds_store.dart`,
 ## Screen
 
 The `Expectimax` tab of the action panes: open and selected by default in the
-Repertoire builder (on a chapter or the analysis board), and offered in Player
-analysis. Modes without the tab (Tactics, My games, the trainer) start no
+Repertoires on Read and Edit (on a chapter or the analysis board), and offered in Player
+analysis. Modes without the tab (Tactics, My games, Repertoires on Train) start no
 search.
 
 - **Bar** (never moves) — one filled button that reads `Expectimax`, `Pause`,
@@ -91,7 +91,7 @@ search.
 - **Foot** — `Make lines` (`Write the best moves as lines in a draft chapter
   beside this one, traps marked ?`), then `8 lines in Main (draft)` with
   `Open`. While a draft chapter is on the board: `8 lines proposed` with
-  `Add to Main` (the chapter the draft was made for). After a search of the analysis board in the Repertoire builder,
+  `Add to Main` (the chapter the draft was made for). After a search of the analysis board in Repertoires,
   which has no chapter to draft beside, the foot offers `Save to
   repertoire…` instead. Save failures show `Retry save` / `Discard tree save` and
   `Discard draft save`.

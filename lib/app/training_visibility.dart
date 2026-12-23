@@ -5,8 +5,8 @@ import '../features/trainer/trainer.dart';
 import 'mode.dart';
 import 'workspace_requests.dart';
 
-/// Keeps the Train tab's sitting beside its controls: in the mode it was
-/// started in, with the Train tab open. Anywhere else the board would go on
+/// Keeps a sitting beside its controls: in Repertoires on Train, or in
+/// Study, wherever it was started, with the Train tab open. Anywhere else the board would go on
 /// showing the lesson and taking moves for it with nothing to answer or
 /// leave it by, so the sitting pauses.
 final class SittingInView {
@@ -27,8 +27,10 @@ final class SittingInView {
   /// shell's, one set per mode.
   final bool Function() _trainTabOpen;
 
-  /// The mode the sitting runs in, while one does.
-  Mode? _mode;
+  /// Where the sitting runs, while one does: the mode, and whether that is
+  /// Repertoires on Train.
+  (Mode, bool)? _mode;
+  (Mode, bool) get _here => (_requests.mode, _requests.training);
   bool _wasSuspended = false;
 
   List<Listenable> get _owners => [_trainer, _requests];
@@ -41,10 +43,10 @@ final class SittingInView {
       return;
     }
     final suspended = _trainer.lesson!.suspended;
-    if (_wasSuspended && !suspended) _mode = _requests.mode;
+    if (_wasSuspended && !suspended) _mode = _here;
     _wasSuspended = suspended;
-    final mode = _mode ??= _requests.mode;
-    if (_requests.mode != mode || !_trainTabOpen()) _trainer.suspend();
+    final mode = _mode ??= _here;
+    if (_here != mode || !_trainTabOpen()) _trainer.suspend();
   }
 
   void dispose() {

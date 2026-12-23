@@ -1,13 +1,11 @@
 // The window's columns: the list and the workspace to start with, the
-// outline beside them for a whole-file chapter in the builder, the two
+// outline beside them for a whole-file chapter in Repertoires, the two
 // left columns folded into one below the side-by-side width, ↓ and ↑
 // walking the Positions only while they are in front of the user, and
 // nothing done once the window is gone.
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/app/window_columns.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
-import 'package:chess_auto_prep/workspace/board/board_claim.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/window_fixture.dart';
@@ -21,11 +19,7 @@ void main() {
   setUp(() {
     w = WindowFixture();
     disposed = false;
-    columns = WindowColumns(
-      requests: w.requests,
-      workspace: w.parts.workspace,
-      lesson: ValueNotifier<BoardClaim?>(null),
-    );
+    columns = WindowColumns(requests: w.requests, workspace: w.parts.workspace);
   });
   tearDown(() {
     if (!disposed) columns.dispose();
@@ -41,7 +35,7 @@ void main() {
     expect(panes(), [WindowPane.list, WindowPane.workspace]);
   });
 
-  test('a whole-file chapter in the builder brings the outline beside the '
+  test('a whole-file chapter in Repertoires brings the outline beside the '
       'list', () async {
     w.requests.switchTo(Mode.repertoires);
     await w.requests.open(kidMain);

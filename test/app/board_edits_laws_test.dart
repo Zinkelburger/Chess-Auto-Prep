@@ -8,6 +8,7 @@ import 'package:chess_auto_prep/workspace/board/board_view.dart';
 import 'package:chess_auto_prep/workspace/document/session_results.dart';
 import 'package:chess_auto_prep/workspace/reading/comment_field.dart';
 import 'package:chess_auto_prep/workspace/reading/edit_strip.dart';
+import 'package:chess_auto_prep/workspace/reading/edit_switch.dart';
 import 'package:chess_auto_prep/workspace/workspace_tabs.dart';
 import 'package:chess_auto_prep/workspace/workspace_view.dart';
 import 'package:flutter/gestures.dart';
@@ -23,7 +24,9 @@ import '../support/window_fixture.dart';
 /// The law of the board: an edit made by hand only ever changes the move the
 /// board shows. Whatever has the board in the document's place — a lesson, the
 /// explorer Book's free board, the Analysis tab — the document behind it takes
-/// none, undo and redo included, and under a lesson its cursor stays put.
+/// none, undo and redo included, and under a lesson its cursor stays put. On
+/// Train nothing a hand does changes the document, lesson or not, and the card
+/// turned to either side of it keeps the document as it was.
 void main() {
   const name = 'an edit by hand only ever changes the move the board shows';
   testWidgets(
@@ -49,7 +52,7 @@ enum _Do {
   moves(3),
   mode(2),
   goTo(4),
-  readEdit(3),
+  turn(7),
   // What a hand does.
   key(6),
   undo(4),
@@ -60,6 +63,8 @@ enum _Do {
 
   const _Do(this.weight);
   final int weight;
+
+  bool get byHand => index >= key.index;
 }
 
 typedef _Step = (_Do what, int n);
@@ -143,6 +148,7 @@ final class _Run {
     final shown = _onBoard;
     final strip = tester.getSize(find.byType(EditStrip)).height;
     final quiet = session.refusedEdit == null;
+    final training = w.requests.training;
     await _step(step);
     await tester.pumpAndSettle();
     await w.saver.flush();
@@ -153,7 +159,7 @@ final class _Run {
         writeChapter(before),
         reason: 'the document behind the board',
       );
-      final keeping = step.$1 == _Do.readEdit;
+      final keeping = step.$1 == _Do.turn;
       if (!keeping) expect(_saved, saved, reason: 'its file');
     } else if (step.$1 != _Do.undo && step.$1 != _Do.redo) {
       final now = _notes(session.chapter!.tree);
@@ -165,6 +171,21 @@ final class _Run {
           reason: 'the move at $at was not on the board',
         );
       }
+    }
+    if (training && step.$1.byHand && !session.isScratch) {
+      expect(
+        writeChapter(session.chapter!),
+        writeChapter(before),
+        reason: 'the document on Train',
+      );
+      expect(_saved, saved, reason: 'its file');
+    }
+    // The Analysis tab's own board is read or edited, never trained on.
+    if (step.$1 == _Do.turn && !w.parts.workspace.inspection!.active) {
+      expect(
+        w.requests.training,
+        w.requests.mode == Mode.repertoires && _side(step.$2) == 'Train',
+      );
     }
     final now = session.boardHold;
     if (hold == BoardHold.lesson && now == hold) {
@@ -222,12 +243,20 @@ final class _Run {
             : WorkspaceTab.analysis;
         _view.layout?.reveal(tab);
       case _Do.mode:
-        w.requests.switchTo(n.isEven ? Mode.trainer : Mode.repertoires);
+        // Off to a mode with no lesson of its own and back, as it was left.
+        w.requests.switchTo(Mode.players);
+        await tester.pumpAndSettle();
+        w.requests.switchTo(Mode.repertoires);
       case _Do.goTo:
         final paths = nodePaths(w.session.tree!);
         w.session.cursor.goTo(paths[n % paths.length]);
-      case _Do.readEdit:
-        await _tap(find.text(n.isEven ? 'Read' : 'Edit'));
+      case _Do.turn:
+        await _tap(
+          find.descendant(
+            of: find.byType(EditSwitch),
+            matching: find.text(_side(n)),
+          ),
+        );
       case _Do.key:
         await tester.sendKeyEvent(_keys[n % _keys.length]);
       case _Do.undo:
@@ -248,6 +277,8 @@ final class _Run {
         await _draw(n);
     }
   }
+
+  static String _side(int n) => const ['Read', 'Edit', 'Train', 'Train'][n % 4];
 
   static final _keys = [
     LogicalKeyboardKey.arrowLeft,

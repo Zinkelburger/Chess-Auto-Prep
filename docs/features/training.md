@@ -1,63 +1,68 @@
-# Repertoire trainer
+# Training
 
-Someone with a repertoire or a downloaded course opens the **Repertoire
-trainer** (mode menu, Repertoires group) to learn new lines and review due ones
-from memory; they leave with spaced-repetition progress saved per line. The
-same trainer is the **Train** tab in Repertoire builder and Study. The mode has
-the app's three panels: one repertoire outline, the shared board, and
-adjustable tool panes.
+Learning new lines and reviewing due ones from memory: `Train` at the foot of
+the card in [Repertoires](repertoires.md), and the `Train` tab in
+[Study](study.md). The user leaves with spaced-repetition progress saved per
+line, and with no word or move of the file changed.
 
-Code: `lib/features/trainer/` (`Trainer` scope/loading in `trainer.dart`,
-`TrainingProgress` in `progress.dart`, `Lesson` sitting in `lesson.dart`),
-pure rules in `lib/chess/training/` (`schedule.dart` SM-2, `drill.dart` one
-line, `sitting_moves.dart` what a sitting has covered, `sitting.dart`,
+Code: `lib/features/trainer/` (`Trainer` scope and loading in `trainer.dart`,
+`TrainingSelection` what Repertoires trains, `TrainingHome` and its rows
+between sittings, `TrainingProgress` in `progress.dart`, `Lesson` the sitting
+in `lesson.dart`, `LessonView`, `DueToday` the counts over the list), pure
+rules in `lib/chess/training/` (`schedule.dart` SM-2, `drill.dart` one line,
+`sitting_moves.dart` what a sitting has covered, `sitting.dart`,
 `line_order.dart`), files in `lib/storage/training_store.dart`,
-`training_progress.dart` and `training_rows.dart`, the mode in `lib/app/document_views.dart` (`TrainerView`).
+`training_progress.dart` and `training_rows.dart`; the card on Train is
+`TrainingView` in `lib/app/repertoire_views.dart`, the ways in and out
+`lib/app/train_doors.dart`.
 
-## Choose a repertoire and scope
+## Screen
 
-The left panel has a searchable repertoire switcher and **Import course PGN…**.
-The trainer remembers its repertoire in settings, independently of the file
-being read on the board, and follows it through a rename or move. It opens on the whole repertoire, so **Learn** starts
-at the first unfinished line without a chapter or line selection. Import uses
-the normal guarded repertoire importer and leaves the downloaded original alone. Actions ▸ Training has **Learn** and **Review** (off with nothing to
-learn or review), and Actions ▸ File **Import course PGN…**.
+The `Train` tab between sittings, top to bottom:
 
-The outline expands chapters and lines. A chapter selects its training scope;
-a line selects its scope and previews its moves on the board without starting
-a quiz. **Whole repertoire** returns to the broad scope. Each level offers
-Learn and Review. Line checkboxes mark known material **Learned**; row menus
-also offer reading and training. Model games and lines with no moves to ask
-remain read-only and never enter queues. When the repertoire list cannot be
-read, a Book or repertoire scope says so with **Try again** instead of calling
-the book empty, and the scope buttons stay so the open chapter can be trained.
+- **Scope** — `Chapter | Repertoire | Book`, the last being the opening book
+  in use, whose chip is under it; in Study `This chapter | Whole study` and
+  `Training sides…`. A chapter that comes up on the board is what is trained;
+  the wider scopes last while the same chapter stays up. With no chapter up,
+  the repertoire last trained is offered whole.
+- **Training actions** (`⋯`) — `Training settings…`, `Mark every line
+  learned`, `Mark every line untrained`, `Pause chapter training` or `Pause
+  repertoire training`, `Reload progress`.
+- **Counts** — `12 learned · 3 due · 40 untrained · 1 excluded`; those due are
+  among the learned.
+- **Start** — `Review 3` and `Learn 10`, the filled one being what there is to
+  do: Review while lines are due. `Nothing due. Choose a line below to
+  practice.` A paused scope has `Resume` instead.
+- **Review** — `Due`, `All learned` or `Choose lines`, which ticks lines for
+  this sitting and narrows Learn to the new ones among them.
+- **Chapters | Lines | Mistakes · n**, each with a search. A chapter's row
+  says `12 of 40 learned · 3 due`; a click trains it alone, its menu has
+  `Review this chapter`, `Learn this chapter` and its pause. A line's row has
+  its name, the moves from where it leaves the line above, when it is due and
+  a `Learned` box; a click trains it whether or not it is due, its menu has
+  `Train this line`, `Read moves and notes` and `Exclude from training` /
+  `Include in training`. Lines can be put in training order, the file's order,
+  or most likely first when a generated chapter says how likely they are. A
+  mistake's row says `Book: 3...a6 · You: 3...Nf6`; a click puts the position
+  it was made in on the board and leaves the list up.
+- **Empty and failed states** — `Open a chapter from the list to train it.`;
+  with no repertoires at all, `Import course PGN…`; a list of repertoires that
+  cannot be read says so with `Try again`, and the open chapter can still be
+  trained.
 
-**Review → Due / All learned / Choose lines** controls the next review.
-Choose lines changes the outline checkboxes into session selection; the same
-selection also narrows Learn to new lines. Review of an explicitly selected
-line is available before its due date. Due/All learned and manual-rating
-preferences are remembered; temporary selections are not.
+In Repertoires the file's moves are a tab beside `Train`. An edit tried by hand
+is answered `Training does not change the file. Switch to Edit to change it.` Unsaved changes held on Read are named: `Unsaved changes in “X”
+are not in the training until you save them.`
 
-**Pause line training** preserves the line's history. Chapter and repertoire
-pauses are remembered separately, cover newly added lines as well and follow
-a repertoire or chapter file that is renamed or moved. Resuming
-a parent keeps individually paused children paused. Learned checkboxes change
-knowledge without clearing a pause. **Stop for now** ends the current sitting;
-completed progress is saved, and the next Learn skips completed lines. An
-unfinished line starts again after an app restart.
+Model games and lines with no moves to ask are there to be read and never
+enter a queue. Pausing keeps a line's history; chapter and repertoire pauses
+are remembered separately, cover lines added later and follow a file or folder
+that is renamed or moved. Resuming a repertoire keeps a chapter's own pause.
 
-The builder's contextual Train tab retains Chapter, Repertoire and Book
-scopes, line ordering (training order, the file's order, or most likely first
-from a generated chapter's `CumProb`), searchable **Lines** and **Mistakes**.
-Book includes the active book's selected chapters.
-
-In Study the Train tab offers **This chapter** / **Whole study** and
-**Training sides…** (see [study.md](study.md)); a chapter's side comes from
-`TrainingSide`, else `Orientation`, and a chapter with neither is left out until
-one is chosen. Players → **Train group study** opens the group's study in Study
-(creating `Prep – {group}` from the members' prep studies when the group has
-none) with **Whole study** selected. Reading a line opens that study game at the
-requested move.
+In Study a chapter's side comes from `TrainingSide`, else `Orientation`, and a
+chapter with neither is left out until one is chosen. Players → `Train group
+study` opens the group's study (creating `Prep – {group}` from the members'
+prep studies when the group has none) with `Whole study` selected.
 
 ## Learn and review
 
@@ -100,25 +105,23 @@ line without markers is drilled whole; an end marked before the start is
 ignored.
 
 Sittings fix their set when started; a line paused meanwhile is passed over. Play on the board or type SAN/UCI in the
-move field. While a lesson has the board nothing done by hand changes the
+move field. The board keeps its size and place. While a lesson has the board nothing done by hand changes the
 document behind it or moves its cursor, in every mode that trains
 ([the rule](workspace.md#actions)). The board faces your side and engine analysis pauses while the
 sitting holds it. Incorrect moves show the expected move, then play the
 correction. Missed quiz moves are replayed at the end unless disabled.
 Nothing beyond the shown moves is printed in the lesson move list. Other
-answer-bearing panes start concealed. **Study position**, or **Reveal help and
-study** in an adjacent pane, suspends the lesson and opens a scratch copy of
-its line at the current position. Analysis and Explorer can then be used
-alongside Train, with the normal database choices and resizable pane controls.
-The dedicated trainer's Analysis tab is its only engine surface and uses the
-shared engine on that board; exploration never edits the repertoire. With
-a repertoire itself on the board, moves it holds are followed and nothing done
-by hand changes it, undo included: a new move is not played and the edit strip
-says `Training does not change the file. New analysis tab opens a copy to try
-moves on.` (see [workspace](workspace.md)).
-**Resume** restores the
-retained lesson position and conceals answers again. Engine startup failure
-stays in the normal engine controls and does not prevent returning.
+answer-bearing panes start concealed, and the outline has the chapters' names alone. **Study position**, or **Reveal help and study** in an adjacent pane,
+suspends the lesson and opens a scratch copy of its line at the current
+position on the Analysis tab, with the engine on; exploring there never edits
+the repertoire. **Read** or **Edit** at the card's foot pauses the lesson and
+opens the file at its position ([Repertoires](repertoires.md#actions)).
+**Resume** restores the lesson where it was and conceals answers again.
+
+A sitting is paused, never dropped, by going to another mode, another side of
+the card or closing the Train tab; it goes on over an edit made to its file
+elsewhere, and a new sitting is not started over it unasked. An unfinished
+line starts again after an app restart.
 
 A tab picked from `+` while the card is one pane opens under the lesson, as in
 the PGN Viewer. The lesson fits that half of the card: the heading, prompt,
@@ -128,7 +131,7 @@ over the four buttons. A pane too short for even that scrolls whole.
 
 **Space** advances a learning step, skips ahead past moves playing themselves,
 or takes the offered grade, **1–4** rate,
-**↓** skips, **Escape** returns to the list. Skip and Restart line are available during the lesson,
+**↓** skips, **Escape** leaves the lesson. Skip and Restart line are available during the lesson,
 and its **Line actions** menu (`⋯`) offers **View moves and notes** — the
 whole line with its comments, read-only, until Hide — and **Pause line training**, which takes the line out through the normal training records
 and goes on to the next. The recap
@@ -140,19 +143,12 @@ the line's schedule unchanged; accepted writes remain owned by the app.
 **Training actions → Training settings…** opens the **Training** group of
 Settings. **New lines per sitting** (default 10) and **Reviews per sitting**
 (default 0) accept 0–1000, 0 meaning all lines; **Move delay** is 200–2000 ms
-(default 700). Replay missed moves and Rate
-difficulty myself are optional. Preferences persist in the existing settings file and
-are captured for a sitting, so changing them does not alter an active lesson.
+(default 700). Replay missed moves and Rate difficulty myself are optional.
+They are captured for a sitting, so changing them does not alter an active
+lesson. The repertoire last trained, `Due` / `All learned` and the pauses are
+kept in the settings too; ticked lines are not.
 
-The training home shows learned/total and due counts. Its outline offers
-reading and training actions, Learned checkboxes and line pauses. **Training
-actions** also holds **Mark scope as learned**, **Mark scope as new** and
-**Reload progress**. **Mistakes · n** lists the current scope's mistakes
-(`Played … · expected …`) without a search field; selecting one opens its
-position. The builder's Train tab also offers opening a line in Builder and
-searchable mistakes.
-
-The four existing Documents files remain the source of truth:
+The progress is four files in Documents:
 `repertoire_reviews.csv`, `repertoire_review_history.csv`,
 `repertoire_move_progress.csv`, `repertoire_move_attempts.jsonl`.
 Scheduling is SM-2 per line, in calendar days on your own clock: a line due on

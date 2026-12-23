@@ -193,6 +193,69 @@ void main() {
       expect(await pending.settle(), contains('A line could not be excluded.'));
     });
   });
+
+  group('an answer the log did not take', () {
+    late ScriptedProgress files;
+    late TrainingProgress progress;
+    late TrainingLine line;
+
+    setUp(() {
+      files = ScriptedProgress();
+      line = lines.first;
+      progress = TrainingProgress(
+        files: files,
+        loaded: const ProgressLoaded(reviews: {}, streaks: {}, mistakes: []),
+        time: (now: () => _now, jitter: () => 0),
+        pendingWrites: pending,
+      );
+      addTearDown(progress.dispose);
+    });
+
+    /// White's second move answered wrong.
+    Future<ProgressWrite> answerWrong() => progress.answered(line, (
+      ply: 2,
+      fen: const Fen(
+        'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+      ),
+      played: 'Nc3',
+      expected: 'Nf3',
+      correct: false,
+      phase: AttemptPhase.drilling,
+    ));
+
+    test('is written by the retry, and its problem clears', () async {
+      files.logAs = const ProgressFailed('Documents unreachable');
+      expect(await answerWrong(), isA<ProgressFailed>());
+      files.nextWrite = const ProgressFailed('disk full');
+      await progress.finished(line, Rating.hard, clean: false);
+      expect(await pending.settle(), contains('An answer could not be'));
+      expect(files.attempts, isEmpty);
+      files.logAs = null;
+      expect(await progress.retry(line), isA<ProgressWritten>());
+      expect(await pending.settle(), isNull);
+      expect(files.attempts.single.played, 'Nc3');
+      expect(files.history.single.rating, 'hard');
+      expect(progress.mistakes.single.played, 'Nc3');
+    });
+
+    test(
+      'lands with the line\'s rating, once, and its problem clears',
+      () async {
+        files.logAs = const ProgressFailed('disk full');
+        await answerWrong();
+        expect(progress.mistakes, isEmpty, reason: 'not logged yet');
+        files.logAs = null;
+        expect(
+          await progress.finished(line, Rating.hard, clean: false),
+          isA<ProgressWritten>(),
+        );
+        expect(await pending.settle(), isNull);
+        await progress.retry(line);
+        expect(files.attempts, hasLength(1));
+        expect(progress.mistakes, hasLength(1));
+      },
+    );
+  });
 }
 
 /// [ScriptedProgress] that also keeps the streak changes each write asked
@@ -223,6 +286,9 @@ final class _Recording implements ProgressFiles {
   @override
   Future<ProgressWrite> commit(ProgressOperation operation) =>
       inner.commit(operation);
+
+  @override
+  Future<ProgressRead> recorded(Set<String> sources) => inner.recorded(sources);
 
   @override
   Future<ProgressRead> read(

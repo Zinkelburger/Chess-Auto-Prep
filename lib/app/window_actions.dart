@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-import '../features/books/books_screen.dart' show newBook;
+import '../features/books/books_panel.dart' show newBook;
 import '../features/pgn_viewer/export_dialog.dart';
 import '../features/settings/setting_rows.dart';
 import '../features/settings/settings_dialog.dart';
@@ -43,7 +43,6 @@ final class WindowActions {
     required this.inspecting,
     required this.settingRows,
     required this.settingsAlso,
-    required this.importCourse,
   });
 
   final WorkspaceRequests requests;
@@ -66,9 +65,6 @@ final class WindowActions {
   /// besides the store they are built from: the Lichess account.
   final List<SettingGroup> Function() settingRows;
   final Listenable settingsAlso;
-
-  /// A course PGN into the repertoires, then its Train tab.
-  final VoidCallback importCourse;
 
   ModeView get _view => view();
 
@@ -138,7 +134,6 @@ final class WindowActions {
             accounts: () => unawaited(editAccounts(context, training.myGames)),
             newBook: () =>
                 unawaited(newBook(context, workspace.books, say: requests.say)),
-            importCourse: importCourse,
           ),
           context: context,
         ));

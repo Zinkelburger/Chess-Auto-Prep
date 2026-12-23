@@ -371,8 +371,7 @@ String _refusalNotice(EditRefused refusal) => switch (refusal) {
     'That change was not made: $reason. The chapter is as it was.',
   MoveLost() => 'That move could not be written, so nothing was saved.',
   FileOnlyFollowed() =>
-    'Training does not change the file. New analysis tab opens a copy to try '
-        'moves on.',
+    'Training does not change the file. Switch to Edit to change it.',
   BoardOffTheFile() =>
     'The board is off the file, so nothing in it was changed. Go back to the '
         'file to edit it.',

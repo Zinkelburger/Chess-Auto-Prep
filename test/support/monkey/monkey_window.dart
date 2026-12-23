@@ -47,7 +47,7 @@ import 'monkey_outside.dart';
 import 'monkey_players.dart';
 
 /// What a player has when the monkey sits down.
-enum Profile { empty, repertoire, study, games, players, broken }
+enum Profile { empty, repertoire, training, study, games, players, broken }
 
 /// The files the file dialogs pick from, outside Documents.
 const _downloaded = '/Downloads/new games.pgn';
@@ -71,7 +71,7 @@ const _brokenPgn = '''
 Map<String, List<int>> _filesOf(Profile profile) {
   final text = switch (profile) {
     Profile.empty => const <String, String>{},
-    Profile.repertoire => const {
+    Profile.repertoire || Profile.training => const {
       '$repertoiresAt/KID/Main.pgn': blackChapter,
       '$repertoiresAt/KID/Notes with a very long name for one chapter of the '
               'King’s Indian Defence.pgn':
@@ -143,7 +143,7 @@ final class MonkeyProfile {
     wait: () => later(diskTakes),
   );
   late final books = MemoryBooks(
-    kind == Profile.repertoire
+    kind == Profile.repertoire || kind == Profile.training
         ? const BookList(
             books: [
               Book(id: 'one', name: 'Test book', repertoires: {'KID'}),
@@ -166,6 +166,10 @@ final class MonkeyProfile {
       Profile.empty => null,
       Profile.repertoire => SavedPlace(
         mode: Mode.repertoires.name,
+        path: '$repertoiresAt/KID/Main.pgn',
+      ),
+      Profile.training => const SavedPlace(
+        mode: Mode.trainingName,
         path: '$repertoiresAt/KID/Main.pgn',
       ),
       Profile.study => SavedPlace(

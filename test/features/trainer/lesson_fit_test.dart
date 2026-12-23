@@ -103,7 +103,7 @@ void main() {
         }
 
         inView(find.text('Your move'));
-        inView(find.text('Back to lines'));
+        inView(find.text('Stop for now'));
         for (final uci in ['e2e4', 'g1f3', 'f1c4']) {
           trainer.lesson!.play(uci);
           await tester.pump(const Duration(seconds: 2));
@@ -112,7 +112,7 @@ void main() {
         inView(find.text('Line complete!'));
         inView(find.widgetWithText(FilledButton, 'Good · 10d'));
         inView(find.widgetWithText(OutlinedButton, 'Again · now'));
-        inView(find.text('Back to lines'));
+        inView(find.text('Stop for now'));
         expect(
           find.text('How well did you know this?'),
           findsNothing,

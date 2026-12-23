@@ -1,5 +1,5 @@
 // What a mode is unless it says otherwise, seen in Databases, which says
-// nothing: a game read, never written; the whole board; the builder and a
+// nothing: a game read, never written; the whole board; Repertoires and a
 // new analysis tab offered; the arrow keys left to the file; a tab picked
 // from `+` joining the pane it was picked in; and the engine kept to one
 // pane.
@@ -27,8 +27,7 @@ void main() {
     expect(view.quietReading, isFalse);
   });
 
-  test('the builder and a new analysis tab are offered', () {
-    expect(view.offersBuilder, isTrue);
+  test('a new analysis tab is offered', () {
     expect(view.offersNewAnalysis, isTrue);
   });
 

@@ -35,6 +35,13 @@ void main() {
   ChapterLines onBoard(ChapterRef chapter) =>
       (ref: chapter, lines: const [], revision: scriptedRevision(_main));
 
+  /// Every chapter of KID, the open one as it is on the board.
+  Future<List<ChapterLines>> repertoire(ChapterLines open) async =>
+      (await reader.chaptersWhere(
+        (ref) => ref.path.startsWith('/repertoires/KID/'),
+        open,
+      )).chapters;
+
   setUp(() {
     store = ScriptedDocumentStore();
     store.documents[kidMain] = Opened(_main, scriptedRevision(_main));
@@ -51,20 +58,20 @@ void main() {
     test(
       'survives while every source is the version it was read from',
       () async {
-        final chapters = await reader.repertoireOf(onBoard(kidMain));
+        final chapters = await repertoire(onBoard(kidMain));
         expect(await reader.unchanged(chapters), isTrue);
       },
     );
 
     test('is dropped when one of its files changed', () async {
-      final chapters = await reader.repertoireOf(onBoard(kidMain));
+      final chapters = await repertoire(onBoard(kidMain));
       const edited = '$_other\n';
       store.documents[kidOther] = Opened(edited, scriptedRevision(edited));
       expect(await reader.unchanged(chapters), isFalse);
     });
 
     test('is dropped when a file of the same text took the path', () async {
-      final chapters = await reader.repertoireOf(onBoard(kidMain));
+      final chapters = await repertoire(onBoard(kidMain));
       store.documents[kidOther] = Opened(
         _other,
         Revision(scriptedRevision(_other).contentHash, nativeIdentity: 'new'),
@@ -73,31 +80,25 @@ void main() {
     });
 
     test('is dropped when one of its files went', () async {
-      final chapters = await reader.repertoireOf(onBoard(kidMain));
+      final chapters = await repertoire(onBoard(kidMain));
       store.documents.remove(kidOther);
       expect(await reader.unchanged(chapters), isFalse);
     });
   });
 
-  test('a repertoire is the folder holding the chapter, the open one taken '
+  test('a repertoire is read in the folder\'s order, the open chapter taken '
       'as it is on the board', () async {
     files.listing = Repertoires([
       folder('benko', ['Main']),
       folder('KID', ['Main', 'Other']),
     ]);
     final open = onBoard(kidMain);
-    final chapters = await reader.repertoireOf(open);
+    final chapters = await repertoire(open);
     expect([for (final c in chapters) c.ref], [kidMain, kidOther]);
     expect(identical(chapters.first, open), isTrue);
     expect(chapters.last.revision, scriptedRevision(_other));
     expect(chapters.last.lines, hasLength(1));
     expect(store.opened, [kidOther]);
-  });
-
-  test('a chapter in no folder is trained alone', () async {
-    final loose = ref('Loose', 'Alone');
-    final open = onBoard(loose);
-    expect(await reader.repertoireOf(open), [open]);
   });
 
   test('a book leaves out drafts and files that cannot be read, and reads a '

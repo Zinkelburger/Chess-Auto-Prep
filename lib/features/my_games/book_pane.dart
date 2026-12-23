@@ -25,7 +25,7 @@ class BookPane extends StatefulWidget {
   final GameBook book;
   final DocumentSession session;
 
-  /// Opens a place in a repertoire file in the builder, which is the
+  /// Opens a place in a repertoire file in Repertoires, which is the
   /// shell's business.
   final ValueChanged<BookPlace> onReadBook;
 

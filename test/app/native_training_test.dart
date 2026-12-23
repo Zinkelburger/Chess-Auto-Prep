@@ -6,6 +6,7 @@ import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/chess/training/schedule.dart';
 import 'package:chess_auto_prep/features/study/study_commands.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
+import 'package:chess_auto_prep/features/trainer/training_selection.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/training_progress.dart';
 import 'package:chess_auto_prep/storage/training_rows.dart';
@@ -123,7 +124,9 @@ void main() {
       await File(file.path).writeAsString(
         '// Color: White\n\n${_study.replaceFirst('e4 e5', 'c4 e5')}',
       );
-      app.parts.training.lines.setScope(TrainScope.repertoire);
+      app.parts.training.lines.selection
+        ..enter(ref)
+        ..choose(TrainScope.repertoire);
       await app.parts.training.lines.reload();
       expect(app.parts.training.lines.state, isA<TrainerFailed>());
       expect(
@@ -177,7 +180,7 @@ void main() {
       final ref = ChapterRef.at(disk.ref('studies/Prep.pgn').path);
       await disk.put(ref, _study);
       final group = PlayerGroup.create('Club').edited({'study': ref.path});
-      app.parts.training.lines.setScope(TrainScope.book);
+      app.parts.training.lines.selection.showBook();
       await app.parts.players.trainGroupStudy(group);
       await app.parts.training.lines.reload();
       expect(
@@ -185,7 +188,8 @@ void main() {
         Mode.study,
         reason: 'a group study trains in Study\'s Train pane',
       );
-      expect(app.parts.training.lines.scope, TrainScope.chapter);
+      expect(app.parts.training.lines.selection.active, isFalse);
+      expect(app.parts.training.lines.wholeStudy, isTrue);
       expect(ready().lines.map((line) => line.moves.first.san), ['e4', 'd4']);
       expect(ready().lines.map((line) => line.side), [Side.white, Side.black]);
       final keys = ready().lines.map((line) => line.key).toList();

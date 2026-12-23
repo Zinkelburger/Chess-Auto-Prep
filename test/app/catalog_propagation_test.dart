@@ -2,6 +2,7 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/features/library/library_state.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
+import 'package:chess_auto_prep/features/trainer/training_selection.dart';
 import 'package:chess_auto_prep/storage/book_list.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
@@ -71,7 +72,9 @@ void main() {
       ]);
       await app.library.refresh();
       await app.session.open(a);
-      app.lineTrainer.setScope(scope);
+      app.lineTrainer.selection
+        ..enter(app.session.source)
+        ..choose(scope);
       await app.lineTrainer.reload();
       app.lineTrainer.learn();
       final lesson = app.lineTrainer.lesson;
@@ -118,7 +121,9 @@ void main() {
       await app.session.open(a);
       expect(app.outline.repertoire?.name, 'KID');
       expect(app.outline.chapters, hasLength(2));
-      app.lineTrainer.setScope(TrainScope.repertoire);
+      app.lineTrainer.selection
+        ..enter(app.session.source)
+        ..choose(TrainScope.repertoire);
       await app.lineTrainer.reload();
       listed([a, c]);
       expect(await app.library.renameChapter(b, 'C'), isA<LibraryDone>());
@@ -160,7 +165,9 @@ void main() {
       listing([kidMain, b]);
       await app.library.refresh();
       await app.session.open(kidMain);
-      app.lineTrainer.setScope(TrainScope.repertoire);
+      app.lineTrainer.selection
+        ..enter(app.session.source)
+        ..choose(TrainScope.repertoire);
       await app.lineTrainer.reload();
       List<String> sources() => (app.lineTrainer.state as TrainerReady).chapters
           .map((chapter) => chapter.ref.path)

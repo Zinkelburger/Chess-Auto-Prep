@@ -1,26 +1,27 @@
 import 'package:flutter/material.dart';
 
+import '../../storage/chapter_files.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/list_message.dart';
 import '../../ui/theme.dart';
 import '../../workspace/board/move_field.dart';
 import 'lesson_view.dart';
-import 'line_list.dart';
 import 'trainer.dart';
 import 'trainer_state.dart';
 import 'trainer_words.dart';
 import 'training_home.dart';
+import 'training_selection.dart';
 
-/// The Train tab of the reading card: the lines of the chapter, or of its
-/// repertoire, with where each stands and the two ways in — Review what is
-/// due, Learn what is new — or, while a sitting runs, the lesson.
+/// Train on the reading card, in Repertoires and in Study: the lines in
+/// scope with where each stands and the two ways in — Review what is due,
+/// Learn what is new — or, while a sitting runs, the lesson.
 class TrainPane extends StatefulWidget {
   const TrainPane({
     super.key,
     required this.trainer,
     required this.moves,
     required this.onRead,
-    this.offerBuilder = true,
+    this.onChapter,
     this.bookChip,
     this.onImport,
     this.onSettings,
@@ -38,11 +39,11 @@ class TrainPane extends StatefulWidget {
   /// The move field under the board, which a lesson types a move into.
   final MoveEntry moves;
 
-  /// Sends a line to be read: to the board, the Moves tab or the builder.
+  /// Sends a line to be read, or the board to the place of a mistake.
   final ValueChanged<LineToRead> onRead;
 
-  /// Whether a line offers `Open in builder`.
-  final bool offerBuilder;
+  /// Trains one chapter of the repertoire or book alone.
+  final ValueChanged<ChapterRef>? onChapter;
 
   @override
   State<TrainPane> createState() => _TrainPaneState();
@@ -90,40 +91,12 @@ class _TrainPaneState extends State<TrainPane> {
               ),
               TextButton(
                 onPressed: trainer.leave,
-                child: Text(
-                  trainer.selection.active ? 'Stop for now' : 'Back to lines',
-                ),
+                child: const Text('Stop for now'),
               ),
             ],
           ),
         ],
       ),
-    ),
-  );
-
-  Widget _chooseRepertoire(BuildContext context, Trainer trainer) => Padding(
-    padding: const EdgeInsets.all(readingCardInset),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          trainer.selection.root.isEmpty
-              ? 'Choose your repertoire'
-              : 'No training lines available',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        const SizedBox(height: Space.m),
-        const Text(
-          'Choose a repertoire in the left panel, or import a course PGN. Your progress is saved as you train.',
-        ),
-        const SizedBox(height: Space.l),
-        if (widget.onImport != null)
-          FilledButton.icon(
-            onPressed: widget.onImport,
-            icon: const Icon(AppIcons.open, size: IconSize.action),
-            label: const Text('Import course PGN…'),
-          ),
-      ],
     ),
   );
 
@@ -145,10 +118,6 @@ class _TrainPaneState extends State<TrainPane> {
         inset: Space.m,
       ),
       // The scope stays in reach: a book trains with nothing open.
-      TrainerEmpty() when trainer.selection.active => _chooseRepertoire(
-        context,
-        trainer,
-      ),
       TrainerEmpty(:final why) => _NothingHere(
         trainer: trainer,
         why: why,
@@ -185,19 +154,12 @@ class _TrainPaneState extends State<TrainPane> {
           ],
         ),
       ),
-      final TrainerReady ready when trainer.selection.active => TrainingHome(
+      final TrainerReady ready => TrainingHome(
         trainer: trainer,
         ready: ready,
         onRead: widget.onRead,
-        onSettings: widget.onSettings,
-      ),
-      final TrainerReady ready => LineList(
-        trainer: trainer,
-        ready: ready,
-        onRead: widget.onRead,
-        offerBuilder: widget.offerBuilder,
+        onChapter: widget.onChapter ?? trainer.selection.showChapter,
         bookChip: widget.bookChip,
-        onImport: widget.onImport,
         onSettings: widget.onSettings,
       ),
     };
@@ -218,6 +180,12 @@ class _NothingHere extends StatelessWidget {
   final VoidCallback? onImport;
   final Widget? bookChip;
 
+  /// Whether there is nothing in the list either.
+  bool get _none => onImport != null && trainer.selection.repertoires.isEmpty;
+
+  bool get _book =>
+      trainer.selection.active && trainer.selection.scope == TrainScope.book;
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.all(Space.m),
@@ -228,19 +196,23 @@ class _NothingHere extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           child: TrainScopeButtons(trainer: trainer),
         ),
-        if (onImport != null) ...[
+        // With repertoires there the list is where to go.
+        if (_none) ...[
           const SizedBox(height: Space.m),
           FilledButton.icon(
             onPressed: onImport,
             icon: const Icon(AppIcons.open, size: IconSize.action),
             label: const Text('Import course PGN…'),
           ),
-          const SizedBox(height: Space.s),
-          const Text('Choose a downloaded Chessable course or repertoire PGN.'),
         ],
-        if (trainer.scope == TrainScope.book) ?bookChip,
+        if (_book) ?bookChip,
         const SizedBox(height: Space.s),
-        Text(emptyReason(why), style: Theme.of(context).textTheme.bodySmall),
+        Text(
+          _none
+              ? 'Import a course, or make a repertoire in the list, to train it.'
+              : emptyReason(why),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
       ],
     ),
   );

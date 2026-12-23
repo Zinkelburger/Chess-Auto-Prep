@@ -195,7 +195,7 @@ panes, first shared two parts board to three parts card. Panes split right or
 below from a tab's context menu; each pane has a browser-style tab strip
 (34px tabs, the chosen one filled). The sentence about the last action sits
 in the top bar's empty middle on one line (all of it on hover), in the error
-colour only when the action could not be done; it never pushes the page down. The Repertoire builder starts split:
+colour only when the action could not be done; it never pushes the page down. Repertoires starts split on Read and Edit:
 Moves on the left, Expectimax on the right; the book opens under the moves
 from its button.
 
@@ -205,7 +205,7 @@ The list column starts 260px wide (300px in Players) and the outline
 220px. Below 1480px, scaled with text size, the repertoire list and chapter
 outline share one 260px column with Repertoires/Chapters tabs; both remain
 available and keep their searches. Wider windows show both columns. The
-dividers drag, and so does the gap between two tool panes. The builder's Moves
+dividers drag, and so does the gap between two tool panes. Repertoires' Moves
 start at 45% of the card beside Expectimax, with a preferred 280px reading width
 before text scaling. Rendered pane widths respect their contents, including
 nested splits, while keeping the player's saved proportions for wider windows. Minimums keep
@@ -271,7 +271,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 | Settings | settings_outlined | tooltip `<Pane> settings` |
 | Filter | filter_list | `Filters (n)` |
 | Back | arrow_back | icon only, tooltip `Back to <place>` |
-| Open elsewhere | open_in_new | `Open in builder` |
+| Open elsewhere | open_in_new | `Open in Repertoires` |
 | Restore / Undo / Redo / Refresh / Search | restore_from_trash_outlined / undo / redo / refresh / search | `Refresh` |
 | Try again / Retry save | none | `Try again` reads again, `Retry save` writes again; always outlined |
 | Cancel / Close / Done | none | Cancel discards input; Close when there is nothing to lose |
@@ -338,7 +338,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 
 ### Reading card (signature)
 - **Style:** Reading Black card, 8px radius, 24px inset; movetext in 16px mono at 1.7, comments in 16px prose at a 640px measure. Mistakes are marked and clickable; no per-move evaluations in the movetext.
-- **Read | Edit:** in the Repertoire builder, the PGN Viewer and Study the card's foot starts with a compact `Read | Edit` segmented button, then the four move arrows. It is the only control that opens and closes editing there; the edit strip (glyphs, note) opens directly above it, so the strip has no Done of its own. In the viewer and Study, Read keeps the board quiet, as a book, and Edit gives it the engine row and the move field; the builder keeps them on both.
+- **Read | Edit | Train:** in Repertoires the card's foot starts with a compact `Read | Edit | Train` segmented button, in the PGN Viewer and Study with `Read | Edit`, then the four move arrows. It is the only control that opens and closes editing there, and turning it moves neither the board nor itself; the edit strip (glyphs, note) opens directly above it, so the strip has no Done of its own. In the viewer and Study, Read keeps the board quiet, as a book, and Edit gives it the engine row and the move field; Repertoires keeps them on both, and Train has the lesson in the card and no editing.
 
 ## Do's and Don'ts
 

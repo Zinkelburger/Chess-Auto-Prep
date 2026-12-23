@@ -76,16 +76,17 @@ void main() {
       'on', () async {
     await leftAt(
       Settings(
-        lastPlace: SavedPlace(mode: Mode.trainer.name, path: benkoMain.path),
+        lastPlace: SavedPlace(mode: 'trainer', path: benkoMain.path),
       ),
     );
     await w.parts.start();
     await w.parts.resumed;
-    expect(w.parts.requests.mode, Mode.trainer);
+    expect(w.parts.requests.mode, Mode.repertoires);
+    expect(w.parts.requests.training, isTrue);
     expect(w.parts.session.source, benkoMain);
     expect(w.parts.requests.backTo, isNull);
     expect(w.parts.requests.documents.tabs.tabs.map((tab) => tab.title), [
-      'Trainer · Main',
+      'Repertoires · Main',
     ], reason: 'the empty board the window was made with is gone');
   });
 

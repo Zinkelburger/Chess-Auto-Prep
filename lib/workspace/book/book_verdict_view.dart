@@ -63,7 +63,7 @@ class BookVerdictDetail extends StatelessWidget {
   final BookVerdict verdict;
   final PlayedGame game;
 
-  /// Opens a place in a repertoire file in the builder.
+  /// Opens a place in a repertoire file in Repertoires.
   final ValueChanged<BookPlace> onReadBook;
 
   /// Puts the board back on the moment the verdict is about.
@@ -230,11 +230,11 @@ class _Actions extends StatelessWidget {
             label: const Text('Show the move'),
           ),
         Tooltip(
-          message: 'Open ${place.file.name} in the builder at this position',
+          message: 'Open ${place.file.name} in Repertoires at this position',
           child: OutlinedButton.icon(
             onPressed: () => onReadBook(place),
             icon: const Icon(AppIcons.openElsewhere, size: IconSize.action),
-            label: const Text('Open in builder'),
+            label: const Text('Open in Repertoires'),
           ),
         ),
       ],

@@ -150,27 +150,33 @@ final class ActionLayout extends ChangeNotifier {
     try {
       _root = tree;
       _empty.clear();
+      final bare = <int>{};
       for (final i in visible) {
         _ensure(i, fallback);
         final entry = panes['$i'] as Map;
         final names = entry['open'];
         final open = names is List ? names.whereType<String>() : <String>[];
         final known = {for (final t in pane(i).tabs) t.id.name: t.id};
+        final kept = [
+          for (final name in open)
+            if ((analysisInPanes || name != 'analysis') &&
+                known.containsKey(name))
+              known[name]!,
+        ];
         pane(i).restore(
-          [
-            for (final name in open)
-              if ((analysisInPanes || name != 'analysis') &&
-                  known.containsKey(name))
-                known[name]!,
-          ],
+          kept,
           !analysisInPanes && entry['selected'] == 'analysis'
               ? null
               : known[entry['selected']],
         );
-        if (entry['empty'] == true && !pane(i).tabs.any((t) => t.pinned)) {
+        if (pane(i).tabs.any((t) => t.pinned)) continue;
+        if (entry['empty'] == true) {
           _empty.add(i);
+        } else if (kept.isEmpty) {
+          bare.add(i);
         }
       }
+      _dropBare(bare);
       _active = data['active'] is int && visible.contains(data['active'])
           ? data['active'] as int
           : visible.first;
@@ -184,6 +190,18 @@ final class ActionLayout extends ChangeNotifier {
     }
     notifyListeners();
     return true;
+  }
+
+  /// Closes the panes of a layout read back whose every tab is one the card
+  /// no longer has; the main pane takes another's tabs instead.
+  void _dropBare(Set<int> bare) {
+    for (final i in bare) {
+      if (i != 0) _root = _without(_root, i)!;
+    }
+    final heir = _heir;
+    if (!bare.contains(0) || heir == null) return;
+    pane(0).restore(openIn(heir), pane(heir).selected);
+    _root = _without(_swapped(_root, 0, heir), heir)!;
   }
 
   void resizeActive(double change) {
@@ -604,7 +622,7 @@ final class ActionLayout extends ChangeNotifier {
   ValueNotifier<bool>? get book => _book;
   ValueNotifier<bool>? _book;
 
-  /// The builder's start: Moves on the left, Expectimax on the right, the
+  /// Repertoires' start: Moves on the left, Expectimax on the right, the
   /// moves a little narrower ([builderMovesShare]) since they wrap and the
   /// Expectimax table's columns do not. The
   /// book starts shut and opens under the moves from its button; it is the

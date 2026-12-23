@@ -13,6 +13,7 @@ import '../features/tactics/puzzle_trainer.dart';
 import '../features/tactics/set_additions.dart';
 import '../features/tactics/source_games.dart';
 import '../features/tactics/tactics_set.dart';
+import '../features/trainer/due_today.dart';
 import '../features/trainer/trainer.dart';
 import '../features/trainer/training_scope.dart';
 import '../storage/my_accounts.dart';
@@ -119,10 +120,11 @@ final class TrainingWiring {
           await requests.open(set, game: game) is RequestDone,
       now: env.now,
     );
+    final reader = ScopeReader(files: env.chapterFiles, documents: env.store);
     final trainer = Trainer(
       session: session,
       settings: env.settings,
-      chapters: ScopeReader(files: env.chapterFiles, documents: env.store),
+      chapters: reader,
       files: env.progressFiles,
       analysis: workspace.analysis,
       time: (now: env.now, jitter: env.jitter),
@@ -148,6 +150,14 @@ final class TrainingWiring {
         accounts: env.accounts,
       ),
       lines: trainer,
+      due: DueToday(
+        trainer: trainer,
+        files: env.progressFiles,
+        reader: reader,
+        catalog: catalog,
+        books: workspace.books,
+        now: env.now,
+      ),
       myGames: MyGames(
         pendingWrites: env.pendingWrites,
         accounts: env.accounts,

@@ -15,8 +15,8 @@ typedef ChapterLines = ({
   Revision? revision,
 });
 
-/// Reads the other chapters of a repertoire, or of a book, for training
-/// them together.
+/// Reads the chapters of a repertoire, or of a book, for training them
+/// together.
 ///
 /// A proposed chapter is left out, being nobody's repertoire yet, and so is
 /// one that cannot be read, which is logged: one bad file does not stop the
@@ -44,17 +44,27 @@ final class ScopeReader {
     return true;
   }
 
-  /// The chapters of the repertoire [open] is in, in the folder's order,
-  /// with [open] itself taken as it is on the board rather than read again.
-  Future<List<ChapterLines>> repertoireOf(ChapterLines open) async {
-    final listing = await _files.list();
-    final folder = listing is Repertoires
-        ? listing.folders
-              .where((f) => f.chapters.any((c) => c.path == open.ref.path))
-              .firstOrNull
-        : null;
-    if (folder == null) return [open];
-    return _read(folder.chapters, open);
+  /// The lines of [refs], which are chapters of the one file at [path], and
+  /// the version they were read from. While the file is still at [known]
+  /// nothing is worked out again and [chapters] is null; null when it cannot
+  /// be read.
+  Future<({Revision revision, List<ChapterLines>? chapters})?> linesAt(
+    String path,
+    List<ChapterRef> refs, {
+    Revision? known,
+  }) async {
+    final read = await _documents.open(DocumentRef(path));
+    if (read is! Opened) return null;
+    if (read.revision == known) {
+      return (revision: read.revision, chapters: null);
+    }
+    return (
+      revision: read.revision,
+      chapters: await _read([
+        for (final ref in refs)
+          if (!ref.heading.draft) ref,
+      ], null),
+    );
   }
 
   /// Every chapter of every repertoire that [wanted] takes, in the folders'

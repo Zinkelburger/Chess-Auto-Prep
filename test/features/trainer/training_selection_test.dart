@@ -50,7 +50,7 @@ void main() {
     await catalog.refresh();
     settings = SettingsStore();
     selection = TrainingSelection(catalog, settings);
-    selection.choose(catalog.repertoires.single);
+    selection.showRepertoire(catalog.repertoires.single);
   });
 
   tearDown(() {
@@ -114,18 +114,21 @@ void main() {
       trainer.selection.enter(session.source);
       await trainer.reload();
       final ready = trainer.state as TrainerReady;
-      await ready.progress.mark(trainer.scopeLines, known: true);
+      await ready.progress.mark(ready.lines, known: true);
       final learned = progress.reviews.values.where((row) => !row.untrained);
       expect(learned.map((row) => row.key.source), [a.path]);
 
-      trainer.selection.choose(a);
+      trainer.selection.showRepertoire(a);
       await trainer.reload();
-      expect(trainer.scopeLines.map((line) => line.key.source), [a.path]);
+      expect(
+        (trainer.state as TrainerReady).lines.map((line) => line.key.source),
+        [a.path],
+      );
     },
   );
 
   test(
-    'a renamed repertoire stays the trainer\'s choice, pauses and all',
+    'a renamed repertoire is still the one trained, pauses and all',
     () async {
       selection.pauseScope(true, chapter: ref('KID', 'Other'));
       expect(selection.chapterPaused(ref('KID', 'Other')), isTrue);
@@ -174,9 +177,9 @@ void main() {
     await catalog.synchronize();
 
     expect(selection.root, '/repertoires/Benoni');
-    expect(selection.repertoirePaused, isTrue);
+    expect(selection.scopePaused, isTrue);
   });
-  group('entering the trainer', () {
+  group('Train coming up', () {
     late SettingsStore fresh;
     late TrainingSelection entering;
 
@@ -195,12 +198,14 @@ void main() {
       expect(entering.choosing, isFalse);
     });
 
-    test('takes the repertoire of the chapter on the board and remembers '
+    test('takes the chapter on the board and its repertoire, and remembers '
         'it, leaving line choosing off', () {
       entering.chooseLines(true);
       entering.enter(ref('KID', 'Main'));
 
       expect(entering.active, isTrue);
+      expect(entering.scope, TrainScope.chapter);
+      expect(entering.chapter, ref('KID', 'Main'));
       expect(entering.root, '/repertoires/KID');
       expect(entering.choosing, isFalse);
       expect(fresh.value.training.repertoirePath, '/repertoires/KID');
@@ -211,22 +216,53 @@ void main() {
 
       expect(entering.root, '/repertoires/KID');
       expect(entering.repertoire?.name, 'KID');
+      expect(entering.scope, TrainScope.repertoire);
+    });
+
+    test('a wider scope lasts while the same chapter stays up', () {
+      entering
+        ..enter(ref('KID', 'Main'))
+        ..choose(TrainScope.repertoire)
+        ..enter(ref('KID', 'Main'));
+      expect(entering.scope, TrainScope.repertoire);
+      entering.enter(ref('KID', 'Other'));
+      expect(entering.scope, TrainScope.chapter);
+      expect(entering.chapter, ref('KID', 'Other'));
+    });
+
+    test('nothing on the board leaves what was trained', () {
+      entering
+        ..enter(ref('KID', 'Main'))
+        ..enter(null);
+      expect(entering.scope, TrainScope.chapter);
+      expect(entering.chapter, ref('KID', 'Main'));
+    });
+
+    test('a chapter up only to be looked at is not what is trained', () {
+      entering
+        ..enter(null)
+        ..looksAt(ref('KID', 'Other'))
+        ..enter(ref('KID', 'Other'));
+      expect(entering.scope, TrainScope.repertoire);
+      entering.choose(TrainScope.chapter);
+      expect(entering.chapter, ref('KID', 'Main'), reason: 'its first');
     });
   });
 
   test('choosing a repertoire ends choosing lines', () {
     selection.chooseLines(true);
-    selection.choose(catalog.repertoires.single);
+    selection.showRepertoire(catalog.repertoires.single);
     expect(selection.choosing, isFalse);
   });
 
   group('following the document', () {
-    test('leaves the trainer\'s own browsing', () {
-      selection.select(chapter: ref('KID', 'Main'));
+    test('leaves the scope for when Train comes back', () {
+      selection.showChapter(ref('KID', 'Main'));
       selection.followDocument();
-
       expect(selection.active, isFalse);
-      expect(selection.chapter, isNull);
+      selection.enter(ref('KID', 'Main'));
+      expect(selection.scope, TrainScope.chapter);
+      expect(selection.chapter, ref('KID', 'Main'));
     });
 
     test('ends choosing lines, which would hide every line from the other '
@@ -238,7 +274,7 @@ void main() {
       expect(idle.choosing, isFalse);
     });
 
-    test('says nothing when the trainer was not browsing', () {
+    test('says nothing when Train was not up', () {
       final idle = TrainingSelection(catalog, null);
       addTearDown(idle.dispose);
       var heard = 0;
@@ -260,22 +296,16 @@ void main() {
       return heard;
     }
 
-    test('changes nothing shown when nothing of it was selected', () async {
-      selection.select(chapter: ref('KID', 'Main'));
+    test('changes nothing shown when another is trained', () async {
+      selection.showChapter(ref('KID', 'Main'));
       expect(await rename(), 0);
       expect(selection.chapter?.path, ref('KID', 'Main').path);
     });
 
     test('takes the selected chapter along', () async {
-      selection.select(chapter: other);
+      selection.showChapter(other);
       expect(await rename(), greaterThan(0));
       expect(selection.chapter?.path, renamed.path);
-    });
-
-    test('takes the selected line along', () async {
-      selection.select(line: (source: other.path, id: 'x'));
-      expect(await rename(), greaterThan(0));
-      expect(selection.line, (source: renamed.path, id: 'x'));
     });
 
     test('takes the picked lines along', () async {

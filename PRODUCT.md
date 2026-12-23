@@ -33,7 +33,7 @@ studies, Chessbook) do not offer in one place:
   runs expectimax over engine evaluation and human move probabilities, so a
   book covers what opponents at the player's level really play instead of
   following the engine's top line.
-- **One offline workspace on files the player owns.** Viewer, builder, trainer,
+- **One offline workspace on files the player owns.** Viewer, repertoires, training,
   tactics from the player's own games, opponent prep and game databases share
   one board and one move tree, working on plain PGN files and local databases.
   No account and no subscription are needed to use it.
@@ -56,9 +56,8 @@ studies, Chessbook) do not offer in one place:
   player's own and opponents' games, the Lichess opening explorer (needs the
   player's token), ChessDB, and TWIC for master games. Downloaded games are
   cached, so the app keeps working offline.
-- Modes, by their exact names: Repertoire builder, Opening books, PGN Viewer,
-  Repertoire trainer, Study, Tactics, My games, Players, Databases, Engine
-  tournament, and Bughouse (shown only when its engine assets are present).
+- Modes, by their exact names: Repertoires, PGN Viewer, Study, Tactics, My
+  games, Players, Databases, Engine tournament, and Bughouse (shown only when its engine assets are present).
 - Heavy work (generation, game review, engine matches) runs for minutes to
   hours on the player's own CPU while they keep using the app.
 - Agent-driven research (opponent identity, pairings, scraping) lives in the

@@ -143,6 +143,10 @@ abstract interface class ProgressFiles {
     Map<String, Revision>? observed,
   });
 
+  /// What is recorded for these sources, whatever their files hold now: to
+  /// count by, never to write against.
+  Future<ProgressRead> recorded(Set<String> sources);
+
   /// Writes a line's outcome, or a change to the schedule by hand: the
   /// [reviews] and [streaks] rows it changes and the [history] it adds.
   /// Retain [operation] to retry this exact command after a failed outcome;
@@ -207,17 +211,29 @@ final class TrainingStore implements ProgressFiles {
   Future<ProgressRead> read(
     Set<String> sources, {
     Map<String, Revision>? observed,
-  }) async {
+  }) {
     final wanted = Set<String>.of(sources);
     final baseline = observed == null
         ? null
         : Map<String, Revision>.of(observed);
+    return _reading(
+      () async => _read(wanted, await _sources(wanted, baseline)),
+    );
+  }
+
+  @override
+  Future<ProgressRead> recorded(Set<String> sources) {
+    final wanted = Set<String>.of(sources);
+    return _reading(() => _read(wanted, const {}));
+  }
+
+  /// Runs [read] over files no change is half way through.
+  Future<ProgressRead> _reading(Future<ProgressLoaded> Function() read) async {
     try {
       return await _recovery.run(
         () => withDirectoryLock(documents, () async {
           await _drainForRead();
-          final versions = await _sources(wanted, baseline);
-          return _read(wanted, versions);
+          return read();
         }),
       );
     } on _Changed catch (error) {

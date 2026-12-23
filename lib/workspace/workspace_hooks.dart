@@ -9,6 +9,7 @@ import '../ui/app_action.dart';
 import 'board/board_claim.dart';
 import 'book/repertoire_tree.dart' show TreePlace;
 import 'document/game_ordering.dart';
+import 'reading/edit_switch.dart';
 import 'reading/move_tree_view.dart';
 import 'search/search_results.dart' show DraftOffer;
 import 'workspace_tabs.dart';
@@ -24,6 +25,7 @@ final class WorkspaceHooks {
     this.noteEditing = false,
     this.onAnnotate,
     this.editSwitch = false,
+    this.onTurn,
     this.studyTools = false,
     this.gameCounter = true,
     this.gameOrdering,
@@ -62,8 +64,14 @@ final class WorkspaceHooks {
   /// turns editing on and off in the viewer and Study.
   final bool editSwitch;
 
+  /// Turns the card of a mode whose switch has `Train` too; null elsewhere.
+  final ValueChanged<CardSide>? onTurn;
+
   /// Whether editing offers the quiz markers a study's training reads.
   final bool studyTools;
+
+  /// Whether Repertoires is on Train: the Analysis tab is the engine's, whose
+  /// room under the board stays blank so the board keeps its size.
   final bool trainingTools;
   final VoidCallback? onStudyLesson;
 
@@ -91,7 +99,7 @@ final class WorkspaceHooks {
   /// Opens the chapter a move of the book was found in, where it leads.
   final ValueChanged<TreePlace>? onOpenPlace;
 
-  /// Shows the Books mode, to edit the books.
+  /// Shows the opening books, to edit them.
   final VoidCallback? onEditBooks;
 
   /// Asked to open a game the explorer lists, which is the shell's
@@ -115,7 +123,7 @@ final class WorkspaceHooks {
   /// would read out the moves it asks for, so they wait until it ends.
   final ValueListenable<BoardClaim?>? lesson;
 
-  /// Opens a chapter in the builder: the draft a search's lines went to.
+  /// Opens a chapter in Repertoires: the draft a search's lines went to.
   final ValueChanged<ChapterRef>? onOpenChapter;
 
   /// Saves the analysis board into a repertoire, in the mode that has them.

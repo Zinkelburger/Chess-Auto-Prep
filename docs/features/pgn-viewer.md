@@ -132,10 +132,10 @@ games first) and follows the one picked or entered, never one half typed;
 Enter on an empty box follows nobody. Each game turns to that player's side;
 a manual flip stands until the next game.
 
-**Read and edit** — the viewer and Study share this card, and the builder its
+**Read and edit** — the viewer and Study share this card, and Repertoires its
 switch and rule.
 `Read | Edit` at the card's foot or Actions ▸ `Edit` turns it; each
-mode keeps its own side (the viewer starts on Read, Study and the builder on
+mode keeps its own side (the viewer starts on Read, Study and Repertoires on
 Edit). On Read,
 moves played, review annotations and the like show at once but are held in
 memory (`HandEdits.held`): the strip says `Unsaved changes` with
@@ -275,5 +275,5 @@ Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+N (Analysis tab), Ctrl+O, F11 — all from
   file in `settings.json` `workspaceLayouts` (`lib/app/layout_memory.dart`);
   Actions ▸ `Reset workspace layout` restores the default.
 - Evaluations written by a review are read back by the graph and Tactics;
-  `My books` reads the book in use ([books](books.md)); Add to study writes
+  `My books` reads the book in use ([Repertoires](repertoires.md)); Add to study writes
   through the Study store.

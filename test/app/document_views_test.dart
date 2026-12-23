@@ -10,6 +10,7 @@ import 'dart:async';
 import 'package:chess_auto_prep/app/document_views.dart';
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/app/mode_view.dart';
+import 'package:chess_auto_prep/app/repertoire_views.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/features/pgn_viewer/filter_pane.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
@@ -24,6 +25,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/repertoire_sides.dart';
 import '../support/scripted_engine.dart';
 import '../support/scripted_store.dart';
 import '../support/scripted_study_writer.dart';
@@ -80,7 +82,6 @@ void main() {
         search: none,
         accounts: none,
         newBook: none,
-        importCourse: none,
       ),
       context: tester.element(find.byType(SizedBox)),
     );
@@ -259,7 +260,7 @@ void main() {
       expect(review.completed, 1);
       final reply = engine.current;
 
-      w.requests.switchTo(Mode.books);
+      w.requests.switchTo(Mode.databases);
       await tester.pump();
       reply
         ..emit(line(depth: review.depth, pv: ['e7e5']))
@@ -310,13 +311,14 @@ void main() {
     });
   });
 
-  group('the trainer', () {
-    TrainerView trainer() {
-      final view = TrainerView(
+  group('Train in Repertoires', () {
+    TrainingView trainer() {
+      final view = TrainingView(
         w.parts.workspace,
         w.requests,
         w.parts.documents,
-        w.lineTrainer,
+        w.parts.training,
+        () => throw StateError('no doors in this test'),
       );
       addTearDown(view.dispose);
       return view;
@@ -325,7 +327,7 @@ void main() {
     /// KID's two lines ready to train, as the trainer shows them.
     Future<TrainerReady> ready() async {
       await w.requests.open(kidMain);
-      w.requests.switchTo(Mode.trainer);
+      w.requests.toTrain();
       await w.lineTrainer.reload();
       return w.lineTrainer.state as TrainerReady;
     }
@@ -422,11 +424,11 @@ void main() {
     });
 
     testWidgets('Read in PGN Viewer holds a pending Study review even '
-        'after switching to Opening books', (tester) async {
+        'after switching to Databases', (tester) async {
       final engine = await startReview(tester, Mode.study);
       await w.requests.readInViewer(openings, game: 0);
       expect(w.session.holdsEdits, isTrue);
-      w.requests.switchTo(Mode.books);
+      w.requests.switchTo(Mode.databases);
       expect(w.session.holdsEdits, isFalse);
       await finishReview(tester, engine);
       expect(w.session.hasHeldEdits, isTrue);

@@ -1,8 +1,10 @@
+import 'package:chess_auto_prep/chess/training/training_line.dart';
 import 'package:chess_auto_prep/chess/training/training_options.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/features/trainer/trainer.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
 import 'package:chess_auto_prep/features/trainer/training_scope.dart';
+import 'package:chess_auto_prep/features/trainer/training_selection.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/settings.dart';
@@ -59,7 +61,7 @@ void main() {
       time: (now: () => DateTime.utc(2026), jitter: () => 0),
       books: booksWith(),
     );
-    trainer.selection.choose(catalog.repertoires.single);
+    trainer.selection.showRepertoire(catalog.repertoires.single);
     await trainer.reload();
   });
 
@@ -71,8 +73,11 @@ void main() {
     session.dispose();
   });
 
+  /// The lines of the scope as they are read now.
+  List<TrainingLine> lines() => (trainer.state as TrainerReady).lines;
+
   test('repertoire loads all chapters without requiring a selected line', () {
-    expect(trainer.scopeLines.map((l) => l.name), ['First', 'Second']);
+    expect(lines().map((l) => l.name), ['First', 'Second']);
     expect(trainer.learnCount, 2);
     trainer.learn();
     expect(trainer.lesson!.line.name, 'First');
@@ -105,11 +110,15 @@ void main() {
         ),
       ),
     );
-    trainer.selection.enter(session.session.source);
+    trainer.selection
+      ..root = ''
+      ..looksAt(session.session.source)
+      ..enter(session.session.source)
+      ..choose(TrainScope.repertoire);
     await trainer.reload();
 
-    expect(trainer.scopeLines.map((line) => line.key.source), [course.path]);
-    expect(trainer.selection.repertoirePaused, isTrue);
+    expect(lines().map((line) => line.key.source), [course.path]);
+    expect(trainer.selection.scopePaused, isTrue);
     expect(trainer.learnCount, 0);
   });
 
@@ -138,16 +147,16 @@ void main() {
       ]);
       await catalog.refresh();
       final course = catalog.repertoires.singleWhere((r) => r.name == 'Course');
-      trainer.selection.choose(course);
+      trainer.selection.showRepertoire(course);
       await trainer.reload();
-      expect(trainer.scopeLines.map((line) => line.key.source), [course.path]);
+      expect(lines().map((line) => line.key.source), [course.path]);
 
       trainer.selection.followDocument();
       await session.session.open(course.chapters.single);
       await settings.update(Settings.defaults);
       trainer.selection.enter(session.session.source);
       await trainer.reload();
-      expect(trainer.scopeLines.map((line) => line.key.source), [course.path]);
+      expect(lines().map((line) => line.key.source), [course.path]);
 
       // Older versions remembered the directory when a loose PGN was open.
       trainer.selection.followDocument();
@@ -156,9 +165,13 @@ void main() {
           training: TrainingOptions(repertoirePath: catalog.root),
         ),
       );
-      trainer.selection.enter(session.session.source);
+      trainer.selection
+        ..root = ''
+        ..looksAt(session.session.source)
+        ..enter(session.session.source)
+        ..choose(TrainScope.repertoire);
       await trainer.reload();
-      expect(trainer.scopeLines.map((line) => line.key.source), [
+      expect(lines().map((line) => line.key.source), [
         course.path,
         p.join(catalog.root, 'Other.pgn'),
       ]);
@@ -190,9 +203,11 @@ void main() {
       expect(trainer.reviewCount, 0);
       trainer.selection.update(trainer.options.copyWith(reviewAll: true));
       expect(trainer.reviewCount, 2);
-      trainer.selection.select(chapter: ready.chapters.last.ref);
+      trainer.selection.showChapter(ready.chapters.last.ref);
+      await trainer.reload();
       expect(trainer.reviewCount, 1);
-      trainer.selection.select();
+      trainer.selection.choose(TrainScope.repertoire);
+      await trainer.reload();
       trainer.selection.chooseLines(true);
       expect(trainer.reviewCount, 0);
       trainer.selection.pick(ready.lines.last.key, true);
@@ -202,18 +217,17 @@ void main() {
     },
   );
 
-  test('a Choose lines selection left on ends with the trainer mode', () async {
+  test('a Choose lines selection left on ends with Train', () async {
     trainer.selection.chooseLines(true);
     expect(trainer.learnCount, 0);
     trainer.selection.followDocument();
     expect(trainer.selection.choosing, isFalse);
-    // Following the document reads the open chapter alone, as the builder's
-    // Train tab trains it.
+    // Following the document reads the open chapter alone, as Study does.
     await trainer.reload();
-    expect(trainer.scopeLines.map((l) => l.name), ['First']);
+    expect(lines().map((l) => l.name), ['First']);
     expect(trainer.learnCount, 1);
     trainer.selection.choosing = true;
-    expect(trainer.learnCount, 1, reason: 'picks apply only in the trainer');
+    expect(trainer.learnCount, 1, reason: 'picks apply only in Repertoires');
     trainer.selection.enter(null);
     expect(trainer.selection.choosing, isFalse);
   });
@@ -244,21 +258,27 @@ void main() {
     },
   );
 
-  test(
-    'browsing another chapter does not replace repertoire or scope',
-    () async {
-      final ready = trainer.state as TrainerReady;
-      trainer.selection.select(chapter: ready.chapters.first.ref);
-      await session.session.open(ref('KID', 'Other'));
-      expect(trainer.selection.chapter, ready.chapters.first.ref);
-      expect(trainer.scopeLines.single.name, 'First');
-      expect((trainer.state as TrainerReady).chapters, hasLength(2));
-    },
-  );
+  test('a chapter that comes up is what is trained; one only looked at is '
+      'not', () async {
+    final other = ref('KID', 'Other');
+    trainer.selection.looksAt(other);
+    await session.session.open(other);
+    trainer.selection.enter(other);
+    await trainer.reload();
+    expect(trainer.selection.scope, TrainScope.repertoire);
+    expect(lines(), hasLength(2));
+
+    trainer.selection.enter(session.ref);
+    await trainer.reload();
+    expect(trainer.selection.scope, TrainScope.chapter);
+    expect(lines().single.name, 'First');
+  });
 
   test('entered with nothing chosen, the only repertoire is the choice', () {
     trainer.selection.followDocument();
-    trainer.selection.update(trainer.options.copyWith(repertoirePath: ''));
+    trainer.selection
+      ..root = ''
+      ..update(trainer.options.copyWith(repertoirePath: ''));
     trainer.selection.enter(null);
     expect(trainer.selection.root, '/repertoires/KID');
     expect(settings.value.training.repertoirePath, '/repertoires/KID');

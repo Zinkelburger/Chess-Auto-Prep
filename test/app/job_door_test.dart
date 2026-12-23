@@ -1,5 +1,5 @@
 // The top bar's running task is a way back to it: the mode the job was
-// started in, with the tab that shows it up, or the builder when that mode
+// started in, with the tab that shows it up, or Repertoires when that mode
 // has no such tab; a tournament goes to its own mode.
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/chess/players/player.dart';
@@ -42,7 +42,7 @@ void main() {
     expect(find.byType(GameReviewPane), findsOneWidget);
   });
 
-  testWidgets('goes to the builder when that mode has no tab for the job', (
+  testWidgets('goes to Repertoires when that mode has no tab for the job', (
     tester,
   ) async {
     await detour(tester, EngineJobKind.search, mode: Mode.pgnViewer);

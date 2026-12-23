@@ -21,7 +21,7 @@ const tightInset = 3.0;
 const listColumnWidth = 260.0;
 
 /// Below this width, library and chapters share a navigation column so the
-/// board and the builder's two reading/tool panes retain useful space.
+/// board and Repertoires' two reading/tool panes retain useful space.
 /// The breakpoint follows the text scale.
 const navigationSideBySideMinWidth = 1480.0;
 
@@ -29,7 +29,7 @@ const navigationSideBySideMinWidth = 1480.0;
 const movesPaneComfortWidth = 280.0;
 
 /// How wide the chapter outline between the list and the board starts out:
-/// 220 leaves the builder's two tool panes their room at 1280px.
+/// 220 leaves Repertoires' two tool panes their room at 1280px.
 const outlineColumnWidth = 220.0;
 
 /// How tall one row of the outline is, and how far a line sits in under the
@@ -196,6 +196,9 @@ const cardPanesMinHeight = 3 * paneTabHeight;
 const navButtonWidth = 40.0;
 const navSwitchWidth = 170.0;
 
+/// The same for `Read | Edit | Train`.
+const navTrainSwitchWidth = 230.0;
+
 /// The compact engine header: a small switch and status, then one row per
 /// line, each with a gutter this
 /// wide for the score and the moves after it. The score is read there and
@@ -231,7 +234,7 @@ const actionPaneMinWidth = 320.0;
 const auditPaneMinHeight = 200.0;
 const searchPaneMinWidth = 240.0;
 
-/// How much of the builder's card the moves start with, beside Expectimax:
+/// How much of Repertoires' card the moves start with, beside Expectimax:
 /// at the default 1280px window with the outline open that leaves the
 /// Expectimax table its three value columns.
 const builderMovesShare = 0.45;
@@ -891,7 +894,7 @@ const labPocketCountText = TextStyle(
 TextStyle labPocketCountStyle(double slot) =>
     labPocketCountText.copyWith(fontSize: (slot * 0.28).clamp(12, 17));
 
-/// The Books mode: a repertoire's or a chapter's row, and how far a
+/// The opening books: a repertoire's or a chapter's row, and how far a
 /// chapter sits in from its repertoire.
 const bookRowHeight = 36.0;
 const bookChapterIndent = 28.0;

@@ -59,7 +59,7 @@ final class BoardDoors {
 
   /// [screen], a mode's own, with Ctrl+V answered there too — it says why
   /// such a mode cannot take what the clipboard holds, or takes it to the
-  /// builder — unless a text field has the caret, whose paste it is then.
+  /// Repertoires — unless a text field has the caret, whose paste it is then.
   Widget? onScreen(Widget? screen) => screen == null
       ? null
       : Focus(
@@ -164,8 +164,7 @@ List<AppAction> boardActions(
   final requests = doors.requests;
   final session = doors.workspace.session;
   final scratch = session.isScratch;
-  final inLibrary =
-      requests.mode == Mode.repertoires || requests.mode == Mode.trainer;
+  final inLibrary = requests.mode == Mode.repertoires;
   return [
     if (onAnalyze != null)
       AppAction(
@@ -174,8 +173,7 @@ List<AppAction> boardActions(
         shortcut: AppKey.analysisBoard.label,
         group: 'Board',
       ),
-    // In the builder and the trainer Ctrl+V makes a repertoire of a PGN,
-    // which the file entry offers; the board takes a FEN.
+    // In Repertoires Ctrl+V makes a repertoire of a PGN, which the file entry offers; the board takes a FEN.
     ...doors.entries(context, paste: scratch || !inLibrary),
     if (scratch && requests.mode == Mode.repertoires)
       AppAction(

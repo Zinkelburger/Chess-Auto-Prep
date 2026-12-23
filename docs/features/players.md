@@ -291,4 +291,4 @@ No chapter for that colour in the book: `Your book has no white repertoire to ch
 - Engine reports: `<support>/player-reports/<sha256>.json`, disposable, keyed by
   source fingerprint, colour, filters and engine settings.
 - Prep and group studies are ordinary Study files under `Documents/studies/`;
-  Study, the Trainer and the PGN Viewer read them.
+  Study, Repertoires and the PGN Viewer read them.

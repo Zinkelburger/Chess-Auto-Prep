@@ -79,9 +79,7 @@ final class DocumentTabs {
 
   String _title(_DocumentPage page) =>
       '${switch (page.mode) {
-        Mode.repertoires => 'Builder',
         Mode.pgnViewer => 'Viewer',
-        Mode.trainer => 'Trainer',
         final mode => mode.label,
       }} · ${page.title}';
 
@@ -196,17 +194,14 @@ final class DocumentTabs {
   /// document alone.
   void entered(Mode mode) {
     if (_disposed || requests.onPageIn(mode)) return;
-    if (_pages[_shown]?.mode.sharesDocumentsWith(mode) ?? false) {
-      carry(mode);
-      return;
-    }
+    if (_pages[_shown]?.mode == mode) return;
     unawaited(_bringUp(mode));
   }
 
   /// [mode]'s latest tab other than [leaving]; else an empty board, the
   /// one up or one in a tab, taken into [mode]; else a new one.
   Future<void> _bringUp(Mode mode, {Object? leaving}) async {
-    final own = _latest((page) => page.mode.sharesDocumentsWith(mode), leaving);
+    final own = _latest((page) => page.mode == mode, leaving);
     if (own == null && _shown != leaving && _blankNow) {
       carry(mode);
       return;
