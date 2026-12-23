@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Land a tested task on local main, back it up, then remove the task worktree and branch.
+"""Land a tested task on dev, here and on GitHub, then remove its worktree and branch.
 
-origin/main is never published here.
+main, the published version, is never touched here: see agent_publish.py.
 """
 import argparse
 from contextlib import contextmanager
@@ -9,23 +9,13 @@ import fcntl
 from pathlib import Path
 import subprocess
 
-from agent_worktree import branch_name, git_text, verify_handoff
-
-BACKUP_REF = 'refs/heads/dev'
+from agent_worktree import (
+    DEV, branch_name, dev_checkout, fetch_dev, git_text, is_ancestor, verify_handoff,
+)
 
 
 def run(checkout: Path, *args: str) -> None:
     subprocess.run(['git', *args], cwd=checkout, check=True)
-
-
-def main_checkout(task: Path) -> Path:
-    path = None
-    for field in git_text(task, 'worktree', 'list', '--porcelain', '-z').split('\0'):
-        if field.startswith('worktree '):
-            path = Path(field.removeprefix('worktree '))
-        elif field == 'branch refs/heads/main' and path is not None:
-            return path
-    raise RuntimeError('No local main checkout found; do not substitute origin/main')
 
 
 @contextmanager
@@ -39,31 +29,26 @@ def integration_lock(checkout: Path):
         yield
 
 
-def is_ancestor(checkout: Path, ancestor: str, descendant: str) -> bool:
-    result = subprocess.run(
-        ['git', 'merge-base', '--is-ancestor', ancestor, descendant], cwd=checkout,
-    )
-    if result.returncode not in (0, 1):
-        raise RuntimeError('Could not compare task and local main history')
-    return result.returncode == 0
-
-
-def verify_main(checkout: Path) -> None:
-    if branch_name(checkout) != 'main':
-        raise RuntimeError(f'{checkout} is no longer on main')
+def verify_dev(checkout: Path) -> None:
+    if branch_name(checkout) != DEV:
+        raise RuntimeError(f'{checkout} is no longer on {DEV}')
     head = git_text(checkout, 'rev-parse', 'HEAD')
-    remote = git_text(checkout, 'ls-remote', '--exit-code', 'origin', BACKUP_REF).split()[0]
+    remote = git_text(
+        checkout, 'ls-remote', '--exit-code', 'origin', f'refs/heads/{DEV}',
+    ).split()[0]
     if remote != head:
-        raise RuntimeError('Local main is not backed up; rerun agent_integrate.py from the task')
-    print(f'Local main at {head[:8]} is backed up on origin/dev: {checkout}')
+        raise RuntimeError(
+            f'{DEV} here ({head[:8]}) and on GitHub ({remote[:8]}) differ; '
+            'git pull, or land the task again')
+    print(f'{DEV} is at {head[:8]} here and on GitHub: {checkout}')
     dirty = git_text(checkout, 'status', '--porcelain')
     if dirty:
-        print('Existing uncommitted main edits remain local; they are not part of this backup:')
+        print(f'Uncommitted edits in {checkout} stay as they are; they are not on GitHub:')
         print(dirty)
 
 
 def remove_task(checkout: Path, task: Path, branch: str) -> None:
-    """Delete the landed task's worktree and branches; main already holds its commits."""
+    """Delete the landed task's worktree and branches; dev already holds its commits."""
     steps = (
         ('worktree', 'remove', str(task)),
         ('branch', '-d', branch),
@@ -72,10 +57,39 @@ def remove_task(checkout: Path, task: Path, branch: str) -> None:
     for step in steps:
         result = subprocess.run(['git', *step], cwd=checkout, capture_output=True, text=True)
         if result.returncode != 0:
-            print(f'Task is on main, but cleanup stopped at `git {" ".join(step)}`: '
+            print(f'Task is on {DEV}, but cleanup stopped at `git {" ".join(step)}`: '
                   f'{result.stderr.strip()}')
             return
-    print(f'Removed task worktree {task} and branch {branch} (local and origin)')
+    print(f'Removed task worktree {task} and branch {branch} (here and on GitHub)')
+
+
+def advance(checkout: Path, head: str) -> None:
+    """Move dev to [head] here and on GitHub, or change nothing and say why."""
+    remote = fetch_dev(checkout)
+    current = git_text(checkout, 'rev-parse', 'HEAD')
+    # Both are looked at before either moves: another machine pushes here too.
+    for name, commit in ((f'origin/{DEV}', remote), (DEV, current)):
+        if commit is not None and not is_ancestor(checkout, commit, head):
+            if name == DEV and is_ancestor(checkout, head, commit):
+                continue
+            raise RuntimeError(
+                f'{name} has commits this task does not. Merge {name} into the task '
+                'worktree, resolve there, rerun relevant checks, commit/push, then retry')
+    if is_ancestor(checkout, head, current):
+        print(f'Task is already on {DEV}; checking GitHub')
+    else:
+        # Git refuses overlapping worktree/index changes. Never stash, reset,
+        # or overwrite ignored files to make a merge succeed.
+        run(checkout, 'merge', '--ff-only', '--no-autostash',
+            '--no-overwrite-ignore', '--no-edit', head)
+    try:
+        run(checkout, 'push', 'origin', f'HEAD:refs/heads/{DEV}')
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(
+            f'Task is on {DEV} here but could not be pushed to GitHub. '
+            'Keep both worktrees and retry; do not force-push or undo it',
+        ) from exc
+    verify_dev(checkout)
 
 
 def integrate(task: Path, keep: bool = False) -> None:
@@ -85,46 +99,27 @@ def integrate(task: Path, keep: bool = False) -> None:
         raise RuntimeError('Run from a clean, pushed codex/* task worktree')
     verify_handoff(task)
     head = git_text(task, 'rev-parse', 'HEAD')
-    checkout = main_checkout(task)
+    checkout = dev_checkout(task)
     with integration_lock(checkout):
-        if branch_name(checkout) != 'main':
-            raise RuntimeError('The main checkout changed branches; retry after checking it')
-        current = git_text(checkout, 'rev-parse', 'HEAD')
-        if is_ancestor(checkout, head, current):
-            print('Task is already integrated; verifying/backing up current local main')
-        elif is_ancestor(checkout, current, head):
-            # Git refuses overlapping worktree/index changes. Never stash, reset,
-            # or overwrite ignored files to make a merge succeed.
-            run(checkout, 'merge', '--ff-only', '--no-autostash',
-                '--no-overwrite-ignore', '--no-edit', head)
-        else:
-            raise RuntimeError(
-                'Local main advanced. Merge main into the task worktree, resolve there, '
-                'rerun relevant checks, commit/push, then retry integration',
-            )
-        try:
-            run(checkout, 'push', 'origin', f'HEAD:{BACKUP_REF}')
-        except subprocess.CalledProcessError as exc:
-            raise RuntimeError(
-                'Task is on local main but its backup push failed. '
-                'Keep both worktrees and retry; do not force-push or undo the integration',
-            ) from exc
-        verify_main(checkout)
+        if branch_name(checkout) != DEV:
+            raise RuntimeError(f'The {DEV} checkout changed branches; retry after checking it')
+        advance(checkout, head)
         if not keep:
             remove_task(checkout, task, branch)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--verify', action='store_true', help='verify local main backup only')
+    parser.add_argument('--verify', action='store_true',
+                        help=f'only check that {DEV} is the same here and on GitHub')
     parser.add_argument('--keep', action='store_true',
                         help='keep the task worktree and branch after landing')
     args = parser.parse_args()
     task = Path.cwd()
     if args.verify:
-        checkout = main_checkout(task)
+        checkout = dev_checkout(task)
         with integration_lock(checkout):
-            verify_main(checkout)
+            verify_dev(checkout)
     else:
         integrate(task, keep=args.keep)
 

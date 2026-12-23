@@ -8,6 +8,11 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# Where all work lands, under one name on every machine and on GitHub. main is
+# the published version, moved only by agent_publish.py.
+DEV = 'dev'
+WORKTREES = Path.home() / '.local/share/chess-prep/worktrees'
+
 
 WORKFLOW_FILES = (
     'AGENTS.md', 'CLAUDE.md', 'scripts/sync_agent_rules.py',
@@ -24,7 +29,7 @@ WORKFLOW_FILES = (
     '.claude/skills/run-chess-auto-prep/SKILL.md',
     '.claude/skills/run-chess-auto-prep/driver.py',
     'scripts/agent_job.py', 'scripts/agent_worktree.py', 'scripts/agent_integrate.py',
-    'scripts/app_driver.py',
+    'scripts/agent_publish.py', 'scripts/app_driver.py',
     '.fvmrc', 'pyproject.toml', 'tools/requirements-lint.txt',
     'scripts/dart_checks.py', 'scripts/python_checks.py', 'scripts/release_assets.py',
     'scripts/test_release_pipeline.py',
@@ -33,6 +38,7 @@ WORKFLOW_FILES = (
     'scripts/health_log.sh',
     'scripts/oom_containment.sh', 'tools/test_agent_jobs.py',
     'tools/test_agent_worktree.py', 'tools/test_agent_rules.py', 'tools/test_agent_integrate.py',
+    'tools/test_agent_publish.py',
 )
 
 # Remove superseded rules when preparing older worktrees, but only if clean.
@@ -70,6 +76,64 @@ def branch_name(target: Path) -> str | None:
     return result.stdout.strip() if result.returncode == 0 else None
 
 
+def is_ancestor(checkout: Path, ancestor: str, descendant: str) -> bool:
+    result = subprocess.run(
+        ['git', 'merge-base', '--is-ancestor', ancestor, descendant], cwd=checkout,
+    )
+    if result.returncode not in (0, 1):
+        raise RuntimeError(f'Could not compare {ancestor} and {descendant}')
+    return result.returncode == 0
+
+
+def dev_checkout(target: Path) -> Path:
+    """The checkout that has dev: the one the owner opens the app from."""
+    path = old = None
+    for field in git_text(target, 'worktree', 'list', '--porcelain', '-z').split('\0'):
+        if field.startswith('worktree '):
+            path = Path(field.removeprefix('worktree '))
+        elif field == f'branch refs/heads/{DEV}' and path is not None:
+            return path
+        elif field == 'branch refs/heads/main':
+            old = path
+    if old is not None:
+        raise RuntimeError(
+            f'{old} still calls the working branch main; it is {DEV} on every machine now. '
+            f'There, run: git branch -m main {DEV} && git fetch && '
+            f'git branch -u origin/{DEV} && git pull')
+    raise RuntimeError(f'No checkout has {DEV}; run git switch {DEV} in the main one')
+
+
+def fetch_dev(checkout: Path) -> str | None:
+    """dev as it is on GitHub now; None while GitHub has none."""
+    ref = f'refs/remotes/origin/{DEV}'
+    result = subprocess.run(
+        ['git', 'fetch', '--quiet', 'origin', f'+refs/heads/{DEV}:{ref}'], cwd=checkout,
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        if "couldn't find remote ref" in result.stderr:
+            return None
+        raise RuntimeError(f'Could not ask GitHub for {DEV}: {result.stderr.strip()}')
+    return git_text(checkout, 'rev-parse', '--verify', ref)
+
+
+def newest_dev(checkout: Path) -> str:
+    """Where a task starts: dev with whatever another machine pushed to it."""
+    here = git_text(checkout, 'rev-parse', '--verify', f'refs/heads/{DEV}')
+    try:
+        there = fetch_dev(checkout)
+    except RuntimeError as exc:
+        print(f'{exc}\nStarting from {DEV} as it is here')
+        return here
+    if there is None or is_ancestor(checkout, there, here):
+        return here
+    if is_ancestor(checkout, here, there):
+        return there
+    raise RuntimeError(
+        f'{DEV} here and on GitHub each have commits the other does not; '
+        f'merge origin/{DEV} into {DEV} first')
+
+
 def is_temporary(target: Path) -> bool:
     try:
         target.resolve().relative_to(TEMPORARY_ROOT)
@@ -88,7 +152,7 @@ def require_durable_branch(target: Path, branch: str | None) -> None:
 
 def push_branch(target: Path, branch: str | None) -> None:
     """Give every editing branch an off-machine ref before work starts."""
-    if branch is None or branch in {'main', 'master'}:
+    if branch is None or branch in {DEV, 'main', 'master'}:
         return
     require_durable_branch(target, branch)
     remotes = git_text(target, 'remote').splitlines()
@@ -216,11 +280,10 @@ def main():
     else:
         if not args.name or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_-]*', args.name):
             parser.error('provide a simple task name, or --prepare EXISTING_WORKTREE')
-        target = Path.home() / '.local/share/chess-prep/worktrees' / args.name
+        target = WORKTREES / args.name
         target.parent.mkdir(parents=True, exist_ok=True)
-        # main includes the user's unpublished development; HEAD might be an
-        # unrelated task branch and origin/main is the published version only.
-        base = git_text(ROOT, 'rev-parse', '--verify', 'refs/heads/main')
+        # HEAD might be an unrelated task branch, and main is only what is published.
+        base = newest_dev(ROOT)
         subprocess.run(['git', 'worktree', 'add', '-b', f'codex/{args.name}', str(target), base], cwd=ROOT, check=True)
     branch = branch_name(target)
     require_durable_branch(target, branch)
@@ -229,4 +292,7 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except RuntimeError as exc:
+        raise SystemExit(f'agent-worktree: {exc}') from exc
