@@ -133,6 +133,10 @@ const readingMoveText = TextStyle(
   fontSize: 16,
   height: 1.7,
 );
+
+/// The main line's moves among its variations': the same face, a step
+/// bolder.
+const mainLineWeight = TextStyle(fontWeight: FontWeight.w600);
 const readingProseText = TextStyle(fontSize: 16, height: 1.55);
 
 /// What a move's glyph means, beside the move under the board: the prose

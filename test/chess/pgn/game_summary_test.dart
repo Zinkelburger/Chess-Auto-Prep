@@ -14,6 +14,24 @@ void main() {
     expect(game.setting, 'Tata Steel · 2024');
   });
 
+  test('what tells a game apart is its year, event, round and opening', () {
+    GameSummary of(String tags) => summarizeGame(
+      parseChapter(
+        name: 'x',
+        text: '$tags[White "Karpov"]\n[Black "Kasparov"]\n\n1. e4 *\n',
+      ).lines.single,
+      index: 0,
+    );
+    final game = of(
+      '[Event "Wch"]\n[Date "1985.09.03"]\n[Round "1"]\n[ECO "E20"]\n',
+    );
+    expect(game.detail, '1985 · Wch · round 1');
+    expect(game.eco, 'E20');
+    expect(game.searchText, contains('round 1 e20'));
+    final bare = of('[Event "?"]\n[Round "-"]\n[ECO "?"]\n');
+    expect((bare.detail, bare.eco), ('', ''));
+  });
+
   test('a draw reads as halves', () {
     expect(summarizeGame(lines[1], index: 1).result, '½-½');
   });

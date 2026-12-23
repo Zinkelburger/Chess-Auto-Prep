@@ -317,7 +317,7 @@ final class _LineBuilder {
           ),
         );
       }
-      tokens.add(_token(node, path, numbered: numbered));
+      tokens.add(_token(node, path, numbered: numbered, main: branch == 0));
       numbered = false;
       if (displayComment(node.comment ?? '').isNotEmpty) {
         breakRow();
@@ -341,6 +341,7 @@ final class _LineBuilder {
       _MoveToken(
         label: moveNumberLabel(node, startsLine: depth == 0),
         san: node.san,
+        main: true,
         selected: selection.of(NodePath.of(limit.indexes.take(depth + 1))),
         quizStarts: false,
         quizEnds: false,
@@ -358,11 +359,18 @@ final class _LineBuilder {
     }
   }
 
-  Widget _token(MoveNode node, NodePath path, {required bool numbered}) {
+  /// [main]: the move is on the main line, not in a variation.
+  Widget _token(
+    MoveNode node,
+    NodePath path, {
+    required bool numbered,
+    required bool main,
+  }) {
     return _MoveToken(
       label: moveNumberLabel(node, startsLine: numbered),
       san: node.san,
       nags: node.nags,
+      main: main,
       selected: selection.of(path),
       quizStarts: hasToken(node.comment, quizStartMarker),
       quizEnds: hasToken(node.comment, quizEndMarker),
@@ -492,6 +500,7 @@ class _MoveToken extends StatefulWidget {
     required this.label,
     required this.san,
     this.nags = const [],
+    required this.main,
     required this.selected,
     required this.quizStarts,
     required this.quizEnds,
@@ -504,6 +513,10 @@ class _MoveToken extends StatefulWidget {
 
   /// The move's glyphs; the review's ?!, ? and ?? read in their colours.
   final List<int> nags;
+
+  /// On the main line, whose moves are set bolder than a variation's, as in
+  /// print. The face is monospaced, so a promoted move keeps its width.
+  final bool main;
   final ValueListenable<bool> selected;
 
   /// A quiz starts at this move, or ends after it. Shown as a small flag, so
@@ -591,7 +604,10 @@ class _MoveTokenState extends State<_MoveToken>
                   text: '${widget.label} ',
                   style: TextStyle(color: scheme.onSurfaceVariant),
                 ),
-              TextSpan(text: displaySan(context, widget.san)),
+              TextSpan(
+                text: displaySan(context, widget.san),
+                style: widget.main ? mainLineWeight : null,
+              ),
               for (final nag in widget.nags)
                 if (nagGlyph(nag) case final glyph?)
                   TextSpan(

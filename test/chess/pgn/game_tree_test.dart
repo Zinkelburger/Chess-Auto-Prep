@@ -83,6 +83,6 @@ void main() {
     );
     expect(displayComment('[%score 46.4%]'), '');
     expect(nagGlyph(3), '!!');
-    expect(nagGlyph(140), isNull);
+    expect(nagGlyph(141), isNull);
   });
 }

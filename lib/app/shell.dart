@@ -721,6 +721,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         header: _view.header,
         underHeading: _inspecting ? null : _view.underHeading,
         quietBoard: _view.quietReading && !_boardEditing.value,
+        largeBoard: _view.quietReading,
         paneActions: _inspecting ? null : () => _view.paneActions(_editing),
         explorerFileBar: _inspecting ? null : _view.explorerFileBar,
         gameCounter: !_inspecting && _view.gameCounter,

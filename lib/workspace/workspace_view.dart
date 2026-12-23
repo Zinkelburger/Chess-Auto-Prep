@@ -22,6 +22,7 @@ import 'explorer/explorer.dart';
 import 'explorer/explorer_pane.dart';
 import 'reading/edit_strip.dart';
 import 'reading/edit_switch.dart';
+import 'reading/fork_line.dart';
 import 'reading/move_tree_view.dart';
 import 'reading/notes_pane.dart';
 import 'reading/reading_header.dart';
@@ -85,10 +86,25 @@ class WorkspaceView extends StatelessWidget {
     return _NoteRoom(
       child: ValueListenableBuilder<bool>(
         valueListenable: _Changes(layout ?? tabs, () => _notesUp),
-        builder: (context, _, _) => BoardAndCard(
-          board: (_) => _BoardSide(view: this),
-          card: (_) => _ReadingCard(view: this),
-          layout: layout,
+        builder: (context, _, _) => ValueListenableBuilder<double>(
+          // Rebuilt when the engine's room changes, not on its every line.
+          valueListenable: _Changes(
+            workspace.analysis,
+            () => enginePaneHeight(workspace.analysis),
+          ),
+          builder: (context, _, _) => BoardAndCard(
+            board: (_) => _BoardSide(view: this),
+            card: (_) => _ReadingCard(view: this),
+            layout: layout,
+            boardWidth: hooks.largeBoard
+                ? (height) =>
+                      boardColumnWidth(
+                        height - 2 * Space.l,
+                        workspace.analysis,
+                      ) +
+                      2 * Space.l
+                : null,
+          ),
         ),
       ),
     );
@@ -279,6 +295,8 @@ class _ReadingCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (!hooks.trainingTools)
+                      ForkLine(session: workspace.session),
                     const Divider(height: 1),
                     NavRow(
                       session: workspace.session,

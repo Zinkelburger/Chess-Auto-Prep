@@ -270,6 +270,11 @@ class _ColumnBoard extends StatelessWidget {
 /// What is always under a board: the gap, the move field and what it says.
 const _underBoard = navRowHeight + moveFeedbackHeight + Space.m;
 
+/// How wide a column [height] tall has to be for the largest board that fits
+/// in it over its rows and the engine's room.
+double boardColumnWidth(double height, EngineAnalysis analysis) =>
+    max(0, height - _underBoard - enginePaneHeight(analysis));
+
 /// How wide the board is over its rows, the engine's room and, where a
 /// [note] is written under it, the note's.
 double _boardSide(

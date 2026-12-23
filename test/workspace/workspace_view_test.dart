@@ -459,6 +459,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a mode to read in starts with the largest board its height '
+      'takes, never more than half the room, until the divider is dragged', (
+    tester,
+  ) async {
+    final layout = ActionLayout(viewerTabs(), explorer);
+    addTearDown(layout.dispose);
+    double side() =>
+        tester.getSize(find.byKey(const ValueKey('board-area'))).width;
+    await pump(tester, layout: layout);
+    await tester.binding.setSurfaceSize(const Size(1400, 820));
+    await tester.pumpAndSettle();
+    final plain = side();
+    await pump(
+      tester,
+      layout: layout,
+      hooks: const WorkspaceHooks(largeBoard: true),
+    );
+    await tester.binding.setSurfaceSize(const Size(1400, 820));
+    await tester.pumpAndSettle();
+    final large = side();
+    expect(large, greaterThan(plain));
+    expect(large, lessThanOrEqualTo(700));
+    layout.resizeBoard(0.3);
+    await tester.pumpAndSettle();
+    expect(side(), closeTo(1399 * 0.3, 1));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a viewed file\'s game counter fits beside the move field on '
       'a board held small by the window', (tester) async {
     final viewed = await viewerOver(threeGameFile);

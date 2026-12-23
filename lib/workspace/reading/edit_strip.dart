@@ -500,10 +500,11 @@ class _Glyphs extends StatelessWidget {
         children: [
           for (final nag in _nags)
             Tooltip(
-              message: _glyphMeaning(nag),
+              message: nagMeaning(nag)!,
               child: ToggleChip(
                 label: nagGlyph(nag)!,
-                selected: nag == current,
+                // The file may write `=` another way than this strip does.
+                selected: current != null && nagGlyph(nag) == nagGlyph(current),
                 onSelected: move == null
                     ? null
                     : (on) =>
@@ -545,30 +546,12 @@ class _Glyphs extends StatelessWidget {
         children: [
           for (final nag in nags)
             Tooltip(
-              message: _glyphMeaning(nag),
+              message: nagMeaning(nag)!,
               child: Text(nagGlyph(nag)!, style: monoText),
             ),
         ],
       );
 }
-
-String _glyphMeaning(int nag) => switch (nag) {
-  1 => 'Good move',
-  2 => 'Mistake',
-  3 => 'Brilliant move',
-  4 => 'Blunder',
-  5 => 'Interesting move',
-  6 => 'Dubious move',
-  10 => 'Equal position',
-  13 => 'Unclear position',
-  14 => 'White is slightly better',
-  15 => 'Black is slightly better',
-  16 => 'White is better',
-  17 => 'Black is better',
-  18 => 'White is winning',
-  19 => 'Black is winning',
-  _ => '',
-};
 
 class _QuizControls extends StatelessWidget {
   const _QuizControls({required this.session});

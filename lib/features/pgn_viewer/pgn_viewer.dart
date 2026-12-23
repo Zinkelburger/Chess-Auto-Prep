@@ -101,6 +101,10 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
   List<ChapterLine>? _rowsLines;
   List<GameSummary> _rows = const [];
 
+  /// Whether the rows say where and when each game was played.
+  bool _detailed = false;
+  bool get detailed => file != null && _detailed;
+
   /// Each game's chapter, when the file has chapters; else null.
   List<String>? _chapterOf;
   String _query = '';
@@ -531,6 +535,43 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
   ({String player, List<ChapterLine> lines, ({int white, int black}) count})?
   _sides;
 
+  /// How the followed player did in the games the list shows, or null when
+  /// nobody is followed or none of them is theirs. Worked out once for each
+  /// list and player.
+  PlayerScore? get followedScore {
+    final player = followed;
+    final lines = _rowsLines;
+    if (file == null || player == null || lines == null) return null;
+    final shown = visible;
+    final known = _score;
+    if (known != null &&
+        known.player == player &&
+        identical(known.games, shown)) {
+      return known.score;
+    }
+    var games = 0, wins = 0, draws = 0, losses = 0;
+    for (final (index, game) in shown) {
+      final side = sideOfPlayer(player, lines[index].tags);
+      if (side == null) continue;
+      games++;
+      switch (game.result) {
+        case '½-½':
+          draws++;
+        case '1-0':
+          side == Side.white ? wins++ : losses++;
+        case '0-1':
+          side == Side.black ? wins++ : losses++;
+      }
+    }
+    final score = games == 0
+        ? null
+        : PlayerScore(games: games, wins: wins, draws: draws, losses: losses);
+    _score = (player: player, games: shown, score: score);
+    return score;
+  }
+
+  ({String player, List<(int, GameSummary)> games, PlayerScore? score})? _score;
+
   /// Follows the player [typed] names from now on, or nobody when it is
   /// empty; the game on the board turns at once. Called with a name picked
   /// or submitted, never one half typed.
@@ -575,6 +616,7 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
     _chapterOf = listing.chapterOf;
     _chapterSizes = listing.chapterSizes;
     _rows = listing.rows;
+    _detailed = listing.detailed;
     _selection = null;
     _order = null;
     _ordinals = null;
@@ -600,6 +642,29 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
   }
 }
 
+/// How a player did over some games. A game with no result counts among the
+/// [games] and nowhere else.
+final class PlayerScore {
+  const PlayerScore({
+    required this.games,
+    required this.wins,
+    required this.draws,
+    required this.losses,
+  });
+
+  final int games;
+  final int wins;
+  final int draws;
+  final int losses;
+
+  int get finished => wins + draws + losses;
+
+  /// Points out of a hundred, a draw being half of one; null with no game
+  /// finished.
+  int? get percent =>
+      finished == 0 ? null : ((wins + draws / 2) / finished * 100).round();
+}
+
 /// One chapter of the viewed file: its title and the games in it that match
 /// the search, each with its place in the file.
 final class ViewerChapter {
@@ -621,6 +686,7 @@ final class _Listing {
     required this.chapterOf,
     required this.chapterSizes,
     required this.rows,
+    required this.detailed,
   });
 
   factory _Listing.of(List<ChapterLine> lines) {
@@ -634,6 +700,10 @@ final class _Listing {
     for (final title in chapterOf ?? const <String>[]) {
       sizes[title] = (sizes[title] ?? 0) + 1;
     }
+    final rows = List<GameSummary>.unmodifiable([
+      for (final (index, line) in lines.indexed)
+        _summary(line, index, grouping),
+    ]);
     return _Listing._(
       player: collectionPlayer(tags),
       players: List.unmodifiable(
@@ -641,10 +711,10 @@ final class _Listing {
       ),
       chapterOf: chapterOf,
       chapterSizes: sizes,
-      rows: List.unmodifiable([
-        for (final (index, line) in lines.indexed)
-          _summary(line, index, grouping),
-      ]),
+      rows: rows,
+      detailed:
+          !grouping.hasChapters &&
+          rows.map((game) => (game.detail, game.eco)).toSet().length > 1,
     );
   }
 
@@ -660,6 +730,11 @@ final class _Listing {
 
   /// One summary per game, in file order.
   final List<GameSummary> rows;
+
+  /// Whether where and when a game was played, and its opening, tell the
+  /// games apart. Not in a course, whose lines are called by their chapters,
+  /// nor where every game would say the same.
+  final bool detailed;
 
   /// A game's row. Under a chapter a course's line is called by its own
   /// title — the header [ChapterGrouping.titleKey] names — rather than
@@ -677,10 +752,6 @@ final class _Listing {
         !game.title.contains(grouping.titles[index])) {
       return game;
     }
-    return GameSummary(
-      title: title,
-      result: game.result,
-      setting: game.setting,
-    );
+    return game.called(title);
   }
 }
