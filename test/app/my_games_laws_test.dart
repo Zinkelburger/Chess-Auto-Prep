@@ -33,6 +33,8 @@ void main() {
       // A review started on a solved puzzle wrote its marks into the set.
       regressions: const [
         [(_Do.sit, 836), (_Do.sit, 168), (_Do.games, 671)],
+        // The Game tab beside a puzzle whose game goes on with its answer.
+        [(_Do.sit, 0), (_Do.card, 0)],
       ],
     );
   }, timeout: const Timeout(Duration(minutes: 30)));
