@@ -19,13 +19,14 @@ import 'solved_tree.dart' show positionFrom;
 import 'tree_sameness.dart';
 
 /// A book to build in [world], branching first at [narrow] and in the end at
-/// [wide] half-moves.
+/// [wide] half-moves, following the replies met in [floor] of the games.
 typedef _Book = ({
   SearchWorld world,
   String root,
   Side side,
   int narrow,
   int wide,
+  double floor,
   int dice,
 });
 
@@ -40,6 +41,7 @@ final Generator<_Book> _books = Generator((rand) {
     side: rand.pick(Side.values),
     narrow: rand.between(0, wide),
     wide: wide,
+    floor: rand.pick(const [0, 0.02, 0.1, 0.3]),
     dice: rand.between(0, 1 << 30),
   );
 });
@@ -72,9 +74,12 @@ Iterable<SearchNode> _positions(SearchNode tree) sync* {
   };
 }
 
-/// Whether [node] is a game over the book has not looked at yet: it needs
-/// no score.
-bool _over(SearchNode node) => positionFrom(node.fen.value).isGameOver;
+/// Whether [node] is a game over the book has not looked at yet, by a mate, a
+/// stalemate or the fifty moves: it needs no score.
+bool _over(SearchNode node) {
+  final position = positionFrom(node.fen.value);
+  return position.isGameOver || position.halfmoves >= 100;
+}
 
 /// The masters' games in [world]: whole games, none at one position in three.
 List<PlayedMove> _masters(SearchWorld world, Fen fen) {
@@ -102,6 +107,7 @@ Future<SearchResult> _build(
       side: book.side,
       branchPlies: branchPlies,
       linePlies: 7,
+      replyFloor: book.floor,
     ),
     movesAt: (fen) async {
       asked++;
@@ -162,7 +168,8 @@ void main() {
     },
     runs: 120,
     // A game drawn on a line's last move, in a book paused before it looked
-    // there, read back as a line ChessDB scored.
-    regressionSeeds: const [5000160],
+    // there, read back as a line ChessDB scored; and one drawn by the fifty
+    // moves the book had not come to yet.
+    regressionSeeds: const [5000160, 806635],
   );
 }

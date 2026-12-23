@@ -17,6 +17,9 @@ import '../../ui/theme.dart';
 /// the same way behind the tab's gear and in Settings ▸ Expectimax.
 abstract final class SearchSettingCopy {
   static const depth = ('Depth', 'half-moves searched from the board');
+
+  /// What the bar calls the depth where the mainline book is built.
+  static const branch = 'Branch to';
   static const replies = (
     'Replies from',
     'where the opponent\'s replies and how often come from',
@@ -173,6 +176,17 @@ class SearchSettingsView extends StatelessWidget {
     ),
   );
 
+  /// How often a reply must be met to be searched on, or followed by the
+  /// mainline book.
+  Widget _rare(ExpectimaxOptions e) => _number(
+    SearchSettingCopy.rare,
+    value: e.rareOnceIn,
+    min: 2,
+    max: ExpectimaxOptions.maxRareOnceIn,
+    orZero: true,
+    onChanged: (n) => _change((o) => o.copyWith(rareOnceIn: n)),
+  );
+
   /// Who answers for the opponent besides the bar's choice: which Lichess
   /// games, whether the model fills in and which model that is, and its
   /// rating where it is asked. The model itself is the bar's choice when it
@@ -265,14 +279,7 @@ class SearchSettingsView extends StatelessWidget {
             onChanged: (n) => _change((o) => o.copyWith(candidateMoves: n)),
           ),
           _bothSides(e),
-          _number(
-            SearchSettingCopy.rare,
-            value: e.rareOnceIn,
-            min: 2,
-            max: ExpectimaxOptions.maxRareOnceIn,
-            orZero: true,
-            onChanged: (n) => _change((o) => o.copyWith(rareOnceIn: n)),
-          ),
+          _rare(e),
           _number(
             SearchSettingCopy.evalDepth,
             value: e.evalDepth,
@@ -289,6 +296,9 @@ class SearchSettingsView extends StatelessWidget {
                 ? null
                 : (source) => _change((o) => o.copyWith(source: source)),
           ),
+        ] else ...[
+          const SizedBox(height: Space.s),
+          _rare(e),
         ],
       ],
     );
