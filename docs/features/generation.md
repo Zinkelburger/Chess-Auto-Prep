@@ -55,7 +55,9 @@ search.
   answering` when something else ended it), or the failure in the error
   colour. Neither the outcome nor the foot is shown over another file than the
   one searched. Where the line is too narrow for all of it the count of positions
-  is left out (`Finished depth 8`) and resting on the line says the rest. At
+  is left out (`Finished depth 8`), a run cut short says only why (`ChessDB
+  stopped answering`, `Stopped at its limit`), and resting on the line says the
+  rest. At
   its end: `Finish depth N` while a search with no depth runs;
   `N found` after a run that found positions (opens the Positions list).
 - **Line** — one row over the table, written as an engine line is: what the
@@ -183,8 +185,8 @@ nothing`, and `Resume` asks again. While Stockfish thinks the status line
 reads `Depth 3 of 40 · new to ChessDB, asking Stockfish` (`Asking Stockfish`
 where that does not fit). A position ChessDB is late with is asked about up to
 three times, and three misses in a row end the build (`Stopped at depth 8 · … ·
-ChessDB stopped answering`; at the board's own position `ChessDB could not be
-reached.`). Within `Branch to` the masters' replies
+ChessDB stopped answering`; at the board's own position `ChessDB did not
+answer.`). Within `Branch to` the masters' replies
 are followed from positions ChessDB does not know too. ChessDB refusing or
 1,000 requests stops it with what it built (`Stopped at depth 21 · … · asked
 ChessDB all one build may; Resume goes on`); `Resume` continues. Progress is

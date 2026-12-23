@@ -111,22 +111,23 @@ void main() {
     fixture.dispose();
   });
 
-  Future<void> pump(WidgetTester tester) => tester.pumpWidget(
-    MaterialApp(
-      theme: darkTheme(),
-      home: Scaffold(
-        body: SizedBox(
-          width: 900,
-          height: 480,
-          child: SearchPane(
-            fill: fill,
-            session: fixture.session,
-            settings: settings,
+  Future<void> pump(WidgetTester tester, {double width = 900}) =>
+      tester.pumpWidget(
+        MaterialApp(
+          theme: darkTheme(),
+          home: Scaffold(
+            body: SizedBox(
+              width: width,
+              height: 480,
+              child: SearchPane(
+                fill: fill,
+                session: fixture.session,
+                settings: settings,
+              ),
+            ),
           ),
         ),
-      ),
-    ),
-  );
+      );
 
   Finder button(String label) => find.widgetWithText(FilledButton, label);
 
@@ -257,13 +258,32 @@ void main() {
     expect(find.textContaining('Stockfish'), findsNothing);
   });
 
+  testWidgets('a narrow pane says why a book stopped before anything else', (
+    tester,
+  ) async {
+    await pump(tester, width: 420);
+    await run(tester, 'Build');
+    await settings.update(
+      settings.value.copyWith(
+        expectimax: settings.value.expectimax.withDepth(4),
+      ),
+    );
+    await tester.pumpAndSettle();
+    onAsked = (_) => throw http.ClientException('no network');
+    await run(tester, 'Resume');
+    expect(find.text('ChessDB stopped answering'), findsOneWidget);
+    expect(find.byTooltip(RegExp('^Stopped · ')), findsOneWidget);
+    expect(fill.canMakeLines, isFalse, reason: 'no chapter to draft beside');
+    expect(button('Resume'), findsOneWidget);
+  });
+
   testWidgets('ChessDB out of reach from the start is said in plain words', (
     tester,
   ) async {
     onAsked = (_) => throw http.ClientException('no network');
     await pump(tester);
     await run(tester, 'Build');
-    expect(find.text('ChessDB could not be reached.'), findsOneWidget);
+    expect(find.text('ChessDB did not answer.'), findsOneWidget);
     expect(asked, 3, reason: 'a slow answer is asked for again, then no more');
     expect(button('Build'), findsOneWidget);
   });

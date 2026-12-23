@@ -250,7 +250,7 @@ EvaluationFailed _noRoot(Position root, BookAnswer answer) => EvaluationFailed(
   fen: Fen(root.fen),
   reason: answer is BookUnscored
       ? 'ChessDB does not know it and Stockfish gave no answer.'
-      : 'ChessDB could not be reached.',
+      : 'ChessDB did not answer.',
   tree: null,
 );
 
