@@ -1,9 +1,13 @@
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';
+import 'package:chess_auto_prep/chess/pgn/chapter_sections.dart';
+import 'package:chess_auto_prep/chess/pgn/line_id_pins.dart';
 import 'package:chess_auto_prep/chess/training/training_line.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/big_chapter.dart';
 import '../../support/fixtures.dart';
+import 'kept_line_ids_test.dart' show keptCourse, keptIds;
 
 void main() {
   List<TrainingLine> linesOf(String text) => trainingLines(
@@ -218,5 +222,65 @@ void main() {
       [for (final l in linesOf('// Color: Black\n$text')) l.side],
       [Side.black, Side.black],
     );
+  });
+
+  test('a large course read for training gives each chapter the lines the '
+      'chapter itself has', () async {
+    final chapters = ['One', 'Two', 'Three'];
+    final text = bigChapter(games: 900).replaceAllMapped(
+      RegExp(r'\[Event "Line (\d+)"\]'),
+      (m) => '${m[0]}\n[ChapterName "${chapters[int.parse(m[1]!) % 3]}"]',
+    );
+    expect(text.length, greaterThan(readOffThreadFrom));
+    final file = parseChapter(name: 'Course', text: text);
+    final read = await readTrainingLines(
+      name: 'Course',
+      text: text,
+      sections: [...chapters, 'Nobody'],
+      source: 'course.pgn',
+    );
+    String said(TrainingLine line) => [
+      line.key,
+      line.chapter,
+      line.name,
+      line.side,
+      line.game,
+      line.quizStart,
+      line.quizEnd,
+      line.yourMoves,
+      line.start.value,
+      for (final move in line.moves) move.san,
+    ].join(' ');
+    expect(read, hasLength(4));
+    expect(read.last, isEmpty);
+    for (final (at, chapter) in chapters.indexed) {
+      final here = trainingLines(
+        sectionView(file, chapter).chapter,
+        source: 'course.pgn',
+      );
+      expect(here, hasLength(300));
+      expect(read[at].map(said), here.map(said));
+    }
+    // The file's ids are worked out once for all of its chapters.
+    expect(trainedIdsOf(file), same(trainedIdsOf(file)));
+  });
+
+  test('a file read for training keeps the ids it was trained under, small '
+      'or read elsewhere', () async {
+    // More games after the ones already trained leave their places alone.
+    final large =
+        '$keptCourse\n${bigChapter(games: 900).split('\n\n').skip(1).join('\n\n')}';
+    expect(large.length, greaterThan(readOffThreadFrom));
+    for (final text in [keptCourse, large]) {
+      final read = await readTrainingLines(
+        name: 'Course',
+        text: text,
+        sections: keptIds.keys.toList(),
+        source: 'course.pgn',
+      );
+      expect([
+        for (final lines in read) [for (final line in lines) line.key.id],
+      ], keptIds.values);
+    }
   });
 }

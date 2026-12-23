@@ -49,7 +49,13 @@ List<String?> trainedIds(List<ChapterLine> lines) {
 
 /// The id each game of [chapter] is trained under, each game placed by its
 /// index among the chapter's games.
-List<String?> trainedIdsOf(Chapter chapter) => trainedIds(chapter.lines);
+///
+/// Worked out once for a list of games: a course asks for each of its
+/// chapters in turn, and an edit for the version before it.
+List<String?> trainedIdsOf(Chapter chapter) =>
+    _trainedIds[chapter.lines] ??= List.unmodifiable(trainedIds(chapter.lines));
+
+final _trainedIds = Expando<List<String?>>('trained ids');
 
 /// Every id a game of [chapter] is known by: the id header it carries, and
 /// the id it is trained under, which for a game with no header is worked
