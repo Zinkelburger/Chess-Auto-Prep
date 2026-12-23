@@ -405,6 +405,9 @@ void main() {
     });
 
     test('is written with what Stockfish expects after its answer', () async {
+      // A chapter that has no move there yet.
+      fixture.externalEdit(chapter.replaceFirst('1. e4 Kd8 ', ''));
+      await fixture.session.open(fixture.ref);
       final engine = ScriptedEngine();
       final fill = await asking(() async => Started(engine));
       final run = fill.start(request);
