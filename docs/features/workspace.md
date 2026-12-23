@@ -180,7 +180,7 @@ move menu's changes, the side, undo and redo follow one rule per mode
 | Where | Edits | Drawings |
 |---|---|---|
 | Repertoires, viewer and Study on Edit | written as made | written |
-| The same on Read; Players | held until saved | stay on the board |
+| The same on Read; Players | held until saved | stay on the board; held with the unsaved changes, once there are any |
 | My games, on a game | written as made | stay on the board |
 | Repertoires on Train; a puzzle in My games | none taken | stay on the board |
 | An analysis board, in any mode | taken, no file | taken |
@@ -237,8 +237,8 @@ drops what could be redone. A step leaves the board turned as it is. A text
 field with focus undoes and redoes its own typing.
 
 **Draw shapes** — a drawing is written into the move's comment on the
-analysis board and on Edit (the table above); elsewhere it stays until the
-position changes. Drawn twice a shape
+analysis board, on Edit (the table above), and on Read once there are unsaved
+changes, which it joins; elsewhere it stays until the position changes. Drawn twice a shape
 goes; another colour recolours it. A left click on the board wipes only a
 drawing that is in no comment; the comment's shapes and the threat stay, and
 no click changes the document. `Remove shapes` in the move's menu takes all of

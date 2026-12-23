@@ -131,7 +131,7 @@ void main() {
     expect(find.text('1 position checked · no findings'), findsOneWidget);
     hunt.findings = [_finding()];
     await show(tester);
-    expect(find.text('1 position checked · 1 finding'), findsOneWidget);
+    expect(find.text('1 finding · 1 checked'), findsOneWidget);
   });
 
   testWidgets('the findings put aside are counted and shown on request, and '

@@ -65,7 +65,10 @@ void main() {
       find.text('3...cxd4 book ended', findRichText: true),
       findsOneWidget,
     );
-    expect(find.text('vs Rival (2105) · Won · 2026.09.21'), findsOneWidget);
+    expect(find.text('Won vs Rival (2105)'), findsOneWidget);
+    // In the narrow column the date is beside the verdict, whole.
+    final date = tester.renderObject<RenderBox>(find.text('2026.09.21'));
+    expect(date.size.width, date.getMaxIntrinsicWidth(double.infinity));
     await tester.tap(find.text('2...Nc6 not in book', findRichText: true));
     expect(opened.single.game.date, '2026.09.21');
   });

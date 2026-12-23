@@ -1,4 +1,5 @@
 import 'package:chess_auto_prep/chess/pgn/analysis_board.dart';
+import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/chess/pgn/study.dart';
 import 'package:chess_auto_prep/workspace/document/study_drafts.dart';
 import 'package:dartchess/dartchess.dart' show Side;
@@ -53,5 +54,43 @@ void main() {
     final played = gameDraft(session)!;
     expect(played.name, '');
     expect(played.tags, isEmpty);
+  });
+
+  group('a line found in somebody\'s game', () {
+    late SessionFixture fixture;
+    setUp(() async {
+      fixture = await openSession(
+        '[Event "Open"]\n[White "A"]\n[Black "B"]\n[Result "1-0"]\n\n'
+        '1. e4 {Best by test} e5 2. Nf3 (2. f4 exf4 (2... d5) 3. Nf3) '
+        '2... Nc6 3. Bb5 1-0\n',
+      );
+      addTearDown(fixture.dispose);
+    });
+    String movesOf(ChapterDraft? draft) => studyChapterText(
+      draft!,
+      study: 'Prep',
+      name: draft.name,
+    ).split('\n\n').last;
+
+    test('goes as far as the move on the board, with its notes', () {
+      fixture.session.cursor.goTo(NodePath.of(const [0, 0, 0]));
+      final draft = foundLineDraft(fixture.session);
+      expect(draft?.name, '2.Nf3');
+      expect(movesOf(draft), '1. e4 {Best by test} e5 2. Nf3 *');
+      expect(draft?.tags, isEmpty);
+    });
+
+    test('keeps what goes on from it in a side line', () {
+      fixture.session.cursor.goTo(NodePath.of(const [0, 0, 1]));
+      expect(
+        movesOf(foundLineDraft(fixture.session)),
+        '1. e4 {Best by test} e5 2. f4 exf4 (2... d5) 3. Nf3 *',
+      );
+    });
+
+    test('from the first position it is the game', () {
+      fixture.session.cursor.goTo(const NodePath.root());
+      expect(movesOf(foundLineDraft(fixture.session)), endsWith('3. Bb5 1-0'));
+    });
   });
 }
