@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:chess_auto_prep/app/mode.dart';
+import 'package:chess_auto_prep/workspace/reading/edit_switch.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/app_fonts.dart';
@@ -51,6 +52,8 @@ void main() {
             Resize(960.0, 600.0),
             Type('long ${'x' * 200}', 2),
           ]),
+          // Gone to Repertoires while the puzzles last up were still read.
+          Sitting(Profile.mine, [Happens(Outside.reopen), Turn(CardSide.edit)]),
         ],
       );
     } finally {

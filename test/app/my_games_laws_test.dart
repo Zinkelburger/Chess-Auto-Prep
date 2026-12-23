@@ -41,11 +41,12 @@ void main() {
 enum _Do {
   part(9),
   mode(4),
-  sit(30),
+  sit(24),
+  move(24),
   games(6),
   tab(5),
   close(2),
-  card(4),
+  card(9),
   key(8),
   board(3),
   slow(3),
@@ -155,6 +156,9 @@ final class _Run {
         requests.switchTo(_modes[n % _modes.length]);
       case _Do.sit:
         unawaited(sit(w.parts, SitAct.values[n % SitAct.values.length], n));
+      case _Do.move:
+        final act = n % 3 == 0 ? SitAct.wrong : SitAct.right;
+        unawaited(sit(w.parts, act, n));
       case _Do.games:
         unawaited(
           withGames(w.parts, GamesAct.values[n % GamesAct.values.length]),

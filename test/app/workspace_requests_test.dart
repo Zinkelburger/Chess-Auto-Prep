@@ -812,6 +812,26 @@ void main() {
       expect(w.session.source, kid);
     });
 
+    test('a file still read on launch waits in its tab once the user has '
+        'gone to another mode', () async {
+      w.store.hold = true;
+      final resuming = w.requests.resume(
+        SavedPlace(mode: 'study', path: kid.path),
+      );
+      await pumpEventQueue();
+      w.requests.switchTo(Mode.repertoires);
+      w.store
+        ..hold = false
+        ..releaseAll();
+      await resuming;
+      await pumpEventQueue();
+      expect(w.requests.mode, Mode.repertoires);
+      expect(w.session.isScratch, isTrue, reason: 'not over Repertoires');
+      w.requests.switchTo(Mode.study);
+      await pumpEventQueue();
+      expect(w.session.source, kid);
+    });
+
     test('Back goes to the place just left, and Forward returns', () async {
       await w.requests.open(benko);
       await w.requests.open(kid);

@@ -130,8 +130,10 @@ final class PuzzleInView {
     }
   }
 
-  /// The file read as one in another mode is shown whole.
+  /// The file read as one in another mode is shown whole; one that turns out
+  /// to be My games' own while another mode is up is not.
   void _handedOver() {
+    if (_setUp && _requests.mode != Mode.myGames) return _keepHidden();
     if (!_hidden || _setUp) return;
     _hidden = false;
     if (_requests.myGames.isSet(_session.source)) _session.showOnlyTo(null);

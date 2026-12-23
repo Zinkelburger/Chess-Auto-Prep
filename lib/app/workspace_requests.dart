@@ -322,6 +322,8 @@ final class WorkspaceRequests extends ChangeNotifier {
     if (_disposed || ticket.overtaken) return;
     if (result is RequestDone) {
       documents.carry(mode);
+      // The user went elsewhere while it was read: it waits in its tab.
+      if (_mode != mode) return documents.entered(_mode);
       // Moves played on it while the file was read keep it open.
       return documents.closeIfBlank(blank);
     }
