@@ -30,6 +30,7 @@ import '../storage/backup_history.dart';
 import '../storage/book_file.dart';
 import '../storage/chapter_directory.dart';
 import '../storage/chapter_files.dart';
+import '../storage/copied_files.dart';
 import '../storage/disk_usage.dart';
 import '../storage/document_repository.dart';
 import '../storage/eval_cache.dart';
@@ -234,6 +235,7 @@ final class AppEnvironment {
       viewerPicker: const NativePgnFilePicker(),
       recentFiles: PreferencesRecentFiles(documents: documents),
       fileImport: NativePgnFileImport(
+        copies: const CopiedFiles(),
         recovery: documentsStore.recovery,
         documents: documents.path,
         into: collections,

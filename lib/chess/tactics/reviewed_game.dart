@@ -38,21 +38,18 @@ ReviewedMistakes? mistakesOf(ChapterLine line, Side side) {
   var ways = tree.children;
   while (ways.isNotEmpty) {
     final played = ways.first;
-    if (before.fen.whiteToMove == (side == Side.white)) {
-      final was = _verdict(before.comment, before.fen, _better(ways));
-      final now = _verdict(played.comment, played.fen, const []);
-      final kind = was == null || now == null ? null : judge(was, now);
-      if (kind != null) {
-        counts = counts.plus(kind);
-        final move = PlayedMove(
-          before: before.fen,
-          san: played.san,
-          after: played.fen,
-        );
-        if (minedFrom(move, was!, now!, game) case final puzzle?) {
-          puzzles.add(puzzle);
-        }
-      }
+    final mine = before.fen.whiteToMove == (side == Side.white);
+    final was = _verdict(before.comment, before.fen, _better(ways));
+    final now = _verdict(played.comment, played.fen, const []);
+    final kind = !mine || was == null || now == null ? null : judge(was, now);
+    if (kind != null) {
+      counts = counts.plus(kind);
+      final move = PlayedMove(
+        before: before.fen,
+        san: played.san,
+        after: played.fen,
+      );
+      puzzles.addAll([?minedFrom(move, was!, now!, game)]);
     }
     before = (fen: played.fen, comment: played.comment);
     ways = played.children;

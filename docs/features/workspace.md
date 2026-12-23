@@ -345,8 +345,8 @@ the tooltip names the place.
 **Full screen** — F11 or Actions ▸ View ▸ `Full screen`, every mode.
 
 **Layout** — panes, open tabs and board size are remembered per mode and
-document in `settings.json` `workspaceLayouts`; a document never arranged
-starts as the mode was last arranged. Actions ▸ View ▸ `Reset workspace
+document in `settings.json` `workspaceLayouts`; a chapter never arranged
+starts as its repertoire was last arranged. Actions ▸ View ▸ `Reset workspace
 layout` restores the mode's default. The board and the panes are
 resized by dragging their dividers (a pane also from its `+`: `More room` /
 `Less room`). The list and the outline go no wider than leaves the board and

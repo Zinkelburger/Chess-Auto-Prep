@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:multi_split_view/multi_split_view.dart';
+import 'package:path/path.dart' as p;
 
 import '../chess/game_filter.dart';
 import '../features/databases/database_library.dart';
@@ -155,6 +156,12 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     },
     _view.layout,
     before: _requests.mode == Mode.myGames ? Mode.puzzlesName : null,
+    among: switch (_ws.session.source) {
+      final chapter?
+          when _requests.mode == Mode.repertoires && !_requests.training =>
+        p.dirname(chapter.path),
+      _ => null,
+    },
   );
 
   ModeView get _view =>
