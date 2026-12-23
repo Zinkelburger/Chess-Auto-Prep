@@ -531,7 +531,13 @@ final class _Run {
 
   void startLine() {
     seen = lesson.drill;
-    rowBefore = files.reviews[seen.line.key];
+    final key = seen.line.key;
+    final unsaved = (outcomes[key] ?? []).skip(
+      files.history.where((row) => row.key == key).length,
+    );
+    rowBefore = unsaved.any((grade) => grade.$1 == Rating.again.name)
+        ? null
+        : files.reviews[key];
     before = {...answered};
     misses = rights = 0;
     finishedRound = false;
@@ -625,6 +631,8 @@ final class _Run {
   LessonState state = const Drilling();
 
   /// The row of the line on the board as it came up, and when its save began.
+  /// None when a miss of the line still waits to be saved: it lands first and
+  /// starts the line over, whatever the row on disk says.
   Review? rowBefore;
   late DateTime savedAt;
 
@@ -707,5 +715,6 @@ void main() {
     _cases,
     (c) => fakeAsync((async) => _Run(c, async).run()),
     runs: 500,
+    regressionSeeds: [701345],
   );
 }
