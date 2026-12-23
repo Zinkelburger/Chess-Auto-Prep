@@ -8,7 +8,9 @@ import 'package:chess_auto_prep/chess/generation/search_node.dart';
 import 'package:chess_auto_prep/chess/generation/sources.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/pv_text.dart';
+import 'package:chess_auto_prep/engines/engine_line.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
+import 'package:chess_auto_prep/engines/on_demand_evaluator.dart';
 import 'package:chess_auto_prep/net/chessdb_moves.dart';
 import 'package:chess_auto_prep/net/remote_queue.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
@@ -327,6 +329,93 @@ void main() {
     expect(after, isA<FrontierNode>());
   });
 
+  group('a master reply ChessDB does not know', () {
+    // The board's own position is the one it does not know, the shortest
+    // such book.
+    Future<FillGaps> asking(Future<EngineStart> Function() engine) async {
+      final fill = FillGaps(
+        session: fixture.session,
+        jobs: EngineJobs(analysis),
+        documents: fixture.store,
+        tools: (_) async => _bookOver((_) => const [], engine: engine),
+      );
+      addTearDown(fill.dispose);
+      return fill;
+    }
+
+    const request = FillRequest(elo: 2200, method: SearchMethod.mainline);
+
+    test('is answered by Stockfish, which goes when the run is over', () async {
+      final engine = ScriptedEngine();
+      final fill = await asking(() async => Started(engine));
+      final run = fill.start(request);
+      await pumpEventQueue();
+      expect(engine.current.depth, 30);
+      engine.current
+        ..emit(
+          const EngineLine(
+            depth: 30,
+            multiPv: 1,
+            score: Centipawns(120),
+            pv: ['e2e4'],
+          ),
+        )
+        ..end();
+      await run;
+      expect((fill.state as FillDone).complete, isTrue);
+      final tree = fill.found!.tree as OurNode;
+      expect(tree.chosen.move.san, 'e4');
+      expect(tree.evalForUs.cp, 120);
+      expect(engine.quitCalled, isTrue);
+    });
+
+    test('does not hold up a pause while Stockfish thinks', () async {
+      final engine = ScriptedEngine();
+      final fill = await asking(() async => Started(engine));
+      final run = fill.start(request);
+      await pumpEventQueue();
+      expect(engine.searches, hasLength(1));
+      fill.finish();
+      await run;
+      expect(fill.state, isA<FillIdle>(), reason: 'nothing found, no failure');
+      expect(engine.quitCalled, isTrue);
+    });
+
+    test('is left to do, and the status says why, when Stockfish cannot '
+        'answer it', () async {
+      final fill = FillGaps(
+        session: fixture.session,
+        jobs: EngineJobs(analysis),
+        documents: fixture.store,
+        tools: (_) async => _bookOver(
+          (fen) => fen.position == const Fen(kingAndPawn).position
+              ? const [(uci: 'e2e3', cp: 100)]
+              : fen.value.contains(' b ')
+              ? const [(uci: 'e8d8', cp: -100)]
+              : const [],
+          engine: () async => const StartFailed('not here'),
+        ),
+      );
+      addTearDown(fill.dispose);
+      await fill.start(request);
+      final done = fill.state as FillDone;
+      expect(done.complete, isFalse);
+      expect(
+        done.stoppedBy,
+        'Stockfish could not answer where ChessDB had nothing',
+      );
+    });
+
+    test('says so when Stockfish does not start', () async {
+      final fill = await asking(() async => const StartFailed('not here'));
+      await fill.start(request);
+      expect(
+        (fill.state as FillFailed).reason,
+        contains('ChessDB does not know it and Stockfish gave no answer.'),
+      );
+    });
+  });
+
   test('a book run out of requests ends as the position budget, not as '
       'ChessDB going quiet', () async {
     final fill = FillGaps(
@@ -457,7 +546,12 @@ BookReady _bookOver(
   List<({String uci, int cp})>? Function(Fen fen) movesAt, {
   Set<String> missed = const {},
   int limit = 1000,
+  Future<EngineStart> Function()? engine,
 }) => BookReady(
+  engine: OnDemandEvaluator(
+    engine ?? () async => fail('ChessDB knew every position'),
+    depth: 30,
+  ),
   chessDb: ChessDbMoves(
     RemoteQueue(
       MockClient((request) async {

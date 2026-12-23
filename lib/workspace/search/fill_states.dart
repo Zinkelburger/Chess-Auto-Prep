@@ -1,4 +1,4 @@
-import 'package:dartchess/dartchess.dart' show Side;
+import 'package:dartchess/dartchess.dart' show Position, Side;
 
 import '../../chess/explorer_choice.dart';
 import '../../chess/fen.dart';
@@ -14,6 +14,7 @@ import '../../chess/opponent_model.dart';
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/game_tree.dart';
 import '../../diagnostics/log.dart';
+import '../../engines/on_demand_evaluator.dart';
 import '../../net/chessdb_moves.dart';
 import '../../storage/chapter_files.dart';
 import '../../storage/settings.dart';
@@ -251,15 +252,36 @@ final class FillReady extends FillToolsResult {
 
 /// What the mainline book is built from: ChessDB's moves, for this run,
 /// and the replies masters played ([practiceAt], most played first); none
-/// there, and the book is ChessDB's mainline alone.
+/// there, and the book is ChessDB's mainline alone. The [engine] answers
+/// where ChessDB knows nothing.
 final class BookReady extends FillToolsResult {
-  const BookReady({required this.chessDb, required this.practiceAt});
+  const BookReady({
+    required this.chessDb,
+    required this.practiceAt,
+    required this.engine,
+  });
 
   final ChessDbMoves chessDb;
   final Future<List<PlayedMove>> Function(Fen fen) practiceAt;
+  final OnDemandEvaluator engine;
 
-  /// Ends the run's ChessDB lookups; called once, when the run is over.
-  Future<void> release() async => chessDb.close();
+  /// The engine's best move at [position] and its score; null when it could
+  /// not say.
+  Future<ScoredBookMove?> engineAt(Position position) async =>
+      switch (await evaluationOf(engine, position)) {
+        Evaluated(:final eval, pv: [final best, ...]) => (
+          uci: best,
+          cp: eval.cp,
+        ),
+        _ => null,
+      };
+
+  /// Ends the run's ChessDB lookups and its engine; called once, when the
+  /// run is over.
+  Future<void> release() async {
+    chessDb.close();
+    await engine.quit();
+  }
 }
 
 final class FillUnavailable extends FillToolsResult {

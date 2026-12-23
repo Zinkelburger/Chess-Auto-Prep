@@ -27,7 +27,9 @@ import 'terminal.dart';
 /// Make lines and the saved tree read it the same way: one candidate at each
 /// of our positions, the replies weighted by their share of the masters'
 /// games (a lone ChessDB reply is all of it), and a position's value the
-/// expected score of ChessDB's verdict. Example: after 1.e4 masters played
+/// expected score of ChessDB's verdict — or the engine's, where ChessDB does
+/// not know the position ([_Sources]). A masters' reply joins the book only
+/// with a score, so none is ever counted as level for want of one. Example: after 1.e4 masters played
 /// c5 in 600 games and e5 in 400 → replies at 0.6 and 0.4; each continues
 /// with ChessDB's best for us.
 ///
@@ -67,6 +69,12 @@ final class BookMissed extends BookAnswer {
 /// ChessDB stopped answering the run: the build stops with what it has.
 final class BookLost extends BookAnswer {
   const BookLost();
+}
+
+/// ChessDB does not know the position and the engine could not answer
+/// either: the position is left to do.
+final class BookUnscored extends BookAnswer {
+  const BookUnscored();
 }
 
 /// The run asked every question it was allowed: the build stops as a
@@ -109,12 +117,15 @@ final class MainlineConfig {
 /// the same position before. [movesAt] is ChessDB's [BookAnswer] at a
 /// position; one it could not give either leaves that position to do or
 /// stops the build, keeping what it has, and the result says which.
-/// [practiceAt] is the masters' replies, most played first.
+/// [practiceAt] is the masters' replies, most played first. [engineAt] is
+/// an engine's best move and its score where ChessDB knows nothing, null
+/// where it could not say; without one a line ends there.
 Future<SearchResult> buildMainlineBook({
   required Position root,
   required MainlineConfig config,
   required Future<BookAnswer> Function(Fen fen) movesAt,
   required Future<List<PlayedMove>> Function(Fen fen) practiceAt,
+  Future<ScoredBookMove?> Function(Position position)? engineAt,
   SearchNode? seed,
   CancelSignal? isCancelled,
   LastPly? lastPly,
@@ -123,7 +134,8 @@ Future<SearchResult> buildMainlineBook({
 }) async {
   final start = SearchPath.root(root);
   final top = seed == null ? _Node(start, null) : _adopt(seed, start);
-  await _markOwed(top, config, practiceAt);
+  final sources = _Sources(config, movesAt, practiceAt, engineAt);
+  await _markOwed(top, sources);
   // A seed's positions left to do come depth first; shallowest first keeps
   // the build level by level from where it stopped.
   final queue = <_Node>[...top.unexpanded()];
@@ -133,7 +145,7 @@ Future<SearchResult> buildMainlineBook({
   var nodes = top.count();
   StopReason? stopped;
   var skipped = false;
-  var unanswered = false;
+  StopReason? missing;
   while (queue.isNotEmpty) {
     final node = queue.removeAt(0);
     if (node.dropped) continue;
@@ -151,23 +163,16 @@ Future<SearchResult> buildMainlineBook({
       shown = DateTime.now();
     }
     final held = node.count();
-    final answer = await _expand(node, config, movesAt, practiceAt);
+    final answer = await _expand(node, sources);
     if (answer is! BookMoves && !node.expanded && identical(node, top)) {
-      return EvaluationFailed(
-        fen: Fen(root.fen),
-        reason: 'ChessDB could not be reached.',
-        tree: null,
-      );
+      return _noRoot(root, answer);
     }
-    if (answer is BookMissed) {
-      unanswered = true;
+    final gap = _gapIn(answer);
+    if (answer is BookMissed || answer is BookUnscored) {
+      missing = gap;
       continue;
     }
-    stopped = switch (answer) {
-      BookLost() => StopReason.sourceUnavailable,
-      BookSpent() => StopReason.nodeBudget,
-      BookMoves() || BookMissed() => null,
-    };
+    stopped = gap;
     if (stopped != null) break;
     queue.addAll([
       for (final child in node.children)
@@ -180,92 +185,187 @@ Future<SearchResult> buildMainlineBook({
       shown = DateTime.now();
     }
   }
+  // An engine quit under its question by a pause has not failed.
+  final paused = missing != null && (isCancelled?.call() ?? false);
+  final reason =
+      stopped ??
+      (skipped ? StopReason.levelDone : null) ??
+      (paused ? StopReason.cancelled : missing);
   final tree = top.tree(config.side);
-  if (stopped != null) return SearchIncomplete(tree: tree, reason: stopped);
-  if (skipped) {
-    return SearchIncomplete(tree: tree, reason: StopReason.levelDone);
-  }
-  if (unanswered) {
-    return SearchIncomplete(tree: tree, reason: StopReason.unanswered);
-  }
-  return SearchComplete(tree);
+  return reason == null
+      ? SearchComplete(tree)
+      : SearchIncomplete(tree: tree, reason: reason);
 }
 
-/// Works out [node]'s moves. Anything but [BookMoves] when ChessDB could
-/// not answer; the node is left unexpanded.
-Future<BookAnswer> _expand(
-  _Node node,
-  MainlineConfig config,
-  Future<BookAnswer> Function(Fen fen) movesAt,
-  Future<List<PlayedMove>> Function(Fen fen) practiceAt,
-) async {
-  final fen = node.path.fen;
+/// Why [answer] leaves its position to do; null when it does not.
+StopReason? _gapIn(BookAnswer answer) => switch (answer) {
+  BookMoves() => null,
+  BookLost() => StopReason.sourceUnavailable,
+  BookSpent() => StopReason.nodeBudget,
+  BookMissed() => StopReason.unanswered,
+  BookUnscored() => StopReason.unscored,
+};
+
+/// A book with nothing in it: [answer] is why its first position has no move.
+EvaluationFailed _noRoot(Position root, BookAnswer answer) => EvaluationFailed(
+  fen: Fen(root.fen),
+  reason: answer is BookUnscored
+      ? 'ChessDB does not know it and Stockfish gave no answer.'
+      : 'ChessDB could not be reached.',
+  tree: null,
+);
+
+/// Where the book's moves and scores come from.
+final class _Sources {
+  const _Sources(this.config, this._movesAt, this.practiceAt, this._engineAt);
+
+  final MainlineConfig config;
+  final Future<BookAnswer> Function(Fen fen) _movesAt;
+  final Future<List<PlayedMove>> Function(Fen fen) practiceAt;
+  final Future<ScoredBookMove?> Function(Position position)? _engineAt;
+
+  /// The moves at [node], best first: ChessDB's, or the engine's one move
+  /// where ChessDB knows none and the book [needs] one.
+  Future<BookAnswer> at(_Node node) async {
+    if (node.engine case final known?) return known;
+    final answer = await _movesAt(node.path.fen);
+    if (answer is! BookMoves || answer.moves.isNotEmpty) return answer;
+    final ask = _engineAt;
+    if (ask == null || !needs(node)) return answer;
+    final move = await ask(node.position);
+    if (move == null) return const BookUnscored();
+    return node.engine = BookMoves([move]);
+  }
+
+  /// Whether a position ChessDB knows nothing of is the engine's to answer:
+  /// one nothing has scored, the one the book starts from, and one the
+  /// masters' replies lead to, where we need a move. Past those a line ends
+  /// where ChessDB does.
+  bool needs(_Node node) =>
+      _engineAt != null &&
+      (node.eval == null ||
+          (node.ply < config.linePlies &&
+              (node.ply == 0 ||
+                  (ours(node) && node.ply <= config.branchPlies))));
+
+  bool ours(_Node node) => node.position.turn == config.side;
+
+  /// The score of [node] from our side by [moves], best first.
+  Eval scored(_Node node, ScoredBookMove move) =>
+      Eval(move.cp).forUs(config.side, node.position.turn);
+}
+
+/// Works out [node]'s moves. Anything but [BookMoves] when a position could
+/// not be answered; the node is left as it was, to do.
+Future<BookAnswer> _expand(_Node node, _Sources sources) async {
+  final config = sources.config;
   final over = terminalKind(node.position, node.path.history);
   if (over != null) {
     node
       ..terminal = over
-      ..expanded = true;
+      ..finish();
     return const BookMoves([]);
   }
   if (node.ply >= config.linePlies) {
-    node.expanded = true;
+    if (node.eval == null) {
+      final answer = await _score(node, sources);
+      if (answer is! BookMoves) return answer;
+    }
+    node.finish();
     return const BookMoves([]);
   }
-  final answer = await movesAt(fen);
+  final answer = await sources.at(node);
   if (answer is! BookMoves) return answer;
   final moves = answer.moves;
-  node.expanded = true;
-  if (moves.isEmpty) return answer;
-  final turn = node.position.turn;
-  node.eval = Eval(moves.first.cp).forUs(config.side, turn);
-  // A masters' reply ChessDB does not score stays unscored until its own
-  // position is asked about; it is not worth what the best move is.
-  Eval? evalOf(String uci) {
-    final scored = moves.where((m) => m.uci == uci).firstOrNull;
-    return scored == null ? null : Eval(scored.cp).forUs(config.side, turn);
+  if (moves.isEmpty) {
+    node.finish();
+    return answer;
   }
-
-  final ours = turn == config.side;
-  final replies = !ours && node.ply < config.branchPlies
-      ? _replies(legalPractice(node.position, await practiceAt(fen)), config)
-      : const <(String, double)>[];
-  final chosen = replies.isNotEmpty
-      ? replies
-      : [(await _best(moves, node.position, fen, practiceAt), 1.0)];
+  final chosen = await _chosen(node, moves, sources);
   final before = {
     for (final child in node.children) child.move.uci: child.node,
   };
-  node
-    ..owed = false
-    ..children.clear();
-  for (final (uci, share) in chosen) {
-    node.add(uci, share, evalOf(uci), held: before);
+  final grown = [
+    for (final (uci, share) in chosen)
+      ?node.child(
+        uci,
+        share,
+        // A masters' reply ChessDB does not score here is not worth what
+        // the best move is: its own position is asked about below.
+        switch (moves.where((m) => m.uci == uci).firstOrNull) {
+          final move? => sources.scored(node, move),
+          null => null,
+        },
+        held: before,
+      ),
+  ];
+  for (final child in grown) {
+    if (child.node.eval != null) continue;
+    final scored = await _score(child.node, sources);
+    if (scored is! BookMoves) return scored;
   }
+  node
+    ..eval = sources.scored(node, moves.first)
+    ..children.clear()
+    ..children.addAll(grown)
+    ..finish();
   for (final gone in before.values) {
     gone.drop();
   }
   return answer;
 }
 
-/// Marks the opponent positions of an adopted book that [config] branches at
-/// and the book did not: past its branching depth each holds ChessDB's best
-/// reply alone, where a book built this deep holds the masters'. Such a
-/// position is asked about again in its turn, and until then keeps the reply
-/// it has.
-Future<void> _markOwed(
+/// Gives [node] the score of its own best move. One whose game is over needs
+/// none.
+Future<BookAnswer> _score(_Node node, _Sources sources) async {
+  if (terminalKind(node.position, node.path.history) != null) {
+    return const BookMoves([]);
+  }
+  final answer = await sources.at(node);
+  if (answer case BookMoves(moves: [final best, ...])) {
+    node.eval = sources.scored(node, best);
+  }
+  return answer;
+}
+
+/// The moves the book follows at [node], each with its share: the masters'
+/// replies where it branches, else the best of [moves] alone.
+Future<List<(String, double)>> _chosen(
   _Node node,
-  MainlineConfig config,
-  Future<List<PlayedMove>> Function(Fen fen) practiceAt,
+  List<ScoredBookMove> moves,
+  _Sources sources,
 ) async {
-  if (node.ply >= config.branchPlies) return;
-  if (node.position.turn != config.side && node.children.length == 1) {
-    final practice = await practiceAt(node.path.fen);
+  final fen = node.path.fen;
+  final practiceAt = sources.practiceAt;
+  if (!sources.ours(node) && node.ply < sources.config.branchPlies) {
+    final practice = legalPractice(node.position, await practiceAt(fen));
+    final replies = _replies(practice, sources.config);
+    if (replies.isNotEmpty) return replies;
+  }
+  return [(await _best(moves, node.position, fen, practiceAt), 1.0)];
+}
+
+/// Marks the positions of an adopted book that this one goes further at:
+/// an opponent's position [MainlineConfig.branchPlies] now reaches, which
+/// holds ChessDB's best reply alone where a book built this deep holds the
+/// masters'; and a line's end the engine now answers ([_Sources.needs]).
+/// Such a position is asked about again in its turn, and until then keeps
+/// what it has.
+Future<void> _markOwed(_Node node, _Sources sources) async {
+  final config = sources.config;
+  if (node.expanded && node.terminal == null && node.children.isEmpty) {
+    node.owed = sources.needs(node);
+  }
+  if (node.ply < config.branchPlies &&
+      !sources.ours(node) &&
+      node.children.length == 1) {
+    final practice = await sources.practiceAt(node.path.fen);
     final replies = _replies(legalPractice(node.position, practice), config);
     final only = node.children.single.move.uci;
     node.owed = replies.isNotEmpty && replies.map((r) => r.$1).join() != only;
   }
   for (final child in node.children) {
-    await _markOwed(child.node, config, practiceAt);
+    await _markOwed(child.node, sources);
   }
 }
 
@@ -336,6 +436,9 @@ List<(String, double)> _replies(
   return [for (final move in taken) (move.uci, move.games / followed)];
 }
 
+/// A move of the book and where it leads.
+typedef _Step = ({MoveRef move, double share, _Node node});
+
 /// A position of the book while it is being built, with the way to it.
 final class _Node {
   _Node(this.path, this.eval, {this.adopted = false});
@@ -344,8 +447,11 @@ final class _Node {
   Position get position => path.position;
   int get ply => path.ply;
 
-  /// ChessDB's verdict from our side, once known.
+  /// ChessDB's verdict from our side, or the engine's, once known.
   Eval? eval;
+
+  /// The engine's move here, once it was asked for one.
+  BookMoves? engine;
   bool expanded = false;
   TerminalKind? terminal;
 
@@ -355,6 +461,12 @@ final class _Node {
   /// Whether the position is still to be given the replies this book
   /// branches at, though it holds one already.
   bool owed = false;
+
+  /// Nothing is left to do here.
+  void finish() {
+    expanded = true;
+    owed = false;
+  }
 
   /// Whether the book no longer comes here.
   bool dropped = false;
@@ -366,25 +478,25 @@ final class _Node {
     }
   }
 
-  final children = <({MoveRef move, double share, _Node node})>[];
+  final children = <_Step>[];
 
-  /// Plays [uci] here, going on from where the book is when it is one of
-  /// the moves [held], and taking it from them.
-  void add(
+  /// [uci] played here, going on from where the book is when it is one of
+  /// the moves [held], and taking it from them. Null when it is not legal.
+  _Step? child(
     String uci,
     double share,
     Eval? eval, {
     required Map<String, _Node> held,
   }) {
     final legal = _legal(legalMovesOf(position), uci);
-    if (legal == null) return;
+    if (legal == null) return null;
     final (next, san) = position.makeSan(legal.move);
-    children.add((
+    return (
       move: MoveRef(uci: legal.uci, san: san),
       share: share,
       node:
           held.remove(legal.uci) ?? _Node(path.next(next, share: share), eval),
-    ));
+    );
   }
 
   Iterable<_Node> unexpanded() sync* {

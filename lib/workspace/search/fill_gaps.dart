@@ -508,8 +508,9 @@ final class FillGaps extends ChangeNotifier {
         return null;
       case FillReady(release: final done):
         release = done;
-      case BookReady():
+      case BookReady(:final engine):
         release = tools.release;
+        _underway!.interrupt = engine.quit;
     }
     // Disposed or cancelled while the engine was starting: dispose and
     // cancel had nothing to release then, so this engine is let go here or
@@ -581,6 +582,7 @@ final class FillGaps extends ChangeNotifier {
           config: book,
           movesAt: chessDb.bookAt,
           practiceAt: tools.practiceAt,
+          engineAt: tools.engineAt,
           isCancelled: () => _stopping,
           lastPly: lastPly,
           onProgress: _progress,
@@ -686,6 +688,11 @@ final class FillGaps extends ChangeNotifier {
     SearchResult result, {
     bool database = false,
   }) => switch (result) {
+    SearchIncomplete(:final tree, reason: StopReason.unscored) => (
+      tree,
+      'Stockfish could not answer where ChessDB had nothing',
+      'Stockfish gave no answer at a position ChessDB does not know',
+    ),
     SearchComplete(:final tree) ||
     SearchIncomplete(:final tree) => (tree, null, null),
     PolicyMissing(:final fen, :final reason, :final tree) => (
@@ -752,6 +759,7 @@ final class FillGaps extends ChangeNotifier {
     _starts.cancel();
     if (_state case final FillRunning running when !running.stopping) {
       _set(running.copyWith(finishing: true));
+      if (_underway?.interrupt case final interrupt?) unawaited(interrupt());
     }
   }
 
@@ -851,6 +859,10 @@ final class _Run {
   /// started.
   Future<void> Function()? release;
   Future<void>? _releasing;
+
+  /// Gives up a question too long for a pause to wait for: the mainline
+  /// book's engine thinks for a minute where a search's takes a moment.
+  Future<void> Function()? interrupt;
 
   /// The one release of the run's tools, however many paths ask for it.
   Future<void> released() {

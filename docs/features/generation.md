@@ -75,8 +75,7 @@ search.
   games are sparse.` (the model named is the one the search used); a trap reply is marked `?` (`Trap: Played 34%, loses 1.8
   against their best`). Hovering an Engine value names its depth (`Depth 22`,
   or `Depth unknown (saved or database result)`). A number nobody has given is
-  a dash (`Nothing has scored this move`), as at a master reply ChessDB does
-  not know. The mainline book shows one `Value` column. Clicking a row plays the move; hovering floats the position,
+  a dash (`Nothing has scored this move`). The mainline book shows one `Value` column. Clicking a row plays the move; hovering floats the position,
   except over the rows that come up under the pointer after a click, until
   the pointer moves.
 - **Table states** — `Press ▶ Expectimax to evaluate moves from this
@@ -165,7 +164,13 @@ candidates at it.
 masters played most); their replies are the masters' moves from
 `master_games.db` (at least 10 games, until 80% of games or 4 replies) within
 `Depth` half-moves (empty is 8); past that, or where masters never went,
-ChessDB's best reply, each line to at most 40 half-moves. ChessDB refusing or
+ChessDB's best reply, each line to at most 40 half-moves. Where ChessDB does
+not know the board's position or a reply masters play, Stockfish gives the
+score and our answer (depth 30, up to a minute or two each; it starts only
+when first needed, and `Pause` does not wait for it), so no reply is counted
+as level for want of a score. A position neither could answer is left to do:
+`Stopped at depth 8 · … · Stockfish could not answer where ChessDB had
+nothing`, and `Resume` asks again. ChessDB refusing or
 1,000 requests stops it with what it built; `Resume` continues. `Deeper`, or
 `Resume` with a greater `Depth`, adds the master replies that much further and
 keeps the lines it has.

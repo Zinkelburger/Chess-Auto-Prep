@@ -20,6 +20,10 @@ enum StopReason {
   /// unanswered — one slow or refused request each. They are left to do,
   /// and a resume asks about them again.
   unanswered,
+
+  /// The build went to the end, but some positions ChessDB does not know
+  /// were not answered by the engine either. They are left to do.
+  unscored,
 }
 
 /// What a search produced. Every outcome is a value, including the two

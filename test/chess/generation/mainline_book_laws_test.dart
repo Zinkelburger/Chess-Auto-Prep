@@ -1,6 +1,6 @@
 // The mainline book over made-up worlds: stopped anywhere, saved, and gone
 // on from to a greater branching depth, it is the book built that deep at
-// once.
+// once; and no position in it goes without a score.
 
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/generation/mainline_book.dart';
@@ -56,6 +56,26 @@ BookMoves _chessDb(SearchWorld world, Fen fen) {
   ]);
 }
 
+/// The engine in [world], where ChessDB knows nothing: its first choice.
+ScoredBookMove _engine(SearchWorld world, Position position) => (
+  uci: world.ranking(position)!.first,
+  cp: stableHash(Fen(position.fen).position, world.seed ^ 11) % 400 - 200,
+);
+
+/// Every position of [tree] that is not the end of a game.
+Iterable<SearchNode> _positions(SearchNode tree) sync* {
+  if (tree is! TerminalNode) yield tree;
+  yield* switch (tree) {
+    OurNode(:final candidates) => candidates.expand((c) => _positions(c.child)),
+    OpponentNode(:final replies) => replies.expand((r) => _positions(r.child)),
+    _ => const <SearchNode>[],
+  };
+}
+
+/// Whether [node] is a game over the book has not looked at yet: it needs
+/// no score.
+bool _over(SearchNode node) => positionFrom(node.fen.value).isGameOver;
+
 /// The masters' games in [world]: whole games, none at one position in three.
 List<PlayedMove> _masters(SearchWorld world, Fen fen) {
   if (stableHash(fen.position, world.seed ^ 7) % 3 == 0) return const [];
@@ -72,9 +92,10 @@ Future<SearchResult> _build(
   SearchNode? seed,
   Rand? stops,
 }) {
-  final how = stops?.nextInt(4);
+  final how = stops?.nextInt(5);
   final until = stops?.between(1, 12) ?? 0;
   var asked = 0;
+  var thought = 0;
   return buildMainlineBook(
     root: positionFrom(book.root),
     config: MainlineConfig(
@@ -89,6 +110,8 @@ Future<SearchResult> _build(
       return _chessDb(book.world, fen);
     },
     practiceAt: (fen) async => _masters(book.world, fen),
+    engineAt: (position) async =>
+        how == 4 && ++thought >= until ? null : _engine(book.world, position),
     isCancelled: () => how == 2 && asked >= until,
     lastPly: () => how == 3 ? until : null,
     seed: seed,
@@ -107,6 +130,12 @@ SearchNode _reread(SearchNode tree, Side side) {
   return (decodeTreeV4(text) as TreeDecoded).root;
 }
 
+void _expectScored(SearchNode tree) {
+  for (final node in _positions(tree)) {
+    expect(node.evaluated || _over(node), isTrue, reason: node.fen.value);
+  }
+}
+
 void main() {
   forAllAsync(
     'a book stopped anywhere and gone on from, to a greater '
@@ -123,11 +152,13 @@ void main() {
           await _build(book, branch, seed: held, stops: rand),
         );
         held = stopped ?? held;
+        if (held != null) _expectScored(held);
         if (held != null && rand.nextBool()) held = _reread(held, book.side);
       }
       final result = await _build(book, book.wide, seed: held);
       expect(result, isA<SearchComplete>());
       expectSameTree(_treeIn(result)!, _treeIn(whole)!);
+      _expectScored(_treeIn(whole)!);
     },
     runs: 120,
     // A game drawn on a line's last move, in a book paused before it looked
