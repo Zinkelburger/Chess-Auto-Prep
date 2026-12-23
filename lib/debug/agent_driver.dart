@@ -3,7 +3,7 @@
 // save a screenshot. This is how agents (and headless scripts) exercise the
 // real app instead of guessing from source.
 //
-// Compiled in only for debug builds started with
+// Compiled in only for debug and profile builds started with
 //   --dart-define=AGENT_DRIVER=true
 // and reached over the VM service — see
 // .claude/skills/run-chess-auto-prep/driver.py, which wraps
@@ -28,9 +28,9 @@ import 'package:flutter/scheduler.dart';
 const bool agentDriverEnabled = bool.fromEnvironment('AGENT_DRIVER');
 
 /// Registers the `ext.chessprep.*` extensions. Safe to call unconditionally;
-/// it is a no-op outside debug builds or without the dart-define.
+/// it is a no-op in release builds or without the dart-define.
 void installAgentDriver() {
-  if (!kDebugMode || !agentDriverEnabled) return;
+  if (kReleaseMode || !agentDriverEnabled) return;
   _register('dump', _dump);
   _register('tap', _tap);
   _register('type', _type);
@@ -38,6 +38,8 @@ void installAgentDriver() {
   _register('drag', _drag);
   _register('screenshot', _screenshot);
   _register('settle', _settleExt);
+  _register('wait', _wait);
+  _register('stalls', _stalls);
   _register('ping', (method, params) async => _ok({'ok': true}));
   debugPrint('agent driver: ext.chessprep.* registered');
 }
@@ -284,6 +286,62 @@ Future<developer.ServiceExtensionResponse> _settleExt(
   return _ok({'frames': frames});
 }
 
+/// Runs from the last tap or typed text, so `wait` can say how long after it
+/// something came on screen.
+final _sinceInput = Stopwatch()..start();
+
+/// Waits for a target to come on screen (or, with `gone=true`, to leave it)
+/// and answers how many milliseconds after the last tap or typing that was.
+/// `tap … settle=false` returns at the click, which leaves the wait to this.
+Future<developer.ServiceExtensionResponse> _wait(
+  String method,
+  Map<String, String> params,
+) async {
+  final timeout = int.tryParse(params['timeout'] ?? '') ?? 30000;
+  final gone = params['gone'] == 'true';
+  final sw = Stopwatch()..start();
+  while (sw.elapsedMilliseconds < timeout) {
+    if ((_resolve(params).error == null) != gone) {
+      return _ok({'ms': _sinceInput.elapsedMilliseconds});
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 15));
+  }
+  return _err('still waiting after $timeout ms');
+}
+
+/// The times the app stopped answering since the last call, in milliseconds:
+/// a timer due every 4 ms measures how late it runs, so work of any kind on
+/// the main isolate shows, drawn or not. The first call starts the timer.
+/// Run the driver with `--profile` for numbers a user would see.
+Future<developer.ServiceExtensionResponse> _stalls(
+  String method,
+  Map<String, String> params,
+) async {
+  final over = int.tryParse(params['over'] ?? '') ?? 50;
+  final late = [
+    for (final ms in _late)
+      if (ms >= over) ms,
+  ]..sort((a, b) => b.compareTo(a));
+  _late.clear();
+  _tick ??= Timer.periodic(const Duration(milliseconds: 4), (_) {
+    final ms = _sinceTick.elapsedMilliseconds;
+    _sinceTick.reset();
+    if (ms > 16) _late.add(ms);
+  });
+  _sinceTick
+    ..reset()
+    ..start();
+  return _ok({
+    'worst': late.firstOrNull ?? 0,
+    'stalls': late.take(20).toList(),
+    'rssMiB': ProcessInfo.currentRss >> 20,
+  });
+}
+
+Timer? _tick;
+final _sinceTick = Stopwatch();
+final _late = <int>[];
+
 int _pointerId = 100;
 
 /// A device id the embedder never uses, so the synthetic mouse never shares
@@ -314,6 +372,7 @@ Future<void> _pointerTap(Offset at, {bool secondary = false}) async {
     ),
   );
   await Future<void>.delayed(const Duration(milliseconds: 60));
+  _sinceInput.reset();
   binding.handlePointerEvent(
     PointerUpEvent(
       position: at,
@@ -338,7 +397,7 @@ Future<developer.ServiceExtensionResponse> _tap(
       await Future<void>.delayed(const Duration(milliseconds: 80));
     }
   }
-  final frames = await _settle();
+  final frames = params['settle'] == 'false' ? 0 : await _settle();
   return _ok({
     'tapped': r.item?.toJson() ?? {'x': at.dx, 'y': at.dy},
     'frames': frames,
@@ -501,6 +560,7 @@ Future<developer.ServiceExtensionResponse> _type(
   final value = params['append'] == 'true'
       ? '${state.textEditingValue.text}$text'
       : text;
+  _sinceInput.reset();
   state.updateEditingValue(
     TextEditingValue(
       text: value,
@@ -511,7 +571,7 @@ Future<developer.ServiceExtensionResponse> _type(
     await _settle(timeout: 500);
     state.performAction(TextInputAction.done);
   }
-  final frames = await _settle();
+  final frames = params['settle'] == 'false' ? 0 : await _settle();
   return _ok({'text': value, 'frames': frames});
 }
 
