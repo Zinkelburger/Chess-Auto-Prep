@@ -12,7 +12,7 @@ import '../support/window_fixture.dart';
 
 /// My games in the window: the user's games in the left column, each game
 /// on the shared board from their side, the Game tab first on the reading
-/// card with Book and Game review beside it, and the way into Repertoires
+/// card with Book and Review beside it, and the way into Repertoires
 /// where a game left the book.
 void main() {
   late WindowFixture w;
@@ -55,7 +55,7 @@ void main() {
   }
 
   testWidgets('lists the games with their verdicts beside the Game, Book and '
-      'Game review tabs', (tester) async {
+      'Review tabs', (tester) async {
     await toMyGames(tester);
     expect(w.requests.mode, Mode.myGames);
     expect(find.text('2...e6 left book', findRichText: true), findsOneWidget);
@@ -63,7 +63,7 @@ void main() {
       find.text('3...cxd4 book ended', findRichText: true),
       findsOneWidget,
     );
-    for (final tab in ['Game', 'Book', 'Game review']) {
+    for (final tab in ['Game', 'Book', 'Review']) {
       expect(find.text(tab), findsOneWidget, reason: tab);
     }
     expect(

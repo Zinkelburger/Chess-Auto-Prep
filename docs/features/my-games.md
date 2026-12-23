@@ -42,7 +42,8 @@ column, the board and the card stay where they are.
 - **Play** — `Play {n} puzzles` for what the filters and the search let
   through, `Resume puzzles` while a sitting waits, `Show puzzle` while one is
   up. The only filled button of the column once there are puzzles, whichever
-  part is up; the accounts buttons are outlined then.
+  part is up; the accounts buttons are outlined then. It is outlined too
+  while the card says what is next: a puzzle is up, or a recap.
 - **Games | Openings | Puzzles** — what the rest of the column lists. Each
   part keeps its search, filters and place while another is up.
 - **Games** — the book chip ([Repertoires](repertoires.md)) to switch or edit
@@ -83,7 +84,7 @@ column, the board and the card stay where they are.
 
 ### Card
 
-One set of tabs: `Game`, `Puzzle`, `Book`, `Game review`, and `Explorer` when
+One set of tabs: `Game`, `Puzzle`, `Book`, `Review`, and `Explorer` when
 opened. Turning to the puzzles brings `Puzzle` up, and turning away from them
 `Game`.
 
@@ -117,15 +118,15 @@ opened. Turning to the puzzles brings `Puzzle` up, and turning away from them
   compare it with your book.`; for a saved game older than the ones compared,
   `This game is not among the ones compared with your book: the newest 200 of
   the time controls you chose.`
-- **Game review** — the engine review every mode has, of the game on the board.
-- While a puzzle is on the board Book and Game review say `Hidden while the
+- **Review** — the engine review every mode has (`Game review` elsewhere), of the game on the board.
+- While a puzzle is on the board Book and Review say `Hidden while the
   puzzle is up.`, and once it is finished `Open the game to compare it with
   your book.` / `Open the game to review it.` with `Open the game`.
 
 ### While an answer is hidden
 
 The board shows the puzzle as far as it is found and the arrows go no further.
-The Game, Book, Game review and Explorer tabs, the Positions and the engine
+The Game, Book, Review and Explorer tabs, the Positions and the engine
 show nothing that follows, the engine cannot be turned on, and the puzzle's own
 row does not open its game. The puzzle set never shows its answers with no
 puzzle up either: before a sitting and after its recap it stands where it was.
@@ -215,7 +216,7 @@ back to the puzzles goes on by itself at the same puzzle, with the moves
 found, the words about the last one and the clock as they were. `Resume
 puzzles` and `Show puzzle` do the same from anywhere in the mode.
 
-**Open the game** — the Game, Book or Game review tab of a finished puzzle,
+**Open the game** — the Game, Book or Review tab of a finished puzzle,
 Actions, or any row's `⋯` menu but that of the puzzle being solved → its game
 on the Games side, at the move the puzzle is about, from the user's side, with
 the engine on, its verdict in Book and its review a tab away. Back (Alt+←)

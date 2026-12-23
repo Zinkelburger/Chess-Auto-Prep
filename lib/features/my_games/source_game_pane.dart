@@ -273,7 +273,7 @@ class OpenGameButton extends StatelessWidget {
   );
 }
 
-/// What the Book and Game review tabs say while a puzzle is on the board:
+/// What the Book and Review tabs say while a puzzle is on the board:
 /// both are about a game, and the puzzle's own is one click away once the
 /// answer may be read.
 class PuzzleHasNo extends StatelessWidget {

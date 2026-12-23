@@ -167,6 +167,11 @@ void main() {
     }
     expect(trainer().recap?.solved, 2);
     expect(find.text('Session complete'), findsOneWidget);
+    expect(
+      find.widgetWithText(OutlinedButton, 'Resume puzzles'),
+      findsOneWidget,
+      reason: 'the recap is what is next',
+    );
     await tap(tester, 'Done');
     await tap(tester, 'Resume puzzles');
     expect(trainer().up!.puzzle.index, 2);
@@ -186,7 +191,7 @@ void main() {
     expect(find.text('Open the game'), findsNothing);
     for (final (tab, view) in [
       ('Book', 'Hidden while the puzzle is up.'),
-      ('Game review', 'Hidden while the puzzle is up.'),
+      ('Review', 'Hidden while the puzzle is up.'),
     ]) {
       await tap(tester, tab);
       expect(find.text(view), findsOneWidget, reason: tab);
@@ -204,7 +209,7 @@ void main() {
     expect((w.session.source, w.session.game), (library, 1));
     expect(w.session.cursor.value.indexes, hasLength(3), reason: 'before g6');
     expect(w.session.orientation, Side.black);
-    await tap(tester, 'Game review');
+    await tap(tester, 'Review');
     expect(find.byType(GameReviewPane), findsOneWidget);
     await tap(tester, 'Book');
     expect(find.textContaining('Hidden'), findsNothing);

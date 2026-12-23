@@ -89,7 +89,8 @@ void main() {
 
     await w.trainer.start();
     await tester.pump();
-    expect(playLabel(tester), 'Show puzzle');
+    expect(find.widgetWithText(OutlinedButton, 'Show puzzle'), findsOneWidget);
+    expect(playButton(), findsNothing, reason: 'what is next is on the board');
     w.trainer.putDown();
     await tester.pump();
     expect(playLabel(tester), 'Resume puzzles');

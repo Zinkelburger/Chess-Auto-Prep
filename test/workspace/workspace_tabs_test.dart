@@ -30,7 +30,7 @@ void main() {
     final tabs = myGamesTabs();
     expect(
       [for (final tab in tabs.tabs) tab.title],
-      ['Game', 'Puzzle', 'Book', 'Game review', 'Explorer'],
+      ['Game', 'Puzzle', 'Book', 'Review', 'Explorer'],
     );
     expect(tabs.selected, WorkspaceTab.moves);
   });

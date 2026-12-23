@@ -72,6 +72,11 @@ class _MyGamesPanelState extends State<MyGamesPanel> {
   bool get _toPlay =>
       widget.set.puzzles.isNotEmpty || widget.trainer.run != null;
 
+  /// Whether the card says what is next: a puzzle, or how a sitting went.
+  bool get _cardLeads =>
+      widget.trainer.up != null ||
+      widget.trainer.recap != null && widget.shown == MyGamesPart.puzzles;
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([widget.games, widget.set, widget.trainer]),
@@ -86,6 +91,7 @@ class _MyGamesPanelState extends State<MyGamesPanel> {
             padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, 0),
             child: _PlayButton(
               ready: widget.set.queue.length,
+              filled: !_cardLeads,
               trainer: widget.trainer,
               onPlay: widget.onPlay,
             ),
@@ -114,20 +120,25 @@ class _MyGamesPanelState extends State<MyGamesPanel> {
 class _PlayButton extends StatelessWidget {
   const _PlayButton({
     required this.ready,
+    required this.filled,
     required this.trainer,
     required this.onPlay,
   });
 
   final int ready;
+  final bool filled;
   final PuzzleTrainer trainer;
   final VoidCallback onPlay;
 
   @override
-  Widget build(BuildContext context) => FilledButton.icon(
-    onPressed: ready == 0 && trainer.run == null ? null : onPlay,
-    icon: const Icon(AppIcons.run, size: IconSize.action),
-    label: Text(playLabel(trainer, ready: ready)),
-  );
+  Widget build(BuildContext context) {
+    final onPressed = ready == 0 && trainer.run == null ? null : onPlay;
+    const icon = Icon(AppIcons.run, size: IconSize.action);
+    final label = Text(playLabel(trainer, ready: ready));
+    return filled
+        ? FilledButton.icon(onPressed: onPressed, icon: icon, label: label)
+        : OutlinedButton.icon(onPressed: onPressed, icon: icon, label: label);
+  }
 }
 
 /// What the button that plays the puzzles says, in the column and in the

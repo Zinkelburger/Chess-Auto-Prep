@@ -30,7 +30,8 @@ class Segments<T> extends StatelessWidget {
   /// not called then: what is chosen is read from [selected].
   final bool emptyAllowed;
 
-  /// Tighter padding, for a column that has little room.
+  /// Tighter padding, for a column that has little room. An answer that is
+  /// still too wide, as large text makes it, is set smaller, never broken.
   final bool narrow;
 
   static const _style = ButtonStyle(
@@ -47,9 +48,23 @@ class Segments<T> extends StatelessWidget {
     padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: Space.xs)),
   );
 
+  static ButtonSegment<T> _whole<T>(ButtonSegment<T> segment) => ButtonSegment(
+    value: segment.value,
+    icon: segment.icon,
+    label: switch (segment.label) {
+      final label? => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: DefaultTextStyle.merge(softWrap: false, child: label),
+      ),
+      null => null,
+    },
+    tooltip: segment.tooltip,
+    enabled: segment.enabled,
+  );
+
   @override
   Widget build(BuildContext context) => SegmentedButton<T>(
-    segments: segments,
+    segments: narrow ? [for (final it in segments) _whole(it)] : segments,
     selected: {
       for (final segment in segments)
         if (segment.value == selected) segment.value,

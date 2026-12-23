@@ -126,7 +126,7 @@ PaneTabs<WorkspaceTab> myGamesTabs() => PaneTabs(
     PaneTab(WorkspaceTab.moves, 'Game'),
     PaneTab(WorkspaceTab.puzzle, 'Puzzle'),
     PaneTab(WorkspaceTab.book, 'Book'),
-    PaneTab(WorkspaceTab.review, 'Game review'),
+    PaneTab(WorkspaceTab.review, 'Review'),
     PaneTab(WorkspaceTab.explorer, 'Explorer'),
   ],
   open: const [
