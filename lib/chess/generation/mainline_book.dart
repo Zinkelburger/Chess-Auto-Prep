@@ -167,17 +167,18 @@ Future<SearchResult> buildMainlineBook({
     if (answer is! BookMoves && !node.expanded && identical(node, top)) {
       return _noRoot(root, answer);
     }
-    if (answer is BookMissed || answer is BookUnscored) {
-      missing = answer is BookUnscored
-          ? StopReason.unscored
-          : missing ?? StopReason.unanswered;
-      continue;
-    }
-    stopped = switch (answer) {
+    final gap = switch (answer) {
+      BookMoves() => null,
       BookLost() => StopReason.sourceUnavailable,
       BookSpent() => StopReason.nodeBudget,
-      BookMoves() || BookMissed() || BookUnscored() => null,
+      BookMissed() => StopReason.unanswered,
+      BookUnscored() => StopReason.unscored,
     };
+    if (answer is BookMissed || answer is BookUnscored) {
+      missing = gap;
+      continue;
+    }
+    stopped = gap;
     if (stopped != null) break;
     queue.addAll([
       for (final child in node.children)
