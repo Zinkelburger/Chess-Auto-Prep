@@ -25,6 +25,9 @@ final class ChessDbMoves {
   final RemoteRun _run;
   final _answers = <String, Future<List<ChessDbMove>?>>{};
 
+  /// How many times ChessDB was asked.
+  int get requests => _run.requests;
+
   /// Whether ChessDB stopped answering this run, so what it found is
   /// incomplete.
   bool get dropped => _run.dropped;

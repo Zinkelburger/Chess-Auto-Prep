@@ -197,8 +197,9 @@ class _GamesListState extends State<GamesList> {
   }
 }
 
-/// One game: who it was against, how it went and when on the first line,
-/// cut short in a narrow column; what the book says on the second.
+/// One game: how it went and against whom on the first line, what the book
+/// says and when it was on the second. In a narrow column a long name is cut
+/// short, never the result, the mistakes or the date.
 class _GameRow extends StatelessWidget {
   const _GameRow({
     required this.checked,
@@ -238,7 +239,7 @@ class _GameRow extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  gameLine(game),
+                  resultLine(game),
                   style: theme.textTheme.bodySmall,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -254,7 +255,13 @@ class _GameRow extends StatelessWidget {
               ],
             ],
           ),
-          _Tag(checked: checked),
+          Row(
+            children: [
+              Expanded(child: _Tag(checked: checked)),
+              const SizedBox(width: Space.s),
+              Text(game.date, style: theme.textTheme.labelSmall),
+            ],
+          ),
         ],
       ),
     );

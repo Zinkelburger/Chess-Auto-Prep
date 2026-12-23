@@ -99,17 +99,21 @@ void main() {
     expect(find.text('Alex as White · 3 games'), findsOneWidget);
     expect(find.text('2 · 67%'), findsOneWidget);
     expect(find.text('1 · 33%'), findsOneWidget);
-    // Nothing is on the board yet, so there is no line to save.
-    expect(find.text('Add line to prep study'), findsNothing);
+    // Nothing is on the board yet, so there is no line to save, but the
+    // button keeps its room: the moves stay where they are once one is played.
+    await tester.tap(find.text('Add line to prep study'));
+    expect(saves, 0);
+    final header = tester.getTopLeft(find.text('White / Draw / Black'));
     expect(find.text('Alex – Bob'), findsOneWidget);
     expect(find.text('Eve – Alex'), findsNothing);
     await tester.tap(find.text('Alex – Dee'));
-    expect(opened, [2]);
+    expect(opened, [1], reason: 'the newest game is the first');
     await tester.tap(find.text('e4'));
     await tester.pump();
     expect(w.session.cursor.currentMove?.san, 'e4');
     expect(find.text('Alex as White · 2 games'), findsOneWidget);
     expect(find.text('1 · 50%'), findsNWidgets(2));
+    expect(tester.getTopLeft(find.text('White / Draw / Black')), header);
     await tester.tap(find.text('Add line to prep study'));
     expect(saves, 1);
   });

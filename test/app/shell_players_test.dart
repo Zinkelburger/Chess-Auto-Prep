@@ -472,11 +472,14 @@ void main() {
       await w.parts.players.saveLine();
       expect(w.requests.mode, Mode.study);
       expect(w.session.chapter!.lines, hasLength(3));
-      // Named like the study's own chapters, `As White` / `As Black`.
+      // Named like the study's own chapters, `As White` / `As Black`, after
+      // the move found, and on the board at it from our side.
       expect(
         tagValue(w.session.chapter!.lines.last.tags, chapterNameTag),
-        'Alex · As Black',
+        'As Black, 1...c5',
       );
+      expect(w.session.cursor.currentMove?.san, 'c5');
+      expect(w.session.orientation, Side.black);
       expect(w.session.tree!.children.first.san, 'e4');
       expect(w.session.tree!.children.first.children.first.san, 'c5');
       final group = PlayerGroup.create('Club Open').member(player.id);

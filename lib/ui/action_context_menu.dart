@@ -22,7 +22,14 @@ Future<void> showActionContextMenu(
   final iconed = actions.any((action) => action.icon != null);
   final action = await showMenu<VoidCallback>(
     context: context,
-    position: RelativeRect.fromSize(local & Size.zero, overlay.size),
+    // As far from the left as from the right, so it opens rightwards from
+    // the pointer wherever that is, and is only pushed back at the edge.
+    position: RelativeRect.fromLTRB(
+      local.dx,
+      local.dy,
+      local.dx,
+      overlay.size.height - local.dy,
+    ),
     popUpAnimationStyle: AnimationStyle.noAnimation,
     items: [
       for (final action in actions)

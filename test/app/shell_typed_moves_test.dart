@@ -123,6 +123,25 @@ void main() {
       expect(kidOnDisk(), before);
     });
 
+    testWidgets('a move typed before the board shows the one before it is '
+        'played too', (tester) async {
+      await openKid(tester);
+      await clickField(tester);
+      for (final (letter, key) in [
+        ('c', LogicalKeyboardKey.keyC),
+        ('5', LogicalKeyboardKey.digit5),
+        ('N', LogicalKeyboardKey.keyN),
+        ('f', LogicalKeyboardKey.keyF),
+        ('3', LogicalKeyboardKey.digit3),
+      ]) {
+        // No frame between them: a fast typist, or a busy computer.
+        await tester.sendKeyEvent(key, character: letter);
+      }
+      await tester.pumpAndSettle();
+      expect(w.session.cursor.currentMove?.san, 'Nf3');
+      expect(words(tester), isEmpty);
+    });
+
     testWidgets('Enter plays the one move the words leave', (tester) async {
       await openKid(tester);
       await clickField(tester);
@@ -266,13 +285,15 @@ void main() {
     await key(tester, LogicalKeyboardKey.keyC);
     expect(words(tester), 'c');
     expect(fieldHasFocus(tester), isTrue);
-    // The rest arrives as text, as the platform types it into the field.
-    await tester.enterText(field, 'c5');
+    // The rest is typed into the field, after the letter that opened it.
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit5, character: '5');
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     final attempt = w.progress.attempts.single;
     expect(attempt.played, 'c5');
     expect(attempt.correct, isTrue);
     expect(fieldHasFocus(tester), isFalse, reason: 'the lesson has the keys');
-  });
+    // On a desktop a field selects its words as the focus comes, and the
+    // second letter would replace the first.
+  }, variant: TargetPlatformVariant.desktop());
 }

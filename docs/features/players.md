@@ -110,9 +110,9 @@ Lists:
 Tabs:
 
 - **Player openings** — `<name> as White · n games`, then `Add line to prep
-  study` once the board is past the start, a move table (`Move`, `Games`,
+  study` (off until the board is past the start), a move table (`Move`, `Games`,
   `White / Draw / Black` bar) for the board position, then the games reaching
-  it. Off their games: `None of these games reached the position on the board.`
+  it, newest first, as everywhere their games are listed. Off their games: `None of these games reached the position on the board.`
   with `Go to the first move`.
 - **My book** — `Check my book`, `Choose book`, the summary
   `n games against your white book · n reach a gap`, then rows marked
@@ -166,9 +166,12 @@ links is adopted; an unreadable one is reported, never replaced.
 `Link study…` picks a PGN and adds it to `studies`; a chip opens it (at its
 chapter when the link names one).
 
-**Add line to prep study** — Player openings button or Actions → the board's
-line, with comments, becomes a new chapter `<name> · As <our side>` in the prep
-study, which then opens.
+**Add line to prep study** — Player openings button or Actions → the moves to
+the one on the board, with their notes, arrows and circles, become a new
+chapter `As <our side>, 9. b4` in the prep study, turned to our side; the study
+opens there at that move. From one of their games only the line to the move is
+taken, with what goes on from it when it is a side line; a board that holds no
+game is taken whole.
 
 **Group study** — `Open group study` / `Train group study` → created once as
 `Prep – <group>.pgn` from members' non-empty prep chapters
@@ -192,8 +195,13 @@ each one kept. `Remove player…` offers `Remove and delete games` /
 
 **Their games** — opening a person reads each account's download and their
 linked PGN files; none are read while the list is up. Games are deduplicated; the player's colour
-comes from exact name, alias or handle, and unmatched games are excluded and
-counted. Where a game carries FIDE IDs and the person's is known, from their
+comes from their name, an alias or a handle: `Oskar Lindqvist` and `Lindqvist,
+Oskar` are one name, without regard to case or accents. In a file of five games
+or more, a name that only could be theirs (`Lindqvist,O`) is, when four games in
+five name them so; and a file that never names them, but is all one player's
+games, is theirs under that name. Other games are excluded and counted; when
+none are theirs, the column says that the games read do not name them and where
+the name they use goes. Where a game carries FIDE IDs and the person's is known, from their
 record or from the master games chosen for them, the ID decides: the side with
 it is theirs, and a side of their name with another ID is not. A game giving
 both sides to them goes to the one spelled most like their name.
@@ -241,8 +249,10 @@ both tabs.
 **Analyze with engine** — Findings button or Actions → a finite, cancellable
 Stockfish pass over the most played positions: `Depth` (8–30, default 14),
 `Positions to check` (1–1000, default 100). A finding is a position at or below
-−50 cp for the player, or a strong reply (≤ +30 cp) their games never met,
-ranked by games × badness. `Include practical chances` (needs the opponent
+−50 cp for the player, or a strong reply (≤ +30 cp) their games never met, by
+any order of moves, ranked by games × badness. A position that only goes on
+from a bad one listed already is left out until it is a quarter of a pawn
+worse. `Include practical chances` (needs the opponent
 model, the one Settings ▸ Repertoire chooses) adds
 `Player rating` (default 1800) and `Positions to probe` (default 10): up to
 three engine moves within 50 cp of best, each against the model's five likely

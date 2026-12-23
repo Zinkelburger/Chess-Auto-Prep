@@ -278,13 +278,7 @@ final class PlayerHunt extends ChangeNotifier {
       }
       for (final position in positions) {
         if (ticket.overtaken) return;
-        await _evaluate(
-          engine,
-          position,
-          corpusAt[position.key]!,
-          scores,
-          ticket,
-        );
+        await _evaluate(engine, position, corpusAt, scores, ticket);
         if (ticket.overtaken) return;
         done++;
         _notify();
@@ -319,7 +313,7 @@ final class PlayerHunt extends ChangeNotifier {
   Future<void> _evaluate(
     Engine engine,
     PlayerPosition position,
-    PlayerPosition original,
+    Map<String, PlayerPosition> corpusAt,
     Map<String, int> scores,
     Ticket ticket,
   ) async {
@@ -335,20 +329,17 @@ final class PlayerHunt extends ChangeNotifier {
     final score = ourTurn ? best.score : best.score.negated;
     final cp = packedCp(score).cp;
     scores[position.key] = cp;
-    // Presence is taken from the full corpus ([original]), while frequency
-    // is from the filtered view. Missing evidence is never called a forced
-    // refutation.
+    // Presence is taken from the full corpus, while frequency is from the
+    // filtered view. Missing evidence is never called a forced refutation.
     final unseen =
         !ourTurn &&
         best.pv.isNotEmpty &&
-        !original.moves.containsKey(_asPlayed(position.fen, best.pv.first));
+        !_met(position, best.pv.first, corpusAt);
     if (cp <= -50 || (unseen && cp <= 30)) {
-      findings.add(PlayerWeakness(position, score, best.pv, unseen));
-      findings.sort(
-        (a, b) => (b.position.count * (-packedCp(b.score).cp + 100)).compareTo(
-          a.position.count * (-packedCp(a.score).cp + 100),
-        ),
-      );
+      findings = _worthTelling([
+        ...findings,
+        PlayerWeakness(position, score, best.pv, unseen),
+      ]);
     }
     if (!ourTurn) await _probe(engine, position, lines, ticket);
   }
@@ -471,6 +462,56 @@ final class PlayerHunt extends ChangeNotifier {
     stop();
     super.dispose();
   }
+}
+
+/// Whether the player's games hold [reply] from [position], or the position
+/// it leads to by another order of moves.
+bool _met(
+  PlayerPosition position,
+  String reply,
+  Map<String, PlayerPosition> corpusAt,
+) {
+  if (corpusAt[position.key]!.moves.containsKey(
+    _asPlayed(position.fen, reply),
+  )) {
+    return true;
+  }
+  final move = parseUci(reply);
+  final after = move == null ? null : moveNode(position.fen, move)?.fen;
+  return after != null &&
+      corpusAt.containsKey('${position.side.name}:${after.position}');
+}
+
+/// How much worse than a bad position before it a position must be to be
+/// news of its own, in centipawns.
+const _newsCp = 25;
+
+/// [findings] by games and badness, without the unfavourable positions that
+/// only go on from one listed already: a line half a pawn worse stays so on
+/// every move after it, and is one weakness, not ten.
+List<PlayerWeakness> _worthTelling(List<PlayerWeakness> findings) {
+  int cpOf(PlayerWeakness f) => packedCp(f.score).cp;
+  bool goesOnFrom(PlayerWeakness later, PlayerWeakness earlier) =>
+      cpOf(earlier) <= -50 &&
+      earlier.practicalGain == null &&
+      earlier.position.start == later.position.start &&
+      earlier.position.line.length < later.position.line.length &&
+      listEquals(
+        earlier.position.line,
+        later.position.line.sublist(0, earlier.position.line.length),
+      ) &&
+      cpOf(later) > cpOf(earlier) - _newsCp;
+  return [
+    for (final f in findings)
+      if (f.unseen ||
+          f.practicalGain != null ||
+          !findings.any((earlier) => goesOnFrom(f, earlier)))
+        f,
+  ]..sort(
+    (a, b) => (b.position.count * (-cpOf(b) + 100)).compareTo(
+      a.position.count * (-cpOf(a) + 100),
+    ),
+  );
 }
 
 /// [uci] spelled as the games' moves are: castling king onto rook (`e8h8`)

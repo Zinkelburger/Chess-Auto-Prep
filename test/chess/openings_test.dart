@@ -113,6 +113,14 @@ void main() {
       openingLine(book, untagged, NodePath.of([0, 0])),
       'C00 French Defense',
     );
+    // A code with no name says less than the moves do.
+    const coded = '[Event "E"]\n[ECO "C00"]\n[Result "*"]\n\n1. e4 e6 *\n';
+    final eco = await read(coded, game: 0);
+    expect(openingLine(book, eco, const NodePath.root()), 'C00 French Defense');
+    expect(
+      openingLine(book, eco, const NodePath.root(), answerHidden: true),
+      'C00',
+    );
     final merged = await read(plain);
     expect(openingLine(book, merged, const NodePath.root()), '');
   });

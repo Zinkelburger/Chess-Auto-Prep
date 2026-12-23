@@ -562,8 +562,8 @@ Future<Object> readSearchSeed(
   required int opponentRating,
   required Side side,
   required String evaluationSource,
-  required int evalDepth,
-  String replySource = maiaReplySource,
+  required int? evalDepth,
+  String? replySource = maiaReplySource,
   int candidateMoves = 4,
   double replyFloor = 0.01,
   double? replyMass,
@@ -580,13 +580,14 @@ Future<Object> readSearchSeed(
     if ((json['v2_evaluation_source'] ?? 'stockfish') != evaluationSource) {
       return 'Choose the evaluation source used by this saved search.';
     }
-    if ((json['v2_reply_source'] ?? maiaReplySource) != replySource) {
+    if (replySource != null &&
+        (json['v2_reply_source'] ?? maiaReplySource) != replySource) {
       return 'Choose the reply source used by this saved search.';
     }
     final config = json['config'];
     if (config is! Map ||
         config['maia_elo'] != opponentRating ||
-        config['eval_depth'] != evalDepth) {
+        (evalDepth != null && config['eval_depth'] != evalDepth)) {
       return 'Use the original opponent rating and evaluation settings to resume.';
     }
   }

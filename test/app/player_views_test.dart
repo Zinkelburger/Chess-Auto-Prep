@@ -29,7 +29,7 @@ import '../support/scripted_store.dart';
 import '../support/window_fixture.dart';
 
 const _games =
-    '[Event "Club"]\n[White "Alex"]\n[Black "Bob"]\n[Date "2026.09.20"]\n'
+    '[Event "Club"]\n[White "Alex"]\n[Black "Bob"]\n[Date "2026.09.22"]\n'
     '[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 1-0\n\n'
     '[Event "Club"]\n[White "Bob"]\n[Black "Alex"]\n[Date "2026.09.21"]\n'
     '[Result "0-1"]\n\n1. d4 d5 0-1';

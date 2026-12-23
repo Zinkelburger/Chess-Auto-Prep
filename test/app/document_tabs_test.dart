@@ -192,16 +192,10 @@ void main() {
 
   test('file tabs show and restore the mode they were opened in', () async {
     await w.requests.open(kidMain);
-    expect(
-      w.requests.documents.tabs.tabOf(kidMain).title,
-      'Repertoires · Main',
-    );
+    expect(w.requests.documents.tabs.tabOf(kidMain).title, 'KID · Main');
     w.requests.switchTo(Mode.pgnViewer);
     await pumpEventQueue();
-    expect(
-      w.requests.documents.tabs.tabOf(kidMain).title,
-      'Repertoires · Main',
-    );
+    expect(w.requests.documents.tabs.tabOf(kidMain).title, 'KID · Main');
     await w.requests.open(benkoMain);
     expect(w.requests.documents.tabs.tabOf(benkoMain).title, 'Viewer · Main');
     w.requests.switchTo(Mode.repertoires);
