@@ -197,31 +197,16 @@ if [[ "$branch" != "HEAD" && "$branch" != "?" && "$checkout" == /tmp/* ]]; then
   bad "branch-backed worktree is under /tmp and will disappear on reboot — recreate it with scripts/agent_worktree.py"
 fi
 if [[ "$branch" != "HEAD" && "$branch" != "?" ]]; then
+  upstream=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || true)
   if [[ "$branch" == main ]]; then
-    # main intentionally differs from the published origin/main. Check its
-    # development backup; publication status is not a health failure.
-    upstream=origin/dev
-    if ! git rev-parse --verify "$upstream" >/dev/null 2>&1; then
-      upstream=''
-    fi
-  else
-    upstream=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || true)
-  fi
-  if [[ -z "$upstream" ]]; then
-    if [[ "$branch" == main ]]; then
-      bad "local main has no development backup — run scripts/agent_integrate.py from a tested, pushed task"
-    else
-      bad "$branch has no remote upstream — run: git push -u origin HEAD"
-    fi
+    bad "main is only the published version; the working branch is dev — run: git branch -m main dev && git fetch && git branch -u origin/dev && git pull"
+  elif [[ -z "$upstream" ]]; then
+    bad "$branch has no remote upstream — run: git push -u origin HEAD"
   else
     ahead=$(git rev-list --count "$upstream"..HEAD 2>/dev/null || echo 0)
     behind=$(git rev-list --count HEAD.."$upstream" 2>/dev/null || echo 0)
     if (( ahead > 0 )); then
-      if [[ "$branch" == main ]]; then
-        bad "local main has $ahead unbacked commit(s) — rerun scripts/agent_integrate.py from the task; do not push origin/main"
-      else
-        bad "$branch has $ahead committed change(s) not backed up to $upstream — git push"
-      fi
+      bad "$branch has $ahead committed change(s) not backed up to $upstream — git push"
     fi
     (( behind > 0 )) && bad "$branch is $behind commit(s) behind $upstream — fetch and reconcile before editing"
     (( ahead == 0 && behind == 0 )) && ok "$branch is synchronized with $upstream"
