@@ -371,7 +371,7 @@ void main() {
     expect(text(ref), contains('d4'));
   });
 
-  testWidgets('in Tactics nothing done on the board goes into the set', (
+  testWidgets('on a puzzle nothing done on the board goes into the set', (
     tester,
   ) async {
     await w.pumpShell(tester);

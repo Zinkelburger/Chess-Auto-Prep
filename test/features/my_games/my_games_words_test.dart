@@ -4,7 +4,7 @@ import 'package:chess_auto_prep/features/my_games/my_games_words.dart';
 import 'package:chess_auto_prep/net/recent_games.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The one line the Tactics column shows for where the review stands.
+/// The one line the My games column shows for where the review stands.
 void main() {
   test('nothing to say before a review', () {
     expect(myGamesLine(const MyGamesIdle()), '');

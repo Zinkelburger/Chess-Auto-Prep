@@ -40,7 +40,7 @@ final class _HeldSite implements RecentGames {
   }
 }
 
-/// The top of the Tactics column over the real review, with a site the
+/// The top of the My games column over the real review, with a site the
 /// test holds and an engine that never starts.
 void main() {
   late ScriptedDocumentStore store;

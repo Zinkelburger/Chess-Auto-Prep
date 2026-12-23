@@ -16,7 +16,7 @@ void main() {
   setUp(() => w = WindowFixture());
   tearDown(() => w.dispose());
 
-  /// [kind] started while [mode] is up, then the user goes to Tactics and
+  /// [kind] started while [mode] is up, then the user goes to the puzzles and
   /// presses the running task.
   Future<void> detour(
     WidgetTester tester,

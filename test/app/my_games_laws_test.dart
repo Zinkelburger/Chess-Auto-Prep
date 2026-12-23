@@ -30,6 +30,10 @@ void main() {
       _cases,
       (steps) => _Run(tester, steps).run(),
       runs: 6,
+      // A review started on a solved puzzle wrote its marks into the set.
+      regressions: const [
+        [(_Do.sit, 836), (_Do.sit, 168), (_Do.games, 671)],
+      ],
     );
   }, timeout: const Timeout(Duration(minutes: 30)));
 }

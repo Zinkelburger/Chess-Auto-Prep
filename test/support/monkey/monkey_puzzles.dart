@@ -143,7 +143,7 @@ final class PuzzleLaws {
       _hidden(parts) ??
       _named(parts) ??
       _results(parts) ??
-      _file(mayDelete: mayDelete) ??
+      _file(mayDelete: mayDelete, edited: mayLose) ??
       (mayLose ? null : _counted(parts));
 
   static String? _hidden(AppParts parts) {
@@ -201,12 +201,13 @@ final class PuzzleLaws {
     return null;
   }
 
-  String? _file({required bool mayDelete}) {
+  String? _file({required bool mayDelete, required bool edited}) {
     final games = _games;
     final text = _read();
     if (games == null || text == null) return null;
     final now = _gamesOf(text);
     for (final game in now.difference(games)) {
+      if (edited && game.startsWith('[Event "Added outside"]')) continue;
       if (!game.contains('[GameId "') || !game.contains('[UserMove "')) {
         return 'the set has a game nobody mined:\n$game';
       }

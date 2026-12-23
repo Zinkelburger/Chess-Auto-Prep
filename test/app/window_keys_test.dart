@@ -83,7 +83,7 @@ void main() {
   group("the mouse's buttons", () {
     late Mode first;
 
-    /// Databases, then Tactics, with its board in the middle of the
+    /// Databases, then My games, with its board in the middle of the
     /// window: one step to go back.
     Future<void> twoPlaces(WidgetTester tester) async {
       await w.pumpShell(tester);

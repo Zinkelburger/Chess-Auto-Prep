@@ -26,7 +26,7 @@ const _games =
     '[Event "Club"]\n[White "Alex"]\n[Black "Carl"]\n[Date "2026.09.21"]\n'
     '[Result "0-1"]\n\n1. d4 d5 0-1';
 
-/// The lists of Tactics and Players with the system text
+/// The lists of My games and Players with the system text
 /// enlarged: each row grows with its words, and so must the list's extent.
 void main() {
   late WindowFixture w;

@@ -177,7 +177,7 @@ void main() {
     expect(w.session.shownTo, isNull);
   });
 
-  testWidgets('Tactics shows the puzzle and its game only; the engine and '
+  testWidgets('a sitting shows the puzzle and its game only; the engine and '
       'the arrows wait for the answer, and Analyze opens the game', (
     tester,
   ) async {

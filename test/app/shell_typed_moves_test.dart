@@ -227,7 +227,7 @@ void main() {
     expect(w.session.tree?.children, isEmpty);
   });
 
-  testWidgets('in Tactics a typed move is judged as the board judges it, '
+  testWidgets('on a puzzle a typed move is judged as the board judges it, '
       'and nothing is written into the set', (tester) async {
     await w.pumpShell(tester);
     w.requests.toPuzzles();

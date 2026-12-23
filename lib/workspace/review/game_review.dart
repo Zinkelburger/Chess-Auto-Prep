@@ -15,6 +15,7 @@ import '../../engines/fixed_depth.dart';
 import '../../storage/chapter_files.dart' show ChapterRef;
 import '../analysis/engine_jobs.dart';
 import '../document/document_session.dart';
+import '../document/session_results.dart' show HandEdits;
 import '../latest.dart';
 
 /// A bounded whole-game review. Navigation to another game or an edit cancels
@@ -155,12 +156,18 @@ final class GameReview extends ChangeNotifier {
     if (search != null) unawaited(search.stop());
   }
 
+  /// Whether what is on the board may be reviewed: not a lesson or a puzzle,
+  /// whose files the mode only follows and whose answers it would tell.
+  bool get _reviewable =>
+      session.shownTo == null &&
+      (session.isScratch || session.handEdits != HandEdits.none);
+
   Future<void> start() async {
     if (_disposed || running) return;
     followReadEdit();
     session.snapshot();
     final chapter = session.chapter;
-    if (chapter == null || session.shownTo != null) return;
+    if (chapter == null || !_reviewable) return;
     if (chapter.game == null && chapter.lines.length != 1) {
       problem = 'Open a single game to review.';
       notifyListeners();
@@ -288,7 +295,7 @@ final class GameReview extends ChangeNotifier {
       !running &&
       annotate &&
       session.readOnly == null &&
-      session.shownTo == null &&
+      _reviewable &&
       unreviewedGames.isNotEmpty;
 
   /// Reviews every game of the open file that has no review, one after
@@ -301,7 +308,7 @@ final class GameReview extends ChangeNotifier {
     session.snapshot();
     final source = session.source;
     final chapter = session.chapter;
-    if (source == null || chapter == null) return;
+    if (source == null || chapter == null || !_reviewable) return;
     final games = [
       for (final index in unreviewedGames)
         (index: index, fens: _mainlineFens(chapter.lines[index].tree!)),

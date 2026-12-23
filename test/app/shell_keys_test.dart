@@ -139,7 +139,7 @@ void main() {
     expect(w.fullScreenAsked, [true, false], reason: 'nothing left to leave');
   });
 
-  testWidgets('Esc in Tactics ends the sitting', (tester) async {
+  testWidgets('Esc on a puzzle ends the sitting', (tester) async {
     await w.pumpShell(tester);
     w.requests.toPuzzles();
     await tester.pumpAndSettle();
