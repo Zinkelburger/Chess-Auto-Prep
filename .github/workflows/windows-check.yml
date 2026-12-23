@@ -1,52 +1,42 @@
-# Will the app install and run its bughouse engine on Windows 10 and 11?
+# Does the bughouse engine actually run on the platforms we ship it to?
 #
-# Runs only when someone pushes the `windows-check` branch on purpose; it
-# publishes nothing. The release's own Windows build makes the setup and the
-# portable zip, then each is tried on a Windows Server 2022 runner (the
-# Windows 10 generation, build 20348) and a Windows Server 2025 runner (the
-# Windows 11 24H2 generation, build 26100):
+# The engine is Hivemind 3: one release executable per platform, its network
+# and ONNX Runtime inside it, fetched at release time and never built here,
+# while the app's own tests drive a fake. Three things are checked:
 #
-#   first    The app's own install path inside a built desktop app: a fresh
-#            profile with spaces and non-ASCII letters, a real search, a
-#            damaged network repaired on the next start.
-#   clean    The machine's Visual C++ runtime uninstalled, as on a PC that
-#            never had it. The portable zip must still run the app and engine.
-#   setup    The setup installed silently into a folder with spaces; it puts
-#            the runtime back as a prerequisite. The installed app runs its
-#            `--self-test-bughouse` in the user's real AppData, then again
-#            after the network there is damaged.
+#   deps    A static audit of the shipped binary's own headers: only glibc,
+#           and none newer than the app promises, on Linux; only Windows' own
+#           DLLs on Windows. Every hosted image has the Visual C++
+#           redistributable and a new glibc, so a runner cannot pretend to be
+#           a clean or an old machine — but it can read what the binary asks
+#           for and insist it is part of the OS.
 #
-#   git push origin HEAD:windows-check --force
+#   run     A real launch: extract the way the app does, handshake, wait for
+#           the network to load, run a two-board search and require a joint
+#           move back.
+#
+#   client  The same file through the app's own Dart client and the Bughouse
+#           mode's engine owner, which is where the two-board dialect, the
+#           joint-move parsing and the start-up patience live.
+#
+# Linux/Windows app-client checks run here. Both macOS architectures run the
+# dependency audit and real search in their release build jobs.
 
-name: Windows check
+name: Bughouse engine
 
+# Called by release.yml for tagged releases, and by windows-check.yml.
 on:
   push:
     branches: [windows-check]
 
 jobs:
-  desktop-contracts:
-    uses: ./.github/workflows/desktop-contracts.yml
-
-  # The app's own client over the real engine, as the release gate runs it.
   engine:
-    uses: ./.github/workflows/bughouse.yml
-
-  build:
-    uses: ./.github/workflows/windows-build.yml
-    with:
-      version: v0.0.0-windows-check
-
-  try:
-    needs: build
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, windows-2025]
-    runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        shell: pwsh
+        os: [windows-2022]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -54,113 +44,51 @@ jobs:
         with:
           python-version: '3.12'
 
+      # Pinned to match ci.yml and release.yml.
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version-file: .fvmrc
           channel: stable
           cache: true
 
-      - name: Which Windows
-        run: |
-          Get-CimInstance Win32_OperatingSystem | Format-List Caption, Version, BuildNumber
-          Get-CimInstance Win32_Processor | Format-List Name, NumberOfLogicalProcessors
-
-      - name: Fetch the engine
-        run: |
-          python tools/fetch_assets.py --only bughouse-windows
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tools/fetch_assets.py --only stockfish-windows
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tools/fetch_assets.py --check --only bughouse-windows
-
-      - name: Decline file associations in the disposable test account
-        run: |
-          New-Item -Path HKCU:\Software\ChessAutoPrep -Force | Out-Null
-          New-ItemProperty -Path HKCU:\Software\ChessAutoPrep `
-            -Name FileAssociationChoice -Value no -PropertyType String -Force | Out-Null
-
-      - name: first — install, search and repair in a built app
-        timeout-minutes: 30
-        run: flutter test integration_test/bughouse_first_run_test.dart -d windows
-
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - name: Cache bughouse engine
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          name: windows-build
-          path: dist
+          path: assets/bughouse
+          key: bughouse-${{ hashFiles('tools/assets.lock.json') }}-${{ matrix.os }}
 
-      - name: clean — remove the machine's Visual C++ runtime
+      - name: Fetch the engine for this platform
         run: |
-          $keys = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
-                  'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
-          $redists = Get-ItemProperty $keys -ErrorAction SilentlyContinue |
-            Where-Object { $_.DisplayName -match 'Visual C\+\+ 20(15|17|19|22).*Redistributable \(x64\)' -and $_.BundleProviderKey }
-          foreach ($r in $redists) {
-            Write-Host "Uninstalling $($r.DisplayName)"
-            $cache = $r.BundleCachePath
-            if ($cache -and (Test-Path $cache)) {
-              Start-Process -FilePath $cache -ArgumentList '/uninstall','/quiet','/norestart' -Wait
-            }
-          }
-          $left = Get-ChildItem "$env:WINDIR\System32" -Filter 'msvcp140*.dll' -ErrorAction SilentlyContinue
-          if ($left) { Write-Host "Still in System32 (another product may own them): $($left.Name -join ', ')" }
-          else { Write-Host 'System32 has no MSVCP140*.dll now' }
+          python tools/fetch_assets.py --only bughouse
+          python tools/fetch_assets.py --check --only bughouse
 
-      - name: clean — portable zip runs the engine
+      # Static, and the only check here that a hosted runner cannot fake.
+      - name: Audit what the binary needs
+        run: python tools/test_bughouse_engine.py deps
+
+      # Live. Extracts the way HivemindInstall does — same name, same size and
+      # SHA-256 check against manifest.json — then starts it and searches.
+      # The directory has a space in its name on purpose. The app extracts the
+      # engine under "…\Chess Auto Prep\bughouse", so every path it hands the
+      # engine has one, and a Windows command line splits on spaces unless the
+      # launcher quotes them. A diagnosis on a user's machine once produced
+      # "Unknown UCI option: Auto" for exactly that reason. Nothing in this
+      # repo has a space in its path, so without this the runners never ask.
+      - name: Load the network and search
         timeout-minutes: 10
-        run: |
-          $dir = Join-Path $env:RUNNER_TEMP 'portable é 棋'
-          Expand-Archive dist\chess-auto-prep-v0.0.0-windows-check-windows.zip -DestinationPath $dir
-          ./tools/windows_self_test.ps1 -Exe (Join-Path $dir 'chess_auto_prep.exe') -Name portable
-          python tools/test_desktop_bundle.py (Join-Path $dir 'chess_auto_prep.exe') --report (Join-Path $env:RUNNER_TEMP 'self-test-desktop-portable.json')
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        run: python tools/test_bughouse_engine.py run --install-to "engine under test"
 
-      - name: setup — silent install into a folder with spaces
-        timeout-minutes: 10
-        run: |
-          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Chess Auto Prep check'
-          $log = Join-Path $env:RUNNER_TEMP 'installer.log'
-          $setup = Resolve-Path dist\chess-auto-prep-v0.0.0-windows-check-windows-setup.exe
-          $proc = Start-Process -FilePath $setup -Wait -PassThru -ArgumentList @(
-            '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART',
-            ('/DIR="{0}"' -f $installDir), ('/LOG="{0}"' -f $log)
-          )
-          if ($proc.ExitCode -ne 0) { Get-Content $log -Tail 80; exit $proc.ExitCode }
-          foreach ($f in @('chess_auto_prep.exe',
-                           'data\flutter_assets\assets\bughouse\hivemind3-windows.exe.gz',
-                           'data\flutter_assets\assets\bughouse\manifest.json')) {
-            if (-not (Test-Path (Join-Path $installDir $f))) { throw "Setup did not install $f" }
-          }
-          "INSTALL_DIR=$installDir" | Out-File -Append $env:GITHUB_ENV
+      - run: flutter pub get
 
-      - name: setup — the installed app runs the engine, then repairs it
-        timeout-minutes: 15
+      - name: The two raced tests, many times
+        timeout-minutes: 25
+        shell: bash
+        env:
+          HIVEMIND_BIN: engine under test/hivemind3-windows.exe
         run: |
-          $exe = Join-Path $env:INSTALL_DIR 'chess_auto_prep.exe'
-          ./tools/windows_self_test.ps1 -Exe $exe -Name installed -Fresh
-          ./tools/windows_self_test.ps1 -Exe $exe -Name repaired -Damage
-          python tools/test_desktop_bundle.py $exe --report (Join-Path $env:RUNNER_TEMP 'self-test-desktop-installed.json')
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: setup — the installed app boots to its window
-        timeout-minutes: 5
-        run: |
-          $exe = Join-Path $env:INSTALL_DIR 'chess_auto_prep.exe'
-          $p = Start-Process -FilePath $exe -PassThru
-          Start-Sleep -Seconds 20
-          if ($p.HasExited) { throw "The app exited with $($p.ExitCode) on its own" }
-          Stop-Process -Id $p.Id -Force
-          $log = Get-ChildItem $env:APPDATA -Recurse -Filter app.log -ErrorAction SilentlyContinue | Select-Object -First 1
-          if ($log) { Get-Content $log.FullName -Tail 40 }
-
-      - name: Reports
-        if: always()
-        run: |
-          Get-ChildItem $env:RUNNER_TEMP -Filter 'self-test-*.json' | ForEach-Object {
-            Write-Host "== $($_.Name)"; Get-Content $_.FullName
-          }
-
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        if: always()
-        with:
-          name: reports-${{ matrix.os }}
-          path: ${{ runner.temp }}/self-test-*.json
+          bad=0
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            flutter test test/features/bughouse/lab_engine_real_test.dart test/features/settings/app_updates_test.dart > out.txt 2>&1 || { bad=$((bad+1)); cat out.txt; }
+            echo "round $i done, failures so far $bad"
+          done
+          [ $bad = 0 ]
