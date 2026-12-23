@@ -38,18 +38,18 @@ final class FixedDepthEvaluator implements PositionEvaluator {
   Future<EvaluationResult> evaluate(Position position) async {
     final search = engine.analyse(Fen(position.fen), multiPv: 1, depth: depth);
     EngineLine? verdict;
-    var late = false;
+    var overdue = false;
     var wanted = depth;
     void settle() {
       final (enough, reached) = (this.enough, verdict?.depth ?? 0);
-      if (!late || enough == null || reached < enough.depth) return;
+      if (!overdue || enough == null || reached < enough.depth) return;
       if (wanted > enough.depth) unawaited(search.stop());
       wanted = enough.depth;
     }
 
     final timer = switch (enough) {
       final enough? => Timer(enough.after, () {
-        late = true;
+        overdue = true;
         settle();
       }),
       null => null,

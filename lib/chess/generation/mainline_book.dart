@@ -256,12 +256,32 @@ EvaluationFailed _noRoot(Position root, BookAnswer answer) => EvaluationFailed(
 
 /// Where the book's moves and scores come from.
 final class _Sources {
-  const _Sources(this.config, this._movesAt, this.practiceAt, this._engineAt);
+  _Sources(this.config, this._movesAt, this.practiceAt, this._engineAt);
 
   final MainlineConfig config;
   final Future<BookAnswer> Function(Fen fen) _movesAt;
   final Future<List<PlayedMove>> Function(Fen fen) practiceAt;
   final Future<ScoredBookMove?> Function(Position position)? _engineAt;
+
+  /// The engine's answers by position: another move order asks nothing new.
+  final _thought = <String, BookMoves>{};
+
+  /// Our move by position, the first the book chose there. Another move
+  /// order gets the same one, whatever ChessDB names first today among moves
+  /// it scores the same.
+  final _ourMoves = <String, String>{};
+
+  /// Our move at [node]'s position as the book already has it.
+  String? ourMove(_Node node) => _ourMoves[node.path.fen.position];
+
+  /// Notes the move held at [node] when it is ours.
+  void keep(_Node node) {
+    if (!ours(node) || node.children.isEmpty) return;
+    _ourMoves.putIfAbsent(
+      node.path.fen.position,
+      () => node.children.first.move.uci,
+    );
+  }
 
   /// The moves at [node], best first: ChessDB's, or the engine's one move
   /// where ChessDB knows none and the book [needs] one.
@@ -271,9 +291,11 @@ final class _Sources {
     if (answer is! BookMoves || answer.moves.isNotEmpty) return answer;
     final ask = _engineAt;
     if (ask == null || !needs(node)) return answer;
+    final key = node.path.fen.position;
+    if (_thought[key] case final known?) return node.engine = known;
     final move = await ask(node.position);
     if (move == null) return const BookUnscored();
-    return node.engine = BookMoves([move]);
+    return node.engine = _thought[key] = BookMoves([move]);
   }
 
   /// Whether a position ChessDB knows nothing of is the engine's to answer:
@@ -358,6 +380,7 @@ Future<BookAnswer> _expand(_Node node, _Sources sources) async {
     ..children.clear()
     ..children.addAll(grown)
     ..finish();
+  sources.keep(node);
   for (final gone in before.values) {
     gone.drop();
   }
@@ -397,6 +420,10 @@ Future<List<_Reply>> _chosen(
   final replies = await _followed(node, sources);
   if (replies.isNotEmpty || moves.isEmpty) return replies;
   final fen = node.path.fen;
+  final held = sources.ourMove(node);
+  if (held != null && moves.any((move) => move.uci == held)) {
+    return [(uci: held, share: 1, met: 1)];
+  }
   final best = await _best(moves, node.position, fen, sources.practiceAt);
   return [(uci: best, share: 1, met: 1)];
 }
@@ -440,6 +467,7 @@ Future<void> _markOwed(_Node node, _Sources sources) async {
   final replies = await _followed(node, sources);
   final held = {for (final child in node.children) child.move.uci};
   final pinned = sources.pinned(node);
+  sources.keep(node);
   if (node.expanded && node.terminal == null) {
     node.owed = pinned.isNotEmpty
         ? !pinned.any(held.contains)

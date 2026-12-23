@@ -165,7 +165,7 @@ void main() {
     onAsked = (_) {};
     await run(tester, 'Resume');
     expect((fill.state as FillDone).complete, isTrue);
-    expect(find.textContaining('Finished depth 40'), findsOneWidget);
+    expect(find.textContaining('Finished · '), findsOneWidget);
     expect(find.text('ChessDB'), findsOneWidget, reason: 'who scored it');
     expect(find.text('Engine'), findsNothing);
     // White is to move, so the replies are the odd half-moves: branching
@@ -214,15 +214,15 @@ void main() {
     await fixture.session.open(fixture.ref);
     await pump(tester);
     await run(tester, 'Build');
-    expect(find.textContaining('Finished depth'), findsOneWidget);
+    expect(find.textContaining('Finished · '), findsOneWidget);
     expect(find.text('Make lines'), findsOneWidget);
     await fixture.session.showAnalysisBoard(analysisBoard(side: Side.white));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Finished depth'), findsNothing);
+    expect(find.textContaining('Finished · '), findsNothing);
     expect(find.text('Make lines'), findsNothing);
     await fixture.session.open(fixture.ref);
     await tester.pumpAndSettle();
-    expect(find.textContaining('Finished depth'), findsOneWidget);
+    expect(find.textContaining('Finished · '), findsOneWidget);
     expect(find.text('Make lines'), findsOneWidget);
   });
 

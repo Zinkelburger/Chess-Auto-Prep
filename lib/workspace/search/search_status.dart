@@ -131,7 +131,10 @@ class SearchStatusLine extends StatelessWidget {
         return ('$progress · ${_positions(nodes)}', progress, false);
       }(),
     FillDone(:final depth, :final nodes) => () {
-      final outcome = '${_ended(state)} $depth';
+      // A book's lines end where the games do, not all at one depth.
+      final outcome = state.complete && _ofBook
+          ? 'Finished'
+          : '${_ended(state)} $depth';
       final rest =
           '${state.sourceLost ? ' · ChessDB stopped answering' : ''}'
           '${state.budgetReached ? ' · ${_budgetWords()}' : ''}'
@@ -151,8 +154,10 @@ class SearchStatusLine extends StatelessWidget {
     return paused ? 'Paused at depth' : 'Stopped at depth';
   }
 
+  bool get _ofBook => fill.found?.request.method == SearchMethod.mainline;
+
   /// What one run may ask for was used up. Resume starts another.
-  String _budgetWords() => fill.found?.request.method == SearchMethod.mainline
+  String _budgetWords() => _ofBook
       ? 'asked ChessDB all one build may; Resume goes on'
       : 'added all one search may; Resume goes on';
 

@@ -468,6 +468,74 @@ void main() {
     );
   });
 
+  group('a position two move orders lead to', () {
+    // 1. Nf3 d5 2. d4 Nf6 and 1. Nf3 Nf6 2. d4 d5.
+    const orders = ['g1f3 d7d5 d2d4 g8f6', 'g1f3 g8f6 d2d4 d7d5'];
+    final meeting = at(orders.first);
+    final played = {
+      at('g1f3'): [(uci: 'd7d5', games: 60), (uci: 'g8f6', games: 40)],
+      at('g1f3 d7d5 d2d4'): [(uci: 'g8f6', games: 60)],
+      at('g1f3 g8f6 d2d4'): [(uci: 'd7d5', games: 40)],
+    };
+    BookAnswer moves(Fen fen) => BookMoves([
+      if (fen.position == at('')) (uci: 'g1f3', cp: 10),
+      if (fen.position == at('g1f3')) (uci: 'd7d5', cp: -10),
+      if (fen.position == at('g1f3 d7d5') || fen.position == at('g1f3 g8f6'))
+        (uci: 'd2d4', cp: 10),
+      if (fen.position == at('g1f3 d7d5 d2d4') ||
+          fen.position == at('g1f3 g8f6 d2d4'))
+        (uci: 'e7e6', cp: -10),
+    ]);
+    List<String> answers(SearchNode tree) {
+      final found = <String>[];
+      void walk(SearchNode node) {
+        if (node is OurNode) {
+          if (node.fen.position == meeting) found.add(node.chosen.move.uci);
+          walk(node.chosen.child);
+        } else if (node is OpponentNode) {
+          for (final reply in node.replies) {
+            walk(reply.child);
+          }
+        }
+      }
+
+      walk(tree);
+      return found;
+    }
+
+    test('is answered with one move, though ChessDB names two it scores the '
+        'same in another order each time', () async {
+      var asked = 0;
+      final built = await build(
+        linePlies: 6,
+        played: played,
+        movesAt: (fen) async {
+          if (fen.position != meeting) return moves(fen);
+          const tied = [(uci: 'c2c4', cp: 10), (uci: 'e2e3', cp: 10)];
+          return BookMoves((++asked).isOdd ? tied : [...tied.reversed]);
+        },
+      );
+      final chosen = answers((built as SearchComplete).tree);
+      expect(chosen, hasLength(2));
+      expect(chosen.toSet(), hasLength(1));
+    });
+
+    test('is asked of Stockfish once', () async {
+      var thought = 0;
+      final built = await build(
+        linePlies: 6,
+        played: played,
+        movesAt: (fen) async => moves(fen),
+        engineAt: (_) async {
+          thought++;
+          return (uci: 'c2c4', cp: 10);
+        },
+      );
+      expect(answers((built as SearchComplete).tree), ['c2c4', 'c2c4']);
+      expect(thought, 1);
+    });
+  });
+
   test('ChessDB going quiet part way stops the book as incomplete, for that '
       'reason, keeping what it built', () async {
     var asked = 0;

@@ -857,10 +857,7 @@ void main() {
     // Off the search: another root.
     await fixture.session.showAnalysisBoard(analysisBoard(side: Side.white));
     await tester.pumpAndSettle();
-    expect(
-      find.text('No saved results here yet. Start Expectimax from this board.'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('No results open here.'), findsOneWidget);
     // Nothing to make lines of on the analysis board.
     expect(find.text('Make lines'), findsNothing);
   });

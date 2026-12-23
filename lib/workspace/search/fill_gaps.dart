@@ -467,14 +467,7 @@ final class FillGaps extends ChangeNotifier {
       database: request.replies != ReplySource.maia,
     );
     if (tree == null) {
-      // Stopped while the board itself was being scored: there is nothing to
-      // keep, and the engine quit under the question has not failed.
-      if (_stopping) {
-        _set(const FillIdle());
-      } else {
-        log.w('search ${target.label}', why!);
-        _set(FillFailed(_notBegun(result, request.method)));
-      }
+      _endEmpty(result, request, target, why!);
       return;
     }
     _show(target, request, tree, complete: result is SearchComplete);
@@ -508,6 +501,23 @@ final class FillGaps extends ChangeNotifier {
     await _publish(target, request, tree, config, result, done, [
       if (other != null) (other, mirror!.$1, mirror.$2 is SearchComplete),
     ]);
+  }
+
+  /// Ends a run that has no tree. One stopped while the board itself was being
+  /// scored has nothing to keep, and the engine quit under the question has
+  /// not failed.
+  void _endEmpty(
+    SearchResult result,
+    FillRequest request,
+    FillTarget target,
+    String why,
+  ) {
+    if (_stopping) {
+      _set(const FillIdle());
+      return;
+    }
+    log.w('search ${target.label}', why);
+    _set(FillFailed(_notBegun(result, request.method)));
   }
 
   /// What a mainline book cost in questions, for the log; nothing to say of

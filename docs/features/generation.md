@@ -85,7 +85,8 @@ search.
   position.`, `Evaluating the first moves…`, `The game is over here.`,
   `Not reached yet.` / `The search ended before this position. Expectimax
   goes on from here.`,
-  `No saved results here yet.`, or `This position is outside the last
+  `No results open here. Build goes on from this board's last saved
+  search, or starts one.` (a saved search is read when the button is pressed), or `This position is outside the last
   search.` with `Go to where it started` when that line is in the document;
   where a search with other settings covers the
   board, `The results here are from a search with other settings. Expectimax
@@ -187,7 +188,8 @@ reached.`). Within `Branch to` the masters' replies
 are followed from positions ChessDB does not know too. ChessDB refusing or
 1,000 requests stops it with what it built (`Stopped at depth 21 · … · asked
 ChessDB all one build may; Resume goes on`); `Resume` continues. Progress is
-said of the 40 half-moves (`Depth 13 of 40`). A finished book reads `Deeper`,
+said of the 40 half-moves (`Depth 13 of 40`), and a finished book is
+`Finished · 733 positions`. A finished book reads `Deeper`,
 which branches to the opponent's next choice; `Resume` with a greater `Branch
 to` or rarer replies asked for adds those and keeps the lines it has. The
 other settings behind the gear are not the book's: changing them never costs

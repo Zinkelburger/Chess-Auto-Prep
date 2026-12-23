@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:collection/collection.dart' show IterableIntegerExtension;
 import 'package:dartchess/dartchess.dart' show NormalMove, Side;
 
 import '../fen.dart';
@@ -90,8 +91,9 @@ String draftChapterText({
 /// [names] with the moves that part the lines of one name after it: two
 /// lines named `Open Defense` that differ at the fifth move are `Open
 /// Defense 5...a6` and `Open Defense 5...c5`. Only the last [partingMoves]
-/// are given, those nearest what a line is about. [trees] hold the lines, by
-/// their main line, in the same order.
+/// are given, those nearest what a line is about, and earlier ones where
+/// lines would still share a name. [trees] hold the lines, by their main
+/// line, in the same order.
 List<String> partedBy(List<String> names, List<GameTree> trees) {
   final groups = <String, List<int>>{};
   for (final (index, name) in names.indexed) {
@@ -113,21 +115,37 @@ List<String> partedBy(List<String> names, List<GameTree> trees) {
     for (final index in group) {
       walk(index, (way, move) => (next[way] ??= {}).add(move.uci));
     }
+    final forksOf = <int, List<String>>{};
     for (final index in group) {
-      final forks = <String>[];
+      final forks = forksOf[index] = [];
       walk(index, (way, move) {
         if (next[way]!.length < 2) return;
         forks.add('${moveNumberLabel(move, startsLine: true)}${move.san}');
       });
-      if (forks.isEmpty) continue;
-      final shown = forks.skip(math.max(0, forks.length - partingMoves));
-      parted[index] = '$name ${shown.join(' ')}';
+    }
+    String shown(int index, int moves) {
+      final forks = forksOf[index]!;
+      return forks.skip(math.max(0, forks.length - moves)).join(' ');
+    }
+
+    final longest = forksOf.values.map((forks) => forks.length).max;
+    for (final index in group) {
+      if (forksOf[index]!.isEmpty) continue;
+      var moves = partingMoves;
+      while (moves < longest &&
+          group.any(
+            (o) => o != index && shown(o, moves) == shown(index, moves),
+          )) {
+        moves++;
+      }
+      parted[index] = '$name ${shown(index, moves)}';
     }
   }
   return parted;
 }
 
-/// How many of the moves that part same-named lines a name holds.
+/// How many of the moves that part same-named lines a name holds, unless it
+/// takes more to tell them apart.
 const partingMoves = 2;
 
 List<MoveNode> _mainLine(GameTree tree) {
