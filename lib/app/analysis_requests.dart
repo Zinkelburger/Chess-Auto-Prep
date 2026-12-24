@@ -96,6 +96,7 @@ final class AnalysisRequests {
   /// A line on a new analysis board, from [root] seen from [side], with the
   /// board at the position [ply] moves in: a position the searches pointed
   /// out, with the moves to it and on past it to read, play over or save.
+  /// The next line looked at takes the board over while it is as it came.
   Future<RequestResult> openLine({
     required Fen root,
     required List<String> sans,
@@ -108,6 +109,7 @@ final class AnalysisRequests {
     final shown = await _session.showAnalysisBoard(
       boards.analysisBoard(side: side, root: root, sans: sans),
       leave.copy,
+      true,
     );
     if (!shown || ticket.overtaken) return const RequestDropped();
     if (_session.tree case final tree?) {

@@ -439,6 +439,23 @@ $twoChapterStudy
     expect(read.chapters.single.text, isNot(contains('// Color:')));
   });
 
+  test('a restored version keeps a line whose moves were deleted', () {
+    const emptied =
+        '[Event "Pawn ending"]\n[Result "*"]\n'
+        '[FEN "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1"]\n[SetUp "1"]\n'
+        '[LineID "abc"]\n\n{Take the opposition.} *\n';
+    const line =
+        '[Event "Main"]\n[Result "*"]\n'
+        '[FEN "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1"]\n[SetUp "1"]\n\n1. Kd2 *\n';
+    final own = imported(
+      '// Endings\n// Color: White\n\n$emptied\n$line',
+    ).chapters.single;
+    expect(own.lines, 2);
+    expect(own.text, contains(emptied));
+    final foreign = imported('$emptied\n$line');
+    expect(foreign.lines, 1, reason: 'a course has only lines to train');
+  });
+
   test('text with no moves in it is nothing to import', () {
     expect(readImport('', created: created), isA<NothingToImport>());
     expect(readImport('hello', created: created), isA<NothingToImport>());

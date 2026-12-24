@@ -5,6 +5,7 @@ import '../chess/explorer_answer.dart';
 import '../chess/explorer_choice.dart';
 import '../chess/game_filter.dart';
 import '../storage/chapter_files.dart';
+import '../storage/finds_store.dart' show KeptFind;
 import '../ui/app_action.dart';
 import 'board/board_claim.dart';
 import 'book/repertoire_tree.dart' show TreePlace;
@@ -44,6 +45,7 @@ final class WorkspaceHooks {
     this.onSaveBoard,
     this.draftOffer,
     this.onShowPositions,
+    this.onOpenTrap,
     this.onTogglePositions,
     this.onOpenPlace,
     this.onEditBooks,
@@ -133,6 +135,9 @@ final class WorkspaceHooks {
 
   /// Shows the Positions in the list column: where a search's finds are.
   final VoidCallback? onShowPositions;
+
+  /// Puts a trap a search found on the board, with the opponent to move.
+  final ValueChanged<KeptFind>? onOpenTrap;
 
   /// Shows the Positions, or puts the mode's own list back in their place.
   final VoidCallback? onTogglePositions;
