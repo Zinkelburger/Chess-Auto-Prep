@@ -477,6 +477,24 @@ void main() {
       expect(w.requests.status, isNotNull, reason: 'why nothing was pasted');
     });
 
+    test('a file asked for while a closed tab’s next one is read comes '
+        'up', () async {
+      put(games, threeGameFile);
+      await w.requests.open(benkoMain);
+      await w.requests.open(kidMain);
+      w.store.hold = true;
+      final closing = w.requests.documents.close(kidMain);
+      await pumpEventQueue();
+      final asking = w.requests.openFile(games);
+      await pumpEventQueue();
+      w.store.hold = false;
+      w.store.releaseAll();
+      await closing;
+      expect(await asking, isA<RequestDone>());
+      expect(w.requests.mode, Mode.pgnViewer);
+      expect(w.session.source, games);
+    });
+
     test('called off for a new board, the board is the viewer’s', () async {
       await overtaken(w.requests.analysis.newEmptyAnalysis);
       expect(w.requests.documents.modeOnBoard, Mode.pgnViewer);

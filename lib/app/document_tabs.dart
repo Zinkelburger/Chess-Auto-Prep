@@ -718,11 +718,9 @@ final class DocumentTabs {
     if (tabs.selected == id) {
       // The mode on screen stays: its next tab, or an empty board, comes up.
       await _bringUp(requests.mode, leaving: page);
-      if (_disposed) return false;
-      if (tabs.selected == page.id) {
-        requests.cancelPending();
-        return false;
-      }
+      // Still up: the user kept it, or asked for something newer meanwhile,
+      // which is on its way.
+      if (_disposed || tabs.selected == page.id) return false;
     }
     if (!await _letGo(page) || _disposed || tabs.selected == page.id) {
       return false;

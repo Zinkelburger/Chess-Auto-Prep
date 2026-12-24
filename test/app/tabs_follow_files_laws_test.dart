@@ -46,6 +46,14 @@ void main() {
         (_Do.open, 843, hurried: true),
         (_Do.renameFolder, 15, hurried: true),
       ],
+      // A file opened while a closed tab's next one is still read.
+      [
+        (_Do.open, 232, hurried: false),
+        (_Do.open, 144, hurried: false),
+        (_Do.tab, 195, hurried: false),
+        (_Do.close, 1215, hurried: true),
+        (_Do.open, 3046, hurried: false),
+      ],
       // An empty board asked for while the viewer's first file is read.
       [(_Do.open, 2468, hurried: true), (_Do.board, 0, hurried: false)],
     ],
@@ -281,6 +289,7 @@ final class _Run {
     for (final MapEntry(key: id, value: mode) in _tabs().entries) {
       expect(mode.shape, isNot(ModeShape.page), reason: 'the mode of $id');
       if (id is! ChapterRef) continue;
+      expect(mode, _home(id), reason: 'the mode that asked for ${id.path}');
       expect(documents.tabs.tabOf(id).title, endsWith('· ${id.name}'));
       expect(
         _there(id) || _outside.contains(id.path) || _holds(id),
@@ -290,6 +299,13 @@ final class _Run {
     }
     await _wordsAreSomewhere();
   }
+
+  /// The one mode that asks for [ref] here.
+  static Mode _home(ChapterRef ref) => p.isWithin('/repertoires', ref.path)
+      ? Mode.repertoires
+      : p.isWithin(studiesRoot, ref.path)
+      ? Mode.study
+      : Mode.pgnViewer;
 
   /// Files another program took away: their tabs go when asked for.
   final _outside = <String>{};
@@ -403,6 +419,12 @@ final class _Run {
         // What the file did not take in the end is not looked for here.
         unsaved.removeWhere((_) => !session.hasHeldEdits);
       case _Do.discard:
+        // With nothing to discard, a note on one game and a look at another.
+        if (!session.hasHeldEdits) {
+          session.holdsEdits = true;
+          _comment(n);
+          session.showGame(n ~/ 3 % 3);
+        }
         final (up, game) = (session.source, session.game);
         if (!session.hasHeldEdits) return;
         final words = writeChapter(fileOf(session.shown!));
