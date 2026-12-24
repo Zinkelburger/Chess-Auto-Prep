@@ -153,6 +153,7 @@ class _ExplorerPaneState extends State<ExplorerPane>
                       widget.explorer.recovery != ExplorerRecovery.download
                   ? () => unawaited(_downloadTwic())
                   : null,
+              onSearchGames: widget.onSearchGames,
               thisFile: widget.fileBar,
               book: widget.onEditBooks == null
                   ? null
@@ -198,10 +199,7 @@ class _ExplorerPaneState extends State<ExplorerPane>
             ? 'Reading the games…'
             : 'Reading the games… $done of $total',
       ),
-      ExplorerNothing(:final sentence) => _Sentence(
-        sentence,
-        search: _search(),
-      ),
+      ExplorerNothing(:final sentence) => _Sentence(sentence),
       ExplorerFailed(:final sentence) => _Sentence(
         sentence,
         retry: explorer.retry,
@@ -237,13 +235,6 @@ class _ExplorerPaneState extends State<ExplorerPane>
     }
     return () async =>
         explorer.choose(explorer.choice.copyWith(source: ExplorerSource.twic));
-  }
-
-  /// Every TWIC game that reached the position, on the Databases page.
-  VoidCallback? _search() {
-    final rules = widget.explorer.everyGame;
-    final search = widget.onSearchGames;
-    return rules == null || search == null ? null : () => search(rules);
   }
 
   Future<void> _downloadTwic() async {
@@ -298,18 +289,9 @@ class _ExplorerPaneState extends State<ExplorerPane>
               : () => widget.onOpenGame!(game),
         ),
     ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: ListView.builder(
-            itemCount: items.length,
-            itemBuilder: (context, index) => items[index](context),
-          ),
-        ),
-        // Under the list, where a long table does not carry it away.
-        if (_search() case final search?) _SearchButton(onPressed: search),
-      ],
+    return ListView.builder(
+      itemCount: items.length,
+      itemBuilder: (context, index) => items[index](context),
     );
   }
 }
@@ -323,7 +305,6 @@ class _Sentence extends StatelessWidget {
     this.logIn,
     this.offline,
     this.download,
-    this.search,
   });
 
   final String words;
@@ -331,7 +312,6 @@ class _Sentence extends StatelessWidget {
   final Future<void> Function()? logIn;
   final Future<void> Function()? offline;
   final Future<void> Function()? download;
-  final VoidCallback? search;
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -364,9 +344,6 @@ class _Sentence extends StatelessWidget {
         label: const Text('Download TWIC…'),
       );
     }
-    if (search case final find?) {
-      return _SearchButton(onPressed: find);
-    }
     if (retry case final again?) {
       return OutlinedButton(
         onPressed: () => unawaited(again()),
@@ -375,23 +352,6 @@ class _Sentence extends StatelessWidget {
     }
     return null;
   }
-}
-
-/// The way to every game that reached the position, not the few listed.
-class _SearchButton extends StatelessWidget {
-  const _SearchButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => Tooltip(
-    message: 'Every game that reached this position',
-    child: TextButton.icon(
-      onPressed: onPressed,
-      icon: const Icon(AppIcons.search, size: IconSize.action),
-      label: const Text('Search in Databases'),
-    ),
-  );
 }
 
 /// The name of the opening the board is in, lila's line over its explorer

@@ -138,7 +138,7 @@ Top to bottom, left to right:
   My games` (one typeable `Database` box when narrow), `Filters` at its end for
   the chosen source's chips (folded by default; Lichess `Speed` and `Rating`,
   defaults Blitz/Rapid/Classical and 2000/2200/2500; TWIC `Classical OTB only`
-  and `Download TWIC…`; none for Masters). One line names the board's opening
+  with `Download TWIC…` and `Search in Databases` beside it; none for Masters). One line names the board's opening
   (`C60 Ruy Lopez`, from the bundled lichess book by position; it keeps the
   last named one and is blank, same height, before the first). The table:
   `Move` (ticked when the chapter plays it), `Games` (count and share, `<1%`),
@@ -287,8 +287,7 @@ listed. That needs every game indexed; until then an empty answer reads `No
 TWIC games reached this position by move 15.` (`No classical TWIC games …`)
 or, past it, `The TWIC table stops at move 15.`, and rows a quicker order
 reached carry `Only games that got here by move 15 are counted.` `Search in
-Databases`, on a line of its own under the scrolling table and beside those
-sentences, opens Databases on the
+Databases`, beside `Download TWIC…` over the table, opens Databases on the
 board's position, with the moves that led there and `Game type is Classical`
 with the filter on.
 
