@@ -219,7 +219,7 @@ class SearchTable extends StatelessWidget {
   /// Who gave the last column's scores: the engine, or ChessDB in a mainline
   /// book.
   final String scoredBy;
-  final void Function(SearchRow row, Offset anchor) onHover;
+  final void Function(SearchRow row, Rect anchor) onHover;
   final VoidCallback onLeave;
   final ValueChanged<SearchRow> onPlay;
 
@@ -462,7 +462,7 @@ class _RowView extends StatelessWidget {
   final bool engine;
   final int? engineDepth;
   final String? shareTip;
-  final ValueChanged<Offset> onHover;
+  final ValueChanged<Rect> onHover;
   final VoidCallback onLeave;
   final VoidCallback onTap;
 

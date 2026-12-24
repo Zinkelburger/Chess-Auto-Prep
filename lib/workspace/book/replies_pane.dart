@@ -61,7 +61,7 @@ class _RepliesPaneState extends State<RepliesPane>
     super.dispose();
   }
 
-  void _hover(ReplyRow row, Offset anchor) {
+  void _hover(ReplyRow row, Rect anchor) {
     _preview.rest(
       () => LinePreview(fen: row.after, lastMove: row.uci, anchor: anchor),
     );
@@ -237,7 +237,7 @@ class _ReplyRow extends StatelessWidget {
 
   /// Whether the row has a column for the value a search wrote.
   final bool valued;
-  final ValueChanged<Offset> onHover;
+  final ValueChanged<Rect> onHover;
   final VoidCallback onLeave;
   final VoidCallback onTap;
 

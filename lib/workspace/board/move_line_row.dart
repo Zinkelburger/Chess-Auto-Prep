@@ -36,7 +36,7 @@ class MoveLineRow extends StatefulWidget {
   /// What the score is, said when the pointer rests on it.
   final String? scoreTip;
   final List<LineMove> moves;
-  final void Function(int index, Offset anchor) onHover;
+  final void Function(int index, Rect anchor) onHover;
   final VoidCallback onLeave;
   final ValueChanged<int> onTap;
 

@@ -4,6 +4,7 @@ import 'package:chess_auto_prep/chess/game_filter.dart';
 import 'package:chess_auto_prep/features/databases/database_library.dart';
 import 'package:chess_auto_prep/features/databases/twic_download.dart';
 import 'package:chess_auto_prep/storage/master_corpus.dart';
+import 'package:chess_auto_prep/storage/master_lines.dart';
 import 'package:chess_auto_prep/storage/pending_writes.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -24,6 +25,7 @@ const alice = (
   result: '1-0',
   whiteElo: 2400,
   blackElo: 2300,
+  moves: '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6',
 );
 
 class DelayedCorpus extends ScriptedCorpus {
@@ -33,6 +35,7 @@ class DelayedCorpus extends ScriptedCorpus {
   Future<CorpusResult<CorpusSize>> size(String path) async => const CorpusRead((
     games: 1,
     unindexed: 0,
+    unplaced: 0,
     bytes: 100,
     firstDate: '2026.09.27',
     lastDate: '2026.09.27',
@@ -44,6 +47,7 @@ class DelayedCorpus extends ScriptedCorpus {
   Future<CorpusResult<CorpusPage>> search(
     String path,
     CorpusFilter filter, {
+    PositionGames? among,
     Future<void>? cancel,
   }) async {
     if (filter.rules.isEmpty && delayed != null) {
@@ -76,19 +80,21 @@ final class _HeldCorpus extends DelayedCorpus {
   Future<CorpusResult<CorpusPage>> search(
     String path,
     CorpusFilter filter, {
+    PositionGames? among,
     Future<void>? cancel,
   }) async {
     if (holds == _Hold.search && !filter.rules.isEmpty) {
       await cancel;
       return const CorpusFailure('');
     }
-    return super.search(path, filter, cancel: cancel);
+    return super.search(path, filter, among: among, cancel: cancel);
   }
 
   @override
-  Future<CorpusResult<int>> count(
+  Future<CorpusResult<CorpusCount>> count(
     String path,
     CorpusFilter filter, {
+    PositionGames? among,
     Future<void>? cancel,
   }) async {
     await cancel;

@@ -8,6 +8,7 @@ import 'package:chess_auto_prep/workspace/document/document_session.dart';
 import 'package:chess_auto_prep/workspace/explorer/explorer.dart';
 import 'package:chess_auto_prep/workspace/explorer/game_fetcher.dart';
 import 'package:chess_auto_prep/workspace/explorer/local_games.dart';
+import 'package:chess_auto_prep/workspace/explorer/whole_games.dart';
 import 'package:flutter/foundation.dart';
 
 /// What the masters database says at the start: two moves and one game.
@@ -141,6 +142,8 @@ Explorer explorerOver(
   ScriptedBook? book,
   LocalGames? thisFile,
   SavedGames? myGames,
+  WholeGames? whole,
+  Listenable? twicChanged,
   Duration debounce = Duration.zero,
 }) => Explorer(
   session: session,
@@ -150,6 +153,8 @@ Explorer explorerOver(
     book: book ?? ScriptedBook(),
     thisFile: thisFile ?? ScriptedLocalGames(),
     myGames: myGames ?? ScriptedLocalGames(),
+    whole: whole,
+    twicChanged: twicChanged,
   ),
   debounce: debounce,
 );

@@ -211,7 +211,7 @@ void main() {
       _game('Carlsen,M', 'Bob', whiteFide: 1, date: '2024.02.02'),
       _game('Carlsen,M', 'Bob', whiteFide: 1, date: '????.??.??'),
       _game('Carlsen,M', 'Bob', whiteFide: 2),
-      _game('Carlsen,M', 'Bob'),
+      _game('Carlsen,M', 'Bob', moves: '1. d4 d5'),
     ]);
     final texts = await gamesOf([(name: 'Carlsen,M', fide: 1)]);
     final games = splitChapterText(texts.join('\n')).games;
@@ -230,13 +230,13 @@ void main() {
   test('a game whose moves are damaged is left out, not fatal', () async {
     import([
       _game('Carlsen,M', 'Bob'),
-      _game('Carlsen,M', 'Bob', moves: '1. d4 d5'),
+      _game('Carlsen,M', 'Bob', moves: '1. c4 c5'),
     ]);
     sqlite3.open(database)
       ..execute("UPDATE games SET movetext = x'0102' WHERE id = 1")
       ..close();
     final texts = await gamesOf([(name: 'Carlsen,M', fide: null)]);
-    expect(texts.single, contains('1. d4 d5'));
+    expect(texts.single, contains('1. c4 c5'));
   });
 
   test('no database is nobody', () async {

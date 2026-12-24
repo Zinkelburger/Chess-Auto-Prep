@@ -68,6 +68,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('its button leaves the main line alone, and opens every line '
+      'again', (tester) async {
+    await pump(tester);
+    final folds = fixture.session.cursor.folds;
+    expect(folds.allFolded, isFalse);
+    await tester.tap(find.byTooltip('Fold all side lines'));
+    await tester.pump();
+    expect(folds.allFolded, isTrue);
+    await tester.tap(find.byTooltip('Open all side lines'));
+    await tester.pump();
+    expect(folds.isFolded(NodePath.of([0, 1])), isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('has no fold button where the moves over it are not the '
+      "session's", (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Scaffold(body: ForkLine(session: fixture.session, folds: false)),
+      ),
+    );
+    fixture.session.cursor.forward();
+    await tester.pump();
+    expect(find.text('c5'), findsOneWidget);
+    expect(find.byTooltip('Fold all side lines'), findsNothing);
+  });
+
   testWidgets('a game with no variation has no line', (tester) async {
     await pump(tester);
     fixture.session.showGame(1);

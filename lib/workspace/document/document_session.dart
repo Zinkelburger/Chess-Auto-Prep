@@ -22,6 +22,7 @@ import '../../storage/pgn_document_store.dart' as store;
 import '../../storage/reference_change.dart';
 import '../latest.dart';
 import '../reading/comment_line.dart';
+import '../reading/line_folds.dart';
 import 'document_access.dart';
 import 'document_history.dart';
 import 'document_projection.dart';
@@ -137,6 +138,7 @@ final class DocumentSession extends ChangeNotifier {
     () => tree,
     () => _shownTo,
     () => cursorStays,
+    this,
   );
 
   /// Why the last edit did not happen; the standing refusal of a document
@@ -349,6 +351,7 @@ final class DocumentSession extends ChangeNotifier {
   @override
   void notifyListeners() {
     cursor.closeCommentLine();
+    cursor.folds.follow();
     super.notifyListeners();
   }
 
@@ -462,6 +465,7 @@ final class DocumentSession extends ChangeNotifier {
         ? source.inFile(ref.path)
         : ref;
     _notes.moved(source, moved);
+    cursor.folds.renamed(source, moved);
     _file = (ref: moved, readOnly: _readOnly);
     _shown = renamedShown(_shown!, moved.fileName);
     _steps.renamed(moved.fileName);
@@ -894,7 +898,10 @@ final class DocumentSession extends ChangeNotifier {
           section ?? view.section,
         );
         _land(withReferenceChanges(landed, references), writes: true);
-        if (section != null && from != null) _notes.moved(from, _source!);
+        if (section != null && from != null) {
+          _notes.moved(from, _source!);
+          cursor.folds.renamed(from, _source!);
+        }
         if (!games.keepsPlaces) _arrangement++;
         cursor._place(samePathIn(before, _chapter!.tree, cursor.value));
     }

@@ -163,10 +163,16 @@ comes back to the level it was left on, and Back and Forward keep the id.
   chooses the included games once per statistics calculation before aggregating
   their positions. Cross-mode wiring lives in `app/`, not panel imports.
 - Databases searches/imports/downloads master games and reports storage usage.
+  `DatabaseLibrary` owns the search (a position and rules), `PositionBoard`
+  the board that sets the position and steps through a game found; the table
+  is the explorer's (`explorerRows`, `workspace/explorer/explorer_rows.dart`).
   Its rules are the PGN Viewer's (`chess/game_filter.dart`, shown by
   `workspace/explorer/filter_rules.dart`); `storage/master_search.dart` turns
-  them into a query and `storage/master_shapes.dart` keeps the per-game
-  material and castling index they read. Cleanup is limited to explicitly
+  them into a query, `storage/master_shapes.dart` keeps the per-game
+  material and castling index they read, and `storage/master_lines.dart` the
+  packed moves (`chess/packed_line.dart`) a position is searched in, both
+  written by `storage/master_index.dart`. The explorer's TWIC source uses the
+  same search past its table (`workspace/explorer/whole_games.dart`). Cleanup is limited to explicitly
   selected derived data.
 - Generation owns search trees and draft publication; Replies/gaps and Audit
   use the current workspace and chapter revision. A practical search from the
@@ -197,7 +203,10 @@ comes back to the level it was left on, and Back and Forward keep the id.
   viewer's list says about a file's games.
 - `workspace/reading/move_tree_view.dart` draws a game or chapter as rows and notes:
   `move_blocks.dart` lays them out as values, `move_list.dart` builds the ones near
-  the screen and brings a move into view.
+  the screen, brings a move into view and holds the page as lines fold.
+  `line_folds.dart` (`session.cursor.folds`) owns which side lines are folded;
+  `line_frame.dart` draws the rule that folds one, and `move_mark.dart` marks where
+  each move is written, for the page to be held by it.
 - Repertoires starts with two panes on Read and Edit: Moves on the left, Expectimax
   on the right (`ActionLayout.startBuilding`), the moves at 45% of the card
   (`builderMovesShare`). Below 1480px (scaled with text size), library and

@@ -1,9 +1,9 @@
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/chess/explorer_answer.dart';
 import 'package:chess_auto_prep/chess/explorer_choice.dart';
-import 'package:chess_auto_prep/chess/game_filter.dart';
 import 'package:chess_auto_prep/storage/master_book.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/workspace/board/board_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -35,12 +35,15 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('past the TWIC table the board’s line opens Databases as a '
-      'rule, and Back returns to the board', (tester) async {
+  testWidgets('from the TWIC table the board’s position opens in Databases '
+      'with the moves that led there, and Back returns to the board', (
+    tester,
+  ) async {
     final app = WindowFixture();
     addTearDown(app.dispose);
     final moves = [
-      for (var n = 1; n < 17; n++) '$n. ${n.isOdd ? 'Nf3 Nf6' : 'Ng1 Ng8'}',
+      '1. e4 e5',
+      for (var n = 2; n < 17; n++) '$n. ${n.isEven ? 'Nf3 Nf6' : 'Ng1 Ng8'}',
     ].join(' ');
     final text =
         '// Color: White\n\n[Event "Long"]\n[Result "*"]\n\n$moves *\n';
@@ -61,9 +64,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(app.requests.mode, Mode.databases);
-    final rule = app.parts.databases.filter.rules.rules.single;
-    expect(rule.field, movesField);
-    expect(rule.rule, FilterRule.startsWith);
-    expect(rule.value, endsWith('16.Ng1 Ng8'));
+    final position = app.session.cursor.fen;
+    expect(app.parts.databases.filter.rules.position, position);
+    expect(app.parts.databases.filter.rules.active, isEmpty);
+    expect(tester.widget<BoardView>(find.byType(BoardView)).fen, position);
+    await tester.tap(find.byTooltip('Back (←)'));
+    await tester.pumpAndSettle();
+    expect(app.parts.databases.filter.rules.position!.ply, position.ply - 1);
+    await app.requests.back();
+    await tester.pumpAndSettle();
+    expect(app.requests.mode, Mode.repertoires);
+    expect(app.session.cursor.fen, position);
   });
 }

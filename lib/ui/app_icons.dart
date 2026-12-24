@@ -84,6 +84,10 @@ abstract final class AppIcons {
   static const expanded = Icons.expand_more;
   static const collapsed = Icons.chevron_right;
 
+  /// Every side line of a game folded at once, and opened again.
+  static const foldAll = Icons.unfold_less;
+  static const unfoldAll = Icons.unfold_more;
+
   /// A fold that opens downward, and the same fold open.
   static const showMore = Icons.expand_more;
   static const showLess = Icons.expand_less;

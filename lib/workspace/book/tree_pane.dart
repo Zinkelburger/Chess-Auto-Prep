@@ -82,7 +82,7 @@ class _TreePaneState extends State<TreePane> with ListeningState<TreePane> {
     super.dispose();
   }
 
-  void _hover(TreeRow row, Offset anchor) {
+  void _hover(TreeRow row, Rect anchor) {
     _preview.rest(
       () => LinePreview(fen: row.after, lastMove: row.uci, anchor: anchor),
     );
@@ -272,7 +272,7 @@ class _MoveRow extends StatelessWidget {
 
   final TreeRow row;
   final bool goesOn;
-  final ValueChanged<Offset> onHover;
+  final ValueChanged<Rect> onHover;
   final VoidCallback onLeave;
   final VoidCallback onTap;
 
