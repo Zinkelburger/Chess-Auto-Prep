@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../ui/column_top.dart';
 import '../../ui/list_row.dart';
 import '../../ui/list_sizes.dart';
+import '../../ui/longest_fit.dart';
 import '../../ui/segments.dart';
 import '../../ui/theme.dart';
 import 'my_games.dart';
@@ -92,7 +93,13 @@ class _MyGamesPanelState extends State<MyGamesPanel> {
       children: [
         Tooltip(
           message: _puzzles,
-          child: Text(_puzzles, maxLines: 1, overflow: TextOverflow.ellipsis),
+          child: LongestFit(
+            choices: [
+              _puzzles,
+              _puzzles.replaceFirst(RegExp(r'(?<=\d) puzzles?'), ''),
+            ],
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
         ),
         if (widget.games.accounts.isNotEmpty) widget.bookChip,
       ],

@@ -43,7 +43,8 @@ column, the board and the card stay where they are.
   once there is something to say, where the fetching stands: one line while it
   runs, what it came to on two at most, all of either on hover, and a failure
   whole.
-- **Puzzles to play** — `{n} puzzles to play`, the ones not solved yet of what
+- **Puzzles to play** — `{n} puzzles to play` (`{n} to play` where that is
+  too long), the ones not solved yet of what
   the filters and the search let through, or all of them once they are solved
   (`Puzzles paused` while a sitting waits, `No puzzles yet`), over the opening
   book in use ([Repertoires](repertoires.md)), to switch or edit it. Beside

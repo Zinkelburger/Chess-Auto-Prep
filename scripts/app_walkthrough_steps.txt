@@ -342,7 +342,7 @@ my-games-accounts-dialog
   then press Escape
 my-games-get-games-offline
   tap text=Games
-  tap text="Get games"
+  tap tooltip="Get the games you played"
   pause 6
 
 [Players]

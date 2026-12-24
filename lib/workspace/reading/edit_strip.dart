@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:flutter/material.dart';
 
 import '../../chess/pgn/comment_edits.dart' show isGlyph, isPositionGlyph;
@@ -470,8 +472,9 @@ class _Notice extends StatelessWidget {
 /// The marks a reader prints after a move, one at a time of each kind: the
 /// six on the move, then the eight on the position it leads to. Pressing the
 /// one the move has takes it off. Off at the start position, which is not a
-/// move. They are one kind of button in one row, in two groups; where that is
-/// too wide each group has its own row, and where even that is, each breaks.
+/// move. They are one kind of button in one row, in two groups. In larger text
+/// they stand further apart, as far as the row has room; where one row is too
+/// narrow each group has its own, and where even that is, each breaks.
 class _Glyphs extends StatelessWidget {
   const _Glyphs({required this.session});
 
@@ -483,14 +486,32 @@ class _Glyphs extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: session.cursor,
-    builder: (context, at, _) => Wrap(
-      spacing: Space.m,
-      runSpacing: Space.xs,
-      children: [_group(at, _onMove), _group(at, _onPosition, position: true)],
+    builder: (context, at, _) => LayoutBuilder(
+      builder: (context, room) {
+        final share =
+            (room.maxWidth - Space.m) / (_onMove.length + _onPosition.length);
+        final width = share.floorToDouble().clamp(
+          glyphButtonWidth,
+          glyphButtonWidth * max(1, textScaleOf(context)),
+        );
+        return Wrap(
+          spacing: Space.m,
+          runSpacing: Space.xs,
+          children: [
+            _group(at, _onMove, width),
+            _group(at, _onPosition, width, position: true),
+          ],
+        );
+      },
     ),
   );
 
-  Widget _group(NodePath at, List<int> nags, {bool position = false}) {
+  Widget _group(
+    NodePath at,
+    List<int> nags,
+    double width, {
+    bool position = false,
+  }) {
     final move = session.cursor.currentMove;
     final current = move?.nags
         .where(position ? isPositionGlyph : isGlyph)
@@ -503,6 +524,7 @@ class _Glyphs extends StatelessWidget {
         for (final nag in nags)
           _GlyphButton(
             glyph: nagGlyph(nag)!,
+            width: width,
             meaning: nagMeaning(nag)!,
             selected: nagGlyph(nag) == chosen,
             onPressed: move == null
@@ -522,12 +544,14 @@ class _Glyphs extends StatelessWidget {
 class _GlyphButton extends StatelessWidget {
   const _GlyphButton({
     required this.glyph,
+    required this.width,
     required this.meaning,
     required this.selected,
     required this.onPressed,
   });
 
   final String glyph;
+  final double width;
   final String meaning;
   final bool selected;
   final VoidCallback? onPressed;
@@ -550,9 +574,8 @@ class _GlyphButton extends StatelessWidget {
             hoverColor: hoverTint,
             focusColor: hoverTint,
             child: Container(
-              // As far apart in larger text, and no closer to the row under.
               constraints: BoxConstraints(
-                minWidth: glyphButtonWidth * textScaleOf(context),
+                minWidth: width,
                 minHeight:
                     glyphButtonHeight +
                     smallLineHeight * (textScaleOf(context) - 1),
