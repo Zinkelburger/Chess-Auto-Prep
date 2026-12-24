@@ -15,6 +15,9 @@ final tacticsToday = DateTime(2026, 9, 22, 10);
 /// 2. An inaccuracy, which the default filter leaves out.
 /// 3. A custom puzzle with no date or mistake type.
 /// 4. A blunder from a month ago, which the fortnight window leaves out.
+///
+/// Each knows its right answers, so no test waits for an engine to find
+/// them; [uncheckedTacticsSet] is the set as the app kept it before.
 const tacticsSet = '''
 ; ChessAutoPrep-Analyzed-v1: WyJsaWNoZXNzX2FiYyJd
 [Event "Default #1"]
@@ -28,6 +31,7 @@ const tacticsSet = '''
 [UserMove "Qe2"]
 [MistakeType "??"]
 [OpponentBestResponse "Nd4"]
+[Answers "Qxf7#"]
 [FlawTags "opening hasty"]
 
 {Qe2 +9.9 → +0.3, Qxf7# +9.9} 4. Qxf7# *
@@ -43,6 +47,7 @@ const tacticsSet = '''
 [UserMove "f6"]
 [MistakeType "?"]
 [OpponentBestResponse "d4"]
+[Answers "e5 Nc6"]
 
 {f6 +0.3 → -1.1, e5 +0.3} 1... e5 2. Nf3 Nc6 *
 
@@ -55,6 +60,7 @@ const tacticsSet = '''
 [SetUp "1"]
 [UserMove "a3"]
 [MistakeType "?!"]
+[Answers "e4"]
 
 1. e4 *
 
@@ -62,6 +68,7 @@ const tacticsSet = '''
 [Result "*"]
 [FEN "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1"]
 [SetUp "1"]
+[Answers "d5"]
 
 1... d5 *
 
@@ -74,6 +81,12 @@ const tacticsSet = '''
 [SetUp "1"]
 [UserMove "h5"]
 [MistakeType "??"]
+[Answers "d5"]
 
 1... d5 *
 ''';
+
+final uncheckedTacticsSet = tacticsSet.replaceAll(
+  RegExp(r'\[Answers "[^"]*"\]\n'),
+  '',
+);

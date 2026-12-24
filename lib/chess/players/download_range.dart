@@ -39,9 +39,7 @@ final class PlayerDownloadRange {
   /// ([timeClassIn]). A game whose time control cannot
   /// be told ([TimeClass.unknown]) is kept, as no choice here would fetch it.
   bool keeps(String text, DateTime now) {
-    final date = DateTime.tryParse(
-      playedAt(text).split(' ').first.replaceAll('.', '-'),
-    );
+    final date = playedOn(text);
     final cutoff = since(now);
     if (cutoff != null && (date == null || date.isBefore(cutoff))) return false;
     final speed = timeClassIn(text);

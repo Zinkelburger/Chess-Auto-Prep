@@ -22,9 +22,10 @@ gear opens the same dialog showing only the `Training` place. Engine rows are
 also behind the engine pane's gear (`EngineSettingsView`), and the Expectimax
 rows behind that tab's gear; all of them write the same `Settings` value.
 
-A fixed 760×440 dialog (`settingsDialogWidth`/`Height` in `ui/theme.dart`):
+A dialog 760 px wide and 600 px tall (`settingsDialogWidth`/`Height` in
+`ui/theme.dart`), both grown with the text and kept 24 px inside the window:
 title `Settings` with a close button (Esc), a `Search settings` field, a
-180 px list of places with icons on the left, the chosen place's rows on the
+180 px list of places on the left, the chosen place's rows on the
 right, and a footer `Changes save automatically`, replaced in the error colour
 by the store's problem when a write fails. Search matches place names, row
 labels and hints across every place; nothing found reads `Nothing matches
@@ -41,8 +42,6 @@ Places, in order:
   step 100, default 700), `Replay missed moves` (on), `Rate difficulty
   myself` (off; `Off: graded from your mistakes. On: 1–4 after each line.`).
   See [training](training.md).
-- **My games** — `Accept other winning moves` (off; `Checks alternative answers
-  at depth 14`). See [My games](my-games.md).
 - **Engine** — `Analysis engine` (typeable choice: `Stockfish 19 (built in)`
   plus engines registered in Engine tournament that can analyse), `CPU cores`
   (1 – this machine's cores; half of them until the user picks; hint `of N on
@@ -187,7 +186,7 @@ be read is logged and left out.
   `engineLines`, `engineThreat`, `copyFilesIntoDocuments`, `opponentModel`
   (`maia` or `dsc`), `opponentElo`,
   `coverOnceIn`, `expectimax`, `explorer`, `puzzles`, `autoAdvance`,
-  `acceptAlternativeAnswers`, `training`, `myGameSpeeds`, `updates` (switches,
+  `training`, `myGameSpeeds`, `updates` (switches,
   last check, skipped version), `workspaceLayouts`, `openTabs` (the files
   in tabs), `lastPlace` (where the
   window was, which the next launch opens on), `engineOn` (the board's

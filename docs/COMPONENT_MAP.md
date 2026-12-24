@@ -149,8 +149,9 @@ comes back to the level it was left on, and Back and Forward keep the id.
   on the shared board and can inspect the source game. Text search and filters
   define both the visible puzzle list and Play's counted queue.
   `PuzzleTrainer.continueSession` restores a parked run as it was left, and
-  `startGame` plays one game's puzzles with the run under way set aside. Alternative answers use
-  a supervised finite engine job; unavailable checks do not invent grades.
+  `startGame` plays one game's puzzles with the run under way set aside. A puzzle's
+  right moves are found once by a supervised finite engine job and kept in it;
+  unavailable checks do not invent grades.
 - It reads saved games against the book in use, which is every
   repertoire (`Book.everything`) until a book is chosen. Its
   initial Game tab has Book and Game review beside it.
@@ -259,7 +260,8 @@ comes back to the level it was left on, and Back and Forward keep the id.
   `showOptionsDialog` for a few answers (a side, a promotion piece);
   `showChoiceDialog` for a searchable list. `ui/theme.dart` gives them their
   graphite panel and the `dialogNarrow` / `dialogMedium` / `dialogWide`
-  widths. A dialog or field that does one slow thing at a time mixes in
+  widths, and `DialogContent` (`ui/dialog_content.dart`) grows them with the
+  text; `textScaleOf` (`ui/text_scale.dart`) is how far that is. A dialog or field that does one slow thing at a time mixes in
   `Attempting` (`ui/attempting.dart`): `busy`, the `problem` sentence, and
   `attempt()`, which refuses while busy and logs what threw; its `busy` and
   `problem` feed `FormDialog` directly. `DialogFocus` (`ui/dialog_focus.dart`),

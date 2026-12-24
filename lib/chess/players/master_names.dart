@@ -35,6 +35,41 @@ NameMatch matchName(String asked, String written) {
   return best;
 }
 
+/// How [written] stands to [asked], where [matchName] says somebody else:
+/// `sameSurname`, and `close` when the given names are one letter apart, as
+/// `Garry` and `Gary` or `Mikhail` and `Mihail` are. Either could still be
+/// another person; only the other names around them can say.
+({bool sameSurname, bool close}) spellingOf(String asked, String written) {
+  var sameSurname = false, close = false;
+  for (final a in _readings(asked)) {
+    for (final b in _readings(written)) {
+      if (!a.sharesSurname(b)) continue;
+      sameSurname = true;
+      close |=
+          a.given.isNotEmpty &&
+          b.given.isNotEmpty &&
+          _oneLetterApart(a.given.first, b.given.first);
+    }
+  }
+  return (sameSurname: sameSurname, close: close);
+}
+
+/// Whether [a] and [b], of four letters or more, differ by one letter
+/// changed, added or left out.
+bool _oneLetterApart(String a, String b) {
+  final x = a.toLowerCase(), y = b.toLowerCase();
+  final (short, long) = x.length <= y.length ? (x, y) : (y, x);
+  if (short.length < 4 || long.length - short.length > 1) return false;
+  var same = 0;
+  while (same < short.length && short[same] == long[same]) {
+    same++;
+  }
+  return short.length == long.length
+      ? short.substring(same + (same < short.length ? 1 : 0)) ==
+            long.substring(same + (same < long.length ? 1 : 0))
+      : short.substring(same) == long.substring(same + 1);
+}
+
 /// The characters a name that fits [asked] can start with, for finding its
 /// candidates in an index: the first letter of every surname and given name
 /// it could have, in each way that letter is written, and the apostrophes and
@@ -85,11 +120,12 @@ final class _Reading {
   const _Reading(this.surname, this.given);
   final List<String> surname, given;
 
+  bool sharesSurname(_Reading other) =>
+      surname.length == other.surname.length &&
+      surname.indexed.every((word) => _same(word.$2, other.surname[word.$1]));
+
   NameMatch matches(_Reading other) {
-    if (surname.length != other.surname.length) return NameMatch.none;
-    for (final (i, word) in surname.indexed) {
-      if (!_same(word, other.surname[i])) return NameMatch.none;
-    }
+    if (!sharesSurname(other)) return NameMatch.none;
     // A middle name only one of them has says nothing.
     final both = given.length < other.given.length
         ? given.length

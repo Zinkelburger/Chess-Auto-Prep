@@ -20,7 +20,11 @@ void main() {
 
   var accountsAsked = 0;
   List<AppAction> actions() => [
-    ...myGamesActions(w.myGames, onAccounts: () => accountsAsked++),
+    ...myGamesActions(
+      w.myGames,
+      onAccounts: () => accountsAsked++,
+      onAddPgn: () {},
+    ),
     ...puzzleActions(
       w.trainer,
       onResume: () => unawaited(w.trainer.continueSession()),
@@ -113,7 +117,7 @@ void main() {
 
   test('with no username My games only adds accounts; with one it gets '
       'games, but not while the names are being saved', () async {
-    expect(labels('My games'), ['Get games', 'Add accounts…']);
+    expect(labels('My games'), ['Get games', 'Add PGN…', 'Add accounts…']);
     expect(named('Get games')!.run, isNull);
     named('Add accounts…')!.run!();
     expect(accountsAsked, 1);
@@ -122,7 +126,7 @@ void main() {
     expect(named('Get games')!.run, isNull, reason: 'still saving');
     await saving;
     expect(w.myGames.accounts[GameSite.lichess], isA<Account>());
-    expect(labels('My games'), ['Get games', 'My accounts…']);
+    expect(labels('My games'), ['Get games', 'Add PGN…', 'My accounts…']);
     expect(named('Get games')!.run, isNotNull);
     expect(named('My accounts…')!.run, isNotNull);
   });

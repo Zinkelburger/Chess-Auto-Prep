@@ -124,6 +124,9 @@ const monoText = TextStyle(
   fontSize: 13,
 );
 
+/// How wide one character of [monoText] is.
+const monoCharacterWidth = 7.8;
+
 /// The reading column's own two sizes: moves in mono at 16 with its line
 /// height, prose upright in the text face. A comment is read, so it gets a
 /// book's measure rather than the column's width.
@@ -566,12 +569,7 @@ ThemeData darkTheme() {
         ),
       ),
     ),
-    // Every field is an outlined box with its name on the border: the
-    // search, choice and number controls and a dialog's text fields alike.
-    inputDecorationTheme: const InputDecorationTheme(
-      isDense: true,
-      border: OutlineInputBorder(),
-    ),
+    inputDecorationTheme: _field,
     popupMenuTheme: _popupMenu(_sized(base.textTheme)),
     dialogTheme: _dialog(_sized(base.textTheme)),
     // A selected tile is filled in Selection Grey, its words in ink: the
@@ -598,6 +596,16 @@ ThemeData darkTheme() {
     extensions: const [_board],
   );
 }
+
+/// Every field is an outlined box with its name on the border: the search,
+/// choice and number controls and a dialog's text fields alike. A field of
+/// several lines has its name on the first, where the words will go, not in
+/// the middle of the box.
+const _field = InputDecorationTheme(
+  isDense: true,
+  border: OutlineInputBorder(),
+  alignLabelWithHint: true,
+);
 
 /// A slider sits in a row as tall as an engine line: a thin grey track,
 /// a light round thumb, no tick marks and no bubble, since the row writes
@@ -678,9 +686,13 @@ TextStyle? bodySmallInk(ThemeData theme) =>
     theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurface);
 
 /// The settings dialog: full-width search above categories and a scrollable
-/// settings list. Rows stack their controls when text needs more room.
+/// settings list. Tall enough for every place and for most places' rows at
+/// once; it grows with the text as far as the window goes, and keeps
+/// [settingsWindowGap] around it. Rows stack their controls when text needs
+/// more room.
 const settingsDialogWidth = 760.0;
-const settingsDialogHeight = 440.0;
+const settingsDialogHeight = 600.0;
+const settingsWindowGap = Space.xl;
 const settingsListWidth = 180.0;
 const settingRowHeight = 52.0;
 const settingInlineWidth = 420.0;
@@ -711,6 +723,9 @@ const gameOrdinalWidth = 40.0;
 
 /// How wide the typeable game number under the board is: four digits.
 const gameNumberWidth = 52.0;
+
+/// A digit of the small body text, for a longer number than that.
+const gameDigitWidth = 9.0;
 
 /// The typed-move field under the board: room for `exd8=Q+` and no more,
 /// so the game counter beside it fits on a board 280 pixels wide.
@@ -758,136 +773,6 @@ const resultBarBlackInk = Color(0xFF9A9AA0);
 /// The number in a bar part: mono at the small size.
 const resultBarText = TextStyle(fontFamily: 'SourceCodePro', fontSize: 12);
 
-/// The Bughouse mode's boards, as large as the window leaves room for
-/// between these: one board alone may grow larger than two side by side.
-const labBoardMin = 200.0;
-const labBoardMax = 480.0;
-const labOneBoardMax = 720.0;
-
-/// What the board column needs with both boards besides the boards and
-/// their hands: the board's name above and the engine's rows under it.
-const labBoardChrome = labBoardLabelHeight + 3 * engineRowHeight + 9;
-const labBoardLabelHeight = 22.0;
-
-/// The narrowest the right-hand panel may become before the boards shrink,
-/// and the widest it grows beside both boards and beside board 1 alone,
-/// where its engine lines can use the room.
-const labPanelMinWidth = 440.0;
-const labPanelMaxWidth = 480.0;
-const labOneBoardPanelMaxWidth = 640.0;
-
-/// The gap between the two boards, and between the boards and the panel.
-const labBoardGap = 20.0;
-const labColumnGap = 16.0;
-
-/// A hand beside a board: the turn dot, the seat's letter with both boards,
-/// then the pocket, its pieces as large as the board's squares, and the
-/// room around them.
-const labSeatPadding = 8.0;
-
-/// Half of [labSeatPadding]: a seat's hands take it above and below.
-const labSeatInset = labSeatPadding / 2;
-const labTurnDot = 11.0;
-
-/// A seat's clock, at the end of its hand's row under the player's name:
-/// mono at the reading size, as a clock is read at a glance. A hand shorter
-/// than [labSeatTwoLines] has the name beside the clock instead.
-const labClockText = TextStyle(
-  fontFamily: 'SourceCodePro',
-  fontSize: 16,
-  fontWeight: FontWeight.w600,
-  height: 1.2,
-);
-const labSeatTwoLines = 40.0;
-
-/// The row over the Bughouse moves that says which game they are, and the
-/// room its `‹ n of N ›` takes at the row's start.
-const labGameRowHeight = 36.0;
-const labGameStepperWidth = 168.0;
-
-/// The − and + in a pocket slot's upper corners while the pointer is over
-/// it: a dark chip with a white sign, about two fifths of the slot
-/// within these bounds.
-const labHandStepMin = 16.0;
-const labHandStepMax = 24.0;
-const labHandStep = Color(0xE01B1B1D);
-const labHandStepInk = Color(0xFFFFFFFF);
-
-/// A bughouse engine line's score gutter.
-const labScoreWidth = 60.0;
-
-/// The Bughouse table of what one more piece in hand is worth: a gap over
-/// it, its title, a header of piece images and a row each for White and
-/// Black, the side's name in a gutter before five value columns. It keeps
-/// its whole height while the engine is on, values or not.
-const labValuesTitleHeight = 20.0;
-const labValuesRowHeight = 24.0;
-const labValuesPiece = 20.0;
-const labValuesSideWidth = 44.0;
-
-/// Narrower than [labValuesWordsWidth] (two boards in the panel), the
-/// rows name their colour by its dot in [labValuesDotWidth], leaving the
-/// values room at [labValuesText], the label size in mono.
-const labValuesWordsWidth = 260.0;
-const labValuesDotWidth = 16.0;
-const labValuesText = TextStyle(
-  fontFamily: 'SourceCodePro',
-  fontFamilyFallback: figurineFont,
-  fontSize: 12,
-);
-
-/// The widest the table grows: compact beside the lines, as lila's own
-/// tables are, rather than spread across the panel.
-const labValuesMaxWidth = 300.0;
-const labValuesHeight = Space.s + labValuesTitleHeight + 3 * labValuesRowHeight;
-
-/// The engine's score beside its switch, in mono at the title size.
-const labPearlWidth = 72.0;
-const labPearlText = TextStyle(
-  fontFamily: 'SourceCodePro',
-  fontSize: 18,
-  fontWeight: FontWeight.w600,
-);
-
-/// The turn dot of the seat to move: White's plain white, Black's black in
-/// a grey ring so it shows on the dark panel. A fact, not decoration.
-const labWhiteDot = Color(0xFFFFFFFF);
-const labBlackDot = Color(0xFF000000);
-const labBlackDotRing = Color(0xFF5A5A60);
-
-/// A move pointed at in a table, or the squares a picked-up reserve piece
-/// can be dropped on: Lichess's pale blue.
-const labHintColor = Color(0x99003088);
-
-/// A player's reserve, drawn as lila's crazyhouse pocket: five piece slots
-/// in a mid-grey well, shaded along its top edge as lila's inset pocket is,
-/// a slot brighter under the pointer when its piece can be dropped. An
-/// empty slot keeps its place with a faint piece.
-const labPocketWell = LinearGradient(
-  begin: Alignment.topCenter,
-  end: Alignment.bottomCenter,
-  stops: [0, 0.14],
-  colors: [Color(0xFF5F5F5F), Color(0xFF888888)],
-);
-const labPocketHover = Color(0xFFAAAAAA);
-const labPocketEmptyOpacity = 0.1;
-
-/// A reserve piece's count: white bold on lila's orange accent, in the
-/// slot's lower right corner. It is the number the player reads while
-/// choosing a drop.
-const labPocketCount = Color(0xFFD64F00);
-const labPocketCountText = TextStyle(
-  color: Color(0xFFFFFFFF),
-  fontWeight: FontWeight.w700,
-  height: 1,
-  shadows: [Shadow(offset: Offset(0, 1), blurRadius: 1)],
-);
-
-/// The count's text for a slot [slot] pixels wide: about a quarter of the
-/// slot, never under the 12px floor.
-TextStyle labPocketCountStyle(double slot) =>
-    labPocketCountText.copyWith(fontSize: (slot * 0.28).clamp(12, 17));
-
 /// The opening books: a repertoire's or a chapter's row, and how far a
 /// chapter sits in from its repertoire.
 const bookRowHeight = 36.0;
@@ -919,6 +804,14 @@ const personRowBreak = 720.0;
 /// width a typeable choice takes at its end, which is a number stepper's.
 const fieldRowHeight = 36.0;
 const fieldControlWidth = 144.0;
+
+/// The tournament setup: how wide a choice's box is at the end of its row,
+/// and the least room its two columns of rows stand side by side in.
+const tournamentChoiceWidth = 160.0;
+const tournamentColumnsWidth = 560.0;
+
+/// A tick and its words.
+const checkRowHeight = 32.0;
 
 /// The Databases page: the shares its board, the panes over its games and
 /// their table may take, and where the panes and the top line fold.

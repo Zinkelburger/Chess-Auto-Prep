@@ -214,7 +214,7 @@ void main() {
     backend.reject = false;
     expect(await source.setUsername(GameSite.lichess, 'Alice'), isTrue);
     final current = await source.snapshot() as AccountsSnapshot;
-    expect(current.accounts.keys, containsAll(GameSite.values));
+    expect(current.accounts.keys, containsAll(GameSite.online));
   });
 
   test(

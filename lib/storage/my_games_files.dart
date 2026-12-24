@@ -14,6 +14,7 @@ import 'disk_usage.dart' show deleteDerivedFile;
 import 'document_ref.dart';
 import 'edit_scope.dart';
 import 'file_lock.dart';
+import 'my_games_notes.dart';
 import 'pgn_document_store.dart';
 import 'recovery_files.dart';
 
@@ -37,10 +38,14 @@ final class CachedGamesSnapshot extends CachedGamesRead {
     required this.ref,
     required this.revision,
     required List<CachedGame> games,
+    this.left = 0,
   }) : games = List.unmodifiable(games);
   final DocumentRef ref;
   final Revision? revision;
   final List<CachedGame> games;
+
+  /// How many more games were as asked for, past the newest [games].
+  final int left;
 }
 
 final class CachedGamesUnavailable extends CachedGamesRead {
@@ -54,7 +59,10 @@ sealed class GamesKeep {
 }
 
 final class GamesKept extends GamesKeep {
-  const GamesKept();
+  const GamesKept({this.added = const []});
+
+  /// The games the file did not have before.
+  final List<String> added;
 }
 
 final class GamesNotKept extends GamesKeep {
@@ -113,14 +121,23 @@ final class SavedGameUnreadable extends GameLookup {
 /// app's cache, read by its PGN Viewer and Players; a download that
 /// does not happen is answered from it however old it is.
 final class GamesCache {
-  GamesCache(this._store, {required this.folder});
+  GamesCache(this._store, {required this.folder, MyGamesNotesStore? notes})
+    : notes = notes ?? MemoryMyGamesNotes();
 
   final PgnDocumentStore _store;
+
+  /// Up to when each file has every game, beside the files.
+  final MyGamesNotesStore notes;
 
   /// `Documents/games_library`.
   final String folder;
 
+  /// The file of [username]'s games from [site]. The games out of the user's
+  /// own PGN files are in one file whatever names they go by there.
   DocumentRef refFor(GameSite site, String username) {
+    if (site == GameSite.pgn) {
+      return DocumentRef(p.join(folder, 'pgn_games.pgn'));
+    }
     final key = username.trim().toLowerCase().replaceAll(
       RegExp('[^a-z0-9_-]'),
       '_',
@@ -130,13 +147,23 @@ final class GamesCache {
 
   /// Reads a frozen corpus input without conflating unavailable and absent:
   /// the newest [max] games, of the time controls [speeds] lets through
-  /// when it is given.
+  /// when it is given, leaving out those whose id is in [except]. Those in
+  /// [first] come before every other.
   Future<CachedGamesRead> snapshotNewest(
     GameSite site,
     String username, {
     required int max,
     Set<GameSpeed>? speeds,
-  }) => _snapshot(site, username, max: max, speeds: speeds);
+    Set<String> except = const {},
+    Set<String> first = const {},
+  }) => _snapshot(
+    site,
+    username,
+    max: max,
+    speeds: speeds,
+    except: except,
+    first: first,
+  );
 
   /// Every saved game, in file order, with the same exact native proof used
   /// by the bounded book check. Absence remains distinct from an unreadable file.
@@ -148,20 +175,27 @@ final class GamesCache {
     String username, {
     int? max,
     Set<GameSpeed>? speeds,
+    Set<String> except = const {},
+    Set<String> first = const {},
   }) async {
     final ref = refFor(site, username);
     try {
       switch (await _store.open(ref)) {
         case Opened(:final text, :final revision):
+          final (games, left) = max == null
+              ? (
+                  [
+                    for (final (index, game) in (await _gamesOf(text)).indexed)
+                      (index: index, text: game),
+                  ],
+                  0,
+                )
+              : await _newestOf(text, max, speeds, except, first);
           return CachedGamesSnapshot(
             ref: ref,
             revision: revision,
-            games: max == null
-                ? [
-                    for (final (index, game) in (await _gamesOf(text)).indexed)
-                      (index: index, text: game),
-                  ]
-                : await _newestOf(text, max, speeds),
+            games: games,
+            left: left,
           );
         case Absent():
           return CachedGamesSnapshot(ref: ref, revision: null, games: const []);
@@ -193,7 +227,7 @@ final class GamesCache {
   }) async {
     final text = await _textOf(site, username);
     if (text == null) return null;
-    final games = await _newestOf(text, max);
+    final (games, _) = await _newestOf(text, max);
     return games.isEmpty ? null : games;
   }
 
@@ -261,23 +295,23 @@ final class GamesCache {
     final frozen = List<String>.unmodifiable(downloaded);
     final ref = refFor(site, username);
     try {
+      var added = const <String>[];
       for (var attempt = 1; ; attempt++) {
         final read = await _store.open(ref);
         final _Attempt outcome = switch (read) {
-          Absent() => _created(
-            await _store.create(ref, await _newFileText(frozen)),
-          ),
+          Absent() => await _newFile(ref, frozen),
           Opened(readOnly: null, :final text, :final revision) =>
             await _appended(ref, text, revision, frozen),
-          Opened(:final readOnly?) => (raced: false, failure: readOnly),
-          Unreadable(:final detail) => (raced: false, failure: detail),
+          Opened(:final readOnly?) => _failed(readOnly),
+          Unreadable(:final detail) => _failed(detail),
         };
         if (outcome.raced && attempt < _keepAttempts) continue;
         if (outcome.failure case final failure?) return GamesNotKept(failure);
+        added = outcome.added;
         break;
       }
       if (complete) await _stamp(ref, when);
-      return const GamesKept();
+      return GamesKept(added: added);
     } on Object catch (error) {
       log.w('keep the ${site.label} games', error);
       return GamesNotKept('$error');
@@ -286,6 +320,61 @@ final class GamesCache {
 
   static const _keepAttempts = 3;
 
+  /// Takes the games whose ids are [gone] out of the file and writes the
+  /// ones in [changed], by id, as they read there; every other game stays as
+  /// it is, and the version before is kept with its backups. Whether that
+  /// landed.
+  Future<bool> revise(
+    GameSite site,
+    String username, {
+    Set<String> gone = const {},
+    Map<String, String> changed = const {},
+  }) async {
+    if (gone.isEmpty && changed.isEmpty) return true;
+    final ref = refFor(site, username);
+    try {
+      for (var attempt = 1; attempt <= _keepAttempts; attempt++) {
+        final read = await _store.open(ref);
+        if (read is Absent) return true;
+        if (read is! Opened || read.readOnly != null) return false;
+        final games = await _gamesOf(read.text);
+        final ids = [for (final game in games) gameIdIn(game)];
+        final kept = [
+          for (final (index, id) in ids.indexed)
+            if (!gone.contains(id)) index,
+        ];
+        final texts = [
+          for (final index in kept) changed[ids[index]] ?? games[index],
+        ];
+        final rewritten = {
+          for (final (at, index) in kept.indexed)
+            if (texts[at] != games[index]) index,
+        };
+        if (kept.length == games.length && rewritten.isEmpty) return true;
+        if (kept.isEmpty) {
+          return await discard(site, username) is GamesDiscarded;
+        }
+        final saved = await _store.save(
+          ref,
+          '${texts.join('\n\n')}\n',
+          expected: read.revision,
+          scope: GamesRearranged(
+            GamesArranged(
+              order: kept,
+              before: games.length,
+              rewritten: rewritten,
+            ),
+          ),
+        );
+        if (saved is Saved) return true;
+        if (saved is! Conflict) return false;
+      }
+    } on Object catch (error) {
+      log.w('bring the ${site.label} games up to date', error);
+    }
+    return false;
+  }
+
   Future<_Attempt> _appended(
     DocumentRef ref,
     String text,
@@ -293,7 +382,7 @@ final class GamesCache {
     List<String> downloaded,
   ) async {
     final fresh = await freshGamesOf(text, downloaded);
-    if (fresh.isEmpty) return _done;
+    if (fresh.isEmpty) return _kept(fresh);
     var separator = '';
     if (text.isNotEmpty && !text.endsWith('\n\n')) {
       separator = text.endsWith('\n') ? '\n' : '\n\n';
@@ -306,23 +395,23 @@ final class GamesCache {
       scope: GamesEdited(GamesWritten(appended: fresh.length)),
     );
     return switch (saved) {
-      Saved() => _done,
-      Conflict() => (
-        raced: true,
-        failure: 'the file changed while it was read',
-      ),
-      SaveDidNotLand(:final detail) => (raced: false, failure: detail),
+      Saved() => _kept(fresh),
+      Conflict() => _failed('the file changed while it was read', raced: true),
+      SaveDidNotLand(:final detail) => _failed(detail),
     };
   }
 
-  static _Attempt _created(CreateResult created) => switch (created) {
-    Created() => _done,
-    Collision() => (
-      raced: true,
-      failure: 'the file appeared while it was read',
-    ),
-    IoFailure(:final detail) => (raced: false, failure: detail),
-  };
+  Future<_Attempt> _newFile(DocumentRef ref, List<String> downloaded) async {
+    final games = await freshGamesOf('', downloaded);
+    return switch (await _store.create(ref, '${games.join('\n\n')}\n')) {
+      Created() => _kept(games),
+      Collision() => _failed(
+        'the file appeared while it was read',
+        raced: true,
+      ),
+      IoFailure(:final detail) => _failed(detail),
+    };
+  }
 
   /// When [username]'s games last came down, from the `.fetched` note, or
   /// null when there is none or it cannot be read: freshness is a hint.
@@ -368,6 +457,13 @@ final class GamesCache {
         );
         if (problem != null) return GamesNotDiscarded(problem);
       }
+      // The next file starts with none of these games.
+      final name = p.basename(ref.path);
+      if ((await notes.read()).complete.containsKey(name)) {
+        await notes.update(
+          (now) => now.copyWith(complete: {...now.complete}..remove(name)),
+        );
+      }
       return GamesDiscarded(recoveredTo);
     } on Object catch (error) {
       log.w('delete the ${site.label} games', error);
@@ -385,10 +481,15 @@ final class GamesCache {
 }
 
 /// One try at publishing downloaded games: [failure] is null when they
-/// landed, and [raced] says another writer changed the file in between.
-typedef _Attempt = ({bool raced, String? failure});
+/// landed, [added] are the ones the file did not have, and [raced] says
+/// another writer changed the file in between.
+typedef _Attempt = ({bool raced, String? failure, List<String> added});
 
-const _Attempt _done = (raced: false, failure: null);
+_Attempt _kept(List<String> added) =>
+    (raced: false, failure: null, added: added);
+
+_Attempt _failed(String detail, {bool raced = false}) =>
+    (raced: raced, failure: detail, added: const []);
 
 // What reads every game of a saved file. The file grows with every
 // download, to megabytes the window would wait for; so from
@@ -398,23 +499,20 @@ const _Attempt _done = (raced: false, failure: null);
 Future<List<String>> _gamesOf(String text) =>
     _offThread(text, () => _gamesIn(text));
 
-Future<List<CachedGame>> _newestOf(
+Future<(List<CachedGame>, int)> _newestOf(
   String text,
   int max, [
   Set<GameSpeed>? speeds,
-]) => _offThread(text, () => _newestIn(text, max, speeds));
+  Set<String> except = const {},
+  Set<String> first = const {},
+]) => _offThread(text, () => _newestIn(text, max, speeds, except, first));
 
 /// The games of [downloaded] that [text] does not have yet, each once, by
 /// site id or else exact text; worked out off the UI isolate for big files.
-Future<List<String>> freshGamesOf(String text, List<String> downloaded) =>
-    _offThread(text, () => _freshIn(text, downloaded));
-
-/// The text of a new file holding [games], each once; a big first download
-/// is deduplicated and joined off the UI isolate.
-Future<String> _newFileText(List<String> games) {
-  String build() => '${_freshIn('', games).join('\n\n')}\n';
-  final size = games.fold<int>(0, (n, game) => n + game.length);
-  return size < readOffThreadFrom ? Future.value(build()) : Isolate.run(build);
+Future<List<String>> freshGamesOf(String text, List<String> downloaded) {
+  List<String> fresh() => _freshIn(text, downloaded);
+  final size = downloaded.fold(text.length, (n, game) => n + game.length);
+  return size < readOffThreadFrom ? Future.value(fresh()) : Isolate.run(fresh);
 }
 
 Future<T> _offThread<T>(String text, T Function() work) =>
@@ -438,19 +536,31 @@ List<String> _gamesIn(String text) => [
 }
 
 /// The newest [max] games of [text] that [speeds] lets through (all of
-/// them when null), newest first. Stable, so games that do not say when
-/// they were played keep the order the file has them in.
-List<CachedGame> _newestIn(String text, int max, [Set<GameSpeed>? speeds]) {
+/// them when null) and [except] does not name, those of [first] and then the
+/// others, each newest first, and how many more there were. Stable, so games that do not say when they were played
+/// keep the order the file has them in.
+(List<CachedGame>, int) _newestIn(
+  String text,
+  int max,
+  Set<GameSpeed>? speeds,
+  Set<String> except,
+  Set<String> first,
+) {
   final games = _gamesIn(text);
   final order =
       [
         for (final (i, g) in games.indexed)
-          if (speeds == null || keepsSpeed(speeds, g)) (i, playedAt(g)),
+          if ((speeds == null || keepsSpeed(speeds, g)) &&
+              (except.isEmpty || !except.contains(gameIdIn(g))))
+            (i, '${first.contains(gameIdIn(g)) ? 1 : 0} ${playedAt(g)}'),
       ]..sort((a, b) {
         final byTime = b.$2.compareTo(a.$2);
         return byTime != 0 ? byTime : a.$1.compareTo(b.$1);
       });
-  return [for (final (i, _) in order.take(max)) (index: i, text: games[i])];
+  final newest = [
+    for (final (i, _) in order.take(max)) (index: i, text: games[i]),
+  ];
+  return (newest, order.length - newest.length);
 }
 
 /// The games of [downloaded] that [text] does not have yet, each once.

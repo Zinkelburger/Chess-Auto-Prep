@@ -12,7 +12,9 @@ import '../../storage/tournaments.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/check_row.dart';
 import '../../ui/confirm_dialog.dart';
+import '../../ui/list_row.dart';
 import '../../ui/problem_line.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
 import 'engine_manager.dart';
@@ -39,6 +41,7 @@ class TournamentsScreen extends StatefulWidget {
 
 class _ScreenState extends State<TournamentsScreen> {
   Tournament? _previewOf;
+  bool _statistics = false;
   Future<TournamentResult<List<String?>>>? _previews;
   TournamentRun get run => widget.run;
   @override
@@ -104,7 +107,10 @@ class _ScreenState extends State<TournamentsScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(width: 280, child: TournamentHistory(run: run)),
+              SizedBox(
+                width: listColumnWidth * textScaleOf(context),
+                child: TournamentHistory(run: run),
+              ),
               const VerticalDivider(width: 1),
               Expanded(
                 child: run.selected == null
@@ -146,7 +152,10 @@ class _ScreenState extends State<TournamentsScreen> {
   ) => CustomScrollView(
     slivers: [
       SliverPadding(
-        padding: const EdgeInsets.all(Space.l),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.l,
+          vertical: Space.m,
+        ),
         sliver: SliverToBoxAdapter(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -158,68 +167,89 @@ class _ScreenState extends State<TournamentsScreen> {
           ),
         ),
       ),
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: Space.l),
-        sliver: SliverList.builder(
-          itemCount: t.games.length,
-          itemBuilder: (context, index) =>
-              _game(t, t.games[index], switch (positions) {
-                TournamentSaved(:final value) when index < value.length =>
-                  value[index],
-                _ => null,
-              }),
-        ),
+      SliverList.builder(
+        itemCount: t.games.length,
+        itemBuilder: (context, index) =>
+            _game(t, t.games[index], switch (positions) {
+              TournamentSaved(:final value) when index < value.length =>
+                value[index],
+              _ => null,
+            }),
       ),
+      const SliverPadding(padding: EdgeInsets.only(bottom: Space.l)),
     ],
   );
 
-  Widget _summary(Tournament t) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Row(
-        children: [
-          Expanded(
-            child: Text(
-              t.config.name,
-              style: Theme.of(context).textTheme.titleLarge,
+  Widget _summary(Tournament t) {
+    final text = Theme.of(context).textTheme;
+    final idle = !run.running && !run.canRetry;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text(t.config.name, style: text.titleMedium)),
+            TextButton(
+              onPressed: idle ? () => unawaited(_new(t.config)) : null,
+              child: const Text('Run again…'),
             ),
-          ),
-          TextButton(
-            onPressed: run.running || run.canRetry
-                ? null
-                : () => unawaited(_new(t.config)),
-            child: const Text('Run again…'),
-          ),
-          ToolButton(
-            icon: AppIcons.delete,
-            tooltip: 'Delete tournament…',
-            onPressed: run.running || run.canRetry
-                ? null
-                : () => unawaited(_remove(t)),
-          ),
-        ],
-      ),
-      Text(
-        '${run.statusOf(t)} · ${t.games.length}/${t.config.gameCount} games',
-      ),
-      Text('${t.config.timeLabel} · ${t.config.formatLabel}'),
-      if (t.error case final error?) SelectableText(error),
-      const SizedBox(height: Space.m),
-      if ((run.activeId == t.id ? run.live : null) case final live?) ...[
+            ToolButton(
+              icon: AppIcons.delete,
+              tooltip: 'Delete tournament…',
+              onPressed: idle ? () => unawaited(_remove(t)) : null,
+            ),
+          ],
+        ),
         Text(
-          'Game ${live.pairing.index + 1} · ${live.plies} '
-          '${live.plies == 1 ? 'ply' : 'plies'} · ${live.move}',
+          [
+            tournamentProgress(run, t),
+            t.config.timeLabel,
+            t.config.formatLabel,
+          ].join(' · '),
+          style: text.bodySmall,
         ),
-        const SizedBox(height: Space.s),
-        StaticChessboard(
-          size: 280,
-          orientation: Side.white,
-          fen: live.fen.value,
-          settings: BoardTheme.of(context).previewSettings,
-        ),
+        if (t.error case final error?) SelectableText(error),
         const SizedBox(height: Space.m),
+        if ((run.activeId == t.id ? run.live : null) case final live?) ...[
+          Text(
+            'Game ${live.pairing.index + 1} · ${live.plies} '
+            '${live.plies == 1 ? 'ply' : 'plies'} · ${live.move}',
+          ),
+          const SizedBox(height: Space.s),
+          StaticChessboard(
+            size: 280,
+            orientation: Side.white,
+            fen: live.fen.value,
+            settings: BoardTheme.of(context).previewSettings,
+          ),
+          const SizedBox(height: Space.m),
+        ],
+        TournamentStandingsTable(tournament: t, statistics: _statistics),
+        const SizedBox(height: Space.xs),
+        _gamesBar(t),
       ],
-      TournamentStandingsTable(tournament: t),
+    );
+  }
+
+  /// The way into the games, and what the table over it and the list under
+  /// it show besides.
+  Widget _gamesBar(Tournament t) => Wrap(
+    spacing: Space.l,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      Tooltip(
+        message: run.store.games(t.id).path,
+        child: OutlinedButton.icon(
+          onPressed: t.games.isEmpty ? null : () => widget.open(t, 0),
+          icon: const Icon(AppIcons.openElsewhere, size: IconSize.action),
+          label: const Text('Browse games'),
+        ),
+      ),
+      CheckRow(
+        label: 'Show rating statistics',
+        value: _statistics,
+        onChanged: (on) => setState(() => _statistics = on),
+      ),
       CheckRow(
         label: 'Show final positions',
         value: widget.settings.value.tournamentFinalPositions,
@@ -229,44 +259,55 @@ class _ScreenState extends State<TournamentsScreen> {
           ),
         ),
       ),
-      TextButton.icon(
-        onPressed: t.games.isEmpty ? null : () => widget.open(t, 0),
-        icon: const Icon(AppIcons.openElsewhere, size: IconSize.action),
-        label: const Text('Browse games'),
-      ),
-      SelectableText(
-        run.store.games(t.id).path,
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
-      const SizedBox(height: Space.l),
     ],
   );
-  Widget _game(Tournament t, TournamentGame g, String? fen) => Padding(
-    padding: const EdgeInsets.only(bottom: Space.s),
+
+  /// One game, opened by a click anywhere on it, its last position included.
+  Widget _game(Tournament t, TournamentGame g, String? fen) => ListRow(
+    height: fen == null ? twoLineRowHeight : null,
+    padding: EdgeInsets.symmetric(
+      horizontal: Space.l,
+      vertical: fen == null ? 0 : Space.xs,
+    ),
+    onTap: () => widget.open(t, g.index),
     child: Row(
       children: [
-        if (fen != null)
+        if (fen != null) ...[
           StaticChessboard(
             size: 92,
             orientation: Side.white,
             fen: fen,
             settings: BoardTheme.of(context).previewSettings,
           ),
-        if (fen != null) const SizedBox(width: Space.m),
+          const SizedBox(width: Space.m),
+        ],
         Expanded(
-          child: ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('${g.index + 1}. ${g.whiteName} — ${g.blackName}'),
-            subtitle: Text(
-              '${g.result} · ${_ending(g.termination)}${g.detail.isEmpty ? "" : " · ${g.detail}"}',
-            ),
-            trailing: const Icon(AppIcons.openElsewhere),
-            onTap: () => widget.open(t, g.index),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${g.index + 1}. ${g.whiteName} – ${g.blackName}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                [
+                  g.result,
+                  _ending(g.termination),
+                  if (g.detail.isNotEmpty) g.detail,
+                ].join(' · '),
+                style: Theme.of(context).textTheme.bodySmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
           ),
         ),
       ],
     ),
   );
+
   Future<void> _new([TournamentConfig? previous]) =>
       newTournament(context, run, widget.position, previous: previous);
 

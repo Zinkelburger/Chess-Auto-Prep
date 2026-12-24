@@ -146,9 +146,7 @@ final class SourceGames extends ChangeNotifier {
     String gameId,
   ) async {
     if (gameId.isEmpty) return null;
-    final site = GameSite.values
-        .where((s) => gameId.startsWith('${s.name}_'))
-        .firstOrNull;
+    final site = siteOfId(gameId);
     if (site == null) return null;
     try {
       final accounts = await _accounts.snapshot();

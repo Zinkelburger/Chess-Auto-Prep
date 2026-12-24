@@ -4,6 +4,7 @@ import '../../ui/app_icons.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/longest_fit.dart';
 import '../../ui/move_notation.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../board/line_preview.dart';
 import '../board/move_hover.dart';
@@ -252,7 +253,7 @@ class _Header extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(
-            width: replyShareWidth,
+            width: replyShareWidth * textScaleOf(context),
             child: Text('Played', style: style, textAlign: TextAlign.center),
           ),
           Expanded(
@@ -314,7 +315,7 @@ class _ReplyRow extends StatelessWidget {
           child: Row(
             children: [
               SizedBox(
-                width: replyShareWidth,
+                width: replyShareWidth * textScaleOf(context),
                 child: Text(
                   _percent(row.share),
                   textAlign: TextAlign.center,
@@ -334,7 +335,7 @@ class _ReplyRow extends StatelessWidget {
                 ),
               ),
               if (valued) _score(theme),
-              Flexible(child: _mark(theme)),
+              Flexible(child: _mark(context)),
               const SizedBox(width: Space.m),
             ],
           ),
@@ -359,7 +360,8 @@ class _ReplyRow extends StatelessWidget {
   /// comes after it is answered; the name of the chapter that answers a reply
   /// this one does not; the word for a reply it must answer and nothing does.
   /// Nothing for the rest.
-  Widget _mark(ThemeData theme) {
+  Widget _mark(BuildContext context) {
+    final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     if (row.inRepertoire) {
       return Row(
@@ -373,7 +375,7 @@ class _ReplyRow extends StatelessWidget {
           // Kept while the chapter is being walked, so the ticks stay put.
           if (!ours)
             SizedBox(
-              width: replyCoveredWidth,
+              width: replyCoveredWidth * textScaleOf(context),
               child: Text(
                 switch (row.covered) {
                   final part? => _percent(part),

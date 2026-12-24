@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../chess/explorer_answer.dart';
 import '../../ui/list_row.dart';
 import '../../ui/move_notation.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../board/preview_target.dart';
 import '../book/book_mark.dart';
@@ -30,21 +31,23 @@ class ExplorerColumns extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final barred = box.maxWidth >= explorerBarBreak;
+      // Every column has room for its words at the player's text size.
+      final scale = textScaleOf(context);
+      final barred = box.maxWidth >= explorerBarBreak * scale;
       return Row(
         children: [
           const SizedBox(width: Space.m),
           if (barred)
-            SizedBox(width: explorerMoveWidth, child: move)
+            SizedBox(width: explorerMoveWidth * scale, child: move)
           else
             Expanded(child: move),
-          SizedBox(width: explorerGamesWidth, child: games),
+          SizedBox(width: explorerGamesWidth * scale, child: games),
           SizedBox(width: barred ? Space.m : Space.xs),
           if (barred) ...[
             Flexible(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: explorerBarMaxWidth,
+                constraints: BoxConstraints(
+                  maxWidth: explorerBarMaxWidth * scale,
                 ),
                 child: bar,
               ),
@@ -81,7 +84,7 @@ class ResultBar extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(Space.xs / 2),
       child: SizedBox(
-        height: explorerBarHeight,
+        height: explorerBarHeight * textScaleOf(context),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -298,12 +301,16 @@ class ExplorerGameRow extends StatelessWidget {
             style: monoText.copyWith(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(width: Space.m),
-          SizedBox(
-            width: explorerGamesWidth / 2,
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: explorerGamesWidth / 2 * textScaleOf(context),
+            ),
             child: Text(
               fetching ? 'Fetching…' : '${game.year ?? ''}',
               style: muted,
               textAlign: TextAlign.right,
+              maxLines: 1,
+              softWrap: false,
             ),
           ),
         ],

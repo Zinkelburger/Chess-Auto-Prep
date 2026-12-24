@@ -110,6 +110,7 @@ void main() {
         exportPgn: none,
         search: none,
         accounts: none,
+        addPgn: none,
         newBook: none,
       ),
       context: tester.element(find.byType(SizedBox)),
@@ -210,6 +211,7 @@ void main() {
       );
       await tester.pump();
       expect(w.parts.players.analysis.player?.accounts, isNotEmpty);
+      await settle(tester);
       actions = view.actions(await menu(tester));
       expect(on(actions, 'Get games…'), isTrue);
       entry(actions, 'Get games…')!.run!();

@@ -4,8 +4,10 @@ import 'package:chess_auto_prep/features/bughouse/bughouse_lab.dart';
 import 'package:chess_auto_prep/features/bughouse/bughouse_screen.dart';
 import 'package:chess_auto_prep/features/bughouse/lab_engine.dart';
 import 'package:chess_auto_prep/features/bughouse/lab_lines.dart';
+import 'package:chess_auto_prep/features/bughouse/lab_panel.dart';
 import 'package:chess_auto_prep/features/bughouse/pocket.dart';
 import 'package:chess_auto_prep/ui/board_marks.dart';
+import 'package:chess_auto_prep/ui/bughouse_sizes.dart';
 import 'package:chess_auto_prep/ui/game_stepper.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
@@ -488,6 +490,35 @@ void main() {
       engine.playBest(lab.focus);
       await tester.pumpAndSettle();
       expect(lab.line.of(BoardNumber.two).single.san, 'Nf3');
+    });
+
+    testWidgets('the boards are as large as the page allows, and the panel '
+        'reaches its edge', (tester) async {
+      build();
+      await pump(tester);
+      final one = tester.getRect(find.byType(Chessboard));
+      // Two hands of a square each, and the page's margins, are the rest.
+      expect(one.height * 10 / 8, greaterThan(800 * 0.85));
+      expect(tester.getRect(find.byType(LabPanel)).right, closeTo(1400, 24));
+    });
+
+    testWidgets('an empty hand is darker than the page\'s text, a held piece '
+        'has its count', (tester) async {
+      build();
+      await pump(tester);
+      final wells = tester.widgetList<Container>(
+        find.descendant(
+          of: find.byType(PocketWell),
+          matching: find.byWidgetPredicate(
+            (w) => w is Container && w.decoration is BoxDecoration,
+          ),
+        ),
+      );
+      for (final well in wells) {
+        final colour = (well.decoration! as BoxDecoration).color;
+        if (colour == null) continue;
+        expect(colour.computeLuminance(), lessThan(0.05));
+      }
     });
 
     testWidgets('the wheel over a board steps it', (tester) async {

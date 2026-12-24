@@ -589,8 +589,13 @@ class _DelayedGames implements RecentGames {
   @override
   GameSite get site => GameSite.lichess;
   @override
-  Future<GamesFetch> recent(String username, {required int max}) =>
-      answer.future;
+  Future<GamesFetch> recent(
+    String username, {
+    int? max,
+    DateTime? since,
+    Set<GameSpeed>? speeds,
+    void Function(String)? progress,
+  }) => answer.future;
 }
 
 class _AnsweredGames implements RecentGames {
@@ -599,6 +604,11 @@ class _AnsweredGames implements RecentGames {
   final GameSite site;
   final GamesFetch answer;
   @override
-  Future<GamesFetch> recent(String username, {required int max}) async =>
-      answer;
+  Future<GamesFetch> recent(
+    String username, {
+    int? max,
+    DateTime? since,
+    Set<GameSpeed>? speeds,
+    void Function(String)? progress,
+  }) async => answer;
 }

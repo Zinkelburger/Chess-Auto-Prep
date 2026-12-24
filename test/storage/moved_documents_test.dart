@@ -231,6 +231,12 @@ void main() {
         'odd',
       ],
       'pgn_files': ['$_old/pgn_collections/Games.pgn', '$_old/Gone.pgn', 3],
+      'master_games': {
+        'file': '$_old/pgn_collections/Games.pgn',
+        'players': [
+          {'name': 'One,O'},
+        ],
+      },
     };
     const other = {
       'id': 'two',
@@ -276,6 +282,12 @@ void main() {
         '$_old/Gone.pgn',
         3,
       ]);
+      expect(one.fields['master_games'], {
+        'file': at('pgn_collections/Games.pgn'),
+        'players': [
+          {'name': 'One,O'},
+        ],
+      });
       expect(read.groups.single.study, at('studies/Prep.pgn'));
     });
 

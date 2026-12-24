@@ -1,8 +1,11 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_icons.dart';
 import 'listening_state.dart';
+import 'text_scale.dart';
 import 'theme.dart';
 
 /// A number typed into a box, or stepped with − and +. Enter or leaving
@@ -25,6 +28,8 @@ class NumberField extends StatefulWidget {
   final int min;
   final int max;
   final int step;
+
+  /// Written in the box after the number: `256 MB`.
   final String? unit;
   final ValueChanged<int> onChanged;
 
@@ -75,6 +80,17 @@ class _NumberFieldState extends State<NumberField>
     if (next != widget.value) widget.onChanged(next);
   }
 
+  /// Wide enough for the largest number the box takes, with its unit, at
+  /// the player's text size: a number is never cut.
+  double _boxWidth(BuildContext context) {
+    final characters = ['${widget.max}', ?widget.unit].join(' ').length;
+    return max(
+          settingNumberWidth,
+          characters * monoCharacterWidth + 2 * Space.s,
+        ) *
+        textScaleOf(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -90,7 +106,7 @@ class _NumberFieldState extends State<NumberField>
           visualDensity: VisualDensity.compact,
         ),
         SizedBox(
-          width: settingNumberWidth,
+          width: _boxWidth(context),
           child: Semantics(
             label: widget.label,
             child: TextField(
@@ -101,21 +117,19 @@ class _NumberFieldState extends State<NumberField>
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               onSubmitted: _typed,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 isDense: true,
-                contentPadding: EdgeInsets.symmetric(
+                contentPadding: const EdgeInsets.symmetric(
                   horizontal: Space.xs,
                   vertical: Space.xs,
                 ),
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
+                suffixText: widget.unit,
+                suffixStyle: monoText.copyWith(color: text.bodySmall?.color),
               ),
             ),
           ),
         ),
-        if (widget.unit case final unit?) ...[
-          const SizedBox(width: Space.xs),
-          Text(unit, style: text.bodySmall),
-        ],
         IconButton(
           icon: const Icon(AppIcons.increase, size: IconSize.menu),
           tooltip: 'Increase ${widget.label}',

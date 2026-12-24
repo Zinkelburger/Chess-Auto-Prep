@@ -10,6 +10,8 @@ import 'package:chess_auto_prep/storage/backups.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/ui/list_row.dart';
+import 'package:chess_auto_prep/ui/relative_time.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,6 +44,8 @@ void main() {
       ),
     );
     await tester.tap(find.text('History'));
+    // The list is read, then the newest version's own text.
+    await settle(tester);
     await settle(tester);
   }
 
@@ -71,20 +75,11 @@ void main() {
       FilledButton,
       'Restore as new repertoire',
     );
-    expect(tester.widget<FilledButton>(restore).onPressed, isNull);
-    expect(find.text('Select a version to preview its PGN.'), findsOneWidget);
-
-    // Each version is named by when it was kept, to the second.
-    final local = kept.time.toLocal();
-    String two(int n) => '$n'.padLeft(2, '0');
-    final when =
-        '${local.year}-${two(local.month)}-${two(local.day)} '
-        '${two(local.hour)}:${two(local.minute)}:${two(local.second)}';
-    await tester.tap(find.text(when));
-    await settle(tester);
+    // The newest is shown at once, named by when it was kept.
+    final when = momentOf(kept.time);
     expect(find.text(old), findsOneWidget);
     expect(
-      tester.widget<ListTile>(find.widgetWithText(ListTile, when)).selected,
+      tester.widget<ListRow>(find.widgetWithText(ListRow, when)).selected,
       isTrue,
       reason: 'the version previewed is the one marked',
     );
@@ -112,7 +107,7 @@ void main() {
     });
     addTearDown(() => tester.runAsync(disk.dispose));
     await show(tester, ref, (_) {});
-    expect(find.byType(ListTile), findsNWidgets(2));
+    expect(find.byType(ListRow), findsNWidgets(2));
     await tester.runAsync(() async {
       final folder = disk.backupFolder(DocumentRef(ref.path));
       await File(p.join(folder.path, kept.first.file)).delete();
@@ -124,19 +119,26 @@ void main() {
       );
     });
 
-    await tester.tap(find.byType(ListTile).first);
+    // The first is shown already: read again once another has been.
+    await tester.tap(find.byType(ListRow).last);
+    await settle(tester);
+    await tester.tap(find.byType(ListRow).first);
+    // The version is asked for, then the list again.
+    await settle(tester);
     await settle(tester);
     expect(find.text('That version has since thinned out.'), findsOneWidget);
-    expect(find.byType(ListTile), findsOneWidget);
+    expect(find.byType(ListRow), findsOneWidget);
     expect(find.text('Select a version to preview its PGN.'), findsOneWidget);
 
-    await tester.tap(find.byType(ListTile));
+    await tester.tap(find.byType(ListRow));
     await settle(tester);
     expect(find.text(oneGame('1. e4')), findsOneWidget);
     expect(find.text('That version has since thinned out.'), findsNothing);
   });
 
-  testWidgets('a file with no kept version says so', (tester) async {
+  testWidgets('a file with no kept version says so, with nothing to restore', (
+    tester,
+  ) async {
     late ChapterRef ref;
     await tester.runAsync(() async {
       disk = await StoreFixture.create();
@@ -148,6 +150,7 @@ void main() {
     await show(tester, ref, (_) {});
 
     expect(find.text('No earlier versions.'), findsOneWidget);
+    expect(find.text('Restore as new repertoire'), findsNothing);
     expect(
       find.text(
         'Every version from the last 2 hours is kept. Older ones thin out '

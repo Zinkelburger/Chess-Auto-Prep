@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../../storage/settings_store.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/app_keys.dart';
+import '../../ui/list_row.dart';
 import '../../ui/problem_line.dart';
 import '../../ui/search_field.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
 import 'setting_controls.dart';
@@ -63,11 +65,14 @@ class _SettingsDialogState extends State<SettingsDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // The shape and the panel colour come from the theme's dialogs.
+    final scale = textScaleOf(context);
+    // The shape and the panel colour come from the theme's dialogs; the
+    // window limits the size.
     return Dialog(
+      insetPadding: const EdgeInsets.all(settingsWindowGap),
       child: SizedBox(
-        width: settingsDialogWidth,
-        height: settingsDialogHeight,
+        width: settingsDialogWidth * scale,
+        height: settingsDialogHeight * scale,
         child: ListenableBuilder(
           listenable: Listenable.merge([widget.store, ?widget.also]),
           builder: (context, _) {
@@ -95,7 +100,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       SizedBox(
-                        width: settingsListWidth,
+                        width: settingsListWidth * scale,
                         child: _places(groups),
                       ),
                       const VerticalDivider(width: 1),
@@ -133,7 +138,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   ];
 
   Widget _places(List<SettingGroup> groups) => ListView(
-    padding: const EdgeInsets.all(Space.s),
+    padding: const EdgeInsets.symmetric(vertical: Space.s),
     children: [
       for (final (index, group) in groups.indexed)
         _Place(
@@ -182,11 +187,17 @@ class _SettingsDialogState extends State<SettingsDialog> {
       );
     }
     return ListView(
-      padding: const EdgeInsets.fromLTRB(Space.l, Space.m, Space.l, Space.m),
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.l,
+        vertical: Space.s,
+      ),
       children: [
         for (final group in shown) ...[
-          Text(group.name.toUpperCase(), style: text.labelSmall),
-          const SizedBox(height: Space.xs),
+          // The chosen place is named by its row in the list.
+          if (_query.isNotEmpty) ...[
+            Text(group.name, style: text.labelSmall),
+            const SizedBox(height: Space.xs),
+          ],
           for (final (index, row) in group.rows.indexed) ...[
             if (index > 0) const Divider(height: 1),
             SettingRowView(
@@ -239,59 +250,16 @@ class _Place extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final icon = switch (name) {
-      'Look' => AppIcons.look,
-      'Engine' => AppIcons.engine,
-      'Repertoire' => AppIcons.book,
-      'Files' => AppIcons.files,
-      'Accounts' => AppIcons.accounts,
-      'App' => AppIcons.settings,
-      'Shortcuts' => AppIcons.keyboard,
-      'Expectimax' => AppIcons.expectimax,
-      'My games' => AppIcons.puzzles,
-      'Training' => AppIcons.training,
-      _ => AppIcons.settings,
-    };
-    return Padding(
-      padding: const EdgeInsets.only(bottom: Space.xs),
-      child: Semantics(
-        selected: selected,
-        button: true,
-        child: Material(
-          borderRadius: BorderRadius.circular(readingCardRadius),
-          color: selected ? scheme.secondaryContainer : Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(readingCardRadius),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: Space.m,
-                vertical: Space.m,
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    icon,
-                    size: IconSize.action,
-                    color: selected ? scheme.primary : scheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: Space.s),
-                  Expanded(
-                    child: Text(
-                      name,
-                      style: TextStyle(
-                        color: selected ? scheme.primary : scheme.onSurface,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: ListRow(
+      selected: selected,
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: Space.l),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
-    );
-  }
+    ),
+  );
 }

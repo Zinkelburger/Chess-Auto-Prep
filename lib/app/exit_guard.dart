@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import '../diagnostics/log.dart';
 import '../storage/disk_problems.dart';
+import '../ui/dialog_content.dart';
 import '../ui/theme.dart';
 import '../workspace/document/document_saver.dart';
 import '../workspace/document/session_results.dart';
@@ -392,7 +393,7 @@ class _UnsavedWordsDialog extends StatelessWidget {
     void answer(DraftChoice choice) => Navigator.of(context).pop(choice);
     return AlertDialog(
       title: const Text('Not saved yet'),
-      content: SizedBox(width: dialogMedium, child: Text(prompt.body)),
+      content: DialogContent(width: dialogMedium, child: Text(prompt.body)),
       actions: [
         TextButton(
           autofocus: true,
