@@ -54,7 +54,13 @@ class _WhichPlayer extends StatefulWidget {
 }
 
 class _WhichPlayerState extends State<_WhichPlayer> {
-  late String _typed = widget.players.keys.first;
+  String _typed = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _typed = widget.players.keys.first;
+  }
 
   String? get _name {
     final typed = _typed.trim().toLowerCase();

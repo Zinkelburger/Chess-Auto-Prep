@@ -195,7 +195,7 @@ final class MinedPuzzle {
 }
 
 /// The puzzle [move] makes when it was a mistake, or null when it was not
-/// one or the engine gave no line to learn.
+/// one, decided nothing ([worthSolving]) or the engine gave no line to learn.
 MinedPuzzle? minedFrom(
   PlayedMove move,
   Verdict before,
@@ -203,7 +203,7 @@ MinedPuzzle? minedFrom(
   SourceGame game,
 ) {
   final kind = judge(before, after);
-  if (kind == null) return null;
+  if (kind == null || !worthSolving(before.packed, -after.packed)) return null;
   final line = [for (final m in pvMoves(move.before, before.pv)) m.san];
   if (line.isEmpty) return null;
   final reply = pvMoves(move.after, after.pv.take(1).toList()).firstOrNull;

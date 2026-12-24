@@ -1,4 +1,5 @@
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/generation/eval.dart' show mateBaseCp;
 import 'package:chess_auto_prep/chess/tactics/puzzle.dart';
 import 'package:chess_auto_prep/chess/tactics/right_answers.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,8 +43,18 @@ void main() {
     expect(missedMate(note('#3', '+9.8')), isTrue);
     expect(missedMate(note('#3', '+0.4')), isFalse);
     expect(missedMate(note('#3', '#6')), isFalse);
+    expect(missedMate(note('#9', '+12.0')), isFalse, reason: 'too long');
     expect(missedMate(note('+12.0', '+9.8')), isFalse);
     expect(missedMate(null), isFalse);
+  });
+
+  test('a game decided and staying so asks nothing, but for a short mate', () {
+    expect(worthSolving(-1200, -mateBaseCp + 4), isFalse);
+    expect(worthSolving(mateBaseCp - 9, 1200), isFalse);
+    expect(worthSolving(mateBaseCp - 3, 1200), isTrue);
+    expect(worthSolving(mateBaseCp - 9, 300), isTrue);
+    expect(worthSolving(-200, -mateBaseCp + 4), isTrue);
+    expect(worthSolving(60, -10), isTrue);
   });
 
   test('the header is read back only where it fits the answer', () {

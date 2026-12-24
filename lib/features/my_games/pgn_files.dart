@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
@@ -6,7 +5,6 @@ import 'package:path/path.dart' as p;
 import '../../chess/pgn/chapter.dart' show readOffThreadFrom;
 import '../../chess/tactics/game_ids.dart';
 import '../../chess/tactics/own_games.dart';
-import '../../diagnostics/log.dart';
 import '../../net/recent_games.dart';
 import '../../storage/my_games_notes.dart';
 import '../../storage/pgn_file_import.dart';
@@ -91,10 +89,8 @@ final class PgnFiles implements RecentGames {
           final own = await _offThread(text, () => ownGamesIn(text, username));
           games.addAll(own);
           ids[path] = {for (final game in own) gameIdIn(game)};
-        case PickedUnread():
-          File(path).existsSync()
-              ? unread.add(p.basename(path))
-              : log.w('read your PGN file', '$path is not there');
+        case PickedUnread(:final missing):
+          if (!missing) unread.add(p.basename(path));
       }
     }
     if (ids.isNotEmpty) {

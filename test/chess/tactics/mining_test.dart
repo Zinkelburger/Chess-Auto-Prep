@@ -136,6 +136,22 @@ void main() {
     });
   });
 
+  test('a mistake that decided nothing makes no puzzle', () {
+    final read = readGame(scholarsMate);
+    final nf6 = movesBy(read.tree!, Side.black).last;
+    MinedPuzzle? mined(Verdict before, Verdict after) => minedFrom(
+      nf6,
+      Verdict(cp: before.cp, mate: before.mate, pv: const ['g7g6']),
+      after,
+      SourceGame.of(read.tags, read.tree!, 'x'),
+    );
+    const mated = Verdict(mate: 1), stillWon = Verdict(cp: -1200);
+    expect(mined(const Verdict(cp: -1200), mated), isNull);
+    expect(mined(const Verdict(mate: 9), stillWon), isNull);
+    expect(mined(const Verdict(cp: -200), mated), isNotNull);
+    expect(mined(const Verdict(mate: 9), const Verdict()), isNotNull);
+  });
+
   group('game ids are the ones existing sets file games under', () {
     test('from the address, the GameId header or neither', () {
       expect(gameIdIn(scholarsMate), 'lichess_AbCd1234');

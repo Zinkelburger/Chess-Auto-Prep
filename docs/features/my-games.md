@@ -189,7 +189,9 @@ puzzle from the position before it, the engine's line as the answer and every
 other right move beside it (see Solve). A mistake with more than four right
 first moves is marked but makes no puzzle, since almost any move would solve
 it; nor does one where that closer look finds the move played as good as the
-best. Status lines: `Getting your games…`, then how far it is (`340 games
+best, or where the game was decided and stayed so (mated when already lost, a
+long mate let go with a won game), but for a mate in three or less missed.
+Status lines: `Getting your games…`, then how far it is (`340 games
 downloaded`), `Looking for your mistakes… 3 of 20`, `24 games reviewed · 9 new
 puzzles, 5 hidden by filters · 160 older games left`: another press goes on
 with those; `No new games`. Failures: `Set a username first.`; `Analysis

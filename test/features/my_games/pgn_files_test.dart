@@ -85,6 +85,9 @@ void main() {
     hold(club, [both, _game(me, 'Dimov, Hana', 3)]);
     await r.games.addFile(file, names: me);
     await r.games.addFile(club, names: me);
+    disk.picked[club] = const PickedUnread('not text');
+    await r.games.start();
+    expect((r.games.status as MyGamesDone).missed.unread, isNotEmpty);
     disk.picked.remove(club);
     await r.games.start();
     expect((r.games.status as MyGamesDone).missed.unread, isEmpty);

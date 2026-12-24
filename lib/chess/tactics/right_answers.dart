@@ -76,15 +76,31 @@ RightAnswers? readAnswers(String? header, List<String> answer) {
 
 final _blanks = RegExp(r'\s+');
 
-/// Whether what a mistake missed was a forced mate rather than the win: the
+/// The longest mate that is an exercise to find while winning anyway.
+const _shortMate = 3;
+
+/// Whether a mistake that took the mover from [before] to [after], packed
+/// centipawns from their side, is one to practise. A review marks more than
+/// that: a mate walked into when all was lost, or a long one let go with a
+/// queen up. Where the result was decided and stays so there is nothing to
+/// learn but a short mate missed, as Lichess has it (`evalSwings`).
+bool worthSolving(int before, int after) =>
+    _changedResult(before, after) || _letMateGo(before, after);
+
+/// Whether what a mistake missed was a short mate rather than the win: the
 /// move played still won easily, so only a mate answers.
 bool missedMate(PuzzleNote? note) {
   if (note == null) return false;
   final before = _packed(note.before), after = _packed(note.after);
-  if (before == null || after == null || !Eval(before).mating) return false;
-  return !Eval(after).mating &&
-      winningChances(before) - winningChances(after) < answerTolerance;
+  if (before == null || after == null) return false;
+  return !_changedResult(before, after) && _letMateGo(before, after);
 }
+
+bool _changedResult(int before, int after) =>
+    winningChances(before) - winningChances(after) >= answerTolerance;
+
+bool _letMateGo(int before, int after) =>
+    before >= mateBaseCp - _shortMate && !Eval(after).mating;
 
 /// A note's evaluation, `+0.6` or `#-4`, in packed centipawns.
 int? _packed(String written) {
