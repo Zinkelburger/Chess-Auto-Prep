@@ -96,11 +96,14 @@ class WorkspaceView extends StatelessWidget {
             board: (_) => _BoardSide(view: this),
             card: (_) => _ReadingCard(view: this),
             layout: layout,
-            boardWidth: hooks.largeBoard
+            boardWidth: hooks.largeBoard || hooks.trainingTools
                 ? (height) =>
                       boardColumnWidth(
                         height - 2 * Space.l,
-                        workspace.analysis,
+                        // Training has the engine in the card.
+                        engineRoom: hooks.trainingTools
+                            ? 0
+                            : enginePaneHeight(workspace.analysis),
                       ) +
                       2 * Space.l
                 : null,
@@ -185,8 +188,7 @@ class _BoardSide extends StatelessWidget {
                 hooks.builder &&
                 !view._notesUp &&
                 (!hooks.editSwitch || editing.value),
-            reserveNote:
-                hooks.builder || hooks.noteEditing || hooks.trainingTools,
+            reserveNote: hooks.builder || hooks.noteEditing,
             editing: hooks.noteEditing && !hooks.editSwitch && !view._notesUp
                 ? editing
                 : null,
@@ -218,7 +220,6 @@ class _BoardSide extends StatelessWidget {
             claim: claim,
             settings: workspace.settings,
             moves: moves,
-            sizedFor: hooks.trainingTools ? workspace.analysis : null,
           ),
         },
       ),

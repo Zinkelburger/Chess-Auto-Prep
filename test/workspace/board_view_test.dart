@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pgn/board_shapes.dart';
+import 'package:chess_auto_prep/ui/board_marks.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
 import 'package:chessground/chessground.dart';
@@ -301,6 +302,46 @@ void main() {
     await tester.pump();
     expect(played, isEmpty);
     expect(controller(tester).pendingPromotion, isNull);
+  });
+
+  testWidgets('Escape puts the promotion away, nothing else, and gives the '
+      'keys back', (tester) async {
+    final heard = <LogicalKeyboardKey>[];
+    final around = FocusNode();
+    addTearDown(around.dispose);
+    await tester.binding.setSurfaceSize(const Size(400, 400));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Focus(
+          focusNode: around,
+          autofocus: true,
+          onKeyEvent: (_, event) {
+            if (event is KeyDownEvent) heard.add(event.logicalKey);
+            return KeyEventResult.handled;
+          },
+          child: BoardView(
+            fen: const Fen('8/4P3/8/8/8/8/8/K6k w - - 0 1'),
+            orientation: Side.white,
+            onMove: played.add,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tapAt(at('e7'));
+    await tester.pump();
+    await tester.tapAt(at('e8'));
+    await tester.pumpAndSettle();
+    expect(controller(tester).pendingPromotion, isNotNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(controller(tester).pendingPromotion, isNull);
+    expect(heard, isEmpty);
+    expect(played, isEmpty);
+    expect(around.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    expect(heard, [LogicalKeyboardKey.escape]);
   });
 
   group('arrows and circles', () {

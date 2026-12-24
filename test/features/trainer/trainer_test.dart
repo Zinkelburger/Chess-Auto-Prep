@@ -163,7 +163,7 @@ void main() {
         final trainer = trainerOver(settings: settings)..show();
         async.flushMicrotasks();
         final lines = readyState(trainer).lines;
-        expect(trainer.learnCount, 1);
+        expect(trainer.queues.learnCount, 1);
         trainer.learn();
         expect(trainer.lesson!.left, 0);
         trainer.leave();
@@ -237,10 +237,11 @@ void main() {
       fixture.externalEdit(_other);
       unawaited(fixture.session.open(fixture.ref));
       async.flushMicrotasks();
+      trainer.resume();
       expect(
         trainer.lesson,
         isNull,
-        reason: 'changed source cannot resume stale moves',
+        reason: 'none of its lines is in the file any more',
       );
     });
   });
@@ -255,8 +256,8 @@ void main() {
       async.flushMicrotasks();
       final state = readyState(trainer);
       expect(state.lines.map((l) => l.name), ['Ruy', 'Italian']);
-      expect(trainer.untrainedCount, 2);
-      expect(trainer.dueCount, 0);
+      expect(trainer.queues.untrained.length, 2);
+      expect(trainer.queues.due.length, 0);
     });
   });
 
@@ -325,7 +326,7 @@ void main() {
         AttemptPhase.drilling,
       });
       expect(lesson.line.name, 'Italian', reason: 'the next line is up');
-      expect(lesson.tally, (lines: 1, right: 3, wrong: 0));
+      expect((lesson.recap.lines, lesson.recap.clean), (1, 1));
     });
   });
 
@@ -363,12 +364,13 @@ void main() {
       );
       final trainer = ready(async);
       expect(readyState(trainer).lines.first.key, ruy);
-      expect(trainer.dueCount, 1);
+      expect(trainer.queues.due.length, 1);
       trainer.review();
       final lesson = trainer.lesson!;
       expect(lesson.learning, isFalse);
       play(async, lesson, 'e2e4');
-      play(async, lesson, 'b1c3'); // wrong: Nf3
+      play(async, lesson, 'b1c3'); // wrong
+      play(async, lesson, 'g1f3'); // as shown
       play(async, lesson, 'f1b5');
       expect(lesson.drill.pass, Pass.replay);
       play(async, lesson, 'g1f3');
@@ -422,10 +424,11 @@ void main() {
       trainer.review();
       lesson = trainer.lesson!;
       play(async, lesson, 'e2e4');
-      play(async, lesson, 'b1c3'); // wrong: Nf3
+      play(async, lesson, 'b1c3'); // wrong
+      play(async, lesson, 'g1f3'); // as shown
       play(async, lesson, 'f1b5');
       play(async, lesson, 'g1f3'); // the replay
-      async.flushMicrotasks();
+      async.elapse(missedPause);
       final review = files.reviews[ruy]!;
       expect((review.lastRating, review.fails), ('again', 1));
       expect(lesson.state, isNot(isA<AwaitingRating>()));
@@ -474,10 +477,11 @@ void main() {
         play(async, lesson, uci);
       }
       play(async, lesson, 'd2d4'); // wrong in the quiz
+      play(async, lesson, 'e2e4'); // as shown
       play(async, lesson, 'g1f3');
       play(async, lesson, 'f1b5');
       play(async, lesson, 'e2e4'); // the replay
-      async.flushMicrotasks();
+      async.elapse(missedPause);
       expect(files.reviews.values.single.lastRating, 'again');
       expect(lesson.line.name, 'Italian');
       expect(lesson.left, 1, reason: 'the Ruy is back at the end');
@@ -491,8 +495,10 @@ void main() {
       async.flushMicrotasks();
       expect(lesson.state, isA<SittingOver>());
       expect(files.reviews.values.single.lastRating, 'good');
-      expect(lesson.tally.lines, 1, reason: 'one line, however often');
-      expect(lesson.tally.wrong, 1, reason: 'the replay is not a second miss');
+      expect(lesson.recap.lines, 1, reason: 'one line, however often');
+      expect(lesson.recap.clean, 0, reason: 'it was missed once');
+      final missed = lesson.recap.misses.single;
+      expect((missed.ply, missed.played!.san), (0, 'd4'));
     });
   });
 
@@ -576,7 +582,7 @@ void main() {
       async.flushMicrotasks();
       expect(files.reviews.values.map((r) => r.intervalDays), [1, 1.5]);
       expect(files.history.map((h) => h.kind).toSet(), {HistoryKind.marked});
-      expect(trainer.untrainedCount, 0);
+      expect(trainer.queues.untrained.length, 0);
 
       unawaited(state.progress.setExcluded(state.lines.first, excluded: true));
       async.flushMicrotasks();
@@ -811,7 +817,11 @@ void main() {
       unawaited(fixture.session.open(fixture.ref));
       async.flushMicrotasks();
       final trainer = ready(async);
-      expect(trainer.untrainedCount, 1, reason: 'the stubs ask nothing');
+      expect(
+        trainer.queues.untrained.length,
+        1,
+        reason: 'the stubs ask nothing',
+      );
       trainer.learn();
       expect(trainer.lesson!.line.name, 'Line');
     });

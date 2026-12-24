@@ -637,7 +637,8 @@ only for an offline screenshot.
 ## Interface
 
 [DESIGN.md](../DESIGN.md) is the visual and copy specification;
-`lib/ui/theme.dart` owns every visual value. A widget file can be deleted and
+`lib/ui/theme.dart` owns every visual value, but for what is drawn over the
+pieces, in `lib/ui/board_marks.dart`. A widget file can be deleted and
 rewritten from its owner's public API and the theme alone:
 
 - Owners expose values, typed states and commands; they know nothing of

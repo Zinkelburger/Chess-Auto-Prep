@@ -205,7 +205,8 @@ void main() {
     DateTime clock(int day, int hour, [int minute = 0]) =>
         DateTime(2026, 9, day, hour, minute);
 
-    test('a line reviewed in the evening is due from the next morning', () {
+    test('a line reviewed in the evening is due from the next morning, not '
+        'after midnight', () {
       final evening = rated(
         fresh,
         Rating.good,
@@ -214,22 +215,37 @@ void main() {
         jitter: 0,
       );
       expect(evening.dueAt(clock(22, 23, 59).toUtc()), isFalse);
-      expect(evening.dueAt(clock(23, 0).toUtc()), isTrue);
+      expect(evening.dueAt(clock(23, 3, 59).toUtc()), isFalse);
+      expect(evening.dueAt(clock(23, 4).toUtc()), isTrue);
       expect(evening.dueAt(clock(23, 19, 30).toUtc()), isTrue);
+    });
+
+    test('a line trained after midnight belongs to the evening before', () {
+      Review again(DateTime at, Review was) =>
+          rated(was, Rating.good, now: at.toUtc(), clean: true, jitter: 0);
+      final late = again(clock(23, 1), fresh);
+      expect(late.dueAt(clock(23, 3)), isFalse);
+      expect(late.dueAt(clock(23, 9)), isTrue);
+      // Learned at ten to midnight and seen again ten minutes after it: no
+      // day has passed, and the line has not shown more than it had.
+      final before = again(clock(22, 23, 50), fresh);
+      expect(before.dueAt(clock(23, 0, 10)), isFalse);
+      expect(again(clock(23, 0, 10), before).intervalDays, 1);
     });
 
     test('a row already on disk is due all through its day', () {
       final row = due(clock(23, 20).toUtc());
-      expect(row.dueAt(clock(22, 23, 59)), isFalse);
-      expect(row.dueAt(clock(23, 0)), isTrue);
+      expect(row.dueAt(clock(23, 3, 59)), isFalse);
+      expect(row.dueAt(clock(23, 4)), isTrue);
       expect(row.dueAt(clock(30, 12)), isTrue, reason: 'and after it');
     });
 
     test('counted from any hour to any hour', () {
-      expect(calendarDays(clock(22, 23, 59), clock(23, 0)), 1);
-      expect(calendarDays(clock(22, 0), clock(22, 23, 59)), 0);
-      expect(calendarDays(clock(23, 1), clock(22, 23)), -1);
-      expect(calendarDays(clock(1, 12), clock(30, 1)), 29);
+      expect(calendarDays(clock(22, 23, 59), clock(23, 4)), 1);
+      expect(calendarDays(clock(22, 23, 59), clock(23, 3, 59)), 0);
+      expect(calendarDays(clock(22, 4), clock(22, 23, 59)), 0);
+      expect(calendarDays(clock(23, 5), clock(22, 23)), -1);
+      expect(calendarDays(clock(1, 12), clock(30, 5)), 29);
     });
 
     // Every hour of two years takes in the clock changes of whichever zone
@@ -239,9 +255,14 @@ void main() {
         for (var hour = 0; hour < 2 * 365 * 24; hour++) {
           final at = DateTime.utc(2026).add(Duration(hours: hour, minutes: 30));
           final row = rated(fresh, rating, now: at, clean: true, jitter: 0);
-          final day = at.toLocal();
-          final before = DateTime(day.year, day.month, day.day + days - 1, 23);
-          final on = DateTime(day.year, day.month, day.day + days, 3);
+          final clock = at.toLocal();
+          final day = DateTime(
+            clock.year,
+            clock.month,
+            clock.day - (clock.hour < 4 ? 1 : 0),
+          );
+          final before = DateTime(day.year, day.month, day.day + days, 1);
+          final on = DateTime(day.year, day.month, day.day + days, 5);
           expect(calendarDays(at, row.due!), days, reason: '$day');
           expect(row.dueAt(before), isFalse, reason: '$day');
           expect(row.dueAt(on), isTrue, reason: '$day');

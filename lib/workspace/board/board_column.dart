@@ -107,8 +107,10 @@ class _BoardAndCounterState extends State<BoardAndCounter>
   /// The engine's room, the same whether it is on, off, paused, showing
   /// its settings or kept out of a hidden answer. Only the number of lines
   /// asked for changes it. The board's size follows it alone, but for a
-  /// small quiet board, which has the room while the engine is off.
-  double _room() => enginePaneHeight(widget.analysis);
+  /// small quiet board, which has the room while the engine is off, and
+  /// training's, which has no engine under it.
+  double _room() =>
+      widget.engineInBoard ? enginePaneHeight(widget.analysis) : 0;
 
   bool _away() => widget.quiet && !widget.analysis.enabled;
 
@@ -289,10 +291,10 @@ class _ColumnBoard extends StatelessWidget {
 const _underBoard = navRowHeight + moveFeedbackHeight + Space.m;
 
 /// How wide a column [height] tall has to be for the largest board that fits
-/// in it over its rows and the engine's room.
-double boardColumnWidth(double height, EngineAnalysis analysis) {
+/// in it over its rows and the [engineRoom].
+double boardColumnWidth(double height, {required double engineRoom}) {
   final most = max(0.0, height - _underBoard);
-  return max(most - enginePaneHeight(analysis), min(most, boardComfortSide));
+  return max(most - engineRoom, min(most, boardComfortSide));
 }
 
 /// [side], or up to [boardComfortSide] where the column has the room once
@@ -322,35 +324,24 @@ double _boardSide(
 }
 
 /// The board while another owner holds it: its position and the move
-/// field alone.
+/// field alone, as large as the room allows.
 class ClaimedBoard extends StatelessWidget {
   const ClaimedBoard({
     super.key,
     required this.claim,
     required this.settings,
     required this.moves,
-    this.sizedFor,
   });
 
   final BoardClaim claim;
   final SettingsStore settings;
   final MoveEntry moves;
 
-  /// The engine whose room, and the note's, are kept free under the board,
-  /// so it is as large as the document's board it takes the place of. Null
-  /// gives the board the room there is.
-  final EngineAnalysis? sizedFor;
-
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final sizedFor = this.sizedFor;
-        final side = _boardSide(
-          constraints,
-          engineRoom: sizedFor == null ? 0 : enginePaneHeight(sizedFor),
-          note: sizedFor != null,
-        );
+        final side = _boardSide(constraints, engineRoom: 0, note: false);
         return Align(
           alignment: Alignment.topCenter,
           child: SizedBox(
@@ -366,6 +357,9 @@ class ClaimedBoard extends StatelessWidget {
                     lastMove: claim.lastMove,
                     onMove: claim.onMove ?? _still,
                     movable: claim.onMove != null,
+                    shapes: claim.shapes,
+                    badge: claim.badge,
+                    slide: claim.slide,
                     coordinates: settings.value.boardCoordinates,
                   ),
                 ),

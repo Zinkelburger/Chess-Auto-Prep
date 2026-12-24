@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../../chess/bughouse/table.dart';
 import '../../chess/bughouse/table_game.dart';
 import '../../chess/pgn/board_shapes.dart';
+import '../../ui/board_marks.dart';
 import '../../ui/bughouse_sizes.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/text_scale.dart';

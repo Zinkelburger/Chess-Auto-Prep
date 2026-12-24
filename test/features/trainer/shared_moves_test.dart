@@ -108,7 +108,15 @@ void main() {
     settle(async);
   }
 
-  String ask(Lesson lesson) => lesson.drill.expected;
+  /// Plays [uci], which is wrong, and goes on once the right move is shown.
+  void miss(FakeAsync async, Lesson lesson, String uci) {
+    play(async, lesson, uci);
+    expect(lesson.drill.stage, isA<Correcting>());
+    lesson.next();
+    settle(async);
+  }
+
+  String ask(Lesson lesson) => lesson.drill.move.san;
   String right(Lesson lesson) =>
       lesson.drill.line.moves[lesson.drill.shown].uci;
 
@@ -152,7 +160,7 @@ void main() {
       fakeAsync((async) {
         final lesson = sitting(async, _tree);
         expect(playOut(async, lesson).asked, [...trunk, ...own]);
-        expect(lesson.tally, (lines: 5, right: 15, wrong: 0));
+        expect((lesson.recap.lines, lesson.recap.clean), (5, 5));
         expect(files.reviews.values.map((r) => r.lastRating).toSet(), {'good'});
       });
     });
@@ -197,7 +205,7 @@ void main() {
       fakeAsync((async) {
         final lesson = sitting(async, _pair);
         play(async, lesson, 'e2e4');
-        play(async, lesson, 'b1c3'); // wrong: Nf3
+        miss(async, lesson, 'b1c3'); // wrong: Nf3
         play(async, lesson, 'f1b5');
         play(async, lesson, 'g1f3'); // the replay
         expect(files.reviews[lines.first.key]!.lastRating, 'again');
@@ -237,7 +245,7 @@ void main() {
           '1. e4 e5 2. Nf3 Nc6',
         ]);
         expect(playOut(async, lesson).asked, ['e4', 'Nf3', 'Bb5', 'Nf3']);
-        expect(lesson.tally.lines, 2);
+        expect(lesson.recap.lines, 2);
       });
     });
 
@@ -288,7 +296,7 @@ void main() {
         }
         expect(lesson.drill.pass, Pass.quiz);
         play(async, lesson, 'e2e4');
-        play(async, lesson, 'b1c3'); // wrong: Nf3, known from the learned line
+        miss(async, lesson, 'b1c3'); // wrong: Nf3, known from the learned line
         lesson.restart();
         settle(async);
         expect((lesson.drill.stage.runtimeType, ask(lesson)), (Showing, 'Nf3'));
@@ -344,7 +352,8 @@ void main() {
         expect(progress.reviews.length, streaks);
         expect(files.reviews[lines.first.key]!.lastRating, 'good');
         expect(files.streaks.values.map((s) => s.streak), [1, 1, 1]);
-        expect(lesson.tally, (lines: 1, right: 3, wrong: 0));
+        expect(lesson.recap.clean, 1);
+        expect(lesson.recap.misses, isEmpty);
       });
     });
 
@@ -373,9 +382,10 @@ void main() {
         play(async, lesson, 'f1c4');
         expect((lesson.drill.pass, ask(lesson)), (Pass.walkthrough, 'Bb5'));
         play(async, lesson, 'f1b5');
-        for (final uci in ['e2e4', 'g1f3', 'd2d4']) {
+        for (final uci in ['e2e4', 'g1f3']) {
           play(async, lesson, uci);
         }
+        miss(async, lesson, 'd2d4');
         expect(lesson.drill.pass, Pass.replay);
         play(async, lesson, 'f1c4');
         expect((lesson.drill.pass, ask(lesson)), (Pass.replay, 'Bb5'));
