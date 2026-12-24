@@ -753,7 +753,13 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         onExplorerGame: (game, source, ply) => unawaited(
           _requests.openExplorerGame(game, source: source, ply: ply),
         ),
-        onOpenChapter: (ref) => unawaited(_requests.readInRepertoires(ref, [])),
+        // The draft opens where the search started, its values beside it.
+        onOpenChapter: (ref) => unawaited(
+          _requests.readInRepertoires(
+            ref,
+            _ws.fill.found?.target.sans ?? const [],
+          ),
+        ),
         onSaveBoard: _inspecting || _requests.mode != Mode.repertoires
             ? null
             : () => unawaited(
@@ -761,6 +767,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
               ),
         draftOffer: _inspecting ? null : _draftOffer,
         onShowPositions: _columns.showPositions,
+        onOpenTrap: (trap) => _doors.openFind(trap, before: true),
         onTogglePositions: _columns.togglePositions,
         // The chapter a book move was found in: in Repertoires, at the
         // position the move leads to.

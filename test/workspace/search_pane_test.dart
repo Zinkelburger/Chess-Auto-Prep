@@ -5,6 +5,7 @@ import 'package:chess_auto_prep/chess/generation/evaluation_source.dart';
 import 'package:chess_auto_prep/chess/opponent_model.dart';
 import 'package:chess_auto_prep/chess/pgn/analysis_board.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
+import 'package:chess_auto_prep/storage/finds_store.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
@@ -12,6 +13,7 @@ import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
 import 'package:chess_auto_prep/workspace/board/preview_target.dart';
 import 'package:chess_auto_prep/workspace/search/fill_gaps.dart';
 import 'package:chess_auto_prep/workspace/search/fill_states.dart';
+import 'package:chess_auto_prep/workspace/search/finds.dart';
 import 'package:chess_auto_prep/workspace/search/search_pane.dart';
 import 'package:chess_auto_prep/workspace/search/search_results.dart';
 import 'package:chess_auto_prep/workspace/search/search_settings.dart';
@@ -77,6 +79,7 @@ void main() {
   Future<void> pump(
     WidgetTester tester, {
     VoidCallback? onShowPositions,
+    ValueChanged<KeptFind>? onOpenTrap,
     VoidCallback? onSaveBoard,
     DraftOffer? Function()? draftOffer,
     double width = 560,
@@ -92,6 +95,7 @@ void main() {
             session: fixture.session,
             settings: settings,
             onShowPositions: onShowPositions,
+            onOpenTrap: onOpenTrap,
             onSaveBoard: onSaveBoard,
             draftOffer: draftOffer,
           ),
@@ -211,6 +215,48 @@ void main() {
     await tester.tap(find.byTooltip('Positions the searches found'));
     expect(shown, 1);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('after a run that found a trap, Next trap takes the board to '
+      'it with the opponent to move', (tester) async {
+    fill.dispose();
+    final store = FindsStore.inMemory();
+    final finds = Finds(store: () => store);
+    addTearDown(finds.dispose);
+    addTearDown(store.close);
+    final afterE4 = afterUci(positionOf(kingAndPawn), 'e2e4');
+    fill = FillGaps(
+      session: fixture.session,
+      jobs: EngineJobs(analysis),
+      documents: fixture.store,
+      finds: finds,
+      tools: (_) async => FillReady(
+        evaluator: ScriptedEvaluator(
+          scores: {afterE4.fen: -100, afterUci(afterE4, 'e8f7').fen: 200},
+        ),
+        policy: const ScriptedPolicy({'e8d8': 0.7, 'e8f7': 0.3}),
+        release: () async {},
+      ),
+    );
+    KeptFind? opened;
+    await pump(tester, onOpenTrap: (trap) => opened = trap);
+    expect(find.text('Next trap'), findsNothing);
+    await tester.runAsync(() async {
+      await fill.start(const FillRequest(elo: 2200, depthPlies: 2));
+      while (finds.recorded is! FindsKept) {
+        await Future<void>.delayed(Duration.zero);
+      }
+    });
+    await tester.pump();
+    await tester.tap(find.text('Next trap'));
+    expect(opened!.find.sans.take(2), ['e4', 'Kf7']);
+    expect(opened!.find.keyPly, 1);
+    // Another board has nothing of the search to walk.
+    await tester.runAsync(
+      () => fixture.session.showAnalysisBoard(analysisBoard(side: Side.white)),
+    );
+    await tester.pump();
+    expect(find.text('Next trap'), findsNothing);
   });
 
   testWidgets('a failed tree save offers retry and explicit discard', (
@@ -837,9 +883,11 @@ void main() {
     // Depth is on the Engine value's hover, not a column of its own.
     expect(find.byTooltip('Depth 22'), findsWidgets);
     expect(find.text('22'), findsNothing);
-    // One side was searched, so one value column beside the engine's; the
+    // One side was searched, so one score column beside the engine's; the
     // side is named on its button alone.
-    expect(find.text('Value'), findsOneWidget);
+    expect(find.text('Score'), findsOneWidget);
+    expect(find.text('They play'), findsOneWidget);
+    expect(find.text('Kd8 70%'), findsNWidgets(6), reason: 'after each move');
     expect(find.text('White'), findsOneWidget, reason: 'the side\'s button');
     expect(find.text('Black'), findsNothing);
     // The search covers the board to the depth asked for: going on would

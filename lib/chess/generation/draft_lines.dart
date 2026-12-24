@@ -531,7 +531,7 @@ _Branch _graft(
       if (first && index == 0)
         '[%cumProb ${(reach * 100).toStringAsFixed(1)}%]',
       '[%expectimax ${expectimaxText(move.value)}]',
-      '[%score ${(move.value * 100).toStringAsFixed(1)}%]',
+      '[%score ${scoreText(move.value)}]',
     ];
     final next = _Branch(
       MoveNode(
@@ -577,6 +577,9 @@ final class _Branch {
   ];
 }
 
+/// An expected score as players write one: `53.8%` of the points.
+String scoreText(double value) => '${(value * 100).toStringAsFixed(1)}%';
+
 /// An expected score as the centipawns it stands for, in pawns with a sign:
 /// `+0.42`, `-1.20`. The inverse of [expectedScore], capped short of a mate,
 /// as existing chapters carry `[%expectimax]`.
@@ -594,9 +597,19 @@ String expectimaxText(double value) {
   return cp < 0 ? pawns : '+$pawns';
 }
 
-/// The `[%expectimax …]` value a move's comment carries, as written, or null.
-String? expectimaxIn(String? comment) {
+/// The score a search wrote in a move's comment, as [scoreText] writes it, or
+/// null: its `[%score]`, or what its `[%expectimax]` stands for where that is
+/// all there is.
+String? scoreIn(String? comment) {
   if (comment == null) return null;
-  final match = RegExp(r'\[%expectimax\s+([^\]\s]+)\]').firstMatch(comment);
-  return match?.group(1);
+  if (_scoreToken.firstMatch(comment)?.group(1) case final score?) return score;
+  final pawns = double.tryParse(
+    _expectimaxToken.firstMatch(comment)?.group(1) ?? '',
+  );
+  return pawns == null
+      ? null
+      : scoreText(expectedScore(Eval((pawns * 100).round())));
 }
+
+final _scoreToken = RegExp(r'\[%score\s+([\d.]+%)\]');
+final _expectimaxToken = RegExp(r'\[%expectimax\s+([^\]\s]+)\]');

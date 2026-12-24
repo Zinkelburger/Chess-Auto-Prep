@@ -39,9 +39,12 @@ final class FindsUnsaved extends FindsRecorded {
 }
 
 final class FindsKept extends FindsRecorded {
-  const FindsKept(this.count);
+  const FindsKept(this.count, {this.traps = 0});
 
   final int count;
+
+  /// How many of them are traps.
+  final int traps;
 }
 
 /// The positions every search has pointed out, kept between runs, and the
@@ -129,6 +132,10 @@ final class Finds extends ChangeNotifier {
     _changed();
   }
 
+  /// Whether any find's move is played from one of [positions].
+  bool anyWithin(Set<String> positions) =>
+      all.any((kept) => positions.contains(_decided(kept)));
+
   /// The position the find's move is played from, four fields; null when
   /// its line cannot be played from its root.
   String? _decided(KeptFind kept) => _decidedAt.putIfAbsent(kept.id, () {
@@ -177,6 +184,33 @@ final class Finds extends ChangeNotifier {
     return next < 0 || next >= list.length ? null : list[next];
   }
 
+  /// The trap after the one last opened among those [side] can set on the
+  /// line [after] from [rootFen], the most worth first, round and round;
+  /// null when none is kept there.
+  KeptFind? nextTrap({
+    required Side side,
+    required Fen rootFen,
+    required List<String> after,
+  }) {
+    load();
+    final traps =
+        [
+          for (final kept in all)
+            if (kept.find.kind == FindKind.trap &&
+                kept.side == side &&
+                kept.rootFen == rootFen &&
+                kept.find.keyPly >= after.length &&
+                listEquals(kept.find.sans.sublist(0, after.length), after))
+              kept,
+        ]..sort((a, b) {
+          final byWorth = b.find.worth.compareTo(a.find.worth);
+          return byWorth != 0 ? byWorth : a.id.compareTo(b.id);
+        });
+    if (traps.isEmpty) return null;
+    final at = traps.indexWhere((kept) => kept.id == _selected);
+    return traps[(at + 1) % traps.length];
+  }
+
   void remove(int id) {
     _db.remove(id);
     _all = [
@@ -218,7 +252,10 @@ final class Finds extends ChangeNotifier {
             at: acceptedAt,
           );
           return kept
-              ? FindsKept(lines!.length)
+              ? FindsKept(
+                  lines!.length,
+                  traps: lines!.where((f) => f.kind == FindKind.trap).length,
+                )
               : const FindsUnsaved(
                   'Search positions could not be saved. Retry saving them.',
                 );

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../chess/generation/evaluation_source.dart';
 import '../../chess/generation/expectimax_options.dart';
 import '../../chess/generation/mainline_book.dart' show MainlineConfig;
+import '../../storage/finds_store.dart' show KeptFind;
 import '../../storage/settings_store.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/app_keys.dart';
@@ -27,6 +28,7 @@ class SearchStatusLine extends StatelessWidget {
     required this.settings,
     this.problem,
     this.onShowPositions,
+    this.onOpenTrap,
   });
 
   final FillGaps fill;
@@ -38,6 +40,9 @@ class SearchStatusLine extends StatelessWidget {
   final String? problem;
 
   final VoidCallback? onShowPositions;
+
+  /// Puts a trap the search found on the board, with the opponent to move.
+  final ValueChanged<KeptFind>? onOpenTrap;
 
   ExpectimaxOptions get _options => settings.value.expectimax;
 
@@ -278,7 +283,8 @@ class SearchStatusLine extends StatelessWidget {
   );
 
   /// The status line's end: `Finish depth N` while a search with no depth
-  /// runs, `N found` after a run that found something, else a gap.
+  /// runs, `Next trap` after a run that found one, `N found` after one that
+  /// found only other positions, else a gap.
   Widget _statusEnd(FillState state) {
     if (state case FillRunning(
       of: null,
@@ -297,15 +303,29 @@ class SearchStatusLine extends StatelessWidget {
         ),
       );
     }
-    if (_found case final count?) {
-      return Tooltip(
-        message: 'Show the positions this search found',
-        child: TextButton(
-          style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-          onPressed: onShowPositions,
-          child: _oneLine('$count found'),
-        ),
-      );
+    if (_outcome case (:final from, :final finds)?) {
+      if (finds.traps > 0 && onOpenTrap != null) {
+        return Tooltip(
+          message:
+              'Go to a position where players often go wrong, the most '
+              'worth knowing first',
+          child: TextButton(
+            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+            onPressed: () => _nextTrap(from),
+            child: _oneLine('Next trap'),
+          ),
+        );
+      }
+      if (finds.count > 0 && onShowPositions != null) {
+        return Tooltip(
+          message: 'Show the positions this search found',
+          child: TextButton(
+            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+            onPressed: onShowPositions,
+            child: _oneLine('${finds.count} found'),
+          ),
+        );
+      }
     }
     return const SizedBox(width: Space.s);
   }
@@ -316,12 +336,27 @@ class SearchStatusLine extends StatelessWidget {
     _ => '',
   };
 
-  /// How many positions the last run pointed out, once kept and when the
-  /// Positions can be shown; the button at the status line's end.
-  int? get _found => switch (fill.finds?.recorded) {
-    FindsKept(:final count)
-        when count > 0 && onShowPositions != null && fill.state is FillDone =>
-      count,
-    _ => null,
-  };
+  /// The last run and what it pointed out, once kept, while its results are
+  /// the board's: on what was searched, or on a line of it another board
+  /// shows.
+  ({FillFound from, FindsKept finds})? get _outcome {
+    final from = fill.found;
+    final finds = fill.finds?.recorded;
+    if (from == null || finds is! FindsKept || fill.state is! FillDone) {
+      return null;
+    }
+    return !fill.isElsewhere || fill.nodeAtBoard(request: from.request) != null
+        ? (from: from, finds: finds)
+        : null;
+  }
+
+  void _nextTrap(FillFound from) {
+    final trap = fill.finds?.nextTrap(
+      side: from.side,
+      rootFen: from.target.rootFen,
+      after: from.target.sans,
+    );
+    // Every one of them taken off the list since: the list says so.
+    trap == null ? onShowPositions?.call() : onOpenTrap?.call(trap);
+  }
 }

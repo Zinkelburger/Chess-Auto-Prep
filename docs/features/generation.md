@@ -58,21 +58,29 @@ search.
   is left out (`Finished depth 8`), a run cut short says only why (`ChessDB
   stopped answering`, `Stopped at its limit`), and resting on the line says the
   rest. At
-  its end: `Finish depth N` while a search with no depth runs;
-  `N found` after a run that found positions (opens the Positions list).
+  its end: `Finish depth N` while a search with no depth runs; after a run that
+  found traps `Next trap`; after one that found only other positions `N found`
+  (opens the Positions list). Both are there while the run's results are the
+  board's: on the document searched, and on a line of the search on another
+  board.
 - **Line** — one row over the table, written as an engine line is: what the
-  position is worth, then the search's line from the board (`+0.25  5.Nbd2 d6
-  6.c3`): our best move, the reply played most, and so on to where the search
-  ends, a trap reply marked `?`. Clicking a move plays the line up to it, which
+  side prepared scores from here, then the search's line from the board
+  (`52.1%  5.Nbd2 d6 6.c3`): our best move, the reply played most, and so on to
+  where the search ends, a trap reply marked `?`. Clicking a move plays the line up to it, which
   on a repertoire chapter adds it to the chapter; hovering floats the
   position; the chevron opens a long line out.
-- **Table** — at our move `Your move`, at theirs `Their reply`, then
-  `Played`, `Value`, `Engine`, all from White's side. `Value` is the move's
-  worth when the board's side plays its best and the other replies as players
-  do. With `Other side too` the one column is two, `White` and `Black`: each
-  side's search of the same board. `Played` is a column only where a move has
-  a share (their replies; our moves too with `Other side too`), and is
-  dropped first when the pane is too narrow for all of them. A move with traps in the lines after it says
+- **Table** — at our move `Your move`, `They play`, `Score`, `Engine`; at theirs
+  `Their reply`, `Played`, `Score`, `Engine`. `Score` is the share of the points
+  the side prepared scores after the move when it plays its best and the other
+  replies as players do: `47.7%`, Black's own when Black is prepared. It is the
+  number in a draft's `[%score]` and in the Replies tab. With `Other side too`
+  the one column is two, `White` and `Black`: each side's own score in its own
+  search of the same board. `Engine` is the engine's evaluation from White's
+  side, as everywhere in the app. `They play` is the reply a move of ours meets
+  most and how often (`Bc5 47%`, a trap's marked `?`); `Played` is how often
+  players make the move, a column only where a move has a share (their replies;
+  our moves too with `Other side too`). A pane too narrow for all of them leaves
+  out `They play`, then `Engine`, never `Played` or `Score`. A move with traps in the lines after it says
   how many beside its name (`Nf6  2 traps`; on hover `2 traps in the lines
   after this move. The likeliest comes up in 1 of 12 games from here.`). A
   model stand-in share reads `~38%` with `~ Estimated by Maia where database
@@ -83,8 +91,8 @@ search.
   `ChessDB`. Clicking a row plays the move; hovering floats the position,
   except over the rows that come up under the pointer after a click, until
   the pointer moves.
-- **Table states** — `Press ▶ Expectimax to evaluate moves from this
-  position.`, `Evaluating the first moves…`, `The game is over here.`,
+- **Table states** — `Press ▶ Expectimax to see what each move here scores
+  against the replies players make.`, `Evaluating the first moves…`, `The game is over here.`,
   `Not reached yet.` / `The search ended before this position. Expectimax
   goes on from here.`,
   `No results open here. Build goes on from this board's last saved
@@ -95,7 +103,7 @@ search.
   searches again with these.`
 - **Foot** — `Make lines` (`Write the best moves as lines in a draft chapter
   beside this one, traps marked ?`), then `8 lines in Main (draft)` with
-  `Open`. While a draft chapter is on the board: `8 lines proposed` with
+  `Open`, which opens the draft where the search started. While a draft chapter is on the board: `8 lines proposed` with
   `Add to Main` (the chapter the draft was made for). After a search of the analysis board in Repertoires,
   which has no chapter to draft beside, the foot offers `Save to
   repertoire…` instead. Save failures show `Retry save` / `Discard tree save` and
@@ -121,10 +129,12 @@ search.
   pressed again, the arrow before the list's name (`Back to the list`) or
   Actions ▸ View ▸ `Back to the list` restores the list. `Top` |
   `Often` | `New` ordering, a typeable `Kind` field (`Every kind`, `Trap`,
-  `Only move`, `Their only move`, `Practical`), `This chapter` (shown and on
-  while the board is a chapter, or the line of a find opened from the list;
-  any other board lists every find). A row reads `4.d4 Bc5?  Trap` over `played 29%, loses 1.7
-  · 1 in 3 · as White`; `⋯` offers `Train this line` (traps) and `Remove`.
+  `Only move`, `Their only move`, `Practical`), `This chapter` (shown while the
+  board is a chapter, or the line of a find opened from the list; any other
+  board lists every find; on from the start where the chapter plays to any of
+  the finds, off where it plays to none, as after a first search from its last
+  move). A row reads `4.d4 Bc5?  Trap as White` over `played 29%, loses 1.7
+  · 1 in 3`; `⋯` offers `Train this line` (traps) and `Remove`.
   Empty: `What a search from the Expectimax tab finds is listed here.`
 
 ## Actions
@@ -226,15 +236,24 @@ path and bytes, never written twice.
 
 **Add a draft's lines** — `Add to <chapter>` on a draft → every line of the
 draft moves into the chapter it was made for (the one in its folder it is
-named after), that chapter opens, the draft's tab closes and the emptied
+named after), that chapter opens at the move the draft was at, the draft's tab
+closes and the emptied
 draft goes to Deleted chapters; the bar says `8 lines added to Main`. Lines
 deleted from the draft first are left out. A draft whose chapter was renamed
 or deleted has no such button: its lines move from the outline (`Move to
 chapter…`). A refusal says why and moves nothing.
 
+**Next trap** — the board goes to the trap most worth knowing of those the
+searches found on the line searched, one move before it, so the table shows the
+mistake among their replies with how often it is played and what it scores;
+pressed again, to the one after, round and round. Its row is marked in the
+Positions list.
+
 **Open a position** — click a Positions row (or ↑/↓ while the list is up) →
 the position in the open chapter when it plays the line that far, else the
-whole line on a new analysis board from the searched side.
+whole line on an analysis board from the searched side. That board, and `Next
+trap`'s, is used again for the next line until something is played or edited
+on it, so walking a list leaves one tab.
 
 **Train this line** — a trap's `⋯` → the line is found in the open chapter or
 a sibling and trained in the Train tab; otherwise, asked once, it is added to
@@ -249,7 +268,7 @@ the chapter's draft and trained there.
   most of the draft share is left off (`Two Knights Defense`, not `Italian
   Game: Two Knights Defense`), and lines that come out with one name add the
   last replies that part them (`Open Defense 5...Bb4+ 6...a5`). It carries `[CumProb]`. Every move's comment
-  carries `[%expectimax +0.42]` (centipawn equivalent of the expected score)
+  carries `[%expectimax +0.42]` (centipawn equivalent of the score)
   and `[%score 53.8%]`, both from the repertoire's own side; a line's first move `[%cumProb 29.3%]`; a trap reply
   is written with `?` and says why in words before its tokens (`Trap: played
   44%, loses 0.9.`). The values follow a line dragged into a real chapter.
@@ -269,7 +288,7 @@ the chapter's draft and trained there.
   window, the chapter's side), which the app's `Resume` continues;
   `expectimax_resume {chapter}` copies a compatible app tree into a new run,
   never editing it (`tools/mcp/chess_prep/expectimax_chapters.py`).
-- Read by: the Replies tab's expectimax column (comment tokens), the Positions
+- Read by: the Replies tab's score column (comment tokens), the Positions
   list in every mode with a list.
 
 ## Invariants

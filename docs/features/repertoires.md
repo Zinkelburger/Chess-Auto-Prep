@@ -101,7 +101,8 @@ the outline share one column as two pages, the today row over both.
   per move, most likely first: share (`<1%` below one), move, a tick when the
   chapter plays it, and `gap`, or the name of the sibling chapter that answers
   it (`Petroff`, `this chapter`). At our move, once any move there has a
-  stored `[%expectimax]` value, a column shows it, or `not in tree`. Hovering floats the position;
+  stored score from a search, a column says it (`scores 52.1%`), or `not
+  searched`. Hovering floats the position;
   clicking plays the move. Empty: `Open a chapter to see what they play.`
 - **Audit tab** — an `Audit` button (`Stop` while running), a `ChessDB` chip
   (off; `Also ask ChessDB for good replies (sends positions)`), a status

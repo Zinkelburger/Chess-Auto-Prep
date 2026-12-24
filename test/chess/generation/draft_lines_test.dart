@@ -566,9 +566,16 @@ void main() {
       expect(expectimaxText(0.4), '-1.10');
       expect(expectimaxText(1), '+89.99');
       expect(expectimaxText(0), '-89.99');
-      expect(expectimaxIn('words [%expectimax +0.42] [%score 55%]'), '+0.42');
-      expect(expectimaxIn('[%eval 0.3]'), isNull);
-      expect(expectimaxIn(null), isNull);
+    });
+
+    test('the score is read back as written, or from the pawns where they '
+        'are all a comment carries', () {
+      expect(scoreText(0.538), '53.8%');
+      expect(scoreIn('words [%expectimax +0.42] [%score 53.8%]'), '53.8%');
+      expect(scoreIn('[%expectimax +1.10]'), '60.0%');
+      expect(scoreIn('[%expectimax -1.10]'), '40.0%');
+      expect(scoreIn('[%eval 0.3]'), isNull);
+      expect(scoreIn(null), isNull);
     });
   });
 

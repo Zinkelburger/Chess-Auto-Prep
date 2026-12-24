@@ -207,10 +207,10 @@ void main() {
     fixture.dispose();
     fixture = await openSession(filledChapter);
     await show(tester);
-    expect(find.text('+0.42'), findsOneWidget);
-    expect(find.text('not in tree'), findsOneWidget);
+    expect(find.text('scores 56.0%'), findsOneWidget);
+    expect(find.text('not searched'), findsOneWidget);
     fixture.session.cursor.forward();
     await tester.pumpAndSettle();
-    expect(find.text('not in tree'), findsNothing, reason: 'their move');
+    expect(find.text('not searched'), findsNothing, reason: 'their move');
   });
 }

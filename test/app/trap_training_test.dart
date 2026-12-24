@@ -95,15 +95,6 @@ void main() {
     await choosePanel(tester, 'Positions');
   }
 
-  /// The Positions list the open chapter's finds by default; a trap the
-  /// chapter never reaches shows once `This chapter` is turned off.
-  Future<void> listEveryFind(WidgetTester tester) async {
-    expect(find.textContaining('f6?', findRichText: true), findsNothing);
-    expect(find.text('None in this chapter.'), findsOneWidget);
-    await tester.tap(find.text('This chapter'));
-    await tester.pumpAndSettle();
-  }
-
   Future<void> trainTheTrap(WidgetTester tester) async {
     final row = find.ancestor(
       of: find.textContaining('f6?', findRichText: true),
@@ -117,9 +108,24 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('a chapter none of the finds comes up in lists them all, until '
+      'This chapter is pressed', (tester) async {
+    await openWith(tester, chapterWith('1. d4 d5'));
+    expect(find.textContaining('f6?', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Trap as White', findRichText: true), findsOne);
+    await tester.tap(find.text('This chapter'));
+    await tester.pumpAndSettle();
+    expect(find.text('None in this chapter.'), findsOneWidget);
+    await tester.tap(find.text('This chapter'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('f6?', findRichText: true), findsOneWidget);
+  });
+
   testWidgets('a board that is neither the chapter nor a find\'s line '
       'lists every find, with no This chapter', (tester) async {
     await openWith(tester, chapterWith('1. d4 d5'));
+    await tester.tap(find.text('This chapter'));
+    await tester.pumpAndSettle();
     expect(find.text('None in this chapter.'), findsOneWidget);
     await w.session.showAnalysisBoard(analysisBoard(side: Side.white));
     await tester.pumpAndSettle();
@@ -252,7 +258,6 @@ $moves *
   testWidgets('a trap no chapter plays goes into the draft, asked first, '
       'and is trained there', (tester) async {
     await openWith(tester, chapterWith('1. d4 d5'));
-    await listEveryFind(tester);
     await trainTheTrap(tester);
 
     expect(find.textContaining('Main (draft)'), findsOneWidget);
@@ -283,7 +288,6 @@ $moves *
         '// Color: White\n\n[Event "Imported"]\n[Result "*"]\n'
         '[SetUp "1"]\n[FEN "${setup.value}"]\n\n${setup.fullMove}. c4 *\n',
       );
-      await listEveryFind(tester);
       await trainTheTrap(tester);
       await tester.tap(find.text('Add and train'));
       await tester.pumpAndSettle();
@@ -303,7 +307,6 @@ $moves *
     tester,
   ) async {
     await openWith(tester, chapterWith('1. d4 d5'));
-    await listEveryFind(tester);
     await trainTheTrap(tester);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -352,7 +355,6 @@ $moves *
     );
     await w.pumpShell(tester);
     await choosePanel(tester, 'Positions');
-    await listEveryFind(tester);
     await trainTheTrap(tester);
 
     expect(find.text('Add this line to “Main (draft 2)”?'), findsOneWidget);
@@ -399,7 +401,6 @@ $moves *
       'question names Main (draft 2), and the line goes there', (tester) async {
     final taken = inKid('Main (draft)', draft: false);
     await openBeside(tester, {taken: chapterWith('1. c4')});
-    await listEveryFind(tester);
     await trainTheTrap(tester);
 
     expect(find.text('Add this line to “Main (draft 2)”?'), findsOneWidget);
@@ -421,7 +422,6 @@ $moves *
       'listed draft', (tester) async {
     final draft = inKid('Main (draft)');
     await openBeside(tester, {draft: draftText(draft.name, 'White')});
-    await listEveryFind(tester);
     await trainTheTrap(tester);
     expect(find.text('Add this line to “Main (draft)”?'), findsOneWidget);
 
@@ -443,7 +443,6 @@ $moves *
   ) async {
     final black = inKid('Main (draft)');
     await openBeside(tester, {black: draftText('Main (draft)', 'Black')});
-    await listEveryFind(tester);
     await trainTheTrap(tester);
 
     expect(find.text('Add this line to “Main (draft 2)”?'), findsOneWidget);
@@ -460,7 +459,6 @@ $moves *
   testWidgets('a draft made while the question is up that changes where the '
       'line goes stops it, and nothing is written', (tester) async {
     await openBeside(tester, const {});
-    await listEveryFind(tester);
     await trainTheTrap(tester);
     expect(find.text('Add this line to “Main (draft)”?'), findsOneWidget);
 

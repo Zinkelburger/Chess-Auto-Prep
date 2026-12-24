@@ -51,7 +51,8 @@ class SearchResults extends StatelessWidget {
         context,
         fill.running
             ? 'Evaluating the first moves…'
-            : 'Press ▶ $_run to evaluate moves from this position.',
+            : 'Press ▶ $_run to see what each move here scores against '
+                  'the replies players make.',
       );
     }
     final side = session.orientation;
@@ -84,7 +85,7 @@ class SearchResults extends StatelessWidget {
               sides: both ? const [Side.white, Side.black] : [side],
               valueTip: found.request.method == SearchMethod.mainline
                   ? null
-                  : searchValueTip(side),
+                  : searchScoreTip(side),
               engineDepthAt: fill.engineDepthAt,
               scoredBy: found.request.method == SearchMethod.mainline
                   ? 'ChessDB'
