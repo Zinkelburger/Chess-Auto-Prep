@@ -176,6 +176,11 @@ class _StudyChapterListState extends State<StudyChapterList> {
     super.dispose();
   }
 
+  /// What was found shows from its start.
+  void _toTop() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+  });
+
   void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted || _query.isNotEmpty) return;
     // The rows grow with the system's text size, as the list lays them out.
@@ -226,7 +231,7 @@ class _StudyChapterListState extends State<StudyChapterList> {
           hint: 'Search chapters',
           onChanged: (value) {
             setState(() => _query = value.trim().toLowerCase());
-            if (_query.isEmpty) _reveal();
+            _query.isEmpty ? _reveal() : _toTop();
           },
           actions: [
             if (widget.onNew case final create?)
@@ -245,20 +250,15 @@ class _StudyChapterListState extends State<StudyChapterList> {
                       : 'Nothing matches "${_search.text.trim()}".',
                   inset: Space.m,
                 )
-              : canDrag
-              ? ReorderableListView.builder(
+              // Dragged by its number's handle, which is there only while
+              // every chapter is listed.
+              : ReorderableListView.builder(
                   scrollController: _scroll,
                   buildDefaultDragHandles: false,
                   itemCount: chapters.length,
                   itemExtent: rowExtent(context, listRowHeight),
                   itemBuilder: (_, index) => row(index),
                   onReorderItem: (from, to) => widget.onReorder(from, to),
-                )
-              : ListView.builder(
-                  controller: _scroll,
-                  itemExtent: rowExtent(context, listRowHeight),
-                  itemCount: chapters.length,
-                  itemBuilder: (_, index) => row(index),
                 ),
         ),
       ],

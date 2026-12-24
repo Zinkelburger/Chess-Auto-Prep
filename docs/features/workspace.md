@@ -347,7 +347,10 @@ repertoire (Actions ▸ `Paste PGN as repertoire`; there Actions ▸ `Paste FEN`
 takes a FEN only). The link of a public Lichess game brings that game, in
 Repertoires too, seen from the side the link says and at its move
 (`…/AbCd1234/black#23`); `Could not get that game from Lichess. Check the link
-and the connection.` A FEN may be quoted, a `[FEN "…"]` tag or cut short; one that cannot be
+and the connection.` An answer that comes once another game, file or mode is up,
+once more of a game being guessed was played, or after another link was pasted
+is dropped. A game with no moves says so, and another address says `That link is
+not to a Lichess game.` A FEN may be quoted, a `[FEN "…"]` tag or cut short; one that cannot be
 played says why (`Not a playable FEN. …`); `Nothing to paste: copy a PGN or
 FEN first.` Ctrl+N / `New analysis tab` opens the `Analysis` tab: a scratch
 copy of the whole current game at the cursor, facing the same way, that never

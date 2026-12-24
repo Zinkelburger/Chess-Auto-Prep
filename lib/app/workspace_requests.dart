@@ -12,6 +12,7 @@ import '../chess/pgn/chapter.dart';
 import '../chess/pgn/game_tree.dart' show NodePath;
 import '../chess/pgn/study.dart' show ChapterDraft;
 import '../chess/pgn/tree_edit.dart' show pathAlong;
+import '../diagnostics/log.dart';
 import '../features/library/library.dart';
 import '../features/library/library_messages.dart';
 import '../features/library/library_state.dart';
@@ -19,6 +20,7 @@ import '../features/my_games/my_games_part.dart';
 import '../features/pgn_viewer/pgn_viewer.dart';
 import '../features/study/studies.dart';
 import '../features/study/studies_state.dart';
+import '../features/study/study_actions.dart';
 import '../storage/chapter_files.dart';
 import '../storage/saved_place.dart';
 import '../ui/status_bar.dart' show StatusAction;
@@ -808,8 +810,12 @@ final class WorkspaceRequests extends ChangeNotifier {
         return const RequestDone();
       case StudyDone():
         return const RequestDropped();
-      case StudyProblem(:final sentence):
-        return _refused(sentence);
+      case final StudyProblem problem:
+        say(
+          problem.sentence,
+          action: retryAction(problem, (result) => _added(result, count)),
+        );
+        return RequestRefused(problem.sentence);
     }
   }
 

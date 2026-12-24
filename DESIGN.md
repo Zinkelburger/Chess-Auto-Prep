@@ -329,6 +329,8 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
   3. `SearchLine`: the search, the filter button (slate while on), and the `+` last. A `+` always makes a new one of what is listed, never a menu.
   4. The rows. What is out of the way (`Deleted chapters`, `Version history…`) is a `ColumnFoot` with its symbol under them.
 
+  What a search or a filter finds shows from its first row; with it cleared the list is back at the open row, or where it was.
+
   The buttons carry the same names as in Actions. Headings inside a list are `SectionLabel`s; the count over a list in a pane (`12 of 340`), with its `Filters` or `Clear filters` at the end, is a `CountLine`.
 - **Page and board:** a mode with a page and a board (Players) opens a row of the page on the board. The board's column starts with the back arrow and the name of the list left, which is found as it was: its group, search and place. In a group it ends that line with `‹ 3 of 18 ›`, so the next one needs no way back.
 - **Tables:** a table wider than its page scrolls sideways with its scrollbar always shown; a crosstable heads its opponents with their places, not their names, and has no such columns for two players. A cell with no value is a muted `–`.

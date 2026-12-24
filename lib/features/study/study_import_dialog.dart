@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../storage/chapter_files.dart';
@@ -47,6 +49,9 @@ class _ImportState extends State<_Import> with Attempting<_Import> {
   }
 
   StudyImportData? _data;
+
+  /// The write [problem] tells of, tried again.
+  Future<StudyResult> Function()? _retry;
   @override
   void dispose() {
     _input.dispose();
@@ -55,7 +60,10 @@ class _ImportState extends State<_Import> with Attempting<_Import> {
   }
 
   Future<void> _read() async {
-    setState(() => _data = null);
+    setState(() {
+      _data = null;
+      _retry = null;
+    });
     final source = widget.studies.imports;
     final result = await attempt(
       'read study import source',
@@ -73,20 +81,30 @@ class _ImportState extends State<_Import> with Attempting<_Import> {
     });
   }
 
-  Future<void> _import() async {
+  Future<void> _import() {
     final data = _data!;
-    final result = await attempt(
-      'import study chapters',
+    return _finish(
       () => widget.studies.importPreview(
         data,
         into: _append ? widget.into : null,
         name: _append || _name.text.trim().isEmpty ? null : _name.text.trim(),
       ),
+    );
+  }
+
+  Future<void> _finish(Future<StudyResult> Function() work) async {
+    _retry = null;
+    final result = await attempt(
+      'import study chapters',
+      work,
       failure: 'Could not finish importing. Your preview is still available.',
     );
     if (result == null || !mounted) return;
     if (result is StudyProblem) {
-      setState(() => problem = result.sentence);
+      setState(() {
+        problem = result.sentence;
+        _retry = result.retry;
+      });
     } else {
       Navigator.pop(context, result);
     }
@@ -182,6 +200,13 @@ class _ImportState extends State<_Import> with Attempting<_Import> {
     busy: busy,
     canFail: true,
     problem: problem,
+    problemAction: switch (_retry) {
+      final retry? when problem != null => TextButton(
+        onPressed: busy ? null : () => unawaited(_finish(retry)),
+        child: const Text('Retry save'),
+      ),
+      _ => null,
+    },
     confirm: _append ? 'Add chapters' : 'Import study',
     onConfirm: _data == null || (_append && !_data!.complete) ? null : _import,
     body: DialogFields(

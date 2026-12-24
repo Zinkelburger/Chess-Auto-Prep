@@ -5,6 +5,7 @@ import '../../ui/app_icons.dart';
 import '../../ui/column_top.dart';
 import '../../ui/list_message.dart';
 import '../../ui/pane_header.dart';
+import '../../ui/searched_scroll.dart';
 import '../../ui/theme.dart';
 import 'deleted_chapters_view.dart';
 import 'library.dart';
@@ -64,6 +65,7 @@ class LibraryPanel extends StatefulWidget {
 
 class _LibraryPanelState extends State<LibraryPanel> {
   final _search = TextEditingController();
+  final _scroll = SearchedScroll();
 
   /// Which repertoires are open, by folder path. View state: it belongs to
   /// nobody but this panel, and a rename closing a row is no loss.
@@ -80,6 +82,7 @@ class _LibraryPanelState extends State<LibraryPanel> {
   @override
   void dispose() {
     _search.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -115,7 +118,10 @@ class _LibraryPanelState extends State<LibraryPanel> {
             SearchLine(
               controller: _search,
               hint: 'Search repertoires',
-              onChanged: widget.library.search,
+              onChanged: (words) {
+                widget.library.search(words);
+                _scroll.searched(words);
+              },
               actions: [
                 ColumnButton(
                   icon: AppIcons.add,
@@ -185,6 +191,7 @@ class _LibraryPanelState extends State<LibraryPanel> {
   }
 
   Widget _list(Library library) => ListView.builder(
+    controller: _scroll.controller,
     itemCount: library.visible.length,
     itemBuilder: (context, index) {
       final folder = library.visible[index];

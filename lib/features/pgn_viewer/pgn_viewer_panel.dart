@@ -4,6 +4,7 @@ import 'dart:math' show max;
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
+import '../../chess/game_filter.dart';
 import '../../chess/pgn/game_order.dart';
 import '../../chess/pgn/game_summary.dart';
 import '../../storage/chapter_files.dart';
@@ -90,13 +91,19 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
   (ChapterRef?, int?, GameOrder)? _shownGame;
   bool _reveal = false;
 
-  /// The file that was open when the recent files were asked for: they show
-  /// until another opens.
-  String? _choosingFrom;
+  /// What the list was last asked for: the words searched and the filter's
+  /// rules. Asked for something new it starts at the top of what was found;
+  /// with either taken away the game on the board is brought back into view.
+  (String, GameFilter?) _asked = ('', null);
+  bool _toTop = false;
+
+  /// The filter was still reading, with no rows to show meanwhile.
+  bool _filtering = false;
 
   @override
   void initState() {
     super.initState();
+    _viewer.choosing = false;
     changed();
     unawaited(widget.viewer.loadRecent());
   }
@@ -116,10 +123,8 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
 
   @override
   void changed() {
-    if (_search.text != _viewer.query) {
-      _reveal |= _viewer.query.isEmpty;
-      _search.text = _viewer.query;
-    }
+    if (_search.text != _viewer.query) _search.text = _viewer.query;
+    _followTheAsking();
     final file = _viewer.file;
     if (file != _foldsFor) {
       _folds.clear();
@@ -129,21 +134,43 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
     if (shown == _shownGame) return;
     _shownGame = shown;
     _reveal = true;
+    _toTop = false;
     for (final chapter in _viewer.chapters) {
       if (_holds(chapter, _viewer.current)) _folds[chapter.title] = true;
     }
   }
 
+  void _followTheAsking() {
+    final filter = widget.filter;
+    final asked = (
+      _viewer.query.trim(),
+      filter.narrowing ? filter.applied : null,
+    );
+    final (words, rules) = asked;
+    if (asked != _asked) {
+      _toTop =
+          words.isNotEmpty && words != _asked.$1 ||
+          rules != null && rules != _asked.$2;
+      _reveal = !_toTop;
+      _asked = asked;
+    } else if (_filtering && !filter.busy && !_toTop) {
+      // The rows were away while it read, and come back at their start.
+      _reveal = true;
+    }
+    _filtering = filter.busy;
+  }
+
   static bool _holds(ViewerChapter chapter, int? game) =>
       chapter.games.any((row) => row.$1 == game);
 
-  void _searched(String query) {
-    if (query.trim().isEmpty) _reveal = true;
-    _viewer.search(query);
-  }
+  void _choose({required bool another}) => setState(() {
+    _viewer.choosing = another;
+    // The list comes back at the game on the board.
+    _reveal = true;
+  });
 
   void _open(String path) {
-    if (path == _viewer.file?.path) return setState(() => _choosingFrom = null);
+    if (path == _viewer.file?.path) return _choose(another: false);
     widget.onOpen(ChapterRef.at(path));
   }
 
@@ -152,7 +179,7 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
     listenable: Listenable.merge([_viewer, widget.filter]),
     builder: (context, _) {
       final file = _viewer.file;
-      final reading = file != null && file.path != _choosingFrom;
+      final reading = file != null && !_viewer.choosing;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -170,7 +197,7 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
     leading: ToolButton(
       icon: AppIcons.back,
       tooltip: 'Back to recent files',
-      onPressed: () => setState(() => _choosingFrom = file.path),
+      onPressed: () => _choose(another: true),
     ),
     actions: [
       RowActions(
@@ -252,7 +279,7 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
       SearchLine(
         controller: _search,
         hint: 'Search games',
-        onChanged: _searched,
+        onChanged: _viewer.search,
         actions: [
           if (widget.onFilter case final filter?)
             ColumnButton(
@@ -303,8 +330,15 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
     );
   }
 
-  /// The row of the game that has come up, once the list with it is laid out.
+  /// The row of the game that has come up, or the first of what was just
+  /// asked for, once the list with it is laid out.
   void _bringIntoView(int row, {required int count, required double extent}) {
+    if (_toTop) {
+      _toTop = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+      });
+    }
     if (!_reveal || row < 0) return;
     _reveal = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {

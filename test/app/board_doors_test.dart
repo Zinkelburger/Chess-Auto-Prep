@@ -9,6 +9,7 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/generation/finds.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
+import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/finds_store.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/ui/app_action.dart';
@@ -20,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/repertoire_sides.dart';
 import '../support/scripted_files.dart';
+import '../support/scripted_store.dart';
 import '../support/window_fixture.dart';
 
 void main() {
@@ -192,6 +194,37 @@ void main() {
     expect(inspection.session.cursor.currentMove?.san, 'e4');
     expect(inspection.session.orientation, Side.black);
     expect(w.session.cursor.currentMove?.san, 'd4');
+  });
+
+  test('on the Analysis tab a link answered once another game is up leaves '
+      'both boards alone', () async {
+    const file = '[Event "a"]\n\n1. c4 *\n\n[Event "b"]\n\n1. b3 *\n';
+    final games = ChapterRef.at('/Documents/pgn_collections/two.pgn');
+    w.store.documents[games] = Opened(file, scriptedRevision(file));
+    await w.requests.openFile(games);
+    final messenger =
+        TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async => call.method == 'Clipboard.getData'
+          ? {'text': 'https://lichess.org/AbCd1234'}
+          : null,
+    );
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final inspection = w.parts.workspace.inspection!;
+    inspecting = await inspection.show();
+    final gate = Completer<void>();
+    w.lichess.holdGame = gate.future;
+    final pasting = doors.paste();
+    await pumpEventQueue();
+    expect(w.requests.status, startsWith('Getting that game'));
+    w.session.showGame(1);
+    gate.complete();
+    await pasting;
+    expect(inspection.session.cursor.currentMove?.san, isNot('e4'));
+    expect(w.requests.status, isNull);
   });
 
   group('Ctrl+V on a mode\'s own screen', () {

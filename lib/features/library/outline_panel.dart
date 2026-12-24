@@ -13,6 +13,7 @@ import '../../ui/name_dialog.dart';
 import '../../ui/pane_header.dart';
 import '../../ui/progress_line.dart';
 import '../../ui/row_actions.dart';
+import '../../ui/searched_scroll.dart';
 import '../../ui/status_bar.dart';
 import '../../ui/theme.dart';
 import '../../workspace/document/chapter_commands.dart';
@@ -79,6 +80,7 @@ class OutlinePanel extends StatefulWidget {
 
 class _OutlinePanelState extends State<OutlinePanel> {
   final _search = TextEditingController();
+  final _scroll = SearchedScroll();
 
   /// The lines picked with Ctrl or Shift, by game. Empty means whatever row
   /// the pointer is on is the one that moves.
@@ -106,6 +108,7 @@ class _OutlinePanelState extends State<OutlinePanel> {
   @override
   void dispose() {
     _search.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -357,7 +360,10 @@ class _OutlinePanelState extends State<OutlinePanel> {
     return SearchLine(
       controller: _search,
       hint: 'Find a chapter or line',
-      onChanged: outline.search,
+      onChanged: (words) {
+        outline.search(words);
+        _scroll.searched(words);
+      },
       actions: [
         ColumnButton(
           key: const ValueKey('outline-at-position'),
@@ -409,6 +415,7 @@ class _OutlinePanelState extends State<OutlinePanel> {
       for (final chapter in chapters) ..._chapterRows(outline, chapter),
     ];
     return ListView.builder(
+      controller: _scroll.controller,
       itemCount: rows.length,
       itemBuilder: (context, index) => rows[index](context),
     );

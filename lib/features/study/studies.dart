@@ -448,18 +448,30 @@ final class Studies extends ChangeNotifier {
       return _changes.renames(study, to)
           ? retryRename()
           : Future.value(
-              const StudyProblem('Retry the pending study save first.'),
+              StudyProblem(
+                'An earlier rename is not finished yet. Retry save to finish it.',
+                retry: retryRename,
+              ),
             );
     }
     if (to == study) return Future.value(const StudyDone());
     return _run(
       'rename study',
       () async => _unsaved(study) ?? await _changes.rename(study, to),
-    );
+    ).then(_renamed);
   }
 
   Future<StudyResult> retryRename() =>
-      _run('retry study rename', _changes.retryRename);
+      _run('retry study rename', _changes.retryRename).then(_renamed);
+
+  /// What a rename came to; one that was not confirmed can be tried again.
+  StudyResult _renamed(StudyResult result) => switch (result) {
+    StudyProblem(:final sentence) when canRetryRename => StudyProblem(
+      sentence,
+      retry: retryRename,
+    ),
+    _ => result,
+  };
 
   Future<DeletedListing> deleted() => _files.deleted();
 
@@ -509,6 +521,9 @@ final class Studies extends ChangeNotifier {
   /// name a hundred files already carry is a problem the user has to look
   /// at, so the collision is reported rather than numbered for ever.
   Future<StudyResult> _createdUnderAFreeName(String name, String text) async {
+    if (_creation case final waiting?) {
+      return _after(waiting, () => _createdUnderAFreeName(name, text));
+    }
     final base = _asFileName(name);
     for (var attempt = 1; attempt <= 100; attempt++) {
       final wanted = attempt == 1 ? base : _numbered(base, attempt);
@@ -552,8 +567,8 @@ final class Studies extends ChangeNotifier {
 
   Future<StudyResult> _created(String name, String text) async {
     if (nameProblem(name) case final wrong?) return StudyProblem(wrong);
-    if (_creation != null) {
-      return const StudyProblem('Retry the pending study save first.');
+    if (_creation case final waiting?) {
+      return _after(waiting, () => _created(name, text));
     }
     final ref = ChapterRef.at(p.join(_root, '$name.pgn'));
     final pending = pendingWrites ?? PendingWrites();
@@ -584,6 +599,19 @@ final class Studies extends ChangeNotifier {
     return _finishCreated();
   }
 
+  /// One new study is written at a time: with [waiting] still unsaved the
+  /// answer is to try that again, and then to make the one asked for.
+  StudyProblem _after(
+    _StudyCreate waiting,
+    Future<StudyResult> Function() next,
+  ) => StudyProblem(
+    '“${waiting.ref.name}” is not saved yet. Retry save to finish both.',
+    retry: () => _run('retry study save', () async {
+      final saved = await _finishCreated();
+      return saved is StudyDone ? next() : saved;
+    }),
+  );
+
   Future<StudyResult> _finishCreated() async {
     final creation = _creation;
     if (creation == null) return const StudyDone();
@@ -596,6 +624,7 @@ final class Studies extends ChangeNotifier {
       ),
       store.IoFailure(:final detail) => StudyProblem(
         'Could not save the study: $detail. Retry save to finish.',
+        retry: retrySave,
       ),
     };
   }

@@ -360,8 +360,86 @@ void main() {
     expect(tester.widget<Text>(score).data, '+1 =1 −1  50%');
     fixture.viewer.search('1985');
     await tester.pumpAndSettle();
-    expect(find.text('2 games'), findsOneWidget);
+    expect(find.text('2 of 3'), findsOneWidget);
     expect(tester.widget<Text>(score).data, '+0 =1 −1  25%');
+  });
+
+  testWidgets('the score says how many of the games listed are theirs', (
+    tester,
+  ) async {
+    fixture = await viewerOver(
+      '$_matchGames\n[Event "x"]\n[White "A"]\n[Black "B"]\n[Result "1-0"]'
+      '\n\n1. e4 1-0\n',
+    );
+    await fixture.open();
+    await pump(tester);
+    fixture.viewer.follow('Karpov, Anatoly');
+    await tester.pumpAndSettle();
+    final score = find.byKey(const ValueKey('followed-score'));
+    expect(find.text('4 games'), findsOneWidget);
+    // Wide letters in tests: the wins go before the number of games does.
+    expect(tester.widget<Text>(score).data, endsWith('50% in 3'));
+  });
+
+  testWidgets('Enter follows the likeliest player for what is typed, and who '
+      'is followed is marked', (tester) async {
+    fixture = await viewerOver(
+      [
+        for (final (white, black) in [
+          ('Karlsen,A', 'Mcarlsen,B'),
+          ('Mcarlsen,B', 'Karlsen,A'),
+          ('Mcarlsen,B', 'Carlsen,M'),
+          ('Carlsen,M', 'Karlsen,A'),
+          ('Carlsen,H', 'Karlsen,A'),
+        ])
+          '[Event "x"]\n[White "$white"]\n[Black "$black"]\n\n1. e4 *\n',
+      ].join('\n'),
+    );
+    await fixture.open();
+    await pump(tester);
+    Future<void> follow(String typed) async {
+      unawaited(
+        followPlayerOf(
+          tester.element(find.byType(PgnViewerPanel)),
+          fixture.viewer,
+        ),
+      );
+      await tester.pumpAndSettle();
+      if (typed.isEmpty) return;
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byType(TextField),
+        ),
+        typed,
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+    }
+
+    await follow('carlsen');
+    expect(fixture.viewer.followed, 'Carlsen,M');
+    // A name the file does not hold is in the list while it is followed.
+    await follow('Zz');
+    expect(fixture.viewer.followed, 'Zz');
+    await follow('');
+    final marked = [
+      for (final row in tester.widgetList<ListRow>(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byType(ListRow),
+        ),
+      ))
+        if (row.selected) row,
+    ];
+    expect(marked, hasLength(1));
+    expect(
+      find.descendant(
+        of: find.byWidget(marked.single),
+        matching: find.text('Zz'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Order games marks the order there is, and the line under the '

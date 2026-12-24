@@ -143,6 +143,9 @@ final class AnalysisRequests {
     if (positionOnly ? null : LichessGameLink.of(text) case final link?) {
       return _pasteLinked(ticket, link);
     }
+    if (!positionOnly && LichessGameLink.isAddress(text)) {
+      return _requests._refused('That link is not to a Lichess game.');
+    }
     if (repertoire &&
         _requests._inLibrary &&
         !_session.isScratch &&
@@ -173,11 +176,11 @@ final class AnalysisRequests {
   ) async {
     final text = await linkedGame(link);
     if (ticket.overtaken || text == null) return const RequestDropped();
-    switch (boards.pastedBoard(text, side: link.side)) {
+    switch (boards.linkedBoard(text, link)) {
       case boards.PasteRefused(:final reason):
         return _requests._refused(reason);
       case boards.PastedBoard(:final chapter, :final note):
-        final result = await _toBoard(ticket, withSide(chapter, link.side));
+        final result = await _toBoard(ticket, chapter);
         if (result is! RequestDone) return result;
         if (link.ply case final ply?) {
           _session.cursor.goTo(NodePath.of(List.filled(ply, 0)));
@@ -187,22 +190,38 @@ final class AnalysisRequests {
     }
   }
 
-  /// The PGN of the game [link] leads to, or null once the status bar says
-  /// that it could not be had. Lichess is asked only for a link the user
+  final _links = Latest();
+
+  /// The PGN of the game [link] leads to; null once the status bar says that
+  /// it could not be had, and null without a word when it comes too late: the
+  /// board is another by then, more of a game being guessed has been played,
+  /// or another link was pasted. Lichess is asked only for a link the user
   /// pasted.
   Future<String?> linkedGame(LichessGameLink link) async {
     const fetching = 'Getting that game from Lichess…';
+    final ticket = _links.begin();
+    final place = _requests._here;
+    final shownTo = _session.shownTo;
     _requests.say(fetching, problem: false);
-    final text = await _requests._games.lichessGame(link.id);
+    String? text;
+    try {
+      text = await _requests._games.lichessGame(link.id);
+    } on Object catch (error) {
+      log.w('get the Lichess game ${link.id}', error);
+    }
+    if (ticket.overtaken || _requests._disposed) return null;
+    final goneOn =
+        !place.sameAs(_requests._here) || shownTo != _session.shownTo;
     // What was said since, by a later request, stands.
-    if (_requests.status != fetching) return text;
-    _requests.say(
-      text == null
-          ? 'Could not get that game from Lichess. Check the link and the '
-                'connection.'
-          : null,
-    );
-    return text;
+    if (_requests.status == fetching) {
+      _requests.say(
+        text == null && !goneOn
+            ? 'Could not get that game from Lichess. Check the link and the '
+                  'connection.'
+            : null,
+      );
+    }
+    return goneOn ? null : text;
   }
 
   /// A position set up by hand as a new analysis board, seen from [side].

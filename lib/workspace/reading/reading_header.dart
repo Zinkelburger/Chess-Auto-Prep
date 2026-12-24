@@ -28,7 +28,7 @@ class ReadingHeader extends StatelessWidget {
     super.key,
     required this.session,
     required this.openings,
-    this.byChapter = false,
+    this.byChapter = _no,
   });
 
   final DocumentSession session;
@@ -36,7 +36,8 @@ class ReadingHeader extends StatelessWidget {
 
   /// Whether a game is headed by its chapter's name, as the list and the tab
   /// of a study call it, with its players under that.
-  final bool byChapter;
+  final bool Function() byChapter;
+  static bool _no() => false;
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +59,7 @@ class ReadingHeader extends StatelessWidget {
         }
         final (:title, :summary) = _words(
           chapter,
-          byChapter: byChapter,
+          byChapter: byChapter(),
           answerHidden: session.shownTo != null,
         );
         // The moves have their own inset at the sides too. The `+` of a

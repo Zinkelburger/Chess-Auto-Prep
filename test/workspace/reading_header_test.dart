@@ -49,7 +49,7 @@ void main() {
           body: ReadingHeader(
             session: session,
             openings: names,
-            byChapter: byChapter,
+            byChapter: () => byChapter,
           ),
         ),
       ),

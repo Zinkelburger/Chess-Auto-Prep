@@ -26,10 +26,13 @@ move list, engine and explorer are described in [workspace](workspace.md).
   first`, `Rating high`, `Rating low` or `Opening`, which goes by ECO code,
   `Follow a player…`, `Export games…`, `Add games to study…`, `Close file`).
   Under it one line says how many games are listed, `827 games · newest
-  first`; while a filter narrows, `13 of 827` (`Filtering…` while it runs)
-  with an ✕ (`Clear filters`); and while a player is followed how they did in
-  the games listed, `+80 =90 −22  65%`, or only the percentage where there is
-  no room. It follows the search and the filter. Then `Search games` with the
+  first`; while a search or a filter narrows them, `13 of 827` (`Filtering…`
+  while it runs), with an ✕ (`Clear filters`) for the filter; and while a
+  player is followed how they did in the games listed, `+80 =90 −22  65%`, with
+  how many are theirs when not all are (`65% in 192`), or only the percentage
+  where there is no room. A new search or filter shows from its first game;
+  with it cleared, and on coming back from `Recent files`, the list is at the
+  game on the board. Then `Search games` with the
   filter button (`Filter games`), and the games:
   number, players, result (the `Result` tag, else the marker after the
   moves; a draw is found by `½-½` or `1/2-1/2`); the game on the board is
@@ -46,7 +49,8 @@ move list, engine and explorer are described in [workspace](workspace.md).
   headings with how many games each has; a one-game chapter is that game's row, called by
   the chapter. In a followed player's collection a row shows a light or dark
   disc for their colour and the opponent's name. Nothing open: `Recent files`
-  with `Open PGN file…` in its header, each by its name (its folder after it
+  with `Open PGN file…` in its header (a file that opens, by its tab too, lists
+  its games again), each by its name (its folder after it
   only where two share a name, all of it on hover), or `No PGN open. Open a
   file to read its
   games.` with `Open PGN file…`. Empty list messages: `No games in this
@@ -147,8 +151,10 @@ starts with its own saved rules.
 
 **Follow a player** — a file where one player has at least four games in five
 follows them automatically; `Follow a player` suggests the file's names (most
-games first) and follows the one picked or entered, never one half typed;
-Enter on an empty box follows nobody. `Polgar,J` and a bare `Polgar` are
+games first), with the one followed now marked and `Nobody` first, and follows
+the one picked. Enter takes the first match for the letters typed, names with a
+word that starts with them first (`carlsen` is `Carlsen,M`), or the letters
+themselves when no name has them. `Polgar,J` and a bare `Polgar` are
 `Polgar, Judit`, and `Kasparov, Gary` is `Kasparov, Garry` while the file has
 no other given name with that surname; `Polgar, Susan` is somebody else, and
 where the file gives the player a FIDE ID that decides. Each game turns to that player's side;

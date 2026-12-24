@@ -15,11 +15,13 @@ import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/features/pgn_viewer/filter_pane.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
+import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/study_files.dart';
 import 'package:chess_auto_prep/storage/training_progress.dart';
 import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:chess_auto_prep/workspace/reading/reading_header.dart';
 import 'package:chess_auto_prep/workspace/workspace_tabs.dart';
 import 'package:chess_auto_prep/workspace/workspace_view.dart';
 import 'package:flutter/material.dart';
@@ -477,6 +479,37 @@ void main() {
 
   group('Study', () {
     final openings = studyRef('Openings');
+
+    testWidgets('a study is headed by its chapters, another file in Study by '
+        'its games', (tester) async {
+      await tester.pumpWidget(const SizedBox());
+      const file =
+          '[Event "Club night"]\n[White "Ann"]\n[Black "Bob"]\n\n1. e4 *\n';
+      final games = ChapterRef.at('/Documents/pgn_collections/club.pgn');
+      w = WindowFixture();
+      addTearDown(w.dispose);
+      w.store.documents[openings] = Opened(
+        threeChapterStudy,
+        scriptedRevision(threeChapterStudy),
+      );
+      w.store.documents[games] = Opened(file, scriptedRevision(file));
+      w.studyFiles.listing = StudiesListed([openings]);
+      await w.pumpShell(tester, openFolders: false);
+      await w.requests.openStudy(openings);
+      await tester.pumpAndSettle();
+      Finder heading(String words) => find.descendant(
+        of: find.byType(ReadingHeader),
+        matching: find.text(words),
+      );
+      expect(heading('Alpha'), findsOneWidget);
+      await w.requests.open(games, game: 0);
+      await tester.pumpAndSettle();
+      expect(w.requests.mode, Mode.study);
+      expect(
+        tester.getTopLeft(heading('Ann – Bob')).dy,
+        lessThan(tester.getTopLeft(heading('Club night')).dy),
+      );
+    });
 
     Future<ScriptedEngine> startReview(WidgetTester tester, Mode mode) async {
       final engine = ScriptedEngine();

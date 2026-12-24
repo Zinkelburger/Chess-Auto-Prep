@@ -16,6 +16,7 @@ import '../../ui/menu_entry.dart';
 import '../../ui/name_dialog.dart';
 import '../../ui/pane_header.dart';
 import '../../ui/row_actions.dart';
+import '../../ui/searched_scroll.dart';
 import '../../ui/status_bar.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
@@ -67,6 +68,7 @@ class StudyPanel extends StatefulWidget {
 
 class _StudyPanelState extends State<StudyPanel> {
   final _search = TextEditingController();
+  final _scroll = SearchedScroll();
 
   /// The study that was open when the list of studies was asked for: the
   /// list shows until another study opens, from here or the Actions menu.
@@ -74,10 +76,43 @@ class _StudyPanelState extends State<StudyPanel> {
   bool get _choosingStudy =>
       _choosingFrom != null && _choosingFrom == _studies.open?.path;
 
+  /// The window's status bar, kept because a save that failed is said there
+  /// even when this panel has gone meanwhile.
+  Say? _status;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.session.addListener(_followOpened);
+  }
+
+  @override
+  void didUpdateWidget(StudyPanel old) {
+    super.didUpdateWidget(old);
+    if (old.session == widget.session) return;
+    old.session.removeListener(_followOpened);
+    widget.session.addListener(_followOpened);
+    _choosingFrom = null;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _status = StatusScope.of(context);
+  }
+
   @override
   void dispose() {
+    widget.session.removeListener(_followOpened);
     _search.dispose();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  /// Another study on the board, or none, ends the choosing, so coming back
+  /// to the first one by its tab shows its chapters.
+  void _followOpened() {
+    if (_choosingFrom != _studies.open?.path) _choosingFrom = null;
   }
 
   Studies get _studies => widget.studies;
@@ -92,20 +127,23 @@ class _StudyPanelState extends State<StudyPanel> {
 
   /// A change that did not happen says why in the window's status bar.
   void _say(String sentence) {
-    if (!mounted) return;
-    StatusScope.of(context)(sentence);
+    if (mounted) _status?.call(sentence);
   }
 
   /// Shows what became of a change, and opens what it produced.
   ///
   /// Nothing happens when this panel is gone: a download that finishes after
   /// the user has left Study mode must not drive the workspace onto the
-  /// study it fetched, over whatever they opened instead.
+  /// study it fetched, over whatever they opened instead. Only a study
+  /// still waiting to be saved is said, with its retry.
   void _became(StudyResult result) {
+    if (result is StudyProblem && (mounted || result.retry != null)) {
+      _status?.call(result.sentence, action: retryAction(result, _became));
+    }
     if (!mounted) return;
     switch (result) {
-      case StudyProblem(:final sentence):
-        _say(sentence);
+      case StudyProblem():
+        break;
       case StudyDone(:final opened, :final chapter):
         if (opened != null) {
           setState(() => _choosingFrom = null);
@@ -430,7 +468,10 @@ class _StudyPanelState extends State<StudyPanel> {
         SearchLine(
           controller: _search,
           hint: 'Search studies',
-          onChanged: _studies.search,
+          onChanged: (words) {
+            _studies.search(words);
+            _scroll.searched(words);
+          },
           actions: [
             ColumnButton(
               icon: AppIcons.add,
@@ -455,6 +496,7 @@ class _StudyPanelState extends State<StudyPanel> {
       );
     }
     return ListView.builder(
+      controller: _scroll.controller,
       itemCount: visible.length,
       itemExtent: rowExtent(context, listRowHeight),
       itemBuilder: (context, index) {

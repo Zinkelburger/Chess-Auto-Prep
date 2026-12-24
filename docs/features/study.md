@@ -44,7 +44,10 @@ glyphs and shapes…**, **Clear variations…** and **Delete chapter…**. Chang
 position or clearing material asks for confirmation. The last chapter cannot
 be deleted. The study menu (**Study actions**) provides **Import chapters…**,
 **Send to Lichess…**, **Rename study…**, **Export study PGN…**, **Copy study
-PGN** and **Delete study…**, plus **Retry save** when a write failed. Actions
+PGN** and **Delete study…**, plus **Retry save** when a write failed.
+A new study, an import or a rename that was not saved also says so with **Retry
+save** beside the sentence, in the status bar or the dialog that asked, whatever
+the sidebar lists; asked for another study first, it saves both. Actions
 ▸ File has **New study…**, **New chapter…**, **Import chapters…** and **Send
 to Lichess…** too, off where the panel's are.
 

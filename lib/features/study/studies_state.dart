@@ -48,9 +48,13 @@ final class StudyDone extends StudyResult {
 /// It did not happen. [sentence] is plain English for the screen; the owner
 /// has already put the same thing in the log with the action it belongs to.
 final class StudyProblem extends StudyResult {
-  const StudyProblem(this.sentence);
+  const StudyProblem(this.sentence, {this.retry});
 
   final String sentence;
+
+  /// The write that did not land, tried again: offered beside [sentence]
+  /// wherever that is shown. Null when there is nothing to try again.
+  final Future<StudyResult> Function()? retry;
 }
 
 /// A study of that name is already there. Making a study under a free name

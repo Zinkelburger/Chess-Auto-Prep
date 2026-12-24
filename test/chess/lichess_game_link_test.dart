@@ -15,6 +15,8 @@ void main() {
       'https://lichess.org/AbCd1234/white': ('AbCd1234', Side.white, null),
       'https://www.lichess.org/AbCd1234?x=1#0': ('AbCd1234', Side.white, 0),
       // A player's own link: the last four letters let one play as them.
+      // Its first letters may spell a page's name.
+      'https://lichess.org/practiceWXYZ': ('practice', Side.white, null),
       'https://lichess.org/AbCd1234WXYZ': ('AbCd1234', Side.white, null),
     };
     for (final MapEntry(key: text, value: link) in seen.entries) {
@@ -28,6 +30,9 @@ void main() {
       'AbCd1234',
       'https://lichess.org/training',
       'https://lichess.org/analysis',
+      'https://lichess.org/timeline',
+      'https://lichess.org/insights',
+      'https://lichess.org/broadcast/some-event/round-1/AbCd1234',
       'https://lichess.org/study/AbCd1234/WXYZ5678',
       'https://lichess.org/@/someone',
       'https://example.org/AbCd1234',

@@ -737,7 +737,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         noteEditing: _view is RepertoiresView,
         header: _view.header,
         underHeading: _inspecting ? null : _view.underHeading,
-        chapterHeading: !_inspecting && _view.studyTools,
+        chapterHeading: () => !_inspecting && _view.chapterHeading,
         quietBoard: _view.quietReading && !_boardEditing.value,
         largeBoard: _view.quietReading,
         paneActions: _inspecting ? null : () => _view.paneActions(_editing),

@@ -17,19 +17,38 @@ Future<void> orderGamesOf(BuildContext context, PgnViewer viewer) async {
 }
 
 /// Asks whose side each game is shown from: one of the file's players, a
-/// name typed, or nobody while somebody is.
+/// name typed, or nobody while somebody is. The one followed now is marked,
+/// and Enter takes the likeliest of the names that match.
 Future<void> followPlayerOf(BuildContext context, PgnViewer viewer) async {
   final followed = viewer.followed;
   final name = await showChoiceDialog<String>(
     context,
     title: 'Follow a player',
-    options: [if (followed != null) nobody, ...viewer.players],
+    options: [
+      if (followed != null) nobody,
+      if (followed != null && !viewer.players.contains(followed)) followed,
+      ...viewer.players,
+    ],
+    current: followed,
+    rank: _likely,
     label: (name) => name,
     hint: 'Search players',
     empty: 'This file names no players.',
     typed: (name) => name,
   );
   if (name != null) viewer.follow(name == nobody ? '' : name);
+}
+
+/// How far down [name] is listed for the letters [typed]: one of its words
+/// starting with them before one they are only in the middle of, and among
+/// equals the player of more games, as the list already is.
+int _likely(String name, String typed) {
+  if (name == nobody) return 2;
+  final words = name.toLowerCase();
+  return words.startsWith(typed) ||
+          words.contains(RegExp('[ ,.-]${RegExp.escape(typed)}'))
+      ? 0
+      : 1;
 }
 
 /// The choice that follows no player.

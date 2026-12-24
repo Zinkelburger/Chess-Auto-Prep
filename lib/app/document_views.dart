@@ -560,6 +560,10 @@ final class StudyView extends _ReadingView {
   @override
   bool get studyTools => true;
 
+  /// A file that is no study has games, not chapters, wherever it is read.
+  @override
+  bool get chapterHeading => _modes.studies.open != null;
+
   void train() {
     _trainer.trainStudy();
     show(WorkspaceTab.train);
@@ -654,7 +658,10 @@ final class StudyView extends _ReadingView {
   /// What a change from the menu became: the sentence when it did not
   /// happen, the study it made or filled opened when it did.
   void _became(StudyResult result) => switch (result) {
-    StudyProblem(:final sentence) => requests.say(sentence),
+    final StudyProblem problem => requests.say(
+      problem.sentence,
+      action: retryAction(problem, _became),
+    ),
     StudyDone(:final opened?, :final chapter) => unawaited(
       requests.open(opened, game: chapter ?? 0),
     ),

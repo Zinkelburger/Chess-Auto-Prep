@@ -115,11 +115,13 @@ final class CollectionAnalysis extends ChangeNotifier {
   }) async {
     switch (positionOnly
         ? pastedPosition(text)
-        : pastedBoard(text, side: link?.side ?? session.orientation)) {
+        : link == null
+        ? pastedBoard(text, side: session.orientation)
+        : linkedBoard(text, link)) {
       case PasteRefused(:final reason):
         return reason;
       case PastedBoard(:final chapter):
-        await put(link == null ? chapter : withSide(chapter, link.side));
+        await put(chapter);
         if (link?.ply case final ply? when active) {
           session.cursor.goTo(NodePath.of(List.filled(ply, 0)));
         }

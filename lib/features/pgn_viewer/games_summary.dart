@@ -11,10 +11,11 @@ import '../../workspace/explorer/file_filter.dart';
 import 'pgn_viewer.dart';
 
 /// Under the open file's name: how many games are listed (`827 games`, or
-/// `13 of 827` with the way back to all of them while the filter narrows), in
-/// what order when it is not the file's, and how the followed player did in
-/// them (`+4 =5 −4  50%`). It follows the search and the filter, so it
-/// answers how they do in whatever is asked for.
+/// `13 of 827` while the search or the filter narrows them, the filter with
+/// the way back to all of them), in what order when it is not the file's, and
+/// how the followed player did in them (`+4 =5 −4  50%`), with how many are
+/// theirs when not all of them are (`50% in 13`). It follows the search and
+/// the filter, so it answers how they do in whatever is asked for.
 ///
 /// One line, whatever it says, so nothing under it moves. A column too narrow
 /// for it all leaves out the order, then the score's parts, all of it on
@@ -26,10 +27,11 @@ class GamesSummary extends StatelessWidget {
   final FileFilter filter;
 
   String get _count {
-    if (filter.narrowing) {
-      return filter.busy ? 'Filtering…' : '${filter.kept} of ${filter.total}';
-    }
+    if (filter.busy) return 'Filtering…';
     final listed = viewer.visible.length;
+    if (filter.narrowing || viewer.query.trim().isNotEmpty) {
+      return '$listed of ${viewer.games.length}';
+    }
     return listed == 1 ? '1 game' : '$listed games';
   }
 
@@ -47,11 +49,18 @@ class GamesSummary extends StatelessWidget {
               wordsWidth(context, words, style);
           final ink = DefaultTextStyle.of(context).style;
           final clear = filter.narrowing ? columnButtonSize : 0.0;
-          final whole = score?.percent == null ? null : score!.whole;
           final least = wide(count, ink) + clear;
-          final scored = whole == null
-              ? 0.0
-              : wide(whole, resultBarText) + Space.s;
+          double scoring(String? words) =>
+              words == null ? 0.0 : wide(words, resultBarText) + Space.s;
+          final scores = score == null || score.percent == null
+              ? const <String>[]
+              : score.said(of: viewer.visible.length);
+          final said =
+              scores
+                  .where((words) => least + scoring(words) <= room.maxWidth)
+                  .firstOrNull ??
+              scores.lastOrNull;
+          final scored = scoring(said);
           final ordered = order == null ? '' : ' · $order';
           return Row(
             children: [
@@ -81,14 +90,14 @@ class GamesSummary extends StatelessWidget {
                   ],
                 ),
               ),
-              if (whole != null)
+              if (said != null)
                 Tooltip(
                   message:
-                      '${viewer.followed} won ${score!.wins}, drew '
-                      '${score.draws}, lost ${score.losses} of the games '
-                      'listed',
+                      '${viewer.followed} played ${score!.games} of the '
+                      'games listed: won ${score.wins}, drew ${score.draws}, '
+                      'lost ${score.losses}',
                   child: Text(
-                    least + scored <= room.maxWidth ? whole : score.points,
+                    said,
                     key: const ValueKey('followed-score'),
                     style: resultBarText.copyWith(
                       color: Theme.of(context).colorScheme.onSurface,
@@ -104,6 +113,14 @@ class GamesSummary extends StatelessWidget {
 }
 
 extension on PlayerScore {
-  String get points => '$percent%';
-  String get whole => '+$wins =$draws −$losses  $points';
+  /// The score in fewer and fewer words, of a list of [of] games.
+  List<String> said({required int of}) {
+    final points = '$percent%';
+    final theirs = games == of ? '' : ' in $games';
+    return [
+      '+$wins =$draws −$losses  $points$theirs',
+      '$points$theirs',
+      points,
+    ];
+  }
 }
