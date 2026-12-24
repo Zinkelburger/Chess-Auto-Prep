@@ -470,83 +470,65 @@ final class _LineBuilder {
         shown.clicked = path;
         preview == null ? session.cursor.goTo(path) : preview!.onRead(path);
       },
-      actions: () {
-        final tree = session.tree;
-        if (preview != null || tree == null) return const [];
-        final still = _stillAt(path);
-        // Off, not missing, where the file is only followed.
-        VoidCallback? edit(VoidCallback run) =>
-            session.takesHandEdits ? still(run) : null;
-        // The variation the move is in, by its first move.
-        final line = linesTo(path).lastOrNull;
-        return [
-          (
-            AppAction(
-              'Promote variation',
-              line == null ? null : edit(() => promoteVariation(session, line)),
-              icon: AppIcons.promote,
-            ),
-            line == null ? null : MoveSpan.from(line),
-          ),
-          (
-            AppAction(
-              'Make main line',
-              line == null ? null : edit(() => makeMainLine(session, path)),
-              icon: AppIcons.mainLine,
-            ),
-            // It takes the lines this one branches from up with it.
-            line == null ? null : MoveSpan.from(linesTo(path).first),
-          ),
-          (
-            AppAction(
-              'Delete from here',
-              edit(() => onDeleteFrom(path)),
-              icon: AppIcons.delete,
-            ),
-            MoveSpan.from(path),
-          ),
-          if (shapesIn(node.comment).isNotEmpty)
-            (
-              AppAction(
-                'Remove shapes',
-                edit(() => removeShapes(session, path)),
-                icon: AppIcons.remove,
-              ),
-              null,
-            ),
-          if (line != null)
-            (
-              AppAction(
-                'Fold this line',
-                still(() => onFold(line)),
-                icon: AppIcons.foldAll,
-              ),
-              null,
-            ),
-          (
-            AppAction(
-              'Copy line PGN',
-              () => _copy(writeLineTo(tree, path)),
-              icon: AppIcons.copy,
-            ),
-            MoveSpan.upTo(path),
-          ),
-          (
-            AppAction(
-              'Copy FEN',
-              () => _copy(node.fen.value),
-              icon: AppIcons.copy,
-            ),
-            null,
-          ),
-          for (final action in moveMenu(path))
-            (
-              AppAction(action.label, still(action.run), icon: action.icon),
-              null,
-            ),
-        ];
-      },
+      actions: () => _menu(node, path),
     );
+  }
+
+  /// What can be done to the move at [path], and the moves each would act on.
+  List<_MoveAction> _menu(MoveNode node, NodePath path) {
+    final tree = session.tree;
+    if (preview != null || tree == null) return const [];
+    final still = _stillAt(path);
+    // Off, not missing, where the file is only followed.
+    VoidCallback? edit(VoidCallback run) =>
+        session.takesHandEdits ? still(run) : null;
+    // The variations the move is in, by their first moves, outermost first.
+    final lines = linesTo(path);
+    final line = lines.lastOrNull;
+    _MoveAction entry(
+      String label,
+      IconData? icon,
+      VoidCallback? run, [
+      MoveSpan? acts,
+    ]) => (AppAction(label, run, icon: icon), acts);
+    return [
+      entry(
+        'Promote variation',
+        AppIcons.promote,
+        line == null ? null : edit(() => promoteVariation(session, line)),
+        line == null ? null : MoveSpan.from(line),
+      ),
+      entry(
+        'Make main line',
+        AppIcons.mainLine,
+        line == null ? null : edit(() => makeMainLine(session, path)),
+        // It takes the lines this one branches from up with it.
+        line == null ? null : MoveSpan.from(lines.first),
+      ),
+      entry(
+        'Delete from here',
+        AppIcons.delete,
+        edit(() => onDeleteFrom(path)),
+        MoveSpan.from(path),
+      ),
+      if (shapesIn(node.comment).isNotEmpty)
+        entry(
+          'Remove shapes',
+          AppIcons.remove,
+          edit(() => removeShapes(session, path)),
+        ),
+      if (line != null)
+        entry('Fold this line', AppIcons.foldAll, still(() => onFold(line))),
+      entry(
+        'Copy line PGN',
+        AppIcons.copy,
+        () => _copy(writeLineTo(tree, path)),
+        MoveSpan.upTo(path),
+      ),
+      entry('Copy FEN', AppIcons.copy, () => _copy(node.fen.value)),
+      for (final action in moveMenu(path))
+        entry(action.label, action.icon, still(action.run)),
+    ];
   }
 
   /// The menu stays open while the board changes under it: another file

@@ -40,10 +40,9 @@ part 'document_steps.dart';
 part 'external_document_edits.dart';
 
 /// The active immutable chapter, file and edits. DocumentSaver owns
-/// persistence and [DocumentCursor] where the reader is in the document. The
-/// board, move list and panels derive their state from here. This notifies
-/// for document changes, the cursor for navigation, and anyChange for both.
-/// A new chapter is installed before its cursor.
+/// persistence and [DocumentCursor] where the reader is. The board, move list
+/// and panels derive from here. This notifies for document changes, the cursor
+/// for navigation, anyChange for both; a new chapter is in before its cursor.
 final class DocumentSession extends ChangeNotifier {
   DocumentSession(this._store, this._saver) {
     _shown = (chapter: _analysis.board.chapter, view: null);
