@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pgn/board_shapes.dart';
+import 'package:chess_auto_prep/ui/board_marks.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
 import 'package:chessground/chessground.dart';

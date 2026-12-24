@@ -2,7 +2,7 @@ import 'package:dartchess/dartchess.dart' show Side, Square;
 import 'package:flutter/material.dart';
 
 import '../../ui/app_icons.dart';
-import '../../ui/theme.dart';
+import '../../ui/board_marks.dart';
 
 /// What a badge says of the move that came to its square.
 enum BadgeMark {
