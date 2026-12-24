@@ -6,13 +6,16 @@ import 'package:chess_auto_prep/storage/settings.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/board/preview_target.dart';
+import 'package:chess_auto_prep/workspace/book/book_mark.dart';
 import 'package:chess_auto_prep/workspace/book/gap_hunt.dart';
 import 'package:chess_auto_prep/workspace/book/replies_pane.dart';
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/app_fonts.dart';
+import '../support/book_moves_fixture.dart';
 import '../support/replies_fixture.dart';
 import '../support/scripted_files.dart';
 import '../support/scripted_policy.dart';
@@ -84,8 +87,10 @@ const filledChapter = '''
 void main() {
   late SessionFixture fixture;
   late SettingsStore settings;
+  late BookMovesFixture noBook;
 
   setUp(() async {
+    noBook = BookMovesFixture();
     fixture = await openSession(chapter);
     settings = SettingsStore(initial: const Settings(coverOnceIn: 5));
   });
@@ -93,6 +98,7 @@ void main() {
   tearDown(() {
     settings.dispose();
     fixture.dispose();
+    noBook.dispose();
   });
 
   /// The owner is made inside the test body: its walk is a chain of futures,
@@ -103,6 +109,7 @@ void main() {
     MovePolicy? policy,
     RepertoireAnswers? answers,
     double width = 400,
+    BookMovesFixture? book,
   }) async {
     final owners = RepliesFixture(
       fixture.session,
@@ -122,6 +129,7 @@ void main() {
               session: fixture.session,
               replies: owners.replies,
               gaps: owners.gaps,
+              book: (book ?? noBook).moves,
             ),
           ),
         ),
@@ -181,6 +189,31 @@ void main() {
     fixture.session.cursor.toStart();
     await tester.pumpAndSettle();
     expect(find.text('Covered'), findsNothing, reason: 'our move');
+  });
+
+  testWidgets('at our move a move another chapter plays has its tick, and '
+      'says where it is from', (tester) async {
+    fixture.dispose();
+    fixture = await openSession(
+      '// Color: White\n\n[Event "Queen"]\n\n1. d4 d5 *\n',
+    );
+    final book = BookMovesFixture({
+      'Open games': '// Color: White\n\n[Event "King"]\n\n1. e4 {Mine.} *\n',
+    });
+    addTearDown(book.dispose);
+    // Chapters are parsed off the UI isolate, outside the test's clock.
+    await tester.runAsync(() async {
+      book.moves.watch();
+      while (book.moves.chapters(Side.white).isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    });
+    await show(tester, policy: const Answers(), book: book);
+    expect(find.textContaining('e4'), findsOneWidget);
+    expect(
+      tester.widget<BookMark>(find.byType(BookMark)).tip,
+      'In Mine · Open games: Mine.',
+    );
   });
 
   testWidgets('the status line keeps its whole facts as the pane narrows', (

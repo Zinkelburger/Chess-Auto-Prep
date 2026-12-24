@@ -100,12 +100,17 @@ void main() {
   test('the book plays what any of its chapters does at the position, by any '
       'order of moves, most lines first', () async {
     await read();
-    final here = moves.at(fourKnights, Side.white);
+    final here = moves.at(fourKnights, Side.white, repertoire: 'e4');
     expect([for (final move in here.moves) move.san], ['Bb5', 'Bc4']);
     final spanish = here.leadingTo(
       after(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5']),
     )!;
     expect(spanish.chapters, [(name: 'Knights', note: 'The Spanish.')]);
+    // To a reader elsewhere the chapter says which repertoire it is in.
+    expect(
+      moves.at(fourKnights, Side.white).moves.first.chapters.single.name,
+      'e4 · Knights',
+    );
     expect(
       here.leadingTo(after(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'd2d4'])),
       isNull,
@@ -140,7 +145,7 @@ void main() {
     final transposed = after(['e2e4', 'b8c6', 'g1f3']);
     expect(
       moves
-          .at(transposed, Side.white)
+          .at(transposed, Side.white, repertoire: 'e4')
           .leadingTo(after(['e2e4', 'b8c6', 'g1f3', 'e7e5']))
           ?.chapters
           .map((chapter) => chapter.name),
@@ -175,7 +180,7 @@ void main() {
     // With the queen's pawn moved twice nothing is reached.
     final other = after(['e2e4', 'd7d5', 'd2d4']);
     final into = moves
-        .at(other, Side.white)
+        .at(other, Side.white, repertoire: 'e4')
         .leadingTo(after(['e2e4', 'd7d5', 'd2d4', 'e7e6']))!;
     expect(moves.at(other, Side.white).moves, isEmpty);
     expect(into.chapters.single.name, 'Knights');
@@ -257,7 +262,7 @@ void main() {
       'the machine\'s', () async {
     await read();
     final reply = moves.at(after(['e2e4', 'e7e5']), Side.white).moves.single;
-    expect(BookMark(reply).tip, 'In Italian: Develops.');
+    expect(BookMark(reply).tip, 'In e4 · Italian: Develops.');
 
     BookMove played(List<(String, String)> chapters) => BookMove(
       uci: 'e2e4',
@@ -271,6 +276,6 @@ void main() {
     );
     final long = BookMark(played([('Long', 'word ' * 100)])).tip;
     expect(long, endsWith('word…'));
-    expect(long.length, lessThan(260));
+    expect(long.length, lessThan(140));
   });
 }

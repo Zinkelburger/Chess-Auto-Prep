@@ -49,7 +49,8 @@ class ExplorerColumns extends StatelessWidget {
                 constraints: BoxConstraints(
                   maxWidth: explorerBarMaxWidth * scale,
                 ),
-                child: bar,
+                // As wide with no games to draw, so the ticks stay in line.
+                child: SizedBox(width: double.infinity, child: bar),
               ),
             ),
             const SizedBox(width: Space.s),

@@ -101,13 +101,14 @@ the outline share one column as two pages, the today row over both.
   opponent model and its rating, `DSC 2200` with DSC; a narrow pane drops the
   model first, then the gaps, and resting on the line says all of it and what
   covered means), a `Next gap` button, then under `Played`, `Their reply` (`Our
-  move` at ours) and `Covered` one row
-  per move, most likely first: share (`<1%` below one), move, a tick when the
-  chapter plays it with how much of what they play from there the chapters
-  answer (`18%`; `–` for a reply too rare for the count), and `gap`, or the name
-  of the sibling chapter that answers
-  it (`Petroff`, `this chapter`). The shares covered come from the walk that
-  finds the gaps and are blank until it is done. At our move, once any move there has a
+  move` at ours) and `Covered` one row per move, most likely first: share (`<1%`
+  below one), move, a tick when the chapter plays it with how much of what they
+  play from there the chapters answer (`18%`), and `gap`, or the name of the
+  sibling chapter that answers it (`Petroff`, `this chapter`). A tick is the
+  Explorer's: a move only another chapter plays has one too, and resting on it
+  says which. The shares covered come from the walk that finds the gaps, blank
+  while it runs; a reply it left out as too rare reads `–`, and where it left
+  out all of them there is no `Covered`. At our move, once any move there has a
   stored score from a search, a column says it (`scores 52.1%`), or `not
   searched`. Resting on a row draws the move on the board;
   clicking plays it. Empty: `Open a chapter to see what they play.`

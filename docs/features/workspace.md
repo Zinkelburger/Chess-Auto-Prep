@@ -190,8 +190,8 @@ Top to bottom, left to right:
   position, and the open repertoire chapter as it stands, in the book or not.
   At the opponent's turn a move that comes by another order to a position the
   book answers is ticked too. Resting on the tick names the chapters and shows
-  their notes (`In Petroff: the solid way`; three chapters, then `In 2 more
-  chapters`). Moves the book plays that this source has no game of follow the
+  their notes (`In Petroff: the solid way`; `In French · Winawer` for a chapter
+  of another repertoire; three chapters, then `In 2 more chapters`). Moves the book plays that this source has no game of follow the
   listed ones, `–` for `Games` and no bar; where the source has no games at all
   they stand under its sentence.
   Under it, the games here (Masters 15, Lichess four top and four recent, TWIC
