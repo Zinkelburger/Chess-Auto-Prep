@@ -465,14 +465,15 @@ final class DocumentSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The open document was deleted, so the analysis board comes up rather
-  /// than a chapter whose file is now in recovery.
+  /// The open document was deleted, so an empty board comes up rather than
+  /// a chapter whose file is now in recovery. Not the analysis last up: it
+  /// is another tab's, which nobody asked for.
   void closed() {
     if (_source == null) return;
     _editors.commit();
     _reads.drop();
     _setAsideUndo = null;
-    _analysis.putUp();
+    _analysis.putUpEmpty();
   }
 
   /// The analysis board as it was left or, given [board], [board] on a new

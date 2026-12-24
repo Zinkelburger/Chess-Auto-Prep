@@ -159,6 +159,7 @@ final class AppParts {
   late final WorkspaceRequests requests = WorkspaceRequests(
     puzzleSet: env.folders.tacticsSet,
     session: session,
+    store: env.store,
     library: documents.library,
     viewer: documents.viewer,
     games: workspace.games,

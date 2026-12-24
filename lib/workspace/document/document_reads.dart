@@ -122,9 +122,9 @@ final class _DocumentReads {
     }
     final DocumentShown shown;
     switch (read) {
-      case DocumentUnread(:final reason):
+      case DocumentUnread(:final reason, :final gone):
         log.w('open ${ref.path}', reason);
-        return OpenFailed(reason);
+        return OpenFailed(reason, gone: gone);
       case DocumentShown():
         shown = read;
     }

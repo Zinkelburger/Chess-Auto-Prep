@@ -93,6 +93,13 @@ final class _AnalysisPages {
     session.notifyListeners();
   }
 
+  /// An empty board in place of the file up: the one at hand when nothing
+  /// was done on it, else a new one.
+  void putUpEmpty() {
+    if (!board.isBlank()) board = KeptBoard(analysisBoard(side: Side.white));
+    putUp();
+  }
+
   /// Takes [edited] in memory when the board is up, keeping the version it
   /// replaces for undo; nothing is written anywhere. False when a file is
   /// up and the edit is the saver's to write.

@@ -1,0 +1,512 @@
+import 'package:chess_auto_prep/app/mode.dart';
+import 'package:chess_auto_prep/app/request_result.dart';
+import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
+import 'package:chess_auto_prep/features/library/library_state.dart';
+import 'package:chess_auto_prep/features/study/studies_state.dart';
+import 'package:chess_auto_prep/storage/chapter_files.dart';
+import 'package:chess_auto_prep/storage/document_ref.dart';
+import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/storage/saved_place.dart';
+import 'package:chess_auto_prep/storage/settings_store.dart';
+import 'package:dartchess/dartchess.dart' show Side;
+import 'package:flutter_test/flutter_test.dart';
+
+import '../support/monkey/monkey_outside.dart' show MemoryDrafts;
+import '../support/scripted_store.dart';
+import '../support/study_fixture.dart';
+import '../support/viewer_fixture.dart';
+import '../support/window_fixture.dart';
+
+/// A document tab is its document, whatever that is called: it goes along
+/// when the file, its folder or the chapter in it is renamed, and goes when
+/// the document is deleted or closed. It belongs to the mode that asked for
+/// it, and takes no unsaved work with it.
+void main() {
+  late WindowFixture w;
+  setUp(() => w = WindowFixture());
+  tearDown(() => w.dispose());
+
+  final mainline = ChapterRef.at('/repertoires/KID/Mainline.pgn');
+  final sidelines = ChapterRef.at('/repertoires/KID/Sidelines.pgn');
+  final games = collectionRef('Games');
+  final course = ChapterRef.at('/repertoires/Course/Course.pgn');
+  ChapterRef part(String section) =>
+      ChapterRef.at(course.path, section: section);
+
+  void put(DocumentRef ref, String text) =>
+      w.store.documents[ref] = Opened(text, scriptedRevision(text));
+
+  List<String> titles() {
+    final tabs = w.requests.documents.tabs;
+    return [for (final id in tabs.open) tabs.tabOf(id).title];
+  }
+
+  Future<void> go(Mode mode) async {
+    w.requests.switchTo(mode);
+    await pumpEventQueue();
+  }
+
+  /// The course read from the list, on [section].
+  Future<void> openCourse(String section) async {
+    put(course, _course);
+    w.chapterFiles.listing = Repertoires([
+      RepertoireFolder(
+        name: 'Course',
+        path: '/repertoires/Course',
+        modified: DateTime(2026),
+        chapters: [part('Open games'), part('Sicilian'), part('French')],
+      ),
+    ]);
+    await w.library.refresh();
+    await w.requests.open(part(section));
+  }
+
+  group('renamed', () {
+    test('the open chapter keeps its one tab, which closes', () async {
+      await w.requests.open(kidMain);
+      await w.requests.documents.closeIfBlank(
+        w.requests.documents.tabs.open.first,
+      );
+      expect(titles(), ['KID · Main']);
+
+      final renamed = await w.library.renameChapter(kidMain, 'Mainline');
+      expect(renamed, isA<LibraryDone>());
+      expect(titles(), ['KID · Mainline']);
+      expect(w.requests.documents.tabs.selected, mainline);
+
+      await w.requests.documents.close(mainline);
+      expect(titles(), ['Repertoires · Analysis 2']);
+      expect(w.requests.status, isNull);
+    });
+
+    test('a study does too', () async {
+      final study = studyRef('Openings');
+      put(study, threeChapterStudy);
+      await w.requests.openStudy(study, chapter: 1);
+      final before = titles();
+      expect(await w.studies.rename(study, 'Lines'), isA<StudyDone>());
+      expect(titles(), [before.first, 'Study · Lines']);
+      expect(w.session.game, 1);
+    });
+
+    test('a folder takes along the tabs of its other chapters, where they '
+        'stood, with their place and their undo', () async {
+      put(sidelines, _sideline);
+      await w.requests.open(sidelines);
+      w.session.setComment(NodePath.of(const [0]), 'Saved note');
+      await w.saver.flush();
+      w.session.cursor.forward();
+      await w.requests.open(kidMain);
+      await w.requests.open(benkoMain);
+      await w.requests.open(kidMain);
+      final before = titles();
+
+      await w.library.refresh();
+      final folder = w.library.repertoires.firstWhere((f) => f.name == 'KID');
+      expect(
+        await w.library.renameRepertoire(folder, 'Kings'),
+        isA<LibraryDone>(),
+      );
+      expect(titles(), [
+        for (final title in before) title.replaceFirst('KID', 'Kings'),
+      ]);
+
+      final moved = ChapterRef.at('/repertoires/Kings/Sidelines.pgn');
+      await w.requests.documents.select(moved);
+      expect(w.session.source, moved);
+      expect(w.session.cursor.value, NodePath.of(const [0]));
+      expect(w.session.canUndo, isTrue);
+      await w.session.undo();
+      expect(w.session.commentAt(NodePath.of(const [0])), isNull);
+    });
+
+    test('a chapter of a course file, on the board or in its tab, and '
+        'back again on undo', () async {
+      await openCourse('Sicilian');
+      await w.requests.open(part('Open games'));
+      final before = titles();
+
+      expect(
+        await w.library.renameChapter(part('Open games'), '1 e4 e5'),
+        isA<LibraryDone>(),
+      );
+      expect(titles(), [before[0], before[1], 'Course · 1 e4 e5']);
+      expect(
+        await w.library.renameChapter(part('Sicilian'), '1 e4 c5'),
+        isA<LibraryDone>(),
+      );
+      expect(titles(), [before[0], 'Course · 1 e4 c5', 'Course · 1 e4 e5']);
+
+      await w.session.undo();
+      await pumpEventQueue();
+      expect(titles(), [before[0], 'Course · Sicilian', 'Course · 1 e4 e5']);
+      await w.session.undo();
+      await pumpEventQueue();
+      expect(titles(), before);
+      await w.requests.documents.select(part('Sicilian'));
+      expect(w.session.source, part('Sicilian'));
+    });
+
+    test('a chapter of a course file that is not on the board', () async {
+      await openCourse('Sicilian');
+      await w.requests.open(benkoMain);
+      expect(
+        await w.library.renameChapter(part('Sicilian'), '1 e4 c5'),
+        isA<LibraryDone>(),
+      );
+      expect(titles().skip(1), ['Course · 1 e4 c5', 'benko · Main']);
+      await w.requests.documents.select(part('1 e4 c5'));
+      expect(w.session.source, part('1 e4 c5'));
+    });
+
+    test('its unsaved edits stay on it', () async {
+      await w.requests.open(kidMain);
+      w.session.holdsEdits = true;
+      w.session.setComment(NodePath.of(const [0]), 'Held note');
+      await w.library.renameChapter(kidMain, 'Mainline');
+      expect(titles().last, 'KID · Mainline');
+      await w.requests.open(benkoMain);
+      await w.requests.documents.select(mainline);
+      expect(w.session.hasHeldEdits, isTrue);
+      expect(
+        w.session.commentAt(NodePath.of(const [0])),
+        startsWith('Held note'),
+      );
+    });
+
+    test('its tab comes back at the next launch', () async {
+      final kept = WindowFixture(settings: SettingsStore());
+      addTearDown(kept.dispose);
+      await kept.parts.start();
+      await kept.parts.resumed;
+      await pumpEventQueue();
+      await kept.requests.open(kidMain);
+      await kept.requests.open(benkoMain);
+      final folder = kept.library.repertoires.firstWhere(
+        (f) => f.name == 'KID',
+      );
+      await kept.library.renameRepertoire(folder, 'Kings');
+      expect(kept.settings.value.openTabs, [
+        SavedPlace(
+          mode: Mode.repertoires.name,
+          path: '/repertoires/Kings/Main.pgn',
+        ),
+        SavedPlace(mode: Mode.repertoires.name, path: benkoMain.path),
+      ]);
+    });
+
+    test('Back goes to it under its new name', () async {
+      await w.requests.open(kidMain);
+      await go(Mode.study);
+      await w.library.renameChapter(kidMain, 'Mainline');
+      expect(await w.requests.back(), isA<RequestDone>());
+      expect(w.session.source, mainline);
+    });
+  });
+
+  group('deleted', () {
+    test('the only open chapter goes with its tab, and stays away', () async {
+      await w.requests.open(kidMain);
+      expect(await w.library.deleteChapter(kidMain), isA<LibraryDone>());
+      await pumpEventQueue();
+      expect(titles(), ['Repertoires · Analysis']);
+      expect(w.session.isScratch, isTrue);
+
+      await go(Mode.pgnViewer);
+      await go(Mode.repertoires);
+      expect(titles(), ['Repertoires · Analysis']);
+      expect(w.requests.status, isNull);
+    });
+
+    test('the open chapter gives way to the next of its mode', () async {
+      await w.requests.open(benkoMain);
+      await w.requests.open(kidMain);
+      await w.library.deleteChapter(kidMain);
+      await pumpEventQueue();
+      expect(w.session.source, benkoMain);
+      expect(titles(), ['Repertoires · Analysis', 'benko · Main']);
+    });
+
+    test('a study goes with its tab, and no other mode’s analysis takes '
+        'its place', () async {
+      w.session.playMove('e2e4');
+      final study = studyRef('Openings');
+      put(study, threeChapterStudy);
+      await w.requests.openStudy(study);
+      expect(await w.studies.delete(study), isA<StudyDone>());
+      await pumpEventQueue();
+      expect(w.requests.mode, Mode.study);
+      expect(w.session.tree!.children, isEmpty);
+      expect(titles(), ['Repertoires · Analysis', 'Study · Analysis 2']);
+      await go(Mode.repertoires);
+      expect(w.session.tree!.children.single.san, 'e4');
+    });
+
+    test('a chapter that is not on the board', () async {
+      await w.requests.open(kidMain);
+      await w.requests.open(benkoMain);
+      await w.library.deleteChapter(kidMain);
+      expect(titles(), ['Repertoires · Analysis', 'benko · Main']);
+      expect(w.session.source, benkoMain);
+    });
+
+    test('a chapter of a course file, on the board or not', () async {
+      await openCourse('Sicilian');
+      await w.requests.open(part('French'));
+      await w.requests.open(benkoMain);
+      await w.library.deleteChapter(part('French'));
+      expect(titles().skip(1), ['Course · Sicilian', 'benko · Main']);
+      await w.requests.documents.select(part('Sicilian'));
+      await w.library.deleteChapter(part('Sicilian'));
+      await pumpEventQueue();
+      expect(titles().skip(1), ['Course · Open games', 'benko · Main']);
+      expect(w.session.source, part('Open games'));
+    });
+
+    test('unsaved edits on it are kept in their checkpoint', () async {
+      final drafts = MemoryDrafts();
+      final held = WindowFixture(viewerDrafts: drafts);
+      addTearDown(held.dispose);
+      await held.parts.start();
+      await held.requests.open(kidMain);
+      held.session.holdsEdits = true;
+      held.session.setComment(NodePath.of(const [0]), 'Held note');
+      await held.library.deleteChapter(kidMain);
+      await pumpEventQueue();
+      expect(held.requests.documents.tabs.isOpen(kidMain), isFalse);
+      expect(drafts.kept[kidMain.path]?.text, contains('Held note'));
+    });
+
+    test('by another program, it is passed over for the next tab of the '
+        'mode', () async {
+      put(sidelines, _sideline);
+      await w.requests.open(sidelines);
+      await w.requests.open(kidMain);
+      await w.requests.open(benkoMain);
+      w.store.documents.remove(kidMain);
+      await w.requests.documents.close(benkoMain);
+      expect(w.session.source, sidelines);
+      expect(titles(), ['Repertoires · Analysis', 'KID · Sidelines']);
+    });
+
+    test('by another program, a mode whose only file it was has its own '
+        'empty board', () async {
+      put(games, threeGameFile);
+      await w.requests.openFile(games);
+      await go(Mode.repertoires);
+      await w.requests.open(kidMain);
+      w.store.documents.remove(games);
+      await go(Mode.pgnViewer);
+      expect(w.requests.mode, Mode.pgnViewer);
+      expect(w.session.isScratch, isTrue);
+      expect(w.requests.documents.tabs.isOpen(games), isFalse);
+      expect(w.requests.documents.tabs.isOpen(kidMain), isTrue);
+    });
+
+    test('by another program, its tab says so when it is picked, and goes, '
+        'but not with unsaved edits', () async {
+      await w.requests.open(kidMain);
+      w.session.holdsEdits = true;
+      w.session.setComment(NodePath.of(const [0]), 'Held note');
+      put(sidelines, _sideline);
+      await w.requests.open(sidelines);
+      await w.requests.open(benkoMain);
+      w.store.documents
+        ..remove(kidMain)
+        ..remove(sidelines);
+      await w.requests.documents.select(sidelines);
+      expect(w.requests.status, 'Sidelines is no longer on disk');
+      expect(titles(), [
+        'Repertoires · Analysis',
+        'KID · Main',
+        'benko · Main',
+      ]);
+      await w.requests.documents.select(kidMain);
+      expect(titles(), contains('KID · Main'));
+      expect(w.session.source, benkoMain);
+    });
+  });
+
+  group('Close file', () {
+    test('closes the tab, and the file stays away', () async {
+      put(games, threeGameFile);
+      await w.requests.openFile(games);
+      expect(await w.requests.closeFile(), isA<RequestDone>());
+      expect(titles(), ['Viewer · Analysis']);
+      await go(Mode.study);
+      await go(Mode.pgnViewer);
+      expect(w.session.isScratch, isTrue);
+      expect(titles(), ['Viewer · Analysis']);
+    });
+
+    test('brings up the next file of the mode, with its game list', () async {
+      final more = collectionRef('More games');
+      put(games, threeGameFile);
+      put(more, threeGameFile);
+      await w.requests.openFile(games);
+      await w.requests.openFile(more);
+      expect(await w.requests.closeFile(), isA<RequestDone>());
+      expect(w.session.source, games);
+      expect(w.viewer.file, games);
+    });
+
+    test('takes no analysis from another mode', () async {
+      put(games, threeGameFile);
+      await w.requests.openFile(games);
+      await go(Mode.repertoires);
+      w.session.playMove('e2e4');
+      await go(Mode.pgnViewer);
+      expect(w.session.source, games);
+      expect(await w.requests.closeFile(), isA<RequestDone>());
+      expect(w.requests.mode, Mode.pgnViewer);
+      expect(w.session.tree!.children, isEmpty);
+      await go(Mode.repertoires);
+      expect(w.session.tree!.children.single.san, 'e4');
+    });
+  });
+
+  group('still being read when the user goes elsewhere', () {
+    /// Asks with [ask] and goes to [mode] before the disk answers.
+    Future<void> gone(Future<Object?> Function() ask, Mode mode) async {
+      w.store.hold = true;
+      final asking = ask();
+      await pumpEventQueue();
+      w.requests.switchTo(mode);
+      await pumpEventQueue();
+      w.store.hold = false;
+      w.store.releaseAll();
+      await asking;
+      await pumpEventQueue();
+    }
+
+    test('to a page, the chapter is up when they return', () async {
+      await w.requests.open(benkoMain);
+      await gone(() => w.requests.open(kidMain), Mode.databases);
+      expect(titles().last, 'KID · Main');
+      await go(Mode.repertoires);
+      expect(w.requests.mode, Mode.repertoires);
+      expect(w.session.source, kidMain);
+    });
+
+    test('to a mode with nothing open, it does not come up there', () async {
+      await gone(() => w.requests.open(kidMain), Mode.pgnViewer);
+      expect(w.requests.mode, Mode.pgnViewer);
+      expect(w.session.isScratch, isTrue);
+      expect(titles().where((title) => title.contains('Main')), isEmpty);
+    });
+
+    test(
+      'a study on its way does not come up in the mode returned to',
+      () async {
+        final study = studyRef('Openings');
+        put(study, threeChapterStudy);
+        await w.requests.open(kidMain);
+        await gone(() => w.requests.openStudy(study), Mode.repertoires);
+        expect(w.requests.mode, Mode.repertoires);
+        expect(w.session.source, kidMain);
+      },
+    );
+
+    test('a move found in another mode is read in Repertoires, or not at '
+        'all', () async {
+      await go(Mode.study);
+      await gone(() => w.requests.readInRepertoires(kidMain, []), Mode.study);
+      expect(w.requests.mode, Mode.study);
+      expect(w.session.isScratch, isTrue);
+
+      await gone(
+        () => w.requests.readInRepertoires(kidMain, []),
+        Mode.databases,
+      );
+      expect(w.requests.mode, Mode.databases);
+      expect(titles().last, 'KID · Main');
+      await go(Mode.study);
+      expect(w.session.isScratch, isTrue);
+      await go(Mode.repertoires);
+      expect(w.session.source, kidMain);
+    });
+
+    test('another mode’s tab does not come up in the mode kept to', () async {
+      final study = studyRef('Openings');
+      put(study, threeChapterStudy);
+      await w.requests.openStudy(study);
+      await go(Mode.repertoires);
+      await w.requests.open(kidMain);
+      await gone(() => w.requests.documents.select(study), Mode.repertoires);
+      expect(w.requests.mode, Mode.repertoires);
+      expect(w.session.source, kidMain);
+      expect(titles(), contains('Study · Openings'));
+    });
+
+    test('a position set up from a page goes to Repertoires', () async {
+      await go(Mode.databases);
+      await w.requests.analysis.openPosition(
+        const Fen('8/5k2/8/3K4/3P4/8/8/8 w - - 0 1'),
+        side: Side.white,
+      );
+      expect(w.requests.mode, Mode.repertoires);
+      expect(titles().last, startsWith('Repertoires · '));
+    });
+  });
+
+  group('Discard', () {
+    Future<void> openGames() async {
+      put(games, threeGameFile);
+      await w.requests.openFile(games);
+      w.session.holdsEdits = true;
+    }
+
+    test('stays on the game that is up', () async {
+      await openGames();
+      w.session.setComment(NodePath.of(const [0]), 'Held note');
+      w.viewer.showGame(2);
+      w.session.cursor.forward();
+      w.session.discardHeld();
+      expect(w.session.game, 2);
+      expect(w.session.cursor.value, NodePath.of(const [0]));
+      expect(w.session.hasHeldEdits, isFalse);
+      w.viewer.showGame(0);
+      expect(w.session.commentAt(NodePath.of(const [0])), isNull);
+    });
+
+    test('of a tab’s edits brought back on another game, too', () async {
+      await openGames();
+      w.session.setComment(NodePath.of(const [0]), 'Held note');
+      w.viewer.showGame(1);
+      await w.requests.analysis.newAnalysisBoard();
+      await w.requests.documents.select(games);
+      expect(w.session.game, 1);
+      expect(w.session.hasHeldEdits, isTrue);
+      w.session.discardHeld();
+      expect(w.session.game, 1);
+    });
+  });
+}
+
+const _sideline = '''
+// Color: White
+
+[Event "Sidelines"]
+
+1. d4 Nf6 *
+''';
+
+const _course = '''
+// Color: White
+
+[Event "Ruy"]
+[ChapterName "Open games"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bb5 *
+
+[Event "Alapin"]
+[ChapterName "Sicilian"]
+
+1. e4 c5 2. c3 *
+
+[Event "Advance"]
+[ChapterName "French"]
+
+1. e4 e6 2. d4 d5 3. e5 *
+''';

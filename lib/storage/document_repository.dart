@@ -5,6 +5,7 @@ import 'document_ref.dart';
 import 'edit_scope.dart';
 import 'pending_writes.dart';
 import 'pgn_document_store.dart';
+import 'reference_change.dart';
 
 enum DocumentChangeKind { created, saved, moved, deleted }
 
@@ -18,6 +19,8 @@ final class DocumentChange {
     this.movedTo,
     this.folder = false,
     this.revision,
+    this.renamed = const [],
+    this.text,
   });
   final DocumentChangeKind kind;
   final String path;
@@ -27,6 +30,13 @@ final class DocumentChange {
   /// Native commit proof when this event has one. Owners may preserve live
   /// work only after adopting this exact receipt, not merely its path.
   final Revision? revision;
+
+  /// The chapters of a course file this save gave another name.
+  final List<SectionRename> renamed;
+
+  /// What this save wrote, for whoever has to know what the file still
+  /// holds; null when the event does not have it.
+  final String? text;
 
   bool touches(String root) =>
       path == root ||
@@ -88,6 +98,8 @@ final class DocumentRepository extends ChangeNotifier
           ref.path,
           kind: DocumentChangeKind.saved,
           revision: result.receipt.committed,
+          renamed: scope.references?.changes ?? const [],
+          text: text,
         ),
       );
       final secondary = result.receipt.secondaryRef;
@@ -122,6 +134,8 @@ final class DocumentRepository extends ChangeNotifier
             revision: identical(edit, primary)
                 ? result.receipt.committed
                 : null,
+            renamed: edit.scope.references?.changes ?? const [],
+            text: edit.text,
           ),
         );
       }

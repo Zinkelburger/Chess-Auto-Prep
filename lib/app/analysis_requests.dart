@@ -15,8 +15,9 @@ final class AnalysisRequests {
   /// The analysis board as it was left, in place of the file that is up,
   /// with the same question about a draft the file never took as opening
   /// another one asks.
-  Future<RequestResult> analysisBoard({KeptBoard? page}) =>
-      _analysisBoard(_requests._nextRequest(), page: page);
+  /// It comes up for [mode], the one on screen unless a tab is another's.
+  Future<RequestResult> analysisBoard({KeptBoard? page, Mode? mode}) =>
+      _analysisBoard(_requests._nextRequest(mode), page: page);
 
   /// [analysisBoard] for the request counted as [ticket], with [left] the
   /// answer to the draft question when the caller asked it.
@@ -182,10 +183,6 @@ final class AnalysisRequests {
     final leave = await _requests._leavingFile();
     if (ticket.overtaken || leave == null) return const RequestDropped();
     final from = _requests._here;
-    if (!await _session.showAnalysisBoard(board, leave.copy) ||
-        ticket.overtaken) {
-      return const RequestDropped();
-    }
     // On Train the board is the lesson's and on Puzzles the puzzle's: a
     // position is read beside them.
     final stays =
@@ -193,6 +190,11 @@ final class AnalysisRequests {
         !_requests.training &&
         !_requests.myGames.puzzling &&
         _keepBoard.contains(_requests._mode);
+    if (!stays) _requests._askedFor = Mode.repertoires;
+    if (!await _session.showAnalysisBoard(board, leave.copy) ||
+        ticket.overtaken) {
+      return const RequestDropped();
+    }
     if (!stays && !_requests._modeChosenSince) {
       _requests._inRepertoires(from);
     }

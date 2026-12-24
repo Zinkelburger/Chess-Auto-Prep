@@ -171,10 +171,17 @@ final class DraftKeeper {
   void _claim() {
     _owns = true;
     final path = _path!;
-    final ours = identical(_shownFile(), _kept[path]);
+    final ours = _sameFile(_shownFile(), _kept[path]);
     _withdraw();
     if (!ours) _setAside(path);
   }
+
+  /// Whether [a] is the file [b] is, whichever of its games each shows.
+  static bool _sameFile(Chapter? a, Chapter? b) =>
+      a != null &&
+      b != null &&
+      identical(a.lines, b.lines) &&
+      a.preamble == b.preamble;
 
   Chapter? _shownFile() {
     final shown = _session.retainedDraft?.shown;
@@ -228,8 +235,8 @@ final class DraftKeeper {
   /// [draft] parks, written by this run: its offer can stand in for them.
   Future<bool> keeps(String path, RetainedDraft draft) async {
     final file = fileOf(draft.shown);
-    if (!identical(_kept[path], file)) return false;
-    return await kept(path) == null && identical(_kept[path], file);
+    if (!_sameFile(_kept[path], file)) return false;
+    return await kept(path) == null && _sameFile(_kept[path], file);
   }
 
   /// The writes and the offer take turns, so a drop after a save cannot
