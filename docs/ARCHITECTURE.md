@@ -44,7 +44,7 @@ lib/
   workspace/        the one workspace: its view, keys, tabs and pane layout, over
     document/       session, saver, drafts, undo and where board content lands
     board/          the board, its editor, typed moves, game counter, hover previews
-    reading/        move list, comments, move note and the edit strip
+    reading/        move list, comments, notes and the edit strip
     analysis/       engine lines, engine jobs and their settings
     review/         game review, chapter audit and solitaire
     explorer/       opening explorer, local games and the game filter

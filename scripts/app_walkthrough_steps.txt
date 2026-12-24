@@ -73,6 +73,8 @@ repertoires-audit-done
   tap text="Audit this chapter"
   wait text=Checked timeout=90000
 repertoires-expectimax-running
+  try tap tooltip="1 more tab"
+  try tap tooltip="2 more tabs"
   tap text=Expectimax
   tap tooltip="Start (Home)"
   tap tooltip="Forward (→)"
@@ -140,6 +142,7 @@ repertoires-course-outline
 train-home
   mode Repertoires
   try tap tooltip=Repertoires
+  wait text=Petroff
   type text=Petroff tooltip="Search repertoires"
   pause 1
   try tap text=Petroff
@@ -175,20 +178,18 @@ train-lesson-wrong-answer
   type text=d4 tooltip="Type a move" settle=false
   pause 0.3
 train-sitting-over
-  pause 3
-  type text=Nf3 tooltip="Type a move"
-  pause 2
-  type text=Bc4 tooltip="Type a move"
-  wait text=Replay
-  type text=e4 tooltip="Type a move"
-  pause 2
-  # Missed once, the line comes round again.
-  type text=e4 tooltip="Type a move"
+  # The move missed is shown until Next plays it.
+  tap text=Next
   pause 2
   type text=Nf3 tooltip="Type a move"
   pause 2
   type text=Bc4 tooltip="Type a move"
-  pause 3
+  wait text="Missed moves again · 1 left"
+  type text=e4 tooltip="Type a move"
+  # Missed once, the line comes round again, by its first move alone.
+  wait text="Reviewing"
+  type text=e4 tooltip="Type a move"
+  wait text="Back to lines"
 train-settings
   tap text="Back to lines"
   tap tooltip="Training actions"

@@ -49,7 +49,7 @@ final class DocumentTabs {
     final page = _page(requests.boardMode ?? Mode.repertoires);
     _pages[page.id] = page;
     _recent.add(page.id);
-    tabs = PaneTabs([PaneTab(page.id, _title(page))]);
+    tabs = PaneTabs([_tab(page)]);
     session.access
       ..unsavedIn = _unsavedIn
       ..parkedIn = (path) => _parked(path)?.draft;
@@ -138,7 +138,7 @@ final class DocumentTabs {
         ..game = file.game
         ..opened = file.player;
       _pages[source] = page;
-      tabs.tabs.add(PaneTab(source, _title(page)));
+      tabs.tabs.add(_tab(page));
       back.add(source);
     }
     _recent.insertAll(0, back);
@@ -172,6 +172,15 @@ final class DocumentTabs {
     viewedFile: mode == Mode.pgnViewer && session.game != null,
     board: session.isScratch ? session.analysisPage : null,
   )..remember(session);
+
+  /// A narrow tab drops the mode and keeps the document's own name.
+  PaneTab<Object> _tab(_DocumentPage page) => PaneTab(
+    page.id,
+    _title(page),
+    short: page.mode == Mode.repertoires || _isPuzzles(page)
+        ? null
+        : page.title,
+  );
 
   /// The mode and the document, or a chapter's repertoire and the chapter:
   /// most repertoires have a `Main`, and the tabs of two would be alike.
@@ -217,6 +226,8 @@ final class DocumentTabs {
       page.opened = requests.opened(page.mode) ?? page.opened;
     }
     _pages[id] = page;
+    // Out of sight until now, an empty board pushes no tab aside.
+    if (arrived && _blankNow) tabs.moveToEnd(id);
     _show(page);
     if (page.source case final source?) _oneDraft(page, source, arrived);
     if (arrived && left != null && left.gone) {
@@ -422,7 +433,7 @@ final class DocumentTabs {
     if (!tabs.isOpen(id) ||
         tabs.selected != id ||
         tabs.tabOf(id).title != _title(page)) {
-      tabs.add(PaneTab(id, _title(page)));
+      tabs.add(_tab(page));
     }
   }
 
@@ -510,6 +521,19 @@ final class DocumentTabs {
       if (result is RequestRefused) problem ??= result.sentence;
     } while (result is RequestRefused);
     if (result is RequestDone && problem != null) requests.say(problem);
+  }
+
+  /// Whether the tab [id] has its place in the row while another is up. An
+  /// analysis board nothing was done on has none: it waits out of sight for
+  /// the next mode with nothing of its own to show.
+  bool stands(Object id) => !(_pages[id]?.isBlank ?? false);
+
+  /// An empty analysis board, asked for: one nothing was done on when there
+  /// is one, else a new one.
+  Future<void> newBoard() async {
+    if (_disposed) return;
+    if (_blankNow) return requests.cancelPending();
+    await _bringUpEmpty(requests.mode, const {});
   }
 
   /// An empty board for [mode], other than the tabs [past].

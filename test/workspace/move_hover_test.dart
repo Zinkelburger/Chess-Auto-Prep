@@ -142,6 +142,7 @@ void main() {
         ),
         settings: settings,
         moves: entry,
+        engineAsks: 0,
       );
       expect(await drawn(tester, Material(child: board())), isEmpty);
       expect(

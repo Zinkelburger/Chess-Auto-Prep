@@ -2,24 +2,24 @@ import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/ui/board_marks.dart';
+import 'package:chess_auto_prep/ui/game_stepper.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:chess_auto_prep/ui/workspace_sizes.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_pane.dart';
 import 'package:chess_auto_prep/workspace/board/board_column.dart';
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
 import 'package:chess_auto_prep/workspace/board/move_field.dart';
 import 'package:chess_auto_prep/workspace/board/move_shapes.dart';
-import 'package:chess_auto_prep/workspace/reading/move_note.dart';
 import 'package:dartchess/dartchess.dart' show Square;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/app_fonts.dart';
 import '../support/fixtures.dart';
 import '../support/session_fixture.dart';
 
-/// The board and the note under it share the column's height: the note has
-/// its room while the board is big enough to play on, and gives it up in a
-/// window too short for both.
+/// The board over its row and the engine's room, whatever the height.
 void main() {
   late SessionFixture fixture;
   late EngineAnalysis analysis;
@@ -47,26 +47,37 @@ void main() {
     WidgetTester tester,
     double height, {
     ValueChanged<String>? onMove,
+    double width = 420,
+    double text = 1,
+    bool counter = false,
+    bool quiet = false,
   }) async {
     await tester.binding.setSurfaceSize(Size(800, height));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
         theme: darkTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(text)),
+          child: child!,
+        ),
         home: Scaffold(
           body: Align(
             alignment: Alignment.topLeft,
             child: SizedBox(
-              width: 420,
+              width: width,
               height: height,
               child: BoardAndCounter(
                 session: fixture.session,
                 settings: settings,
                 analysis: analysis,
                 onMove: onMove ?? (_) {},
-                counter: false,
+                counter: counter,
+                quiet: quiet,
                 moves: moves,
-                noteEditable: true,
+                engineAsks: enginePaneHeight(analysis),
                 engine: (open) => EnginePane(
                   session: fixture.session,
                   analysis: analysis,
@@ -83,25 +94,64 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('a tall column keeps the note under a board with room to '
-      'play on', (tester) async {
-    await pump(tester, 900);
-    expect(find.byType(MoveNote), findsOneWidget);
-    expect(
-      tester.getSize(find.byType(BoardView)).width,
-      greaterThanOrEqualTo(boardCrampedSide),
+  testWidgets('a low column shows fewer whole engine lines under a scrollbar, '
+      'a tall one all of them', (tester) async {
+    Rect gear() => tester.getRect(find.byTooltip('Show lines'));
+    Rect last() => tester.getRect(find.text('Memory'));
+    await pump(tester, 700);
+    await tester.tap(find.byTooltip('Engine settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Memory').hitTestable(), findsOneWidget);
+    await pump(tester, 480);
+    await tester.pumpAndSettle();
+    final room = find.ancestor(
+      of: find.byType(EnginePane),
+      matching: find.byType(Scrollable),
     );
+    final shown = tester.getRect(room.first);
+    expect(shown.height, engineBarHeight + engineLeastRows * engineRowHeight);
+    expect(shown.contains(gear().center), isTrue);
+    expect(last().top, greaterThanOrEqualTo(shown.bottom));
+    expect(
+      ScrollbarTheme.of(
+        tester.element(find.byType(EnginePane)),
+      ).thumbVisibility?.resolve({}),
+      isTrue,
+    );
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a short column gives the note\'s room to the board', (
-    tester,
-  ) async {
-    await pump(tester, 600);
-    expect(find.byType(MoveNote), findsNothing);
-    expect(
-      tester.getSize(find.byType(BoardView)).width,
-      greaterThan(boardCrampedSide),
+  testWidgets('a narrow quiet board has the whole game counter, and the move '
+      'field takes its room only while it is used', (tester) async {
+    await tester.runAsync(loadAppFonts);
+    fixture.dispose();
+    fixture = await openSession(
+      [
+        for (var game = 1; game <= 120; game++)
+          '[Event "Game $game"]\n[Result "*"]\n\n1. e4 *\n',
+      ].join('\n'),
     );
+    await fixture.session.open(fixture.ref, game: 6);
+    analysis.dispose();
+    analysis = EngineAnalysis(
+      fixture.session,
+      () async => const StartFailed('test'),
+    );
+    Finder next() => find.byTooltip('Next game (↓)');
+    await pump(tester, 500, width: 290, text: 1.5, counter: true, quiet: true);
+    expect(find.text('of 120'), findsOneWidget);
+    expect(next().hitTestable(), findsOneWidget);
+    moves.focus.requestFocus();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('120'), findsOneWidget);
+    expect(
+      tester.getRect(find.byType(GameStepper)).left,
+      greaterThanOrEqualTo(tester.getRect(find.byType(MoveField)).right),
+    );
+    expect(tester.takeException(), isNull);
+    moves.focus.unfocus();
+    await tester.pumpAndSettle();
+    expect(next().hitTestable(), findsOneWidget);
   });
 
   testWidgets('a low pane squeezes the board and not the rows under it', (

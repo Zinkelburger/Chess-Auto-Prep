@@ -18,7 +18,9 @@ import '../ui/move_notation.dart';
 import '../ui/navigation_pages.dart';
 import '../ui/pane_tabs.dart';
 import '../ui/status_bar.dart';
+import '../ui/text_scale.dart';
 import '../ui/theme.dart';
+import '../ui/workspace_sizes.dart';
 import '../workspace/board/board_claim.dart';
 import '../workspace/board/move_field.dart';
 import '../workspace/book/book_chip.dart';
@@ -614,8 +616,9 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
                     tabs: _requests.documents.tabs,
                     onSelect: (id) => unawaited(_requests.documents.select(id)),
                     onClose: (id) => unawaited(_requests.documents.close(id)),
-                    onAdd: () =>
-                        unawaited(_requests.analysis.newEmptyAnalysis()),
+                    onAdd: () => unawaited(_requests.documents.newBoard()),
+                    leastWidth: documentTabMinWidth,
+                    stands: _requests.documents.stands,
                   ),
                   Expanded(child: _split()),
                 ],
@@ -630,10 +633,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   /// workspace filling the rest, with a divider to drag between each pair.
   Widget _split() => LayoutBuilder(
     builder: (context, room) {
-      _columns.fit(
-        room.maxWidth,
-        MediaQuery.textScalerOf(context).scale(14) / 14,
-      );
+      _columns.fit(room.maxWidth, textScaleOf(context));
       return MultiSplitViewTheme(
         data: paneTheme(Theme.of(context).colorScheme),
         child: MultiSplitView(
@@ -728,10 +728,10 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
       workspace: _boardWorkspace,
       tabs: _tabs,
       layout: _inspecting ? null : _view.layout,
+      boardLayout: _view.layout,
       editing: _boardEditing,
       moves: _moves,
       hooks: WorkspaceHooks(
-        builder: _view is RepertoiresView,
         onAnnotate: !_inspecting && _view.editSwitch
             ? _requests.training
                   ? () => unawaited(_trainDoors.turn(CardSide.edit))
@@ -742,12 +742,10 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
             ? (side) => unawaited(_trainDoors.turn(side))
             : null,
         studyTools: !_inspecting && _view.studyTools,
-        noteEditing: _view is RepertoiresView,
         header: _view.header,
         underHeading: _inspecting ? null : _view.underHeading,
         chapterHeading: () => !_inspecting && _view.chapterHeading,
         quietBoard: _view.quietReading && !_boardEditing.value,
-        largeBoard: _view.quietReading,
         paneActions: _inspecting ? null : () => _view.paneActions(_editing),
         explorerFileBar: _inspecting ? null : _view.explorerFileBar,
         gameCounter: !_inspecting && _view.gameCounter,

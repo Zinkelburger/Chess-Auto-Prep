@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../ui/app_action.dart';
 import '../ui/app_icons.dart';
 import '../ui/pane_tabs.dart';
+import '../ui/shown_scrollbars.dart';
 import '../ui/theme.dart';
 import 'action_layout.dart';
 import 'action_panes.dart';
@@ -33,14 +34,12 @@ import 'workspace.dart';
 import 'workspace_hooks.dart';
 import 'workspace_tabs.dart';
 
-/// The board with the game counter, the engine's lines and the move's note
-/// under it on the left; on the right the reading card: the panes of tabs
-/// — the moves, the opponent's replies, the explorer, the search — then
-/// the edit strip while there is editing or trouble, and the navigation
-/// row. The heading is the top of the moves and scrolls with them, as a
-/// book heads a game.
-/// The card starts wider than the board. The keys that
-/// walk the line and take an edit back are [WorkspaceKeys], above every
+/// The board with the game counter and the engine's lines under it on the
+/// left; on the right the reading card: the panes of tabs — the moves, the
+/// opponent's replies, the explorer, the search — then the edit strip while
+/// there is editing or trouble, and the navigation row. The heading is the
+/// top of the moves and scrolls with them, as a book heads a game. The keys
+/// that walk the line and take an edit back are [WorkspaceKeys], above every
 /// column that edits the document.
 class WorkspaceView extends StatelessWidget {
   const WorkspaceView({
@@ -48,6 +47,7 @@ class WorkspaceView extends StatelessWidget {
     required this.workspace,
     required this.tabs,
     this.layout,
+    this.boardLayout,
     required this.editing,
     required this.moves,
     this.hooks = const WorkspaceHooks(),
@@ -61,6 +61,10 @@ class WorkspaceView extends StatelessWidget {
   final PaneTabs<WorkspaceTab> tabs;
   final ActionLayout? layout;
 
+  /// Whose board width this keeps when [layout] is not on screen: the mode's
+  /// own, so that its Analysis tab leaves the board where it was.
+  final ActionLayout? boardLayout;
+
   /// Whether the edit strip is open. The shell owns it: the Actions menu
   /// turns it, and the strip's Done turns it off.
   final ValueNotifier<bool> editing;
@@ -72,50 +76,25 @@ class WorkspaceView extends StatelessWidget {
   /// What the mode on screen and the shell add.
   final WorkspaceHooks hooks;
 
-  /// The board and the card beside it, with a divider the user can drag
-  /// between them. The card starts the wider of the two: training, the
-  /// replies and the explorer have more to say than a board needs room for.
-  /// The sizes live in the split view's own state, so they survive a
-  /// rebuild and are lost with the window. The board shrinks to what its
-  /// side leaves it.
   @override
-  Widget build(BuildContext context) {
-    // Rebuilt when the Notes tab comes up or goes, not on every drag or tab
-    // switch the layout tells of: the panes and the split follow the layout
-    // themselves.
-    return _NoteRoom(
-      child: ValueListenableBuilder<bool>(
-        valueListenable: _Changes(layout ?? tabs, () => _notesUp),
-        builder: (context, _, _) => ValueListenableBuilder<double>(
-          // Rebuilt when the engine's room changes, not on its every line.
-          valueListenable: _Changes(
-            workspace.analysis,
-            () => enginePaneHeight(workspace.analysis),
-          ),
-          builder: (context, _, _) => BoardAndCard(
-            board: (_) => _BoardSide(view: this),
-            card: (_) => _ReadingCard(view: this),
-            layout: layout,
-            boardWidth: hooks.largeBoard || hooks.trainingTools
-                ? (height) =>
-                      boardColumnWidth(
-                        height - 2 * Space.l,
-                        // Training has the engine in the card.
-                        engineRoom: hooks.trainingTools
-                            ? 0
-                            : enginePaneHeight(workspace.analysis),
-                      ) +
-                      2 * Space.l
-                : null,
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ValueListenableBuilder<double>(
+    // Rebuilt when the engine's room changes, not on its every line.
+    valueListenable: _Changes(workspace.analysis, _engineAsks),
+    builder: (context, engineAsks, _) => BoardAndCard(
+      board: (_) => _BoardSide(view: this, engineAsks: engineAsks),
+      card: (_) => _ReadingCard(view: this),
+      layout: layout ?? boardLayout,
+      engineAsks: engineAsks,
+    ),
+  );
 
-  /// Whether the Notes tab is up in a pane. It is where the note is
-  /// written then, so the card under the board and the edit strip show
-  /// theirs to read and keep no second box for the same words.
+  /// The room the engine asks for under the board, the same on or off;
+  /// training has it in the card instead.
+  double _engineAsks() =>
+      hooks.trainingTools ? 0 : enginePaneHeight(workspace.analysis);
+
+  /// Whether the Notes tab is up in a pane. It is where the note is written
+  /// then, so the edit strip keeps no second box for the same words.
   bool get _notesUp {
     final layout = this.layout;
     return layout == null
@@ -128,73 +107,25 @@ class WorkspaceView extends StatelessWidget {
   }
 }
 
-/// Whether the move's note fits under the board, told by the board column
-/// after each layout and read by the edit strip, which writes the note
-/// itself when it does not.
-class _NoteRoom extends StatefulWidget {
-  const _NoteRoom({required this.child});
-
-  final Widget child;
-
-  static ValueNotifier<bool> of(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<_NoteRoomScope>()!.shown;
-
-  @override
-  State<_NoteRoom> createState() => _NoteRoomState();
-}
-
-class _NoteRoomState extends State<_NoteRoom> {
-  final _shown = ValueNotifier(true);
-
-  @override
-  void dispose() {
-    _shown.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      _NoteRoomScope(shown: _shown, child: widget.child);
-}
-
-class _NoteRoomScope extends InheritedWidget {
-  const _NoteRoomScope({required this.shown, required super.child});
-
-  final ValueNotifier<bool> shown;
-
-  @override
-  bool updateShouldNotify(_NoteRoomScope oldWidget) => shown != oldWidget.shown;
-}
-
 /// The board, or whatever has claimed it, with the view's margin.
 class _BoardSide extends StatelessWidget {
-  const _BoardSide({required this.view});
+  const _BoardSide({required this.view, required this.engineAsks});
 
   final WorkspaceView view;
+  final double engineAsks;
 
   @override
   Widget build(BuildContext context) {
-    final WorkspaceView(:workspace, :hooks, :editing, :moves) = view;
+    final WorkspaceView(:workspace, :hooks, :moves) = view;
     return Padding(
       padding: const EdgeInsets.all(Space.l),
-      child: ListenableBuilder(
-        listenable: Listenable.merge([hooks.boardClaim, editing]),
-        builder: (context, _) => switch (hooks.boardClaim?.value) {
+      child: ValueListenableBuilder(
+        valueListenable: hooks.boardClaim ?? const _NoClaim(),
+        builder: (context, claim, _) => switch (claim) {
           null => BoardAndCounter(
             session: workspace.session,
-            // With `Read | Edit` on the card, that is what makes the
-            // note a field.
-            noteEditable:
-                hooks.builder &&
-                !view._notesUp &&
-                (!hooks.editSwitch || editing.value),
-            reserveNote: hooks.builder || hooks.noteEditing,
-            editing: hooks.noteEditing && !hooks.editSwitch && !view._notesUp
-                ? editing
-                : null,
             quiet: hooks.quietBoard,
-            engineInBoard: !hooks.trainingTools,
-            noteShown: _NoteRoom.of(context),
+            engineAsks: engineAsks,
             settings: workspace.settings,
             analysis: workspace.analysis,
             onMove: hooks.onBoardMove ?? workspace.session.playMove,
@@ -220,6 +151,7 @@ class _BoardSide extends StatelessWidget {
             claim: claim,
             settings: workspace.settings,
             moves: moves,
+            engineAsks: engineAsks,
           ),
         },
       ),
@@ -228,8 +160,8 @@ class _BoardSide extends StatelessWidget {
 }
 
 /// The reading column is a card: darker than the window around it, its
-/// corners rounded, the board's margin kept on three sides and the
-/// divider's on the fourth. The words sit in from its edge.
+/// corners rounded, the board's margin around it. The words sit in from its
+/// edge.
 class _ReadingCard extends StatelessWidget {
   const _ReadingCard({required this.view});
 
@@ -263,56 +195,71 @@ class _ReadingCard extends StatelessWidget {
                   layout: layout,
                 ),
               ),
-              // The note is written under the board only where it fits
-              // there; in a short window the strip writes it. However long the
-              // note, the strip leaves the panes over it their least height
-              // and scrolls.
-              ValueListenableBuilder<bool>(
-                valueListenable: _NoteRoom.of(context),
-                builder: (context, noteShown, _) => ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: max(
-                      0,
-                      card.maxHeight - 2 * navRowHeight - cardPanesMinHeight,
-                    ),
+              // However long the note, the strip leaves the panes over it
+              // their least height and scrolls. It follows the panes: the
+              // Notes tab takes the note from it.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: max(
+                    0,
+                    card.maxHeight - 2 * navRowHeight - cardPanesMinHeight,
                   ),
+                ),
+                child: ShownScrollbars(
                   child: SingleChildScrollView(
-                    child: EditStrip(
-                      session: workspace.session,
-                      saver: workspace.saver,
-                      editing: editing,
-                      onSave: hooks.onSaveHeld,
-                      commentInNote:
-                          (hooks.noteEditing && noteShown) || view._notesUp,
-                      studyTools: hooks.studyTools,
-                      done: !hooks.editSwitch,
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: _Changes(
+                        layout ?? tabs,
+                        () => view._notesUp,
+                      ),
+                      builder: (context, notesUp, _) => EditStrip(
+                        session: workspace.session,
+                        saver: workspace.saver,
+                        editing: editing,
+                        onSave: hooks.onSaveHeld,
+                        note: !notesUp,
+                        studyTools: hooks.studyTools,
+                        done: !hooks.editSwitch,
+                      ),
                     ),
                   ),
                 ),
               ),
-              // While part of the game is hidden the arrows would walk into it.
-              _UnlessHidden(
-                session: workspace.session,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (!hooks.trainingTools) _forkLine(editing),
-                    const Divider(height: 1),
-                    NavRow(
-                      session: workspace.session,
-                      book: layout?.book,
-                      bookRoom: hooks.trainingTools,
-                      leadingWidth: hooks.onTurn == null
-                          ? navSwitchWidth
-                          : navTrainSwitchWidth,
-                      leading: hooks.editSwitch ? _switch : null,
-                    ),
-                  ],
-                ),
-              ),
+              _foot(),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// The fork's moves and the row with the arrows. While part of the game is
+  /// hidden the arrows would walk into it.
+  Widget _foot() {
+    final WorkspaceView(:workspace, :layout, :editing, :hooks) = view;
+    return _UnlessHidden(
+      session: workspace.session,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!hooks.trainingTools) _forkLine(editing),
+          const Divider(height: 1),
+          NavRow(
+            session: workspace.session,
+            book: layout?.book,
+            leadingWidth: hooks.onTurn == null
+                ? navSwitchWidth
+                : navTrainSwitchWidth,
+            leading: hooks.editSwitch ? _switch : null,
+            tools: layout == null || !layout.opensBeside
+                ? null
+                : ({required compact}) => PaneTools(
+                    layout: layout,
+                    actions: hooks.paneActions,
+                    compact: compact,
+                  ),
+          ),
+        ],
       ),
     );
   }

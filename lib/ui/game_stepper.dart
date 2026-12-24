@@ -102,16 +102,20 @@ class _GameStepperState extends State<GameStepper>
     final next = total == 0 || at == total - 1
         ? null
         : () => widget.onShow(at == null ? 0 : at + 1);
-    // Whole beside the move field on a 280-pixel board. Narrower, `of N`
-    // is cut short first, then the steps go (↑ and ↓ still walk), so
-    // the row never spills.
+    // In a row too narrow for all of it `of N` is written `/N`, then the
+    // steps go (↑ and ↓ still walk), so no number is cut and none spills.
     final box = _boxWidth(context);
+    final whole = _wordsWidth(context, 'of $total');
     return LayoutBuilder(
       builder: (context, room) {
+        final spare = room.maxWidth - box - Space.s;
+        final short = '/$total';
+        final fits = spare >= 2 * _stepWidth + whole;
         final steps =
-            room.maxWidth >= 2 * _stepWidth + box + Space.s + Space.xl;
+            fits || spare >= 2 * _stepWidth + _wordsWidth(context, short);
         final number = min(box, max(0.0, room.maxWidth - Space.s));
         return Row(
+          mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: widget.alignment,
           children: [
             if (steps)
@@ -124,7 +128,7 @@ class _GameStepperState extends State<GameStepper>
             const SizedBox(width: Space.s),
             Flexible(
               child: Text(
-                'of $total',
+                fits || !steps && spare >= whole ? 'of $total' : short,
                 style: text.bodySmall,
                 maxLines: 1,
                 softWrap: false,
@@ -147,6 +151,19 @@ class _GameStepperState extends State<GameStepper>
         '${widget.total}'.length * gameDigitWidth + 2 * Space.s,
       ) *
       textScaleOf(context);
+
+  static double _wordsWidth(BuildContext context, String words) {
+    final text = TextPainter(
+      text: TextSpan(text: words, style: Theme.of(context).textTheme.bodySmall),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    // A whole pixel over the words, or rounding would cut the last one.
+    final width = text.width.ceilToDouble() + 1;
+    text.dispose();
+    return width;
+  }
 
   /// How wide a step's button is at the small icon size.
   static const _stepWidth = IconSize.menu + 2 * Space.s;

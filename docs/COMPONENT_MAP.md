@@ -231,9 +231,12 @@ comes back to the level it was left on, and Back and Forward keep the id.
   `line_folds.dart` (`session.cursor.folds`) owns which side lines are folded;
   `line_frame.dart` draws the rule that folds one, and `move_mark.dart` marks where
   each move is written, for the page to be held by it.
+- `workspace/board/board_room.dart` is the board's size: pure functions from the
+  room and the engine's lines, used by `BoardAndCard` for the column and `board_column.dart` for the board in
+  it. `ui/workspace_sizes.dart` holds the numbers, `ui/tab_fit.dart` which tabs a
+  full strip shows, `ui/shown_scrollbars.dart` the scrollbar kept in sight.
 - Repertoires starts with two panes on Read and Edit: Moves on the left, Expectimax
-  on the right (`ActionLayout.startBuilding`), the moves at 45% of the card
-  (`builderMovesShare`). Below 1480px (scaled with text size), library and
+  on the right (`ActionLayout.startBuilding`). Below 1480px (scaled with text size), library and
   chapter navigation share one column with Repertoires/Chapters tabs
   (`NavigationPages`); wider windows show both columns. Both pages retain their
   search and selection while switching or resizing, and what is due stands over
@@ -244,10 +247,11 @@ comes back to the level it was left on, and Back and Forward keep the id.
   `ActionPaneSplit.share`, which the mode's layout remembers. Rendering clamps
   allocations to the selected tools' widths, including nested splits, without
   overwriting saved proportions. Moves reserves 280px before text scaling when
-  space permits; insufficient space divides proportionally. A pane narrower than
-  its tab's least width scrolls
-  sideways: 320px for most tabs, 180px for Moves, 240px for Expectimax, whose
-  bar moves fields down when their text-scaled widths and the gear no longer fit. Repertoires and
+  space permits; insufficient space divides proportionally. Panes side by side
+  without their tabs' least widths stand one above the other; a tab in a pane
+  still narrower than its least scrolls sideways, with its scrollbar in sight.
+  The least is 180px for Moves and 240px for the rest; Expectimax's bar moves
+  fields down when their text-scaled widths and the gear no longer fit. Repertoires and
   the viewer open a tab picked from `+` under a lone pane
   (`ActionLayout.opensBeside`); the lesson (`LessonView`) fits half
   the card, its moves taking the height left and scrolling to the latest

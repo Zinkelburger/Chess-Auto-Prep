@@ -189,18 +189,34 @@ Neutral charcoal with a single desaturated blue; all other colour is semantic.
 ## Layout
 
 The window is a top bar (mode name, Actions, Settings), a document tab strip,
-an optional left list column, then the workspace: the board column (board,
-the typed-move field named `Move` with its feedback line, compact engine
-lines, note card) beside the reading card's
-panes, first shared two parts board to three parts card; in the PGN Viewer and
-Study, and in Repertoires on Train, the board starts as large as the height
-allows, in up to half the width. Panes split right or
-below from a tab's context menu; each pane has a browser-style tab strip
-(34px tabs, the chosen one filled). The sentence about the last action sits
+an optional left list column, then the workspace: the board column beside the
+reading card's panes. The board and the card start on one line, with the same
+16px around and between them; that gutter is the divider, and no line is drawn
+in it. The sentence about the last action sits
 in the top bar's empty middle on one line (all of it on hover), in the error
-colour only when the action could not be done; it never pushes the page down. Repertoires starts split on Read and Edit:
-Moves on the left, Expectimax on the right; the book opens under the moves
-from its button.
+colour only when the action could not be done; it never pushes the page down.
+
+**The board's size** is one rule in every mode (`workspace/board/board_room.dart`):
+as large as the height leaves over what is under it, in what the card leaves of
+the width. Under it are one row (the typed-move field named `Move`, why a move
+was refused, the game counter at the board's far edge) and the engine's room,
+kept whether the engine is on, off or out of sight; nothing else. On Train the
+engine is in the card and its room is the board's: the size may change on the way
+in and out, never during a lesson. The card starts
+with 45% of the width. A board under 480px comes first: the card goes down to
+its least, and the engine shows fewer whole lines, two at least, the rest under a
+scrollbar. The panes share what the card has: side by side where each gets 240px,
+one above the other where it does not, and the board is the same either way. So
+it is 616px in the default 1440 by 900 window and 469px at 1280 by 720, with two
+panes side by side in both. Its size follows the window and the number of engine
+lines, never what is on, and a wider or higher window never shrinks it (but for
+the outline, which opens beside the list at 1480px).
+A divider that was dragged keeps the player's share; a double click gives it back.
+
+Panes split right or below from a tab's context menu, 8px apart; each has a
+browser-style tab strip (34px tabs, the chosen one filled). Repertoires starts
+split on Read and Edit: Moves on the left, Expectimax on the right; the book
+opens under the moves from its button.
 
 Spacing is a five-step scale (4, 8, 12, 16, 24); every gap is one of them,
 except `tightInset` (3), the room around the smallest labels.
@@ -208,16 +224,16 @@ The list column starts 260px wide (300px in Players) and the outline
 220px. Below 1480px, scaled with text size, the repertoire list and chapter
 outline share one 260px column with Repertoires/Chapters tabs; both remain
 available and keep their searches. Wider windows show both columns. The
-dividers drag, and so does the gap between two tool panes. Repertoires' Moves
-start at 45% of the card beside Expectimax, with a preferred 280px reading width
-before text scaling. Rendered pane widths respect their contents, including
-nested splits, while keeping the player's saved proportions for wider windows. Minimums keep
-content usable: 180px for any pane, 320px for the board column, 300px for the
-reading card, 320px for a tool pane (180px for Moves, 240px for Expectimax). A
-tool picked while the card is one pane opens under it, so a tool pane is laid
-out to work at half the card's height. A pane shorter
+dividers drag, and so does the gap between two tool panes. Rendered pane widths respect the
+panes' least, including nested splits, while keeping the player's saved
+proportions for wider windows. Minimums keep content usable: 180px for a list,
+140px for a pane's height, 320px for the board column, 320px for the reading card,
+240px for a pane beside another, grown with the text. A
+tool picked while the card is one pane opens under it with the larger part of
+the height, and is laid out to work there. A pane shorter
 than its content's minimum scrolls as a whole rather than squeezing a list to
-nothing. Rows are fixed: 34px list rows, 28px engine and reply rows, 32px
+nothing, and whatever in the card holds more than it shows keeps a thin
+scrollbar in sight. Rows are fixed: 34px list rows, 28px engine and reply rows, 32px
 search rows, 44px two-line rows (a name over what is known of it, or a game's players over when and where they played).
 
 At a larger text size everything measured in words grows by the same factor
@@ -306,6 +322,8 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 
 ### Pane tabs
 - **Style:** 34px tall, up to 220px wide and never wider than the strip (a long title ends in an ellipsis), 6px radius; the chosen tab filled in Selection Grey; a 2px line shows where a dragged tab will land. Tabs close from the right-click menu. The list column's Repertoires / Chapters / Positions tabs use the same height and inset.
+- **Full strip:** no tab is ever half in sight. Document tabs drop the mode for the document's own name, then give way evenly to the chosen one, which stays whole, down to 112px (the whole title on hover); pane tabs, whose names are a word, are never cut. Past that the strip shows fewer, the chosen one always among them, and a button with the number of the rest lists them (`3 ⌄`). An empty analysis board has a tab only while it is up.
+- **Page:** Moves alone has no strip and no frame; its `+ Tools` is at the end of the row with the arrows, as Lichess has its menu, and covers no words.
 
 ### Menus
 - **Style:** Graphite Panel, 1px outline, 8px radius, 32px rows with the body-small label. Every menu row is a `menu_entry` (the top bar's Actions and mode menus, a row's `⋯`, a pane's `+`) or a `showActionContextMenu` row (right-click menus), and they look the same.
@@ -354,7 +372,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 ### Engine lines
 - **Style:** an inline bar, not a Lichess headline: a small switch and status, then 28px rows with a 54px score gutter and the moves after it. Resting on a move draws the line's first move on the board, and floats the board of a later one.
 - **Status:** depth, speed and nodes, then the engine's own name (`Depth 24 · 12 MN/s · 345M nodes · Stockfish 19`), in tabular figures; the rows carry no depth. The gear's rows are typeable steppers, as in Settings ▸ Engine.
-- **Room:** the switch's row and the rows below keep their height whether the engine is on, off, paused or showing its settings; empty rows are blank space, never a placeholder. The board above does not change size when the engine is switched, but for a quiet board under 480px (a low window, read as a book), which has the engine's room while it is off.
+- **Room:** the switch's row and the rows below keep their height whether the engine is on, off, paused or showing its settings; empty rows are blank space, never a placeholder. The board above does not change size when the engine is switched. A low window shows two of the rows at a time, and scrolls to the rest.
 - **Bughouse:** one block of rows per board, each row one move for the player on move there, the move in bold, its score in pawns for A + B (a line without one reads a muted `—`, a choice to wait a muted `sit` that says why on hover); with two boards the rows sit under their board and both move lists stand side by side in the panel. The engine's moves are drawn on the board as lila draws them: its choice in pale blue (`engineBestArrow`), close alternatives in thinner pale grey (`engineOtherArrow`).
 
 ### Bughouse reserve (lila's pocket)
@@ -373,7 +391,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Style:** Reading Black card, 8px radius, 24px inset; movetext in 16px mono at 1.7, the main line's moves at weight 600 where there are variations, comments in 16px prose at a 640px measure, the column centred in a wider card; under 360px the inset is 12px. A main-line comment is a paragraph; a side line's short note runs on among its moves at the prose's 1.55. A move's number is muted and sits closer to its move than one move does to the next. Mistakes are marked and clickable; no per-move evaluations in the movetext.
 - **Side lines:** indented 14px behind a 1px rule that lights up under the pointer and folds the line, with a muted `⌄` at its head. A folded line is `›` and its first move, muted, in the running text of the line it left; it takes no row of its own.
 - **Still page:** folding keeps the lines on screen where they are, and the page turns only when the cursor leaves its upper two thirds.
-- **Read | Edit | Train:** in Repertoires the card's foot starts with a compact `Read | Edit | Train` segmented button, in the PGN Viewer and Study with `Read | Edit`, then the four move arrows. It is the only control that opens and closes editing there, and turning it moves neither the board (but for the small quiet board above, and for Train, whose board is larger) nor itself; the edit strip (glyphs, note) opens directly above it, so the strip has no Done of its own. In the viewer and Study, Read keeps the board quiet, as a book, and Edit gives it the engine row and the move field; Repertoires keeps them on both, and Train has the lesson in the card and no editing.
+- **Read | Edit | Train:** in Repertoires the card's foot starts with a compact `Read | Edit | Train` segmented button, in the PGN Viewer and Study with `Read | Edit`, then the four move arrows. It is the only control that opens and closes editing there, and turning it moves neither the board nor itself, but for Train, whose board is larger; the edit strip opens directly above it, so the strip has no Done of its own. The strip is the same in every mode: undo, redo and what became of the words; one row of flat marks, the six on the move and the eight on the position; the note. While the Notes tab has the note, the strip has no second box for it. In the viewer and Study, Read keeps the board quiet, as a book, and Edit gives it the engine row and the move field; Repertoires keeps them on both, and Train has the lesson in the card and no editing.
 
 ## Do's and Don'ts
 

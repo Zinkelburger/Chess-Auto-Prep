@@ -3,6 +3,7 @@ import 'package:chess_auto_prep/workspace/board/game_counter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/app_fonts.dart';
 import '../support/viewer_fixture.dart';
 
 void main() {
@@ -87,6 +88,7 @@ void main() {
 
   testWidgets('fits whole beside the move field on a 280-pixel board, and '
       'gives way rather than spilling on a narrower one', (tester) async {
+    await tester.runAsync(loadAppFonts);
     await pump(tester, width: 280 - moveFieldWidth);
     expect(tester.takeException(), isNull);
     expect(find.text('of 3'), findsOneWidget);
@@ -99,5 +101,5 @@ void main() {
       expect(find.byType(TextField), findsOneWidget);
     }
     expect(find.byTooltip('Next game (↓)'), findsNothing);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }
