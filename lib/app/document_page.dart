@@ -81,3 +81,16 @@ final class _DocumentPage {
     }
   }
 }
+
+/// A tab on its way back to the board.
+final class _BringingBack {
+  _BringingBack(this.page);
+
+  _DocumentPage page;
+
+  /// The request that brings it, once made.
+  Ticket? asked;
+
+  /// Whether the user has asked for nothing newer.
+  bool get wanted => asked?.current ?? true;
+}

@@ -91,8 +91,7 @@ final class DocumentSession extends ChangeNotifier {
   /// later save still checks that revision; external edits cannot be
   /// overwritten. The saves under them keep their undo while that revision
   /// is the file's. A chapter the changes left no line of gives way to one
-  /// they have. The board keeps the game that is up, or goes to the one the
-  /// draft shows when the user asked for the draft and [goThere].
+  /// they have. The board keeps its game, or with [goThere] takes the draft's.
   void restoreDraft(RetainedDraft draft, {bool goThere = false}) {
     if (_source == null) return;
     final before = _chapter;
@@ -302,9 +301,6 @@ final class DocumentSession extends ChangeNotifier {
   ChapterRef? get source => _source;
   Ticket get openTicket => _reads.now;
 
-  /// Whether another document is on its way to the board.
-  bool get opening => _reads.pending != null;
-
   int? get game => _chapter?.game;
   GameTree? get tree => _chapter?.tree;
 
@@ -473,15 +469,12 @@ final class DocumentSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The open document was deleted, so an empty board comes up rather than
-  /// a chapter whose file is now in recovery. Not the analysis last up: it
-  /// is another tab's, which nobody asked for. Another document being read
-  /// comes up all the same.
+  /// The open document was deleted: an empty board comes up, not the analysis
+  /// last up, which is another tab's; a document being read still arrives.
   void closed() {
-    final path = _source?.path;
-    if (path == null) return;
+    if (_source == null) return;
+    _reads.drop(_source!.path);
     _editors.commit();
-    _reads.drop(path);
     _setAsideUndo = null;
     _analysis.putUpEmpty();
   }

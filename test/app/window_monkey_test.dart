@@ -59,6 +59,11 @@ void main() {
             Resize(960.0, 600.0),
             Type('long ${'x' * 200}', 2),
           ]),
+          // Settings opened over the names a box suggested.
+          Sitting(Profile.games, [
+            On(Pick.dragPiece, 'Follow a player'),
+            Press(AppKey.settings),
+          ]),
           // Gone to Repertoires while the puzzles last up were still read.
           Sitting(Profile.mine, [Happens(Outside.reopen), Turn(CardSide.edit)]),
         ],

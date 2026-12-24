@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/app/request_result.dart';
 import 'package:chess_auto_prep/chess/fen.dart';
@@ -280,7 +282,7 @@ void main() {
     });
 
     test('by another program, it is passed over for the next tab of the '
-        'mode', () async {
+        'mode, and stays', () async {
       put(sidelines, _sideline);
       await w.requests.open(sidelines);
       await w.requests.open(kidMain);
@@ -288,7 +290,64 @@ void main() {
       w.store.documents.remove(kidMain);
       await w.requests.documents.close(benkoMain);
       expect(w.session.source, sidelines);
-      expect(titles(), ['Repertoires · Analysis', 'KID · Sidelines']);
+      expect(titles(), [
+        'Repertoires · Analysis',
+        'KID · Sidelines',
+        'KID · Main',
+      ]);
+      expect(w.requests.status, 'Main is no longer on disk');
+    });
+
+    test('out of reach for a moment, the tabs of a mode are all there when '
+        'its files are back', () async {
+      put(sidelines, _sideline);
+      await w.requests.open(sidelines);
+      await w.requests.open(kidMain);
+      await w.requests.open(benkoMain);
+      final before = titles();
+      await go(Mode.study);
+      final files = {...w.store.documents};
+      w.store.documents.clear();
+      await go(Mode.repertoires);
+      expect(w.session.isScratch, isTrue);
+      expect(w.requests.status, 'Main is no longer on disk');
+      expect(titles(), containsAll(before.skip(1)));
+      w.store.documents.addAll(files);
+      await w.requests.documents.select(kidMain);
+      expect(w.session.source, kidMain);
+    });
+
+    test('Back to it says so', () async {
+      final study = studyRef('Openings');
+      put(study, threeChapterStudy);
+      await w.requests.open(benkoMain);
+      await w.requests.open(kidMain);
+      await w.requests.openStudy(study);
+      await w.library.deleteChapter(kidMain);
+      await pumpEventQueue();
+      expect(await w.requests.back(), isA<RequestRefused>());
+      expect(w.requests.mode, Mode.repertoires);
+      expect(w.session.source, benkoMain);
+      expect(w.requests.status, 'Main is no longer on disk');
+    });
+
+    test('after staying with a study’s unsaved words, the study leaves '
+        'its own mode a board', () async {
+      final study = studyRef('Openings');
+      put(study, threeChapterStudy);
+      await w.requests.openStudy(study);
+      w.session.setComment(NodePath.of(const [0]), 'Words');
+      w.store.saves.add(const Conflict(null));
+      await w.saver.flush();
+      expect(
+        await w.requests.readInRepertoires(kidMain, []),
+        isA<RequestDropped>(),
+      );
+      await w.library.reloadOpenChapter();
+      await w.studies.delete(study);
+      await pumpEventQueue();
+      expect(w.requests.mode, Mode.study);
+      expect(w.requests.documents.modeOnBoard, Mode.study);
     });
 
     test('by another program, a mode whose only file it was has its own '
@@ -301,8 +360,8 @@ void main() {
       await go(Mode.pgnViewer);
       expect(w.requests.mode, Mode.pgnViewer);
       expect(w.session.isScratch, isTrue);
-      expect(w.requests.documents.tabs.isOpen(games), isFalse);
-      expect(w.requests.documents.tabs.isOpen(kidMain), isTrue);
+      expect(titles(), contains('KID · Main'));
+      expect(w.requests.status, 'Games is no longer on disk');
     });
 
     test('by another program, its tab says so when it is picked, and goes, '
@@ -367,6 +426,31 @@ void main() {
     });
   });
 
+  test('renamed while its tab is brought back and another file is asked for, '
+      'held edits still come back from a list', () async {
+    put(sidelines, _sideline);
+    await w.requests.open(sidelines);
+    w.session.holdsEdits = true;
+    w.session.setComment(NodePath.of(const [0]), 'Held note');
+    await w.requests.open(kidMain);
+    await w.requests.open(benkoMain);
+    final gate = w.store.readEarly = Completer<void>();
+    final picking = w.requests.documents.select(kidMain);
+    await pumpEventQueue();
+    await w.library.renameChapter(kidMain, 'Mainline');
+    final other = w.requests.open(benkoMain);
+    await pumpEventQueue();
+    gate.complete();
+    await Future.wait([picking, other]);
+    await w.requests.open(sidelines);
+    await pumpEventQueue();
+    expect(w.session.hasHeldEdits, isTrue);
+    expect(
+      w.session.commentAt(NodePath.of(const [0])),
+      startsWith('Held note'),
+    );
+  });
+
   group('still being read when the user goes elsewhere', () {
     /// Asks with [ask] and goes to [mode] before the disk answers.
     Future<void> gone(Future<Object?> Function() ask, Mode mode) async {
@@ -389,6 +473,38 @@ void main() {
       expect(w.requests.mode, Mode.repertoires);
       expect(w.session.source, kidMain);
     });
+
+    test('to its own mode, by way of a page, it comes up', () async {
+      final more = collectionRef('More games');
+      put(games, threeGameFile);
+      put(more, threeGameFile);
+      await w.requests.openFile(games);
+      await go(Mode.repertoires);
+      await w.requests.open(kidMain);
+      w.store.hold = true;
+      final asking = w.requests.openFile(more);
+      await pumpEventQueue();
+      await go(Mode.databases);
+      await gone(() => asking, Mode.pgnViewer);
+      expect(w.requests.mode, Mode.pgnViewer);
+      expect(w.session.source, more);
+    });
+
+    test(
+      'to Repertoires, the move found in another mode is up there',
+      () async {
+        final study = studyRef('Openings');
+        put(study, threeChapterStudy);
+        await w.requests.open(benkoMain);
+        await w.requests.openStudy(study);
+        await gone(
+          () => w.requests.readInRepertoires(kidMain, []),
+          Mode.repertoires,
+        );
+        expect(w.requests.mode, Mode.repertoires);
+        expect(w.session.source, kidMain);
+      },
+    );
 
     test('to a mode with nothing open, it does not come up there', () async {
       await gone(() => w.requests.open(kidMain), Mode.pgnViewer);

@@ -60,11 +60,13 @@ Top to bottom, left to right:
   or a chapter inside it renames the tab where it stands, with its undo, and
   Back and Forward follow. Deleting the document closes its tab, and `Close
   file` closes the tab of the file on the board; the mode's next tab comes up,
-  or the empty analysis board. A tab whose file another program removed closes
-  when it is picked, unless it holds unsaved edits.
+  or the empty analysis board. A tab whose file is missing for another reason
+  is passed over when its mode comes up, and the status bar says so; it closes
+  only when it is picked, unless it holds unsaved edits.
   Each tab belongs to a mode, named first (`Viewer · Classic games`; a
   repertoire chapter names its repertoire instead, `Najdorf · Main`): the mode
-  that asked for its document, however long the file took to read, or the one a
+  that asked for its document, however long the file took to read (going to that
+  mode meanwhile waits for it), or the one a
   handoff (`Open in Repertoires`, a pasted board, `Open study`) sent it to.
   Going to a mode never renames a tab and never brings another mode's document
   along: the mode's own latest tab comes back at its game, move and held edits,
@@ -392,7 +394,8 @@ Analysis boards do not come back. The first launch opens Repertoires.
 back and forward buttons. A mode switch or a jump into Repertoires (`Open in
 Repertoires`, a book move's file, a lesson left for its file) is remembered
 with its file and position, whether Train was up, or which analysis board was;
-Back reopens them, with unsaved reading edits their tab kept. Up to 30 places;
+Back reopens them, with unsaved reading edits their tab kept; for a file gone
+since, the mode comes with its latest tab and the status bar says so. Up to 30 places;
 the tooltip names the place.
 
 **Full screen** — F11 or Actions ▸ View ▸ `Full screen`, every mode.

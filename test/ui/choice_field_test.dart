@@ -1,7 +1,9 @@
 import 'package:chess_auto_prep/ui/app_icons.dart';
+import 'package:chess_auto_prep/ui/app_keys.dart';
 import 'package:chess_auto_prep/ui/choice_field.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -245,5 +247,49 @@ void main() {
     await focus();
     expect(find.text('Ding'), findsOneWidget);
     expect(find.text('So'), findsNothing);
+  });
+
+  testWidgets('the window’s keys wait while suggestions are open', (
+    tester,
+  ) async {
+    var heard = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Scaffold(
+          body: Focus(
+            onKeyEvent: (_, event) {
+              if (AppKey.worksWhileTyping(event)) heard++;
+              return KeyEventResult.ignored;
+            },
+            child: ChoiceField(
+              text: '',
+              options: const ['Carlsen', 'Giri'],
+              hint: 'Player',
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    Future<void> settings() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.comma);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+    }
+
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Giri'), findsOneWidget);
+    await settings();
+    expect(heard, 0);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.text('Giri'), findsNothing);
+    await settings();
+    expect(heard, 1);
   });
 }

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import 'app_icons.dart';
+import 'app_keys.dart';
 import 'listening_state.dart';
 import 'theme.dart';
 
@@ -76,6 +77,15 @@ class _ChoiceFieldState extends State<ChoiceField>
 
   /// The suggestions under a new key have heard nothing from the box yet.
   bool _optionsUnread = false;
+
+  /// The suggestions, on screen while they are open.
+  final _open = GlobalKey();
+
+  /// Under open suggestions the window's keys do nothing, as under a menu.
+  KeyEventResult _key(FocusNode _, KeyEvent event) =>
+      _open.currentContext != null && AppKey.worksWhileTyping(event)
+      ? KeyEventResult.handled
+      : KeyEventResult.ignored;
 
   /// Whether the last Enter picked a suggestion.
   bool _picked = false;
@@ -165,7 +175,7 @@ class _ChoiceFieldState extends State<ChoiceField>
 
   @override
   Widget build(BuildContext context) {
-    return RawAutocomplete<String>(
+    final field = RawAutocomplete<String>(
       key: ValueKey(_optionsKey),
       textEditingController: _controller,
       focusNode: _focus,
@@ -198,7 +208,13 @@ class _ChoiceFieldState extends State<ChoiceField>
             ),
           ),
       optionsViewBuilder: (context, pick, options) =>
-          _Suggestions(options: options.toList(), onPick: pick),
+          _Suggestions(key: _open, options: options.toList(), onPick: pick),
+    );
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: _key,
+      child: field,
     );
   }
 }
@@ -213,7 +229,7 @@ final class _Controller extends TextEditingController {
 
 /// The suggestions under the box, as a short list to click.
 class _Suggestions extends StatelessWidget {
-  const _Suggestions({required this.options, required this.onPick});
+  const _Suggestions({super.key, required this.options, required this.onPick});
 
   final List<String> options;
   final ValueChanged<String> onPick;

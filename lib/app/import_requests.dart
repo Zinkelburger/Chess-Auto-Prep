@@ -14,27 +14,23 @@ final class ImportRequests {
   /// after it, opened on its first chapter. No form: the name is changed
   /// from the list, and the side is asked when the chapter opens if the
   /// file did not say.
-  Future<RequestResult> importFile() async {
-    final ticket = _requests._nextRequest();
+  Future<RequestResult> importFile() => _requests._ask((ticket) async {
     final result = await _requests._library.importFile();
     if (ticket.overtaken) return const RequestDropped();
     if (result == null) return _requests._nothingUp(const RequestDropped());
     return _imported(ticket, result, name: 'that file');
-  }
+  });
 
   /// The clipboard as a new repertoire, the same way.
-  Future<RequestResult> pasteRepertoire() async {
-    final ticket = _requests._nextRequest();
+  Future<RequestResult> pasteRepertoire() => _requests._ask((ticket) async {
     final text = await _requests._input.clipboard() ?? '';
     if (ticket.overtaken) return const RequestDropped();
     return _importPasted(ticket, text.trim());
-  }
+  });
 
   Future<RequestResult> _importPasted(Ticket ticket, String text) async {
     if (text.isEmpty) {
-      return _requests._nothingUp(
-        _requests._refused('Nothing to paste: copy a PGN first.'),
-      );
+      return _requests._refused('Nothing to paste: copy a PGN first.');
     }
     final result = await _requests._library.importText(
       text,
@@ -61,7 +57,7 @@ final class ImportRequests {
       failed: 'Could not import the repertoire.',
     );
     if (sentence != null) {
-      return _requests._nothingUp(_requests._refused(sentence));
+      return Future.value(_requests._refused(sentence));
     }
     _requests.say(null);
     return _requests._nothingUp(const RequestDropped());

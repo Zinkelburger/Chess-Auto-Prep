@@ -333,6 +333,15 @@ final class _Run {
         reason: 'a tab of ${id.path}#${id.section}, which is no more',
       );
     }
+    // However it was opened, a file is up with its unsaved changes.
+    if (session.source case final up? when !session.hasHeldEdits) {
+      final parked = session.access.parkedIn(up.path);
+      expect(
+        parked == null || parked.revision != session.persistedRevision,
+        isTrue,
+        reason: 'the unsaved changes to ${up.path} wait in a tab',
+      );
+    }
     await _wordsAreSomewhere();
   }
 
