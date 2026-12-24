@@ -91,10 +91,10 @@ final class HoverPreview<T extends Object> extends ValueNotifier<T?> {
 }
 
 /// Floats what [builder] makes of [preview]'s value, [size] big, over
-/// everything while there is one, inside a margin and a 1px outline: beside [child] and
-/// level with the hovered move, so it covers neither the line being read nor
-/// the moves about to be ([previewPlace]). It takes no pointer. [child] is
-/// laid out as if it were not there.
+/// everything while there is one, inside a margin and a 1px outline: beside
+/// [child] and level with the hovered move, so it covers neither the line
+/// being read nor the moves about to be ([previewPlace]). It takes no
+/// pointer. [child] is laid out as if it were not there.
 class FloatingPreview<T extends Object> extends StatefulWidget {
   const FloatingPreview({
     super.key,

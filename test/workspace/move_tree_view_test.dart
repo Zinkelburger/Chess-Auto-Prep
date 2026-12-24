@@ -4,7 +4,9 @@ import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/document/chapter_commands.dart';
 import 'package:chess_auto_prep/workspace/document/session_results.dart';
+import 'package:chess_auto_prep/workspace/reading/line_frame.dart';
 import 'package:chess_auto_prep/workspace/reading/move_tree_view.dart';
+import 'package:chessground/chessground.dart' show StaticChessboard;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -414,9 +416,12 @@ void main() {
     addTearDown(fixture.dispose);
     await pumpTree(tester, fixture);
 
-    final note = tester.getTopLeft(find.text('A sideline.'));
-    final move = tester.getTopLeft(find.textContaining('c4'));
-    expect(note.dy, lessThan(move.dy), reason: 'read before it');
+    expect(find.textContaining('A sideline.'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('1. c4')).dx,
+      greaterThan(tester.getTopLeft(find.text('1. d4')).dx + 100),
+      reason: 'the note is read before it, on the same line',
+    );
     expect(
       find.byWidgetPredicate(
         (widget) => widget is Text && (widget.data ?? '').contains('[%'),
@@ -476,6 +481,10 @@ void main() {
       return fixture;
     }
 
+    /// A note among the moves of its line.
+    Finder answer(int number) =>
+        find.textContaining(RegExp('Answer $number\\b'));
+
     int built() => find
         .descendant(
           of: find.byType(MoveTreeView),
@@ -486,8 +495,8 @@ void main() {
 
     testWidgets('builds only the lines near the screen', (tester) async {
       await openWide(tester);
-      expect(find.text('Answer 100'), findsOneWidget);
-      expect(find.text('Answer 6013'), findsNothing);
+      expect(answer(100), findsOneWidget);
+      expect(answer(6013), findsNothing);
       expect(built(), lessThan(120));
     });
 
@@ -496,22 +505,22 @@ void main() {
     ) async {
       final fixture = await openWide(tester);
       final screen = tester.getRect(find.byType(MoveTreeView));
-      bool onScreen(String text) =>
-          screen.contains(tester.getCenter(find.text(text)));
+      bool onScreen(int number) =>
+          screen.contains(tester.getCenter(answer(number)));
 
       // 40... Ng8, then a variation beside it.
       fixture.session.cursor.goTo(NodePath.of([...List.filled(79, 0), 7]));
       await tester.pumpAndSettle();
-      expect(onScreen('Answer 4006'), isTrue);
+      expect(onScreen(4006), isTrue);
       expect(built(), lessThan(240));
 
       fixture.session.cursor.goTo(NodePath.of(List.filled(120, 0)));
       await tester.pumpAndSettle();
-      expect(onScreen('Answer 6000'), isTrue);
+      expect(onScreen(6000), isTrue);
 
       fixture.session.cursor.goTo(NodePath.of([0]));
       await tester.pumpAndSettle();
-      expect(onScreen('Answer 100'), isTrue);
+      expect(onScreen(100), isTrue);
     });
 
     testWidgets('stays where it was scrolled when an edit is made', (
@@ -520,11 +529,249 @@ void main() {
       final fixture = await openWide(tester);
       fixture.session.cursor.goTo(NodePath.of(List.filled(80, 0)));
       await tester.pumpAndSettle();
-      final before = tester.getTopLeft(find.text('Answer 4002'));
+      final before = tester.getTopLeft(answer(4002));
 
       fixture.session.setComment(NodePath.of([0]), 'Far above');
       await tester.pumpAndSettle();
-      expect(tester.getTopLeft(find.text('Answer 4002')), before);
+      expect(tester.getTopLeft(answer(4002)), before);
     });
+  });
+
+  group('side lines fold', () {
+    // Enough before and after the line for the page to scroll either way.
+    final note = List.filled(60, 'words').join(' ');
+    final game =
+        '[Event "Annotated"]\n[Result "*"]\n\n'
+        '1. e4 {$note} e5 {$note} 2. Nf3 {The usual move.} '
+        '(2. f4 exf4 3. Nf3 {The gambit} (3. Bc4 Qh4+ 4. Kf1) 3... g5) '
+        '(2. Bc4) 2... Nc6 {$note} 3. Bb5 {$note} a6 {$note} *\n';
+    final gambit = NodePath.of([0, 0, 1]);
+
+    Future<SessionFixture> open(WidgetTester tester) async {
+      final fixture = await openSession(game);
+      addTearDown(fixture.dispose);
+      await fixture.session.open(fixture.ref, game: 0);
+      await pumpTree(tester, fixture);
+      fixture.session.cursor.goTo(NodePath.of([0, 0, 0]));
+      await tester.pumpAndSettle();
+      return fixture;
+    }
+
+    Finder mark() => find.byTooltip('Fold this line');
+
+    testWidgets('by the mark at their head, leaving their first move where '
+        'they stood and the page still; a click opens them again', (
+      tester,
+    ) async {
+      final fixture = await open(tester);
+      final before = fixture.onDisk;
+      final top = tester.getTopLeft(find.text('2. Nf3')).dy;
+      expect(find.text('2. f4'), findsOneWidget);
+
+      await tester.tap(mark().first);
+      await tester.pumpAndSettle();
+      expect(find.text('2. f4'), findsNothing);
+      expect(find.textContaining('The gambit'), findsNothing);
+      expect(find.text('2. Bc4'), findsOneWidget, reason: 'the other is open');
+      expect(tester.getTopLeft(find.text('2. Nf3')).dy, top);
+
+      await tester.tap(find.text('f4'));
+      await tester.pumpAndSettle();
+      expect(find.text('2. f4'), findsOneWidget);
+      expect(find.textContaining('The gambit'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('2. Nf3')).dy, top);
+      expect(fixture.session.cursor.value, NodePath.of([0, 0, 0]));
+      await tester.pump(const Duration(seconds: 1));
+      expect(fixture.onDisk, before, reason: 'only how it is read');
+    });
+
+    testWidgets('by the rule beside any part of them', (tester) async {
+      await open(tester);
+      final row = tester.getRect(find.text('3... g5'));
+      final rule = tester.getRect(find.byType(LineFrame).first).left + 2;
+      await tester.tapAt(Offset(rule, row.center.dy));
+      await tester.pumpAndSettle();
+      expect(find.text('2. f4'), findsNothing);
+      expect(find.text('f4'), findsOneWidget);
+    });
+
+    testWidgets('by the menu of a move in them, and not of a main move', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.longPress(find.text('2. Nf3'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fold this line'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text('Qh4+'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Fold this line'));
+      await tester.pumpAndSettle();
+      expect(find.text('Qh4+'), findsNothing, reason: 'the innermost line');
+      expect(find.text('2. f4'), findsOneWidget);
+    });
+
+    testWidgets('and open for the cursor, with every line on the way', (
+      tester,
+    ) async {
+      final fixture = await open(tester);
+      final cursor = fixture.session.cursor;
+      cursor.folds.turnAll(folded: true);
+      await tester.pumpAndSettle();
+      expect(mark(), findsNothing);
+
+      cursor.goTo(NodePath.of([...gambit.indexes, 0, 1, 0]));
+      await tester.pumpAndSettle();
+      expect(find.text('Qh4+'), findsOneWidget);
+      expect(find.text('2. Bc4'), findsNothing, reason: 'still folded');
+
+      // Folded over the cursor they stay so, and the next step opens them.
+      cursor.folds.turn(gambit);
+      await tester.pumpAndSettle();
+      expect(find.text('Qh4+'), findsNothing);
+      cursor.forward();
+      await tester.pumpAndSettle();
+      expect(find.text('4. Kf1'), findsOneWidget);
+    });
+
+    testWidgets('and stay folded when the moves are edited', (tester) async {
+      final fixture = await open(tester);
+      fixture.session.cursor.folds.turn(gambit);
+      fixture.session.setComment(NodePath.of([0]), 'Best by test');
+      await tester.pumpAndSettle();
+      expect(find.text('f4'), findsOneWidget);
+      // Taking out a line before it in the file moves the others up.
+      deleteFrom(fixture.session, NodePath.of([0, 0, 2]));
+      await tester.pumpAndSettle();
+      expect(find.text('f4'), findsOneWidget);
+      expect(find.text('2. f4'), findsNothing);
+    });
+  });
+
+  testWidgets('a course in one tree starts as its main line, and builds only '
+      'what is near the screen whatever is open', (tester) async {
+    // Fourteen long answers to each of sixty moves.
+    // Under 64 KiB, or it is read on an isolate the fake clock waits for.
+    const files = 'abcdefg';
+    final note = List.filled(9, 'words').join(' ');
+    final moves = [
+      for (var move = 1; move <= 60; move++)
+        '$move. ${move.isOdd ? 'Nf3' : 'Ng1'} ${move.isOdd ? 'Nh6' : 'Ng8'} '
+            '${[
+              for (final file in files.split(''))
+                for (final rank in [5, 6]) '($move... $file$rank {$note})',
+            ].join(' ')}',
+    ].join(' ');
+    final fixture = await openSession(
+      '[Event "Course"]\n[Result "*"]\n\n$moves *\n',
+    );
+    addTearDown(fixture.dispose);
+    await fixture.session.open(fixture.ref, game: 0);
+    await pumpTree(tester, fixture);
+    int built() => find.byType(InkWell).evaluate().length;
+
+    expect(find.byTooltip('Fold this line'), findsNothing);
+    expect(find.text('a5'), findsWidgets);
+    expect(find.textContaining('words'), findsNothing);
+
+    fixture.session.cursor.folds.turnAll(folded: false);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Fold this line'), findsWidgets);
+    expect(built(), lessThan(120));
+    fixture.session.cursor.goTo(NodePath.of([...List.filled(79, 0), 7]));
+    await tester.pumpAndSettle();
+    expect(built(), lessThan(240));
+  });
+
+  group('stepping', () {
+    testWidgets('leaves the page still while the move is well on it, and '
+        'turns it when the move leaves', (tester) async {
+      final note = List.filled(12, 'words').join(' ');
+      final moves = [
+        for (var move = 1; move <= 30; move++)
+          '$move. ${move.isOdd ? 'Nf3' : 'Ng1'} {$note} '
+              '${move.isOdd ? 'Nf6' : 'Ng8'}',
+      ].join(' ');
+      final fixture = await openSession(
+        '[Event "Long"]\n[Result "*"]\n\n$moves *\n',
+      );
+      addTearDown(fixture.dispose);
+      await fixture.session.open(fixture.ref, game: 0);
+      await pumpTree(tester, fixture);
+      final page = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      final screen = tester.getSize(find.byType(MoveTreeView)).height;
+      var turns = 0;
+      for (var step = 0; step < 60; step++) {
+        final before = page.pixels;
+        fixture.session.cursor.forward();
+        await tester.pumpAndSettle();
+        if (page.pixels != before) turns++;
+      }
+      // Some 4300 px of moves, turned by near half the 600 px pane; keeping
+      // the move in the middle would scroll at each of the sixty rows.
+      expect(turns, inInclusiveRange(3, 17));
+      final last = tester.getRect(find.text('Ng8').last);
+      expect(last.bottom, lessThanOrEqualTo(screen));
+
+      fixture.session.cursor.toStart();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.text('1. Nf3')).top, inInclusiveRange(0, 40));
+    });
+
+    testWidgets('a click on a move in sight does not scroll it from under '
+        'the pointer', (tester) async {
+      final fixture = await openSession(
+        '[Event "Long"]\n[Result "*"]\n\n'
+        '${[for (var move = 1; move <= 60; move++) '$move. ${move.isOdd ? 'Nf3 {A note} Nf6' : 'Ng1 {A note} Ng8'}'].join(' ')} *\n',
+      );
+      addTearDown(fixture.dispose);
+      await fixture.session.open(fixture.ref, game: 0);
+      await pumpTree(tester, fixture);
+      final low = find
+          .byType(InkWell)
+          .evaluate()
+          .map((element) => tester.getRect(find.byWidget(element.widget)))
+          .where((rect) => rect.bottom < 590)
+          .last;
+      await tester.tapAt(low.center);
+      await tester.pumpAndSettle();
+      expect(fixture.session.cursor.value.isRoot, isFalse);
+      expect(
+        tester
+            .state<ScrollableState>(find.byType(Scrollable).first)
+            .position
+            .pixels,
+        0,
+      );
+    });
+  });
+
+  testWidgets('resting on a move floats its position; moves scrolled under a '
+      'still pointer float nothing', (tester) async {
+    final fixture = await openSession(twoLines);
+    addTearDown(fixture.dispose);
+    await pumpTree(tester, fixture);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    // Comes to be over the move without moving, as after a scroll.
+    await mouse.addPointer(location: tester.getCenter(find.text('1... Nf6')));
+    await tester.pump(previewDelay * 2);
+    expect(find.byType(StaticChessboard), findsNothing);
+
+    await mouse.moveBy(const Offset(1, 0));
+    await tester.pump(previewDelay * 2);
+    expect(
+      tester
+          .widget<StaticChessboard>(find.byType(StaticChessboard))
+          .lastMove
+          ?.uci,
+      'g8f6',
+    );
+    fixture.session.cursor.forward();
+    await tester.pump();
+    expect(find.byType(StaticChessboard), findsNothing);
   });
 }

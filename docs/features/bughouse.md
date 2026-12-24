@@ -183,7 +183,7 @@ it can still be reached.
 **Point at a line** — draws its move on its board alone, in the best
 move's blue (an arrow, or a ringed piece for a drop), until the pointer
 leaves. Resting on one of its moves for
-80 ms floats a 200 px board under it: the board that move is on, after it,
+80 ms floats a 200 px board beside the pane, level with it: the board that move is on, after it,
 with the move highlighted and both hands. A new table takes the floated board
 away; the search's next report on the same table keeps it.
 **Play a line** — clicking a move plays its board's line up to and including

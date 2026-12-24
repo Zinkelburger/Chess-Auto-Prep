@@ -183,6 +183,8 @@ const readingCardRadius = 8.0;
 const readingCardInset = Space.xl;
 const readingNarrowInset = Space.m;
 const readingRoomyWidth = 360.0;
+double readingInsetIn(double width) =>
+    width < readingRoomyWidth ? readingNarrowInset : readingCardInset;
 
 /// Where a page of moves holds still: a move the cursor reaches between
 /// these heights of the pane stays put; one outside them is brought to

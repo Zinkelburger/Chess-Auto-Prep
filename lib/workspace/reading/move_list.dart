@@ -302,10 +302,8 @@ final class _PageRoom {
   /// How many variations deep the rules go.
   late final int rules;
 
-  static double _insetIn(double width) => max(
-    width < readingRoomyWidth ? readingNarrowInset : readingCardInset,
-    (width - proseMaxWidth) / 2,
-  );
+  static double _insetIn(double width) =>
+      max(readingInsetIn(width), (width - proseMaxWidth) / 2);
 }
 
 /// Tells [places] where the block numbered [place] is while it is built.
