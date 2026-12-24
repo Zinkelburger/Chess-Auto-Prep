@@ -252,7 +252,6 @@ class _ReadingCard extends StatelessWidget {
           NavRow(
             session: workspace.session,
             book: layout?.book,
-            bookRoom: hooks.trainingTools,
             leadingWidth: hooks.onTurn == null
                 ? navSwitchWidth
                 : navTrainSwitchWidth,

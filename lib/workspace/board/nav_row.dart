@@ -16,7 +16,6 @@ class NavRow extends StatelessWidget {
     super.key,
     required this.session,
     this.book,
-    this.bookRoom = false,
     this.leading,
     this.leadingWidth = navSwitchWidth,
     this.tools,
@@ -40,10 +39,6 @@ class NavRow extends StatelessWidget {
   /// row, as Lichess's does, where the layout offers it.
   final ValueNotifier<bool>? book;
 
-  /// Whether the book button's place is kept without a [book], so the arrows
-  /// stay where they are when a layout that has one comes back.
-  final bool bookRoom;
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: session,
@@ -53,7 +48,7 @@ class NavRow extends StatelessWidget {
           final scale = textScaleOf(context);
           final leading = this.leading;
           final tools = this.tools;
-          final arrows = navButtonWidth * (book == null && !bookRoom ? 4 : 5);
+          final arrows = navButtonWidth * (book == null ? 4 : 5);
           final before = leading == null ? 0.0 : leadingWidth * scale;
           final spare = constraints.maxWidth - arrows;
           final toolsWidth = tools == null ? 0.0 : navToolsWidth * scale;
@@ -116,20 +111,6 @@ class NavRow extends StatelessWidget {
                     : 'Show the opening book under the moves',
                 selected: open,
                 onPressed: () => book.value = !open,
-              ),
-            ),
-          ),
-        if (book == null && bookRoom)
-          const Flexible(
-            child: Visibility(
-              visible: false,
-              maintainState: true,
-              maintainAnimation: true,
-              maintainSize: true,
-              child: ToolButton(
-                icon: AppIcons.book,
-                tooltip: '',
-                onPressed: null,
               ),
             ),
           ),

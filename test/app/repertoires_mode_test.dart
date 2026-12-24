@@ -1,5 +1,5 @@
 // Repertoires in the window: what there is to train today, over the list; the
-// card turned between Read, Edit and Train without anything moving; a lesson
+// card turned between Read, Edit and Train, whose board is larger; a lesson
 // that nothing on screen answers; and a sitting that outlives a look
 // elsewhere, with Back and Forward going through Train.
 import 'dart:async';
@@ -210,8 +210,10 @@ void main() {
     (Size(1280, 720), 2.0),
     (Size(960, 1080), 2.0),
   ]) {
-    testWidgets('Read, Edit and Train turn with the board and the switch '
-        'where they were, at $size and $text× text', (tester) async {
+    testWidgets('Read and Edit turn with the board and the switch where they '
+        'were, and Train has a board no smaller, at $size and $text× text', (
+      tester,
+    ) async {
       await show(tester, open: kidMain, size: size, text: text);
       Rect board() => tester.getRect(find.byType(BoardView).first);
       final foot = tester.getRect(find.byType(EditSwitch));
@@ -221,31 +223,49 @@ void main() {
       for (final to in ['Train', 'Read', 'Edit', 'Train', 'Edit', 'Read']) {
         await turn(tester, to);
         expect(tester.takeException(), isNull);
-        expect(board(), before, reason: to);
-        expect(tester.getRect(find.byType(EditSwitch)), foot, reason: to);
-        expect(tester.getCenter(end), arrow, reason: to);
         expect(w.requests.training, to == 'Train');
+        final switched = tester.getRect(find.byType(EditSwitch));
+        if (to == 'Train') {
+          expect(board().width, greaterThanOrEqualTo(before.width));
+          expect(board().topLeft.dy, before.top);
+          expect(switched.top, foot.top);
+          continue;
+        }
+        expect(board(), before, reason: to);
+        expect(switched, foot, reason: to);
+        expect(tester.getCenter(end), arrow, reason: to);
       }
     });
   }
 
   for (final size in const [Size(1280, 720), Size(1920, 900)]) {
-    testWidgets('a lesson leaves the board and the move field where they '
-        'were, at $size', (tester) async {
+    testWidgets('Train has a large board, which a lesson leaves where it is '
+        'from its start to its end, at $size', (tester) async {
       due(0, now);
       await show(tester, open: kidMain, size: size);
       List<Rect> places() => [
         tester.getRect(find.byType(BoardView).first),
         tester.getRect(find.byType(MoveField)),
       ];
-      final before = places();
+      final edit = places();
       await turn(tester, 'Train');
+      final before = places();
+      expect(before.first.width, greaterThan(edit.first.width + 40));
       w.lineTrainer.review();
       await tester.pumpAndSettle();
+      final lesson = w.lineTrainer.lesson!;
       expect(w.lineTrainer.board.value, isNotNull);
       expect(places(), before);
-      await turn(tester, 'Edit');
+      while (lesson.state is! SittingOver) {
+        lesson.claim.onMove?.call(lesson.line.moves[lesson.drill.shown].uci);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(places(), before);
+      }
+      await tester.pumpAndSettle();
       expect(places(), before);
+      w.lineTrainer.leave();
+      await turn(tester, 'Edit');
+      expect(places(), edit);
     });
   }
 
