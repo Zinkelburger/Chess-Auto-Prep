@@ -334,9 +334,50 @@ class TrainingProgress extends ChangeNotifier {
   /// not all reach the files. The files are replaced one at a time, so some
   /// of their rows may be there already; working an outcome out afresh — a
   /// new time, a new spread — would make those rows look like somebody
-  /// else's.
-  Future<ProgressWrite> retry(TrainingLine line) =>
-      _serially(() => _landUnsaved(line));
+  /// else's. When somebody else changed the rows meanwhile, they are read
+  /// again and the line's outcomes are worked out on what they hold now.
+  Future<ProgressWrite> retry(TrainingLine line) => _serially(() async {
+    final result = await _landUnsaved(line);
+    if (result is! ProgressConflict) return result;
+    final settled = await _landedThough(line);
+    if (settled != null) return settled;
+    final known = _mistakes.length;
+    final read = await _files.read(_sources.keys.toSet(), observed: _sources);
+    if (read case final ProgressWrite failed) return failed;
+    if (read is! ProgressLoaded || _disposed) return result;
+    _reread(read, known);
+    for (final refused in _unsaved.remove(line.key) ?? const <_Outcome>[]) {
+      final HistoryRow(:rating, :mistake, :at) = refused.history;
+      final again = _outcome(
+        line,
+        Rating.values.byName(rating),
+        clean: !mistake,
+        at: at,
+      );
+      (_unsaved[line.key] ??= []).add(again);
+    }
+    return _landUnsaved(line);
+  });
+
+  /// Drops the outcomes of [line] the store took although these rows are
+  /// stale: worked out again they would count twice. Null when what is left
+  /// was refused, else why it still waits.
+  Future<ProgressWrite?> _landedThough(TrainingLine line) async {
+    final queue = _unsaved[line.key];
+    while (queue != null && queue.isNotEmpty) {
+      final outcome = queue.first;
+      final told = await _files.write(
+        reviews: [outcome.review],
+        streaks: outcome.streaks,
+        history: [outcome.history],
+        operation: outcome.operation,
+      );
+      if (told is ProgressConflict) return null;
+      if (told is! ProgressWritten) return told;
+      queue.removeAt(0);
+    }
+    return null;
+  }
 
   /// Logs the line's unlogged answers, then writes again the commands of
   /// the line that did not land and its unsaved outcomes, in the order they
@@ -375,7 +416,13 @@ class TrainingProgress extends ChangeNotifier {
   /// The rows a rating of [line] writes, worked out on top of whatever of
   /// the line is still waiting in [_commands] and [_unsaved], which lands
   /// first.
-  _Outcome _outcome(TrainingLine line, Rating rating, {required bool clean}) {
+  _Outcome _outcome(
+    TrainingLine line,
+    Rating rating, {
+    required bool clean,
+    DateTime? at,
+  }) {
+    final now = at ?? this.now;
     final pending = _unsaved[line.key] ?? const [];
     // One waiting since before its file moved is in the rows read after it.
     final last = pending.lastOrNull?.review.after;

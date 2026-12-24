@@ -19,8 +19,9 @@ import 'training_scope.dart';
 /// use: what the list of repertoires says before anything is opened.
 ///
 /// The schedule says which files have a line due today or tomorrow, and only
-/// those are read, so a large collection costs what its work costs. Counted while the
-/// list is on screen ([watch]) and no lesson runs, and again when a sitting
+/// those are read, so a large collection costs what its work costs. On a day
+/// without any, the files of the book are read up to the first line never
+/// trained ([anyNew]). Counted while the list is on screen ([watch]) and no lesson runs, and again when a sitting
 /// ends, the book or the list changes, or the window is returned to. A save
 /// recounts the one file it wrote, and only when that has a line due.
 final class DueToday extends ChangeNotifier {
@@ -62,6 +63,51 @@ final class DueToday extends ChangeNotifier {
   int? inRepertoire(RepertoireFolder repertoire) =>
       _sum(repertoire.chapters.contains, (days) => days.today);
 
+  /// Whether the opening book in use has a line never trained. Looked for only
+  /// while none of it is due; null until that is known.
+  bool? get anyNew => _anyNew;
+  bool? _anyNew;
+
+  /// Every row of the files counted, as last read.
+  Map<LineKey, Review> _reviews = const {};
+  final _looks = Latest();
+
+  Future<void> _lookForNew() async {
+    final look = _looks.begin();
+    if (inUse != 0) return;
+    var found = false;
+    for (final MapEntry(key: path, value: refs) in _chapters().entries) {
+      bool learnt(ChapterRef ref) =>
+          _books.includes(ref) && !_trainer.selection.chapterPaused(ref);
+      if (!refs.any(learnt)) continue;
+      final lines = await _linesOf(path, refs);
+      if (look.overtaken) return;
+      found = lines.entries.any(
+        (chapter) => learnt(chapter.key) && chapter.value.any(_isNew),
+      );
+      if (found) break;
+    }
+    if (found == _anyNew) return;
+    _anyNew = found;
+    notifyListeners();
+  }
+
+  bool _isNew(LineKey line) => switch (_reviews[line]) {
+    final review? => review.untrained && !review.excluded,
+    null => true,
+  };
+
+  /// The chapters listed, by file.
+  Map<String, List<ChapterRef>> _chapters() {
+    final chapters = <String, List<ChapterRef>>{};
+    for (final folder in _catalog.repertoires) {
+      for (final ref in folder.chapters) {
+        (chapters[ref.path] ??= []).add(ref);
+      }
+    }
+    return chapters;
+  }
+
   int? _sum(bool Function(ChapterRef ref) wanted, int Function(_Days days) of) {
     final due = _due;
     if (due == null) return null;
@@ -96,18 +142,25 @@ final class DueToday extends ChangeNotifier {
     if (setEquals(paused, _pauses)) return;
     _pauses = paused;
     notifyListeners();
+    unawaited(_lookForNew());
   }
 
   /// A chapter came, went or moved, or was saved.
   void _listed() {
     final change = _catalog.admittedChange;
     final saved = _due != null && change?.kind == DocumentChangeKind.saved;
-    unawaited(saved ? _recount(change!.path) : refresh());
+    unawaited(saved ? _saved(change!.path) : refresh());
   }
 
   /// The lines whose schedule says today, or tomorrow, by file, as last read:
   /// some may be in no chapter any more.
   Map<String, _Waiting> _waiting = const {};
+
+  Future<void> _saved(String path) async {
+    await _recount(path);
+    // With one line to learn left, or none, the save may have made the other.
+    if (!_disposed && _watching) await _lookForNew();
+  }
 
   /// Counts the file at [path] again: lines may be gone from it, or be in a
   /// chapter called something else now.
@@ -141,19 +194,16 @@ final class DueToday extends ChangeNotifier {
   };
 
   void _bookChanged() {
-    if (_due != null) notifyListeners();
+    if (_due == null) return;
+    notifyListeners();
+    unawaited(_lookForNew());
   }
 
   /// Counts again.
   Future<void> refresh() async {
     if (_disposed || !_watching || _trainer.underWay) return;
     final count = _counts.begin();
-    final chapters = <String, List<ChapterRef>>{};
-    for (final folder in _catalog.repertoires) {
-      for (final ref in folder.chapters) {
-        (chapters[ref.path] ??= []).add(ref);
-      }
-    }
+    final chapters = _chapters();
     // Nothing to count before the first listing.
     if (chapters.isEmpty && _catalog.listing is! Repertoires) return;
     final read = await _files.recorded(chapters.keys.toSet());
@@ -180,7 +230,9 @@ final class DueToday extends ChangeNotifier {
     }
     _waiting = waiting;
     _due = due;
+    _reviews = read.reviews;
     notifyListeners();
+    await _lookForNew();
   }
 
   /// The lines a sitting could ask of each chapter of the file at [path].
@@ -217,6 +269,7 @@ final class DueToday extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _counts.close();
+    _looks.close();
     _trainer.trained.removeListener(refresh);
     _trainer.selection.removeListener(_pausesMayHaveChanged);
     _catalog.removeListener(_listed);

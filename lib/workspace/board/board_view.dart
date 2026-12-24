@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../../chess/fen.dart';
 import '../../chess/pgn/board_shapes.dart';
 import '../../chess/pgn/tree_edit.dart';
+import '../../ui/app_keys.dart';
 import '../../ui/board_marks.dart';
 import '../../ui/theme.dart';
 import 'accessible_board.dart';
@@ -92,6 +93,8 @@ class _BoardViewState extends State<BoardView> {
   @override
   void initState() {
     super.initState();
+    // ignore: invalid_use_of_internal_member
+    _controller.pendingPromotionNotifier.addListener(_promotionAsked);
     _controller.updatePosition(
       gameOf(widget.fen, widget.lastMove, movable: widget.movable),
       animate: false,
@@ -126,8 +129,34 @@ class _BoardViewState extends State<BoardView> {
     }
   }
 
+  /// The keys while a pawn waits for the piece it becomes, so Escape puts the
+  /// question away and nothing else.
+  final _promotion = FocusNode(debugLabel: 'promotion', skipTraversal: true);
+
+  // ignore: invalid_use_of_internal_member
+  NormalMove? get _asked => _controller.pendingPromotionNotifier.value;
+
+  void _promotionAsked() {
+    if (_asked != null) {
+      _promotion.requestFocus();
+    } else if (_promotion.hasFocus) {
+      _promotion.unfocus(
+        disposition: UnfocusDisposition.previouslyFocusedChild,
+      );
+    }
+  }
+
+  KeyEventResult _promotionKey(FocusNode node, KeyEvent event) {
+    if (_asked == null || !AppKey.squareClear.accepts(event)) {
+      return KeyEventResult.ignored;
+    }
+    _controller.pendingPromotion = null;
+    return KeyEventResult.handled;
+  }
+
   @override
   void dispose() {
+    _promotion.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -162,64 +191,68 @@ class _BoardViewState extends State<BoardView> {
     final settings = _settings(context);
     return AspectRatio(
       aspectRatio: 1,
-      child: AccessibleBoard(
-        fen: widget.fen,
-        orientation: widget.orientation,
-        movable: widget.movable,
-        onMove: widget.onMove,
-        verdict: widget.badge?.mark.words,
-        child: LayoutBuilder(
-          builder: (context, constraints) => Listener(
-            onPointerDown: (event) => _down(event, constraints.maxWidth),
-            onPointerMove: (event) => _move(event, constraints.maxWidth),
-            onPointerUp: (_) => _up(),
-            onPointerCancel: (_) => _cancel(),
-            child: Stack(
-              children: [
-                Chessboard(
-                  size: constraints.maxWidth,
-                  controller: _controller,
-                  orientation: widget.orientation,
-                  settings: settings,
-                  shapes: {
-                    for (final shape in _shown())
-                      if (shape.isCircle) circleShape(shape),
-                  },
-                  onMove: (move, {viaDragAndDrop}) {
-                    if (!mounted) return;
-                    widget.onMove(move.uci);
-                  },
-                ),
-                // Arrows go over the pieces, as on Lichess, and away while a
-                // pawn waits for the piece it becomes. The promotion has no
-                // public listenable; setting it does not notify the controller.
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: ValueListenableBuilder(
-                      // ignore: invalid_use_of_internal_member
-                      valueListenable: _controller.pendingPromotionNotifier,
-                      builder: (context, promotion, _) => promotion != null
-                          ? const SizedBox.shrink()
-                          : BoardArrows(
-                              arrows: [
-                                for (final shape in _shown())
-                                  if (!shape.isCircle) shape,
-                              ],
-                              drawing: _drawing?.isCircle ?? true
-                                  ? null
-                                  : _drawing,
-                              orientation: widget.orientation,
-                            ),
+      child: Focus(
+        focusNode: _promotion,
+        onKeyEvent: _promotionKey,
+        child: AccessibleBoard(
+          fen: widget.fen,
+          orientation: widget.orientation,
+          movable: widget.movable,
+          onMove: widget.onMove,
+          verdict: widget.badge?.mark.words,
+          child: LayoutBuilder(
+            builder: (context, constraints) => Listener(
+              onPointerDown: (event) => _down(event, constraints.maxWidth),
+              onPointerMove: (event) => _move(event, constraints.maxWidth),
+              onPointerUp: (_) => _up(),
+              onPointerCancel: (_) => _cancel(),
+              child: Stack(
+                children: [
+                  Chessboard(
+                    size: constraints.maxWidth,
+                    controller: _controller,
+                    orientation: widget.orientation,
+                    settings: settings,
+                    shapes: {
+                      for (final shape in _shown())
+                        if (shape.isCircle) circleShape(shape),
+                    },
+                    onMove: (move, {viaDragAndDrop}) {
+                      if (!mounted) return;
+                      widget.onMove(move.uci);
+                    },
+                  ),
+                  // Arrows go over the pieces, as on Lichess, and away while a
+                  // pawn waits for the piece it becomes. The promotion has no
+                  // public listenable; setting it does not notify the controller.
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ValueListenableBuilder(
+                        // ignore: invalid_use_of_internal_member
+                        valueListenable: _controller.pendingPromotionNotifier,
+                        builder: (context, promotion, _) => promotion != null
+                            ? const SizedBox.shrink()
+                            : BoardArrows(
+                                arrows: [
+                                  for (final shape in _shown())
+                                    if (!shape.isCircle) shape,
+                                ],
+                                drawing: _drawing?.isCircle ?? true
+                                    ? null
+                                    : _drawing,
+                                orientation: widget.orientation,
+                              ),
+                      ),
                     ),
                   ),
-                ),
-                if (widget.badge case final badge?)
-                  BoardBadgeView(
-                    badge: badge,
-                    size: constraints.maxWidth,
-                    orientation: widget.orientation,
-                  ),
-              ],
+                  if (widget.badge case final badge?)
+                    BoardBadgeView(
+                      badge: badge,
+                      size: constraints.maxWidth,
+                      orientation: widget.orientation,
+                    ),
+                ],
+              ),
             ),
           ),
         ),

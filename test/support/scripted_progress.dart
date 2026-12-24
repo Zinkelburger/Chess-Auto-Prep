@@ -98,12 +98,16 @@ final class ScriptedProgress implements ProgressFiles {
     Map<String, Revision>? observed,
   }) async {
     reads++;
-    return _rows(sources);
+    return _rows(sources, observed ?? const {});
   }
 
-  ProgressRead _rows(Set<String> sources) =>
+  ProgressRead _rows(
+    Set<String> sources, [
+    Map<String, Revision> observed = const {},
+  ]) =>
       readAs ??
       ProgressLoaded(
+        sources: {...observed},
         reviews: {
           for (final r in reviews.values)
             if (sources.contains(r.key.source)) r.key: r,

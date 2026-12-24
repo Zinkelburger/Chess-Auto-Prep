@@ -56,6 +56,15 @@ class _LessonViewState extends State<LessonView>
     with ListeningState<LessonView> {
   final _focus = FocusNode(debugLabel: 'lesson');
 
+  /// Around the one control under the moves, whose button changes with the
+  /// moment.
+  final _control = FocusNode(
+    debugLabel: 'lesson control',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+  late ControlKind _shown = controlOf(widget.lesson);
+
   /// The line whose moves and notes are being read instead of the moves so
   /// far. Another line coming up ends the peek, so it never spoils the next.
   LineKey? _peeking;
@@ -80,6 +89,7 @@ class _LessonViewState extends State<LessonView>
   void didUpdateWidget(LessonView old) {
     super.didUpdateWidget(old);
     if (old.lesson == widget.lesson) return;
+    _shown = controlOf(widget.lesson);
     // A new sitting over this one, from the recap's buttons, takes the keys
     // too, wherever the focus went meanwhile.
     _focus.requestFocus();
@@ -88,21 +98,34 @@ class _LessonViewState extends State<LessonView>
   @override
   void dispose() {
     _focus.dispose();
+    _control.dispose();
     super.dispose();
   }
 
   /// Once the lesson stops asking, the keys go back to it: Space, the
-  /// ratings and ↓ are the lesson's, not letters of a move.
+  /// ratings and ↓ are the lesson's, not letters of a move. So they do when
+  /// the button they were on gives way to another, or Enter would press
+  /// whichever had them before it.
   @override
   void changed() {
-    if (askingFor(widget.lesson)) return;
+    final lesson = widget.lesson;
+    widget.moves.keepAhead(_asked(lesson));
+    final shown = controlOf(lesson);
+    if (shown != _shown && _control.hasFocus) _focus.requestFocus();
+    _shown = shown;
+    if (askingFor(lesson)) return;
     if (widget.moves.focus.hasFocus) _focus.requestFocus();
   }
 
   KeyEventResult _key(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final lesson = widget.lesson;
-    if (askingFor(lesson) && _typeInField(event)) {
+    if ((_asked(lesson), _moveCharacter(event)) case (
+      final asked?,
+      final letter?,
+    )) {
+      final at = askingFor(lesson) ? lesson.drill.fen : null;
+      widget.moves.typeFor(asked, letter, at: at);
       return KeyEventResult.handled;
     }
     final rating = AppKey.rate.keys.indexWhere(
@@ -122,9 +145,22 @@ class _LessonViewState extends State<LessonView>
     return KeyEventResult.handled;
   }
 
-  /// A letter a move is written with goes to the move field, typed, so a
+  /// What a move typed now is for: the next one asked for, also while the
+  /// reply is still on its way, or the right one after a miss. Null when no
+  /// more is asked before the user goes on, so a letter is no move.
+  static Object? _asked(Lesson lesson) {
+    final drill = lesson.drill;
+    if (lesson.suspended || lesson.state is! Drilling) return null;
+    if (!drill.takesMoves && (!drill.timed || drill.pass == Pass.walkthrough)) {
+      return null;
+    }
+    final missed = drill.stage is Missed || drill.stage is Correcting;
+    return (lesson.line.key, drill.pass, missed);
+  }
+
+  /// The letter of a move [event] types, which goes to the move field, so a
   /// move can be typed without going there first.
-  bool _typeInField(KeyEvent event) {
+  static String? _moveCharacter(KeyEvent event) {
     final character = event.character;
     final keys = HardwareKeyboard.instance;
     if (character == null ||
@@ -132,10 +168,9 @@ class _LessonViewState extends State<LessonView>
         keys.isControlPressed ||
         keys.isAltPressed ||
         keys.isMetaPressed) {
-      return false;
+      return null;
     }
-    widget.moves.type(character);
-    return true;
+    return character;
   }
 
   static final _moveLetter = RegExp(r'^[a-hA-HKkQqRrNnOo0-8x=-]$');
@@ -166,6 +201,7 @@ class _LessonViewState extends State<LessonView>
                     trainer: widget.trainer,
                     onRead: widget.onRead,
                     onStudy: widget.onStudy,
+                    control: _control,
                     peeking: _peeking == widget.lesson.line.key,
                     onPeek: _peek,
                   ),
@@ -182,6 +218,7 @@ class _OnLine extends StatelessWidget {
     required this.trainer,
     required this.onRead,
     this.onStudy,
+    required this.control,
     required this.peeking,
     required this.onPeek,
   });
@@ -190,6 +227,7 @@ class _OnLine extends StatelessWidget {
   final ValueChanged<LineToRead> onRead;
 
   final VoidCallback? onStudy;
+  final FocusNode control;
 
   /// Whether the whole line and its notes show instead of the moves so far.
   final bool peeking;
@@ -260,7 +298,10 @@ class _OnLine extends StatelessWidget {
                         ),
                       ),
                   const SizedBox(height: Space.s),
-                  _Control(lesson: lesson, short: short),
+                  Focus(
+                    focusNode: control,
+                    child: _Control(lesson: lesson, short: short),
+                  ),
                   Divider(height: short ? Space.s : Space.l),
                   _Footer(
                     lesson: lesson,
@@ -486,6 +527,22 @@ class _LinePeek extends StatelessWidget {
       displayComment(drill.line.moves[ply - 1].comment ?? '').isNotEmpty;
 }
 
+/// What the one control of a lesson is for.
+enum ControlKind { next, help, rating, none }
+
+ControlKind controlOf(Lesson lesson) => switch (lesson.state) {
+  Drilling() => switch (lesson.drill.stage) {
+    Showing() || Missed() || Correcting() || Finished() => ControlKind.next,
+    Asking() ||
+    Elsewhere() ||
+    Passing() ||
+    Answered() ||
+    Corrected() => ControlKind.help,
+  },
+  AwaitingRating() || LineNotSaved() => ControlKind.rating,
+  SavingLine() || SittingOver() => ControlKind.none,
+};
+
 /// The one control the moment needs, in a place that keeps its height: Next
 /// while there is something to read, help while a move is asked for, the
 /// ratings when a review is done, the retry when its rating did not save.
@@ -530,7 +587,7 @@ class _Control extends StatelessWidget {
   };
 
   Widget _drilling() => switch (lesson.drill.stage) {
-    Showing() || Missed() || Correcting() || Finished() => Tooltip(
+    _ when controlOf(lesson) == ControlKind.next => Tooltip(
       message: AppKey.nextStep.tip('Next'),
       child: FilledButton(onPressed: lesson.next, child: const Text('Next')),
     ),

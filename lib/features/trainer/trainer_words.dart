@@ -14,7 +14,7 @@ import 'trainer_state.dart';
 String progressProblem(Object failure, {required String doing}) =>
     switch (failure) {
       ProgressConflict() =>
-        'Training progress changed in another session. Reload before saving.',
+        'Training progress was changed by another window or program.',
       ProgressUnreadable(:final file, :final line) =>
         'Could not $doing: line $line of $file is not a row the trainer can '
             'read, so it was left as it is.',
@@ -130,6 +130,11 @@ String dueNext({
 String comingWords(({int days, int lines}) next) => next.days <= 1
     ? '${next.lines} tomorrow'
     : '${next.lines} in ${next.days} days';
+
+/// `12 due tomorrow`, `3 due in 5 days`.
+String dueLater(({int days, int lines}) next) => next.days <= 1
+    ? '${next.lines} due tomorrow'
+    : '${next.lines} due in ${next.days} days';
 
 /// Why the last move tried is asked for again, when another line of the
 /// repertoire plays it: `3.Bc4 is also in your repertoire. This line plays

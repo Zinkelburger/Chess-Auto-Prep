@@ -31,11 +31,11 @@ The `Train` tab between sittings, top to bottom:
   and ask first, `Pause chapter training` or `Pause repertoire training`,
   `Reload progress`.
 - **Counts** — `12 learned · 3 due · 40 untrained · 1 excluded`; those due are
-  among the learned. With none due, when the next are: `0 due, 5 tomorrow`.
+  among the learned. With none due, when the next are: `5 due tomorrow`.
   Lines of paused chapters are counted apart (`· 8 paused`), for no button
   takes them.
 - **Start** — `Review 3` and `Learn 10`, the filled one being what there is to
-  do: Review while lines are due. `Nothing due. Choose a line below to
+  do: Review while lines are due. With neither, `Choose a line below to
   practice.` A paused scope has `Resume` instead.
 - **Review** — `Due`, `All learned` or `Choose lines`, which ticks lines for
   this sitting and narrows Learn to the new ones among them.
@@ -137,7 +137,7 @@ middle of a sitting or while it is paused, is the move asked for from then on.
 A line whose moves are the same goes on where it was, one whose moves changed
 starts again keeping its misses in the moves it still has, and one that is no
 longer there is not asked. Play on the board or type SAN/UCI in the move
-field. On Train the board is as large as the window's height allows, in up to
+field; the next move may be typed while the reply is on its way. On Train the board is as large as the window's height allows, in up to
 half the width, and keeps that size and place from one sitting to the next.
 While a lesson has the board nothing done by hand changes the document behind
 it or moves its cursor, in every mode that trains ([the
@@ -167,7 +167,9 @@ the line stays graded Again however well the next run goes.
 what is next (`Nothing more due today. 12 tomorrow.`, named for the chapter,
 repertoire or study when that is all that was counted), and lists the moves
 missed, `Book: 5.Nf3 · You: 5.Bc4`: a click puts the position on the board with
-the right move drawn. A step in the file gives the board back to it. `Review 8`
+the right move drawn. The
+other tabs are open again, the engine on the position shown. A step in the file
+gives the board back to it. `Review 8`
 is the filled button while more is due, else `Back to lines`, with `Learn 10`
 beside it.
 
@@ -222,7 +224,8 @@ validates that baseline before accepting each new rating or answer; already
 accepted commands survive later saves and follow file moves. Study edits,
 reorders and deletions pin surviving line IDs when needed, so their ratings
 follow the same chapters. Writes are serialized and conflict checked; a rating
-that did not save offers Retry on the lesson and never holds up the next
+that did not save offers `Try again` on the lesson, which works the grade out
+on the row as it now stands when another program changed it, and never holds up the next
 sitting, a reload or a save of the chapter being trained. Saving, renaming or
 deleting a chapter never waits on training: the trainer follows every change
 to the files in scope, reading those that changed and the progress again under

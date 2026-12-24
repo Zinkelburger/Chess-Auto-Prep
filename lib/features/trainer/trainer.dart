@@ -586,7 +586,7 @@ class Trainer extends ChangeNotifier {
     board.value = lesson == null || lesson.suspended || over
         ? null
         : lesson.claim;
-    if (board.value == null && recap.value == null) _analysis.resume(this);
+    if (board.value == null) _analysis.resume(this);
     if (held && over) trained.value++;
     notifyListeners();
   }
@@ -594,6 +594,7 @@ class Trainer extends ChangeNotifier {
   void _showRecap(BoardClaim claim) {
     if (recap.value == null) _session.cursor.addListener(_stepped);
     recap.value = claim;
+    _analysis.show(claim);
   }
 
   /// The board goes back to the document; the recap itself stays up.
@@ -606,7 +607,7 @@ class Trainer extends ChangeNotifier {
     if (recap.value == null) return;
     _session.cursor.removeListener(_stepped);
     recap.value = null;
-    _analysis.resume(this);
+    _analysis.show(null);
   }
 
   /// Keeps up with the session: another chapter reads everything again,

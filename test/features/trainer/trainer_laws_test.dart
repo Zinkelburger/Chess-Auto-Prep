@@ -387,7 +387,8 @@ final class _Run {
     // Over, its recap has the board until a step in the file.
     final recapped = trainer.recap.value != null;
     if (recapped) expect(lesson?.state, isA<SittingOver>());
-    expect(analysis.paused, held || recapped, reason: 'the engine would tell');
+    expect(analysis.paused, held, reason: 'the engine would tell');
+    if (recapped) expect(analysis.position, trainer.recap.value!.fen);
     expect(
       trainer.queues.learnCount,
       lessThanOrEqualTo(trainer.queues.untrained.length),

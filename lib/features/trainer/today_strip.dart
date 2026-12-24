@@ -141,7 +141,7 @@ class _TodayStripState extends State<TodayStrip> {
           final lines => '$lines tomorrow',
         },
         label: 'Learn',
-        run: training ? null : widget.onLearn,
+        run: training || due.anyNew == false ? null : widget.onLearn,
       ),
       final lines => (
         words: lines == 1 ? '1 line due' : '$lines lines due',

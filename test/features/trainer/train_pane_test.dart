@@ -1,10 +1,12 @@
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/training/drill.dart';
 import 'package:chess_auto_prep/chess/training/line_order.dart';
 import 'package:chess_auto_prep/chess/training/records.dart';
 import 'package:chess_auto_prep/chess/training/schedule.dart';
 import 'package:chess_auto_prep/chess/training/sitting.dart';
 import 'package:chess_auto_prep/chess/training/training_options.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
+import 'package:chess_auto_prep/features/trainer/lesson.dart';
 import 'package:chess_auto_prep/features/trainer/lesson_view.dart';
 import 'package:chess_auto_prep/features/trainer/train_pane.dart';
 import 'package:chess_auto_prep/features/trainer/trainer.dart';
@@ -254,7 +256,7 @@ void main() {
 
   testWidgets('the lines, where they stand, and the ways in', (tester) async {
     await pump(tester);
-    expect(find.text('0 learned · 0 due · 2 untrained'), findsOneWidget);
+    expect(find.text('0 learned · 2 untrained'), findsOneWidget);
     expect(find.text('Nothing due'), findsNothing);
     expect(find.widgetWithText(FilledButton, 'Learn 2'), findsOneWidget);
     expect(find.text('Ruy'), findsOneWidget);
@@ -312,12 +314,12 @@ void main() {
 
     await tap(find.byType(Checkbox).first);
     expect(
-      find.text('1 learned · 0 due, 1 tomorrow · 1 untrained'),
+      find.text('1 learned · 1 due tomorrow · 1 untrained'),
       findsOneWidget,
     );
     // A learned line sorts after the untrained one.
     await tap(find.byType(Checkbox).last);
-    expect(find.text('0 learned · 0 due · 2 untrained'), findsOneWidget);
+    expect(find.text('0 learned · 2 untrained'), findsOneWidget);
 
     await tap(find.byTooltip('Actions').first);
     expect(find.text('Train this line'), findsOneWidget);
@@ -338,13 +340,10 @@ void main() {
     await tester.tap(find.text('Mark learned'));
     await tester.pumpAndSettle();
     expect(
-      find.text('2 learned · 0 due, 1 tomorrow · 0 untrained'),
+      find.text('2 learned · 1 due tomorrow · 0 untrained'),
       findsOneWidget,
     );
-    expect(
-      find.text('Nothing due. Choose a line below to practice.'),
-      findsOneWidget,
-    );
+    expect(find.text('Choose a line below to practice.'), findsOneWidget);
 
     files.nextWrite = const ProgressFailed('disk full');
     await tester.tap(find.byTooltip('Training actions'));
@@ -599,6 +598,37 @@ void main() {
     expect(find.text('Moves you already know'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
     expect(find.text('Remember 3.Bb5'), findsOneWidget);
+  });
+
+  testWidgets('Enter on Hint, then on Show move, then again stays with the '
+      'move, whatever had the keys before', (tester) async {
+    await pump(tester);
+    trainer.trainLine((trainer.state as TrainerReady).lines.first);
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.space);
+    final lesson = trainer.lesson!;
+    final line = lesson.line;
+    void focus(String label) =>
+        Focus.of(tester.element(find.text(label))).requestFocus();
+    focus('Skip');
+    await tester.pump();
+    focus('Hint');
+    await tester.pump();
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(find.text('Show move'), findsOneWidget);
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(find.text('Next'), findsOneWidget);
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(trainer.lesson, same(lesson));
+    expect(lesson.line, same(line), reason: 'not skipped');
+    expect(lesson.state, isA<Drilling>());
+    expect(find.text('Next'), findsOneWidget);
+    // The keys are the lesson's: Space plays the move shown.
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(lesson.drill.stage, isA<Corrected>());
+    trainer.leave();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a move\'s letters typed in a lesson go to the move field; a '

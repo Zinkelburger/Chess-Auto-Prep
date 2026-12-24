@@ -166,9 +166,23 @@ final class EngineAnalysis extends ChangeNotifier {
 
   /// The position analysed: the board's, which is the free board's while
   /// [_elsewhere] holds one, and a comment's line while one is shown.
-  Fen get position => _elsewhere?.value?.fen ?? _session.cursor.boardFen;
+  Fen get position => _claim?.fen ?? _session.cursor.boardFen;
 
-  PlayedFrom? get _played => switch (_elsewhere?.value) {
+  BoardClaim? get _claim => _shown ?? _elsewhere?.value;
+
+  /// The position [show]n in place of any other.
+  BoardClaim? _shown;
+
+  /// Follows [claim] while its owner has it on the board, and null the board
+  /// again.
+  void show(BoardClaim? claim) {
+    if (identical(claim, _shown)) return;
+    _shown = claim;
+    _follow();
+    _notify();
+  }
+
+  PlayedFrom? get _played => switch (_claim) {
     final claim? => claim.played,
     null => _session.cursor.boardPlayed,
   };

@@ -426,7 +426,7 @@ class _Header extends StatelessWidget {
         Text(
           [
             '$learned learned',
-            _due(trainer.queues),
+            ?_due(trainer.queues),
             '${counts[LineStatus.untrained]} untrained',
             if (excluded > 0) '$excluded excluded',
             if (paused > 0) '$paused paused',
@@ -446,8 +446,10 @@ class _Header extends StatelessWidget {
     );
   }
 
-  static String _due(TrainingQueues queues) => switch (queues) {
-    TrainingQueues(scopeDue: 0, :final next?) => '0 due, ${comingWords(next)}',
+  /// The lines due, or on a day without any, when the next ones are.
+  static String? _due(TrainingQueues queues) => switch (queues) {
+    TrainingQueues(scopeDue: 0, next: null) => null,
+    TrainingQueues(scopeDue: 0, :final next?) => dueLater(next),
     _ => '${queues.scopeDue} due',
   };
 
@@ -494,7 +496,7 @@ class _Header extends StatelessWidget {
           Text(
             trainer.selection.choosing
                 ? 'Tick the lines to train.'
-                : 'Nothing due. Choose a line below to practice.',
+                : 'Choose a line below to practice.',
           ),
       ],
     );

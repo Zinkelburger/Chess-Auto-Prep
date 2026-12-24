@@ -304,6 +304,46 @@ void main() {
     expect(controller(tester).pendingPromotion, isNull);
   });
 
+  testWidgets('Escape puts the promotion away, nothing else, and gives the '
+      'keys back', (tester) async {
+    final heard = <LogicalKeyboardKey>[];
+    final around = FocusNode();
+    addTearDown(around.dispose);
+    await tester.binding.setSurfaceSize(const Size(400, 400));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Focus(
+          focusNode: around,
+          autofocus: true,
+          onKeyEvent: (_, event) {
+            if (event is KeyDownEvent) heard.add(event.logicalKey);
+            return KeyEventResult.handled;
+          },
+          child: BoardView(
+            fen: const Fen('8/4P3/8/8/8/8/8/K6k w - - 0 1'),
+            orientation: Side.white,
+            onMove: played.add,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tapAt(at('e7'));
+    await tester.pump();
+    await tester.tapAt(at('e8'));
+    await tester.pumpAndSettle();
+    expect(controller(tester).pendingPromotion, isNotNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(controller(tester).pendingPromotion, isNull);
+    expect(heard, isEmpty);
+    expect(played, isEmpty);
+    expect(around.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    expect(heard, [LogicalKeyboardKey.escape]);
+  });
+
   group('arrows and circles', () {
     final kept = <BoardShape>[];
     setUp(kept.clear);

@@ -445,8 +445,12 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   }
 
   /// A clicked engine line goes to the Book's free board, follows stored
-  /// moves on a revealed puzzle, or plays into the document.
-  void _engineMove(String uci) => _suggestedMove(uci, book: _ws.tree.watching);
+  /// moves on a revealed puzzle, or plays into the document. The document is
+  /// not what a recap has on the board, so nothing is played there.
+  void _engineMove(String uci) {
+    if (_train.lines.recap.value != null) return;
+    _suggestedMove(uci, book: _ws.tree.watching);
+  }
 
   void _suggestedMove(String uci, {bool book = false}) {
     final puzzle = _train.puzzles.up;

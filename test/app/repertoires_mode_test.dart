@@ -23,6 +23,7 @@ import 'package:chess_auto_prep/workspace/board/move_field.dart';
 import 'package:chess_auto_prep/workspace/document/chapter_commands.dart';
 import 'package:chess_auto_prep/workspace/reading/edit_switch.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/app_fonts.dart';
@@ -112,6 +113,39 @@ void main() {
       await tester.tap(button('Learn'));
       await tester.pumpAndSettle();
       expect(w.lineTrainer.lesson?.kind, SittingKind.learn);
+    });
+
+    testWidgets('with every line learned there is nothing to press, until '
+        'the book has a new one', (tester) async {
+      await show(tester);
+      for (final folder in w.library.repertoires) {
+        for (final ref in folder.chapters) {
+          final text = (w.store.documents[ref] as Opened).text;
+          for (final line in trainingLines(
+            parseChapter(name: ref.name, text: text),
+            source: ref.path,
+          )) {
+            w.progress.reviews[line.key] = Review(
+              key: line.key,
+              lineName: line.name,
+              intervalDays: 9,
+              lastRating: 'good',
+              due: now.add(const Duration(days: 9)),
+            );
+          }
+        }
+      }
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(inStrip(find.text('No lines due')), findsOneWidget);
+      expect(tester.widget<FilledButton>(button('Learn')).onPressed, isNull);
+
+      w.progress.reviews.remove(lines[0].key);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(button('Learn')).onPressed, isNotNull);
     });
 
     testWidgets('counts the opening book in use, and no paused chapter', (
@@ -283,6 +317,41 @@ void main() {
     });
   }
 
+  testWidgets('a move typed while the reply is on its way is all there when '
+      'it is asked for', (tester) async {
+    due(0, now);
+    await show(tester, open: kidMain);
+    await tester.tap(button('Review'));
+    await tester.pumpAndSettle();
+    final lesson = w.lineTrainer.lesson!;
+    Future<void> type(String san) async {
+      for (final letter in san.split('')) {
+        await tester.sendKeyEvent(
+          LogicalKeyboardKey(letter.toLowerCase().codeUnitAt(0)),
+          character: letter,
+        );
+      }
+      await tester.pump();
+    }
+
+    final sans = [
+      for (var ply = lesson.drill.shown; ply < lesson.line.moves.length; ply++)
+        if (lesson.line.isYours(ply)) lesson.line.moves[ply].san,
+    ];
+    await type(sans[0]);
+    expect(lesson.drill.takesMoves, isFalse, reason: 'the reply is coming');
+    // Its first letter before it is asked for, the rest after.
+    await type(sans[1][0]);
+    for (var i = 0; i < 20 && !lesson.drill.takesMoves; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await type(sans[1].substring(1));
+    await tester.pump();
+    expect(lesson.drill.missed, isEmpty);
+    expect(lesson.drill.shown, greaterThan(2));
+    await tester.pumpAndSettle();
+  });
+
   /// Every word on screen, and every word a screen reader says.
   Set<String> said(WidgetTester tester) => {
     for (final text in tester.widgetList<RichText>(find.byType(RichText)))
@@ -367,9 +436,13 @@ void main() {
       BoardView board() => tester.widget(find.byType(BoardView).first);
       expect(board().fen, line.fenBefore(ply));
       expect(board().shapes, hasLength(1));
+      final analysis = w.parts.workspace.analysis;
+      expect(analysis.paused, isFalse, reason: 'nothing is hidden any more');
+      expect(analysis.position, line.fenBefore(ply));
       w.session.cursor.toEnd();
       await tester.pumpAndSettle();
       expect(board().fen, w.session.cursor.boardFen);
+      expect(analysis.position, w.session.cursor.boardFen);
       expect(find.byType(RecapView), findsOneWidget);
     });
 
