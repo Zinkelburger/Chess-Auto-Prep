@@ -23,6 +23,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
 /// True when the app was launched with `--dart-define=AGENT_DRIVER=true`.
@@ -37,6 +38,7 @@ void installAgentDriver() {
   _register('type', _type);
   _register('scroll', _scroll);
   _register('drag', _drag);
+  _register('press', _press);
   _register('resize', _resize);
   _register('screenshot', _screenshot);
   _register('settle', _settleExt);
@@ -505,6 +507,45 @@ Future<developer.ServiceExtensionResponse> _drag(
     },
     'frames': frames,
   });
+}
+
+const _keys = {
+  'Escape': (PhysicalKeyboardKey.escape, LogicalKeyboardKey.escape),
+  'Enter': (PhysicalKeyboardKey.enter, LogicalKeyboardKey.enter),
+  'Space': (PhysicalKeyboardKey.space, LogicalKeyboardKey.space),
+  'Up': (PhysicalKeyboardKey.arrowUp, LogicalKeyboardKey.arrowUp),
+  'Down': (PhysicalKeyboardKey.arrowDown, LogicalKeyboardKey.arrowDown),
+  'Left': (PhysicalKeyboardKey.arrowLeft, LogicalKeyboardKey.arrowLeft),
+  'Right': (PhysicalKeyboardKey.arrowRight, LogicalKeyboardKey.arrowRight),
+  'Home': (PhysicalKeyboardKey.home, LogicalKeyboardKey.home),
+  'End': (PhysicalKeyboardKey.end, LogicalKeyboardKey.end),
+};
+
+/// Presses and releases one of [_keys] where the keyboard's focus is.
+Future<developer.ServiceExtensionResponse> _press(
+  String method,
+  Map<String, String> params,
+) async {
+  final keys = _keys[params['name']];
+  if (keys == null) return _err('name= is one of ${_keys.keys.join(', ')}');
+  final (physical, logical) = keys;
+  final at = Duration(
+    milliseconds: DateTime.now().millisecondsSinceEpoch % (1 << 31),
+  );
+  _sinceInput.reset();
+  for (final event in [
+    KeyDownEvent(physicalKey: physical, logicalKey: logical, timeStamp: at),
+    KeyUpEvent(physicalKey: physical, logicalKey: logical, timeStamp: at),
+  ]) {
+    HardwareKeyboard.instance.handleKeyEvent(event);
+    // The focused widget hears of keys through this handler, which has no
+    // replacement a program can call.
+    // ignore: deprecated_member_use
+    final focus = ServicesBinding.instance.keyEventManager.keyMessageHandler;
+    // ignore: deprecated_member_use
+    focus?.call(KeyMessage([event], null));
+  }
+  return _ok({'pressed': params['name'], 'frames': await _settle()});
 }
 
 /// Asks for a window of `width` by `height` and waits until it has it.

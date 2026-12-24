@@ -9,7 +9,8 @@
     driver.py type text="hello" [key=…|text_target=…] [submit=true] [append=true]
     driver.py scroll text=… [dy=300] [dx=0]
     driver.py drag x=10 y=20 | text=… [dx=0] [dy=0]   press, move, release
-    driver.py resize 1440x900                   the window, up to the display's 2560x1440
+    driver.py press Escape                      one key, where the focus is
+    driver.py resize 1440x900                   the window, up to the display's 3840x2400
     driver.py textscale 1.25                    the desktop's text size, while the app runs
     driver.py ss [name]                         screenshot → SHOTS/<name>.png
     driver.py wait text=… [gone=true]           ms from the last tap (settle=false) or typing to it showing
@@ -54,8 +55,9 @@ APP_LOG = OUTPUT_DIR / "app.log"
 SHOTS = OUTPUT_DIR / "shots"
 DAEMON_LOG = OUTPUT_DIR / "daemon.out"
 START_LOCK = STATE_DIR / "start.lock"
-# Larger than any window size worth checking; the window opens at its own size.
-SCREEN = "2560x1440"
+# Its own pointer rests in the middle, which has to be outside the window or it
+# hovers whatever is there. The window opens at its own size all the same.
+SCREEN = "3840x2400"
 BUILD_TIMEOUT = int(os.environ.get("CHESS_PREP_BUILD_TIMEOUT", "900"))
 
 
@@ -329,7 +331,7 @@ class Daemon:
             path = SHOTS / (name if name.endswith(".png") else f"{name}.png")
             r = self.ext("screenshot", {"path": str(path)})
             return {"result": r}
-        if cmd in ("dump", "tap", "type", "scroll", "drag", "resize", "settle", "wait", "stalls", "ping"):
+        if cmd in ("dump", "tap", "type", "scroll", "drag", "press", "resize", "settle", "wait", "stalls", "ping"):
             seconds = int(args.get("timeout", 30_000)) / 1000 + 10
             return {"result": self.ext(cmd, args, timeout=seconds)}
         return {"error": f"unknown command {cmd!r}"}
@@ -580,6 +582,8 @@ def main(argv: list[str]) -> None:
     if cmd == "textscale":
         set_text_scale(*positional[:1] or ["1"])
         cmd, kv = "settle", {}
+    if cmd == "press" and positional:
+        kv["name"] = positional[0]
     if cmd == "resize" and positional:
         kv |= parse_size(positional[0])
     resp = client(cmd, kv)
