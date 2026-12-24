@@ -118,14 +118,16 @@ class _Split extends StatelessWidget {
   ActionLayout get layout => panes.layout;
 
   /// Whether the panes of [node] are side by side in [room]. A room too low
-  /// to stack them as well has them side by side, squeezed.
-  bool _across(BoxConstraints room, double scale) =>
-      node.direction == PaneSplitDirection.right &&
-      (_minimum(node, true, scale) <= room.maxWidth ||
-          _minimum(node.first, false, scale) +
-                  _minimum(node.second, false, scale) +
-                  paneGap >
-              room.maxHeight);
+  /// to stack them as well has them the way they are squeezed less.
+  bool _across(BoxConstraints room, double scale) {
+    if (node.direction != PaneSplitDirection.right) return false;
+    final wide = room.maxWidth / _minimum(node, true, scale);
+    final stacked =
+        _minimum(node.first, false, scale) +
+        _minimum(node.second, false, scale) +
+        paneGap;
+    return wide >= 1 || room.maxHeight / stacked < min(1, wide);
+  }
 
   @override
   Widget build(BuildContext context) {
