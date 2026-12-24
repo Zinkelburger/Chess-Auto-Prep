@@ -259,7 +259,7 @@ viewer-course
   when pgn_collections/LTR King's Indian Defense Part 2 - Gawain Jones.pgn
   tap text=Actions
   tap text="Close file"
-  tap text="LTR King's Indian Defense Part 2 - Gawain Jones"
+  tap tooltip="LTR King's Indian Defense Part 2 - Gawain Jones.pgn"
   pause 4
 viewer-game-number
   when pgn_collections/LTR King's Indian Defense Part 2 - Gawain Jones.pgn

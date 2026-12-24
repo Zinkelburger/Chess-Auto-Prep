@@ -179,7 +179,12 @@ class _StudyChapterListState extends State<StudyChapterList> {
   void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted || _query.isNotEmpty) return;
     // The rows grow with the system's text size, as the list lays them out.
-    revealRow(_scroll, widget.active ?? 0, rowExtent(context, listRowHeight));
+    revealRow(
+      _scroll,
+      widget.active ?? 0,
+      count: widget.chapters.length,
+      extent: rowExtent(context, listRowHeight),
+    );
   });
   @override
   Widget build(BuildContext context) {

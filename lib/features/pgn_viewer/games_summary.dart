@@ -44,7 +44,7 @@ class GamesSummary extends StatelessWidget {
       summary: LayoutBuilder(
         builder: (context, room) {
           double wide(String words, TextStyle? style) =>
-              _widthOf(context, words, style);
+              wordsWidth(context, words, style);
           final ink = DefaultTextStyle.of(context).style;
           final clear = filter.narrowing ? columnButtonSize : 0.0;
           final whole = score?.percent == null ? null : score!.whole;
@@ -55,28 +55,33 @@ class GamesSummary extends StatelessWidget {
           final ordered = order == null ? '' : ' · $order';
           return Row(
             children: [
-              Flexible(
-                child: Tooltip(
-                  message: '$count$ordered',
-                  child: Text(
-                    least + scored + wide(ordered, ink) <= room.maxWidth
-                        ? '$count$ordered'
-                        : count,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Tooltip(
+                        message: '$count$ordered',
+                        child: Text(
+                          least + scored + wide(ordered, ink) <= room.maxWidth
+                              ? '$count$ordered'
+                              : count,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    if (filter.narrowing)
+                      ToolButton(
+                        icon: AppIcons.close,
+                        tooltip: 'Clear filters',
+                        size: IconSize.menu,
+                        extent: const Size.square(columnButtonSize),
+                        onPressed: () => filter.apply(GameFilter.none),
+                      ),
+                  ],
                 ),
               ),
-              if (filter.narrowing)
-                ToolButton(
-                  icon: AppIcons.close,
-                  tooltip: 'Clear filters',
-                  size: IconSize.menu,
-                  extent: const Size.square(columnButtonSize),
-                  onPressed: () => filter.apply(GameFilter.none),
-                ),
-              if (whole != null) ...[
-                const Spacer(),
+              if (whole != null)
                 Tooltip(
                   message:
                       '${viewer.followed} won ${score!.wins}, drew '
@@ -90,24 +95,11 @@ class GamesSummary extends StatelessWidget {
                     ),
                   ),
                 ),
-              ],
             ],
           );
         },
       ),
     );
-  }
-
-  static double _widthOf(BuildContext context, String words, TextStyle? style) {
-    final painter = TextPainter(
-      text: TextSpan(text: words, style: style),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width.ceilToDouble() + 1;
   }
 }
 

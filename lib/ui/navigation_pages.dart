@@ -60,7 +60,10 @@ class _NavigationPagesState extends State<NavigationPages> {
       // By the length of its word, so that large text cuts neither.
       flex: label.length,
       child: Padding(
-        padding: const EdgeInsets.all(paneTabInset),
+        padding: const EdgeInsets.symmetric(
+          vertical: paneTabInset,
+          horizontal: paneTabInset / 2,
+        ),
         child: Semantics(
           selected: selected,
           child: Tooltip(
@@ -100,6 +103,7 @@ class _NavigationPagesState extends State<NavigationPages> {
         height: paneTabHeight,
         child: Row(
           children: [
+            const SizedBox(width: paneTabInset / 2),
             _tab(context, 0, widget.listLabel),
             _tab(context, 1, 'Chapters'),
             widget.trailing,

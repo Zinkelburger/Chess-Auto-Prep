@@ -329,7 +329,7 @@ class _ChapterRow extends StatelessWidget {
     return ListRow(
       selected: open,
       onTap: onOpen,
-      padding: const EdgeInsets.fromLTRB(Space.xl + Space.xs, 0, Space.xs, 0),
+      padding: const EdgeInsets.fromLTRB(Space.xl + Space.l, 0, Space.xs, 0),
       menu: [
         rowAction(
           'Rename…',

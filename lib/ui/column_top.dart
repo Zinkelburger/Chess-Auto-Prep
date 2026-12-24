@@ -38,6 +38,20 @@ class SummaryLine extends StatelessWidget {
   );
 }
 
+/// How wide [words] are at the text size in use, for a line that says less
+/// where it has less room.
+double wordsWidth(BuildContext context, String words, TextStyle? style) {
+  final painter = TextPainter(
+    text: TextSpan(text: words, style: style),
+    textDirection: TextDirection.ltr,
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final width = painter.width;
+  painter.dispose();
+  return width.ceilToDouble() + 1;
+}
+
 /// The last line before a list's rows: the search, then what else narrows
 /// the list, then its `+`.
 class SearchLine extends StatelessWidget {

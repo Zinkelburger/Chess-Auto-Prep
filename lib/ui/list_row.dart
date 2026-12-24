@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:flutter/material.dart';
 
 import 'app_keys.dart';
@@ -19,10 +21,15 @@ double ordinalWidth(BuildContext context, int count) =>
     ).scale('$count'.length * ordinalDigitWidth) +
     Space.m;
 
-/// Brings row [index] of a list of rows [extent] tall into view: as little as
+/// Brings row [index] of [count] rows [extent] tall into view: as little as
 /// it takes for a neighbour of what is on screen, and a third of the way down
 /// for one from further away, so the rows before it show too.
-void revealRow(ScrollController scroll, int index, double extent) {
+void revealRow(
+  ScrollController scroll,
+  int index, {
+  required int count,
+  required double extent,
+}) {
   if (!scroll.hasClients) return;
   final position = scroll.position;
   final view = position.viewportDimension;
@@ -36,7 +43,9 @@ void revealRow(ScrollController scroll, int index, double extent) {
       : top < from
       ? top
       : bottom - view;
-  scroll.jumpTo(to.clamp(0.0, position.maxScrollExtent));
+  // Not to the position's own end: a list that has just grown by rows it does
+  // not show yet still has the end it had before.
+  scroll.jumpTo(to.clamp(0.0, max(0.0, count * extent - view)));
 }
 
 /// One row of a list: a fixed height, the whole row a click target, the
@@ -172,4 +181,35 @@ class RowFact extends StatelessWidget {
     padding: const EdgeInsets.only(left: Space.s),
     child: Text(words, style: Theme.of(context).textTheme.labelSmall),
   );
+}
+
+/// A name that others near it start the same way, cut before its [end],
+/// which is what tells it from them: `LTR King's I… 2 - Gawain Jones`.
+class CutName extends StatelessWidget {
+  const CutName(this.start, this.end, {super.key});
+
+  final String start;
+  final String end;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '$start$end',
+    excludeSemantics: true,
+    child: LayoutBuilder(
+      builder: (context, room) => Row(
+        children: [
+          Flexible(
+            child: Text(start, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+          // A long end leaves the start enough to be known by.
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: room.maxWidth * _endAtMost),
+            child: Text(end, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  static const _endAtMost = 0.7;
 }

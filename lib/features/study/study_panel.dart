@@ -485,10 +485,16 @@ class _StudyLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SummaryLine(
-    summary: Text(
-      chapters == 1 ? '1 chapter' : '$chapters chapters',
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+    // Whole or not at all: the button is what the line is for.
+    summary: LayoutBuilder(
+      builder: (context, room) {
+        final words = chapters == 1 ? '1 chapter' : '$chapters chapters';
+        final ink = DefaultTextStyle.of(context).style;
+        return Text(
+          wordsWidth(context, words, ink) <= room.maxWidth ? words : '',
+          maxLines: 1,
+        );
+      },
     ),
     action: OutlinedButton(
       onPressed: onTrain,

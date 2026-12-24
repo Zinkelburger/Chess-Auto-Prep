@@ -214,6 +214,7 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
         for (final (at, path) in recent.indexed)
           _RecentRow(
             name: names[at],
+            alike: _alike(names, at),
             path: path,
             folder: names.where((name) => name == names[at]).length > 1
                 ? _viewer.folderShown(path)
@@ -223,6 +224,24 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
           ),
       ],
     );
+  }
+
+  /// How many letters the name at [at] starts with that another of [names]
+  /// does too, back to a whole word.
+  static int _alike(List<String> names, int at) {
+    final name = names[at];
+    var most = 0;
+    for (final (other, against) in names.indexed) {
+      if (other == at || against == name) continue;
+      var same = 0;
+      while (same < name.length &&
+          same < against.length &&
+          name[same] == against[same]) {
+        same++;
+      }
+      most = max(most, same);
+    }
+    return name.substring(0, most).lastIndexOf(' ') + 1;
   }
 
   Widget _games(BuildContext context) => Column(
@@ -261,6 +280,7 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
       context,
       _viewer.detailed ? twoLineRowHeight : listRowHeight,
     );
+    final count = chapters.isEmpty ? rows.length : items.length;
     _bringIntoView(
       chapters.isEmpty
           ? rows.indexWhere((row) => row.$1 == current)
@@ -268,11 +288,12 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
               items.indexWhere((item) => item.index == current),
               items.indexWhere((item) => item.holds),
             ),
-      extent,
+      count: count,
+      extent: extent,
     );
     return ListView.builder(
       controller: _scroll,
-      itemCount: chapters.isEmpty ? rows.length : items.length,
+      itemCount: count,
       itemExtent: extent,
       itemBuilder: (context, at) {
         if (chapters.isNotEmpty) return _chapterRow(items[at], current);
@@ -283,11 +304,11 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
   }
 
   /// The row of the game that has come up, once the list with it is laid out.
-  void _bringIntoView(int row, double extent) {
+  void _bringIntoView(int row, {required int count, required double extent}) {
     if (!_reveal || row < 0) return;
     _reveal = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) revealRow(_scroll, row, extent);
+      if (mounted) revealRow(_scroll, row, count: count, extent: extent);
     });
   }
 
@@ -632,6 +653,7 @@ class _SideMark extends StatelessWidget {
 class _RecentRow extends StatelessWidget {
   const _RecentRow({
     required this.name,
+    required this.alike,
     required this.path,
     required this.folder,
     required this.open,
@@ -639,6 +661,10 @@ class _RecentRow extends StatelessWidget {
   });
 
   final String name;
+
+  /// How much of the name's start others of the list have too: it is cut
+  /// there, so that the parts of one course are told apart.
+  final int alike;
   final String path;
 
   /// The folder as the viewer names it, from the user's home down; null when
@@ -649,6 +675,13 @@ class _RecentRow extends StatelessWidget {
   final bool open;
   final VoidCallback onOpen;
 
+  /// A start shorter than this is told from the next by what fits.
+  static const _longStart = 16;
+
+  Widget _name() => alike < _longStart
+      ? Text(name, maxLines: 1, overflow: TextOverflow.ellipsis)
+      : CutName(name.substring(0, alike), name.substring(alike));
+
   @override
   Widget build(BuildContext context) => ListRow(
     selected: open,
@@ -657,7 +690,7 @@ class _RecentRow extends StatelessWidget {
       message: path,
       child: Row(
         children: [
-          Flexible(child: Text(name, overflow: TextOverflow.ellipsis)),
+          Flexible(child: _name()),
           if (folder case final folder?)
             Flexible(
               child: Padding(

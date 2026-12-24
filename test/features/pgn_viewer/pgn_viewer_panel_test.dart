@@ -179,6 +179,8 @@ void main() {
         '/home/me/Downloads/twic.pgn',
         '/home/me/Games/club.pgn',
         '/home/me/Old/club.pgn',
+        '/home/me/Games/A long course on one opening Part 1.pgn',
+        '/home/me/Games/A long course on one opening Part 2.pgn',
       ]),
     );
     await pump(tester);
@@ -188,6 +190,10 @@ void main() {
     expect(find.text('/home/me/Downloads'), findsNothing);
     expect(find.text('/home/me/Games'), findsOneWidget);
     expect(find.text('/home/me/Old'), findsOneWidget);
+    // Two parts of a course are told apart by the end of their names.
+    for (final end in ['1', '2']) {
+      expect(find.text(end).hitTestable(), findsOneWidget);
+    }
     expect(find.byTooltip('Open PGN file… (Ctrl+O)'), findsOneWidget);
     await tester.tap(find.text('twic'));
     expect(opened, [ChapterRef.at('/home/me/Downloads/twic.pgn')]);
@@ -268,6 +274,11 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('1 of 3'), findsOneWidget);
+    expect(
+      tester.getSize(find.text('1 of 3')).width,
+      greaterThan(6 * 10),
+      reason: 'whole',
+    );
     expect(find.text('Ding, L – Giri, A'), findsNothing);
     await tester.tap(find.byTooltip('Clear filters'));
     await tester.pumpAndSettle();
@@ -374,17 +385,16 @@ void main() {
     fixture = await viewerOver(_longCourse);
     await fixture.open();
     await pump(tester);
-    expect(find.text('Line 95'), findsNothing);
-    fixture.viewer.showGame(94);
+    expect(find.text('Line 195'), findsNothing);
+    fixture.viewer.showGame(194);
     await tester.pumpAndSettle();
-    final row = find.widgetWithText(ListRow, 'Line 95');
+    final row = find.widgetWithText(ListRow, 'Line 195');
     expect(row.hitTestable(), findsOneWidget);
     expect(tester.widget<ListRow>(row).selected, isTrue);
-    // Folded by hand it stays folded while the board stays in it, and its
-    // heading says the game is there.
-    await tester.tap(find.text('Chapter 10'));
+    // Folded by hand it stays folded while the board stays in it.
+    await tester.tap(find.text('Chapter 20'));
     await tester.pumpAndSettle();
-    expect(find.text('Line 95'), findsNothing);
+    expect(find.text('Line 195'), findsNothing);
     fixture.viewer.showGame(3);
     await tester.pumpAndSettle();
     expect(

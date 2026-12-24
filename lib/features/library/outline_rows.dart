@@ -206,18 +206,17 @@ class _LineName extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Text part(String words) => Text(
-      displaySan(context, words),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    );
     final ending = _ending.firstMatch(name)?.group(0);
-    if (ending == null || ending.length == name.length) return part(name);
-    return Row(
-      children: [
-        Flexible(child: part(name.substring(0, name.length - ending.length))),
-        part(ending),
-      ],
+    if (ending == null || ending.length == name.length) {
+      return Text(
+        displaySan(context, name),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
+    return CutName(
+      displaySan(context, name.substring(0, name.length - ending.length)),
+      displaySan(context, ending),
     );
   }
 }
