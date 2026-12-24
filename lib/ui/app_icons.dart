@@ -76,7 +76,6 @@ abstract final class AppIcons {
   /// The Actions menu's submenus.
   static const layout = Icons.grid_view_outlined;
   static const newPane = Icons.horizontal_split_outlined;
-  static const keyboard = Icons.keyboard_outlined;
 
   // Lists, folds and order.
 
@@ -149,14 +148,4 @@ abstract final class AppIcons {
   static const won = Icons.emoji_events_outlined;
   static const rated = Icons.star;
   static const unrated = Icons.star_border;
-
-  // Settings sections.
-
-  static const look = Icons.palette_outlined;
-  static const engine = Icons.memory_outlined;
-  static const files = Icons.folder_outlined;
-  static const accounts = Icons.person_outline;
-  static const expectimax = Icons.account_tree_outlined;
-  static const puzzles = Icons.extension_outlined;
-  static const training = Icons.school_outlined;
 }

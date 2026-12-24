@@ -22,9 +22,10 @@ gear opens the same dialog showing only the `Training` place. Engine rows are
 also behind the engine pane's gear (`EngineSettingsView`), and the Expectimax
 rows behind that tab's gear; all of them write the same `Settings` value.
 
-A fixed 760×440 dialog (`settingsDialogWidth`/`Height` in `ui/theme.dart`):
+A dialog 760 px wide and 600 px tall (`settingsDialogWidth`/`Height` in
+`ui/theme.dart`), both grown with the text and kept 24 px inside the window:
 title `Settings` with a close button (Esc), a `Search settings` field, a
-180 px list of places with icons on the left, the chosen place's rows on the
+180 px list of places on the left, the chosen place's rows on the
 right, and a footer `Changes save automatically`, replaced in the error colour
 by the store's problem when a write fails. Search matches place names, row
 labels and hints across every place; nothing found reads `Nothing matches

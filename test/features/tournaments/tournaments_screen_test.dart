@@ -191,14 +191,19 @@ void main() {
       ..history = [t]
       ..selected = t;
     await show(tester);
-    expect(find.text('completed · 2/2 games'), findsWidgets);
+    expect(find.textContaining('Completed · 2/2 games · '), findsOneWidget);
     expect(find.text('Engine Beta crashed twice.'), findsOneWidget);
-    expect(find.text('1. Alpha — Beta'), findsOneWidget);
+    expect(find.text('1. Alpha – Beta'), findsOneWidget);
     expect(find.text('1-0 · Checkmate'), findsOneWidget);
     expect(find.text('0-1 · Engine failure · missing binary'), findsOneWidget);
-    expect(find.text(store.games('club').path), findsOneWidget);
+    expect(find.text(store.games('club').path), findsNothing);
+    expect(
+      find.byTooltip(store.games('club').path),
+      findsOneWidget,
+      reason: 'where the games are, on the button that opens them',
+    );
 
-    await tester.tap(find.text('2. Beta — Alpha'));
+    await tester.tap(find.text('2. Beta – Alpha'));
     await tester.tap(find.text('Browse games'));
     expect(opened, [('club', 1), ('club', 0)]);
   });

@@ -398,7 +398,7 @@ final class AppParts {
     _place.dispose();
     requests.dispose();
     _workspace.dispose();
-    // The explorer listens to it.
+    // The explorer in the workspace listens to the databases.
     databases.dispose();
     documents.dispose();
     account.dispose();

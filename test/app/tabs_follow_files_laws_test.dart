@@ -445,24 +445,8 @@ final class _Run {
         await requests.back();
       case _Do.forward:
         await requests.forward();
-      case _Do.rename:
-        _renamed = false;
-        _renamed = await _rename(n);
-      case _Do.renameFolder:
-        _renamed = false;
-        final folder = _pick(w.library.repertoires, n);
-        if (folder == null) return;
-        _renamed =
-            await w.library.renameRepertoire(folder, 'Folder ${++_names}')
-                is LibraryDone;
-      case _Do.delete:
-        await _delete(n);
-      case _Do.deletedOutside:
-        final path = _pick(_files.keys.toList()..sort(), n);
-        // Not under the words of the one on the board.
-        if (path == null || path == session.source?.path) return;
-        _outside.add(path);
-        w.store.documents.removeWhere((ref, _) => ref.path == path);
+      case _Do.rename || _Do.renameFolder || _Do.delete || _Do.deletedOutside:
+        await _changeFile(what, n);
       case _Do.game:
         session.showGame(n % 3);
       case _Do.comment:
@@ -498,6 +482,30 @@ final class _Run {
         await (what == _Do.undo ? session.undo() : session.redo());
         // Which words a step took back or put again is another law's.
         if (held || session.hasHeldEdits) unsaved.clear();
+    }
+  }
+
+  Future<void> _changeFile(_Do what, int n) async {
+    switch (what) {
+      case _Do.rename:
+        _renamed = false;
+        _renamed = await _rename(n);
+      case _Do.renameFolder:
+        _renamed = false;
+        final folder = _pick(w.library.repertoires, n);
+        if (folder == null) return;
+        _renamed =
+            await w.library.renameRepertoire(folder, 'Folder ${++_names}')
+                is LibraryDone;
+      case _Do.delete:
+        await _delete(n);
+      case _Do.deletedOutside:
+        final path = _pick(_files.keys.toList()..sort(), n);
+        // Not under the words of the one on the board.
+        if (path == null || path == w.session.source?.path) return;
+        _outside.add(path);
+        w.store.documents.removeWhere((ref, _) => ref.path == path);
+      case _:
     }
   }
 

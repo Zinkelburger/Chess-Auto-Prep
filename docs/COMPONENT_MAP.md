@@ -251,7 +251,8 @@ comes back to the level it was left on, and Back and Forward keep the id.
   `showOptionsDialog` for a few answers (a side, a promotion piece);
   `showChoiceDialog` for a searchable list. `ui/theme.dart` gives them their
   graphite panel and the `dialogNarrow` / `dialogMedium` / `dialogWide`
-  widths. A dialog or field that does one slow thing at a time mixes in
+  widths, and `DialogContent` (`ui/dialog_content.dart`) grows them with the
+  text; `textScaleOf` (`ui/text_scale.dart`) is how far that is. A dialog or field that does one slow thing at a time mixes in
   `Attempting` (`ui/attempting.dart`): `busy`, the `problem` sentence, and
   `attempt()`, which refuses while busy and logs what threw; its `busy` and
   `problem` feed `FormDialog` directly. `DialogFocus` (`ui/dialog_focus.dart`),

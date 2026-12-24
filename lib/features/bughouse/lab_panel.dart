@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 
 import '../../chess/bughouse/table.dart';
 import '../../chess/fen.dart';
+import '../../ui/bughouse_sizes.dart';
 import '../../ui/engine_switch.dart';
 import '../../ui/game_stepper.dart';
 import '../../ui/problem_line.dart';
 import '../../ui/progress_line.dart';
 import '../../ui/segments.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../../workspace/board/board_editor.dart';
 import 'board_moves.dart';
@@ -136,12 +138,12 @@ class _GameRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final heading = lab.game?.heading ?? '';
     return SizedBox(
-      height: labGameRowHeight,
+      height: labGameRowHeight * textScaleOf(context),
       child: Row(
         children: [
           if (lab.gameCount > 1) ...[
             SizedBox(
-              width: labGameStepperWidth,
+              width: labGameStepperWidth * textScaleOf(context),
               child: GameStepper(
                 at: lab.gameAt,
                 total: lab.gameCount,
@@ -188,7 +190,7 @@ class _BothMoves extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
-                  height: labBoardLabelHeight,
+                  height: labBoardLabelHeight * textScaleOf(context),
                   child: Text(
                     board.label,
                     style: TextStyle(color: scheme.onSurfaceVariant),
@@ -264,13 +266,15 @@ class _EngineBar extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: Space.s),
-              Tooltip(
-                message: scoreHint(single: single),
-                child: SizedBox(
-                  width: labPearlWidth,
-                  child: Text(score, style: labPearlText),
+              // Room for a score only where there may be one.
+              if (engine.on)
+                Tooltip(
+                  message: scoreHint(single: single),
+                  child: SizedBox(
+                    width: labPearlWidth * textScaleOf(context),
+                    child: Text(score, style: labPearlText),
+                  ),
                 ),
-              ),
               Expanded(
                 child: Tooltip(
                   message: status,

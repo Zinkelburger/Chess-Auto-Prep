@@ -274,6 +274,10 @@ void main() {
     expect(fixture.store.documents, isEmpty);
   });
 
+  /// The dialog's row for [name], which the list behind it may show too.
+  Finder inDialog(String name) =>
+      find.descendant(of: find.byType(AlertDialog), matching: find.text(name));
+
   /// Opens the Move-to dialog on the chapter row at [row], counting the
   /// repertoire rows and chapter rows on screen from the top.
   Future<void> openMoveDialog(WidgetTester tester, int row) async {
@@ -289,7 +293,7 @@ void main() {
     await tester.pumpAndSettle();
     // benko's row, then its one chapter, then KID's row.
     await openMoveDialog(tester, 1);
-    await tester.tap(find.widgetWithText(ListTile, 'KID'));
+    await tester.tap(inDialog('KID'));
     await tester.pumpAndSettle();
     expect(find.text('A chapter named "Main" already exists.'), findsOneWidget);
   });
@@ -302,7 +306,7 @@ void main() {
     await tester.pumpAndSettle();
     // KID's row, then Classical, then Main.
     await openMoveDialog(tester, 2);
-    await tester.tap(find.widgetWithText(ListTile, 'benko'));
+    await tester.tap(inDialog('benko'));
     await tester.pumpAndSettle();
     expect(fixture.textAt('/repertoires/benko/Classical.pgn'), isNotNull);
   });
@@ -328,13 +332,13 @@ void main() {
     // KID's row, then Classical, then Main; benko and Sidelines are above it.
     await openMoveDialog(tester, 2);
     expect(
-      find.widgetWithText(ListTile, 'KID'),
+      inDialog('KID'),
       findsNothing,
       reason: 'the chapter is already in KID',
     );
     await tester.enterText(find.byType(TextField).last, 'side');
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(ListTile, 'benko'), findsNothing);
+    expect(inDialog('benko'), findsNothing);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(fixture.textAt('/repertoires/Sidelines/Classical.pgn'), isNotNull);

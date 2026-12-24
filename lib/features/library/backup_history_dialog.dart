@@ -2,41 +2,89 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../diagnostics/log.dart';
 import '../../storage/backup_history.dart';
 import '../../storage/backups.dart';
 import '../../storage/chapter_files.dart';
+import '../../storage/disk_usage.dart' show formatBytes;
 import '../../ui/attempting.dart';
+import '../../ui/confirm_dialog.dart';
 import '../../ui/form_dialog.dart';
 import '../../ui/list_message.dart';
+import '../../ui/list_row.dart';
+import '../../ui/relative_time.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 
-/// Pick and inspect exact archived PGN before restoring it as a separate copy.
+/// Picks an earlier version of [ref] to restore as a separate copy, its PGN
+/// shown before anything happens; answers that PGN, or null.
+///
+/// The list is read before the dialog opens, so a file with no earlier
+/// version gets a sentence and not a large dialog with nothing in it. A list
+/// that could not be read is the dialog's to say and to try again.
 Future<String?> showBackupHistory(
   BuildContext context,
   BackupHistory history,
   ChapterRef ref,
-) => showDialog<String>(
-  context: context,
-  builder: (_) => _History(history: history, ref: ref),
-);
+) async {
+  List<BackupVersion>? versions;
+  try {
+    versions = await history.versions(ref);
+  } on Object catch (error) {
+    log.w('read version history', error);
+  }
+  if (!context.mounted) return null;
+  if (versions != null && versions.isEmpty) {
+    await showNotice(
+      context,
+      title: _title(ref),
+      message: 'No earlier versions.',
+      more: _whatIsKept,
+    );
+    return null;
+  }
+  return showDialog<String>(
+    context: context,
+    builder: (_) => _History(history: history, ref: ref, versions: versions),
+  );
+}
+
+String _title(ChapterRef ref) => 'Version history · ${ref.fileName}';
+
+/// What is kept, said once under the list and where there is none yet.
+const _whatIsKept =
+    'Every version from the last 2 hours is kept. Older ones thin out with '
+    'age, down to one a week.';
 
 class _History extends StatefulWidget {
-  const _History({required this.history, required this.ref});
+  const _History({
+    required this.history,
+    required this.ref,
+    required this.versions,
+  });
   final BackupHistory history;
   final ChapterRef ref;
+
+  /// The versions kept, newest first; null when they could not be read.
+  final List<BackupVersion>? versions;
   @override
   State<_History> createState() => _HistoryState();
 }
 
 class _HistoryState extends State<_History> with Attempting<_History> {
-  List<BackupVersion> _versions = const [];
+  List<BackupVersion>? _versions;
   BackupVersion? _selected;
   String? _text;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    _versions = widget.versions;
+    if (_versions?.firstOrNull case final newest?) {
+      unawaited(_select(newest));
+    } else {
+      unawaited(_load());
+    }
   }
 
   Future<void> _load() async {
@@ -45,7 +93,9 @@ class _HistoryState extends State<_History> with Attempting<_History> {
       () => widget.history.versions(widget.ref),
       failure: 'Could not read the version history.',
     );
-    if (versions != null) setState(() => _versions = versions);
+    if (versions == null) return;
+    setState(() => _versions = versions);
+    if (versions.firstOrNull case final newest?) await _select(newest);
   }
 
   Future<void> _select(BackupVersion version) async {
@@ -85,67 +135,101 @@ class _HistoryState extends State<_History> with Attempting<_History> {
 
   @override
   Widget build(BuildContext context) => FormDialog(
-    title: 'Version history · ${widget.ref.fileName}',
+    title: _title(widget.ref),
     width: dialogWide,
     working: busy,
     canFail: true,
     problem: problem,
+    problemAction: _versions == null && !busy
+        ? OutlinedButton(
+            onPressed: () => unawaited(_load()),
+            child: const Text('Try again'),
+          )
+        : null,
     confirm: 'Restore as new repertoire',
     onConfirm: busy || _text == null
         ? null
         : () => Navigator.pop(context, _text),
     body: SizedBox(
-      height: dialogListHeight,
+      height: dialogListHeight * textScaleOf(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Space.m,
         children: [
-          const Text(
-            'Restore a version as a new repertoire to inspect its chapters and lines.',
-          ),
-          const SizedBox(height: Space.s),
           Expanded(
-            // Both sides start at the top, as every list does.
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: Space.m,
               children: [
                 SizedBox(
-                  width: dialogSideListWidth,
-                  child: _versions.isEmpty
-                      ? const ListMessage('No earlier versions.', inset: 0)
-                      : ListView.builder(
-                          itemCount: _versions.length,
-                          itemBuilder: (_, index) {
-                            final v = _versions[index];
-                            return ListTile(
-                              dense: true,
-                              selected: _selected == v,
-                              title: Text(
-                                v.time.toLocal().toString().split('.').first,
-                              ),
-                              subtitle: Text('${v.size} bytes'),
-                              onTap: busy ? null : () => _select(v),
-                            );
-                          },
-                        ),
+                  width: dialogSideListWidth * textScaleOf(context),
+                  child: _list(_versions ?? const []),
                 ),
-                const VerticalDivider(),
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: SelectableText(
-                      _text ?? 'Select a version to preview its PGN.',
-                    ),
-                  ),
-                ),
+                Expanded(child: _preview(context)),
               ],
             ),
           ),
-          const SizedBox(height: Space.s),
-          const Text(
-            'Every version from the last 2 hours is kept. Older ones thin out '
-            'with age, down to one a week.',
-          ),
+          Text(_whatIsKept, style: Theme.of(context).textTheme.bodySmall),
         ],
       ),
     ),
   );
+
+  Widget _list(List<BackupVersion> versions) => ListView.builder(
+    itemCount: versions.length,
+    itemBuilder: (context, index) {
+      final version = versions[index];
+      return ListRow(
+        selected: _selected?.file == version.file,
+        height: twoLineRowHeight,
+        onTap: busy ? null : () => unawaited(_select(version)),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(_when(versions, index)),
+            Text(
+              formatBytes(version.size),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+      );
+    },
+  );
+
+  /// When a version was kept, with seconds where the one over or under it
+  /// is of the same minute.
+  static String _when(List<BackupVersion> versions, int index) {
+    final said = momentOf(versions[index].time);
+    final twice = [
+      if (index > 0) versions[index - 1],
+      if (index + 1 < versions.length) versions[index + 1],
+    ].any((near) => momentOf(near.time) == said);
+    return momentOf(versions[index].time, seconds: twice);
+  }
+
+  /// The version's own words, on the reading card's black.
+  Widget _preview(BuildContext context) {
+    final theme = Theme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(readingCardRadius),
+      ),
+      child: switch (_text) {
+        final text? => SingleChildScrollView(
+          key: ValueKey(_selected?.file),
+          padding: const EdgeInsets.all(Space.m),
+          child: SelectableText(text, style: monoText),
+        ),
+        null when _selected == null && !busy && _versions != null =>
+          const ListMessage(
+            'Select a version to preview its PGN.',
+            inset: Space.m,
+          ),
+        null => null,
+      },
+    );
+  }
 }

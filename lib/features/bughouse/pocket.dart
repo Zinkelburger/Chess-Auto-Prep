@@ -4,11 +4,12 @@ import 'package:flutter/material.dart';
 
 import '../../chess/bughouse/table.dart';
 import '../../ui/app_icons.dart';
+import '../../ui/bughouse_sizes.dart';
 import '../../ui/theme.dart';
 
 /// A player's hand as lila's crazyhouse pocket: five slots, each [square]
-/// wide, in a grey well. Pieces held show in full with their count; empty
-/// slots stay in place, faint. While [live] — its player on move — a piece
+/// wide. Pieces held show in full on grey with their count; empty slots stay
+/// in place, dark and faint. While [live] — its player on move — a piece
 /// held can be clicked ([onPick]) or dragged onto the board.
 ///
 /// With [onStep], a − and a + appear in a slot's upper corners while the
@@ -109,7 +110,7 @@ class _PocketWellState extends State<PocketWell> {
       height: square,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: labPocketWell,
+        color: labPocketEmpty,
         borderRadius: BorderRadius.circular(Space.xs),
       ),
       child: Row(
@@ -336,6 +337,8 @@ class _ReservePieceState extends State<_ReservePiece> {
           ? BoardTheme.of(context).selected
           : widget.live && _hovered
           ? labPocketHover
+          : count > 0
+          ? labPocketHeld
           : null,
       child: Stack(
         children: [
