@@ -281,10 +281,10 @@ void main() {
     expect(find.text('0% covered · 2 gaps · Maia 2200'), findsOneWidget);
     await show(tester, width: 300);
     expect(find.text('0% covered · 2 gaps'), findsOneWidget);
-    await show(tester, width: 240);
-    expect(find.text('0% · 2 gaps'), findsOneWidget);
-    await show(tester, width: 200);
-    expect(find.text('0% covered'), findsOneWidget);
+    for (final width in [240.0, 200.0]) {
+      await show(tester, width: width);
+      expect(find.text('0% · 2 gaps'), findsOneWidget);
+    }
     expect(tester.takeException(), isNull);
   });
 

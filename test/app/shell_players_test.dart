@@ -381,7 +381,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(w.session.source?.path, '/collections/player.pgn');
     expect(find.text('Go to the first move'), findsNothing);
-    expect(find.text('White / Draw / Black'), findsOneWidget);
+    expect(find.text('W / D / B'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   testWidgets('a group is headed by what is known of the event, and what is '

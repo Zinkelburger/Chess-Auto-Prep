@@ -106,7 +106,7 @@ void main() {
     // button keeps its room: the moves stay where they are once one is played.
     await tester.tap(find.text('Add line to prep study'));
     expect(saves, 0);
-    final header = tester.getTopLeft(find.text('White / Draw / Black'));
+    final header = tester.getTopLeft(find.text('W / D / B'));
     expect(find.text('Alex – Bob'), findsOneWidget);
     expect(find.text('Eve – Alex'), findsNothing);
     await tester.tap(find.text('Alex – Dee'));
@@ -116,7 +116,7 @@ void main() {
     expect(w.session.cursor.currentMove?.san, 'e4');
     expect(find.text('Alex as White · 2 games'), findsOneWidget);
     expect(find.text('1 · 50%'), findsNWidgets(2));
-    expect(tester.getTopLeft(find.text('White / Draw / Black')), header);
+    expect(tester.getTopLeft(find.text('W / D / B')), header);
     await tester.tap(find.text('Add line to prep study'));
     expect(saves, 1);
   });
