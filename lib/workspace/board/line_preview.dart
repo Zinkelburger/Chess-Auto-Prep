@@ -62,15 +62,18 @@ class LinePreviewOverlay extends StatelessWidget {
 /// What a floated board shows while the pointer rests on a move: set once
 /// the pointer has stayed [previewDelay] on it, cleared as it leaves. A
 /// pane hands it to a [FloatingPreview] and disposes it with itself, which
-/// also drops a rest still being timed.
+/// also drops a rest still being timed. A move gone from the screen may say
+/// the pointer left it after that, which changes nothing.
 final class HoverPreview<T extends Object> extends ValueNotifier<T?> {
   HoverPreview() : super(null);
 
   Timer? _settle;
+  bool _disposed = false;
 
   /// What [shown] answers goes up once the pointer has rested; a [rest] or
   /// [leave] before then replaces it. An answer of null shows nothing.
   void rest(T? Function() shown) {
+    if (_disposed) return;
     _settle?.cancel();
     _settle = Timer(previewDelay, () {
       if (shown() case final preview?) value = preview;
@@ -79,12 +82,14 @@ final class HoverPreview<T extends Object> extends ValueNotifier<T?> {
 
   /// The pointer left: the board goes, and a rest still being timed too.
   void leave() {
+    if (_disposed) return;
     _settle?.cancel();
     value = null;
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _settle?.cancel();
     super.dispose();
   }

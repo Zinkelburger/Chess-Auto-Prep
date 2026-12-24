@@ -1,13 +1,15 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../chess/pgn/game_tree.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/theme.dart';
+import '../board/preview_target.dart';
 
 /// A piece of a variation beside the rule that runs down it. With [onFold]
 /// the rule folds the variation away, and its first piece has the mark that
-/// says so. The pieces of one variation light their rule together, told by
-/// [pointed].
+/// says so, the one named button of the variation. The pieces of one
+/// variation light their rule together, told by [pointed].
 class LineFrame extends StatelessWidget {
   const LineFrame({
     super.key,
@@ -15,6 +17,7 @@ class LineFrame extends StatelessWidget {
     required this.begins,
     required this.ends,
     required this.pointed,
+    required this.onPoint,
     required this.onFold,
     required this.child,
   });
@@ -28,7 +31,10 @@ class LineFrame extends StatelessWidget {
   final bool ends;
 
   /// The variation whose rule the pointer is on.
-  final ValueNotifier<NodePath?> pointed;
+  final ValueListenable<NodePath?> pointed;
+
+  /// Told as the pointer comes to a rule, and null as it leaves it.
+  final ValueChanged<NodePath?> onPoint;
   final ValueChanged<NodePath>? onFold;
   final Widget child;
 
@@ -37,14 +43,13 @@ class LineFrame extends StatelessWidget {
     final fold = onFold;
     final rule = fold == null
         ? DecoratedBox(decoration: _rule(context, lit: false))
-        : MouseRegion(
+        : PreviewRegion(
             cursor: SystemMouseCursors.click,
-            onEnter: (_) => pointed.value = line,
-            onExit: (_) {
-              if (pointed.value == line) pointed.value = null;
-            },
+            onHover: (_) => onPoint(line),
+            onLeave: () => onPoint(null),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: !begins,
               onTap: () => fold(line),
               child: ValueListenableBuilder(
                 valueListenable: pointed,
@@ -71,12 +76,22 @@ class LineFrame extends StatelessWidget {
             top: 0,
             bottom: 0,
             width: variationIndent,
-            child: rule,
+            child: fold != null && begins
+                ? MergeSemantics(
+                    child: Semantics(
+                      button: true,
+                      label: _foldLabel,
+                      child: rule,
+                    ),
+                  )
+                : rule,
           ),
         ],
       ),
     );
   }
+
+  static const _foldLabel = 'Fold this line';
 
   static BoxDecoration _rule(BuildContext context, {required bool lit}) {
     final scheme = Theme.of(context).colorScheme;
@@ -93,7 +108,8 @@ class LineFrame extends StatelessWidget {
     return Align(
       alignment: Alignment.topCenter,
       child: Tooltip(
-        message: 'Fold this line',
+        message: _foldLabel,
+        excludeFromSemantics: true,
         child: SizedBox(
           height: MediaQuery.textScalerOf(
             context,

@@ -7,6 +7,7 @@ import '../../chess/fen.dart';
 import '../../chess/pgn/comment_layout.dart';
 import '../../chess/pgn/game_tree.dart';
 import '../../chess/pv_text.dart';
+import '../../ui/listening_state.dart';
 import '../../ui/theme.dart';
 import '../board/line_preview.dart';
 import '../board/preview_target.dart';
@@ -24,11 +25,16 @@ typedef ReadMoves = void Function(List<PvMove> moves, int at);
 /// What a view that shows comments does with the moves written in them: a
 /// board under the pointer once it rests on one, and a click puts the line
 /// on the board as far as that move, without writing it into the file. The
-/// view hands [preview] to a [LinePreviewOverlay].
-mixin CommentPreviews<T extends StatefulWidget> on State<T> {
+/// view hands [preview] to a [LinePreviewOverlay], and follows what changes
+/// the moves it shows: the board goes with them.
+mixin CommentPreviews<T extends StatefulWidget>
+    on State<T>, ListeningState<T> {
   DocumentSession get session;
 
   final preview = HoverPreview<LinePreview>();
+
+  @override
+  void changed() => leaveMove();
 
   @override
   void dispose() {
@@ -45,9 +51,7 @@ mixin CommentPreviews<T extends StatefulWidget> on State<T> {
     () => LinePreview(fen: fen, lastMove: lastMove, anchor: anchor),
   );
 
-  void leaveMove() {
-    preview.leave();
-  }
+  void leaveMove() => preview.leave();
 
   /// Shows [moves], written in the comment on the move at [from], as far
   /// as the one at [at].

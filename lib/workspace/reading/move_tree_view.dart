@@ -30,6 +30,7 @@ import 'comment_blocks.dart';
 import 'line_folds.dart';
 import 'move_blocks.dart';
 import 'move_list.dart';
+import 'move_mark.dart';
 
 /// The move list, read like a book: the main line as running text, each
 /// comment on it as a paragraph of its own under its move, each variation as
@@ -76,9 +77,12 @@ class MoveTreeView extends StatefulWidget {
 }
 
 class _MoveTreeViewState extends State<MoveTreeView>
-    with CommentPreviews<MoveTreeView> {
+    with ListeningState<MoveTreeView>, CommentPreviews<MoveTreeView> {
   @override
   DocumentSession get session => widget.session;
+
+  @override
+  Listenable listenableOf(MoveTreeView widget) => widget.session.anyChange;
 
   final _selection = Selection<NodePath>();
   final _found = ScrolledMove();
@@ -92,22 +96,23 @@ class _MoveTreeViewState extends State<MoveTreeView>
   void initState() {
     super.initState();
     _selection.follow(widget.session.cursor);
-    widget.session.cursor.addListener(leaveMove);
   }
 
   @override
   void didUpdateWidget(MoveTreeView old) {
     super.didUpdateWidget(old);
+    // Once the frame is built: taking the board down hides its overlay,
+    // which may not happen during a build.
+    if (!identical(old.preview?.tree, widget.preview?.tree)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => leaveMove());
+    }
     if (old.session == widget.session) return;
-    old.session.cursor.removeListener(leaveMove);
-    widget.session.cursor.addListener(leaveMove);
     _selection.follow(widget.session.cursor);
     _built = null;
   }
 
   @override
   void dispose() {
-    widget.session.cursor.removeListener(leaveMove);
     _selection.dispose();
     super.dispose();
   }
@@ -419,6 +424,7 @@ final class _LineBuilder {
   List<Widget> found(GameTree tree, NodePath limit, ShownMove shown) => [
     for (final (depth, node) in tree.lineTo(limit).indexed)
       _MoveToken(
+        path: NodePath.of(limit.indexes.take(depth + 1)),
         shown: shown,
         label: moveNumberLabel(node, startsLine: depth == 0),
         san: node.san,
@@ -443,6 +449,7 @@ final class _LineBuilder {
     required ShownMove shown,
   }) {
     return _MoveToken(
+      path: path,
       shown: shown,
       inText: inText,
       onHover: (at) => onHover(node.fen, node.uci, at),
@@ -585,20 +592,8 @@ class _FoldedLine extends StatelessWidget {
             ),
             child: Padding(
               padding: const EdgeInsets.only(right: Space.xs),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Icon(AppIcons.collapsed, size: variationIndent, color: muted),
-                  Text(
-                    '$san${move.nags.map(nagGlyph).nonNulls.join()}',
-                    style: readingMoveText.copyWith(
-                      color: muted,
-                      height: readingProseText.height,
-                    ),
-                  ),
-                ],
+              child: ExcludeSemantics(
+                child: MoveMark(move: line, child: _name(san, muted)),
               ),
             ),
           ),
@@ -606,6 +601,22 @@ class _FoldedLine extends StatelessWidget {
       ),
     );
   }
+
+  Widget _name(String san, Color muted) => Row(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.baseline,
+    textBaseline: TextBaseline.alphabetic,
+    children: [
+      Icon(AppIcons.collapsed, size: variationIndent, color: muted),
+      Text(
+        '$san${move.nags.map(nagGlyph).nonNulls.join()}',
+        style: readingMoveText.copyWith(
+          color: muted,
+          height: readingProseText.height,
+        ),
+      ),
+    ],
+  );
 }
 
 /// One clickable move, with what can be done to it on the right button.
@@ -614,6 +625,7 @@ class _FoldedLine extends StatelessWidget {
 /// a thousand menus nobody opened.
 class _MoveToken extends StatefulWidget {
   const _MoveToken({
+    required this.path,
     required this.label,
     required this.san,
     this.nags = const [],
@@ -632,6 +644,7 @@ class _MoveToken extends StatefulWidget {
   /// Told when this is the selected move.
   final ShownMove shown;
 
+  final NodePath path;
   final String label;
   final String san;
 
@@ -786,7 +799,7 @@ class _MoveTokenState extends State<_MoveToken>
                 color: _selected ? cursorTint : null,
                 borderRadius: moveTokenRadius,
               ),
-              child: _label(scheme),
+              child: MoveMark(move: widget.path, child: _label(scheme)),
             ),
           ),
         ),

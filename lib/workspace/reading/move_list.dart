@@ -9,6 +9,7 @@ import '../../ui/theme.dart';
 import 'line_folds.dart' show linesTo;
 import 'line_frame.dart';
 import 'move_blocks.dart';
+import 'move_mark.dart';
 
 /// Where a page of moves holds still: a move the cursor reaches between
 /// these heights of the pane stays put; one outside them is brought to
@@ -89,7 +90,7 @@ final class ScrolledMove extends ShownMove {
 /// is put down again around that move's block ([_around]): blocks after it
 /// are laid out down from it and blocks before it up from it, and only as
 /// many as the screen needs. Folding a line does the same around the first
-/// block on screen that stays, so the page does not move under the reader.
+/// move on screen that stays, so the page does not move under the reader.
 class MoveList extends StatefulWidget {
   const MoveList({
     super.key,
@@ -128,6 +129,9 @@ class _MoveListState extends State<MoveList> {
 
   /// The block the others are laid out around; null for the top.
   MoveBlock? _around;
+
+  /// The move in [_around] that the page is held by until it is laid out.
+  NodePath? _held;
 
   @override
   void initState() {
@@ -184,8 +188,10 @@ class _MoveListState extends State<MoveList> {
   }
 
   /// Keeps the page where it is as lines of [old] fold or open: the first
-  /// block on screen that is still there keeps its height. When all of the
-  /// screen folds away, the move the line replaced is at the top.
+  /// move or note on screen that is still there keeps its height, a line's
+  /// first move as the name it folds to. It is the move and not its row that
+  /// is held: the rows on either side of a folded line become one. When all
+  /// of the screen folds away, the name of the line is at the top.
   void _holdPage(MoveBlocks old) {
     if (!_scroll.hasClients) return;
     final page = context.findRenderObject()! as RenderBox;
@@ -196,16 +202,54 @@ class _MoveListState extends State<MoveList> {
       if (top + box.size.height <= 0 || top >= page.size.height) continue;
       final block = old[place];
       first ??= block.line;
-      if (widget.blocks.placeOf(block) == null) continue;
-      _around = block;
-      return _scroll.position.correctPixels(-top);
+      if (block is CommentBlock && widget.blocks.placeOf(block) != null) {
+        _around = block;
+        return _scroll.position.correctPixels(-top);
+      }
+      for (final mark in marksIn(box)) {
+        final at = mark.middleIn(page);
+        if (at >= 0 && at < page.size.height && _hold(mark.move, at)) return;
+      }
     }
-    for (final line in first == null ? const <NodePath>[] : linesTo(first)) {
-      final folded = widget.blocks.blockOf(line.parent.mainChild);
-      if (widget.blocks.blockOf(line) != null || folded == null) continue;
-      _around = widget.blocks[folded];
-      return _scroll.position.correctPixels(-Space.xl);
+    if (first == null) return;
+    for (final line in linesTo(first)) {
+      if (widget.blocks.blockOf(line) == null && _hold(line, Space.xl)) return;
     }
+  }
+
+  /// Puts the middle of the move at [move] as far down the pane as [at].
+  /// False when no block writes it.
+  bool _hold(NodePath move, double at) {
+    final block = widget.blocks.blockNaming(move);
+    if (block == null) return false;
+    _around = widget.blocks[block];
+    _held = move;
+    _scroll.position.correctPixels(-at);
+    return true;
+  }
+
+  /// How far into its block the held move is, once the block is laid out: it
+  /// is the block that was put where the move goes.
+  double? _heldInto() {
+    final held = _held;
+    if (held == null) return null;
+    _held = null;
+    final block = _built[_middleItem - _before]?.findRenderObject();
+    if (block is! RenderBox) return null;
+    for (final mark in marksIn(block)) {
+      if (mark.move == held) return mark.middleIn(block);
+    }
+    return null;
+  }
+
+  /// The rule clicked goes from under the pointer.
+  void _fold(NodePath line) {
+    _point(null);
+    widget.onFold!(line);
+  }
+
+  void _point(NodePath? line) {
+    if (mounted) _pointed.value = line;
   }
 
   /// The items are the heading, when there is one, and the blocks.
@@ -243,10 +287,13 @@ class _MoveListState extends State<MoveList> {
           itemCount: middle,
           itemBuilder: (context, up) => _item(middle - 1 - up, room),
         ),
-        SliverList.builder(
+        HeldSliver(
           key: _middle,
-          itemCount: count - middle,
-          itemBuilder: (context, down) => _item(middle + down, room),
+          correction: _heldInto,
+          child: SliverList.builder(
+            itemCount: count - middle,
+            itemBuilder: (context, down) => _item(middle + down, room),
+          ),
         ),
       ],
     );
@@ -293,7 +340,8 @@ class _MoveListState extends State<MoveList> {
         begins: inner < blocks.opensAt(index),
         ends: inner < blocks.closesAt(index),
         pointed: _pointed,
-        onFold: widget.onFold,
+        onPoint: _point,
+        onFold: widget.onFold == null ? null : _fold,
         child: child,
       );
     }

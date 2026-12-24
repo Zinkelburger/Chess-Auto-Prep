@@ -4,7 +4,8 @@ import '../../ui/move_notation.dart';
 import '../../ui/theme.dart';
 
 /// A move that says when the pointer comes to rest on it, with its box on
-/// the screen, for the board floated beside it.
+/// the screen, for the board floated beside it; and when the pointer leaves
+/// it, or it goes from under the pointer, which the framework does not say.
 ///
 /// With [moved] only a pointer that moved counts: in a page that scrolls as
 /// the arrow keys walk it, the moves passing under a still one float nothing.
@@ -14,12 +15,17 @@ class PreviewRegion extends StatefulWidget {
     required this.onHover,
     required this.onLeave,
     this.moved = false,
+    this.cursor = MouseCursor.defer,
     required this.child,
   });
 
   final ValueChanged<Rect> onHover;
+
+  /// May come once the frame that took this away is done, when whoever is
+  /// told can be gone too.
   final VoidCallback onLeave;
   final bool moved;
+  final MouseCursor cursor;
   final Widget child;
 
   @override
@@ -42,8 +48,20 @@ class _PreviewRegionState extends State<PreviewRegion> {
     widget.onLeave();
   }
 
+  /// Before the next frame's pointer is placed, so a move that comes up in
+  /// this one's stead floats its own board after.
+  @override
+  void dispose() {
+    if (_over) {
+      final gone = widget.onLeave;
+      WidgetsBinding.instance.addPostFrameCallback((_) => gone());
+    }
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => MouseRegion(
+    cursor: widget.cursor,
     onEnter: widget.moved ? null : (_) => _hover(),
     onHover: (_) => _hover(),
     onExit: (_) => _leave(),

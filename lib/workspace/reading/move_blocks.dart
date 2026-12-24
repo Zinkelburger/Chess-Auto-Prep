@@ -150,6 +150,21 @@ final class MoveBlocks {
     return shows ? _rows[low] : null;
   }
 
+  /// The block that writes the move at [path], or that names the folded line
+  /// it begins; null when none does.
+  int? blockNaming(NodePath path) {
+    if (blockOf(path) case final shown?) return shown;
+    if (path.isRoot) return null;
+    final beside = blockOf(path.parent.mainChild);
+    if (beside == null) return null;
+    final row = _blocks[beside] as MoveRow;
+    final named = row.asides.values.any(
+      (asides) =>
+          asides.any((aside) => aside is FoldAside && aside.line == path),
+    );
+    return named ? beside : null;
+  }
+
   /// Where [block], of an earlier reading of the same game, is now: the block
   /// that shows its first move, or the same note. Null when it is gone.
   int? placeOf(MoveBlock block) {
