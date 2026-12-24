@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../storage/chapter_files.dart';
 import '../../ui/app_icons.dart';
+import '../../ui/dialog_content.dart';
 import '../../ui/list_message.dart';
+import '../../ui/list_row.dart';
 import '../../ui/name_dialog.dart';
 import '../../ui/search_field.dart';
 import '../../ui/theme.dart';
@@ -91,8 +93,7 @@ class _StudyPickerState extends State<_StudyPicker> {
             ? 'Add ${widget.count == 1 ? '1 chapter' : '${widget.count} chapters'} to a study'
             : 'Add to study',
       ),
-      content: SizedBox(
-        width: dialogNarrow,
+      content: DialogContent(
         height: choiceDialogHeight + Space.xl * 2,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -114,11 +115,15 @@ class _StudyPickerState extends State<_StudyPicker> {
               },
             ),
             const SizedBox(height: Space.s),
-            ListTile(
-              dense: true,
-              leading: const Icon(AppIcons.add, size: IconSize.action),
-              title: const Text('New study…'),
+            ListRow(
               onTap: () => _newStudy(),
+              child: const Row(
+                children: [
+                  Icon(AppIcons.add, size: IconSize.action),
+                  SizedBox(width: Space.s),
+                  Text('New study…'),
+                ],
+              ),
             ),
             Expanded(
               child: matches.isEmpty
@@ -130,13 +135,16 @@ class _StudyPickerState extends State<_StudyPicker> {
                     )
                   : ListView.builder(
                       itemCount: matches.length,
-                      itemBuilder: (context, index) => ListTile(
-                        dense: true,
-                        title: Text(
-                          matches[index].name,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                      itemBuilder: (context, index) => ListRow(
                         onTap: () => _pick(IntoStudy(matches[index])),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            matches[index].name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                       ),
                     ),
             ),

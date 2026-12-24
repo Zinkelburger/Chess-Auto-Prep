@@ -75,20 +75,17 @@ void main() {
   ) async {
     build();
     await pump(tester);
-    Text barScore() => tester.widget<Text>(
-      find
-          .descendant(
-            of: find.byTooltip(scoreHint(single: true)).first,
-            matching: find.byType(Text),
-          )
-          .first,
-    );
-    expect(barScore().data, isEmpty);
+    final bar = find.byTooltip(scoreHint(single: true));
+    expect(bar, findsNothing, reason: 'an engine that is off has no score');
     engine
       ..open()
       ..toggle();
     await tester.pumpAndSettle();
-    final score = barScore().data!;
+    final score = tester
+        .widget<Text>(
+          find.descendant(of: bar.first, matching: find.byType(Text)).first,
+        )
+        .data!;
     expect(score, isNotEmpty);
     // The same score heads the best line under it.
     expect(find.text(score), findsAtLeastNWidgets(2));

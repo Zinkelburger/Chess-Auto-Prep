@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../ui/dialog_content.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/theme.dart';
 import 'lichess_account.dart';
@@ -72,7 +73,7 @@ class _LoginDialogState extends State<_LoginDialog>
     final account = widget.account;
     return AlertDialog(
       title: const Text('Log in to Lichess'),
-      content: SizedBox(
+      content: DialogContent(
         width: dialogMedium,
         child: SettingRowView(
           row: SettingRow(

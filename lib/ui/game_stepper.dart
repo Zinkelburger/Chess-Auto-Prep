@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'app_icons.dart';
 import 'app_keys.dart';
 import 'listening_state.dart';
+import 'text_scale.dart';
 import 'theme.dart';
 import 'tool_button.dart';
 
@@ -104,12 +105,12 @@ class _GameStepperState extends State<GameStepper>
     // Whole beside the move field on a 280-pixel board. Narrower, `of N`
     // is cut short first, then the steps go (↑ and ↓ still walk), so
     // the row never spills.
+    final box = _boxWidth(context);
     return LayoutBuilder(
       builder: (context, room) {
         final steps =
-            room.maxWidth >=
-            2 * _stepWidth + gameNumberWidth + Space.s + Space.xl;
-        final number = min(gameNumberWidth, max(0.0, room.maxWidth - Space.s));
+            room.maxWidth >= 2 * _stepWidth + box + Space.s + Space.xl;
+        final number = min(box, max(0.0, room.maxWidth - Space.s));
         return Row(
           mainAxisAlignment: widget.alignment,
           children: [
@@ -137,6 +138,15 @@ class _GameStepperState extends State<GameStepper>
       },
     );
   }
+
+  /// Room for the last game's number at the player's text size, so none is
+  /// ever cut.
+  double _boxWidth(BuildContext context) =>
+      max(
+        gameNumberWidth,
+        '${widget.total}'.length * gameDigitWidth + 2 * Space.s,
+      ) *
+      textScaleOf(context);
 
   /// How wide a step's button is at the small icon size.
   static const _stepWidth = IconSize.menu + 2 * Space.s;

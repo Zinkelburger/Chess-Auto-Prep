@@ -11,9 +11,11 @@ import '../../chess/tournament/config.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/check_row.dart';
 import '../../ui/choice_field.dart';
+import '../../ui/dialog_content.dart';
 import '../../ui/field_row.dart';
 import '../../ui/form_dialog.dart';
 import '../../ui/number_field.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../../ui/toggle_chip.dart';
 import '../../ui/tool_button.dart';
@@ -80,49 +82,88 @@ class _SetupState extends State<_Setup> {
     onConfirm: _start,
     canFail: true,
     problem: _problem,
-    body: SingleChildScrollView(
+    body: DialogFields(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Space.m,
         children: [
           TextField(
             controller: _name,
+            autofocus: widget.previous == null,
             decoration: const InputDecoration(labelText: 'Name'),
           ),
-          const SizedBox(height: Space.m),
-          Text('Engines', style: Theme.of(context).textTheme.titleMedium),
           for (var i = 0; i < _seats.length; i++) _seat(i),
-          TextButton.icon(
-            onPressed: () =>
-                _change(() => _seats.add(TournamentEngine.bundled())),
-            icon: const Icon(AppIcons.add, size: IconSize.action),
-            label: const Text('Add engine'),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () =>
+                  _change(() => _seats.add(TournamentEngine.bundled())),
+              icon: const Icon(AppIcons.add, size: IconSize.action),
+              label: const Text('Add engine'),
+            ),
           ),
-          const SizedBox(height: Space.m),
           _startPosition(),
-          _choices('Format', _values, 'format', {
-            'roundRobin': 'Round robin',
-            'gauntlet': 'Gauntlet',
-          }, 'roundRobin'),
-          _number('Games per pairing', _values, 'gamesPerPairing', 10, 1, 1000),
-          _number('Simultaneous games', _values, 'concurrency', 1, 1, 64),
-          _toggle('Alternate colors', _values, 'alternateColors', true),
-          _presets(),
-          _choices('Time control', _time, 'kind', {
-            'movetime': 'Time per move',
-            'incremental': 'Clock + increment',
-            'fixedDepth': 'Fixed depth',
-            'fixedNodes': 'Fixed nodes',
-          }, 'movetime'),
-          ..._limits(),
-          _toggle('Annotate evaluations', _values, 'annotateMoves', false),
-          ExpansionTile(
-            title: const Text('Adjudication'),
-            children: _adjudication(),
-          ),
+          _sideBySide(_schedule(), _timeControl()),
+          _adjudicationFold(),
         ],
       ),
     ),
+  );
+
+  /// What is played beside how long it may take, one over the other in a
+  /// window too narrow for both.
+  Widget _sideBySide(List<Widget> left, List<Widget> right) => LayoutBuilder(
+    builder: (context, room) {
+      Widget column(List<Widget> rows) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: rows,
+      );
+      if (room.maxWidth < tournamentColumnsWidth * textScaleOf(context)) {
+        return column([...left, ...right]);
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: column(left)),
+          const SizedBox(width: Space.xl),
+          Expanded(child: column(right)),
+        ],
+      );
+    },
+  );
+
+  List<Widget> _schedule() => [
+    _choices('Format', _values, 'format', {
+      'roundRobin': 'Round robin',
+      'gauntlet': 'Gauntlet',
+    }, 'roundRobin'),
+    _number('Games per pairing', _values, 'gamesPerPairing', 10, 1, 1000),
+    _number('Simultaneous games', _values, 'concurrency', 1, 1, 64),
+    _toggle('Alternate colors', _values, 'alternateColors', true),
+    _toggle('Annotate evaluations', _values, 'annotateMoves', false),
+  ];
+
+  List<Widget> _timeControl() => [
+    _choices('Time control', _time, 'kind', {
+      'movetime': 'Time per move',
+      'incremental': 'Clock + increment',
+      'fixedDepth': 'Fixed depth',
+      'fixedNodes': 'Fixed nodes',
+    }, 'movetime'),
+    ..._limits(),
+    _presets(),
+  ];
+
+  Widget _adjudicationFold() => ExpansionTile(
+    title: Text('Adjudication', style: Theme.of(context).textTheme.bodyMedium),
+    // In line with the rows over it, and with no rules of its own.
+    tilePadding: EdgeInsets.zero,
+    shape: const Border(),
+    collapsedShape: const Border(),
+    dense: true,
+    children: _adjudication(),
   );
 
   /// The FEN the games start from beside a small board showing it, greyed
@@ -260,18 +301,18 @@ class _SetupState extends State<_Setup> {
     String key,
     int value,
     int min,
-    int max,
-  ) => Row(
-    children: [
-      Expanded(child: Text(name)),
-      NumberField(
-        label: name,
-        value: tournamentInt(data, key, value),
-        min: min,
-        max: max,
-        onChanged: (n) => _change(() => data[key] = n),
-      ),
-    ],
+    int max, {
+    String? tooltip,
+  }) => FieldRow(
+    label: name,
+    tooltip: tooltip,
+    child: NumberField(
+      label: name,
+      value: tournamentInt(data, key, value),
+      min: min,
+      max: max,
+      onChanged: (n) => _change(() => data[key] = n),
+    ),
   );
   Widget _toggle(
     String name,
@@ -295,7 +336,7 @@ class _SetupState extends State<_Setup> {
   ) => FieldRow(
     label: name,
     child: SizedBox(
-      width: settingChoiceWidth,
+      width: tournamentChoiceWidth * textScaleOf(context),
       child: ChoiceField(
         text: options[data[key] ?? fallback] ?? options[fallback]!,
         options: options.values.toList(),
@@ -310,7 +351,7 @@ class _SetupState extends State<_Setup> {
     ),
   );
 
-  /// One click sets the whole time control; the fields below stay for a
+  /// One click sets the whole time control; the fields above stay for a
   /// custom one, and a chip is lit while the fields still say what it set.
   Widget _presets() {
     final current = describeTime(_time);
@@ -341,12 +382,13 @@ class _SetupState extends State<_Setup> {
       _number('Initial clock (ms)', _time, 'baseMs', 60000, 1, 3600000),
       _number('Increment (ms)', _time, 'incrementMs', 600, 0, 60000),
       _number(
-        'Moves per period (0 = sudden death)',
+        'Moves per period',
         _time,
         'movesPerSession',
         0,
         0,
         1000,
+        tooltip: '0 is sudden death',
       ),
     ],
     'fixedDepth' => [_number('Depth', _time, 'depth', 12, 1, 128)],

@@ -5,9 +5,11 @@ import 'package:flutter/services.dart';
 
 import '../../ui/attempting.dart';
 import '../../ui/choice_field.dart';
+import '../../ui/field_row.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/number_field.dart';
 import '../../ui/segments.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import 'lichess_account.dart';
 import 'setting_rows.dart';
@@ -41,7 +43,9 @@ class SettingRowView extends StatelessWidget {
         ],
       ],
     );
-    final control = Semantics(label: row.label, child: _control(row.control));
+    final control = NamedByRow(
+      child: Semantics(label: row.label, child: _control(context, row.control)),
+    );
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: settingRowHeight),
       child: Padding(
@@ -74,35 +78,36 @@ class SettingRowView extends StatelessWidget {
     );
   }
 
-  Widget _control(SettingControl control) => switch (control) {
-    ChoiceSetting() => _Choice(control),
-    TypedChoiceSetting() => SizedBox(
-      width: settingChoiceWidth,
-      child: ChoiceField(
-        text: control.text,
-        options: [for (final (_, label) in control.options) label],
-        hint: 'Engine',
-        onSubmitted: control.pick,
-      ),
-    ),
-    NumberSetting() => NumberField(
-      label: row.label,
-      value: control.value,
-      min: control.min,
-      max: control.max,
-      step: control.step,
-      unit: control.unit,
-      onChanged: control.onChanged,
-    ),
-    ToggleSetting(:final value, :final onChanged) => Transform.scale(
-      scale: 0.75,
-      child: Switch(value: value, onChanged: onChanged),
-    ),
-    SecretSetting() => _Secret(control),
-    ActionSetting(:final label, :final run) => _button(label, run),
-    ShownSetting(:final text) => Text(text, style: monoText),
-    AccountSetting(:final account) => _Account(account),
-  };
+  Widget _control(BuildContext context, SettingControl control) =>
+      switch (control) {
+        ChoiceSetting() => _Choice(control),
+        TypedChoiceSetting() => SizedBox(
+          width: settingChoiceWidth * textScaleOf(context),
+          child: ChoiceField(
+            text: control.text,
+            options: [for (final (_, label) in control.options) label],
+            hint: 'Engine',
+            onSubmitted: control.pick,
+          ),
+        ),
+        NumberSetting() => NumberField(
+          label: row.label,
+          value: control.value,
+          min: control.min,
+          max: control.max,
+          step: control.step,
+          unit: control.unit,
+          onChanged: control.onChanged,
+        ),
+        ToggleSetting(:final value, :final onChanged) => Transform.scale(
+          scale: 0.75,
+          child: Switch(value: value, onChanged: onChanged),
+        ),
+        SecretSetting() => _Secret(control),
+        ActionSetting(:final label, :final run) => _button(label, run),
+        ShownSetting(:final text) => Text(text, style: monoText),
+        AccountSetting(:final account) => _Account(account),
+      };
 }
 
 Widget _button(String label, VoidCallback? run) => OutlinedButton(
@@ -233,7 +238,7 @@ class _SecretState extends State<_Secret>
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          width: settingSecretWidth,
+          width: settingSecretWidth * textScaleOf(context),
           child: TextField(
             controller: _box,
             focusNode: _focus,

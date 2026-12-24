@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'list_row.dart';
 import 'theme.dart';
 
 /// What could not be done, in one fixed-height line in the error colour,
@@ -19,7 +20,7 @@ class ProblemLine extends StatelessWidget {
     final theme = Theme.of(context);
     final text = this.text;
     return SizedBox(
-      height: problemLineHeight,
+      height: rowExtent(context, problemLineHeight),
       child: text == null
           ? null
           : Semantics(

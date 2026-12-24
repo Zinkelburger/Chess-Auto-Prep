@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../storage/deleted_chapters.dart';
 import '../../ui/attempting.dart';
+import '../../ui/dialog_content.dart';
 import '../../ui/list_message.dart';
+import '../../ui/list_row.dart';
 import '../../ui/name_dialog.dart';
 import '../../ui/progress_line.dart';
 import '../../ui/theme.dart';
@@ -103,17 +105,24 @@ class _RecoveryState extends State<_Recovery> with Attempting<_Recovery> {
     final date = MaterialLocalizations.of(
       context,
     ).formatShortDate(chapter.deletedAt.toLocal());
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: Space.xs),
+    return SizedBox(
+      height: rowExtent(context, twoLineRowHeight),
       child: Row(
         children: [
           Expanded(
             child: Tooltip(
               message: chapter.name,
-              child: Text(
-                '${chapter.name}\n$date',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    chapter.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(date, style: Theme.of(context).textTheme.bodySmall),
+                ],
               ),
             ),
           ),
@@ -135,15 +144,12 @@ class _RecoveryState extends State<_Recovery> with Attempting<_Recovery> {
     canPop: !busy,
     child: AlertDialog(
       title: const Text('Deleted studies'),
-      content: SizedBox(
+      content: DialogContent(
         width: dialogWide,
-        height: MediaQuery.sizeOf(context).height * 0.5,
+        height: dialogListHeight,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Restore a study with all its chapters and annotations.',
-            ),
             ProgressLine(active: busy),
             if (problem ?? (_restored ? 'Study restored.' : null)
                 case final message?)
