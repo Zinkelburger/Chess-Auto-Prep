@@ -68,6 +68,43 @@ void main() {
     expect(lines.where((line) => line.startsWith('d4')), hasLength(1));
   });
 
+  test('a line that ends on a move of theirs is trained, gap as it is', () {
+    const line = '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4';
+    expect(
+      picked(
+        [(20, '$line Nf6 5. O-O')],
+        {
+          'Open': linesOf([line, '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5']),
+        },
+      ),
+      ['e4 e5 Nf3 Nc6 Bb5 a6 Ba4'],
+    );
+  });
+
+  test('before a gap one line that goes there is trained, unless another '
+      'picked goes there', () {
+    const played = [
+      (10, '1. e4 e5 2. Nf3 Nc6 3. d4 exd4'),
+      (10, '1. e4 e5 2. Nf3 Nc6 3. c3 Nf6'),
+    ];
+    const book = [
+      '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6',
+      '1. e4 e5 2. Nf3 Nc6 3. Bc4',
+    ];
+    expect(
+      picked(played, {
+        'Open': linesOf([...book, '1. d4 d5']),
+      }),
+      hasLength(1),
+    );
+    expect(
+      picked(played, {
+        'Open': linesOf([...book, '1. e4 e5 2. Nf3 Nc6 3. d4 exd4']),
+      }),
+      ['e4 e5 Nf3 Nc6 d4 exd4'],
+    );
+  });
+
   test('a way the book has no answer to has nothing to train', () {
     expect(
       picked(

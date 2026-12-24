@@ -35,8 +35,9 @@ abstract interface class TheirGames {
   /// The games that reached [fen].
   LikelyRecord at(Fen fen);
 
-  /// How games from the first move come to [fen]; null when none does.
-  WayTo? wayTo(Fen fen);
+  /// How games from the first move come to [fen], by replies played [atLeast]
+  /// so many times; null when none does.
+  WayTo? wayTo(Fen fen, {int atLeast = 1});
 
   /// How games from the first move came to [fen], or those of them that came
   /// by the move [last]; null when none did.
@@ -60,7 +61,7 @@ final class NoGames implements TheirGames {
   @override
   LikelyRecord at(Fen fen) => (games: 0, wins: 0, draws: 0, losses: 0);
   @override
-  WayTo? wayTo(Fen fen) => null;
+  WayTo? wayTo(Fen fen, {int atLeast = 1}) => null;
   @override
   PlayedOrder? orderTo(Fen fen, {PlayedMove? last}) => null;
 }
@@ -109,7 +110,7 @@ final class CorpusGames implements TheirGames {
       _corpus.at(fen, _side)?.games.intersection(_kept) ?? const {};
 
   @override
-  WayTo? wayTo(Fen fen) {
+  WayTo? wayTo(Fen fen, {int atLeast = 1}) {
     final there = _thatReached(fen);
     if (there.isEmpty) return null;
     final chances = <String, double>{};
@@ -125,12 +126,18 @@ final class CorpusGames implements TheirGames {
       final theirs = at.whiteToMove == (_side == Side.white);
       var chance = 0.0;
       for (final (uci, _) in _moves(at, there)) {
+        if (theirs && all[uci]! < atLeast) continue;
         final after = played(at, uci)?.fen;
         final onward = after == null ? 0.0 : from(after);
-        if (!theirs && onward > chance) ours[position] = uci;
-        chance = theirs
-            ? chance + onward * all[uci]! / total
-            : math.max(chance, onward);
+        if (theirs) {
+          chance += onward * all[uci]! / total;
+        } else if (onward > 0) {
+          // The one most of the games that came there had, not the one that
+          // a few of them all came by.
+          ours[position] = uci;
+          chance = onward;
+          break;
+        }
       }
       return chances[position] = chance;
     }

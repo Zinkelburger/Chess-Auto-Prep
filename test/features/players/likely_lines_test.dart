@@ -248,6 +248,70 @@ void main() {
       expect(found.gaps, 2);
     });
 
+    test('is not come to on the word of a single game', () {
+      final found = likelyLines(
+        alexPlays([
+          (20, '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7'),
+          (30, '1. e4 e5'),
+          (49, '1. c4 e5 2. Nc3 Nf6'),
+          (1, '1. c4 Nf6 2. d4 g6 3. Nc3 Bg7'),
+        ]),
+        bookOf(indian(['3. Nc3 Bg7 4. e4 d6'])),
+      );
+      expect(
+        [
+          for (final line in found.lines)
+            (moves(line), percent(line), line.answered),
+        ],
+        [('c4', 50, false), ('e4', 30, false), ('d4 Nf6 c4 g6 Nc3', 20, true)],
+      );
+    });
+
+    test('is come to by the moves most of the games had there, not by the ones '
+        'two games all came by', () {
+      final found = likelyLines(
+        alexPlays([
+          (10, '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7'),
+          (10, '1. d4 Nf6 2. Bf4 g6 3. e3 Bg7'),
+          (2, '1. d4 g6 2. c4 Nf6 3. Nc3 Bg7'),
+        ]),
+        bookOf(indian(['3. Nc3 Bg7 4. e4 d6'])),
+      );
+      expect([
+        for (final line in found.lines)
+          (line.sans.last, percent(line), line.answered),
+      ], unorderedEquals([('Nc3', 50, true), ('Bf4', 50, false)]));
+    });
+
+    test('says what they play instead where no two games come to it', () {
+      final book = bookOf(indian(['3. Nc3 Bg7 4. e4 d6']));
+      for (final once in [0, 1]) {
+        final found = likelyLines(
+          alexPlays([
+            (60, '1. e4 e5'),
+            (39, '1. c4 e5'),
+            if (once > 0) (once, '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7'),
+          ]),
+          book,
+        );
+        expect(
+          [for (final line in found.lines) (moves(line), line.answered)],
+          [('e4', false), ('c4', false)],
+        );
+        expect(found.gaps, 2);
+      }
+      // Of a few games every one counts.
+      expect(
+        moves(
+          likelyLines(
+            alexPlays([(1, '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7')]),
+            book,
+          ).lines.single,
+        ),
+        'd4 Nf6 c4 g6 Nc3',
+      );
+    });
+
     test('is come to though a game set up further on came to it too', () {
       const later =
           '[Event "Club"]\n[White "Alex"]\n[Black "Zoe"]\n'
@@ -356,6 +420,29 @@ void main() {
           if (line.sans.length > 1) percent(line),
       ],
       [60],
+    );
+  });
+
+  test('how they go on after a move of ours is not known from one '
+      'game', () {
+    final found = likelyLines(
+      alexPlays([
+        (20, '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7'),
+        (30, '1. e4 e5'),
+        (49, '1. c4 e5 2. Nc3 Nf6'),
+        (1, '1. c4 Nf6 2. d4 g6 3. Nc3 Bg7'),
+      ]),
+      bookOf({
+        'Indian': linesOf([
+          '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7',
+          '1. c4 Nf6 2. d4 g6 3. Nc3 Bg7',
+          '1. e4 e5',
+        ]),
+      }),
+    );
+    expect(
+      [for (final line in found.lines) (moves(line), percent(line))],
+      [('c4', 50), ('e4', 30), ('d4 Nf6 c4 g6 Nc3', 20)],
     );
   });
 

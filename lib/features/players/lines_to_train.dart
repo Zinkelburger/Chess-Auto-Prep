@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:dartchess/dartchess.dart' show Side;
 
 import '../../chess/training/training_line.dart';
@@ -15,7 +17,9 @@ const linesTrained = 20;
 /// likely each way is; inside a way the same is done at every fork, by how
 /// often they played each reply and evenly where they never had the choice.
 /// So the first lines taken are the main lines of what they play, not twenty
-/// ends of one variation.
+/// ends of one variation. A line that ends on a move of theirs is one of them.
+/// Of a reply the book does not have, one line that goes as far as the
+/// position before it, unless another way takes the lines that do.
 ///
 /// Example: two ways, 60% and 20%, with 100 lines each and room for ten:
 /// seven lines of the first, three of the second.
@@ -26,35 +30,64 @@ List<TrainingLine> linesToTrain(
   required Side side,
   int most = linesTrained,
 }) {
-  final ways = [
-    for (final way in likely.lines)
-      if (way.answered) (positions: way.takenUp, chance: way.chance),
-  ];
-  final through = [for (final _ in ways) <_Onward>[]];
-  for (final line in book) {
-    // The same positions come up in the lines of the other colour.
-    if (line.side != side) continue;
-    final positions = {
-      for (var ply = line.moves.length; ply >= 0; ply--)
-        line.fenBefore(ply).position: ply,
-    };
-    for (final (i, way) in ways.indexed) {
-      final at = way.positions.where(positions.containsKey).firstOrNull;
-      if (at == null) continue;
-      through[i].add((line, positions[at]!));
-      break;
-    }
+  final ways = <_Way>[];
+  final taken = <TrainingLine>{};
+  void take(Set<String> positions, double chance, {required bool one}) {
+    final lines = [
+      for (final line in book)
+        // The same positions come up in the lines of the other colour.
+        if (line.side == side)
+          if (_plyAt(line, positions) case final ply?) (line, ply),
+    ];
+    if (one && lines.any((through) => taken.contains(through.$1))) return;
+    lines.removeWhere((through) => !taken.add(through.$1));
+    ways.add((
+      lines: lines,
+      chance: chance,
+      most: one ? math.min(1, lines.length) : lines.length,
+    ));
+  }
+
+  for (final way in likely.lines) {
+    if (way.takenUp.isNotEmpty) take(way.takenUp, way.chance, one: false);
+  }
+  for (final way in likely.lines) {
+    if (_before(way) case final at?) take({at}, way.chance, one: true);
   }
   final quotas = _shared(
     most,
     [for (final way in ways) way.chance],
-    [for (final lines in through) lines.length],
+    [for (final way in ways) way.most],
     eachFirst: true,
   );
   return [
-    for (final (i, lines) in through.indexed) ..._pick(lines, quotas[i], games),
+    for (final (i, way) in ways.indexed) ..._pick(way.lines, quotas[i], games),
   ];
 }
+
+/// Lines to go over for one way, how likely it is, and how many of them at
+/// most.
+typedef _Way = ({List<_Onward> lines, double chance, int most});
+
+/// The last ply at which [line] is at one of [positions]; null when it never
+/// is.
+int? _plyAt(TrainingLine line, Set<String> positions) {
+  for (var ply = line.moves.length; ply >= 0; ply--) {
+    if (positions.any(line.fenBefore(ply).isAt)) return ply;
+  }
+  return null;
+}
+
+/// Whether the book has any line to go over for [likely].
+bool anythingToTrain(LikelyLines likely) =>
+    likely.lines.any((way) => way.takenUp.isNotEmpty || _before(way) != null);
+
+/// Where the book was last when [way] left it for a reply it does not have;
+/// null where it never was, or only at the first move.
+String? _before(LikelyLine way) =>
+    way.takenUp.isNotEmpty || way.gaps.firstOrNull?.place == null
+    ? null
+    : way.gaps.first.before.position;
 
 /// A line and how many of its moves are behind the fork being looked at.
 typedef _Onward = (TrainingLine, int);
