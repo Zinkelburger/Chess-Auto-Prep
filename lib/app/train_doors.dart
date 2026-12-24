@@ -106,17 +106,20 @@ final class TrainDoors {
   }
 
   /// A sitting over the lines [pick] takes out of the opening book in use:
-  /// the ones an opponent is likely to go into.
+  /// the ones an opponent is likely to go into. The chapter that comes back
+  /// up with Repertoires is not what is trained.
   Future<void> trainChosen(
     List<TrainingLine> Function(List<TrainingLine> book) pick,
   ) async {
+    var nothing = false;
+    trainer.selection.looksAt(requests.documents.latestIn(Mode.repertoires));
     _toTrain();
-    final started = await trainer.startChosen(
-      pick,
-      wanted: () => requests.training,
-    );
-    if (started || !mounted() || !requests.training) return;
-    if (trainer.state is TrainerReady) {
+    await trainer.startChosen((book) {
+      final lines = pick(book);
+      nothing = lines.isEmpty;
+      return lines;
+    }, wanted: () => requests.training);
+    if (nothing && mounted()) {
       requests.say('Your book has only model games or paused lines there.');
     }
   }

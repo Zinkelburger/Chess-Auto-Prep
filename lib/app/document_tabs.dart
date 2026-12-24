@@ -318,6 +318,10 @@ final class DocumentTabs {
     await _select(page.id);
   }
 
+  /// The chapter [mode] comes back to, when its latest tab has one.
+  ChapterRef? latestIn(Mode mode) =>
+      _latest((page) => page.mode == mode && _fits(page), null)?.source;
+
   _DocumentPage? _latest(bool Function(_DocumentPage) test, Object? leaving) {
     for (final id in _recent.reversed) {
       final page = _pages[id];

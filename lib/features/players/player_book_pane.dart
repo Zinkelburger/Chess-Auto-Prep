@@ -226,6 +226,15 @@ class _PlayerBookPaneState extends State<PlayerBookPane> {
   /// The same for the other colour, which may be the one they get: what it
   /// comes to, and the way there.
   Widget? _otherColour(Side side) {
+    if (!analysis.corpus!.games.any((game) => game.side == side)) {
+      return Padding(
+        padding: const EdgeInsets.all(Space.m),
+        child: Text(
+          'No games as ${_colour(side)}',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      );
+    }
     final other = book.as(side);
     if (other.games == 0) return null;
     final lines = other.lines.length;

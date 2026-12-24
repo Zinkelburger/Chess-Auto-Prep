@@ -49,7 +49,11 @@ final class PlayerAnalysis extends ChangeNotifier {
   bool get deletingPlayer => deleting.contains(player?.id);
   Player? player;
   PlayerCorpus? corpus;
+
+  /// The colour looked at: [_wanted], or the other of a person who has no
+  /// games of it, so the next one stepped to is looked at as before.
   Side side = Side.white;
+  Side _wanted = Side.white;
   PositionOrder order = PositionOrder.frequent;
   PlayerList list = PlayerList.openings;
   String query = '';
@@ -111,7 +115,7 @@ final class PlayerAnalysis extends ChangeNotifier {
   }
 
   void setSide(Side value) {
-    side = value;
+    side = _wanted = value;
     changed();
   }
 
@@ -298,10 +302,10 @@ final class PlayerAnalysis extends ChangeNotifier {
         ..clear()
         ..addAll(revisions);
       warnings = notes;
-      if (!same &&
-          !result.games.any((g) => g.side == side) &&
-          result.games.isNotEmpty) {
-        side = result.games.first.side;
+      if (!same && result.games.isNotEmpty) {
+        side = result.games.any((g) => g.side == _wanted)
+            ? _wanted
+            : _wanted.opposite;
       }
       status = result.games.isEmpty
           ? _noGames(next, result.unmatched)
