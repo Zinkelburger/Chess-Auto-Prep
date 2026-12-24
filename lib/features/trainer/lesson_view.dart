@@ -63,7 +63,7 @@ class _LessonViewState extends State<LessonView>
     canRequestFocus: false,
     skipTraversal: true,
   );
-  late ControlKind _shown = controlOf(widget.lesson);
+  ControlKind _shown = ControlKind.none;
 
   /// The line whose moves and notes are being read instead of the moves so
   /// far. Another line coming up ends the peek, so it never spoils the next.
@@ -80,6 +80,7 @@ class _LessonViewState extends State<LessonView>
   @override
   void initState() {
     super.initState();
+    _shown = controlOf(widget.lesson);
     // The keys are the lesson's from the start. Autofocus would leave them
     // with the workspace, which holds the focus already.
     _focus.requestFocus();
