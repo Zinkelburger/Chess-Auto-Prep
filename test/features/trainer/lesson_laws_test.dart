@@ -440,7 +440,9 @@ final class _Run {
   void elapse(Duration time) {
     final held = lesson.suspended ? (lesson.drill, lesson.state) : null;
     async.elapse(time);
-    if (held != null) {
+    // A grade under way may still be refused, which puts its line up again.
+    final refused = held?.$2 is! LineNotSaved && lesson.state is LineNotSaved;
+    if (held != null && !refused) {
       expect(lesson.drill, same(held.$1), reason: 'time passed while away');
     }
   }
@@ -772,7 +774,8 @@ final class _Run {
         if (a.key == key) '${a.ply}:${a.played}',
     ];
     if (files.logAs != null) logsFailed = async.elapsed;
-    if (savingSince > logsFailed + files.takes) {
+    // Practice after the grade may still be on its way to the log.
+    if (graded && savingSince > logsFailed + files.takes) {
       expect(logged..sort(), [...?given[key]]..sort());
     }
     if (outcomes[key]!.last.$1 != 'again') forgive(key);
@@ -799,6 +802,15 @@ void main() {
     _cases,
     (c) => fakeAsync((async) => _Run(c, async).run()),
     runs: 500,
-    regressionSeeds: [701345, 806681, 806705, 806528, 806659, 806683],
+    regressionSeeds: [
+      701345,
+      806681,
+      806705,
+      806528,
+      806659,
+      806683,
+      100817,
+      150061,
+    ],
   );
 }

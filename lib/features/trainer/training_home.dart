@@ -182,9 +182,17 @@ class _TrainingHomeState extends State<TrainingHome> {
             ? CrossAxisAlignment.stretch
             : CrossAxisAlignment.center,
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: _switch(progress),
+          // The search keeps its room; a switch too wide beside it scrolls.
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: narrow
+                  ? constraints.maxWidth
+                  : constraints.maxWidth - Space.m - _searchLeast,
+            ),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: _switch(progress),
+            ),
           ),
           narrow
               ? const SizedBox(height: Space.s)
@@ -196,6 +204,7 @@ class _TrainingHomeState extends State<TrainingHome> {
   );
 
   static const _toolbarRowWidth = 460.0;
+  static const _searchLeast = 140.0;
 
   Widget _switch(TrainingProgress progress) => Segments<_Showing>(
     segments: [
