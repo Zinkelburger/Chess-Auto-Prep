@@ -220,6 +220,7 @@ void main() {
     expect(emptyCorpus, (
       games: 0,
       unindexed: 0,
+      unplaced: 0,
       bytes: 0,
       firstDate: '',
       lastDate: '',

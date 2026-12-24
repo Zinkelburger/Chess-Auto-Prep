@@ -2,17 +2,22 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:sqlite3/sqlite3.dart';
 
+import '../chess/explorer_answer.dart';
+import '../chess/fen.dart';
 import '../chess/game_filter.dart';
 import '../diagnostics/log.dart';
 import 'disk_problems.dart';
 import 'master_book.dart';
 import 'master_games_import.dart';
+import 'master_index.dart' as index show indexGames;
+import 'master_index.dart' show IndexTable, gamesLeftOut, notLeftOut;
+import 'master_lines.dart';
 import 'master_players.dart';
 import 'master_search.dart';
-import 'master_shapes.dart' as shapes;
 
 /// Which master games a page lists: the games [rules] keep, the same rules
 /// the PGN Viewer's Filter tab applies to a file, from the game at [offset]
@@ -43,6 +48,8 @@ final class CorpusFilter {
 /// The games on a page.
 const corpusPageGames = 100;
 
+/// One listed game; [moves] is its main line as the database writes it
+/// (`1. e4 e5 2. Nf3`), empty when it cannot be unpacked.
 typedef CorpusGame = ({
   int id,
   String white,
@@ -53,17 +60,27 @@ typedef CorpusGame = ({
   String result,
   int whiteElo,
   int blackElo,
+  String moves,
 });
 
 typedef CorpusPage = ({List<CorpusGame> games, bool more});
 
+/// The games that reach a position, and what they played from it.
+typedef CorpusPosition = ({PositionGames games, ExplorerAnswer answer});
+
+/// How many games a filter keeps on every page together, and what they
+/// played from the position it was asked with; null when there was none.
+typedef CorpusCount = ({int games, ExplorerAnswer? answer});
+
 /// How much a corpus holds and where it came from: the span of dates its
 /// games were played on, the TWIC issues it was built from (0 when none),
-/// how many PGN files were imported into it, and how many of its games the
-/// material and castling rules cannot read yet ([MasterCorpus.indexShapes]).
+/// how many PGN files were imported into it, and how many of its games are
+/// not indexed yet ([MasterCorpus.indexGames]): [unindexed] for the material
+/// and castling rules, [unplaced] for positions.
 typedef CorpusSize = ({
   int games,
   int unindexed,
+  int unplaced,
   int bytes,
   String firstDate,
   String lastDate,
@@ -75,6 +92,7 @@ typedef CorpusSize = ({
 const CorpusSize emptyCorpus = (
   games: 0,
   unindexed: 0,
+  unplaced: 0,
   bytes: 0,
   firstDate: '',
   lastDate: '',
@@ -104,18 +122,31 @@ final class CorpusFailure<T> extends CorpusResult<T> {
 abstract interface class MasterCorpus {
   Future<CorpusResult<CorpusSize>> size(String path);
 
-  /// One page of the games [filter] keeps. A search that [cancel] overtakes
-  /// is abandoned, whatever it answers.
-  Future<CorpusResult<CorpusPage>> search(
+  /// The games that reach [position], by any moves and at any move: the
+  /// same position the PGN Viewer's `Reaching this position` finds
+  /// ([Fen.position]). Games not indexed for positions are left out. A
+  /// search that [cancel] overtakes is abandoned, whatever it answers.
+  Future<CorpusResult<CorpusPosition>> reaching(
     String path,
-    CorpusFilter filter, {
+    Fen position, {
     Future<void>? cancel,
   });
 
-  /// How many games [filter] keeps, on every page together.
-  Future<CorpusResult<int>> count(
+  /// One page of the games [filter]'s rules keep, of those in [among] when
+  /// it is given.
+  Future<CorpusResult<CorpusPage>> search(
     String path,
     CorpusFilter filter, {
+    PositionGames? among,
+    Future<void>? cancel,
+  });
+
+  /// How many games [filter]'s rules keep, on every page together, of those
+  /// in [among] when it is given, and what those played from there.
+  Future<CorpusResult<CorpusCount>> count(
+    String path,
+    CorpusFilter filter, {
+    PositionGames? among,
     Future<void>? cancel,
   });
   Future<CorpusResult<String>> game(String path, int id);
@@ -135,9 +166,9 @@ abstract interface class MasterCorpus {
     List<MasterName> people,
   );
 
-  /// Reads the next few thousand games the material and castling rules
-  /// cannot search yet, and says how many it read and how many are left.
-  Future<CorpusResult<({int indexed, int left})>> indexShapes(String path);
+  /// Reads the next few thousand games that are not indexed yet, and says
+  /// how many it read and how many are left.
+  Future<CorpusResult<({int indexed, int left})>> indexGames(String path);
 }
 
 final class SqliteMasterCorpus implements MasterCorpus {
@@ -183,10 +214,12 @@ final class SqliteMasterCorpus implements MasterCorpus {
           final imports = tables.contains('imports')
               ? db.select('SELECT count(*) AS n FROM imports').first['n'] as int
               : 0;
-          final games = count['n'] as int;
+          final all = count['n'] as int;
+          final games = all - gamesLeftOut(db);
           return (
             games: games,
-            unindexed: games - shapes.shapedGames(db),
+            unindexed: all - IndexTable.shapes.gamesIn(db),
+            unplaced: all - IndexTable.lines.gamesIn(db),
             bytes: bytes,
             firstDate: date('ASC'),
             lastDate: date('DESC'),
@@ -200,16 +233,49 @@ final class SqliteMasterCorpus implements MasterCorpus {
       });
 
   @override
+  Future<CorpusResult<CorpusPosition>> reaching(
+    String path,
+    Fen position, {
+    Future<void>? cancel,
+  }) async {
+    final parts = positionReaders();
+    final read = await Future.wait([
+      for (var part = 0; part < parts; part++)
+        _read(
+          'look for a position in the master games',
+          _unread,
+          _reachingPart(path, position, part, parts),
+          cancel: cancel,
+        ),
+    ]);
+    final found = <CorpusPosition>[];
+    for (final part in read) {
+      switch (part) {
+        case CorpusFailure(:final detail):
+          return CorpusFailure(detail);
+        case CorpusRead(:final value):
+          found.add(value);
+      }
+    }
+    return CorpusRead((
+      games: PositionGames.joined([for (final part in found) part.games]),
+      answer: joinedAnswers([for (final part in found) part.answer]),
+    ));
+  }
+
+  @override
   Future<CorpusResult<CorpusPage>> search(
     String path,
     CorpusFilter filter, {
+    PositionGames? among,
     Future<void>? cancel,
   }) async {
     final known = _hitsFor(path);
+    final condition = among == null ? null : _Among.of(among);
     final result = await _read(
       'browse master games',
       _unread,
-      () => _search(path, filter, known),
+      () => _search(path, filter, condition, known),
       cancel: cancel,
     );
     switch (result) {
@@ -222,27 +288,28 @@ final class SqliteMasterCorpus implements MasterCorpus {
   }
 
   @override
-  Future<CorpusResult<int>> count(
+  Future<CorpusResult<CorpusCount>> count(
     String path,
     CorpusFilter filter, {
+    PositionGames? among,
     Future<void>? cancel,
   }) {
     final known = _hitsFor(path);
     return _read(
       'count master games',
       _unread,
-      () => _count(path, filter, known),
+      () => _count(path, filter, among, known),
       cancel: cancel,
     );
   }
 
   @override
-  Future<CorpusResult<({int indexed, int left})>> indexShapes(String path) =>
+  Future<CorpusResult<({int indexed, int left})>> indexGames(String path) =>
       _read(
         'index master games',
         (error) =>
             failedBecause('Could not index the master games database.', error),
-        () => shapes.indexShapes(path),
+        () => index.indexGames(path),
       );
 
   @override
@@ -395,9 +462,65 @@ List<T> _onDatabase<T>(String path, List<T> Function(Database) work) {
   }
 }
 
+/// How many isolates look for a position at once: half the processor's
+/// cores, as many as eight. The rest of the machine is the engine's and the
+/// window's.
+int positionReaders() => (Platform.numberOfProcessors ~/ 2).clamp(1, 8);
+
+/// What the isolate for one [part] runs, made where nothing of the caller's
+/// comes along with it.
+CorpusPosition Function() _reachingPart(
+  String path,
+  Fen position,
+  int part,
+  int parts,
+) => () {
+  if (!File(path).existsSync()) {
+    return (games: PositionGames.none, answer: ExplorerAnswer.empty);
+  }
+  final db = _open(path);
+  try {
+    final games = gamesReaching(db, position, part: part, of: parts);
+    return (games: games, answer: games.answer());
+  } finally {
+    db.close();
+  }
+};
+
+/// The games a search is held to, as a condition: a list of ids SQLite looks
+/// up one by one while there are few, and past that a bit for each game,
+/// asked as it walks the games in the order they are shown.
+sealed class _Among {
+  factory _Among.of(PositionGames games) =>
+      games.length <= _most ? _Ids(games.ids) : _Bits(games.bits);
+
+  /// Reading a row costs as much as passing a hundred by.
+  static const _most = 20000;
+
+  /// The condition, once [db] has the function it calls.
+  String on(Database db);
+}
+
+final class _Ids implements _Among {
+  const _Ids(this.ids);
+  final List<int> ids;
+
+  @override
+  String on(Database db) => 'id IN (${ids.join(',')})';
+}
+
+final class _Bits implements _Among {
+  const _Bits(this.bits);
+  final Uint8List bits;
+
+  @override
+  String on(Database db) => hasBit(db, 'reaches', bits);
+}
+
 (CorpusPage, ShapeHits?) _search(
   String path,
   CorpusFilter filter,
+  _Among? among,
   ShapeHits? known,
 ) {
   if (!File(path).existsSync()) {
@@ -406,12 +529,17 @@ List<T> _onDatabase<T>(String path, List<T> Function(Database) work) {
   final db = _open(path);
   try {
     final query = GameQuery(db, filter.rules, known: known);
-    final (where, args) = (query.where, query.args);
+    final where = [
+      ?among?.on(db),
+      notLeftOut(db),
+      '(${query.where})',
+    ].join(' AND ');
+    final args = query.args;
     const page = corpusPageGames + 1;
     List<Row> select(String also, String order, int limit, int offset) =>
         db.select(
           'SELECT id, white, black, event, date, eco, result, white_elo, '
-          'black_elo FROM games WHERE ($where) AND $also '
+          'black_elo, movetext FROM games WHERE $where AND $also '
           'ORDER BY $order LIMIT ? OFFSET ?',
           [...args, limit, offset],
         );
@@ -425,6 +553,14 @@ List<T> _onDatabase<T>(String path, List<T> Function(Database) work) {
         page,
         offset,
       );
+    } else if (among is _Ids) {
+      // Few enough to be read and sorted whole.
+      rows = select(
+        '1',
+        '($_dated) DESC, CASE WHEN $_dated THEN date END DESC, id DESC',
+        page,
+        offset,
+      );
     } else {
       // Dates like `????.??.??` sort after the digits, so the dated games
       // are paged first along the date index and the undated ones after.
@@ -435,7 +571,7 @@ List<T> _onDatabase<T>(String path, List<T> Function(Database) work) {
             : db
                       .select(
                         'SELECT count(*) AS n FROM games '
-                        'WHERE ($where) AND $_dated',
+                        'WHERE $where AND $_dated',
                         args,
                       )
                       .first['n']
@@ -451,9 +587,12 @@ List<T> _onDatabase<T>(String path, List<T> Function(Database) work) {
         );
       }
     }
+    final moves = MasterMovetext(db);
     return (
       (
-        games: rows.take(corpusPageGames).map(_game).toList(),
+        games: [
+          for (final row in rows.take(corpusPageGames)) _game(row, moves),
+        ],
         more: rows.length > corpusPageGames,
       ),
       query.hits,
@@ -463,31 +602,64 @@ List<T> _onDatabase<T>(String path, List<T> Function(Database) work) {
   }
 }
 
-int _count(String path, CorpusFilter filter, ShapeHits? known) {
-  if (!File(path).existsSync()) return 0;
+CorpusCount _count(
+  String path,
+  CorpusFilter filter,
+  PositionGames? among,
+  ShapeHits? known,
+) {
+  if (!File(path).existsSync()) return (games: 0, answer: null);
   final db = _open(path);
   try {
     final query = GameQuery(db, filter.rules, known: known);
-    return db
-            .select(
-              'SELECT count(*) AS n FROM games WHERE ${query.where}',
-              query.args,
-            )
-            .first['n']
-        as int;
+    if (among == null) {
+      final rows = db.select(
+        'SELECT count(*) AS n FROM games '
+        'WHERE ${notLeftOut(db)} AND (${query.where})',
+        query.args,
+      );
+      return (games: rows.first['n'] as int, answer: null);
+    }
+    final kept = Uint8List(among.length == 0 ? 0 : (among.ids.last >> 3) + 1);
+    var games = 0;
+    final rows = db.prepare(
+      'SELECT id FROM games WHERE ${_Among.of(among).on(db)} '
+      'AND (${query.where})',
+    );
+    try {
+      final cursor = rows.selectCursor(query.args);
+      while (cursor.moveNext()) {
+        final id = cursor.current.columnAt(0) as int;
+        kept[id >> 3] |= 1 << (id & 7);
+        games++;
+      }
+    } finally {
+      rows.close();
+    }
+    return (games: games, answer: among.answer(kept));
   } finally {
     db.close();
   }
 }
 
-CorpusGame _game(Row row) => (
-  id: row['id'] as int,
-  white: row['white'] as String? ?? '',
-  black: row['black'] as String? ?? '',
-  event: row['event'] as String? ?? '',
-  date: row['date'] as String? ?? '',
-  eco: row['eco'] as String? ?? '',
-  result: row['result'] as String? ?? '*',
-  whiteElo: row['white_elo'] as int? ?? 0,
-  blackElo: row['black_elo'] as int? ?? 0,
-);
+CorpusGame _game(Row row, MasterMovetext movetext) {
+  String moves;
+  try {
+    moves = movetext.of(row);
+  } on FormatException catch (error) {
+    log.w('read the moves of master game ${row['id']}', error);
+    moves = '';
+  }
+  return (
+    id: row['id'] as int,
+    white: row['white'] as String? ?? '',
+    black: row['black'] as String? ?? '',
+    event: row['event'] as String? ?? '',
+    date: row['date'] as String? ?? '',
+    eco: row['eco'] as String? ?? '',
+    result: row['result'] as String? ?? '*',
+    whiteElo: row['white_elo'] as int? ?? 0,
+    blackElo: row['black_elo'] as int? ?? 0,
+    moves: moves,
+  );
+}

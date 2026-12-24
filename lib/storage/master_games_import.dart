@@ -12,11 +12,12 @@
 ///   same counts again for classical over-the-board games only;
 /// * `twic_issues` and `imports` name what is in, so each issue and each
 ///   file is imported exactly once, in one transaction with its games;
-/// * `shapes` holds each game's material changes and castling
-///   (`master_shapes.dart`), written with the game.
+/// * `shapes` and `lines` hold what the searches read of each game
+///   (`master_index.dart`), written with the game.
 ///
-/// Only finished games from the initial position whose text reads without
-/// issues are kept; the rest are counted as skipped.
+/// Only finished games of ordinary chess from the initial position whose text
+/// reads without issues, and that are not in the file already, are kept; the
+/// rest are counted as skipped.
 library;
 
 import 'dart:convert';
@@ -26,17 +27,21 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart' show ArchiveFile, ZipDecoder, ZipFile;
 import 'package:crypto/crypto.dart';
+import 'package:dartchess/dartchess.dart' show Move;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../chess/fen.dart';
 import '../chess/game_filter.dart' show gameTypeOf;
 import '../chess/game_shape.dart';
+import '../chess/packed_line.dart';
 import '../chess/pgn/game_text.dart';
 import '../chess/pgn/game_tree.dart';
 import '../chess/pgn/pgn_reader.dart';
 import '../chess/players/player.dart' show fideIdOf;
+import '../chess/tactics/game_ids.dart' show isStandardChess;
 import 'disk_problems.dart';
-import 'master_shapes.dart';
+import 'master_book.dart' show MasterMovetext;
+import 'master_index.dart';
 
 /// The `user_version` of the file this writes, and the only one it writes to.
 const masterGamesSchema = 4;
@@ -202,7 +207,10 @@ void _createTables(Database db) {
     }
     // Added after version 4 was fixed; the other readers ignore them.
     db.execute(_importsTable);
-    db.execute(shapesTable);
+    for (final table in IndexTable.values) {
+      db.execute(table.create);
+    }
+    db.execute(leftOutTable);
     db.execute('COMMIT');
   } on Object {
     _rollBack(db);
@@ -224,11 +232,11 @@ bool _schemaReady(Database db) {
   return db
           .select(
             "SELECT count(*) FROM sqlite_master WHERE type = 'table' "
-            "AND name IN ('imports', 'shapes')",
+            "AND name IN ('imports', 'shapes', 'lines', 'left_out')",
           )
           .first
           .columnAt(0) ==
-      2;
+      4;
 }
 
 bool _isEmpty(Database db) =>
@@ -395,8 +403,9 @@ List<int> _checked(ArchiveFile file) {
       db.execute('ROLLBACK');
       return (0, 0);
     }
-    counts = _Writer(db, issue).write(games());
-    if (counts.$1 == 0) {
+    final writer = _Writer(db, issue);
+    counts = writer.write(games());
+    if (counts.$1 == 0 && !writer.metGamesHere) {
       throw FormatException(
         issue == null
             ? 'No supported finished games.'
@@ -460,6 +469,9 @@ final class _Game {
     (index) => line[index].fen.value,
   );
 
+  /// The moves as the position search reads them.
+  PackedLine get packed => packLine(line.map((move) => Move.parse(move.uci)!));
+
   static String _numbered(List<MoveNode> line) => [
     for (final (ply, move) in line.indexed)
       ply.isEven ? '${ply ~/ 2 + 1}. ${move.san}' : move.san,
@@ -473,20 +485,34 @@ final class _Writer {
   final Database db;
   final int? issue;
 
+  /// Whether some game was skipped because the file has it already.
+  bool metGamesHere = false;
+
   /// (games imported, games skipped) of [games], each one game's text.
   (int, int) write(Iterable<String> games) {
     final read = games.map((text) => _gameOf(readGame(text)));
     final insert = db.prepare(_insertGame);
     final upsert = db.prepare(_upsertBook);
-    final shapes = ShapeWriter(db);
+    final same = db.prepare(_sameGameSql);
+    final index = IndexWriter(db);
     var imported = 0;
     var skipped = 0;
     try {
       ZLibEncoder? encoder;
       final waiting = <_Game>[];
       void store(_Game game) {
+        if (_isHere(same, game)) {
+          metGamesHere = true;
+          skipped++;
+          return;
+        }
         final id = _store(insert, upsert, encoder!, game);
-        shapes.add(id, game.shape);
+        index.add((
+          id: id,
+          result: game.tag('Result'),
+          shape: game.shape,
+          line: game.packed,
+        ));
         imported++;
       }
 
@@ -506,13 +532,38 @@ final class _Writer {
         encoder = _encoder(waiting, enough: true);
         waiting.forEach(store);
       }
-      shapes.flush();
+      index.flush();
       return (imported, skipped);
     } finally {
       insert.close();
       upsert.close();
+      same.close();
     }
   }
+
+  /// Whether the file has [game] already: TWIC prints some tournaments in two
+  /// issues, and a collection repeats games TWIC has.
+  bool _isHere(PreparedStatement same, _Game game) {
+    final players = [game.tag('White'), game.tag('Black')];
+    if (players.any((name) => name.isEmpty || name == '?')) return false;
+    final plies = game.line.length;
+    return same
+        .select([...players, game.tag('Date'), plies])
+        .any(
+          (other) =>
+              sameGame(
+                plies: plies,
+                sameEntry:
+                    other['event'] == game.tag('Event') &&
+                    other['round'] == game.tag('Round') &&
+                    other['result'] == game.tag('Result'),
+              ) &&
+              _movetext.of(other) == game.movetext,
+        );
+  }
+
+  /// Read once the first game is in, and with it the dictionary.
+  late final _movetext = MasterMovetext(db);
 
   /// The file's movetext encoder: its stored dictionary, or one made from
   /// [waiting] once they are [enough] for it (32 KiB, zlib's whole window).
@@ -535,7 +586,10 @@ final class _Writer {
 
   static _Game? _gameOf(GameRead read) {
     final tree = read.tree;
-    if (tree == null || !read.rewritable || tree.rootFen != Fen.initial) {
+    if (tree == null ||
+        !read.rewritable ||
+        tree.rootFen != Fen.initial ||
+        !isStandardChess(read.tags)) {
       return null;
     }
     final line = <MoveNode>[];
@@ -641,6 +695,12 @@ const _insertGame =
     'INSERT INTO games (twic, event, site, date, round, white, black, result, '
     'white_elo, black_elo, white_fide, black_fide, eco, ply_count, movetext, '
     'authority) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+
+/// The games of two players on one day with as many moves. The names find
+/// them: SQLite left to choose would read every game of the day.
+const _sameGameSql =
+    'SELECT $sameGameColumns, movetext FROM games WHERE white = ? COLLATE NOCASE '
+    'AND black = ? COLLATE NOCASE AND +date = ? AND ply_count = ?';
 
 /// A move already in `book` adds this game's counts; its strongest and
 /// newest game change only when this one is stronger or newer. The last

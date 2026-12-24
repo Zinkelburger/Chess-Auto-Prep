@@ -19,6 +19,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../chess/game_filter.dart';
 import '../chess/move_sequence.dart';
+import 'master_index.dart';
 import 'master_shapes.dart';
 
 /// Which games pass each shape rule of a filter, kept between the pages of
@@ -42,7 +43,7 @@ final class GameQuery {
         for (final rule in shapeRules)
           '${rule.field}\n${rule.rule.name}\n${rule.value}',
       ].join('\n\n');
-      final shaped = shapedGames(_db);
+      final shaped = IndexTable.shapes.gamesIn(_db);
       hits = known != null && known.key == key && known.shaped == shaped
           ? known
           : (key: key, shaped: shaped, hits: shapeHits(_db, shapeRules));
@@ -55,7 +56,7 @@ final class GameQuery {
             _Cost.bits,
             rule.shapeTest == null
                 ? '0'
-                : _bits('rule$index', hits!.hits[shape++]),
+                : hasBit(_db, 'rule$index', hits!.hits[shape++]),
           )
         else if (_sql(rule) case final sql?)
           (_Cost.sql, sql)
@@ -307,21 +308,6 @@ final class GameQuery {
     _ => null,
   };
 
-  /// A function that looks a game's id up in [bits].
-  String _bits(String name, Uint8List bits) {
-    _db.createFunction(
-      functionName: name,
-      argumentCount: const AllowedArgumentCount(1),
-      deterministic: true,
-      function: (row) {
-        final id = row[0]! as int;
-        final byte = id >> 3;
-        return byte < bits.length && bits[byte] & (1 << (id & 7)) != 0 ? 1 : 0;
-      },
-    );
-    return '$name(id)';
-  }
-
   late final List<int>? _dictionary = () {
     final rows = _db.select(
       "SELECT value FROM meta WHERE key = 'movetext_dict'",
@@ -329,6 +315,22 @@ final class GameQuery {
     final value = rows.isEmpty ? null : rows.first['value'];
     return value is List<int> && value.isNotEmpty ? value : null;
   }();
+}
+
+/// The condition that a game's id has its bit in [bits], asked through a
+/// function [name] registered on [db].
+String hasBit(Database db, String name, Uint8List bits) {
+  db.createFunction(
+    functionName: name,
+    argumentCount: const AllowedArgumentCount(1),
+    deterministic: true,
+    function: (row) {
+      final id = row[0]! as int;
+      final byte = id >> 3;
+      return byte < bits.length && bits[byte] & (1 << (id & 7)) != 0 ? 1 : 0;
+    },
+  );
+  return '$name(id)';
 }
 
 /// What a condition costs to ask of one row, cheapest first: SQL over the

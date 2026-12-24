@@ -9,7 +9,7 @@ import 'package:chess_auto_prep/chess/pgn/main_line.dart';
 import 'package:chess_auto_prep/chess/pgn/pgn_reader.dart';
 import 'package:chess_auto_prep/storage/master_corpus.dart';
 import 'package:chess_auto_prep/storage/master_games_import.dart';
-import 'package:chess_auto_prep/storage/master_shapes.dart';
+import 'package:chess_auto_prep/storage/master_index.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
@@ -184,8 +184,12 @@ void main() {
             as CorpusRead<CorpusPage>;
     final count =
         await corpus.count(database, CorpusFilter(rules: rules))
-            as CorpusRead<int>;
-    expect(count.value, page.value.games.length, reason: 'count and page');
+            as CorpusRead<CorpusCount>;
+    expect(
+      count.value.games,
+      page.value.games.length,
+      reason: 'count and page',
+    );
     return [for (final game in page.value.games) game.id]..sort();
   }
 
@@ -352,7 +356,7 @@ void main() {
     var left = games.length;
     final batches = <int>[];
     while (left > 0) {
-      final batch = await indexShapes(database, workers: 2, chunk: 2);
+      final batch = await indexGames(database, workers: 2, chunk: 2);
       batches.add(batch.indexed);
       left = batch.left;
     }
@@ -361,7 +365,7 @@ void main() {
     expect(size.value.unindexed, 0);
     expect(await one(castlingField, castlingOpposite), [2]);
     expect(await one(imbalanceField, 'B vs N'), [1, 2]);
-    expect(await indexShapes(database), (indexed: 0, left: 0));
+    expect(await indexGames(database), (indexed: 0, left: 0));
   });
 
   test('indexing fills in around the games imported since', () async {
@@ -379,7 +383,7 @@ void main() {
     expect(await one(castlingField, castlingOpposite), [7]);
     var left = games.length;
     while (left > 0) {
-      left = (await indexShapes(database, workers: 1, chunk: 2)).left;
+      left = (await indexGames(database, workers: 1, chunk: 2)).left;
     }
     expect(await one(castlingField, castlingOpposite), [2, 7]);
     final check = sqlite3.open(database);
@@ -392,14 +396,14 @@ void main() {
       next = (row['last'] as int) + 1;
     }
     expect(next, 2 * games.length + 1);
-    expect(shapedGames(check), 2 * games.length);
+    expect(IndexTable.shapes.gamesIn(check), 2 * games.length);
   });
 
   test('the shape of a stored game is the shape of its moves', () {
-    final shape = shapeOfMovetext(exchange)!;
+    final shape = readMovetext(exchange)!.shape;
     expect(shape.plies, 24);
     expect(shape.castling, castledShort | castledLong << 2);
-    expect(shapeOfMovetext('1. e4 e5 2. Ke3'), isNull);
+    expect(readMovetext('1. e4 e5 2. Ke3'), isNull);
     // What old imports kept where a move should be: unreadable, not thrown.
     for (final junk in [
       '1. +/- +/-',
@@ -407,7 +411,7 @@ void main() {
       '1. e4 e5 2. -- 1',
       '1. 1',
     ]) {
-      expect(shapeOfMovetext(junk), isNull, reason: junk);
+      expect(readMovetext(junk), isNull, reason: junk);
     }
     expect(
       mainLineSans(readGame(games.first).tree),
