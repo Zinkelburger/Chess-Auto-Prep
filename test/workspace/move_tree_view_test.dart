@@ -670,6 +670,40 @@ void main() {
       expect(middle('21... Nf6'), moreOrLessEquals(onward, epsilon: 1));
     });
 
+    testWidgets('all at once under a note longer than the page, which stays '
+        'where it is', (tester) async {
+      final lines = [
+        for (final move in ['c4', 'Nf3', 'e4', 'g3', 'b3', 'f4'])
+          '(1. $move {${'other ' * 45}} e6)',
+      ].join(' ');
+      final fixture = await openSession(
+        '[Event "A"]\n[Result "*"]\n\n'
+        '1. d4 {${'words ' * 900}} $lines 1... d5 {${'words ' * 99}} *\n',
+      );
+      addTearDown(fixture.dispose);
+      await fixture.session.open(fixture.ref, game: 0);
+      await pumpTree(tester, fixture);
+      final folds = fixture.session.cursor.folds;
+      folds.turnAll(folded: true);
+      await tester.pump();
+      final note = find.textContaining('words words').first;
+      final page = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      page.jumpTo(tester.getRect(note).bottom - 200);
+      await tester.pump();
+      final bottom = tester.getRect(note).bottom;
+      expect(bottom, moreOrLessEquals(200, epsilon: 1));
+
+      folds.turnAll(folded: false);
+      await tester.pump();
+      expect(tester.getRect(note).bottom, bottom);
+      expect(find.text('1. c4').hitTestable(), findsOneWidget);
+      folds.turnAll(folded: true);
+      await tester.pump();
+      expect(tester.getRect(note).bottom, bottom);
+    });
+
     testWidgets('from their own first move, whose name takes its place', (
       tester,
     ) async {

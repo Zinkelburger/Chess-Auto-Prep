@@ -130,6 +130,16 @@ class _MoveListState extends State<MoveList> {
   /// The block the others are laid out around; null for the top.
   MoveBlock? _around;
 
+  /// How often [_around] was chosen. Each time the slivers start afresh: one
+  /// that went on would take the blocks it has built, numbered anew, to be
+  /// as far down as the ones before them were.
+  int _layout = 0;
+
+  void _layOutAround(MoveBlock? block) {
+    _around = block;
+    _layout++;
+  }
+
   /// The move in [_around] that the page is held by until it is laid out.
   NodePath? _held;
 
@@ -175,7 +185,7 @@ class _MoveListState extends State<MoveList> {
     final block = widget.blocks.blockOf(move);
     if (block == null) return;
     if (_shown.at != null) return _shown.bringUp(clicked: clicked);
-    setState(() => _around = widget.blocks[block]);
+    setState(() => _layOutAround(widget.blocks[block]));
     _scroll.jumpTo(-_scroll.position.viewportDimension * _broughtTo);
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _shown.bringUp(duration: Duration.zero),
@@ -183,7 +193,7 @@ class _MoveListState extends State<MoveList> {
   }
 
   void _toTop() {
-    if (_around != null) setState(() => _around = null);
+    if (_around != null) setState(() => _layOutAround(null));
     _scroll.jumpTo(0);
   }
 
@@ -203,7 +213,7 @@ class _MoveListState extends State<MoveList> {
       final block = old[place];
       first ??= block.line;
       if (block is CommentBlock && widget.blocks.placeOf(block) != null) {
-        _around = block;
+        _layOutAround(block);
         return _scroll.position.correctPixels(-top);
       }
       for (final mark in marksIn(box)) {
@@ -222,7 +232,7 @@ class _MoveListState extends State<MoveList> {
   bool _hold(NodePath move, double at) {
     final block = widget.blocks.blockNaming(move);
     if (block == null) return false;
-    _around = widget.blocks[block];
+    _layOutAround(widget.blocks[block]);
     _held = move;
     _scroll.position.correctPixels(-at);
     return true;
@@ -284,6 +294,7 @@ class _MoveListState extends State<MoveList> {
       center: _middle,
       slivers: [
         SliverList.builder(
+          key: ValueKey(_layout),
           itemCount: middle,
           itemBuilder: (context, up) => _item(middle - 1 - up, room),
         ),
@@ -291,6 +302,7 @@ class _MoveListState extends State<MoveList> {
           key: _middle,
           correction: _heldInto,
           child: SliverList.builder(
+            key: ValueKey(_layout),
             itemCount: count - middle,
             itemBuilder: (context, down) => _item(middle + down, room),
           ),
