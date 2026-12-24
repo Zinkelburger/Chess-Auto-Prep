@@ -476,7 +476,7 @@ final class DocumentTabs {
 
   /// The chapter [mode] comes back to, when its latest tab has one.
   ChapterRef? latestIn(Mode mode) =>
-      _latest((page) => page.mode == mode && _fits(page), null)?.source;
+      _latest((page) => page.mode == mode && _fits(page), const {})?.source;
 
   /// The puzzles leave the board of My games, or what brought them there is
   /// called off, for the game it last had or an empty board.
