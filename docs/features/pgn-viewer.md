@@ -20,28 +20,35 @@ move list, engine and explorer are described in [workspace](workspace.md).
 
 ## Screen
 
-- **List column** (left; the `«` in its corner hides it) — the open
-  file's name with a `+` (`Open PGN file…`, Ctrl+O), a `Search` box, a filter
-  button (`Filter games`) and, while a filter narrows, `n of N` (`Filtering…`
-  while it runs) with `Clear filters`; an `Order` field (`File order`, `Newest first`,
-  `Rating high`, `Rating low`, `Opening`, which goes by ECO code; typeable) and
-  `Follow a player`. While a player is followed, a line says how they did in
-  the games listed: `192 games`, `+80 =90 −22  65%`; it follows the search and
-  the filter. Then the games:
+- **List column** (left; the `«` in its corner hides it) — the back arrow
+  (`Back to recent files`, the file still open and marked there), the open file's name and its `⋯`
+  (`File actions`: `Open PGN file…`, `Order games…` with `File order`, `Newest
+  first`, `Rating high`, `Rating low` or `Opening`, which goes by ECO code,
+  `Follow a player…`, `Export games…`, `Add games to study…`, `Close file`).
+  Under it one line says how many games are listed, `827 games · newest
+  first`; while a filter narrows, `13 of 827` (`Filtering…` while it runs)
+  with an ✕ (`Clear filters`); and while a player is followed how they did in
+  the games listed, `+80 =90 −22  65%`, or only the percentage where there is
+  no room. It follows the search and the filter. Then `Search games` with the
+  filter button (`Filter games`), and the games:
   number, players, result (the `Result` tag, else the marker after the
   moves; a draw is found by `½-½` or `1/2-1/2`); the game on the board is
-  marked. Where the file's games differ in when or where they were played, or
-  in ECO code, each row has a second line, `1985 · World Championship · round 1`
+  marked, and however it was come to (its number typed, an arrow key, a link)
+  its chapter unfolds and the list scrolls to it. Where the file's games
+  differ in when or where they were played, or
+  in ECO code, each row has a second line, `1985 · World Championship (1)`
   with the code under the result (a long event is cut before the round), and
   first names are cut to a letter
   (`Karpov, A – Kasparov, G`; all of it on hover). A course's lines and games
   that all say the same keep one line. A finished game's players never title a chapter. A file with
   chapters (Lichess `ChapterName`, a course's player-header titles; rule in
   `chess/pgn/chapter_grouping.dart`) lists games under folding chapter
-  headings with `N games`; a one-game chapter is that game's row, called by
+  headings with how many games each has; a one-game chapter is that game's row, called by
   the chapter. In a followed player's collection a row shows a light or dark
   disc for their colour and the opponent's name. Nothing open: `Recent files`
-  (name, folder from home down) or `No PGN open. Open a file to read its
+  with `Open PGN file…` in its header, each by its name (its folder after it
+  only where two share a name, all of it on hover), or `No PGN open. Open a
+  file to read its
   games.` with `Open PGN file…`. Empty list messages: `No games in this
   file.`, `Nothing matches "<query>".`, `No games match the filter.`,
   `Filtering games…`.
@@ -77,13 +84,13 @@ move list, engine and explorer are described in [workspace](workspace.md).
   `Stop playing`; Game: `Analyze game` / `Stop analysis`, `Analyze all games`
   (the review's `Analyze all N games`), `Solitaire chess` / `Stop
   solitaire`, `Add game to study…`; File: `Open PGN file…`, `Close file`,
-  `Open in Study` (on only for a study's file), `Filter games`, `Export
-  games…`, `Add games to study…`; then `View` and `Copy` (`Copy game PGN`,
+  `Open in Study` (on only for a study's file), `Filter games`, `Order
+  games…`, `Follow a player…`, `Export games…`, `Add games to study…`; then `View` and `Copy` (`Copy game PGN`,
   `Copy FEN`).
 
 ## Actions
 
-**Open a file** — `+`, Ctrl+O, a recent entry, or a handoff (explorer game,
+**Open a file** — `Open PGN file…`, Ctrl+O, a recent entry, or a handoff (explorer game,
 Databases, Study, Engine tournament) → the file becomes the
 workspace document with its first (or the named) game on the board, and goes
 to the top of the recent list (10 kept). A file outside Documents is copied
@@ -243,8 +250,10 @@ engine (`lib/engines/solitaire_evaluator.dart`) checks five candidates at depth
 guesser's side (mates by outcome and distance), and a better one earns
 `Better move!`. If the check cannot finish, the player retries, plays the game
 move or gives up; an unjudged move is never called a mistake. Future moves,
-notes and variations stay hidden (`DocumentSession.showOnlyTo`) and visible
-engine analysis is off. At the end the full game returns with attempts, hints
+notes and variations stay hidden (`DocumentSession.showOnlyTo`), and so does
+all that would tell of them: the result and the opening's name in the heading
+and the list, where the game left the book, the explorer and the review's
+graph. Visible engine analysis is off. At the end the full game returns with attempts, hints
 and evaluations annotated: `Copy session PGN`, `Play again`, `Next game`,
 `Add to study…`, `Done` (the filled one). Esc, another game or leaving the mode ends it.
 Solitaire never writes the source file.

@@ -192,6 +192,8 @@ void main() {
 
   testWidgets('invalid Lichess links explain how to recover', (tester) async {
     await pump(tester);
+    await tester.tap(find.byTooltip('Study actions'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Import chapters…'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lichess URL'));
@@ -207,6 +209,8 @@ void main() {
     tester,
   ) async {
     await pump(tester);
+    await tester.tap(find.byTooltip('Study actions'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Import chapters…'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lichess URL'));
@@ -247,23 +251,21 @@ void main() {
   });
 
   testWidgets('the filled New study… fills an empty list; listed studies '
-      'leave it to the header\'s menu', (tester) async {
+      'leave it to the + beside the search', (tester) async {
     await pump(tester);
     await tester.tap(find.byTooltip('Back to studies'));
     await tester.pumpAndSettle();
     expect(find.text('Endgames'), findsOneWidget);
     final filled = find.byWidgetPredicate((w) => w is FilledButton);
     expect(filled, findsNothing);
-    await tester.tap(find.byTooltip('Study actions'));
-    await tester.pumpAndSettle();
-    expect(find.text('New study…'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
+    expect(find.byTooltip('New study…'), findsOneWidget);
+    expect(find.text('New study…'), findsNothing);
 
     study.files.listing = const StudiesListed([]);
     await study.studies.refresh();
     await tester.pumpAndSettle();
     expect(find.text('No studies yet.'), findsOneWidget);
+    expect(find.byTooltip('New study…'), findsNothing);
     expect(
       find.ancestor(of: find.text('New study…'), matching: filled),
       findsOneWidget,
@@ -300,6 +302,8 @@ void main() {
       importer: importer,
     );
     await pump(tester);
+    await tester.tap(find.byTooltip('Study actions'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Import chapters…'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Choose PGN file…'));
@@ -330,6 +334,8 @@ void main() {
     tester,
   ) async {
     await pump(tester);
+    await tester.tap(find.byTooltip('Study actions'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Import chapters…'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Paste PGN'));

@@ -198,9 +198,9 @@ train-settings
 [PGN Viewer]
 viewer-recent-files
   mode "PGN Viewer"
-  wait text="Annotated classics.pgn"
+  wait text="Annotated classics"
 viewer-annotated-game
-  tap text="Annotated classics.pgn"
+  tap text="Annotated classics"
   pause 2
 viewer-annotated-mid-game
   scroll text="Played in a box" dy=700
@@ -239,13 +239,16 @@ viewer-long-list
   when pgn_collections/Fischer.pgn
   tap text=Actions
   tap text="Close file"
-  tap text=Fischer.pgn
+  tap text=Fischer
   pause 3
+viewer-file-menu
+  tap tooltip="File actions"
+  then press Escape
 viewer-search-list
   when pgn_collections/Fischer.pgn
-  type text=Spassky tooltip="Search"
+  type text=Spassky tooltip="Search games"
   pause 1
-  then type text="" tooltip="Search"
+  then type text="" tooltip="Search games"
 viewer-filter
   when pgn_collections/Fischer.pgn
   tap tooltip="Filter games"
@@ -256,7 +259,7 @@ viewer-course
   when pgn_collections/LTR King's Indian Defense Part 2 - Gawain Jones.pgn
   tap text=Actions
   tap text="Close file"
-  tap text="LTR King's Indian Defense Part 2 - Gawain Jones.pgn"
+  tap text="LTR King's Indian Defense Part 2 - Gawain Jones"
   pause 4
 viewer-game-number
   when pgn_collections/LTR King's Indian Defense Part 2 - Gawain Jones.pgn

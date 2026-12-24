@@ -30,10 +30,10 @@ typedef OpenPgnFile = void Function(ChapterRef file);
 /// files opened before when none is or the back arrow asked for them.
 ///
 /// Opening a file is the host's, because it takes the workspace off the
-/// document it has, and so is what the `⋯` does to the file. The filter's rules are the
-/// Filter tab's; here is the button that opens it and, while it narrows
-/// the list, how far. The panel itself keeps only what the user typed into
-/// the search field.
+/// document it has, and so is what the `⋯` does to the file. The filter's
+/// rules are the Filter tab's; here is the button that opens it and, while
+/// it narrows the list, how far. The panel itself keeps only what the user
+/// typed into the search field, the folds and where the list is.
 class PgnViewerPanel extends StatefulWidget {
   const PgnViewerPanel({
     super.key,

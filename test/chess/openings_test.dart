@@ -119,7 +119,7 @@ void main() {
     expect(openingLine(book, eco, const NodePath.root()), 'C00 French Defense');
     expect(
       openingLine(book, eco, const NodePath.root(), answerHidden: true),
-      'C00',
+      isEmpty,
     );
     final merged = await read(plain);
     expect(openingLine(book, merged, const NodePath.root()), '');

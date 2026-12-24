@@ -34,25 +34,27 @@ the outline share one column as two pages, the today row over both.
 - **Card foot** — `Read | Edit | Train`, the one switch for what is being done
   with the chapter. Read and Edit share a card; Train has its own tabs and
   panes, and the board stays as wide as it was when the card is turned.
-- **List header** — `Your repertoires` and a `+` (`New repertoire…`, shown
-  once the list has a repertoire).
-- **Today** — the opening book in use (its chip: the name, or `All
-  repertoires`, opens a searchable list to use another; the pencil is `Edit
-  opening books`), then `12 lines due` with `Review`, or `No lines due` with
-  `Learn`. The button starts a sitting over the book. It is the one filled
-  button on Read and Edit; on Train, whose card has its own once it has lines,
-  it is outlined.
+- **List header** — `Your repertoires`; in one shared column the tab says it
+  instead.
+- **Today** — `12 lines due` with `Review`, or `No lines due` with `Learn`,
+  and under the words the opening book they are counted over (the name, or
+  `All repertoires`, opens a searchable list to use another; the pencil is
+  `Edit opening books`). The button starts a sitting over the book. It is the
+  one filled button on Read and Edit; on Train, whose card has its own once it
+  has lines, it is outlined.
   While a lesson is paused the row says `Training is paused` with `Resume`.
   Paused chapters, excluded lines and model games are not counted.
   `Counting…` until it is known; `Training progress could not be read`.
-- **Search** — `Search repertoires` filters names as typed.
-- **Repertoire row** — chevron, name, `3 chapters · Modified 4h ago`, and
-  `5 due` when lines are; row actions `Train this repertoire`, `Rename…`,
+- **Search** — `Search repertoires` filters names as typed; at its end a `+`
+  (`New repertoire…`). Both come with the first repertoire.
+- **Repertoire row** — chevron, name, `2 due · 3 chapters` (`3 chapters` with
+  nothing due); row actions `Train this repertoire`, `Rename…`,
   `New chapter…`, `Delete…`. Rows are sorted by name. Expanding shows the
-  chapter rows; the open chapter is highlighted.
-- **Chapter row** (in the list) — name; `Rename…`, `Move to…` (another
-  repertoire, picked from a searchable list), `Delete…`. Row actions are
-  disabled while another catalog change runs.
+  chapter rows; the open chapter is highlighted, and while its repertoire is
+  folded that row's name is accented.
+- **Chapter row** (in the list) — name, `2 due` when lines are; `Rename…`,
+  `Move to…` (another repertoire, picked from a searchable list), `Delete…`.
+  Row actions are disabled while another catalog change runs.
 - **List foot** — `Deleted chapters`, which swaps the list for the deleted
   chapters view (`Back to repertoires`, one row per chapter with `Restore`;
   empty: `Chapters you delete can be restored here.`).
@@ -61,14 +63,17 @@ the outline share one column as two pages, the today row over both.
   repertoires.` with `Try again`; a folder that could not be read is named
   above the list
   (`<name> could not be read: <reason>`).
-- **Outline header** — `Chapters`, a filter toggle (`Show only lines through the board position`), a `+`
-  (`New chapter…`, shown once the repertoire has a chapter), and `Find a
-  chapter or line`.
-- **Outline chapter row** — name (bold and accented when open; muted with
-  `Proposed` for a draft), `12 lines`, and the chapter's root moves under the
-  name when it does not start at the initial position. Lines may be dropped on
-  any chapter but the open one.
-- **Outline line rows** — the open chapter's lines; a `⋯` menu with
+- **Outline header** — the repertoire's name (`Chapters` on the tab of a
+  shared column), then `Find a chapter or line`, a filter toggle (`Show only
+  lines through the board position`) and a `+` (`New chapter…`), shown once
+  the repertoire has a chapter.
+- **Outline chapter row** — name (bold and accented when open; muted for a
+  draft) and one fact: `Proposed` for a draft, else `3 due`, else `12 lines`.
+  The chapter's root moves are under the name when it does not start at the
+  initial position. Lines may be dropped on any chapter but the open one.
+- **Outline line rows** — the open chapter's lines by name, the end of a name
+  kept when it does not fit (`2.Nc3 Nf6… #7`) and the moves on hover; a line
+  that shares its name with the others is shown by its moves. A `⋯` menu with
   `Move to chapter…`, `Rename line…`, `Delete line`, `New chapter…`.
 - **Outline states** — `No chapters yet.` with `New chapter…`; `Nothing
   matches "q".`; `No line reaches this position.`; `No lines yet.`; `Some

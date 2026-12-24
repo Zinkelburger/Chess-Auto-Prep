@@ -90,7 +90,7 @@ void main() {
       await show(tester);
       expect(inStrip(find.text('1 line due')), findsOneWidget);
       expect(
-        find.textContaining(' · 1 due'),
+        find.textContaining('1 due · '),
         findsOneWidget,
         reason: 'on its repertoire',
       );
@@ -123,7 +123,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(inStrip(find.text('No lines due')), findsOneWidget);
       expect(
-        find.textContaining(' · 1 due'),
+        find.textContaining('1 due · '),
         findsOneWidget,
         reason: 'still due in KID',
       );
