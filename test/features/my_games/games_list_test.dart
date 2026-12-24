@@ -7,6 +7,7 @@ import 'package:chess_auto_prep/workspace/document/document_session.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/app_fonts.dart';
 import '../../support/book_fixture.dart';
 
 /// The Games and Openings lists over a real [GameBook] on scripted files: the games
@@ -161,6 +162,21 @@ void main() {
     await pumpPanel(tester, byOpening: true);
     expect(find.text('5 games compared'), findsOneWidget);
     expect(find.byTooltip('Time controls'), findsOneWidget);
+  });
+
+  testWidgets('the four time controls share a line of the list\'s column', (
+    tester,
+  ) async {
+    await tester.runAsync(loadAppFonts);
+    await pumpPanel(tester);
+    await tester.binding.setSurfaceSize(const Size(listColumnWidth, 600));
+    await tester.tap(find.byTooltip('Time controls'));
+    await tester.pumpAndSettle();
+    final tops = {
+      for (final speed in ['Bullet', 'Blitz', 'Rapid', 'Classical'])
+        tester.getTopLeft(find.widgetWithText(FilterChip, speed)).dy,
+    };
+    expect(tops, hasLength(1));
   });
 
   testWidgets('says what is missing before there is anything to list', (
