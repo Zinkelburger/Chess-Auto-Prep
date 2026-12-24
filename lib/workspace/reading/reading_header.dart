@@ -63,11 +63,11 @@ class ReadingHeader extends StatelessWidget {
         );
         // The moves have their own inset at the sides too. The `+` of a
         // card that is one page sits in the top right corner, so the name
-        // stays clear of it on both sides and remains centred.
+        // starts under it.
         return Padding(
           padding: const EdgeInsets.fromLTRB(
             Space.xl,
-            Space.l,
+            Space.xl + Space.s,
             Space.xl,
             Space.l,
           ),

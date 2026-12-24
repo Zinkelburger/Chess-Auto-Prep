@@ -155,6 +155,9 @@ final class Solitaire extends ChangeNotifier {
   bool _active = false;
   bool get active => _active;
 
+  /// The [record] while it is read in place of the document's moves.
+  GameTree? get recordRead => active ? record : null;
+
   /// The file and game the session is on; another one ends it.
   Object? _game;
   Object? get _gameNow => (_session.source?.path, _session.chapter?.game);

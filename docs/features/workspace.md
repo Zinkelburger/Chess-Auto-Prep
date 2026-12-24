@@ -96,7 +96,7 @@ Top to bottom, left to right:
   cores`, `Memory`, the same values as Settings ▸ Engine). Below, one fixed row
   per line: a score gutter (White's view, `+0.35`, `#5`) and the moves clipped
   to a row; a chevron (`Show full line`) opens it out. Resting on a move floats
-  a 200 px board; clicking plays the line up to it. The pane keeps its height
+  its board; clicking plays the line up to it. The pane keeps its height
   on, off, paused or showing settings, so the board keeps its size; only a
   quiet board under 480 px (`boardComfortSide`) grows into the pane's room, up
   to that size, while the engine is off. A
@@ -109,12 +109,47 @@ Top to bottom, left to right:
   `Puzzle`, `Game`, `Book`, `Filter`, `Player openings`, `My book`; each mode
   lists its own). Moves alone has no tab strip and no frame; the game or
   chapter heading is the top of the move text and scrolls with it.
+- **Floated board** (`board/line_preview.dart`) — resting on a move for 80 ms
+  floats the position after it, 200 px, wherever moves are listed: the move
+  list and its comments, the fork line, engine lines, the explorer, Replies,
+  Expectimax and `Positions`. It stands beside the pane the move is in, level
+  with it: to the left, over the board's side; to the right where the left has
+  no room; under or over the move only where neither has. It never leaves the
+  window and never covers the line being read. In the move list a move that
+  scrolls under a still pointer floats nothing, nor does the move on the board.
+  The board goes as soon as the move it is of does: another game, an undo.
 - **Move list** (`Moves`) — read like a book: the main line as running text,
-  each comment a paragraph under its move (laid out: paragraphs, headings,
-  quotes, bare-FEN diagrams, inline moves that float a board on hover and play
-  when they follow on), each variation an indented block after the move it
-  replaces. Where there are variations, the main line's moves are bold.
-  Glyphs follow the SAN: the six for a move, `=` (`$10`, `$11` and `$12`
+  each comment on it a paragraph under its move (laid out: paragraphs, headings,
+  quotes, bare-FEN diagrams, inline moves that play when they follow on; a
+  course's `[--]` starts a paragraph), each
+  variation an indented block after the move it replaces. In a variation a
+  note of one paragraph up to 300 characters runs on with the moves, as books
+  print it; a longer one, or one with a heading, quote or diagram, is a
+  paragraph there too. Where there are variations, the main line's moves are
+  bold. The column is no wider than 640 px, in the middle of a wider card; a
+  pane under 360 px has half the margin. Indents stop once they take a fifth of
+  the column, so a course eleven lines deep keeps room for its words.
+  The page holds still while the cursor steps through its upper two thirds,
+  and turns when it leaves them, putting the move a quarter of the way down
+  with its note below; a click on a move in sight scrolls nothing, and `Start`
+  goes to the heading.
+- **Folded side lines** (`reading/line_folds.dart`) — the `⌄` at the head of a
+  variation, or the rule down its side, folds it away, as does `Fold this line`
+  in a move's menu. Folded, it is its first move, muted, beside the move it
+  replaces (`3. Nf3 d6! ›g5 ›h6`), and the line it interrupted reads on; a
+  click opens it where it stands. The first move on screen that is still
+  written keeps its height both ways, a line's first move as its folded name.
+  The button at the end of the fork line does it for every variation
+  (`Fold all side lines`, which leaves the main line with its notes, then `Open
+  all side lines`). The cursor going into a folded line opens the way to it;
+  a line folded over the cursor has its tint. A game starts with its
+  lines open; where they come to more than some ten printed pages, as in a
+  course's chapter in one tree, it starts as its main line. What is folded is kept
+  for each document until the window closes and is never in the PGN; it goes
+  with a study's chapter when that is moved, and with a file or course chapter
+  when that is renamed. Not in the record of a solitaire sitting, which has no
+  such button either.
+- **Glyphs** follow the SAN in the move list: the six for a move, `=` (`$10`, `$11` and `$12`
   alike), `∞`, `⩲` to `−+`, and ChessBase's `□` only move, `⨀` zugzwang, `↑↑`
   development, `↑` initiative, `→` attack, `=∞` compensation, `⇆` counterplay,
   `⊕` time trouble, `∆` with the idea and `N` novelty; any other number in the
@@ -123,8 +158,8 @@ Top to bottom, left to right:
   and Study (see [pgn-viewer](pgn-viewer.md) for `Read | Edit` and held edits).
 - **Fork line** (`reading/fork_line.dart`) — over the arrows, where the file
   goes on in more than one way from the board: `3... Nf6 a6`, the main move
-  bold and first. A click goes to a move, resting on one floats its board, and
-  Enter takes the second. A game without variations has no such line but on
+  bold and first. A click goes to a move, and Enter takes the second. Its end
+  has the button that folds the side lines. A game without variations has no such line but on
   Edit; there, and in a game with any, it keeps its height, blank between the
   forks. Not on Train.
 - **Notes** (`notes_pane.dart`) — the note on the move under the cursor (the
@@ -214,10 +249,11 @@ another; Enter plays the one move left (a bare promotion is a queen); Esc
 clears and gives the keys back; words no move is written as turn the box red.
 In a drill, a move's first letter typed on the lesson goes to the field.
 
-**Move menu** (right-click a move, Shift+F10) — `Promote variation`, `Make
-main line`, `Delete from here` (no confirmation; Ctrl+Z restores), `Remove
-shapes` (a move whose comment has arrows or circles), `Copy line PGN`, `Copy
-FEN`, plus the mode's entries (`Comment this move` and `Add line
+**Move menu** (right-click a move, Shift+F10) — `Promote variation` (the variation
+the move is in, one place up) and `Make main line`, both off on a main-line
+move, `Delete from here` (no confirmation; Ctrl+Z restores), `Remove
+shapes` (a move whose comment has arrows or circles), `Fold this line` (a move
+in a variation), `Copy line PGN`, `Copy FEN`, plus the mode's entries (`Comment this move` and `Add line
 to study…` in the viewer and Study, the quiz markers in Study).
 
 **Edit a note or glyph** — Actions ▸ `Edit`, or `Edit` at the card's foot in

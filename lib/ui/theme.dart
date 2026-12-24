@@ -148,6 +148,9 @@ const proseMaxWidth = 640.0;
 /// tokens, little enough that a line still reads as a line.
 const moveTokenPadding = EdgeInsets.symmetric(horizontal: 4, vertical: 1);
 
+/// The same in a side line, set in one text with its notes.
+const moveInTextPadding = EdgeInsets.symmetric(horizontal: 2);
+
 /// The corners of a move's tint, under the pointer or for the move shown.
 const moveTokenRadius = BorderRadius.all(Radius.circular(3));
 
@@ -164,8 +167,7 @@ final cursorTint = _accent.withValues(alpha: 0.35);
 /// brighter grey than the others', not a colour.
 final activePaneBorder = _muted.withValues(alpha: 0.55);
 
-/// The reading column is a card: its corners, and the room between its
-/// edge and the words.
+/// The reading card's corners, and the room between its edge and the words.
 const readingCardRadius = 8.0;
 const readingCardInset = Space.xl;
 
@@ -303,8 +305,7 @@ const repliesMaxWidth = 440.0;
 /// How many rows a line opens out to when its chevron is pressed.
 const engineExpandedRows = 6;
 
-/// How wide the board that floats under a hovered engine move is, and how
-/// far under the move it sits.
+/// The board floated beside a hovered move's pane, and its gap from it.
 const previewBoardSize = 200.0;
 const previewBoardGap = 6.0;
 
@@ -333,8 +334,7 @@ const engineOtherArrow = Color(0x594A4A4A);
 const engineArrowWidth = 15.0;
 const engineArrowCutoff = 0.2;
 
-/// The board editor: its board, the column of controls beside it, the
-/// and the width of a side's name before its castling boxes.
+/// The board editor's board, controls beside it and castling side names.
 const editorBoardSize = 320.0;
 const editorControlsWidth = 280.0;
 const editorSideLabelWidth = 48.0;
