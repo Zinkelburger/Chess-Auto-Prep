@@ -713,7 +713,7 @@ void main() {
       // Some 4300 px of moves, turned by near half the 600 px pane; keeping
       // the move in the middle would scroll at each of the sixty rows.
       expect(turns, inInclusiveRange(3, 17));
-      final last = tester.getRect(find.text('Ng8').last);
+      final last = tester.getRect(find.text('30... Ng8'));
       expect(last.bottom, lessThanOrEqualTo(screen));
 
       fixture.session.cursor.toStart();
