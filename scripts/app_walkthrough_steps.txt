@@ -476,8 +476,6 @@ settings-look
   tap tooltip="Settings (Ctrl+,)"
 settings-training
   tap text=Training
-settings-my-games
-  tap text="My games"
 settings-engine
   tap text=Engine
 settings-bughouse
