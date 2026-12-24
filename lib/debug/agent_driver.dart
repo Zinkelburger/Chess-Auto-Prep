@@ -16,6 +16,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -459,10 +460,10 @@ Future<developer.ServiceExtensionResponse> _show(
     // Far enough for a long game or a side panel, not for a whole database.
     for (var page = 0; page < 40 && element == null; page++) {
       final at = page * list.viewportDimension;
-      if (at > list.maxScrollExtent) break;
-      list.jumpTo(at);
+      list.jumpTo(math.min(at, list.maxScrollExtent));
       await _settle(quiet: 20);
       element = find();
+      if (at >= list.maxScrollExtent) break;
     }
     if (element != null) break;
     list.jumpTo(from);
