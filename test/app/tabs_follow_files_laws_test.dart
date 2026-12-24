@@ -40,6 +40,12 @@ void main() {
         (_Do.rename, 1828, hurried: true),
         (_Do.open, 1099, hurried: false),
       ],
+      // A folder renamed while another file comes up in place of its chapter.
+      [
+        (_Do.open, 1890, hurried: false),
+        (_Do.open, 843, hurried: true),
+        (_Do.renameFolder, 15, hurried: true),
+      ],
       // An empty board asked for while the viewer's first file is read.
       [(_Do.open, 2468, hurried: true), (_Do.board, 0, hurried: false)],
     ],
@@ -456,7 +462,10 @@ final class _Run {
     final note = 'Note ${++_names}.';
     session.cursor.toEnd();
     final at = session.cursor.value;
-    final before = session.tree?.nodeAt(at)?.comment ?? '';
+    final tree = session.tree;
+    // Notes are added to, so none is written over by the next.
+    final before =
+        (at.isRoot ? tree?.rootComment : tree?.nodeAt(at)?.comment) ?? '';
     if (session.setComment(at, '$before $note'.trim()) &&
         session.hasHeldEdits) {
       unsaved.add(note);

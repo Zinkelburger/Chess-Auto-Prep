@@ -26,6 +26,10 @@ final class _DocumentPage {
 
   /// Whether the file was deleted while its document was still up.
   bool gone = false;
+
+  /// Where the file went while its document was up under the old name,
+  /// until the board follows or shows something else.
+  ChapterRef? movedTo;
   final bool viewedFile;
   final KeptBoard? board;
   int? game;
@@ -50,6 +54,7 @@ final class _DocumentPage {
       formerly.add(was.section!);
     }
     id = source = to;
+    movedTo = null;
     title = to.name;
     if (undo case final undo?) {
       this.undo = (

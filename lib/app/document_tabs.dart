@@ -193,6 +193,7 @@ final class DocumentTabs {
     page.remember(session);
     if (arrived) {
       _keepUndo(left);
+      if (left?.movedTo case final to?) _rename(left!, to);
       if (page.undo case final undo?) {
         page.undo = null;
         session.restoreUndo(undo);
@@ -269,9 +270,12 @@ final class DocumentTabs {
               )
             : null;
         requests.placesMoved(now);
-        for (final page in _aside) {
-          final to = page.source == null ? null : now(page.source!);
-          if (to != null) _rename(page, to);
+        for (final page in [..._pages.values]) {
+          final from = page.movedTo ?? page.source;
+          final to = from == null ? null : now(from);
+          if (to == null) continue;
+          // The one up goes along once the session does, or once it is left.
+          page.id == _shown ? page.movedTo = to : _rename(page, to);
         }
       case DocumentChangeKind.deleted:
         for (final page in [..._pages.values]) {
