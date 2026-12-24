@@ -5,6 +5,7 @@ import '../fen.dart';
 import 'chapter.dart';
 import 'chapter_edit.dart' show openCommentReason;
 import 'chapter_grouping.dart';
+import 'chapter_heading.dart';
 import 'chapter_line.dart';
 import 'game_text.dart';
 import 'game_tree.dart';
@@ -102,7 +103,9 @@ AddMoveResult addMove(
     }
     edited = inGame;
   } else {
-    final extended = siblings.isEmpty ? _extended(chapter, prefix, node) : null;
+    final extended = siblings.isEmpty
+        ? _extended(chapter, prefix, node, seed)
+        : null;
     if (extended == null &&
         (chapter.lines.lastOrNull?.endsInComment ?? false)) {
       return const MoveRefused(openCommentReason);
@@ -191,8 +194,14 @@ Iterable<_Writable> _writableGames(Chapter chapter) sync* {
 /// [prefix], or null when no game an edit may write ends there — the end of
 /// a variation inside a game does not, and neither does a game that was not
 /// read whole, so in both cases that branch becomes a game of its own and
-/// nothing already in the file is written again.
-_Edited? _extended(Chapter chapter, List<String> prefix, MoveNode node) {
+/// nothing already in the file is written again. The game made for the
+/// chapter's introduction becomes a line here, and gets its id.
+_Edited? _extended(
+  Chapter chapter,
+  List<String> prefix,
+  MoveNode node,
+  String? seed,
+) {
   final found = _writableGames(chapter).firstWhereOrNull(
     (game) =>
         const ListEquality<String>().equals(mainlineSans(game.tree), prefix),
@@ -209,8 +218,16 @@ _Edited? _extended(Chapter chapter, List<String> prefix, MoveNode node) {
   // A game the gate refuses is a game that keeps its bytes, so the move
   // becomes a game of its own instead; nothing already in the file moves.
   if (written is! LineRewritten) return null;
+  var line = written.line;
+  if (holdsOnlyIntroduction(chapter)) {
+    final taken = idsInUse(chapter);
+    final id = seed == null
+        ? newLineId([node.san], found.index, taken)
+        : newVariationId(seed, found.index, taken);
+    line = withIdHeader(line, id) ?? line;
+  }
   final lines = [...chapter.lines];
-  lines[found.index] = written.line;
+  lines[found.index] = line;
   return (
     chapter: withLines(chapter, lines),
     written: GamesWritten(rewritten: {found.index}),
@@ -238,7 +255,10 @@ _Edited _appended(
 
 /// [chapter], which has no games, with one game of no moves holding
 /// [comment] as its introduction: an empty chapter has no other place for
-/// the words before its first move. The first move played extends it.
+/// the words before its first move. The first move played extends it, and
+/// gives it its `[LineID]`: until then nothing was trained under it, which is
+/// what tells it from a line whose moves were deleted
+/// ([holdsOnlyIntroduction]).
 Chapter withIntroductionGame(Chapter chapter, String comment) => _withNewGame(
   chapter,
   withComment(
@@ -248,16 +268,27 @@ Chapter withIntroductionGame(Chapter chapter, String comment) => _withNewGame(
   ),
   _introductionTitle,
   null,
+  id: false,
 );
 
 /// Whether the only game of [chapter] is one [withIntroductionGame] made and
-/// holds no moves: with nothing before the first move either, it is no line.
-bool holdsOnlyIntroduction(Chapter chapter) =>
-    chapter.game == null &&
-    chapter.lines.length == 1 &&
-    chapter.lines.single.isWhole &&
-    chapter.tree.isEmpty &&
-    tagValue(chapter.lines.single.tags, 'Event') == _introductionTitle;
+/// holds no moves: with nothing before the first move either, it is no line,
+/// and taking it out loses nothing.
+///
+/// A line whose moves were deleted looks nearly the same and must stay: its
+/// `[LineID]` is what its training is kept under, its `[FEN]` can be the only
+/// thing that says where the chapter starts, and its other tags are the
+/// user's.
+bool holdsOnlyIntroduction(Chapter chapter) {
+  if (chapter.game != null || chapter.lines.length != 1) return false;
+  final line = chapter.lines.single;
+  const own = {'Event', 'White', 'Black', 'Result', 'FEN', 'SetUp'};
+  return line.isWhole &&
+      chapter.tree.isEmpty &&
+      chapter.tree.rootFen == readHeading(chapter.preamble).rootFen &&
+      tagValue(line.tags, 'Event') == _introductionTitle &&
+      line.tags.every((tag) => tag is PgnTag && own.contains(tag.key));
+}
 
 const _introductionTitle = 'Repertoire Line';
 
@@ -267,9 +298,10 @@ Chapter _withNewGame(
   Chapter chapter,
   GameTree tree,
   String title,
-  String? seed,
-) {
-  final tags = _newTags(chapter, tree, title, seed);
+  String? seed, {
+  bool id = true,
+}) {
+  final tags = _newTags(chapter, tree, title, seed, id: id);
   final lines = [...chapter.lines];
   // The game before it only gains the blank line that puts the new one on a
   // line of its own, which is not a game written again.
@@ -298,8 +330,9 @@ List<PgnTag> _newTags(
   Chapter chapter,
   GameTree tree,
   String title,
-  String? seed,
-) {
+  String? seed, {
+  required bool id,
+}) {
   final at = chapter.lines.length;
   final taken = idsInUse(chapter);
   final white = chapter.side == Side.white;
@@ -312,12 +345,13 @@ List<PgnTag> _newTags(
       PgnTag('FEN', tree.rootFen.value),
       const PgnTag('SetUp', '1'),
     ],
-    PgnTag(
-      'LineID',
-      seed == null
-          ? newLineId(mainlineSans(tree), at, taken)
-          : newVariationId(seed, at, taken),
-    ),
+    if (id)
+      PgnTag(
+        'LineID',
+        seed == null
+            ? newLineId(mainlineSans(tree), at, taken)
+            : newVariationId(seed, at, taken),
+      ),
   ]);
 }
 

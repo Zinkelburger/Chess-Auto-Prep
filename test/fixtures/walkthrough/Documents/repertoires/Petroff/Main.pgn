@@ -1,0 +1,26 @@
+// Color: Black
+
+[Event "Nimzowitsch Attack"]
+[White "Nimzowitsch Attack"]
+[Black "Main line"]
+[Result "*"]
+[LineID "petroff_nc3"]
+
+{ Black copies White's fourth-move retreat and castles long. The structure is worth more than the bishop pair. }
+1. e4 e5 2. Nf3 Nf6 3. Nxe5 d6 $1 { Never 3... Nxe4 at once: 4. Qe2 wins a piece's worth of time. [%csl Re4][%cal Gd7d6] } 4. Nf3 Nxe4 5. Nc3 Nxc3 6. dxc3 Be7 7. Be3 O-O 8. Qd2 Nd7 9. O-O-O Nf6 *
+
+[Event "Classical with 6.Bd3"]
+[White "Classical"]
+[Black "8...Bg4"]
+[Result "*"]
+[LineID "petroff_d4"]
+
+1. e4 e5 2. Nf3 Nf6 3. Nxe5 d6 4. Nf3 Nxe4 5. d4 d5 6. Bd3 Nc6 7. O-O Be7 8. c4 Nb4 (8... Bg4 $5 { Sharper, and enough on a day when a draw is not. }) 9. Be2 O-O *
+
+[Event "Steinitz: 3.d4"]
+[White "Steinitz"]
+[Black "3.d4"]
+[Result "*"]
+[LineID "petroff_steinitz"]
+
+1. e4 e5 2. Nf3 Nf6 3. d4 Nxe4 4. Bd3 d5 5. Nxe5 Nd7 6. Nxd7 Bxd7 *

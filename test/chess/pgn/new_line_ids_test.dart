@@ -6,6 +6,7 @@ import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter_edit.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter_edits.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter_sections.dart';
+import 'package:chess_auto_prep/chess/pgn/comment_edits.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/chess/pgn/games_written.dart';
 import 'package:chess_auto_prep/chess/pgn/line_id_pins.dart';
@@ -40,6 +41,23 @@ void main() {
     expect(result.chapter.lines, hasLength(2));
     expect(added.lineId, isNot(ruy));
     expect(trainedIds(result.chapter.lines), [ruy, added.lineId]);
+  });
+
+  test('the game made for an introduction gets its id with its first move', () {
+    final empty = parseChapter(name: 'New', text: '// New\n// Color: White\n');
+    const root = NodePath.root();
+    final intro = setComment(empty, at: root, text: 'Play for d5');
+    final held = (intro as CommentWritten).chapter;
+    expect(held.lines.single.lineId, isNull);
+    String? played(String seed) =>
+        (addMove(held, at: root, uci: 'e2e4', seed: seed) as MoveAdded)
+            .chapter
+            .lines
+            .single
+            .lineId;
+    expect(played('first'), isNotNull);
+    expect(played('first'), played('first'));
+    expect(played('second'), isNot(played('first')));
   });
 
   test('replaying a branch command writes identical PGN', () {

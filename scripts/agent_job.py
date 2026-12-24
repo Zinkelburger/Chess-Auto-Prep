@@ -218,7 +218,9 @@ def headless_env(env: dict[str, str]) -> dict[str, str]:
     if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid()
             or stat.S_IMODE(info.st_mode) != 0o700):
         raise RuntimeError('Private headless runtime must be an owned directory with mode 0700')
-    isolated = dict(env, XDG_RUNTIME_DIR=str(runtime))
+    # GTK reads text size from GSettings. In a file of the profile's own it
+    # needs no settings daemon, and the driver can change it while the app runs.
+    isolated = dict(env, XDG_RUNTIME_DIR=str(runtime), GSETTINGS_BACKEND='keyfile')
     for name in ('DBUS_SESSION_BUS_ADDRESS', 'DBUS_SESSION_BUS_PID',
                  'DBUS_STARTER_ADDRESS', 'DBUS_STARTER_BUS_TYPE', 'SESSION_MANAGER'):
         isolated.pop(name, None)
@@ -236,6 +238,7 @@ def xvfb_binary() -> str:
 
 
 X_FILES = Path('/tmp')
+SCREEN = '1280x720'
 
 
 def unused_displays() -> list[int]:
@@ -252,7 +255,7 @@ def unused_displays() -> list[int]:
     return numbers
 
 
-def start_xvfb(binary: str, env: dict) -> tuple[subprocess.Popen, int, str]:
+def start_xvfb(binary: str, env: dict, screen: str) -> tuple[subprocess.Popen, int, str]:
     """A running private display: its process, its ready pipe, its number.
 
     Another job may claim a number between the look and the start; Xvfb's
@@ -261,7 +264,7 @@ def start_xvfb(binary: str, env: dict) -> tuple[subprocess.Popen, int, str]:
     for number in unused_displays()[:10]:
         read_fd, write_fd = os.pipe()
         proc = subprocess.Popen([binary, f':{number}', '-displayfd', str(write_fd),
-                                 '-screen', '0', '1280x720x24', '-nolisten', 'tcp', '-noreset'],
+                                 '-screen', '0', f'{screen}x24', '-nolisten', 'tcp', '-noreset'],
                                 pass_fds=(write_fd,), env=env,
                                 stdout=subprocess.DEVNULL, stderr=sys.stderr)
         os.close(write_fd)
@@ -276,7 +279,7 @@ def start_xvfb(binary: str, env: dict) -> tuple[subprocess.Popen, int, str]:
 
 
 @contextlib.contextmanager
-def display(env: dict, headless: bool):
+def display(env: dict, headless: bool, screen: str = SCREEN):
     if not headless:
         yield env
         return
@@ -284,7 +287,7 @@ def display(env: dict, headless: bool):
     child_env = dict(env)
     local_lib = str(Path(binary).parent.parent / 'lib64')
     child_env['LD_LIBRARY_PATH'] = local_lib + ':' + env.get('LD_LIBRARY_PATH', '')
-    proc, read_fd, number = start_xvfb(binary, child_env)
+    proc, read_fd, number = start_xvfb(binary, child_env, screen)
     try:
         isolated = dict(env, DISPLAY=f':{number}', GDK_BACKEND='x11', LIBGL_ALWAYS_SOFTWARE='1')
         isolated.pop('WAYLAND_DISPLAY', None)
@@ -417,7 +420,7 @@ def worker(args) -> int:
         env = stack.enter_context(job_temp(profile_env(Path.cwd())))
         if args.headless:
             env = headless_env(env)
-        with display(env, args.headless) as child_env:
+        with display(env, args.headless, args.screen) as child_env:
             command = args.command
             if args.headless:
                 if not shutil.which('dbus-run-session'):
@@ -458,7 +461,7 @@ def run(args) -> int:
                 '--owner', str(os.getpid()), '--token', process_token(os.getpid()),
                 '--wait-seconds', str(args.wait_seconds), '--ready', str(ready)]
     if args.headless:
-        command.append('--headless')
+        command += ['--headless', '--screen', args.screen]
     command += ['--', *args.command]
     parent = os.getppid()
     parent_token = process_token(parent)
@@ -508,6 +511,8 @@ def main() -> int:
     parser.add_argument('--headless', action='store_true')
     parser.add_argument('--offline', action='store_true',
                         help='run the job with no network but its own loopback')
+    parser.add_argument('--screen', default=SCREEN, metavar='WIDTHxHEIGHT',
+                        help='size of the headless display')
     parser.add_argument('--wait-seconds', type=float, default=120)
     parser.add_argument('--owner', type=int, default=0)
     parser.add_argument('--token', default='')

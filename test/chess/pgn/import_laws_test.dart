@@ -118,7 +118,12 @@ void main() {
     };
     for (final line in got.file.lines) {
       if (line.tree!.isEmpty) {
-        expect(line.isWhole, isFalse, reason: 'an empty line\n${got.text}');
+        // This app's own file is the one whose emptied lines are kept.
+        expect(
+          !line.isWhole || source.text.contains('// Color:'),
+          isTrue,
+          reason: 'an empty line\n${got.text}',
+        );
         continue;
       }
       expect(known, contains(_said(line)), reason: got.text);
