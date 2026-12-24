@@ -95,7 +95,9 @@ String? tabsProblem(AppParts parts, MemoryDisk disk, Set<String> touched) {
     return 'the tab up is ${documents.tabs.selected}, the document $up';
   }
   if (open.toSet().length != open.length) return 'a document has two tabs';
-  if (!requests.onPage && documents.modeOnBoard != requests.mode) {
+  // Words a file did not take keep it on the board, whatever mode is shown.
+  final kept = disk.wasFull || touched.isNotEmpty;
+  if (!kept && !requests.onPage && documents.modeOnBoard != requests.mode) {
     return '${requests.mode} shows the board of ${documents.modeOnBoard}';
   }
   for (final (id, mode) in documents.modes) {
