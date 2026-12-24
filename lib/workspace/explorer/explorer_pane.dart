@@ -258,6 +258,7 @@ class _ExplorerPaneState extends State<ExplorerPane>
   BookHere get _book => widget.tree.moves.at(
     widget.session.cursor.fen,
     widget.session.orientation,
+    repertoire: widget.session.source?.repertoire,
   );
 
   Widget _row(ExplorerRow row, BookMove? book) => ExplorerMoveRow(

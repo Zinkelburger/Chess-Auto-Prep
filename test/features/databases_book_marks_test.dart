@@ -133,7 +133,7 @@ void main() {
     await show(tester);
     expect(
       [for (final mark in tester.widgetList<BookMark>(marks)) mark.tip],
-      ['In Open games: Best by test.', 'In Open games'],
+      ['In Mine · Open games: Best by test.', 'In Mine · Open games'],
     );
     expect(inRow('e4', marks), findsOneWidget);
     expect(inRow('b4', marks), findsOneWidget);

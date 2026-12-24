@@ -16,7 +16,7 @@ class BookMark extends StatelessWidget {
   /// Chapters named before the rest are only counted, and the length a note
   /// is cut at: the chapter has the whole of it.
   static const _named = 3;
-  static const _noteLength = 240;
+  static const _noteLength = 120;
 
   @override
   Widget build(BuildContext context) => Tooltip(

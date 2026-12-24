@@ -516,6 +516,7 @@ class _TabBody extends StatelessWidget {
         session: workspace.session,
         replies: workspace.replies,
         gaps: workspace.gaps,
+        book: workspace.tree.moves,
       ),
       WorkspaceTab.explorer => explorerTab,
       WorkspaceTab.search => SearchPane(

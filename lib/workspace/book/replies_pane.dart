@@ -10,6 +10,8 @@ import '../board/line_preview.dart';
 import '../board/move_hover.dart';
 import '../board/preview_target.dart';
 import '../document/document_session.dart';
+import 'book_mark.dart';
+import 'book_moves.dart';
 import 'gap_hunt.dart';
 import 'gap_walk.dart' show MissingReply;
 import 'replies.dart';
@@ -36,10 +38,14 @@ class RepliesPane extends StatefulWidget {
     required this.session,
     required this.replies,
     required this.gaps,
+    required this.book,
   });
 
   final DocumentSession session;
   final Replies replies;
+
+  /// Marks the moves the player's book plays, in this chapter or another.
+  final BookMoves book;
 
   /// The walk the status line counts, and the gap whose row is tinted.
   final GapHunt gaps;
@@ -64,7 +70,22 @@ class _RepliesPaneState extends State<RepliesPane>
   void changed() => _hover.leave();
 
   @override
+  void initState() {
+    super.initState();
+    widget.book.watch();
+  }
+
+  @override
+  void didUpdateWidget(RepliesPane old) {
+    super.didUpdateWidget(old);
+    if (old.book == widget.book) return;
+    old.book.unwatch();
+    widget.book.watch();
+  }
+
+  @override
   void dispose() {
+    widget.book.unwatch();
     _hover.dispose();
     super.dispose();
   }
@@ -81,6 +102,7 @@ class _RepliesPaneState extends State<RepliesPane>
         widget.replies,
         widget.gaps,
         widget.session,
+        widget.book,
       ]),
       builder: (context, _) => LinePreviewOverlay(
         preview: _hover.preview,
@@ -123,8 +145,11 @@ class _RepliesPaneState extends State<RepliesPane>
 
   Widget _rows(List<ReplyRow> rows, {required bool ourMove}) {
     // Known for the rows the last walk went into; a dash says it left one out
-    // as too rare.
-    final covered = rows.any((row) => row.covered != null);
+    // as too rare. The column keeps its room while the chapter is walked
+    // again, so an edit does not move the ticks.
+    final walking = widget.gaps.walking;
+    final covered =
+        !ourMove && (walking || rows.any((row) => row.covered != null));
     // The values a search wrote into the document; the column is left out
     // where none did, rather than saying so on every row.
     final valued = ourMove && rows.any((row) => row.score != null);
@@ -132,6 +157,12 @@ class _RepliesPaneState extends State<RepliesPane>
       MissingReply(:final uci) => uci,
       _ => null,
     };
+    final session = widget.session;
+    final book = widget.book.at(
+      session.cursor.fen,
+      session.orientation,
+      repertoire: session.source?.repertoire,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -144,13 +175,14 @@ class _RepliesPaneState extends State<RepliesPane>
               return _ReplyRow(
                 key: ValueKey(row.uci),
                 row: row,
-                ours: ourMove,
+                book: book.leadingTo(row.after),
                 covered: covered,
+                walking: walking,
                 marked: row.uci == marked,
                 valued: valued,
                 onHover: (anchor) => _hover.rest(
                   anchor,
-                  from: widget.session.cursor.fen,
+                  from: session.cursor.fen,
                   line: [(uci: row.uci, after: row.after)],
                 ),
                 onLeave: _hover.leave,
@@ -275,8 +307,9 @@ class _ReplyRow extends StatelessWidget {
   const _ReplyRow({
     super.key,
     required this.row,
-    required this.ours,
+    required this.book,
     required this.covered,
+    required this.walking,
     required this.marked,
     required this.valued,
     required this.onHover,
@@ -285,10 +318,16 @@ class _ReplyRow extends StatelessWidget {
   });
 
   final ReplyRow row;
-  final bool ours;
+
+  /// The move as the player's book has it, null when it does not play it.
+  final BookMove? book;
 
   /// Whether the table says how much of a reply is covered.
   final bool covered;
+
+  /// The chapter is being walked: what is not known yet is not said to be
+  /// left out.
+  final bool walking;
 
   /// This is the gap Next took the user to.
   final bool marked;
@@ -335,7 +374,12 @@ class _ReplyRow extends StatelessWidget {
                 ),
               ),
               if (valued) _score(theme),
-              Flexible(child: _mark(context)),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: _mark(context),
+                ),
+              ),
               const SizedBox(width: Space.m),
             ],
           ),
@@ -356,38 +400,14 @@ class _ReplyRow extends StatelessWidget {
     );
   }
 
-  /// A tick for a move the chapter plays, and at their turn how much of what
-  /// comes after it is answered; the name of the chapter that answers a reply
-  /// this one does not; the word for a reply it must answer and nothing does.
-  /// Nothing for the rest.
+  /// The name of the chapter that answers a reply this one does not; the word
+  /// for a reply it must answer and nothing does; a tick for any other move the
+  /// player's book plays, and at their turn how much of what comes after the
+  /// chapter's own is answered. Nothing for the rest.
   Widget _mark(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    if (row.inRepertoire) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            AppIcons.tick,
-            size: IconSize.menu,
-            color: scheme.onSurfaceVariant,
-          ),
-          // Kept while the chapter is being walked, so the ticks stay put.
-          if (!ours)
-            SizedBox(
-              width: replyCoveredWidth * textScaleOf(context),
-              child: Text(
-                switch (row.covered) {
-                  final part? => _percent(part),
-                  null => covered ? '–' : '',
-                },
-                textAlign: TextAlign.right,
-                style: monoText.copyWith(color: scheme.onSurface),
-              ),
-            ),
-        ],
-      );
-    }
+    final book = this.book;
     if (row.elsewhere case final chapter?) {
       return Text(
         chapter,
@@ -396,6 +416,33 @@ class _ReplyRow extends StatelessWidget {
       );
     }
     if (row.gap) return Text('gap', style: theme.textTheme.labelSmall);
+    if (row.inRepertoire || book != null) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (book != null)
+            BookMark(book)
+          else
+            Icon(
+              AppIcons.tick,
+              size: IconSize.menu,
+              color: scheme.onSurfaceVariant,
+            ),
+          if (covered)
+            SizedBox(
+              width: replyCoveredWidth * textScaleOf(context),
+              child: Text(
+                switch (row.covered) {
+                  final part? => _percent(part),
+                  null => row.inRepertoire && !walking ? '–' : '',
+                },
+                textAlign: TextAlign.right,
+                style: monoText.copyWith(color: scheme.onSurface),
+              ),
+            ),
+        ],
+      );
+    }
     return const SizedBox.shrink();
   }
 }

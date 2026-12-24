@@ -24,7 +24,9 @@ final class BookMove {
     required this.chapters,
   });
 
-  factory BookMove._of(SeenMove seen) {
+  /// Chapters of [repertoire], the one on screen, go by their own names; any
+  /// other says whose it is, since every repertoire has its `Main`.
+  factory BookMove._of(SeenMove seen, String? repertoire) {
     seen.sort((a, b) => b.$1.lines.compareTo(a.$1.lines));
     final first = seen.first.$1.node;
     return BookMove(
@@ -33,7 +35,12 @@ final class BookMove {
       after: first.fen,
       chapters: [
         for (final (move, ref) in seen)
-          (name: ref.name, note: displayComment(move.node.comment ?? '')),
+          (
+            name: ref.repertoire == repertoire
+                ? ref.name
+                : '${ref.repertoire} · ${ref.name}',
+            note: displayComment(move.node.comment ?? ''),
+          ),
       ],
     );
   }
@@ -136,8 +143,9 @@ final class BookMoves extends ChangeNotifier {
     return seen;
   }
 
-  /// What the book says at [fen], for the player of [side].
-  BookHere at(Fen fen, Side side) {
+  /// What the book says at [fen], for the player of [side], to a reader in
+  /// [repertoire].
+  BookHere at(Fen fen, Side side, {String? repertoire}) {
     final chapters = this.chapters(side);
     if (_open() case final open? when open.$2.side == side) {
       if (chapters.every((chapter) => chapter.$1 != open.$1)) {
@@ -146,11 +154,16 @@ final class BookMoves extends ChangeNotifier {
     }
     final moves = [
       for (final seen in _seenIn(chapters, fen.position).values)
-        (seen.fold(0, (sum, s) => sum + s.$1.lines), BookMove._of(seen)),
+        (
+          seen.fold(0, (sum, s) => sum + s.$1.lines),
+          BookMove._of(seen, repertoire),
+        ),
     ]..sort((a, b) => b.$1.compareTo(a.$1));
-    return BookHere._([
-      for (final (_, move) in moves) move,
-    ], fen.whiteToMove == (side == Side.white) ? const [] : chapters);
+    return BookHere._(
+      [for (final (_, move) in moves) move],
+      fen.whiteToMove == (side == Side.white) ? const [] : chapters,
+      repertoire,
+    );
   }
 
   (ChapterRef, RepertoireIndex)? _open() {
@@ -190,9 +203,9 @@ final class BookMoves extends ChangeNotifier {
 
 /// What the book says at one position.
 final class BookHere {
-  const BookHere._(this.moves, this._answers);
+  const BookHere._(this.moves, this._answers, this._repertoire);
 
-  static const nothing = BookHere._([], []);
+  static const nothing = BookHere._([], [], null);
 
   /// The moves it plays there, most lines first.
   final List<BookMove> moves;
@@ -200,6 +213,7 @@ final class BookHere {
   /// At the opponent's turn, the chapters that may answer a move of theirs
   /// the book writes after another order of moves; none at the player's own.
   final List<(ChapterRef, RepertoireIndex)> _answers;
+  final String? _repertoire;
 
   /// The book's move that leads to [after], or null: one it plays here, and
   /// a move of the opponent's that comes to a position it answers.
@@ -213,7 +227,7 @@ final class BookHere {
         if (index.movesAt(position)?.isNotEmpty ?? false)
           if (index.into(position) case final into?) (into, ref),
     ];
-    return seen.isEmpty ? null : BookMove._of(seen);
+    return seen.isEmpty ? null : BookMove._of(seen, _repertoire);
   }
 
   /// Its moves that lead to none of [listed]: the ones a table over other

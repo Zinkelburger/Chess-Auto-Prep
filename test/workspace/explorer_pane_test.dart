@@ -225,6 +225,15 @@ void main() {
       tester.getTopLeft(find.text('b3')).dy,
       lessThan(tester.getTopLeft(find.text('Σ')).dy),
     );
+    final marks = find.byType(BookMark);
+    expect(
+      {
+        for (var i = 0; i < marks.evaluate().length; i++)
+          tester.getTopLeft(marks.at(i)).dx,
+      },
+      hasLength(1),
+      reason: 'the ticks are one column, with a bar beside them or not',
+    );
     await tester.tap(find.text('b3'));
     await tester.pumpAndSettle();
     expect(fixture.session.cursor.currentMove?.san, 'b3');
