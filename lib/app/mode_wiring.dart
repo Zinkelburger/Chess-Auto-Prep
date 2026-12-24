@@ -178,7 +178,7 @@ final class TrainingWiring {
         files: PgnFiles(
           picker: env.viewerPicker,
           files: env.fileImport,
-          notes: games.notes,
+          cache: games,
         ),
       ),
       book: GameBook(

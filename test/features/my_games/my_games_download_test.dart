@@ -6,9 +6,11 @@ import 'package:chess_auto_prep/features/my_games/games_download.dart';
 import 'package:chess_auto_prep/features/my_games/my_games.dart';
 import 'package:chess_auto_prep/features/my_games/my_games_words.dart';
 import 'package:chess_auto_prep/storage/my_accounts.dart';
+import 'package:chess_auto_prep/storage/pgn_file_import.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/my_games_fixture.dart';
+import '../../support/viewer_fixture.dart';
 
 void main() {
   late DateTime now;
@@ -95,6 +97,46 @@ void main() {
     expect(myGamesLine(r.games.status), isNot(contains('could not')));
     await r.games.start();
     expect(site.asked.last.since, DateTime(2026, 9, 9));
+  });
+
+  test('what just came in is reviewed before older games, whichever account '
+      'or file it came from', () async {
+    const file = '/otb/weekend.pgn';
+    final disk = ScriptedImport();
+    site = PlayingSite(GameSite.lichess)..play(40, from: DateTime(2026, 6));
+    r = ReviewRig(
+      site: site,
+      files: disk,
+      picker: ScriptedPicker(file),
+      accounts: {GameSite.lichess: const Account('Me')},
+      now: () => now,
+    );
+    await r.start();
+    disk.picked[file] = PickedText(
+      [
+        // From long before the games on Lichess.
+        for (var round = 1; round < 4; round++)
+          '[Event "Club"]\n[Site "Here"]\n[Date "2019.01.0$round"]\n'
+              '[Round "$round"]\n[White "Me"]\n[Black "Rook, Ivo"]\n'
+              '[Result "1-0"]\n\n1. e4 e5 1-0',
+      ].join('\n\n'),
+    );
+    await r.games.saveUsernames(lichess: 'Me', names: 'Me');
+    await r.games.files!.add(file);
+    site.play(1, from: DateTime(2026, 8, 2));
+    now = DateTime(2026, 8, 3);
+    final order = <String>[];
+    final before = analyzedIn(r.setText);
+    r.games.addListener(() {
+      for (final id in analyzedIn(r.setText).difference(before)) {
+        if (!order.contains(id)) order.add(id);
+      }
+    });
+    await r.games.start();
+    expect(order, hasLength(23));
+    expect(order.first, 'lichess_G0000040');
+    expect(order.skip(1).take(3), everyElement(startsWith('pgn-v2:')));
+    expect(order.skip(4), everyElement(startsWith('lichess_')));
   });
 
   test('each press goes on backwards through the games no review has '

@@ -110,7 +110,20 @@ Map<String, MistakeCounts> mistakesIn(String preamble) {
 /// replaced where it is, or put right after the analysed-games line.
 String withMistakes(String preamble, Map<String, MistakeCounts> counts) {
   if (counts.isEmpty) return preamble;
-  final all = {...mistakesIn(preamble), ...counts};
+  return _holding(preamble, {...mistakesIn(preamble), ...counts});
+}
+
+/// [preamble] without the counts of [games].
+String withoutMistakes(String preamble, Set<String> games) {
+  final had = mistakesIn(preamble);
+  if (!had.keys.any(games.contains)) return preamble;
+  return _holding(preamble, {
+    for (final MapEntry(:key, :value) in had.entries)
+      if (!games.contains(key)) key: value,
+  });
+}
+
+String _holding(String preamble, Map<String, MistakeCounts> all) {
   final keys = all.keys.toList()..sort();
   final line =
       '$mistakeCountsPrefix'

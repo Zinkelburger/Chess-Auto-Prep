@@ -20,13 +20,15 @@ void main() {
       'Bd3',
       'Bc1',
     ]);
-    expect(right([('a', 0), ('b', -54)]), ['a', 'b']);
-    expect(right([('a', 0), ('b', -55)]), ['a']);
+    expect(right([('a', 0), ('b', -27)]), ['a', 'b']);
+    expect(right([('a', 0), ('b', -28)]), ['a']);
+    // A knight taken and a pawn pushed, both winning, are not one answer.
+    expect(right([('Bxe5', 430), ('d3', 260)]), ['Bxe5']);
   });
 
   test('what a pawn is worth depends on what is left to win', () {
-    expect(right([('a', 500), ('b', 420)]), ['a', 'b']);
-    expect(right([('a', 40), ('b', -60)]), ['a']);
+    expect(right([('a', 500), ('b', 450)]), ['a', 'b']);
+    expect(right([('a', 40), ('b', -10)]), ['a']);
     expect(right([('a', -20), ('b', -30), ('c', -200)]), ['a', 'b']);
   });
 
@@ -48,6 +50,15 @@ void main() {
     expect(missedMate(null), isFalse);
   });
 
+  test('how far off the mate was that a move missed', () {
+    PuzzleNote note(String before) =>
+        PuzzleNote(played: 'Kf1', before: before, after: '+7.5');
+    expect(mateMissed(note('#2')), 2);
+    expect(mateMissed(note('+8.0')), isNull);
+    expect(mateMissed(note('#-2')), isNull);
+    expect(mateMissed(null), isNull);
+  });
+
   test('a game decided and staying so asks nothing, but for a short mate', () {
     expect(worthSolving(-1200, -mateBaseCp + 4), isFalse);
     expect(worthSolving(mateBaseCp - 9, 1200), isFalse);
@@ -65,6 +76,7 @@ void main() {
     expect(writtenAnswers(answers), 'Bf4/Bd3 Qxe5');
     const line = ['Bf4', 'a6', 'Qxe5'];
     expect(readAnswers('Bf4/Bd3 Qxe5', line), answers);
+    expect(readAnswers('Bf4/* Qxe5', line)!.first, ['Bf4', moreAnswers]);
     expect(readAnswers(null, line), isNull);
     expect(readAnswers('Bf4/Bd3', line), isNull);
     expect(readAnswers('Bf4/Bd3 Nxe5', line), isNull);

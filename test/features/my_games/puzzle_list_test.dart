@@ -231,7 +231,7 @@ void main() {
     await tester.pump();
     final tops = [
       for (final text in [
-        'New (2)',
+        'Not tried (2)',
         'Failed (1)',
         '1... f6?',
         'Solved (1)',

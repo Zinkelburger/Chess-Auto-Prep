@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:path/path.dart' as p;
 
 import '../../chess/tactics/game_ids.dart';
@@ -20,6 +22,8 @@ typedef QueuedGame = ({GameSite site, String username, String id, String text});
 final class GamesIn {
   const GamesIn({
     this.games = const [],
+    this.waiting = const {},
+    this.replayed = const {},
     this.older = 0,
     this.saved = false,
     this.fresh = const {},
@@ -29,8 +33,15 @@ final class GamesIn {
     this.began,
   });
 
-  /// The newest saved games no review has done, a window of them.
+  /// The games no review has done: those that just came in, then as many of
+  /// the newest others as make a window.
   final List<QueuedGame> games;
+
+  /// The ids of the games among them, if any, that just came in.
+  final Set<String> waiting;
+
+  /// The games whose moves are no longer the ones reviewed.
+  final Set<String> replayed;
 
   /// How many more there are.
   final int older;
@@ -63,14 +74,16 @@ final class GamesDownload {
   final GamesCache _cache;
   final DateTime Function() _now;
 
-  /// [username]'s games of [speeds] from [source], saved, then the newest
-  /// saved ones not [done]; from the saved ones alone when the site cannot
-  /// be reached.
+  /// [username]'s games of [speeds] from [source], saved, then the saved
+  /// ones not [done]: those that just came in, or did last time ([fresh]),
+  /// before the others. From the saved ones alone when the site cannot be
+  /// reached.
   Future<GamesIn> from(
     RecentGames source,
     String username, {
     required Set<GameSpeed> speeds,
     required Set<String> done,
+    required Set<String> fresh,
     required void Function(String) progress,
   }) async {
     final site = source.site;
@@ -78,13 +91,16 @@ final class GamesDownload {
     final (:fetched, :hadSome, :saved) = site == GameSite.pgn
         ? await _reread(source, username)
         : await _fetch(source, username, speeds, progress);
-    var window = reviewWindow;
     List<String>? unsaved;
     var added = const <String>[];
     var unread = const <String>[];
-    var complete = false, came = false;
+    var replayed = const <String>{};
+    var complete = false;
+    // The user's files are read whole, and what changed in them is saved.
+    var came = site == GameSite.pgn;
     if (fetched is GamesFetched) {
       unread = fetched.unread;
+      replayed = fetched.replayed;
       if (unread.isNotEmpty) {
         log.w('get ${site.label} games', 'not read: ${unread.join(', ')}');
       }
@@ -98,20 +114,56 @@ final class GamesDownload {
       );
       unsaved = kept == null ? fetched.games : null;
       complete = kept != null && fetched.complete;
-      came = kept?.isNotEmpty ?? false;
+      came |= kept?.isNotEmpty ?? false;
       // An account's first download is years of games; after that it is
       // what was played since the last one.
       if (hadSome) added = kept ?? const [];
-      window = added.length.clamp(reviewWindow, mostReviewed);
     }
-    // The saved file is the review's source, as on an offline launch; games
-    // that came down but could not be saved come before it.
+    final now = {
+      for (final game in added)
+        if (gameIdIn(game) case final id when id.isNotEmpty) id,
+    };
+    final (:games, :waiting, :older) = await _toReview(
+      site,
+      username,
+      speeds: speeds,
+      done: done.difference(replayed),
+      first: {...fresh, ...now, ...replayed},
+      unsaved: unsaved,
+    );
+    return GamesIn(
+      games: games,
+      waiting: waiting,
+      older: older,
+      replayed: replayed,
+      saved: saved,
+      fresh: now,
+      came: came,
+      unread: unread,
+      failed: fetched is GamesNotFetched ? fetched : null,
+      began: complete ? began : null,
+    );
+  }
+
+  /// The games not [done]: those of [first], and as many of the newest
+  /// others as make a window. The saved file is the review's source, as on
+  /// an offline launch; games that came down but are [unsaved] come before
+  /// it.
+  Future<({List<QueuedGame> games, Set<String> waiting, int older})> _toReview(
+    GameSite site,
+    String username, {
+    required Set<GameSpeed> speeds,
+    required Set<String> done,
+    required Set<String> first,
+    required List<String>? unsaved,
+  }) async {
     final read = await _cache.snapshotNewest(
       site,
       username,
-      max: unsaved == null ? window : window + unsaved.length,
+      max: mostReviewed + (unsaved?.length ?? 0),
       speeds: speeds,
       except: done,
+      first: first,
     );
     if (read case CachedGamesUnavailable(:final detail)) {
       log.w('read the saved ${site.label} games', detail);
@@ -125,23 +177,18 @@ final class GamesDownload {
       ])
         if (gameIdIn(game) case final id when id.isEmpty || seen.add(id)) game,
     ];
-    return GamesIn(
+    final waiting = {
+      for (final text in texts)
+        if (gameIdIn(text) case final id when first.contains(id)) id,
+    };
+    final window = waiting.length.clamp(reviewWindow, mostReviewed);
+    return (
       games: [
         for (final text in texts.take(window))
           (site: site, username: username, id: gameIdIn(text), text: text),
       ],
-      older:
-          (snapshot?.left ?? 0) +
-          (texts.length > window ? texts.length - window : 0),
-      saved: saved,
-      fresh: {
-        for (final game in added)
-          if (gameIdIn(game) case final id when id.isNotEmpty) id,
-      },
-      came: came,
-      unread: unread,
-      failed: fetched is GamesNotFetched ? fetched : null,
-      began: complete ? began : null,
+      waiting: waiting,
+      older: (snapshot?.left ?? 0) + max<int>(texts.length - window, 0),
     );
   }
 

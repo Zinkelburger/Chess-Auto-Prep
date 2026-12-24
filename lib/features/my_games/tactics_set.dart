@@ -1,11 +1,13 @@
 import 'dart:math';
 
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart';
 
 import '../../chess/fen.dart';
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/chapter_edit.dart';
 import '../../chess/pgn/chapter_line.dart';
+import '../../chess/tactics/mined_set.dart' show withoutReviews;
 import '../../chess/tactics/mistake_counts.dart';
 import '../../chess/tactics/puzzle.dart';
 import '../../chess/tactics/puzzle_edits.dart';
@@ -254,33 +256,44 @@ final class TacticsSet extends ChangeNotifier {
 
   /// Takes [puzzle] out of the set; the version replaced is kept with the
   /// file's backups, and its game stays reviewed, so it is not mined again.
+  /// Answers why it was not taken out, or null.
+  Future<String?> delete(Puzzle puzzle) => _change(
+    (set) => deletePuzzle(set, index: puzzle.index, fen: puzzle.fen),
+    absent: 'That puzzle is no longer in the set.',
+  );
+
+  /// Makes [games], by id, games no review has done, and takes out their
+  /// puzzles for the side each names ([withoutReviews]). Answers why that
+  /// did not happen, or null.
+  Future<String?> forget(Map<String, Side?> games) =>
+      _change((set) => withoutReviews(set, games));
+
   /// While the set is the workspace's document the session makes the edit
   /// and saves it; otherwise it is written here against the version read.
-  /// Answers why it was not taken out, or null.
-  Future<String?> delete(Puzzle puzzle) async {
-    ChapterEdit edit(Chapter set) =>
-        deletePuzzle(set, index: puzzle.index, fen: puzzle.fen);
+  Future<String?> _change(
+    ChapterEdit Function(Chapter) edit, {
+    String? absent,
+  }) async {
     if (isOpen) return _session.apply(edit);
     try {
-      final deleting = _session.access.changing(
+      final changing = _session.access.changing(
         ref.path,
-        () => _deleteOnDisk(edit),
+        () => _changeOnDisk(edit, absent),
       );
-      pendingWrites?.watch(this, deleting);
-      return await deleting;
+      pendingWrites?.watch(this, changing);
+      return await changing;
     } on Object catch (error) {
-      log.w('delete a puzzle from ${ref.path}', error);
+      log.w('take puzzles out of ${ref.path}', error);
       return '$error';
     }
   }
 
-  Future<String?> _deleteOnDisk(ChapterEdit Function(Chapter) edit) async {
+  Future<String?> _changeOnDisk(
+    ChapterEdit Function(Chapter) edit,
+    String? absent,
+  ) async {
     final read = await _documents.open(ref);
-    if (read is! Opened) {
-      return read is Unreadable
-          ? read.detail
-          : 'That puzzle is no longer in the set.';
-    }
+    if (read is! Opened) return read is Unreadable ? read.detail : absent;
     if (read.readOnly case final reason?) return reason;
     final set = await readChapter(name: ref.name, text: read.text, game: 0);
     final edited = edit(set);
@@ -303,7 +316,7 @@ final class TacticsSet extends ChangeNotifier {
       case Conflict():
         return 'The puzzles changed on disk. Try again.';
       case SaveDidNotLand(:final detail):
-        log.w('delete a puzzle from ${ref.path}', detail);
+        log.w('take puzzles out of ${ref.path}', detail);
         return detail;
     }
   }

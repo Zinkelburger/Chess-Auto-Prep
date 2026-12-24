@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
+import '../../chess/tactics/own_games.dart' show likelyOwner;
 import '../../ui/choice_field.dart';
 import '../../ui/form_dialog.dart';
 import '../../ui/status_bar.dart';
@@ -17,13 +18,13 @@ Future<void> addPgnGames(BuildContext context, MyGames games) async {
   final path = await files.pick();
   if (path == null) return;
   final file = p.basename(path);
-  final (:players, :problem) = await files.look(path);
+  final (:players, games: count, :problem) = await files.look(path);
   if (problem != null) return say('Could not read $file: $problem');
   if (players.isEmpty) return say('No games in $file.');
   var names = games.namesIn(players.keys);
   if (names == null) {
     if (!context.mounted) return;
-    final name = await _whichPlayer(context, file, players);
+    final name = await _whichPlayer(context, file, players, count);
     if (name == null) return;
     names = games.namesWith(name);
   }
@@ -36,31 +37,37 @@ Future<String?> _whichPlayer(
   BuildContext context,
   String file,
   Map<String, int> players,
+  int games,
 ) => showDialog<String>(
   context: context,
-  builder: (_) => _WhichPlayer(file: file, players: players),
+  builder: (_) => _WhichPlayer(
+    file: file,
+    players: players,
+    likely: likelyOwner(players, games),
+  ),
 );
 
-/// Which of a file's players the user is. The one in the most games is
-/// filled in: a file of one's own games has oneself in all of them.
+/// Which of a file's players the user is. [likely], the one who can only be
+/// them, is filled in ([likelyOwner]); where two could be, the user says.
 class _WhichPlayer extends StatefulWidget {
-  const _WhichPlayer({required this.file, required this.players});
+  const _WhichPlayer({
+    required this.file,
+    required this.players,
+    required this.likely,
+  });
 
   final String file;
   final Map<String, int> players;
+  final String? likely;
 
   @override
   State<_WhichPlayer> createState() => _WhichPlayerState();
 }
 
 class _WhichPlayerState extends State<_WhichPlayer> {
-  String _typed = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _typed = widget.players.keys.first;
-  }
+  late final _initial = widget.likely ?? '';
+  String? _changed;
+  String get _typed => _changed ?? _initial;
 
   String? get _name {
     final typed = _typed.trim().toLowerCase();
@@ -95,8 +102,8 @@ class _WhichPlayerState extends State<_WhichPlayer> {
             options: widget.players.keys.toList(),
             hint: 'Your name',
             label: 'Your name',
-            onChanged: (typed) => setState(() => _typed = typed),
-            onSubmitted: (typed) => setState(() => _typed = typed),
+            onChanged: (typed) => setState(() => _changed = typed),
+            onSubmitted: (typed) => setState(() => _changed = typed),
           ),
         ],
       ),

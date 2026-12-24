@@ -91,6 +91,30 @@ void main() {
     );
   });
 
+  test('a given name one letter off is the same player, unless the file has '
+      'somebody else of that surname', () {
+    Side? side(
+      String name,
+      List<PgnHeader> tags, [
+      List<List<PgnHeader>>? file,
+    ]) => PlayerSides(name, file ?? [tags]).of(tags);
+    const garry = 'Kasparov, Garry';
+    final gary = game('Kasparov, Gary', 'Short, N');
+    expect(side(garry, gary), Side.white);
+    expect(side('Tal, Mikhail', game('Short, N', 'Tal, Mihail')), Side.black);
+    expect(side('Polgar, Zsuzsa', game('Polgar, Zsofia', 'Short, N')), isNull);
+    expect(side(garry, game('Kasparov, Sergey', 'Short, N')), isNull);
+    expect(side(garry, game('Kasparova, Garry', 'Short, N')), isNull);
+    // With a third of that name about, nobody can say whose slip it is.
+    expect(
+      side(garry, gary, [gary, game('Kasparov, Sergey', 'Short, N')]),
+      isNull,
+    );
+    final both = game('Kasparov, Gary', garry);
+    expect(side(garry, gary, [gary, both]), isNull);
+    expect(side(garry, both, [gary, both]), Side.black);
+  });
+
   test('a FIDE ID tells namesakes apart where the name cannot', () {
     final hers = [game('Polgar, Judit', 'Short, N', w: 700070)];
     Side? judit(List<PgnHeader> tags) =>

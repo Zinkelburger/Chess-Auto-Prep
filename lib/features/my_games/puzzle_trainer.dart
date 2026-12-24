@@ -335,22 +335,32 @@ final class PuzzleTrainer extends ChangeNotifier {
   void _judge(PuzzleUp up, PvMove move) {
     if (positionOf(move.after)?.isCheckmate ?? false) return _accept(up, move);
     if (up.found == 0 && move.san == up.puzzle.played) return _missed(up, move);
-    final right = _rightAnswers(up.puzzle);
+    final right = _rightAnswers(up.puzzle)?[up.found ~/ 2];
     if (right != null) {
-      return right[up.found ~/ 2].contains(move.san)
-          ? _accept(up, move)
-          : _missed(up, move);
+      if (right.contains(move.san)) return _accept(up, move);
+      if (!right.contains(moreAnswers)) return _missed(up, move);
     }
     _tried = move;
     _showAlternative(move);
     _up = up.copyWith(feedback: const CheckingAnswer(), waiting: true);
     notifyListeners();
-    if (_check == null) unawaited(_findAnswers());
+    if (right != null) {
+      unawaited(_judgeAlone(up, move));
+    } else if (_check == null) {
+      unawaited(_findAnswers());
+    }
   }
 
   void _accept(PuzzleUp up, PvMove move) {
     _alternativeMove = move;
-    _solved(up, feedback: AlternativeSolved(move.san));
+    _solved(
+      up,
+      feedback: AlternativeSolved(
+        move.san,
+        best: up.puzzle.answer[up.found],
+        mateIn: up.found == 0 ? mateMissed(up.puzzle.note) : null,
+      ),
+    );
     _showAlternative(move);
   }
 
@@ -359,7 +369,7 @@ final class PuzzleTrainer extends ChangeNotifier {
 
   /// Every right answer of [puzzle], or null when nobody has looked.
   RightAnswers? _rightAnswers(Puzzle puzzle) =>
-      puzzle.right ?? _found[_key(puzzle)];
+      _found[_key(puzzle)] ?? puzzle.right;
 
   /// Looks for the right answers of the puzzle up soon, unless they are
   /// known: not at once, so stepping through puzzles starts no engines.
@@ -392,23 +402,63 @@ final class PuzzleTrainer extends ChangeNotifier {
         problem.isEmpty ? 'The answer could not be read.' : problem,
       );
     }
-    _found[_key(puzzle)] = answers;
-    final up = _up;
-    if (up != null && _set.isOpen) {
-      _session.apply(
-        (set) => writeAnswers(
-          set,
-          index: up.puzzle.index,
-          fen: up.puzzle.fen,
-          right: answers,
-        ),
-      );
-    }
+    _keepAnswers(puzzle, answers);
     final (tried, waiting) = (_tried, _up);
     if (tried == null || waiting == null) return;
     _tried = null;
     board.value = null;
     _judge(waiting.copyWith(waiting: false), tried);
+  }
+
+  /// Compares [move] with the best one there: it is not among the answers
+  /// known, and there may be more. A right one is known from then on.
+  Future<void> _judgeAlone(PuzzleUp up, PvMove move) async {
+    final launch = answersEngine;
+    if (launch == null) return _notChecked('No engine available.');
+    final (puzzle, turn) = (up.puzzle, up.found ~/ 2);
+    _stopChecking();
+    final check = _check = RightAnswersCheck(launch);
+    final (:right, :problem) = await check.judge(
+      _session.cursor.fen,
+      move,
+      mate: turn == 0 && missedMate(puzzle.note),
+    );
+    if (_disposed || !identical(_check, check)) return;
+    _check = null;
+    if (right == null) return _notChecked(problem);
+    if (right) {
+      _keepAnswers(puzzle, [
+        for (final (at, moves) in _rightAnswers(puzzle)!.indexed)
+          at == turn
+              ? [
+                  ...moves.where((san) => san != moreAnswers),
+                  move.san,
+                  moreAnswers,
+                ]
+              : moves,
+      ]);
+    }
+    final waiting = _up;
+    if (_tried == null || waiting == null) return;
+    _tried = null;
+    board.value = null;
+    final tried = waiting.copyWith(waiting: false);
+    right ? _accept(tried, move) : _missed(tried, move);
+  }
+
+  /// Keeps [answers] with [puzzle] and in its file.
+  void _keepAnswers(Puzzle puzzle, RightAnswers answers) {
+    _found[_key(puzzle)] = answers;
+    final up = _up;
+    if (up == null || !_set.isOpen) return;
+    _session.apply(
+      (set) => writeAnswers(
+        set,
+        index: up.puzzle.index,
+        fen: up.puzzle.fen,
+        right: answers,
+      ),
+    );
   }
 
   /// Nobody could say whether the move tried is right: it is not graded, and

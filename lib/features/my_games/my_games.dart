@@ -349,7 +349,7 @@ final class MyGames extends ChangeNotifier {
     if (files == null || paths.isEmpty || _disposed || running) return;
     final gone = await files!.remove(paths);
     if (gone.isEmpty) return;
-    await _cache.remove(GameSite.pgn, fileNames, gone);
+    await _cache.revise(GameSite.pgn, fileNames, gone: gone);
     if (_disposed) return;
     _queue = const [];
     _accounts = {..._accounts};
@@ -383,7 +383,9 @@ final class MyGames extends ChangeNotifier {
     _accountSaves++;
     if (!_disposed) notifyListeners();
     try {
-      final kept = await _writeUsernames(names);
+      final settled = await _forgetWrongPlayer(names[GameSite.pgn]);
+      if (!settled) names.remove(GameSite.pgn);
+      final kept = await _writeUsernames(names) && settled;
       if (_disposed) return kept;
       _showUsernames(names);
       _accountProblem = kept ? null : 'Your account names could not be saved.';
@@ -392,6 +394,40 @@ final class MyGames extends ChangeNotifier {
       _accountSaves--;
       if (!_disposed) notifyListeners();
     }
+  }
+
+  /// Puts right what was found under another player's name before the user
+  /// goes by [names] in their files: a saved game where they have another
+  /// side now, or are neither player, has not been reviewed for them, and
+  /// its puzzles were somebody else's mistakes. [names] that nobody in the
+  /// files goes by are a slip, and take nothing away. False when the puzzles
+  /// could not be changed.
+  Future<bool> _forgetWrongPlayer(String? names) async {
+    final before = fileNames;
+    if (names == null || names.isEmpty || before.isEmpty || names == before) {
+      return true;
+    }
+    final wrong = <String, Side?>{};
+    var known = false;
+    for (final game
+        in await _cache.all(GameSite.pgn, names) ?? const <String>[]) {
+      final tags = readHeaders(game);
+      final now = sideOf(tags, names);
+      known |= now != null;
+      if (sideOf(tags, before) case final was? when was != now) {
+        wrong[gameIdIn(game)] = was;
+      }
+    }
+    if (wrong.isEmpty) return true;
+    known =
+        known ||
+        (await files?.players() ?? const {}).any(
+          (name) => sideOf([PgnTag('White', name)], names) != null,
+        );
+    if (!known) return true;
+    final problem = await _set.forget(wrong);
+    if (problem != null) log.w('take out another player’s puzzles', problem);
+    return problem == null;
   }
 
   Future<bool> _writeUsernames(Map<GameSite, String> names) async {
@@ -533,7 +569,9 @@ final class MyGames extends ChangeNotifier {
     _older = 0;
     var saved = false, came = false;
     final games = <QueuedGame>[];
-    final fresh = <String>{};
+    final fresh = <String>{}, waiting = <String>{};
+    final replayed = <String, Side?>{};
+    final last = (await _cache.notes.read()).fresh;
     final unread = <GameSite, List<String>>{};
     final problems = <GameSite, GamesNotFetched>{};
     final accounts = Map<GameSite, Account>.of(_accounts);
@@ -546,6 +584,7 @@ final class MyGames extends ChangeNotifier {
         account.username,
         speeds: speeds,
         done: done,
+        fresh: last,
         progress: _progress,
       );
       if (found.began case final began?) {
@@ -555,6 +594,8 @@ final class MyGames extends ChangeNotifier {
       games.addAll(found.games);
       came |= found.came;
       fresh.addAll(found.fresh);
+      waiting.addAll(found.waiting);
+      replayed.addAll({for (final id in found.replayed) id: null});
       _older += found.older;
       saved |= found.saved;
       if (found.unread.isNotEmpty) unread[site] = found.unread;
@@ -571,7 +612,11 @@ final class MyGames extends ChangeNotifier {
       _become(MyGamesNotDownloaded(problems));
       return null;
     }
-    _queue = games;
+    if (await _set.forget(replayed) case final problem?) {
+      log.w('review changed games again', problem);
+    }
+    if (_disposed) return null;
+    _queue = _inOrder(games, waiting);
     if (!await _dropDone()) return null;
     final missed = GamesMissed(
       notReached: problems.keys.toSet(),
@@ -586,6 +631,20 @@ final class MyGames extends ChangeNotifier {
       return null;
     }
     return missed;
+  }
+
+  /// The games to review: the ones [waiting], which just came in, whatever
+  /// they came from, then the others, each newest first.
+  static List<QueuedGame> _inOrder(
+    List<QueuedGame> games,
+    Set<String> waiting,
+  ) {
+    final placed = [
+      for (final game in games)
+        (game, '${waiting.contains(game.id) ? 1 : 0} ${playedAt(game.text)}'),
+    ];
+    mergeSort(placed, compare: (a, b) => b.$2.compareTo(a.$2));
+    return [for (final (game, _) in placed) game];
   }
 
   /// Dates the account by the games that came in.

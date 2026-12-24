@@ -397,7 +397,7 @@ final class ReviewRig {
           : PgnFiles(
               picker: picker ?? ScriptedPicker(),
               files: files,
-              notes: cache.notes,
+              cache: cache,
             ),
     );
   }

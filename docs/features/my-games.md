@@ -66,20 +66,20 @@ column, the board and the card stay where they are.
   the same move at the same position (or the same place the book ended), the
   ones with a new game first and then most games first, under `You left book
   (n)`, `Not in your book (n)` and `Book ended (n)`. A row reads `6.f3 · 3
-  games, 1 new` over `Book 6.Be3 · {file}` (`after
-  5.d3` over the file for a book that ended).
+  games, 1 new` over `Book 6.Be3 · {file}` (`after 5.d3` over the file for a
+  book that ended).
 - **Puzzles** — `{queued} of {total}` with the `Filters` fold beside it, and
   under it the kinds let through (`14 blunders, 12 mistakes`, or `none`); the
-  search box; then the rows under `New (9)`, `Failed (5)` (the last time) and
-  `Solved (217)`, in that order and each the newest game first (no heading
+  search box; then the rows under `Not tried (9)`, `Failed (5)` (the last time)
+  and `Solved (217)`, in that order and each the newest game first (no heading
   while none has been tried; during a sitting they stay where they were): the
   move (`23... Nxe5??`) with the record (`2/3`, tooltip `Solved 2 of 3 tries`;
-  blank for a new puzzle, or `solved` / `failed` in the current sitting) over
+  blank for one not tried, or `solved` / `failed` in the current sitting) over
   `date · vs opponent`, and a `⋯` menu (`Puzzle actions`). The puzzle on the
   board is highlighted.
-- **Filters** (inline, saved at once) — kind chips `Blunders ??`, `Mistakes
-  ?`, `Inaccuracies ?!`, `Custom`; `Group by game`, `Random order` (within
-  New, Failed and Solved), `Hide one-star`; `Last [n] days` (tooltip `Counted
+- **Filters** (inline, saved at once) — kind chips `Blunders ??`, `Mistakes ?`,
+  `Inaccuracies ?!`, `Custom`; `Group by game`, `Random order` (within Not
+  tried, Failed and Solved), `Hide one-star`; `Last [n] days` (tooltip `Counted
   from the date the game was played.`).
 - **Messages, games** — `Reading your games and repertoires…`; `No games saved
   yet. Get games above to download them.`; `Nothing matches "{q}".`; `None of
@@ -151,19 +151,26 @@ username` and `Only your username: your games are public. Leave one blank if
 you do not play there.`, and with PGN files added `Names used in PGN files`
 (semicolon-separated) and each file as a removable chip → `Save` stores them
 (a profile address as the username in it); nothing downloads. A changed or
-cleared name drops games a paused review left queued. Failure: `Your account
+cleared name drops games a paused review left queued. Where a new name in PGN
+files makes the user the other player of a saved game, or neither, that game
+counts as not reviewed and the puzzles made for the wrong player go; a name
+nobody in the files has takes nothing away. Failure: `Your account
 names could not be saved.` (the names are still used).
 
 **Add PGN…** — the button or Actions → a PGN file, over-the-board games above
 all → where a name or username of the user's is in it their games come in at
-once; otherwise `Which player are you?` asks for one of its players, the one in
-the most games filled in (`Add 24 games`). The file stays where it is and is
-read again by every `Get games`, so one kept up to date is added once; a file
-that is gone has nothing new. The user's games in it go into the games cache and
-from there are compared, reviewed and practised like downloaded ones. `Vexler,A`
-is `Vexler, Ada`; `Vexler, Bruno` is not, and a FIDE ID in the file decides.
-Taking a file away takes out the games that came from no other. `No games in
-{file}.`; `Could not read {file}: {detail}`.
+once; otherwise `Which player are you?` asks for one of its players (`Add 24
+games`), filled in only where nobody else could be the user: the one in more
+than half of the games, with no opponent in more than half too. The file stays
+where it is and is read again by every `Get games`, so one kept up to date is
+added once; a file that is gone has nothing new. The user's games in it go into
+the games cache and from there are compared, reviewed and practised like
+downloaded ones. `Vexler,A` is `Vexler, Ada`; `Vexler, Bruno` is not, and a
+FIDE ID in the file decides. A game corrected in its file (a name, the date,
+the last moves added) stays the same game with its puzzles and their history,
+and is reviewed again only when its moves changed; one taken out of the file
+goes, as do the games of a file taken away, unless another file has them. `No
+games in {file}.`; `Could not read {file}: {detail}`.
 
 **Time-control chips** — at least one stays on; locked while a review runs →
 saved in settings (`myGameSpeeds`), drops the paused queue. They decide both
@@ -172,38 +179,40 @@ readable `TimeControl` always passes; daily/correspondence counts as
 `Classical`.
 
 **Get games** — the transport button or Actions `Get games` → one pausable job
-per press. For each account it downloads every game of the chosen speeds
-played since the last download that left nothing out, however many there are;
-the first time, or for a speed chosen for the first time, the newest 200 and
+per press. For each account it downloads every game of the chosen speeds played
+since the last download that left nothing out, however many there are; the
+first time, or for a speed chosen for the first time, the newest 200 and
 everything since the oldest of the newest 200 already saved, so a gap in an
-older file is filled. They are saved into the games cache; then every game
-that just came down is reviewed (the newest 100 at most), and when there are
-fewer than 20, older saved games no review has done make up the 20, newest
-first. Each is judged by a Stockfish of its own at depth 15. The review is an
-engine job like a search or an audit: the top bar names it (`Review of your
-games · running`, which leads back here), the board engine goes on beside it
-on the cores it leaves, and while another job runs it says which one to stop
-first and keeps the games queued. A move is `?!`, `?` or `??` by the rule of a
-[game review](pgn-viewer.md), a forced mate missed or allowed included; each
-becomes a puzzle from the position before it, the engine's line as the answer
-and every other right move beside it (see Solve). A mistake with more than
-four right first moves is marked but makes no puzzle, since almost any move
-would solve it; nor does one where that closer look finds the move played as
-good as the best, or where the game was decided and stayed so (mated when
-already lost, a long mate let go with a won game), but for a mate in three or
-less missed. Status lines: `Getting your games…`, then how far it is (`340
-games downloaded`), `Looking for your mistakes… 3 of 20`, `24 games reviewed ·
-9 new puzzles, 5 hidden by filters · 160 older games left`: another press goes
-on with those; `No new games`. Failures: `Set a username first.`; `Analysis
-failed: {detail}.`; `Analysis failed: the puzzles could not be read.`; per
-site `Could not reach {site}, and no games are saved.`, `{site} is limiting
+older file is filled. They are saved into the games cache; then every game that
+just came in, from any account or file, is reviewed, newest first (at most 100
+of each), and after them, for an account or the files with fewer than 20 of
+those, the newest older games no review has done, to make up the 20. A game
+without a date counts as the oldest. Each is judged by a Stockfish of its own
+at depth 15. The review is an engine job like a search or an audit: the top bar
+names it (`Review of your games · running`, which leads back here), the board
+engine goes on beside it on the cores it leaves, and while another job runs it
+says which one to stop first and keeps the games queued. A move is `?!`, `?` or
+`??` by the rule of a [game review](pgn-viewer.md), a forced mate missed or
+allowed included; each becomes a puzzle from the position before it, the
+engine's line as the answer and every other right move beside it (see Solve). A
+mistake with more than four right first moves is marked but makes no puzzle,
+since almost any move would solve it; nor does one where that closer look finds
+the move played as good as the best, or where the game was decided and stayed
+so (mated when already lost, a long mate let go with a won game). A mate in
+three or less let go is a puzzle even in a won game, and there only a mate
+answers. Status lines: `Getting your games…`, then how far it is (`340 games
+downloaded`), `Looking for your mistakes… 3 of 20`, `24 games reviewed · 9 new
+puzzles, 5 hidden by filters · 160 older games left`: another press goes on
+with those; `No new games`. Failures: `Set a username first.`; `Analysis
+failed: {detail}.`; `Analysis failed: the puzzles could not be read.`; per site
+`Could not reach {site}, and no games are saved.`, `{site} is limiting
 requests; try again in a few minutes.`, `{site} has no player by that
-username.`, `{site} could not answer (HTTP {n}).` A site that cannot be
-reached is answered from its saved games: `· Lichess not reached, using saved
-games`. A download that got only part of the games keeps them, says what is
-missing (`· Chess.com: could not read 2026-08`), and the next press asks for
-that part again. A sitting goes on undisturbed while games come down and
-puzzles are added.
+username.`, `{site} could not answer (HTTP {n}).` A site that cannot be reached
+is answered from its saved games: `· Lichess not reached, using saved games`. A
+download that got only part of the games keeps them, says what is missing (`·
+Chess.com: could not read 2026-08`), and the next press asks for that part
+again. A sitting goes on undisturbed while games come down and puzzles are
+added.
 
 Games that were never downloaded give puzzles too: `Add mistakes to puzzles`
 in the [PGN Viewer](pgn-viewer.md#actions), on games reviewed there.
@@ -234,12 +243,11 @@ the search leaves it.
 in Repertoires at that position. Clicking a book move's file name (`Open
 {file} here`) opens it after that move.
 
-**Play** — `Play {n} puzzles`, or a puzzle's row → the puzzles come up with
-the Puzzle tab, and the queue (the filtered, searched list in its order, without
-the solved ones while others are left) starts. From a clicked row it starts there
-(a solved row plays the whole list), goes on to the end and then
-back to the rows passed over. Deleting the puzzle on the board goes on to the
-next.
+**Play** — `Play {n} puzzles`, or a puzzle's row → the puzzles come up with the
+Puzzle tab, and the queue (the filtered, searched list in its order, without
+the solved ones while others are left) starts. From a clicked row it starts
+there (a solved row plays the whole list), goes on to the end and then back to
+the rows passed over. Deleting the puzzle on the board goes on to the next.
 
 **Play a game's puzzles** — its counts in the Games list, or Actions `Play the
 puzzles of this game` with it on the board → a sitting of just those, in the
@@ -253,20 +261,28 @@ opponent's reply follows after 600 ms; the last one: `Correct!`. A wrong move:
 `Incorrect — {san} is not it.`, the board stays at the puzzle.
 
 Right is what holds the position, not the one move the engine named first:
-every move the review would not have marked, which is one that gives up less
-than 0.1 of the best one's winning chance (about 55 centipawns in a level
-game, more when one side is winning), each mate of a mating side, and any
-checkmate; never the move played in the game. A right move that is not the
-stored one ends the puzzle: `Correct! {san} is just as good.` The review
-writes these moves into the puzzle. A puzzle made before that, or by hand, is
-looked up once by a private Stockfish (1 core, 64 MiB, depth 15) while it is
-on the board, and keeps the answer; a move played before the look-up ends
-reads `Checking…`. When no answer comes (no engine, 30 s) it reads `Not
-checked — {reason}` and grades nothing. Only the first attempt at a puzzle in
-a sitting is recorded (`ReviewCount`, `SuccessCount`, `LastReviewed`,
-`TimeToSolve`, `LastResult` in its headers); a later solve reads `Solved,
-after a wrong try.` With auto-advance on (default) the next puzzle comes 3 s
-after a solve. A write that fails shows `Not saved: {reason}`.
+every move that gives up less than 0.05 of the best one's winning chance
+(-1 to 1; about 27 centipawns in a level game, more when one side is winning),
+each mate of a mating side, and any checkmate; never the move played in the
+game. That is half of what a review marks, because a search this short is now
+and then that far out: compared with a deeper one, a move clearly worse got
+through in 7% of cases, and in 23% at twice the width. A right move that is not
+the stored one ends the puzzle and names the best: `Correct! Bd3 works too.
+Best is Bf4.` Where the best move mates, `Correct! Qe5 wins too. Qh7 mates in
+3.`; a checkmate is `Correct! Ra8# is mate.`
+
+The review writes the right moves into the puzzle. A puzzle made before that,
+or by hand, is looked up once by a private Stockfish (1 core, 64 MiB, depth 15)
+while it is on the board, and keeps the answer; a move played before the
+look-up ends reads `Checking…`. It ranks five moves. Where all five are right,
+or ranking them takes more than 10 s, any other move is compared with the best
+one by itself when it is played, and a right one is kept too. When no answer
+comes (no engine, another 10 s) it reads `Not checked — {reason}` and grades
+nothing. Only the first attempt at a puzzle in a sitting is recorded
+(`ReviewCount`, `SuccessCount`, `LastReviewed`, `TimeToSolve`, `LastResult` in
+its headers); a later solve reads `Solved, after a wrong try.` With
+auto-advance on (default) the next puzzle comes 3 s after a solve. A write that
+fails shows `Not saved: {reason}`.
 
 **Leave and come back** — another part, tab or mode puts the puzzle down: its
 sitting waits with its results, and nothing played elsewhere is judged. Coming
@@ -311,19 +327,19 @@ previous puzzle and Esc ends the sitting; elsewhere ↓/↑ walk the games.
 
 - **Puzzle set** `Documents/tactics_sets/Default.pgn`, one game per puzzle:
   `Event`, `White`, `Black`, `Date`, `Result "*"`, `FEN`, `SetUp "1"`,
-  `GameId`, `UserMove`, `MistakeType` (`??`/`?`/`?!`; anything else is
-  custom), `OpponentBestResponse`, `Answers`, `SolutionPv`, `SourceMovetext`; the
+  `GameId`, `UserMove`, `MistakeType` (`??`/`?`/`?!`; anything else is custom),
+  `OpponentBestResponse`, `Answers`, `SolutionPv`, `SourceMovetext`; the
   trainable line is the mainline, the eval note a comment. `Answers` lists the
   right moves of each turn, `/` between them and a space between turns, the
-  stored one first (`Bf4/Bd3 Qxe5`). Attempts add
-  `ReviewCount`, `SuccessCount`, `LastReviewed`, `TimeToSolve`, `LastResult`
-  (`solved` or `failed`; without it a puzzle solved once counts as solved),
-  `StarRating`.
-  `HintsUsed`, `FlawTags`, `CorrectLine` are kept in place but not written or
-  read. A puzzle is identified by its FEN; mining skips FENs already present.
-  Every header and comment must survive a round trip; edits touch only the
-  puzzle's own game, and only attempts, ratings, `Answers`, deletions and mining
-  edit the file: the board writes nothing in it.
+  stored one first, and `*` last where there may be more (`Bf4/Bd3 Qxe5/*`).
+  Attempts add `ReviewCount`, `SuccessCount`, `LastReviewed`, `TimeToSolve`,
+  `LastResult` (`solved` or `failed`; without it a puzzle solved once counts as
+  solved), `StarRating`. `HintsUsed`, `FlawTags`, `CorrectLine` are kept in
+  place but not written or read. A puzzle is identified by its FEN; mining
+  skips FENs already present. Every header and comment must survive a round
+  trip; edits touch only the puzzle's own game, and only attempts, ratings,
+  `Answers`, deletions and mining edit the file: the board writes nothing in
+  it.
 - **Heading lines** at the top of the set: `; ChessAutoPrep-Analyzed-v1: `
   (base64url JSON list of reviewed game ids; always the first line; an
   unreadable one blocks mining) and `; ChessAutoPrep-Mistakes-v1: ` (base64url
@@ -349,8 +365,8 @@ previous puzzle and Esc ends the sitting; elsewhere ↓/↑ walk the games.
 - **Settings**: `puzzles` (the filter; `days` null means every date, the
   default), `autoAdvance` (on), `myGameSpeeds` (all four). Usernames and
   last-download dates are the shared preferences `lichess_username` /
-  `chesscom_username` / `pgn_player_names`. The last place is kept
-  as `myGames`, or as `tactics` on the puzzles.
+  `chesscom_username` / `pgn_player_names`. The last place is kept as
+  `myGames`, or as `tactics` on the puzzles.
 - Verdicts are not stored; they are worked out again on each read from the
   repertoires (`RepertoireShelf`, drafts left out) and the book in use. The
   book is a set of positions, so a game is in book while it reaches a position

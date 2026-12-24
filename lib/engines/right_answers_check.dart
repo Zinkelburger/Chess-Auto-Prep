@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:dartchess/dartchess.dart' show Position;
+
 import '../chess/fen.dart';
+import '../chess/generation/eval.dart' show mateBaseCp;
 import '../chess/generation/legal_moves.dart';
 import '../chess/pgn/tree_edit.dart' show positionOf;
 import '../chess/pv_text.dart';
@@ -14,13 +17,15 @@ import 'fixed_depth.dart';
 /// a puzzle checked later is judged as one checked when it was made.
 const answersDepth = 15;
 
-/// Every move that answers at each of the solver's turns along [answer]
-/// from [fen] ([answersAmong]), the stored one first; null when the engine
-/// stopped before it could say.
-///
-/// Five lines settle most positions. While the last line asked for is still
-/// right there may be more, so more are asked for; with [upTo] first moves
-/// found the search stops widening, as the caller has seen enough.
+/// How many moves are ranked at each turn. Five settle most positions; where
+/// all five are right there may be more ([moreAnswers]), and ranking them
+/// all would take minutes.
+const _ranked = 5;
+
+/// The moves that answer at each of the solver's turns along [answer] from
+/// [fen] ([answersAmong]), the stored one first; null when the engine
+/// stopped before it could say. With more than [upTo] first moves found the
+/// later turns are left, as the caller has seen enough.
 Future<RightAnswers?> findRightAnswers(
   Engine engine,
   Fen fen,
@@ -36,7 +41,6 @@ Future<RightAnswers?> findRightAnswers(
       // A mate missed is missed at the first move; after it the line mates
       // or wins as it does.
       mate: mate && at == 0,
-      upTo: upTo,
     );
     if (right == null) return null;
     final stored = answer[at * 2];
@@ -54,36 +58,56 @@ Future<List<String>?> _rightAt(
   Engine engine,
   Fen fen, {
   required bool mate,
-  required int? upTo,
 }) async {
   final position = positionOf(fen);
   if (position == null) return null;
-  final legal = legalMovesOf(position).length;
-  for (var width = 5; ; width *= 3) {
-    final lines = await fixedDepthLines(
-      engine,
-      position,
-      count: width,
-      depth: answersDepth,
-    );
-    if (lines == null) return null;
-    final right = answersAmong(lines, mate: mate);
+  final lines = await fixedDepthLines(
+    engine,
+    position,
+    count: _ranked,
+    depth: answersDepth,
+  );
+  if (lines == null) return null;
+  final right = answersAmong(lines, mate: mate);
+  return [
+    for (final line in right) ...pvMoves(fen, [line.uci]).map((m) => m.san),
     if (right.length == lines.length &&
-        lines.length < legal &&
-        (upTo == null || right.length <= upTo)) {
-      continue;
-    }
-    return [
-      for (final line in right) ...pvMoves(fen, [line.uci]).map((m) => m.san),
-    ];
-  }
+        lines.length < legalMovesOf(position).length)
+      moreAnswers,
+  ];
 }
 
-/// One cancellable [findRightAnswers] on a private, supervised engine.
+/// Whether [move] answers at [fen] as well as the best move there does
+/// ([answersBeside]), from one search of each; null when the engine stopped
+/// before it could say.
+Future<bool?> answersToo(
+  Engine engine,
+  Fen fen,
+  PvMove move, {
+  bool mate = false,
+}) async {
+  final (position, after) = (positionOf(fen), positionOf(move.after));
+  if (position == null || after == null) return null;
+  Future<int?> worth(Position position) async => (await fixedDepthLines(
+    engine,
+    position,
+    count: 1,
+    depth: answersDepth,
+  ))?.firstOrNull?.cp;
+  final best = await worth(position);
+  if (best == null) return null;
+  final reply = after.isGameOver
+      ? (after.isCheckmate ? -mateBaseCp : 0)
+      : await worth(after);
+  return reply == null ? null : answersBeside(best, -reply, mate: mate);
+}
+
+/// One cancellable question about a puzzle, [findRightAnswers] or
+/// [answersToo], to a private, supervised engine.
 final class RightAnswersCheck {
   RightAnswersCheck(
     this._launch, {
-    this.patience = const Duration(seconds: 30),
+    this.patience = const Duration(seconds: 10),
   });
 
   final Future<EngineStart> Function() _launch;
@@ -91,29 +115,62 @@ final class RightAnswersCheck {
   Engine? _engine;
   bool _cancelled = false;
 
-  /// The right answers, or why there are none.
+  /// The right answers, or why there are none. Where ranking the moves takes
+  /// too long only the stored ones are known, and [moreAnswers].
   Future<({RightAnswers? answers, String problem})> find(
     Fen fen,
     List<String> answer, {
     bool mate = false,
   }) async {
+    final (:said, :problem) = await _ask(
+      (engine) => findRightAnswers(engine, fen, answer, mate: mate),
+      slow: () => [
+        for (final (at, _) in turnsOf(fen, answer).indexed)
+          [answer[at * 2], moreAnswers],
+      ],
+    );
+    return (answers: said, problem: problem);
+  }
+
+  /// Whether [move] at [fen] answers too, or why nobody can say.
+  Future<({bool? right, String problem})> judge(
+    Fen fen,
+    PvMove move, {
+    bool mate = false,
+  }) async {
+    final (:said, :problem) = await _ask(
+      (engine) => answersToo(engine, fen, move, mate: mate),
+    );
+    return (right: said, problem: problem);
+  }
+
+  Future<({T? said, String problem})> _ask<T>(
+    Future<T?> Function(Engine) question, {
+    T Function()? slow,
+  }) async {
     try {
-      return await _find(fen, answer, mate).timeout(patience);
+      return await _answer(question).timeout(patience);
+    } on TimeoutException {
+      // An engine that never came up says nothing of the position.
+      if (slow != null && _engine != null && !_cancelled) {
+        return (said: slow(), problem: '');
+      }
+      return _none(_unfinished);
     } on Object catch (error) {
       if (!_cancelled) log.w('find the answers of a puzzle', error);
-      return _none('The engine could not finish the check.');
+      return _none(_unfinished);
     } finally {
       await cancel();
     }
   }
 
-  static ({RightAnswers? answers, String problem}) _none(String problem) =>
-      (answers: null, problem: problem);
+  static const _unfinished = 'The engine could not finish the check.';
 
-  Future<({RightAnswers? answers, String problem})> _find(
-    Fen fen,
-    List<String> answer,
-    bool mate,
+  static ({Null said, String problem}) _none(String problem) =>
+      (said: null, problem: problem);
+
+  Future<({T? said, String problem})> _answer<T>(
+    Future<T?> Function(Engine) question,
   ) async {
     if (_cancelled) return _none('Check cancelled.');
     final started = await _launch();
@@ -127,11 +184,9 @@ final class RightAnswersCheck {
       return _none('Check cancelled.');
     }
     _engine = engine;
-    final found = await findRightAnswers(engine, fen, answer, mate: mate);
+    final said = await question(engine);
     if (_cancelled) return _none('Check cancelled.');
-    return found == null
-        ? _none('The engine could not finish the check.')
-        : (answers: found, problem: '');
+    return said == null ? _none(_unfinished) : (said: said, problem: '');
   }
 
   /// Also covers a launch completing after cancellation or the deadline.

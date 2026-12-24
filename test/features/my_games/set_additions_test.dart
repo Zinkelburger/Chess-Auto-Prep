@@ -147,6 +147,24 @@ void main() {
       );
     });
 
+    test('the opponent\'s mistakes in a game of the user\'s do not say it '
+        'was reviewed', () async {
+      final game = (
+        id: 'lichess_abc',
+        side: Side.black,
+        puzzles: [minedScholarsMate()],
+        counts: const MistakeCounts(blunders: 1),
+      );
+      final before = analyzedIn(setText());
+      final added = await additions.addAsked(game, counted: false);
+      expect((added as Added).added, 1);
+      expect(analyzedIn(setText()), before);
+      expect(mistakesIn(setText()), isNot(contains('lichess_abc')));
+      additions.acknowledge(SetAdditions.askedKey(game));
+      final again = await additions.addAsked(game, counted: false);
+      expect((again as Added).added, 0);
+    });
+
     test('an unconfirmed checkpoint whose puzzle changed its answer is not '
         'confirmed', () async {
       store.saves.add(const IoFailure('set disk full'));

@@ -151,6 +151,32 @@ void main() {
     expect(find.text('Blitz'), findsNothing);
   });
 
+  testWidgets('where two could be the user, the name is theirs to give', (
+    tester,
+  ) async {
+    hold(file, [_game('Dimov, Hana', me, 1)]);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Scaffold(
+          body: SizedBox(width: 260, child: MyGamesBlock(games: r.games)),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Add PGN…'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '',
+    );
+    await tester.tap(find.text('Add games'));
+    await tester.pumpAndSettle();
+    expect(find.text('Which player are you?'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), me);
+    await tester.pumpAndSettle();
+    expect(find.text('Add 1 game'), findsOneWidget);
+  });
+
   testWidgets('a file without games, or one that cannot be read, is said and '
       'not added', (tester) async {
     late BuildContext context;

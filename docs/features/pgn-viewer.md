@@ -142,8 +142,9 @@ starts with its own saved rules.
 follows them automatically; `Follow a player` suggests the file's names (most
 games first) and follows the one picked or entered, never one half typed;
 Enter on an empty box follows nobody. `Polgar,J` and a bare `Polgar` are
-`Polgar, Judit`; `Polgar, Susan` is somebody else, and where the file gives the
-player a FIDE ID that decides. Each game turns to that player's side;
+`Polgar, Judit`, and `Kasparov, Gary` is `Kasparov, Garry` while the file has
+no other given name with that surname; `Polgar, Susan` is somebody else, and
+where the file gives the player a FIDE ID that decides. Each game turns to that player's side;
 a manual flip stands until the next game.
 
 **Read and edit** — the viewer and Study share this card, and Repertoires its
@@ -236,7 +237,8 @@ user's own side (their My games username), else of the side at the bottom. The
 status line says whose they are, how many were new and how many of those the
 puzzle filters hide (`Added 3 of Black’s mistakes. Your filters hide 1 of
 them.`), with `Show puzzles`. Turning the board and asking again adds the other
-side's; a position already in the puzzles is not added again.
+side's; a position already in the puzzles is not added again. The opponent's
+mistakes in a game of the user's leave it to be reviewed for their own.
 
 **Solitaire** — `Solitaire chess` → the Solitaire tab: `Guess for` White /
 Black (default: the side at the bottom), `Start at` `Beginning` / `Current

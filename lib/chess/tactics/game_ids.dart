@@ -62,16 +62,21 @@ GameSite? siteOfId(String id) => id.startsWith('pgn-v2:')
           .firstOrNull;
 
 /// When the game was played, as text that sorts: `2026.08.21 15:17:30`.
-/// A game that does not say sorts first.
+/// What a game does not say of its date, `??`, is zeros, so `2026.09.??` sorts
+/// before the days of that month and a game with no date before every other.
 String playedAt(String gameText) {
   final tags = _headerValues(gameText);
-  final day = tags['UTCDate'] ?? tags['Date'] ?? '';
+  final day = (tags['UTCDate'] ?? tags['Date'] ?? '').replaceAll('?', '0');
   return '$day ${tags['UTCTime'] ?? ''}'.trim();
 }
 
 /// The day the game was played, or null when it does not say.
-DateTime? playedOn(String gameText) =>
-    DateTime.tryParse(playedAt(gameText).split(' ').first.replaceAll('.', '-'));
+DateTime? playedOn(String gameText) {
+  final day = playedAt(gameText).split(' ').first;
+  return day.endsWith('.00') || day.contains('.00.')
+      ? null
+      : DateTime.tryParse(day.replaceAll('.', '-'));
+}
 
 /// A game's time control, with [unknown] for a `TimeControl` header that
 /// is missing or says nothing this can read.

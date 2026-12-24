@@ -9,10 +9,14 @@ import 'puzzle.dart';
 /// engine happened to put first.
 
 /// The mover's winning chances ([winningChances], −1 to 1) a move has to give
-/// up against the best one to be wrong: as much as the review calls an
-/// inaccuracy, so no move is wrong here that it would not have marked. 55
-/// centipawns in a level position, more when one side is winning.
-const answerTolerance = 0.1;
+/// up against the best one to be wrong: half of what the review calls an
+/// inaccuracy, since a short search is that far out about a move now and
+/// then, and a move clearly worse must not pass. 27 centipawns in a level
+/// position, more when one side is winning.
+const answerTolerance = 0.05;
+
+/// The winning chances a move has to give up for the review to mark it.
+const _marked = 0.1;
 
 /// A position more than this many first moves answer asks nothing: whatever
 /// is played but the mistake is right.
@@ -30,16 +34,24 @@ List<({String uci, int cp})> answersAmong(
   final best = lines.first.cp;
   return [
     for (final line in lines)
-      if (mate && Eval(best).mating
-          ? Eval(line.cp).mating
-          : winningChances(best) - winningChances(line.cp) < answerTolerance)
-        line,
+      if (answersBeside(best, line.cp, mate: mate)) line,
   ];
 }
 
+/// Whether a move worth [cp] answers where the best is worth [best].
+bool answersBeside(int best, int cp, {bool mate = false}) =>
+    mate && Eval(best).mating
+    ? Eval(cp).mating
+    : winningChances(best) - winningChances(cp) < answerTolerance;
+
 /// The right moves at each of the solver's turns in a puzzle, as SAN: the
-/// stored answer's first, then those as good. Null where nobody has looked.
+/// stored answer's first, then those as good, and [moreAnswers] after them
+/// where there may be others. Null where nobody has looked.
 typedef RightAnswers = List<List<String>>;
+
+/// Ends the moves of a turn at which not every move was looked at: one that
+/// is not among them is judged by itself once somebody plays it.
+const moreAnswers = '*';
 
 /// The position at each of the solver's turns along [answer] from [fen],
 /// as far as its moves can be played.
@@ -56,7 +68,7 @@ List<Fen> turnsOf(Fen fen, List<String> answer) {
 }
 
 /// The `Answers` header: the turns apart by blanks, the moves of one turn
-/// by slashes, as `Bf4/Bd3/Bd2 Qxe5`.
+/// by slashes, as `Bf4/Bd3/Bd2 Qxe5/*`.
 String writtenAnswers(RightAnswers answers) =>
     answers.map((turn) => turn.join('/')).join(' ');
 
@@ -96,8 +108,15 @@ bool missedMate(PuzzleNote? note) {
   return !_changedResult(before, after) && _letMateGo(before, after);
 }
 
+/// In how many moves the best move of a puzzle mates by its [note], or null
+/// when it does not.
+int? mateMissed(PuzzleNote? note) {
+  final before = _packed(note?.before ?? '');
+  return before != null && Eval(before).mating ? mateBaseCp - before : null;
+}
+
 bool _changedResult(int before, int after) =>
-    winningChances(before) - winningChances(after) >= answerTolerance;
+    winningChances(before) - winningChances(after) >= _marked;
 
 bool _letMateGo(int before, int after) =>
     before >= mateBaseCp - _shortMate && !Eval(after).mating;

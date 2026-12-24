@@ -80,7 +80,9 @@ Map<String, int> playerCounts(List<List<PgnHeader>> games) {
 /// The name as it is written wins, then the same name written another way,
 /// then one that only could be theirs: `Polgar,J` for `Polgar, Judit`, and
 /// any given name for a bare `Polgar`. A different given name is another
-/// person, whatever the surname. Where the file gives FIDE IDs for the name
+/// person, whatever the surname, but for one spelled a letter apart in a
+/// file with no third given name for it: `Kasparov, Gary` for `Kasparov,
+/// Garry`. Where the file gives FIDE IDs for the name
 /// followed, an ID decides over any of these: one of theirs is them, and
 /// another is not.
 final class PlayerSides {
@@ -93,14 +95,47 @@ final class PlayerSides {
           for (final colour in const ['White', 'Black'])
             if (_norm(tagValue(tags, colour)) == wanted)
               ?fideIdOf(tagValue(tags, '${colour}FideId')),
-    });
+    }, _misspelled(player.trim(), games));
   }
 
-  PlayerSides._(this._player, this._wanted, this._ids);
+  PlayerSides._(this._player, this._wanted, this._ids, this._close);
+
+  /// The names in [games] that are [player] a letter apart: none where the
+  /// file has another given name with the surname, or where the two played
+  /// each other.
+  static Set<String> _misspelled(
+    String player,
+    Iterable<List<PgnHeader>> games,
+  ) {
+    final pairs = {
+      for (final tags in games)
+        (_norm(tagValue(tags, 'White')), _norm(tagValue(tags, 'Black'))),
+    };
+    final theirs = <String>{}, close = <String>{};
+    for (final name in {
+      for (final (white, black) in pairs) ...[white, black],
+    }) {
+      if (matchName(player, name) != NameMatch.none) {
+        theirs.add(name);
+        continue;
+      }
+      final (:sameSurname, close: near) = spellingOf(player, name);
+      if (sameSurname && !near) return const {};
+      if (near) close.add(name);
+    }
+    bool met(String one, String other) =>
+        theirs.contains(one) && close.contains(other);
+    return pairs.any((p) => met(p.$1, p.$2) || met(p.$2, p.$1))
+        ? const {}
+        : close;
+  }
 
   final String _player;
   final String _wanted;
   final Set<int> _ids;
+
+  /// How else their name is spelled in the file, as [_norm] has it.
+  final Set<String> _close;
   final _matches = <String, NameMatch>{};
 
   static String _norm(String? name) => (name ?? '').trim().toLowerCase();
@@ -124,6 +159,7 @@ final class PlayerSides {
     final written = _norm(tagValue(tags, colour));
     if (written.isEmpty || written == '?') return 0;
     if (written == _wanted) return 3;
-    return (_matches[written] ??= matchName(_player, written)).index;
+    final match = (_matches[written] ??= matchName(_player, written)).index;
+    return match == 0 && _close.contains(written) ? 1 : match;
   }
 }

@@ -147,14 +147,23 @@ final class GamesCache {
 
   /// Reads a frozen corpus input without conflating unavailable and absent:
   /// the newest [max] games, of the time controls [speeds] lets through
-  /// when it is given, leaving out those whose id is in [except].
+  /// when it is given, leaving out those whose id is in [except]. Those in
+  /// [first] come before every other.
   Future<CachedGamesRead> snapshotNewest(
     GameSite site,
     String username, {
     required int max,
     Set<GameSpeed>? speeds,
     Set<String> except = const {},
-  }) => _snapshot(site, username, max: max, speeds: speeds, except: except);
+    Set<String> first = const {},
+  }) => _snapshot(
+    site,
+    username,
+    max: max,
+    speeds: speeds,
+    except: except,
+    first: first,
+  );
 
   /// Every saved game, in file order, with the same exact native proof used
   /// by the bounded book check. Absence remains distinct from an unreadable file.
@@ -167,6 +176,7 @@ final class GamesCache {
     int? max,
     Set<GameSpeed>? speeds,
     Set<String> except = const {},
+    Set<String> first = const {},
   }) async {
     final ref = refFor(site, username);
     try {
@@ -180,7 +190,7 @@ final class GamesCache {
                   ],
                   0,
                 )
-              : await _newestOf(text, max, speeds, except);
+              : await _newestOf(text, max, speeds, except, first);
           return CachedGamesSnapshot(
             ref: ref,
             revision: revision,
@@ -310,9 +320,17 @@ final class GamesCache {
 
   static const _keepAttempts = 3;
 
-  /// Takes the games with these [ids] out of the file; the version before
-  /// is kept with its backups. Whether they are gone.
-  Future<bool> remove(GameSite site, String username, Set<String> ids) async {
+  /// Takes the games whose ids are [gone] out of the file and writes the
+  /// ones in [changed], by id, as they read there; every other game stays as
+  /// it is, and the version before is kept with its backups. Whether that
+  /// landed.
+  Future<bool> revise(
+    GameSite site,
+    String username, {
+    Set<String> gone = const {},
+    Map<String, String> changed = const {},
+  }) async {
+    if (gone.isEmpty && changed.isEmpty) return true;
     final ref = refFor(site, username);
     try {
       for (var attempt = 1; attempt <= _keepAttempts; attempt++) {
@@ -320,27 +338,39 @@ final class GamesCache {
         if (read is Absent) return true;
         if (read is! Opened || read.readOnly != null) return false;
         final games = await _gamesOf(read.text);
+        final ids = [for (final game in games) gameIdIn(game)];
         final kept = [
-          for (final (index, game) in games.indexed)
-            if (!ids.contains(gameIdIn(game))) index,
+          for (final (index, id) in ids.indexed)
+            if (!gone.contains(id)) index,
         ];
-        if (kept.length == games.length) return true;
+        final texts = [
+          for (final index in kept) changed[ids[index]] ?? games[index],
+        ];
+        final rewritten = {
+          for (final (at, index) in kept.indexed)
+            if (texts[at] != games[index]) index,
+        };
+        if (kept.length == games.length && rewritten.isEmpty) return true;
         if (kept.isEmpty) {
           return await discard(site, username) is GamesDiscarded;
         }
         final saved = await _store.save(
           ref,
-          '${[for (final index in kept) games[index]].join('\n\n')}\n',
+          '${texts.join('\n\n')}\n',
           expected: read.revision,
           scope: GamesRearranged(
-            GamesArranged(order: kept, before: games.length),
+            GamesArranged(
+              order: kept,
+              before: games.length,
+              rewritten: rewritten,
+            ),
           ),
         );
         if (saved is Saved) return true;
         if (saved is! Conflict) return false;
       }
     } on Object catch (error) {
-      log.w('take out ${site.label} games', error);
+      log.w('bring the ${site.label} games up to date', error);
     }
     return false;
   }
@@ -474,7 +504,8 @@ Future<(List<CachedGame>, int)> _newestOf(
   int max, [
   Set<GameSpeed>? speeds,
   Set<String> except = const {},
-]) => _offThread(text, () => _newestIn(text, max, speeds, except));
+  Set<String> first = const {},
+]) => _offThread(text, () => _newestIn(text, max, speeds, except, first));
 
 /// The games of [downloaded] that [text] does not have yet, each once, by
 /// site id or else exact text; worked out off the UI isolate for big files.
@@ -505,14 +536,15 @@ List<String> _gamesIn(String text) => [
 }
 
 /// The newest [max] games of [text] that [speeds] lets through (all of
-/// them when null) and [except] does not name, newest first, and how many
-/// more there were. Stable, so games that do not say when they were played
+/// them when null) and [except] does not name, those of [first] and then the
+/// others, each newest first, and how many more there were. Stable, so games that do not say when they were played
 /// keep the order the file has them in.
 (List<CachedGame>, int) _newestIn(
   String text,
   int max,
   Set<GameSpeed>? speeds,
   Set<String> except,
+  Set<String> first,
 ) {
   final games = _gamesIn(text);
   final order =
@@ -520,7 +552,7 @@ List<String> _gamesIn(String text) => [
         for (final (i, g) in games.indexed)
           if ((speeds == null || keepsSpeed(speeds, g)) &&
               (except.isEmpty || !except.contains(gameIdIn(g))))
-            (i, playedAt(g)),
+            (i, '${first.contains(gameIdIn(g)) ? 1 : 0} ${playedAt(g)}'),
       ]..sort((a, b) {
         final byTime = b.$2.compareTo(a.$2);
         return byTime != 0 ? byTime : a.$1.compareTo(b.$1);

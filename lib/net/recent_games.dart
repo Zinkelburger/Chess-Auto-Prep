@@ -20,7 +20,11 @@ sealed class GamesFetch {
 }
 
 final class GamesFetched extends GamesFetch {
-  const GamesFetched(this.games, {this.unread = const []});
+  const GamesFetched(
+    this.games, {
+    this.unread = const [],
+    this.replayed = const {},
+  });
 
   /// One PGN text per game, newest first.
   final List<String> games;
@@ -30,6 +34,10 @@ final class GamesFetched extends GamesFetch {
   /// way. When any is listed, [games] are only part of what was asked for:
   /// they are kept, but the download is not recorded as done.
   final List<String> unread;
+
+  /// The ids of games got before whose moves are not what they were then, as
+  /// in a file somebody completed: what was found in them no longer holds.
+  final Set<String> replayed;
 
   bool get complete => unread.isEmpty;
 }

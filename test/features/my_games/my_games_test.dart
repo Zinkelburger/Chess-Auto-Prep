@@ -11,6 +11,7 @@ import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/chess/tactics/mistake_counts.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle_edits.dart';
+import 'package:chess_auto_prep/chess/tactics/right_answers.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/features/my_games/games_download.dart';
@@ -622,6 +623,25 @@ void main() {
       expect(review.puzzles, isEmpty);
       expect(review.counts!.blunders, 1, reason: 'still marked');
     }
+  });
+
+  test('a mate in two let go for an easy win is a puzzle only a mate '
+      'answers', () async {
+    r = ReviewRig(accounts: {});
+    const after =
+        'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4';
+    EngineLine line(Score score, String uci) =>
+        EngineLine(multiPv: 1, depth: 15, score: score, pv: [uci]);
+    final engine = AnsweringEngine({
+      ...scholarsMateLines,
+      const Fen(beforeNf6).position: line(const MateIn(2), 'g7g6'),
+      const Fen(after).position: line(const Centipawns(-750), 'h5f7'),
+    });
+    final review = (await reviewGame(engine, scholarsMate, 'Me'))!;
+    expect(review.puzzles.single.right, [
+      ['g6'],
+    ]);
+    expect(missedMate(PuzzleNote.parse(review.puzzles.single.note)), isTrue);
   });
 
   group('a checkpoint left behind by a new queue', () {

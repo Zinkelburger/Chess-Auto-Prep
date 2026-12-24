@@ -42,7 +42,7 @@ enum MistakeKind {
 
 /// Where a puzzle stands with the solver, in the order they are practised.
 enum PuzzleStanding {
-  unseen('New'),
+  unseen('Not tried'),
   failed('Failed'),
   solved('Solved');
 

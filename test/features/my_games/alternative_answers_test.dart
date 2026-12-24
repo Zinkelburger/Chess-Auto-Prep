@@ -99,8 +99,13 @@ void main() {
       async.flushMicrotasks();
       expect(launches, [(1, 64)]);
       expect(engine.current.depth, 15);
-      finish(async, {'d7d5': -20, 'e7e5': -50});
-      expect(w.trainer.up!.feedback, isA<AlternativeSolved>());
+      finish(async, {'d7d5': -20, 'e7e5': -45});
+      expect(
+        w.trainer.up!.feedback,
+        isA<AlternativeSolved>()
+            .having((f) => f.san, 'played', 'e5')
+            .having((f) => f.best, 'best', 'd5'),
+      );
       expect(w.trainer.up!.decided, Outcome.solved);
       expect(w.trainer.board.value!.lastMove, 'e7e5');
       expect(engine.quitCalled, isTrue);
@@ -119,7 +124,7 @@ void main() {
     () => sitting((async) {
       w.trainer.play('e7e5');
       async.flushMicrotasks();
-      finish(async, {'d7d5': -20, 'e7e5': -80});
+      finish(async, {'d7d5': -20, 'e7e5': -50});
       expect(w.trainer.up!.feedback, isA<Incorrect>());
       expect(w.trainer.up!.decided, Outcome.failed);
       expect(w.trainer.board.value, isNull);
@@ -302,11 +307,40 @@ void main() {
   );
 
   test(
+    'where ranking the moves takes too long the one played is judged against '
+    'the best alone, and that nobody ranked them is kept',
+    () => sitting((async) {
+      w.trainer.play('e7e5');
+      async.elapse(const Duration(seconds: 11));
+      expect(w.trainer.up!.feedback, isA<CheckingAnswer>());
+      expect(launches, hasLength(2));
+      expect(engine.current.multiPv, 1);
+      finish(async, {'d7d5': -20});
+      finish(async, {'c2c3': 30});
+      expect(w.trainer.up!.feedback, isA<AlternativeSolved>());
+      async.elapse(const Duration(seconds: 1));
+      expect(setText(), contains('[Answers "d5/e5/*"]'));
+      unawaited(
+        w.trainer.show(w.tactics.puzzles.firstWhere((p) => p.index == 0)),
+      );
+      async.flushMicrotasks();
+      unawaited(
+        w.trainer.show(w.tactics.puzzles.firstWhere((p) => p.index == 3)),
+      );
+      final before = launches.length;
+      async.elapse(const Duration(seconds: 20));
+      expect(launches, hasLength(before), reason: 'not ranked again');
+      w.trainer.play('e7e5');
+      expect(w.trainer.up!.feedback, isA<AlternativeSolved>());
+    }),
+  );
+
+  test(
     'a stalled engine lets go of the board and is quit',
     () => sitting((async) {
       w.trainer.play('e7e5');
       async.flushMicrotasks();
-      async.elapse(const Duration(seconds: 31));
+      async.elapse(const Duration(seconds: 21));
       expect(engine.quitCalled, isTrue);
       expect(w.trainer.up!.feedback, isA<AnswerNotChecked>());
       expect(w.trainer.up!.waiting, isFalse);
