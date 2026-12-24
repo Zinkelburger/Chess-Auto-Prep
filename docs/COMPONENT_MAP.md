@@ -204,11 +204,12 @@ comes back to the level it was left on, and Back and Forward keep the id.
   viewer's list says about a file's games.
 - `workspace/book/book_moves.dart` (`BookMoves`, one per workspace at
   `RepertoireTree.moves`) says what the player's book plays at a position, for
-  any table of statistics: `watch()` while the table is up, `at(fen, side)` (with the `repertoire` on screen, whose
-  chapters then go by their own names) for
-  the board, then `leadingTo(after)` for a row's mark and `beside(afters)` for
-  the moves the table has no row for. `BookMark` (`book_mark.dart`) draws the
-  tick and its hover; `explorerRows(book:)` does all of it.
+  any table of statistics. `watch()` while the table is up; `at(fen, side)` for
+  the board, with the `repertoire` on screen where there is one, whose chapters
+  then go by their own names; `leadingTo(after)` is a row's mark, and
+  `beside(afters)` the moves the table has no row for. `BookMark`
+  (`book_mark.dart`) draws the tick and its hover, and `ExplorerMoveRow(book:)`
+  has room for it.
 - `workspace/board/move_hover.dart` (`MoveHover`) is what resting on a move
   does in every pane: it writes the move to a `PointedMove`
   (`session.cursor.pointed`, or a board's own), which that board draws, or
