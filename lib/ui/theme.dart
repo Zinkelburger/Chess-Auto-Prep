@@ -717,10 +717,6 @@ const dayCountWidth = 44.0;
 const feedbackLineHeight = 40.0;
 const starRowHeight = 36.0;
 
-/// How wide the number in front of a game in a list is: room for four
-/// digits, which a downloaded collection needs.
-const gameOrdinalWidth = 40.0;
-
 /// How wide the typeable game number under the board is: four digits.
 const gameNumberWidth = 52.0;
 

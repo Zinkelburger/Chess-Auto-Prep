@@ -6,11 +6,13 @@ import 'package:flutter/foundation.dart';
 import '../chess/explorer_answer.dart' show ExplorerGame;
 import '../chess/explorer_choice.dart' show ExplorerSource;
 import '../chess/fen.dart';
+import '../chess/lichess_game_link.dart';
 import '../chess/pgn/analysis_board.dart' as boards;
 import '../chess/pgn/chapter.dart';
 import '../chess/pgn/game_tree.dart' show NodePath;
 import '../chess/pgn/study.dart' show ChapterDraft;
 import '../chess/pgn/tree_edit.dart' show pathAlong;
+import '../diagnostics/log.dart';
 import '../features/library/library.dart';
 import '../features/library/library_messages.dart';
 import '../features/library/library_state.dart';
@@ -18,6 +20,7 @@ import '../features/my_games/my_games_part.dart';
 import '../features/pgn_viewer/pgn_viewer.dart';
 import '../features/study/studies.dart';
 import '../features/study/studies_state.dart';
+import '../features/study/study_actions.dart';
 import '../storage/chapter_files.dart';
 import '../storage/document_repository.dart';
 import '../storage/saved_place.dart';
@@ -45,6 +48,7 @@ export 'request_result.dart';
 part 'analysis_requests.dart';
 part 'import_requests.dart';
 part 'my_games_requests.dart';
+part 'study_requests.dart';
 
 /// The window's cross-mode requests: which mode fills the left column, the
 /// one line the status bar says, and every way a document comes onto the
@@ -94,6 +98,9 @@ final class WorkspaceRequests extends ChangeNotifier {
 
   /// The requests that make a repertoire of a file or the clipboard.
   late final imports = ImportRequests._(this);
+
+  /// What is added to a study from any mode.
+  late final studies = StudyRequests._(this);
 
   final DocumentSession _session;
   final Books _books;
@@ -805,47 +812,6 @@ final class WorkspaceRequests extends ChangeNotifier {
       _session.cursor.goTo(path);
     }
     return const RequestDone();
-  }
-
-  /// [drafts] into a study the user picks — one of theirs, or a new one —
-  /// from whatever mode they are in, which stays up: the bar says where
-  /// they went, with `Open study` to go there.
-  Future<RequestResult> addToStudy(List<ChapterDraft> drafts) async {
-    if (drafts.isEmpty || _disposed) return const RequestDropped();
-    await _studies.refresh();
-    if (_disposed) return const RequestDropped();
-    final pick = await _input.studyFor(
-      studies: _studies.studies,
-      chapter: drafts.length == 1 ? drafts.single.name : null,
-      count: drafts.length,
-    );
-    if (_disposed || pick == null) return const RequestDropped();
-    final named = drafts.length == 1
-        ? [drafts.single.named(pick.name)]
-        : drafts;
-    return _added(await _studies.addChapters(pick.into, named), named.length);
-  }
-
-  RequestResult _added(StudyResult result, int count) {
-    if (_disposed) return const RequestDropped();
-    switch (result) {
-      case StudyDone(opened: final study?, :final chapter):
-        say(
-          count == 1
-              ? 'Added a chapter to ${study.name}.'
-              : 'Added $count chapters to ${study.name}.',
-          action: (
-            label: 'Open study',
-            onPressed: () => unawaited(openStudy(study, chapter: chapter ?? 0)),
-          ),
-          problem: false,
-        );
-        return const RequestDone();
-      case StudyDone():
-        return const RequestDropped();
-      case StudyProblem(:final sentence):
-        return _refused(sentence);
-    }
   }
 
   /// [study] in Study, on [chapter] at the position the moves [at] reach.

@@ -6,16 +6,16 @@ import 'package:flutter/services.dart';
 import '../../storage/chapter_files.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/choice_dialog.dart';
+import '../../ui/column_top.dart';
 import '../../ui/list_message.dart';
 import '../../ui/move_notation.dart';
 import '../../ui/name_dialog.dart';
 import '../../ui/pane_header.dart';
 import '../../ui/progress_line.dart';
 import '../../ui/row_actions.dart';
-import '../../ui/search_field.dart';
+import '../../ui/searched_scroll.dart';
 import '../../ui/status_bar.dart';
 import '../../ui/theme.dart';
-import '../../ui/tool_button.dart';
 import '../../workspace/document/chapter_commands.dart';
 import '../../workspace/document/document_session.dart';
 import 'backup_history_dialog.dart';
@@ -44,6 +44,8 @@ class OutlinePanel extends StatefulWidget {
     ValueChanged<ChapterRef>? onMade,
     this.fixed = false,
     this.asking = false,
+    this.headed = true,
+    this.dueIn,
   }) : onMade = onMade ?? onOpen;
 
   final ChapterOutline outline;
@@ -65,12 +67,20 @@ class OutlinePanel extends StatefulWidget {
   /// name alone, for the lines would answer it.
   final bool asking;
 
+  /// Whether the column is named, after the repertoire, over its search; one
+  /// whose tab names it already does without.
+  final bool headed;
+
+  /// How many of a chapter's lines are due; null while that is not known.
+  final int? Function(ChapterRef chapter)? dueIn;
+
   @override
   State<OutlinePanel> createState() => _OutlinePanelState();
 }
 
 class _OutlinePanelState extends State<OutlinePanel> {
   final _search = TextEditingController();
+  final _scroll = SearchedScroll();
 
   /// The lines picked with Ctrl or Shift, by game. Empty means whatever row
   /// the pointer is on is the one that moves.
@@ -98,6 +108,7 @@ class _OutlinePanelState extends State<OutlinePanel> {
   @override
   void dispose() {
     _search.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -295,19 +306,9 @@ class _OutlinePanelState extends State<OutlinePanel> {
       builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Toolbar(
-            search: _search,
-            onSearch: widget.outline.search,
-            // The empty outline has its own button; one is enough.
-            onCreate:
-                widget.outline.repertoire == null ||
-                    widget.outline.chapters.isEmpty &&
-                        widget.outline.query.trim().isEmpty
-                ? null
-                : _newChapter,
-            atPosition: widget.outline.atPosition,
-            onAtPosition: widget.outline.showAtPosition,
-          ),
+          if (widget.headed)
+            PaneHeader(widget.outline.repertoire?.name ?? 'Chapters'),
+          _searchLine(),
           if (widget.library.hasPendingLineMove)
             Row(
               children: [
@@ -340,16 +341,46 @@ class _OutlinePanelState extends State<OutlinePanel> {
           Expanded(child: _body(context)),
           if (widget.library.backupHistory != null &&
               widget.session.source != null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: widget.library.busy ? null : _history,
-                icon: const Icon(AppIcons.history, size: IconSize.action),
-                label: const Text('Version history…'),
-              ),
+            ColumnFoot(
+              icon: AppIcons.history,
+              label: 'Version history…',
+              onPressed: widget.library.busy ? null : _history,
             ),
         ],
       ),
+    );
+  }
+
+  Widget _searchLine() {
+    final outline = widget.outline;
+    // The empty outline has its own button; one is enough.
+    final empty =
+        outline.repertoire == null ||
+        outline.chapters.isEmpty && outline.query.trim().isEmpty;
+    return SearchLine(
+      controller: _search,
+      hint: 'Find a chapter or line',
+      onChanged: (words) {
+        outline.search(words);
+        _scroll.searched(words);
+      },
+      actions: [
+        ColumnButton(
+          key: const ValueKey('outline-at-position'),
+          icon: AppIcons.filter,
+          tooltip: outline.atPosition
+              ? 'Show every line'
+              : 'Show only lines through the board position',
+          selected: outline.atPosition,
+          onPressed: () => outline.showAtPosition(!outline.atPosition),
+        ),
+        if (!empty)
+          ColumnButton(
+            icon: AppIcons.add,
+            tooltip: 'New chapter…',
+            onPressed: _newChapter,
+          ),
+      ],
     );
   }
 
@@ -384,6 +415,7 @@ class _OutlinePanelState extends State<OutlinePanel> {
       for (final chapter in chapters) ..._chapterRows(outline, chapter),
     ];
     return ListView.builder(
+      controller: _scroll.controller,
       itemCount: rows.length,
       itemBuilder: (context, index) => rows[index](context),
     );
@@ -396,6 +428,7 @@ class _OutlinePanelState extends State<OutlinePanel> {
     Widget row(BuildContext context) => ChapterRow(
       chapter: chapter,
       asking: widget.asking,
+      due: widget.dueIn?.call(chapter.ref) ?? 0,
       onOpen: widget.onOpen,
       // Lines are dragged out of the open chapter, so every other chapter
       // can take them and the open one cannot.
@@ -482,59 +515,6 @@ class _OutlinePanelState extends State<OutlinePanel> {
             ],
     );
   }
-}
-
-class _Toolbar extends StatelessWidget {
-  const _Toolbar({
-    required this.search,
-    required this.onSearch,
-    required this.onCreate,
-    required this.atPosition,
-    required this.onAtPosition,
-  });
-
-  final TextEditingController search;
-  final ValueChanged<String> onSearch;
-  final VoidCallback? onCreate;
-
-  /// Whether the lines are narrowed to the board's position.
-  final bool atPosition;
-  final ValueChanged<bool> onAtPosition;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      PaneHeader(
-        'Chapters',
-        actions: [
-          ToolButton(
-            key: const ValueKey('outline-at-position'),
-            icon: AppIcons.filter,
-            tooltip: atPosition
-                ? 'Show every line'
-                : 'Show only lines through the board position',
-            selected: atPosition,
-            onPressed: () => onAtPosition(!atPosition),
-          ),
-          if (onCreate case final create?)
-            ToolButton(
-              icon: AppIcons.add,
-              tooltip: 'New chapter…',
-              onPressed: create,
-            ),
-        ],
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(Space.m, Space.xs, Space.s, Space.s),
-        child: SearchField(
-          controller: search,
-          hint: 'Find a chapter or line',
-          onChanged: onSearch,
-        ),
-      ),
-    ],
-  );
 }
 
 /// Where Move to chapter sends lines: a chapter already there, or a new one.

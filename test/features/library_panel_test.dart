@@ -51,17 +51,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('a repertoire shows its chapter count and when it changed', (
-    tester,
-  ) async {
+  testWidgets('a repertoire shows how many chapters it has', (tester) async {
     await show(tester, [kid]);
     expect(find.text('KID'), findsOneWidget);
-    expect(find.text('2 chapters · Modified 4h ago'), findsOneWidget);
+    expect(find.text('2 chapters'), findsOneWidget);
   });
 
   testWidgets('one chapter is not "1 chapters"', (tester) async {
     await show(tester, [benko]);
-    expect(find.textContaining('1 chapter · Modified'), findsOneWidget);
+    expect(find.text('1 chapter'), findsOneWidget);
   });
 
   testWidgets('a repertoire opens to its chapters, and one can be opened', (

@@ -104,9 +104,10 @@ A widget file outside `app/` never imports `dart:io` or `net/`. From
   or takes it off (a list click, Open/Import/Paste, an explorer game, Close
   file), each answering a sealed `RequestResult`. Those that put up an
   analysis board or keep it as a chapter are its `analysis`
-  (`AnalysisRequests`, `analysis_requests.dart`), and those that make a
+  (`AnalysisRequests`, `analysis_requests.dart`), those that make a
   repertoire of a file or the clipboard its `imports` (`ImportRequests`,
-  `import_requests.dart`). Questions to the user come
+  `import_requests.dart`), and those that add chapters to a study from any
+  mode its `studies` (`StudyRequests`, `study_requests.dart`). Questions to the user come
   through interfaces (`ExitGuard`'s `DraftQuestion`, `WindowInput`), so flows
   are tested without widgets. Request tickets cancel superseded opens, and
   a document still on its way to another mode is dropped once the user

@@ -8,6 +8,7 @@ import 'package:chess_auto_prep/features/library/outline_rows.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart'
     show IoFailure, Opened;
+import 'package:chess_auto_prep/ui/list_sizes.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/document/chapter_commands.dart';
 import 'package:flutter/material.dart';
@@ -38,6 +39,8 @@ void main() {
   late ChapterOutline outline;
   late List<ChapterRef> opened;
   final main = ref('KID', 'Main');
+  int? Function(ChapterRef chapter)? due;
+  setUp(() => due = null);
 
   Future<void> show(WidgetTester tester, {String text = twoLines}) async {
     fixture = await openLibrary(
@@ -68,6 +71,7 @@ void main() {
               library: fixture.library,
               session: fixture.session,
               onOpen: opened.add,
+              dueIn: due,
             ),
           ),
         ),
@@ -200,10 +204,9 @@ void main() {
     );
     expect(line, findsOneWidget);
     expect(tester.takeException(), isNull);
-    expect(find.byTooltip(name), findsOneWidget);
     await tester.longPress(find.text(name));
     await tester.pumpAndSettle();
-    expect(find.text(name), findsNWidgets(2));
+    expect(find.text('$name\n1.d4 d5 2.c4 e6'), findsOneWidget);
   });
 
   testWidgets('the ⋯ menu moves a line to a chapter picked by name', (
@@ -279,15 +282,15 @@ void main() {
       find.byTooltip('Show only lines through the board position'),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('Nf6'), findsNothing);
-    expect(find.textContaining('d5'), findsOneWidget);
+    expect(find.text('Indian'), findsNothing);
+    expect(find.text("Queen's"), findsOneWidget);
     fixture.session.cursor.toStart();
     await tester.pumpAndSettle();
-    expect(find.textContaining('Nf6'), findsOneWidget);
-    expect(find.textContaining('d5'), findsOneWidget);
+    expect(find.text('Indian'), findsOneWidget);
+    expect(find.text("Queen's"), findsOneWidget);
     await tester.tap(find.byTooltip('Show every line'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Nf6'), findsOneWidget);
+    expect(find.text('Indian'), findsOneWidget);
   });
 
   testWidgets('a line dragged onto another chapter moves there', (
@@ -295,7 +298,7 @@ void main() {
   ) async {
     await show(tester);
     final gesture = await tester.startGesture(
-      tester.getCenter(find.textContaining('Nf6')),
+      tester.getCenter(find.text('Indian')),
     );
     await tester.pump(const Duration(milliseconds: 100));
     await gesture.moveTo(tester.getCenter(find.text('Sidelines')));
@@ -316,12 +319,10 @@ void main() {
   testWidgets('a line dragged onto another line folds into it', (tester) async {
     await show(tester);
     final gesture = await tester.startGesture(
-      tester.getCenter(find.textContaining('Nf6')),
+      tester.getCenter(find.text('Indian')),
     );
     await tester.pump(const Duration(milliseconds: 100));
-    await gesture.moveTo(
-      tester.getCenter(find.textContaining('1.d4 d5 2.c4 e6')),
-    );
+    await gesture.moveTo(tester.getCenter(find.text("Queen's")));
     await tester.pump(const Duration(milliseconds: 100));
     await gesture.up();
     await tester.pumpAndSettle();
@@ -337,12 +338,41 @@ void main() {
   ) async {
     await show(tester);
 
-    expect(find.text('Chapters'), findsOneWidget);
+    expect(find.text('KID'), findsOneWidget);
     expect(find.text('Main'), findsOneWidget);
     expect(find.text('Sidelines'), findsOneWidget);
     expect(find.text('2 lines'), findsOneWidget);
     expect(find.text("Queen's"), findsOneWidget);
-    expect(find.text('…1...Nf6'), findsOneWidget);
+    expect(find.text('Indian'), findsOneWidget);
+    // The moves of a line with a name of its own are on hover.
+    expect(find.textContaining('1...Nf6'), findsNothing);
+    expect(find.byTooltip('Indian\n…1...Nf6'), findsOneWidget);
+  });
+
+  testWidgets('a chapter says how many of its lines are due, else how many it '
+      'has', (tester) async {
+    due = (chapter) => chapter == main ? 1 : 0;
+    await show(tester);
+    expect(find.text('1 due'), findsOneWidget);
+    expect(find.text('2 lines'), findsNothing);
+  });
+
+  testWidgets('a long name keeps the ending that tells it from the next', (
+    tester,
+  ) async {
+    const long = '4.Nf3 d6 5.Bc4 Nf6 6.d3 Be7 7.O-O O-O 8.Re1';
+    await show(
+      tester,
+      text:
+          '[Event "$long #7"]\n\n1. e4 *\n\n'
+          '[Event "$long #8"]\n\n1. d4 *\n',
+    );
+    final panel = tester.getRect(find.byType(OutlinePanel));
+    for (final ending in [' #7', ' #8']) {
+      final shown = tester.getRect(find.text(ending));
+      expect(shown.right, lessThanOrEqualTo(panel.right - rowMenuWidth));
+      expect(shown.width, greaterThan(10));
+    }
   });
 
   testWidgets('clicking a chapter asks the host to open it', (tester) async {

@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../ui/theme.dart';
+import '../../ui/column_top.dart';
+import '../../ui/list_row.dart';
+import '../../ui/list_sizes.dart';
 import 'due_today.dart';
 import 'trainer.dart';
 import 'trainer_state.dart';
@@ -29,6 +31,8 @@ class TodayStrip extends StatefulWidget {
   /// lines: a paused lesson is resumed there, and the one here is no longer
   /// the way in.
   final bool training;
+
+  /// The book the lines are counted in, under how many there are.
   final Widget bookChip;
   final VoidCallback onReview;
   final VoidCallback onLearn;
@@ -63,61 +67,42 @@ class _TodayStripState extends State<TodayStrip> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([due, trainer]),
     builder: (context, _) {
-      final (:words, :next, :label, :run) = _now();
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(Space.m, 0, Space.m, Space.xs),
-        child: Column(
+      final (:words, :detail, :label, :run) = _now();
+      return SummaryLine(
+        height: rowExtent(context, columnTwoLineHeight),
+        summary: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            widget.bookChip,
-            Row(
-              children: [
-                Expanded(child: _words(context, words, next)),
-                const SizedBox(width: Space.s),
-                if (!widget.training || trainer.state is TrainerEmpty)
-                  FilledButton(onPressed: run, child: Text(label))
-                else if (label == 'Resume')
-                  // The room of the button, so nothing below it moves.
-                  const Visibility(
-                    visible: false,
-                    maintainState: true,
-                    maintainAnimation: true,
-                    maintainSize: true,
-                    child: OutlinedButton(onPressed: null, child: Text('')),
-                  )
-                else
-                  OutlinedButton(onPressed: run, child: Text(label)),
-              ],
+            Tooltip(
+              message: detail ?? words,
+              child: Text(words, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
+            widget.bookChip,
           ],
         ),
+        action: _button(label, run),
       );
     },
   );
 
-  /// What is due, and under it what comes next. The room of both is kept, so
-  /// the list below does not move as one goes.
-  Widget _words(BuildContext context, String words, String? next) =>
-      ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: MediaQuery.textScalerOf(context).scale(twoLineRowHeight),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(words),
-            if (next != null)
-              Text(next, style: Theme.of(context).textTheme.bodySmall),
-          ],
-        ),
-      );
+  /// Filled, for it is the day's work; on Train, whose card has a filled one
+  /// of its own, outlined, and none while that one says Resume.
+  Widget? _button(String label, VoidCallback? run) {
+    const compact = ButtonStyle(visualDensity: VisualDensity.compact);
+    if (!widget.training || trainer.state is TrainerEmpty) {
+      return FilledButton(onPressed: run, style: compact, child: Text(label));
+    }
+    if (label == 'Resume') return null;
+    return OutlinedButton(onPressed: run, style: compact, child: Text(label));
+  }
 
-  ({String words, String? next, String label, VoidCallback? run}) _now() {
+  /// What there is to do now; [detail] is what the words leave out, on hover.
+  ({String words, String? detail, String label, VoidCallback? run}) _now() {
     if (trainer.lesson?.suspended ?? false) {
       return (
         words: 'Training is paused',
-        next: null,
+        detail: null,
         label: 'Resume',
         run: widget.onResume,
       );
@@ -127,25 +112,24 @@ class _TodayStripState extends State<TodayStrip> {
     if (due.unreadable) {
       return (
         words: 'Training progress could not be read',
-        next: null,
+        detail: null,
         label: 'Review',
         run: training ? null : widget.onReview,
       );
     }
+    final tomorrow = due.tomorrow ?? 0;
     return switch (due.inUse) {
-      null => (words: 'Counting…', next: null, label: 'Review', run: null),
+      null => (words: 'Counting…', detail: null, label: 'Review', run: null),
       0 => (
-        words: 'No lines due',
-        next: switch (due.tomorrow ?? 0) {
-          0 => null,
-          final lines => '$lines tomorrow',
-        },
+        // None today, then: the room is for one of the two.
+        words: tomorrow == 0 ? 'No lines due' : '$tomorrow due tomorrow',
+        detail: tomorrow == 0 ? null : 'No lines due today',
         label: 'Learn',
         run: training || due.anyNew == false ? null : widget.onLearn,
       ),
       final lines => (
         words: lines == 1 ? '1 line due' : '$lines lines due',
-        next: null,
+        detail: null,
         label: 'Review',
         run: training ? null : widget.onReview,
       ),

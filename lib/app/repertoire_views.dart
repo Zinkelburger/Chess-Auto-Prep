@@ -14,7 +14,6 @@ import '../storage/chapter_files.dart';
 import '../ui/app_action.dart';
 import '../ui/app_icons.dart';
 import '../ui/app_keys.dart';
-import '../ui/theme.dart';
 import '../workspace/book/book_chip.dart';
 import '../workspace/document/chapter_commands.dart';
 import '../workspace/document/session_results.dart';
@@ -116,14 +115,13 @@ abstract base class _RepertoireView extends DocumentModeView {
       builder: (context, _) =>
           requests.editingBooks || _modes.library.repertoires.isEmpty
           ? const SizedBox.shrink()
-          : Padding(
-              padding: const EdgeInsets.only(top: Space.s),
-              child: _today(),
-            ),
+          : _today(),
     ),
     list: _list(const SizedBox.shrink(), today: false),
   );
 
+  /// The list, with its name and what is due over it ([today]) where no page
+  /// tab names it already.
   Widget _list(Widget toggle, {required bool today}) => ListenableBuilder(
     listenable: Listenable.merge([workspace.session, _due]),
     builder: (context, _) => requests.editingBooks
@@ -141,7 +139,9 @@ abstract base class _RepertoireView extends DocumentModeView {
             onMade: _doors().write,
             today: today ? _today() : null,
             dueIn: _due.inRepertoire,
+            dueInChapter: _due.inChapter,
             onTrain: _doors().trainRepertoire,
+            headed: today,
             trailing: toggle,
           ),
   );
@@ -150,7 +150,11 @@ abstract base class _RepertoireView extends DocumentModeView {
     due: _due,
     trainer: _trainer,
     training: requests.training,
-    bookChip: BookChip(books: workspace.books, onEdit: requests.editBooks),
+    bookChip: BookChip(
+      books: workspace.books,
+      onEdit: requests.editBooks,
+      small: true,
+    ),
     onReview: () => unawaited(_doors().startToday(due: true)),
     onLearn: () => unawaited(_doors().startToday(due: false)),
     onResume: _doors().resume,

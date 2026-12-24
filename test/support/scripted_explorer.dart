@@ -51,6 +51,12 @@ final class ScriptedExplorerApi implements LichessExplorer {
   /// What a game fetch answers; null fails it.
   String? pgn = '[Event "Scripted"]\n\n1. e4 e5 1-0\n';
 
+  /// What a game fetch waits for before it answers, when set.
+  Future<void>? holdGame;
+
+  /// Thrown by a game's fetch instead of answering, when set.
+  Object? throwGame;
+
   final asked = <ExplorerQuery>[];
   final gamesAsked = <(String, bool)>[];
 
@@ -64,6 +70,8 @@ final class ScriptedExplorerApi implements LichessExplorer {
   @override
   Future<String?> gamePgn(String id, {required bool masters}) async {
     gamesAsked.add((id, masters));
+    await holdGame;
+    if (throwGame case final error?) throw error;
     return pgn;
   }
 }

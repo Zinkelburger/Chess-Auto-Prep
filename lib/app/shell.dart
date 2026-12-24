@@ -672,9 +672,9 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     );
   }
 
-  Widget _navigationOutline() => ValueListenableBuilder(
-    valueListenable: _train.lines.board,
-    builder: (context, lesson, _) => OutlinePanel(
+  Widget _navigationOutline() => ListenableBuilder(
+    listenable: Listenable.merge([_train.lines.board, _train.due]),
+    builder: (context, _) => OutlinePanel(
       key: _outlineContentKey,
       outline: _docs.outline,
       library: _docs.library,
@@ -682,7 +682,9 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
       onOpen: (ref) => unawaited(_requests.open(ref)),
       onMade: (ref) => unawaited(_trainDoors.write(ref)),
       fixed: _requests.training,
-      asking: lesson != null,
+      asking: _train.lines.board.value != null,
+      headed: !_columns.paged,
+      dueIn: _train.due.inChapter,
     ),
   );
 
@@ -735,6 +737,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         noteEditing: _view is RepertoiresView,
         header: _view.header,
         underHeading: _inspecting ? null : _view.underHeading,
+        chapterHeading: () => !_inspecting && _view.chapterHeading,
         quietBoard: _view.quietReading && !_boardEditing.value,
         largeBoard: _view.quietReading,
         paneActions: _inspecting ? null : () => _view.paneActions(_editing),

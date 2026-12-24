@@ -31,7 +31,7 @@ settings), `lib/app/top_bar.dart`, `lib/app/mode_view.dart`
 `lib/app/document_tabs.dart`,
 `lib/app/workspace_requests.dart`, `lib/app/analysis_requests.dart` (analysis
 boards, Paste), `lib/app/import_requests.dart` (a file or the clipboard as a
-repertoire), `lib/app/layout_memory.dart`. Keys:
+repertoire), `lib/app/study_requests.dart` (`Add game to study…`), `lib/app/layout_memory.dart`. Keys:
 `lib/ui/app_keys.dart`. Architecture: [ARCHITECTURE](../ARCHITECTURE.md).
 
 ## Screen
@@ -371,7 +371,13 @@ a game with a move that cannot be read comes as far as it was read, with its
 variations, comments and players (`Pasted the game as far as it could be
 read: …`), except that in Repertoires a PGN becomes a
 repertoire (Actions ▸ `Paste PGN as repertoire`; there Actions ▸ `Paste FEN`
-takes a FEN only). A FEN may be quoted, a `[FEN "…"]` tag or cut short; one that cannot be
+takes a FEN only). The link of a public Lichess game brings that game, in
+Repertoires too, seen from the side the link says and at its move
+(`…/AbCd1234/black#23`); `Could not get that game from Lichess. Check the link
+and the connection.` An answer that comes once another game, file or mode is up,
+once more of a game being guessed was played, or after another link was pasted
+is dropped. A game with no moves says so, and another address says `That link is
+not to a Lichess game.` A FEN may be quoted, a `[FEN "…"]` tag or cut short; one that cannot be
 played says why (`Not a playable FEN. …`); `Nothing to paste: copy a PGN or
 FEN first.` Ctrl+N / `New analysis tab` opens the `Analysis` tab: a scratch
 copy of the whole current game at the cursor, facing the same way, that never

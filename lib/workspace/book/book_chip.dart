@@ -14,12 +14,21 @@ import 'books.dart';
 /// and a pencil to edit them in the list of Repertoires. With no books yet
 /// the name goes straight there.
 class BookChip extends StatelessWidget {
-  const BookChip({super.key, required this.books, required this.onEdit});
+  const BookChip({
+    super.key,
+    required this.books,
+    required this.onEdit,
+    this.small = false,
+  });
 
   final Books books;
 
   /// Shows the opening books in the list of Repertoires, at the active one.
   final VoidCallback onEdit;
+
+  /// The name in the small size and no symbol, for the second line of a row
+  /// whose first says what is counted in the book.
+  final bool small;
 
   Future<void> _choose(BuildContext context) async {
     final chosen = await showChoiceDialog<Book>(
@@ -52,16 +61,21 @@ class BookChip extends StatelessWidget {
               message: books.books.isEmpty
                   ? 'Make an opening book'
                   : 'Use another opening book',
-              child: TextButton.icon(
+              child: TextButton(
                 onPressed: books.books.isEmpty
                     ? onEdit
                     : () => unawaited(_choose(context)),
-                icon: const Icon(AppIcons.book, size: IconSize.menu),
-                label: Text(
-                  active.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                style: small ? _small(context) : null,
+                child: small
+                    ? _name(active.name)
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(AppIcons.book, size: IconSize.menu),
+                          const SizedBox(width: Space.s),
+                          Flexible(child: _name(active.name)),
+                        ],
+                      ),
               ),
             ),
           ),
@@ -69,10 +83,22 @@ class BookChip extends StatelessWidget {
             icon: AppIcons.edit,
             tooltip: 'Edit opening books',
             size: IconSize.menu,
+            extent: small ? const Size.square(Space.xl) : null,
             onPressed: onEdit,
           ),
         ],
       );
     },
+  );
+
+  static Widget _name(String name) =>
+      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis);
+
+  static ButtonStyle _small(BuildContext context) => TextButton.styleFrom(
+    textStyle: Theme.of(context).textTheme.labelSmall,
+    padding: EdgeInsets.zero,
+    minimumSize: Size.zero,
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    shape: const RoundedRectangleBorder(),
   );
 }

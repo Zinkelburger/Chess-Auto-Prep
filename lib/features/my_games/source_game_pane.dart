@@ -16,7 +16,8 @@ import 'source_games.dart';
 ///
 /// The board belongs to the puzzle, so the moves are read here, not played.
 /// While the answer is hidden the game goes no further than the move the
-/// puzzle is about: what came of it is part of the answer. After that the
+/// puzzle is about, and how it ended is not said: what came of it is part of
+/// the answer. After that the
 /// rest shows, with the answer's own moves under it, and a move clicked or
 /// `Open the game` opens the game itself.
 class SourceGamePane extends StatelessWidget {
@@ -109,7 +110,7 @@ class _Shown extends StatelessWidget {
       children: [
         Text(_players(game), style: text.titleMedium),
         Text(
-          [game.tag('Result'), game.tag('Date')]
+          [if (finished) game.tag('Result'), game.tag('Date')]
               .where((w) => w.isNotEmpty && w != '*' && w != '????.??.??')
               .join(' · '),
           style: text.bodySmall,

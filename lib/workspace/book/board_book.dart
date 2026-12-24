@@ -18,7 +18,9 @@ import 'repertoire_shelf.dart';
 ///
 /// It reads only while something showing it is up ([watch]); a newer game,
 /// an edit, a flip, another book in use or a changed repertoire checks
-/// again, and a read overtaken by one of them is dropped.
+/// again, and a read overtaken by one of them is dropped. While part of the
+/// game is hidden it says nothing: where the game left the book is a move of
+/// it.
 final class BoardBook extends ChangeNotifier {
   BoardBook({
     required this._session,
@@ -68,9 +70,14 @@ final class BoardBook extends ChangeNotifier {
       _books.revision,
       _shelf.version,
       _shelf.stale,
+      _session.shownTo != null,
     );
     if (inputs == _checked) return;
     _checked = inputs;
+    if (_session.shownTo != null) {
+      _checks.cancel();
+      return _become(const BoardBookHidden());
+    }
     if (chapter == null || game == null || _session.isScratch) {
       return _become(const BoardBookIdle());
     }
@@ -132,6 +139,11 @@ sealed class BoardBookState {
 /// No game of a file is on the board, so there is nothing to check.
 final class BoardBookIdle extends BoardBookState {
   const BoardBookIdle();
+}
+
+/// Part of the game is hidden, a solitaire game's rest.
+final class BoardBookHidden extends BoardBookState {
+  const BoardBookHidden();
 }
 
 /// The repertoires are being read.

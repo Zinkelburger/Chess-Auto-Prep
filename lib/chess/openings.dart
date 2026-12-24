@@ -97,8 +97,9 @@ final class Openings {
 /// [chapter]. Before the first one, one game of a file is named by its own
 /// `Opening` and `Variation` tags, else by the last named position of its
 /// main line, and by a bare `ECO` code when the book has no name for it —
-/// unless [answerHidden], a puzzle's answer, whose moves
-/// are not named before they are played. A merged chapter is many games
+/// unless [answerHidden], a puzzle's answer or the rest of a game being
+/// guessed, which tags and moves alike would name before it is played. A
+/// merged chapter is many games
 /// and has no name of its own before the book gives one. Empty when
 /// nothing names it.
 String openingLine(
@@ -110,7 +111,7 @@ String openingLine(
   final tree = chapter.tree;
   if (book.alongPath(tree, at) case final here?) return here.label;
   final index = chapter.game;
-  if (index == null || index >= chapter.lines.length) return '';
+  if (answerHidden || index == null || index >= chapter.lines.length) return '';
   final tags = chapter.lines[index].tags;
   String? known(String key) {
     final value = tagValue(tags, key)?.trim();
@@ -119,8 +120,7 @@ String openingLine(
 
   final name = [?known('Opening'), ?known('Variation')].join(', ');
   if (name.isNotEmpty) return [?known('ECO'), name].join(' ');
-  final played = answerHidden ? null : book.ofMainLine(tree)?.label;
-  return played ?? known('ECO') ?? '';
+  return book.ofMainLine(tree)?.label ?? known('ECO') ?? '';
 }
 
 /// The position after [movetext] (`1. e4 c5 2. Nf3`) from the start, or

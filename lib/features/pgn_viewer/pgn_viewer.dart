@@ -218,6 +218,19 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
   /// Which game of [file] is on the board.
   int? get current => file == null ? null : _session.game;
 
+  /// The files opened before are listed in place of [file]'s games, until a
+  /// file opens: this one again, or another and then this one by its tab.
+  bool get choosing => file != null && _choosing;
+  bool _choosing = false;
+
+  /// Only the panel turns this on, and draws it, so nobody else is told.
+  set choosing(bool another) => _choosing = another;
+
+  /// Whether the game on the board is being guessed move by move, so its row
+  /// says neither how it ended nor what opening it became.
+  bool get concealed => file != null && _concealed;
+  bool _concealed = false;
+
   /// One summary per game of [file], in file order.
   List<GameSummary> get games => file == null ? const [] : _rows;
 
@@ -358,6 +371,7 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
   }) async {
     if (!keepQuery || _file != ref) _query = '';
     _file = ref;
+    _choosing = false;
     _summarise(null);
     _sort = GameOrder.fileOrder;
     _sorted = null;
@@ -468,8 +482,15 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
   /// not.
   void _followTheDocument() {
     final chapter = _session.chapter;
-    if (identical(chapter, _rowsOf)) return;
+    final concealed = _session.shownTo != null;
+    final revealed = concealed != _concealed;
+    _concealed = concealed;
+    if (identical(chapter, _rowsOf)) {
+      if (revealed) notifyListeners();
+      return;
+    }
     _rowsOf = chapter;
+    if (file == null) _choosing = false;
     final lines = chapter?.lines;
     if (!identical(lines, _rowsLines)) {
       final before = _rowsLines;

@@ -63,6 +63,10 @@ final class DueToday extends ChangeNotifier {
   int? inRepertoire(RepertoireFolder repertoire) =>
       _sum(repertoire.chapters.contains, (days) => days.today);
 
+  /// How many lines of the one chapter are.
+  int? inChapter(ChapterRef chapter) =>
+      _sum((ref) => ref == chapter, (days) => days.today);
+
   /// Whether the opening book in use has a line never trained. Looked for only
   /// while none of it is due; null until that is known.
   bool? get anyNew => _anyNew;
