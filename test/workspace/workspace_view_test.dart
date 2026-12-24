@@ -42,6 +42,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/app_fonts.dart';
 import '../support/books_fixture.dart';
 import '../support/fixtures.dart';
 import '../support/replies_fixture.dart';
@@ -551,6 +552,7 @@ void main() {
 
   testWidgets('a refused move is said beside the field, in the counter\'s '
       'place only while there is no room for both', (tester) async {
+    await tester.runAsync(loadAppFonts);
     final viewed = await viewerOver(threeGameFile);
     addTearDown(viewed.dispose);
     await viewed.open();
@@ -572,10 +574,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('of 3'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('a viewed file\'s game counter fits beside the move field on '
       'a board held small by the window', (tester) async {
+    await tester.runAsync(loadAppFonts);
     final viewed = await viewerOver(threeGameFile);
     addTearDown(viewed.dispose);
     await viewed.open();
@@ -589,7 +592,7 @@ void main() {
     expect(tester.getSize(find.byType(BoardView)).width, lessThan(281));
     expect(find.text('of 3'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('F turns the board over', (tester) async {
     await pump(tester);

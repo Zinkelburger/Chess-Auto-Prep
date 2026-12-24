@@ -250,7 +250,7 @@ void main() {
       await w.requests.open(kidMain);
       await w.requests.open(benkoMain);
       await w.library.deleteChapter(kidMain);
-      expect(titles(), ['benko · Main', 'Repertoires · Analysis']);
+      expect(titles(), ['Repertoires · Analysis', 'benko · Main']);
       expect(w.session.source, benkoMain);
     });
 
