@@ -149,6 +149,7 @@ void main() {
   testWidgets('130% text retains both builder tools and usable navigation', (
     tester,
   ) async {
+    await tester.runAsync(loadAppFonts);
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await open(tester, Mode.repertoires, const Size(1280, 720));

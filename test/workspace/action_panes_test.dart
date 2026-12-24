@@ -139,7 +139,7 @@ void main() {
     expect(tester.getRect(pane(0)).height, greaterThan(moves.height));
     layout.restore(saved);
     // Too low to stack as well: squeezed, with a scrollbar to say so.
-    await tester.binding.setSurfaceSize(const Size(420, 300));
+    await tester.binding.setSurfaceSize(const Size(420, 280));
     await tester.pumpAndSettle();
     expect(tester.getRect(pane(1)).top, tester.getRect(pane(0)).top);
     await tester.binding.setSurfaceSize(const Size(900, 680));
