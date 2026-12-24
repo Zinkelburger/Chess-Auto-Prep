@@ -144,7 +144,11 @@ void main() {
           parts.workspace.gaps,
           () => parts.workspace.gaps.currentWalk != null,
         );
-        expect(_missing(parts.workspace.gaps.currentWalk!), ['a7a6']);
+        // Only what the book in use holds answers.
+        expect(_missing(parts.workspace.gaps.currentWalk!), [
+          if (!selectedSibling) 'c7c5',
+          'a7a6',
+        ]);
 
         published = Completer<void>();
         release = Completer<void>();

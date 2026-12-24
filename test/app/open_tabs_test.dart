@@ -55,7 +55,7 @@ void main() {
     );
     expect(titles(w), ['KID · Main', 'benko · Main', 'Viewer · three']);
     expect(w.session.source, benkoMain);
-    expect(w.store.opened, isNot(contains(kidMain)));
+    // KID is read all the same, as a chapter of the book in use.
     expect(w.store.opened, isNot(contains(three)));
 
     await w.requests.documents.select(three);
