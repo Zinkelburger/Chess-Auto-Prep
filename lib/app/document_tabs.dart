@@ -594,19 +594,7 @@ final class DocumentTabs {
     var done = true;
     try {
       if (page.source case final source?) {
-        final opening = switch (mode) {
-          _ when page.viewedFile => requests.openFile(
-            source,
-            game: read,
-            keepPlace: true,
-          ),
-          // Handed to the viewer, it comes back among its games, as then.
-          Mode.pgnViewer when page.game != null => requests.readInViewer(
-            source,
-            game: read,
-          ),
-          _ => requests.open(source, game: read, mode: mode),
-        };
+        final opening = _openAgain(page, source, read);
         // The pick's own request, which anything the user asks next
         // overtakes.
         final asked = _asking = requests.navigation;
@@ -647,6 +635,25 @@ final class DocumentTabs {
     if (side != null && session.orientation != side) session.flip();
     return const RequestDone();
   }
+
+  /// The document of [page] asked for on [game], the way it was last up.
+  Future<RequestResult> _openAgain(
+    _DocumentPage page,
+    ChapterRef source,
+    int? game,
+  ) => switch (page.mode) {
+    _ when page.viewedFile => requests.openFile(
+      source,
+      game: game,
+      keepPlace: true,
+    ),
+    // Handed to the viewer, it comes back among its games, as then.
+    Mode.pgnViewer when page.game != null => requests.readInViewer(
+      source,
+      game: game,
+    ),
+    final mode => requests.open(source, game: game, mode: mode),
+  };
 
   /// [source], the document of [page], did not come up, as [result] says.
   /// One renamed while it was read is asked for by its new name; the tab of

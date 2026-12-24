@@ -489,17 +489,7 @@ final class WorkspaceRequests extends ChangeNotifier {
       return result;
     }
 
-    if (place.scratch) {
-      final result = _atBoard(place)
-          ? const RequestDone()
-          : await analysis._analysisBoard(
-              ticket,
-              page: place.board,
-              left: leave,
-            );
-      if (!_disposed && result is RequestDone) documents.carry(place.mode);
-      return stayed(result);
-    }
+    if (place.scratch) return stayed(await _boardAgain(ticket, place, leave));
     final source = place.source;
     if (source == null) {
       await documents.entered(place.mode);
@@ -532,6 +522,19 @@ final class WorkspaceRequests extends ChangeNotifier {
     }
     documents.carry(place.mode);
     _session.cursor.goTo(place.cursor);
+    return result;
+  }
+
+  /// The analysis board [place] had, up again in its mode.
+  Future<RequestResult> _boardAgain(
+    Ticket ticket,
+    Place place,
+    Go? left,
+  ) async {
+    final result = _atBoard(place)
+        ? const RequestDone()
+        : await analysis._analysisBoard(ticket, page: place.board, left: left);
+    if (!_disposed && result is RequestDone) documents.carry(place.mode);
     return result;
   }
 

@@ -211,26 +211,9 @@ final class _Run {
     try {
       await w.parts.start();
       await _rest();
-      final waiting = <Future<void>>[];
       for (final (index, step) in steps.indexed) {
-        final before = _tabs();
-        final settled = waiting.isEmpty;
-        w.store.hold = step.hurried;
-        final Future<void> done;
         try {
-          done = _step(step);
-          if (step.hurried) {
-            waiting.add(done);
-            await pumpEventQueue();
-            continue;
-          }
-          w.store.releaseAll();
-          await done;
-          await Future.wait(waiting);
-          waiting.clear();
-          await _rest();
-          await _laws();
-          if (settled) _kept(step.$1, before);
+          await _take(step);
         } on TestFailure catch (failure) {
           throw TestFailure('after step $index, $step:\n${failure.message}');
         }
@@ -245,6 +228,29 @@ final class _Run {
       w.store.releaseAll();
       w.dispose();
     }
+  }
+
+  /// The steps the disk has not answered yet.
+  final waiting = <Future<void>>[];
+
+  /// Takes [step] and looks at the laws once everything is answered; a
+  /// hurried one waits with those before it.
+  Future<void> _take(_Step step) async {
+    final before = _tabs();
+    final settled = waiting.isEmpty;
+    w.store.hold = step.hurried;
+    final done = _step(step);
+    if (step.hurried) {
+      waiting.add(done);
+      return pumpEventQueue();
+    }
+    w.store.releaseAll();
+    await done;
+    await Future.wait(waiting);
+    waiting.clear();
+    await _rest();
+    await _laws();
+    if (settled) _kept(step.$1, before);
   }
 
   /// Everything under way is over, and the lists say what the disk has.
