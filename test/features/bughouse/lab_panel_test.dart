@@ -8,6 +8,7 @@ import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/app_fonts.dart';
 import '../../support/scripted_bughouse.dart';
 
 void main() {
@@ -59,6 +60,8 @@ void main() {
 
   testWidgets('a file whose first game has no tags still steps through its '
       'games', (tester) async {
+    // Whether the count fits in whole depends on the app's own letters.
+    await tester.runAsync(loadAppFonts);
     build();
     lab.pasteMoves(
       '1A. e4 1a. e5 *\n\n[Event "Club night"]\n\n1A. d4 1a. d5 *\n',

@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/app_fonts.dart';
 import '../../support/scripted_bughouse.dart';
 
 /// The Bughouse screen over a scripted engine: promotion, the engine lines'
@@ -207,6 +208,8 @@ void main() {
     testWidgets('says which game it is and steps through the file', (
       tester,
     ) async {
+      // Whether the count fits in whole depends on the app's own letters.
+      await tester.runAsync(loadAppFonts);
       build();
       await pump(tester);
       expect(find.byType(GameStepper), findsNothing);
