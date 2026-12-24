@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:chess_auto_prep/chess/game_filter.dart';
 import 'package:chess_auto_prep/chess/game_shape.dart';
@@ -10,6 +11,7 @@ import 'package:chess_auto_prep/chess/pgn/pgn_reader.dart';
 import 'package:chess_auto_prep/storage/master_corpus.dart';
 import 'package:chess_auto_prep/storage/master_games_import.dart';
 import 'package:chess_auto_prep/storage/master_index.dart';
+import 'package:chess_auto_prep/storage/master_lines.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
@@ -461,4 +463,55 @@ void main() {
     // The database is still read afterwards.
     expect(await found(GameFilter.none), [1, 2, 3, 4, 5]);
   });
+
+  // SQLite calling into an isolate that was being killed aborted the whole
+  // process, so a failure here ends the test run rather than the test.
+  test('searches overtaken at any moment stop without harm', () async {
+    final many = p.join(p.dirname(database), 'many.db');
+    File(database).copySync(many);
+    final db = sqlite3.open(many);
+    final columns = [
+      for (final column in db.select('PRAGMA table_info(games)'))
+        if (column['name'] != 'id') column['name'],
+    ].join(', ');
+    db
+      ..execute(
+        'WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n '
+        'WHERE i < 8000) INSERT INTO games ($columns) '
+        'SELECT $columns FROM games, n',
+      )
+      ..close();
+    final some = Int32List.fromList([for (var id = 1; id < 40000; id++) id]);
+    final among = PositionGames(
+      some,
+      Uint16List(some.length),
+      Uint16List(some.length),
+      Uint8List(some.length),
+    );
+    GameFilter only(String field, FilterRule rule, String value) => GameFilter(
+      rules: [HeaderRule(field: field, rule: rule, value: value)],
+    );
+    final player = only(playerField, FilterRule.contains, 'carlsen');
+    final asked = [
+      (among, CorpusFilter(rules: player)),
+      (among, CorpusFilter(rules: player, offset: corpusPageGames)),
+      (among, const CorpusFilter(strongestFirst: true)),
+      (null, CorpusFilter(rules: only(movesField, FilterRule.contains, 'Qh5'))),
+      (null, CorpusFilter(rules: only('Event', FilterRule.regex, '^T.*z'))),
+    ];
+    var stopped = 0;
+    for (var run = 0; run < 300; run++) {
+      final (games, filter) = asked[run % asked.length];
+      final cancel = Future<void>.delayed(
+        Duration(microseconds: 700 * (run % 101)),
+      );
+      final answers = await Future.wait([
+        corpus.search(many, filter, among: games, cancel: cancel),
+        corpus.count(many, filter, among: games, cancel: cancel),
+      ]);
+      stopped += answers.whereType<CorpusFailure<Object>>().length;
+    }
+    expect(stopped, greaterThan(100));
+    expect(await found(GameFilter.none), [1, 2, 3, 4, 5]);
+  }, timeout: const Timeout(Duration(minutes: 5)));
 }

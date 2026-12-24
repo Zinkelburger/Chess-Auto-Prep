@@ -96,6 +96,16 @@ final class DatabaseLibrary extends ChangeNotifier {
   CorpusPage page = (games: const [], more: false);
   CorpusSize size = emptyCorpus;
 
+  /// Moves on when the database holds other games, or has more of them
+  /// indexed, than the last time it was read: what was found in it before
+  /// is out of date. Indexing moves it once, at its end.
+  ValueListenable<int> get edition => _edition;
+  final _edition = ValueNotifier(0);
+
+  /// The size [edition] is of; [size] itself counts down as games are
+  /// indexed.
+  CorpusSize _sizeRead = emptyCorpus;
+
   /// How many games the rules keep, on every page together; null while
   /// they are being counted or could not be.
   int? total;
@@ -233,9 +243,8 @@ final class DatabaseLibrary extends ChangeNotifier {
     ].join('\n\n');
   }
 
-  /// The search on the page and the size of the database it is of.
-  String _key() =>
-      '${size.games} ${size.unindexed} ${size.unplaced}\n${_signature()}';
+  /// The search on the page and the edition of the database it is of.
+  String _key() => '${_edition.value}\n${_signature()}';
 
   /// Reads the database again: its size, which another part of the app may
   /// have changed, and the games of the search.
@@ -301,7 +310,11 @@ final class DatabaseLibrary extends ChangeNotifier {
         case CorpusRead(:final value):
           _sizeStale = false;
           size = value;
-          _places.of(value);
+          if (value != _sizeRead) {
+            _sizeRead = value;
+            _places.clear();
+            _edition.value++;
+          }
         case CorpusFailure(:final detail):
           problem = detail;
       }
@@ -681,6 +694,7 @@ final class DatabaseLibrary extends ChangeNotifier {
     _waiting?.cancel();
     _overtaken.complete();
     download?.dispose();
+    _edition.dispose();
     super.dispose();
   }
 }

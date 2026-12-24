@@ -6,24 +6,16 @@ import '../../storage/master_corpus.dart';
 ///
 /// Each game costs nine bytes, so what is kept is counted in games: the
 /// oldest positions go once the rest hold [most] games, and the last one is
-/// always kept. All go when the database's size changes.
+/// always kept.
 final class FoundPositions {
   /// Three positions as common as the start, or thousands of rare ones.
   static const most = 6000000;
 
   final _found = <String, CorpusPosition>{};
-  CorpusSize _size = emptyCorpus;
   int _games = 0;
 
-  /// The positions are of a database of [size] from now on.
-  void of(CorpusSize size) {
-    final same =
-        size.games == _size.games &&
-        size.unplaced == _size.unplaced &&
-        size.imports == _size.imports &&
-        size.lastIssue == _size.lastIssue;
-    _size = size;
-    if (same) return;
+  /// The database holds other games now.
+  void clear() {
     _found.clear();
     _games = 0;
   }

@@ -263,6 +263,13 @@ class IsolatesTest(unittest.TestCase):
         extension = "extension on Owner {\n  Future<int> count() => Isolate.run(() => 1);\n}"
         self.assertEqual(len(self.findings(extension)), 1)
 
+    def test_a_function_for_sqlite_to_call_fails(self):
+        call = "void ask(Database db) {\n  db.createFunction(functionName: 'keeps', function: keeps);\n}"
+        found = self.findings(call)
+        self.assertEqual(len(found), 1)
+        self.assertTrue(found[0].startswith("a.dart:2: a Dart function"))
+        self.assertEqual(self.findings("void ask(Database db) => db.select('createFunction(');"), [])
+
     def test_top_level_static_and_text_pass(self):
         self.assertEqual(self.findings("Future<int> count(String t) => Isolate.run(() => t.length);"), [])
         static = "class Maia {\n  @visibleForTesting\n  static Future<int> load() => Isolate.run(() => 1);\n}"

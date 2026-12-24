@@ -40,7 +40,7 @@ import '../chess/pgn/pgn_reader.dart';
 import '../chess/players/player.dart' show fideIdOf;
 import '../chess/tactics/game_ids.dart' show isStandardChess;
 import 'disk_problems.dart';
-import 'master_book.dart' show MasterMovetext;
+import 'games_here.dart';
 import 'master_index.dart';
 
 /// The `user_version` of the file this writes, and the only one it writes to.
@@ -463,6 +463,18 @@ final class _Game {
     return year != null && year >= 1000 ? year : null;
   }
 
+  /// What tells whether the database has it already.
+  ArrivingGame get arriving => (
+    date: tag('Date'),
+    white: tag('White'),
+    black: tag('Black'),
+    plies: line.length,
+    event: tag('Event'),
+    round: tag('Round'),
+    result: tag('Result'),
+    movetext: movetext,
+  );
+
   /// How the material changed and how the sides castled.
   GameShape get shape => GameShape.ofMoves(
     line.map((move) => move.san),
@@ -493,7 +505,7 @@ final class _Writer {
     final read = games.map((text) => _gameOf(readGame(text)));
     final insert = db.prepare(_insertGame);
     final upsert = db.prepare(_upsertBook);
-    final same = db.prepare(_sameGameSql);
+    final here = GamesHere(db);
     final index = IndexWriter(db);
     var imported = 0;
     var skipped = 0;
@@ -501,12 +513,14 @@ final class _Writer {
       ZLibEncoder? encoder;
       final waiting = <_Game>[];
       void store(_Game game) {
-        if (_isHere(same, game)) {
+        final arriving = game.arriving;
+        if (here.has(arriving)) {
           metGamesHere = true;
           skipped++;
           return;
         }
         final id = _store(insert, upsert, encoder!, game);
+        here.add(id, arriving);
         index.add((
           id: id,
           result: game.tag('Result'),
@@ -537,33 +551,9 @@ final class _Writer {
     } finally {
       insert.close();
       upsert.close();
-      same.close();
+      here.close();
     }
   }
-
-  /// Whether the file has [game] already: TWIC prints some tournaments in two
-  /// issues, and a collection repeats games TWIC has.
-  bool _isHere(PreparedStatement same, _Game game) {
-    final players = [game.tag('White'), game.tag('Black')];
-    if (players.any((name) => name.isEmpty || name == '?')) return false;
-    final plies = game.line.length;
-    return same
-        .select([...players, game.tag('Date'), plies])
-        .any(
-          (other) =>
-              sameGame(
-                plies: plies,
-                sameEntry:
-                    other['event'] == game.tag('Event') &&
-                    other['round'] == game.tag('Round') &&
-                    other['result'] == game.tag('Result'),
-              ) &&
-              _movetext.of(other) == game.movetext,
-        );
-  }
-
-  /// Read once the first game is in, and with it the dictionary.
-  late final _movetext = MasterMovetext(db);
 
   /// The file's movetext encoder: its stored dictionary, or one made from
   /// [waiting] once they are [enough] for it (32 KiB, zlib's whole window).
@@ -695,12 +685,6 @@ const _insertGame =
     'INSERT INTO games (twic, event, site, date, round, white, black, result, '
     'white_elo, black_elo, white_fide, black_fide, eco, ply_count, movetext, '
     'authority) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
-
-/// The games of two players on one day with as many moves. The names find
-/// them: SQLite left to choose would read every game of the day.
-const _sameGameSql =
-    'SELECT $sameGameColumns, movetext FROM games WHERE white = ? COLLATE NOCASE '
-    'AND black = ? COLLATE NOCASE AND +date = ? AND ply_count = ?';
 
 /// A move already in `book` adds this game's counts; its strongest and
 /// newest game change only when this one is stronger or newer. The last

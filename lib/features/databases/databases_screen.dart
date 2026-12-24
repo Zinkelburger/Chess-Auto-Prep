@@ -219,13 +219,12 @@ class _Heading extends StatelessWidget {
   }
 }
 
-/// `Master games · 1,944,320 games · 2.0 GB · Sep 2020 – Sep 2026 · TWIC
-/// issues 1340–1612 · 2 PGN files imported`, or what is missing.
+/// `Master games · 2.0 GB · Sep 2020 – Sep 2026 · TWIC issues 1340–1612 ·
+/// 2 PGN files imported`, or what is missing. The list says how many games.
 String _summary(CorpusSize size) {
   if (size.games == 0) return 'Master games · empty';
   return [
     'Master games',
-    size.games == 1 ? '1 game' : '${formatGames(size.games)} games',
     _bytes(size.bytes),
     ?_span(size),
     if (size.firstIssue > 0)

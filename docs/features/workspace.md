@@ -287,9 +287,13 @@ listed. That needs every game indexed; until then an empty answer reads `No
 TWIC games reached this position by move 15.` (`No classical TWIC games …`)
 or, past it, `The TWIC table stops at move 15.`, and rows a quicker order
 reached carry `Only games that got here by move 15 are counted.` `Search in
-Databases`, under the table and beside those sentences, opens Databases on the
+Databases`, on a line of its own under the scrolling table and beside those
+sentences, opens Databases on the
 board's position, with the moves that led there and `Game type is Classical`
 with the filter on.
+
+These answers are kept until the master games change: a download, an import,
+an indexing run or a delete drops them and the board's position is asked again.
 
 Past move 25 an empty `This file` or `My games` table reads `Only the first 25
 moves of each game are counted.`

@@ -12,6 +12,7 @@ import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/workspace/explorer/explorer.dart';
 import 'package:chess_auto_prep/workspace/explorer/local_games.dart';
 import 'package:chess_auto_prep/workspace/explorer/whole_games.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -93,6 +94,7 @@ void main() {
   late ScriptedLocalGames myGames;
   late Explorer explorer;
   WholeGames? whole;
+  late ValueNotifier<int> masterGames;
 
   setUp(() async {
     fixture = await openSession(chapter);
@@ -102,12 +104,14 @@ void main() {
     thisFile = ScriptedLocalGames();
     myGames = ScriptedLocalGames();
     whole = null;
+    masterGames = ValueNotifier(0);
   });
 
   tearDown(() {
     explorer.dispose();
     settings.dispose();
     fixture.dispose();
+    masterGames.dispose();
   });
 
   Future<void> start() async {
@@ -119,6 +123,7 @@ void main() {
       thisFile: thisFile,
       myGames: myGames,
       whole: whole,
+      twicChanged: masterGames,
     );
     // A pane shows it: nothing is asked for a table nobody sees.
     explorer.addListener(_shown);
@@ -595,6 +600,31 @@ void main() {
       expect(shown().rows.single.san, 'Nf3');
       expect(shown().answer.games.single.white, 'Whole');
       expect(explorer.countsFirstMoves, isFalse);
+    });
+
+    test('what it said is asked again once the master games change, on the '
+        'board and wherever else it was asked', () async {
+      book.answer = (_, _) => const BookFound(ExplorerAnswer.empty);
+      final corpus = WholeCorpus()..unplaced = 9;
+      whole = WholeGames(corpus: corpus, path: '/master_games.db');
+      await startAt(32);
+      String said() => (explorer.state as ExplorerNothing).sentence;
+      expect(said(), 'The TWIC table stops at move 15.');
+      final deep = fixture.session.cursor.fen;
+      fixture.session.cursor.back();
+      await pumpEventQueue();
+      expect(said(), 'The TWIC table stops at move 15.');
+
+      corpus.unplaced = 0;
+      masterGames.value++;
+      await pumpEventQueue();
+      expect(corpus.reached.single, fixture.session.cursor.fen);
+      corpus.answer(0, played: 'g1f3');
+      await pumpEventQueue();
+      expect(explorer.state, isA<ExplorerShown>());
+      fixture.session.cursor.forward();
+      await pumpEventQueue();
+      expect(corpus.reached.last, deep);
     });
 
     test('games that never get there say so of whole games', () async {

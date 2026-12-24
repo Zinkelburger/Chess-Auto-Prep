@@ -10,7 +10,8 @@ import 'explorer.dart' show ExplorerRow;
 
 /// One row of a table of moves: the move, its games, the bar at its capped width,
 /// then the tick or the room for one, so every row's columns start and end in
-/// one place. A pane too narrow for a bar worth reading leaves it out.
+/// one place; a table with nothing to tick is not [ticked] and keeps no room.
+/// A pane too narrow for a bar worth reading leaves it out.
 class ExplorerColumns extends StatelessWidget {
   const ExplorerColumns({
     super.key,
@@ -18,12 +19,14 @@ class ExplorerColumns extends StatelessWidget {
     required this.games,
     required this.bar,
     this.tick,
+    this.ticked = true,
   });
 
   final Widget move;
   final Widget games;
   final Widget bar;
   final Widget? tick;
+  final bool ticked;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -47,9 +50,9 @@ class ExplorerColumns extends StatelessWidget {
                 child: bar,
               ),
             ),
-            const SizedBox(width: Space.s),
+            if (ticked) const SizedBox(width: Space.s),
           ],
-          SizedBox(width: IconSize.menu, child: tick),
+          if (ticked) SizedBox(width: IconSize.menu, child: tick),
           SizedBox(width: barred ? Space.m : Space.xs),
         ],
       );
@@ -132,7 +135,8 @@ class ResultBar extends StatelessWidget {
 
 /// The column names over the rows, in the rows' own widths.
 class ExplorerHeader extends StatelessWidget {
-  const ExplorerHeader({super.key});
+  const ExplorerHeader({super.key, this.ticked = true});
+  final bool ticked;
 
   @override
   Widget build(BuildContext context) {
@@ -141,6 +145,7 @@ class ExplorerHeader extends StatelessWidget {
     return SizedBox(
       height: explorerHeaderHeight,
       child: ExplorerColumns(
+        ticked: ticked,
         move: Text('Move', style: style),
         games: Text('Games', style: style, textAlign: TextAlign.right),
         bar: Text(
@@ -163,9 +168,11 @@ class ExplorerMoveRow extends StatelessWidget {
     required this.onHover,
     required this.onLeave,
     required this.onTap,
+    this.ticked = true,
   });
 
   final ExplorerRow row;
+  final bool ticked;
   final ValueChanged<Offset> onHover;
   final VoidCallback onLeave;
   final VoidCallback onTap;
@@ -193,6 +200,7 @@ class ExplorerMoveRow extends StatelessWidget {
               draws: row.draws,
               black: row.black,
             ),
+            ticked: ticked,
             tick: _tick(scheme),
           ),
         ),
@@ -216,9 +224,10 @@ class ExplorerMoveRow extends StatelessWidget {
 
 /// The `Σ` row: every game at the position, however it went on.
 class ExplorerTotals extends StatelessWidget {
-  const ExplorerTotals({super.key, required this.answer});
+  const ExplorerTotals({super.key, required this.answer, this.ticked = true});
 
   final ExplorerAnswer answer;
+  final bool ticked;
 
   @override
   Widget build(BuildContext context) {
@@ -231,6 +240,7 @@ class ExplorerTotals extends StatelessWidget {
     return SizedBox(
       height: replyRowHeight,
       child: ExplorerColumns(
+        ticked: ticked,
         move: Text(
           'Σ',
           style: monoText.copyWith(color: scheme.onSurfaceVariant),

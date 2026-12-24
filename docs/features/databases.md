@@ -30,9 +30,8 @@ shared with the explorer (`lib/workspace/explorer/explorer_rows.dart`),
 Reached from the mode menu (`Databases`, in the `Data & engines` group of
 `lib/app/mode.dart`). The page has no list column.
 
-- **Top line** — what the database holds: `Master games · 1,944,320 games ·
-  2.0 GB · Sep 2020 – Sep 2026 · TWIC issues 1340–1612 · 2 PGN files
-  imported`, or `Master games · empty`; resting on it says where the games
+- **Top line** — what the database holds: `Master games · 2.0 GB · Sep 2020 –
+  Sep 2026 · TWIC issues 1340–1612 · 2 PGN files imported`, or `Master games · empty`; resting on it says where the games
   come from (`databaseAbout`). The same fixed-height line says the problem
   (error colour), `Importing games…`, `Indexing games · 120,000 left`, `This
   search is taking long. Change or clear the rules to stop it.` once the
@@ -52,7 +51,8 @@ Reached from the mode menu (`Databases`, in the `Data & engines` group of
 - **Moves** — top right: the explorer's table of what the games found played
   next, with counts, shares, results and `Σ`. It counts whole games, not
   their first 15 moves. While another position is looked for the last table
-  stays, dimmed, and takes no click.
+  stays, dimmed, and takes no click; it can be played from while games are
+  being indexed.
 - **Filters | Game** — beside the table. `Filters` has the PGN Viewer's
   `Field` / `Rule` / `Value` rows (see [Search](#actions)), `Add rule`, a
   `Strongest first` chip, and `All` / `Any` from two rules. `Game` has the
@@ -69,12 +69,15 @@ Reached from the mode menu (`Databases`, in the `Data & engines` group of
   three moves (`15.Nd5 Nxd5 16.exd5 …`), ECO and event, and the date.
   Empty: `Download TWIC or import a PGN to browse games.` (`Import a PGN to
   add your own games here.` without TWIC), `No games reached this position.`
-  or `No games match these filters.`
+  (`No indexed games reached this position.` while some are not) or `No games
+  match these filters.`
 - **Pager** — `Page 2 of 13` (`Page 2` until the games are counted),
   `Previous`, `Next`; 100 games a page.
 - **Index prompt** — over the table while some games have no index: `311,296
   games are not indexed. Searches for a position, material or castling skip
-  them.` with `Index games` (`Stop` while it runs).
+  them.` with `Index games` (`Stop` while it runs). Where the panes are one
+  switch it is over `Filters` and `Game` too while the search has a position,
+  material or castling in it.
 - **Actions menu** — `Open in PGN Viewer`, `Paste PGN or FEN`, `Edit
   position…`, `Position from the open board` and `Flip board` in a `Board`
   group, and the page's buttons in a `Databases` group: `Download TWIC…`
@@ -107,7 +110,9 @@ A search reads every game (1.9 million) on half the processor's cores, at
 most eight. On two cores it takes 0.3 to 0.7 seconds for an opening, 0.6 to
 1.4 for a middlegame and 0.2 to 1.2 for an ending; the first page, the count
 and the table follow within about 0.1 s, or 0.7 s for `Strongest first` over a
-position most games share.
+position most games share. What was found is found again once the database
+holds other games or an indexing run ends (`DatabaseLibrary.edition`), and the
+explorer drops what TWIC told it then.
 
 **Look at a game** — click a row, or ↓ and ↑, which go on over the pages: the
 game comes up on the board where the search found it (at the position, else at
@@ -168,7 +173,10 @@ rating or date rule it answers at once. `Material`,
 `Imbalance`, `Bishops` and `Castling` read the index below: one pass over a
 few hundred rows, then one bit per game. A newer search stops the one it
 overtakes, even inside a regular expression that would never end; there is no
-time limit, since a long count can be wanted. The first page shows as soon as it is found and the count follows.
+time limit, since a long count can be wanted. SQLite is never given a function
+of the app's to call: a search is stopped by killing its isolate, and one
+killed while SQLite is calling into it aborts the app. The rules only Dart can
+answer are asked of the rows as they come (`GameQuery.walk`). The first page shows as soon as it is found and the count follows.
 
 **Index games** — games imported before the index existed have none, and a
 position, material or castling search skips them. `Index games` reads them a
@@ -237,7 +245,9 @@ instead of failing on SQLite's lock.
   transaction with its games and book counts, so a killed run leaves whole
   issues only and a retry imports nothing twice. Only finished games of
   normal chess from the initial position that read cleanly and are not there
-  already are kept; the rest are counted as skipped.
+  already are kept; the rest are counted as skipped. Whether one is there is
+  looked up among the games of its day, read once for each day
+  (`GamesHere`).
 - **Unreadable file** — a file SQLite reports damaged or not a database is
   renamed with its sidecars to `master_games.db.unreadable-<stamp>` (never
   reusing an earlier name) and a new one started; the download says so. A

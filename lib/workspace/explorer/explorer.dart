@@ -178,6 +178,7 @@ final class Explorer extends ChangeNotifier {
     if (rememberChoice) _settings.addListener(_followTheSettings);
     _databases.thisFile.addListener(_followTheLocalGames);
     _databases.myGames.addListener(_followTheLocalGames);
+    _databases.twicChanged?.addListener(_followTheMasterGames);
     _followTheBoard();
   }
 
@@ -452,6 +453,13 @@ final class Explorer extends ChangeNotifier {
     if (_choiceNow.source.local) _followTheSession();
   }
 
+  /// The master games were added to, indexed or deleted: what TWIC said of
+  /// any position may be otherwise now.
+  void _followTheMasterGames() {
+    _answers.forgetAll(ExplorerSource.twic);
+    if (_choiceNow.source == ExplorerSource.twic) _followTheSession();
+  }
+
   /// Asks the chosen database about [fen], reached by [line]; the games on
   /// this machine are answered by [_showLocal] and never come here. [kept]
   /// is what stays on the screen if the answer does not come, with a line
@@ -566,6 +574,7 @@ final class Explorer extends ChangeNotifier {
     _settings.removeListener(_followTheSettings);
     _databases.thisFile.removeListener(_followTheLocalGames);
     _databases.myGames.removeListener(_followTheLocalGames);
+    _databases.twicChanged?.removeListener(_followTheMasterGames);
     super.dispose();
   }
 }
@@ -641,6 +650,10 @@ final class ExplorerAnswers {
   void forget(Fen fen, ExplorerChoice choice) =>
       _cache.remove(_key(fen, choice));
 
+  /// Drops everything [source] has answered.
+  void forgetAll(ExplorerSource source) =>
+      _cache.removeWhere((key, _) => key.startsWith('${source.name}|'));
+
   /// The line's empty answers no longer stop anything: the user asked again
   /// or asked another database.
   void resetEmpties() => _emptyRun = 0;
@@ -672,6 +685,7 @@ final class ExplorerDatabases {
     required this.thisFile,
     required this.myGames,
     this._whole,
+    this.twicChanged,
   });
 
   final LichessExplorer _lichess;
@@ -679,6 +693,10 @@ final class ExplorerDatabases {
 
   /// The master games read whole, where [_book] stops; null for none.
   final WholeGames? _whole;
+
+  /// Notifies when the games on this machine that TWIC's answers are over
+  /// change; null when they never do.
+  final Listenable? twicChanged;
 
   /// `This file`: the open document's games ([FileTree]).
   final LocalGames thisFile;

@@ -401,7 +401,9 @@ void main() {
       find.text('Only games that got here by move 15 are counted.'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Search in Databases'));
+    final search = find.text('Search in Databases').hitTestable();
+    expect(search, findsOneWidget, reason: 'not under the games listed');
+    await tester.tap(search);
     expect(asked.last.rules.single.field, gameTypeField);
   });
 

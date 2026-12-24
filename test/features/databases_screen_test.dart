@@ -276,7 +276,7 @@ void main() {
           lastIssue: 1612,
           imports: 2,
         ),
-        'Master games · 1,944,320 games · 2.0 GB · Jan 2020 – Dec 2026 · '
+        'Master games · 2.0 GB · Jan 2020 – Dec 2026 · '
         'TWIC issues 1340–1612 · 2 PGN files imported',
       );
     });
@@ -297,7 +297,7 @@ void main() {
           lastIssue: 1500,
           imports: 1,
         ),
-        'Master games · 5 games · 1.0 GB · Sep 2026 · TWIC issue 1500 · '
+        'Master games · 1.0 GB · Sep 2026 · TWIC issue 1500 · '
         '1 PGN file imported',
       );
     });
@@ -313,7 +313,7 @@ void main() {
         firstIssue: 0,
         lastIssue: 0,
         imports: 0,
-      ), 'Master games · 5 games · 3.0 MB · Sep 2026');
+      ), 'Master games · 3.0 MB · Sep 2026');
     });
 
     testWidgets('years whose months cannot be read', (tester) async {
@@ -327,7 +327,7 @@ void main() {
         firstIssue: 0,
         lastIssue: 0,
         imports: 0,
-      ), 'Master games · 5 games · 3.0 MB · 2025 – 2026');
+      ), 'Master games · 3.0 MB · 2025 – 2026');
     });
 
     testWidgets('a year alone, and no date at all', (tester) async {
@@ -341,7 +341,7 @@ void main() {
         firstIssue: 0,
         lastIssue: 0,
         imports: 0,
-      ), 'Master games · 5 games · 3.0 MB · 2024');
+      ), 'Master games · 3.0 MB · 2024');
     });
 
     testWidgets('a month without its day', (tester) async {
@@ -355,15 +355,11 @@ void main() {
         firstIssue: 0,
         lastIssue: 0,
         imports: 0,
-      ), 'Master games · 5 games · 3.0 MB · May 2024');
+      ), 'Master games · 3.0 MB · May 2024');
     });
 
     testWidgets('no readable date', (tester) async {
-      await expectSummary(
-        tester,
-        _someGames,
-        'Master games · 250 games · 3.0 MB',
-      );
+      await expectSummary(tester, _someGames, 'Master games · 3.0 MB');
     });
 
     testWidgets('nothing yet', (tester) async {
@@ -585,6 +581,67 @@ void main() {
       expect(find.text('Indexed 250 games.'), findsOneWidget);
       expect(find.text('Index games'), findsNothing);
       expect(corpus.searched.length, greaterThan(searches));
+    });
+
+    testWidgets('while they are being indexed the table can be played from', (
+      tester,
+    ) async {
+      final corpus = _Corpus(answer: unindexed)..indexing = Completer();
+      final databases = library(corpus);
+      await show(tester, databases);
+      await tester.tap(find.text('Index games'));
+      await tester.pump();
+      final after = BoardLine(
+        Fen.initial,
+        lineTree(Fen.initial, const ['e4']).mainLine,
+      );
+      corpus.positions[after.fen.position] = (
+        games: PositionGames.none,
+        answer: const ExplorerAnswer(
+          white: 3,
+          moves: [
+            ExplorerMove(uci: 'e7e5', san: '', white: 3, draws: 0, black: 0),
+          ],
+        ),
+      );
+      board.put(after);
+      await searched(tester);
+      expect(databases.answered, isTrue);
+      final first = corpus.indexing!;
+      corpus.indexing = Completer();
+      first.complete();
+      await searched(tester);
+      expect(databases.indexing, isTrue);
+      expect(databases.size.unindexed, 150);
+      expect(databases.answered, isTrue);
+      await tester.tap(find.text('e5'));
+      await searched(tester);
+      expect(board.line.moves, hasLength(2));
+      final edition = databases.edition.value;
+      databases.stopIndexing();
+      corpus.indexing!.complete();
+      await searched(tester);
+      expect(databases.indexing, isFalse);
+      expect(databases.edition.value, edition + 1);
+    });
+
+    testWidgets('are said in a narrow window over whichever pane is up while '
+        'a position is searched for', (tester) async {
+      final databases = library(_Corpus(answer: unindexed, total: 0));
+      await show(tester, databases);
+      await tester.binding.setSurfaceSize(const Size(760, 640));
+      board.play('e2e4');
+      await searched(tester);
+      expect(find.text('Index games').hitTestable(), findsOneWidget);
+      expect(
+        find.text('No indexed games reached this position.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Filters'));
+      await tester.pump();
+      expect(find.text('Index games').hitTestable(), findsOneWidget);
+      expect(find.text('Add rule'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('Stop keeps the batches read and says how to go on', (

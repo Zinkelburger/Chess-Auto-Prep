@@ -20,6 +20,10 @@ enum _Pane { moves, filters, game }
 /// it the rules or the moves of the game on the board. Where the two do not
 /// fit side by side they are three answers of one switch.
 ///
+/// While games are not indexed, the way to index them is over what they
+/// played; with only one pane up it is over whichever that is, as long as
+/// the search misses games for it.
+///
 /// A game put on the board brings its moves up, and the pane that was there
 /// comes back when it goes.
 class SearchPanes extends StatefulWidget {
@@ -104,7 +108,9 @@ class _SearchPanesState extends State<SearchPanes>
               ),
             ),
           ),
-          Expanded(child: _body(up, beside: beside)),
+          if (!beside && (up == _Pane.moves || _missesGames))
+            IndexPrompt(library: widget.library),
+          Expanded(child: _body(up)),
         ],
       );
       if (!beside) return chosen;
@@ -113,7 +119,11 @@ class _SearchPanesState extends State<SearchPanes>
         children: [
           SizedBox(
             width: room.maxWidth * databaseMovesShare,
-            child: FoundMoves(library: widget.library, board: widget.board),
+            child: FoundMoves(
+              library: widget.library,
+              board: widget.board,
+              prompts: true,
+            ),
           ),
           const VerticalDivider(width: Space.l),
           Expanded(child: chosen),
@@ -122,9 +132,19 @@ class _SearchPanesState extends State<SearchPanes>
     },
   );
 
-  Widget _body(_Pane pane, {required bool beside}) => switch (pane) {
-    _Pane.moves => FoundMoves(library: widget.library, board: widget.board),
-    _Pane.filters => _Filters(library: widget.library, prompts: !beside),
+  /// Whether the search is one that skips the games not indexed.
+  bool get _missesGames {
+    final rules = widget.library.filter.rules;
+    return rules.position != null || rules.readsShape;
+  }
+
+  Widget _body(_Pane pane) => switch (pane) {
+    _Pane.moves => FoundMoves(
+      library: widget.library,
+      board: widget.board,
+      prompts: false,
+    ),
+    _Pane.filters => _Filters(library: widget.library),
     _Pane.game => ShownGame(
       library: widget.library,
       board: widget.board,
@@ -133,12 +153,10 @@ class _SearchPanesState extends State<SearchPanes>
   };
 }
 
-/// The rules and the order of the list. [prompts] is whether the way to
-/// index games is not on show beside it.
+/// The rules and the order of the list.
 class _Filters extends StatelessWidget {
-  const _Filters({required this.library, required this.prompts});
+  const _Filters({required this.library});
   final DatabaseLibrary library;
-  final bool prompts;
 
   /// The headers the database does not keep.
   static const _unkept = {'Opening'};
@@ -147,32 +165,23 @@ class _Filters extends StatelessWidget {
   Widget build(BuildContext context) {
     final filter = library.filter;
     return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          FilterRules(
-            filter: filter.rules,
-            fields: [
-              for (final MapEntry(:key, :value) in filterFields.entries)
-                if (!_unkept.contains(key)) value,
-            ],
-            valuesOf: (_) => const [],
-            onEdit: library.editRules,
-            onApply: (rules) => unawaited(library.applyRules(rules)),
-            between: [
-              ToggleChip(
-                label: 'Strongest first',
-                selected: filter.strongestFirst,
-                onSelected: (value) => unawaited(
-                  library.search(
-                    filter.copyWith(strongestFirst: value, offset: 0),
-                  ),
-                ),
-              ),
-            ],
+      child: FilterRules(
+        filter: filter.rules,
+        fields: [
+          for (final MapEntry(:key, :value) in filterFields.entries)
+            if (!_unkept.contains(key)) value,
+        ],
+        valuesOf: (_) => const [],
+        onEdit: library.editRules,
+        onApply: (rules) => unawaited(library.applyRules(rules)),
+        between: [
+          ToggleChip(
+            label: 'Strongest first',
+            selected: filter.strongestFirst,
+            onSelected: (value) => unawaited(
+              library.search(filter.copyWith(strongestFirst: value, offset: 0)),
+            ),
           ),
-          if (prompts && library.filter.rules.readsShape)
-            IndexPrompt(library: library),
         ],
       ),
     );

@@ -446,13 +446,12 @@ void main() {
       try {
         for (final filter in filters) {
           final query = GameQuery(db, filter);
-          final stored = {
-            for (final row in db.select(
-              'SELECT id FROM games WHERE ${query.where}',
-              query.args,
-            ))
-              row['id'] as int,
-          };
+          final stored = <int>{};
+          query.walk((sql: '1', args: const []), stored.add);
+          if (query.condition case (:final sql, :final args)?) {
+            final asked = db.select('SELECT id FROM games WHERE $sql', args);
+            expect({for (final row in asked) row['id']}, stored);
+          }
           for (final (i, game) in games.indexed) {
             final viewer = filter.keeps(
               (name) => tagValue(game.read.tags, name),

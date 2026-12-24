@@ -297,15 +297,19 @@ class _ExplorerPaneState extends State<ExplorerPane>
               ? null
               : () => widget.onOpenGame!(game),
         ),
-      if (_search() case final search?)
-        (_) => Align(
-          alignment: Alignment.centerLeft,
-          child: _SearchButton(onPressed: search),
-        ),
     ];
-    return ListView.builder(
-      itemCount: items.length,
-      itemBuilder: (context, index) => items[index](context),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: ListView.builder(
+            itemCount: items.length,
+            itemBuilder: (context, index) => items[index](context),
+          ),
+        ),
+        // Under the list, where a long table does not carry it away.
+        if (_search() case final search?) _SearchButton(onPressed: search),
+      ],
     );
   }
 }

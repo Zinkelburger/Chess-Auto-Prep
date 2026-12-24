@@ -157,9 +157,12 @@ class _FoundGamesState extends State<FoundGames>
           ? 'Download TWIC or import a PGN to browse games.'
           : 'Import a PGN to add your own games here.';
     }
-    return library.filter.rules.active.isEmpty
+    if (library.filter.rules.active.isNotEmpty) {
+      return 'No games match these filters.';
+    }
+    return library.size.unplaced == 0
         ? 'No games reached this position.'
-        : 'No games match these filters.';
+        : 'No indexed games reached this position.';
   }
 
   Widget _pages(BuildContext context) {

@@ -271,7 +271,7 @@ final class SqliteMasterCorpus implements MasterCorpus {
     Future<void>? cancel,
   }) async {
     final known = _hitsFor(path);
-    final condition = among == null ? null : _Among.of(among);
+    final condition = among == null ? null : _among(among);
     final result = await _read(
       'browse master games',
       _unread,
@@ -358,8 +358,10 @@ final class SqliteMasterCorpus implements MasterCorpus {
 
 /// [work] off the UI isolate; a failure is logged and answered as the
 /// sentence [describe] writes for it. When [cancel] completes first the
-/// isolate is killed, so a search nobody waits for stops reading; SQLite
-/// closes what it had open when the isolate's memory is collected.
+/// isolate is killed, so a search nobody waits for stops, in a regular
+/// expression that would never end too; what SQLite had open is closed as
+/// the isolate goes. Killing is safe because SQLite never calls into Dart
+/// here: a statement under way runs to its next row, and Dart stops there.
 Future<CorpusResult<T>> _read<T>(
   String action,
   String Function(Object error) describe,
@@ -490,32 +492,23 @@ CorpusPosition Function() _reachingPart(
 /// The games a search is held to, as a condition: a list of ids SQLite looks
 /// up one by one while there are few, and past that a bit for each game,
 /// asked as it walks the games in the order they are shown.
-sealed class _Among {
-  factory _Among.of(PositionGames games) =>
-      games.length <= _most ? _Ids(games.ids) : _Bits(games.bits);
+typedef _Among = ({bool few, GameCondition condition});
 
-  /// Reading a row costs as much as passing a hundred by.
-  static const _most = 20000;
+_Among _among(PositionGames games) => games.length <= _mostListed
+    ? _listed(games.ids)
+    : (few: false, condition: hasBit(games.bits));
 
-  /// The condition, once [db] has the function it calls.
-  String on(Database db);
-}
+_Among _listed(List<int> ids) =>
+    (few: true, condition: (sql: 'id IN (${ids.join(',')})', args: const []));
 
-final class _Ids implements _Among {
-  const _Ids(this.ids);
-  final List<int> ids;
+/// Reading a row costs as much as passing a hundred by.
+const _mostListed = 20000;
 
-  @override
-  String on(Database db) => 'id IN (${ids.join(',')})';
-}
-
-final class _Bits implements _Among {
-  const _Bits(this.bits);
-  final Uint8List bits;
-
-  @override
-  String on(Database db) => hasBit(db, 'reaches', bits);
-}
+/// [conditions], all of which a game must meet.
+GameCondition _all(List<GameCondition> conditions) => (
+  sql: conditions.map((condition) => condition.sql).join(' AND '),
+  args: [for (final condition in conditions) ...condition.args],
+);
 
 (CorpusPage, ShapeHits?) _search(
   String path,
@@ -529,18 +522,19 @@ final class _Bits implements _Among {
   final db = _open(path);
   try {
     final query = GameQuery(db, filter.rules, known: known);
-    final where = [
-      ?among?.on(db),
-      notLeftOut(db),
-      '(${query.where})',
-    ].join(' AND ');
-    final rows = _pageOf(
-      db,
-      filter,
-      where: where,
-      args: query.args,
-      few: among is _Ids,
-    );
+    final from = _all([
+      ?among?.condition,
+      (sql: notLeftOut(db), args: const []),
+    ]);
+    final few = among != null && among.few;
+    final rows = switch (query.condition) {
+      final condition? => _pageOf(db, filter, _all([from, condition]), few),
+      // To put the strongest first every game has to be asked anyway.
+      null when filter.strongestFirst || few => switch (_kept(query, from)) {
+        (:final condition, :final few) => _pageOf(db, filter, condition, few),
+      },
+      null => _pageWalked(db, filter, query, from),
+    };
     final moves = MasterMovetext(db);
     return (
       (
@@ -556,21 +550,41 @@ final class _Bits implements _Among {
   }
 }
 
-/// The page [filter] asks for of the games [where] keeps, and one more when
+/// The games of [from] that pass [query].
+_Among _kept(GameQuery query, GameCondition from) {
+  final ids = <int>[];
+  query.walk(from, (id) {
+    ids.add(id);
+    return true;
+  });
+  if (ids.length <= _mostListed) return _listed(ids);
+  final bits = Uint8List((ids.reduce(max) >> 3) + 1);
+  for (final id in ids) {
+    bits[id >> 3] |= 1 << (id & 7);
+  }
+  return (few: false, condition: hasBit(bits));
+}
+
+const _page = corpusPageGames + 1;
+const _shown =
+    'SELECT id, white, black, event, date, eco, result, white_elo, '
+    'black_elo, movetext FROM games';
+
+/// The complement of [_dated] spelled so the date index finds it.
+const _undated = "(date < '1' OR date >= '3')";
+
+/// The page [filter] asks for of the games [kept] keeps, and one more when
 /// there are more. [few] games are read and sorted whole.
 List<Row> _pageOf(
   Database db,
-  CorpusFilter filter, {
-  required String where,
-  required List<Object?> args,
-  required bool few,
-}) {
-  const page = corpusPageGames + 1;
+  CorpusFilter filter,
+  GameCondition kept,
+  bool few,
+) {
+  final (sql: where, :args) = kept;
   List<Row> select(String also, String order, int limit, int offset) =>
       db.select(
-        'SELECT id, white, black, event, date, eco, result, white_elo, '
-        'black_elo, movetext FROM games WHERE $where AND $also '
-        'ORDER BY $order LIMIT ? OFFSET ?',
+        '$_shown WHERE $where AND $also ORDER BY $order LIMIT ? OFFSET ?',
         [...args, limit, offset],
       );
   final offset = filter.offset.clamp(0, 100000000);
@@ -579,7 +593,7 @@ List<Row> _pageOf(
       '1',
       'min(coalesce(white_elo, 0), coalesce(black_elo, 0)) DESC, '
           '($_dated) DESC, date DESC, id DESC',
-      page,
+      _page,
       offset,
     );
   }
@@ -587,14 +601,14 @@ List<Row> _pageOf(
     return select(
       '1',
       '($_dated) DESC, CASE WHEN $_dated THEN date END DESC, id DESC',
-      page,
+      _page,
       offset,
     );
   }
   // Dates like `????.??.??` sort after the digits, so the dated games are
   // paged first along the date index and the undated ones after.
-  final rows = select(_dated, 'date DESC, id DESC', page, offset);
-  if (rows.length == page) return rows;
+  final rows = select(_dated, 'date DESC, id DESC', _page, offset);
+  if (rows.length == _page) return rows;
   final dated = rows.isNotEmpty
       ? offset + rows.length
       : db
@@ -606,14 +620,41 @@ List<Row> _pageOf(
             as int;
   return [
     ...rows,
-    ...select(
-      // The complement of [_dated] spelled so the date index finds it.
-      "(date < '1' OR date >= '3')",
-      'id DESC',
-      page - rows.length,
-      max(0, offset - dated),
-    ),
+    ...select(_undated, 'id DESC', _page - rows.length, max(0, offset - dated)),
   ];
+}
+
+/// The same page when Dart has to be asked about each game: the games are
+/// walked in the order they are shown, only as far as the page reaches.
+List<Row> _pageWalked(
+  Database db,
+  CorpusFilter filter,
+  GameQuery query,
+  GameCondition from,
+) {
+  final page = <int>[];
+  var before = filter.offset;
+  bool visit(int id) {
+    if (before > 0) {
+      before--;
+    } else {
+      page.add(id);
+    }
+    return page.length < _page;
+  }
+
+  for (final (dates, order) in const [
+    (_dated, 'date DESC, id DESC'),
+    (_undated, 'id DESC'),
+  ]) {
+    if (page.length == _page) break;
+    query.walk(_all([from, (sql: dates, args: const [])]), visit, order: order);
+  }
+  final rows = {
+    for (final row in db.select('$_shown WHERE id IN (${page.join(',')})'))
+      row['id'] as int: row,
+  };
+  return [for (final id in page) rows[id]!];
 }
 
 CorpusCount _count(
@@ -626,31 +667,27 @@ CorpusCount _count(
   final db = _open(path);
   try {
     final query = GameQuery(db, filter.rules, known: known);
-    if (among == null) {
+    final from = among == null
+        ? (sql: notLeftOut(db), args: const <Object?>[])
+        : _among(among).condition;
+    if (query.condition case final condition? when among == null) {
+      final (:sql, :args) = _all([from, condition]);
       final rows = db.select(
-        'SELECT count(*) AS n FROM games '
-        'WHERE ${notLeftOut(db)} AND (${query.where})',
-        query.args,
+        'SELECT count(*) AS n FROM games WHERE $sql',
+        args,
       );
       return (games: rows.first['n'] as int, answer: null);
     }
-    final kept = Uint8List(among.length == 0 ? 0 : (among.ids.last >> 3) + 1);
-    var games = 0;
-    final rows = db.prepare(
-      'SELECT id FROM games WHERE ${_Among.of(among).on(db)} '
-      'AND (${query.where})',
+    final kept = Uint8List(
+      among == null || among.length == 0 ? 0 : (among.ids.last >> 3) + 1,
     );
-    try {
-      final cursor = rows.selectCursor(query.args);
-      while (cursor.moveNext()) {
-        final id = cursor.current.columnAt(0) as int;
-        kept[id >> 3] |= 1 << (id & 7);
-        games++;
-      }
-    } finally {
-      rows.close();
-    }
-    return (games: games, answer: among.answer(kept));
+    var games = 0;
+    query.walk(from, (id) {
+      if (among != null) kept[id >> 3] |= 1 << (id & 7);
+      games++;
+      return true;
+    });
+    return (games: games, answer: among?.answer(kept));
   } finally {
     db.close();
   }

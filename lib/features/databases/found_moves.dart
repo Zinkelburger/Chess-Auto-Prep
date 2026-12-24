@@ -18,8 +18,16 @@ import 'position_board.dart';
 /// from there. While another position is being looked for the last table
 /// stays, dimmed, and takes no click.
 class FoundMoves extends StatefulWidget {
-  const FoundMoves({super.key, required this.library, required this.board});
+  const FoundMoves({
+    super.key,
+    required this.library,
+    required this.board,
+    required this.prompts,
+  });
   final DatabaseLibrary library;
+
+  /// Whether the way to index games is shown over the table.
+  final bool prompts;
   final PositionBoard board;
 
   @override
@@ -60,7 +68,7 @@ class _FoundMovesState extends State<FoundMoves>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        IndexPrompt(library: library),
+        if (widget.prompts) IndexPrompt(library: library),
         if (found != null && _reached(found.answer) > 0)
           Expanded(
             child: IgnorePointer(
@@ -81,7 +89,7 @@ class _FoundMovesState extends State<FoundMoves>
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const ExplorerHeader(),
+        const ExplorerHeader(ticked: false),
         Expanded(
           child: ListView(
             children: [
@@ -89,6 +97,7 @@ class _FoundMovesState extends State<FoundMoves>
                 ExplorerMoveRow(
                   key: ValueKey(row.uci),
                   row: row,
+                  ticked: false,
                   onHover: (anchor) => _hover(row, anchor),
                   onLeave: _preview.leave,
                   onTap: () {
@@ -96,7 +105,7 @@ class _FoundMovesState extends State<FoundMoves>
                     widget.board.playFromSearch(row.uci);
                   },
                 ),
-              ExplorerTotals(answer: answer),
+              ExplorerTotals(answer: answer, ticked: false),
             ],
           ),
         ),

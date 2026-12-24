@@ -410,6 +410,7 @@ TYPE_BODY = re.compile(
     re.M,
 )
 ISOLATE_RUN = re.compile(r"\bIsolate\.run\s*(?:<[^>]*>)?\s*\(")
+SQLITE_CALLS_DART = re.compile(r"\.create(?:Aggregate|Window)?Function\s*(?:<[^>]*>)?\s*\(|\.createCollation\s*\(")
 STATIC_MEMBER = re.compile(r"^(?:@[\w.]+(?:\([^)]*\))?\s*)*(?:static|factory)\b")
 
 
@@ -418,8 +419,17 @@ def check_isolates(where: str, source: str, findings: list[str]) -> None:
     extension. Its closure shares the member's context with every closure
     there, so one that uses `this` sends the whole owner with it, and an
     owner holding a future, port or socket cannot be sent at all. Call a
-    top-level function that takes only plain data instead."""
+    top-level function that takes only plain data instead.
+
+    No Dart function for SQLite to call either: it aborts the app when its
+    isolate is killed meanwhile."""
     clean = blank_literals(source)
+    for m in SQLITE_CALLS_DART.finditer(clean):
+        line = clean.count("\n", 0, m.start()) + 1
+        findings.append(
+            f"{where}:{line}: a Dart function for SQLite to call aborts the "
+            "app when its isolate is killed; ask Dart about the rows instead"
+        )
     for m in TYPE_BODY.finditer(clean):
         depth, end = 1, m.end()
         while end < len(clean) and depth:

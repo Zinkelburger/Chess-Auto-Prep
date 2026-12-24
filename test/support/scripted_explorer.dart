@@ -143,6 +143,7 @@ Explorer explorerOver(
   LocalGames? thisFile,
   SavedGames? myGames,
   WholeGames? whole,
+  Listenable? twicChanged,
   Duration debounce = Duration.zero,
 }) => Explorer(
   session: session,
@@ -153,6 +154,7 @@ Explorer explorerOver(
     thisFile: thisFile ?? ScriptedLocalGames(),
     myGames: myGames ?? ScriptedLocalGames(),
     whole: whole,
+    twicChanged: twicChanged,
   ),
   debounce: debounce,
 );
