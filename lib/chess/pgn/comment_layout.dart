@@ -98,11 +98,17 @@ List<CommentBlock> layoutComment(String comment, {required Fen at}) {
 /// same lines as the moves around it, as books print the notes of a side
 /// line: one paragraph, with no heading, quote or diagram in it.
 bool runsOn(String comment) {
-  final text = comment.replaceAll(_machineToken, ' ').trim();
+  final text = comment.contains('[%')
+      ? comment.replaceAll(_machineToken, ' ').trim()
+      : comment.trim();
+  // Asked of every note of a book at once, so each search is only made where
+  // a plain look finds what it needs.
   return text.length <= _paragraphProseLength &&
-      !text.contains(_shortBreak) &&
-      !text.contains(_marker) &&
-      !text.contains(_bareFen);
+      !((text.contains('\n') || text.contains('•')) &&
+          text.contains(_shortBreak)) &&
+      !((text.contains('Start') || text.contains('End')) &&
+          text.contains(_marker)) &&
+      !(text.contains('/') && text.contains(_bareFen));
 }
 
 /// The state one pass over a comment carries: the blocks so far and the
