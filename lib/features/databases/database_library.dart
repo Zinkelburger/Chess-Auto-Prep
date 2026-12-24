@@ -481,6 +481,8 @@ final class DatabaseLibrary extends ChangeNotifier {
           : 'Indexed ${_games(indexed)}.';
     }
     _notify();
+    // The index is part of the file the Storage total measured.
+    await measure();
   }
 
   void stopIndexing() {
