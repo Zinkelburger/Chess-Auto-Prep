@@ -73,6 +73,8 @@ repertoires-audit-done
   tap text="Audit this chapter"
   wait text=Checked timeout=90000
 repertoires-expectimax-running
+  try tap tooltip="1 more tab"
+  try tap tooltip="2 more tabs"
   tap text=Expectimax
   tap tooltip="Start (Home)"
   tap tooltip="Forward (→)"
