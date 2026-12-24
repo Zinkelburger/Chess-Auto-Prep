@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import 'dialog_content.dart';
 import 'problem_line.dart';
 import 'progress_line.dart';
 import 'theme.dart';
@@ -165,6 +166,7 @@ class _FormDialogState extends State<FormDialog> {
   @override
   Widget build(BuildContext context) {
     final busy = widget.busy;
+    final tells = widget.canFail || widget.problem != null;
     final content = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -174,8 +176,7 @@ class _FormDialogState extends State<FormDialog> {
           value: busy ? widget.progress : null,
         ),
         Flexible(child: widget.body),
-        if (widget.canFail || widget.problem != null)
-          ProblemLine(widget.problem, action: widget.problemAction),
+        if (tells) ProblemLine(widget.problem, action: widget.problemAction),
       ],
     );
     final onCancel = widget.onCancel;
@@ -187,9 +188,18 @@ class _FormDialogState extends State<FormDialog> {
         onKeyEvent: _key,
         child: AlertDialog(
           title: Text(widget.title),
-          content: widget.width == null
-              ? content
-              : SizedBox(width: widget.width, child: content),
+          // The line held for a problem is itself most of the gap over the
+          // buttons.
+          contentPadding: EdgeInsets.fromLTRB(
+            Space.xl,
+            Space.l,
+            Space.xl,
+            tells ? Space.xs : Space.xl,
+          ),
+          content: switch (widget.width) {
+            null => content,
+            final width => DialogContent(width: width, child: content),
+          },
           actions: [
             if (widget.cancel case final cancel?)
               TextButton(

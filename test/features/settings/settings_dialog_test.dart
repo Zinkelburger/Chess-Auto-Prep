@@ -181,7 +181,7 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'mem');
     await tester.pumpAndSettle();
     expect(find.text('Memory'), findsOneWidget);
-    expect(find.text('ENGINE'), findsOneWidget);
+    expect(find.text('Engine'), findsNWidgets(2), reason: 'place, heading');
     expect(find.text('Board coordinates'), findsNothing);
     await tester.enterText(find.byType(TextField).first, 'zzz');
     await tester.pumpAndSettle();

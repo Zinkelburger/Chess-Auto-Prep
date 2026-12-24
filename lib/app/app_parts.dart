@@ -73,7 +73,6 @@ final class AppParts {
   late final gamesCache = GamesCache(
     env.store,
     folder: env.folders.gamesLibrary,
-    notes: env.myGamesNotes,
   );
 
   /// The user's books and the one in use.
@@ -95,19 +94,6 @@ final class AppParts {
     saver,
     books,
     catalog,
-  );
-
-  late final databases = DatabaseLibrary(
-    path: env.masterGames,
-    corpus: env.masterCorpus,
-    picker: env.viewerPicker,
-    documents: env.store,
-    collections: env.folders.collections,
-    pending: env.pendingWrites,
-    download: env.masterGames == null
-        ? null
-        : TwicDownload(env.masterGames!, pendingWrites: env.pendingWrites),
-    places: env.storage,
   );
 
   late final _workspace = WorkspaceWiring(
@@ -219,6 +205,19 @@ final class AppParts {
     documents.studies,
     gamesCache,
     training.lines,
+  );
+
+  late final databases = DatabaseLibrary(
+    path: env.masterGames,
+    corpus: env.masterCorpus,
+    picker: env.viewerPicker,
+    documents: env.store,
+    collections: env.folders.collections,
+    pending: env.pendingWrites,
+    download: env.masterGames == null
+        ? null
+        : TwicDownload(env.masterGames!, pendingWrites: env.pendingWrites),
+    places: env.storage,
   );
 
   /// The app's own updates; null where the environment has none.
@@ -397,6 +396,7 @@ final class AppParts {
     _place.dispose();
     requests.dispose();
     _workspace.dispose();
+    // The explorer in the workspace listens to the databases.
     databases.dispose();
     documents.dispose();
     account.dispose();

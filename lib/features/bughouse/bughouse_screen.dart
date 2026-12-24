@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../ui/app_keys.dart';
+import '../../ui/bughouse_sizes.dart';
 import '../../ui/screen_keys.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import 'bughouse_lab.dart';
 import 'lab_engine.dart';
@@ -34,23 +36,23 @@ class BughouseScreen extends StatelessWidget {
 
   /// As large as the boards on screen can be beside the panel, and under
   /// the height the hands (a square tall each) and, with two boards, the
-  /// chrome need.
-  static double boardSize(BoxConstraints box, LabBoards boards) {
-    const hands = 2 * labSeatPadding;
+  /// name over a board and its engine rows need with the text [scale] times
+  /// its normal size.
+  static double boardSize(
+    BoxConstraints box,
+    LabBoards boards, {
+    double scale = 1,
+  }) {
     final width = box.maxWidth - labPanelMinWidth - labColumnGap;
-    return switch (boards) {
-      LabBoards.one =>
-        math
-            .min(width, (box.maxHeight - hands) / (1 + 2 / 8))
-            .clamp(labBoardMin, labOneBoardMax),
-      LabBoards.two =>
-        math
-            .min(
-              (width - labBoardGap) / 2,
-              (box.maxHeight - hands - labBoardChrome) / (1 + 2 / 8),
-            )
-            .clamp(labBoardMin, labBoardMax),
-    };
+    final height = box.maxHeight - 2 * labSeatPadding;
+    const withHands = 1 + 2 / 8;
+    return math.max(labBoardMin, switch (boards) {
+      LabBoards.one => math.min(width, height / withHands),
+      LabBoards.two => math.min(
+        (width - labBoardGap) / 2,
+        (height - labBoardLabelHeight * scale - labBoardRowsHeight) / withHands,
+      ),
+    });
   }
 
   @override
@@ -72,22 +74,16 @@ class BughouseScreen extends StatelessWidget {
                   child: TableBoards(
                     lab: lab,
                     engine: engine,
-                    boardSize: boardSize(box, lab.boards),
+                    boardSize: boardSize(
+                      box,
+                      lab.boards,
+                      scale: textScaleOf(context),
+                    ),
                   ),
                 ),
                 const SizedBox(width: labColumnGap),
                 Expanded(
-                  child: Align(
-                    alignment: Alignment.topLeft,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: lab.single
-                            ? labOneBoardPanelMaxWidth
-                            : labPanelMaxWidth,
-                      ),
-                      child: LabPanel(lab: lab, engine: engine),
-                    ),
-                  ),
+                  child: LabPanel(lab: lab, engine: engine),
                 ),
               ],
             ),

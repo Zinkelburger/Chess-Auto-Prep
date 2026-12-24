@@ -32,6 +32,16 @@ void main() {
     expect(ago(const Duration(days: 8)), isNot(contains('ago')));
   });
 
+  test('a moment is its day and the time, the seconds only when asked', () {
+    String at(DateTime when, {bool seconds = false}) =>
+        momentOf(when, now: now, seconds: seconds);
+    expect(at(DateTime(2026, 9, 19, 9, 5)), 'Today 9:05');
+    expect(at(DateTime(2026, 9, 18, 23, 59)), 'Yesterday 23:59');
+    expect(at(DateTime(2026, 3, 2, 14, 32)), 'Mar 2 14:32');
+    expect(at(DateTime(2025, 12, 31, 14, 32)), 'Dec 31, 2025 14:32');
+    expect(at(DateTime(2026, 9, 19, 9, 5, 7), seconds: true), 'Today 9:05:07');
+  });
+
   test('a clock that is a little fast does not count backwards', () {
     expect(
       relativeTime(now.add(const Duration(seconds: 30)), now: now),
