@@ -77,8 +77,11 @@ final class Monkey {
       if (!isFlutters(details)) _errors.add(reportOf(details));
     };
     void logged(LogEntry entry) {
-      // A disk the sitting filled is no fault of the app's.
-      if (entry.level != LogLevel.error || entry.line.contains(diskFull)) {
+      // Neither a disk the sitting filled nor a file that is no PGN is a
+      // fault of the app's.
+      if (entry.level != LogLevel.error ||
+          entry.line.contains(diskFull) ||
+          entry.line.contains('it is left untouched')) {
         return;
       }
       _errors.add('logged: ${entry.line}');
