@@ -193,7 +193,10 @@ comes back to the level it was left on, and Back and Forward keep the id.
   viewer's list says about a file's games.
 - `workspace/reading/move_tree_view.dart` draws a game or chapter as rows and notes:
   `move_blocks.dart` lays them out as values, `move_list.dart` builds the ones near
-  the screen and brings a move into view.
+  the screen, brings a move into view and holds the page as lines fold.
+  `line_folds.dart` (`session.cursor.folds`) owns which side lines are folded;
+  `line_frame.dart` draws the rule that folds one, and `move_mark.dart` marks where
+  each move is written, for the page to be held by it.
 - `workspace/board/board_room.dart` is the board's size: pure functions from the
   room, the engine's lines and the panes side by side (`ActionLayout.columns`),
   used by `BoardAndCard` for the column and `board_column.dart` for the board in

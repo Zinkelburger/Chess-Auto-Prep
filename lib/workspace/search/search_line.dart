@@ -35,7 +35,7 @@ class SearchLine extends StatelessWidget {
   /// Whether that search prepares White: the score is the side's it is for.
   final bool forWhite;
 
-  final void Function(SearchStep step, Offset anchor) onHover;
+  final void Function(SearchStep step, Rect anchor) onHover;
   final VoidCallback onLeave;
 
   /// Asked to play the line up to a move: every step as far as it.

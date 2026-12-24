@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../../chess/pgn/game_tree.dart';
 import '../../chess/pgn/move_label.dart';
+import '../../ui/app_icons.dart';
 import '../../ui/app_keys.dart';
 import '../../ui/list_row.dart' show rowExtent;
 import '../../ui/listening_state.dart';
 import '../../ui/theme.dart';
+import '../../ui/tool_button.dart';
 import '../board/line_preview.dart';
 import '../board/preview_target.dart';
 import '../document/document_session.dart';
+import 'move_list.dart' show readingInsetIn;
 
 /// Where the file goes on in more than one way from the board, the moves it
 /// goes on with, on one line under the moves: the main one bold and first,
@@ -20,12 +23,21 @@ import '../document/document_session.dart';
 /// nothing over it moves as the cursor does or as the first variation is
 /// played.
 class ForkLine extends StatefulWidget {
-  const ForkLine({super.key, required this.session, this.keepsRoom = false});
+  const ForkLine({
+    super.key,
+    required this.session,
+    this.keepsRoom = false,
+    this.folds = true,
+  });
 
   final DocumentSession session;
 
   /// Whether the line is there before the file has a variation.
   final bool keepsRoom;
+
+  /// Whether the moves over the line are the session's, for its end to have
+  /// the button that folds their side lines.
+  final bool folds;
 
   @override
   State<ForkLine> createState() => _ForkLineState();
@@ -82,7 +94,33 @@ class _ForkLineState extends State<ForkLine> with ListeningState<ForkLine> {
         : tree.nodeAt(at)?.children ?? const <MoveNode>[];
     return SizedBox(
       height: rowExtent(context, engineRowHeight),
-      child: moves.length < 2 ? null : _moves(context, at, moves),
+      child: Row(
+        children: [
+          Expanded(
+            child: moves.length < 2
+                ? const SizedBox.shrink()
+                : _moves(context, at, moves),
+          ),
+          if (_forks && widget.folds) _foldAll(),
+          const SizedBox(width: Space.s),
+        ],
+      ),
+    );
+  }
+
+  /// The game's main line alone, and everything again.
+  Widget _foldAll() {
+    final folds = widget.session.cursor.folds;
+    return ListenableBuilder(
+      listenable: folds,
+      builder: (context, _) => ToolButton(
+        icon: folds.allFolded ? AppIcons.unfoldAll : AppIcons.foldAll,
+        size: IconSize.menu,
+        tooltip: folds.allFolded
+            ? 'Open all side lines'
+            : 'Fold all side lines',
+        onPressed: () => folds.turnAll(folded: !folds.allFolded),
+      ),
     );
   }
 
@@ -90,48 +128,50 @@ class _ForkLineState extends State<ForkLine> with ListeningState<ForkLine> {
       LinePreviewOverlay(
         preview: _preview,
         orientation: widget.session.orientation,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: readingCardInset),
-          child: Row(
-            children: [
-              Tooltip(
-                message: AppKey.enterVariation.tip('Take the second move'),
-                child: Text(
-                  moveNumberLabel(moves.first, startsLine: true),
-                  style: monoText.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+        child: LayoutBuilder(
+          builder: (context, room) => Padding(
+            padding: EdgeInsets.only(left: readingInsetIn(room.maxWidth)),
+            child: Row(
+              children: [
+                Tooltip(
+                  message: AppKey.enterVariation.tip('Take the second move'),
+                  child: Text(
+                    moveNumberLabel(moves.first, startsLine: true),
+                    style: monoText.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: Space.xs),
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    spacing: Space.xs,
-                    children: [
-                      for (final (branch, move) in moves.indexed)
-                        LineMoveToken(
-                          label: '',
-                          san: move.san,
-                          height: rowExtent(context, engineRowHeight),
-                          strong: branch == 0,
-                          onHover: (anchor) => _preview.rest(
-                            () => LinePreview(
-                              fen: move.fen,
-                              lastMove: move.uci,
-                              anchor: anchor,
+                const SizedBox(width: Space.xs),
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      spacing: Space.xs,
+                      children: [
+                        for (final (branch, move) in moves.indexed)
+                          LineMoveToken(
+                            label: '',
+                            san: move.san,
+                            height: rowExtent(context, engineRowHeight),
+                            strong: branch == 0,
+                            onHover: (anchor) => _preview.rest(
+                              () => LinePreview(
+                                fen: move.fen,
+                                lastMove: move.uci,
+                                anchor: anchor,
+                              ),
                             ),
+                            onLeave: _preview.leave,
+                            onTap: () =>
+                                widget.session.cursor.goTo(at.child(branch)),
                           ),
-                          onLeave: _preview.leave,
-                          onTap: () =>
-                              widget.session.cursor.goTo(at.child(branch)),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );
