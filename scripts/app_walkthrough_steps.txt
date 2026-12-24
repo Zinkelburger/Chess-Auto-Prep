@@ -142,6 +142,7 @@ repertoires-course-outline
 train-home
   mode Repertoires
   try tap tooltip=Repertoires
+  wait text=Petroff
   type text=Petroff tooltip="Search repertoires"
   pause 1
   try tap text=Petroff
