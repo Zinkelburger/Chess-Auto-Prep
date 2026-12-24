@@ -2,7 +2,6 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
-import '../../chess/fen.dart';
 import '../../chess/training/training_line.dart';
 import '../../storage/chapter_files.dart';
 import '../../workspace/book/book_moves.dart';
@@ -11,6 +10,7 @@ import '../../workspace/book/repertoire_shelf.dart';
 import 'likely_lines.dart';
 import 'lines_to_train.dart';
 import 'player_analysis.dart';
+import 'their_games.dart';
 
 /// Takes the lines to train out of all those of the book.
 typedef LinePick = List<TrainingLine> Function(List<TrainingLine> book);
@@ -56,9 +56,10 @@ final class PlayerBook extends ChangeNotifier {
     _shelf.forget();
   }
 
-  /// The chapters of the book in use for [side] with any moves in them.
+  /// The chapters of the book in use for [side] with any moves in them, but
+  /// for those of model games.
   List<BookChapter> _chapters(Side side) => [
-    for (final (ref, index) in moves.chapters(side))
+    for (final (ref, index) in moves.linesFor(side))
       if (index.movesAt(index.start.position)?.isNotEmpty ?? false)
         (ref: ref, index: index, repertoire: p.dirname(ref.path)),
   ];
@@ -102,15 +103,7 @@ final class PlayerBook extends ChangeNotifier {
     final likely = as(side);
     if (!likely.lines.any((line) => line.answered)) return null;
     final games = _games(side);
-    return (book) => linesToTrain(likely, games, book);
-  }
-
-  /// The newest of the games looked at that reached [fen].
-  int? gameAt(Fen fen) {
-    final at = analysis.corpus?.at(fen, analysis.side);
-    return at == null
-        ? null
-        : analysis.gameIndexes.where(at.games.contains).firstOrNull;
+    return (book) => linesToTrain(likely, games, book, side: side.opposite);
   }
 
   @override

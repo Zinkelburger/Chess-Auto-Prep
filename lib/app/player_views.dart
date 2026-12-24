@@ -133,9 +133,9 @@ final class PlayersView extends ModeView {
     return true;
   }
 
-  /// [line] in the newest of their games that came to it.
+  /// [line] in the newest of their games that came to it by those moves.
   Future<bool> _openLine(LikelyLine line) async {
-    final game = players.book.gameAt(line.fen);
+    final game = line.game;
     return game != null && await _open(game, null, fen: line.fen);
   }
 

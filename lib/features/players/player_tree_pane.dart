@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import '../../chess/explorer_answer.dart';
 import '../../chess/fen.dart';
-import '../../chess/pgn/tree_edit.dart' show nullMoveSan;
 import '../../ui/app_icons.dart';
 import '../../ui/list_message.dart';
 import '../../ui/pane_header.dart';
@@ -14,7 +13,6 @@ import '../../workspace/book/book_moves.dart';
 import '../../workspace/document/document_session.dart';
 import '../../workspace/explorer/explorer.dart' show ExplorerRow, explorerRows;
 import '../../workspace/explorer/explorer_rows.dart';
-import 'likely_lines.dart';
 import 'player_analysis.dart';
 import 'player_book.dart';
 
@@ -156,25 +154,17 @@ class _PlayerTreePaneState extends State<PlayerTreePane> {
 
   /// Their moves, or at the user's turn the ones played against them: each
   /// marked when the book plays it, then the book's own that none of these
-  /// games had. A reply of theirs that is common and has no answer in a book
-  /// that answers others here is a gap.
+  /// games had. A reply of theirs that is a gap in My book is one here,
+  /// though the book may have written the move and stopped there.
   Iterable<Widget> _moves(Fen fen, ExplorerAnswer answer) {
     final rows = explorerRows(fen, answer);
     final here = widget.book.moves.at(fen, analysis.side.opposite);
-    // A course has nobody move where it talks about the position.
-    final plays = here.moves.where((move) => move.san != nullMoveSan).toList();
-    final theirs = fen.whiteToMove == (analysis.side == Side.white);
-    final scarce = analysis.gameIndexes.length < scarceGames;
-    final onTheWay = widget.book.as(analysis.side).onTheWay;
+    final gaps = widget.book.as(analysis.side).gapsAt(fen);
     ExplorerMoveRow row(ExplorerRow row, BookMove? move) => ExplorerMoveRow(
       key: ValueKey(row.uci),
       row: row,
-      book: move,
-      gap:
-          theirs &&
-          plays.isNotEmpty &&
-          isCommonReply(row.games, answer.total, scarce: scarce) &&
-          !onTheWay.contains(row.after.position),
+      book: gaps.contains(row.uci) ? null : move,
+      gap: gaps.contains(row.uci),
       onHover: (anchor) => _hover.rest(
         anchor,
         from: fen,
@@ -186,7 +176,7 @@ class _PlayerTreePaneState extends State<PlayerTreePane> {
     return [
       for (final move in rows) row(move, here.leadingTo(move.after)),
       for (final move in here.beside([for (final row in rows) row.after]))
-        if (plays.contains(move)) row(ExplorerRow.unlisted(move), move),
+        row(ExplorerRow.unlisted(move), move),
     ];
   }
 

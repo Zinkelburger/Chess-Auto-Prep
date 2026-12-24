@@ -101,12 +101,12 @@ void main() {
     expect(book().as(Side.white).gaps, 0);
   });
 
-  test('a game at a position is the newest that came to it', () async {
+  test('a line is opened in the newest game that came to it', () async {
     book().watch();
     await settle();
     final scotch = book().as(Side.white).lines.last;
     final analysis = w.parts.players.analysis;
-    final game = analysis.corpus!.games[book().gameAt(scotch.fen)!];
+    final game = analysis.corpus!.games[scotch.game!];
     expect(game.source.text, contains('3. d4'));
   });
 

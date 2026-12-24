@@ -38,8 +38,9 @@ abstract interface class TheirGames {
   /// How games from the first move come to [fen]; null when none does.
   WayTo? wayTo(Fen fen);
 
-  /// How games from the first move came to [fen]; null when none did.
-  PlayedOrder? orderTo(Fen fen);
+  /// How games from the first move came to [fen], or those of them that came
+  /// by the move [last]; null when none did.
+  PlayedOrder? orderTo(Fen fen, {PlayedMove? last});
 }
 
 /// [uci] played from [fen].
@@ -61,7 +62,7 @@ final class NoGames implements TheirGames {
   @override
   WayTo? wayTo(Fen fen) => null;
   @override
-  PlayedOrder? orderTo(Fen fen) => null;
+  PlayedOrder? orderTo(Fen fen, {PlayedMove? last}) => null;
 }
 
 /// The games of a corpus that the filters keep.
@@ -138,20 +139,26 @@ final class CorpusGames implements TheirGames {
   }
 
   @override
-  PlayedOrder? orderTo(Fen fen) {
+  PlayedOrder? orderTo(Fen fen, {PlayedMove? last}) {
+    final by = last == null
+        ? null
+        : _corpus.openings.gamesAt(last.from)[last.uci]?.toSet() ?? const {};
     final whole = {
       for (final game in _thatReached(fen))
-        if (_corpus.games[game].tag('FEN').isEmpty) game,
+        if (_corpus.games[game].tag('FEN').isEmpty)
+          if (by == null || by.contains(game)) game,
     };
+    bool isLast(PlayedMove move) =>
+        last == null ||
+        move.uci == last.uci && move.from.isAt(last.from.position);
     var most = const <int>[];
     PlayedOrder? order;
-    void follow(Fen at, List<String> sans, PlayedMove? last, List<int> games) {
+    void follow(Fen at, List<String> sans, PlayedMove? by, List<int> games) {
       if (games.length <= most.length) return;
-      if (fen.isAt(at.position)) {
-        if (last == null) return;
+      if (by != null && fen.isAt(at.position) && isLast(by)) {
         most = games;
         // The games are numbered the newest first.
-        order = (sans: sans, last: last, game: games.reduce(math.min));
+        order = (sans: sans, last: by, game: games.reduce(math.min));
         return;
       }
       if (at.ply >= fen.ply + _detour) return;

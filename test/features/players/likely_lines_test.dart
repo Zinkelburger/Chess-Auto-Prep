@@ -3,6 +3,7 @@
 // whatever the order of moves, the replies the book has no answer to, and
 // what does not count as one: a rare move, an aside, the end of a line.
 import 'package:chess_auto_prep/features/players/likely_lines.dart';
+import 'package:chess_auto_prep/features/players/their_games.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/opponent_fixture.dart';
@@ -41,7 +42,7 @@ void main() {
     expect(spanish.place?.chapter.name, 'Open');
     expect(spanish.place?.sans, ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5']);
     expect(spanish.bookPly, 8);
-    expect(spanish.last?.uci, 'f1b5');
+    expect(spanish.last.uci, 'f1b5');
   });
 
   test('a common reply with no answer in the book is a gap at the position '
@@ -101,15 +102,17 @@ void main() {
     expect(found.gaps, 0);
   });
 
-  test('where a course has nobody move, it only talks', () {
+  test('where a course has nobody move, it only talks: the line ends '
+      'there', () {
     final found = likelyLines(
       alexPlays([(10, '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6')]),
       bookOf({
         'Open': linesOf(['1. e4 e5 2. Nf3 Nc6 3. -- a6']),
       }),
     );
-    expect(moves(found.lines.single), 'e4 e5 Nf3');
-    expect(found.gaps, 0);
+    final line = found.lines.single;
+    expect((moves(line), line.bookPly), ('e4 e5 Nf3', 4));
+    expect(line.gaps.single.san, 'Bb5');
   });
 
   test('positions are matched whatever the order of moves', () {
@@ -176,15 +179,19 @@ void main() {
         ),
       }),
     );
-    final line = found.lines.single;
-    expect(moves(line), 'd4 Nf6 c4 g6 Nc3');
-    expect(percent(line), 60);
-    expect(line.place?.sans, ['Nc3']);
-    expect(found.gaps, 0, reason: 'the book is not about 1.e4 or 2.Bf4');
+    expect(
+      [
+        for (final line in found.lines)
+          (moves(line), percent(line), line.gaps.length),
+      ],
+      [('d4 Nf6 c4 g6 Nc3', 60, 0), ('d4 Nf6 Bf4', 20, 1), ('e4', 20, 1)],
+    );
+    expect(found.lines.first.place?.sans, ['Nc3']);
+    expect(found.lines.last.place, isNull);
   });
 
-  test('a first move on the way to a chapter that starts later is no gap, '
-      'whatever another chapter plays', () {
+  test('a first move on the way to a chapter that starts later is no gap; one '
+      'that never goes there is', () {
     final found = likelyLines(
       alexPlays([
         (6, '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7'),
@@ -208,7 +215,6 @@ void main() {
       [for (final line in found.lines) (moves(line), line.gaps.length)],
       [('d4 Nf6 c4 g6 Nc3', 0), ('e4', 0), ('c4', 1)],
     );
-    expect(found.onTheWay, isNotEmpty);
   });
 
   group('a chapter that starts later', () {
@@ -374,6 +380,57 @@ void main() {
         for (final gap in line.gaps) gap.san,
     };
     expect(found.gaps, gaps.length);
+  });
+
+  test('a way come to by two orders of moves is listed split or whole, not '
+      'both', () {
+    final found = likelyLines(
+      alexPlays([
+        (12, '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3 O-O'),
+        (6, '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. f3 O-O'),
+        (5, '1. c4 Nf6 2. Nc3 g6 3. e4 d6 4. d4 Bg7 5. Nf3 O-O'),
+      ]),
+      bookOf({
+        'Indian': linesOf([
+          '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3 O-O',
+          '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. f3 O-O',
+          '1. c4 Nf6 2. Nc3 g6 3. e4 d6 4. d4 Bg7',
+        ]),
+      }),
+    );
+    expect([
+      for (final line in found.lines) line.sans.last,
+    ], unorderedEquals(['Nf3', 'f3']));
+  });
+
+  test('a way that mostly comes out of another is on its line, whatever other '
+      'order comes to it now and then', () {
+    // 3.Nf3 is left whole: half of what follows is a move of its own.
+    const odd = [
+      'a3', 'b3', 'd5', 'e3', 'g3', 'h3', 'a4', 'b4', 'h4', 'Bd2', //
+      'Bg5', 'Bf4', 'Be3', 'Nbd2', 'Na3', 'Qa4', 'Qb3', 'Qc2', 'Qd2', 'Qd3',
+    ];
+    final found = likelyLines(
+      alexPlays([
+        (150, '1. e4 e5'),
+        (20, '1. d4 Nf6 2. c4 g6 3. Nf3 Bg7 4. Nc3 O-O'),
+        for (final san in odd) (1, '1. d4 Nf6 2. c4 g6 3. Nf3 Bg7 4. $san O-O'),
+        (2, '1. c4 Nf6 2. Nc3 g6 3. d4 Bg7 4. Nf3 O-O'),
+        (8, '1. c4 Nf6 2. Nc3 g6 3. d4 Bg7 4. e4 O-O'),
+      ]),
+      bookOf({
+        'All': linesOf([
+          '1. e4 e5',
+          '1. d4 Nf6 2. c4 g6 3. Nf3 Bg7 4. Nc3 O-O',
+          '1. c4 Nf6 2. Nc3 g6 3. d4 Bg7 4. e4 O-O',
+          '1. c4 Nf6 2. Nc3 g6 3. d4 Bg7 4. Nf3 O-O',
+        ]),
+      }),
+    );
+    expect(
+      [for (final line in found.lines) (moves(line), percent(line))],
+      [('e4', 75), ('d4 Nf6 c4 g6 Nf3', 20), ('c4 Nf6 Nc3 g6 d4 Bg7 e4', 4)],
+    );
   });
 
   test('of a person with a few games, every one counts', () {

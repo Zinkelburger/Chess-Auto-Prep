@@ -49,6 +49,7 @@ void main() {
     List<(int, String)> black = const [],
     String? search,
     double width = 560,
+    double textScale = 1,
   }) async {
     await tester.runAsync(() async {
       await w.parts.books.load();
@@ -68,6 +69,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: darkTheme(),
+        builder: (context, app) => MediaQuery.withClampedTextScaling(
+          minScaleFactor: textScale,
+          maxScaleFactor: textScale,
+          child: app!,
+        ),
         home: Scaffold(
           body: PlayerBookPane(
             book: w.parts.players.book,
@@ -114,6 +120,19 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Get games…'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the columns grow with the text', (tester) async {
+    double width(String words) => tester.getSize(find.text(words)).width;
+    await show(tester, white: [(15, _spanish)]);
+    const names = ['Likely', 'Your book', 'move 3'];
+    final normal = [for (final name in names) width(name)];
+    await show(tester, textScale: 1.5);
+    expect(
+      [for (final name in names) width(name)],
+      [for (final width in normal) width * 1.5],
+    );
     expect(tester.takeException(), isNull);
   });
 

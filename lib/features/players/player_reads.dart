@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:isolate';
 
@@ -25,7 +27,9 @@ final class PlayerRead {
 /// Reads people's saved games, and keeps those of the last few, so that
 /// going back to one of a tournament's players, or on to the one read
 /// ahead, waits for nothing. What is kept is used only while its files are
-/// as they were read.
+/// as they were read. Two are read at once, whoever steps through a group
+/// however quickly: a very large collection takes seconds and memory, and
+/// the ones only stepped past are never read.
 final class PlayerReads {
   PlayerReads(this._documents, this._cache);
 
@@ -43,6 +47,10 @@ final class PlayerReads {
   Future<void>? _ahead;
   bool _disposed = false;
 
+  static const _atOnce = 2;
+  int _under = 0;
+  final _waiting = Queue<Completer<void>>();
+
   /// What of a record decides which games are read and whose they are.
   static String readBy(Player player) => jsonEncode([
     player.names,
@@ -54,8 +62,12 @@ final class PlayerReads {
 
   /// The games of [player] as their files are now; [readAhead] of them is
   /// waited for first. [counted] hears how many there are before the openings
-  /// are built from them.
-  Future<PlayerRead> read(Player player, {void Function(int)? counted}) async {
+  /// are built from them. One no longer [wanted] when its turn comes throws.
+  Future<PlayerRead> read(
+    Player player, {
+    void Function(int)? counted,
+    bool Function()? wanted,
+  }) async {
     final key = readBy(player);
     if (key == _aheadKey) await _ahead;
     if (_kept.remove(key) case final known?) {
@@ -63,7 +75,32 @@ final class PlayerReads {
       if (await current(known.revisions)) return known;
       _kept.remove(key);
     }
-    return _read(player, counted);
+    return _inTurn(wanted, () => _read(player, counted));
+  }
+
+  Future<PlayerRead> _inTurn(
+    bool Function()? wanted,
+    Future<PlayerRead> Function() read,
+  ) async {
+    if (_under < _atOnce) {
+      _under++;
+    } else {
+      final turn = Completer<void>();
+      _waiting.add(turn);
+      await turn.future;
+    }
+    try {
+      if (_disposed || wanted?.call() == false) {
+        throw StateError('Another player was opened.');
+      }
+      return await read();
+    } finally {
+      if (_waiting.isEmpty) {
+        _under--;
+      } else {
+        _waiting.removeFirst().complete();
+      }
+    }
   }
 
   /// Reads [player]'s games now, for when they are opened next. One who was
@@ -74,11 +111,12 @@ final class PlayerReads {
     _aheadKey = key;
     _ahead = null;
     if (_kept.containsKey(key)) return;
-    return _ahead = _read(player, null).then(
-      (_) {},
-      // It is read again, and said, when they are opened.
-      onError: (Object error) => log.i('players: not read ahead: $error'),
-    );
+    return _ahead = _inTurn(() => key == _aheadKey, () => _read(player, null))
+        .then(
+          (_) {},
+          // It is read again, and said, when they are opened.
+          onError: (Object error) => log.i('players: not read ahead: $error'),
+        );
   }
 
   /// Whether every file of [revisions] is as it was then.

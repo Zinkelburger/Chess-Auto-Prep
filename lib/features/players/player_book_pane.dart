@@ -9,6 +9,7 @@ import '../../ui/longest_fit.dart';
 import '../../ui/move_notation.dart';
 import '../../ui/pane_header.dart';
 import '../../ui/row_actions.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../../workspace/board/line_preview.dart';
 import '../../workspace/board/move_hover.dart';
@@ -282,6 +283,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.labelSmall;
+    final scale = textScaleOf(context);
     Widget column(double width, String name, String tip) => SizedBox(
       width: width,
       child: Tooltip(
@@ -297,12 +299,12 @@ class _Header extends StatelessWidget {
           children: [
             Expanded(child: Text('Line', style: style)),
             column(
-              likelyChanceWidth,
+              likelyChanceWidth * scale,
               'Likely',
               'How often their games go here when you play your book',
             ),
             column(
-              likelyBookWidth,
+              likelyBookWidth * scale,
               'Your book',
               'The move your longest line here goes to, or that it has no '
                   'answer',
@@ -341,15 +343,14 @@ class _LineRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final LikelyLine(:record, :place) = line;
+    final scale = textScaleOf(context);
     return PreviewRegion(
       moved: true,
       onHover: (anchor) {
-        final last = line.last;
-        if (last == null) return;
         hover.rest(
           anchor,
-          from: last.from,
-          line: [(uci: last.uci, after: line.fen)],
+          from: line.last.from,
+          line: [(uci: line.last.uci, after: line.fen)],
         );
       },
       onLeave: hover.leave,
@@ -393,14 +394,14 @@ class _LineRow extends StatelessWidget {
               ),
             ),
             SizedBox(
-              width: likelyChanceWidth,
+              width: likelyChanceWidth * scale,
               child: Text(
                 '${(line.chance * 100).round()}%',
                 style: monoText.copyWith(color: theme.colorScheme.onSurface),
                 textAlign: TextAlign.end,
               ),
             ),
-            SizedBox(width: likelyBookWidth, child: _book(context)),
+            SizedBox(width: likelyBookWidth * scale, child: _book(context)),
           ],
         ),
       ),
@@ -432,7 +433,8 @@ class _LineRow extends StatelessWidget {
       context,
       [
         for (final gap in line.gaps.take(3))
-          '${sansFrom([...gap.sans, gap.san], gap.sans.length, plies: 1)} '
+          '${gap.before.fullMove}.${gap.before.whiteToMove ? '' : '..'}'
+              '${gap.san} '
               '(${gap.games == 1 ? '1 game' : '${gap.games} games'})',
         if (line.gaps.length > 3) '${line.gaps.length - 3} more',
       ].join(', '),

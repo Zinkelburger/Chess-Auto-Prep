@@ -20,8 +20,8 @@ bool isCommonReply(int games, int total, {required bool scarce}) =>
 /// With fewer games of one colour than this, every reply counts.
 const scarceGames = 10;
 
-/// How many ways into the book are listed: what can be gone over in an
-/// evening.
+/// How many ways the book answers are listed: what can be gone over in an
+/// evening. The gaps come on top.
 const likelyLinesListed = 8;
 
 /// Ways less likely than this are left out.
@@ -30,6 +30,10 @@ const _leastChance = 0.02;
 /// How much of what they play from a position its common replies must be for
 /// the line to be split into them.
 const _mostOfTheirs = 0.6;
+
+/// How much of a line must still be listed once it is split: ways too
+/// unlikely for that drop out of it, each a little.
+const _mostListed = 0.8;
 
 /// How likely they must be to go on to where a chapter starts, from a position
 /// before it, for the position to be on the way there: a stray game that got
@@ -98,7 +102,8 @@ final class LikelyLine {
   /// The position after their move, the user to play.
   final Fen fen;
 
-  /// The moves to [fen], in the order most of their games had.
+  /// The moves to [fen], in the order most of their games had; of a gap,
+  /// those that ended with its move.
   final List<String> sans;
 
   /// The last of them, theirs.
@@ -162,8 +167,8 @@ final class LikelyLines {
 
 /// The likeliest ways the person of [games] goes into [book], the user
 /// playing the book's moves: each gone down as far as most of their games
-/// still agree, the likeliest split first, until there would be more than
-/// [likelyLinesListed].
+/// still agree, the likeliest split first, until the book would answer more
+/// than [likelyLinesListed].
 LikelyLines likelyLines(TheirGames games, List<BookChapter> book) {
   if (games.count == 0 || book.isEmpty) {
     return LikelyLines(games: games.count, lines: const []);
@@ -281,8 +286,7 @@ final class _Walk {
     }
   }
 
-  bool _isOnTheWay(_Ours at) =>
-      !at.book.answers && _leadsOn(at.fen.position);
+  bool _isOnTheWay(_Ours at) => !at.book.answers && _leadsOn(at.fen.position);
 
   _Ours _oursAt(Fen fen, List<String> sans, {_Theirs? from, String uci = ''}) =>
       _ours[fen.position] ??= _Ours(fen, sans, from, uci, _bookAt(fen));
@@ -369,6 +373,8 @@ final class _Walk {
           };
     var rows = start.toList();
     final settled = <_Ours>{};
+    // One come to by another order once it was split is listed already.
+    final gone = <_Ours>{};
     while (true) {
       rows.sort((a, b) => _chance(b).compareTo(_chance(a)));
       final at = rows.where((row) => !settled.contains(row)).firstOrNull;
@@ -377,19 +383,40 @@ final class _Walk {
       final next = {
         for (final row in rows)
           if (row != at) row,
-        ...?split,
+        for (final row in split ?? const <_Ours>[])
+          if (!gone.contains(row)) row,
       };
-      if (split == null || next.length > likelyLinesListed) {
+      if (split == null ||
+          !_keepsMost(at, split) ||
+          next.where((row) => row.book.answers).length > likelyLinesListed) {
         settled.add(at);
       } else {
+        gone.add(at);
         rows = next.toList();
       }
     }
-    return [
-      for (final row in rows.take(likelyLinesListed))
-        if (_chance(row) case final chance when chance >= _leastChance)
-          _line(row, chance),
+    // One that mostly comes out of another by a further order of moves is on
+    // that one's line.
+    rows = [
+      for (final row in rows)
+        if (_chance(row) >= _leastChance)
+          if (_chanceBeside(row, rows.toSet()) >= _leastChance) row,
     ];
+    final past = rows
+        .where((row) => row.book.answers)
+        .skip(likelyLinesListed)
+        .toSet();
+    return [
+      for (final row in rows)
+        if (!past.contains(row)) _line(row, _chance(row)),
+    ];
+  }
+
+  /// Whether most of [at] is still listed once [split].
+  bool _keepsMost(_Ours at, List<_Ours> split) {
+    final listed = split.map(_chance).where((chance) => chance >= _leastChance);
+    return listed.fold(0.0, (sum, chance) => sum + chance) >=
+        _chance(at) * _mostListed;
   }
 
   /// The common replies to the user's moves at [at], or null where it
@@ -417,7 +444,11 @@ final class _Walk {
   final _chances = <_Ours, double>{};
 
   /// The likelihood of [target] when the user plays for it.
-  double _chance(_Ours target) => _chances[target] ??= () {
+  double _chance(_Ours target) =>
+      _chances[target] ??= _chanceBeside(target, const {});
+
+  /// [_chance], but for the games that go through one of [others] first.
+  double _chanceBeside(_Ours target, Set<_Ours> others) {
     final seen = <_Theirs, double>{};
     late final double Function(_Ours) ours;
     double theirs(_Theirs at) {
@@ -433,21 +464,23 @@ final class _Walk {
         after.fold(0.0, (best, at) => math.max(best, theirs(at)));
     ours = (at) {
       if (at == target) return 1;
-      if (at.fen.ply >= target.fen.ply) return 0;
+      if (at.fen.ply >= target.fen.ply || others.contains(at)) return 0;
       return best(_after(at));
     };
     return _isOurs(Fen.initial)
         ? ours(_oursAt(Fen.initial, const []))
         : theirs(_theirsAt(Fen.initial, const []));
-  }();
+  }
 
   LikelyLine _line(_Ours at, double chance) {
     final from = at.from!;
-    final order = games.orderTo(at.fen);
+    final played = (from: from.fen, uci: at.uci);
+    // A gap is the move that is missing its answer, so it is the last one.
+    final order = games.orderTo(at.fen, last: at.book.answers ? null : played);
     return LikelyLine(
       fen: at.fen,
       sans: order?.sans ?? at.sans,
-      last: order?.last ?? (from: from.fen, uci: at.uci),
+      last: order?.last ?? played,
       game: order?.game,
       chance: chance,
       record: games.at(at.fen),
@@ -585,7 +618,8 @@ final class _BookHere {
 
   int _depthAt(String position) => [
     for (final (_, index) in _walked.others)
-      for (final move in index.playedAt(position)?.values ?? const <IndexedMove>[])
+      for (final move
+          in index.playedAt(position)?.values ?? const <IndexedMove>[])
         1 + _height(move.node),
   ].fold(0, math.max);
 

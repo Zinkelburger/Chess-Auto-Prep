@@ -3,6 +3,7 @@
 // likely each way and reply is when there are more than a sitting holds.
 import 'package:chess_auto_prep/features/players/likely_lines.dart';
 import 'package:chess_auto_prep/features/players/lines_to_train.dart';
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/opponent_fixture.dart';
@@ -21,6 +22,7 @@ void main() {
         likely,
         games,
         trainedLines(chapters),
+        side: Side.black,
         most: most,
       ))
         [for (final move in line.moves) move.san].join(' '),

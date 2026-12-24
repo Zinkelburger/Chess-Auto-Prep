@@ -65,6 +65,36 @@ void main() {
     expect(counted, isNull);
   });
 
+  test('those stepped past while others are being read are never '
+      'read', () async {
+    for (final name in ['b', 'c', 'd', 'e']) {
+      write(name, '1. e4 e5');
+    }
+    var open = 'a';
+    w.store.hold = true;
+    final waiting = <Future<Object>>[];
+    for (final name in ['a', 'b', 'c', 'd', 'e']) {
+      open = name;
+      waiting.add(
+        reads
+            .read(person(name), wanted: () => open == name)
+            .then<Object>((read) => read, onError: (Object error) => error),
+      );
+    }
+    await pumpEventQueue();
+    w.store
+      ..hold = false
+      ..releaseAll();
+    final read = await Future.wait(waiting);
+    expect(read.sublist(2, 4), everyElement(isStateError));
+    expect(read[4], isA<PlayerRead>());
+    expect(w.store.opened.map((ref) => ref.path).toSet(), {
+      '/a.pgn',
+      '/b.pgn',
+      '/e.pgn',
+    });
+  });
+
   test('a file that is missing is asked for each time', () async {
     final linked = person('a').edited({
       'pgn_files': ['/a.pgn', '/late.pgn'],

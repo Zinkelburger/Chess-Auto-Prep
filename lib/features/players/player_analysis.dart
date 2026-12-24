@@ -280,6 +280,7 @@ final class PlayerAnalysis extends ChangeNotifier {
       if (ticket.overtaken) return;
       final read = await _reads.read(
         next,
+        wanted: () => ticket.current,
         counted: (games) {
           if (ticket.overtaken) return;
           status =

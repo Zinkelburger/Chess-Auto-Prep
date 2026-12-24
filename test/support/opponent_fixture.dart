@@ -3,6 +3,7 @@ import 'package:chess_auto_prep/chess/repertoire_index.dart';
 import 'package:chess_auto_prep/chess/training/training_line.dart';
 import 'package:chess_auto_prep/features/players/likely_lines.dart';
 import 'package:chess_auto_prep/features/players/player_games.dart';
+import 'package:chess_auto_prep/features/players/their_games.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:dartchess/dartchess.dart' show Side;
