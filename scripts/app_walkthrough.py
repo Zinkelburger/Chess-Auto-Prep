@@ -112,8 +112,12 @@ def perform(line: str) -> None:
 # The profile
 # ---------------------------------------------------------------------------
 def fill_profile(profile: Path, documents: Path | None, support: Path | None) -> None:
-    """Empties [profile] and fills it for one walk."""
-    for folder in ("config", "data", "state", "Documents", "Downloads"):
+    """Empties [profile] and fills it for one walk.
+
+    `config` stays: it is where a running app reads that its Documents are the
+    profile's. Without it they would be the user's own.
+    """
+    for folder in ("data", "state", "Documents", "Downloads"):
         shutil.rmtree(profile / folder, ignore_errors=True)
     docs, data = profile / "Documents", profile / "data/com.example.chess_auto_prep"
     data.mkdir(parents=True)
@@ -262,14 +266,22 @@ def main() -> int:
     if args.here:
         return 1 if walk(steps, args.out / "here", profile) else 0
     # Offline, a cold build cannot fetch its packages; this one may.
+    if not (driver.REPO / "build/linux/x64/debug/bundle").is_dir():
+        subprocess.run([*app, "start"], check=True)
     subprocess.run([*app, "stop"], check=True, stdout=subprocess.DEVNULL)
-    subprocess.run([*app, "start"], check=True)
     walks = {}
     for size in args.sizes.split(","):
         window, _, scale = size.partition("@")
-        subprocess.run([*app, "stop"], check=True, stdout=subprocess.DEVNULL)
         fill_profile(profile, args.documents, args.support)
-        subprocess.run([*app, "start", "--offline", "--size", window, "--text-scale", scale or "1"], check=True)
+        if not walks:
+            subprocess.run([*app, "start", "--offline"], check=True)
+        else:
+            # The same process, so its place among the machine's jobs is kept.
+            if str(profile) not in (profile / "config/user-dirs.dirs").read_text():
+                raise SystemExit("the profile no longer names its own Documents")
+            call("restart")
+        driver.set_text_scale(scale or "1")
+        call("resize", **driver.parse_size(window))
         print(size, flush=True)
         walks[size] = walk(steps, args.out / size, profile)
         write_index(args.out, steps, walks)

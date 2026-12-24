@@ -374,7 +374,7 @@ players-person
   tap text="All players"
   tap text=BigManArkhangelsk
   pause 5
-  tap text="1. e4 c5"
+  tap text="1. e4"
   pause 1
 players-person-findings
   when games_library/chesscom_bigmanarkhangelsk.pgn
@@ -468,7 +468,7 @@ bughouse-edit-position
 [Settings]
 settings-look
   # A page that says none of the places' names behind the dialog.
-  mode "Engine tournament"
+  mode Databases
   tap tooltip="Settings (Ctrl+,)"
 settings-training
   tap text=Training
