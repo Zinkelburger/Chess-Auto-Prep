@@ -172,6 +172,21 @@ void main() {
   });
 
   test(
+    'with a puzzle up, the set on the board is put right the same way',
+    () async {
+      hold([_game(me, 'Stranger, S', 1, moves: mated)]);
+      await r.games.addFile(file, names: 'Stranger, S');
+      await r.session.open(tacticsRef, game: 0);
+      final done = analyzedIn(r.setText);
+      expect(await r.games.saveUsernames(names: me), isTrue);
+      expect(mined(), isEmpty);
+      expect(done.difference(analyzedIn(r.setText)), hasLength(1));
+      await r.games.start();
+      expect((r.games.status as MyGamesDone).reviewed, 1);
+    },
+  );
+
+  test(
     'another spelling of one\'s own name, or a slip, takes nothing away',
     () async {
       hold([_game('Stranger, S', me, 1, moves: mated)]);
