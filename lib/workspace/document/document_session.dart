@@ -137,7 +137,12 @@ final class DocumentSession extends ChangeNotifier {
     () => tree,
     () => _shownTo,
     () => cursorStays,
-    () => (_source, _chapter?.game, isScratch ? analysisPage : null),
+    () => (
+      file: _source ?? analysisPage,
+      game: _chapter?.game,
+      games: _chapter?.lines ?? const [],
+      arrangement: _arrangement,
+    ),
   );
 
   /// Why the last edit did not happen; the standing refusal of a document
@@ -347,6 +352,7 @@ final class DocumentSession extends ChangeNotifier {
   @override
   void notifyListeners() {
     cursor.closeCommentLine();
+    cursor.folds.follow();
     super.notifyListeners();
   }
 
@@ -460,6 +466,7 @@ final class DocumentSession extends ChangeNotifier {
         ? source.inFile(ref.path)
         : ref;
     _notes.moved(source, moved);
+    cursor.folds.renamed(source, moved);
     _file = (ref: moved, readOnly: _readOnly);
     _shown = renamedShown(_shown!, moved.fileName);
     _steps.renamed(moved.fileName);
@@ -884,7 +891,10 @@ final class DocumentSession extends ChangeNotifier {
           section ?? view.section,
         );
         _land(withReferenceChanges(landed, references), writes: true);
-        if (section != null && from != null) _notes.moved(from, _source!);
+        if (section != null && from != null) {
+          _notes.moved(from, _source!);
+          cursor.folds.renamed(from, _source!);
+        }
         if (!games.keepsPlaces) _arrangement++;
         cursor._place(samePathIn(before, _chapter!.tree, cursor.value));
     }

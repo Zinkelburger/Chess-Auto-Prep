@@ -9,6 +9,7 @@ import 'package:chess_auto_prep/workspace/reading/move_tree_view.dart';
 import 'package:chessground/chessground.dart' show StaticChessboard;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -635,6 +636,111 @@ void main() {
       expect(find.text('4. Kf1'), findsOneWidget);
     });
 
+    testWidgets('from the middle of the page, leaving the move the text goes '
+        'on with where it is', (tester) async {
+      // No note parts the moves, so those on either side of the line are one
+      // row of several lines once it is folded.
+      String shuffle(int from, int to) => [
+        for (var move = from; move <= to; move++)
+          '$move. ${move.isOdd ? 'Nf3 Nf6' : 'Ng1 Ng8'}',
+      ].join(' ');
+      final fixture = await openSession(
+        '[Event "A"]\n[Result "*"]\n\n${shuffle(1, 20)} 21. Nf3 '
+        '(21. e4 {${'words ' * 100}} e5) 21... Nf6 ${shuffle(22, 80)} *\n',
+      );
+      addTearDown(fixture.dispose);
+      await fixture.session.open(fixture.ref, game: 0);
+      await pumpTree(tester, fixture);
+      final page = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      double middle(String move) => tester.getCenter(find.text(move)).dy;
+      fixture.session.cursor.goTo(NodePath.of(List.filled(42, 0)));
+      await tester.pumpAndSettle();
+      page.jumpTo(page.pixels + middle('21... Nf6') - 60);
+      await tester.pump();
+      expect(find.text('21. e4').hitTestable(), findsNothing);
+      final onward = middle('21... Nf6');
+
+      final line = NodePath.of([...List.filled(40, 0), 1]);
+      fixture.session.cursor.folds.turn(line);
+      await tester.pump();
+      expect(find.text('21. e4'), findsNothing);
+      expect(find.text('e4'), findsOneWidget);
+      expect(middle('21... Nf6'), moreOrLessEquals(onward, epsilon: 1));
+    });
+
+    testWidgets('from their own first move, whose name takes its place', (
+      tester,
+    ) async {
+      final fixture = await open(tester);
+      final page = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      page.jumpTo(page.pixels + tester.getRect(find.text('2. f4')).top - 4);
+      await tester.pump();
+      final first = tester.getCenter(find.text('2. f4')).dy;
+      fixture.session.cursor.folds.turn(gambit);
+      await tester.pump();
+      expect(
+        tester.getCenter(find.text('f4')).dy,
+        moreOrLessEquals(first, epsilon: 1),
+      );
+    });
+
+    testWidgets('and the rule is not lit when they open again', (tester) async {
+      await open(tester);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: tester.getCenter(mark().first));
+      await tester.pump();
+      Iterable<Color> rules() => [
+        for (final box in tester.widgetList<DecoratedBox>(
+          find.descendant(
+            of: find.byType(LineFrame),
+            matching: find.byType(DecoratedBox),
+          ),
+        ))
+          if ((box.decoration as BoxDecoration).border case final Border rule)
+            rule.left.color,
+      ];
+      expect(rules().toSet(), hasLength(2), reason: 'one is lit');
+      await mouse.down(tester.getCenter(mark().first));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(find.text('2. f4'), findsNothing);
+      await mouse.moveTo(tester.getCenter(find.text('f4')));
+      await mouse.down(tester.getCenter(find.text('f4')));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(find.text('2. f4'), findsOneWidget);
+      expect(rules().toSet(), hasLength(1));
+    });
+
+    testWidgets('by one named button each, and no other', (tester) async {
+      final handle = tester.ensureSemantics();
+      final fixture = await open(tester);
+      expect(find.bySemanticsLabel('Fold this line'), findsNWidgets(3));
+      final unnamed = <SemanticsNode>[];
+      void visit(SemanticsNode node) {
+        final data = node.getSemanticsData();
+        if (data.hasAction(SemanticsAction.tap) && data.label.isEmpty) {
+          unnamed.add(node);
+        }
+        node.visitChildren((child) {
+          visit(child);
+          return true;
+        });
+      }
+
+      visit(tester.getSemantics(find.byType(MoveTreeView)));
+      expect(unnamed, isEmpty);
+      fixture.session.cursor.folds.turn(gambit);
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Open the line f4'), findsOneWidget);
+      handle.dispose();
+    });
+
     testWidgets('and stay folded when the moves are edited', (tester) async {
       final fixture = await open(tester);
       fixture.session.cursor.folds.turn(gambit);
@@ -747,6 +853,98 @@ void main() {
         0,
       );
     });
+  });
+
+  group('the floated board goes', () {
+    Future<void> restOn(WidgetTester tester, String move) async {
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: tester.getCenter(find.text(move)));
+      await mouse.moveBy(const Offset(1, 0));
+      await tester.pump(previewDelay * 2);
+      expect(find.byType(StaticChessboard), findsOneWidget);
+    }
+
+    testWidgets('as another game comes up, start to start', (tester) async {
+      final fixture = await openSession(twoLines);
+      addTearDown(fixture.dispose);
+      await fixture.session.open(fixture.ref, game: 0);
+      await pumpTree(tester, fixture);
+      await restOn(tester, 'd5');
+      fixture.session.showGame(1);
+      await tester.pump();
+      await tester.pump();
+      expect(fixture.session.cursor.value.isRoot, isTrue);
+      expect(find.byType(StaticChessboard), findsNothing);
+    });
+
+    testWidgets('as an undo takes the move away', (tester) async {
+      final fixture = await openSession('[Event "A"]\n\n1. e4 e5 *\n');
+      addTearDown(fixture.dispose);
+      await pumpTree(tester, fixture);
+      final session = fixture.session;
+      session.cursor.goTo(NodePath.of([0, 0]));
+      session.playMove('g1f3');
+      session.cursor.toStart();
+      await tester.pumpAndSettle();
+      await restOn(tester, '2. Nf3');
+      await session.undo();
+      await tester.pumpAndSettle();
+      expect(find.text('2. Nf3'), findsNothing);
+      expect(find.byType(StaticChessboard), findsNothing);
+    });
+  });
+
+  testWidgets('a move in a note is as big as the words around it at any text '
+      'size', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final fixture = await openSession(
+      '[Event "A"]\n\n1. e4 {Then 1... c5 is sharp.} (1. d4 {Solid.} d5) *\n',
+    );
+    addTearDown(fixture.dispose);
+    await pumpTree(tester, fixture);
+    // As drawn: a move in a side line is text too.
+    double height(String move) => tester.getRect(find.text(move)).height;
+    expect(
+      height('1... c5'),
+      moreOrLessEquals(1.5 * 16 * readingMoveText.height!, epsilon: 1),
+    );
+    expect(
+      height('1. d4'),
+      moreOrLessEquals(1.5 * 16 * readingProseText.height!, epsilon: 1),
+    );
+  });
+
+  testWidgets('a main move has nothing to promote; a move further into a '
+      'variation promotes it', (tester) async {
+    final fixture = await openSession(
+      '[Event "A"]\n\n1. d4 d5 (1... Nf6 2. c4) *\n',
+    );
+    addTearDown(fixture.dispose);
+    await fixture.session.open(fixture.ref, game: 0);
+    await pumpTree(tester, fixture);
+    bool enabled(String label) => tester
+        .widget<PopupMenuItem<VoidCallback>>(
+          find.widgetWithText(PopupMenuItem<VoidCallback>, label),
+        )
+        .enabled;
+    await tester.longPress(find.text('1. d4'));
+    await tester.pumpAndSettle();
+    expect(enabled('Promote variation'), isFalse);
+    expect(enabled('Make main line'), isFalse);
+    expect(enabled('Delete from here'), isTrue);
+    await tester.tapAt(const Offset(390, 590));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('2. c4'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Promote variation'));
+    await tester.pumpAndSettle();
+    expect(fixture.session.tree!.mainLine.map((move) => move.san), [
+      'd4',
+      'Nf6',
+      'c4',
+    ]);
   });
 
   testWidgets('resting on a move floats its position; moves scrolled under a '

@@ -296,11 +296,15 @@ class _ReadingCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (!hooks.trainingTools)
-                      ValueListenableBuilder(
-                        valueListenable: editing,
-                        builder: (context, editing, _) => ForkLine(
+                      ListenableBuilder(
+                        listenable: Listenable.merge([
+                          editing,
+                          workspace.solitaire,
+                        ]),
+                        builder: (context, _) => ForkLine(
                           session: workspace.session,
-                          keepsRoom: editing,
+                          keepsRoom: editing.value,
+                          folds: workspace.solitaire?.recordRead == null,
                         ),
                       ),
                     const Divider(height: 1),
@@ -575,9 +579,10 @@ class _MovesTab extends StatelessWidget {
         heading: hooks.header
             ? _Heading(workspace: workspace, hooks: hooks)
             : null,
-        preview: solitaire?.active == true && solitaire?.record != null
-            ? (tree: solitaire!.record!, onRead: solitaire.inspect)
-            : null,
+        preview: switch (solitaire?.recordRead) {
+          final record? => (tree: record, onRead: solitaire!.inspect),
+          null => null,
+        },
       ),
     );
     return solitaire == null

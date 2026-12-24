@@ -15,8 +15,8 @@ final class DocumentCursor implements ValueListenable<NodePath> {
       ..addListener(() => folds.openTo(value));
   }
 
-  /// Names the document on screen: its file and game, or the analysis board.
-  final Object? Function() _document;
+  /// The document on screen: its file and game, or the analysis board.
+  final FoldedIn Function() _document;
 
   /// The side lines the reader has folded; the cursor opens the ones it goes
   /// into.

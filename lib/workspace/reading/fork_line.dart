@@ -23,12 +23,21 @@ import 'move_list.dart' show readingInsetIn;
 /// nothing over it moves as the cursor does or as the first variation is
 /// played.
 class ForkLine extends StatefulWidget {
-  const ForkLine({super.key, required this.session, this.keepsRoom = false});
+  const ForkLine({
+    super.key,
+    required this.session,
+    this.keepsRoom = false,
+    this.folds = true,
+  });
 
   final DocumentSession session;
 
   /// Whether the line is there before the file has a variation.
   final bool keepsRoom;
+
+  /// Whether the moves over the line are the session's, for its end to have
+  /// the button that folds their side lines.
+  final bool folds;
 
   @override
   State<ForkLine> createState() => _ForkLineState();
@@ -92,7 +101,7 @@ class _ForkLineState extends State<ForkLine> with ListeningState<ForkLine> {
                 ? const SizedBox.shrink()
                 : _moves(context, at, moves),
           ),
-          if (_forks) _foldAll(),
+          if (_forks && widget.folds) _foldAll(),
           const SizedBox(width: Space.s),
         ],
       ),

@@ -39,7 +39,13 @@ class _PreviewRegionState extends State<PreviewRegion> {
     if (_over) return;
     _over = true;
     final box = context.findRenderObject()! as RenderBox;
-    widget.onHover(box.localToGlobal(Offset.zero) & box.size);
+    // As it is drawn: a move in a line of text is enlarged with it.
+    widget.onHover(
+      MatrixUtils.transformRect(
+        box.getTransformTo(null),
+        Offset.zero & box.size,
+      ),
+    );
   }
 
   void _leave() {

@@ -195,7 +195,8 @@ comes back to the level it was left on, and Back and Forward keep the id.
   `move_blocks.dart` lays them out as values, `move_list.dart` builds the ones near
   the screen, brings a move into view and holds the page as lines fold.
   `line_folds.dart` (`session.cursor.folds`) owns which side lines are folded;
-  `line_frame.dart` draws the rule that folds one.
+  `line_frame.dart` draws the rule that folds one, and `move_mark.dart` marks where
+  each move is written, for the page to be held by it.
 - Repertoires starts with two panes on Read and Edit: Moves on the left, Expectimax
   on the right (`ActionLayout.startBuilding`), the moves at 45% of the card
   (`builderMovesShare`). Below 1480px (scaled with text size), library and

@@ -359,15 +359,8 @@ final class _LineBuilder {
     );
     final parts = <List<InlineSpan>>[];
     final tokens = <Widget>[];
-    void add(Widget token) => inText
-        ? parts.add([
-            WidgetSpan(
-              alignment: PlaceholderAlignment.baseline,
-              baseline: TextBaseline.alphabetic,
-              child: token,
-            ),
-          ])
-        : tokens.add(token);
+    void add(Widget token) =>
+        inText ? parts.add([spanOf(token)]) : tokens.add(token);
     void aside(Aside aside) => switch (aside) {
       FoldAside(:final line, :final move) => add(_foldedLine(line, move)),
       NoteAside(comment: final words, :final on) => parts.add(
@@ -472,15 +465,17 @@ final class _LineBuilder {
         // Off, not missing, where the file is only followed.
         VoidCallback? edit(VoidCallback run) =>
             session.takesHandEdits ? still(run) : null;
+        // The variation the move is in, by its first move.
+        final line = linesTo(path).lastOrNull;
         return [
           AppAction(
             'Promote variation',
-            edit(() => promoteVariation(session, path)),
+            line == null ? null : edit(() => promoteVariation(session, line)),
             icon: AppIcons.promote,
           ),
           AppAction(
             'Make main line',
-            edit(() => makeMainLine(session, path)),
+            line == null ? null : edit(() => makeMainLine(session, path)),
             icon: AppIcons.mainLine,
           ),
           AppAction(
@@ -494,7 +489,7 @@ final class _LineBuilder {
               edit(() => removeShapes(session, path)),
               icon: AppIcons.remove,
             ),
-          if (linesTo(path).lastOrNull case final line?)
+          if (line != null)
             AppAction(
               'Fold this line',
               still(() => onFold(line)),

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -16,8 +17,8 @@ class MoveMark extends SingleChildRenderObjectWidget {
       RenderMoveMark(move);
 
   @override
-  void updateRenderObject(BuildContext context, RenderMoveMark mark) =>
-      mark.move = move;
+  void updateRenderObject(BuildContext context, RenderMoveMark renderObject) =>
+      renderObject.move = move;
 }
 
 class RenderMoveMark extends RenderProxyBox {
@@ -56,18 +57,18 @@ class HeldSliver extends SingleChildRenderObjectWidget {
   final double? Function() correction;
 
   @override
-  RenderSliver createRenderObject(BuildContext context) =>
-      _RenderHeldSliver(correction);
+  RenderHeldSliver createRenderObject(BuildContext context) =>
+      RenderHeldSliver(correction);
 
   @override
   void updateRenderObject(
     BuildContext context,
-    covariant _RenderHeldSliver sliver,
-  ) => sliver.correction = correction;
+    RenderHeldSliver renderObject,
+  ) => renderObject.correction = correction;
 }
 
-class _RenderHeldSliver extends RenderProxySliver {
-  _RenderHeldSliver(this.correction);
+class RenderHeldSliver extends RenderProxySliver {
+  RenderHeldSliver(this.correction);
 
   double? Function() correction;
 

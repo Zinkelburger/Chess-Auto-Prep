@@ -1,6 +1,8 @@
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/board/line_preview.dart';
+import 'package:chess_auto_prep/workspace/board/preview_target.dart';
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -92,6 +94,39 @@ void main() {
       expect(preview.value, 'e4');
       preview.dispose();
     });
+  });
+
+  testWidgets('a move gone from under the pointer takes its board with it, '
+      'and so does a pane', (tester) async {
+    final preview = HoverPreview<String>();
+    var left = 0;
+    Widget page({required bool move}) => Center(
+      child: move
+          ? PreviewRegion(
+              onHover: (_) => preview.rest(() => 'e4'),
+              onLeave: () {
+                left++;
+                preview.leave();
+              },
+              child: const SizedBox.square(dimension: 40),
+            )
+          : null,
+    );
+    await tester.pumpWidget(page(move: true));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: tester.getCenter(find.byType(Center)));
+    await tester.pump(previewDelay * 2);
+    expect(preview.value, 'e4');
+    await tester.pumpWidget(page(move: false));
+    expect((preview.value, left), (null, 1));
+
+    // Gone together with what owns the preview: there is no one to tell.
+    await tester.pumpWidget(page(move: true));
+    await tester.pump(previewDelay * 2);
+    preview.dispose();
+    await tester.pumpWidget(page(move: false));
+    expect(tester.takeException(), isNull);
   });
 
   test('disposing drops a rest still being timed', () {

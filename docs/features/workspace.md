@@ -117,9 +117,11 @@ Top to bottom, left to right:
   no room; under or over the move only where neither has. It never leaves the
   window and never covers the line being read. In the move list a move that
   scrolls under a still pointer floats nothing, nor does the move on the board.
+  The board goes as soon as the move it is of does: another game, an undo.
 - **Move list** (`Moves`) — read like a book: the main line as running text,
   each comment on it a paragraph under its move (laid out: paragraphs, headings,
-  quotes, bare-FEN diagrams, inline moves that play when they follow on), each
+  quotes, bare-FEN diagrams, inline moves that play when they follow on; a
+  course's `[--]` starts a paragraph), each
   variation an indented block after the move it replaces. In a variation a
   note of one paragraph up to 300 characters runs on with the moves, as books
   print it; a longer one, or one with a heading, quote or diagram, is a
@@ -135,15 +137,18 @@ Top to bottom, left to right:
   variation, or the rule down its side, folds it away, as does `Fold this line`
   in a move's menu. Folded, it is its first move, muted, beside the move it
   replaces (`3. Nf3 d6! ›g5 ›h6`), and the line it interrupted reads on; a
-  click opens it where it stands. The lines on screen stay where they are both
-  ways. The button at the end of the fork line does it for every variation
+  click opens it where it stands. The first move on screen that is still
+  written keeps its height both ways, a line's first move as its folded name.
+  The button at the end of the fork line does it for every variation
   (`Fold all side lines`, which leaves the main line with its notes, then `Open
   all side lines`). The cursor going into a folded line opens the way to it;
   a line folded over the cursor has its tint. A game starts with its
   lines open; where they come to more than some ten printed pages, as in a
   course's chapter in one tree, it starts as its main line. What is folded is kept
-  for each document until the window closes and is never in the PGN.
-  Not in the record of a solitaire sitting.
+  for each document until the window closes and is never in the PGN; it goes
+  with a study's chapter when that is moved, and with a file or course chapter
+  when that is renamed. Not in the record of a solitaire sitting, which has no
+  such button either.
 - **Glyphs** follow the SAN in the move list: the six for a move, `=` (`$10`, `$11` and `$12`
   alike), `∞`, `⩲` to `−+`, and ChessBase's `□` only move, `⨀` zugzwang, `↑↑`
   development, `↑` initiative, `→` attack, `=∞` compensation, `⇆` counterplay,
@@ -244,8 +249,9 @@ another; Enter plays the one move left (a bare promotion is a queen); Esc
 clears and gives the keys back; words no move is written as turn the box red.
 In a drill, a move's first letter typed on the lesson goes to the field.
 
-**Move menu** (right-click a move, Shift+F10) — `Promote variation`, `Make
-main line`, `Delete from here` (no confirmation; Ctrl+Z restores), `Remove
+**Move menu** (right-click a move, Shift+F10) — `Promote variation` (the variation
+the move is in, one place up) and `Make main line`, both off on a main-line
+move, `Delete from here` (no confirmation; Ctrl+Z restores), `Remove
 shapes` (a move whose comment has arrows or circles), `Fold this line` (a move
 in a variation), `Copy line PGN`, `Copy FEN`, plus the mode's entries (`Comment this move` and `Add line
 to study…` in the viewer and Study, the quiz markers in Study).

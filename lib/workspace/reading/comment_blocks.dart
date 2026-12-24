@@ -27,8 +27,7 @@ typedef ReadMoves = void Function(List<PvMove> moves, int at);
 /// on the board as far as that move, without writing it into the file. The
 /// view hands [preview] to a [LinePreviewOverlay], and follows what changes
 /// the moves it shows: the board goes with them.
-mixin CommentPreviews<T extends StatefulWidget>
-    on State<T>, ListeningState<T> {
+mixin CommentPreviews<T extends StatefulWidget> on State<T>, ListeningState<T> {
   DocumentSession get session;
 
   final preview = HoverPreview<LinePreview>();
@@ -60,6 +59,17 @@ mixin CommentPreviews<T extends StatefulWidget>
     session.cursor.showCommentLine(from, moves, at);
   }
 }
+
+/// [child] set in a line of text. The text enlarges what is in it as the
+/// reader's text size asks, so [child] is laid out at the plain size, or its
+/// own words would be enlarged twice.
+WidgetSpan spanOf(Widget child, {bool onBaseline = true}) => WidgetSpan(
+  alignment: onBaseline
+      ? PlaceholderAlignment.baseline
+      : PlaceholderAlignment.bottom,
+  baseline: TextBaseline.alphabetic,
+  child: MediaQuery.withNoTextScaling(child: child),
+);
 
 /// A comment as it reads: paragraphs at a book's measure, headings, quotes,
 /// diagrams, and lines of analysis whose moves float a board under the
@@ -158,7 +168,7 @@ class CommentBlocks extends StatelessWidget {
       if (block case Paragraph(:final spans))
         for (final span in spans) _span(span)
       else
-        WidgetSpan(child: _block(context, block)),
+        spanOf(_block(context, block), onBaseline: false),
     ],
   ];
 
@@ -168,10 +178,8 @@ class CommentBlocks extends StatelessWidget {
       children: [
         for (final (index, move) in moves.indexed) ...[
           if (index > 0) const TextSpan(text: ' '),
-          WidgetSpan(
-            alignment: PlaceholderAlignment.baseline,
-            baseline: TextBaseline.alphabetic,
-            child: _InlineMove(
+          spanOf(
+            _InlineMove(
               move: move,
               from: from,
               shown: shown,
