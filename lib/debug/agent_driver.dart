@@ -137,6 +137,8 @@ List<_Item> _inventory({bool hidden = false}) {
 
   void visit(Element el) {
     final w = el.widget;
+    // The pages an IndexedStack keeps behind the one it shows.
+    if (w is Visibility && !w.visible) return;
     final k = w.key;
     if (k is ValueKey) add('key', '${k.value}', el);
     if (w is RichText) {
@@ -168,6 +170,8 @@ List<_Item> _inventory({bool hidden = false}) {
 List<ScrollableState> _lists() {
   final lists = <ScrollableState>[];
   void visit(Element el) {
+    final w = el.widget;
+    if (w is Visibility && !w.visible) return;
     if (el is StatefulElement && el.state is ScrollableState) {
       final state = el.state as ScrollableState;
       if (axisDirectionToAxis(state.axisDirection) == Axis.vertical &&
