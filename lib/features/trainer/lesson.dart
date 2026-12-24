@@ -71,11 +71,16 @@ final class SittingOver extends LessonState {
 /// each rated and written before the next begins.
 ///
 /// The set is fixed when the sitting starts, so finishing a line cannot pull
-/// new ones in behind it. A line rated Again is due now, so it goes to the
-/// back of the sitting and comes round once more. Every line is graded from
-/// its mistakes — Good when the quiz went clean, Again when not — unless
-/// the user rates reviews themselves ([TrainingOptions.rateReviews]); a line
-/// never trained is walked through before its quiz.
+/// new ones in behind it; what a line of it asks is what its file gives
+/// ([follow]). A line rated Again is due now, so it goes to the back of the
+/// sitting and comes round once more. Every line is graded from its mistakes —
+/// Good when the quiz went clean, Again when not — unless the user rates
+/// reviews themselves ([TrainingOptions.rateReviews]); a line never trained is
+/// walked through before its quiz.
+///
+/// A graded line is graded as soon as nothing more will be asked of it. What
+/// still plays itself, and the finished line standing on the board, are only
+/// shown: skipping them, going on, pausing or leaving loses nothing.
 ///
 /// A move already answered right in this sitting plays itself in the lines
 /// that share it ([SittingMoves]); a sitting of one picked line asks all of
@@ -98,6 +103,7 @@ class Lesson extends ChangeNotifier {
            scope: scope ?? lines,
            learned: (scope ?? lines).where((l) => _isKnown(progress, l)),
          ),
+         _keyed(scope ?? lines),
        );
 
   Lesson._over(
@@ -106,12 +112,14 @@ class Lesson extends ChangeNotifier {
     TrainingProgress progress,
     TrainingOptions options,
     SittingMoves moves,
+    Map<LineKey, TrainingLine> scope,
   ) : this._(
         kind,
         lines.sublist(1),
         progress,
         options,
         moves,
+        scope,
         _begun(lines.first, kind, progress, options, moves),
       );
 
@@ -121,6 +129,7 @@ class Lesson extends ChangeNotifier {
     this._progress,
     this.options,
     this._moves,
+    this._scope,
     ({bool learning, Drill drill}) first,
   ) : _learning = first.learning,
       _drill = first.drill {
@@ -134,6 +143,9 @@ class Lesson extends ChangeNotifier {
 
   /// What the sitting has covered, and what the repertoire around it plays.
   final SittingMoves _moves;
+
+  /// The lines of the repertoire as its files give them now.
+  Map<LineKey, TrainingLine> _scope;
   Drill _drill;
 
   /// Whether the line on the board began as one never trained, and so is
@@ -151,6 +163,16 @@ class Lesson extends ChangeNotifier {
   /// The last exclusion that did not save, until the next one that does.
   ProgressWrite? _notExcluded;
   Timer? _timer;
+
+  /// The grade the line on the board has been given, before anything of it
+  /// is written: started again, it can only fall.
+  Rating? _given;
+
+  /// Whether that grade is on its way to the files, and which line of the
+  /// sitting it is for: a write that ends after another line came up says
+  /// nothing about that one.
+  bool _writing = false;
+  int _round = 0;
   bool _disposed = false;
   bool _suspended = false, _advanceOnResume = false;
   bool get suspended => _suspended;
@@ -168,10 +190,79 @@ class Lesson extends ChangeNotifier {
     if (_advanceOnResume) {
       _advanceOnResume = false;
       _nextLine();
+    } else if (_state is Drilling && _isGraded) {
+      _goOn();
     } else {
       _arm();
     }
     notifyListeners();
+  }
+
+  /// Takes in [scope], the lines as their files give them now. A line that
+  /// asks the same goes on where it was, under what is noted in it now; one
+  /// whose moves changed starts again, keeping only the misses in the moves it
+  /// still has; one that is gone is not asked. What was answered in other
+  /// lines stays answered, and no move of [scope] is a mistake.
+  void follow(Iterable<TrainingLine> scope) {
+    if (_disposed || _state is SittingOver) return;
+    final now = _keyed(scope);
+    _scope = now;
+    _moves.follow(
+      scope: scope,
+      learned: scope.where((l) => _isKnown(_progress, l)),
+      now: (line) => now[line.key],
+    );
+    final left = [for (final line in _left) ?now[line.key]];
+    _left
+      ..clear()
+      ..addAll(left.where((line) => line.yourMoves > 0));
+    _followLine(now[line.key]);
+    notifyListeners();
+  }
+
+  void _followLine(TrainingLine? now) {
+    final was = line;
+    if (now != null && now.asksAs(was)) {
+      _drill = _drill.over(now);
+      return;
+    }
+    // Answered to the end before it changed: its grade stands, and the line
+    // it was given for stays up until the user goes on.
+    if (_state is SavingLine || _state is LineNotSaved || _isGraded) return;
+    if (now == null || now.yourMoves == 0) return _nextLine();
+    final kept = now.sharedWith(was);
+    _begin(
+      now,
+      missedBefore: {
+        for (final ply in {..._drill.missedBefore, ..._drill.missed})
+          if (ply < kept && now.isYours(ply)) ply,
+      },
+    );
+  }
+
+  /// The files of the lines went where [after] says: the same lines, under
+  /// the paths they have now.
+  void relocated(String Function(String path) after) {
+    if (_disposed) return;
+    TrainingLine there(TrainingLine line) => line.under(after(line.key.source));
+    final scope = [for (final line in _scope.values) there(line)];
+    _moves.follow(
+      scope: scope,
+      learned: scope.where((l) => _isKnown(_progress, l)),
+      now: there,
+    );
+    _scope = _keyed(scope);
+    _left.setAll(0, [for (final line in _left) there(line)]);
+    _drill = _drill.over(there(line));
+    notifyListeners();
+  }
+
+  static Map<LineKey, TrainingLine> _keyed(Iterable<TrainingLine> lines) {
+    final keyed = <LineKey, TrainingLine>{};
+    for (final line in lines) {
+      keyed.putIfAbsent(line.key, () => line);
+    }
+    return keyed;
   }
 
   TrainingLine get line => _drill.line;
@@ -227,12 +318,15 @@ class Lesson extends ChangeNotifier {
     unawaited(_log(line, answer));
   }
 
-  /// Goes on from a move being shown, or past moves playing themselves.
+  /// Goes on from a move being shown, past moves playing themselves, or from
+  /// a graded line to the next.
   void next() {
-    if (_disposed || _suspended) return;
-    if (_state is Drilling &&
-        (_drill.stage is Showing || _drill.stage is Passing)) {
+    if (_disposed || _suspended || _state is! Drilling) return;
+    if (_drill.stage is Showing || _drill.stage is Passing) {
       _changed(_drill.next());
+    } else if (_isGraded) {
+      _goOn();
+      notifyListeners();
     }
   }
 
@@ -260,11 +354,12 @@ class Lesson extends ChangeNotifier {
     }
   }
 
-  /// Drops the line from the sitting, unrated and unwritten.
+  /// Drops the line from the sitting, unrated and unwritten. One already
+  /// graded only gives way to the next.
   void skip() {
     if (_disposed || _suspended) return;
     if (_state is SavingLine || _state is SittingOver) return;
-    _nextLine();
+    _state is Drilling && _isGraded ? _goOn() : _nextLine();
     notifyListeners();
   }
 
@@ -287,7 +382,8 @@ class Lesson extends ChangeNotifier {
   }
 
   /// The line again from its start, as it began: walkthrough and all if it is
-  /// still new, with what was just missed shown again.
+  /// still new, with what was just missed shown again. What was missed stays
+  /// missed: a clean run right after it does not make the line known.
   void restart() {
     if (_disposed || _suspended) return;
     if (_state is SavingLine || _state is SittingOver) return;
@@ -298,19 +394,33 @@ class Lesson extends ChangeNotifier {
         learn: _learning,
         plan: _drill.plan.teachingAlso(_drill.missed),
         replayMistakes: options.replayMistakes,
+        missedBefore: {..._drill.missedBefore, ..._drill.missed},
       ),
     );
   }
 
+  /// From the graded line on the board to the next, once its grade is saved.
+  void _goOn() {
+    _timer?.cancel();
+    _writing ? _state = const SavingLine() : _nextLine();
+  }
+
   void _nextLine() {
     _timer?.cancel();
+    _round++;
+    _given = null;
+    _writing = false;
     // One paused from the outline since the sitting started is not asked.
     _left.removeWhere((line) => _progress.status(line) == LineStatus.excluded);
     if (_left.isEmpty) {
       _state = const SittingOver();
       return;
     }
-    final next = _begun(_left.removeAt(0), kind, _progress, options, _moves);
+    _begin(_left.removeAt(0));
+  }
+
+  void _begin(TrainingLine line, {Set<int> missedBefore = const {}}) {
+    final next = _begun(line, kind, _progress, options, _moves, missedBefore);
     _learning = next.learning;
     _drill = next.drill;
     _state = const Drilling();
@@ -323,8 +433,9 @@ class Lesson extends ChangeNotifier {
     SittingKind kind,
     TrainingProgress progress,
     TrainingOptions options,
-    SittingMoves moves,
-  ) {
+    SittingMoves moves, [
+    Set<int> missedBefore = const {},
+  ]) {
     final learning = progress.status(line) == LineStatus.untrained;
     return (
       learning: learning,
@@ -333,39 +444,54 @@ class Lesson extends ChangeNotifier {
         learn: learning,
         plan: kind == SittingKind.line ? DrillPlan.whole : moves.planFor(line),
         replayMistakes: options.replayMistakes,
+        missedBefore: missedBefore,
       ),
     );
   }
 
   void _changed(Drill drill) {
     _drill = drill;
-    if (drill.stage case Finished(:final clean) when !_graded) {
-      _state = AwaitingRating(clean: clean);
+    if (options.rateReviews) {
+      if (drill.stage case Finished(:final clean)) {
+        _state = AwaitingRating(clean: clean);
+      }
+    } else if (drill.settled case final clean?) {
+      _grade(clean: clean);
     }
     _arm();
     notifyListeners();
   }
 
+  /// Whether the line on the board has been graded and is only being shown.
+  bool get _isGraded => !options.rateReviews && _drill.settled != null;
+
+  /// Grades the line from its mistakes, now that nothing more is asked of it.
+  /// A line started again after that is not graded twice unless it went worse.
+  void _grade({required bool clean}) {
+    final rating = gradeOf(clean: clean);
+    if (_given case final given? when given.index <= rating.index) return;
+    _given = rating;
+    unawaited(_save(rating, clean: clean));
+  }
+
   void _arm() {
     _timer?.cancel();
-    if (_disposed || _suspended) return;
+    if (_disposed || _suspended || _state is! Drilling) return;
     final wait = switch (_drill.stage) {
-      Finished() => _graded && _state is Drilling ? finishedPause : null,
+      Finished() => finishedPause,
       Missed() || Elsewhere() => correctionDelay,
       Passing() => passingDelay,
       Corrected() when _drill.pass == Pass.walkthrough => rewindDelay,
       Answered() when _drill.pass == Pass.replay => replayDelay,
       Corrected() || Answered() => Duration(milliseconds: options.replyMillis),
-      _ => null,
+      Asking() || Showing() => null,
     };
     if (wait == null) return;
     _timer = Timer(wait, () {
       if (_disposed || _suspended) return;
-      if (_drill.stage case Finished(:final clean)) {
-        unawaited(_save(gradeOf(clean: clean), clean: clean));
-      } else {
-        _changed(_drill.tick());
-      }
+      if (_drill.stage is! Finished) return _changed(_drill.tick());
+      _goOn();
+      notifyListeners();
     });
   }
 
@@ -379,42 +505,56 @@ class Lesson extends ChangeNotifier {
   }
 
   /// Writes the line's rating; [again] writes the rows the last try worked
-  /// out, which may be partly on disk already.
+  /// out, which may be partly on disk already. A grade goes out while the end
+  /// of its line is still on the board; a rating the user gave, or tries
+  /// again, is waited for.
   Future<void> _save(
     Rating rating, {
     required bool clean,
     bool again = false,
   }) async {
-    final line = this.line;
-    _state = const SavingLine();
-    notifyListeners();
+    final round = _round;
+    final drill = _drill;
+    _writing = true;
+    if (_state is! Drilling) {
+      _state = const SavingLine();
+      notifyListeners();
+    }
     final result = again
         ? await _progress.retry(line)
         : await _progress.finished(line, rating, clean: clean);
     if (_disposed) return;
-    if (result is! ProgressWritten) {
+    final here = round == _round;
+    if (result is ProgressWritten) {
+      final asksAsIs = here && line.asksAs(drill.line);
+      _kept(asksAsIs ? drill.over(line) : drill, rating);
+      if (here) _writing = false;
+      if (here && _state is SavingLine) {
+        _suspended ? _advanceOnResume = true : _nextLine();
+      }
+    } else if (here) {
+      _writing = false;
+      _given = null;
+      // The whole line, for as long as it takes to try again.
+      _drill = _drill.played;
+      _timer?.cancel();
       _state = LineNotSaved(result, rating, clean: clean);
-      notifyListeners();
-      return;
-    }
-    _rated.add(line.key);
-    _moves.rated(_drill, rating);
-    _tally = (lines: _rated.length, right: _tally.right, wrong: _tally.wrong);
-    if (rating == Rating.again &&
-        (kind == SittingKind.learn || kind == SittingKind.review)) {
-      _left.add(line);
-    }
-    if (_suspended) {
-      _advanceOnResume = true;
-    } else {
-      _nextLine();
     }
     notifyListeners();
   }
 
-  /// Whether the line on the board is graded from its mistakes rather than
-  /// rated by the user.
-  bool get _graded => !options.rateReviews;
+  /// The line of [drill] is rated: it counts, and after Again it is due now,
+  /// so it comes round once more.
+  void _kept(Drill drill, Rating rating) {
+    final key = drill.line.key;
+    _rated.add(key);
+    _moves.rated(drill, rating);
+    _tally = (lines: _rated.length, right: _tally.right, wrong: _tally.wrong);
+    if (rating != Rating.again || kind == SittingKind.line) return;
+    final now = _scope[key];
+    if (now == null || _left.any((later) => later.key == key)) return;
+    _left.add(now);
+  }
 
   /// Whether [line] was learned and not forgotten at its last review.
   static bool _isKnown(TrainingProgress progress, TrainingLine line) {

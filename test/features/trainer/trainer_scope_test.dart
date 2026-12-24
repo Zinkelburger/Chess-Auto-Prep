@@ -281,7 +281,7 @@ void main() {
       final again = trainer.state as TrainerReady;
       expect(progress.reviews, hasLength(1));
       expect(again.progress.reviews, progress.reviews);
-      expect(trainer.untrainedCount, 0);
+      expect(trainer.queues.untrained.length, 0);
     });
   });
 

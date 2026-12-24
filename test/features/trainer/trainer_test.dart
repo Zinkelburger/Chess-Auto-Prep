@@ -163,7 +163,7 @@ void main() {
         final trainer = trainerOver(settings: settings)..show();
         async.flushMicrotasks();
         final lines = readyState(trainer).lines;
-        expect(trainer.learnCount, 1);
+        expect(trainer.queues.learnCount, 1);
         trainer.learn();
         expect(trainer.lesson!.left, 0);
         trainer.leave();
@@ -237,10 +237,11 @@ void main() {
       fixture.externalEdit(_other);
       unawaited(fixture.session.open(fixture.ref));
       async.flushMicrotasks();
+      trainer.resume();
       expect(
         trainer.lesson,
         isNull,
-        reason: 'changed source cannot resume stale moves',
+        reason: 'none of its lines is in the file any more',
       );
     });
   });
@@ -255,8 +256,8 @@ void main() {
       async.flushMicrotasks();
       final state = readyState(trainer);
       expect(state.lines.map((l) => l.name), ['Ruy', 'Italian']);
-      expect(trainer.untrainedCount, 2);
-      expect(trainer.dueCount, 0);
+      expect(trainer.queues.untrained.length, 2);
+      expect(trainer.queues.due.length, 0);
     });
   });
 
@@ -363,7 +364,7 @@ void main() {
       );
       final trainer = ready(async);
       expect(readyState(trainer).lines.first.key, ruy);
-      expect(trainer.dueCount, 1);
+      expect(trainer.queues.due.length, 1);
       trainer.review();
       final lesson = trainer.lesson!;
       expect(lesson.learning, isFalse);
@@ -576,7 +577,7 @@ void main() {
       async.flushMicrotasks();
       expect(files.reviews.values.map((r) => r.intervalDays), [1, 1.5]);
       expect(files.history.map((h) => h.kind).toSet(), {HistoryKind.marked});
-      expect(trainer.untrainedCount, 0);
+      expect(trainer.queues.untrained.length, 0);
 
       unawaited(state.progress.setExcluded(state.lines.first, excluded: true));
       async.flushMicrotasks();
@@ -811,7 +812,11 @@ void main() {
       unawaited(fixture.session.open(fixture.ref));
       async.flushMicrotasks();
       final trainer = ready(async);
-      expect(trainer.untrainedCount, 1, reason: 'the stubs ask nothing');
+      expect(
+        trainer.queues.untrained.length,
+        1,
+        reason: 'the stubs ask nothing',
+      );
       trainer.learn();
       expect(trainer.lesson!.line.name, 'Line');
     });

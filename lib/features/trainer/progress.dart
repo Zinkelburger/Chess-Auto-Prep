@@ -87,16 +87,110 @@ class TrainingProgress extends ChangeNotifier {
   List<Attempt> get mistakes => _mistakes.reversed.toList();
 
   /// The workspace saved the chapter at [path] from [before] to [after].
-  /// False when [before] is not the version these rows were read against:
-  /// the chapter changed some other way, and the scope must be read again.
+  /// False when these rows were read against neither: the chapter changed
+  /// some other way, and the scope must be read again.
   bool documentSaved(String path, Revision before, Revision after) {
     final source = _sources[path];
     if (source == null) return true;
+    if (source == after && source.nativeIdentity == after.nativeIdentity) {
+      return true;
+    }
     if (source != before || source.nativeIdentity != before.nativeIdentity) {
       return false;
     }
     _sources[path] = after;
     return true;
+  }
+
+  /// The chapters' files went where [after] says. What waits to be written
+  /// goes on waiting, for the lines where they are now; the rows themselves
+  /// were moved with the files, and [readAgain] has them.
+  void relocated(String Function(String path) after) {
+    LineKey there(LineKey key) => (source: after(key.source), id: key.id);
+    Map<LineKey, T> moved<T>(Map<LineKey, T> of) => {
+      for (final MapEntry(:key, :value) in of.entries) there(key): value,
+    };
+    void replace<T>(Map<LineKey, T> of) {
+      final now = moved(of);
+      of
+        ..clear()
+        ..addAll(now);
+    }
+
+    replace(_unsaved);
+    replace(_unlogged);
+    final answered = {
+      for (final MapEntry(:key, :value) in _streaks.entries)
+        if (_saved[key] != value)
+          (line: there(key.line), ply: key.ply): MoveStreak(
+            key: there(key.line),
+            ply: value.ply,
+            streak: value.streak,
+            learned: value.learned,
+          ),
+    };
+    _streaks
+      ..clear()
+      ..addAll(answered);
+    _saved.clear();
+  }
+
+  /// Reads the rows again, for chapters whose files are at the versions
+  /// [observed] now: after a change to them that this progress outlives. It
+  /// waits for the writes asked for before it, and later ones wait for it, so
+  /// none names a version or a row the read replaced. Anything but
+  /// [ProgressLoaded] changes nothing.
+  Future<ProgressRead> readAgain(Map<String, Revision> observed) {
+    final read = _writes.then((_) async {
+      final known = _mistakes.length;
+      final read = await _files.read(observed.keys.toSet(), observed: observed);
+      if (read is ProgressLoaded && !_disposed) _reread(read, known);
+      return read;
+    });
+    final done = read.then<void>((_) {}, onError: (Object _) {});
+    _writes = done;
+    _rereading = done;
+    unawaited(
+      done.whenComplete(() {
+        if (identical(_rereading, done)) _rereading = null;
+      }),
+    );
+    return read;
+  }
+
+  /// The read [readAgain] has under way: an answer names what it brings.
+  Future<void>? _rereading;
+
+  void _reread(ProgressLoaded read, int known) {
+    void put<K, V>(Map<K, V> into, Map<K, V> rows) => into
+      ..clear()
+      ..addAll(rows);
+    // Answers of a line not finished yet are in no file.
+    final answered = {
+      for (final MapEntry(:key, :value) in _streaks.entries)
+        if (_saved[key] != value) key: value,
+    };
+    // A wrong answer logged while the rows were read may be in them or not.
+    bool inRows(Attempt attempt) => read.mistakes.any(
+      (row) =>
+          row.key == attempt.key &&
+          row.ply == attempt.ply &&
+          row.at == attempt.at,
+    );
+    final since = [
+      for (final attempt in _mistakes.skip(known))
+        if (!inRows(attempt)) attempt,
+    ];
+    put(_sources, read.sources);
+    put(_reviews, read.reviews);
+    put(_saved, read.streaks);
+    put(_streaks, {...read.streaks, ...answered});
+    _mistakes
+      ..clear()
+      ..addAll(read.mistakes)
+      ..addAll(since);
+    _stale = false;
+    notifyListeners();
   }
 
   /// Whether another session changed the progress under this one, which
@@ -115,6 +209,7 @@ class TrainingProgress extends ChangeNotifier {
   /// Logs one answer and counts it towards its move's streak — unless it
   /// was given while the line was being shown, which teaches, not tests.
   Future<ProgressWrite> answered(TrainingLine line, DrillAnswer answer) async {
+    if (_rereading case final read?) await read;
     final attempt = Attempt(
       key: line.key,
       ply: answer.ply,
@@ -276,9 +371,9 @@ class TrainingProgress extends ChangeNotifier {
   /// first.
   _Outcome _outcome(TrainingLine line, Rating rating, {required bool clean}) {
     final pending = _unsaved[line.key] ?? const [];
-    final before = pending.isEmpty
-        ? _commanded(line.key)
-        : pending.last.review.after;
+    // One waiting since before its file moved is in the rows read after it.
+    final last = pending.lastOrNull?.review.after;
+    final before = last?.key == line.key ? last : _commanded(line.key);
     final streaksBefore = {
       for (final MapEntry(:key, :value) in _saved.entries)
         if (key.line == line.key) key: value,
@@ -382,31 +477,54 @@ class TrainingProgress extends ChangeNotifier {
     );
     return _serially(
       () => _afterUnsaved(lines, () {
-        final changes = <Change<Review>>[];
-        final history = <HistoryRow>[];
+        final rows = <_Marked>[];
         for (final line in lines) {
           if (line.modelGame || line.yourMoves == 0) continue;
           final review = reviewOf(line);
           if (known == !review.untrained) continue;
           final after = known
-              ? markedKnown(review, now: now, nth: changes.length)
+              ? markedKnown(review, now: now, nth: rows.length)
               : markedUnknown(review);
-          changes.add((before: _reviews[line.key], after: asWritten(after)));
-          history.add(
-            HistoryRow(
+          rows.add((
+            review: (before: _reviews[line.key], after: asWritten(after)),
+            history: HistoryRow(
               key: line.key,
               at: now,
               rating: known ? Rating.good.name : '',
               mistake: false,
               kind: HistoryKind.marked,
             ),
-          );
+          ));
         }
-        if (changes.isEmpty) return Future.value(const ProgressWritten());
-        return _write(reviews: changes, history: history, command: command);
+        if (rows.isEmpty) return Future.value(const ProgressWritten());
+        return _writeMarks(rows, command);
       }),
       command: command,
     );
+  }
+
+  /// Writes [rows] at once. When one of them would replace a row that cannot
+  /// be read, that line alone is left as it is and the rest are written.
+  Future<ProgressWrite> _writeMarks(
+    List<_Marked> rows,
+    _Command command,
+  ) async {
+    final result = await _write(
+      reviews: [for (final row in rows) row.review],
+      history: [for (final row in rows) row.history],
+      command: command,
+    );
+    final refused = result is ProgressUnreadable && !result.wholeFile;
+    if (!refused || rows.length == 1) return result;
+    final half = rows.length ~/ 2;
+    for (final part in [rows.sublist(0, half), rows.sublist(half)]) {
+      await _writeMarks(part, (
+        operation: _operation(),
+        key: command.key,
+        failed: command.failed,
+      ));
+    }
+    return result;
   }
 
   /// Writes the rows under [operation], or [command]'s, or a new one. A
@@ -582,6 +700,9 @@ typedef _Answer = ({Attempt attempt, ProgressOperation operation});
 /// An exclusion or a mark: its operation, the obligation it reports under
 /// and what that says while the command has not landed.
 typedef _Command = ({ProgressOperation operation, Object key, String failed});
+
+/// One line marked by hand: its row, and what its history says of it.
+typedef _Marked = ({Change<Review> review, HistoryRow history});
 
 /// A command the store answered failed, with the rows it writes.
 typedef _Unlanded = ({

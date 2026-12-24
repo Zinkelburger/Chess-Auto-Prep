@@ -3,6 +3,7 @@ import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/training/drill.dart';
 import 'package:chess_auto_prep/chess/training/records.dart';
 import 'package:chess_auto_prep/chess/training/schedule.dart';
+import 'package:chess_auto_prep/chess/training/sitting.dart';
 import 'package:chess_auto_prep/chess/training/training_line.dart';
 import 'package:chess_auto_prep/features/trainer/progress.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
@@ -91,7 +92,13 @@ void main() {
     test('from a version the rows were not read against means the chapter '
         'changed some other way', () async {
       final progress = await progressOf(sources: {_source: read});
-      expect(progress.documentSaved(_source, saved, read), isFalse);
+      const later = Revision('cccc', nativeIdentity: 'inode-1');
+      expect(progress.documentSaved(_source, saved, later), isFalse);
+      expect(
+        progress.documentSaved(_source, saved, read),
+        isTrue,
+        reason: 'the rows were read against what the save left',
+      );
       expect(
         progress.documentSaved(
           _source,
@@ -156,6 +163,49 @@ void main() {
     expect(change.before?.streak, loaded);
     expect(change.after.streak, loaded + 1);
     expect(change.after.ply, 0);
+  });
+
+  test('marking many lines leaves out only the one whose row cannot be '
+      'read', () async {
+    files.inner.unreadable.add(lines.first.key);
+    final progress = await progressOf();
+    expect(await progress.mark(lines, known: true), isA<ProgressUnreadable>());
+    expect(files.inner.reviews.keys, [lines.last.key]);
+    expect(progress.status(lines.last), LineStatus.learned);
+    expect(progress.status(lines.first), LineStatus.untrained);
+    expect(files.inner.history, hasLength(1));
+  });
+
+  group('read again while it is used', () {
+    test('keeps a rating that did not land, for the line where its file is '
+        'now', () async {
+      const moved = '/repertoires/KID/Spanish.pgn';
+      final progress = await progressOf();
+      final line = lines.first;
+      files.inner.nextWrite = const ProgressFailed('disk full');
+      expect(
+        await progress.finished(line, Rating.good, clean: true),
+        isA<ProgressFailed>(),
+      );
+      progress.relocated((path) => path == _source ? moved : path);
+      const now = Revision('aaaa', nativeIdentity: 'inode-1');
+      expect(await progress.readAgain({moved: now}), isA<ProgressLoaded>());
+      expect(await progress.retry(line.under(moved)), isA<ProgressWritten>());
+      expect(files.inner.history.single.rating, 'good');
+    });
+
+    test('waits for the writes before it, and keeps the answers of a line '
+        'not finished yet', () async {
+      final progress = await progressOf();
+      final line = lines.first;
+      await progress.answered(line, answer(0));
+      final written = progress.finished(lines.last, Rating.good, clean: true);
+      await progress.readAgain({_source: const Revision('aaaa')});
+      expect(await written, isA<ProgressWritten>());
+      expect(progress.reviews[lines.last.key]?.lastRating, 'good');
+      await progress.finished(line, Rating.good, clean: true);
+      expect(files.streakWrites.last.single.after.streak, 1);
+    });
   });
 
   group('an exclusion that failed', () {

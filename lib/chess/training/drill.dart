@@ -84,7 +84,8 @@ final class Corrected extends Stage {
   const Corrected();
 }
 
-/// The line is done. [clean] is whether the quiz went without a mistake.
+/// The line is done. [clean] is whether the quiz went without a mistake,
+/// also before the line was started again.
 final class Finished extends Stage {
   const Finished({required this.clean});
 
@@ -126,18 +127,23 @@ final class Drill {
     required this.stage,
     required this.replayMistakes,
     this.missed = const [],
+    this.missedBefore = const {},
     this.replaying = const [],
   });
 
   /// The line from its start: a walkthrough first when [learn] and [plan]
-  /// has something to show, else the quiz straight away.
+  /// has something to show, else the quiz straight away. [missedBefore] are
+  /// the plies already got wrong in it, when it is started again: playing
+  /// them right after that is practice, not a line remembered.
   factory Drill.start(
     TrainingLine line, {
     required bool learn,
     bool replayMistakes = true,
     DrillPlan plan = DrillPlan.whole,
+    Set<int> missedBefore = const {},
   }) => Drill._(
     line: line,
+    missedBefore: missedBefore,
     plan: plan,
     replayMistakes: replayMistakes,
     pass: learn && plan.teach?.isEmpty != true ? Pass.walkthrough : Pass.quiz,
@@ -156,6 +162,9 @@ final class Drill {
 
   /// The plies the quiz got wrong, in order.
   final List<int> missed;
+
+  /// The plies got wrong before the line was started again.
+  final Set<int> missedBefore;
 
   /// The missed plies the replay has still to ask, the current one first.
   final List<int> replaying;
@@ -196,6 +205,26 @@ final class Drill {
     Answered() || Missed() || Corrected() || Elsewhere() || Passing() => true,
     Asking() || Showing() || Finished() => false,
   };
+
+  /// Whether nothing more will be asked, which settles the line's grade
+  /// before its last moves have played themselves: whether it went without a
+  /// mistake, or null while there is something to answer.
+  bool? get settled => switch (played.stage) {
+    Finished(:final clean) => clean,
+    _ => null,
+  };
+
+  /// The drill with its timed stages gone by.
+  Drill get played {
+    var drill = this;
+    while (drill.timed) {
+      drill = drill.tick();
+    }
+    return drill;
+  }
+
+  /// This drill over [line], the same moves as its file has them now.
+  Drill over(TrainingLine line) => _with(line: line);
 
   /// The drill with the user's move [uci] on the board when it is not this
   /// line's but [repertoire] plays it here: neither right nor wrong. Null for
@@ -321,7 +350,7 @@ final class Drill {
   /// last moves included.
   Drill _finished() => _with(
     shown: line.quizEnd,
-    stage: Finished(clean: missed.isEmpty),
+    stage: Finished(clean: missed.isEmpty && missedBefore.isEmpty),
   );
 
   /// Replay: the next missed ply, once the current one has been answered.
@@ -334,15 +363,17 @@ final class Drill {
   Drill _ask() => _with(shown: replaying.first, stage: const Asking());
 
   Drill _with({
+    TrainingLine? line,
     Pass? pass,
     int? shown,
     Stage? stage,
     List<int>? missed,
     List<int>? replaying,
   }) => Drill._(
-    line: line,
+    line: line ?? this.line,
     plan: plan,
     replayMistakes: replayMistakes,
+    missedBefore: missedBefore,
     pass: pass ?? this.pass,
     shown: shown ?? this.shown,
     stage: stage ?? this.stage,

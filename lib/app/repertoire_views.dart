@@ -295,12 +295,16 @@ final class TrainingView extends _RepertoireView {
     return [
       AppAction(
         'Learn',
-        ready && _trainer.learnCount > 0 ? () => sit(_trainer.learn) : null,
+        ready && _trainer.queues.learnCount > 0
+            ? () => sit(_trainer.learn)
+            : null,
         group: 'Training',
       ),
       AppAction(
         'Review',
-        ready && _trainer.reviewCount > 0 ? () => sit(_trainer.review) : null,
+        ready && _trainer.queues.reviewCount > 0
+            ? () => sit(_trainer.review)
+            : null,
         group: 'Training',
       ),
     ];

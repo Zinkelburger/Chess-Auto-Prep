@@ -414,7 +414,7 @@ class _Header extends StatelessWidget {
           const SizedBox(height: Space.s),
         Text(
           '$learned learned · '
-          '${trainer.scopeDueCount} due · '
+          '${trainer.queues.scopeDue} due · '
           '${counts[LineStatus.untrained]} untrained'
           '${excluded > 0 ? ' · $excluded excluded' : ''}',
           style: text.bodySmall,
@@ -454,9 +454,9 @@ class _Header extends StatelessWidget {
   /// Review first while lines are due, else Learn: the filled one is what
   /// there is to do.
   Widget _starts({required bool busy}) {
-    final review = trainer.reviewCount;
-    final learn = trainer.learnCount;
-    final first = trainer.scopeDueCount > 0 || learn == 0;
+    final review = trainer.queues.reviewCount;
+    final learn = trainer.queues.learnCount;
+    final first = trainer.queues.scopeDue > 0 || learn == 0;
     Widget button(String label, VoidCallback start, {required bool filled}) {
       final run = busy ? null : start;
       return filled

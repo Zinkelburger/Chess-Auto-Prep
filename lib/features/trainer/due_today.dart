@@ -21,7 +21,8 @@ import 'training_scope.dart';
 /// The schedule says which files have a line due, and only those are read,
 /// so a large collection costs what today's work costs. Counted while the
 /// list is on screen ([watch]) and no lesson runs, and again when a sitting
-/// ends, the book or the list changes, or the window is returned to.
+/// ends, the book or the list changes, or the window is returned to. A save
+/// recounts the one file it wrote, and only when that has a line due.
 final class DueToday extends ChangeNotifier {
   DueToday({
     required this._trainer,
@@ -90,13 +91,44 @@ final class DueToday extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// A chapter came, went or moved. One saved is counted with the next
-  /// change of its progress, not with every move put in it.
+  /// A chapter came, went or moved, or was saved.
   void _listed() {
     final change = _catalog.admittedChange;
-    if (_due != null && change?.kind == DocumentChangeKind.saved) return;
-    unawaited(refresh());
+    final saved = _due != null && change?.kind == DocumentChangeKind.saved;
+    unawaited(saved ? _recount(change!.path) : refresh());
   }
+
+  /// The lines whose schedule says today, by file, as last read: some may be
+  /// in no chapter any more.
+  Map<String, Set<LineKey>> _waiting = const {};
+
+  /// Counts the file at [path] again: lines may be gone from it, or be in a
+  /// chapter called something else now.
+  Future<void> _recount(String path) async {
+    final due = _due;
+    final keys = _waiting[path];
+    if (due == null || keys == null || _disposed || !_watching) return;
+    final count = _counts.now;
+    final refs = [
+      for (final folder in _catalog.repertoires)
+        for (final ref in folder.chapters)
+          if (ref.path == path) ref,
+    ];
+    final lines = await _linesOf(path, refs);
+    if (count.overtaken) return;
+    due
+      ..removeWhere((ref, _) => ref.path == path)
+      ..addAll(_dueIn(lines, keys));
+    notifyListeners();
+  }
+
+  static Map<ChapterRef, int> _dueIn(
+    Map<ChapterRef, Set<LineKey>> lines,
+    Set<LineKey> keys,
+  ) => {
+    for (final MapEntry(key: ref, value: own) in lines.entries)
+      ref: own.intersection(keys).length,
+  };
 
   void _bookChanged() {
     if (_due != null) notifyListeners();
@@ -131,10 +163,9 @@ final class DueToday extends ChangeNotifier {
     for (final MapEntry(key: path, value: keys) in waiting.entries) {
       final lines = await _linesOf(path, chapters[path] ?? const []);
       if (count.overtaken) return;
-      for (final MapEntry(key: ref, value: own) in lines.entries) {
-        due[ref] = own.intersection(keys).length;
-      }
+      due.addAll(_dueIn(lines, keys));
     }
+    _waiting = waiting;
     _due = due;
     notifyListeners();
   }

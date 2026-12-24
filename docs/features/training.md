@@ -7,7 +7,7 @@ line, and with no word or move of the file changed.
 
 Code: `lib/features/trainer/` (`Trainer` scope and loading in `trainer.dart`,
 `TrainingSelection` what Repertoires trains, `TrainingHome` and its rows
-between sittings, `TrainingProgress` in `progress.dart`, `Lesson` the sitting
+between sittings, `TrainingQueues` what is due and new, `TrainingProgress` in `progress.dart`, `Lesson` the sitting
 in `lesson.dart`, `LessonView`, `DueToday` the counts over the list), pure
 rules in `lib/chess/training/` (`schedule.dart` SM-2, `drill.dart` one line,
 `sitting_moves.dart` what a sitting has covered, `sitting.dart`,
@@ -56,8 +56,8 @@ are not in the training until you save them.`
 
 Model games and lines with no moves to ask are there to be read and never
 enter a queue. Pausing keeps a line's history; chapter and repertoire pauses
-are remembered separately, cover lines added later and follow a file or folder
-that is renamed or moved. Resuming a repertoire keeps a chapter's own pause.
+are remembered separately, cover lines added later and follow a file, folder or
+chapter that is renamed or moved. Resuming a repertoire keeps a chapter's own pause.
 
 In Study a chapter's side comes from `TrainingSide`, else `Orientation`, and a
 chapter with neither is left out until one is chosen. Players → `Train group
@@ -99,8 +99,8 @@ the same position, by any move order, is not a mistake. It is not logged and
 changes neither the grade nor the move's streak: the lesson says
 `3.Bc4 is also in your repertoire. This line plays another move.`, takes it
 back and asks again, as often as it is tried. The scope is the chapter,
-repertoire, book or study as it stood when the sitting started, paused lines
-included, model games not.
+repertoire, book or study as its files give it now, paused lines included,
+model games not.
 
 A study's quiz markers narrow a line: the moves before the one marked
 **Start quiz from this move** (`[%tstart]`) play themselves, and the drill
@@ -108,8 +108,12 @@ stops after the one marked **End quiz after this move** (`[%tend]`). A
 line without markers is drilled whole; an end marked before the start is
 ignored.
 
-Sittings fix their set when started; a line paused meanwhile is passed over. Play on the board or type SAN/UCI in the
-move field. The board keeps its size and place. While a lesson has the board nothing done by hand changes the
+Sittings fix their set when started; a line paused meanwhile is passed over.
+What each line asks is what its file gives: a move corrected on Edit, in the
+middle of a sitting or while it is paused, is the move asked for from then on.
+A line whose moves are the same goes on where it was, one whose moves changed
+starts again keeping its misses in the moves it still has, and one that is no
+longer there is not asked. Play on the board or type SAN/UCI in the move field. The board keeps its size and place. While a lesson has the board nothing done by hand changes the
 document behind it or moves its cursor, in every mode that trains
 ([the rule](workspace.md#actions)). The board faces your side and engine analysis pauses while the
 sitting holds it. Incorrect moves show the expected move, then play the
@@ -123,9 +127,15 @@ opens the file at its position ([Repertoires](repertoires.md#actions)).
 **Resume** restores the lesson where it was and conceals answers again.
 
 A sitting is paused, never dropped, by going to another mode, another side of
-the card or closing the Train tab; it goes on over an edit made to its file
-elsewhere, and a new sitting is not started over it unasked. An unfinished
+the card or closing the Train tab, and resumes with the scope it had. It goes
+on over an edit, a rename or a move of its files, and a new sitting is not
+started over it unasked. One that is over is left, not paused. An unfinished
 line starts again after an app restart.
+
+A line is graded and saved as soon as its last answer is given. The moves that
+still play and the finished line on the board are only shown, so skipping them,
+pausing or leaving there loses nothing. **Restart line** does not wipe a miss:
+the line stays graded Again however well the next run goes.
 
 A tab picked from `+` while the card is one pane opens under the lesson, as in
 the PGN Viewer. The lesson fits that half of the card: the heading, prompt,
@@ -137,10 +147,10 @@ over the four buttons. A pane too short for even that scrolls whole.
 or takes the offered grade, **1–4** rate,
 **↓** skips, **Escape** leaves the lesson. Skip and Restart line are available during the lesson,
 and its **Line actions** menu (`⋯`) offers **View moves and notes** — the
-whole line with its comments, read-only, until Hide — and **Pause line training**, which takes the line out through the normal training records
+whole line with its comments, read-only, until Hide — and **Exclude from training**, which takes the line out through the normal training records
 and goes on to the next. The recap
-shows completed lines and right/wrong answers. Leaving before rating leaves
-the line's schedule unchanged; accepted writes remain owned by the app.
+shows completed lines and right/wrong answers. Leaving before a line's last
+answer, or before rating it yourself, leaves its schedule unchanged; accepted writes remain owned by the app.
 
 ## Settings and progress
 
@@ -163,7 +173,9 @@ it or brings the due day forward, unless that is more than a year away, as
 only a wrong clock leaves it. So a second Good or Hard the same evening leaves
 an interval as it was, while Easy gives one under three days its three days.
 The files hold due times in UTC.
-Due counts are taken again when the window is returned to. Line IDs are stable across edits.
+Due counts are taken again when the window is returned to and when a chapter
+with due lines is saved. A line whose row cannot be read is left as it is; the
+others are marked, graded and counted. Line IDs are stable across edits.
 The trainer binds progress to the persisted PGN revision and native file
 identity from which its moves were loaded. Externally changed or replaced files
 must be reopened before training; reloading progress alone cannot authorize
@@ -176,8 +188,8 @@ surviving line IDs when needed, so their ratings follow the same chapters.
 Writes are serialized and conflict checked; a rating that did not save offers
 Retry on the lesson and never holds up the next sitting, a reload or a save of
 the chapter being trained. Saving, renaming or deleting a chapter never waits
-on training: the trainer follows the workspace's own saves and reads the scope
-again after anything else. A chapter that cannot be read is left out of a
+on training: the trainer follows every change to the files in scope, reading
+those that changed and the progress again under the sitting. A chapter that cannot be read is left out of a
 repertoire or book scope. Chapter/line moves retain progress through the
 shared document mutation workflow. Progress, the chosen repertoire and pauses
 also survive [Documents moving as a whole](../DATA_INTEGRITY.md#when-documents-moves).

@@ -15,7 +15,7 @@ String progressProblem(Object failure, {required String doing}) =>
         'Training progress changed in another session. Reload before saving.',
       ProgressUnreadable(:final file, :final line) =>
         'Could not $doing: line $line of $file is not a row the trainer can '
-            'read. Nothing was changed.',
+            'read, so it was left as it is.',
       ProgressFailed(:final detail) => 'Could not $doing: $detail',
       _ => 'Could not $doing.',
     };

@@ -647,15 +647,15 @@ class _Over extends StatelessWidget {
   List<Widget> _ways() => [
     FilledButton(onPressed: trainer.leave, child: const Text('Back to lines')),
     // What review() takes: all learned or the picked lines, when chosen.
-    if (trainer.reviewCount > 0)
+    if (trainer.queues.reviewCount > 0)
       OutlinedButton(
         onPressed: trainer.review,
-        child: Text('Review ${trainer.reviewCount} more'),
+        child: Text('Review ${trainer.queues.reviewCount} more'),
       ),
-    if (trainer.untrainedCount > 0)
+    if (trainer.queues.untrained.isNotEmpty)
       OutlinedButton(
         onPressed: trainer.learn,
-        child: Text('Learn more · ${trainer.untrainedCount} left'),
+        child: Text('Learn more · ${trainer.queues.untrained.length} left'),
       ),
   ];
 }

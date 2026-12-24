@@ -42,7 +42,7 @@ class ChapterStandingRow extends StatelessWidget {
     final selection = trainer.selection;
     final ref = chapter.ref;
     final paused = selection.chapterPaused(ref);
-    final (:learned, :due, :lines) = trainer.standing(chapter);
+    final (:learned, :due, :lines) = trainer.queues.standing(chapter);
     return _Row(
       title: ref.name,
       subtitle: [

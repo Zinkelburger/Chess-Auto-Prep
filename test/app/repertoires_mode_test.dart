@@ -19,6 +19,7 @@ import 'package:chess_auto_prep/storage/training_progress.dart';
 import 'package:chess_auto_prep/ui/app_keys.dart';
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
 import 'package:chess_auto_prep/workspace/board/move_field.dart';
+import 'package:chess_auto_prep/workspace/document/chapter_commands.dart';
 import 'package:chess_auto_prep/workspace/reading/edit_switch.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -155,6 +156,18 @@ void main() {
       await tester.pumpAndSettle();
       due(0, now.add(const Duration(days: 3)));
       w.lineTrainer.leave();
+      await tester.pumpAndSettle();
+      expect(inStrip(find.text('No lines due')), findsOneWidget);
+    });
+
+    testWidgets('counts no line that was deleted since', (tester) async {
+      due(0, now);
+      await show(tester, open: kidMain);
+      expect(inStrip(find.text('1 line due')), findsOneWidget);
+      expect(deleteLine(w.session, 0), isNull);
+      await tester.runAsync(w.saver.flush);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
       expect(inStrip(find.text('No lines due')), findsOneWidget);
     });
@@ -297,6 +310,52 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(LessonView), findsOneWidget);
       }
+    });
+
+    /// Plays the lesson out: every move asked for, right.
+    Future<void> playOut(WidgetTester tester, Lesson lesson) async {
+      while (lesson.state is! SittingOver) {
+        lesson.claim.onMove?.call(lesson.line.moves[lesson.drill.shown].uci);
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('that is over is left, not paused, when the card is turned', (
+      tester,
+    ) async {
+      final lesson = await start(tester);
+      await playOut(tester, lesson);
+      expect(find.byType(LessonView), findsOneWidget);
+      await turn(tester, 'Edit');
+      expect(inStrip(find.text('Training is paused')), findsNothing);
+      expect(w.lineTrainer.lesson, isNull);
+      await turn(tester, 'Train');
+      expect(find.textContaining('Paused'), findsNothing);
+    });
+
+    testWidgets('resumed over another chapter ends in its recap, and keeps '
+        'its scope', (tester) async {
+      due(0, now);
+      await show(tester);
+      await tester.tap(button('Review'));
+      await tester.pumpAndSettle();
+      final lesson = w.lineTrainer.lesson!;
+      await w.requests.open(benkoMain);
+      await tester.pumpAndSettle();
+      expect(lesson.suspended, isTrue);
+      w.lineTrainer.resume();
+      await tester.pumpAndSettle();
+      await playOut(tester, lesson);
+      expect(w.lineTrainer.lesson, same(lesson));
+      expect(w.lineTrainer.selection.scope, TrainScope.book);
+      w.lineTrainer.leave();
+      await tester.pumpAndSettle();
+      expect(w.lineTrainer.selection.scope, TrainScope.book);
+      // A chapter opened after that is trained, as ever.
+      await w.requests.open(kidMain);
+      await tester.pumpAndSettle();
+      expect(w.lineTrainer.selection.scope, TrainScope.chapter);
     });
 
     testWidgets('goes on over a move written into its file on Edit', (

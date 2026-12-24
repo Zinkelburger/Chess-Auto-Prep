@@ -253,7 +253,29 @@ final class _Run {
   Set<_Move> before = {};
   var misses = 0, rights = 0, finishedRound = false;
   final rounds = <LineKey, int>{};
+
+  /// Lines graded and then started again or taken out before the grade was
+  /// seen to land: done, if it does.
+  final left = <LineKey>{};
   bool restarted = false;
+
+  /// Whether the line was missed before it was started again, which is not
+  /// forgotten when it then goes well.
+  bool missedBefore = false;
+  bool get missed => missedBefore || misses > 0;
+
+  /// The line on the board is started again or taken out: its grade, if it
+  /// has one, may still be on its way.
+  bool leaving = false;
+
+  /// The grade the line on the board has been given; again after it only a
+  /// worse one counts.
+  Rating? grading;
+
+  /// Whether the line was graded after its last start. A run through it that
+  /// goes no worse than the graded one is practice: its answers are logged,
+  /// and its streaks go out with the line's next grade.
+  bool graded = false;
   var total = (right: 0, wrong: 0);
 
   /// When an answer last could not be logged, and when the save under way
@@ -349,13 +371,21 @@ final class _Run {
         if (canLeave) forgive(lesson.line.key);
         lesson.skip();
       case Act.restart:
-        if (canLeave) restarted = true;
         final fresh = canLeave;
+        if (fresh) {
+          restarted = true;
+          missedBefore = missed;
+          leaving = true;
+        }
         lesson.restart();
         if (fresh) startLine();
+        if (fresh) graded = lesson.drill.settled != null;
+        leaving = false;
       case Act.exclude:
         if (canLeave) forgive(lesson.line.key);
+        leaving = true;
         unawaited(lesson.exclude());
+        leaving = false;
       case Act.excludeOther:
         final line = lines[pick % lines.length];
         if (line.key != lesson.line.key) {
@@ -399,7 +429,7 @@ final class _Run {
 
   void proceed() {
     if (!lesson.suspended && lesson.state is AwaitingRating) {
-      return rate(misses > 0 ? Rating.again : Rating.good);
+      return rate(missed ? Rating.again : Rating.good);
     }
     lesson.proceed();
   }
@@ -445,7 +475,10 @@ final class _Run {
       (lesson.tally.right, lesson.tally.wrong),
       (total.right, total.wrong),
     );
-    expect(lesson.tally.lines, rounds.length);
+    expect(
+      lesson.tally.lines,
+      inInclusiveRange(rounds.length, {...rounds.keys, ...left}.length),
+    );
   }
 
   // ---------------------------------------------------------------- answers
@@ -504,13 +537,17 @@ final class _Run {
         );
       }
     }
-    final wrongs = files.attempts.where((a) => !a.correct).length;
+    // An earlier answer the log did not take may be logged now.
+    int wrongs() => files.attempts
+        .where((a) => !a.correct && a.fen == drill.fen && a.played == node.san)
+        .length;
+    final before = wrongs();
     lesson.play(uci);
     settled();
     if (right || theirs) {
       expect(lesson.drill.stage, isNot(isA<Missed>()), reason: 'told wrong');
       expect(lesson.tally.wrong, tally.wrong, reason: 'told wrong');
-      expect(files.attempts.where((a) => !a.correct).length, wrongs);
+      expect(wrongs(), before);
     } else {
       expect(lesson.drill.stage, isA<Missed>());
     }
@@ -578,7 +615,8 @@ final class _Run {
     saved();
     if (identical(drill, seen) || lesson.state is SittingOver) return;
     if (!identical(drill.line, seen.line) || finishedRound) {
-      restarted = false;
+      restarted = missedBefore = false;
+      grading = null;
       startLine();
       return;
     }
@@ -657,31 +695,44 @@ final class _Run {
     return rows;
   }
 
-  /// A line is graded once it is being saved, on what was answered; once it
-  /// was saved, the files hold all of it.
+  /// A line is graded on what was answered: by the lesson as soon as nothing
+  /// more is asked of it, or by the user. Once the next one is up, the files
+  /// hold all of it.
   void saved() {
     final was = state;
     state = lesson.state;
-    if (state is SavingLine && was is! SavingLine) {
-      savingSince = async.elapsed;
-      if (was is LineNotSaved) return;
-      savedAt = progress.now;
-      expect(rights + misses, greaterThan(0), reason: 'graded on nothing');
-      final rating = c.rateReviews
-          ? chosen!
-          : (misses > 0 ? Rating.again : Rating.good);
-      (outcomes[lesson.line.key] ??= []).add((rating.name, misses > 0));
-      return;
+    final drill = lesson.drill;
+    if (c.rateReviews) {
+      if (state is SavingLine && was is AwaitingRating) grade(chosen!);
+    } else if (state is Drilling && drill.settled != null) {
+      final rating = missed ? Rating.again : Rating.good;
+      if (grading == null || rating.index < grading!.index) grade(rating);
+      grading ??= rating;
+      if (rating == Rating.again) grading = rating;
     }
-    if (was is! SavingLine || state is LineNotSaved || state is SavingLine) {
-      return;
-    }
-    final key = seen.line.key;
+    if (state is LineNotSaved) grading = null;
+    final wentOn =
+        (was is SavingLine || was is Drilling && seen.settled != null) &&
+        (state is SittingOver && was is! SittingOver ||
+            state is Drilling && drill.settled == null);
+    if (wentOn) leaving ? left.add(seen.line.key) : written(seen.line.key);
+  }
+
+  void grade(Rating rating) {
+    savingSince = async.elapsed;
+    savedAt = progress.now;
+    graded = true;
+    expect(rights + misses, greaterThan(0), reason: 'graded on nothing');
+    (outcomes[lesson.line.key] ??= []).add((rating.name, missed));
+  }
+
+  void written(LineKey key) {
     expect(landed(key), outcomes[key], reason: 'the grade was not written');
     expect(files.reviews[key], progress.reviews[key]);
     neverSooner(files.reviews[key]!);
     for (final MapEntry(key: (line, ply), :value) in streaks.entries) {
-      if (line == key) expect(files.streaks[(line: line, ply: ply)], value);
+      if (line != key || !graded) continue;
+      expect(files.streaks[(line: line, ply: ply)], value);
     }
     final logged = [
       for (final a in files.attempts)
@@ -715,6 +766,6 @@ void main() {
     _cases,
     (c) => fakeAsync((async) => _Run(c, async).run()),
     runs: 500,
-    regressionSeeds: [701345],
+    regressionSeeds: [701345, 806681, 806705],
   );
 }

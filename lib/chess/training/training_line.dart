@@ -88,6 +88,44 @@ final class TrainingLine {
       if (isYours(ply)) ply,
   ].length;
 
+  /// Whether [other] asks the same: the same moves for the same side, whatever
+  /// it is called and whatever is noted in it.
+  bool asksAs(TrainingLine other) =>
+      side == other.side &&
+      quizStart == other.quizStart &&
+      quizEnd == other.quizEnd &&
+      moves.length == other.moves.length &&
+      sharedWith(other) == moves.length;
+
+  /// How many of its first moves [other] plays too, from the same position.
+  int sharedWith(TrainingLine other) {
+    if (!start.isAt(other.start.position)) return 0;
+    var ply = 0;
+    while (ply < moves.length &&
+        ply < other.moves.length &&
+        moves[ply].fen.position == other.moves[ply].fen.position) {
+      ply++;
+    }
+    return ply;
+  }
+
+  /// This line in the file at [source], where its chapter went.
+  TrainingLine under(String source) => source == key.source
+      ? this
+      : TrainingLine(
+          key: (source: source, id: key.id),
+          chapter: chapter,
+          name: name,
+          side: side,
+          start: start,
+          moves: moves,
+          game: game,
+          modelGame: modelGame,
+          likelihood: likelihood,
+          quizStart: quizStart,
+          quizEnd: quizEnd,
+        );
+
   /// The side the move at [ply] falls to.
   Side moverAt(int ply) {
     final first = start.whiteToMove ? Side.white : Side.black;
@@ -121,16 +159,18 @@ List<TrainingLine> trainingLines(Chapter chapter, {required String source}) {
 }
 
 /// The lines of the chapters [sections] of the file [text], called [name]
-/// and keyed under [source], each as [trainingLines] gives them. A large
-/// file is read and its lines worked out where the screen does not wait.
+/// and keyed under [source], each as [trainingLines] gives them; with null
+/// for [sections], those of the whole file. A large file is read and its
+/// lines worked out where the screen does not wait.
 Future<List<List<TrainingLine>>> readTrainingLines({
   required String name,
   required String text,
-  required List<String?> sections,
+  required List<String?>? sections,
   required String source,
 }) {
   List<List<TrainingLine>> read() {
     final file = parseChapter(name: name, text: text);
+    if (sections == null) return [trainingLines(file, source: source)];
     return [
       for (final section in sections)
         trainingLines(sectionView(file, section).chapter, source: source),

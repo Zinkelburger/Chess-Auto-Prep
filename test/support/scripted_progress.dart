@@ -28,6 +28,9 @@ final class ScriptedProgress implements ProgressFiles {
   /// What every log answers instead of logging, while set.
   ProgressWrite? logAs;
 
+  /// The lines whose row cannot be read, which refuses a write naming one.
+  final unreadable = <LineKey>{};
+
   /// How long each write and log takes; none answers at once.
   Duration takes = Duration.zero;
 
@@ -123,6 +126,13 @@ final class ScriptedProgress implements ProgressFiles {
     nextWrite = null;
     if (takes > Duration.zero) await Future<void>.delayed(takes);
     if (scripted != null) return scripted;
+    if (reviews.any((change) => unreadable.contains(change.after.key))) {
+      return const ProgressUnreadable(
+        'repertoire_reviews.csv',
+        3,
+        wholeFile: false,
+      );
+    }
     reviewChanges.addAll(reviews);
     for (final change in reviews) {
       this.reviews[change.after.key] = change.after;

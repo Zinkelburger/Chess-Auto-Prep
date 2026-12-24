@@ -41,7 +41,11 @@ void main() {
   late List<TrainingLine> lines;
   late TrainingProgress progress;
 
+  /// Whether the test left the sitting itself.
+  late bool left;
+
   setUp(() {
+    left = false;
     files = _GatedProgress();
     lines = trainingLines(
       parseChapter(name: 'Main', text: _chapter),
@@ -83,7 +87,9 @@ void main() {
       progress: progress,
       options: TrainingOptions(rateReviews: rateReviews),
     );
-    addTearDown(lesson.dispose);
+    addTearDown(() {
+      if (!left) lesson.dispose();
+    });
     return lesson;
   }
 
@@ -185,6 +191,45 @@ void main() {
       expect(files.inner.reviewChanges, isEmpty);
       expect(lesson.line.key, lines.first.key);
     });
+  });
+
+  group('graded from its mistakes, a line answered to the end is graded at '
+      'once', () {
+    for (final (name, wait) in [
+      ('while its last move is still said to be right', Duration.zero),
+      ('while it stands finished', const Duration(milliseconds: 900)),
+    ]) {
+      for (final (how, go) in <(String, void Function(Lesson))>[
+        (
+          'left',
+          (lesson) {
+            lesson.dispose();
+            left = true;
+          },
+        ),
+        ('skipped', (lesson) => lesson.skip()),
+        ('paused', (lesson) => lesson.suspend()),
+      ]) {
+        test('$how $name', () {
+          fakeAsync((async) {
+            final lesson = sitting(async, SittingKind.review, [
+              lines.first,
+            ], rateReviews: false);
+            play(async, lesson, _ruy.take(2).toList());
+            lesson.play(_ruy.last);
+            async.elapse(wait);
+            go(lesson);
+            async.elapse(const Duration(seconds: 5));
+            expect(
+              files.inner.reviews[lines.first.key]!.lastReviewed,
+              _now,
+              reason: 'graded',
+            );
+            expect(files.inner.history, hasLength(1));
+          });
+        });
+      }
+    }
   });
 
   test('a sitting that is over stays over', () {

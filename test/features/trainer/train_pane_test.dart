@@ -375,18 +375,19 @@ void main() {
     expect(find.text('Learn 2'), findsOneWidget);
   });
 
-  testWidgets('a removed lesson line has no place to be read at', (
+  testWidgets('a line removed under the lesson gives way to the next', (
     tester,
   ) async {
     await pump(tester);
     trainer.learn();
     await tester.pumpAndSettle();
-    final sitting = trainer.lesson;
-    expect(trainer.lessonToRead!.sans, ['e4']);
+    final sitting = trainer.lesson!;
+    final gone = sitting.line.key;
     deleteLine(fixture.session, 0);
     await tester.pumpAndSettle();
     expect(trainer.lesson, same(sitting));
-    expect(trainer.lessonToRead, isNull);
+    expect(sitting.line.key, isNot(gone));
+    expect(trainer.lessonToRead!.sans, ['e4']);
   });
 
   testWidgets('a sitting started over the one on screen takes the keys, '
@@ -621,8 +622,8 @@ void main() {
       await play(tester, uci);
     }
     expect(find.text('Review session done.'), findsOneWidget);
-    expect(trainer.dueCount, 0);
-    expect(trainer.reviewCount, 1);
+    expect(trainer.queues.due.length, 0);
+    expect(trainer.queues.reviewCount, 1);
     await tester.tap(find.text('Review 1 more'));
     await tester.pumpAndSettle();
     expect(trainer.lesson, isNotNull);

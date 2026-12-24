@@ -284,11 +284,11 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Paused'), findsNWidgets(2), reason: 'both chapters');
-    expect(trainer.learnCount, 0);
+    expect(trainer.queues.learnCount, 0);
 
     await tap(tester, find.widgetWithText(FilledButton, 'Resume'));
     expect(trainer.selection.scopePaused, isFalse);
-    expect(trainer.learnCount, 3);
+    expect(trainer.queues.learnCount, 3);
   });
 
   testWidgets('a paused chapter is said in the list and resumed from its own '
@@ -320,7 +320,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 learned · 0 due · 2 untrained'), findsOneWidget);
     expect(find.text('1 of 2 learned'), findsOneWidget);
-    expect(trainer.reviewCount, 0);
+    expect(trainer.queues.reviewCount, 0);
   });
 
   testWidgets('a window left open overnight counts the new day\'s lines when '
@@ -426,7 +426,7 @@ void main() {
     await pump(tester);
     await scopeMenu(tester, 'Mark every line learned');
     expect(find.text('3 learned · 0 due · 0 untrained'), findsOneWidget);
-    expect(trainer.reviewCount, 0);
+    expect(trainer.queues.reviewCount, 0);
     expect(
       find.text('Nothing due. Choose a line below to practice.'),
       findsOneWidget,
@@ -435,7 +435,7 @@ void main() {
     await tap(tester, find.text('All learned'));
     expect(trainer.options.reviewAll, isTrue);
     expect(settings.value.training.reviewAll, isTrue);
-    expect(trainer.reviewCount, 3);
+    expect(trainer.queues.reviewCount, 3);
     await tap(tester, find.text('Due'));
     expect(trainer.options.reviewAll, isFalse);
 
