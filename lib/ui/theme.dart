@@ -280,27 +280,6 @@ const previewBoardGap = 6.0;
 /// sweeping across a line does not flash every position in it.
 const previewDelay = Duration(milliseconds: 80);
 
-/// The colours arrows and circles are drawn in: Lichess's four, a little
-/// translucent. Green with no key held, red with Shift, blue with Alt, yellow
-/// with Ctrl; the engine's threat is red too.
-const shapeGreen = Color(0xCC15781B);
-const shapeRed = Color(0xCCCC2222);
-const shapeBlue = Color(0xCC003088);
-const shapeYellow = Color(0xCCE6A800);
-
-/// An engine's moves drawn on its board as lila draws them: its choice in
-/// lila's pale blue, the moves close behind it in pale grey, each arrow as
-/// wide as [engineArrowWidth] or thinner the further behind it is.
-const engineBestArrow = Color(0x66003088);
-const engineOtherArrow = Color(0x594A4A4A);
-
-/// lila's engine arrow widths in sixty-fourths of a square: its choice
-/// 15, another move 12 when level with it down to 2, and none drawn once
-/// a move is [engineArrowCutoff] behind (half the difference in winning
-/// chances).
-const engineArrowWidth = 15.0;
-const engineArrowCutoff = 0.2;
-
 /// The board editor's board, controls beside it and castling side names.
 const editorBoardSize = 320.0;
 const editorControlsWidth = 280.0;
@@ -346,19 +325,22 @@ final class BoardTheme extends ThemeExtension<BoardTheme> {
   /// Everything the board is given: colours, pieces, and how it behaves
   /// under a mouse. Both sides may move, there are no premoves, and a
   /// dragged piece stays its own size under the pointer rather than
-  /// growing above a finger. [coordinates] is the user's setting.
-  ChessboardSettings settings({required bool coordinates}) =>
-      ChessboardSettings(
-        colorScheme: _colors,
-        animationDuration: animation,
-        // BoardView paints full-square hints behind the pieces.
-        showValidMoves: false,
-        dragTargetKind: DragTargetKind.none,
-        enableCoordinates: coordinates,
-        enablePremoves: false,
-        dragFeedbackScale: 1,
-        dragFeedbackOffset: Offset.zero,
-      );
+  /// growing above a finger. [coordinates] is the user's setting; [slide] is
+  /// how long a move takes when it is not [animation].
+  ChessboardSettings settings({
+    required bool coordinates,
+    Duration slide = animation,
+  }) => ChessboardSettings(
+    colorScheme: _colors,
+    animationDuration: slide,
+    // BoardView paints full-square hints behind the pieces.
+    showValidMoves: false,
+    dragTargetKind: DragTargetKind.none,
+    enableCoordinates: coordinates,
+    enablePremoves: false,
+    dragFeedbackScale: 1,
+    dragFeedbackOffset: Offset.zero,
+  );
 
   /// The small board that floats under a hovered engine move: the same
   /// colours and pieces, no animation because it shows one position.
@@ -897,15 +879,15 @@ const personRowBreak = 720.0;
 /// A named control on one line of a column or a dialog: the row, and the
 /// width a typeable choice takes at its end, which is a number stepper's.
 const fieldRowHeight = 36.0;
-
-/// The Databases page's rules column: a rule's field, rule and value on
-/// one line ([filterRowWidth]) with room to spare.
-const databaseFiltersWidth = 460.0;
-
-/// The narrowest Databases page that puts the rules beside the games;
-/// under it they stack.
-const databaseColumnsWidth = 900.0;
 const fieldControlWidth = 144.0;
+
+/// The Databases page: the shares its board, the panes over its games and
+/// their table may take, and where the panes and the top line fold.
+const databaseBoardShare = 0.44;
+const databaseSearchShare = 0.42;
+const databaseMovesShare = 0.48;
+const databasePanesWidth = 620.0;
+const databaseHeadingBreak = 900.0;
 
 /// The bar that says a download or an engine pass is running: a line, not
 /// a stripe.

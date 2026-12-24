@@ -12,7 +12,6 @@ import '../features/settings/setting_rows.dart';
 import '../features/tournaments/tournament_run.dart';
 import '../features/trainer/train_pane.dart';
 import '../storage/finds_store.dart';
-import '../storage/master_corpus.dart' show CorpusFilter;
 import '../ui/confirm_dialog.dart';
 import '../ui/listening_state.dart';
 import '../ui/move_notation.dart';
@@ -35,6 +34,7 @@ import '../workspace/workspace_keys.dart';
 import '../workspace/workspace_tabs.dart';
 import '../workspace/workspace_view.dart';
 import 'board_doors.dart';
+import 'database_view.dart';
 import 'draft_lines.dart';
 import 'full_screen.dart';
 import 'job_door.dart';
@@ -109,10 +109,11 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   /// lesson reaches as well as the field.
   final _moves = MoveEntry();
 
-  /// Who holds the board: a lesson first, then the explorer Book's free
-  /// board.
+  /// Who holds the board: a lesson first, then its recap, a puzzle, and the
+  /// explorer Book's free board.
   late final _claim = FirstClaim([
     _train.lines.board,
+    _train.lines.recap,
     _train.puzzles.board,
     _ws.tree.board,
   ]);
@@ -446,8 +447,12 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   }
 
   /// A clicked engine line goes to the Book's free board, follows stored
-  /// moves on a revealed puzzle, or plays into the document.
-  void _engineMove(String uci) => _suggestedMove(uci, book: _ws.tree.watching);
+  /// moves on a revealed puzzle, or plays into the document. The document is
+  /// not what a recap has on the board, so nothing is played there.
+  void _engineMove(String uci) {
+    if (_train.lines.recap.value != null) return;
+    _suggestedMove(uci, book: _ws.tree.watching);
+  }
 
   void _suggestedMove(String uci, {bool book = false}) {
     final puzzle = _train.puzzles.up;
@@ -681,9 +686,10 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     ),
   );
 
-  /// The Databases page on the master games [rules] keep.
+  /// The Databases page on the master games that reach the board's position,
+  /// of the ones [rules] keep.
   void _searchGames(GameFilter rules) {
-    unawaited(widget.databases.search(CorpusFilter(rules: rules)));
+    (_views[Mode.databases]! as DatabasesView).searchBoard(rules);
     _requests.switchTo(Mode.databases);
   }
 

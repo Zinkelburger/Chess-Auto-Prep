@@ -54,36 +54,28 @@ void main() {
     reader = ScopeReader(files: files, documents: store);
   });
 
-  group('a retained sitting', () {
-    test(
-      'survives while every source is the version it was read from',
-      () async {
-        final chapters = await repertoire(onBoard(kidMain));
-        expect(await reader.unchanged(chapters), isTrue);
-      },
+  test('a file at the version its lines are known at is not worked out '
+      'again; one that changed, or was replaced, is', () async {
+    Future<List<ChapterLines>> again(List<ChapterLines> known) async =>
+        (await reader.chaptersWhere(
+          (ref) => ref.path.startsWith('/repertoires/KID/'),
+          null,
+          known: known,
+        )).chapters;
+    final first = await again(const []);
+    final unchanged = await again(first);
+    expect(unchanged.first.lines, same(first.first.lines));
+    expect(unchanged.last.lines, same(first.last.lines));
+
+    const edited = '$_other\n';
+    store.documents[kidOther] = Opened(edited, scriptedRevision(edited));
+    store.documents[kidMain] = Opened(
+      _main,
+      Revision(scriptedRevision(_main).contentHash, nativeIdentity: 'new'),
     );
-
-    test('is dropped when one of its files changed', () async {
-      final chapters = await repertoire(onBoard(kidMain));
-      const edited = '$_other\n';
-      store.documents[kidOther] = Opened(edited, scriptedRevision(edited));
-      expect(await reader.unchanged(chapters), isFalse);
-    });
-
-    test('is dropped when a file of the same text took the path', () async {
-      final chapters = await repertoire(onBoard(kidMain));
-      store.documents[kidOther] = Opened(
-        _other,
-        Revision(scriptedRevision(_other).contentHash, nativeIdentity: 'new'),
-      );
-      expect(await reader.unchanged(chapters), isFalse);
-    });
-
-    test('is dropped when one of its files went', () async {
-      final chapters = await repertoire(onBoard(kidMain));
-      store.documents.remove(kidOther);
-      expect(await reader.unchanged(chapters), isFalse);
-    });
+    final after = await again(first);
+    expect(after.first.lines, isNot(same(first.first.lines)));
+    expect(after.last.lines, isNot(same(first.last.lines)));
   });
 
   test('a repertoire is read in the folder\'s order, the open chapter taken '

@@ -20,6 +20,11 @@ final class MoveEntry {
   Fen? _position;
   bool _played = false;
 
+  /// The letters typed before the move they are for is asked for, and what
+  /// they were typed in.
+  String _ahead = '';
+  Object? _aheadIn;
+
   /// The entry survives board widgets; notation belongs to its position.
   /// What was typed since a move was [played] is for the position it led to.
   void follow(Fen fen) {
@@ -48,6 +53,36 @@ final class MoveEntry {
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
     );
+  }
+
+  /// A [character] of the move [asked] waits for: typed at once while the
+  /// board shows [at], where it is to be played, and held until then while
+  /// that is still on its way.
+  void typeFor(Object asked, String character, {required Fen? at}) {
+    if (at != null && (_position == null || _position == at)) {
+      keepAhead(null);
+      return type(character);
+    }
+    keepAhead(asked);
+    _aheadIn = asked;
+    _ahead += character;
+  }
+
+  /// Lets go of what was typed ahead for anything but [asked].
+  void keepAhead(Object? asked) {
+    if (_aheadIn == asked) return;
+    _ahead = '';
+    _aheadIn = null;
+  }
+
+  /// The board takes a move: what was typed ahead is typed now, up to the
+  /// move it names. The rest waits for the one after.
+  void _typeHeld() {
+    while (_ahead.isNotEmpty && !_played) {
+      final next = _ahead[0];
+      _ahead = _ahead.substring(1);
+      type(next);
+    }
   }
 
   void dispose() {
@@ -113,6 +148,7 @@ class _MoveFieldState extends State<MoveField> with ListeningState<MoveField> {
       // Words typed for another position mean nothing in this one; those
       // typed ahead for it are read now that it is here.
       widget.entry.follow(widget.fen);
+      if (widget.onMove != null) widget.entry._typeHeld();
       if (_words.text.isNotEmpty) {
         _heard = '';
         changed();

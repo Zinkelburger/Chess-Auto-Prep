@@ -86,4 +86,23 @@ void main() {
       expect(dueNow(lines, reviews, now), [open, sicilian]);
     });
   });
+
+  test('a review goes a chapter at a time, the one with the soonest line '
+      'first', () {
+    List<TrainingLine> chapter(String name) => trainingLines(
+      parseChapter(
+        name: name,
+        text:
+            '// Color: Black\n\n[Event "One"]\n\n1. e4 e5 *\n\n'
+            '[Event "Two"]\n\n1. d4 d5 *\n',
+      ),
+      source: '/repertoires/KID/$name.pgn',
+    );
+    final [a1, a2] = chapter('A');
+    final [b1, b2] = chapter('B');
+    final scope = [a1, a2, b1, b2];
+    expect(byChapter([b2, a2, b1, a1], scope: scope), [b1, b2, a1, a2]);
+    expect(byChapter([a2, b1], scope: scope), [a2, b1]);
+    expect(byChapter(const [], scope: scope), isEmpty);
+  });
 }

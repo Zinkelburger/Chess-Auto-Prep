@@ -252,12 +252,25 @@ void main() {
     testWidgets('from a mode with no board, the board comes up in the '
         'builder', (tester) async {
       await w.pumpShell(tester);
-      w.requests.switchTo(Mode.databases);
+      w.requests.switchTo(Mode.players);
       await tester.pumpAndSettle();
       clipboardHolds(tester, fen);
       await ctrl(tester, LogicalKeyboardKey.keyV);
       expect(w.requests.mode, Mode.repertoires);
       expect(w.session.cursor.fen, const Fen(fen));
+    });
+
+    testWidgets('in Databases sets the position its own board searches for', (
+      tester,
+    ) async {
+      await w.pumpShell(tester);
+      w.requests.switchTo(Mode.databases);
+      await tester.pumpAndSettle();
+      clipboardHolds(tester, fen);
+      await ctrl(tester, LogicalKeyboardKey.keyV);
+      await tester.pumpAndSettle();
+      expect(w.requests.mode, Mode.databases);
+      expect(w.parts.databases.position, const Fen(fen));
     });
   });
 

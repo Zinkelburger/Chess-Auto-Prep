@@ -345,6 +345,23 @@ void main() {
       expect(only(await read()).passes, 5);
     });
 
+    test('marked new again after it was trained under the older one is new, '
+        'and keeps both rows', () async {
+      final blank = _review(kid.path).split(',')..fillRange(6, 8, '');
+      write(
+        reviews: [
+          blank.join(','),
+          _review(_posix, passes: 5, last: later),
+        ],
+        history: ['${kid.path},line,2026-09-15T00:00:00.000Z,,0,marked'],
+      );
+      expect(only(await read()).passes, 5);
+      await reset(DateTime.utc(2030));
+      expect(only(await read()).untrained, isTrue);
+      expect(only(await read()).passes, 5, reason: 'its tallies are kept');
+      expect(file(reviewsFile).readAsLinesSync(), hasLength(3));
+    });
+
     test('marked new on the other machine is new here', () async {
       final blank = _review(_posix).split(',')..fillRange(6, 8, '');
       write(

@@ -69,13 +69,17 @@ comes back to the level it was left on, and Back and Forward keep the id.
 - Train in Repertoires and in Study share one owner (`Trainer`) and one home
   (`TrainingHome`). `TrainingSelection` follows the chapter on the board and
   keeps the scope, picks and pauses; `TrainingOptions` persists the repertoire,
-  review choice and pauses. `DueToday` counts what is due for the list
-  (`TodayStrip`), reading only the files with a line due.
+  review choice and pauses. `TrainingQueues` is what of the scope is due, new,
+  paused or next, worked out from both. `DueToday` counts what is due for the
+  list (`TodayStrip`), reading only the files with a line due today or tomorrow.
+  The lesson puts its position, verdict, arrows and slide on the board through
+  one `BoardClaim` (`Trainer.board`, then `Trainer.recap` once it is over);
+  `BoardBadge` in `workspace/board/` is the mark on a square's corner.
   Analysis/Explorer help opens a scratch study detour at the lesson position;
   Resume restores the retained lesson. A mode, card, tab or file detour suspends the current
   lesson and its timers; Resume reclaims the board in the visible Train pane.
-  `Stop for now` ends it. Accepted ratings finish saving while paused; a changed
-  source invalidates the retained lesson. Training records remain under Documents.
+  `Stop for now` ends it. Accepted ratings finish saving while paused; the lesson
+  follows every change to its files. Training records remain under Documents.
 - The analysis board (`chess/pgn/analysis_board.dart`, `DocumentSession.showAnalysisBoard`)
   takes the clipboard and the board editor through `app/board_doors.dart`.
   Ctrl+V reads by content: a FEN (quoted, a `[FEN "…"]` tag, or cut short and
@@ -159,10 +163,16 @@ comes back to the level it was left on, and Back and Forward keep the id.
   chooses the included games once per statistics calculation before aggregating
   their positions. Cross-mode wiring lives in `app/`, not panel imports.
 - Databases searches/imports/downloads master games and reports storage usage.
+  `DatabaseLibrary` owns the search (a position and rules), `PositionBoard`
+  the board that sets the position and steps through a game found; the table
+  is the explorer's (`explorerRows`, `workspace/explorer/explorer_rows.dart`).
   Its rules are the PGN Viewer's (`chess/game_filter.dart`, shown by
   `workspace/explorer/filter_rules.dart`); `storage/master_search.dart` turns
-  them into a query and `storage/master_shapes.dart` keeps the per-game
-  material and castling index they read. Cleanup is limited to explicitly
+  them into a query, `storage/master_shapes.dart` keeps the per-game
+  material and castling index they read, and `storage/master_lines.dart` the
+  packed moves (`chess/packed_line.dart`) a position is searched in, both
+  written by `storage/master_index.dart`. The explorer's TWIC source uses the
+  same search past its table (`workspace/explorer/whole_games.dart`). Cleanup is limited to explicitly
   selected derived data.
 - Generation owns search trees and draft publication; Replies/gaps and Audit
   use the current workspace and chapter revision. A practical search from the

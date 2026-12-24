@@ -5,7 +5,9 @@ import 'package:chess_auto_prep/features/trainer/training_scope.dart';
 import 'package:chess_auto_prep/features/trainer/training_selection.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/document_repository.dart';
+import 'package:chess_auto_prep/storage/edit_scope.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/storage/reference_change.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/book/repertoire_catalog.dart';
@@ -179,6 +181,81 @@ void main() {
     expect(selection.root, '/repertoires/Benoni');
     expect(selection.scopePaused, isTrue);
   });
+  test('a paused chapter of a course file stays paused under its new '
+      'name', () async {
+    final course = ChapterRef.at('/repertoires/KID/Main.pgn', section: 'Open');
+    selection.pauseScope(true, chapter: course);
+    Future<void> rename(String from, String to) => documents.save(
+      course,
+      '$_text ',
+      expected: scriptedRevision(_text),
+      scope: WholeDocument(
+        references: ReferenceChanges([
+          SectionRename(path: course.path, from: from, to: to),
+        ]),
+      ),
+    );
+    await rename('Open', 'Open games');
+    await catalog.synchronize();
+    final renamed = ChapterRef.at(course.path, section: 'Open games');
+    expect(selection.chapterPaused(renamed), isTrue);
+    expect(selection.chapterPaused(course), isFalse);
+  });
+
+  test('a paused repertoire that was one file stays paused in the folder a '
+      'second chapter makes for it', () async {
+    final loose = ChapterRef.at('/repertoires/Benko.pgn');
+    store.documents[loose] = Opened(_text, scriptedRevision(_text));
+    files.listing = Repertoires([
+      folder('KID', ['Main', 'Other']),
+      RepertoireFolder(
+        name: 'Benko',
+        path: loose.path,
+        modified: DateTime.now(),
+        chapters: [loose],
+      ),
+    ]);
+    await catalog.refresh();
+    selection
+      ..showRepertoire(catalog.repertoires.last)
+      ..pauseScope(true);
+    final inside = ChapterRef.at('/repertoires/Benko/Benko.pgn');
+    await documents.move(loose, inside, expected: scriptedRevision(_text));
+    await catalog.synchronize();
+    expect(selection.root, '/repertoires/Benko');
+    expect(selection.repertoirePausedFor(inside), isTrue);
+    expect(
+      selection.repertoirePausedFor(
+        ChapterRef.at('/repertoires/Benko/Second.pgn'),
+      ),
+      isTrue,
+    );
+  });
+
+  test('a paused one-file repertoire moved into another pauses that chapter '
+      'and nothing else of it', () async {
+    final loose = ChapterRef.at('/repertoires/Benko.pgn');
+    store.documents[loose] = Opened(_text, scriptedRevision(_text));
+    files.listing = Repertoires([
+      folder('KID', ['Main', 'Other']),
+      RepertoireFolder(
+        name: 'Benko',
+        path: loose.path,
+        modified: DateTime.now(),
+        chapters: [loose],
+      ),
+    ]);
+    await catalog.refresh();
+    selection
+      ..showRepertoire(catalog.repertoires.last)
+      ..pauseScope(true);
+    final inside = ChapterRef.at('/repertoires/KID/Benko.pgn');
+    await documents.move(loose, inside, expected: scriptedRevision(_text));
+    await catalog.synchronize();
+    expect(selection.chapterPaused(inside), isTrue);
+    expect(selection.chapterPaused(ref('KID', 'Main')), isFalse);
+  });
+
   group('Train coming up', () {
     late SettingsStore fresh;
     late TrainingSelection entering;

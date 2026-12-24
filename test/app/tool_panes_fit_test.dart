@@ -22,6 +22,7 @@ Finder _pane(int index) => find.byKey(ValueKey('action-pane-$index'));
 
 void main() {
   late WindowFixture w;
+  setUpAll(loadAppFonts);
   setUp(() => w = WindowFixture());
   tearDown(() => w.dispose());
 

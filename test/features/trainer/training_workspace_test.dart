@@ -78,7 +78,7 @@ void main() {
 
   test('repertoire loads all chapters without requiring a selected line', () {
     expect(lines().map((l) => l.name), ['First', 'Second']);
-    expect(trainer.learnCount, 2);
+    expect(trainer.queues.learnCount, 2);
     trainer.learn();
     expect(trainer.lesson!.line.name, 'First');
     expect(trainer.lesson!.left, 1);
@@ -119,7 +119,7 @@ void main() {
 
     expect(lines().map((line) => line.key.source), [course.path]);
     expect(trainer.selection.scopePaused, isTrue);
-    expect(trainer.learnCount, 0);
+    expect(trainer.queues.learnCount, 0);
   });
 
   test(
@@ -200,16 +200,16 @@ void main() {
     () async {
       final ready = trainer.state as TrainerReady;
       await ready.progress.mark(ready.lines, known: true);
-      expect(trainer.reviewCount, 0);
+      expect(trainer.queues.reviewCount, 0);
       trainer.selection.update(trainer.options.copyWith(reviewAll: true));
-      expect(trainer.reviewCount, 2);
+      expect(trainer.queues.reviewCount, 2);
       trainer.selection.showChapter(ready.chapters.last.ref);
       await trainer.reload();
-      expect(trainer.reviewCount, 1);
+      expect(trainer.queues.reviewCount, 1);
       trainer.selection.choose(TrainScope.repertoire);
       await trainer.reload();
       trainer.selection.chooseLines(true);
-      expect(trainer.reviewCount, 0);
+      expect(trainer.queues.reviewCount, 0);
       trainer.selection.pick(ready.lines.last.key, true);
       trainer.review();
       expect(trainer.lesson!.line.name, 'Second');
@@ -219,15 +219,19 @@ void main() {
 
   test('a Choose lines selection left on ends with Train', () async {
     trainer.selection.chooseLines(true);
-    expect(trainer.learnCount, 0);
+    expect(trainer.queues.learnCount, 0);
     trainer.selection.followDocument();
     expect(trainer.selection.choosing, isFalse);
     // Following the document reads the open chapter alone, as Study does.
     await trainer.reload();
     expect(lines().map((l) => l.name), ['First']);
-    expect(trainer.learnCount, 1);
+    expect(trainer.queues.learnCount, 1);
     trainer.selection.choosing = true;
-    expect(trainer.learnCount, 1, reason: 'picks apply only in Repertoires');
+    expect(
+      trainer.queues.learnCount,
+      1,
+      reason: 'picks apply only in Repertoires',
+    );
     trainer.selection.enter(null);
     expect(trainer.selection.choosing, isFalse);
   });
@@ -239,18 +243,18 @@ void main() {
       final first = ready.lines.first;
       await ready.progress.setExcluded(first, excluded: true);
       trainer.selection.pauseScope(true, chapter: ready.chapters.last.ref);
-      expect(trainer.learnCount, 0);
+      expect(trainer.queues.learnCount, 0);
       final saved = Settings.fromJson(settings.value.toJson());
       expect(saved.training.pausedScopes, trainer.options.pausedScopes);
       trainer.selection.pauseScope(true);
       trainer.selection.pauseScope(false);
       expect(
-        trainer.learnCount,
+        trainer.queues.learnCount,
         0,
         reason: 'resuming the repertoire keeps child pauses',
       );
       trainer.selection.pauseScope(false, chapter: ready.chapters.last.ref);
-      expect(trainer.learnCount, 1);
+      expect(trainer.queues.learnCount, 1);
       expect(ready.progress.reviewOf(first).excluded, isTrue);
       await ready.progress.mark([first], known: true);
       expect(ready.progress.reviewOf(first).untrained, isFalse);

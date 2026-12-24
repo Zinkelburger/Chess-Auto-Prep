@@ -4,11 +4,16 @@
 ///
 /// A rule SQLite can answer itself becomes SQL, so the common ones (a
 /// player, a rating, a date, an ECO code, a result, a game length) use the
-/// table's indexes and stop at the first page. Every other rule becomes a
-/// function SQLite calls with the row, which asks [HeaderRule.keeps] exactly
-/// as the viewer does: a regular expression, a move sequence (which reads
-/// the stored moves), and the shape rules, which look the game up in the
-/// bits `master_shapes.dart` worked out for all games at once.
+/// table's indexes and stop at the first page. The shape rules look a game
+/// up in the bits `master_shapes.dart` worked out for all games at once.
+/// Every other rule is asked in Dart of the rows SQLite hands over, with
+/// [HeaderRule.keeps] exactly as the viewer does: a regular expression, and
+/// a move sequence, which reads the stored moves.
+///
+/// SQLite is given no function of ours to call. A search nobody waits for
+/// is stopped by killing its isolate, and an isolate killed while SQLite is
+/// calling into it takes the whole process down: SQLite carries on to the
+/// next row and calls again, which the VM answers by aborting.
 library;
 
 import 'dart:convert';
@@ -19,6 +24,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../chess/game_filter.dart';
 import '../chess/move_sequence.dart';
+import 'master_index.dart';
 import 'master_shapes.dart';
 
 /// Which games pass each shape rule of a filter, kept between the pages of
@@ -26,12 +32,16 @@ import 'master_shapes.dart';
 /// shape when they were read.
 typedef ShapeHits = ({String key, int shaped, List<Uint8List> hits});
 
-/// The condition [filter] asks of a game, ready to put after `WHERE`.
+/// A condition on a row of `games`, with a `?` for each of [args].
+typedef GameCondition = ({String sql, List<Object?> args});
+
+/// What [filter] asks of a game: a condition SQLite answers, and the rules
+/// only Dart can, asked of each row in turn by [walk].
 final class GameQuery {
-  /// Reads [filter] for [db], on which it registers the functions the
-  /// condition calls. [known] is what an earlier page of the same search
-  /// found for the shape rules.
-  GameQuery(this._db, GameFilter filter, {ShapeHits? known}) {
+  /// Reads [filter] for [db]. [known] is what an earlier page of the same
+  /// search found for the shape rules.
+  GameQuery(this._db, GameFilter filter, {ShapeHits? known})
+    : _any = filter.any {
     final rules = filter.active;
     final shapeRules = [
       for (final rule in rules)
@@ -42,54 +52,105 @@ final class GameQuery {
         for (final rule in shapeRules)
           '${rule.field}\n${rule.rule.name}\n${rule.value}',
       ].join('\n\n');
-      final shaped = shapedGames(_db);
+      final shaped = IndexTable.shapes.gamesIn(_db);
       hits = known != null && known.key == key && known.shaped == shaped
           ? known
           : (key: key, shaped: shaped, hits: shapeHits(_db, shapeRules));
     }
-    var shape = 0;
-    final conditions = [
-      for (final (index, rule) in rules.indexed)
-        if (rule.readsShape)
-          (
-            _Cost.bits,
-            rule.shapeTest == null
-                ? '0'
-                : _bits('rule$index', hits!.hits[shape++]),
-          )
-        else if (_sql(rule) case final sql?)
-          (_Cost.sql, sql)
-        else
-          (
-            rule.field == movesField ? _Cost.moves : _Cost.headers,
-            _asked('rule$index', rule),
-          ),
-    ];
     // SQLite asks the conditions of a row in the order written and stops at
-    // the first that settles it, so the cheap ones go first: a rating
-    // beside a move sequence unpacks the moves of the rated games only.
-    // Only SQL conditions carry [args], and they keep their order.
-    final ordered = [
-      for (final cost in _Cost.values)
-        for (final (of, sql) in conditions)
-          if (of == cost) sql,
-    ];
-    where = ordered.isEmpty
-        ? '1'
-        : ordered.map((c) => '($c)').join(filter.any ? ' OR ' : ' AND ');
+    // the first that settles it, so the shape bits go after the columns.
+    final columns = <String>[];
+    final shapes = <GameCondition>[];
+    var shape = 0;
+    for (final rule in rules) {
+      if (rule.readsShape) {
+        shapes.add(
+          rule.shapeTest == null
+              ? (sql: '0', args: const [])
+              : hasBit(hits!.hits[shape++]),
+        );
+      } else if (_sql(rule) case final sql?) {
+        columns.add(sql);
+      } else {
+        // Moves cost the most to read, so a header rule is asked first.
+        _asked.insert(rule.field == movesField ? _asked.length : 0, rule);
+      }
+    }
+    for (final (:sql, :args) in shapes) {
+      columns.add(sql);
+      _args.addAll(args);
+    }
+    _sqlPart = columns
+        .map((sql) => '($sql)')
+        .join(filter.any ? ' OR ' : ' AND ');
   }
 
   final Database _db;
 
-  /// The condition, with a `?` for each of [args].
-  late final String where;
-  final args = <Object?>[];
+  final bool _any;
+
+  /// The rules SQLite can answer, joined as the filter joins them; empty
+  /// when there are none.
+  late final String _sqlPart;
+  final _args = <Object?>[];
+
+  /// The rules only Dart can answer.
+  final _asked = <HeaderRule>[];
 
   /// What the shape rules found, to hand to the next page's query.
   ShapeHits? hits;
 
-  /// Whether the filter keeps every game.
-  bool get keepsAll => where == '1';
+  /// The whole filter as one condition; null when Dart has to be asked too,
+  /// which [walk] does.
+  GameCondition? get condition => _asked.isEmpty
+      ? (sql: _sqlPart.isEmpty ? '1' : '($_sqlPart)', args: _args)
+      : null;
+
+  /// Visits the id of every game that passes the filter and [also], in
+  /// [order], until [visit] answers false.
+  void walk(GameCondition also, bool Function(int id) visit, {String? order}) {
+    // With `any`, a row SQLite's rules keep needs no more asking and one
+    // they turn down may still pass, so their answer comes along with it.
+    final settles = _any && _asked.isNotEmpty && _sqlPart.isNotEmpty;
+    final narrows = !settles && _sqlPart.isNotEmpty;
+    final columns = {
+      for (final rule in _asked)
+        for (final header in rule.headersRead) header,
+    }.toList();
+    final readsMoves = _asked.any((rule) => rule.field == movesField);
+    final statement = _db.prepare(
+      'SELECT id, ${settles ? '($_sqlPart)' : '0'}, '
+      '${readsMoves ? 'movetext' : 'NULL'}'
+      '${[for (final header in columns) ', ${_columns[header]}'].join()} '
+      'FROM games WHERE ${also.sql}${narrows ? ' AND ($_sqlPart)' : ''}'
+      '${order == null ? '' : ' ORDER BY $order'}',
+    );
+    try {
+      final rows = statement.selectCursor([
+        if (settles) ..._args,
+        ...also.args,
+        if (narrows) ..._args,
+      ]);
+      while (rows.moveNext()) {
+        final row = rows.current;
+        String? header(String name) {
+          final value = row.columnAt(3 + columns.indexOf(name));
+          return value == null ? null : '$value';
+        }
+
+        bool keeps(HeaderRule rule) => rule.field == movesField
+            ? _playsMoves(rule, row.columnAt(2))
+            : rule.keeps(header);
+        final kept =
+            _asked.isEmpty ||
+            row.columnAt(1) == 1 ||
+            (_any ? _asked.any(keeps) : _asked.every(keeps));
+        if (kept && !visit(row.columnAt(0) as int)) return;
+      }
+    } finally {
+      statement.close();
+    }
+  }
 
   static const _columns = {
     'White': 'white',
@@ -106,11 +167,11 @@ final class GameQuery {
 
   static const _ratings = {'white_elo', 'black_elo'};
 
-  /// [rule] as SQL, its values added to [args]; null when only
+  /// [rule] as SQL, its values added to [_args]; null when only
   /// [HeaderRule.keeps] can answer it.
   String? _sql(HeaderRule rule) {
     final value = rule.value.trim();
-    final before = args.length;
+    final before = _args.length;
     final sql = switch (rule.field) {
       movesField => _length(rule, value),
       playerField => _player(rule),
@@ -127,14 +188,14 @@ final class GameQuery {
         final column => _text(column, rule.rule, value, date: field == 'Date'),
       },
     };
-    if (sql == null) args.length = before;
+    if (sql == null) _args.length = before;
     return sql;
   }
 
   String? _length(HeaderRule rule, String value) {
     final moves = num.tryParse(value);
     if (moves == null) return null;
-    args.add(moves);
+    _args.add(moves);
     return switch (rule.rule) {
       FilterRule.atLeast => '(ply_count + 1) / 2 >= ?',
       FilterRule.atMost => '(ply_count + 1) / 2 <= ?',
@@ -188,7 +249,7 @@ final class GameQuery {
         '$column = ?',
       _ => null,
     };
-    if (sql != null) args.add(number);
+    if (sql != null) _args.add(number);
     return sql;
   }
 
@@ -204,92 +265,67 @@ final class GameQuery {
     const known = "!= '' AND";
     switch (rule) {
       case FilterRule.contains:
-        args.add(value.toLowerCase());
+        _args.add(value.toLowerCase());
         return 'instr(lower($column), ?) > 0';
       case FilterRule.excludes:
-        args.add(value.toLowerCase());
+        _args.add(value.toLowerCase());
         return 'instr(lower($column), ?) = 0';
       case FilterRule.equals:
-        args.add(value);
+        _args.add(value);
         return '$column = ? COLLATE NOCASE';
       case FilterRule.startsWith:
-        args.add(
+        _args.add(
           '${value.replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}')}%',
         );
         return "$column LIKE ? ESCAPE '\\'";
       case FilterRule.atLeast:
         // Two numbers compare as numbers in a file; a date never is one.
         if (!date && num.tryParse(value) != null) return null;
-        args.add(value);
+        _args.add(value);
         return "$column >= ? AND $column $known $column NOT LIKE '?%'";
       case FilterRule.atMost:
         if (!date && num.tryParse(value) != null) return null;
         if (date) {
           // `≤ 2023` keeps all of 2023, as in a file.
-          args
+          _args
             ..add(value.length)
             ..add(value);
           return 'substr($column, 1, ?) <= ? AND $column $known '
               "$column NOT LIKE '?%'";
         }
-        args.add(value);
+        _args.add(value);
         return "$column <= ? AND $column $known $column NOT LIKE '?%'";
       case FilterRule.regex:
         return null;
     }
   }
 
-  /// A function that asks [rule] of the row itself: of its headers, or for
-  /// a move sequence of its stored moves.
-  String _asked(String name, HeaderRule rule) {
-    if (rule.field == movesField) {
-      final zlib = ZLibDecoder(dictionary: _dictionary);
-      final needed = _movesNeeded(rule);
-      _db.createFunction(
-        functionName: name,
-        argumentCount: const AllowedArgumentCount(1),
-        deterministic: true,
-        function: (row) {
-          final String text;
-          try {
-            text = utf8.decode(zlib.convert(row[0]! as List<int>));
-          } on FormatException {
-            return 0;
-          }
-          // Most games play none of a typed sequence: one that lacks any of
-          // its moves is settled without reading it move by move.
-          if (needed != null && !needed.every(text.contains)) {
-            return rule.rule == FilterRule.excludes ? 1 : 0;
-          }
-          final moves = [
-            for (final token in text.split(' '))
-              if (token.isNotEmpty && !token.endsWith('.')) normalSan(token),
-          ];
-          return rule.keeps((_) => null, moves: moves) ? 1 : 0;
-        },
-      );
-      return '$name(movetext)';
+  /// Whether the game whose stored moves are [movetext] passes [rule], which
+  /// asks for a sequence of moves.
+  bool _playsMoves(HeaderRule rule, Object? movetext) {
+    final String text;
+    try {
+      text = utf8.decode(_zlib.convert(movetext! as List<int>));
+    } on FormatException {
+      return false;
     }
-    final columns = _columns.values.toList();
-    final at = {
-      for (final (index, header) in _columns.keys.indexed) header: index,
-    };
-    _db.createFunction(
-      functionName: name,
-      argumentCount: AllowedArgumentCount(columns.length),
-      deterministic: true,
-      function: (row) {
-        String? header(String name) {
-          final index = at[name];
-          final value = index == null ? null : row[index];
-          return value == null ? null : '$value';
-        }
-
-        return rule.keeps(header) ? 1 : 0;
-      },
+    // Most games play none of a typed sequence: one that lacks any of its
+    // moves is settled without reading it move by move.
+    final needed = _needed[rule] ??= (moves: _movesNeeded(rule));
+    if (needed.moves case final moves? when !moves.every(text.contains)) {
+      return rule.rule == FilterRule.excludes;
+    }
+    return rule.keeps(
+      (_) => null,
+      moves: [
+        for (final token in text.split(' '))
+          if (token.isNotEmpty && !token.endsWith('.')) normalSan(token),
+      ],
     );
-    return '$name(${columns.join(', ')})';
   }
+
+  final _needed = <HeaderRule, ({List<String>? moves})>{};
+  late final _zlib = ZLibDecoder(dictionary: _dictionary);
 
   /// The moves a game must hold, as text, for [rule]'s sequence to be in
   /// it; null when the rule is no sequence. A stored move is the SAN with
@@ -307,21 +343,6 @@ final class GameQuery {
     _ => null,
   };
 
-  /// A function that looks a game's id up in [bits].
-  String _bits(String name, Uint8List bits) {
-    _db.createFunction(
-      functionName: name,
-      argumentCount: const AllowedArgumentCount(1),
-      deterministic: true,
-      function: (row) {
-        final id = row[0]! as int;
-        final byte = id >> 3;
-        return byte < bits.length && bits[byte] & (1 << (id & 7)) != 0 ? 1 : 0;
-      },
-    );
-    return '$name(id)';
-  }
-
   late final List<int>? _dictionary = () {
     final rows = _db.select(
       "SELECT value FROM meta WHERE key = 'movetext_dict'",
@@ -331,7 +352,12 @@ final class GameQuery {
   }();
 }
 
-/// What a condition costs to ask of one row, cheapest first: SQL over the
-/// row's own columns, a look in the shape bits, a function over its
-/// headers, and one that unpacks its moves.
-enum _Cost { sql, bits, headers, moves }
+/// The condition that a game's id has its bit in [bits]. SQLite reads a
+/// byte of a bound blob in place, so each game gets one.
+GameCondition hasBit(Uint8List bits) {
+  final bytes = Uint8List(bits.length << 3);
+  for (var id = 0; id < bytes.length; id++) {
+    bytes[id] = (bits[id >> 3] >> (id & 7)) & 1;
+  }
+  return (sql: "substr(?, id + 1, 1) = x'01'", args: [bytes]);
+}
