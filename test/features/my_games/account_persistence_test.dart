@@ -44,7 +44,7 @@ void main() {
   );
 
   test('either username failing to save is a failed save', () async {
-    for (final site in GameSite.values) {
+    for (final site in GameSite.online) {
       fixture.accounts.rejectSite = site;
       expect(
         await fixture.games.saveUsernames(lichess: 'First', chesscom: 'Second'),

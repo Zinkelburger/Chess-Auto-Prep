@@ -5,6 +5,7 @@ import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/features/my_games/my_games.dart';
+import 'package:chess_auto_prep/features/my_games/puzzle_list.dart';
 import 'package:chess_auto_prep/features/my_games/puzzle_pane.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
@@ -22,6 +23,16 @@ import '../support/scripted_store.dart';
 import '../support/study_fixture.dart' show studiesRoot;
 import '../support/tactics_fixture.dart';
 import '../support/window_fixture.dart';
+
+/// The rows of the column, below the search.
+final _list = find
+    .descendant(
+      of: find.byType(PuzzleList),
+      matching: find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      ),
+    )
+    .first;
 
 /// The puzzles of My games in the window: the list in the left column, the puzzle on the
 /// shared board, the Puzzle tab on the reading card.
@@ -101,7 +112,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(w.session.source, tacticsRef);
     expect(find.text('Black to play · 2 moves'), findsOneWidget);
-    expect(find.text('Find the best move.'), findsOneWidget);
+    expect(find.text('Find a better move.'), findsOneWidget);
     expect(find.text('Puzzle 1 of 4'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pumpAndSettle();
@@ -114,6 +125,7 @@ void main() {
     await tester.tap(find.text('4. Qe2??'));
     await tester.pumpAndSettle();
     expect(w.session.game, 0);
+    final rows = [for (final puzzle in w.tactics.queue) puzzle.index];
     expect(find.text('White to play'), findsOneWidget);
     // The board's move is judged, not written into the set.
     w.trainer.play('h5f7');
@@ -121,7 +133,7 @@ void main() {
     expect(find.text('Correct!'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
-    expect(w.session.game, 1);
+    expect(w.session.game, rows[rows.indexOf(0) + 1], reason: 'the next row');
   });
 
   testWidgets('leaving My games puts the puzzle down: the board is the '
@@ -220,6 +232,11 @@ void main() {
       'solution', (tester) async {
     final engine = withEngine();
     await toTactics(tester);
+    await tester.scrollUntilVisible(
+      find.text('Black to play'),
+      40,
+      scrollable: _list,
+    );
     await tester.tap(find.text('Black to play'));
     await tester.pumpAndSettle();
     final puzzle = w.trainer.up!.puzzle;
@@ -278,6 +295,11 @@ void main() {
   testWidgets('an Explorer move beyond the solution leaves the puzzle '
       'intact', (tester) async {
     await toTactics(tester);
+    await tester.scrollUntilVisible(
+      find.text('Black to play'),
+      40,
+      scrollable: _list,
+    );
     await tester.tap(find.text('Black to play'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Show solution'));

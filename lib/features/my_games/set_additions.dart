@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:dartchess/dartchess.dart' show Side;
+
 import '../../chess/fen.dart';
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/chapter_edit.dart';
@@ -10,6 +12,7 @@ import '../../chess/tactics/mined_set.dart';
 import '../../chess/tactics/mining.dart';
 import '../../chess/tactics/mistake_counts.dart';
 import '../../chess/tactics/puzzle.dart';
+import '../../chess/tactics/reviewed_game.dart';
 import '../../diagnostics/log.dart';
 import '../../storage/edit_scope.dart';
 import '../../storage/pending_writes.dart';
@@ -87,6 +90,16 @@ final class SetAdditions {
     return {for (final puzzle in _set.puzzles) puzzle.fen};
   }
 
+  /// Makes [games], by id, games no review has done, without the puzzles of
+  /// the side each names. Answers why that is not on disk, or null.
+  Future<String?> forget(Map<String, Side?> games) async {
+    if (games.isEmpty) return null;
+    final problem = await _set.forget(games);
+    if (problem != null || !_set.isOpen) return problem;
+    await _saver.flush();
+    return _saver.settled ? null : 'the set could not be saved';
+  }
+
   /// How many puzzles added since the set held [known] its filters hide.
   Future<int> hidden(Set<Fen> known) async {
     final added = (await positions()).difference(known);
@@ -114,9 +127,31 @@ final class SetAdditions {
     String gameId,
     List<MinedPuzzle> puzzles, {
     MistakeCounts? counts,
-  }) {
-    final command = _commands.putIfAbsent(gameId, () {
-      final accepted = _MinedCheckpoint(gameId, puzzles, counts);
+  }) => _accept(gameId, _MinedCheckpoint(gameId, puzzles, counts));
+
+  /// Adds what the user asked for by hand: [game]'s mistakes by one side,
+  /// though the game is marked done, since that says nothing of the other
+  /// side. Nor do the opponent's in a game of the user's, not [counted],
+  /// mark it done. A position the set has is still not added twice.
+  Future<Addition> addAsked(ReviewedMistakes game, {bool counted = true}) =>
+      _accept(
+        askedKey(game),
+        _MinedCheckpoint(
+          game.id,
+          game.puzzles,
+          counted ? game.counts : null,
+          asked: true,
+          marks: counted,
+        ),
+      );
+
+  /// What [addAsked] keeps [game]'s checkpoint under, for [acknowledge].
+  static String askedKey(ReviewedMistakes game) =>
+      '${game.side.name} ${game.id}';
+
+  Future<Addition> _accept(String key, _MinedCheckpoint asked) {
+    final command = _commands.putIfAbsent(key, () {
+      final accepted = asked;
       accepted.write = pendingWrites.accept<Addition>(
         resource: this,
         label: 'Mined tactics set',
@@ -167,8 +202,7 @@ final class SetAdditions {
   }
 
   Future<Addition> _addInSession(_MinedCheckpoint command) async {
-    if (command.applied &&
-        !(_idsIn(_session.chapter!.preamble)?.contains(command.id) ?? false)) {
+    if (command.applied && !_holds(_session.chapter!, command)) {
       command.applied = false;
     }
     if (!command.applied) {
@@ -191,14 +225,19 @@ final class SetAdditions {
       return const NotAdded('the mined game could not be read');
     }
     final persisted = await readChapter(name: _set.ref.name, text: read.text);
-    if (!(_idsIn(persisted.preamble)?.contains(command.id) ?? false) ||
-        !command.matches(persisted)) {
+    if (!_holds(persisted, command) || !command.matches(persisted)) {
       return const NotAdded(
         'the mined puzzles were changed or removed before their checkpoint was confirmed',
       );
     }
     return Added(command.added ?? 0);
   }
+
+  /// Whether [set] has what [command] put in it: its game as done, or where
+  /// it leaves that open its puzzles.
+  static bool _holds(Chapter set, _MinedCheckpoint command) => command.marks
+      ? _idsIn(set.preamble)?.contains(command.id) ?? false
+      : command.matches(set);
 
   /// One attempt; null when the file changed before publication. Navigation
   /// cannot adopt an old read while this command owns the access barrier.
@@ -227,15 +266,18 @@ final class SetAdditions {
         if (done == null) {
           return const NotAdded('the analyzed-games line is unreadable');
         }
-        if (isAnalyzed(done, command.id)) {
+        if (isAnalyzed(done, command.id) || !command.marks) {
           // The file moved on since this checkpoint landed unconfirmed; its
           // own puzzles still in the set confirm it, as in the session.
-          if (command.text == null) return const Added(0);
-          return command.matches(set)
-              ? Added(command.added!)
-              : const NotAdded(
-                  'the set changed after an unconfirmed checkpoint',
-                );
+          final landed = command.text != null && command.matches(set);
+          if (landed) return Added(command.added!);
+          if (!command.asked) {
+            return command.text == null
+                ? const Added(0)
+                : const NotAdded(
+                    'the set changed after an unconfirmed checkpoint',
+                  );
+          }
         }
         final edit = _edit(set, command);
         if (edit is! ChapterEdited) return _notEdited(edit);
@@ -259,7 +301,10 @@ final class SetAdditions {
     final gameId = command.id;
     final Set<String> done;
     try {
-      done = {...analyzedIn(set.preamble), if (gameId.isNotEmpty) gameId};
+      done = {
+        ...analyzedIn(set.preamble),
+        if (command.marks && gameId.isNotEmpty) gameId,
+      };
     } on FormatException catch (error) {
       return ChapterEditRefused('its analysed-games line: ${error.message}');
     }
@@ -293,24 +338,36 @@ final class SetAdditions {
 
 /// Frozen input and the one publication receipt still owed to the caller.
 final class _MinedCheckpoint {
-  _MinedCheckpoint(this.id, List<MinedPuzzle> puzzles, this.counts)
-    : puzzles = List.unmodifiable([
-        for (final puzzle in puzzles)
-          MinedPuzzle(
-            fen: puzzle.fen,
-            played: puzzle.played,
-            kind: puzzle.kind,
-            answer: List.unmodifiable(puzzle.answer),
-            engineLine: List.unmodifiable(puzzle.engineLine),
-            note: puzzle.note,
-            refutation: puzzle.refutation,
-            game: puzzle.game,
-          ),
-      ]);
+  _MinedCheckpoint(
+    this.id,
+    List<MinedPuzzle> puzzles,
+    this.counts, {
+    this.asked = false,
+    this.marks = true,
+  }) : puzzles = List.unmodifiable([
+         for (final puzzle in puzzles)
+           MinedPuzzle(
+             fen: puzzle.fen,
+             played: puzzle.played,
+             kind: puzzle.kind,
+             answer: List.unmodifiable(puzzle.answer),
+             engineLine: List.unmodifiable(puzzle.engineLine),
+             note: puzzle.note,
+             right: puzzle.right,
+             refutation: puzzle.refutation,
+             game: puzzle.game,
+           ),
+       ]);
 
   final String id;
   final List<MinedPuzzle> puzzles;
   final MistakeCounts? counts;
+
+  /// Asked for by hand, so the game being marked done does not stop it.
+  final bool asked;
+
+  /// Whether the game counts as reviewed with it.
+  final bool marks;
   late final PendingObligation<Addition> write;
   String? text;
   int? added;

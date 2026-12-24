@@ -14,6 +14,7 @@ import 'package:chess_auto_prep/features/my_games/puzzle_state.dart';
 import 'package:chess_auto_prep/features/my_games/puzzle_trainer.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/ui/list_row.dart';
 import 'package:chess_auto_prep/workspace/review/game_review_pane.dart';
 import 'package:chess_auto_prep/workspace/workspace_tabs.dart';
 import 'package:chess_auto_prep/workspace/workspace_view.dart';
@@ -83,10 +84,11 @@ void main() {
     await toMyGames(tester);
     expect(find.byType(GamesList), findsOneWidget);
     expect(find.text('2 games, newest first'), findsOneWidget);
-    expect(find.text('Play 3 puzzles'), findsOneWidget);
+    // One of the three was solved before.
+    expect(find.text('Play 2 puzzles'), findsOneWidget);
     expect(filled(), findsOneWidget);
     final block = tester.getTopLeft(find.text('Me').first);
-    final play = tester.getTopLeft(find.text('Play 3 puzzles'));
+    final play = tester.getTopLeft(find.text('Play 2 puzzles'));
     for (final (label, list) in [
       ('Openings', GamesList),
       ('Puzzles', PuzzleList),
@@ -95,7 +97,7 @@ void main() {
       await tap(tester, label);
       expect(find.byType(list), findsOneWidget, reason: label);
       expect(tester.getTopLeft(find.text('Me').first), block);
-      expect(tester.getTopLeft(find.text('Play 3 puzzles')), play);
+      expect(tester.getTopLeft(find.text('Play 2 puzzles')), play);
       expect(filled(), findsOneWidget);
     }
   });
@@ -233,21 +235,38 @@ void main() {
   ) async {
     await toMyGames(tester);
     await tap(tester, '1?? 1?');
-    Future<MenuItemButton> open(int row) async {
-      await tester.tap(find.byTooltip('Puzzle actions').at(row));
+    Future<MenuItemButton> open(int puzzle) async {
+      final row = find.text(w.tactics.at(puzzle)!.label);
+      await tester.scrollUntilVisible(
+        row,
+        40,
+        scrollable: find
+            .descendant(
+              of: find.byType(PuzzleList),
+              matching: find.byWidgetPredicate(
+                (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+              ),
+            )
+            .first,
+      );
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.ancestor(of: row, matching: find.byType(ListRow)),
+          matching: find.byTooltip('Puzzle actions'),
+        ),
+      );
       await tester.pumpAndSettle();
       return tester.widget<MenuItemButton>(
         find.widgetWithText(MenuItemButton, 'Open the game'),
       );
     }
 
-    final rows = w.tactics.queue.indexed;
-    final solving = rows.singleWhere((r) => r.$2.index == 0).$1;
-    final other = rows.singleWhere((r) => r.$2.index == 1).$1;
-    expect((await open(solving)).onPressed, isNull);
+    expect((await open(0)).onPressed, isNull);
     await key(tester, LogicalKeyboardKey.escape);
     expect(trainer().up, isNotNull, reason: 'Esc closed the menu only');
-    expect((await open(other)).onPressed, isNotNull);
+    expect((await open(1)).onPressed, isNotNull);
     await tap(tester, 'Open the game');
     expect((w.session.source, w.session.game), (library, 1));
     expect(w.session.cursor.value.indexes, hasLength(7));
@@ -294,7 +313,7 @@ void main() {
     await tester.tap(find.textContaining('vs Rival').first);
     await tester.pumpAndSettle();
     expect(w.session.source, library);
-    await tap(tester, 'Play 3 puzzles');
+    await tap(tester, 'Play 2 puzzles');
     final fen = trainer().up!.puzzle.fen;
     expect(find.text('My games · Puzzles'), findsOneWidget);
     await w.requests.documents.select(library);
@@ -318,7 +337,7 @@ void main() {
     await toMyGames(tester);
     await tester.tap(find.textContaining('vs Rival').first);
     await tester.pumpAndSettle();
-    await tap(tester, 'Play 3 puzzles');
+    await tap(tester, 'Play 2 puzzles');
     w.store.hold = true;
     w.requests.myGames.turnTo(MyGamesPart.games);
     await tester.pump();

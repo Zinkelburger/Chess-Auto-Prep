@@ -82,6 +82,10 @@ final class PlayerFiles implements PlayerStore {
             for (final file in files) file is String ? here(file) : file,
           ],
           ('studies', final List<Object?> links) => [...links.map(link)],
+          ('master_games', {'file': final String file}) => {
+            ...Map<String, Object?>.from(value! as Map),
+            'file': here(file),
+          },
           _ => value,
         },
     };

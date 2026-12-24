@@ -271,7 +271,7 @@ final class MyGamesView extends ModeView {
       builder: (context, _) => PuzzlePane(
         trainer: _puzzles,
         onAnalyze: _analyze,
-        available: _training.tactics.queue.length,
+        available: _training.tactics.toPlay.length,
       ),
     ),
     // The set's own moves are the answers: its game stands in for them.
@@ -299,10 +299,14 @@ final class MyGamesView extends ModeView {
 
   @override
   List<AppAction> actions(ModeMenu menu) {
-    final ready = _training.tactics.queue.length;
+    final ready = _training.tactics.toPlay.length;
     final up = _puzzles.up;
     return [
-      ...myGamesActions(_training.myGames, onAccounts: menu.dialogs.accounts),
+      ...myGamesActions(
+        _training.myGames,
+        onAccounts: menu.dialogs.accounts,
+        onAddPgn: menu.dialogs.addPgn,
+      ),
       if (_puzzles.run == null)
         AppAction(
           playLabel(_puzzles, ready: ready),

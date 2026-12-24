@@ -194,6 +194,16 @@ class _GameLine extends StatelessWidget {
   }
 }
 
+/// An accepted move beside the best one. A win is not called as good as a
+/// mate: it wins too, and the mate is named.
+String _alternative(AlternativeSolved solved) {
+  final AlternativeSolved(:san, :best, :mateIn) = solved;
+  if (san.endsWith('#')) return 'Correct! $san is mate.';
+  if (mateIn == null) return 'Correct! $san works too. Best is $best.';
+  final mates = mateIn == 1 ? 'is mate' : 'mates in $mateIn';
+  return 'Correct! $san wins too. $best $mates.';
+}
+
 /// What the last move came to, in words, coloured only where it means
 /// something: a wrong move in the error colour, a right one in the accent.
 class _FeedbackLine extends StatelessWidget {
@@ -206,17 +216,19 @@ class _FeedbackLine extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme.bodyMedium;
     final (words, colour) = switch (up.feedback) {
-      null => ('Find the best move.', scheme.onSurface),
+      null => (
+        up.puzzle.played == null
+            ? 'Find the best move.'
+            : 'Find a better move.',
+        scheme.onSurface,
+      ),
       Correct(:final found, :final of) => (
         'Correct! ($found/$of)',
         scheme.primary,
       ),
       Incorrect(:final san) => ('Incorrect — $san is not it.', scheme.error),
       CheckingAnswer() => ('Checking…', scheme.onSurface),
-      AlternativeSolved(:final san) => (
-        'Correct! $san is just as good.',
-        scheme.primary,
-      ),
+      final AlternativeSolved solved => (_alternative(solved), scheme.primary),
       AnswerNotChecked(:final reason) => (
         'Not checked — $reason',
         scheme.error,

@@ -235,7 +235,7 @@ final class PuzzleLaws {
 
   static final _reviewed = RegExp(
     r'^\[(ReviewCount|SuccessCount|LastReviewed|TimeToSolve|HintsUsed|'
-    r'StarRating) .*\n',
+    r'StarRating|LastResult|Answers) .*\n',
     multiLine: true,
   );
   static final _comment = RegExp(r'^;.*\n', multiLine: true);

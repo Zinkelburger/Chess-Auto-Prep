@@ -258,6 +258,42 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('taking the name their file uses brings their games in at '
+      'once, and a note reads nothing again', (tester) async {
+    await w.pumpShell(tester);
+    final directory = w.parts.players.directory;
+    final analysis = w.parts.players.analysis;
+    final bob = Player.create('Jane Doe').edited({
+      'pgn_files': ['/collections/player.pgn'],
+    });
+    await tester.runAsync(() => directory.save(bob));
+    await tester.runAsync(() => analysis.select(bob));
+    w.requests.openFromPage(Mode.players, bob.id);
+    await tester.pumpAndSettle();
+    expect(analysis.corpus!.games, isEmpty);
+    Player now() => directory.players.singleWhere((p) => p.id == bob.id);
+    final before = analysis.corpus;
+    await tester.runAsync(
+      () => directory.save(now().edited({'notes': 'x'}), expected: now()),
+    );
+    await tester.pumpAndSettle();
+    expect(analysis.corpus, same(before));
+    await tester.runAsync(
+      () => directory.save(
+        now().edited({
+          'aliases': ['Alex'],
+        }),
+        expected: now(),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    expect(analysis.corpus!.games, isNotEmpty);
+    expect(find.textContaining('do not name'), findsNothing);
+  });
+
   testWidgets('filters open in the column, named, and scroll with the list '
       'instead of overflowing it', (tester) async {
     await w.pumpShell(tester);

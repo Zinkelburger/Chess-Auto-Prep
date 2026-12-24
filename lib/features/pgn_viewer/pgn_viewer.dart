@@ -172,16 +172,14 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
   List<ChapterDraft> selectionDrafts() {
     final chapter = _session.snapshot();
     if (file == null || chapter == null || _filter.busy) return const [];
-    final player = followed;
+    final theirs = _sidesIn(chapter.lines);
     return [
       for (final index in gameOrder)
         if (chapter.lines[index] case final line
             when line.isWhole && line.tree != null)
           ChapterDraft(
             name: _rows[index].title,
-            orientation:
-                (player == null ? null : sideOfPlayer(player, line.tags)) ??
-                Side.white,
+            orientation: theirs?.of(line.tags) ?? Side.white,
             moves: line.tree!,
             tags: line.tags,
             result: line.terminator,
@@ -502,12 +500,10 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
   /// one of its two players: what a row of their collection says instead
   /// of repeating their name.
   ({Side side, String opponent})? followedIn(int index) {
-    final player = followed;
     final lines = _rowsLines;
-    if (file == null || player == null || lines == null) return null;
-    if (index >= lines.length) return null;
+    if (file == null || lines == null || index >= lines.length) return null;
     final tags = lines[index].tags;
-    final side = sideOfPlayer(player, tags);
+    final side = _sidesIn(lines)?.of(tags);
     if (side == null) return null;
     final opponent = tagValue(
       tags,
@@ -520,20 +516,14 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
   /// How many of the file's games the followed player had White in and how
   /// many Black, worked out once per player and list of games.
   ({int white, int black}) get followedSides {
-    final player = followed;
     final lines = _rowsLines;
-    if (file == null || player == null || lines == null) {
-      return (white: 0, black: 0);
-    }
+    final theirs = file == null || lines == null ? null : _sidesIn(lines);
+    if (theirs == null) return (white: 0, black: 0);
     final known = _sides;
-    if (known != null &&
-        known.player == player &&
-        identical(known.lines, lines)) {
-      return known.count;
-    }
+    if (known != null && identical(known.theirs, theirs)) return known.count;
     var white = 0, black = 0;
-    for (final line in lines) {
-      switch (sideOfPlayer(player, line.tags)) {
+    for (final line in lines!) {
+      switch (theirs.of(line.tags)) {
         case Side.white:
           white++;
         case Side.black:
@@ -542,30 +532,47 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
       }
     }
     final count = (white: white, black: black);
-    _sides = (player: player, lines: lines, count: count);
+    _sides = (theirs: theirs, count: count);
     return count;
   }
 
-  ({String player, List<ChapterLine> lines, ({int white, int black}) count})?
-  _sides;
+  ({PlayerSides theirs, ({int white, int black}) count})? _sides;
+
+  /// The sides the followed player had in the games of [lines], or null
+  /// when nobody is followed; worked out once per player and list of games.
+  PlayerSides? _sidesIn(List<ChapterLine> lines) {
+    final player = followed;
+    if (player == null) return null;
+    final known = _theirs;
+    if (known != null &&
+        known.player == player &&
+        identical(known.lines, lines)) {
+      return known.sides;
+    }
+    final sides = PlayerSides(player, [for (final line in lines) line.tags]);
+    _theirs = (player: player, lines: lines, sides: sides);
+    return sides;
+  }
+
+  ({String player, List<ChapterLine> lines, PlayerSides sides})? _theirs;
 
   /// How the followed player did in the games the list shows, or null when
   /// nobody is followed or none of them is theirs. Worked out once for each
   /// list and player.
   PlayerScore? get followedScore {
-    final player = followed;
     final lines = _rowsLines;
-    if (file == null || player == null || lines == null) return null;
+    final theirs = file == null || lines == null ? null : _sidesIn(lines);
+    if (theirs == null) return null;
     final shown = visible;
     final known = _score;
     if (known != null &&
-        known.player == player &&
+        identical(known.theirs, theirs) &&
         identical(known.games, shown)) {
       return known.score;
     }
     var games = 0, wins = 0, draws = 0, losses = 0;
     for (final (index, game) in shown) {
-      final side = sideOfPlayer(player, lines[index].tags);
+      final side = theirs.of(lines![index].tags);
       if (side == null) continue;
       games++;
       switch (game.result) {
@@ -580,11 +587,12 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
     final score = games == 0
         ? null
         : PlayerScore(games: games, wins: wins, draws: draws, losses: losses);
-    _score = (player: player, games: shown, score: score);
+    _score = (theirs: theirs, games: shown, score: score);
     return score;
   }
 
-  ({String player, List<(int, GameSummary)> games, PlayerScore? score})? _score;
+  ({PlayerSides theirs, List<(int, GameSummary)> games, PlayerScore? score})?
+  _score;
 
   /// Follows the player [typed] names from now on, or nobody when it is
   /// empty; the game on the board turns at once. Called with a name picked
@@ -610,10 +618,8 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
     final key = (file, game);
     if (key == _orientedFor) return;
     _orientedFor = key;
-    final player = followed;
-    if (player == null || lines == null || game == null) return;
-    if (game >= lines.length) return;
-    final side = sideOfPlayer(player, lines[game].tags);
+    if (lines == null || game == null || game >= lines.length) return;
+    final side = _sidesIn(lines)?.of(lines[game].tags);
     if (side != null && _session.orientation != side) _session.flip();
   }
 

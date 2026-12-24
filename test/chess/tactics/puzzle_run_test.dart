@@ -6,13 +6,15 @@ void main() {
   const a = Fen('a'), b = Fen('b'), c = Fen('c');
 
   test('the next puzzle is the first after the current one not yet shown, '
-      'and nothing after the last', () {
+      'and after the last those passed over', () {
     var run = const PuzzleRun(queue: [a, b, c]);
     expect(run.after(null), a);
     run = run.shown(a);
     expect(run.after(a), b);
     run = run.shown(c);
-    expect(run.after(c), isNull, reason: 'a run never wraps round');
+    expect(run.after(c), b, reason: 'b was skipped by clicking c');
+    run = run.shown(b);
+    expect(run.after(b), isNull);
   });
 
   test('after stepping back, the next is the one shown after it', () {

@@ -69,6 +69,28 @@ final class PlayerAnalysis extends ChangeNotifier {
   String? status, error, errorDetail;
   bool _retryDownload = false;
 
+  /// The directory has [next] for the person open. Where that changes which
+  /// games are read or whose they are — an account, a linked file, a name, a
+  /// FIDE ID — they are read again now if [shown], a download with the new
+  /// accounts; anything else is only kept for the next reload.
+  void follow(Player next, {required bool shown}) {
+    final before = player;
+    player = next;
+    if (!shown || before == null || _readBy(before) == _readBy(next)) {
+      return changed();
+    }
+    unawaited(select(next, download: busy && _retryDownload));
+  }
+
+  /// What of a record decides which games are read and whose they are.
+  static String _readBy(Player player) => jsonEncode([
+    player.names,
+    [for (final a in player.accounts) '${a.site.name} ${a.username}'],
+    player.files,
+    '${player.fields['fide_id']}',
+    player.fields['master_games'],
+  ]);
+
   Future<void> retry() async {
     final current = player;
     if (current != null && !busy) {

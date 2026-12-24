@@ -108,7 +108,7 @@ final class Player {
     for (final a in accounts) a.username,
   ];
   List<({GameSite site, String username})> get accounts => [
-    for (final site in GameSite.values)
+    for (final site in GameSite.online)
       for (final name in text(site.name).split(RegExp(r'[,;\s]+')))
         if (name.isNotEmpty) (site: site, username: name),
   ];
@@ -296,7 +296,7 @@ Player _imported(Map<String, Object?> fields) {
     ...fields,
     'name': name,
     'id': id is String && id.isNotEmpty ? id : playerId(),
-    for (final site in GameSite.values)
+    for (final site in GameSite.online)
       if (fields[site.name] case final value?)
         site.name: [
           for (final entry in value is List ? value : [value])

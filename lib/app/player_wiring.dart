@@ -108,9 +108,9 @@ final class PlayerModes {
   );
   bool _disposed = false;
 
-  /// The player under analysis as the directory has them now: accounts,
-  /// aliases and a download range edited since are what the next reload,
-  /// download or retry uses, not the record as it was opened.
+  /// The player under analysis as the directory has them now: what is
+  /// edited is what the next reload, download or retry uses, and a new
+  /// account, name, ID or file reads the open person's games again.
   void _followDirectory() {
     final chosen = analysis.player;
     if (_disposed || chosen == null) return;
@@ -118,9 +118,10 @@ final class PlayerModes {
         .where((p) => p.id == chosen.id)
         .firstOrNull;
     if (current == null || identical(current, chosen)) return;
-    analysis
-      ..player = current
-      ..changed();
+    analysis.follow(
+      current,
+      shown: requests.opened(Mode.players) == current.id,
+    );
   }
 
   String? _nameOf(Mode mode, String id) => mode == Mode.players

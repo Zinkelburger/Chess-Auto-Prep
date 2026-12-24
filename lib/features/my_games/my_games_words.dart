@@ -9,13 +9,21 @@ String myGamesLine(MyGamesStatus status) => switch (status) {
   MyGamesIdle() => '',
   MyGamesDownloading(pausing: true) ||
   MyGamesReviewing(pausing: true) => 'Pausing…',
-  MyGamesDownloading() => 'Getting your recent games…',
-  MyGamesReviewing(:final done, :final total, :final notReached) =>
+  MyGamesDownloading(progress: '') => 'Getting your games…',
+  MyGamesDownloading(:final progress) => progress,
+  MyGamesReviewing(:final done, :final total, :final missed) =>
     'Looking for your mistakes… ${done < total ? done + 1 : total} of $total'
-        '${_saved(notReached)}',
-  MyGamesPaused(:final left) => 'Paused — ${_count(left, 'game')} left',
-  MyGamesDone(:final added, :final notReached) =>
-    'Review complete · ${_count(added, 'new puzzle')}${_saved(notReached)}',
+        '${_missed(missed)}',
+  MyGamesPaused(:final left, :final missed) =>
+    'Paused — ${_count(left, 'game')} left${_missed(missed)}',
+  MyGamesDone(reviewed: 0, added: 0, :final missed) =>
+    'No new games${_missed(missed)}',
+  final MyGamesDone done =>
+    '${_count(done.reviewed, 'game')} reviewed · '
+        '${_count(done.added, 'new puzzle')}'
+        '${_hidden(done.hidden, done.added)}'
+        '${done.older == 0 ? '' : ' · ${_count(done.older, 'older game')} left'}'
+        '${_missed(done.missed)}',
   MyGamesNotDownloaded(:final problems) => [
     for (final MapEntry(key: site, value: failed) in problems.entries)
       _notFetched(site, failed),
@@ -29,11 +37,21 @@ String myGamesLine(MyGamesStatus status) => switch (status) {
 
 String _count(int n, String word) => '$n $word${n == 1 ? '' : 's'}';
 
-/// Names the sites whose saved games stood in for a download.
-String _saved(Set<GameSite> sites) => sites.isEmpty
+String _hidden(int hidden, int added) => hidden == 0
     ? ''
-    : ' · ${sites.map((s) => s.label).join(' and ')} not reached, '
-          'using saved games';
+    : hidden >= added
+    ? ', hidden by your filters'
+    : ', $hidden hidden by filters';
+
+/// Names the sites whose saved games stood in for a download, and what of
+/// the others could not be read.
+String _missed(GamesMissed missed) => [
+  if (missed.notReached.isNotEmpty)
+    ' · ${missed.notReached.map((s) => s.label).join(' and ')} not reached, '
+        'using saved games',
+  for (final MapEntry(key: site, value: unread) in missed.unread.entries)
+    ' · ${site.label}: could not read ${unread.join(', ')}',
+].join();
 
 String _notFetched(GameSite site, GamesNotFetched failed) =>
     switch (failed.problem) {

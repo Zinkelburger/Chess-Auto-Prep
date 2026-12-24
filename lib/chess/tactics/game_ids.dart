@@ -1,15 +1,23 @@
+import 'dart:math';
+
 import 'package:dartchess/dartchess.dart' show Side;
 
 import '../pgn/game_text.dart';
 import '../pgn/pgn_chars.dart' show unescapedTagValue;
+import '../players/master_names.dart';
 
-/// Where a game of the user's was downloaded from. The names are in the
-/// cache file names and the game ids.
+/// Where a game of the user's came from: a site they play on, or the PGN
+/// files they added. The names are in the cache file names, and the sites'
+/// in the game ids.
 enum GameSite {
   lichess('Lichess'),
-  chesscom('Chess.com');
+  chesscom('Chess.com'),
+  pgn('PGN');
 
   const GameSite(this.label);
+
+  /// The ones with accounts and downloads.
+  static const online = [lichess, chesscom];
 
   /// How a person names the site.
   final String label;
@@ -39,20 +47,35 @@ final _profile = RegExp(
 String gameIdIn(String gameText) {
   final tags = _headerValues(gameText);
   final own = tags['GameId'];
-  if (own != null && GameSite.values.any((s) => own.startsWith('${s.name}_'))) {
-    return own;
-  }
+  if (own != null && siteOfId(own) != null) return own;
   final address = _siteGameId(tags['Link']) ?? _siteGameId(tags['Site']);
   if (address != null) return address;
   return own == null || own.isEmpty ? '' : '${GameSite.lichess.name}_$own';
 }
 
+/// Which of the user's games one with the id [id] is among; null for an id
+/// this app did not give.
+GameSite? siteOfId(String id) => id.startsWith('pgn-v2:')
+    ? GameSite.pgn
+    : GameSite.online
+          .where((site) => id.startsWith('${site.name}_'))
+          .firstOrNull;
+
 /// When the game was played, as text that sorts: `2026.08.21 15:17:30`.
-/// A game that does not say sorts first.
+/// What a game does not say of its date, `??`, is zeros, so `2026.09.??` sorts
+/// before the days of that month and a game with no date before every other.
 String playedAt(String gameText) {
   final tags = _headerValues(gameText);
-  final day = tags['UTCDate'] ?? tags['Date'] ?? '';
+  final day = (tags['UTCDate'] ?? tags['Date'] ?? '').replaceAll('?', '0');
   return '$day ${tags['UTCTime'] ?? ''}'.trim();
+}
+
+/// The day the game was played, or null when it does not say.
+DateTime? playedOn(String gameText) {
+  final day = playedAt(gameText).split(' ').first;
+  return day.endsWith('.00') || day.contains('.00.')
+      ? null
+      : DateTime.tryParse(day.replaceAll('.', '-'));
 }
 
 /// A game's time control, with [unknown] for a `TimeControl` header that
@@ -153,20 +176,37 @@ bool keepsSpeed(Set<GameSpeed> speeds, String gameText) {
   return speed == null || speeds.contains(speed);
 }
 
+/// The names in [typed], apart by `;` since a name in a PGN has a comma.
+List<String> namesIn(String typed) => [
+  for (final name in typed.split(';'))
+    if (name.trim() case final name when name.isNotEmpty) name,
+];
+
 /// The side [username] played in the game whose headers are [tags], or
-/// null when neither player is them. Exact, ignoring case: a substring
-/// would take user "tal" for their opponent "talinda".
+/// null when neither player is them.
+///
+/// A username is exact, ignoring case: a substring would take user "tal" for
+/// their opponent "talinda". Names from PGN files ([namesIn]) are people's,
+/// which are written in more than one way ([matchName]): `Polgar,J` is
+/// `Polgar, Judit` unless the other player is her for certain.
 Side? sideOf(List<PgnHeader> tags, String username) {
-  final wanted = username.trim().toLowerCase();
-  if (wanted.isEmpty) return null;
-  if (tagValue(tags, 'White')?.trim().toLowerCase() == wanted) {
-    return Side.white;
+  final names = namesIn(username);
+  int claim(String colour) {
+    final written = tagValue(tags, colour)?.trim() ?? '';
+    if (written.isEmpty || written == '?') return 0;
+    return names.fold(0, (most, name) {
+      if (written.toLowerCase() == name.toLowerCase()) return 3;
+      if (!name.contains(_betweenNames)) return most;
+      return max(most, matchName(name, written).index);
+    });
   }
-  if (tagValue(tags, 'Black')?.trim().toLowerCase() == wanted) {
-    return Side.black;
-  }
-  return null;
+
+  final (white, black) = (claim('White'), claim('Black'));
+  if (white == black && white < 3) return null;
+  return white >= black ? Side.white : Side.black;
 }
+
+final _betweenNames = RegExp('[ ,]');
 
 /// Whether the game is played by the ordinary rules, from the usual start
 /// or a set-up position; Chess960 and the other variants are not reviewed.

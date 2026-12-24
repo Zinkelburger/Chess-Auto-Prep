@@ -42,8 +42,6 @@ Places, in order:
   step 100, default 700), `Replay missed moves` (on), `Rate difficulty
   myself` (off; `Off: graded from your mistakes. On: 1–4 after each line.`).
   See [training](training.md).
-- **My games** — `Accept other winning moves` (off; `Checks alternative answers
-  at depth 14`). See [My games](my-games.md).
 - **Engine** — `Analysis engine` (typeable choice: `Stockfish 19 (built in)`
   plus engines registered in Engine tournament that can analyse), `CPU cores`
   (1 – this machine's cores; half of them until the user picks; hint `of N on
@@ -188,7 +186,7 @@ be read is logged and left out.
   `engineLines`, `engineThreat`, `copyFilesIntoDocuments`, `opponentModel`
   (`maia` or `dsc`), `opponentElo`,
   `coverOnceIn`, `expectimax`, `explorer`, `puzzles`, `autoAdvance`,
-  `acceptAlternativeAnswers`, `training`, `myGameSpeeds`, `updates` (switches,
+  `training`, `myGameSpeeds`, `updates` (switches,
   last check, skipped version), `workspaceLayouts`, `openTabs` (the files
   in tabs), `lastPlace` (where the
   window was, which the next launch opens on), `engineOn` (the board's

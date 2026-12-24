@@ -127,8 +127,9 @@ void main() {
     await tester.pump();
     expect(
       find.text(
-        'Add your Lichess or Chess.com username to see where your games '
-        'left your book and to turn your mistakes into puzzles.',
+        'Add your Lichess or Chess.com username, or a PGN of your games, '
+        'to see where they left your book and to turn your mistakes into '
+        'puzzles.',
       ),
       findsOneWidget,
     );

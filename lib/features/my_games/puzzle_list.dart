@@ -168,37 +168,63 @@ class _PuzzleListState extends State<PuzzleList> {
           ),
         ),
       ),
-      _rows(shown, queue.isEmpty),
+      if (shown.isEmpty) _none(queue.isEmpty) else ..._rows(shown),
     ],
   );
 
-  Widget _rows(List<Puzzle> shown, bool noneQueued) {
-    if (shown.isEmpty) {
-      final filter = widget.set.filter;
-      final days = filter.days;
-      if (noneQueued && days != null) {
-        return SliverToBoxAdapter(
-          child: ListMessage(
-            days == 1
-                ? 'No puzzles from the last day.'
-                : 'No puzzles from the last $days days.',
-            action: TextButton(
-              onPressed: () =>
-                  widget.set.setFilter(filter.copyWith(days: () => null)),
-              child: const Text('Include older puzzles'),
-            ),
-          ),
-        );
-      }
+  Widget _none(bool noneQueued) {
+    final filter = widget.set.filter;
+    final days = filter.days;
+    if (noneQueued && days != null) {
       return SliverToBoxAdapter(
         child: ListMessage(
-          noneQueued
-              ? 'Your filters rule out every puzzle you have. Open Filters '
-                    'to loosen them.'
-              : 'Nothing matches "$_query".',
+          days == 1
+              ? 'No puzzles from the last day.'
+              : 'No puzzles from the last $days days.',
+          action: TextButton(
+            onPressed: () =>
+                widget.set.setFilter(filter.copyWith(days: () => null)),
+            child: const Text('Include older puzzles'),
+          ),
         ),
       );
     }
+    return SliverToBoxAdapter(
+      child: ListMessage(
+        noneQueued
+            ? 'Your filters rule out every puzzle you have. Open Filters '
+                  'to loosen them.'
+            : 'Nothing matches "$_query".',
+      ),
+    );
+  }
+
+  /// The puzzles under how they stand. With none tried yet they are all new,
+  /// and no heading says so.
+  List<Widget> _rows(List<Puzzle> shown) {
+    final parts = [
+      for (final standing in PuzzleStanding.values)
+        (
+          standing,
+          [
+            for (final puzzle in shown)
+              if (widget.set.standingOf(puzzle) == standing) puzzle,
+          ],
+        ),
+    ].where((part) => part.$2.isNotEmpty).toList();
+    final headed = parts.length > 1 || parts.first.$1 != PuzzleStanding.unseen;
+    return [
+      for (final (standing, puzzles) in parts) ...[
+        if (headed)
+          SliverToBoxAdapter(
+            child: SectionLabel('${standing.label} (${puzzles.length})'),
+          ),
+        _rowsOf(puzzles),
+      ],
+    ];
+  }
+
+  Widget _rowsOf(List<Puzzle> shown) {
     final current = widget.trainer.up?.puzzle.index;
     final outcomes = widget.trainer.run?.outcomes ?? const {};
     return SliverFixedExtentList(

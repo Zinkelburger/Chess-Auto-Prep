@@ -10,7 +10,6 @@ import 'dart:io';
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle.dart';
-import 'package:chess_auto_prep/chess/tactics/puzzle_queue.dart';
 import 'package:chess_auto_prep/features/my_games/games_list.dart';
 import 'package:chess_auto_prep/features/my_games/my_games_part.dart';
 import 'package:chess_auto_prep/features/my_games/puzzle_list.dart';
@@ -104,7 +103,7 @@ void main() {
     expect(requests.mode, Mode.myGames);
     expect(requests.myGames.part, MyGamesPart.puzzles);
     expect(find.byType(PuzzleList), findsOneWidget);
-    expect(find.text('Play 2 puzzles'), findsOneWidget);
+    expect(find.text('Play 1 puzzle'), findsOneWidget);
     expect(w.parts.session.source?.path, p.join(disk.root.path, _set));
     expect(w.parts.session.game, 1);
     expect(w.parts.session.shownTo, isNotNull);
@@ -142,7 +141,6 @@ void main() {
   ) async {
     await open(tester, 'tactics');
     final settings = w.parts.settings.value;
-    expect(settings.puzzles.order, PuzzleOrder.leastReviewed);
     expect(settings.puzzles.kinds, {MistakeKind.blunder, MistakeKind.mistake});
     expect(settings.autoAdvance, isFalse);
     expect(settings.myGameSpeeds, {GameSpeed.blitz, GameSpeed.rapid});
@@ -154,7 +152,8 @@ void main() {
       await tester.tap(find.text(part));
       await real(tester);
     }
-    await tester.tap(find.text('Play 2 puzzles'));
+    // The one tried before was found once, so the other is what is left.
+    await tester.tap(find.text('Play 1 puzzle'));
     await real(tester);
     expect(w.parts.training.puzzles.up, isNotNull);
     await tester.tap(find.text('Games'));
@@ -166,7 +165,6 @@ void main() {
     await tester.tap(find.text('Puzzles'));
     await real(tester);
     final puzzles = w.parts.training.puzzles;
-    await real(tester, puzzles.next);
     expect(puzzles.up!.puzzle.index, 1, reason: 'the one never tried');
     puzzles.play('h8g8');
     await real(tester, w.parts.workspace.saver.flush);
@@ -180,7 +178,13 @@ void main() {
     final added = after.last.split('\n')..removeWhere(untouched.contains);
     expect(
       [for (final line in added) line.split(' ').first],
-      ['[ReviewCount', '[SuccessCount', '[LastReviewed', '[TimeToSolve'],
+      [
+        '[ReviewCount',
+        '[SuccessCount',
+        '[LastReviewed',
+        '[TimeToSolve',
+        '[LastResult',
+      ],
     );
     expect(after.last.split('\n')..removeWhere(added.contains), untouched);
   });

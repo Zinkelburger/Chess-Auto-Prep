@@ -7,6 +7,7 @@ import '../pgn/game_tree.dart';
 import '../pgn/tree_edit.dart' show positionOf;
 import '../pv_text.dart';
 import 'puzzle.dart';
+import 'right_answers.dart';
 
 /// Turning the engine's opinion of the user's moves into puzzles: which move
 /// lost enough to be a mistake, and the puzzle that asks for the better one.
@@ -149,6 +150,7 @@ final class MinedPuzzle {
     required this.note,
     required this.refutation,
     required this.game,
+    this.right,
   });
 
   /// The position the user went wrong in, with the user to play.
@@ -159,6 +161,10 @@ final class MinedPuzzle {
   /// The line the solver plays, as SAN, the solver's move first.
   final List<String> answer;
 
+  /// Every move that answers at each of the solver's turns, or null when
+  /// no engine has looked, as for a mistake a file's review marked.
+  final RightAnswers? right;
+
   /// The engine's whole best line as SAN, shown with the solution.
   final List<String> engineLine;
 
@@ -168,11 +174,25 @@ final class MinedPuzzle {
   /// The opponent's best reply to the move played, or empty.
   final String refutation;
   final SourceGame game;
+
+  /// This puzzle with [right] looked up.
+  MinedPuzzle answeredBy(RightAnswers right) => MinedPuzzle(
+    fen: fen,
+    played: played,
+    kind: kind,
+    answer: answer,
+    engineLine: engineLine,
+    note: note,
+    refutation: refutation,
+    game: game,
+    right: right,
+  );
 }
 
 /// The puzzle [move] makes when it was a mistake, or null when it was not
-/// one or the engine gave no line to learn. [marked] is the mark a review
-/// already gave the move; without it the move is judged here ([judge]).
+/// one, decided nothing ([worthSolving]) or the engine gave no line to learn.
+/// [marked] is the mark a review already gave the move; without it the move
+/// is judged here ([judge]).
 MinedPuzzle? minedFrom(
   PlayedMove move,
   Verdict before,
@@ -181,7 +201,7 @@ MinedPuzzle? minedFrom(
   MistakeKind? marked,
 }) {
   final kind = marked ?? judge(before, after);
-  if (kind == null) return null;
+  if (kind == null || !worthSolving(before.packed, -after.packed)) return null;
   final line = [for (final m in pvMoves(move.before, before.pv)) m.san];
   if (line.isEmpty) return null;
   final reply = pvMoves(move.after, after.pv.take(1).toList()).firstOrNull;

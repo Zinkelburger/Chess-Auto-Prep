@@ -1,14 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 
 import '../../chess/tactics/game_ids.dart';
 import '../../storage/my_accounts.dart';
-import '../../ui/app_icons.dart';
 import '../../ui/form_dialog.dart';
 import '../../ui/problem_line.dart';
 import '../../ui/theme.dart';
 import '../../ui/toggle_chip.dart';
+import 'add_pgn.dart';
 import 'my_games.dart';
 import 'my_games_words.dart';
 
@@ -46,21 +47,26 @@ class MyGamesBlock extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(
-        'Add your Lichess or Chess.com username to see where your games left '
-        'your book and to turn your mistakes into puzzles.',
+        'Add your Lichess or Chess.com username, or a PGN of your games, to '
+        'see where they left your book and to turn your mistakes into '
+        'puzzles.',
         style: Theme.of(context).textTheme.bodySmall,
       ),
       const SizedBox(height: Space.s),
-      // As wide as its words, as every list's one button is.
-      Align(
-        alignment: Alignment.centerLeft,
-        child: _action(
-          primary: primary,
-          onPressed: games.savingAccounts
-              ? null
-              : () => unawaited(editAccounts(context, games)),
-          label: 'Add accounts…',
-        ),
+      // As wide as their words, as every list's one button is.
+      Wrap(
+        spacing: Space.s,
+        runSpacing: Space.s,
+        children: [
+          _action(
+            primary: primary,
+            onPressed: games.savingAccounts
+                ? null
+                : () => unawaited(editAccounts(context, games)),
+            label: 'Add accounts…',
+          ),
+          if (games.files != null) _AddPgn(games: games),
+        ],
       ),
       const SizedBox(height: Space.s),
       const Divider(height: 1),
@@ -74,9 +80,19 @@ class MyGamesBlock extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Usernames(games: games),
-        _Speeds(games: games),
-        const SizedBox(height: Space.xs),
-        _Transport(games: games, primary: primary),
+        // Games from a PGN say nothing of their speed.
+        if (GameSite.online.any(games.accounts.containsKey)) ...[
+          _Speeds(games: games),
+          const SizedBox(height: Space.xs),
+        ],
+        Wrap(
+          spacing: Space.s,
+          runSpacing: Space.s,
+          children: [
+            _Transport(games: games, primary: primary),
+            if (games.files != null) _AddPgn(games: games),
+          ],
+        ),
         if (line.isNotEmpty) ...[
           const SizedBox(height: Space.xs),
           Text(
@@ -115,7 +131,9 @@ class _Usernames extends StatelessWidget {
               for (final MapEntry(key: site, value: account)
                   in games.accounts.entries)
                 Tooltip(
-                  message: '${site.label} username',
+                  message: site == GameSite.pgn
+                      ? 'Your name in PGN files'
+                      : '${site.label} username',
                   child: Text(
                     account.username,
                     style: text.bodySmall,
@@ -181,25 +199,22 @@ class _Transport extends StatelessWidget {
       MyGamesReviewing(:final pausing) => pausing,
       _ => false,
     };
-    final (label, icon, tip) = games.running
+    final (label, tip) = games.running
         ? (
             'Pause',
-            AppIcons.pause,
             'Stop after the game being looked at; press again to carry on',
           )
         : games.queued > 0
         ? (
             'Resume',
-            AppIcons.run,
             games.queued == 1
                 ? 'Carry on with the 1 game still to look at'
                 : 'Carry on with the ${games.queued} games still to look at',
           )
         : (
             'Get games',
-            AppIcons.download,
-            'Download your new games on each account and turn your '
-                'mistakes in the newest $reviewWindow into puzzles',
+            'Get the games you played since the last time and turn your '
+                'mistakes in them into puzzles',
           );
     return Tooltip(
       message: tip,
@@ -212,53 +227,82 @@ class _Transport extends StatelessWidget {
             : games.savingAccounts
             ? null
             : () => unawaited(games.start()),
-        icon: icon,
         label: label,
       ),
     );
   }
 }
 
+/// The way in for games no site has: over the board, above all.
+class _AddPgn extends StatelessWidget {
+  const _AddPgn({required this.games});
+
+  final MyGames games;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: 'Add your games from a PGN file, such as a tournament’s',
+    child: _action(
+      primary: false,
+      onPressed: games.running || games.savingAccounts
+          ? null
+          : () => unawaited(addPgnGames(context, games)),
+      label: 'Add PGN…',
+    ),
+  );
+}
+
 /// The block's button: filled where it is the thing to do, outlined where
-/// something else in the column is.
+/// something else in the column is. Two fit beside each other in the column.
 Widget _action({
   required bool primary,
   required VoidCallback? onPressed,
   required String label,
-  IconData? icon,
 }) {
-  final mark = icon == null ? null : Icon(icon, size: IconSize.action);
+  const style = ButtonStyle(
+    padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: Space.l)),
+  );
+  final words = Text(label);
   return primary
-      ? FilledButton.icon(onPressed: onPressed, icon: mark, label: Text(label))
-      : OutlinedButton.icon(
-          onPressed: onPressed,
-          icon: mark,
-          label: Text(label),
-        );
+      ? FilledButton(onPressed: onPressed, style: style, child: words)
+      : OutlinedButton(onPressed: onPressed, style: style, child: words);
 }
 
 /// Opens the usernames and keeps what was typed. Nothing downloads.
 Future<void> editAccounts(BuildContext context, MyGames games) async {
-  final chosen = await showAccountsDialog(context, accounts: games.accounts);
+  final files = await games.files?.paths() ?? const [];
+  if (!context.mounted) return;
+  final chosen = await showDialog<_Chosen>(
+    context: context,
+    builder: (_) => _AccountsDialog(accounts: games.accounts, files: files),
+  );
   if (chosen == null) return;
-  await games.saveUsernames(lichess: chosen.lichess, chesscom: chosen.chesscom);
+  await games.saveUsernames(
+    lichess: chosen.lichess,
+    chesscom: chosen.chesscom,
+    names: chosen.names,
+  );
+  await games.removeFiles(chosen.removed);
 }
 
-/// The two usernames, typed in: no password, no login. Answers the pair to
-/// keep, blank for none, or null when the user backed out. Nothing is
-/// downloaded from here.
-Future<({String lichess, String chesscom})?> showAccountsDialog(
-  BuildContext context, {
-  required Map<GameSite, Account> accounts,
-}) => showDialog(
-  context: context,
-  builder: (context) => _AccountsDialog(accounts: accounts),
-);
+/// What to keep: a blank username for none, and the files to take away.
+typedef _Chosen = ({
+  String lichess,
+  String chesscom,
+  String names,
+  Set<String> removed,
+});
 
+/// The usernames, typed in: no password, no login; and with PGN files added,
+/// the names used in them and the way to take a file away. Nothing is
+/// downloaded from here.
 class _AccountsDialog extends StatefulWidget {
-  const _AccountsDialog({required this.accounts});
+  const _AccountsDialog({required this.accounts, required this.files});
 
   final Map<GameSite, Account> accounts;
+
+  /// The user's PGN files, by path.
+  final List<String> files;
 
   @override
   State<_AccountsDialog> createState() => _AccountsDialogState();
@@ -271,17 +315,24 @@ class _AccountsDialogState extends State<_AccountsDialog> {
   late final _chesscom = TextEditingController(
     text: widget.accounts[GameSite.chesscom]?.username ?? '',
   );
+  late final _names = TextEditingController(
+    text: widget.accounts[GameSite.pgn]?.username ?? '',
+  );
+  final _removed = <String>{};
 
   @override
   void dispose() {
     _lichess.dispose();
     _chesscom.dispose();
+    _names.dispose();
     super.dispose();
   }
 
   void _save() => Navigator.of(context).pop((
     lichess: usernameIn(_lichess.text),
     chesscom: usernameIn(_chesscom.text),
+    names: namesIn(_names.text).join('; '),
+    removed: _removed,
   ));
 
   Widget _field(TextEditingController controller, String label, bool first) =>
@@ -311,6 +362,24 @@ class _AccountsDialogState extends State<_AccountsDialog> {
             'you do not play there.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
+          if (widget.files.isNotEmpty) ...[
+            const SizedBox(height: Space.l),
+            _field(_names, 'Names used in PGN files', false),
+            const SizedBox(height: Space.s),
+            Wrap(
+              spacing: Space.s,
+              runSpacing: Space.xs,
+              children: [
+                for (final file in widget.files)
+                  if (!_removed.contains(file))
+                    InputChip(
+                      label: Text(p.basename(file)),
+                      tooltip: file,
+                      onDeleted: () => setState(() => _removed.add(file)),
+                    ),
+              ],
+            ),
+          ],
         ],
       ),
     );
