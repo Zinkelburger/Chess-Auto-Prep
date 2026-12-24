@@ -138,6 +138,22 @@ void main() {
     },
   );
 
+  test('a result put right keeps what is noted at the saved moves', () {
+    final saved = ownGamesIn(
+      _game(me, 'Dimov, H', 1),
+      me,
+    ).single.replaceFirst('2. Nf3', '2. Nf3 {My plan.}');
+    final found = ownGamesIn(
+      _game(me, 'Dimov, Hana', 1).replaceAll('1-0', '1/2-1/2'),
+      me,
+    );
+    final game = correctedGames([saved], found).values.single;
+    expect(game.replayed, isFalse);
+    expect(game.id, gameIdIn(saved));
+    expect(game.text, contains('[Result "1/2-1/2"]'));
+    expect(game.text!.trimRight(), endsWith('2. Nf3 {My plan.} 1/2-1/2'));
+  });
+
   test('two games of a round against one another\'s opponents are two', () {
     // Same short draw, another opponent in another round.
     final lost = [

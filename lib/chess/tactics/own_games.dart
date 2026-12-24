@@ -110,9 +110,9 @@ Map<String, CorrectedGame> correctedGames(
     final id = gameIdIn(was.text);
     final replayed = was.moves != now.moves;
     // The moves as they are saved may have a review in them.
-    final text = replayed || !was.sameResult(now)
+    final text = replayed
         ? now.text
-        : _headersOf(now.text) + _movesOf(was.text);
+        : _headersOf(now.text) + _endingAs(now.text, _movesOf(was.text));
     corrected[gameIdIn(now.text)] = (
       id: id,
       text: _under(id, _without(text)),
@@ -141,9 +141,6 @@ final class _Facts {
     }
     return '$sans';
   }
-
-  bool sameResult(_Facts other) =>
-      tagValue(tags, 'Result') == tagValue(other.tags, 'Result');
 
   String? _known(String key) {
     final value = tagValue(tags, key)?.trim() ?? '';
@@ -183,3 +180,12 @@ String _headersOf(String text) => text.substring(0, _movesAt(text));
 String _movesOf(String text) => text.substring(_movesAt(text));
 
 int _movesAt(String text) => _movesStart.firstMatch(text)?.start ?? text.length;
+
+/// [moves] with the result the game [text] ends in.
+String _endingAs(String text, String moves) =>
+    switch (_result.firstMatch(text)?[0]) {
+      final result? => moves.replaceFirst(_result, result),
+      null => moves,
+    };
+
+final _result = RegExp(r'(?:1-0|0-1|1/2-1/2|\*)\s*$');
