@@ -55,16 +55,22 @@ Top to bottom, left to right:
   a tab that is not up, a rename, move or delete of the file and lines or
   chapters added to it are refused: `“X” has unsaved changes. Save or discard
   them first.`
+  A tab goes along with its document: renaming or moving the file, its folder
+  or a chapter inside it renames the tab where it stands, with its undo, and
+  Back and Forward follow. Deleting the document closes its tab, and `Close
+  file` closes the tab of the file on the board; the mode's next tab comes up,
+  or the empty analysis board. A tab whose file another program removed closes
+  when it is picked, unless it holds unsaved edits.
   Each tab belongs to a mode, named first (`Viewer · Classic games`; a
   repertoire chapter names its repertoire instead, `Najdorf · Main`): the mode
-  its document came up in, or the one a handoff (`Open in Repertoires`, a pasted
-  board, `Open study`) sent it to. Going to a mode never renames a tab and never
-  brings another mode's document along: the mode's own latest tab comes back at
-  its game, move and held edits, and a mode with none gets the empty analysis
-  board, which travels with the user rather than multiplying. Picking another
-  mode's tab goes to that mode, a viewer tab with the file's game list;
-  closing a tab brings up the next one of the same mode. Modes with a screen of their own leave the board
-  as it is.
+  that asked for its document, however long the file took to read, or the one a
+  handoff (`Open in Repertoires`, a pasted board, `Open study`) sent it to.
+  Going to a mode never renames a tab and never brings another mode's document
+  along: the mode's own latest tab comes back at its game, move and held edits,
+  and a mode with none gets the empty analysis board, which travels with the
+  user rather than multiplying. Picking another mode's tab goes to that mode, a
+  viewer tab with the file's game list; closing a tab brings up the next one of
+  the same mode. Modes with a screen of their own leave the board as it is.
 - **List column** (`«` in its corner hides it) — the mode's own list,
   or `Positions`, the searches' finds (Actions ▸ View ▸ `Positions`,
   or the list button on the Expectimax bar).

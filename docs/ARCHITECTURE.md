@@ -86,10 +86,11 @@ A widget file outside `app/` never imports `dart:io` or `net/`. From
   order and disposes it in reverse, calling `app/mode_wiring.dart` and
   `app/workspace_wiring.dart`. Window tests build a scripted environment and
   the same `AppParts` (`test/support/window_fixture.dart`), so they test the
-  real wiring. `test/app/window_monkey_test.dart` plays random sittings on
-  that window (`test/support/monkey/`): nothing may throw, overflow, stay busy
-  or lose words, no key may pass an open dialog or menu, and every control has
-  a name. A new owner goes in the wiring it belongs to.
+  real wiring. `test/app/window_monkey_test.dart` plays random sittings on that
+  window (`test/support/monkey/`): nothing may throw, overflow, stay busy or
+  lose words, no document tab may outlive its document, no key may pass an open
+  dialog or menu, and every control has a name. A new owner goes in the wiring
+  it belongs to.
 - A mode is a `ModeView` (`app/mode_view.dart`): it owns its card tabs and
   answers for its list, Actions menu, tab bodies and flags. `Shell` asks the
   mode on screen instead of switching on which mode it is; a new mode is a
@@ -107,7 +108,8 @@ A widget file outside `app/` never imports `dart:io` or `net/`. From
   through interfaces (`ExitGuard`'s `DraftQuestion`, `WindowInput`), so flows
   are tested without widgets. Request tickets cancel superseded opens, and
   a document still on its way to another mode is dropped once the user
-  chooses a mode, so it never pulls them back.
+  chooses a mode with a board, so it never pulls them back or comes up as
+  that mode's.
 - `AppExit` (`app/app.dart`) closes once however often it is asked: it
   disables input, pauses producers, flushes the document and waits for
   `PendingWrites`, then stops the engines, then closes the log.
@@ -150,9 +152,14 @@ listing that books, training and repertoire indexes consume. A change during
 a read invalidates that read. Explicit refresh handles changes made outside
 this process. `DocumentTabs` (`app/document_tabs.dart`) keeps file tabs,
 cursors, viewer drafts with their save revisions, and temporary analysis
-boards; an analysis board never writes its source. Each tab belongs to one
-mode: `WorkspaceRequests.switchTo` brings up that mode's own latest tab, while
-a handoff that opens a document for a mode changes mode without that restore.
+boards; an analysis board never writes its source. A tab stands for a document
+and not for a path: it follows the repository's events and the session's
+`generation`, so a rename, move or delete from any list re-keys or closes it,
+and takes its undo and the places Back and Forward hold along. Each tab belongs
+to the mode that asked for the document (`WorkspaceRequests.boardMode` while
+the read is under way): `WorkspaceRequests.switchTo` brings up that mode's own
+latest tab, while a handoff that opens a document for a mode changes mode
+without that restore.
 
 `PendingWrites` (`storage/pending_writes.dart`) belongs to the application.
 Accepted writes of user data (documents, ratings, books, settings, usernames)
