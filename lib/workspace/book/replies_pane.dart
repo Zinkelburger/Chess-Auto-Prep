@@ -243,7 +243,7 @@ class _Status extends StatelessWidget {
       // Of a line the opponent hardly lets happen, only that is known.
       return [
         if (walk.book.opens(here) && walk.positionsUnanswered == 0)
-          'Rarer than 1 in ${replies.onceIn} games',
+          'Under 1 in ${replies.onceIn} games',
       ];
     }
     final covered = walk.coveredAt(here);
@@ -271,8 +271,10 @@ class _Status extends StatelessWidget {
                 child: LongestFit(
                   choices: [
                     all,
-                    for (var n = facts.length; n > 0; n--)
-                      facts.take(n).join(' · '),
+                    facts.join(' · '),
+                    // The word `Covered` is over the column too.
+                    facts.join(' · ').replaceFirst(' covered', ''),
+                    if (facts.isNotEmpty) facts.first,
                   ],
                   style: text.bodySmall,
                 ),
@@ -372,7 +374,6 @@ class _ReplyRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final muted = TextStyle(color: scheme.onSurfaceVariant);
     return Material(
       color: marked ? scheme.secondaryContainer : Colors.transparent,
       child: PreviewTarget(
@@ -391,25 +392,18 @@ class _ReplyRow extends StatelessWidget {
                   style: monoText.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ),
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      if (row.label.isNotEmpty)
-                        TextSpan(text: '${row.label} ', style: muted),
-                      TextSpan(text: displaySan(context, row.san)),
-                    ],
+              if (row.elsewhere != null)
+                Expanded(child: _named(context))
+              else ...[
+                Expanded(child: _move(context)),
+                if (valued) _score(theme),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: _mark(context),
                   ),
-                  style: monoText.copyWith(color: scheme.onSurface),
                 ),
-              ),
-              if (valued) _score(theme),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: _mark(context),
-                ),
-              ),
+              ],
               const SizedBox(width: Space.m),
             ],
           ),
@@ -417,6 +411,40 @@ class _ReplyRow extends StatelessWidget {
       ),
     );
   }
+
+  Widget _move(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Text.rich(
+      TextSpan(
+        children: [
+          if (row.label.isNotEmpty)
+            TextSpan(
+              text: '${row.label} ',
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            ),
+          TextSpan(text: displaySan(context, row.san)),
+        ],
+      ),
+      style: monoText.copyWith(color: scheme.onSurface),
+    );
+  }
+
+  /// The move and the chapter that answers it, whose name has all the room
+  /// the move leaves.
+  Widget _named(BuildContext context) => LayoutBuilder(
+    builder: (context, room) => Row(
+      children: [
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: room.maxWidth / 2),
+          child: _move(context),
+        ),
+        const SizedBox(width: Space.s),
+        Expanded(
+          child: Align(alignment: Alignment.centerRight, child: _mark(context)),
+        ),
+      ],
+    ),
+  );
 
   /// What a search made of the move, or that none reached it.
   Widget _score(ThemeData theme) {

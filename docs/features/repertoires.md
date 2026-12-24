@@ -104,7 +104,7 @@ the outline share one column as two pages, the today row over both.
   review`. Train opens one pane with `Train` and `Moves`.
 - **Replies tab** — status line `87% covered · 4 gaps · Maia 2200` (the
   opponent model and its rating, `DSC 2200` with DSC; a narrow pane drops the
-  model first, then the gaps, and resting on the line says all of it and what
+  model first, then the word `covered`, and resting on the line says all of it and what
   covered means), a `Next gap` button, then under `Played`, `Their reply` (`Our
   move` at ours) and `Covered` one row per move, most likely first: share (`<1%`
   below one), move, a tick when the chapter plays it, or the name of the chapter
@@ -117,7 +117,7 @@ the outline share one column as two pages, the today row over both.
   comes back into the book; resting on the name says which (`Nc6 comes to 40)
   Four Knights`). Where the open chapter has two moves of ours the weaker counts;
   among other chapters' moves the best does. Of a chapter's position too rare to
-  need an answer the line says `Rarer than 1 in 50 games`. The shares covered
+  need an answer the line says `Under 1 in 50 games`. The shares covered
   come from the walk that finds the gaps, blank while it runs; a reply it left
   out as too rare reads `–`, and where it left out all of them there is no
   `Covered`. At our move, once any move there has a
