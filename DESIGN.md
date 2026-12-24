@@ -193,7 +193,8 @@ an optional left list column, then the workspace: the board column (board,
 the typed-move field named `Move` with its feedback line, compact engine
 lines, note card) beside the reading card's
 panes, first shared two parts board to three parts card; in the PGN Viewer and
-Study the board starts as large as the height allows, in up to half the width. Panes split right or
+Study, and in Repertoires on Train, the board starts as large as the height
+allows, in up to half the width. Panes split right or
 below from a tab's context menu; each pane has a browser-style tab strip
 (34px tabs, the chosen one filled). The sentence about the last action sits
 in the top bar's empty middle on one line (all of it on hover), in the error
@@ -339,6 +340,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Player and clock:** a game read from a file has, at the right end of each hand's row, the player's name (Body Small, full ink; rating muted) over the seat's clock in 16px mono, 600; the clock of the player on move in full ink, the other muted. Under 40px of height the name sits beside the clock. The name is cut short before the clock ever is.
 
 ### Lessons
+- **Board:** larger than on Read and Edit, for it is all there is to look at. Its size may change when Train is entered or left, never during a lesson or between two.
 - **Verdict:** on the board, as a badge, at once. The words beside it keep still: the prompt does not flicker through `Correct` between two questions, and only a miss changes it.
 - **Motion:** a move slides in 200 ms, long enough to follow; a jump to another place or line does not slide. Nothing slides when the system asks for less motion.
 - **Time:** the reply 0.3 s after a right move; longer only where there is something to read (0.7 s for a wrong move, 1 s for a finished line, 2 s when it says what was missed), and a correction as long as the player takes. Space ends any of them, and the button that does the same stands where the one control always is.
@@ -346,7 +348,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 
 ### Reading card (signature)
 - **Style:** Reading Black card, 8px radius, 24px inset; movetext in 16px mono at 1.7, the main line's moves at weight 600 where there are variations, comments in 16px prose at a 640px measure. Mistakes are marked and clickable; no per-move evaluations in the movetext.
-- **Read | Edit | Train:** in Repertoires the card's foot starts with a compact `Read | Edit | Train` segmented button, in the PGN Viewer and Study with `Read | Edit`, then the four move arrows. It is the only control that opens and closes editing there, and turning it moves neither the board (but for the small quiet board above) nor itself; the edit strip (glyphs, note) opens directly above it, so the strip has no Done of its own. In the viewer and Study, Read keeps the board quiet, as a book, and Edit gives it the engine row and the move field; Repertoires keeps them on both, and Train has the lesson in the card and no editing.
+- **Read | Edit | Train:** in Repertoires the card's foot starts with a compact `Read | Edit | Train` segmented button, in the PGN Viewer and Study with `Read | Edit`, then the four move arrows. It is the only control that opens and closes editing there, and turning it moves neither the board (but for the small quiet board above, and for Train, whose board is larger) nor itself; the edit strip (glyphs, note) opens directly above it, so the strip has no Done of its own. In the viewer and Study, Read keeps the board quiet, as a book, and Edit gives it the engine row and the move field; Repertoires keeps them on both, and Train has the lesson in the card and no editing.
 
 ## Do's and Don'ts
 
