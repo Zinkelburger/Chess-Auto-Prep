@@ -14,6 +14,7 @@ python3 scripts/app_driver.py dump
 python3 scripts/app_driver.py tap tooltip="App settings"
 python3 scripts/app_driver.py type text="example" key=field-key
 python3 scripts/app_driver.py scroll text="Section" dy=400
+python3 scripts/app_driver.py show text="Section"           # until it is in sight
 python3 scripts/app_driver.py drag x=540 y=400 dx=-120   # press, move, release
 python3 scripts/app_driver.py press Escape
 python3 scripts/app_driver.py resize 1440x900
@@ -45,6 +46,7 @@ writes an index naming every step that failed, logged an error or stalled:
 python3 scripts/app_walkthrough.py --out build/walkthrough --only "Study,Players"
 ```
 
+`--only` renews those pictures and keeps the rest of the folder and its index.
 It fills the profile from `test/fixtures/walkthrough`, or with `--documents DIR`
 and `--support DIR` from copies of those folders; pictures of real data stay out
 of the repository. A size takes about six minutes and holds a slot. Add a step

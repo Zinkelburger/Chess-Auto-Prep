@@ -374,7 +374,7 @@ players-person
   tap text="All players"
   tap text=BigManArkhangelsk
   pause 5
-  tap text="1. e4"
+  tap text=e4
   pause 1
 players-person-findings
   when games_library/chesscom_bigmanarkhangelsk.pgn
