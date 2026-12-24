@@ -119,12 +119,12 @@ Tabs:
   `White / Draw / Black` bar) for the board position, then the games reaching
   it, newest first, as everywhere their games are listed. A move the book in
   use plays has the tick of the other tables, and the book's moves these games
-  never had follow the rest. A common reply of theirs that the book has no
-  answer to, where it answers others, says `gap`. Off their games: `None of
+  never had follow the rest. A common reply of theirs that is a gap (see
+  below) says `gap` instead. Off their games: `None of
   these games reached the position on the board.` with `Go to the first move`.
 - **My book** — the ways this person goes into the book in use, for the colour
   looked at. `Train these lines`, the book's chip, `136 games as White · 1 gap`,
-  then up to eight rows, most likely first (`Line`, `Likely`, `Your book`): the
+  then up to eight rows the book answers and the gaps, most likely first (`Line`, `Likely`, `Your book`): the
   moves up to the one of theirs to be answered, over `20 games · +19 =0 −1 ·
   <chapter>` (from their side; with the repertoire's name when several play that
   colour); how often they go there when the book is played against them; and
@@ -290,22 +290,35 @@ run keeps its partial report. Findings can be dismissed and restored.
 
 **The ways into the book** — follow the filtered games of one colour through
 every chapter of the book in use for the other, by position, so any order of
-moves counts. The user's moves are the book's; one with fewer than a fifth of
-the lines of its repertoire's main move there is an aside and not followed. A
-reply is common when it was played more than once and in at least one game of
-twenty there. A way's likelihood is the product of the shares of the replies
-along it, and the likeliest way is split into its common replies while their
-games mostly agree on them, until there would be more than eight. A chapter
-that starts from a set-up position is entered as their games come to it, and
-the moves on the way there are no gaps. Nor is a reply where a line of the book
-simply ends. It is worked out from the stored games and the book alone as soon as the tab is up; no engine runs.
+moves counts. Model games are no part of it. The user's moves are the book's;
+one with fewer than a fifth of the lines of its repertoire's main move there is
+an aside and not followed. Where the book has no move, one that comes back to a
+line of it is an answer, as in `Replies` ([Repertoires](repertoires.md)).
+
+- **Common** — a reply played more than once and in at least one game of twenty
+  there; with fewer than ten games of the colour, any reply.
+- **Likely** — the product of the shares of the replies along the way, at least
+  2%. The likeliest way is split into its common replies while their games
+  mostly agree on them, until the book would answer more than eight; gaps come
+  on top. A way is written in the order of moves most of the games had, and
+  opens in the newest of those.
+- **Gap** — a common reply without an answer, also where a line of the book
+  ends before it or on it. `n gaps` counts each once, however many ways lead
+  to it. `Player openings` marks the same ones, in place of the tick.
+- **A chapter that starts from a set-up position** is come to as their games
+  come to it. A move on the way there is no gap; a common one that goes
+  elsewhere in 19 games of 20 is, unless the book answers it.
+
+It is worked out from the stored games and the book alone as soon as the tab is
+up; no engine runs.
 
 **Train these lines** — My book tab or Actions → a sitting over the opening book
-with the lines through those ways ticked, twenty at most: every way gets one,
-the rest go by how likely each way is, and inside one by how often they played
-each reply. It is an ordinary sitting ([Training](training.md)): the grades and
-the schedule are the lines' own. When the book has only model games or paused
-lines there, it says so.
+with the lines through those ways ticked, twenty at most, only those of the
+colour the user will have: every way gets one, the rest go by how likely each
+way is, and inside one by how often they played each reply. It is an ordinary
+sitting ([Training](training.md)): the grades and the schedule are the lines'
+own. A sitting not over yet comes back up instead. When the book has only
+model games or paused lines there, it says so.
 
 ## Data
 
