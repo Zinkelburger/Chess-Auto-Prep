@@ -102,20 +102,7 @@ class SearchRunBar extends StatelessWidget {
                     SizedBox(width: repliesWidth, child: replies),
                   ],
                   const Spacer(),
-                  if (onShowPositions case final show?)
-                    ToolButton(
-                      icon: AppIcons.positions,
-                      tooltip: 'Positions the searches found',
-                      onPressed: show,
-                    ),
-                  ToolButton(
-                    icon: AppIcons.settings,
-                    tooltip: settingsOpen
-                        ? 'Show results'
-                        : 'Expectimax settings',
-                    selected: settingsOpen,
-                    onPressed: onToggleSettings,
-                  ),
+                  ..._doors(),
                 ],
               ),
             ),
@@ -139,6 +126,22 @@ class SearchRunBar extends StatelessWidget {
       );
     },
   );
+
+  /// What the searches found and how they search, at the bar's end.
+  List<Widget> _doors() => [
+    if (onShowPositions case final show?)
+      ToolButton(
+        icon: AppIcons.positions,
+        tooltip: 'Positions the searches found',
+        onPressed: show,
+      ),
+    ToolButton(
+      icon: AppIcons.settings,
+      tooltip: settingsOpen ? 'Show results' : 'Expectimax settings',
+      selected: settingsOpen,
+      onPressed: onToggleSettings,
+    ),
+  ];
 
   Widget _depthBox({required double width}) => Tooltip(
     message: _book

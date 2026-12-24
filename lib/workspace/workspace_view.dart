@@ -225,43 +225,47 @@ class _ReadingCard extends StatelessWidget {
                   ),
                 ),
               ),
-              // While part of the game is hidden the arrows would walk into it.
-              _UnlessHidden(
-                session: workspace.session,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (!hooks.trainingTools)
-                      ValueListenableBuilder(
-                        valueListenable: editing,
-                        builder: (context, editing, _) => ForkLine(
-                          session: workspace.session,
-                          keepsRoom: editing,
-                        ),
-                      ),
-                    const Divider(height: 1),
-                    NavRow(
-                      session: workspace.session,
-                      book: layout?.book,
-                      bookRoom: hooks.trainingTools,
-                      leadingWidth: hooks.onTurn == null
-                          ? navSwitchWidth
-                          : navTrainSwitchWidth,
-                      leading: hooks.editSwitch ? _switch : null,
-                      tools: layout == null || !layout.opensBeside
-                          ? null
-                          : ({required compact}) => PaneTools(
-                              layout: layout,
-                              actions: hooks.paneActions,
-                              compact: compact,
-                            ),
-                    ),
-                  ],
-                ),
-              ),
+              _foot(),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// The fork's moves and the row with the arrows. While part of the game is
+  /// hidden the arrows would walk into it.
+  Widget _foot() {
+    final WorkspaceView(:workspace, :layout, :editing, :hooks) = view;
+    return _UnlessHidden(
+      session: workspace.session,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!hooks.trainingTools)
+            ValueListenableBuilder(
+              valueListenable: editing,
+              builder: (context, editing, _) =>
+                  ForkLine(session: workspace.session, keepsRoom: editing),
+            ),
+          const Divider(height: 1),
+          NavRow(
+            session: workspace.session,
+            book: layout?.book,
+            bookRoom: hooks.trainingTools,
+            leadingWidth: hooks.onTurn == null
+                ? navSwitchWidth
+                : navTrainSwitchWidth,
+            leading: hooks.editSwitch ? _switch : null,
+            tools: layout == null || !layout.opensBeside
+                ? null
+                : ({required compact}) => PaneTools(
+                    layout: layout,
+                    actions: hooks.paneActions,
+                    compact: compact,
+                  ),
+          ),
+        ],
       ),
     );
   }
