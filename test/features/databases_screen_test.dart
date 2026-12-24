@@ -64,6 +64,19 @@ final class _Corpus extends ScriptedCorpus {
   int batch = 100;
   int batches = 0;
 
+  /// While set, a search for a position waits here.
+  Completer<void>? looking;
+
+  @override
+  Future<CorpusResult<CorpusPosition>> reaching(
+    String path,
+    Fen position, {
+    Future<void>? cancel,
+  }) async {
+    await looking?.future;
+    return super.reaching(path, position, cancel: cancel);
+  }
+
   /// While set, an indexing batch waits here.
   Completer<void>? indexing;
 
@@ -661,6 +674,7 @@ void main() {
     await searched(tester);
     expect(find.text('e4'), findsOneWidget);
     expect(find.text('180 · 60%'), findsOneWidget);
+    corpus.looking = Completer();
     await tester.tap(find.text('e4'));
     await tester.pump();
     expect(databases.answered, isFalse);
@@ -668,6 +682,7 @@ void main() {
     expect(board.line.last!.san, 'e4');
     await tester.tap(find.text('d4'), warnIfMissed: false);
     expect(board.line.moves, hasLength(1), reason: 'of the last position');
+    corpus.looking!.complete();
     await searched(tester);
     expect(databases.answered, isTrue);
     expect(find.text('d4'), findsNothing);

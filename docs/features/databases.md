@@ -90,7 +90,7 @@ came from, with its moves), by Ctrl+V (a FEN, seen from the side to move; bare
 moves, at their end; a game, at its start), and by the explorer's `Search in
 Databases` ([the workspace](workspace.md#actions)). Setting one keeps the
 rules, except from the explorer, whose `Classical OTB only` takes their place.
-A paste that holds neither says `The clipboard holds no PGN or FEN.`
+A paste that holds neither says so on the top line.
 
 Every game that reaches the position is found, at any move and by any order
 of moves, promotions and set-up endings included. What counts as the same

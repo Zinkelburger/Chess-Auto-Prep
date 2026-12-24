@@ -534,59 +534,13 @@ final class _Bits implements _Among {
       notLeftOut(db),
       '(${query.where})',
     ].join(' AND ');
-    final args = query.args;
-    const page = corpusPageGames + 1;
-    List<Row> select(String also, String order, int limit, int offset) =>
-        db.select(
-          'SELECT id, white, black, event, date, eco, result, white_elo, '
-          'black_elo, movetext FROM games WHERE $where AND $also '
-          'ORDER BY $order LIMIT ? OFFSET ?',
-          [...args, limit, offset],
-        );
-    final offset = filter.offset.clamp(0, 100000000);
-    final List<Row> rows;
-    if (filter.strongestFirst) {
-      rows = select(
-        '1',
-        'min(coalesce(white_elo, 0), coalesce(black_elo, 0)) DESC, '
-            '($_dated) DESC, date DESC, id DESC',
-        page,
-        offset,
-      );
-    } else if (among is _Ids) {
-      // Few enough to be read and sorted whole.
-      rows = select(
-        '1',
-        '($_dated) DESC, CASE WHEN $_dated THEN date END DESC, id DESC',
-        page,
-        offset,
-      );
-    } else {
-      // Dates like `????.??.??` sort after the digits, so the dated games
-      // are paged first along the date index and the undated ones after.
-      rows = [...select(_dated, 'date DESC, id DESC', page, offset)];
-      if (rows.length < page) {
-        final dated = rows.isNotEmpty
-            ? offset + rows.length
-            : db
-                      .select(
-                        'SELECT count(*) AS n FROM games '
-                        'WHERE $where AND $_dated',
-                        args,
-                      )
-                      .first['n']
-                  as int;
-        rows.addAll(
-          select(
-            // The complement of [_dated] spelled so the date index finds it.
-            "(date < '1' OR date >= '3')",
-            'id DESC',
-            page - rows.length,
-            max(0, offset - dated),
-          ),
-        );
-      }
-    }
+    final rows = _pageOf(
+      db,
+      filter,
+      where: where,
+      args: query.args,
+      few: among is _Ids,
+    );
     final moves = MasterMovetext(db);
     return (
       (
@@ -600,6 +554,66 @@ final class _Bits implements _Among {
   } finally {
     db.close();
   }
+}
+
+/// The page [filter] asks for of the games [where] keeps, and one more when
+/// there are more. [few] games are read and sorted whole.
+List<Row> _pageOf(
+  Database db,
+  CorpusFilter filter, {
+  required String where,
+  required List<Object?> args,
+  required bool few,
+}) {
+  const page = corpusPageGames + 1;
+  List<Row> select(String also, String order, int limit, int offset) =>
+      db.select(
+        'SELECT id, white, black, event, date, eco, result, white_elo, '
+        'black_elo, movetext FROM games WHERE $where AND $also '
+        'ORDER BY $order LIMIT ? OFFSET ?',
+        [...args, limit, offset],
+      );
+  final offset = filter.offset.clamp(0, 100000000);
+  if (filter.strongestFirst) {
+    return select(
+      '1',
+      'min(coalesce(white_elo, 0), coalesce(black_elo, 0)) DESC, '
+          '($_dated) DESC, date DESC, id DESC',
+      page,
+      offset,
+    );
+  }
+  if (few) {
+    return select(
+      '1',
+      '($_dated) DESC, CASE WHEN $_dated THEN date END DESC, id DESC',
+      page,
+      offset,
+    );
+  }
+  // Dates like `????.??.??` sort after the digits, so the dated games are
+  // paged first along the date index and the undated ones after.
+  final rows = select(_dated, 'date DESC, id DESC', page, offset);
+  if (rows.length == page) return rows;
+  final dated = rows.isNotEmpty
+      ? offset + rows.length
+      : db
+                .select(
+                  'SELECT count(*) AS n FROM games WHERE $where AND $_dated',
+                  args,
+                )
+                .first['n']
+            as int;
+  return [
+    ...rows,
+    ...select(
+      // The complement of [_dated] spelled so the date index finds it.
+      "(date < '1' OR date >= '3')",
+      'id DESC',
+      page - rows.length,
+      max(0, offset - dated),
+    ),
+  ];
 }
 
 CorpusCount _count(

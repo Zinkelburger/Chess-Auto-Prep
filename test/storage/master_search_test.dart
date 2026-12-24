@@ -375,7 +375,11 @@ void main() {
     db.close();
     final more = File(p.join(temp.path, 'more.pgn'));
     await more.writeAsString(
-      games.map((g) => g.replaceFirst('Round "1"', 'Round "2"')).join('\n'),
+      games
+          .map(
+            (g) => g.replaceFirst(RegExp('Date "[^"]*"'), 'Date "2001.01.01"'),
+          )
+          .join('\n'),
     );
     expect(importMasterPgn(database, more.path), (games.length, 0));
     final size = await corpus.size(database) as CorpusRead<CorpusSize>;

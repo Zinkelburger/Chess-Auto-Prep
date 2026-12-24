@@ -172,6 +172,8 @@ void main() {
     Future<DatabasesView> listed(WidgetTester tester) async {
       final databases = view();
       w.requests.switchTo(Mode.databases);
+      await tester.binding.setSurfaceSize(const Size(1280, 680));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
         MaterialApp(
           theme: darkTheme(),
@@ -254,7 +256,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
       await tester.pump();
       expect(databases.board.orientation, Side.black);
-    });
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
     testWidgets('Ctrl+V sets the position of a FEN or of bare moves, and says '
         'why it cannot', (tester) async {
@@ -275,7 +277,7 @@ void main() {
       expect(databases.library.position.ply, 3);
       expect(databases.board.line.moves, hasLength(3));
       await paste('nothing like it');
-      expect(find.text('The clipboard holds no PGN or FEN.'), findsOneWidget);
+      expect(find.textContaining('The clipboard holds no'), findsOneWidget);
       expect(databases.library.position.ply, 3);
     });
 

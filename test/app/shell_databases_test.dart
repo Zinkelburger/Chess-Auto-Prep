@@ -42,7 +42,8 @@ void main() {
     final app = WindowFixture();
     addTearDown(app.dispose);
     final moves = [
-      for (var n = 1; n < 17; n++) '$n. ${n.isOdd ? 'Nf3 Nf6' : 'Ng1 Ng8'}',
+      '1. e4 e5',
+      for (var n = 2; n < 17; n++) '$n. ${n.isEven ? 'Nf3 Nf6' : 'Ng1 Ng8'}',
     ].join(' ');
     final text =
         '// Color: White\n\n[Event "Long"]\n[Result "*"]\n\n$moves *\n';

@@ -40,12 +40,20 @@ class SearchPanes extends StatefulWidget {
 
 class _SearchPanesState extends State<SearchPanes>
     with ListeningState<SearchPanes> {
-  late bool _shown = widget.board.game != null;
-  late _Pane _pane = _shown ? _Pane.game : _Pane.moves;
+  _Pane _pane = _Pane.moves;
   _Pane _before = _Pane.moves;
+  bool _shown = false;
 
   @override
   Listenable listenableOf(SearchPanes widget) => widget.board;
+
+  /// The page comes back to the game that was on the board.
+  @override
+  void initState() {
+    super.initState();
+    _shown = widget.board.game != null;
+    if (_shown) _pane = _Pane.game;
+  }
 
   @override
   void changed() {

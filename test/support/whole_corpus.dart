@@ -16,20 +16,25 @@ final class WholeCorpus extends ScriptedCorpus {
 
   /// Answers the search of [number]: one White win that [played], or no
   /// game.
-  void answer(int number, {String? played}) => _held[number].complete(
-    CorpusRead((
-      games: PositionGames.none,
-      answer: ExplorerAnswer(
-        white: played == null ? 0 : 1,
-        draws: 0,
-        black: 0,
-        moves: [
-          if (played != null)
-            ExplorerMove(uci: played, san: '', white: 1, draws: 0, black: 0),
-        ],
-      ),
-    )),
-  );
+  void answer(int number, {String? played}) {
+    _reached = played != null;
+    _held[number].complete(
+      CorpusRead((
+        games: PositionGames.none,
+        answer: ExplorerAnswer(
+          white: played == null ? 0 : 1,
+          draws: 0,
+          black: 0,
+          moves: [
+            if (played != null)
+              ExplorerMove(uci: played, san: '', white: 1, draws: 0, black: 0),
+          ],
+        ),
+      )),
+    );
+  }
+
+  bool _reached = false;
 
   @override
   Future<CorpusResult<CorpusSize>> size(String path) async => CorpusRead((
@@ -71,7 +76,7 @@ final class WholeCorpus extends ScriptedCorpus {
     searched.add(filter);
     return CorpusRead((
       games: [
-        if (_held.isNotEmpty)
+        if (_reached)
           (
             id: 7,
             white: 'Whole',

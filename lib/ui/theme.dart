@@ -934,20 +934,12 @@ const personRowBreak = 720.0;
 const fieldRowHeight = 36.0;
 const fieldControlWidth = 144.0;
 
-/// How much of the Databases page's width its board may take, and how much
-/// of the height beside it what was played and the rules do; the games have
-/// the rest.
+/// The Databases page: the shares its board, the panes over its games and
+/// their table may take, and where the panes and the top line fold.
 const databaseBoardShare = 0.44;
 const databaseSearchShare = 0.42;
-
-/// The narrowest column beside the Databases board that puts the table of
-/// moves next to the rules, and the share the table takes of it; under it
-/// one switch shows one of them.
-const databasePanesWidth = 620.0;
 const databaseMovesShare = 0.44;
-
-/// The narrowest Databases page that has its actions beside what the
-/// database holds, not over it.
+const databasePanesWidth = 620.0;
 const databaseHeadingBreak = 900.0;
 
 /// The bar that says a download or an engine pass is running: a line, not
