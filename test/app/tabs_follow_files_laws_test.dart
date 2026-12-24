@@ -54,6 +54,36 @@ void main() {
         (_Do.close, 1215, hurried: true),
         (_Do.open, 3046, hurried: false),
       ],
+      // Another tab picked while a file is read, and back from it.
+      [
+        (_Do.open, 0, hurried: false),
+        (_Do.open, 69, hurried: true),
+        (_Do.tab, 0, hurried: false),
+        (_Do.back, 0, hurried: false),
+      ],
+      // The study up deleted while the viewer's file is read.
+      [
+        (_Do.open, 847, hurried: false),
+        (_Do.delete, 1095, hurried: true),
+        (_Do.open, 189, hurried: true),
+      ],
+      // A chapter renamed on its way from the viewer, whose own file it
+      // called off.
+      [
+        (_Do.delete, 0, hurried: false),
+        (_Do.open, 1538, hurried: true),
+        (_Do.open, 145, hurried: true),
+        (_Do.rename, 3256, hurried: false),
+      ],
+      // Close file while a mode's own tab is read.
+      [
+        (_Do.delete, 0, hurried: false),
+        (_Do.open, 3396, hurried: false),
+        (_Do.open, 2364, hurried: false),
+        (_Do.closeFile, 0, hurried: false),
+        (_Do.mode, 104, hurried: true),
+        (_Do.closeFile, 1, hurried: false),
+      ],
       // An empty board asked for while the viewer's first file is read.
       [(_Do.open, 2468, hurried: true), (_Do.board, 0, hurried: false)],
     ],

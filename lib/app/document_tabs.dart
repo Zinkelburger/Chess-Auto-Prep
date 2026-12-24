@@ -16,6 +16,7 @@ import '../workspace/document/document_projection.dart' show fileOf;
 import '../workspace/document/document_session.dart';
 import '../workspace/document/draft_keeper.dart';
 import '../workspace/document/undo_history.dart';
+import '../workspace/latest.dart';
 import 'mode.dart';
 import 'workspace_requests.dart';
 
@@ -85,6 +86,10 @@ final class DocumentTabs {
   /// The tab [select] is bringing back: it keeps its mode while its
   /// document comes up under the mode still on screen.
   Object? _selecting;
+
+  /// The request [_select] made for it, while nothing newer was asked for.
+  Ticket? _asking;
+  bool get bringingBack => _asking?.current ?? false;
   bool _disposed = false;
   int _analysisCount = 1;
 
@@ -346,6 +351,8 @@ final class DocumentTabs {
     final empty = _pages[_shown];
     final mode = requests.mode;
     if (empty == null || !_blankNow || requests.onPage) return;
+    // What the user asked for since takes the board.
+    if (session.opening) return;
     if (_latest((page) => page.mode == mode && _fits(page), {empty}) == null) {
       return;
     }
@@ -540,19 +547,23 @@ final class DocumentTabs {
   /// games turns to the part it belongs to. One whose document is no more
   /// says so and goes. The one up already keeps its place, and its mode comes
   /// back when another was shown for a document on its way.
-  Future<void> select(Object id) {
+  Future<void> select(Object id) async {
     final page = _pages[id];
     if (!_disposed && page != null && tabs.selected == id) {
       requests.cancelPending();
       if (page.mode != requests.mode) {
         _comeTo(page.mode, page.opened, requests.here);
       }
-      return Future.value();
+      return;
     }
-    if (!_disposed && page?.mode == Mode.myGames && tabs.selected != id) {
+    if (!_disposed && page?.mode == Mode.myGames) {
       requests.myGames.follow(page!.source);
     }
-    return _select(id);
+    final result = await _select(id);
+    if (_disposed || result is! RequestRefused) return;
+    if (modeOnBoard == requests.mode) return;
+    await entered(requests.mode);
+    requests.say(result.sentence);
   }
 
   Future<RequestResult> _select(Object id) async {
@@ -598,8 +609,9 @@ final class DocumentTabs {
         };
         // The pick's own request, which anything the user asks next
         // overtakes.
-        final asked = requests.navigation;
+        final asked = _asking = requests.navigation;
         final result = await opening;
+        if (_asking == asked) _asking = null;
         // A newer request (another game, another file) wins over the tab.
         if (_disposed || asked.overtaken) return const RequestDropped();
         if (session.source != source) {

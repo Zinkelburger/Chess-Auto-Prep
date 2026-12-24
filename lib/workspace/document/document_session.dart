@@ -300,6 +300,9 @@ final class DocumentSession extends ChangeNotifier {
   ChapterRef? get source => _source;
   Ticket get openTicket => _reads.now;
 
+  /// Whether another document is on its way to the board.
+  bool get opening => _reads.pending != null;
+
   int? get game => _chapter?.game;
   GameTree? get tree => _chapter?.tree;
 
@@ -468,11 +471,13 @@ final class DocumentSession extends ChangeNotifier {
 
   /// The open document was deleted, so an empty board comes up rather than
   /// a chapter whose file is now in recovery. Not the analysis last up: it
-  /// is another tab's, which nobody asked for.
+  /// is another tab's, which nobody asked for. Another document being read
+  /// comes up all the same.
   void closed() {
-    if (_source == null) return;
+    final path = _source?.path;
+    if (path == null) return;
     _editors.commit();
-    _reads.drop();
+    _reads.drop(path);
     _setAsideUndo = null;
     _analysis.putUpEmpty();
   }

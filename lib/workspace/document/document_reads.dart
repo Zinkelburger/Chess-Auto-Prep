@@ -17,8 +17,14 @@ final class _DocumentReads {
   Ticket get now => _opens.now;
   Ticket begin() => _opens.begin();
 
-  /// Overtakes whatever is being read; the request up stays pending.
-  void drop() => _opens.cancel();
+  /// What is being read, or was last.
+  String? _reading;
+
+  /// Overtakes a read of the file at [path]; the request up stays pending.
+  void drop(String path) {
+    if (_reading == path) _opens.cancel();
+  }
+
   void close() => _opens.close();
 
   /// A newer navigation intent supersedes a read even if it stays here.
@@ -30,6 +36,7 @@ final class _DocumentReads {
   /// Reads [ref] in and puts it up, unless a newer request overtakes it.
   Future<OpenResult> read(ChapterRef ref, int? game, [CopySaved? copy]) {
     final ticket = _opens.begin();
+    _reading = ref.path;
     return switching(ticket, () => _opened(ref, game, ticket, copy));
   }
 
@@ -37,6 +44,7 @@ final class _DocumentReads {
   /// is no longer in the file, the one nearest it is put up.
   Future<OpenResult> again(ChapterRef ref, int? game) {
     final ticket = _opens.begin();
+    _reading = ref.path;
     return switching(
       ticket,
       () => _opened(ref, game, ticket, null, nearest: true),
