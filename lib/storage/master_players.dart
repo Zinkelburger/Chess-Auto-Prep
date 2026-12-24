@@ -11,6 +11,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../chess/players/master_names.dart';
 import '../diagnostics/log.dart';
 import 'master_book.dart' show MasterMovetext, masterGamePgn;
+import 'master_index.dart' show notLeftOut;
 
 /// A name as the games write it, with the FIDE ID beside it; null when the
 /// games give none. The two together are what tells people apart.
@@ -48,8 +49,12 @@ final class MasterPerson {
 /// whatever name they carry, and games under another ID are not.
 List<MasterPerson> masterPeople(Database db, List<String> names, {int? fide}) {
   final rows = <MasterName, _Tally>{};
+  final kept = notLeftOut(db);
   void read(String where, Object value) {
-    for (final row in db.select(_tallySql(where), [value, value])) {
+    for (final row in db.select(_tallySql('$where AND $kept'), [
+      value,
+      value,
+    ])) {
       final key = (name: row['name'] as String, fide: row['fide'] as int?);
       rows[key] = _Tally(row);
     }
@@ -170,9 +175,10 @@ String gamesOfNameSql(String colour) =>
 /// cannot be read is left out and logged.
 List<String> masterGamesOf(Database db, List<MasterName> people) {
   final found = <int, Row>{};
+  final kept = notLeftOut(db);
   for (final (:name, :fide) in people) {
     for (final colour in const ['white', 'black']) {
-      for (final row in db.select(gamesOfNameSql(colour), [
+      for (final row in db.select('${gamesOfNameSql(colour)} AND $kept', [
         name,
         name,
         fide ?? 0,
