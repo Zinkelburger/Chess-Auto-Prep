@@ -218,7 +218,7 @@ class JobTests(unittest.TestCase):
                 runtime.mkdir(mode=0o700)
                 with patch.object(jobs, 'current_cgroup', return_value=f'/chessprep.slice/{name}.service'):
                     env = jobs.headless_env(original)
-                self.assertEqual(env, {'XDG_RUNTIME_DIR': str(runtime)})
+                self.assertEqual(env, {'XDG_RUNTIME_DIR': str(runtime), 'GSETTINGS_BACKEND': 'keyfile'})
                 runtimes.append(env['XDG_RUNTIME_DIR'])
             self.assertNotEqual(*runtimes)
             self.assertEqual(original['XDG_RUNTIME_DIR'], directory)
@@ -250,7 +250,7 @@ class JobTests(unittest.TestCase):
             spawn.return_value.returncode = 0
             for headless in (False, True):
                 self.assertEqual(jobs.run(argparse.Namespace(
-                    headless=headless, offline=False, wait_seconds=10, command=['true'])), 0)
+                    headless=headless, offline=False, screen=jobs.SCREEN, wait_seconds=10, command=['true'])), 0)
                 command = spawn.call_args.args[0]
                 unit = command[command.index('--unit') + 1]
                 self.assertEqual(f'RuntimeDirectory={unit}' in command, headless)
@@ -358,6 +358,20 @@ class DriverStorageTests(unittest.TestCase):
         self.assertEqual(opened, [driver.DAEMON_LOG])
         self.assertEqual(driver.read_state()['outputDir'], str(driver.OUTPUT_DIR))
         self.assertTrue(driver.APP_LOG.exists())
+
+    def test_text_size_goes_to_the_profile_and_a_new_start_puts_it_back(self):
+        driver = self.load_driver()
+        with self.assertRaises(SystemExit):
+            driver.set_text_scale('1.5')
+        settings = jobs.profile_dir(ROOT) / 'config/glib-2.0/settings/keyfile'
+        self.assertTrue(settings.is_relative_to(self.directory))
+        driver.write_state(profile=str(jobs.profile_dir(ROOT)))
+        driver.set_text_scale('1.5')
+        self.assertIn('text-scaling-factor=1.5', settings.read_text())
+        with patch.object(driver.subprocess, 'Popen', side_effect=OSError), \
+                patch.object(jobs, 'require_disk_storage'), self.assertRaises(OSError):
+            driver.cmd_start([])
+        self.assertIn('text-scaling-factor=1.0', settings.read_text())
         self.assertFalse((driver.STATE_DIR / 'app.log').exists())
         self.assertFalse((driver.STATE_DIR / 'daemon.out').exists())
 
