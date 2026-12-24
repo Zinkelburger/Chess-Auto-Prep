@@ -237,7 +237,8 @@ scrollbar in sight. Rows are fixed: 34px list rows, 28px engine and reply rows, 
 search rows, 44px two-line rows (a name over what is known of it, or a game's players over when and where they played).
 
 At a larger text size everything measured in words grows by the same factor
-(`textScaleOf`): rows, columns, gutters, number boxes, dialogs. A word is never
+(`textScaleOf`): rows, columns, gutters, number boxes, dialogs. A row of tabs
+grows by its words alone (`paneTabExtent`). A word is never
 broken between its letters and a number is never cut; where the room runs out,
 a line wraps between words, ends in an ellipsis, or its table scrolls. Boards
 and symbols keep their size.
@@ -347,6 +348,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Column top:** the list column of every mode with files starts the same way, each line of a fixed height, so a filter turned on or a count that comes late moves no row:
   1. `pane_header`, 40px: the back arrow when there is a list to go back to, the name of what is listed in Ink (whole on hover), then what is done to the whole of it, a `⋯` (or the one button there is), and the `«` in the corner.
   2. `SummaryLine`, 40px: what the list comes to (`2 lines due`, `827 games`, `13 of 827` with the ✕ that clears the filter), and at its end the one action for all of it (`Review`, `Train study`). Left out where there is nothing to sum up.
+  A column that lists more than one thing (My games) has its segments here.
   3. `SearchLine`: the search, the filter button (slate while on), and the `+` last. A `+` always makes a new one of what is listed, never a menu.
   4. The rows. What is out of the way (`Deleted chapters`, `Version history…`) is a `ColumnFoot` with its symbol under them.
 

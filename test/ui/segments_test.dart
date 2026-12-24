@@ -37,6 +37,7 @@ void main() {
     expect(tester.takeException(), isNull);
     final row = tester.getSize(find.byType(Segments<String>)).height;
     expect(row, lessThan(60), reason: 'the height of one line');
+    final heights = <double>{};
     for (final answer in answers) {
       final text = tester.renderObject<RenderParagraph>(
         find.descendant(of: find.text(answer), matching: find.byType(RichText)),
@@ -50,6 +51,8 @@ void main() {
       );
       final shown = tester.getRect(find.text(answer));
       expect(shown.width, lessThan(236 / 3));
+      heights.add(shown.height.roundToDouble());
     }
+    expect(heights, hasLength(1), reason: 'one size for all of them');
   });
 }

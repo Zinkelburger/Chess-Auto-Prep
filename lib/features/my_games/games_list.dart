@@ -125,7 +125,9 @@ class _GamesListState extends State<GamesList> {
       if (widget.byOpening)
         CountLine(switch (widget.book.state) {
           BookChecked(:final games) =>
-            games.length == 1 ? '1 game' : '${games.length} games',
+            games.length == 1
+                ? '1 game compared'
+                : '${games.length} games compared',
           _ => '',
         }, action: timed ? filter : null)
       else

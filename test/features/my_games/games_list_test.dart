@@ -130,6 +130,10 @@ void main() {
       'the openings, and are there still when they leave no game', (
     tester,
   ) async {
+    fixture.saveGames([
+      for (final game in savedGames)
+        game.replaceFirst('[UTCDate', '[TimeControl "180+0"]\n[UTCDate'),
+    ]);
     await pumpPanel(tester);
     expect(find.text('Bullet'), findsNothing);
     await tester.tap(find.byTooltip('Time controls'));
@@ -155,7 +159,7 @@ void main() {
     expect(find.text('5 games, newest first'), findsOneWidget);
     await pump(tester, const SizedBox.shrink());
     await pumpPanel(tester, byOpening: true);
-    expect(find.text('5 games'), findsOneWidget);
+    expect(find.text('5 games compared'), findsOneWidget);
     expect(find.byTooltip('Time controls'), findsOneWidget);
   });
 

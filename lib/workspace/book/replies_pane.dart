@@ -278,9 +278,7 @@ class _Status extends StatelessWidget {
                       // The word `Covered` is over the column too.
                       facts.join(' · ').replaceFirst(' covered', ''),
                       if (facts.isNotEmpty)
-                        facts.first
-                            .replaceFirst(' covered', '')
-                            .replaceFirst(' games', ''),
+                        facts.first.replaceFirst(' games', ''),
                     ],
                     style: text.bodySmall,
                   ),

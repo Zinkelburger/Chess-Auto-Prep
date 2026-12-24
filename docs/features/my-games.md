@@ -34,24 +34,29 @@ column, the board and the card stay where they are.
 
 ### Column
 
-- **Accounts** — with no username: `Add your Lichess or Chess.com username, or
-  a PGN of your games, to see where they left your book and to turn your
-  mistakes into puzzles.` with `Add accounts…` and `Add PGN…`, and nothing else
-  while there are no puzzles either. Otherwise each username (tooltip `Lichess
-  username` / `Chess.com username` / `Your name in PGN files`) with `Change`,
-  `Bullet` / `Blitz` / `Rapid` / `Classical` chips (with a site username), the
-  transport button (`Get games` / `Pause` / `Resume`) beside `Add PGN…`, and
-  one status line.
-- **Play** — `Play {n} puzzles` for the ones not solved yet of what the
-  filters and the search let through, or for all of them once they are solved;
-  `Resume puzzles` while a sitting waits, `Show puzzle` while one is up. The
-  only filled button of the column once there are puzzles, whichever part is
-  up; the accounts buttons are outlined then. It is outlined too while the
-  card says what is next: a puzzle is up, or a recap.
+- **Header** — `My games`, the transport button (`Get games` / `Pause` /
+  `Resume`, its symbol alone in a very narrow column) and a `⋯` with `Add
+  PGN…` and `My accounts…`. With no username instead: `Add your Lichess or
+  Chess.com username, or a PGN of your games, to see where they left your book
+  and to turn your mistakes into puzzles.` with `Add accounts…` and `Add
+  PGN…`, and nothing else while there are no puzzles either. Under it, only
+  once there is something to say, where the fetching stands: one line while it
+  runs, what it came to on two at most, all of either on hover, and a failure
+  whole.
+- **Puzzles to play** — `{n} puzzles to play`, the ones not solved yet of what
+  the filters and the search let through, or all of them once they are solved
+  (`Puzzles paused` while a sitting waits, `No puzzles yet`), over the opening
+  book in use ([Repertoires](repertoires.md)), to switch or edit it. Beside
+  them `Play`, `Resume` while a sitting waits or `Show` while a puzzle is up;
+  resting on it says which (`Play 228 puzzles`). The only filled button of the
+  column once there are puzzles, whichever part is up; until then `Get games`
+  or `Add accounts…` is. It is outlined while the card says what is next: a
+  puzzle is up, or a recap.
 - **Games | Openings | Puzzles** — what the rest of the column lists. Each
   part keeps its search, filters and place while another is up.
-- **Games** — the book chip ([Repertoires](repertoires.md)) to switch or edit
-  the opening book in use; `Search by opponent, date or move`; `{n} games,
+- **Games** — `Search by opponent, date or move` with a filter button (`Time
+  controls`, with a site username; slate while one is off) that opens the
+  `Bullet` / `Blitz` / `Rapid` / `Classical` chips under it; `{n} games,
   newest first` (`{shown} of {n} games` while searching); then the games that
   came the last time any did under `New (24)` and the others under `Earlier
   (176)`, or with none of them new no heading; one row per game: `Won vs rival
@@ -62,22 +67,23 @@ column, the board and the card stay where they are.
   opening`, `no Black in book`. Counts with puzzles behind them that the
   filters' kinds let through are in the accent and play those puzzles. The
   game on the board is highlighted.
-- **Openings** — the book chip, then the games that left the book grouped by
+- **Openings** — `{n} games compared` with the same filter button, then the games that left the book grouped by
   the same move at the same position (or the same place the book ended), the
   ones with a new game first and then most games first, under `You left book
   (n)`, `Not in your book (n)` and `Book ended (n)`. A row reads `6.f3 · 3
   games, 1 new` over `Book 6.Be3 · {file}` (`after 5.d3` over the file for a
   book that ended).
-- **Puzzles** — `{queued} of {total}` with the `Filters` fold beside it, and
-  under it the kinds let through (`14 blunders, 12 mistakes`, or `none`); the
-  search box; then the rows under `Not tried (9)`, `Failed (5)` (the last time)
+- **Puzzles** — the search with the `Filters` button, slate while they are
+  other than they start; `{queued} of {total}` with the kinds let through where
+  they fit (`231 of 519 · 132 blunders, 99 mistakes`, else on hover); then the
+  rows under `Not tried (9)`, `Failed (5)` (the last time)
   and `Solved (217)`, in that order and each the newest game first (no heading
   while none has been tried; during a sitting they stay where they were): the
   move (`23... Nxe5??`) with the record (`2/3`, tooltip `Solved 2 of 3 tries`;
   blank for one not tried, or `solved` / `failed` in the current sitting) over
   `date · vs opponent`, and a `⋯` menu (`Puzzle actions`). The puzzle on the
   board is highlighted.
-- **Filters** (inline, saved at once) — kind chips `Blunders ??`, `Mistakes ?`,
+- **Filters** (under the search, saved at once) — kind chips `Blunders ??`, `Mistakes ?`,
   `Inaccuracies ?!`, `Custom`; `Group by game`, `Random order` (within Not
   tried, Failed and Solved), `Hide one-star`; `Last [n] days` (tooltip `Counted
   from the date the game was played.`).
@@ -145,8 +151,8 @@ puzzle up either: before a sitting and after its recap it stands where it was.
 
 ## Actions
 
-**Add / change accounts** — `Add accounts…`, `Change` or Actions `My
-accounts…` → dialog `My accounts` with `Lichess username`, `Chess.com
+**Add / change accounts** — `Add accounts…`, or `My accounts…` in the `⋯` or
+Actions → dialog `My accounts` with `Lichess username`, `Chess.com
 username` and `Only your username: your games are public. Leave one blank if
 you do not play there.`, and with PGN files added `Names used in PGN files`
 (semicolon-separated) and each file as a removable chip → `Save` stores them
@@ -157,7 +163,7 @@ counts as not reviewed and the puzzles made for the wrong player go; a name
 nobody in the files has takes nothing away. Failure: `Your account
 names could not be saved.` (the names are still used).
 
-**Add PGN…** — the button or Actions → a PGN file, over-the-board games above
+**Add PGN…** — the button, the `⋯` or Actions → a PGN file, over-the-board games above
 all → where a name or username of the user's is in it their games come in at
 once; otherwise `Which player are you?` asks for one of its players (`Add 24
 games`), filled in only where nobody else could be the user: the one in more
@@ -243,7 +249,7 @@ the search leaves it.
 in Repertoires at that position. Clicking a book move's file name (`Open
 {file} here`) opens it after that move.
 
-**Play** — `Play {n} puzzles`, or a puzzle's row → the puzzles come up with the
+**Play** — `Play`, or a puzzle's row → the puzzles come up with the
 Puzzle tab, and the queue (the filtered, searched list in its order, without
 the solved ones while others are left) starts. From a clicked row it starts
 there (a solved row plays the whole list), goes on to the end and then back to

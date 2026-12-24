@@ -99,7 +99,8 @@ the outline share one column as two pages, the today row over both.
 - **Workspace** — board and the action panes; on Edit the strip under the
   panes has the move's note, at the start the chapter introduction. Read and Edit open two panes:
   `Moves` on the left, `Expectimax` on the right and selected; the book
-  button under the moves opens the Explorer there, shut at first. Also
+  button under the panes opens the Explorer under the moves, shut at first, and
+  brings the moves up first where another tab has their place. Also
   available from a pane's `+`: `Notes`, `Replies`, `Audit`, `Analysis`, `Game
   review`. Train opens one pane with `Train` and `Moves`.
 - **Replies tab** — status line `87% covered · 4 gaps · Maia 2200` (the
@@ -129,9 +130,11 @@ the outline share one column as two pages, the today row over both.
   (`Checked 212 positions · 3 findings`, `Stopped at k of N positions ·
   Audit again to finish`, `ChessDB stopped answering · Audit again to
   finish`), then one row per finding: `12.Nxd5?  Mistake` over `loses 3.2 ·
-  best e3 · 1 in 4`, or `3…e6  Strong reply` over `Engine · their best · Maia
-  4% · no answer · always` (the share under the opponent model's name,
-  `DSC 4%` with DSC); `Dismiss` per row and `n dismissed` / `Restore`
+  best e3 · 1 in 4`, or `3…e6  Strong reply` over `their best · Maia 4% ·
+  always · no answer` (the share under the opponent model's name, `DSC 4%` with
+  DSC; `ChessDB` at the end of one it gave). A narrow pane keeps the first
+  facts whole and has all of them on hover, and its status is shorter (`Checked
+  212 · 3 findings`); `Dismiss` per row and `n dismissed` / `Restore`
   under the list. Before a run: `Audit checks your moves and the good replies
   the chapter misses.`; nothing found: `Nothing found.`
 

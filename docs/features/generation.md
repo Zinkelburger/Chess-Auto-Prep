@@ -115,7 +115,7 @@ search.
 - **Gear** — `Method`: `Maia practical` | `ChessDB mainline`. Every `Maia`
   here reads `DSC` when DSC is the opponent model. For Maia
   practical: `Maia rating` (hidden when the model is never asked), `Fall back to
-  Maia under` N `games at a position` (database sources only) and, under a
+  Maia under` N games at a position (database sources only) and, under a
   ticked fallback, `Opponent model` (`Maia` | `DSC`: the one place the gear
   chooses it, since with a model in `Replies from` the bar already does), the Lichess
   speeds and ratings from the Explorer tab (Lichess players only), `First

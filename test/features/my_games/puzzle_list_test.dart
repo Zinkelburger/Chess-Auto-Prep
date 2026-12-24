@@ -167,7 +167,7 @@ void main() {
     await pumpPanel(tester);
     await tester.pump();
     expect(
-      find.text('4 of 5 · 2 blunders, 1 mistake, 1 custom'),
+      find.byTooltip('4 of 5 · 2 blunders, 1 mistake, 1 custom'),
       findsOneWidget,
     );
     expect(find.byType(PuzzleFilters), findsNothing);

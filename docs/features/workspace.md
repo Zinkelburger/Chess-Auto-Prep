@@ -199,11 +199,14 @@ Top to bottom, left to right:
   My games` (one typeable `Database` box when narrow), `Filters` at its end for
   the chosen source's chips (folded by default; Lichess `Speed` and `Rating`,
   defaults Blitz/Rapid/Classical and 2000/2200/2500; TWIC `Classical OTB only`
-  with `Download TWIC…` and `Search in Databases` beside it; none for Masters). One line names the board's opening
+  with `Download TWIC…` and `Search in Databases` beside it; none for Masters).
+  Beside the `Database` box these are symbols on its line, the filter's slate
+  while its chips are other than they start. One line names the board's opening
   (`C60 Ruy Lopez`, from the bundled lichess book by position; it keeps the
   last named one and is blank, same height, before the first). The table:
-  `Move`, `Games` (count and share, `<1%`),
-  `White / Draw / Black` bar, a `Σ` totals row; no rating column, no sorting.
+  `Move`, `Games` (count and share, `<1%`; the count alone, the share on hover,
+  in a pane under 300px, where the bar has its room),
+  `White / Draw / Black` bar (`W / D / B` when narrow; no bar under 240px), a `Σ` totals row; no rating column, no sorting.
   A quiet tick beside a move says the player's book plays it here: any chapter
   of the book in use, matched by position, and the open repertoire chapter as it
   stands, in the book or not. It is the book of the chapter's own side however

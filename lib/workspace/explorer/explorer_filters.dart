@@ -231,10 +231,13 @@ enum _SourcesFit {
         sources.length * (words + 2 * inset + _border);
     return needed(Space.s) <= room
         ? roomy
-        : needed(Space.xs) <= room
+        : needed(Space.xs) * _least <= room
         ? tight
         : field;
   }
+
+  /// How much smaller they may be set, all alike, to stay side by side.
+  static const _least = 0.9;
 
   /// The border each adds to its words and padding.
   static const _border = 1.0;

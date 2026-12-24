@@ -135,7 +135,7 @@ void main() {
   testWidgets('beside the moves in a small window every fact shown is whole, '
       'and the others are on hover', (tester) async {
     await tester.runAsync(loadAppFonts);
-    await pump(tester, width: 246);
+    await pump(tester, width: 210);
     await runAudit(tester);
     expect(find.text('Checked 4 · 2 findings'), findsOneWidget);
     expect(find.byTooltip('Checked 4 positions · 2 findings'), findsOneWidget);

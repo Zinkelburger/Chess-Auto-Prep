@@ -74,7 +74,7 @@ void main() {
 
   test(
     'every hint starts with a capital, and only sentences end in a stop',
-    () {
+    () async {
       final store = SettingsStore();
       final account = LichessAccountState(
         login: ScriptedLogin(),
@@ -84,7 +84,7 @@ void main() {
       addTearDown(store.dispose);
       addTearDown(account.dispose);
       for (final model in OpponentModel.values) {
-        store.update(store.value.copyWith(opponentModel: model));
+        await store.update(store.value.copyWith(opponentModel: model));
         final hints = [
           for (final group in settingGroups(
             store: store,

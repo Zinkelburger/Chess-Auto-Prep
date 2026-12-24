@@ -257,7 +257,7 @@ comes back to the level it was left on, and Back and Forward keep the id.
   the card, its moves taking the height left and scrolling to the latest
   move. As on Lichess, a book button
   leading the nav row shows the main Explorer under the moves
-  (`ActionLayout.book`, shut until pressed). Requests for a tab
+  (`ActionLayout.turnBook`, shut until pressed; the moves come up with it). Requests for a tab
   (`ActionLayout.reveal`) bring it up in the pane that already has it. The
   Explorer's narrowing folds under a button always labelled Filters
   (`ui/fold_button.dart`); where the databases do not fit side by side they

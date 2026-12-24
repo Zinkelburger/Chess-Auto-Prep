@@ -84,7 +84,7 @@ class SearchRunBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            height: searchBarHeight,
+            height: searchBarHeight + _taller(scale),
             child: Padding(
               padding: const EdgeInsets.only(left: Space.m, right: Space.xs),
               child: Row(
@@ -109,7 +109,7 @@ class SearchRunBar extends StatelessWidget {
           ),
           if (!depthInBar || (!inline && replies != null))
             SizedBox(
-              height: searchRepliesRowHeight,
+              height: searchRepliesRowHeight + _taller(scale),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Space.m),
                 child: Row(
@@ -126,6 +126,10 @@ class SearchRunBar extends StatelessWidget {
       );
     },
   );
+
+  /// What larger text adds to a row of fields: their words, and the names on
+  /// their borders.
+  static double _taller(double scale) => Space.xl * (scale - 1);
 
   /// What the searches found and how they search, at the bar's end.
   List<Widget> _doors() => [

@@ -342,9 +342,7 @@ void main() {
       tester.getTopLeft(find.text('Database')).dy,
       greaterThanOrEqualTo(tester.getTopLeft(find.byType(ExplorerPane)).dy),
     );
-    final header = tester.renderObject<RenderParagraph>(
-      find.text('White / Draw / Black'),
-    );
+    final header = tester.renderObject<RenderParagraph>(find.text('W / D / B'));
     expect(header.size.height, lessThan(explorerHeaderHeight));
     expect(
       find.descendant(of: box, matching: find.text('Masters')),
@@ -421,10 +419,12 @@ void main() {
     // The card in a window 1280 wide.
     await show(tester, width: 502, thisFile: files, myGames: mine);
     expect(find.byType(ChoiceField), findsNothing);
-    final words = tester.renderObject<RenderParagraph>(find.text('My games'));
-    expect(words.size.height, lessThan(24), reason: 'one line');
-    final shown = tester.getRect(find.text('My games'));
-    expect(shown.width, closeTo(words.size.width, 0.5), reason: 'full size');
+    final heights = {
+      for (final source in ExplorerSource.values)
+        tester.getRect(find.text(source.title)).height.roundToDouble(),
+    };
+    expect(heights, hasLength(1), reason: 'all of one size');
+    expect(heights.single, inInclusiveRange(16, 24), reason: 'on one line');
   });
 
   testWidgets('This file is the open file\'s games and My games the '
