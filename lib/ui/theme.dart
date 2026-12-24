@@ -286,9 +286,8 @@ const searchRowHeight = 32.0;
 const searchShareWidth = 48.0;
 const searchValueWidth = 56.0;
 
-/// The likeliest reply (`Nxd4? 48%`), then the least the move's own column
-/// keeps, and what it keeps with room for `2 traps`: a pane with less to
-/// spare leaves a column out. Last, the score before the search's line.
+/// The likeliest reply, the least the move's column keeps before another is
+/// left out, the same with `2 traps`, and the score before the line.
 const searchReplyWidth = 80.0;
 const searchMoveWidth = 64.0;
 const searchMoveTrapsWidth = 80.0;
