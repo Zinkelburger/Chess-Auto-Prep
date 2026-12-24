@@ -175,8 +175,9 @@ def fill_profile(profile: Path, documents: Path | None, support: Path | None) ->
 def make_due(docs: Path) -> None:
     """Makes two lines learned and due, so there is something to review."""
     rows = docs / "repertoire_reviews.csv"
-    header: list[str] = ("repertoire_id,line_id,line_name,difficulty,interval_days,due_utc,"
-              "last_rating,last_reviewed_utc,pass_count,fail_count,excluded").split(",")
+    names = ("repertoire_id,line_id,line_name,difficulty,interval_days,due_utc,"
+             "last_rating,last_reviewed_utc,pass_count,fail_count,excluded")
+    header: list[str] = [*names.split(",")]
     kept: list[dict[str, str]] = []
     if rows.exists():
         with rows.open(newline="") as f:
