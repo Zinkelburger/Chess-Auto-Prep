@@ -47,9 +47,9 @@ Top to bottom, left to right:
 - **Document tabs** — one per open file or analysis board, with close buttons
   and a `+` that opens an empty analysis board. Closing the last one leaves an
   empty analysis board. That board has a tab only while it is up; left as it
-  was, it waits out of sight. Where the tabs do not fit, the others give way to
-  the one that is up, then the last ones go behind a button that says how many
-  and lists them. Each tab keeps its place, its held edits with
+  was, it waits out of sight. Where the tabs do not fit, they drop the mode for
+  the document's own name, then give way to the one that is up, then the rest
+  go behind a button that says how many and lists them. Each tab keeps its place, its held edits with
   their undo and redo, and those of edits already written; a file's tab coming back
   reads the file again (`DocumentTabs`, `lib/app/document_tabs.dart`), and
   keeps that undo only while the file is what the tab last wrote: a file

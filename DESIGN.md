@@ -199,7 +199,9 @@ colour only when the action could not be done; it never pushes the page down.
 as large as the height leaves over what is under it, in what the card leaves of
 the width. Under it are one row (the typed-move field named `Move`, why a move
 was refused, the game counter at the board's far edge) and the engine's room,
-kept whether the engine is on, off or out of sight; nothing else. The card starts
+kept whether the engine is on, off or out of sight; nothing else. On Train the
+engine is in the card and its room is the board's: the size may change on the way
+in and out, never during a lesson. The card starts
 with 45% of the width, or 280px for each pane side by side if that is more. A
 board under 480px comes first: the panes go down to their least, 240px each, and
 the engine shows fewer whole lines, two at least, the rest under a scrollbar.
@@ -355,7 +357,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 
 ### Reading card (signature)
 - **Style:** Reading Black card, 8px radius, 24px inset; movetext in 16px mono at 1.7, the main line's moves at weight 600 where there are variations, comments in 16px prose at a 640px measure. Mistakes are marked and clickable; no per-move evaluations in the movetext.
-- **Read | Edit | Train:** in Repertoires the card's foot starts with a compact `Read | Edit | Train` segmented button, in the PGN Viewer and Study with `Read | Edit`, then the four move arrows. It is the only control that opens and closes editing there, and turning it moves neither the board nor itself; the edit strip opens directly above it, so the strip has no Done of its own. The strip is the same in every mode: undo, redo and what became of the words; one row of flat marks, the six on the move and the eight on the position; the note. While the Notes tab has the note, the strip has no second box for it. In the viewer and Study, Read keeps the board quiet, as a book, and Edit gives it the engine row and the move field; Repertoires keeps them on both, and Train has the lesson in the card and no editing.
+- **Read | Edit | Train:** in Repertoires the card's foot starts with a compact `Read | Edit | Train` segmented button, in the PGN Viewer and Study with `Read | Edit`, then the four move arrows. It is the only control that opens and closes editing there, and turning it moves neither the board nor itself, but for Train, whose board is larger; the edit strip opens directly above it, so the strip has no Done of its own. The strip is the same in every mode: undo, redo and what became of the words; one row of flat marks, the six on the move and the eight on the position; the note. While the Notes tab has the note, the strip has no second box for it. In the viewer and Study, Read keeps the board quiet, as a book, and Edit gives it the engine row and the move field; Repertoires keeps them on both, and Train has the lesson in the card and no editing.
 
 ## Do's and Don'ts
 
