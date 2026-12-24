@@ -505,27 +505,26 @@ void main() {
       );
     });
 
-    test(
-      'gaps of one do not fill the list: past eight the line stays whole and '
-      'has them',
-      () {
-        const odd = [
-          'a3', 'b3', 'c3', 'd3', 'e3', 'g3', 'h3', 'a4', 'b4', 'h4', //
-        ];
-        final found = likelyLines(
-          alexPlays([
-            (20, '1. e4 e5 2. Nf3 Nc6'),
-            for (final san in odd) (3, '1. e4 g6 2. $san Bg7'),
-          ]),
-          book,
-        );
-        expect([for (final line in found.lines) moves(line)], ['e4']);
-        expect(found.gaps, odd.length);
-      },
-    );
+    test('of many gaps after one the likeliest are listed, all are counted, '
+        'and the others are followed', () {
+      const odd = ['a3', 'b3', 'c3', 'd3', 'f4', 'g3', 'h3', 'a4', 'b4', 'h4'];
+      final found = likelyLines(
+        alexPlays([
+          (20, '1. e4 e5 2. Nf3 Nc6'),
+          for (final san in odd) (3, '1. e4 g6 2. $san Bg7'),
+        ]),
+        book,
+      );
+      expect(moves(found.lines.first), 'e4 e5 Nf3');
+      expect(
+        found.lines.where((line) => !line.answered),
+        hasLength(likelyLinesListed),
+      );
+      expect(found.gaps, odd.length);
+    });
 
     test('where what follows is all different, the line stays whole', () {
-      const odd = ['a3', 'b3', 'c3', 'd3', 'e3', 'g3', 'h3', 'a4', 'b4', 'h4'];
+      const odd = ['a3', 'b3', 'c3', 'd3', 'f4', 'g3', 'h3', 'a4', 'b4', 'h4'];
       expect(
         rows([
           for (final san in odd) (1, '1. e4 e5 2. $san a5'),
@@ -541,7 +540,7 @@ void main() {
       alexPlays([
         for (final order in ['1. d4 Nf6 2. c4', '1. c4 Nf6 2. d4']) ...[
           (3, '$order g6 3. Nc3 Bg7 4. Bg5 d6'),
-          for (final san in ['a3', 'b3', 'd5', 'e3', 'f3', 'g3', 'h3', 'a4'])
+          for (final san in ['a3', 'b3', 'd5', 'e3', 'f3', 'g3', 'h3'])
             (1, '$order g6 3. $san Bg7'),
         ],
       ]),
