@@ -220,9 +220,11 @@ ends it (even one left again at once), and a game whose main line changed
 meanwhile is left as it is. A file of more than 8 million characters, whose
 games are read only as they are shown, does not offer it.
 Read-only files get the graph only (`This file is read-only`). The graph also
-reads evaluations already in the PGN. One rule marks a move for the graph,
-the counts and the annotations; a review read back from the file shows the
-marks it wrote.
+reads evaluations already in the PGN. One rule (`judgeScores` in
+`lib/chess/pgn/game_review.dart`) marks a move for the graph, the counts, the
+annotations and every puzzle made of a mistake; a review read back from the
+file shows the marks it wrote, and on a move with the user's own glyph the one
+it would have written, where it put a better line beside it.
 
 `Add mistakes to puzzles` (Actions, on a reviewed game) puts the marked moves
 into the puzzles of [My games](my-games.md), with the review's better line as

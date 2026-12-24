@@ -260,23 +260,38 @@ DraftMove _step(
 
 /// [plan] with each of [traps] as a line of its own after the plan's, so a
 /// draft holds every trap the search found and can be dragged into the
-/// chapter like any other line. A trap a kept line already walks — one is
-/// the start of the other — is not written again.
-DraftPlan withTraps(DraftPlan plan, List<Trap> traps) {
-  final written = [for (final entry in plan.entries) entry.line.ucis.join(' ')];
+/// chapter like any other line. A trap a line or a sideline of the plan
+/// already walks, or whose position one ends at, by whatever move order, is
+/// not written again. Neither is one whose every move of ours the chapter
+/// already plays ([known], as [planDraft] has it): it would teach nothing.
+DraftPlan withTraps(
+  DraftPlan plan,
+  List<Trap> traps, {
+  Set<String> known = const {},
+}) {
+  final lines = [
+    for (final entry in plan.entries) ...[
+      entry.line,
+      for (final (_, sideline) in entry.sidelines) sideline,
+    ],
+  ];
+  final played = {
+    for (final line in lines)
+      for (final move in line.moves)
+        if (!move.ours) move.decision,
+  };
+  final ends = {
+    for (final line in lines)
+      if (line.moves.lastOrNull case final last?) last.after.position,
+  };
   final added = <DraftEntry>[];
   for (final trap in traps) {
     final line = DraftLine(moves: trap.moves, reach: trap.springs);
-    final ucis = line.ucis.join(' ');
-    if (written.any(
-      (kept) =>
-          kept == ucis ||
-          kept.startsWith('$ucis ') ||
-          ucis.startsWith('$kept '),
-    )) {
+    if (played.contains(trap.blunder.decision) ||
+        ends.contains(trap.blunder.before) ||
+        line.decisions.every(known.contains)) {
       continue;
     }
-    written.add(ucis);
     added.add(DraftEntry(line: line));
   }
   if (added.isEmpty) return plan;

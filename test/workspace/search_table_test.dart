@@ -6,6 +6,7 @@ import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/search/search_table.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 
 const _board = Fen('r4rk1/pppbqppp/2n5/8/3N4/2N5/PPP2PPP/R2QR1K1 b - - 2 13');
@@ -71,11 +72,11 @@ void main() {
       );
       expect([for (final r in rows) r.move.san], ['Qb4', 'Qf6', 'Qc5', 'Qd6']);
       final qb4 = rows[0];
-      // Black's search is worth +20 to Black here: under a half for White.
-      expect(qb4.black!.forWhite, lessThan(0.5));
+      // Black's search is worth +20 to Black here: over a half for Black.
+      expect(qb4.black!.score, greaterThan(0.5));
       expect(qb4.black!.searched, isTrue);
       // White's search has White well ahead after the same move.
-      expect(qb4.white!.forWhite, greaterThan(0.6));
+      expect(qb4.white!.score, greaterThan(0.6));
       expect(qb4.share, 0.25);
       expect(qb4.engineCp, -20, reason: 'from White\'s side');
       expect(qb4.trap, isFalse, reason: 'our own move is never a trap');
@@ -180,6 +181,28 @@ void main() {
       );
     });
 
+    test('a move of ours says the reply it meets most and whether that is a '
+        'trap; a reply says none', () {
+      final ours = OurNode.over(
+        fen: const Fen('8/8/8/8/8/8/8/8 w - - 0 1'),
+        evalForUs: const Eval(0),
+        candidates: [
+          CandidateMove(move: _move('Nd4'), child: forWhite),
+          CandidateMove(move: _move('Kh1'), child: _worth('leaf', 0)),
+        ],
+      );
+      final rows = searchRows(side: Side.white, mine: ours);
+      final reply = rows.firstWhere((r) => r.move.san == 'Nd4').reply!;
+      expect(reply.move.san, 'Qf6');
+      expect(reply.share, 0.6);
+      expect(reply.trap, isFalse);
+      expect(rows.firstWhere((r) => r.move.san == 'Kh1').reply, isNull);
+      expect(
+        searchRows(side: Side.white, mine: forWhite).map((r) => r.reply),
+        everyElement(isNull),
+      );
+    });
+
     test('one search alone still fills its side', () {
       final rows = searchRows(side: Side.black, mine: forBlack);
       expect(rows, hasLength(3));
@@ -241,6 +264,7 @@ void main() {
                 child: SearchTable(
                   rows: searchRows(side: Side.white, mine: replies(from)),
                   ours: false,
+                  side: Side.white,
                   sides: const [Side.white, Side.black],
                   engineDepthAt: (_) => null,
                   shareTip: tip,
@@ -308,6 +332,7 @@ void main() {
                   other: forWhite,
                 ),
                 ours: true,
+                side: Side.black,
                 sides: sides,
                 engineDepthAt: (after) =>
                     after.value == 'after Qb4' ? 18 : null,
@@ -331,20 +356,26 @@ void main() {
       }
       expect(
         find.byTooltip(
-          'White plays its best moves; Black replies the way players do. '
-          'Scored from White\'s side.',
+          'What White scores: White plays its best moves, Black replies the '
+          'way players do.',
         ),
         findsOneWidget,
       );
       expect(find.text('25%'), findsOneWidget);
-      // Qb4: White's search has White a pawn and a half up, Black's has
-      // Black slightly better, and the engine agrees with Black's.
-      expect(find.text('+1.50'), findsOneWidget);
-      expect(find.text('-0.20'), findsNWidgets(2));
-      // Qf6 is worth the same to both searches and to the engine.
-      expect(find.text('+0.10'), findsNWidgets(3));
+      // Qb4: White scores well against Black's likely play, Black a little
+      // over half with best play, and the engine is White's side's word.
+      expect(find.text('63.5%'), findsOneWidget);
+      expect(find.text('51.8%'), findsOneWidget);
+      expect(find.text('-0.20'), findsOneWidget);
+      // Qf6: each side's own share of the one point.
+      expect(find.text('50.9%'), findsOneWidget);
+      expect(find.text('49.1%'), findsOneWidget);
+      expect(find.text('+0.10'), findsOneWidget);
       expect(find.text('…'), findsOneWidget, reason: 'Qc5 is not searched');
-      expect(find.byTooltip('Depth 18'), findsOneWidget);
+      expect(
+        find.byTooltip('-0.20 is 51.8% for Black. Depth 18'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Qb4'));
       expect(played?.move.san, 'Qb4');
       expect(tester.takeException(), isNull);
@@ -372,6 +403,7 @@ void main() {
             body: SearchTable(
               rows: searchRows(side: Side.white, mine: book),
               ours: false,
+              side: Side.white,
               sides: const [Side.white],
               engineDepthAt: (_) => null,
               onHover: (_, _) {},
@@ -382,31 +414,152 @@ void main() {
         ),
       );
       expect(find.textContaining('0.0'), findsNothing);
+      expect(find.textContaining('50.0%'), findsNothing);
       expect(find.byTooltip('Nothing has scored this move'), findsNWidgets(2));
     });
 
-    testWidgets('a narrow pane leaves out Played and keeps the values', (
-      tester,
-    ) async {
+    testWidgets('a narrow pane leaves out the engine and keeps how often each '
+        'move is played', (tester) async {
       await pump(tester, width: 240);
-      expect(find.text('Played'), findsNothing);
-      expect(find.text('25%'), findsNothing);
+      expect(find.text('Played'), findsOneWidget);
+      expect(find.text('25%'), findsOneWidget);
       expect(find.text('White'), findsOneWidget);
       expect(find.text('Black'), findsOneWidget);
+      expect(find.text('Engine'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('at our move a wide pane says the reply each move meets most', (
+      tester,
+    ) async {
+      const rows = [
+        SearchRow(
+          move: MoveRef(uci: 'nf3', san: 'Nf3'),
+          after: Fen('after Nf3'),
+          engineCp: 20,
+          white: (score: 0.56, searched: true),
+          reply: (
+            move: MoveRef(uci: 'nxe4', san: 'Nxe4'),
+            share: 0.48,
+            from: null,
+            trap: true,
+          ),
+          below: (traps: 12, likeliest: 0.1),
+        ),
+        SearchRow(
+          move: MoveRef(uci: 'd3', san: 'd3'),
+          after: Fen('after d3'),
+          engineCp: 10,
+          white: (score: null, searched: false),
+        ),
+      ];
+      Future<void> at(double width) => tester.pumpWidget(
+        MaterialApp(
+          theme: darkTheme(),
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: width,
+                height: 300,
+                child: SearchTable(
+                  rows: rows,
+                  ours: true,
+                  side: Side.white,
+                  sides: const [Side.white],
+                  engineDepthAt: (_) => null,
+                  onHover: (_, _) {},
+                  onLeave: () {},
+                  onPlay: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await at(360);
+      expect(find.text('They play'), findsOneWidget);
+      expect(find.text('Nxe4?'), findsOneWidget);
+      expect(find.text('48%'), findsOneWidget);
+      expect(find.text('–'), findsOneWidget, reason: 'd3 is not searched');
+      expect(find.text('12 traps'), findsOneWidget);
+      expect(find.text('Played'), findsNothing);
+      await at(280);
+      expect(find.text('They play'), findsNothing);
+      expect(find.text('12 traps'), findsOneWidget);
+      expect(find.text('56.0%'), findsOneWidget);
       expect(find.text('Engine'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the mainline book has one value column', (tester) async {
+    testWidgets('a long reply gives way to how often it is played', (
+      tester,
+    ) async {
+      const long = MoveRef(uci: 'c7d8q', san: 'cxd8=Q+');
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: darkTheme(),
+          home: Scaffold(
+            body: SizedBox(
+              width: 360,
+              child: SearchTable(
+                rows: const [
+                  SearchRow(
+                    move: MoveRef(uci: 'd3', san: 'd3'),
+                    after: Fen('after d3'),
+                    engineCp: 10,
+                    white: (score: 0.5, searched: true),
+                    reply: (
+                      move: long,
+                      share: 1,
+                      from: RepliesFrom.maia,
+                      trap: true,
+                    ),
+                  ),
+                ],
+                ours: true,
+                side: Side.white,
+                sides: const [Side.white],
+                engineDepthAt: (_) => null,
+                onHover: (_, _) {},
+                onLeave: () {},
+                onPlay: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      bool cut(String text) => tester
+          .renderObject<RenderParagraph>(
+            find.descendant(
+              of: find.text(text),
+              matching: find.byType(RichText),
+            ),
+          )
+          .didExceedMaxLines;
+      expect(cut('cxd8=Q+?'), isTrue);
+      final number = tester.renderObject<RenderBox>(find.text('~100%'));
+      expect(
+        number.size.width,
+        greaterThanOrEqualTo(number.getMaxIntrinsicWidth(double.infinity)),
+      );
+      expect(
+        tester.getRect(find.text('~100%')).left,
+        greaterThanOrEqualTo(tester.getRect(find.text('cxd8=Q+?')).right),
+      );
+      expect(find.byTooltip('cxd8=Q+? ~100%'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('one side searched has one score column', (tester) async {
       await pump(tester, width: 480, sides: const [Side.black]);
-      expect(find.text('Value'), findsOneWidget);
+      expect(find.text('Score'), findsOneWidget);
       expect(find.text('White'), findsNothing);
       expect(find.text('Black'), findsNothing);
     });
   });
 
   group('one side searched', () {
-    testWidgets('one value column, saying whose it is, beside Played and '
+    testWidgets('one score column, saying whose it is, beside Played and '
         'the engine; a move with traps under it says how many', (tester) async {
       final rows = [
         const SearchRow(
@@ -414,7 +567,7 @@ void main() {
           after: Fen('after Qb4'),
           engineCp: 20,
           share: 0.6,
-          white: (forWhite: 0.6, searched: true),
+          white: (score: 0.6, searched: true),
           below: (traps: 2, likeliest: 0.1),
         ),
       ];
@@ -430,8 +583,9 @@ void main() {
                 child: SearchTable(
                   rows: rows,
                   ours: false,
+                  side: Side.white,
                   sides: const [Side.white],
-                  valueTip: searchValueTip(Side.white),
+                  valueTip: searchScoreTip(Side.white),
                   engineDepthAt: (_) => null,
                   onHover: (_, _) {},
                   onLeave: () {},
@@ -442,7 +596,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Value'), findsOneWidget);
+      expect(find.text('Score'), findsOneWidget);
       expect(find.text('White'), findsNothing);
       expect(
         find.text('Played'),
@@ -452,8 +606,8 @@ void main() {
       expect(find.text('60%'), findsOneWidget);
       expect(
         find.byTooltip(
-          'White plays its best moves; Black replies the way players do. '
-          'Scored from White\'s side.',
+          'What White scores: White plays its best moves, Black replies the '
+          'way players do.',
         ),
         findsOneWidget,
       );
