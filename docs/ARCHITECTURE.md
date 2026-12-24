@@ -121,7 +121,7 @@ Actions menu; a panel takes the one or two owners it reads.
 | Owner | Holds | Never holds |
 |---|---|---|
 | `DocumentSession` | The parsed move tree as an immutable value, `shownTo` while a puzzle hides the rest, the store revision, dirty state, undo receipts | Engine output, explorer data, panel state |
-| `DocumentCursor` (`session.cursor`) | The move the cursor is on, the position there, and a comment's line on the board in its place | The document; it reads the session's tree and `shownTo` |
+| `DocumentCursor` (`session.cursor`) | The move the cursor is on, the position there, a comment's line on the board in its place, and which side lines are folded (`folds`) | The document; it reads the session's tree and `shownTo` |
 | `DocumentSaver` | The debounced save of the session's draft and its outcome | The tree or cursor |
 | `EngineAnalysis` | The engine job for the cursor position and its latest snapshot | Anything about the document |
 | `Explorer` | The explorer query for the cursor position and the session's answers (`ExplorerAnswers` via `ExplorerDatabases`) | The document; a listed game kept as a file (`GameFetcher`) |

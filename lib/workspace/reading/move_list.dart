@@ -1,11 +1,31 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../chess/pgn/game_tree.dart';
 import '../../ui/theme.dart';
+import 'line_folds.dart' show linesTo;
+import 'line_frame.dart';
 import 'move_blocks.dart';
+import 'move_mark.dart';
+
+/// Where a page of moves holds still: a move the cursor reaches between
+/// these heights of the pane stays put; one outside them is brought to
+/// [_broughtTo], with what follows it below.
+const _stillFrom = 0.08;
+const _stillTo = 0.7;
+const _broughtTo = 0.25;
+
+/// How much of the page the indents of nested variations may take: deeper
+/// lines keep the last indent, so a course eleven lines deep still has room
+/// for its words.
+const _variationsShare = 0.2;
+
+/// The room between the edge of a pane of moves [width] wide and its words:
+/// half of the card's in a pane so narrow that a third of it would be margin.
+double readingInsetIn(double width) => width < 360 ? Space.m : readingCardInset;
 
 /// The selected move while it is built, which only one near the screen is.
 class ShownMove {
@@ -18,13 +38,33 @@ class ShownMove {
     if (_at == move) _at = null;
   }
 
-  /// Scrolls the move to the middle of its list.
-  void bringUp([Duration duration = const Duration(milliseconds: 100)]) {
+  /// The move the reader clicked: it is under the pointer, so the page stays
+  /// as it is when the cursor gets there.
+  NodePath? clicked;
+
+  /// Scrolls the page when the move is not where it is comfortably read,
+  /// bringing it to a quarter of the way down with what follows it below.
+  /// Between those heights the page holds still as the cursor walks it.
+  void bringUp({
+    Duration duration = const Duration(milliseconds: 100),
+    bool clicked = false,
+  }) {
     final move = _at;
-    if (move == null || !move.mounted) return;
+    if (move == null || !move.mounted || _isWellPlaced(move, clicked)) return;
     unawaited(
-      Scrollable.ensureVisible(move, alignment: 0.5, duration: duration),
+      Scrollable.ensureVisible(move, alignment: _broughtTo, duration: duration),
     );
+  }
+
+  static bool _isWellPlaced(BuildContext move, bool clicked) {
+    final box = move.findRenderObject()! as RenderBox;
+    final page = Scrollable.of(move).context.findRenderObject()! as RenderBox;
+    final top = box.localToGlobal(Offset.zero, ancestor: page).dy;
+    final height = page.size.height;
+    return clicked
+        ? top >= 0 && top + box.size.height <= height
+        : top >= height * _stillFrom &&
+              top + box.size.height <= height * _stillTo;
   }
 }
 
@@ -43,12 +83,14 @@ final class ScrolledMove extends ShownMove {
 /// The blocks of a game's moves in one scrolling column, building only the
 /// ones near the screen.
 ///
-/// The move the [cursor] reaches is brought to the middle. One that is built
-/// is scrolled to; one further off has no place yet, because how high the
-/// blocks between are is not known without building them all. So the list is
-/// put down again around that move's block ([_around]): blocks after it are
-/// laid out down from it and blocks before it up from it, and only as many
-/// as the screen needs.
+/// The page follows the [cursor], turning only when it leaves the part of the
+/// page a move is comfortably read in ([ShownMove.bringUp]). A move that is
+/// built is scrolled to; one further off has no place yet, because how high
+/// the blocks between are is not known without building them all. So the list
+/// is put down again around that move's block ([_around]): blocks after it
+/// are laid out down from it and blocks before it up from it, and only as
+/// many as the screen needs. Folding a line does the same around the first
+/// move on screen that stays, so the page does not move under the reader.
 class MoveList extends StatefulWidget {
   const MoveList({
     super.key,
@@ -56,6 +98,7 @@ class MoveList extends StatefulWidget {
     required this.cursor,
     required this.build,
     this.heading,
+    this.onFold,
   });
 
   final MoveBlocks blocks;
@@ -64,6 +107,10 @@ class MoveList extends StatefulWidget {
   /// Scrolls away with the first block.
   final Widget? heading;
   final Widget Function(MoveBlock block, ShownMove shown) build;
+
+  /// Folds away the variation with this first move; null where lines do not
+  /// fold.
+  final ValueChanged<NodePath>? onFold;
 
   @override
   State<MoveList> createState() => _MoveListState();
@@ -74,20 +121,42 @@ class _MoveListState extends State<MoveList> {
   final _shown = ShownMove();
   final _middle = UniqueKey();
 
-  /// The move whose block the others are laid out around; null for the top.
-  /// A move rather than a number, so an edit above it leaves it in place.
-  NodePath? _around;
+  /// The variation whose rule the pointer is on.
+  final _pointed = ValueNotifier<NodePath?>(null);
+
+  /// Where the built blocks are, by their number.
+  final _built = <int, BuildContext>{};
+
+  /// The block the others are laid out around; null for the top.
+  MoveBlock? _around;
+
+  /// How often [_around] was chosen. Each time the slivers start afresh: one
+  /// that went on would take the blocks it has built, numbered anew, to be
+  /// as far down as the ones before them were.
+  int _layout = 0;
+
+  void _layOutAround(MoveBlock? block) {
+    _around = block;
+    _layout++;
+  }
+
+  /// The move in [_around] that the page is held by until it is laid out.
+  NodePath? _held;
 
   @override
   void initState() {
     super.initState();
     widget.cursor.addListener(_reveal);
-    _reveal();
+    if (!widget.cursor.value.isRoot) _reveal();
   }
 
   @override
   void didUpdateWidget(MoveList old) {
     super.didUpdateWidget(old);
+    if (old.blocks != widget.blocks &&
+        identical(old.blocks.tree, widget.blocks.tree)) {
+      _holdPage(old.blocks);
+    }
     if (old.cursor == widget.cursor) return;
     old.cursor.removeListener(_reveal);
     widget.cursor.addListener(_reveal);
@@ -97,6 +166,7 @@ class _MoveListState extends State<MoveList> {
   void dispose() {
     widget.cursor.removeListener(_reveal);
     _scroll.dispose();
+    _pointed.dispose();
     super.dispose();
   }
 
@@ -107,30 +177,116 @@ class _MoveListState extends State<MoveList> {
     ..ensureVisualUpdate();
 
   void _revealNow() {
+    if (!mounted) return;
     final move = widget.cursor.value;
-    if (!mounted || widget.blocks.blockOf(move) == null) return;
-    if (_shown.at != null) return _shown.bringUp();
-    setState(() => _around = move);
-    _scroll.jumpTo(-_scroll.position.viewportDimension / 2);
+    final clicked = _shown.clicked == move;
+    _shown.clicked = null;
+    if (move.isRoot) return _toTop();
+    final block = widget.blocks.blockOf(move);
+    if (block == null) return;
+    if (_shown.at != null) return _shown.bringUp(clicked: clicked);
+    setState(() => _layOutAround(widget.blocks[block]));
+    _scroll.jumpTo(-_scroll.position.viewportDimension * _broughtTo);
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _shown.bringUp(Duration.zero),
+      (_) => _shown.bringUp(duration: Duration.zero),
     );
+  }
+
+  void _toTop() {
+    if (_around != null) setState(() => _layOutAround(null));
+    _scroll.jumpTo(0);
+  }
+
+  /// Keeps the page where it is as lines of [old] fold or open: the first
+  /// move or note on screen that is still there keeps its height, a line's
+  /// first move as the name it folds to. It is the move and not its row that
+  /// is held: the rows on either side of a folded line become one. When all
+  /// of the screen folds away, the name of the line is at the top.
+  void _holdPage(MoveBlocks old) {
+    if (!_scroll.hasClients) return;
+    final page = context.findRenderObject()! as RenderBox;
+    NodePath? first;
+    for (final place in _built.keys.toList()..sort()) {
+      final box = _built[place]!.findRenderObject()! as RenderBox;
+      final top = box.localToGlobal(Offset.zero, ancestor: page).dy;
+      if (top + box.size.height <= 0 || top >= page.size.height) continue;
+      final block = old[place];
+      first ??= block.line;
+      if (block is CommentBlock && widget.blocks.placeOf(block) != null) {
+        _layOutAround(block);
+        return _scroll.position.correctPixels(-top);
+      }
+      for (final mark in marksIn(box)) {
+        final at = mark.middleIn(page);
+        if (at >= 0 && at < page.size.height && _hold(mark.move, at)) return;
+      }
+    }
+    if (first == null) return;
+    for (final line in linesTo(first)) {
+      if (widget.blocks.blockOf(line) == null && _hold(line, Space.xl)) return;
+    }
+  }
+
+  /// Puts the middle of the move at [move] as far down the pane as [at].
+  /// False when no block writes it.
+  bool _hold(NodePath move, double at) {
+    final block = widget.blocks.blockNaming(move);
+    if (block == null) return false;
+    _layOutAround(widget.blocks[block]);
+    _held = move;
+    _scroll.position.correctPixels(-at);
+    return true;
+  }
+
+  /// How far into its block the held move is, once the block is laid out: it
+  /// is the block that was put where the move goes.
+  double? _heldInto() {
+    final held = _held;
+    if (held == null) return null;
+    _held = null;
+    final block = _built[_middleItem - _before]?.findRenderObject();
+    if (block is! RenderBox) return null;
+    for (final mark in marksIn(block)) {
+      if (mark.move == held) return mark.middleIn(block);
+    }
+    return null;
+  }
+
+  /// The rule clicked goes from under the pointer.
+  void _fold(NodePath line) {
+    _point(null);
+    widget.onFold!(line);
+  }
+
+  void _point(NodePath? line) {
+    if (mounted) _pointed.value = line;
   }
 
   /// The items are the heading, when there is one, and the blocks.
   int get _before => widget.heading == null ? 0 : 1;
 
-  /// The item the others are laid out around: the one showing [_around], or
-  /// the nearest move before it that an edit left.
+  /// The item the others are laid out around: [_around], or the nearest
+  /// move before it that an edit left.
   int get _middleItem {
-    for (var at = _around; at != null && !at.isRoot; at = at.parent) {
+    final around = _around;
+    if (around == null) return 0;
+    if (widget.blocks.placeOf(around) case final place?) return place + _before;
+    var at = switch (around) {
+      MoveRow(:final first) => first,
+      CommentBlock(:final on) => on,
+    };
+    for (; !at.isRoot; at = at.parent) {
       if (widget.blocks.blockOf(at) case final block?) return block + _before;
     }
     return 0;
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, room) => _page(_PageRoom(room.maxWidth)),
+  );
+
+  Widget _page(_PageRoom room) {
     final middle = _middleItem;
     final count = widget.blocks.length + _before;
     return CustomScrollView(
@@ -138,13 +294,18 @@ class _MoveListState extends State<MoveList> {
       center: _middle,
       slivers: [
         SliverList.builder(
+          key: ValueKey(_layout),
           itemCount: middle,
-          itemBuilder: (context, up) => _item(middle - 1 - up),
+          itemBuilder: (context, up) => _item(middle - 1 - up, room),
         ),
-        SliverList.builder(
+        HeldSliver(
           key: _middle,
-          itemCount: count - middle,
-          itemBuilder: (context, down) => _item(middle + down),
+          correction: _heldInto,
+          child: SliverList.builder(
+            key: ValueKey(_layout),
+            itemCount: count - middle,
+            itemBuilder: (context, down) => _item(middle + down, room),
+          ),
         ),
       ],
     );
@@ -155,43 +316,115 @@ class _MoveListState extends State<MoveList> {
   double _below(int item) =>
       item == widget.blocks.length + _before - 1 ? Space.l : 0;
 
-  Widget _item(int item) => Padding(
-    padding: EdgeInsets.only(
-      left: readingCardInset,
-      right: readingCardInset,
-      top: _above(item),
-      bottom: _below(item),
+  Widget _item(int item, _PageRoom room) => _Built(
+    places: _built,
+    place: item - _before,
+    child: Padding(
+      padding: EdgeInsets.only(
+        // A move's own room is in the margin, so its words and the prose
+        // around it start at the same edge.
+        left: item < _before ? room.inset : room.inset - Space.xs,
+        right: room.inset,
+        top: _above(item),
+        bottom: _below(item),
+      ),
+      child: item < _before
+          ? widget.heading
+          : Align(
+              alignment: AlignmentDirectional.topStart,
+              heightFactor: 1,
+              child: _framed(item - _before, room.rules),
+            ),
     ),
-    child: item < _before
-        ? widget.heading
-        : Align(
-            alignment: AlignmentDirectional.topStart,
-            heightFactor: 1,
-            child: _framed(item - _before),
-          ),
   );
 
-  /// The block at [index] beside the rule of every variation it is in, each
-  /// set apart from what is around it where it begins and ends.
-  Widget _framed(int index) {
+  /// The block at [index] beside the rule of every variation it is in, but
+  /// for the outermost of more than [rules].
+  Widget _framed(int index, int rules) {
     final blocks = widget.blocks;
     final block = blocks[index];
+    final lines = linesTo(block.line).toList();
     var child = widget.build(block, _shown);
-    for (var inner = 0; inner < block.depth; inner++) {
-      child = Container(
-        margin: EdgeInsets.only(
-          top: inner < blocks.opensAt(index) ? Space.xs : 0,
-          bottom: inner < blocks.closesAt(index) ? Space.xs : 0,
-        ),
-        padding: const EdgeInsets.only(left: variationIndent),
-        decoration: BoxDecoration(
-          border: Border(
-            left: BorderSide(color: Theme.of(context).colorScheme.outline),
-          ),
-        ),
+    for (var inner = 0; inner < min(rules, lines.length); inner++) {
+      final line = lines[lines.length - 1 - inner];
+      child = LineFrame(
+        line: line,
+        begins: inner < blocks.opensAt(index),
+        ends: inner < blocks.closesAt(index),
+        pointed: _pointed,
+        onPoint: _point,
+        onFold: widget.onFold == null ? null : _fold,
         child: child,
       );
     }
     return child;
   }
+}
+
+/// How a page of moves [width] wide is set: one column no wider than prose is
+/// read at, in the middle of a wide card, with room for its margins and for
+/// the rules of the variations in it.
+final class _PageRoom {
+  _PageRoom(double width) : inset = _insetIn(width) {
+    rules = max(2, (width - 2 * inset) * _variationsShare ~/ variationIndent);
+  }
+
+  final double inset;
+
+  /// How many variations deep the rules go.
+  late final int rules;
+
+  static double _insetIn(double width) =>
+      max(readingInsetIn(width), (width - proseMaxWidth) / 2);
+}
+
+/// Tells [places] where the block numbered [place] is while it is built.
+class _Built extends StatefulWidget {
+  const _Built({
+    required this.places,
+    required this.place,
+    required this.child,
+  });
+
+  final Map<int, BuildContext> places;
+
+  /// Negative for the heading, which is no block.
+  final int place;
+  final Widget child;
+
+  @override
+  State<_Built> createState() => _BuiltState();
+}
+
+class _BuiltState extends State<_Built> {
+  @override
+  void initState() {
+    super.initState();
+    _tell(widget.place);
+  }
+
+  @override
+  void didUpdateWidget(_Built old) {
+    super.didUpdateWidget(old);
+    if (old.place == widget.place) return;
+    _forget(old.place);
+    _tell(widget.place);
+  }
+
+  @override
+  void dispose() {
+    _forget(widget.place);
+    super.dispose();
+  }
+
+  void _tell(int place) {
+    if (place >= 0) widget.places[place] = context;
+  }
+
+  void _forget(int place) {
+    if (widget.places[place] == context) widget.places.remove(place);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

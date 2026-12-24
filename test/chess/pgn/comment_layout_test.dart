@@ -185,6 +185,21 @@ void main() {
     ]);
   });
 
+  test('a course\'s [--] is a break between paragraphs, not words', () {
+    final blocks = layoutComment(
+      'A good start. [--] Later I switched. [--]',
+      at: Fen.initial,
+    );
+    expect(
+      [for (final block in blocks) (block as Paragraph).spans.single],
+      [
+        isA<Words>().having((w) => w.text, 'text', 'A good start.'),
+        isA<Words>().having((w) => w.text, 'text', 'Later I switched.'),
+      ],
+    );
+    expect(runsOn('One. [--] Two.'), isFalse);
+  });
+
   test('a blank line breaks a paragraph and a single newline does not', () {
     expect(
       layoutComment('One.\n\nTwo.\r\n  \r\nThree.', at: Fen.initial),
