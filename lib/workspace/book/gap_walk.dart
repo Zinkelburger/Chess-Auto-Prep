@@ -2,7 +2,6 @@ import 'package:collection/collection.dart' show HeapPriorityQueue;
 import 'package:dartchess/dartchess.dart' show NormalMove, Side;
 
 import '../../chess/fen.dart';
-import '../../chess/generation/legal_moves.dart';
 import '../../chess/pgn/game_tree.dart';
 import '../../chess/pgn/tree_edit.dart';
 import '../../chess/uci_move.dart';
@@ -133,14 +132,8 @@ final class PlayedReplies {
       });
 
   /// Every move of ours at [spot].
-  List<MoveNode> _choices(_Spot spot) => _ours[spot.position] ??= () {
-    final position = positionOf(spot.fen);
-    return [
-      if (position != null)
-        for (final named in legalMovesOf(position))
-          ?moveNode(spot.fen, named.move),
-    ];
-  }();
+  List<MoveNode> _choices(_Spot spot) =>
+      _ours[spot.position] ??= everyMove(spot.fen);
 
   bool _isOver(_Spot spot) => _over.putIfAbsent(
     spot.position,
@@ -287,10 +280,7 @@ final class _Walk {
       spot.next.add((_reached(move.node.fen, spot.reach), 1));
     }
     if (moves.isNotEmpty || played._isOver(spot)) return;
-    spot.transposing = [
-      for (final node in played._choices(spot))
-        if (book.holds(node.fen.position)) node,
-    ];
+    spot.transposing = book.comingBack(played._choices(spot));
     for (final node in spot.transposing) {
       spot.next.add((_reached(node.fen, spot.reach), 1));
     }

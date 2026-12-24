@@ -194,4 +194,23 @@ void main() {
     expect(inRow('c5', find.byType(BookMark)), findsNothing);
     expect(find.text('gap'), findsNothing);
   });
+
+  testWidgets('a reply the book writes and stops at is a gap, not a move it '
+      'answers', (tester) async {
+    const text = '// Color: Black\n\n[Event "1"]\n\n1. e4 *\n';
+    w.store.documents[kidMain] = Opened(text, scriptedRevision(text));
+    await tester.runAsync(() async {
+      await w.parts.books.load();
+      await w.library.refresh();
+      await analysis().select(alex);
+    });
+    await board(tester, const []);
+    await show(tester);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+    expect(find.byType(BookMark), findsNothing);
+    expect(find.text('gap'), findsNWidgets(2));
+  });
 }

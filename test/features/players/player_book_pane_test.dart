@@ -140,7 +140,7 @@ void main() {
 
     await tester.tap(find.text('Train these lines'));
     expect(
-      picks.single(blackLines({'Main': '[Event "1"]\n\n$_spanish *\n'})),
+      picks.single(trainedLines({'Main': '[Event "1"]\n\n$_spanish *\n'})),
       hasLength(1),
     );
   });

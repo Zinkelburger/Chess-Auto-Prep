@@ -4,11 +4,11 @@ import 'package:dartchess/dartchess.dart' show Side;
 
 import '../../chess/fen.dart';
 import '../../chess/pgn/game_tree.dart' show MoveNode;
-import '../../chess/pgn/tree_edit.dart' show moveNode, nullMoveSan;
+import '../../chess/pgn/tree_edit.dart' show nullMoveSan;
 import '../../chess/repertoire_index.dart';
-import '../../chess/uci_move.dart';
 import '../../storage/chapter_files.dart';
-import 'player_games.dart';
+import '../../workspace/book/walked_book.dart';
+import 'their_games.dart';
 
 /// Whether a reply played in [games] of the [total] games that went on from
 /// a position is common enough to prepare for: one game in twenty, and more
@@ -31,6 +31,11 @@ const _leastChance = 0.02;
 /// the line to be split into them.
 const _mostOfTheirs = 0.6;
 
+/// How likely they must be to go on to where a chapter starts, from a position
+/// before it, for the position to be on the way there: a stray game that got
+/// there is not one.
+const _leastOnward = 0.05;
+
 /// A move with fewer lines than one in this many of its repertoire's main
 /// move there is an aside, not what the user plays.
 const _asideBelow = 5;
@@ -38,8 +43,8 @@ const _asideBelow = 5;
 /// How deep the walk goes: the games are read to move 20.
 const _plies = 40;
 
-/// A chapter of the user's book for the side they will have, and the
-/// repertoire it is in.
+/// A chapter of the user's book for the side they will have, its model games
+/// left out, and the repertoire it is in.
 typedef BookChapter = ({
   ChapterRef ref,
   RepertoireIndex index,
@@ -50,29 +55,26 @@ typedef BookChapter = ({
 /// its own start. None at the first move, which is every chapter's.
 typedef BookSpot = ({ChapterRef chapter, List<String> sans});
 
-/// How many of their games reached a position, and how they went for them.
-typedef LikelyRecord = ({int games, int wins, int draws, int losses});
-
 /// A reply the person plays that the book does not answer.
 final class BookGap {
   const BookGap({
     required this.san,
     required this.before,
-    required this.sans,
+    required this.after,
     required this.games,
     required this.place,
   });
 
   final String san;
 
-  /// The position it is played from, and the moves to there.
-  final Fen before;
-  final List<String> sans;
+  /// The position it is played from, and the one it leaves.
+  final Fen before, after;
 
   /// How many of their games played it.
   final int games;
 
-  /// Where the book has [before].
+  /// Where the book has [before]; null at the first move and on the way to a
+  /// chapter that starts later.
   final BookSpot? place;
 }
 
@@ -83,9 +85,11 @@ final class LikelyLine {
     required this.fen,
     required this.sans,
     required this.last,
+    required this.game,
     required this.chance,
     required this.record,
     required this.answered,
+    required this.takenUp,
     required this.place,
     required this.bookPly,
     required this.gaps,
@@ -94,11 +98,14 @@ final class LikelyLine {
   /// The position after their move, the user to play.
   final Fen fen;
 
-  /// The moves to [fen].
+  /// The moves to [fen], in the order most of their games had.
   final List<String> sans;
 
-  /// The last of them, theirs; null where a chapter starts.
-  final ({Fen from, String uci})? last;
+  /// The last of them, theirs.
+  final PlayedMove last;
+
+  /// The newest of the games with those moves.
+  final int? game;
 
   /// How likely they are to come here when the user plays the book: the
   /// shares of their replies along the way, the user's moves being certain.
@@ -108,6 +115,10 @@ final class LikelyLine {
 
   /// Whether the book has a move here. Where it has none the line is a gap.
   final bool answered;
+
+  /// The positions ([Fen.position]) where lines of the book go on from here:
+  /// this one, or those a move of the user's comes back to.
+  final Set<String> takenUp;
 
   /// Where the book has this position, or for a gap the one before it.
   final BookSpot? place;
@@ -125,7 +136,7 @@ final class LikelyLines {
   const LikelyLines({
     required this.games,
     required this.lines,
-    this.onTheWay = const {},
+    this._gapsAt = _none,
   });
 
   /// How many games it is from.
@@ -134,107 +145,229 @@ final class LikelyLines {
   /// The most likely first.
   final List<LikelyLine> lines;
 
-  /// The positions ([Fen.position]) their games go through to where a chapter
-  /// of the book starts from a position set up. The book has nothing there
-  /// and still knows where it goes: they are no gaps.
-  final Set<String> onTheWay;
+  final Set<String> Function(Fen fen) _gapsAt;
+  static Set<String> _none(Fen fen) => const {};
 
-  /// How many of [lines] have a gap in them.
-  int get gaps => lines.where((line) => line.gaps.isNotEmpty).length;
-}
+  /// The gaps on [lines], one on several of them counted once.
+  int get gaps => {
+    for (final line in lines)
+      for (final gap in line.gaps) gap.after.position,
+  }.length;
 
-/// What [TheirGames.wayTo] says.
-typedef WayTo = ({double chance, List<String> sans, Set<String> through});
-
-/// The person's games of one colour, as the walk asks them.
-abstract interface class TheirGames {
-  /// How many of the games there are.
-  int get count;
-
-  /// The moves played at [fen], by UCI, with how many games played each.
-  Map<String, int> movesAt(Fen fen);
-
-  /// The games that reached [fen].
-  LikelyRecord at(Fen fen);
-
-  /// How likely they are to come to [fen] when the user plays for it, by any
-  /// order of moves the games had, the moves of one of them, and the positions
-  /// ([Fen.position]) those orders go through; null when none did.
-  WayTo? wayTo(Fen fen);
+  /// Their common replies at [fen], by UCI, that the book has no answer to,
+  /// whether or not a line comes there; none at the user's own turn, or
+  /// where the book is about something else.
+  Set<String> gapsAt(Fen fen) => _gapsAt(fen);
 }
 
 /// The likeliest ways the person of [games] goes into [book], the user
 /// playing the book's moves: each gone down as far as most of their games
 /// still agree, the likeliest split first, until there would be more than
 /// [likelyLinesListed].
-LikelyLines likelyLines(TheirGames games, List<BookChapter> book) =>
-    games.count == 0 || book.isEmpty
-    ? LikelyLines(games: games.count, lines: const [])
-    : _Walk(games, book).found();
+LikelyLines likelyLines(TheirGames games, List<BookChapter> book) {
+  if (games.count == 0 || book.isEmpty) {
+    return LikelyLines(games: games.count, lines: const []);
+  }
+  final walk = _Walk(games, book);
+  return LikelyLines(
+    games: games.count,
+    lines: walk.lines(),
+    gapsAt: walk.gapsAt,
+  );
+}
 
-/// A position of the book with the user to play, or a reply it lacks.
+/// A position with the user to play.
 final class _Ours {
-  _Ours(this.fen, this.sans, this.from, this.uci, {required this.answered});
+  _Ours(this.fen, this.sans, this.from, this.uci, this.book);
 
   final Fen fen;
-  final List<String> sans;
 
-  /// Where the last move was played, and it; none where a chapter starts.
+  /// The moves the walk came here by, and the last of them.
+  final List<String> sans;
   final _Theirs? from;
   final String uci;
-  final bool answered;
+  final _BookHere book;
 
   /// The positions after the user's moves here, once worked out.
   List<_Theirs>? next;
+
+  /// The replies the user meets next, once worked out.
+  List<_Ours>? onward;
 }
+
+/// A move the person plays: in how many games, and where it leads.
+typedef _Reply = ({int games, String uci, String san, _Ours to});
 
 /// A position with the person to play, and what they play there.
 final class _Theirs {
-  _Theirs(this.fen, this.sans, {required this.goesOn});
+  _Theirs(this.fen, this.sans, this.book);
 
   final Fen fen;
   final List<String> sans;
-
-  /// Whether the book has any answers after this position.
-  final bool goesOn;
+  final _BookHere book;
   int total = 0;
-  final replies = <(int, _Ours)>[];
+  final replies = <_Reply>[];
+
+  /// The replies the user meets, once worked out.
+  List<_Reply>? met;
 }
 
-/// A position chapters of the book start at, and how likely they are to
-/// come to it.
-typedef _Entry = ({double chance, List<_Theirs> their, _Ours? ours});
-
-/// [uci] played from [fen]: its SAN and the position after it.
-(String, Fen)? _play(Fen fen, String uci) {
-  final move = parseUci(uci);
-  final node = move == null ? null : moveNode(fen, move);
-  return node == null ? null : (node.san, node.fen);
-}
-
+/// The walk through the games and the book together, by position.
+///
+/// The user's moves are the book's; where it has none written, the ones that
+/// come back into it ([WalkedBook.comingBack]). Before a chapter that starts
+/// from a position set up the book says nothing, and still the user means to
+/// come there: on the way ([TheirGames.wayTo]) their moves are the ones that
+/// go there most often. What the person plays that has none of these is a gap.
 final class _Walk {
-  _Walk(this.games, this.book) : scarce = games.count < scarceGames;
+  _Walk(this.games, List<BookChapter> chapters)
+    : _chapters = chapters,
+      _side = chapters.first.index.side,
+      _scarce = games.count < scarceGames {
+    _ways = [
+      for (final start in {for (final chapter in chapters) chapter.index.start})
+        if (!start.isAt(Fen.initial.position)) ?games.wayTo(start),
+    ];
+    if (_ways.isNotEmpty) _follow(Fen.initial);
+  }
 
   final TheirGames games;
-  final List<BookChapter> book;
-  final bool scarce;
+  final List<BookChapter> _chapters;
+  final Side _side;
+  final bool _scarce;
+  late final _walked = WalkedBook(
+    others: [for (final chapter in _chapters) (chapter.ref, chapter.index)],
+  );
+  late final List<WayTo> _ways;
+
+  /// The positions on the way to a chapter where the book has nothing else to
+  /// play: what they play there instead is a gap in it. Where it has moves of
+  /// its own, those are its answer to a game that goes elsewhere.
+  final _onlyWay = <String>{};
 
   final _books = <String, _BookHere>{};
   final _theirs = <String, _Theirs>{};
   final _ours = <String, _Ours>{};
-  final _onTheWay = <String>{};
-  late final _entries = [
-    for (final start in {for (final chapter in book) chapter.index.start})
-      ?_entry(start),
+
+  _BookHere _bookAt(Fen fen) => _books[fen.position] ??= _BookHere(
+    _chapters,
+    _walked,
+    fen,
+    ours: _isOurs(fen),
+  );
+
+  bool _isOurs(Fen fen) => fen.whiteToMove == (_side == Side.white);
+
+  /// Whether they come on from [position] to where a chapter starts.
+  bool _leadsOn(String position) =>
+      _ways.any((way) => (way.chances[position] ?? 0) >= _leastOnward);
+
+  /// The user's moves on the way there from [position].
+  Set<String> _ourWay(String position) => {
+    for (final way in _ways)
+      if ((way.chances[position] ?? 0) >= _leastOnward) ?way.ours[position],
+  };
+
+  void _follow(Fen fen) {
+    final position = fen.position;
+    if (!_leadsOn(position) || !_onlyWay.add(position)) return;
+    final ours = _isOurs(fen);
+    if (ours && _bookAt(fen).answers) {
+      _onlyWay.remove(position);
+      return;
+    }
+    for (final uci in ours ? _ourWay(position) : games.movesAt(fen).keys) {
+      if (played(fen, uci) case final node?) _follow(node.fen);
+    }
+  }
+
+  bool _isOnTheWay(_Ours at) =>
+      !at.book.answers && _leadsOn(at.fen.position);
+
+  _Ours _oursAt(Fen fen, List<String> sans, {_Theirs? from, String uci = ''}) =>
+      _ours[fen.position] ??= _Ours(fen, sans, from, uci, _bookAt(fen));
+
+  _Theirs _theirsAt(Fen fen, List<String> sans) {
+    if (_theirs[fen.position] case final seen?) return seen;
+    final at = _theirs[fen.position] = _Theirs(fen, sans, _bookAt(fen));
+    for (final MapEntry(key: uci, value: count) in games.movesAt(fen).entries) {
+      final node = played(fen, uci);
+      if (node == null) continue;
+      final sans = [...at.sans, node.san];
+      at.total += count;
+      at.replies.add((
+        games: count,
+        uci: uci,
+        san: node.san,
+        to: _oursAt(node.fen, sans, from: at, uci: uci),
+      ));
+    }
+    return at;
+  }
+
+  /// The positions after the moves the user plays at [at].
+  List<_Theirs> _after(_Ours at) => at.next ??= [
+    for (final uci in {...at.book.played, ..._ourWay(at.fen.position)})
+      if (played(at.fen, uci) case final node?)
+        _theirsAt(node.fen, [...at.sans, node.san]),
   ];
 
-  LikelyLines found() =>
-      LikelyLines(games: games.count, lines: _lines(), onTheWay: _onTheWay);
+  /// Where a line of the book has ended a single game is no reason to have
+  /// gone on, however few there are.
+  bool _isCommon(_Reply reply, _Theirs at) => isCommonReply(
+    reply.games,
+    at.total,
+    scarce: _scarce && !(at.book.holds && !at.book.writes),
+  );
 
-  List<LikelyLine> _lines() {
-    var rows = {
-      for (final entry in _entries) ...[?entry.ours, ..._common(entry.their)],
+  bool _isGap(_Reply reply, _Theirs at) =>
+      _isCommon(reply, at) &&
+      (at.book.holds || _onlyWay.contains(at.fen.position)) &&
+      !_leadsOn(reply.to.fen.position) &&
+      !reply.to.book.answers;
+
+  /// The common replies at [at]: those the user has a move against, and the
+  /// gaps. On the way to a chapter the ones that go there, however few games
+  /// each is.
+  List<_Reply> _met(_Theirs at) => at.met ??= () {
+    bool follows(_Reply reply) =>
+        reply.to.book.answers || _isOnTheWay(reply.to);
+    final common = [
+      for (final reply in at.replies)
+        if (_isCommon(reply, at) && follows(reply) || _isGap(reply, at)) reply,
+    ];
+    return common.any(follows) || !_leadsOn(at.fen.position)
+        ? common
+        : [...common, ...at.replies.where(follows)];
+  }();
+
+  Set<String> gapsAt(Fen fen) => _isOurs(fen)
+      ? const {}
+      : {
+          for (final at in [_theirsAt(fen, const [])])
+            for (final reply in at.replies)
+              if (_isGap(reply, at)) reply.uci,
+        };
+
+  /// The replies the user meets after [at], those on the way to a chapter
+  /// followed to where it starts.
+  List<_Ours> _onward(_Ours at) => at.onward ??= () {
+    at.onward = const [];
+    return {
+      for (final their in _after(at))
+        for (final reply in _met(their))
+          if (_isOnTheWay(reply.to)) ..._onward(reply.to) else reply.to,
     }.toList();
+  }();
+
+  List<LikelyLine> lines() {
+    final start = _isOurs(Fen.initial)
+        ? _onward(_oursAt(Fen.initial, const []))
+        : {
+            for (final reply in _met(_theirsAt(Fen.initial, const [])))
+              if (_isOnTheWay(reply.to)) ..._onward(reply.to) else reply.to,
+          };
+    var rows = start.toList();
     final settled = <_Ours>{};
     while (true) {
       rows.sort((a, b) => _chance(b).compareTo(_chance(a)));
@@ -259,99 +392,32 @@ final class _Walk {
     ];
   }
 
-  _Entry? _entry(Fen start) {
-    final ours = start.whiteToMove == (book.first.index.side == Side.white);
-    if (start.isAt(Fen.initial.position)) {
-      return (
-        chance: 1,
-        their: ours ? _after(start, const []) : [_theirsAt(start, const [])],
-        ours: null,
-      );
-    }
-    final way = games.wayTo(start);
-    if (way == null) return null;
-    _onTheWay.addAll(way.through);
-    return (
-      chance: way.chance,
-      their: ours ? const [] : [_theirsAt(start, way.sans)],
-      ours: ours
-          ? _ours[start.position] ??= _Ours(
-              start,
-              way.sans,
-              null,
-              '',
-              answered: true,
-            )
-          : null,
-    );
-  }
-
-  bool _isCommon(int games, _Theirs at) =>
-      isCommonReply(games, at.total, scarce: scarce);
-
-  /// The common replies from [at]; where a line of the book ends, only those
-  /// that come back to another of its lines, and none that is [_onTheWay].
-  Iterable<(int, _Ours)> _commonAt(_Theirs at) => at.replies.where((reply) {
-    final (games, ours) = reply;
-    if (!_isCommon(games, at)) return false;
-    return ours.answered || at.goesOn && !_onTheWay.contains(ours.fen.position);
-  });
-
-  List<_Ours> _common(List<_Theirs> from) => {
-    for (final at in from)
-      for (final (_, reply) in _commonAt(at)) reply,
-  }.toList();
-
   /// The common replies to the user's moves at [at], or null where it
   /// stands as it is: their games thin out, or the book ends.
   List<_Ours>? _split(_Ours at) {
-    if (!at.answered || at.sans.length >= _plies) return null;
-    final next = at.next ??= _after(at.fen, at.sans);
-    for (final their in next) {
-      final common = _commonAt(their).fold(0, (sum, reply) => sum + reply.$1);
-      if (common == 0 || common < their.total * _mostOfTheirs) return null;
+    if (!at.book.answers || at.fen.ply >= _plies) return null;
+    for (final uci in at.book.played) {
+      final node = played(at.fen, uci);
+      if (node == null) continue;
+      final their = _theirsAt(node.fen, [...at.sans, node.san]);
+      final met = _met(their);
+      final games = met.fold(0, (sum, reply) => sum + reply.games);
+      if (games == 0 || games < their.total * _mostOfTheirs) return null;
+      if (!their.book.writes && met.any((reply) => _isGap(reply, their))) {
+        return null;
+      }
     }
-    final replies = _common(next);
+    final replies = _onward(at);
     // Back in a position already gone through: it would go round.
-    return replies.any((r) => r.sans.length <= at.sans.length) ? null : replies;
+    return replies.isEmpty || replies.any((r) => r.fen.ply <= at.fen.ply)
+        ? null
+        : replies;
   }
 
-  /// The positions after the moves the user plays at [fen].
-  List<_Theirs> _after(Fen fen, List<String> sans) => [
-    for (final uci in _bookAt(fen).played)
-      if (_play(fen, uci) case (final san, final after)?)
-        _theirsAt(after, [...sans, san]),
-  ];
-
-  _BookHere _bookAt(Fen fen) =>
-      _books[fen.position] ??= _BookHere(book, fen.position);
-
-  _Theirs _theirsAt(Fen fen, List<String> sans) {
-    if (_theirs[fen.position] case final seen?) return seen;
-    final at = _theirs[fen.position] = _Theirs(
-      fen,
-      sans,
-      goesOn: _bookAt(fen).goesOn,
-    );
-    for (final MapEntry(key: uci, value: count) in games.movesAt(fen).entries) {
-      final played = _play(fen, uci);
-      if (played == null) continue;
-      final (san, after) = played;
-      final reply = _ours[after.position] ??= _Ours(
-        after,
-        [...sans, san],
-        at,
-        uci,
-        answered: _bookAt(after).goesOn,
-      );
-      at.total += count;
-      at.replies.add((count, reply));
-    }
-    return at;
-  }
+  final _chances = <_Ours, double>{};
 
   /// The likelihood of [target] when the user plays for it.
-  double _chance(_Ours target) {
+  double _chance(_Ours target) => _chances[target] ??= () {
     final seen = <_Theirs, double>{};
     late final double Function(_Ours) ours;
     double theirs(_Theirs at) {
@@ -359,61 +425,63 @@ final class _Walk {
       seen[at] = 0;
       return seen[at] = at.replies.fold(
         0.0,
-        (sum, reply) => sum + reply.$1 / at.total * ours(reply.$2),
+        (sum, reply) => sum + reply.games / at.total * ours(reply.to),
       );
     }
 
     double best(List<_Theirs> after) =>
         after.fold(0.0, (best, at) => math.max(best, theirs(at)));
-    ours = (at) => at == target ? 1.0 : best(at.next ?? const []);
-    return _entries.fold(0.0, (most, entry) {
-      final start = entry.ours;
-      final onward = start == null ? best(entry.their) : ours(start);
-      return math.max(most, entry.chance * onward);
-    });
+    ours = (at) {
+      if (at == target) return 1;
+      if (at.fen.ply >= target.fen.ply) return 0;
+      return best(_after(at));
+    };
+    return _isOurs(Fen.initial)
+        ? ours(_oursAt(Fen.initial, const []))
+        : theirs(_theirsAt(Fen.initial, const []));
+  }();
+
+  LikelyLine _line(_Ours at, double chance) {
+    final from = at.from!;
+    final order = games.orderTo(at.fen);
+    return LikelyLine(
+      fen: at.fen,
+      sans: order?.sans ?? at.sans,
+      last: order?.last ?? (from: from.fen, uci: at.uci),
+      game: order?.game,
+      chance: chance,
+      record: games.at(at.fen),
+      answered: at.book.answers,
+      takenUp: at.book.takenUp,
+      place: at.book.answers ? at.book.place : from.book.place,
+      bookPly: at.fen.ply + at.book.depth,
+      gaps: at.book.answers
+          ? _gapsAfter(at, chance)
+          : [
+              for (final reply in from.replies)
+                if (reply.to == at) _gap(from, reply),
+            ],
+    );
   }
 
-  LikelyLine _line(_Ours at, double chance) => LikelyLine(
-    fen: at.fen,
-    sans: at.sans,
-    last: switch (at.from) {
-      final from? => (from: from.fen, uci: at.uci),
-      null => null,
-    },
-    chance: chance,
-    record: games.at(at.fen),
-    answered: at.answered,
-    place: _bookAt(at.answered ? at.fen : at.from!.fen).place,
-    bookPly: at.sans.length + _bookAt(at.fen).depth,
-    gaps: at.answered
-        ? _gapsAfter(at, chance)
-        : [
-            _gap(
-              at.from!,
-              at,
-              at.from!.replies.firstWhere((reply) => reply.$2 == at).$1,
-            ),
-          ],
-  );
-
-  /// The common replies the book goes on without after [at], [chance] being
+  /// The common replies the book has no answer to after [at], [chance] being
   /// its own likelihood.
   List<BookGap> _gapsAfter(_Ours at, double chance) {
     final found = <_Ours, (double, BookGap)>{};
     final gone = <_Ours>{};
     void visit(_Ours at, double chance) {
-      if (!gone.add(at) || at.sans.length >= _plies) return;
+      if (!gone.add(at) || at.fen.ply >= _plies) return;
       final onwards = [
-        for (final their in at.next ?? _after(at.fen, at.sans))
-          for (final (games, reply) in _commonAt(their))
-            (their, games, reply, chance * games / their.total),
+        for (final their in _after(at))
+          for (final reply in _met(their))
+            (their, reply, chance * reply.games / their.total),
       ];
-      for (final (their, games, reply, onward) in onwards) {
+      for (final (their, reply, onward) in onwards) {
         if (onward < _leastChance) continue;
-        if (reply.answered) {
-          visit(reply, onward);
+        if (_isGap(reply, their)) {
+          found[reply.to] ??= (onward, _gap(their, reply));
         } else {
-          found[reply] ??= (onward, _gap(their, reply, games));
+          visit(reply.to, onward);
         }
       }
     }
@@ -423,40 +491,55 @@ final class _Walk {
     return [for (final (_, gap) in gaps) gap];
   }
 
-  BookGap _gap(_Theirs from, _Ours reply, int games) => BookGap(
-    san: reply.sans.last,
+  BookGap _gap(_Theirs from, _Reply reply) => BookGap(
+    san: reply.san,
     before: from.fen,
-    sans: from.sans,
-    games: games,
-    place: _bookAt(from.fen).place,
+    after: reply.to.fen,
+    games: reply.games,
+    place: from.book.place,
   );
 }
 
-/// What the book has at one position. A ply where a course has nobody move,
-/// to talk about the position, is no move of it.
+/// What the book has at one position.
 final class _BookHere {
-  _BookHere(List<BookChapter> book, this._position)
-    : _chapters = [
-        for (final chapter in book)
-          if (chapter.index.movesAt(_position) case final moves?)
-            (
-              chapter,
-              {
-                for (final MapEntry(key: uci, value: move) in moves.entries)
-                  if (move.node.san != nullMoveSan) uci: move,
-              },
-            ),
-      ];
+  _BookHere(
+    List<BookChapter> book,
+    this._walked,
+    this._fen, {
+    required this.ours,
+  }) : _chapters = [
+         for (final chapter in book)
+           if (chapter.index.playedAt(_fen.position) case final moves?)
+             (chapter, moves),
+       ];
 
-  final String _position;
+  final WalkedBook _walked;
+  final Fen _fen;
+
+  /// Whether the user is to play.
+  final bool ours;
   final List<(BookChapter, Map<String, IndexedMove>)> _chapters;
 
-  /// Whether it plays anything on from here.
-  late final goesOn = _chapters.any((chapter) => chapter.$2.isNotEmpty);
+  /// Whether a line comes here, if only to stop.
+  bool get holds => _chapters.isNotEmpty;
+
+  /// Whether a line has a move here.
+  late final writes = _chapters.any((chapter) => chapter.$2.isNotEmpty);
+
+  /// Every move of the user's where none is written.
+  late final _choices = ours && !writes ? everyMove(_fen) : const <MoveNode>[];
+
+  /// The ones of those that come back to a line.
+  late final _back = _walked.comingBack(_choices);
+
+  /// Whether the user has a move here: one written, or one that comes back to
+  /// a line. A game that is over asks for none.
+  late final answers = writes || _back.isNotEmpty || ours && _choices.isEmpty;
 
   /// The moves the user plays here, by UCI. One a repertoire only mentions,
   /// a few lines beside the hundreds of its main move, is not among them.
-  Set<String> get played {
+  late final Set<String> played = () {
+    if (!writes) return {for (final node in _back) node.uci};
     final lines = <String, Map<String, int>>{};
     for (final (chapter, moves) in _chapters) {
       final own = lines[chapter.repertoire] ??= {};
@@ -469,115 +552,46 @@ final class _BookHere {
         for (final MapEntry(key: uci, value: count) in own.entries)
           if (count * _asideBelow >= own.values.fold(0, math.max)) uci,
     };
-  }
+  }();
 
-  BookSpot? get place {
-    if (Fen.initial.isAt(_position)) return null;
+  late final Set<String> takenUp = writes
+      ? {_fen.position}
+      : {for (final node in _back) node.fen.position};
+
+  BookSpot? get place => holds
+      ? _placeOf(_fen.position)
+      : _back.map((node) => _placeOf(node.fen.position)).nonNulls.firstOrNull;
+
+  BookSpot? _placeOf(String position) {
+    if (Fen.initial.isAt(position)) return null;
     (BookSpot, int)? best;
-    for (final (chapter, moves) in _chapters) {
+    for (final (ref, index) in _walked.others) {
+      final moves = index.playedAt(position);
+      if (moves == null) continue;
       final lines = moves.values.fold(0, (sum, move) => sum + move.lines);
       if (best != null && lines <= best.$2) continue;
-      final sans = chapter.index.into(_position)?.sans ?? const <String>[];
-      best = ((chapter: chapter.ref, sans: sans), lines);
+      final sans = index.into(position)?.sans ?? const <String>[];
+      best = ((chapter: ref, sans: sans), lines);
     }
     return best?.$1;
   }
 
   /// How many plies its longest line goes on from here.
-  int get depth => [
-    for (final (_, moves) in _chapters)
-      for (final move in moves.values) 1 + _height(move.node),
+  int get depth => writes
+      ? _depthAt(_fen.position)
+      : [
+          for (final node in _back) 1 + _depthAt(node.fen.position),
+        ].fold(0, math.max);
+
+  int _depthAt(String position) => [
+    for (final (_, index) in _walked.others)
+      for (final move in index.playedAt(position)?.values ?? const <IndexedMove>[])
+        1 + _height(move.node),
   ].fold(0, math.max);
 
-  static int _height(MoveNode node) => node.children.fold(
-    0,
-    (deepest, child) => math.max(deepest, 1 + _height(child)),
-  );
-}
-
-/// Nobody's games.
-final class NoGames implements TheirGames {
-  const NoGames();
-
-  @override
-  int get count => 0;
-  @override
-  Map<String, int> movesAt(Fen fen) => const {};
-  @override
-  LikelyRecord at(Fen fen) => (games: 0, wins: 0, draws: 0, losses: 0);
-  @override
-  WayTo? wayTo(Fen fen) => null;
-}
-
-/// The games of a corpus that the filters keep.
-final class CorpusGames implements TheirGames {
-  CorpusGames(this._corpus, this._side, Iterable<int> kept)
-    : _kept = kept.toSet();
-
-  final PlayerCorpus _corpus;
-  final Side _side;
-  final Set<int> _kept;
-
-  /// How many plies later than its own a position may be come to.
-  static const _detour = 4;
-
-  @override
-  int get count => _kept.length;
-
-  @override
-  Map<String, int> movesAt(Fen fen) => _moves(fen, _kept);
-
-  Map<String, int> _moves(Fen fen, Set<int> kept) => {
-    for (final move in _corpus.openings.answer(fen, keeps: kept.contains).moves)
-      move.uci: move.games,
-  };
-
-  @override
-  LikelyRecord at(Fen fen) {
-    final at = _corpus.at(fen, _side)?.among(_kept, _corpus.games);
-    return (
-      games: at?.count ?? 0,
-      wins: at?.wins ?? 0,
-      draws: at?.draws ?? 0,
-      losses: at?.losses ?? 0,
-    );
-  }
-
-  @override
-  WayTo? wayTo(Fen fen) {
-    final target = _corpus.at(fen, _side);
-    if (target == null || !target.start.isAt(Fen.initial.position)) return null;
-    final there = target.games.intersection(_kept);
-    if (there.isEmpty) return null;
-    final position = fen.position;
-    final seen = <String, double>{};
-    double from(Fen at) {
-      if (at.isAt(position)) return 1;
-      if (at.ply >= fen.ply + _detour) return 0;
-      if (seen[at.position] case final known?) return known;
-      seen[at.position] = 0;
-      final all = movesAt(at);
-      final total = all.values.fold(0, (sum, games) => sum + games);
-      final theirs = at.whiteToMove == (_side == Side.white);
-      var chance = 0.0;
-      for (final uci in _moves(at, there).keys) {
-        final after = _play(at, uci)?.$2;
-        if (after == null) continue;
-        final onward = from(after);
-        chance = theirs
-            ? chance + onward * all[uci]! / total
-            : math.max(chance, onward);
-      }
-      return seen[at.position] = chance;
-    }
-
-    return (
-      chance: from(Fen.initial),
-      sans: target.line,
-      through: {
-        for (final MapEntry(key: position, value: chance) in seen.entries)
-          if (chance > 0) position,
-      },
-    );
-  }
+  /// A pass (`--`) shows a threat; the line does not go on through it.
+  static int _height(MoveNode node) => [
+    for (final child in node.children)
+      if (child.san != nullMoveSan) 1 + _height(child),
+  ].fold(0, math.max);
 }

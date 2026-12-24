@@ -1,12 +1,15 @@
+import 'package:dartchess/dartchess.dart' show Side;
+
 import '../../chess/training/training_line.dart';
 import 'likely_lines.dart';
+import 'their_games.dart';
 
 /// How many lines of the book are trained for one opponent: a sitting for
 /// the evening before a game.
 const linesTrained = 20;
 
-/// The lines of [book] to go over before playing the person of [games]:
-/// those through the [likely] ways into it, at most [most].
+/// The lines of [book] to go over before playing the person of [games] as
+/// [side]: those through the [likely] ways into it, at most [most].
 ///
 /// Where there are more, every way gets one and the rest are shared by how
 /// likely each way is; inside a way the same is done at every fork, by how
@@ -20,21 +23,27 @@ List<TrainingLine> linesToTrain(
   LikelyLines likely,
   TheirGames games,
   List<TrainingLine> book, {
+  required Side side,
   int most = linesTrained,
 }) {
   final ways = [
     for (final way in likely.lines)
-      if (way.answered) (position: way.fen.position, chance: way.chance),
+      if (way.answered) (positions: way.takenUp, chance: way.chance),
   ];
   final through = [for (final _ in ways) <_Onward>[]];
   for (final line in book) {
+    // The same positions come up in the lines of the other colour.
+    if (line.side != side) continue;
     final positions = {
       for (var ply = line.moves.length; ply >= 0; ply--)
         line.fenBefore(ply).position: ply,
     };
-    final way = ways.indexWhere((way) => positions.containsKey(way.position));
-    if (way < 0) continue;
-    through[way].add((line, positions[ways[way].position]!));
+    for (final (i, way) in ways.indexed) {
+      final at = way.positions.where(positions.containsKey).firstOrNull;
+      if (at == null) continue;
+      through[i].add((line, positions[at]!));
+      break;
+    }
   }
   final quotas = _shared(
     most,

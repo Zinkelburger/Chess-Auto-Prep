@@ -21,7 +21,7 @@ void main() {
         (7, '1. e4 e5 2. Nf3 d6 3. d4 exd4'),
         (5, '1. d4 d5 2. c4 e6'),
       ]),
-      blackBook({
+      bookOf({
         'Open': linesOf([
           '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6',
           '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d3 d6',
@@ -52,7 +52,7 @@ void main() {
         (4, '1. e4 e5 2. Nf3 Nc6 3. d4 exd4'),
         (1, '1. e4 e5 2. Nf3 Nc6 3. h4 d5'),
       ]),
-      blackBook({
+      bookOf({
         'Open': linesOf(['1. e4 e5 2. Nf3 Nc6 3. Bb5 a6']),
       }),
     );
@@ -78,7 +78,7 @@ void main() {
         for (final odd in ['Bxc6', 'Bc4', 'Bf1', 'Bd3', 'Be2', 'Bxa6'])
           (1, '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. $odd'),
       ]),
-      blackBook({
+      bookOf({
         'Open': linesOf(['1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. O-O Nf6']),
       }),
     );
@@ -89,10 +89,11 @@ void main() {
     expect(found.gaps, 1);
   });
 
-  test('where a line of the book ends, nothing is missing', () {
+  test('where the games end with the line of the book, nothing is '
+      'missing', () {
     final found = likelyLines(
-      alexPlays([(10, '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6')]),
-      blackBook({
+      alexPlays([(10, '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6')]),
+      bookOf({
         'Open': linesOf(['1. e4 e5 2. Nf3 Nc6 3. Bb5 a6']),
       }),
     );
@@ -103,7 +104,7 @@ void main() {
   test('where a course has nobody move, it only talks', () {
     final found = likelyLines(
       alexPlays([(10, '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6')]),
-      blackBook({
+      bookOf({
         'Open': linesOf(['1. e4 e5 2. Nf3 Nc6 3. -- a6']),
       }),
     );
@@ -114,7 +115,7 @@ void main() {
   test('positions are matched whatever the order of moves', () {
     final found = likelyLines(
       alexPlays([(10, '1. Nf3 Nf6 2. c4 g6 3. d4 Bg7')]),
-      blackBook({
+      bookOf({
         'Indian': linesOf([
           '1. d4 Nf6 2. c4 g6 3. Nf3 Bg7 4. g3 O-O',
           '1. Nf3 Nf6 2. c4 g6',
@@ -141,7 +142,7 @@ void main() {
     expect(
       likelyLines(
         games,
-        blackBook({
+        bookOf({
           'Open': linesOf([...main, '1. e4 e5 2. Nf3 Nf6 3. d4 exd4']),
         }),
       ).gaps,
@@ -150,8 +151,8 @@ void main() {
     // Another repertoire of the book is one the user plays, however short.
     expect(
       likelyLines(games, [
-        ...blackBook({'Open': linesOf(main)}),
-        ...blackBook({
+        ...bookOf({'Open': linesOf(main)}),
+        ...bookOf({
           'Petroff': linesOf(['1. e4 e5 2. Nf3 Nf6 3. d4 exd4']),
         }, repertoire: 'Petroff'),
       ]).gaps,
@@ -167,7 +168,7 @@ void main() {
         (2, '1. d4 Nf6 2. Bf4 g6'),
         (2, '1. e4 e5'),
       ]),
-      blackBook({
+      bookOf({
         'Indian': linesOf(
           ['3. Nc3 Bg7 4. e4 d6', '3. Nf3 Bg7'],
           tags:
@@ -191,14 +192,14 @@ void main() {
         (4, '1. c4 e5'),
       ]),
       [
-        ...blackBook({
+        ...bookOf({
           'Indian': linesOf(
             ['3. Nc3 Bg7'],
             tags:
                 '[SetUp "1"]\n[FEN "rnbqkb1r/pppppp1p/5np1/8/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3"]\n',
           ),
         }),
-        ...blackBook({
+        ...bookOf({
           'Open': linesOf(['1. e4 e5']),
         }),
       ],
@@ -210,8 +211,173 @@ void main() {
     expect(found.onTheWay, isNotEmpty);
   });
 
+  group('a chapter that starts later', () {
+    /// Starts after 1.d4 Nf6 2.c4 g6.
+    Map<String, String> indian(List<String> lines) => {
+      'Indian': linesOf(
+        lines,
+        tags:
+            '[SetUp "1"]\n[FEN "rnbqkb1r/pppppp1p/5np1/8/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3"]\n',
+      ),
+    };
+
+    test('does not hide the common replies that never come to it', () {
+      final found = likelyLines(
+        alexPlays([
+          (60, '1. d4 Nf6 2. Bf4 g6 3. e3 Bg7'),
+          (30, '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7'),
+          // One stray game of the sixty comes back.
+          (1, '1. d4 Nf6 2. Bf4 g6 3. Bc1 Bg7 4. c4 Bf8'),
+          (9, '1. e4 e5'),
+        ]),
+        bookOf(indian(['3. Nc3 Bg7 4. e4 d6'])),
+      );
+      expect(
+        [
+          for (final line in found.lines)
+            (moves(line), percent(line), line.gaps.length),
+        ],
+        [('d4 Nf6 Bf4', 61, 1), ('d4 Nf6 c4 g6 Nc3', 30, 0), ('e4', 9, 1)],
+      );
+      expect(found.gaps, 2);
+    });
+
+    test('is come to though a game set up further on came to it too', () {
+      const later =
+          '[Event "Club"]\n[White "Alex"]\n[Black "Zoe"]\n'
+          '[Date "2027.01.01"]\n[Result "1-0"]\n[SetUp "1"]\n'
+          '[FEN "rnbqkb1r/pppppppp/5n2/8/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2"]\n\n'
+          '2... g6 3. Nc3 Bg7 1-0';
+      final found = likelyLines(
+        alexPlays([(12, '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7')], also: [later]),
+        bookOf(indian(['3. Nc3 Bg7 4. e4 d6'])),
+      );
+      expect(moves(found.lines.single), 'd4 Nf6 c4 g6 Nc3');
+      expect(found.lines.single.record.games, 13);
+    });
+  });
+
+  group('a reply the book does not write', () {
+    test('is answered where a move of ours comes back into it', () {
+      final found = likelyLines(
+        alexPlays([(10, '1. d4 d5 2. Nf3 Nf6 3. c4 e6 4. Nc3 Be7')]),
+        bookOf({
+          'Queen': linesOf([
+            '1. d4 d5 2. c4 e6 3. Nf3 Nf6 4. Nc3 Be7 5. Bg5 h6',
+            '1. d4 d5 2. Nf3 Nf6 3. g3 e6',
+          ]),
+        }),
+      );
+      expect(found.gaps, 0);
+      expect(found.lines.single.answered, isTrue);
+      expect(percent(found.lines.single), 100);
+    });
+
+    test('is a gap where the line has ended, as anywhere', () {
+      final found = likelyLines(
+        alexPlays([(10, '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6')]),
+        bookOf({
+          'Open': linesOf(['1. e4 e5 2. Nf3 Nc6 3. Bb5 a6']),
+        }),
+      );
+      expect(moves(found.lines.single), 'e4 e5 Nf3 Nc6 Bb5');
+      expect(found.lines.single.gaps.single.san, 'Ba4');
+    });
+
+    test('is one too where the line ends on it', () {
+      final found = likelyLines(
+        alexPlays([(10, '1. e4 e5 2. Nf3 Nc6')]),
+        bookOf({
+          'Open': linesOf(['1. e4 e5 2. Nf3']),
+        }),
+      );
+      expect(found.lines.single.gaps.single.san, 'Nf3');
+    });
+  });
+
+  test('a way is written in the order most of the games had, and its game is '
+      'one of those', () {
+    final games = alexPlays([
+      (8, '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7'),
+      (3, '1. c4 Nf6 2. d4 g6 3. Nc3 Bg7'),
+      (9, '1. c4 e5 2. g3 Nf6'),
+    ]);
+    final line = likelyLines(
+      games,
+      bookOf({
+        'Indian': linesOf([
+          '1. c4 Nf6 2. d4 g6 3. Nc3 Bg7 4. e4 d6',
+          '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7',
+        ]),
+      }),
+    ).lines.firstWhere((line) => line.sans.last == 'Nc3');
+    expect(line.record.games, 11);
+    expect(moves(line), 'd4 Nf6 c4 g6 Nc3');
+  });
+
+  test('every way to a position counts towards how likely it is', () {
+    // 1.c4 is one way of its own that stays unsplit: most of what they play
+    // after it is a move of its own. Two of its games come to 1.d4's line.
+    final found = likelyLines(
+      alexPlays([
+        (10, '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7'),
+        (5, '1. c4 Nf6 2. Nc3 g6 3. d4 Bg7'),
+        for (final san in [
+          'a3',
+          'b3',
+          'd3',
+          'e3',
+          'f3',
+          'g3',
+          'h3',
+          'a4',
+          'b4',
+          'h4',
+        ])
+          (1, '1. c4 Nf6 2. $san g6'),
+      ]),
+      bookOf({
+        'Indian': linesOf([
+          '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7',
+          '1. c4 Nf6 2. Nc3 g6 3. d4 Bg7',
+        ]),
+      }),
+    );
+    // 10 of 25, and a third of the other 15.
+    expect(
+      [
+        for (final line in found.lines)
+          if (line.sans.length > 1) percent(line),
+      ],
+      [60],
+    );
+  });
+
+  test('one gap on two ways is one gap', () {
+    final found = likelyLines(
+      alexPlays([
+        for (final order in ['1. d4 Nf6 2. c4', '1. c4 Nf6 2. d4']) ...[
+          (3, '$order g6 3. Nc3 Bg7 4. Bg5 d6'),
+          for (final san in ['a3', 'b3', 'd5', 'e3', 'f3', 'g3', 'h3', 'a4'])
+            (1, '$order g6 3. $san Bg7'),
+        ],
+      ]),
+      bookOf({
+        'Indian': linesOf([
+          '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6',
+          '1. c4 Nf6 2. d4 g6 3. Nc3 Bg7 4. e4 d6',
+        ]),
+      }),
+    );
+    final gaps = {
+      for (final line in found.lines)
+        for (final gap in line.gaps) gap.san,
+    };
+    expect(found.gaps, gaps.length);
+  });
+
   test('of a person with a few games, every one counts', () {
-    final book = blackBook({
+    final book = bookOf({
       'Open': linesOf(['1. e4 e5 2. Nf3 Nc6']),
     });
     final few = likelyLines(
@@ -232,7 +398,7 @@ void main() {
   test('moves back and forth end the walk', () {
     final found = likelyLines(
       alexPlays([(10, '1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6')]),
-      blackBook({
+      bookOf({
         'Shuffle': linesOf(['1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6']),
       }),
     );
@@ -246,7 +412,7 @@ void main() {
     ];
     final found = likelyLines(
       alexPlays([for (final san in firsts) (3, '1. $san Nf6')]),
-      blackBook({
+      bookOf({
         'All': linesOf([for (final san in firsts) '1. $san Nf6']),
       }),
     );
@@ -254,7 +420,7 @@ void main() {
   });
 
   test('nobody\'s games, or no book, go nowhere', () {
-    final book = blackBook({
+    final book = bookOf({
       'Open': linesOf(['1. e4 e5']),
     });
     expect(likelyLines(const NoGames(), book).lines, isEmpty);

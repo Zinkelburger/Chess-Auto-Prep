@@ -168,6 +168,17 @@ void main() {
       expect(w.requests.status, isNull);
     });
 
+    test('while a sitting waits, that sitting comes up instead', () async {
+      await w.lineTrainer.reload();
+      w.lineTrainer.learn();
+      final lesson = w.lineTrainer.lesson;
+      w.requests.switchTo(Mode.players);
+      await doors.trainChosen((book) => [book.last]);
+      expect(w.requests.training, isTrue);
+      expect(w.lineTrainer.lesson, same(lesson));
+      expect(w.lineTrainer.selection.picked, isEmpty);
+    });
+
     test('none of which can be trained, says so and starts nothing', () async {
       var asked = 0;
       await doors.trainChosen((book) {

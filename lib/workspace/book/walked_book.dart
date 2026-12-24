@@ -1,6 +1,19 @@
+import '../../chess/fen.dart';
+import '../../chess/generation/legal_moves.dart';
+import '../../chess/pgn/game_tree.dart';
+import '../../chess/pgn/tree_edit.dart';
 import '../../chess/repertoire_index.dart';
 import '../../storage/chapter_files.dart';
 import 'repertoire_tree.dart' show TreePlace;
+
+/// Every move there is at [fen].
+List<MoveNode> everyMove(Fen fen) {
+  final position = positionOf(fen);
+  return [
+    if (position != null)
+      for (final named in legalMovesOf(position)) ?moveNode(fen, named.move),
+  ];
+}
 
 /// The chapters of one side the player's book holds, looked up by position
 /// for the gap walk: the open chapter apart, whose moves come first, and the
@@ -36,6 +49,14 @@ final class WalkedBook {
   bool holds(String position) =>
       open?.movesAt(position) != null ||
       others.any((chapter) => chapter.$2.movesAt(position) != null);
+
+  /// Those of [choices], every move of ours at a position where no line has
+  /// one ([movesAt]), that come to a line by another order of moves: with one,
+  /// the position is answered all the same.
+  List<MoveNode> comingBack(List<MoveNode> choices) => [
+    for (final node in choices)
+      if (holds(node.fen.position)) node,
+  ];
 
   /// Whether a line of the open chapter comes to [position].
   bool opens(String position) => open?.movesAt(position) != null;

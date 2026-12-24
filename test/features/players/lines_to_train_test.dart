@@ -15,12 +15,12 @@ void main() {
     int most = linesTrained,
   }) {
     final games = alexPlays(played);
-    final likely = likelyLines(games, blackBook(chapters));
+    final likely = likelyLines(games, bookOf(chapters));
     return [
       for (final line in linesToTrain(
         likely,
         games,
-        blackLines(chapters),
+        trainedLines(chapters),
         most: most,
       ))
         [for (final move in line.moves) move.san].join(' '),

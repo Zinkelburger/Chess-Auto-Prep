@@ -23,9 +23,17 @@ String gamesOfAlex(
           '$moves $result\n\n',
 ].join();
 
-/// Those games as the walk through the book asks them.
-CorpusGames alexPlays(List<(int, String)> played, {Side side = Side.white}) {
-  final texts = gamesOfAlex(played, side: side).trim().split('\n\n[Event');
+/// Those games, and the PGN games [also], as the walk through the book asks
+/// them.
+CorpusGames alexPlays(
+  List<(int, String)> played, {
+  Side side = Side.white,
+  List<String> also = const [],
+}) {
+  final texts = [
+    gamesOfAlex(played, side: side).trim(),
+    ...also,
+  ].join('\n\n').split('\n\n[Event');
   final corpus = buildPlayerCorpus(
     {'alex'},
     [
@@ -42,29 +50,35 @@ CorpusGames alexPlays(List<(int, String)> played, {Side side = Side.white}) {
   ]);
 }
 
-Chapter _chapter(String name, String text) =>
-    parseChapter(name: name, text: '// Color: Black\n\n$text');
+Chapter _chapter(String name, String text, Side side) => parseChapter(
+  name: name,
+  text: '// Color: ${side == Side.white ? 'White' : 'Black'}\n\n$text',
+);
 
 String _path(String repertoire, String name) =>
     '/repertoires/$repertoire/$name.pgn';
 
-/// Black chapters of one repertoire, by name, each a PGN of lines.
-List<BookChapter> blackBook(
+/// Chapters of one repertoire for [side], by name, each a PGN of lines.
+List<BookChapter> bookOf(
   Map<String, String> chapters, {
   String repertoire = 'Mine',
+  Side side = Side.black,
 }) => [
   for (final MapEntry(key: name, value: text) in chapters.entries)
     (
       ref: ChapterRef.at(_path(repertoire, name)),
-      index: RepertoireIndex.of(_chapter(name, text).tree, Side.black),
+      index: RepertoireIndex.of(_chapter(name, text, side).tree, side),
       repertoire: repertoire,
     ),
 ];
 
-/// The lines of [blackBook]'s chapters, as the trainer has them.
-List<TrainingLine> blackLines(Map<String, String> chapters) => [
+/// The lines of [bookOf]'s chapters, as the trainer has them.
+List<TrainingLine> trainedLines(
+  Map<String, String> chapters, {
+  Side side = Side.black,
+}) => [
   for (final MapEntry(key: name, value: text) in chapters.entries)
-    ...trainingLines(_chapter(name, text), source: _path('Mine', name)),
+    ...trainingLines(_chapter(name, text, side), source: _path('Mine', name)),
 ];
 
 /// One chapter holding a game for each of [lines].

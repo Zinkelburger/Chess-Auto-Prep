@@ -115,11 +115,43 @@ void main() {
     expect(book().pick, isNull);
     book().watch();
     await settle();
-    final lines = blackLines({'Main': '[Event "1"]\n\n${_black['Main']}\n'});
+    final lines = trainedLines({'Main': '[Event "1"]\n\n${_black['Main']}\n'});
     expect(book().pick!(lines), hasLength(1));
     expect(book().pick!(const <TrainingLine>[]), isEmpty);
     w.parts.players.analysis.setSide(Side.black);
     expect(book().pick, isNull);
+  });
+
+  test('only the lines of the colour they are met with are picked', () async {
+    book().watch();
+    await settle();
+    final black = trainedLines({'Main': '[Event "1"]\n\n${_black['Main']}\n'});
+    final white = trainedLines({
+      'Spanish': '[Event "1"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 *\n',
+    }, side: Side.white);
+    expect(book().pick!([...white, ...black]), black);
+  });
+
+  test('a model game is not the book: it answers nothing, and its length is '
+      'not how far the book goes', () async {
+    writeBook(
+      '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *\n\n'
+      '[Event "Model"]\n[Result "1-0"]\n\n'
+      '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 1-0\n\n'
+      '[Event "Model"]\n[ModelGameWhite "Ann"]\n\n'
+      '1. e4 e5 2. Nf3 Nc6 3. d4 exd4 *',
+    );
+    // A chapter of nothing else has no colour written in it.
+    const games = '[Event "Model"]\n[Result "0-1"]\n\n1. e4 c5 2. Nf3 0-1\n';
+    w.store.documents[benkoMain] = Opened(games, scriptedRevision(games));
+    book().watch();
+    await settle();
+    expect(book().has(Side.white), isFalse);
+    final found = book().as(Side.white);
+    expect(found.lines.first.sans.last, 'Bb5');
+    expect(found.lines.first.bookPly, 6);
+    expect(found.lines.last.sans.last, 'd4');
+    expect(found.lines.last.answered, isFalse);
   });
 
   test('with the books unreadable, says why', () async {

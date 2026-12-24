@@ -79,6 +79,11 @@ final class OpeningIndex {
 
   int get gameCount => games.length;
 
+  /// The moves played from [fen], by UCI, with the numbers of the games that
+  /// played each, in the order given.
+  Map<String, List<int>> gamesAt(Fen fen) =>
+      _moves[positionKey(fen)] ?? const {};
+
   /// What the games say about [fen]: the moves played from it, most played
   /// first (then the one played first in the games' order), and the first
   /// [gamesListed] games that played one, in the order given. [keeps] leaves out every game it answers false for.
