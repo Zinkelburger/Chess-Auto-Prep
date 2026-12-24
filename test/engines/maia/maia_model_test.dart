@@ -18,11 +18,11 @@ const String _moveTable = 'assets/data/all_moves_maia3.json';
 /// What `tree_builder`'s own Maia (`tree_builder/src/maia.c`: its own board
 /// encoding, legal-move mask and softmax, the same model and ONNX Runtime
 /// 1.15.1) gives for these positions: the number of legal moves and the
-/// likeliest three with their shares. Two implementations that share
-/// nothing but the model file agree to five decimals, so a Dart answer that
-/// drifts from these has misread the network, not disagreed with it. The
-/// king-and-pawn ending at 2200 is the position quoted in
-/// docs/ALGORITHM.md#maia-repeatability.
+/// likeliest three with their shares. On one computer the two agree to five
+/// decimals, though they share nothing but the model file. The network's own
+/// arithmetic moves with the processor, so [_processorDrift] is allowed: an
+/// answer further off has misread the network. The king-and-pawn ending at
+/// 2200 is the position quoted in docs/ALGORITHM.md#maia-repeatability.
 const List<(String, int, int, List<(String, double)>)> _builderAnswers = [
   (
     'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
@@ -67,6 +67,10 @@ const List<(String, int, int, List<(String, double)>)> _builderAnswers = [
     [('a7a8q', 0.90506), ('a7a8r', 0.04436), ('e1d2', 0.02231)],
   ),
 ];
+
+/// More than a share moves between processors: 0.0039 at most over these
+/// positions, with AVX2 and FMA in use and without.
+const _processorDrift = 0.005;
 
 /// The threads of this process by id, each with its name. A thread the
 /// runtime starts inherits the name of the thread that started it.
@@ -204,7 +208,11 @@ void main() {
           for (final (move, _) in likeliest) move,
         ], reason: where);
         for (final (move, share) in likeliest) {
-          expect(shares[move], closeTo(share, 5e-5), reason: '$move, $where');
+          expect(
+            shares[move],
+            closeTo(share, _processorDrift),
+            reason: '$move, $where',
+          );
         }
       }
     },
