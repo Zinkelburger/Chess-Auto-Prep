@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/app/request_result.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';
@@ -102,11 +103,13 @@ enum _Do {
   forward(1),
   rename(8),
   renameFolder(3),
+  renameUnderPick(4),
   delete(5),
   deletedOutside(1),
   game(3),
   comment(6),
   read(4),
+  park(6),
   edit(2),
   keep(2),
   discard(3),
@@ -381,6 +384,8 @@ final class _Run {
     }
   }
 
+  static const _opens = {_Do.open, _Do.park, _Do.back, _Do.forward};
+
   /// What a step may do to the tabs there were [before] it, once the disk had
   /// answered everything asked earlier.
   void _kept(_Do what, Map<Object, Mode> before) {
@@ -391,10 +396,11 @@ final class _Run {
       return;
     }
     if (what == _Do.close || what == _Do.closeFile) return;
+    if (what == _Do.renameUnderPick) return;
     for (final MapEntry(key: id, value: mode) in before.entries) {
       if (id is! ChapterRef || !_there(id)) continue;
       expect(after, contains(id), reason: 'the tab of ${id.path} is lost');
-      if (what == _Do.open || what == _Do.back || what == _Do.forward) continue;
+      if (_opens.contains(what)) continue;
       expect(after[id], mode, reason: 'whose tab ${id.path} is');
     }
   }
@@ -416,6 +422,10 @@ final class _Run {
       // A page has no row of tabs and no file to close.
       case _Do.tab || _Do.close || _Do.closeFile when requests.onPage:
         return;
+      case _Do.renameUnderPick when requests.onPage:
+        return;
+      case _Do.renameUnderPick:
+        await _renameUnderPick(n);
       case _Do.tab:
         await documents.select(_pick(documents.tabs.open, n)!);
       case _Do.close:
@@ -457,6 +467,12 @@ final class _Run {
         session.showGame(n % 3);
       case _Do.comment:
         _comment(n);
+      // A note not saved, left for another file.
+      case _Do.park:
+        if (session.source == null) return;
+        session.holdsEdits = true;
+        _comment(n);
+        await _open(n ~/ 3);
       case _Do.read || _Do.edit:
         session.holdsEdits = what == _Do.read;
       case _Do.keep:
@@ -492,7 +508,12 @@ final class _Run {
       for (final ref in _under(studiesRoot)) (Mode.study, ref),
       for (final ref in _under(collectionsRoot)) (Mode.pgnViewer, ref),
     ];
-    final picked = _pick(all, n);
+    // Often one whose unsaved changes wait in a tab.
+    final parked = [
+      for (final it in all)
+        if (n % 3 == 0 && w.session.access.parkedIn(it.$2.path) != null) it,
+    ];
+    final picked = _pick(parked.isEmpty ? all : parked, n);
     if (picked == null) return;
     final (mode, ref) = picked;
     await switch (mode) {
@@ -513,6 +534,29 @@ final class _Run {
     return p.isWithin(studiesRoot, ref.path)
         ? await w.studies.rename(ref, name) is StudyDone
         : await w.library.renameChapter(ref, name) is LibraryDone;
+  }
+
+  /// A tab picked, its document renamed while it is read, and something else
+  /// asked for before it arrives.
+  Future<void> _renameUnderPick(int n) async {
+    final documents = w.requests.documents;
+    final away = documents.tabs.open.whereType<ChapterRef>().where(
+      (id) => id != documents.tabs.selected && !_holds(id),
+    );
+    final ref = _pick(away.toList(), n);
+    if (ref == null) return;
+    final arrives = w.store.readEarly = Completer<void>();
+    final picking = documents.select(ref);
+    await pumpEventQueue();
+    w.store.readEarly = null;
+    final name = 'Name ${++_names}';
+    p.isWithin(studiesRoot, ref.path)
+        ? await w.studies.rename(ref, name)
+        : await w.library.renameChapter(ref, name);
+    final other = _open(n ~/ 3);
+    await pumpEventQueue();
+    arrives.complete();
+    await Future.wait([picking, other]);
   }
 
   Future<void> _delete(int n) async {
