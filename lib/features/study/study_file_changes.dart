@@ -173,9 +173,7 @@ final class StudyFileChanges {
           failure: detail,
           uncertain: true,
         );
-        return StudyProblem(
-          'Rename was not confirmed: $detail. Retry save to finish.',
-        );
+        return StudyProblem(unconfirmed('Rename was not confirmed', detail));
     }
   }
 
@@ -256,7 +254,7 @@ final class StudyFileChanges {
         'The deleted study changed. Refresh and try again.',
       ),
       store.IoFailure(:final detail) => StudyProblem(
-        'Restore was not confirmed: $detail. Retry save to finish.',
+        unconfirmed('Restore was not confirmed', detail),
       ),
     };
   }

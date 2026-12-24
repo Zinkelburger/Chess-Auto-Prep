@@ -66,9 +66,16 @@ void main() {
   testWidgets('is saved by the button beside the problem', (tester) async {
     await failed(tester);
     // Still full: said again, with the same way out.
-    study.store.creates.add(const IoFailure('disk full'));
+    study.store.creates.add(const IoFailure('Permission was denied.'));
     await tester.tap(retry);
     await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Could not save the study: Permission was denied. Retry save to '
+        'finish.',
+      ),
+      findsOneWidget,
+    );
     expect(opened, isEmpty);
     await tester.tap(retry);
     await tester.pumpAndSettle();

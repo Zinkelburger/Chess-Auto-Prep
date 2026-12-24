@@ -20,7 +20,7 @@ final class _Clipboard implements WindowInput {
   Future<String?> clipboard() async => text;
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {

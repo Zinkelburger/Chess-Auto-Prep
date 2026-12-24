@@ -67,3 +67,8 @@ final class StudyNameTaken extends StudyProblem {
 const studyChangedOnDisk = StudyProblem(
   'That study changed on disk. The list has been refreshed; try again.',
 );
+
+/// The sentence for a write the disk did not confirm, [what] with the
+/// store's own [detail], which may or may not end in a stop.
+String unconfirmed(String what, String detail) =>
+    '$what: ${detail.replaceFirst(RegExp(r'\.$'), '')}. Retry save to finish.';

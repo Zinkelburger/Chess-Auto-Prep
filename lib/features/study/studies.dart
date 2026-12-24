@@ -623,7 +623,7 @@ final class Studies extends ChangeNotifier {
         'A study named "${creation.ref.name}" already exists.',
       ),
       store.IoFailure(:final detail) => StudyProblem(
-        'Could not save the study: $detail. Retry save to finish.',
+        unconfirmed('Could not save the study', detail),
         retry: retrySave,
       ),
     };
