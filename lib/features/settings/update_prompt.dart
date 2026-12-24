@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../ui/dialog_content.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/problem_line.dart';
 import '../../ui/progress_line.dart';
@@ -158,7 +159,7 @@ class _UpdateDialogState extends State<_UpdateDialog>
               ? 'Updating to Chess Auto Prep ${offer.version}'
               : 'Chess Auto Prep ${offer.version} is available',
         ),
-        content: SizedBox(
+        content: DialogContent(
           width: dialogMedium,
           child: _updating ? _progress(context) : _question(),
         ),

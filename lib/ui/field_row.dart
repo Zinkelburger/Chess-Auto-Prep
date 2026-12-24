@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'list_row.dart';
 import 'theme.dart';
 
 /// A control with its name: the name on the left, the control at the end of
@@ -27,8 +28,10 @@ class FieldRow extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
-    return SizedBox(
-      height: fieldRowHeight,
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: rowExtent(context, fieldRowHeight),
+      ),
       child: Row(
         children: [
           Expanded(
@@ -37,9 +40,22 @@ class FieldRow extends StatelessWidget {
                 : Tooltip(message: tooltip, child: name),
           ),
           const SizedBox(width: Space.s),
-          child,
+          NamedByRow(child: child),
         ],
       ),
     );
   }
+}
+
+/// Says that the row a field stands in already names it, so the field does
+/// not write its name a second time on its own border. Its name for a
+/// screen reader stays.
+class NamedByRow extends InheritedWidget {
+  const NamedByRow({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<NamedByRow>() != null;
+
+  @override
+  bool updateShouldNotify(NamedByRow oldWidget) => false;
 }

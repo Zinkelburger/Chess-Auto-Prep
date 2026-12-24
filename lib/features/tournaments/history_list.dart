@@ -3,6 +3,8 @@ import 'package:intl/intl.dart';
 
 import '../../chess/tournament/result.dart';
 import '../../ui/list_message.dart';
+import '../../ui/list_row.dart';
+import '../../ui/pane_header.dart';
 import '../../ui/progress_line.dart';
 import '../../ui/search_field.dart';
 import '../../ui/theme.dart';
@@ -61,20 +63,12 @@ class _HistoryState extends State<TournamentHistory> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (i == 0 || group != _dateGroup(history[i - 1]))
-                    Padding(
-                      padding: const EdgeInsets.all(Space.s),
-                      child: Text(
-                        group,
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                    ),
-                  ListTile(
+                    SectionLabel(group),
+                  ListRow(
                     selected: widget.run.selected?.id == t.id,
-                    title: Text(t.config.name),
-                    subtitle: Text(
-                      '${widget.run.statusOf(t)} · ${t.games.length}/${t.config.gameCount} games\n${_scores(t)}',
-                    ),
+                    height: twoLineRowHeight,
                     onTap: () => widget.run.select(t),
+                    child: _words(context, t),
                   ),
                   if (widget.run.plays(t) && t.config.gameCount > 0)
                     ProgressLine(value: t.games.length / t.config.gameCount),
@@ -86,6 +80,35 @@ class _HistoryState extends State<TournamentHistory> {
       ],
     );
   }
+
+  /// The run's name over what came of it: the scores once it is over, how
+  /// far it got when it did not play all its games.
+  Widget _words(BuildContext context, Tournament t) {
+    final progress = tournamentProgress(widget.run, t);
+    return Tooltip(
+      message: '${t.config.name}\n$progress\n${_scores(t)}',
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(t.config.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(
+            widget.run.statusOf(t) == 'completed' ? _scores(t) : progress,
+            style: Theme.of(context).textTheme.bodySmall,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// How far [t] got: `Stopped · 4/10 games`.
+String tournamentProgress(TournamentRun run, Tournament t) {
+  final status = run.statusOf(t);
+  return '${status[0].toUpperCase()}${status.substring(1)} · '
+      '${t.games.length}/${t.config.gameCount} games';
 }
 
 String _scores(Tournament t) => t.standings

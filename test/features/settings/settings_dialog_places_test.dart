@@ -46,7 +46,7 @@ void main() {
   }
 
   SemanticsFlags flags(WidgetTester tester, String name) =>
-      tester.getSemantics(find.text(name)).flagsCollection;
+      tester.getSemantics(find.text(name).first).flagsCollection;
 
   testWidgets('the chosen place is marked, and none while searching', (
     tester,

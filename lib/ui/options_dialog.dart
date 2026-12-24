@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'dialog_content.dart';
 import 'list_row.dart';
 import 'theme.dart';
 
@@ -17,8 +18,7 @@ Future<T?> showOptionsDialog<T extends Object>(
   context: context,
   builder: (context) => AlertDialog(
     title: Text(title),
-    content: SizedBox(
-      width: dialogNarrow,
+    content: DialogContent(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

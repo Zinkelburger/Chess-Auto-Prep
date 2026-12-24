@@ -10,6 +10,7 @@ import '../../ui/app_icons.dart';
 import '../../ui/form_dialog.dart';
 import '../../ui/problem_line.dart';
 import '../../ui/segments.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../../ui/toggle_chip.dart';
 import '../../ui/tool_button.dart';
@@ -72,8 +73,10 @@ class BoardEditor extends StatefulWidget {
   /// The side at the bottom when the editor opens.
   final Side orientation;
 
-  /// How wide the editor is: the board, the gap and the controls.
-  static const width = editorBoardSize + Space.l + editorControlsWidth;
+  /// How wide the editor is: the board, the gap and the controls, which
+  /// grow with the text.
+  static double widthIn(BuildContext context) =>
+      editorBoardSize + Space.l + editorControlsWidth * textScaleOf(context);
 
   @override
   State<BoardEditor> createState() => _BoardEditorState();
@@ -150,7 +153,7 @@ class _BoardEditorState extends State<BoardEditor> {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: BoardEditor.width,
+      width: BoardEditor.widthIn(context),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -260,20 +263,23 @@ class _BoardEditorState extends State<BoardEditor> {
         Text('Castling', style: label),
         _castling('White', kingside: Square.h1, queenside: Square.a1),
         _castling('Black', kingside: Square.h8, queenside: Square.a8),
-        const SizedBox(height: Space.m),
-        Text('En passant', style: label),
-        const SizedBox(height: Space.xs),
-        Wrap(
-          spacing: Space.xs,
-          children: [
-            for (final square in [null, ...passable])
-              ToggleChip(
-                label: square?.name ?? 'None',
-                selected: _setup.epSquare == square,
-                onSelected: (_) => _set(_setup.withEnPassant(square)),
-              ),
-          ],
-        ),
+        // Asked only where a pawn could take that way.
+        if (passable.isNotEmpty) ...[
+          const SizedBox(height: Space.m),
+          Text('En passant', style: label),
+          const SizedBox(height: Space.xs),
+          Wrap(
+            spacing: Space.xs,
+            children: [
+              for (final square in [null, ...passable])
+                ToggleChip(
+                  label: square?.name ?? 'None',
+                  selected: _setup.epSquare == square,
+                  onSelected: (_) => _set(_setup.withEnPassant(square)),
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -286,7 +292,10 @@ class _BoardEditorState extends State<BoardEditor> {
     required Square queenside,
   }) => Row(
     children: [
-      SizedBox(width: editorSideLabelWidth, child: Text(side)),
+      SizedBox(
+        width: editorSideLabelWidth * textScaleOf(context),
+        child: Text(side),
+      ),
       for (final (rook, name) in [(kingside, 'O-O'), (queenside, 'O-O-O')])
         Row(
           children: [

@@ -235,6 +235,12 @@ nothing, and whatever in the card holds more than it shows keeps a thin
 scrollbar in sight. Rows are fixed: 34px list rows, 28px engine and reply rows, 32px
 search rows, 44px two-line rows (a name over what is known of it, or a game's players over when and where they played).
 
+At a larger text size everything measured in words grows by the same factor
+(`textScaleOf`): rows, columns, gutters, number boxes, dialogs. A word is never
+broken between its letters and a number is never cut; where the room runs out,
+a line wraps between words, ends in an ellipsis, or its table scrolls. Boards
+and symbols keep their size.
+
 ### Named Rules
 **The Still Page Rule.** Reading views never shift: fixed-height feedback lines, panes and rows keep their size whether they hold anything or not, and hover never resizes a row.
 
@@ -305,7 +311,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 7. The filled button completes the pane's task: never a retry, never a copy, never one per list row; one per pane.
 
 ### Dialogs
-- **Style:** Graphite Panel, 1px outline, 8px radius, no shadow; the title in the 18px title style. Three widths: narrow 360px (a name or a few values), medium 480px (a form of several fields, a confirm with a long reason), wide 640px (a list beside what it shows, a long form). A list inside a dialog is a fixed height so the dialog does not grow and shrink.
+- **Style:** Graphite Panel, 1px outline, 8px radius, no shadow; the title in the 18px title style. Three widths: narrow 360px (a name or a few values), medium 480px (a form of several fields, a confirm with a long reason), wide 640px (a list beside what it shows, a long form). A list inside a dialog is a fixed height so the dialog does not grow and shrink, and a dialog with nothing to list is a narrow one that says so. Widths and heights grow with the text (`dialog_content`) and stop 24px inside the window. Fields and groups are 12px apart, a group's caption 4px over it. Settings is the one larger dialog: 760×600px, or as much of it as the window has.
 - **Form:** `form_dialog`: the fields, the held problem line under them, the progress line under the title while it works, then Cancel on the left and the one filled button on the right, on every platform. Enter presses the filled button whenever it is on, from a one-line field after the field has taken its value; a field of several lines keeps Enter for its new line, and a focused button keeps Enter for itself. Escape and a click outside are Cancel. While it saves or sends, Escape and the click outside do nothing and Cancel is off, or says `Stop` when the work can be stopped.
 - **Cancel or Close:** Cancel when the dialog holds something typed or chosen; Close when there is nothing to lose (a list of engines, storage, problem details).
 - **Confirm:** `confirm_dialog`. The title is the question, naming the thing in curly quotes: `Delete chapter “Najdorf”?`, `Remove “Alex” from “Club”?`. The message says what survives or what follows, without repeating the question. The confirming verb is the filled button; a destructive confirm (delete, remove, clear, replace, discard, or one that closes the app) starts with Cancel, or its safe stand-in (`Stay here`, `Later`), focused, so Enter and Escape both keep everything.
@@ -328,12 +334,15 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Style:** every field is a dense outlined box with its name on the border (the theme's default), the shared `search_field`, `choice_field`, `number_field` controls and a dialog's text fields alike; search always shows its magnifier and clear action. The move field under the board is named `Move` on its border.
 - **Choices:** typeable ChoiceField, NumberStepper or a segmented button. Never a dropdown the player cannot type into.
 - **Filters:** compact Field / Rule / Value rows; selected sets as removable chips.
-- **On and off:** a `check_row` (a tick and its words, the row clickable) for a setting in a pane or dialog, `toggle_chip`s for a set of choices; the Settings dialog's rows keep their switch. A tick that enables a number beside it (`Last 14 days`, Maia fallback under N games) stays one composite row.
-- **Named values:** a stepper or choice sits in a `field_row`: its name on the left, the control at the end of the line.
+- **On and off:** a `check_row` (a tick flush with the fields over it and its words, the row clickable) for a setting in a pane or dialog, `toggle_chip`s for a set of choices; the Settings dialog's rows keep their switch. A tick that enables a number beside it (`Last 14 days`, Maia fallback under N games) stays one composite row.
+- **Named values:** a stepper or choice sits in a `field_row`: its name on the left, the control at the end of the line; the control's border then repeats no name.
+- **Numbers:** a `number_field`'s box is as wide as its largest number and its unit, which sits in the box.
+- **Moments:** when something was made or kept is `momentOf`: `Today 14:32`, `Yesterday 9:05`, `Dec 3 14:32`, the year only when it is another one.
 
 ### Lists and tables
 - **Column top:** `pane_header`: the column's name in the label style, its `+` or `⋯` right after the name, the `«` in the corner; a way back (`Back to studies`) before the name. Headings inside a list are `SectionLabel`s; the count over a list (`12 of 340`), with its `Filters` or `Clear filters` at the end, is a `CountLine`.
 - **Page and board:** a mode with a page and a board (Players) opens a row of the page on the board. The board's column starts with the back arrow and the name of the list left, which is found as it was: its group, search and place. In a group it ends that line with `‹ 3 of 18 ›`, so the next one needs no way back.
+- **Tables:** a table wider than its page scrolls sideways with its scrollbar always shown; a crosstable heads its opponents with their places, not their names, and has no such columns for two players. A cell with no value is a muted `–`.
 - **Rows:** `list_row`: fixed height, the whole row a click target, ink on charcoal, the selected row filled in Selection Grey. A row with actions ends in its `⋯` button, and a right click or Shift+F10 opens the same menu. Numbers right-aligned in mono gutters (engine score 54px, explorer games 96px).
 - **Empty, reading, failed:** `list_message`, one sentence at the list's top left where the first row would be, never centred. An empty list adds the one labelled button that fills it (`No repertoires yet.` + `New repertoire…`), and the header's `+` appears only once the list has something in it, so the two never show together. A list being read says `Reading repertoires…`, no spinner. A list that could not be read says `Could not read …` with `Try again`, without asking the player to try again. A search with no result: `Nothing matches "q".` The button is as wide as its words; the Moves pane with no moves says `No moves` at its top left the same way.
 - **Problem line:** `problem_line`, what could not be done in the error colour on a fixed-height line (all of it on hover), its one fix (`Try again`, `Retry save`) at its end; screen readers say it as it appears.
@@ -354,7 +363,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Bughouse:** one block of rows per board, each row one move for the player on move there, the move in bold, its score in pawns for A + B (a line without one reads a muted `—`, a choice to wait a muted `sit` that says why on hover); with two boards the rows sit under their board and both move lists stand side by side in the panel. The engine's moves are drawn on the board as lila draws them: its choice in pale blue (`engineBestArrow`), close alternatives in thinner pale grey (`engineOtherArrow`).
 
 ### Bughouse reserve (lila's pocket)
-- **Style:** lila's crazyhouse pocket, kept on purpose over the flat rules: five square-sized slots (pawn to queen) in a #888 grey well with lila's inset top shade, 4px radius, beside the seat's letter. A held piece shows in full with its count in white bold on lila's orange (#D64F00) in the slot's lower right; an empty slot keeps its place with the piece at 10% opacity. On the player's turn a slot brightens to #AAA under the pointer, a picked piece takes the board's selection green, and its drop squares are ringed on the board.
+- **Style:** lila's crazyhouse pocket on this app's surfaces: five square-sized slots (pawn to queen), 4px radius, flush with the board's left edge, then the turn dot and the seat's letter. What a player holds stands out: a held piece shows in full on lila's #888 grey with its count in white bold on lila's orange (#D64F00) in the slot's lower right; an empty slot is Graphite Panel with the piece at 20% opacity. On the player's turn a slot brightens to #AAA under the pointer, a picked piece takes the board's selection green, and its drop squares are ringed on the board.
 - **Add and take away:** while the pointer is over a slot (or one of its controls has focus), that slot shows a − in its upper left corner and a + in its upper right: a dark chip (`labHandStep`, 4px radius) with a white sign, two fifths of the slot within 16–24px. Hidden, they take no room, so the hands are only a square tall and the board gets the height; a − with nothing to take and a + at 16 are left out.
 - **Player and clock:** a game read from a file has, at the right end of each hand's row, the player's name (Body Small, full ink; rating muted) over the seat's clock in 16px mono, 600; the clock of the player on move in full ink, the other muted. Under 40px of height the name sits beside the clock. The name is cut short before the clock ever is.
 
@@ -374,7 +383,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 ## Do's and Don'ts
 
 ### Do:
-- **Do** keep every gap on the 4 / 8 / 12 / 16 / 24 scale and every size in `lib/ui/theme.dart`.
+- **Do** keep every gap on the 4 / 8 / 12 / 16 / 24 scale and every size in `lib/ui/theme.dart` (Bughouse's in `ui/bughouse_sizes.dart`).
 - **Do** reuse the controls in `lib/ui/` (search_field, choice_field, number_field, field_row, check_row, toggle_chip, segments, tool_button, game_stepper, pane_header, list_row, list_message, problem_line, progress_line, form_dialog, name_dialog, confirm_dialog, options_dialog, choice_dialog, app_menu, menu_entry, row_actions, action_context_menu, pane_tabs, selection, app_action). A stepper or choice sits in a `field_row` that names it; a set of on/off choices is `toggle_chip`s, which never grow a tick.
 - **Do** write labels and tooltips behaviour-first: the first sentence says what the control does; the binding comes from `ui/app_keys.dart`.
 - **Do** follow Lichess conventions for the board, arrows, explorer and engine lines.

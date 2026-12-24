@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'dialog_content.dart';
 import 'list_message.dart';
+import 'list_row.dart';
 import 'search_field.dart';
 import 'theme.dart';
 
@@ -105,8 +107,7 @@ class _ChoiceDialogState<T extends Object> extends State<_ChoiceDialog<T>> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(widget.title),
-      content: SizedBox(
-        width: dialogNarrow,
+      content: DialogContent(
         height: choiceDialogHeight,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -142,13 +143,16 @@ class _ChoiceDialogState<T extends Object> extends State<_ChoiceDialog<T>> {
     }
     return ListView.builder(
       itemCount: matches.length,
-      itemBuilder: (context, index) => ListTile(
-        dense: true,
-        title: Text(
-          widget.label(matches[index]),
-          overflow: TextOverflow.ellipsis,
-        ),
+      itemBuilder: (context, index) => ListRow(
         onTap: () => _pick(matches[index]),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            widget.label(matches[index]),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ),
     );
   }

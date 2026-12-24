@@ -48,9 +48,8 @@ void main() {
       expect(app.requests.mode, Mode.engineTournament);
       expect(app.parts.session.chapter, same(chapter));
       expect(app.parts.tournaments!.selected!.id, 'outside');
-      expect(find.text('vs Alpha'), findsOneWidget);
       expect(
-        find.text('2 s / move · Round robin · 10 games per pairing'),
+        find.textContaining('2 s / move · Round robin · 10 games per pairing'),
         findsOneWidget,
       );
       await tester.tap(find.text('Show final positions'));
