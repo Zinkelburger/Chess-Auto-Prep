@@ -60,7 +60,7 @@ void main() {
     await tester.tap(find.widgetWithText(MenuItemButton, 'Explorer'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Search in Databases'));
+    await tester.tap(find.byTooltip(RegExp('^Search in Databases')));
     await tester.pumpAndSettle();
 
     expect(app.requests.mode, Mode.databases);

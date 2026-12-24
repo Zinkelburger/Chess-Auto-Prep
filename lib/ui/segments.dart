@@ -86,11 +86,12 @@ class Segments<T> extends StatelessWidget {
           child: _button(context),
         );
 
-  /// How wide the widest of the answers in words is.
+  /// How wide the widest of the answers in words is, less the pixel or two
+  /// [wordsWidth] allows over the words: the button is no wider for it.
   double _widest(BuildContext context) => [
     for (final ButtonSegment(:label) in segments)
       if (label case Text(:final data?))
-        wordsWidth(context, data, Theme.of(context).textTheme.labelLarge),
+        wordsWidth(context, data, Theme.of(context).textTheme.labelLarge) - 2,
   ].fold(0, max);
 
   Widget _button(BuildContext context) => SegmentedButton<T>(

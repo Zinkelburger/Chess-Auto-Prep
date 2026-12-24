@@ -178,10 +178,6 @@ const variationIndent = 14.0;
 /// The row of first / back / forward / end buttons under the moves.
 const navRowHeight = 36.0;
 
-/// The least height the card's panes keep over the edit strip: a pane's tabs
-/// and a few lines under them.
-const cardPanesMinHeight = 3 * paneTabHeight;
-
 /// What one of that row's buttons takes, and `Read | Edit` before them at
 /// the normal text size: with less room the buttons go on a row of their own.
 const navButtonWidth = 40.0;

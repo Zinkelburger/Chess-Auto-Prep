@@ -7,6 +7,7 @@ import '../ui/app_action.dart';
 import '../ui/app_icons.dart';
 import '../ui/pane_tabs.dart';
 import '../ui/shown_scrollbars.dart';
+import '../ui/text_scale.dart';
 import '../ui/theme.dart';
 import 'action_layout.dart';
 import 'action_panes.dart';
@@ -202,7 +203,7 @@ class _ReadingCard extends StatelessWidget {
                 constraints: BoxConstraints(
                   maxHeight: max(
                     0,
-                    card.maxHeight - 2 * navRowHeight - cardPanesMinHeight,
+                    card.maxHeight - 2 * navRowHeight - cardPanesMinHeight(context),
                   ),
                 ),
                 child: ShownScrollbars(

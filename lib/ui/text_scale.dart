@@ -11,3 +11,7 @@ double textScaleOf(BuildContext context) =>
 /// room around them stays.
 double paneTabExtent(BuildContext context) =>
     paneTabHeight + smallLineHeight * (textScaleOf(context) - 1);
+
+/// The least height the card's panes keep over the edit strip: a pane's tabs
+/// and a few lines under them.
+double cardPanesMinHeight(BuildContext context) => 3 * paneTabExtent(context);
