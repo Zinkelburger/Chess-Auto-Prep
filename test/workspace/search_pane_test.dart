@@ -247,13 +247,13 @@ void main() {
     // Found by a deeper search, off this one's lines: worth more, and never
     // walked to from here.
     store.keep(
-      [
+      const [
         Find(
           kind: FindKind.trap,
-          sans: const ['Kd2', 'Kd8', 'Kc3', 'Kc7'],
+          sans: ['Kd2', 'Kd8', 'Kc3', 'Kc7'],
           ply: 4,
           keyPly: 3,
-          fen: const Fen(kingAndPawn),
+          fen: Fen(kingAndPawn),
           evalCp: 900,
           lossCp: 900,
           share: 1,
