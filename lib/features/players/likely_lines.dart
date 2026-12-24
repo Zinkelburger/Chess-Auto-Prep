@@ -403,15 +403,17 @@ final class _Walk {
     final gone = <_Ours>{};
     void visit(_Ours at, double chance) {
       if (!gone.add(at) || at.sans.length >= _plies) return;
-      for (final their in at.next ?? _after(at.fen, at.sans)) {
-        for (final (games, reply) in _commonAt(their)) {
-          final onward = chance * games / their.total;
-          if (onward < _leastChance) continue;
-          if (reply.answered) {
-            visit(reply, onward);
-          } else {
-            found[reply] ??= (onward, _gap(their, reply, games));
-          }
+      final onwards = [
+        for (final their in at.next ?? _after(at.fen, at.sans))
+          for (final (games, reply) in _commonAt(their))
+            (their, games, reply, chance * games / their.total),
+      ];
+      for (final (their, games, reply, onward) in onwards) {
+        if (onward < _leastChance) continue;
+        if (reply.answered) {
+          visit(reply, onward);
+        } else {
+          found[reply] ??= (onward, _gap(their, reply, games));
         }
       }
     }
