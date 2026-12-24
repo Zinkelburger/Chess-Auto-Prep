@@ -188,6 +188,7 @@ class SearchTable extends StatelessWidget {
     super.key,
     required this.rows,
     required this.ours,
+    required this.side,
     required this.sides,
     required this.engineDepthAt,
     this.scoredBy = 'Engine',
@@ -203,6 +204,10 @@ class SearchTable extends StatelessWidget {
 
   /// Whether the side at the bottom of the board is the one to move.
   final bool ours;
+
+  /// The side at the bottom of the board, whose share of the points the
+  /// engine's number is said as on hover.
+  final Side side;
 
   /// The sides a search was made for, a column each: both, or the one the
   /// mainline book is for.
@@ -224,8 +229,7 @@ class SearchTable extends StatelessWidget {
   /// The model that stood in where a database had too few games.
   final OpponentModel model;
 
-  /// What the one `Score` column is, where only one side was searched;
-  /// null for the book, whose value is ChessDB's.
+  /// What the one `Score` column is, where only one side was searched.
   final String? valueTip;
 
   @override
@@ -282,6 +286,7 @@ class SearchTable extends StatelessWidget {
                 return _RowView(
                   key: ValueKey(row.move.uci),
                   row: row,
+                  side: side,
                   sides: sides,
                   played: played,
                   replies: replies,
@@ -402,8 +407,7 @@ class _Header extends StatelessWidget {
                   style: style,
                 ),
               ),
-            // One side searched is one column; the book's score is ChessDB's,
-            // not a model's, and says nothing more.
+            // One side searched is one column.
             if (sides case [_])
               switch (valueTip) {
                 final tip? => Tooltip(
@@ -438,6 +442,7 @@ class _RowView extends StatelessWidget {
   const _RowView({
     super.key,
     required this.row,
+    required this.side,
     required this.sides,
     required this.played,
     required this.replies,
@@ -450,6 +455,7 @@ class _RowView extends StatelessWidget {
   });
 
   final SearchRow row;
+  final Side side;
   final List<Side> sides;
   final bool played;
   final bool replies;
@@ -475,19 +481,40 @@ class _RowView extends StatelessWidget {
         : Tooltip(message: tip, child: cell);
   }
 
-  /// The reply the move meets most, a trap's marked `?` as in its own row; a
-  /// muted dash where the search has not asked.
-  Widget _reply(BuildContext context, TextStyle style) => _Cell(
-    switch (row.reply) {
-      null => '–',
-      (:final move, :final share, :final from, :final trap) => displaySan(
-        context,
-        '${move.san}${trap ? '?' : ''} ${_shareText(share, from)}',
+  /// The reply the move meets most, a trap's marked `?` as in its own row,
+  /// and how often; a muted dash where the search has not asked. A long move
+  /// gives way to the number, and resting on it says it whole.
+  Widget _reply(BuildContext context, TextStyle style) {
+    final reply = row.reply;
+    if (reply == null) return _Cell('–', width: searchReplyWidth, style: style);
+    final (:move, :share, :from, :trap) = reply;
+    final san = displaySan(context, '${move.san}${trap ? '?' : ''}');
+    final often = _shareText(share, from);
+    return SizedBox(
+      width: MediaQuery.textScalerOf(context).scale(searchReplyWidth),
+      child: Tooltip(
+        message: '$san $often',
+        child: Padding(
+          padding: const EdgeInsets.only(left: Space.xs),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Flexible(
+                child: Text(
+                  san,
+                  style: style,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: Space.xs),
+              Text(often, style: style, maxLines: 1, softWrap: false),
+            ],
+          ),
+        ),
       ),
-    },
-    width: searchReplyWidth,
-    style: style,
-  );
+    );
+  }
 
   /// The move, a trap's marked `?` and saying on hover what it costs, then
   /// how many traps wait in the lines after it.
@@ -528,6 +555,20 @@ class _RowView extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  /// The engine's number as the score beside it is written, so the two can
+  /// be compared, and its depth.
+  ///
+  /// Example: `+0.73 is 43.3% for Black. Depth 22`.
+  String _engineTip(int cp) {
+    final white = side == Side.white;
+    final share = scoreText(expectedScore(Eval(white ? cp : -cp)));
+    final depth = engineDepth == null
+        ? 'Depth unknown (saved or database result)'
+        : 'Depth $engineDepth';
+    return '${_engineText(cp)} is $share for ${white ? 'White' : 'Black'}. '
+        '$depth';
   }
 
   /// A number nobody has given: a dash, never a level score.
@@ -579,9 +620,7 @@ class _RowView extends StatelessWidget {
               switch (row.engineCp) {
                 null => _unscored(muted),
                 final cp => Tooltip(
-                  message: engineDepth == null
-                      ? 'Depth unknown (saved or database result)'
-                      : 'Depth $engineDepth',
+                  message: _engineTip(cp),
                   child: _Cell(
                     _engineText(cp),
                     width: searchValueWidth,
@@ -630,6 +669,15 @@ String trapsBelowTip(TrapScent below) {
 
 /// What the one score column of a search made for [side] holds.
 String searchScoreTip(Side side) => _Header.sideTip(side);
+
+/// [searchScoreTip] of a mainline book, whose moves are ChessDB's.
+String bookScoreTip(Side side) {
+  final (prepared, other) = side == Side.white
+      ? ('White', 'Black')
+      : ('Black', 'White');
+  return 'What $prepared scores: $prepared plays the chapter\'s move or '
+      'ChessDB\'s best, $other replies the way masters do.';
+}
 
 /// Who gave a share, for its tooltip: the [database]'s games, or [model]
 /// at [elo] where the database had fewer than [fallbackUnder] games.

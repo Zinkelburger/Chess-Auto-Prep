@@ -160,7 +160,8 @@ final class KeptBoard {
   NodePath cursor = const NodePath.root();
 
   /// Whether the board was put up to look at one of many positions, so the
-  /// next of them takes its place while nothing was done on it.
+  /// next of them takes its place while nothing was done on it. A search
+  /// started on it makes it a board to keep.
   bool passing = false;
 
   /// Earlier versions of the board, newest last, and the versions undo

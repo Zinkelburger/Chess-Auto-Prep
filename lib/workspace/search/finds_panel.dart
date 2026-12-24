@@ -289,6 +289,8 @@ class _FindsPanelState extends State<FindsPanel>
             : 'None of these kinds.',
       );
     }
+    // Which side a find is for is news only where the list mixes them.
+    final mixed = shown.any((kept) => kept.side != shown.first.side);
     return ListView.builder(
       itemCount: shown.length,
       itemExtent: rowExtent(context, twoLineRowHeight),
@@ -297,6 +299,7 @@ class _FindsPanelState extends State<FindsPanel>
         return _FindRow(
           key: ValueKey(kept.id),
           kept: kept,
+          saysSide: mixed,
           open: finds.selected == kept.id,
           onOpen: () => _open(kept),
           onRemove: () => finds.remove(kept.id),
@@ -402,6 +405,7 @@ class _FindRow extends StatelessWidget {
   const _FindRow({
     super.key,
     required this.kept,
+    required this.saysSide,
     required this.open,
     required this.onOpen,
     required this.onRemove,
@@ -411,6 +415,9 @@ class _FindRow extends StatelessWidget {
   });
 
   final KeptFind kept;
+
+  /// Whether the row says the side the find is for.
+  final bool saysSide;
 
   /// Whether its line is the one on the board.
   final bool open;
@@ -453,9 +460,11 @@ class _FindRow extends StatelessWidget {
                     style: monoText.copyWith(color: scheme.onSurface),
                   ),
                   TextSpan(
-                    text:
-                        '  ${kindName(find.kind)} as '
-                        '${kept.side == Side.white ? 'White' : 'Black'}',
+                    text: [
+                      '  ${kindName(find.kind)}',
+                      if (saysSide)
+                        kept.side == Side.white ? 'as White' : 'as Black',
+                    ].join(' '),
                   ),
                 ],
               ),

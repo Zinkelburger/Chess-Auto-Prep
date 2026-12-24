@@ -14,6 +14,7 @@ import 'package:chess_auto_prep/workspace/board/preview_target.dart';
 import 'package:chess_auto_prep/workspace/search/fill_gaps.dart';
 import 'package:chess_auto_prep/workspace/search/fill_states.dart';
 import 'package:chess_auto_prep/workspace/search/finds.dart';
+import 'package:chess_auto_prep/workspace/search/search_line.dart';
 import 'package:chess_auto_prep/workspace/search/search_pane.dart';
 import 'package:chess_auto_prep/workspace/search/search_results.dart';
 import 'package:chess_auto_prep/workspace/search/search_settings.dart';
@@ -123,11 +124,15 @@ void main() {
     // Our best move, then the reply made most often, as an engine line is
     // written; the value before it is the position's.
     expect(find.text('1. e4', findRichText: true), findsOneWidget);
-    expect(find.text('Kd8', findRichText: true), findsOneWidget);
+    final reply = find.descendant(
+      of: find.byType(SearchLine),
+      matching: find.text('Kd8', findRichText: true),
+    );
+    expect(reply, findsOneWidget);
     expect(find.byTooltip('Show full line'), findsOneWidget);
     expect(find.text('Your move'), findsOneWidget);
     expect(find.text('Played'), findsNothing, reason: 'no row has a share');
-    await tester.tap(find.text('Kd8', findRichText: true));
+    await tester.tap(reply);
     await tester.pumpAndSettle();
     final session = fixture.session;
     expect(
@@ -251,6 +256,30 @@ void main() {
     await tester.tap(find.text('Next trap'));
     expect(opened!.find.sans.take(2), ['e4', 'Kf7']);
     expect(opened!.find.keyPly, 1);
+    // On another board that plays the line, the way to the next trap stands
+    // alone: what a new search would be says nothing of these results.
+    final elsewhere = analysisBoard(
+      side: Side.white,
+      root: const Fen(kingAndPawn),
+      sans: const ['e4', 'Kf7'],
+    );
+    await tester.runAsync(
+      () => fixture.session.showAnalysisBoard(elsewhere, null, true),
+    );
+    fixture.session.cursor.back();
+    await tester.pump();
+    expect(find.text('Next trap'), findsOneWidget);
+    expect(find.textContaining('Maia 2200'), findsNothing);
+    // Searched on, the board is kept: the next line gets another.
+    final searched = fixture.session.analysisPage;
+    await tester.runAsync(
+      () => fill.start(const FillRequest(elo: 2200, depthPlies: 1)),
+    );
+    await tester.runAsync(
+      () => fixture.session.showAnalysisBoard(elsewhere, null, true),
+    );
+    expect(fixture.session.analysisPage, isNot(same(searched)));
+    await tester.pump();
     // Another board has nothing of the search to walk.
     await tester.runAsync(
       () => fixture.session.showAnalysisBoard(analysisBoard(side: Side.white)),
@@ -881,13 +910,13 @@ void main() {
     expect(settings.value.expectimax.depth, 2);
     expect(find.text('Your move'), findsOneWidget);
     // Depth is on the Engine value's hover, not a column of its own.
-    expect(find.byTooltip('Depth 22'), findsWidgets);
+    expect(find.byTooltip(RegExp(r'Depth 22$')), findsWidgets);
     expect(find.text('22'), findsNothing);
     // One side was searched, so one score column beside the engine's; the
     // side is named on its button alone.
     expect(find.text('Score'), findsOneWidget);
     expect(find.text('They play'), findsOneWidget);
-    expect(find.text('Kd8 70%'), findsNWidgets(6), reason: 'after each move');
+    expect(find.byTooltip('Kd8 70%'), findsNWidgets(6));
     expect(find.text('White'), findsOneWidget, reason: 'the side\'s button');
     expect(find.text('Black'), findsNothing);
     // The search covers the board to the depth asked for: going on would

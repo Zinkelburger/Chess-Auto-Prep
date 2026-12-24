@@ -6,6 +6,7 @@ import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/search/search_table.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 
 const _board = Fen('r4rk1/pppbqppp/2n5/8/3N4/2N5/PPP2PPP/R2QR1K1 b - - 2 13');
@@ -263,6 +264,7 @@ void main() {
                 child: SearchTable(
                   rows: searchRows(side: Side.white, mine: replies(from)),
                   ours: false,
+                  side: Side.white,
                   sides: const [Side.white, Side.black],
                   engineDepthAt: (_) => null,
                   shareTip: tip,
@@ -330,6 +332,7 @@ void main() {
                   other: forWhite,
                 ),
                 ours: true,
+                side: Side.black,
                 sides: sides,
                 engineDepthAt: (after) =>
                     after.value == 'after Qb4' ? 18 : null,
@@ -369,7 +372,10 @@ void main() {
       expect(find.text('49.1%'), findsOneWidget);
       expect(find.text('+0.10'), findsOneWidget);
       expect(find.text('…'), findsOneWidget, reason: 'Qc5 is not searched');
-      expect(find.byTooltip('Depth 18'), findsOneWidget);
+      expect(
+        find.byTooltip('-0.20 is 51.8% for Black. Depth 18'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Qb4'));
       expect(played?.move.san, 'Qb4');
       expect(tester.takeException(), isNull);
@@ -397,6 +403,7 @@ void main() {
             body: SearchTable(
               rows: searchRows(side: Side.white, mine: book),
               ours: false,
+              side: Side.white,
               sides: const [Side.white],
               engineDepthAt: (_) => null,
               onHover: (_, _) {},
@@ -457,6 +464,7 @@ void main() {
                 child: SearchTable(
                   rows: rows,
                   ours: true,
+                  side: Side.white,
                   sides: const [Side.white],
                   engineDepthAt: (_) => null,
                   onHover: (_, _) {},
@@ -470,7 +478,8 @@ void main() {
       );
       await at(360);
       expect(find.text('They play'), findsOneWidget);
-      expect(find.text('Nxe4? 48%'), findsOneWidget);
+      expect(find.text('Nxe4?'), findsOneWidget);
+      expect(find.text('48%'), findsOneWidget);
       expect(find.text('–'), findsOneWidget, reason: 'd3 is not searched');
       expect(find.text('12 traps'), findsOneWidget);
       expect(find.text('Played'), findsNothing);
@@ -479,6 +488,65 @@ void main() {
       expect(find.text('12 traps'), findsOneWidget);
       expect(find.text('56.0%'), findsOneWidget);
       expect(find.text('Engine'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a long reply gives way to how often it is played', (
+      tester,
+    ) async {
+      const long = MoveRef(uci: 'c7d8q', san: 'cxd8=Q+');
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: darkTheme(),
+          home: Scaffold(
+            body: SizedBox(
+              width: 360,
+              child: SearchTable(
+                rows: const [
+                  SearchRow(
+                    move: MoveRef(uci: 'd3', san: 'd3'),
+                    after: Fen('after d3'),
+                    engineCp: 10,
+                    white: (score: 0.5, searched: true),
+                    reply: (
+                      move: long,
+                      share: 1,
+                      from: RepliesFrom.maia,
+                      trap: true,
+                    ),
+                  ),
+                ],
+                ours: true,
+                side: Side.white,
+                sides: const [Side.white],
+                engineDepthAt: (_) => null,
+                onHover: (_, _) {},
+                onLeave: () {},
+                onPlay: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      bool cut(String text) => tester
+          .renderObject<RenderParagraph>(
+            find.descendant(
+              of: find.text(text),
+              matching: find.byType(RichText),
+            ),
+          )
+          .didExceedMaxLines;
+      expect(cut('cxd8=Q+?'), isTrue);
+      final number = tester.renderObject<RenderBox>(find.text('~100%'));
+      expect(
+        number.size.width,
+        greaterThanOrEqualTo(number.getMaxIntrinsicWidth(double.infinity)),
+      );
+      expect(
+        tester.getRect(find.text('~100%')).left,
+        greaterThanOrEqualTo(tester.getRect(find.text('cxd8=Q+?')).right),
+      );
+      expect(find.byTooltip('cxd8=Q+? ~100%'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -515,6 +583,7 @@ void main() {
                 child: SearchTable(
                   rows: rows,
                   ours: false,
+                  side: Side.white,
                   sides: const [Side.white],
                   valueTip: searchScoreTip(Side.white),
                   engineDepthAt: (_) => null,

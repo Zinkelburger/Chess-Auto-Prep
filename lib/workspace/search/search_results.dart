@@ -82,9 +82,10 @@ class SearchResults extends StatelessWidget {
             child: SearchTable(
               rows: rows,
               ours: session.cursor.fen.whiteToMove == (side == Side.white),
+              side: side,
               sides: both ? const [Side.white, Side.black] : [side],
               valueTip: found.request.method == SearchMethod.mainline
-                  ? null
+                  ? bookScoreTip(side)
                   : searchScoreTip(side),
               engineDepthAt: fill.engineDepthAt,
               scoredBy: found.request.method == SearchMethod.mainline

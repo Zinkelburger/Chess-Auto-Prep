@@ -598,11 +598,15 @@ String expectimaxText(double value) {
 }
 
 /// The score a search wrote in a move's comment, as [scoreText] writes it, or
-/// null: its `[%score]`, or what its `[%expectimax]` stands for where that is
-/// all there is.
+/// null: its `[%score]`, or what its `[%expectimax]` stands for. Beside a
+/// `[%games]` the `[%score]` is what players scored in that many database
+/// games, as drafts used to carry it, and says nothing of the search.
 String? scoreIn(String? comment) {
   if (comment == null) return null;
-  if (_scoreToken.firstMatch(comment)?.group(1) case final score?) return score;
+  if (!comment.contains('[%games')) {
+    final score = _scoreToken.firstMatch(comment)?.group(1);
+    if (score != null) return score;
+  }
   final pawns = double.tryParse(
     _expectimaxToken.firstMatch(comment)?.group(1) ?? '',
   );

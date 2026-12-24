@@ -112,7 +112,11 @@ void main() {
       'This chapter is pressed', (tester) async {
     await openWith(tester, chapterWith('1. d4 d5'));
     expect(find.textContaining('f6?', findRichText: true), findsOneWidget);
-    expect(find.textContaining('Trap as White', findRichText: true), findsOne);
+    expect(
+      find.textContaining('as White', findRichText: true),
+      findsNothing,
+      reason: 'every find is for one side',
+    );
     await tester.tap(find.text('This chapter'));
     await tester.pumpAndSettle();
     expect(find.text('None in this chapter.'), findsOneWidget);

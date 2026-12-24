@@ -55,7 +55,10 @@ class SearchStatusLine extends StatelessWidget {
         ? const FillIdle()
         : fill.state;
     final problem = this.problem;
-    final (words, brief, error) = _said(state);
+    // Beside the way into another board's results, what a new search would
+    // be says nothing about what is shown.
+    final silent = state is FillIdle && problem == null && _outcome != null;
+    final (words, brief, error) = silent ? ('', '', false) : _said(state);
     final style = theme.textTheme.bodySmall?.copyWith(
       color: error ? theme.colorScheme.error : null,
       // Figures of one width, so the count does not come and go as it ticks.
@@ -79,7 +82,7 @@ class SearchStatusLine extends StatelessWidget {
                 // The line is one line; resting on it says the rest.
                 Expanded(
                   child: Tooltip(
-                    message: state is FillIdle && problem == null
+                    message: !silent && state is FillIdle && problem == null
                         ? _plan
                         : words,
                     child: LayoutBuilder(

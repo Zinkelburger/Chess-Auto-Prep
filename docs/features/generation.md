@@ -62,7 +62,7 @@ search.
   found traps `Next trap`; after one that found only other positions `N found`
   (opens the Positions list). Both are there while the run's results are the
   board's: on the document searched, and on a line of the search on another
-  board.
+  board, where they stand alone.
 - **Line** — one row over the table, written as an engine line is: what the
   side prepared scores from here, then the search's line from the board
   (`52.1%  5.Nbd2 d6 6.c3`): our best move, the reply played most, and so on to
@@ -73,11 +73,15 @@ search.
   `Their reply`, `Played`, `Score`, `Engine`. `Score` is the share of the points
   the side prepared scores after the move when it plays its best and the other
   replies as players do: `47.7%`, Black's own when Black is prepared. It is the
-  number in a draft's `[%score]` and in the Replies tab. With `Other side too`
+  number in a draft's `[%score]` and in the Replies tab. (A `[%score]` beside a
+  `[%games]`, in older drafts, is what players scored in that many database
+  games; there the Replies tab reads the `[%expectimax]`.) With `Other side too`
   the one column is two, `White` and `Black`: each side's own score in its own
   search of the same board. `Engine` is the engine's evaluation from White's
-  side, as everywhere in the app. `They play` is the reply a move of ours meets
-  most and how often (`Bc5 47%`, a trap's marked `?`); `Played` is how often
+  side, as everywhere in the app; resting on it says the same as a score for the
+  side prepared (`+0.73 is 43.3% for Black. Depth 22`). `They play` is the reply a move of ours meets
+  most and how often (`Bc5 47%`, a trap's marked `?`; a long move is cut before
+  the number is, and said whole on hover); `Played` is how often
   players make the move, a column only where a move has a share (their replies;
   our moves too with `Other side too`). A pane too narrow for all of them leaves
   out `They play`, then `Engine`, never `Played` or `Score`. A move with traps in the lines after it says
@@ -85,8 +89,8 @@ search.
   after this move. The likeliest comes up in 1 of 12 games from here.`). A
   model stand-in share reads `~38%` with `~ Estimated by Maia where database
   games are sparse.` (the model named is the one the search used); a trap reply is marked `?` (`Trap: Played 34%, loses 1.8
-  against their best`). Hovering an Engine value names its depth (`Depth 22`,
-  or `Depth unknown (saved or database result)`). A number nobody has given is
+  against their best`). The Engine hover's depth can be `Depth unknown (saved or
+  database result)`. A number nobody has given is
   a dash (`Nothing has scored this move`). In a mainline book the last column is
   `ChessDB`. Clicking a row plays the move; hovering floats the position,
   except over the rows that come up under the pointer after a click, until
@@ -133,8 +137,8 @@ search.
   board is a chapter, or the line of a find opened from the list; any other
   board lists every find; on from the start where the chapter plays to any of
   the finds, off where it plays to none, as after a first search from its last
-  move). A row reads `4.d4 Bc5?  Trap as White` over `played 29%, loses 1.7
-  · 1 in 3`; `⋯` offers `Train this line` (traps) and `Remove`.
+  move). A row reads `4.d4 Bc5?  Trap` (`Trap as White` where the list holds
+  finds for both sides) over `played 29%, loses 1.7 · 1 in 3`; `⋯` offers `Train this line` (traps) and `Remove`.
   Empty: `What a search from the Expectimax tab finds is listed here.`
 
 ## Actions
@@ -253,7 +257,7 @@ Positions list.
 the position in the open chapter when it plays the line that far, else the
 whole line on an analysis board from the searched side. That board, and `Next
 trap`'s, is used again for the next line until something is played or edited
-on it, so walking a list leaves one tab.
+on it or a search is started from it, so walking a list leaves one tab.
 
 **Train this line** — a trap's `⋯` → the line is found in the open chapter or
 a sibling and trained in the Train tab; otherwise, asked once, it is added to
