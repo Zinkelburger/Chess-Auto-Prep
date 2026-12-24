@@ -650,6 +650,25 @@ final class ActionLayout extends ChangeNotifier {
   ValueNotifier<bool>? get book => _book;
   ValueNotifier<bool>? _book;
 
+  /// Whether the book is in sight: open, with the moves it is under up in a
+  /// pane.
+  bool get bookInSight =>
+      (_book?.value ?? false) &&
+      visible.any((i) => !isEmpty(i) && pane(i).selected == WorkspaceTab.moves);
+
+  /// The book button. A book behind another tab, open or not, comes up with
+  /// the moves it is under; one in sight shuts.
+  void turnBook() {
+    final book = _book;
+    if (book == null) return;
+    if (bookInSight) {
+      book.value = false;
+      return;
+    }
+    book.value = true;
+    if (!bookInSight) reveal(WorkspaceTab.moves);
+  }
+
   /// Repertoires' start: Moves on the left, Expectimax on the right, half
   /// each. The book starts shut and opens under the moves from its button; it
   /// is the main pane's Explorer, whose database and filters are the remembered

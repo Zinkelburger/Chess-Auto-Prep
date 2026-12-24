@@ -8,6 +8,7 @@ import 'package:chess_auto_prep/net/remote_queue.dart';
 import 'package:chess_auto_prep/storage/audit_store.dart';
 import 'package:chess_auto_prep/storage/eval_cache.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
+import 'package:chess_auto_prep/ui/longest_fit.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/ui/toggle_chip.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
@@ -16,10 +17,12 @@ import 'package:chess_auto_prep/workspace/book/replies.dart';
 import 'package:chess_auto_prep/workspace/review/audit_pane.dart';
 import 'package:chess_auto_prep/workspace/review/chapter_audit.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import '../support/app_fonts.dart';
 import '../support/audit_fixture.dart';
 import '../support/book_moves_fixture.dart';
 import '../support/scripted_engine.dart';
@@ -75,14 +78,21 @@ void main() {
     fixture.dispose();
   });
 
-  Future<void> pump(WidgetTester tester, {double textScale = 1}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    double textScale = 1,
+    double? width,
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: darkTheme(),
         home: MediaQuery(
           data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
           child: Scaffold(
-            body: AuditPane(audit: audit, session: fixture.session),
+            body: SizedBox(
+              width: width,
+              child: AuditPane(audit: audit, session: fixture.session),
+            ),
           ),
         ),
       ),
@@ -120,6 +130,25 @@ void main() {
     await tester.pump();
     expect(find.textContaining('Strong reply'), findsOneWidget);
     expect(find.text('1 dismissed'), findsNothing);
+  });
+
+  testWidgets('beside the moves in a small window every fact shown is whole, '
+      'and the others are on hover', (tester) async {
+    await tester.runAsync(loadAppFonts);
+    await pump(tester, width: 246);
+    await runAudit(tester);
+    expect(find.text('Checked 4 · 2 findings'), findsOneWidget);
+    expect(find.byTooltip('Checked 4 positions · 2 findings'), findsOneWidget);
+    for (final text in tester.renderObjectList<RenderParagraph>(
+      find.descendant(
+        of: find.byType(LongestFit),
+        matching: find.byType(RichText),
+      ),
+    )) {
+      expect(text.didExceedMaxLines, isFalse, reason: text.text.toPlainText());
+    }
+    expect(find.byTooltip(RegExp('no answer')), findsOneWidget);
+    expect(find.textContaining('loses 1.3 · best Nf3'), findsOneWidget);
   });
 
   testWidgets('with larger text each finding keeps both lines whole', (
@@ -201,8 +230,8 @@ void main() {
       played: Eval(played),
       bestSan: 'Nf3',
     );
-    expect(auditNumbers(weak(9997, 40)), 'misses mate · best Nf3');
-    expect(auditNumbers(weak(40, -9996)), 'allows mate · best Nf3');
-    expect(auditNumbers(weak(40, -90)), 'loses 1.3 · best Nf3');
+    expect(auditFacts(weak(9997, 40)).join(' · '), 'misses mate · best Nf3');
+    expect(auditFacts(weak(40, -9996)).join(' · '), 'allows mate · best Nf3');
+    expect(auditFacts(weak(40, -90)).join(' · '), 'loses 1.3 · best Nf3');
   });
 }

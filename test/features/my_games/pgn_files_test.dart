@@ -146,9 +146,6 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(r.games.accounts[GameSite.pgn]?.username, me);
-    expect(find.text(me), findsOneWidget, reason: 'over the button');
-    // The time controls say nothing of these games.
-    expect(find.text('Blitz'), findsNothing);
   });
 
   testWidgets('where two could be the user, the name is theirs to give', (

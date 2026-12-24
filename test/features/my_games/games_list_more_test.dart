@@ -44,7 +44,7 @@ void main() {
             book: over.book,
             session: session,
             byOpening: byOpening,
-            bookChip: const SizedBox.shrink(),
+            games: over.games,
             onOpen: (_) {},
           ),
         ),

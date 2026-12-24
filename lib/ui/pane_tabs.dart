@@ -313,7 +313,7 @@ class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
         if (id == tabs.selected || (widget.stands?.call(id) ?? true)) id,
     ];
     return SizedBox(
-      height: paneTabHeight,
+      height: paneTabExtent(context),
       child: Row(
         children: [
           Flexible(
@@ -351,7 +351,7 @@ class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
                       SizedBox(
                         key: ValueKey(id),
                         width: fit.widths[i],
-                        height: paneTabHeight,
+                        height: paneTabExtent(context),
                         child: _slot(id),
                       ),
                     if (hidden.isNotEmpty) _more(hidden, scale),
@@ -413,7 +413,7 @@ class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
         borderRadius: BorderRadius.circular(paneTabRadius),
         child: SizedBox(
           width: moreTabsWidth * scale,
-          height: paneTabHeight,
+          height: paneTabExtent(context),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [

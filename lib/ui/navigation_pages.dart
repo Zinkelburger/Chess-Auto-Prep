@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'column_top.dart';
 import 'list_sizes.dart';
+import 'text_scale.dart';
 import 'theme.dart';
 
 /// Repertoire navigation shares one column when the workspace needs its room.
@@ -85,7 +86,7 @@ class _NavigationPagesState extends State<NavigationPages> {
                   borderRadius: BorderRadius.circular(paneTabRadius),
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: columnTabInset),
-                minimumSize: const Size(0, paneTabHeight - 2 * paneTabInset),
+                minimumSize: Size(0, paneTabExtent(context) - 2 * paneTabInset),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 textStyle: selected ? chosen : words,
               ),
@@ -103,7 +104,7 @@ class _NavigationPagesState extends State<NavigationPages> {
       // The pane tabs' height and inset, so the column's tabs line up with
       // the document tabs beside them.
       SizedBox(
-        height: paneTabHeight,
+        height: paneTabExtent(context),
         child: Row(
           children: [
             const SizedBox(width: columnTabInset),

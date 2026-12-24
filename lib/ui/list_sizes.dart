@@ -21,6 +21,10 @@ const rowMenuWidth = 28.0;
 /// large text cuts neither word.
 const columnTabInset = paneTabInset / 2;
 
+/// The narrowest My games column whose header has room for the word on the
+/// button that gets the games; in less it is a symbol.
+const myGamesHeaderBreak = 236.0;
+
 /// The digits of a game's or a chapter's number in front of its name, each at
 /// the small size.
 const ordinalDigitWidth = 8.0;

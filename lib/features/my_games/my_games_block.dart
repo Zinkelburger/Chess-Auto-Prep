@@ -5,19 +5,34 @@ import 'package:path/path.dart' as p;
 
 import '../../chess/tactics/game_ids.dart';
 import '../../storage/my_accounts.dart';
+import '../../ui/app_action.dart';
+import '../../ui/app_icons.dart';
 import '../../ui/form_dialog.dart';
+import '../../ui/list_sizes.dart';
+import '../../ui/longest_fit.dart';
+import '../../ui/menu_entry.dart';
+import '../../ui/pane_header.dart';
 import '../../ui/problem_line.dart';
+import '../../ui/row_actions.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../../ui/toggle_chip.dart';
+import '../../ui/tool_button.dart';
 import 'add_pgn.dart';
 import 'my_games.dart';
 import 'my_games_words.dart';
 
-/// The top of the My games column: whose games these are, the one button
-/// that fetches and reviews them, and one line saying where that stands.
-/// With no username yet it is only the way to add one.
+/// The top of the My games column: its name with the one button that fetches
+/// and reviews the games, and in its `⋯` whose games these are and the way in
+/// for a PGN; then, once there is something to say, where the fetching
+/// stands. With no username yet it is only the way to add one.
 class MyGamesBlock extends StatelessWidget {
-  const MyGamesBlock({super.key, required this.games, this.primary = true});
+  const MyGamesBlock({
+    super.key,
+    required this.games,
+    this.primary = true,
+    this.trailing,
+  });
 
   final MyGames games;
 
@@ -26,171 +41,188 @@ class MyGamesBlock extends StatelessWidget {
   /// Play is the one filled button.
   final bool primary;
 
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: games,
-      builder: (context, _) => Padding(
-        padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (games.accountProblem case final problem?) ProblemLine(problem),
-            games.accounts.isEmpty ? _setUp(context) : _ready(context),
-          ],
-        ),
-      ),
-    );
-  }
+  /// What sits in the header's corner: the host's toggle for the pane.
+  final Widget? trailing;
 
-  Widget _setUp(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(
-        'Add your Lichess or Chess.com username, or a PGN of your games, to '
-        'see where they left your book and to turn your mistakes into '
-        'puzzles.',
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
-      const SizedBox(height: Space.s),
-      // As wide as their words, as every list's one button is.
-      Wrap(
-        spacing: Space.s,
-        runSpacing: Space.s,
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: games,
+    builder: (context, _) {
+      final setUp = games.accounts.isNotEmpty;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _action(
-            primary: primary,
-            onPressed: games.savingAccounts
-                ? null
-                : () => unawaited(editAccounts(context, games)),
-            label: 'Add accounts…',
+          LayoutBuilder(
+            builder: (context, room) => PaneHeader(
+              'My games',
+              actions: [
+                if (setUp) ...[
+                  _Transport(
+                    games: games,
+                    primary: primary,
+                    symbol:
+                        room.maxWidth <
+                        myGamesHeaderBreak * textScaleOf(context),
+                  ),
+                  RowActions(
+                    tooltip: 'Accounts and PGN files',
+                    extent: const Size(rowMenuWidth, columnButtonSize),
+                    children: menuEntries([
+                      if (games.files != null) _addPgn(context),
+                      _accounts(context),
+                    ]),
+                  ),
+                ],
+              ],
+              trailing: trailing,
+            ),
           ),
-          if (games.files != null) _AddPgn(games: games),
+          if (games.accountProblem case final problem?)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.m),
+              child: ProblemLine(problem),
+            ),
+          if (setUp) _Standing(games.status) else _setUp(context),
         ],
-      ),
-      const SizedBox(height: Space.s),
-      const Divider(height: 1),
-    ],
+      );
+    },
   );
 
-  Widget _ready(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final line = myGamesLine(games.status);
-    return Column(
+  AppAction _addPgn(BuildContext context) => AppAction(
+    'Add PGN…',
+    games.running || games.savingAccounts
+        ? null
+        : () => unawaited(addPgnGames(context, games)),
+  );
+
+  AppAction _accounts(BuildContext context) => AppAction(
+    'My accounts…',
+    games.running || games.savingAccounts
+        ? null
+        : () => unawaited(editAccounts(context, games)),
+  );
+
+  Widget _setUp(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, Space.s),
+    child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Usernames(games: games),
-        // Games from a PGN say nothing of their speed.
-        if (GameSite.online.any(games.accounts.containsKey)) ...[
-          _Speeds(games: games),
-          const SizedBox(height: Space.xs),
-        ],
+        Text(
+          'Add your Lichess or Chess.com username, or a PGN of your games, to '
+          'see where they left your book and to turn your mistakes into '
+          'puzzles.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: Space.s),
+        // As wide as their words, as every list's one button is.
         Wrap(
           spacing: Space.s,
           runSpacing: Space.s,
           children: [
-            _Transport(games: games, primary: primary),
+            _action(
+              primary: primary,
+              onPressed: games.savingAccounts
+                  ? null
+                  : () => unawaited(editAccounts(context, games)),
+              label: 'Add accounts…',
+            ),
             if (games.files != null) _AddPgn(games: games),
           ],
         ),
-        if (line.isNotEmpty) ...[
-          const SizedBox(height: Space.xs),
-          Text(
-            line,
-            style: switch (games.status) {
-              MyGamesFailed() ||
-              MyGamesNotDownloaded() => text.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.error,
-              ),
-              _ => text.bodySmall,
-            },
-          ),
-        ],
-        const SizedBox(height: Space.s),
-        const Divider(height: 1),
       ],
-    );
-  }
+    ),
+  );
 }
 
-/// Each username on its own line, and the way to change them.
-class _Usernames extends StatelessWidget {
-  const _Usernames({required this.games});
+/// Where the download and the review stand; no room taken while there is
+/// nothing to say. While they run it is one line, so that nothing under it
+/// moves as they count; what they came to is all there on hover, and what
+/// went wrong on screen.
+class _Standing extends StatelessWidget {
+  const _Standing(this.status);
 
-  final MyGames games;
+  final MyGamesStatus status;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final MapEntry(key: site, value: account)
-                  in games.accounts.entries)
-                Tooltip(
-                  message: site == GameSite.pgn
-                      ? 'Your name in PGN files'
-                      : '${site.label} username',
-                  child: Text(
-                    account.username,
-                    style: text.bodySmall,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-            ],
+    final words = myGamesLine(status);
+    if (words.isEmpty) return const SizedBox.shrink();
+    final style = Theme.of(context).textTheme.bodySmall;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Space.m, 0, Space.m, Space.xs),
+      child: switch (status) {
+        MyGamesFailed() || MyGamesNotDownloaded() => Text(
+          words,
+          style: style?.copyWith(color: Theme.of(context).colorScheme.error),
+        ),
+        MyGamesDownloading() || MyGamesReviewing() => Tooltip(
+          message: words,
+          child: LongestFit(
+            choices: [words, ?myGamesShortLine(status)],
+            style: style,
           ),
         ),
-        TextButton(
-          onPressed: games.running || games.savingAccounts
-              ? null
-              : () => unawaited(editAccounts(context, games)),
-          child: const Text('Change'),
+        _ => Tooltip(
+          message: words,
+          child: Text(
+            words,
+            style: style,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
-      ],
+      },
     );
   }
 }
 
 /// The time controls of the games reviewed and checked against the book.
 /// At least one stays on, and none changes while a review runs.
-class _Speeds extends StatelessWidget {
-  const _Speeds({required this.games});
+class TimeControls extends StatelessWidget {
+  const TimeControls({super.key, required this.games});
 
   final MyGames games;
 
   @override
   Widget build(BuildContext context) {
     final speeds = games.speeds;
-    return Wrap(
-      spacing: Space.xs,
-      runSpacing: Space.xs,
-      children: [
-        for (final speed in GameSpeed.values)
-          ToggleChip(
-            label: speed.label,
-            selected: speeds.contains(speed),
-            onSelected:
-                games.running || (speeds.length == 1 && speeds.contains(speed))
-                ? null
-                : (on) => games.setSpeeds(
-                    on ? {...speeds, speed} : ({...speeds}..remove(speed)),
-                  ),
-          ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Space.m, 0, Space.m, Space.xs),
+      child: Wrap(
+        spacing: Space.xs,
+        runSpacing: Space.xs,
+        children: [
+          for (final speed in GameSpeed.values)
+            ToggleChip(
+              label: speed.label,
+              selected: speeds.contains(speed),
+              onSelected:
+                  games.running ||
+                      (speeds.length == 1 && speeds.contains(speed))
+                  ? null
+                  : (on) => games.setSpeeds(
+                      on ? {...speeds, speed} : ({...speeds}..remove(speed)),
+                    ),
+            ),
+        ],
+      ),
     );
   }
 }
 
 /// Get games, Pause while it runs, Resume after a pause.
 class _Transport extends StatelessWidget {
-  const _Transport({required this.games, required this.primary});
+  const _Transport({
+    required this.games,
+    required this.primary,
+    required this.symbol,
+  });
 
   final MyGames games;
   final bool primary;
+
+  /// Drawn as its symbol: a column too narrow for the word.
+  final bool symbol;
 
   @override
   Widget build(BuildContext context) {
@@ -199,10 +231,11 @@ class _Transport extends StatelessWidget {
       MyGamesReviewing(:final pausing) => pausing,
       _ => false,
     };
-    final (label, tip) = games.running
+    final (label, tip, icon) = games.running
         ? (
             'Pause',
             'Stop after the game being looked at; press again to carry on',
+            AppIcons.pause,
           )
         : games.queued > 0
         ? (
@@ -210,25 +243,41 @@ class _Transport extends StatelessWidget {
             games.queued == 1
                 ? 'Carry on with the 1 game still to look at'
                 : 'Carry on with the ${games.queued} games still to look at',
+            AppIcons.run,
           )
         : (
             'Get games',
             'Get the games you played since the last time and turn your '
                 'mistakes in them into puzzles',
+            AppIcons.download,
           );
+    final onPressed = pausing
+        ? null
+        : games.running
+        ? games.pause
+        : games.savingAccounts
+        ? null
+        : () => unawaited(games.start());
+    if (symbol) {
+      return ToolButton(
+        icon: icon,
+        tooltip: '$label\n$tip',
+        extent: const Size.square(columnButtonSize),
+        onPressed: onPressed,
+      );
+    }
+    const style = ButtonStyle(
+      visualDensity: VisualDensity.compact,
+      padding: WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: Space.s),
+      ),
+    );
+    final words = Text(label);
     return Tooltip(
       message: tip,
-      child: _action(
-        primary: primary,
-        onPressed: pausing
-            ? null
-            : games.running
-            ? games.pause
-            : games.savingAccounts
-            ? null
-            : () => unawaited(games.start()),
-        label: label,
-      ),
+      child: primary
+          ? FilledButton(onPressed: onPressed, style: style, child: words)
+          : TextButton(onPressed: onPressed, style: style, child: words),
     );
   }
 }
@@ -252,7 +301,7 @@ class _AddPgn extends StatelessWidget {
   );
 }
 
-/// The block's button: filled where it is the thing to do, outlined where
+/// The set-up's button: filled where it is the thing to do, outlined where
 /// something else in the column is. Two fit beside each other in the column.
 Widget _action({
   required bool primary,

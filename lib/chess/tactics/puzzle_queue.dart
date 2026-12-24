@@ -50,6 +50,15 @@ final class PuzzleFilter {
     days: days == null ? this.days : days(),
   );
 
+  /// Whether it is other than it starts.
+  bool get narrowed =>
+      random != defaults.random ||
+      groupByGame != defaults.groupByGame ||
+      hideOneStar != defaults.hideOneStar ||
+      days != null ||
+      kinds.length != defaults.kinds.length ||
+      !kinds.containsAll(defaults.kinds);
+
   /// Whether [puzzle] is one a session plays, on [today].
   bool admits(Puzzle puzzle, DateTime today) {
     if (hideOneStar && puzzle.stats.stars == 1) return false;

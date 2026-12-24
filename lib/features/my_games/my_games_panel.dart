@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../ui/app_icons.dart';
-import '../../ui/pane_header.dart';
+import '../../ui/column_top.dart';
+import '../../ui/list_row.dart';
+import '../../ui/list_sizes.dart';
 import '../../ui/segments.dart';
 import '../../ui/theme.dart';
 import 'my_games.dart';
@@ -12,9 +13,10 @@ import 'my_games_part.dart';
 import 'puzzle_trainer.dart';
 import 'tactics_set.dart';
 
-/// The My games column: whose games these are and the download, the one
-/// filled button — the puzzles that are ready — and under one switch what
-/// is listed: the games, the places they left the book, or the puzzles.
+/// The My games column: its name with the download, then how many puzzles
+/// there are to play over the opening book in use, with the one filled
+/// button, and under one switch what is listed: the games, the places they
+/// left the book, or the puzzles.
 ///
 /// What stands over the switch stays put whichever part is up, so the way
 /// into the puzzles is there from the games too.
@@ -27,6 +29,7 @@ class MyGamesPanel extends StatefulWidget {
     required this.shown,
     required this.onPart,
     required this.onPlay,
+    required this.bookChip,
     required this.child,
     this.trailing,
   });
@@ -40,6 +43,9 @@ class MyGamesPanel extends StatefulWidget {
   /// Starts a sitting, goes on with the one waiting, or brings the puzzle
   /// on the board into view.
   final VoidCallback onPlay;
+
+  /// The book the games are read against, to switch or edit.
+  final Widget bookChip;
 
   /// What [shown] lists.
   final Widget child;
@@ -77,28 +83,59 @@ class _MyGamesPanelState extends State<MyGamesPanel> {
       widget.trainer.up != null ||
       widget.trainer.recap != null && widget.shown == MyGamesPart.puzzles;
 
+  /// How many puzzles there are to play, over the book in use.
+  Widget _today(BuildContext context) => SummaryLine(
+    height: rowExtent(context, columnTwoLineHeight),
+    summary: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Tooltip(
+          message: _puzzles,
+          child: Text(_puzzles, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+        if (widget.games.accounts.isNotEmpty) widget.bookChip,
+      ],
+    ),
+    action: _toPlay
+        ? _PlayButton(
+            ready: widget.set.toPlay.length,
+            filled: !_cardLeads,
+            trainer: widget.trainer,
+            onPlay: widget.onPlay,
+          )
+        : null,
+  );
+
+  String get _puzzles => switch (widget.set.state) {
+    SetLoading() => 'Reading puzzles…',
+    SetUnreadable() => 'Could not read the puzzles',
+    SetMissing() => 'No puzzles yet',
+    SetReady() when widget.trainer.up == null && widget.trainer.run != null =>
+      'Puzzles paused',
+    SetReady() => switch (widget.set.toPlay.length) {
+      0 => 'No puzzles to play',
+      1 => '1 puzzle to play',
+      final ready => '$ready puzzles to play',
+    },
+  };
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([widget.games, widget.set, widget.trainer]),
     builder: (context, _) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PaneHeader('My games', trailing: widget.trailing),
         // With puzzles to play, Play is the column's one filled button.
-        MyGamesBlock(games: widget.games, primary: !_toPlay),
-        if (_toPlay)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, 0),
-            child: _PlayButton(
-              ready: widget.set.toPlay.length,
-              filled: !_cardLeads,
-              trainer: widget.trainer,
-              onPlay: widget.onPlay,
-            ),
-          ),
+        MyGamesBlock(
+          games: widget.games,
+          primary: !_toPlay,
+          trailing: widget.trailing,
+        ),
+        if (!_bare) _today(context),
         if (!_bare)
           Padding(
-            padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, 0),
+            padding: const EdgeInsets.fromLTRB(Space.m, Space.xs, Space.m, 0),
             child: Segments<MyGamesPart>(
               segments: [
                 for (final part in MyGamesPart.values)
@@ -115,8 +152,7 @@ class _MyGamesPanelState extends State<MyGamesPanel> {
   );
 }
 
-/// The puzzles as one button: how many are ready, or the way back to the
-/// sitting under way.
+/// The puzzles as one button: Play, or the way back to the sitting under way.
 class _PlayButton extends StatelessWidget {
   const _PlayButton({
     required this.ready,
@@ -133,16 +169,25 @@ class _PlayButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final onPressed = ready == 0 && trainer.run == null ? null : onPlay;
-    const icon = Icon(AppIcons.run, size: IconSize.action);
-    final label = Text(playLabel(trainer, ready: ready));
-    return filled
-        ? FilledButton.icon(onPressed: onPressed, icon: icon, label: label)
-        : OutlinedButton.icon(onPressed: onPressed, icon: icon, label: label);
+    const style = ButtonStyle(visualDensity: VisualDensity.compact);
+    final label = Text(
+      trainer.up != null
+          ? 'Show'
+          : trainer.run != null
+          ? 'Resume'
+          : 'Play',
+    );
+    return Tooltip(
+      message: playLabel(trainer, ready: ready),
+      child: filled
+          ? FilledButton(onPressed: onPressed, style: style, child: label)
+          : OutlinedButton(onPressed: onPressed, style: style, child: label),
+    );
   }
 }
 
-/// What the button that plays the puzzles says, in the column and in the
-/// Actions menu.
+/// What playing the puzzles is called in the Actions menu, and on hover over
+/// the column's button.
 String playLabel(PuzzleTrainer trainer, {required int ready}) =>
     trainer.up != null
     ? 'Show puzzle'

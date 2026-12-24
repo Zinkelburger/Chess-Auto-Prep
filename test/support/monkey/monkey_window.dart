@@ -395,7 +395,7 @@ final class MonkeyWindow {
       nvidia: null,
       nvidiaKnown: true,
       builtInProblem: null,
-      builtInNote: 'ships with the app; runs on the CPU',
+      builtInNote: 'Ships with the app; runs on the CPU',
       pickExecutable: () async => null,
     ),
   );

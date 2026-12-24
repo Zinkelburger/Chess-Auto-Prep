@@ -13,7 +13,9 @@ import 'lichess_account.dart';
 import 'update_rows.dart';
 
 /// One row of the settings page: what it is called, one line more when the
-/// name cannot carry it, and the one control that changes it.
+/// name cannot carry it, and the one control that changes it. A [hint] starts
+/// with a capital; it ends in a full stop only where it is a sentence about how
+/// things stand, or more than one.
 final class SettingRow {
   const SettingRow(
     this.label,
@@ -213,7 +215,7 @@ List<SettingGroup> settingGroups({
           onChanged: (on) =>
               change((now) => now.copyWith(copyFilesIntoDocuments: on)),
         ),
-        hint: 'into Documents/pgn_collections, so they can be edited',
+        hint: 'Into Documents/pgn_collections, so they can be edited',
       ),
     ]),
     SettingGroup('Accounts', _accountRows(account)),
@@ -343,7 +345,7 @@ List<SettingRow> _engineRows(
       onChanged: (id) => change((now) => now.copyWith(analysisEngine: id)),
     ),
     hint:
-        'the engine behind the board\'s lines; add more in Engine '
+        'The engine behind the board\'s lines; add more in Engine '
         'tournament',
   ),
   SettingRow(
@@ -354,7 +356,7 @@ List<SettingRow> _engineRows(
       max: coresAvailable,
       onChanged: (n) => change((now) => now.copyWith(engineCores: n)),
     ),
-    hint: 'of $coresAvailable on this computer; half by default',
+    hint: 'This computer has $coresAvailable; half by default',
   ),
   SettingRow(
     EngineSettingCopy.memory,
@@ -397,7 +399,7 @@ List<SettingRow> _repertoireRows(Settings s, _Change change) => [
       step: 100,
       onChanged: (n) => change((now) => now.copyWith(opponentElo: n)),
     ),
-    hint: 'their replies are predicted for this Elo',
+    hint: 'Their replies are predicted for this Elo',
   ),
   SettingRow(
     'Cover replies met once in',
@@ -409,7 +411,7 @@ List<SettingRow> _repertoireRows(Settings s, _Change change) => [
       unit: 'games',
       onChanged: (n) => change((now) => now.copyWith(coverOnceIn: n)),
     ),
-    hint: 'rarer replies are not counted as gaps',
+    hint: 'Rarer replies are not counted as gaps',
   ),
 ];
 
@@ -424,7 +426,7 @@ List<SettingRow> _accountRows(LichessAccountState account) => [
     SettingRow(
       'Personal access token',
       SecretSetting(load: () async => null, save: account.useToken),
-      hint: 'instead of logging in; from lichess.org/account/oauth/token',
+      hint: 'Instead of logging in; from lichess.org/account/oauth/token',
     ),
 ];
 
@@ -461,7 +463,7 @@ List<SettingRow> _appRows({
   SettingRow(
     'Log folder',
     ActionSetting('Open', openLogFolder),
-    hint: 'app.log, for a bug report',
+    hint: 'Holds app.log, for a bug report',
   ),
 ];
 
@@ -469,7 +471,7 @@ const _sampleLine = '1.e4 e5 2.Nf3 Nc6 3.Bb5';
 
 String accountHint(AccountStatus status) => switch (status) {
   SignedOut() =>
-    'lifts the API limits; needed for private studies and the explorer',
+    'Lifts the API limits; needed for private studies and the explorer',
   Connecting(browserOpened: true) => 'Waiting for the browser…',
   Connecting() => 'The browser did not open. Copy the link and open it.',
   Checking() => 'Checking the token…',
@@ -516,7 +518,7 @@ List<SettingRow> _expectimaxRows(Settings s, _Change change) {
         value: e.maiaFallback,
         onChanged: (on) => set((now) => now.copyWith(maiaFallback: on)),
       ),
-      hint: 'where the database has too few games at a position',
+      hint: 'Where the database has too few games at a position',
     ),
     ..._expectimaxLimits(s, set),
     SettingRow(

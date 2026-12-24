@@ -358,6 +358,75 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('beside the moves in a small window the database and what goes '
+      'with it are one line, and the bars have the room of the shares', (
+    tester,
+  ) async {
+    await tester.runAsync(loadAppFonts);
+    final asked = <GameFilter>[];
+    var downloads = 0;
+    await show(
+      tester,
+      width: 246,
+      onSearchGames: asked.add,
+      onDownloadTwic: (_) async {
+        downloads++;
+        return false;
+      },
+    );
+    explorer.choose(explorer.choice.copyWith(source: ExplorerSource.twic));
+    await tester.pumpAndSettle();
+    final box = tester.getRect(find.byType(ChoiceField));
+    for (final tip in ['Download TWIC…', 'Filters']) {
+      final button = tester.getRect(find.byTooltip(tip));
+      expect(button.top, greaterThanOrEqualTo(box.top), reason: tip);
+      expect(button.bottom, lessThanOrEqualTo(box.bottom), reason: tip);
+      expect(button.right, lessThanOrEqualTo(246));
+    }
+    await tester.tap(find.byTooltip('Download TWIC…'));
+    expect(downloads, 1);
+    await tester.tap(find.byTooltip(RegExp('^Search in Databases')));
+    expect(asked, [GameFilter.none]);
+    await tester.tap(find.byTooltip('Filters'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Classical OTB only'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<IconButton>(
+            find.ancestor(
+              of: find.byTooltip('Filters'),
+              matching: find.byType(IconButton),
+            ),
+          )
+          .isSelected,
+      isTrue,
+      reason: 'the table is narrowed',
+    );
+
+    expect(find.text('W / D / B'), findsOneWidget);
+    expect(find.text('180'), findsOneWidget);
+    expect(find.byTooltip('180 · 60%'), findsOneWidget);
+    expect(find.text('56%'), findsOneWidget, reason: 'a bar worth reading');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('in a card of its own the six databases are one row of whole '
+      'words', (tester) async {
+    await tester.runAsync(loadAppFonts);
+    final files = ScriptedLocalGames();
+    final mine = ScriptedLocalGames();
+    addTearDown(files.dispose);
+    addTearDown(mine.dispose);
+    // The card in a window 1280 wide.
+    await show(tester, width: 502, thisFile: files, myGames: mine);
+    expect(find.byType(ChoiceField), findsNothing);
+    final words = tester.renderObject<RenderParagraph>(find.text('My games'));
+    expect(words.size.height, lessThan(24), reason: 'one line');
+    final shown = tester.getRect(find.text('My games'));
+    expect(shown.width, closeTo(words.size.width, 0.5), reason: 'full size');
+  });
+
   testWidgets('This file is the open file\'s games and My games the '
       'user\'s saved ones, each with its games under the moves', (
     tester,

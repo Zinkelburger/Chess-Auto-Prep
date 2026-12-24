@@ -3,16 +3,20 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../chess/book/book_check.dart';
+import '../../chess/tactics/game_ids.dart';
 import '../../chess/tactics/mistake_counts.dart';
+import '../../ui/app_icons.dart';
+import '../../ui/column_top.dart';
 import '../../ui/list_message.dart';
 import '../../ui/list_row.dart';
 import '../../ui/pane_header.dart';
 import '../../ui/problem_line.dart';
-import '../../ui/search_field.dart';
 import '../../ui/theme.dart';
 import '../../workspace/document/document_session.dart';
 import 'book_words.dart';
 import 'game_book.dart';
+import 'my_games.dart';
+import 'my_games_block.dart';
 
 /// The user's saved games, each with what their book says about it, or the
 /// places the games keep leaving the book, the games that just came first.
@@ -27,7 +31,7 @@ class GamesList extends StatefulWidget {
     super.key,
     required this.book,
     required this.session,
-    required this.bookChip,
+    required this.games,
     required this.onOpen,
     this.byOpening = false,
     this.puzzlesOf,
@@ -37,8 +41,8 @@ class GamesList extends StatefulWidget {
   /// Whether the games are grouped by where they left the book.
   final bool byOpening;
 
-  /// The book the games are read against, to switch or edit.
-  final Widget bookChip;
+  /// Whose games they are, and of which time controls.
+  final MyGames games;
 
   final GameBook book;
 
@@ -60,6 +64,9 @@ class GamesList extends StatefulWidget {
 
 class _GamesListState extends State<GamesList> {
   final _search = TextEditingController();
+
+  /// Whether the time controls are open under the search.
+  bool _filtering = false;
 
   @override
   void initState() {
@@ -88,43 +95,67 @@ class _GamesListState extends State<GamesList> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([widget.book, widget.session]),
-      builder: (context, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.book.state is! BookNoAccounts)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.s),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: widget.bookChip,
-              ),
-            ),
-          Expanded(
-            child: switch (widget.book.state) {
-              BookReading() when widget.book.problem != null => ListMessage(
-                'Could not compare your games.',
-                action: OutlinedButton(
-                  onPressed: () => unawaited(widget.book.retry()),
-                  child: const Text('Try again'),
-                ),
-              ),
-              BookReading() => const ListMessage.loading(
-                'Reading your games and repertoires…',
-              ),
-              BookNoAccounts() => const SizedBox.shrink(),
-              BookChecked(:final games) when games.isEmpty => const ListMessage(
-                'No games saved yet. Get games above to download them.',
-              ),
-              final BookChecked checked => _checked(checked),
-            },
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([widget.book, widget.session, widget.games]),
+    builder: (context, _) => widget.book.state is BookNoAccounts
+        ? const SizedBox.shrink()
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ..._top(),
+              Expanded(child: _body(widget.book.state)),
+            ],
           ),
-        ],
-      ),
+  );
+
+  /// The search, or for the openings how many games they are out of, with
+  /// the time controls behind the filter button: there whatever became of
+  /// the games, for with none it may be the time controls that left them out.
+  List<Widget> _top() {
+    final games = widget.games;
+    // Games from a PGN say nothing of their speed.
+    final timed = GameSite.online.any(games.accounts.containsKey);
+    final filter = ColumnButton(
+      icon: AppIcons.filter,
+      tooltip: 'Time controls',
+      selected: games.speeds.length < GameSpeed.values.length,
+      onPressed: () => setState(() => _filtering = !_filtering),
     );
+    return [
+      if (widget.byOpening)
+        CountLine(switch (widget.book.state) {
+          BookChecked(:final games) =>
+            games.length == 1 ? '1 game' : '${games.length} games',
+          _ => '',
+        }, action: timed ? filter : null)
+      else
+        SearchLine(
+          controller: _search,
+          hint: 'Search by opponent, date or move',
+          onChanged: widget.book.search,
+          actions: [if (timed) filter],
+        ),
+      if (timed && _filtering) TimeControls(games: games),
+    ];
   }
+
+  Widget _body(BookState state) => switch (state) {
+    BookReading() when widget.book.problem != null => ListMessage(
+      'Could not compare your games.',
+      action: OutlinedButton(
+        onPressed: () => unawaited(widget.book.retry()),
+        child: const Text('Try again'),
+      ),
+    ),
+    BookReading() => const ListMessage.loading(
+      'Reading your games and repertoires…',
+    ),
+    BookNoAccounts() => const SizedBox.shrink(),
+    BookChecked(:final games) when games.isEmpty => const ListMessage(
+      'No games saved yet. Get games above to download them.',
+    ),
+    final BookChecked checked => _checked(checked),
+  };
 
   Widget _checked(BookChecked checked) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -160,14 +191,6 @@ class _GamesListState extends State<GamesList> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.s, 0),
-          child: SearchField(
-            controller: _search,
-            hint: 'Search by opponent, date or move',
-            onChanged: widget.book.search,
-          ),
-        ),
         CountLine(
           query.isEmpty
               ? '${all == 1 ? '1 game' : '$all games'}, newest first'

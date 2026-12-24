@@ -371,7 +371,7 @@ class _PaneHeader extends StatelessWidget {
               panes: panes,
               index: index,
               strip: panes.layout.isEmpty(index)
-                  ? const SizedBox(height: paneTabHeight)
+                  ? SizedBox(height: paneTabExtent(context))
                   : _Strip(panes: panes, index: index),
             ),
           ),

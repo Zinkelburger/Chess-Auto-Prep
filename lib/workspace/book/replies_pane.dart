@@ -259,35 +259,53 @@ class _Status extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final facts = _facts;
     final all = [...facts, replies.opponent].join(' · ');
+    bool narrow(BoxConstraints room) =>
+        room.maxWidth < repliesStatusBreak * textScaleOf(context);
     return SizedBox(
       height: repliesStatusHeight,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Space.m),
-        child: Row(
-          children: [
-            Expanded(
-              child: Tooltip(
-                message: '$all\n$_coveredTip',
-                child: LongestFit(
-                  choices: [
-                    all,
-                    facts.join(' · '),
-                    // The word `Covered` is over the column too.
-                    facts.join(' · ').replaceFirst(' covered', ''),
-                    if (facts.isNotEmpty) facts.first,
-                  ],
-                  style: text.bodySmall,
+        child: LayoutBuilder(
+          builder: (context, room) => Row(
+            children: [
+              Expanded(
+                child: Tooltip(
+                  message: '$all\n$_coveredTip',
+                  child: LongestFit(
+                    choices: [
+                      all,
+                      facts.join(' · '),
+                      // The word `Covered` is over the column too.
+                      facts.join(' · ').replaceFirst(' covered', ''),
+                      if (facts.isNotEmpty)
+                        facts.first
+                            .replaceFirst(' covered', '')
+                            .replaceFirst(' games', ''),
+                    ],
+                    style: text.bodySmall,
+                  ),
                 ),
               ),
-            ),
-            OutlinedButton.icon(
-              onPressed: gaps.canNextGap
-                  ? () => gaps.nextGap(open: onOpenGap)
-                  : null,
-              icon: const Icon(AppIcons.skip, size: IconSize.action),
-              label: const Text('Next gap'),
-            ),
-          ],
+              const SizedBox(width: Space.s),
+              // Its symbol goes before any of the words beside it do.
+              OutlinedButton.icon(
+                onPressed: gaps.canNextGap
+                    ? () => gaps.nextGap(open: onOpenGap)
+                    : null,
+                style: narrow(room)
+                    ? const ButtonStyle(
+                        padding: WidgetStatePropertyAll(
+                          EdgeInsets.symmetric(horizontal: Space.m),
+                        ),
+                      )
+                    : null,
+                icon: narrow(room)
+                    ? null
+                    : const Icon(AppIcons.skip, size: IconSize.action),
+                label: const Text('Next gap'),
+              ),
+            ],
+          ),
         ),
       ),
     );

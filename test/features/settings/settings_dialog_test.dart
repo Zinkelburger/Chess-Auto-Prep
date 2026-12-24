@@ -136,7 +136,7 @@ void main() {
     await selectPlace(tester, 'Engine');
     await tester.pumpAndSettle();
     expect(find.text('CPU cores'), findsOneWidget);
-    expect(find.text('of 8 on this computer; half by default'), findsOneWidget);
+    expect(find.text('This computer has 8; half by default'), findsOneWidget);
     final plus = find.widgetWithIcon(IconButton, Icons.add).first;
     await tester.tap(plus);
     await tester.pumpAndSettle();
@@ -300,7 +300,7 @@ void main() {
     expect(find.text('Lichess'), findsOneWidget);
     expect(find.text('Log in'), findsOneWidget);
     expect(find.text('Personal access token'), findsOneWidget);
-    expect(find.textContaining('lifts the API limits'), findsOneWidget);
+    expect(find.textContaining('Lifts the API limits'), findsOneWidget);
   });
 
   testWidgets('Log in waits for the browser and Cancel ends the wait', (

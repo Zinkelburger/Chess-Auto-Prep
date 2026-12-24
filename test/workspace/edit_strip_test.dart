@@ -77,6 +77,33 @@ void main() {
     expect(fixture.session.cursor.currentMove!.nags, isNot(contains(3)));
   });
 
+  testWidgets('in larger text the marks stand as far apart and none is cut', (
+    tester,
+  ) async {
+    await tester.runAsync(loadAppFonts);
+    await tester.binding.setSurfaceSize(const Size(490, 600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    fixture.session.cursor.goTo(sicilian);
+    await tester.pumpWidget(strip(fixture));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    Rect mark(String meaning) => tester.getRect(
+      find.descendant(
+        of: find.byTooltip(meaning),
+        matching: find.byType(InkWell),
+      ),
+    );
+    final (first, last) = (mark('Brilliant move'), mark('Blunder'));
+    expect(first.width, glyphButtonWidth * 1.5);
+    expect(first.top, last.top, reason: 'the move\'s six in one row');
+    expect(mark('Black is winning').right, lessThanOrEqualTo(490));
+    final words = tester.getRect(find.text('??'));
+    expect(last.deflate(1).contains(words.topLeft), isTrue);
+    expect(last.deflate(1).contains(words.bottomRight), isTrue);
+  });
+
   testWidgets('while reading, with nothing to report, there is no strip', (
     tester,
   ) async {

@@ -246,7 +246,10 @@ class _ReadingCard extends StatelessWidget {
           const Divider(height: 1),
           NavRow(
             session: workspace.session,
-            book: layout?.book,
+            book: layout?.book == null
+                ? null
+                : _Changes(layout!, () => layout.bookInSight),
+            onBook: layout?.turnBook,
             leadingWidth: hooks.onTurn == null
                 ? navSwitchWidth
                 : navTrainSwitchWidth,

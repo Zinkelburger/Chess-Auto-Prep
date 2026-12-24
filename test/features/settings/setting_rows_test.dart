@@ -72,6 +72,43 @@ void main() {
     expect(store.value.expectimax.depth, isNull, reason: '0 is no limit');
   });
 
+  test(
+    'every hint starts with a capital, and only sentences end in a stop',
+    () {
+      final store = SettingsStore();
+      final account = LichessAccountState(
+        login: ScriptedLogin(),
+        read: () async => null,
+        write: (_) async => true,
+      );
+      addTearDown(store.dispose);
+      addTearDown(account.dispose);
+      for (final model in OpponentModel.values) {
+        store.update(store.value.copyWith(opponentModel: model));
+        final hints = [
+          for (final group in settingGroups(
+            store: store,
+            coresAvailable: 8,
+            account: account,
+            openLogFolder: () {},
+            openLicences: () {},
+            copyDiagnostics: () {},
+          ))
+            for (final row in group.rows) ?row.hint,
+        ];
+        expect(hints, isNotEmpty);
+        for (final hint in hints) {
+          expect(hint, matches(RegExp(r'^[A-Z0-9]')));
+          expect(
+            hint.endsWith('.'),
+            hint.contains('. '),
+            reason: '$hint: a stop is for more than one sentence',
+          );
+        }
+      }
+    },
+  );
+
   test('Opponent model chooses the network, and the rows that name it '
       'follow', () {
     final store = SettingsStore();

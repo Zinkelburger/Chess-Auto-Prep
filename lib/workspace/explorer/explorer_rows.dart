@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../chess/explorer_answer.dart';
 import '../../ui/list_row.dart';
+import '../../ui/longest_fit.dart';
 import '../../ui/move_notation.dart';
 import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
@@ -13,18 +14,24 @@ import 'explorer.dart' show ExplorerRow;
 /// One row of a table of moves: the move, its games, the bar at its capped width,
 /// then the tick or the room for one, so every row's columns start and end in
 /// one place.
-/// A pane too narrow for a bar worth reading leaves it out.
+/// A pane too narrow for a bar worth reading shows [count] in place of the
+/// [games], for the bar to have the room; a still narrower one leaves the bar
+/// out.
 class ExplorerColumns extends StatelessWidget {
   const ExplorerColumns({
     super.key,
     required this.move,
     required this.games,
     required this.bar,
+    this.count,
     this.tick,
   });
 
   final Widget move;
   final Widget games;
+
+  /// The least of [games] worth reading: how many, without their share.
+  final Widget? count;
   final Widget bar;
   final Widget? tick;
 
@@ -34,6 +41,9 @@ class ExplorerColumns extends StatelessWidget {
       // Every column has room for its words at the player's text size.
       final scale = textScaleOf(context);
       final barred = box.maxWidth >= explorerBarBreak * scale;
+      final short = barred && box.maxWidth < explorerShareBreak * scale
+          ? count
+          : null;
       return Row(
         children: [
           const SizedBox(width: Space.m),
@@ -41,7 +51,12 @@ class ExplorerColumns extends StatelessWidget {
             SizedBox(width: explorerMoveWidth * scale, child: move)
           else
             Expanded(child: move),
-          SizedBox(width: explorerGamesWidth * scale, child: games),
+          SizedBox(
+            width:
+                (short == null ? explorerGamesWidth : explorerCountWidth) *
+                scale,
+            child: short ?? games,
+          ),
           SizedBox(width: barred ? Space.m : Space.xs),
           if (barred) ...[
             Flexible(
@@ -149,11 +164,13 @@ class ExplorerHeader extends StatelessWidget {
       child: ExplorerColumns(
         move: Text('Move', style: style),
         games: Text('Games', style: style, textAlign: TextAlign.right),
-        bar: Text(
-          'White / Draw / Black',
-          style: style,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        count: Text('Games', style: style, textAlign: TextAlign.right),
+        bar: Tooltip(
+          message: 'How the games ended: White won, drawn, Black won',
+          child: LongestFit(
+            choices: const ['White / Draw / Black', 'W / D / B'],
+            style: style,
+          ),
         ),
       ),
     );
@@ -194,13 +211,8 @@ class ExplorerMoveRow extends StatelessWidget {
           height: replyRowHeight,
           child: ExplorerColumns(
             move: _move(context, scheme),
-            games: Text(
-              row.games == 0
-                  ? '–'
-                  : '${formatGameCount(row.games)} · ${row.share}',
-              textAlign: TextAlign.right,
-              style: monoText.copyWith(color: scheme.onSurfaceVariant),
-            ),
+            games: _games(scheme, share: true),
+            count: _games(scheme, share: false),
             bar: ResultBar(
               white: row.white,
               draws: row.draws,
@@ -214,6 +226,17 @@ class ExplorerMoveRow extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Widget _games(ColorScheme scheme, {required bool share}) {
+    final count = row.games == 0 ? '–' : formatGameCount(row.games);
+    final whole = row.games == 0 ? count : '$count · ${row.share}';
+    final words = Text(
+      share ? whole : count,
+      textAlign: TextAlign.right,
+      style: monoText.copyWith(color: scheme.onSurfaceVariant),
+    );
+    return share ? words : Tooltip(message: whole, child: words);
   }
 
   /// The move alone: every row would carry the same number.
@@ -238,6 +261,11 @@ class ExplorerTotals extends StatelessWidget {
         answer.drawTotal +
         answer.blackTotal +
         answer.undecidedTotal;
+    final games = Text(
+      formatGameCount(total),
+      textAlign: TextAlign.right,
+      style: monoText.copyWith(color: scheme.onSurfaceVariant),
+    );
     return SizedBox(
       height: replyRowHeight,
       child: ExplorerColumns(
@@ -245,11 +273,8 @@ class ExplorerTotals extends StatelessWidget {
           'Σ',
           style: monoText.copyWith(color: scheme.onSurfaceVariant),
         ),
-        games: Text(
-          formatGameCount(total),
-          textAlign: TextAlign.right,
-          style: monoText.copyWith(color: scheme.onSurfaceVariant),
-        ),
+        games: games,
+        count: games,
         bar: ResultBar(
           white: answer.whiteTotal,
           draws: answer.drawTotal,

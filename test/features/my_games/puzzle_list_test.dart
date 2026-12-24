@@ -50,6 +50,7 @@ void main() {
               shown: MyGamesPart.puzzles,
               onPart: (_) {},
               onPlay: () => played.add(null),
+              bookChip: const SizedBox.shrink(),
               child: PuzzleList(
                 set: w.tactics,
                 trainer: w.trainer,
@@ -74,31 +75,43 @@ void main() {
     description: 'Play',
   );
 
-  String playLabel(WidgetTester tester) {
-    final label = find.descendant(
-      of: playButton().first,
-      matching: find.byType(Text),
-    );
-    return tester.widget<Text>(label.last).data!;
-  }
+  /// The words on the button, and what they stand for on hover.
+  (String, String) playLabel(WidgetTester tester) => (
+    tester
+        .widget<Text>(
+          find
+              .descendant(of: playButton().first, matching: find.byType(Text))
+              .last,
+        )
+        .data!,
+    tester
+        .widget<Tooltip>(
+          find
+              .ancestor(of: playButton().first, matching: find.byType(Tooltip))
+              .first,
+        )
+        .message!,
+  );
 
   testWidgets('the puzzles are read on opening; Play plays the list, and '
       'reads Show puzzle while one is up and Resume while one is put '
       'down', (tester) async {
     await pumpPanel(tester);
-    expect(find.text('Reading puzzles…'), findsOneWidget);
+    expect(find.text('Reading puzzles…'), findsNWidgets(2));
     await tester.pump();
-    expect(playLabel(tester), 'Play 4 puzzles');
+    expect(playLabel(tester), ('Play', 'Play 4 puzzles'));
+    expect(find.text('4 puzzles to play'), findsOneWidget);
     await tester.tap(playButton().first);
     expect(played, [null]);
 
     await w.trainer.start();
     await tester.pump();
-    expect(find.widgetWithText(OutlinedButton, 'Show puzzle'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Show'), findsOneWidget);
     expect(playButton(), findsNothing, reason: 'what is next is on the board');
     w.trainer.putDown();
     await tester.pump();
-    expect(playLabel(tester), 'Resume puzzles');
+    expect(playLabel(tester), ('Resume', 'Resume puzzles'));
+    expect(find.text('Puzzles paused'), findsOneWidget);
 
     // A search that finds nothing leaves a sitting to resume.
     await tester.enterText(find.byType(TextField), 'no such opponent');
@@ -112,7 +125,8 @@ void main() {
       ..end()
       ..closeRecap();
     await tester.pump();
-    expect(playLabel(tester), 'Play 0 puzzles');
+    expect(playLabel(tester), ('Play', 'Play 0 puzzles'));
+    expect(find.text('No puzzles to play'), findsOneWidget);
     expect(tester.widget<FilledButton>(playButton().first).onPressed, isNull);
   });
 
@@ -152,20 +166,21 @@ void main() {
       'filters open beside it', (tester) async {
     await pumpPanel(tester);
     await tester.pump();
-    expect(find.text('4 of 5'), findsOneWidget);
-    expect(find.text('2 blunders, 1 mistake, 1 custom'), findsOneWidget);
+    expect(
+      find.text('4 of 5 · 2 blunders, 1 mistake, 1 custom'),
+      findsOneWidget,
+    );
     expect(find.byType(PuzzleFilters), findsNothing);
-    await tester.tap(find.text('Filters'));
+    await tester.tap(find.byTooltip('Filters'));
     await tester.pump();
     expect(find.byType(PuzzleFilters), findsOneWidget);
     await tester.tap(find.text('Inaccuracies ?!'));
     await tester.pump();
-    expect(find.text('5 of 5'), findsOneWidget);
     expect(
-      find.text('2 blunders, 1 mistake, 1 inaccuracy, 1 custom'),
+      find.byTooltip('5 of 5 · 2 blunders, 1 mistake, 1 inaccuracy, 1 custom'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Filters'));
+    await tester.tap(find.byTooltip('Filters'));
     await tester.pump();
     expect(find.byType(PuzzleFilters), findsNothing);
   });
@@ -176,7 +191,7 @@ void main() {
     await tester.pump();
     await setFilter(const PuzzleFilter(kinds: {}));
     await tester.pump();
-    expect(find.text('none'), findsOneWidget);
+    expect(find.text('0 of 5'), findsOneWidget);
     expect(
       find.text(
         'Your filters rule out every puzzle you have. Open Filters to '
@@ -196,7 +211,7 @@ void main() {
     await tester.tap(find.text('Include older puzzles'));
     await tester.pump();
     expect(w.settings.value.puzzles.days, isNull);
-    expect(find.text('3 of 5'), findsOneWidget);
+    expect(find.textContaining('3 of 5'), findsOneWidget);
   });
 
   testWidgets('a puzzle tried before shows how often it was solved', (
@@ -240,7 +255,7 @@ void main() {
         tester.getTopLeft(find.text(text)).dy,
     ];
     expect(tops, [...tops]..sort());
-    expect(find.text('Play 3 puzzles'), findsOneWidget);
+    expect(find.text('3 puzzles to play'), findsOneWidget);
   });
 
   testWidgets('with no set yet it says how to get one, unless the block '
@@ -305,7 +320,7 @@ void main() {
     await tester.tap(find.text('Try again'));
     await tester.pump();
     await tester.pump();
-    expect(find.text('4 of 5'), findsOneWidget);
+    expect(find.textContaining('4 of 5'), findsOneWidget);
   });
 
   testWidgets('a puzzle from no saved game copies its own game; a delete '

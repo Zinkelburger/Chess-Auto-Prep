@@ -16,20 +16,22 @@ import '../../ui/theme.dart';
 /// What each Expectimax setting is called and the one line under it, said
 /// the same way behind the tab's gear and in Settings ▸ Expectimax.
 abstract final class SearchSettingCopy {
-  static const depth = ('Depth', 'half-moves searched from the board');
+  static const depth = ('Depth', 'Half-moves searched from the board');
 
   /// What the bar calls the depth where the mainline book is built.
   static const branch = 'Branch to';
   static const replies = (
     'Replies from',
-    'where the opponent\'s replies and how often come from',
+    'Which replies the opponent has, and how often each is played',
   );
 
   /// The tick that lets [model] answer where a database has too few games.
   static String fallbackTick(OpponentModel model) =>
       'Fall back to ${model.label}';
-  static (String, String) fallback(OpponentModel model) =>
-      ('${fallbackTick(model)} under', 'games at a position');
+  static (String, String) fallback(OpponentModel model) => (
+    '${fallbackTick(model)} under',
+    'Where the database has fewer games than this at a position',
+  );
 
   /// The reply sources: [model] by its own name, the databases by the
   /// names the Explorer tab gives them.
@@ -43,7 +45,7 @@ abstract final class SearchSettingCopy {
   /// Which network predicts the opponent's replies.
   static const model = (
     'Opponent model',
-    'predicts their replies: Maia for any rating, DSC for masters',
+    'Predicts their replies: Maia for any rating, DSC for masters',
   );
 
   /// The models by name.
@@ -56,27 +58,30 @@ abstract final class SearchSettingCopy {
       '${choice.speedsInOrder.map((s) => s.title).join(' ')} · '
       '${choice.ratingsInOrder.join(' ')}';
   static (String, String) rating(OpponentModel model) =>
-      ('${model.label} rating', 'opponent replies at this Elo');
+      ('${model.label} rating', 'Their replies are predicted for this Elo');
   static const rootMoves = (
     'First move',
-    'our best engine moves compared at the start',
+    'Our best engine moves compared at the start',
   );
   static const candidateMoves = (
     'Later moves',
-    'our moves searched after it; 1 goes deepest',
+    'Our moves searched after it; 1 goes deepest',
   );
   static const bothSides = (
     'Other side too',
-    'adds its column; about twice the time',
+    'Adds its column; about twice the time',
   );
   static const rare = (
     'Search replies met once in',
-    'games; 0 searches every reply',
+    'One in this many games; 0 searches every reply',
   );
-  static const evalDepth = ('Engine depth', 'each position scored this deep');
+  static const evalDepth = (
+    'Engine depth',
+    'Each position is scored this deep',
+  );
   static const source = (
     'Evaluation',
-    'a database answers first, the engine the rest',
+    'A database answers first, the engine the rest',
   );
 
   /// The evaluation sources by the name of what answers first.

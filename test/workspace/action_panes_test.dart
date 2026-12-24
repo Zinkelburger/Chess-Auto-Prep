@@ -177,6 +177,31 @@ void main() {
     expect(layout.count, 2, reason: 'a second call changes nothing');
   });
 
+  testWidgets('the book button brings the moves up with the book under them '
+      'when another tab has their place, and shuts a book in sight', (
+    tester,
+  ) async {
+    final layout = await pumpPanes(tester);
+    layout.turnBook();
+    expect(layout.book, isNull, reason: 'offered by Repertoires alone');
+    layout.startBuilding();
+    layout.pane(0).show(WorkspaceTab.notes);
+    expect(layout.bookInSight, isFalse);
+    layout.turnBook();
+    await tester.pumpAndSettle();
+    expect(layout.pane(0).selected, WorkspaceTab.moves);
+    expect(layout.bookInSight, isTrue);
+    // Open but behind the notes again: up, not shut unseen.
+    layout.pane(0).show(WorkspaceTab.notes);
+    expect(layout.bookInSight, isFalse);
+    layout.turnBook();
+    expect(layout.pane(0).selected, WorkspaceTab.moves);
+    expect(layout.book!.value, isTrue);
+    layout.turnBook();
+    expect(layout.book!.value, isFalse);
+    expect(layout.pane(0).selected, WorkspaceTab.moves);
+  });
+
   testWidgets(
     'right click splits the chosen tab and moves it to a named pane',
     (tester) async {

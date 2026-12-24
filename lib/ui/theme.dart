@@ -71,9 +71,6 @@ const choiceDialogHeight = 280.0;
 /// The widest a typeable choice field's suggestions grow.
 const choiceFieldMenuWidth = 280.0;
 
-/// The Explorer's database box, when the databases do not fit side by side.
-const explorerSourceFieldWidth = 160.0;
-
 /// How wide a filter rule's rule box is, beside a field box that takes the
 /// rest of the line.
 const filterRuleWidth = 120.0;
@@ -209,6 +206,10 @@ const engineScoreWidth = 54.0;
 /// each one a target as big as a button, the chosen one filled. The line
 /// is what shows where a dragged tab will land.
 const paneTabHeight = 34.0;
+
+/// What a line of the small body text takes, in a row that grows with larger
+/// text by its words and not by the room around them.
+const smallLineHeight = 18.0;
 const paneTabInset = 4.0;
 const paneTabMaxWidth = 220.0;
 const paneTabCloseSize = 26.0;
@@ -269,6 +270,9 @@ const searchLineScoreWidth = 52.0;
 /// engine row, with its share in a gutter as wide as an engine score.
 const replyRowHeight = engineRowHeight;
 const repliesStatusHeight = 44.0;
+
+/// The narrowest Replies line with room for the symbol on `Next gap`.
+const repliesStatusBreak = 280.0;
 const replyShareWidth = engineScoreWidth;
 const replyCoveredWidth = 48.0;
 const repliesMaxWidth = 440.0;
@@ -711,6 +715,11 @@ const explorerBarMaxWidth = 220.0;
 /// The narrowest table with room for a result bar; in less, the move takes
 /// the rest of the row.
 const explorerBarBreak = 240.0;
+
+/// The narrowest table with room for each move's share beside its count and
+/// the bar; in less, the count stands alone in [explorerCountWidth].
+const explorerShareBreak = 300.0;
+const explorerCountWidth = 44.0;
 const explorerBarHeight = 16.0;
 const explorerHeaderHeight = 22.0;
 const explorerChipHeight = 32.0;

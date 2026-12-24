@@ -172,7 +172,7 @@ void main() {
     await w.pumpShell(tester);
     w.requests.toPuzzles();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Play 4 puzzles'));
+    await tester.tap(find.byTooltip('Play 4 puzzles'));
     await tester.pumpAndSettle();
     expect(w.trainer.run, isNotNull);
     await key(tester, LogicalKeyboardKey.escape);

@@ -319,11 +319,11 @@ my-games-puzzles
   tap text=Puzzles
   pause 1
 my-games-puzzle-filters
-  tap text=Filters
+  tap tooltip=Filters
   pause 1
-  then tap text=Filters
+  then tap tooltip=Filters
 my-games-puzzle-solving
-  tap text="Play "
+  tap text=Play
   pause 2
 my-games-puzzle-wrong
   type text=a6 tooltip="Type a move"

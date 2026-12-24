@@ -52,6 +52,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> tapTip(WidgetTester tester, String tip) async {
+    await tester.tap(find.byTooltip(tip));
+    await tester.pumpAndSettle();
+  }
+
   Future<void> key(WidgetTester tester, LogicalKeyboardKey key) async {
     await tester.sendKeyEvent(key);
     await tester.pumpAndSettle();
@@ -85,10 +90,10 @@ void main() {
     expect(find.byType(GamesList), findsOneWidget);
     expect(find.text('2 games, newest first'), findsOneWidget);
     // One of the three was solved before.
-    expect(find.text('Play 2 puzzles'), findsOneWidget);
+    expect(find.byTooltip('Play 2 puzzles'), findsOneWidget);
     expect(filled(), findsOneWidget);
-    final block = tester.getTopLeft(find.text('Me').first);
-    final play = tester.getTopLeft(find.text('Play 2 puzzles'));
+    final block = tester.getTopLeft(find.text('Get games'));
+    final play = tester.getTopLeft(find.byTooltip('Play 2 puzzles'));
     for (final (label, list) in [
       ('Openings', GamesList),
       ('Puzzles', PuzzleList),
@@ -96,8 +101,8 @@ void main() {
     ]) {
       await tap(tester, label);
       expect(find.byType(list), findsOneWidget, reason: label);
-      expect(tester.getTopLeft(find.text('Me').first), block);
-      expect(tester.getTopLeft(find.text('Play 2 puzzles')), play);
+      expect(tester.getTopLeft(find.text('Get games')), block);
+      expect(tester.getTopLeft(find.byTooltip('Play 2 puzzles')), play);
       expect(filled(), findsOneWidget);
     }
   });
@@ -114,7 +119,7 @@ void main() {
     await tap(tester, 'Games');
     expect(trainer().up, isNull);
     expect(w.session.source, isNot(tacticsRef), reason: 'not beside the games');
-    expect(find.text('Resume puzzles'), findsOneWidget);
+    expect(find.byTooltip('Resume puzzles'), findsOneWidget);
     expect(shown(tester), WorkspaceTab.moves);
     await tap(tester, 'Openings');
     expect(trainer().up, isNull);
@@ -170,12 +175,12 @@ void main() {
     expect(trainer().recap?.solved, 2);
     expect(find.text('Session complete'), findsOneWidget);
     expect(
-      find.widgetWithText(OutlinedButton, 'Resume puzzles'),
+      find.widgetWithText(OutlinedButton, 'Resume'),
       findsOneWidget,
       reason: 'the recap is what is next',
     );
     await tap(tester, 'Done');
-    await tap(tester, 'Resume puzzles');
+    await tapTip(tester, 'Resume puzzles');
     expect(trainer().up!.puzzle.index, 2);
     expect(trainer().up!.found, 2, reason: 'where it was left');
   });
@@ -271,7 +276,7 @@ void main() {
     expect((w.session.source, w.session.game), (library, 1));
     expect(w.session.cursor.value.indexes, hasLength(7));
     expect(trainer().run, isNotNull);
-    await tap(tester, 'Resume puzzles');
+    await tapTip(tester, 'Resume puzzles');
     expect(trainer().up!.puzzle.index, 0);
   });
 
@@ -313,7 +318,7 @@ void main() {
     await tester.tap(find.textContaining('vs Rival').first);
     await tester.pumpAndSettle();
     expect(w.session.source, library);
-    await tap(tester, 'Play 2 puzzles');
+    await tapTip(tester, 'Play 2 puzzles');
     final fen = trainer().up!.puzzle.fen;
     expect(find.text('My games · Puzzles'), findsOneWidget);
     await w.requests.documents.select(library);
@@ -328,7 +333,10 @@ void main() {
     await w.requests.documents.close(tacticsRef);
     await tester.pumpAndSettle();
     expect(trainer().run, isNotNull);
-    await tap(tester, trainer().up == null ? 'Resume puzzles' : 'Show puzzle');
+    await tapTip(
+      tester,
+      trainer().up == null ? 'Resume puzzles' : 'Show puzzle',
+    );
     expect(trainer().up?.puzzle.fen, fen);
   });
 
@@ -337,7 +345,7 @@ void main() {
     await toMyGames(tester);
     await tester.tap(find.textContaining('vs Rival').first);
     await tester.pumpAndSettle();
-    await tap(tester, 'Play 2 puzzles');
+    await tapTip(tester, 'Play 2 puzzles');
     w.store.hold = true;
     w.requests.myGames.turnTo(MyGamesPart.games);
     await tester.pump();

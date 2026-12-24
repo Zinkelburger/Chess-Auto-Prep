@@ -35,6 +35,13 @@ String myGamesLine(MyGamesStatus status) => switch (status) {
   MyGamesFailed(:final detail) => 'Analysis failed: $detail.',
 };
 
+/// The review under way in fewer words, for a column too narrow for them all.
+String? myGamesShortLine(MyGamesStatus status) => switch (status) {
+  MyGamesReviewing(pausing: false, :final done, :final total) =>
+    'Reviewing ${done < total ? done + 1 : total} of $total',
+  _ => null,
+};
+
 String _count(int n, String word) => '$n $word${n == 1 ? '' : 's'}';
 
 String _hidden(int hidden, int added) => hidden == 0

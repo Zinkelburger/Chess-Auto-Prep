@@ -150,15 +150,20 @@ class _DaysState extends State<_Days> with ListeningState<_Days> {
       message: 'Counted from the date the game was played.',
       child: Row(
         children: [
-          Checkbox(
-            value: !all,
-            semanticLabel: 'Only the last days',
-            onChanged: (on) => widget.onChanged(
-              on ?? false ? int.tryParse(_number.text) ?? 14 : null,
+          // In line with the ticks over it, as a [CheckRow] has its own.
+          SizedBox.square(
+            dimension: Checkbox.width,
+            child: Checkbox(
+              value: !all,
+              semanticLabel: 'Only the last days',
+              onChanged: (on) => widget.onChanged(
+                on ?? false ? int.tryParse(_number.text) ?? 14 : null,
+              ),
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
+          const SizedBox(width: Space.s),
           Flexible(
             child: Text('Last', style: small, overflow: TextOverflow.clip),
           ),

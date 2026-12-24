@@ -1,3 +1,4 @@
+import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/features/my_games/game_book.dart';
 import 'package:chess_auto_prep/features/my_games/games_list.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
@@ -15,8 +16,9 @@ void main() {
   late DocumentSaver saver;
   late DocumentSession session;
 
-  setUp(() {
+  setUp(() async {
     fixture = BookFixture();
+    await fixture.games.load();
     saver = DocumentSaver(fixture.store, delay: Duration.zero);
     session = DocumentSession(fixture.store, saver);
   });
@@ -49,7 +51,7 @@ void main() {
         book: fixture.book,
         session: session,
         byOpening: byOpening,
-        bookChip: const SizedBox.shrink(),
+        games: fixture.games,
         onOpen: opened.add,
       ),
     );
@@ -124,6 +126,39 @@ void main() {
     },
   );
 
+  testWidgets('the time controls are behind the filter, in the games and in '
+      'the openings, and are there still when they leave no game', (
+    tester,
+  ) async {
+    await pumpPanel(tester);
+    expect(find.text('Bullet'), findsNothing);
+    await tester.tap(find.byTooltip('Time controls'));
+    await tester.pumpAndSettle();
+    await fixture.settings.update(
+      fixture.settings.value.copyWith(myGameSpeeds: {GameSpeed.blitz}),
+    );
+    await tester.pumpAndSettle();
+    FilterChip chip(String speed) =>
+        tester.widget(find.widgetWithText(FilterChip, speed));
+    expect(chip('Blitz').onSelected, isNull, reason: 'the only one on');
+    expect(chip('Bullet').selected, isFalse);
+    expect(find.text('5 games, newest first'), findsOneWidget);
+    // The saved games are all blitz.
+    await tester.tap(find.text('Bullet'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Blitz'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No games saved yet'), findsOneWidget);
+    expect(chip('Blitz').selected, isFalse);
+    await tester.tap(find.text('Blitz'));
+    await tester.pumpAndSettle();
+    expect(find.text('5 games, newest first'), findsOneWidget);
+    await pump(tester, const SizedBox.shrink());
+    await pumpPanel(tester, byOpening: true);
+    expect(find.text('5 games'), findsOneWidget);
+    expect(find.byTooltip('Time controls'), findsOneWidget);
+  });
+
   testWidgets('says what is missing before there is anything to list', (
     tester,
   ) async {
@@ -181,7 +216,7 @@ void main() {
             body: GamesList(
               book: fixture.book,
               session: session,
-              bookChip: const SizedBox.shrink(),
+              games: fixture.games,
               onOpen: (_) {},
             ),
           ),

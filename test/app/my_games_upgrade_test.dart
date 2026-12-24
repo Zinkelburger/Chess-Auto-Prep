@@ -103,7 +103,7 @@ void main() {
     expect(requests.mode, Mode.myGames);
     expect(requests.myGames.part, MyGamesPart.puzzles);
     expect(find.byType(PuzzleList), findsOneWidget);
-    expect(find.text('Play 1 puzzle'), findsOneWidget);
+    expect(find.byTooltip('Play 1 puzzle'), findsOneWidget);
     expect(w.parts.session.source?.path, p.join(disk.root.path, _set));
     expect(w.parts.session.game, 1);
     expect(w.parts.session.shownTo, isNotNull);
@@ -153,7 +153,7 @@ void main() {
       await real(tester);
     }
     // The one tried before was found once, so the other is what is left.
-    await tester.tap(find.text('Play 1 puzzle'));
+    await tester.tap(find.byTooltip('Play 1 puzzle'));
     await real(tester);
     expect(w.parts.training.puzzles.up, isNotNull);
     await tester.tap(find.text('Games'));

@@ -8,6 +8,7 @@ import '../../storage/disk_problems.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/app_keys.dart';
 import '../../ui/listening_state.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../../ui/toggle_chip.dart';
 import '../../ui/tool_button.dart';
@@ -549,9 +550,12 @@ class _GlyphButton extends StatelessWidget {
             hoverColor: hoverTint,
             focusColor: hoverTint,
             child: Container(
-              constraints: const BoxConstraints(
-                minWidth: glyphButtonWidth,
-                minHeight: glyphButtonHeight,
+              // As far apart in larger text, and no closer to the row under.
+              constraints: BoxConstraints(
+                minWidth: glyphButtonWidth * textScaleOf(context),
+                minHeight:
+                    glyphButtonHeight +
+                    smallLineHeight * (textScaleOf(context) - 1),
               ),
               padding: const EdgeInsets.symmetric(horizontal: Space.xs),
               child: Center(

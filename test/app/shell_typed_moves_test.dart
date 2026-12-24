@@ -251,7 +251,7 @@ void main() {
     await w.pumpShell(tester);
     w.requests.toPuzzles();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Play 4 puzzles'));
+    await tester.tap(find.byTooltip('Play 4 puzzles'));
     await tester.pumpAndSettle();
     expect(find.text('Black to play · 2 moves'), findsOneWidget);
     await clickField(tester);

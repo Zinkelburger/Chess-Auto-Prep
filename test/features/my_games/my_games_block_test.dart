@@ -119,7 +119,15 @@ void main() {
       MaterialApp(
         theme: darkTheme(),
         home: Scaffold(
-          body: MyGamesBlock(games: games, primary: primary),
+          body: Column(
+            children: [
+              MyGamesBlock(games: games, primary: primary),
+              ListenableBuilder(
+                listenable: games,
+                builder: (_, _) => TimeControls(games: games),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -140,6 +148,13 @@ void main() {
             )
             .first,
       );
+
+  /// Opens the column's ⋯ and gives its accounts entry.
+  Future<Finder> accountsEntry(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Accounts and PGN files'));
+    await tester.pumpAndSettle();
+    return find.widgetWithText(MenuItemButton, 'My accounts…');
+  }
 
   bool chipOn(WidgetTester tester, String label) =>
       tester
@@ -167,9 +182,7 @@ void main() {
       'Enter saves them', (tester) async {
     await withAccount(tester);
     await pumpBlock(tester);
-    expect(find.text('Me'), findsOneWidget);
-    expect(find.byTooltip('Lichess username'), findsOneWidget);
-    await tester.tap(find.text('Change'));
+    await tester.tap(await accountsEntry(tester));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, 'Me'), findsOneWidget);
     await tester.enterText(
@@ -180,9 +193,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(accounts.accounts[GameSite.chesscom]?.username, 'Other');
     expect(accounts.accounts[GameSite.lichess]?.username, 'Me');
-    expect(find.text('Other'), findsOneWidget);
 
-    await tester.tap(find.text('Change'));
+    await tester.tap(await accountsEntry(tester));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -194,7 +206,7 @@ void main() {
   ) async {
     await withAccount(tester);
     await pumpBlock(tester);
-    await tester.tap(find.text('Change'));
+    await tester.tap(await accountsEntry(tester));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'Chess.com username'),
@@ -230,8 +242,13 @@ void main() {
     await tester.tap(find.text('Get games'));
     await settle(tester, () => games.running);
     expect(find.text('Getting your games…'), findsOneWidget);
-    expect(button(tester, 'Change').onPressed, isNull);
     expect(chipOn(tester, 'Blitz'), isFalse);
+    expect(
+      tester.widget<MenuItemButton>(await accountsEntry(tester)).onPressed,
+      isNull,
+    );
+    await tester.tap(find.byTooltip('Accounts and PGN files'));
+    await tester.pumpAndSettle();
     expect(
       find.byTooltip(
         'Stop after the game being looked at; press again to carry on',
@@ -252,7 +269,10 @@ void main() {
       find.byTooltip('Carry on with the 1 game still to look at'),
       findsOne,
     );
-    expect(button(tester, 'Change').onPressed, isNotNull);
+    expect(
+      tester.widget<MenuItemButton>(await accountsEntry(tester)).onPressed,
+      isNotNull,
+    );
   });
 
   testWidgets('a failed review says so in the error colour', (tester) async {

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../ui/app_icons.dart';
@@ -16,6 +17,7 @@ class NavRow extends StatelessWidget {
     super.key,
     required this.session,
     this.book,
+    this.onBook,
     this.leading,
     this.leadingWidth = navSwitchWidth,
     this.tools,
@@ -35,9 +37,12 @@ class NavRow extends StatelessWidget {
   /// whether or not it is there.
   final Widget Function({required bool compact})? tools;
 
-  /// Whether the opening book shows under the moves; its button leads the
-  /// row, as Lichess's does, where the layout offers it.
-  final ValueNotifier<bool>? book;
+  /// Whether the opening book is in sight under the moves; its button leads
+  /// the row, as Lichess's does, where the layout offers it.
+  final ValueListenable<bool>? book;
+
+  /// Brings the book into sight, or shuts it.
+  final VoidCallback? onBook;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -110,7 +115,7 @@ class NavRow extends StatelessWidget {
                     ? 'Hide the opening book'
                     : 'Show the opening book under the moves',
                 selected: open,
-                onPressed: () => book.value = !open,
+                onPressed: onBook,
               ),
             ),
           ),

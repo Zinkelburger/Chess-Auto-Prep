@@ -87,6 +87,17 @@ final class ExplorerChoice {
     classicalOnly: classicalOnly ?? this.classicalOnly,
   );
 
+  /// Whether the source's own filters are other than they start.
+  bool get narrowed => switch (source) {
+    ExplorerSource.twic => classicalOnly,
+    ExplorerSource.lichess =>
+      !_same(speeds, defaultSpeeds) || !_same(ratings, defaultRatings),
+    _ => false,
+  };
+
+  static bool _same(Set<Object> a, Set<Object> b) =>
+      a.length == b.length && a.containsAll(b);
+
   /// The speeds in the API's order, bullet first.
   List<LichessSpeed> get speedsInOrder => [
     for (final speed in LichessSpeed.values)
