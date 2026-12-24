@@ -7,14 +7,16 @@ import '../../chess/pgn/study.dart';
 import '../../chess/pgn/study_cleanup.dart';
 import '../../storage/chapter_files.dart';
 import '../../ui/app_icons.dart';
+import '../../ui/column_top.dart';
 import '../../ui/confirm_dialog.dart';
 import '../../ui/file_names.dart';
 import '../../ui/list_message.dart';
 import '../../ui/list_row.dart';
+import '../../ui/menu_entry.dart';
 import '../../ui/name_dialog.dart';
 import '../../ui/pane_header.dart';
 import '../../ui/row_actions.dart';
-import '../../ui/search_field.dart';
+import '../../ui/searched_scroll.dart';
 import '../../ui/status_bar.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
@@ -66,6 +68,7 @@ class StudyPanel extends StatefulWidget {
 
 class _StudyPanelState extends State<StudyPanel> {
   final _search = TextEditingController();
+  final _scroll = SearchedScroll();
 
   /// The study that was open when the list of studies was asked for: the
   /// list shows until another study opens, from here or the Actions menu.
@@ -73,10 +76,43 @@ class _StudyPanelState extends State<StudyPanel> {
   bool get _choosingStudy =>
       _choosingFrom != null && _choosingFrom == _studies.open?.path;
 
+  /// The window's status bar, kept because a save that failed is said there
+  /// even when this panel has gone meanwhile.
+  Say? _status;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.session.addListener(_followOpened);
+  }
+
+  @override
+  void didUpdateWidget(StudyPanel old) {
+    super.didUpdateWidget(old);
+    if (old.session == widget.session) return;
+    old.session.removeListener(_followOpened);
+    widget.session.addListener(_followOpened);
+    _choosingFrom = null;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _status = StatusScope.of(context);
+  }
+
   @override
   void dispose() {
+    widget.session.removeListener(_followOpened);
     _search.dispose();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  /// Another study on the board, or none, ends the choosing, so coming back
+  /// to the first one by its tab shows its chapters.
+  void _followOpened() {
+    if (_choosingFrom != _studies.open?.path) _choosingFrom = null;
   }
 
   Studies get _studies => widget.studies;
@@ -91,20 +127,23 @@ class _StudyPanelState extends State<StudyPanel> {
 
   /// A change that did not happen says why in the window's status bar.
   void _say(String sentence) {
-    if (!mounted) return;
-    StatusScope.of(context)(sentence);
+    if (mounted) _status?.call(sentence);
   }
 
   /// Shows what became of a change, and opens what it produced.
   ///
   /// Nothing happens when this panel is gone: a download that finishes after
   /// the user has left Study mode must not drive the workspace onto the
-  /// study it fetched, over whatever they opened instead.
+  /// study it fetched, over whatever they opened instead. Only a study
+  /// still waiting to be saved is said, with its retry.
   void _became(StudyResult result) {
+    if (result is StudyProblem && (mounted || result.retry != null)) {
+      _status?.call(result.sentence, action: retryAction(result, _became));
+    }
     if (!mounted) return;
     switch (result) {
-      case StudyProblem(:final sentence):
-        _say(sentence);
+      case StudyProblem():
+        break;
       case StudyDone(:final opened, :final chapter):
         if (opened != null) {
           setState(() => _choosingFrom = null);
@@ -277,38 +316,115 @@ class _StudyPanelState extends State<StudyPanel> {
       builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Toolbar(
-            commands: _commands,
-            currentName: !_choosingStudy ? _studies.open?.name : null,
-            onChooseStudy: () =>
-                setState(() => _choosingFrom = _studies.open?.path),
-            search: _search,
-            onTrain: widget.onTrain,
-            trailing: widget.trailing,
-          ),
-          Expanded(child: _body(context)),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: _studies.busy
-                  ? null
-                  : () => showStudyRecovery(context, _studies),
-              child: Text(
-                _studies.canRetryRestore
-                    ? 'Deleted studies · restore pending'
-                    : 'Deleted studies',
-              ),
+          _header(context),
+          if (_shown != null && widget.onTrain != null)
+            _StudyLine(
+              chapters: _studies.chapters.length,
+              onTrain: _studies.busy ? null : widget.onTrain,
             ),
+          Expanded(child: _body(context)),
+          ColumnFoot(
+            icon: AppIcons.restore,
+            label: _studies.canRetryRestore
+                ? 'Deleted studies · restore pending'
+                : 'Deleted studies',
+            onPressed: _studies.busy
+                ? null
+                : () => showStudyRecovery(context, _studies),
           ),
         ],
       ),
     );
   }
 
+  /// The study whose chapters are listed; null while the studies are.
+  ChapterRef? get _shown => _choosingStudy ? null : _studies.open;
+
+  Widget _header(BuildContext context) {
+    final commands = _commands;
+    return switch (_shown) {
+      final study? => PaneHeader(
+        study.name,
+        leading: ToolButton(
+          icon: AppIcons.back,
+          tooltip: 'Back to studies',
+          onPressed: () => setState(() => _choosingFrom = study.path),
+        ),
+        actions: [
+          RowActions(
+            tooltip: 'Study actions',
+            children: _studyActions(context, commands),
+          ),
+        ],
+        trailing: widget.trailing,
+      ),
+      null => PaneHeader(
+        'Your studies',
+        actions: [
+          ToolButton(
+            icon: AppIcons.open,
+            tooltip: 'Import chapters…',
+            onPressed: commands.busy
+                ? null
+                : () => unawaited(commands.importInto(context)),
+          ),
+        ],
+        trailing: widget.trailing,
+      ),
+    };
+  }
+
+  /// What is done to the whole study: what comes in and goes out, then the
+  /// file itself.
+  List<Widget> _studyActions(BuildContext context, StudyCommands commands) {
+    MenuEntry entry(String label, IconData icon, VoidCallback run) =>
+        rowAction(label, run, busy: commands.busy, icon: icon);
+    return [
+      entry(
+        'Import chapters…',
+        AppIcons.open,
+        () => unawaited(commands.importInto(context)),
+      ),
+      if (commands.canSend)
+        entry(
+          'Send to Lichess…',
+          AppIcons.send,
+          () => unawaited(commands.send(context)),
+        ),
+      entry(
+        'Rename study…',
+        AppIcons.edit,
+        () => unawaited(commands.rename(context)),
+      ),
+      entry(
+        'Export study PGN…',
+        AppIcons.saveCopy,
+        () => unawaited(commands.exportPgn(context)),
+      ),
+      entry(
+        'Copy study PGN',
+        AppIcons.copy,
+        () => unawaited(commands.copyOpen()),
+      ),
+      // A study has one write pending at a time: its save or its rename.
+      if (commands.retry case final retry?)
+        rowAction('Retry save', retry, busy: commands.busy),
+      entry(
+        'Delete study…',
+        AppIcons.delete,
+        () => unawaited(commands.deleteOpen(context)),
+      ),
+    ];
+  }
+
   Widget _body(BuildContext context) => switch (_studies.state) {
-    StudiesLoading() => const ListMessage.loading('Reading studies…'),
+    StudiesLoading() => const ListMessage.loading(
+      'Reading studies…',
+      inset: Space.m,
+    ),
     StudiesLoadFailed() => ListMessage(
       'Could not read your studies folder.',
+      inset: Space.m,
       action: OutlinedButton(
         onPressed: _studies.refresh,
         child: const Text('Try again'),
@@ -318,8 +434,8 @@ class _StudyPanelState extends State<StudyPanel> {
   };
 
   Widget _listed(BuildContext context) {
-    final study = _studies.open;
-    if (study != null && !_choosingStudy) {
+    final commands = _commands;
+    if (_shown case final study?) {
       return StudyChapterList(
         key: ValueKey(study.path),
         chapters: _studies.chapters,
@@ -330,32 +446,64 @@ class _StudyPanelState extends State<StudyPanel> {
         onReorder: (from, to) => _edited(
           moveStudyChapter(widget.session, index: from, by: to - from),
         ),
+        onNew: () => unawaited(commands.addChapter(context)),
       );
     }
     if (_studies.studies.isEmpty) {
       return ListMessage(
         'No studies yet.',
+        inset: Space.m,
         action: FilledButton.icon(
           onPressed: _studies.busy
               ? null
-              : () => unawaited(_commands.create(context)),
+              : () => unawaited(commands.create(context)),
           icon: const Icon(AppIcons.add, size: IconSize.action),
           label: const Text('New study…'),
         ),
       );
     }
-    if (_studies.visible.isEmpty) {
-      return ListMessage('Nothing matches "${_studies.query}".');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SearchLine(
+          controller: _search,
+          hint: 'Search studies',
+          onChanged: (words) {
+            _studies.search(words);
+            _scroll.searched(words);
+          },
+          actions: [
+            ColumnButton(
+              icon: AppIcons.add,
+              tooltip: 'New study…',
+              onPressed: _studies.busy
+                  ? null
+                  : () => unawaited(commands.create(context)),
+            ),
+          ],
+        ),
+        Expanded(child: _studyRows(context, commands)),
+      ],
+    );
+  }
+
+  Widget _studyRows(BuildContext context, StudyCommands commands) {
+    final visible = _studies.visible;
+    if (visible.isEmpty) {
+      return ListMessage(
+        'Nothing matches "${_studies.query}".',
+        inset: Space.m,
+      );
     }
-    // Build each study row when it scrolls into view.
-    final rows = <WidgetBuilder>[];
-    final commands = _commands;
-    for (final study in _studies.visible) {
-      final open = study == _studies.open;
-      rows.add(
-        (_) => StudyRow(
+    return ListView.builder(
+      controller: _scroll.controller,
+      itemCount: visible.length,
+      itemExtent: rowExtent(context, listRowHeight),
+      itemBuilder: (context, index) {
+        final study = visible[index];
+        return StudyRow(
           study: study,
-          open: open,
+          open: study == _studies.open,
           busy: _studies.busy,
           onOpen: () {
             setState(() => _choosingFrom = null);
@@ -363,155 +511,42 @@ class _StudyPanelState extends State<StudyPanel> {
           },
           onCopyPgn: () => unawaited(commands.copyOpen()),
           onDelete: () => unawaited(commands.delete(context, study)),
-        ),
-      );
-    }
-    return ListView.builder(
-      itemCount: rows.length,
-      itemBuilder: (context, index) => rows[index](context),
+        );
+      },
     );
   }
 }
 
-class _Toolbar extends StatelessWidget {
-  const _Toolbar({
-    required this.commands,
-    this.currentName,
-    required this.onChooseStudy,
-    required this.search,
-    required this.onTrain,
-    required this.trailing,
-  });
+/// Under the study's name: how many chapters it has, and the training of
+/// them all.
+class _StudyLine extends StatelessWidget {
+  const _StudyLine({required this.chapters, required this.onTrain});
 
-  final StudyCommands commands;
-  final String? currentName;
-  final VoidCallback onChooseStudy;
-  final TextEditingController search;
+  final int chapters;
   final VoidCallback? onTrain;
-  final Widget? trailing;
-
-  bool get _busy => commands.busy;
-  bool get _hasOpenStudy => commands.hasOpenStudy;
-
-  /// Making and removing whole studies, and taking one away as text. The
-  /// ones that need a study open are off until one is.
-  List<Widget> _actions(BuildContext context) => [
-    rowAction(
-      'New study…',
-      () => unawaited(commands.create(context)),
-      busy: _busy,
-      icon: AppIcons.add,
-    ),
-    rowAction(
-      'Rename study…',
-      () => unawaited(commands.rename(context)),
-      busy: _busy || !_hasOpenStudy,
-      icon: AppIcons.edit,
-    ),
-    rowAction(
-      'Export study PGN…',
-      () => unawaited(commands.exportPgn(context)),
-      busy: _busy || !_hasOpenStudy,
-      icon: AppIcons.saveCopy,
-    ),
-    // A study has one write pending at a time: its save or its rename.
-    if (commands.retry case final retry?)
-      rowAction('Retry save', retry, busy: _busy),
-    rowAction(
-      'Copy study PGN',
-      () => unawaited(commands.copyOpen()),
-      busy: _busy || !_hasOpenStudy,
-      icon: AppIcons.copy,
-    ),
-    rowAction(
-      'Delete study…',
-      () => unawaited(commands.deleteOpen(context)),
-      busy: _busy || !_hasOpenStudy,
-      icon: AppIcons.delete,
-    ),
-  ];
-
-  /// Lichess in and out, side by side: what came in goes back the same
-  /// way.
-  Widget _transfers(BuildContext context) => Wrap(
-    alignment: WrapAlignment.spaceEvenly,
-    children: [
-      TextButton.icon(
-        onPressed: _busy ? null : () => unawaited(commands.importInto(context)),
-        icon: const Icon(AppIcons.open, size: IconSize.action),
-        label: const Text('Import chapters…'),
-      ),
-      if (_hasOpenStudy && commands.canSend)
-        TextButton.icon(
-          onPressed: _busy ? null : () => unawaited(commands.send(context)),
-          icon: const Icon(AppIcons.send, size: IconSize.action),
-          label: const Text('Send to Lichess…'),
-        ),
-    ],
-  );
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      PaneHeader(
-        currentName ?? 'Your studies',
-        leading: currentName == null
-            ? null
-            : ToolButton(
-                icon: AppIcons.back,
-                tooltip: 'Back to studies',
-                onPressed: onChooseStudy,
-              ),
-        actions: [
-          RowActions(tooltip: 'Study actions', children: _actions(context)),
-        ],
-        trailing: trailing,
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(Space.m, Space.xs, Space.s, Space.s),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (currentName == null) ...[
-              SearchField(
-                controller: search,
-                hint: 'Search studies',
-                onChanged: commands.studies.search,
-              ),
-              const SizedBox(height: Space.s),
-            ],
-            // `New study…` is the empty list's button, and the header's
-            // `⋯` once there are studies.
-            _transfers(context),
-            if (_hasOpenStudy && onTrain != null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton(
-                  onPressed: _busy ? null : onTrain,
-                  child: const Text('Train study'),
-                ),
-              ),
-            if (_hasOpenStudy)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: _busy
-                      ? null
-                      : () => unawaited(commands.addChapter(context)),
-                  icon: const Icon(AppIcons.add, size: IconSize.action),
-                  label: const Text('New chapter…'),
-                ),
-              ),
-          ],
-        ),
-      ),
-    ],
+  Widget build(BuildContext context) => SummaryLine(
+    // Whole or not at all: the button is what the line is for.
+    summary: LayoutBuilder(
+      builder: (context, room) {
+        final words = chapters == 1 ? '1 chapter' : '$chapters chapters';
+        final ink = DefaultTextStyle.of(context).style;
+        return Text(
+          wordsWidth(context, words, ink) <= room.maxWidth ? words : '',
+          maxLines: 1,
+        );
+      },
+    ),
+    action: OutlinedButton(
+      onPressed: onTrain,
+      style: const ButtonStyle(visualDensity: VisualDensity.compact),
+      child: const Text('Train study'),
+    ),
   );
 }
 
-/// One study in the list. The open one is highlighted and its chapters are
-/// listed under it.
+/// One study in the list; the open one is highlighted.
 class StudyRow extends StatelessWidget {
   const StudyRow({
     super.key,
@@ -537,7 +572,6 @@ class StudyRow extends StatelessWidget {
   Widget build(BuildContext context) => ListRow(
     selected: open,
     onTap: onOpen,
-    padding: const EdgeInsets.fromLTRB(Space.s, 0, Space.xs, 0),
     menu: [
       // Only the open study's text is in hand; another one would have to be
       // read from disk first.

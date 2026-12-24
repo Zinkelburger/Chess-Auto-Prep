@@ -84,7 +84,12 @@ void main() {
     await pumpPane(tester);
     await show(tester, 0);
     expect(find.text('Me (2080) – Rival'), findsOneWidget);
-    expect(find.text('0-1 · 2026.09.20'), findsOneWidget);
+    expect(find.text('2026.09.20'), findsOneWidget);
+    expect(
+      find.textContaining('0-1'),
+      findsNothing,
+      reason: 'how the game ended is part of the answer',
+    );
     expect(find.text('4.Qe2??', findRichText: true), findsOneWidget);
     expect(find.text('e5', findRichText: true), findsOneWidget);
     expect(
@@ -98,6 +103,7 @@ void main() {
 
     w.trainer.showSolution();
     await tester.pumpAndSettle();
+    expect(find.text('0-1 · 2026.09.20'), findsOneWidget);
     expect(find.text('Nd4', findRichText: true), findsOneWidget);
     await tester.tap(find.text('Open the game'));
     expect(opened.single.$1.index, 0);

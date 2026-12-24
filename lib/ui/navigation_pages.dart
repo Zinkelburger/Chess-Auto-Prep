@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'column_top.dart';
+import 'list_sizes.dart';
 import 'theme.dart';
 
 /// Repertoire navigation shares one column when the workspace needs its room.
@@ -56,9 +58,17 @@ class _NavigationPagesState extends State<NavigationPages> {
   Widget _tab(BuildContext context, int index, String label) {
     final scheme = Theme.of(context).colorScheme;
     final selected = _selected == index;
+    final words = Theme.of(context).textTheme.bodySmall;
+    final chosen = words?.copyWith(fontWeight: FontWeight.w600);
     return Expanded(
+      // By the width of its word, so that large text cuts neither, and as the
+      // chosen one, so that choosing moves neither.
+      flex: wordsWidth(context, label, chosen).round(),
       child: Padding(
-        padding: const EdgeInsets.all(paneTabInset),
+        padding: const EdgeInsets.symmetric(
+          vertical: paneTabInset,
+          horizontal: columnTabInset,
+        ),
         child: Semantics(
           selected: selected,
           child: Tooltip(
@@ -74,12 +84,10 @@ class _NavigationPagesState extends State<NavigationPages> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(paneTabRadius),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: Space.s),
+                padding: const EdgeInsets.symmetric(horizontal: columnTabInset),
                 minimumSize: const Size(0, paneTabHeight - 2 * paneTabInset),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                textStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontWeight: selected ? FontWeight.w600 : null,
-                ),
+                textStyle: selected ? chosen : words,
               ),
               child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
@@ -98,6 +106,7 @@ class _NavigationPagesState extends State<NavigationPages> {
         height: paneTabHeight,
         child: Row(
           children: [
+            const SizedBox(width: columnTabInset),
             _tab(context, 0, widget.listLabel),
             _tab(context, 1, 'Chapters'),
             widget.trailing,

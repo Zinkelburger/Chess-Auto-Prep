@@ -237,6 +237,9 @@ void main() {
       40,
       scrollable: _list,
     );
+    // Whole, not only its first pixels, at the list's end.
+    await tester.ensureVisible(find.text('Black to play'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Black to play'));
     await tester.pumpAndSettle();
     final puzzle = w.trainer.up!.puzzle;
@@ -300,6 +303,9 @@ void main() {
       40,
       scrollable: _list,
     );
+    // Whole, not only its first pixels, at the list's end.
+    await tester.ensureVisible(find.text('Black to play'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Black to play'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Show solution'));

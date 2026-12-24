@@ -1,3 +1,4 @@
+import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/workspace/book/board_book.dart';
 import 'package:chess_auto_prep/workspace/book/repertoire_shelf.dart';
 import 'package:dartchess/dartchess.dart' show Side;
@@ -119,6 +120,21 @@ void main() {
       isNot(fixture.session.orientation),
       reason: 'the check made for nobody is not shown',
     );
+  });
+
+  test('while the rest of the game is hidden it says nothing of the book, and '
+      'checks again when it is shown', () async {
+    book.watch();
+    await pumpEventQueue();
+    expect(book.state, isA<BoardBookChecked>());
+    fixture.session.showOnlyTo(NodePath.of([0]));
+    expect(book.state, isA<BoardBookHidden>());
+    fixture.session.flip();
+    await pumpEventQueue();
+    expect(book.state, isA<BoardBookHidden>());
+    fixture.session.showOnlyTo(null);
+    await pumpEventQueue();
+    expect(book.state, isA<BoardBookChecked>());
   });
 
   test('a closed board book stays quiet', () async {

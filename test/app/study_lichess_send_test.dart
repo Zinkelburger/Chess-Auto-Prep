@@ -17,6 +17,13 @@ import '../support/window_fixture.dart';
 /// The end of the plane scenario: the study made offline goes to Lichess
 /// from the Study panel, and comes back to the same Lichess study after.
 void main() {
+  /// `Send to Lichess…` of the open study's own `⋯`.
+  Future<void> send(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Study actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send to Lichess…').last);
+  }
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
@@ -84,7 +91,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(w.requests.mode, Mode.study);
 
-    await tester.tap(find.widgetWithText(TextButton, 'Send to Lichess…'));
+    await send(tester);
     await tester.pumpAndSettle();
     expect(find.text('2 chapters of “Endgames”'), findsOneWidget);
     expect(
@@ -111,7 +118,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Again: the study the chapters went to is where they go back.
-    await tester.tap(find.widgetWithText(TextButton, 'Send to Lichess…'));
+    await send(tester);
     await tester.pumpAndSettle();
     expect(
       find.widgetWithText(TextField, 'https://lichess.org/study/wxyz9876'),
@@ -145,7 +152,7 @@ void main() {
     await w.pumpShell(tester);
     await w.requests.openStudy(ref);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Send to Lichess…'));
+    await send(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Send 2 chapters'));
     await tester.pumpAndSettle();

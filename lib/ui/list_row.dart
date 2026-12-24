@@ -1,6 +1,9 @@
+import 'dart:math' show max;
+
 import 'package:flutter/material.dart';
 
 import 'app_keys.dart';
+import 'list_sizes.dart';
 import 'row_actions.dart';
 import 'theme.dart';
 
@@ -9,6 +12,41 @@ import 'theme.dart';
 /// its rows' extent grows it the same way or the words overflow.
 double rowExtent(BuildContext context, double height) =>
     MediaQuery.textScalerOf(context).scale(height);
+
+/// The room for the numbers in front of [count] rows, as wide on each: their
+/// digits and the gap to the name.
+double ordinalWidth(BuildContext context, int count) =>
+    MediaQuery.textScalerOf(
+      context,
+    ).scale('$count'.length * ordinalDigitWidth) +
+    Space.m;
+
+/// Brings row [index] of [count] rows [extent] tall into view: as little as
+/// it takes for a neighbour of what is on screen, and a third of the way down
+/// for one from further away, so the rows before it show too.
+void revealRow(
+  ScrollController scroll,
+  int index, {
+  required int count,
+  required double extent,
+}) {
+  if (!scroll.hasClients) return;
+  final position = scroll.position;
+  final view = position.viewportDimension;
+  final top = index * extent;
+  final bottom = top + extent;
+  final from = position.pixels;
+  if (top >= from && bottom <= from + view) return;
+  final near = top > from - view && bottom < from + 2 * view;
+  final to = !near
+      ? top - view / 3
+      : top < from
+      ? top
+      : bottom - view;
+  // Not to the position's own end: a list that has just grown by rows it does
+  // not show yet still has the end it had before.
+  scroll.jumpTo(to.clamp(0.0, max(0.0, count * extent - view)));
+}
 
 /// One row of a list: a fixed height, the whole row a click target, the
 /// selected row filled in Selection Grey and lines picked among several
@@ -97,6 +135,7 @@ class _ListRowState extends State<ListRow> {
                   key: _button,
                   controller: _menu,
                   tooltip: widget.menuTooltip,
+                  extent: const Size(rowMenuWidth, columnButtonSize),
                   children: menu,
                 ),
               ],
@@ -128,4 +167,49 @@ class _ListRowState extends State<ListRow> {
     }
     return Semantics(selected: widget.selected, child: row);
   }
+}
+
+/// The one fact a row says after its name (`2 due`, `98 lines`), in the small
+/// muted size at the row's end. It is never cut: the name gives way to it.
+class RowFact extends StatelessWidget {
+  const RowFact(this.words, {super.key});
+
+  final String words;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: Space.s),
+    child: Text(words, style: Theme.of(context).textTheme.labelSmall),
+  );
+}
+
+/// A name that others near it start the same way, cut before its [end],
+/// which is what tells it from them: `LTR King's I… 2 - Gawain Jones`.
+class CutName extends StatelessWidget {
+  const CutName(this.start, this.end, {super.key});
+
+  final String start;
+  final String end;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '$start$end',
+    excludeSemantics: true,
+    child: LayoutBuilder(
+      builder: (context, room) => Row(
+        children: [
+          Flexible(
+            child: Text(start, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+          // A long end leaves the start enough to be known by.
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: room.maxWidth * _endAtMost),
+            child: Text(end, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  static const _endAtMost = 0.7;
 }

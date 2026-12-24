@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -46,17 +48,19 @@ class _HistoryState extends State<TournamentHistory> {
             onChanged: (value) => setState(() => _query = value),
           ),
         ),
-        if (history.isEmpty)
-          ListMessage(
-            _query.isEmpty
-                ? 'No tournaments yet.'
-                : 'Nothing matches "$_query".',
-            inset: Space.m,
-          ),
         Expanded(
           child: ListView.builder(
-            itemCount: history.length,
+            // The message is the list's one row, so a long search scrolls.
+            itemCount: max(history.length, 1),
             itemBuilder: (context, i) {
+              if (history.isEmpty) {
+                return ListMessage(
+                  _query.isEmpty
+                      ? 'No tournaments yet.'
+                      : 'Nothing matches "$_query".',
+                  inset: Space.m,
+                );
+              }
               final t = history[i];
               final group = _dateGroup(t);
               return Column(

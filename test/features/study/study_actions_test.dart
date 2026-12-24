@@ -68,7 +68,10 @@ void main() {
 
   testWidgets('New study makes the named study', (tester) async {
     await pump(tester);
-    await studyAction(tester, 'New study…');
+    await tester.tap(find.byTooltip('Back to studies'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('New study…'));
+    await tester.pumpAndSettle();
     await answerName(tester, 'Openings', 'Create');
     expect(study.store.documents.containsKey(studyRef('Openings')), isTrue);
   });
@@ -118,7 +121,7 @@ void main() {
 
   testWidgets('New chapter adds the named chapter at the end', (tester) async {
     await pump(tester);
-    await tester.tap(find.text('New chapter…'));
+    await tester.tap(find.byTooltip('New chapter…'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'Chapter name'),

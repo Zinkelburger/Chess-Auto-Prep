@@ -6,7 +6,6 @@ import '../../ui/choice_dialog.dart';
 import '../../ui/confirm_dialog.dart';
 import '../../ui/list_row.dart';
 import '../../ui/name_dialog.dart';
-import '../../ui/relative_time.dart';
 import '../../ui/row_actions.dart';
 import '../../ui/theme.dart';
 import 'library.dart';
@@ -25,6 +24,7 @@ class RepertoireTile extends StatelessWidget {
     required this.onOpen,
     required this.onMade,
     this.due = 0,
+    this.dueInChapter,
     this.onTrain,
   });
 
@@ -41,6 +41,9 @@ class RepertoireTile extends StatelessWidget {
   /// How many of its lines are due.
   final int due;
 
+  /// How many of one of its chapters are; null while that is not known.
+  final int? Function(ChapterRef chapter)? dueInChapter;
+
   /// Trains the repertoire whole; null where nothing is trained.
   final VoidCallback? onTrain;
 
@@ -53,6 +56,7 @@ class RepertoireTile extends StatelessWidget {
           library: library,
           folder: folder,
           expanded: expanded,
+          holdsOpen: folder.chapters.contains(selected),
           onToggle: onToggle,
           onMade: onMade,
           due: due,
@@ -64,6 +68,7 @@ class RepertoireTile extends StatelessWidget {
               library: library,
               chapter: chapter,
               open: chapter == selected,
+              due: dueInChapter?.call(chapter) ?? 0,
               onOpen: () => onOpen(chapter),
             ),
       ],
@@ -76,6 +81,7 @@ class _RepertoireRow extends StatelessWidget {
     required this.library,
     required this.folder,
     required this.expanded,
+    required this.holdsOpen,
     required this.onToggle,
     required this.onMade,
     required this.due,
@@ -85,19 +91,21 @@ class _RepertoireRow extends StatelessWidget {
   final Library library;
   final RepertoireFolder folder;
   final bool expanded;
+
+  /// The chapter the workspace has open is one of its chapters.
+  final bool holdsOpen;
   final VoidCallback onToggle;
 
   final ValueChanged<ChapterRef> onMade;
   final int due;
   final VoidCallback? onTrain;
 
+  /// What is due first, for that is what is chosen by.
   String get _subtitle {
     final chapters = folder.chapters.length;
-    final counted = chapters == 1 ? '1 chapter' : '$chapters chapters';
     return [
-      counted,
       if (due > 0) '$due due',
-      'Modified ${relativeTime(folder.modified)}',
+      chapters == 1 ? '1 chapter' : '$chapters chapters',
     ].join(' · ');
   }
 
@@ -182,7 +190,7 @@ class _RepertoireRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final theme = Theme.of(context);
     return ListRow(
       onTap: onToggle,
       height: twoLineRowHeight,
@@ -206,11 +214,18 @@ class _RepertoireRow extends StatelessWidget {
                     folder.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    // Folded, it still says that what is open is in it.
+                    style: holdsOpen && !expanded
+                        ? TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.primary,
+                          )
+                        : null,
                   ),
                 ),
                 Text(
                   _subtitle,
-                  style: text.labelSmall,
+                  style: theme.textTheme.labelSmall,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -228,6 +243,7 @@ class _ChapterRow extends StatelessWidget {
     required this.library,
     required this.chapter,
     required this.open,
+    required this.due,
     required this.onOpen,
   });
 
@@ -236,6 +252,9 @@ class _ChapterRow extends StatelessWidget {
 
   /// This is the chapter the workspace has open.
   final bool open;
+
+  /// How many of its lines are due.
+  final int due;
 
   final VoidCallback onOpen;
 
@@ -310,7 +329,7 @@ class _ChapterRow extends StatelessWidget {
     return ListRow(
       selected: open,
       onTap: onOpen,
-      padding: const EdgeInsets.fromLTRB(Space.l + Space.m, 0, Space.xs, 0),
+      padding: const EdgeInsets.fromLTRB(Space.xl + Space.l, 0, Space.xs, 0),
       menu: [
         rowAction(
           'Rename…',
@@ -326,9 +345,16 @@ class _ChapterRow extends StatelessWidget {
           icon: AppIcons.delete,
         ),
       ],
-      child: Tooltip(
-        message: chapter.name,
-        child: Text(chapter.name, overflow: TextOverflow.ellipsis),
+      child: Row(
+        children: [
+          Expanded(
+            child: Tooltip(
+              message: chapter.name,
+              child: Text(chapter.name, overflow: TextOverflow.ellipsis),
+            ),
+          ),
+          if (due > 0) RowFact('$due due'),
+        ],
       ),
     );
   }

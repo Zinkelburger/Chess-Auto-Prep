@@ -603,7 +603,11 @@ class _Heading extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     mainAxisSize: MainAxisSize.min,
     children: [
-      ReadingHeader(session: workspace.session, openings: workspace.openings),
+      ReadingHeader(
+        session: workspace.session,
+        openings: workspace.openings,
+        byChapter: hooks.chapterHeading,
+      ),
       ?hooks.underHeading,
     ],
   );

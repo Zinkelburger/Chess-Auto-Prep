@@ -16,6 +16,7 @@ class ToolButton extends StatelessWidget {
     this.selected,
     this.selectedIcon,
     this.size = IconSize.action,
+    this.extent,
   });
 
   final IconData icon;
@@ -32,6 +33,10 @@ class ToolButton extends StatelessWidget {
   /// the row's own text.
   final double size;
 
+  /// The button's own size, for one that ends a row or a line of a list
+  /// column and leaves the room to what is beside it; else the theme's.
+  final Size? extent;
+
   @override
   Widget build(BuildContext context) => IconButton(
     icon: Icon(icon, size: size),
@@ -40,5 +45,15 @@ class ToolButton extends StatelessWidget {
     tooltip: tooltip,
     onPressed: onPressed,
     visualDensity: VisualDensity.compact,
+    style: switch (extent) {
+      final extent? => IconButton.styleFrom(
+        fixedSize: extent,
+        minimumSize: extent,
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
+      ),
+      null => null,
+    },
   );
 }
