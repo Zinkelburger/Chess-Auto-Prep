@@ -142,7 +142,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<NavigationPages>(navigation).selected, 1);
     expect(layout.boardFraction, isNull);
-    expect((layout.root as ActionPaneSplit).share, builderMovesShare);
+    expect((layout.root as ActionPaneSplit).share, 0.5);
     expect(tester.takeException(), isNull);
   });
 

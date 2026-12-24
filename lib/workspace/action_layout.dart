@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 
 import '../ui/app_action.dart';
 import '../ui/pane_tabs.dart';
-import '../ui/theme.dart' show builderMovesShare;
 import '../ui/workspace_sizes.dart' show lessonOverToolShare, paneOverToolShare;
 import 'explorer/explorer.dart';
 import 'workspace_tabs.dart';
@@ -669,11 +668,9 @@ final class ActionLayout extends ChangeNotifier {
   ValueNotifier<bool>? get book => _book;
   ValueNotifier<bool>? _book;
 
-  /// Repertoires' start: Moves on the left, Expectimax on the right, the
-  /// moves a little narrower ([builderMovesShare]) since they wrap and the
-  /// Expectimax table's columns do not. The
-  /// book starts shut and opens under the moves from its button; it is the
-  /// main pane's Explorer, whose database and filters are the remembered
+  /// Repertoires' start: Moves on the left, Expectimax on the right, half
+  /// each. The book starts shut and opens under the moves from its button; it
+  /// is the main pane's Explorer, whose database and filters are the remembered
   /// ones. The main pane keeps the other tabs to be shown by name.
   void startBuilding() {
     if (count > 1) return;
@@ -687,7 +684,6 @@ final class ActionLayout extends ChangeNotifier {
       PaneSplitDirection.right,
       ActionPaneLeaf(0),
       ActionPaneLeaf(1),
-      share: builderMovesShare,
     );
     _active = 1;
     notifyListeners();

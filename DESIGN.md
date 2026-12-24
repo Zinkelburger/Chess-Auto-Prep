@@ -220,8 +220,7 @@ The list column starts 260px wide (300px in Players) and the outline
 220px. Below 1480px, scaled with text size, the repertoire list and chapter
 outline share one 260px column with Repertoires/Chapters tabs; both remain
 available and keep their searches. Wider windows show both columns. The
-dividers drag, and so does the gap between two tool panes. Repertoires' Moves
-start at 45% of the card beside Expectimax. Rendered pane widths respect the
+dividers drag, and so does the gap between two tool panes. Rendered pane widths respect the
 panes' least, including nested splits, while keeping the player's saved
 proportions for wider windows. Minimums keep content usable: 180px for a list,
 140px for a pane's height, 320px for the board column, 320px for the reading card,
@@ -309,7 +308,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 
 ### Pane tabs
 - **Style:** 34px tall, up to 220px wide and never wider than the strip (a long title ends in an ellipsis), 6px radius; the chosen tab filled in Selection Grey; a 2px line shows where a dragged tab will land. Tabs close from the right-click menu. The list column's Repertoires / Chapters / Positions tabs use the same height and inset.
-- **Full strip:** no tab is ever half in sight. Document tabs give way evenly to the chosen one, which stays whole, dropping the mode for the document's own name and going down to 112px (the whole title on hover); pane tabs, whose names are a word, are never cut. Past that the strip shows fewer, the chosen one always among them, and a button with the number of the rest lists them (`3 ⌄`). An empty analysis board has a tab only while it is up.
+- **Full strip:** no tab is ever half in sight. Document tabs drop the mode for the document's own name, then give way evenly to the chosen one, which stays whole, down to 112px (the whole title on hover); pane tabs, whose names are a word, are never cut. Past that the strip shows fewer, the chosen one always among them, and a button with the number of the rest lists them (`3 ⌄`). An empty analysis board has a tab only while it is up.
 - **Page:** Moves alone has no strip and no frame; its `+ Tools` is at the end of the row with the arrows, as Lichess has its menu, and covers no words.
 
 ### Menus

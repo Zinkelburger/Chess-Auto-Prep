@@ -220,32 +220,32 @@ void main() {
       await tester.runAsync(loadAppFonts);
       final tabs = PaneTabs(many, open: every);
       await strip(tester, tabs, width: 700);
-      expect(find.text('Viewer · Tab number 1'), findsOneWidget);
-      expect(find.text('Viewer · Tab number 8'), findsNothing);
-      expect(find.byTooltip('5 more tabs'), findsOneWidget);
+      expect(find.text('Tab number 1'), findsOneWidget);
+      expect(find.text('Tab number 8'), findsNothing);
+      expect(find.byTooltip('4 more tabs'), findsOneWidget);
       tabs.show('t8');
       await tester.pumpAndSettle();
       final row = tester.getRect(find.byType(PaneTabStrip<String>));
-      final up = tester.getRect(find.text('Viewer · Tab number 8'));
+      final up = tester.getRect(find.text('Tab number 8'));
       expect(row.contains(up.topLeft) && row.contains(up.bottomRight), isTrue);
-      expect(find.text('Viewer · Tab number 1'), findsNothing);
-      await tester.tap(find.byTooltip('5 more tabs'));
+      expect(find.text('Tab number 1'), findsNothing);
+      await tester.tap(find.byTooltip('4 more tabs'));
       await tester.pumpAndSettle();
       await tester.tap(
         find.widgetWithText(MenuItemButton, 'Viewer · Tab number 2'),
       );
       await tester.pumpAndSettle();
       expect(tabs.selected, 't2');
-      expect(find.text('Viewer · Tab number 2'), findsOneWidget);
+      expect(find.text('Tab number 2'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('document tabs give way to the one that is up, down to their '
-        'own names, before any goes', (tester) async {
+    testWidgets('document tabs drop the mode, then give way to the one that is '
+        'up, before any goes', (tester) async {
       await tester.runAsync(loadAppFonts);
       final tabs = PaneTabs(many.sublist(0, 4), open: every, selected: 't3');
-      await strip(tester, tabs, width: 600, leastWidth: 112);
-      expect(find.text('Viewer · Tab number 3'), findsOneWidget);
+      await strip(tester, tabs, width: 480, leastWidth: 112);
+      expect(find.text('Tab number 3'), findsOneWidget);
       expect(find.text('Tab number 1'), findsOneWidget);
       expect(find.byTooltip('Viewer · Tab number 1'), findsOneWidget);
       expect(find.byTooltip('1 more tab'), findsNothing);

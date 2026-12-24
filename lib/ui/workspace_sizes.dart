@@ -33,7 +33,7 @@ const moveFeedbackMinWidth = 140.0;
 
 /// `+ Tools` at the end of the row with the arrows; in less than this beside
 /// them, its symbol alone.
-const navToolsWidth = 88.0;
+const navToolsWidth = 104.0;
 
 /// Every tab is laid out to fit [toolPaneMinWidth]; panes side by side start
 /// at [toolPaneWidth], and stand one above the other in a card without the

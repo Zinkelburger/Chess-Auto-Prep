@@ -347,7 +347,8 @@ class _MoveTools extends StatelessWidget {
       _Glyphs(session: session),
       if (studyTools && !session.cursor.value.isRoot)
         _QuizControls(session: session),
-      const SizedBox(height: Space.s),
+      // Room for the field's name on its border.
+      const SizedBox(height: Space.m),
       if (note) CommentField(session: session),
     ],
   );

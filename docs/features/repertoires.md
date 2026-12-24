@@ -91,7 +91,7 @@ the outline share one column as two pages, the today row over both.
   repertoires and chapters you mean to play.` with `New opening book…`.
 - **Workspace** — board and the action panes; on Edit the strip under the
   panes has the move's note, at the start the chapter introduction. Read and Edit open two panes:
-  `Moves` on the left (45%), `Expectimax` on the right and selected; the book
+  `Moves` on the left, `Expectimax` on the right and selected; the book
   button under the moves opens the Explorer there, shut at first. Also
   available from a pane's `+`: `Notes`, `Replies`, `Audit`, `Analysis`, `Game
   review`. Train opens one pane with `Train` and `Moves`.

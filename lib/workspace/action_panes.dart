@@ -580,7 +580,7 @@ class _MenuButton extends StatelessWidget {
             message: tip,
             child: TextButton.icon(
               icon: const Icon(AppIcons.add, size: IconSize.menu),
-              label: const Text('Tools'),
+              label: const Text('Tools', maxLines: 1, softWrap: false),
               onPressed: toggle,
             ),
           )

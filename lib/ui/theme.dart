@@ -214,10 +214,6 @@ const paneTabUnderline = 2.0;
 /// pane they scroll as one.
 const auditPaneMinHeight = 200.0;
 
-/// How much of Repertoires' card the moves start with, beside Expectimax:
-/// they wrap, and its table's three value columns do not.
-const builderMovesShare = 0.45;
-
 const reviewGraphHeight = 160.0;
 
 /// The room the review's button, its progress and `Annotate PGN` need on one

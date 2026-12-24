@@ -244,12 +244,22 @@ class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
   @override
   void changed() => setState(() {});
 
-  /// How wide [tab] is with its whole title, at the weight it has when it is
-  /// up, so that picking it moves nothing.
-  double _natural(PaneTab<K> tab) {
+  /// How wide [tab] is with its whole title, or with the short one where the
+  /// whole is too long for any tab or the row is [tight].
+  double _natural(PaneTab<K> tab, {bool tight = false}) {
+    final whole = _width(tab, tab.title);
+    final short = tab.short;
+    return short == null || !tight && whole <= paneTabMaxWidth
+        ? min(paneTabMaxWidth, whole)
+        : min(paneTabMaxWidth, _width(tab, short));
+  }
+
+  /// [tab]'s width around [title], at the weight it has when it is up, so
+  /// that picking it moves nothing.
+  double _width(PaneTab<K> tab, String title) {
     final text = TextPainter(
       text: TextSpan(
-        text: tab.title,
+        text: title,
         style: Theme.of(
           context,
         ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
@@ -261,10 +271,8 @@ class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
     // A whole pixel over the words, or rounding would cut the last one.
     final words = text.width.ceilToDouble() + 1;
     text.dispose();
-    return min(
-      paneTabMaxWidth,
-      words + _Tab.around(connected: widget.connected, closes: _closes(tab)),
-    );
+    return words +
+        _Tab.around(connected: widget.connected, closes: _closes(tab));
   }
 
   bool _closes(PaneTab<K> tab) =>
@@ -287,8 +295,19 @@ class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
           Flexible(
             child: LayoutBuilder(
               builder: (context, room) {
+                final whole = [
+                  for (final id in shown) _natural(tabs.tabOf(id)),
+                ];
+                final fits =
+                    whole.fold(0.0, (sum, width) => sum + width) <=
+                    room.maxWidth;
                 final fit = fitTabs(
-                  [for (final id in shown) _natural(tabs.tabOf(id))],
+                  fits
+                      ? whole
+                      : [
+                          for (final id in shown)
+                            _natural(tabs.tabOf(id), tight: true),
+                        ],
                   selected: shown.indexOf(tabs.selected),
                   room: room.maxWidth,
                   more: moreTabsWidth * scale,

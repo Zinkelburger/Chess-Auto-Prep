@@ -7,8 +7,10 @@ import 'package:chess_auto_prep/workspace/board/nav_row.dart';
 import 'package:chess_auto_prep/workspace/workspace_tabs.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/app_fonts.dart';
 import '../support/scripted_explorer.dart';
 import '../support/session_fixture.dart';
 
@@ -162,11 +164,7 @@ void main() {
     final search = tester.getRect(pane(1));
     expect(search.left, greaterThanOrEqualTo(moves.right));
     expect(search.height, moves.height);
-    expect(
-      search.width,
-      greaterThan(moves.width),
-      reason: 'the moves wrap; the table keeps its columns',
-    );
+    expect(search.width, moves.width);
     expect(layout.pane(0).isOpen(WorkspaceTab.explorer), isFalse);
     expect(layout.pane(0).isOpen(WorkspaceTab.search), isFalse);
     layout.reveal(WorkspaceTab.search);
@@ -569,6 +567,7 @@ void main() {
 
   testWidgets('Moves alone is a page: no tab row and no frame, the + with '
       'the arrows; a second tab brings the rows back', (tester) async {
+    await tester.runAsync(loadAppFonts);
     final fixture = await openSession('[Result "*"]\n\n1. e4 *');
     final settings = SettingsStore();
     final explorer = explorerOver(fixture.session, settings: settings);
@@ -604,6 +603,13 @@ void main() {
     await tester.pumpAndSettle();
     final forward = tester.getRect(find.byTooltip('Forward (→)'));
     expect(find.text('Tools'), findsOneWidget);
+    expect(
+      tester
+          .renderObject<RenderParagraph>(find.text('Tools'))
+          .didExceedMaxLines,
+      isFalse,
+      reason: 'the word is whole',
+    );
     expect(find.byKey(const ValueKey('tab-row-0')), findsNothing);
     expect(find.text('Moves'), findsNothing);
     expect(find.text('Body 0 Moves'), findsOneWidget);
