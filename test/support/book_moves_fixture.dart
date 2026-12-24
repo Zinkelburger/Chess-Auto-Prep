@@ -11,6 +11,34 @@ import 'scripted_files.dart';
 import 'scripted_store.dart';
 import 'session_fixture.dart';
 
+/// The book moves over [session] as the app wires them: the chapters [files]
+/// lists, read from [store], every one of them in use unless [books] says
+/// otherwise.
+final class BookOver {
+  BookOver(
+    DocumentSession session, {
+    ScriptedFiles? files,
+    ScriptedDocumentStore? store,
+    Books? books,
+  }) : _books = books ?? booksWith() {
+    shelf = RepertoireShelf(
+      files: files ?? ScriptedFiles(),
+      documents: store ?? ScriptedDocumentStore(),
+    );
+    moves = BookMoves(session: session, shelf: shelf, books: _books);
+  }
+
+  final Books _books;
+  late final RepertoireShelf shelf;
+  late final BookMoves moves;
+
+  void dispose() {
+    moves.dispose();
+    shelf.dispose();
+    _books.dispose();
+  }
+}
+
 /// What a book of [chapters], by name, plays, with nothing on the workspace's
 /// board. They are all in the book in use, which is the `Mine` repertoire.
 final class BookMovesFixture {

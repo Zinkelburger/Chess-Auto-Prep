@@ -12,7 +12,6 @@ import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/ui/toggle_chip.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
-import 'package:chess_auto_prep/workspace/book/gap_hunt.dart';
 import 'package:chess_auto_prep/workspace/book/replies.dart';
 import 'package:chess_auto_prep/workspace/review/audit_pane.dart';
 import 'package:chess_auto_prep/workspace/review/chapter_audit.dart';
@@ -22,8 +21,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import '../support/audit_fixture.dart';
+import '../support/book_moves_fixture.dart';
 import '../support/scripted_engine.dart';
-import '../support/scripted_files.dart';
 import '../support/session_fixture.dart';
 
 void main() {
@@ -34,6 +33,7 @@ void main() {
   late AuditStore store;
   late EvalCache cache;
   late ChapterAudit audit;
+  late BookOver book;
 
   ChapterAudit auditOver(RemoteQueue lookups) => ChapterAudit(
     session: fixture.session,
@@ -46,10 +46,7 @@ void main() {
       settings: settings,
     ),
     settings: settings,
-    answers: RepertoireAnswers(
-      files: ScriptedFiles(),
-      documents: fixture.store,
-    ),
+    book: book.moves,
     lookups: lookups,
   );
 
@@ -63,11 +60,13 @@ void main() {
     store = AuditStore.inMemory();
     cache = EvalCache.inMemory();
     jobs = EngineJobs(analysis);
+    book = BookOver(fixture.session);
     audit = auditOver(RemoteQueue.none());
   });
 
   tearDown(() {
     audit.dispose();
+    book.dispose();
     jobs.dispose();
     analysis.dispose();
     settings.dispose();

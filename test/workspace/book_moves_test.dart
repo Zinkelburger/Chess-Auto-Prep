@@ -200,6 +200,36 @@ void main() {
     },
   );
 
+  test('a chapter is its own side\'s whichever way the board is turned; a '
+      'game is the board\'s', () async {
+    await read();
+    fixture.session.flip();
+    expect(fixture.session.orientation, Side.black);
+    expect(moves.side, Side.white);
+    final walked = moves.walked();
+    expect(walked.answersInOpen(Fen.initial.position), isTrue);
+    expect([for (final (ref, _) in walked.others) ref.name], ['Knights']);
+    await fixture.session.open(fixture.ref, game: 0);
+    fixture.session.flip();
+    expect(moves.side, fixture.session.orientation);
+  });
+
+  test('the chapter\'s own saves read nothing until another is open', () async {
+    await read();
+    final opened = fixture.store.opens;
+    shelf.forget(fixture.ref.path);
+    await pumpEventQueue();
+    expect(fixture.store.opens, opened);
+    shelf.forget(chapterRef('e4', 'Knights').path);
+    await pumpEventQueue();
+    expect(shelf.stale, isFalse);
+    expect(
+      fixture.store.opens,
+      opened + 2,
+      reason: 'the two that changed, not the third',
+    );
+  });
+
   test('a game of a file and a draft beside it are not in the book', () async {
     files.listing = Repertoires([
       RepertoireFolder(

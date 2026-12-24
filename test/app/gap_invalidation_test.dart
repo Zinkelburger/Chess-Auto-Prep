@@ -2,6 +2,7 @@ import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
 import 'package:chess_auto_prep/features/trainer/training_selection.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
+import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/edit_scope.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/workspace/book/gap_walk.dart';
@@ -26,9 +27,15 @@ void main() {
         chapter,
         scriptedRevision(chapter),
       );
+      // In no book, as the one in use has only benko and KID.
+      final aside = ref('Unrelated', 'Main');
+      fixture.store.documents[aside] = Opened(
+        sicilian,
+        scriptedRevision(sicilian),
+      );
       fixture.chapterFiles.listing = Repertoires([
         folder('benko', ['Main']),
-        folder('KID', ['Main']),
+        folder('Unrelated', ['Main']),
       ]);
       await fixture.library.refresh();
       await fixture.session.open(benkoMain);
@@ -44,9 +51,9 @@ void main() {
       final walk = workspace.gaps.walk;
       expect(lesson, isNotNull);
       expect(walk, isNotNull);
-      final unrelated = await fixture.parts.env.store.open(kidMain) as Opened;
+      final unrelated = await fixture.parts.env.store.open(aside) as Opened;
       await fixture.parts.env.store.save(
-        kidMain,
+        aside,
         '${unrelated.text}\n',
         expected: unrelated.revision,
         scope: const WholeDocument(),
@@ -65,7 +72,7 @@ void main() {
       fixture.chapterFiles.hold = true;
       fixture.chapterFiles.listing = Repertoires([
         folder('benko', ['Main', 'Sibling']),
-        folder('KID', ['Main']),
+        folder('Unrelated', ['Main']),
       ]);
       await fixture.parts.env.store.create(ref('benko', 'Sibling'), sicilian);
       expect(trainer.lesson, same(lesson), reason: 'its file is as it was');
@@ -75,7 +82,7 @@ void main() {
       // its held scope read before counting work caused by the next event.
       await pumpEventQueue();
       final reads = fixture.chapterFiles.listings;
-      await fixture.parts.env.store.create(ref('Unrelated', 'Main'), sicilian);
+      await fixture.parts.env.store.create(ref('Another', 'Main'), sicilian);
       await pumpEventQueue();
       // The cumulative catalog batch still contains the sibling event, but
       // its later unrelated admission must not restart these held reads.
@@ -204,48 +211,51 @@ void main() {
     expect(c5().elsewhere, 'Sicilian');
   });
 
-  test(
-    'a write to the open chapter from outside the session reads its siblings '
-    'again',
-    () async {
-      final fixture = WindowFixture(maia: TwoPositions());
-      addTearDown(fixture.dispose);
-      final sibling = ref('benko', 'Sicilian');
-      fixture.store.documents[benkoMain] = Opened(
-        chapter,
-        scriptedRevision(chapter),
-      );
-      fixture.store.documents[sibling] = Opened(
-        sicilian,
-        scriptedRevision(sicilian),
-      );
-      fixture.chapterFiles.listing = Repertoires([
-        folder('benko', ['Main', 'Sicilian']),
-      ]);
-      final workspace = fixture.parts.workspace;
-      await fixture.library.refresh();
-      await fixture.session.open(benkoMain);
-      fixture.session.cursor.goTo(NodePath.of([0]));
-      await pumpEventQueue();
-      ReplyRow c5() => (workspace.replies.table as RepliesShown).rows
-          .singleWhere((row) => row.uci == 'c7c5');
-      expect(c5().elsewhere, 'Sicilian');
+  test('a write to the open file from outside the session reads what its '
+      'other chapters answer', () async {
+    final fixture = WindowFixture(maia: TwoPositions());
+    addTearDown(fixture.dispose);
+    const path = '/repertoires/benko/Course.pgn';
+    const file = DocumentRef(path);
+    String course(String sicilian) =>
+        '// Color: White\n\n[Event "a"]\n[ChapterName "Open"]\n\n'
+        '1. e4 e5 2. Nf3 *\n\n'
+        '[Event "b"]\n[ChapterName "Sicilian"]\n\n$sicilian *\n';
+    final before = course('1. e4 c5 2. Nf3');
+    fixture.store.documents[file] = Opened(before, scriptedRevision(before));
+    final open = ChapterRef.at(path, section: 'Open');
+    fixture.chapterFiles.listing = Repertoires([
+      RepertoireFolder(
+        name: 'benko',
+        path: '/repertoires/benko',
+        modified: DateTime(2026),
+        chapters: [
+          open,
+          ChapterRef.at(path, section: 'Sicilian'),
+        ],
+      ),
+    ]);
+    final workspace = fixture.parts.workspace;
+    await fixture.library.refresh();
+    await fixture.session.open(open);
+    fixture.session.cursor.goTo(NodePath.of([0]));
+    await pumpEventQueue();
+    ReplyRow c5() => (workspace.replies.table as RepliesShown).rows.singleWhere(
+      (row) => row.uci == 'c7c5',
+    );
+    expect(c5().elsewhere, 'Sicilian');
 
-      int siblingReads() =>
-          fixture.store.opened.where((read) => read == sibling).length;
-      final before = siblingReads();
-      final current = await fixture.parts.env.store.open(benkoMain) as Opened;
-      await fixture.parts.env.store.save(
-        benkoMain,
-        '${current.text}\n',
-        expected: current.revision,
-        scope: const WholeDocument(),
-      );
-      await fixture.parts.catalog.synchronize();
-      await pumpEventQueue();
-      expect(siblingReads(), greaterThan(before));
-    },
-  );
+    await fixture.parts.env.store.save(
+      file,
+      course('1. d4 d5 2. c4'),
+      expected: scriptedRevision(before),
+      scope: const WholeDocument(),
+    );
+    await fixture.parts.catalog.synchronize();
+    await pumpEventQueue();
+    expect(c5().elsewhere, isNull);
+    expect(c5().gap, isTrue);
+  });
 
   test(
     'a sibling changed while another repertoire is open is read again',

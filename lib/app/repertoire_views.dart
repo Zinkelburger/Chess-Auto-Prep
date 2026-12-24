@@ -226,7 +226,11 @@ final class RepertoiresView extends _RepertoireView {
       AppAction(
         'Next gap',
         workspace.gaps.canNextGap && !session.isScratch
-            ? workspace.gaps.nextGap
+            ? () => workspace.gaps.nextGap(
+                open: (place) => unawaited(
+                  requests.readInRepertoires(place.ref, place.sans),
+                ),
+              )
             : null,
         group: 'Repertoire',
       ),

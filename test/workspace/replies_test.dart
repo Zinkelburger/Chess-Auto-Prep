@@ -5,11 +5,11 @@ import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/settings.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
-import 'package:chess_auto_prep/workspace/book/gap_hunt.dart';
 import 'package:chess_auto_prep/workspace/book/gap_walk.dart';
 import 'package:chess_auto_prep/workspace/book/replies.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/book_moves_fixture.dart';
 import '../support/replies_fixture.dart';
 import '../support/scripted_files.dart';
 import '../support/scripted_store.dart';
@@ -68,7 +68,7 @@ void main() {
   late SessionFixture fixture;
   late ScriptedPolicy policy;
   late SettingsStore settings;
-  late RepertoireAnswers answers;
+  late BookOver book;
   late RepliesFixture owners;
   late Replies replies;
 
@@ -83,25 +83,27 @@ void main() {
     settings = SettingsStore(
       initial: const Settings(opponentElo: 2000, coverOnceIn: 5),
     );
-    answers = RepertoireAnswers(
+    book = BookOver(
+      fixture.session,
       files: ScriptedFiles(
         listing: Repertoires([
           folder('KID', ['Main', 'Sicilian']),
         ]),
       ),
-      documents: fixture.store,
+      store: fixture.store,
     );
     owners = RepliesFixture(
       fixture.session,
       policy: policy,
       settings: settings,
-      answers: answers,
+      book: book.moves,
     );
     replies = owners.replies;
   });
 
   tearDown(() {
     owners.dispose();
+    book.dispose();
     settings.dispose();
     fixture.dispose();
   });
@@ -185,7 +187,7 @@ void main() {
         fixture.session,
         policy: EveryPosition(),
         settings: settings,
-        answers: answers,
+        book: book.moves,
       );
       addTearDown(own.dispose);
       Map<String, bool> ticks() => {
@@ -213,7 +215,7 @@ void main() {
         'h7h6': 0.009,
       }),
       settings: settings,
-      answers: answers,
+      book: book.moves,
     );
     addTearDown(edges.dispose);
     await pumpEventQueue();
@@ -234,7 +236,7 @@ void main() {
       fixture.session,
       policy: const _AfterE4({'e7e5': 0.995, 'h7h6': 0.005}),
       settings: settings,
-      answers: answers,
+      book: book.moves,
     );
     addTearDown(rare.dispose);
     await pumpEventQueue();
@@ -276,7 +278,7 @@ void main() {
       sicilianChapter,
       scriptedRevision(sicilianChapter),
     );
-    answers.forget();
+    book.shelf.forget();
     // A settings change walks the chapter again, now with the sibling there.
     await settings.update(const Settings(opponentElo: 2000, coverOnceIn: 4));
     await pumpEventQueue();

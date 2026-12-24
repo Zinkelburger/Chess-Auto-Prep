@@ -1,36 +1,41 @@
+import 'package:collection/collection.dart' show HeapPriorityQueue;
 import 'package:dartchess/dartchess.dart' show NormalMove, Side;
 
 import '../../chess/fen.dart';
-import '../../chess/generation/terminal.dart';
 import '../../chess/pgn/game_tree.dart';
 import '../../chess/pgn/tree_edit.dart';
 import '../../chess/uci_move.dart';
+import 'walked_book.dart';
 
 /// How likely the opponent is to play each legal move at [fen], as standard
 /// UCI to a share summing to one, or null when the model cannot say.
 typedef ReplyShares = Future<Map<String, double>?> Function(Fen fen);
 
-/// A position the repertoire reaches often enough to need an answer and has
-/// none for.
+/// A position the book reaches often enough to need an answer and has none
+/// for.
 ///
 /// [reach] is how often a game that starts at the chapter's root gets here:
 /// the product of the opponent's shares along the way, our own moves
-/// counting as certain because we choose them. A chapter is "covered" to the
-/// extent that its reach does not end in gaps.
+/// counting as certain because we choose them. Every position is a
+/// [Fen.position], so the order of moves that led there does not matter.
 sealed class Gap {
-  const Gap({required this.at, required this.reach});
+  const Gap({required this.at, required this.unanswered, required this.reach});
 
-  /// The last position the chapter holds on the way to the gap.
-  final NodePath at;
+  /// The last position the book holds on the way to the gap.
+  final String at;
+
+  /// The position it is our move in and the book says nothing.
+  final String unanswered;
 
   final double reach;
 }
 
-/// The opponent plays [uci] at [at] often enough, and the chapter has no
-/// line for it.
+/// The opponent plays [uci] at [at] often enough, and the book has no line
+/// for it.
 final class MissingReply extends Gap {
   const MissingReply({
     required super.at,
+    required super.unanswered,
     required super.reach,
     required this.uci,
     required this.san,
@@ -42,231 +47,319 @@ final class MissingReply extends Gap {
   final String san;
 }
 
-/// It is our move at [at], often enough, and the chapter stops there.
+/// It is our move at [at], often enough, and every line there stops.
 final class DeadEnd extends Gap {
-  const DeadEnd({required super.at, required super.reach});
+  const DeadEnd({required super.at, required super.reach})
+    : super(unanswered: at);
 }
 
-/// What a walk over a chapter found.
+/// What a walk over a book found, asked by position.
 final class GapWalk {
-  const GapWalk({
-    required this.gaps,
-    required this.reach,
-    required this.positionsAsked,
-    required this.positionsUnanswered,
-    this.elsewhere = const {},
-    this.covered = 0,
-    this._coverage = const {},
-  });
+  GapWalk._(this.book, this._root, this._spots, this._asked, this._unanswered);
 
-  /// Most reached first.
-  final List<Gap> gaps;
+  /// The chapters walked: what counted as an answer.
+  final WalkedBook book;
 
-  /// How often each position the walk went through is reached, by its place
-  /// in the tree. A position below the floor is not here.
-  final Map<NodePath, double> reach;
+  final String _root;
+  final Map<String, _Spot> _spots;
+  final int _asked;
+  final int _unanswered;
+  final _gapsFrom = <String, List<Gap>>{};
 
-  /// How many positions the model was asked about.
-  final int positionsAsked;
+  /// How many positions the model was asked about, and how many of those it
+  /// could not answer; their replies are not gaps, they are unknown.
+  int get positionsAsked => _asked;
+  int get positionsUnanswered => _unanswered;
 
-  /// How many of those it could not answer; their replies are not gaps,
-  /// they are unknown.
-  final int positionsUnanswered;
+  /// The gaps from where the chapter starts, and how much is covered there.
+  List<Gap> get gaps => gapsFrom(_root);
+  double? get covered => coveredAt(_root);
 
-  /// What the rest of the repertoire answers, by [Fen.position], as the walk
-  /// counted it: the other chapters' positions and this chapter's own, so a
-  /// transposition into either is not a gap.
-  final Map<String, String> elsewhere;
+  /// How often each position the walk went through is reached, by the
+  /// likeliest way there; a rarer one than the floor is not among them.
+  Iterable<MapEntry<String, double>> get reached =>
+      _spots.entries.map((entry) => MapEntry(entry.key, entry.value.reach));
 
-  /// Coverage against the opponent model, taking the least-covered choice
-  /// at each of our turns. Alternatives are mutually exclusive, so their
-  /// missing mass must never be added. Replies below the floor are excluded.
-  /// Unknown model answers prevent the UI from displaying this estimate.
-  final double covered;
+  double? reachOf(String position) => _spots[position]?.reach;
 
-  /// [covered] of the games that go through each position in [reach].
-  final Map<NodePath, double> _coverage;
+  /// How much of what the opponent plays on from [position] is answered.
+  ///
+  /// Where the open chapter has two moves of ours the weaker one counts,
+  /// since both are there to be played; in the chapters it leads into, the
+  /// best one does, since a gap another move of ours avoids is none.
+  /// Replies below the floor are left out. Null where the walk did not go,
+  /// and where the model left a position on the way unanswered.
+  double? coveredAt(String position) => _spots[position]?.covered;
 
-  /// How much of what the opponent plays on from the position at [path] is
-  /// answered. Null where the walk did not go, below the floor, and
-  /// everywhere when the model left a position unanswered, since what it
-  /// leaves out would count as covered.
-  double? coveredFrom(NodePath path) =>
-      positionsUnanswered > 0 ? null : _coverage[path];
-}
+  /// The gap that is [position] unanswered, or null.
+  Gap? gapAt(String position) => _spots[position]?.gap;
 
-/// The positions at which [tree], played from [side], has a move of ours:
-/// where it is our move and the tree goes on. Keyed by [Fen.position], so a
-/// position reached by another road is the same position.
-Set<String> answeredPositions(GameTree tree, Side side) {
-  final answered = <String>{};
-  void visit(Fen fen, List<MoveNode> children) {
-    if (children.isEmpty) return;
-    if (fen.whiteToMove == (side == Side.white)) answered.add(fen.position);
-    for (final child in children) {
-      visit(child.fen, child.children);
+  /// The gaps on from [position], most reached first; none where the walk
+  /// did not go.
+  List<Gap> gapsFrom(String position) => _gapsFrom[position] ??= () {
+    final found = <Gap>[];
+    final seen = <_Spot>{};
+    final ahead = [?_spots[position]];
+    while (ahead.isNotEmpty) {
+      final spot = ahead.removeLast();
+      if (!seen.add(spot)) continue;
+      if (spot.gap case final gap?) found.add(gap);
+      ahead.addAll(spot.followed);
     }
-  }
-
-  visit(tree.rootFen, tree.children);
-  return answered;
+    found.sort((a, b) {
+      final often = b.reach.compareTo(a.reach);
+      return often != 0 ? often : a.unanswered.compareTo(b.unanswered);
+    });
+    return List<Gap>.unmodifiable(found);
+  }();
 }
 
-/// Walks [tree] as [side]'s repertoire and lists the gaps above [floor].
+/// What the model's moves lead to, kept between walks: a chapter walked
+/// again after an edit plays no move it has played before.
+final class PlayedReplies {
+  final _after = <String, MoveNode?>{};
+  final _over = <String, bool>{};
+
+  MoveNode? _play(_Spot spot, String uci) =>
+      _after.putIfAbsent('${spot.position} $uci', () {
+        final move = parseUci(uci);
+        return move == null ? null : moveNode(spot.fen, move);
+      });
+
+  bool _isOver(_Spot spot) => _over.putIfAbsent(
+    spot.position,
+    () => positionOf(spot.fen)?.isGameOver ?? false,
+  );
+}
+
+/// Walks [book] as [side]'s from [root] and finds where it has no answer to
+/// what comes up at least as often as [floor].
 ///
-/// At our move every continuation is followed with the reach it arrived
-/// with; a position with none is a [DeadEnd]. At the opponent's move each
-/// reply the model gives is followed with its share of the reach, and a
-/// reply the tree lacks is a [MissingReply]. Nothing below [floor] is
-/// followed, so a book of a thousand lines costs one model answer per
-/// opponent position the user could plausibly meet, not one per node.
+/// At our move the open chapter's moves are followed, and where it has none
+/// those of the rest of the book, each with the reach it arrived with; a
+/// position with none is a gap. At the opponent's move each reply the model
+/// gives is followed with its share of the reach, into whichever chapter
+/// answers it. Each position is walked once, from the likeliest way there,
+/// so a book of a thousand lines costs one model answer per opponent
+/// position the player could plausibly meet, not one per line.
 ///
 /// [overtaken] is asked after every model answer; once it says so the walk
 /// stops and answers null, so a chapter edited mid-walk never gets a report
 /// about the version before.
-///
-/// [elsewhere] names, by [Fen.position], the positions the rest of the
-/// repertoire answers — another chapter, or another line of this one. A
-/// reply that leads into one of them is not a gap, and neither is a line
-/// that stops in one: the answer is there, only not on this page.
 Future<GapWalk?> walkGaps({
-  required GameTree tree,
+  required Fen root,
+  required WalkedBook book,
   required Side side,
   required double floor,
   required ReplyShares shares,
   required bool Function() overtaken,
-  Map<String, String> elsewhere = const {},
-}) async {
-  final walk = _Walk(tree, side, floor, shares, overtaken, elsewhere);
-  if (!await walk.visit(const NodePath.root(), 1.0)) return null;
-  walk.gaps.sort((a, b) => b.reach.compareTo(a.reach));
-  return GapWalk(
-    gaps: List.unmodifiable(walk.gaps),
-    reach: Map.unmodifiable(walk.reach),
-    positionsAsked: walk.asked,
-    positionsUnanswered: walk.unanswered,
-    elsewhere: elsewhere,
-    covered: walk.coverage[const NodePath.root()] ?? 1,
-    coverage: {for (final path in walk.reach.keys) path: walk.coverage[path]!},
-  );
+  PlayedReplies? played,
+}) => _Walk(
+  book,
+  side,
+  floor,
+  shares,
+  overtaken,
+  played ?? PlayedReplies(),
+).from(root);
+
+/// A position on the way, with what follows it.
+final class _Spot {
+  _Spot(this.fen, this.position, {required this.ours});
+
+  final Fen fen;
+  final String position;
+  final bool ours;
+
+  double reach = 0;
+  bool walked = false;
+
+  /// What each move leads to and its share: the opponent's, or one for a
+  /// move of ours.
+  final next = <(_Spot, double)>[];
+
+  /// The moves of ours here are the open chapter's.
+  bool own = false;
+
+  /// The model could not say what is played here.
+  bool unknown = false;
+
+  Gap? gap;
+
+  /// The reply that comes here most often, and from where.
+  (_Spot, String, String)? by;
+
+  double? covered;
+
+  /// The spots after the moves that count.
+  List<_Spot> followed = const [];
 }
 
 final class _Walk {
   _Walk(
-    this.tree,
+    this.book,
     this.side,
     this.floor,
     this.shares,
     this.overtaken,
-    this.elsewhere,
+    this.played,
   );
 
-  final GameTree tree;
+  final WalkedBook book;
   final Side side;
   final double floor;
   final ReplyShares shares;
   final bool Function() overtaken;
-  final Map<String, String> elsewhere;
+  final PlayedReplies played;
 
-  final gaps = <Gap>[];
-  final reach = <NodePath, double>{};
-  final coverage = <NodePath, double>{};
-  var asked = 0;
-  var unanswered = 0;
+  final spots = <String, _Spot>{};
+
+  /// Most often reached first, then first come: a spot taken from here has
+  /// its reach for good.
+  final _ahead = HeapPriorityQueue<(double, int, _Spot)>((a, b) {
+    final often = b.$1.compareTo(a.$1);
+    return often != 0 ? often : a.$2.compareTo(b.$2);
+  });
+  var _queued = 0;
+  var _asked = 0;
+  var _unanswered = 0;
+
+  Future<GapWalk?> from(Fen root) async {
+    if (overtaken()) return null;
+    final start = _reached(root, 1);
+    while (_ahead.isNotEmpty) {
+      final (_, _, spot) = _ahead.removeFirst();
+      if (spot.walked) continue;
+      spot.walked = true;
+      if (spot.ours) {
+        _ours(spot);
+      } else if (!await _theirs(spot)) {
+        return null;
+      }
+    }
+    _cover();
+    return GapWalk._(book, start.position, spots, _asked, _unanswered);
+  }
+
+  _Spot _reached(Fen fen, double reach, {(_Spot, String, String)? by}) {
+    final position = fen.position;
+    final spot = spots[position] ??= _Spot(
+      fen,
+      position,
+      ours: fen.whiteToMove == (side == Side.white),
+    );
+    if (reach > spot.reach) {
+      spot
+        ..reach = reach
+        ..by = by;
+      _ahead.add((reach, _queued++, spot));
+    }
+    return spot;
+  }
+
+  void _ours(_Spot spot) {
+    final (:moves, :own) = book.movesAt(spot.position);
+    spot.own = own;
+    for (final move in moves) {
+      spot.next.add((_reached(move.node.fen, spot.reach), 1));
+    }
+    if (moves.isNotEmpty || played._isOver(spot)) return;
+    spot.gap = switch (spot.by) {
+      (final before, final uci, final san) when !book.holds(spot.position) =>
+        MissingReply(
+          at: before.position,
+          unanswered: spot.position,
+          reach: spot.reach,
+          uci: uci,
+          san: san,
+        ),
+      _ => DeadEnd(at: spot.position, reach: spot.reach),
+    };
+  }
 
   /// False once overtaken.
-  Future<bool> visit(NodePath path, double reached) async {
-    if (overtaken()) return false;
-    coverage[path] = 1;
-    if (reached < floor) return true;
-    reach[path] = reached;
-    final fen = tree.fenAt(path);
-    if (_terminal(path, fen)) return true;
-    final children = tree.nodeAt(path)?.children ?? tree.children;
-    if (fen.whiteToMove == (side == Side.white)) {
-      return _ours(path, reached, children);
-    }
-    return _theirs(path, reached, fen, children);
-  }
-
-  Future<bool> _ours(NodePath path, double reached, List<MoveNode> kids) async {
-    if (kids.isEmpty) {
-      if (!elsewhere.containsKey(tree.fenAt(path).position)) {
-        gaps.add(DeadEnd(at: path, reach: reached));
-        coverage[path] = 0;
-      }
-      return true;
-    }
-    for (var i = 0; i < kids.length; i++) {
-      final child = path.child(i);
-      if (!await visit(child, reached)) return false;
-      final covered = coverage[child]!;
-      if (covered < coverage[path]!) coverage[path] = covered;
-    }
-    return true;
-  }
-
-  Future<bool> _theirs(
-    NodePath path,
-    double reached,
-    Fen fen,
-    List<MoveNode> kids,
-  ) async {
-    asked++;
-    final answer = await shares(fen);
+  Future<bool> _theirs(_Spot spot) async {
+    if (played._isOver(spot)) return true;
+    _asked++;
+    final answer = await shares(spot.fen);
     if (overtaken()) return false;
     if (answer == null) {
-      unanswered++;
+      _unanswered++;
+      spot.unknown = true;
       return true;
     }
-    var missing = 0.0;
     for (final MapEntry(key: uci, value: share) in answer.entries) {
-      final onward = reached * share;
+      final onward = spot.reach * share;
       if (onward < floor) continue;
-      final index = indexOfReply(fen, kids, uci);
-      if (index < 0) {
-        final gap = _missing(fen, path, uci, onward);
-        if (gap != null) {
-          gaps.add(gap);
-          missing += share;
-        }
-      } else {
-        final child = path.child(index);
-        if (!await visit(child, onward)) return false;
-        missing += share * (1 - coverage[child]!);
-      }
+      final node = played._play(spot, uci);
+      if (node == null) continue;
+      final next = _reached(node.fen, onward, by: (spot, uci, node.san));
+      spot.next.add((next, share));
     }
-    coverage[path] = (1 - missing).clamp(0.0, 1.0);
     return true;
   }
 
-  bool _terminal(NodePath path, Fen fen) {
-    final position = positionOf(fen);
-    return position != null &&
-        terminalKind(position, [
-              repetitionKey(tree.rootFen),
-              for (final node in tree.lineTo(path)) repetitionKey(node.fen),
-              if (tree.fenAt(path) != fen) repetitionKey(fen),
-            ]) !=
-            null;
+  /// Works out what is covered at every spot from the spots after it,
+  /// until nothing changes: a line can come round to where it was, and a
+  /// game that only repeats leaves nothing open.
+  void _cover() {
+    // A spot's moves mostly lead to ones found after it.
+    final back = spots.values.toList().reversed.toList();
+    for (final spot in back) {
+      spot.covered = spot.unknown ? null : (spot.gap == null ? 1 : 0);
+    }
+    for (var changed = true; changed;) {
+      changed = false;
+      for (final spot in back) {
+        final was = spot.covered;
+        if (was == null || spot.gap != null || spot.next.isEmpty) continue;
+        final now = _coveredAfter(spot);
+        if (now != null && was - now < _settled) continue;
+        spot.covered = now;
+        changed = true;
+      }
+    }
+    for (final spot in back) {
+      final all = [for (final (next, _) in spot.next) next];
+      spot.followed = spot.ours && !spot.own && all.isNotEmpty
+          ? [_best(all)]
+          : all;
+    }
   }
 
-  /// The gap the opponent's [uci] at [at] opens, or null when the position
-  /// it leads to is answered elsewhere in the repertoire.
-  Gap? _missing(Fen fen, NodePath at, String uci, double reached) {
-    final move = parseUci(uci);
-    final node = move == null ? null : moveNode(fen, move);
-    if (node != null &&
-        (elsewhere.containsKey(node.fen.position) || _terminal(at, node.fen))) {
-      return null;
+  /// Less than any share the pane could show.
+  static const _settled = 1e-9;
+
+  double? _coveredAfter(_Spot spot) {
+    if (spot.ours) {
+      return spot.own
+          ? _weakest(spot.next)
+          : _best([for (final (next, _) in spot.next) next]).covered;
     }
-    return MissingReply(
-      at: at,
-      reach: reached,
-      uci: uci,
-      san: node?.san ?? uci,
-    );
+    var open = 0.0;
+    for (final (next, share) in spot.next) {
+      final covered = next.covered;
+      if (covered == null) return null;
+      open += share * (1 - covered);
+    }
+    return (1 - open).clamp(0.0, 1.0);
   }
+
+  double? _weakest(List<(_Spot, double)> choices) {
+    var weakest = 1.0;
+    for (final (choice, _) in choices) {
+      final covered = choice.covered;
+      if (covered == null) return null;
+      if (covered < weakest) weakest = covered;
+    }
+    return weakest;
+  }
+
+  /// The first of the best covered; one the model cannot say of comes last.
+  _Spot _best(List<_Spot> choices) => choices.reduce(
+    (best, choice) =>
+        (choice.covered ?? -1) > (best.covered ?? -1) ? choice : best,
+  );
 }
 
 /// Which of [siblings] plays the model's move [uci] from [fen], or −1.

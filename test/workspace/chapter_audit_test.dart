@@ -13,7 +13,6 @@ import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
-import 'package:chess_auto_prep/workspace/book/gap_hunt.dart';
 import 'package:chess_auto_prep/workspace/book/replies.dart';
 import 'package:chess_auto_prep/workspace/review/chapter_audit.dart';
 import 'package:dartchess/dartchess.dart' show Side;
@@ -22,6 +21,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import '../support/audit_fixture.dart';
+import '../support/book_moves_fixture.dart';
 import '../support/scripted_engine.dart';
 import '../support/scripted_files.dart';
 import '../support/scripted_store.dart';
@@ -77,6 +77,8 @@ void main() {
     Future<EngineStart> Function()? launch,
     double e6 = 0.01,
   }) {
+    final book = BookOver(fixture.session, files: files, store: fixture.store);
+    addTearDown(book.dispose);
     final audit = ChapterAudit(
       session: fixture.session,
       jobs: jobs,
@@ -93,7 +95,7 @@ void main() {
         settings: settings,
       ),
       settings: settings,
-      answers: RepertoireAnswers(files: files, documents: fixture.store),
+      book: book.moves,
       lookups: lookups ?? RemoteQueue.none(),
     );
     addTearDown(audit.dispose);

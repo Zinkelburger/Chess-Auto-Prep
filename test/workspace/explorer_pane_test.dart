@@ -512,6 +512,9 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(CircularProgressIndicator), findsNothing);
+    // What the book plays needs no connection.
+    expect(find.text('e4'), findsOneWidget);
+    expect(find.byType(BookMark), findsOneWidget);
     lichess.answer = (_) => const ExplorerFetched(startAnswer);
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();

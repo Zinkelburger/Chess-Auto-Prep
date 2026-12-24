@@ -4,363 +4,301 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart';
 
 import '../../chess/opponent_model.dart';
-import '../../chess/pgn/chapter.dart';
-import '../../chess/pgn/chapter_sections.dart';
 import '../../chess/pgn/game_tree.dart';
+import '../../chess/pgn/tree_edit.dart' show pathOfSans;
 import '../../diagnostics/log.dart';
 import '../../storage/chapter_files.dart';
-import '../../storage/pgn_document_store.dart';
 import '../../storage/settings_store.dart';
 import '../document/document_session.dart';
 import '../latest.dart';
+import 'book_moves.dart';
+import 'gap_tour.dart';
 import 'gap_walk.dart';
+import 'repertoire_tree.dart' show TreePlace;
 import 'replies.dart';
+import 'walked_book.dart';
 
-/// What a reply row says when the position after it is answered by another
-/// line of the same chapter rather than by another chapter.
-const hereLabel = 'this chapter';
+/// What the walk on hand is of. The analysis board is walked from its first
+/// position, whatever is played on it; a chapter as its tree stands.
+typedef _Walked = ({
+  Object over,
+  Side side,
+  OpponentModel model,
+  int elo,
+  int onceIn,
+});
 
-/// Where in the open chapter the opponent's likely replies go unanswered:
-/// the walk over the whole chapter, and the gap `Next gap` took the user
-/// to.
+/// Where the opponent's likely replies go unanswered by the player's book:
+/// the walk from where the open chapter starts, through it and every other
+/// chapter in the book in use, and the gap `Next gap` took the user to.
 ///
-/// Walks again when the chapter is another value or the rating or the
-/// floor changed. Reads the [DocumentSession], the [SettingsStore] and,
-/// through [RepertoireAnswers], the other chapters of the repertoire, so a
-/// reply another chapter answers is not called a gap here; never holds a
-/// copy of the tree or the cursor. Notifies when a walk starts or ends and
-/// when the marked gap changes, not for every cursor move.
+/// The chapters are the [BookMoves]', the same ones whose moves are ticked,
+/// so a move the book answers is never called a gap beside its tick. Walks
+/// again when the chapter's moves, another chapter, the rating or the floor
+/// changed; never holds a copy of the tree or the cursor. Notifies when a
+/// walk starts or ends and when the marked gap changes, not for every
+/// cursor move.
 final class GapHunt extends ChangeNotifier {
   GapHunt({
     required this._session,
     required this._model,
     required this._settings,
-    required this._answers,
+    required this._book,
   }) {
     _session.anyChange.addListener(_follow);
     _settings.addListener(_follow);
+    _book.addListener(_bookChanged);
     _follow();
   }
 
   final DocumentSession _session;
   final ReplyModel _model;
   final SettingsStore _settings;
-  final RepertoireAnswers _answers;
+  final BookMoves _book;
 
   ChapterRef? _source;
   GapWalk? _walk;
   bool _walking = false;
-  Gap? _highlighted;
-  int _gapIndex = -1;
   String? _problem;
 
-  /// The chapter value and the settings the current walk is for.
-  ({Object chapter, OpponentModel model, int elo, int onceIn})? _walkedFor;
+  _Walked? _walkedFor;
+
+  /// The other chapters the current walk goes through; null before it has
+  /// them.
+  List<(ChapterRef, Object)>? _others;
+
+  /// Whether the book is kept read for the walk.
+  bool _watching = false;
 
   /// One ticket per walk: a walk of a chapter left behind is dropped.
   final _walks = Latest();
+  final _played = PlayedReplies();
 
-  /// The last finished walk over the open chapter, or null before the
-  /// first one over it finishes. While [walking] after an edit it is the
-  /// walk before the edit, and says so; another chapter never shows this
-  /// one's.
+  late final _tour = GapTour(_session);
+  Gap? _marked;
+
+  /// The last finished walk for the open chapter, or null before the first
+  /// one finishes. While [walking] after an edit it is the walk before the
+  /// edit; another chapter never shows this one's.
   GapWalk? get walk => _walk;
 
   bool get walking => _walking;
 
-  /// Why the other chapters could not be read at all, when they could not.
+  /// Why the chapters could not be read at all, when they could not.
   String? get problem => _problem;
 
-  /// The walk over the chapter as it is now; null while one is on its way.
+  /// The walk over the book as it is now; null while one is on its way.
   GapWalk? get currentWalk => !_walking && _problem == null ? _walk : null;
-  bool get canNextGap => currentWalk?.gaps.isNotEmpty ?? false;
+
+  /// The side the walk is for ([BookMoves.side]).
+  Side get side => _book.side;
+
+  /// Whether `Next gap` has one to go to: on from the board's position, or
+  /// from where the round the user is on began.
+  bool get canNextGap => _tour.gapsIn(currentWalk).isNotEmpty;
 
   /// The gap Next took the user to, until the cursor leaves it.
-  Gap? get highlighted => _highlighted;
+  Gap? get highlighted => currentWalk == null ? null : _marked;
 
-  /// Committed sibling changes can add or remove answers without changing the
-  /// open chapter. Cancel the old walk and discard its navigation targets.
+  /// A committed change may have taken an answer away: the walk and the gaps
+  /// it names go at once, and the files are read before the next one.
   void refreshAnswers() {
-    _answers.forget();
     _clear();
-    _follow();
+    _follow(again: true);
   }
 
-  /// Takes the board to the next gap, most reached first, round and round.
-  /// A missing reply lands on the position before it, with the reply's row
-  /// marked in the table; a dead end lands where the chapter stops.
-  void nextGap() {
-    final gaps = currentWalk?.gaps ?? const [];
-    if (gaps.isEmpty) return;
-    _gapIndex = (_gapIndex + 1) % gaps.length;
-    final gap = gaps[_gapIndex];
-    _highlighted = gap;
-    _session.cursor.goTo(gap.at);
+  /// Takes the board to the next gap on from its position, most reached
+  /// first, round and round. A missing reply lands on the position before
+  /// it, with the reply's row marked in the table; a dead end lands where
+  /// the line stops. One in another chapter is opened with [open].
+  void nextGap({ValueChanged<TreePlace>? open}) {
+    final walk = currentWalk;
+    if (walk == null) return;
+    final gap = _tour.next(walk);
+    if (gap == null) return;
+    if (_pathTo(gap.at, walk.book) case final path?) {
+      _tour.land(gap, path);
+      _session.cursor.goTo(path);
+    } else if (walk.book.placeOf(gap.at) case final place? when open != null) {
+      _tour.leaveFor(gap, place.ref);
+      open(place);
+    }
+    _marked = _tour.marked;
     notifyListeners();
   }
 
-  void _failed(Object error) {
-    log.w('walk gaps', error);
-    _problem = '$error';
-    _walking = false;
-    _highlighted = null;
-    _gapIndex = -1;
-    notifyListeners();
+  /// Where the open chapter holds [position]: on from the board if it does
+  /// there, else where it first comes to it; null when it never does.
+  NodePath? _pathTo(String position, WalkedBook book) {
+    final tree = _session.tree;
+    if (tree == null) return null;
+    if (_below(tree, _session.cursor.value, position) case final path?) {
+      return path;
+    }
+    if (tree.rootFen.isAt(position)) return const NodePath.root();
+    final into = book.open?.into(position);
+    return into == null ? null : pathOfSans(tree, into.sans);
   }
 
-  /// Walks again when the chapter is another value or the model, the
-  /// rating or the floor changed, and lets go of the marked gap when the
-  /// cursor leaves it: a refusal, a flip or another setting changes nothing
-  /// here.
-  void _follow() {
-    final chapter = _session.chapter;
-    if (chapter == null) {
-      if (_walkedFor != null || _highlighted != null) _clear();
+  static NodePath? _below(GameTree tree, NodePath from, String position) {
+    final ahead = [from];
+    while (ahead.isNotEmpty) {
+      final path = ahead.removeLast();
+      if (tree.fenAt(path).isAt(position)) return path;
+      final children = tree.nodeAt(path)?.children ?? tree.children;
+      for (var i = children.length - 1; i >= 0; i--) {
+        ahead.add(path.child(i));
+      }
+    }
+    return null;
+  }
+
+  /// Walks again when what it is of changed, and lets go of the marked gap
+  /// when the cursor leaves it: a refusal, a flip or another setting changes
+  /// nothing here.
+  void _follow({bool again = false}) {
+    final tree = _session.tree;
+    if (tree == null) {
+      if (_walkedFor != null || _marked != null) _clear();
       return;
     }
     var changed = false;
-    if (_highlighted != null && _session.cursor.value != _highlighted!.at) {
-      _highlighted = null;
+    if (_session.source != _source) {
+      _source = _session.source;
+      _walk = null;
       changed = true;
     }
-    if (_session.source != _source) {
-      // The chapter that was open may have been edited; what its file
-      // answers is read again the next time another chapter is walked.
-      if (_source case final left?) _answers.forgetFile(left.path);
-      _source = _session.source;
-      // Its gaps are places in its tree, not in this one's.
-      _walk = null;
-      _highlighted = null;
-      _gapIndex = -1;
+    _tour.follow();
+    if (_tour.marked != _marked) {
+      _marked = _tour.marked;
       changed = true;
     }
     final s = _settings.value;
+    final wanted = (
+      over: _session.isScratch ? tree.rootFen.position : tree,
+      side: side,
+      model: s.opponentModel,
+      elo: s.opponentElo,
+      onceIn: s.coverOnceIn,
+    );
     final seen = _walkedFor;
-    if (seen == null ||
-        !identical(seen.chapter, chapter) ||
-        seen.model != s.opponentModel ||
-        seen.elo != s.opponentElo ||
-        seen.onceIn != s.coverOnceIn) {
-      _walkedFor = (
-        chapter: chapter,
-        model: s.opponentModel,
-        elo: s.opponentElo,
-        onceIn: s.coverOnceIn,
-      );
-      _rewalk();
+    if (seen != wanted) {
+      // An edit or another chapter goes on with the round; other settings
+      // make other gaps.
+      if (seen == null || seen.over == wanted.over) {
+        _tour.end();
+        _marked = null;
+      }
+      _walkedFor = wanted;
+      _rewalk(again: again);
       changed = true;
     }
     if (changed) notifyListeners();
   }
 
-  void _clear() {
-    _walk = null;
-    _walking = false;
-    _highlighted = null;
-    _gapIndex = -1;
-    _walkedFor = null;
-    _problem = null;
-    _walks.cancel();
+  /// The files or the book in use changed: only another chapter to walk
+  /// through, or one that says something else, is a reason to walk again.
+  void _bookChanged() {
+    final others = _others;
+    if (_walkedFor == null || _session.game != null) return;
+    // Being read for a walk already, or still not to be read.
+    if (others == null && (_problem == null || !_book.current)) return;
+    final now = _book.walked().others;
+    if (others != null && _same(others, now)) return;
+    _rewalk();
     notifyListeners();
   }
 
-  /// A repertoire chapter is walked; a single game of a file is not, since
-  /// its gaps are not anybody's to fill.
-  void _rewalk() {
+  static bool _same(
+    List<(ChapterRef, Object)> a,
+    List<(ChapterRef, Object)> b,
+  ) {
+    if (a.length != b.length) return false;
+    for (final (i, (ref, index)) in a.indexed) {
+      if (ref != b[i].$1 || !identical(index, b[i].$2)) return false;
+    }
+    return true;
+  }
+
+  void _clear() {
+    _walks.cancel();
+    _walk = null;
+    _walking = false;
+    _tour.end();
+    _marked = null;
+    _walkedFor = null;
+    _others = null;
+    _problem = null;
+    _keepRead(false);
+    notifyListeners();
+  }
+
+  void _keepRead(bool wanted) {
+    if (wanted == _watching) return;
+    _watching = wanted;
+    wanted ? _book.watch() : _book.unwatch();
+  }
+
+  /// A repertoire chapter is walked, and the analysis board; a single game
+  /// of a file is not, since its gaps are not anybody's to fill.
+  void _rewalk({bool again = false}) {
     final ticket = _walks.begin();
-    final chapter = _session.chapter!;
+    _others = null;
+    _problem = null;
     if (_session.game != null) {
       _walk = null;
       _walking = false;
+      _keepRead(false);
       return;
     }
     _walking = true;
-    _problem = null;
-    _highlighted = null;
-    _gapIndex = -1;
-    unawaited(
-      _walked(
-        ticket,
-        chapter.tree,
-        chapter.side,
-        source: _session.source,
-        floor: 1 / _settings.value.coverOnceIn,
-      ),
-    );
+    _keepRead(true);
+    unawaited(_walked(ticket, again: again));
   }
 
-  Future<void> _walked(
-    Ticket ticket,
-    GameTree tree,
-    Side side, {
-    required ChapterRef? source,
-    required double floor,
-  }) async {
+  Future<void> _walked(Ticket ticket, {required bool again}) async {
     try {
-      final elsewhere = await _answers.including(source, tree, side);
+      await _book.ready(again: again);
       if (ticket.overtaken) return;
+      final book = _book.walked();
+      _others = book.others;
       final walk = await walkGaps(
-        tree: tree,
+        root: _session.tree!.rootFen,
+        book: book,
         side: side,
-        floor: floor,
+        floor: 1 / _settings.value.coverOnceIn,
         shares: _model.sharesAt,
         overtaken: () => ticket.overtaken,
-        elsewhere: elsewhere,
+        played: _played,
       );
       if (ticket.overtaken || walk == null) return;
       _walk = walk;
       _walking = false;
-      _gapIndex = -1;
+      if (_marked case final gap? when walk.gapAt(gap.unanswered) == null) {
+        _tour.unmark();
+        _marked = null;
+      }
       notifyListeners();
     } on Object catch (error) {
       if (ticket.current) _failed(error);
     }
   }
 
+  void _failed(Object error) {
+    log.w('walk gaps', error);
+    _problem = '$error';
+    _walking = false;
+    _others = null;
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     _walks.close();
+    _keepRead(false);
     _session.anyChange.removeListener(_follow);
     _settings.removeListener(_follow);
+    _book.removeListener(_bookChanged);
     super.dispose();
   }
-}
-
-/// What the other chapters of a repertoire answer: for each position at
-/// which one of them has a move of ours, the name of that chapter.
-///
-/// A gap is a position the opponent reaches often and the repertoire has
-/// no answer for — the repertoire, not the page. A reply the Petroff
-/// chapter answers is not a gap in the Italian one, whatever the Italian
-/// file says. The other chapters are read from disk and their positions
-/// kept until [forget]: the library says when its files change, and the
-/// chapter that was just open may have been edited, so a change of chapter
-/// forgets that chapter's file ([forgetFile]). Draft chapters do not count;
-/// a proposal is not an answer, and a chapter that cannot be read answers
-/// nothing rather than stopping the others being asked.
-final class RepertoireAnswers {
-  RepertoireAnswers({required this._files, required this._documents});
-
-  final ChapterFiles _files;
-  final PgnDocumentStore _documents;
-
-  /// What each chapter answers, by chapter, as last read.
-  final _read = <ChapterRef, _Answered>{};
-
-  /// Overtaken by [forget] and [forgetFile], so a read that was on its way
-  /// when the files changed is not kept as what they answer now.
-  final _reads = Latest();
-
-  /// The library as last listed, asked again after either forget: every
-  /// change that can move a chapter between folders reaches one of them.
-  Future<RepertoireListing>? _listing;
-
-  /// Drops what was read; the next question reads the files again.
-  void forget() {
-    _reads.cancel();
-    _read.clear();
-    _listing = null;
-  }
-
-  /// Drops what was read from the file at [path], every chapter of it; the
-  /// other files stay as they were read.
-  void forgetFile(String path) {
-    _reads.cancel();
-    _read.removeWhere((chapter, _) => chapter.path == path);
-    _listing = null;
-  }
-
-  /// Every position answered from [side]: [tree]'s own, named [hereLabel],
-  /// and those of the other chapters of [chapter]'s repertoire, as [around]
-  /// names them. The one set both the Replies tab and the chapter audit walk
-  /// against, so a reply one of them leaves alone the other does too.
-  Future<Map<String, String>> including(
-    ChapterRef? chapter,
-    GameTree tree,
-    Side side,
-  ) async => Map.unmodifiable({
-    if (chapter != null) ...await around(chapter, side),
-    for (final position in answeredPositions(tree, side)) position: hereLabel,
-  });
-
-  /// The positions the chapters of [chapter]'s repertoire other than itself
-  /// answer from [side], each naming the first chapter, in folder order,
-  /// that answers it.
-  Future<Map<String, String>> around(ChapterRef chapter, Side side) async {
-    final ticket = _reads.now;
-    final listed = _listing ??= _files.list();
-    // A listing that failed is asked again next time.
-    void retryNextTime() {
-      if (identical(_listing, listed)) _listing = null;
-    }
-
-    final RepertoireListing listing;
-    try {
-      listing = await listed;
-    } on Object {
-      retryNextTime();
-      rethrow;
-    }
-    if (listing is! Repertoires) {
-      retryNextTime();
-      return const {};
-    }
-    final folder = listing.folders
-        .where((f) => f.chapters.any((c) => c.path == chapter.path))
-        .firstOrNull;
-    if (folder == null) return const {};
-    final answers = <String, String>{};
-    // A course file holds many chapters; it is read once for all of them.
-    final files = <String, Future<Chapter?>>{};
-    for (final other in folder.chapters) {
-      // By chapter, not by file: the other chapters of a course file are
-      // other chapters.
-      if (other == chapter || other.heading.draft) continue;
-      // A file that could not be read is asked again next time rather than
-      // remembered as answering nothing. One read while the files changed
-      // answers this question, which was asked before, and is not kept.
-      var answered = _read[other];
-      if (answered == null) {
-        final file = await (files[other.path] ??= _file(other));
-        answered = file == null ? _Answered.none : _answeredIn(other, file);
-        if (file != null && ticket.current) _read[other] = answered;
-      }
-      if (answered.side != side) continue;
-      for (final position in answered.positions) {
-        answers.putIfAbsent(position, () => other.name);
-      }
-    }
-    return answers;
-  }
-
-  _Answered _answeredIn(ChapterRef ref, Chapter file) {
-    final chapter = sectionView(file, ref.section).chapter;
-    return _Answered(
-      chapter.side,
-      answeredPositions(chapter.tree, chapter.side),
-    );
-  }
-
-  Future<Chapter?> _file(ChapterRef ref) async {
-    switch (await _documents.open(ref)) {
-      case Opened(:final text):
-        return readChapter(name: ref.fileName, text: text);
-      case Absent():
-        return null;
-      case Unreadable(:final detail):
-        log.w('read what ${ref.path} answers', detail);
-        return null;
-    }
-  }
-}
-
-final class _Answered {
-  const _Answered(this.side, this.positions);
-
-  static const none = _Answered(null, <String>{});
-
-  /// Null for a chapter that could not be read, which answers nothing.
-  final Side? side;
-
-  final Set<String> positions;
 }
