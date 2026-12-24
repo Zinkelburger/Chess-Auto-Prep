@@ -15,8 +15,8 @@ history, PGN drop), `lib/features/books/books_panel.dart`, and
 `lib/app/shell.dart` and `lib/app/window_columns.dart`. Shared owners:
 `DocumentSession` and `DocumentSaver` (`lib/workspace/`), `Books` and the chip
 in `lib/workspace/book/`, the Replies tab (`replies.dart`,
-`replies_pane.dart`, `gap_hunt.dart`, `gap_walk.dart`), the Audit tab
-(`chapter_audit.dart`, `audit_pane.dart`, `lib/chess/audit/`),
+`replies_pane.dart`, `gap_hunt.dart`, `gap_tour.dart`, `gap_walk.dart`), the
+Audit tab (`chapter_audit.dart`, `audit_pane.dart`, `lib/chess/audit/`),
 `lib/storage/chapter_files.dart` (with `chapter_directory.dart` and
 `deleted_chapters.dart`), `pgn_document_store.dart`, `training_records.dart`,
 `book_list.dart`, `book_file.dart`, `book_references.dart`, and
@@ -107,13 +107,20 @@ the outline share one column as two pages, the today row over both.
   model first, then the gaps, and resting on the line says all of it and what
   covered means), a `Next gap` button, then under `Played`, `Their reply` (`Our
   move` at ours) and `Covered` one row per move, most likely first: share (`<1%`
-  below one), move, a tick when the chapter plays it with how much of what they
-  play from there the chapters answer (`18%`), and `gap`, or the name of the
-  sibling chapter that answers it (`Petroff`, `this chapter`). A tick is the
-  Explorer's: a move only another chapter plays has one too, and resting on it
-  says which. The shares covered come from the walk that finds the gaps, blank
-  while it runs; a reply it left out as too rare reads `–`, and where it left
-  out all of them there is no `Covered`. At our move, once any move there has a
+  below one), move, a tick when the chapter plays it, or the name of the chapter
+  that answers it (`Petroff`, `this chapter`; another repertoire's says whose it
+  is), each with how much of what they play from there is answered (`18%`), or
+  `gap`. Both the line and the rows speak from the board's position on, by every
+  chapter of the opening book in use: the ones the Explorer's ticks come from,
+  and the open chapter. An answer in any of them counts, and what it leads to is
+  followed into its chapter. A reply nobody wrote is no gap where a move of ours
+  comes back into the book; resting on the name says which (`Nc6 comes to 40)
+  Four Knights`). Where the open chapter has two moves of ours the weaker counts;
+  among other chapters' moves the best does. Of a chapter's position too rare to
+  need an answer the line says `Rarer than 1 in 50 games`. The shares covered
+  come from the walk that finds the gaps, blank while it runs; a reply it left
+  out as too rare reads `–`, and where it left out all of them there is no
+  `Covered`. At our move, once any move there has a
   stored score from a search, a column says it (`scores 52.1%`), or `not
   searched`. Resting on a row draws the move on the board;
   clicking plays it. Empty: `Open a chapter to see what they play.`
@@ -261,8 +268,11 @@ gone since the list was read says `That version has since thinned out.` and
 reads the list again. A file with none gets a small `No earlier versions.`
 
 **Replies and Next gap** — the Replies tab follows the board. `Next gap` (tab
-button or Actions) walks the chapter's gaps most-reached first: a missing
-reply lands on the position before it with its row tinted.
+button or Actions) goes round the gaps on from the board's position,
+most-reached first: a missing reply lands on the position before it with its row
+tinted. One in another chapter opens that chapter there, on its Replies. The
+round goes on after an answer is written to the gap it came to; from anywhere
+else the next press starts a new one.
 
 **Audit this chapter** — Actions ▸ `Audit this chapter` shows the Audit tab
 and starts; the tab's `Audit` does the same. It walks every position the
@@ -270,7 +280,7 @@ chapter plays, breadth first, each once, to 30 half-moves. At our moves
 Stockfish's three best at depth 14: a chapter move 100 cp or more behind the
 best is a `Mistake`, 40 or more an `Inaccuracy`; a missed or allowed mate is
 said as `misses mate` / `allows mate`. At theirs, a reply within 50 cp of
-their best that the chapter, its sibling chapters and the Replies tab do not
+their best that the chapter, the rest of the book and the Replies tab do not
 cover is a `Strong reply`. With the `ChessDB` chip on, ChessDB is also asked
 (at most 1000 requests a run; it gives up after a refusal or three misses in a
 row). Clicking a finding puts the board on the position before the move; a

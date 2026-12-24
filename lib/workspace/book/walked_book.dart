@@ -14,13 +14,13 @@ final class WalkedBook {
   /// The moves of ours at [position]: the open chapter's where it has any
   /// ([own]), else those of every other chapter, most lines first.
   ({List<IndexedMove> moves, bool own}) movesAt(String position) {
-    final own = open?.movesAt(position);
+    final own = open?.playedAt(position);
     if (own != null && own.isNotEmpty) {
       return (moves: own.values.toList(), own: true);
     }
     final found = <String, IndexedMove>{};
     for (final (_, index) in others) {
-      final here = index.movesAt(position);
+      final here = index.playedAt(position);
       if (here == null) continue;
       for (final MapEntry(key: uci, value: move) in here.entries) {
         final known = found[uci];
@@ -54,7 +54,7 @@ final class WalkedBook {
   bool answersInOpen(String position) => _has(open, position);
 
   static bool _has(RepertoireIndex? index, String position) =>
-      index?.movesAt(position)?.isNotEmpty ?? false;
+      index?.playedAt(position)?.isNotEmpty ?? false;
 
   /// Where in another chapter [position] can be read; null when none comes
   /// to it.

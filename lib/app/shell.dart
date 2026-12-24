@@ -22,6 +22,7 @@ import '../ui/theme.dart';
 import '../workspace/board/board_claim.dart';
 import '../workspace/board/move_field.dart';
 import '../workspace/book/book_chip.dart';
+import '../workspace/book/repertoire_tree.dart' show TreePlace;
 import '../workspace/document/session_results.dart' show BoardHold;
 import '../workspace/reading/edit_switch.dart' show CardSide;
 import '../workspace/search/finds_panel.dart';
@@ -511,6 +512,13 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     inspecting: () => mounted && _inspecting,
   );
 
+  /// A gap `Next gap` found in another chapter: that chapter at it, with the
+  /// replies beside it.
+  Future<void> _openGap(TreePlace place) async {
+    final opened = await _requests.readInRepertoires(place.ref, place.sans);
+    if (mounted && opened is RequestDone) _view.show(WorkspaceTab.replies);
+  }
+
   void _saveHeld() => _actions.saveHeld(context);
 
   /// A context under the window's status scope.
@@ -778,10 +786,10 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         onShowPositions: _columns.showPositions,
         onOpenTrap: (trap) => _doors.openFind(trap, before: true),
         onTogglePositions: _columns.togglePositions,
-        // The chapter a book move was found in: in Repertoires, at the
-        // position the move leads to.
+        // In Repertoires, at the position the book's move leads to.
         onOpenPlace: (place) =>
             unawaited(_requests.readInRepertoires(place.ref, place.sans)),
+        onOpenGap: _openGap,
         onEditBooks: _requests.editBooks,
       ),
     ),

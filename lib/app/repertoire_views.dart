@@ -15,6 +15,7 @@ import '../ui/app_action.dart';
 import '../ui/app_icons.dart';
 import '../ui/app_keys.dart';
 import '../workspace/book/book_chip.dart';
+import '../workspace/book/repertoire_tree.dart' show TreePlace;
 import '../workspace/document/chapter_commands.dart';
 import '../workspace/document/session_results.dart';
 import '../workspace/reading/edit_switch.dart';
@@ -208,6 +209,12 @@ final class RepertoiresView extends _RepertoireView {
   @override
   void left() => _readEdit.leave();
 
+  /// A gap in another chapter: that chapter, with the replies beside it.
+  Future<void> _openGap(TreePlace place) async {
+    final opened = await requests.readInRepertoires(place.ref, place.sans);
+    if (opened is RequestDone) show(WorkspaceTab.replies);
+  }
+
   /// The chapter as a repertoire — its gaps, its side and the fill — or, on
   /// the analysis board, the search from it.
   @override
@@ -231,9 +238,7 @@ final class RepertoiresView extends _RepertoireView {
         'Next gap',
         workspace.gaps.canNextGap && !session.isScratch
             ? () => workspace.gaps.nextGap(
-                open: (place) => unawaited(
-                  requests.readInRepertoires(place.ref, place.sans),
-                ),
+                open: (place) => unawaited(_openGap(place)),
               )
             : null,
         group: 'Repertoire',

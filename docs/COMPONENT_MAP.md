@@ -215,7 +215,10 @@ comes back to the level it was left on, and Back and Forward keep the id.
   then go by their own names; `leadingTo(after)` is a row's mark, and
   `beside(afters)` the moves the table has no row for. `BookMark`
   (`book_mark.dart`) draws the tick and its hover, and `ExplorerMoveRow(book:)`
-  has room for it.
+  has room for it. `side` is whose book the board on screen asks for, and
+  `walked()` the same chapters as `walkGaps` (`gap_walk.dart`) takes them: a
+  walk by position from one place, whose `GapWalk` says of any position after it
+  what is covered and which gaps are ahead.
 - `workspace/board/move_hover.dart` (`MoveHover`) is what resting on a move
   does in every pane: it writes the move to a `PointedMove`
   (`session.cursor.pointed`, or a board's own), which that board draws, or

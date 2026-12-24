@@ -201,7 +201,7 @@ final class BookMoves extends ChangeNotifier {
     final seen = <String, SeenMove>{};
     for (final (ref, index) in chapters) {
       for (final move
-          in index.movesAt(position)?.values ?? const <IndexedMove>[]) {
+          in index.playedAt(position)?.values ?? const <IndexedMove>[]) {
         (seen[move.node.uci] ??= []).add((move, ref));
       }
     }
@@ -290,7 +290,7 @@ final class BookHere {
     }
     final seen = [
       for (final (ref, index) in _answers)
-        if (index.movesAt(position)?.isNotEmpty ?? false)
+        if (index.playedAt(position)?.isNotEmpty ?? false)
           if (index.into(position) case final into?) (into, ref),
     ];
     return seen.isEmpty ? null : BookMove._of(seen, _repertoire);

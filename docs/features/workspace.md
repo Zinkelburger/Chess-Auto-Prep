@@ -195,14 +195,16 @@ Top to bottom, left to right:
   `Move`, `Games` (count and share, `<1%`),
   `White / Draw / Black` bar, a `Σ` totals row; no rating column, no sorting.
   A quiet tick beside a move says the player's book plays it here: any chapter
-  of the book in use for the side the board is played from, matched by
-  position, and the open repertoire chapter as it stands, in the book or not.
+  of the book in use, matched by position, and the open repertoire chapter as it
+  stands, in the book or not. It is the book of the chapter's own side however
+  the board is turned, and of the side at the bottom for a game or an analysis.
   At the opponent's turn a move that comes by another order to a position the
   book answers is ticked too. Resting on the tick names the chapters and shows
   their notes (`In Petroff: the solid way`; `In French · Winawer` for a chapter
-  of another repertoire; three chapters, then `In 2 more chapters`). Moves the book plays that this source has no game of follow the
-  listed ones, `–` for `Games` and no bar; where the source has no games at all
-  they stand under its sentence.
+  of another repertoire; three chapters, then `In 2 more chapters`). Moves the
+  book plays that this source has no game of follow the listed ones, `–` for
+  `Games` and no bar; where the source has no games at all, or cannot be
+  reached, they stand under its sentence.
   Under it, the games here (Masters 15, Lichess four top and four recent, TWIC
   12: the strongest played by each move, then the newest by date, each with
   at least half the room when it has the games; with `Classical OTB only`

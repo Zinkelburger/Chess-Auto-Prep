@@ -230,6 +230,19 @@ void main() {
     );
   });
 
+  test('a pass, written to show a threat, is no move of the book', () async {
+    const threat =
+        '// Color: White\n\n[Event "x"]\n\n1. e4 e5 2. -- d5 *\n\n'
+        '[Event "y"]\n\n1. e4 e5 2. Nf3 *\n';
+    fixture.store.documents[chapterRef('e4', 'Knights')] = Opened(
+      threat,
+      scriptedRevision(threat),
+    );
+    await read(book: {'e4'});
+    final here = moves.at(after(['e2e4', 'e7e5']), Side.white);
+    expect([for (final move in here.moves) move.san], ['Nf3']);
+  });
+
   test('a game of a file and a draft beside it are not in the book', () async {
     files.listing = Repertoires([
       RepertoireFolder(

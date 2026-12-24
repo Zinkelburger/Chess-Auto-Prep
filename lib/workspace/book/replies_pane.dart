@@ -40,7 +40,7 @@ class RepliesPane extends StatefulWidget {
     required this.replies,
     required this.gaps,
     required this.book,
-    this.onOpenPlace,
+    this.onOpenGap,
   });
 
   final DocumentSession session;
@@ -53,7 +53,7 @@ class RepliesPane extends StatefulWidget {
   final GapHunt gaps;
 
   /// Opens the chapter a gap is in, where it is.
-  final ValueChanged<TreePlace>? onOpenPlace;
+  final ValueChanged<TreePlace>? onOpenGap;
 
   @override
   State<RepliesPane> createState() => _RepliesPaneState();
@@ -119,7 +119,7 @@ class _RepliesPaneState extends State<RepliesPane>
               replies: widget.replies,
               gaps: widget.gaps,
               session: widget.session,
-              onOpenPlace: widget.onOpenPlace,
+              onOpenGap: widget.onOpenGap,
             ),
             Expanded(
               child: Align(
@@ -216,13 +216,13 @@ class _Status extends StatelessWidget {
     required this.replies,
     required this.gaps,
     required this.session,
-    required this.onOpenPlace,
+    required this.onOpenGap,
   });
 
   final Replies replies;
   final GapHunt gaps;
   final DocumentSession session;
-  final ValueChanged<TreePlace>? onOpenPlace;
+  final ValueChanged<TreePlace>? onOpenGap;
 
   /// How the book does from here, as far as the last walk can say.
   List<String> get _facts {
@@ -280,7 +280,7 @@ class _Status extends StatelessWidget {
             ),
             OutlinedButton.icon(
               onPressed: gaps.canNextGap
-                  ? () => gaps.nextGap(open: onOpenPlace)
+                  ? () => gaps.nextGap(open: onOpenGap)
                   : null,
               icon: const Icon(AppIcons.skip, size: IconSize.action),
               label: const Text('Next gap'),

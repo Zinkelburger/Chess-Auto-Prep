@@ -130,8 +130,8 @@ Actions menu; a panel takes the one or two owners it reads.
 | `DocumentSaver` | The debounced save of the session's draft and its outcome | The tree or cursor |
 | `EngineAnalysis` | The engine job for the cursor position and its latest snapshot | Anything about the document |
 | `Explorer` | The explorer query for the cursor position and the session's answers (`ExplorerAnswers` via `ExplorerDatabases`) | The document; a listed game kept as a file (`GameFetcher`) |
-| `BookMoves` (`RepertoireTree.moves`) | The open chapter's index by position; what the book in use plays anywhere, read from `RepertoireShelf` while a table shows it | The files' text, which chapters are in the book (`Books`) |
-| `Replies` / `GapHunt` | The opponent model's table for the cursor / the walk over the open chapter and the gap `Next gap` marked; both ask one `ReplyModel` cache, which asks the model the settings choose and keeps each model's answers apart | A copy of the tree or cursor |
+| `BookMoves` (`RepertoireTree.moves`) | The open chapter's index by position and whose side the book is asked for; what the book in use plays anywhere, read from `RepertoireShelf` while a table shows it or gaps are looked for | The files' text, which chapters are in the book (`Books`) |
+| `Replies` / `GapHunt` | The opponent model's table for the cursor / the walk by position from where the open chapter starts through the chapters `BookMoves` has, and the round `Next gap` is on; both ask one `ReplyModel` cache, which asks the model the settings choose and keeps each model's answers apart | A copy of the tree or cursor |
 | `ActionLayout` | Which tool tabs sit in which pane and the split shares; `LayoutMemory` persists deliberate choices | Data |
 | `FileFilter` | The game filter's rules for the open file and which games pass; cleared when another file opens | The games |
 | `FileTree` / `MyGamesTree` | The explorer's `This file` and `My games` indexes (`IndexBuild`), kept with the game list they number | The document, the cursor |

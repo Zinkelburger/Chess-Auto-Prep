@@ -50,6 +50,7 @@ final class WorkspaceHooks {
     this.onOpenTrap,
     this.onTogglePositions,
     this.onOpenPlace,
+    this.onOpenGap,
     this.onEditBooks,
     this.onSaveHeld,
     this.quietBoard = false,
@@ -112,6 +113,9 @@ final class WorkspaceHooks {
 
   /// Opens the chapter a move of the book was found in, where it leads.
   final ValueChanged<TreePlace>? onOpenPlace;
+
+  /// Opens the chapter the next gap is in, at the gap.
+  final ValueChanged<TreePlace>? onOpenGap;
 
   /// Shows the opening books, to edit them.
   final VoidCallback? onEditBooks;
