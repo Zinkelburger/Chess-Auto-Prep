@@ -291,7 +291,10 @@ class Daemon:
                     resp = self.dispatch(req)
                 except Exception as e:  # noqa: BLE001 — report to the client
                     resp = {"error": f"{type(e).__name__}: {e}"}
-                conn.sendall((json.dumps(resp) + "\n").encode())
+                try:
+                    conn.sendall((json.dumps(resp) + "\n").encode())
+                except ConnectionError:
+                    pass  # The caller was interrupted; the app plays on.
                 if req.get("cmd") == "stop":
                     break
         srv.close()

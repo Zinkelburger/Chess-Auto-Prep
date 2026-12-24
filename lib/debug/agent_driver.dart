@@ -137,8 +137,6 @@ List<_Item> _inventory({bool hidden = false}) {
 
   void visit(Element el) {
     final w = el.widget;
-    // The pages an IndexedStack keeps behind the one it shows.
-    if (w is Visibility && !w.visible) return;
     final k = w.key;
     if (k is ValueKey) add('key', '${k.value}', el);
     if (w is RichText) {
@@ -154,7 +152,8 @@ List<_Item> _inventory({bool hidden = false}) {
     } else if (w is Switch) {
       add('switch', '${w.value}', el);
     }
-    el.visitChildren(visit);
+    // Not the pages kept behind the one that shows.
+    el.debugVisitOnstageChildren(visit);
   }
 
   final root = WidgetsBinding.instance.rootElement;
@@ -170,8 +169,6 @@ List<_Item> _inventory({bool hidden = false}) {
 List<ScrollableState> _lists() {
   final lists = <ScrollableState>[];
   void visit(Element el) {
-    final w = el.widget;
-    if (w is Visibility && !w.visible) return;
     if (el is StatefulElement && el.state is ScrollableState) {
       final state = el.state as ScrollableState;
       if (axisDirectionToAxis(state.axisDirection) == Axis.vertical &&
@@ -179,7 +176,7 @@ List<ScrollableState> _lists() {
         lists.add(state);
       }
     }
-    el.visitChildren(visit);
+    el.debugVisitOnstageChildren(visit);
   }
 
   WidgetsBinding.instance.rootElement?.visitChildren(visit);
