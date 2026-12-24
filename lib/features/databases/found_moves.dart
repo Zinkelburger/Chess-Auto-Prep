@@ -53,7 +53,7 @@ class _FoundMovesState extends State<FoundMoves>
     super.dispose();
   }
 
-  void _hover(ExplorerRow row, Offset anchor) => _preview.rest(
+  void _hover(ExplorerRow row, Rect anchor) => _preview.rest(
     () => LinePreview(fen: row.after, lastMove: row.uci, anchor: anchor),
   );
 

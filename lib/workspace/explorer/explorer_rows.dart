@@ -173,7 +173,7 @@ class ExplorerMoveRow extends StatelessWidget {
 
   final ExplorerRow row;
   final bool ticked;
-  final ValueChanged<Offset> onHover;
+  final ValueChanged<Rect> onHover;
   final VoidCallback onLeave;
   final VoidCallback onTap;
 
