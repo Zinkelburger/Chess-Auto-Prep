@@ -187,8 +187,8 @@ class TimeControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final speeds = games.speeds;
     return Padding(
-      // To the filter button's edge: the four fit on a line.
-      padding: const EdgeInsets.fromLTRB(Space.m, 0, Space.xs, Space.xs),
+      // To the column's edge: the four just fit on a line.
+      padding: const EdgeInsets.only(left: Space.m, bottom: Space.xs),
       child: Wrap(
         spacing: Space.xs,
         runSpacing: Space.xs,
