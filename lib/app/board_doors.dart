@@ -100,8 +100,10 @@ final class BoardDoors {
   }
 
   /// A find's position in the open chapter when the chapter plays its line
-  /// that far, else its line on an analysis board at its position.
-  void openFind(KeptFind kept) {
+  /// that far, else its line on an analysis board at its position. [before]
+  /// stops a move earlier, where the move the find is about is to be played.
+  void openFind(KeptFind kept, {bool before = false}) {
+    final ply = before ? kept.find.keyPly : kept.find.ply;
     workspace.finds.select(kept.id);
     final session = workspace.session;
     final tree = session.tree;
@@ -109,10 +111,7 @@ final class BoardDoors {
         session.source != null &&
         tree != null &&
         tree.rootFen.position == kept.rootFen.position) {
-      final path = pathOfSans(
-        tree,
-        kept.find.sans.take(kept.find.ply).toList(),
-      );
+      final path = pathOfSans(tree, kept.find.sans.take(ply).toList());
       if (path != null) {
         session.cursor.goTo(path);
         return;
@@ -122,7 +121,7 @@ final class BoardDoors {
       requests.analysis.openLine(
         root: kept.rootFen,
         sans: kept.find.sans,
-        ply: kept.find.ply,
+        ply: ply,
         side: kept.side,
       ),
     );

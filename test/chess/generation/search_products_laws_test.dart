@@ -184,8 +184,24 @@ void _expectPlan(
     }
   }
   _expectAnswered(lines, plan, known);
-  for (final entry in withTraps(plan, traps).entries) {
+  final all = withTraps(plan, traps, known: known);
+  for (final entry in all.entries) {
     _expectWritten(tree, entry);
+    expect(known.containsAll(entry.line.decisions), isFalse);
+  }
+  // No game is there for a mistake another one plays.
+  final played = {
+    for (final entry in plan.entries)
+      for (final line in [entry.line, ...entry.sidelines.map((s) => s.$2)])
+        for (final move in line.moves)
+          if (!move.ours) move.decision,
+  };
+  for (final entry in all.entries.skip(plan.lines)) {
+    final mistakes = {
+      for (final move in entry.line.moves)
+        if (move.trap) move.decision,
+    };
+    expect(played.containsAll(mistakes), isFalse);
   }
   for (final trap in traps) {
     _expectTrap(tree, trap);
@@ -222,11 +238,8 @@ void _expectWritten(SearchNode tree, DraftEntry entry) {
         from,
       ).singleWhere((branch) => branch.uci == move.uci).child;
       final value = child.valuation.value;
-      expect(expectimaxIn(move.comment), expectimaxText(value));
-      expect(
-        move.comment,
-        contains('[%score ${(value * 100).toStringAsFixed(1)}%]'),
-      );
+      expect(move.comment, contains('[%expectimax ${expectimaxText(value)}]'));
+      expect(scoreIn(move.comment), scoreText(value));
       expect(child.fen, move.fen);
       walk(move.children, child);
     }
@@ -319,7 +332,7 @@ void _expectShown(SearchRow row, Side prepared, TreeBranch? held) {
   if (held == null) return;
   final value = held.child.valuation.value;
   final white = prepared == Side.white;
-  expect(shown!.forWhite, closeTo(white ? value : 1 - value, near));
+  expect(shown!.score, closeTo(value, near));
   expect(shown.searched, held.child is! FrontierNode);
   final cp = held.child.evalForUs.cp;
   expect(row.engineCp, white ? cp : -cp);
@@ -327,8 +340,8 @@ void _expectShown(SearchRow row, Side prepared, TreeBranch? held) {
 
 void _rows() {
   forAllAsync(
-    'the table shows each side\'s stored value, the engine\'s '
-    'score and the opponent\'s shares, all from White\'s side',
+    'the table shows each side\'s own stored score, the engine\'s from '
+    'White\'s side and the opponent\'s shares',
     searchCases,
     (made) async {
       final side = made.config.side;

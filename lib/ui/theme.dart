@@ -284,13 +284,13 @@ const searchRepliesRowHeight = 52.0;
 const searchHeaderHeight = 24.0;
 const searchRowHeight = 32.0;
 const searchShareWidth = 48.0;
-const searchValueWidth = 64.0;
+const searchValueWidth = 56.0;
 
-/// The least the move's own column keeps: a pane with less to spare than
-/// this leaves out Played.
+/// The likeliest reply, the least the move's column keeps before another is
+/// left out, the same with `2 traps`, and the score before the line.
+const searchReplyWidth = 80.0;
 const searchMoveWidth = 64.0;
-
-/// The value before the search's line over the table: room for `+12.34`.
+const searchMoveTrapsWidth = 80.0;
 const searchLineScoreWidth = 52.0;
 
 /// The Replies table: a row per move the model expects, as tall as an

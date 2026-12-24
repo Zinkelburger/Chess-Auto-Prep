@@ -37,13 +37,13 @@ void main() {
   });
   tearDown(() => w.dispose());
 
-  KeptFind kept(Fen root, List<String> sans) => KeptFind(
+  KeptFind kept(Fen root, List<String> sans, {int? keyPly}) => KeptFind(
     id: 1,
     find: Find(
       kind: FindKind.trap,
       sans: sans,
       ply: sans.length,
-      keyPly: 0,
+      keyPly: keyPly ?? 0,
       fen: root,
       evalCp: 0,
       lossCp: 0,
@@ -73,6 +73,12 @@ void main() {
       expect(w.session.cursor.value, NodePath.of(const [0, 0]));
     });
 
+    test('stops before the move it is about when asked to', () async {
+      doors.openFind(kept(root, line, keyPly: 1), before: true);
+      await pumpEventQueue();
+      expect(w.session.cursor.value, NodePath.of(const [0]));
+    });
+
     test('goes to an analysis board while the Analysis tab is up', () async {
       inspecting = true;
       doors.openFind(kept(root, line));
@@ -96,6 +102,32 @@ void main() {
     await pumpEventQueue();
     expect(w.session.isScratch, isTrue);
     expect(w.requests.documents.tabs.open, hasLength(2));
+  });
+
+  test('finds looked at one after another share a board, until something is '
+      'played on it', () async {
+    List<String> line() => [
+      for (final node in w.session.tree!.mainLine) node.san,
+    ];
+    await w.requests.open(kidMain);
+    doors.openFind(kept(Fen.initial, const ['a4']));
+    await pumpEventQueue();
+    final tabs = w.requests.documents.tabs.open.length;
+    doors.openFind(kept(Fen.initial, const ['b4']));
+    await pumpEventQueue();
+    expect(line(), ['b4']);
+    expect(w.requests.documents.tabs.open, hasLength(tabs));
+    // Back at the chapter, the next one takes that board again.
+    await w.requests.open(kidMain);
+    doors.openFind(kept(Fen.initial, const ['c4']));
+    await pumpEventQueue();
+    expect(line(), ['c4']);
+    expect(w.requests.documents.tabs.open, hasLength(tabs));
+    w.session.playMove('e7e5');
+    doors.openFind(kept(Fen.initial, const ['h4']));
+    await pumpEventQueue();
+    expect(line(), ['h4']);
+    expect(w.requests.documents.tabs.open, hasLength(tabs + 1));
   });
 
   test('a delayed paste preserves another scratch tab’s analysis', () async {

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../chess/fen.dart';
 import '../../storage/chapter_files.dart';
+import '../../storage/finds_store.dart' show KeptFind;
 import '../../storage/settings_store.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/theme.dart';
@@ -29,15 +30,13 @@ import 'search_status.dart';
 /// says what the search is doing.
 ///
 /// Then, for the position on the board, the search's line from it, written
-/// as an engine line is and played by a click, and every move the search looked at
-/// with what it is worth when White is the prepared side and Black replies
-/// as the model predicts (White), what it is worth the other way round
-/// (Black), and what the engine alone says (Engine), all from White's side:
-/// a move whose value for the other side sits well off the engine's is one
-/// the side playing it is expected to go wrong after. Each move the model
-/// was asked about also says how often it is played, and a reply that is
-/// a trap by the one rule the Positions use is marked
-/// `?`, and a move with traps in the lines after it says how many. The
+/// as an engine line is and played by a click, and every move the search
+/// looked at: what the side prepared scores after it in percent, its
+/// opponent replying as the model predicts, and what the engine alone says
+/// from White's side. Each move of theirs says how often it is played, each
+/// of ours the reply it meets most, a reply that is a trap by the one rule
+/// the Positions use is marked `?`, and a move with traps in the lines after
+/// it says how many. The
 /// table follows the board and fills in while the search runs; the search
 /// itself stays where it was started. Clicking a row plays the move;
 /// resting on it floats the position after it.
@@ -54,6 +53,7 @@ class SearchPane extends StatefulWidget {
     this.onSaveBoard,
     this.draftOffer,
     this.onShowPositions,
+    this.onOpenTrap,
     this.onTogglePositions,
   });
 
@@ -77,6 +77,9 @@ class SearchPane extends StatefulWidget {
 
   /// Shows the Positions, where what a search found is listed.
   final VoidCallback? onShowPositions;
+
+  /// Puts a trap the search found on the board, with the opponent to move.
+  final ValueChanged<KeptFind>? onOpenTrap;
 
   /// The bar's Positions button: shows them, or puts the list back.
   final VoidCallback? onTogglePositions;
@@ -262,6 +265,7 @@ class _SearchPaneState extends State<SearchPane>
         settings: widget.settings,
         problem: _invalid ?? _refusal,
         onShowPositions: widget.onShowPositions,
+        onOpenTrap: widget.onOpenTrap,
       ),
       const Divider(height: 1),
       Expanded(

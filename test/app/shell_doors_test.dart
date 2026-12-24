@@ -236,7 +236,7 @@ void main() {
     await tester.pumpAndSettle();
     final before = w.session.chapter!.lines.length;
     expect(find.textContaining('proposed'), findsNothing);
-    await w.requests.readInRepertoires(draft, const []);
+    await w.requests.readInRepertoires(draft, const ['e6']);
     await tester.pumpAndSettle();
     expect(w.session.source?.path, draft.path);
     expect(find.text('2 lines proposed'), findsOneWidget);
@@ -244,6 +244,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(w.session.source, kid);
     expect(w.session.chapter?.lines.length, before + 2);
+    expect(
+      w.session.cursor.currentMove?.san,
+      'e6',
+      reason: 'the chapter opens where the draft was being read',
+    );
     expect(find.text('2 lines added to Main'), findsOneWidget);
     expect(w.store.documents.containsKey(draft), isFalse);
     expect(

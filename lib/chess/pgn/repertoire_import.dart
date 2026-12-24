@@ -88,7 +88,8 @@ ImportRead readImport(String text, {required DateTime created}) {
     for (final span in document.games) _Game(span.text, readGame(span.text)),
   ];
   if (!games.any((game) => game.hasMoves)) return const NothingToImport();
-  final grouping = _isOwnFile(document.preamble)
+  final own = _isOwnFile(document.preamble);
+  final grouping = own
       ? _ownGrouping(games, document.preamble)
       : _grouping(games);
   final heading = readHeading(document.preamble);
@@ -126,7 +127,13 @@ ImportRead readImport(String text, {required DateTime created}) {
         written.keep(_closed(game), rootFen, whole: true);
         continue;
       }
-      if (!game.hasMoves) continue;
+      if (!game.hasMoves) {
+        // In a file of this app's a game with no moves is a line whose moves
+        // were deleted, or a chapter's introduction: its id, its words and
+        // where it starts are the user's, and a restored version keeps them.
+        if (own) written.keep(_closed(game), rootFen, whole: true);
+        continue;
+      }
       final whole = group.modelGames || game.isComplete;
       for (final line in whole ? [game.text] : _expanded(game, grouping)) {
         written.keep(line, rootFen, whole: whole);

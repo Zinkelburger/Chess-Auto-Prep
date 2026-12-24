@@ -17,7 +17,7 @@ import 'replies.dart';
 /// One row per move, most likely first: the share in a gutter, the move,
 /// and a tick when the chapter already plays it. At our own move a column
 /// after the move holds what a search said the move is worth, read off the
-/// document's `[%expectimax]` tokens, or `not in tree` where no run
+/// document's `[%score]` tokens, or `not searched` where no run
 /// reached it, and is left out where none did; nothing is worked out while
 /// browsing. A reply the opponent plays
 /// often enough and the chapter does not answer is a gap and its row says
@@ -126,7 +126,7 @@ class _RepliesPaneState extends State<RepliesPane>
   Widget _rows(List<ReplyRow> rows, {required bool ourMove}) {
     // The values a search wrote into the document; the column is left out
     // where none did, rather than saying so on every row.
-    final valued = ourMove && rows.any((row) => row.expectimax != null);
+    final valued = ourMove && rows.any((row) => row.score != null);
     final marked = switch (widget.gaps.highlighted) {
       MissingReply(:final uci) => uci,
       _ => null,
@@ -276,7 +276,7 @@ class _ReplyRow extends StatelessWidget {
                   style: monoText.copyWith(color: scheme.onSurface),
                 ),
               ),
-              if (valued) _expectimax(theme),
+              if (valued) _score(theme),
               Flexible(child: _mark(theme)),
               const SizedBox(width: Space.m),
             ],
@@ -287,16 +287,13 @@ class _ReplyRow extends StatelessWidget {
   }
 
   /// What a search made of the move, or that none reached it.
-  Widget _expectimax(ThemeData theme) {
-    final scheme = theme.colorScheme;
-    final value = row.expectimax;
+  Widget _score(ThemeData theme) {
+    final value = row.score;
     return Padding(
       padding: const EdgeInsets.only(right: Space.m),
       child: Text(
-        value ?? 'not in tree',
-        style: value == null
-            ? theme.textTheme.labelSmall
-            : monoText.copyWith(color: scheme.onSurface),
+        value == null ? 'not searched' : 'scores $value',
+        style: theme.textTheme.labelSmall,
       ),
     );
   }
