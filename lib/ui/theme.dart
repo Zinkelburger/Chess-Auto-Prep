@@ -148,17 +148,8 @@ const proseMaxWidth = 640.0;
 /// tokens, little enough that a line still reads as a line.
 const moveTokenPadding = EdgeInsets.symmetric(horizontal: 4, vertical: 1);
 
-/// The same in a side line, whose notes run on between its moves: the lines
-/// stay as far apart as prose does, with the prose's own spaces between.
+/// The same in a side line, set in one text with its notes.
 const moveInTextPadding = EdgeInsets.symmetric(horizontal: 2);
-
-/// A move's number, drawn in towards the move so that the two read as one:
-/// a whole monospaced space, after a full stop with most of its width empty,
-/// parts them further than one move is from the next.
-TextStyle moveNumberGap(TextStyle move) => TextStyle(
-  letterSpacing: -0.08 * move.fontSize!,
-  wordSpacing: -0.25 * move.fontSize!,
-);
 
 /// The corners of a move's tint, under the pointer or for the move shown.
 const moveTokenRadius = BorderRadius.all(Radius.circular(3));
@@ -177,21 +168,9 @@ final cursorTint = _accent.withValues(alpha: 0.35);
 final activePaneBorder = _muted.withValues(alpha: 0.55);
 
 /// The reading column is a card: its corners, and the room between its
-/// edge and the words. A pane narrower than [readingRoomyWidth] keeps half
-/// of it, or a third of the pane would be margin.
+/// edge and the words.
 const readingCardRadius = 8.0;
 const readingCardInset = Space.xl;
-const readingNarrowInset = Space.m;
-const readingRoomyWidth = 360.0;
-double readingInsetIn(double width) =>
-    width < readingRoomyWidth ? readingNarrowInset : readingCardInset;
-
-/// Where a page of moves holds still: a move the cursor reaches between
-/// these heights of the pane stays put; one outside them is brought to
-/// [readingBroughtTo], with what follows it below.
-const readingStillFrom = 0.08;
-const readingStillTo = 0.7;
-const readingBroughtTo = 0.25;
 
 /// A diagram drawn in a comment: a position the author put there to be
 /// looked at, so bigger than a hover board and smaller than the board.
@@ -213,11 +192,8 @@ const underBoardMinWidth = 280.0;
 /// move row and two lines of prose.
 const moveNoteMinHeight = 120.0;
 
-/// How far a variation block sits in from the line it interrupts, and how
-/// much of the page the nested ones may take: deeper lines keep the last
-/// indent, so a course eleven lines deep still has room for its words.
+/// How far a variation block sits in from the line it interrupts.
 const variationIndent = 14.0;
-const variationsShare = 0.2;
 
 /// The row of first / back / forward / end buttons under the moves.
 const navRowHeight = 36.0;

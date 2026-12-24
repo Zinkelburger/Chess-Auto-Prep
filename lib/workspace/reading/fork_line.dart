@@ -11,6 +11,7 @@ import '../../ui/tool_button.dart';
 import '../board/line_preview.dart';
 import '../board/preview_target.dart';
 import '../document/document_session.dart';
+import 'move_list.dart' show readingInsetIn;
 
 /// Where the file goes on in more than one way from the board, the moves it
 /// goes on with, on one line under the moves: the main one bold and first,

@@ -391,7 +391,7 @@ final class _LineBuilder {
   /// [parts] with a space between them, at the edge the rows of moves and the
   /// notes of their own start at.
   Widget _text(List<List<InlineSpan>> parts) => Padding(
-    padding: const EdgeInsets.only(left: 2),
+    padding: EdgeInsets.only(left: moveInTextPadding.left),
     child: Text.rich(
       TextSpan(
         style: readingProseText,

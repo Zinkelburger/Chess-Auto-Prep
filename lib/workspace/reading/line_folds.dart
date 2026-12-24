@@ -149,20 +149,19 @@ bool longSideLines(GameTree tree) {
   while (waiting.isNotEmpty && lines < _printedLinesOpen) {
     var (siblings, aside) = waiting.removeLast();
     while (siblings.isNotEmpty) {
-      for (final variation in siblings.skip(1)) {
-        waiting.add(([variation], true));
-      }
+      waiting.addAll(siblings.skip(1).map((line) => ([line], true)));
       final move = siblings.first;
-      if (aside) {
-        lines += 1 / _movesOnALine;
-        for (final note in [move.startingComment, move.comment]) {
-          if (note != null) {
-            lines += displayComment(note).length / _lettersOnALine;
-          }
-        }
-      }
+      if (aside) lines += _printedLines(move);
       siblings = move.children;
     }
   }
   return lines >= _printedLinesOpen;
+}
+
+double _printedLines(MoveNode move) {
+  final letters = [
+    move.startingComment,
+    move.comment,
+  ].nonNulls.fold(0, (sum, note) => sum + displayComment(note).length);
+  return 1 / _movesOnALine + letters / _lettersOnALine;
 }

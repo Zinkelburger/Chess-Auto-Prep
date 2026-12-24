@@ -63,14 +63,14 @@ class LineFrame extends StatelessWidget {
       child: Stack(
         children: [
           Padding(
-            padding: const EdgeInsets.only(left: variationIndent + 1),
+            padding: const EdgeInsets.only(left: variationIndent),
             child: child,
           ),
           Positioned(
             left: 0,
             top: 0,
             bottom: 0,
-            width: variationIndent + 1,
+            width: variationIndent,
             child: rule,
           ),
         ],

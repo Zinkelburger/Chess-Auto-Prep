@@ -10,6 +10,22 @@ import 'line_folds.dart' show linesTo;
 import 'line_frame.dart';
 import 'move_blocks.dart';
 
+/// Where a page of moves holds still: a move the cursor reaches between
+/// these heights of the pane stays put; one outside them is brought to
+/// [_broughtTo], with what follows it below.
+const _stillFrom = 0.08;
+const _stillTo = 0.7;
+const _broughtTo = 0.25;
+
+/// How much of the page the indents of nested variations may take: deeper
+/// lines keep the last indent, so a course eleven lines deep still has room
+/// for its words.
+const _variationsShare = 0.2;
+
+/// The room between the edge of a pane of moves [width] wide and its words:
+/// half of the card's in a pane so narrow that a third of it would be margin.
+double readingInsetIn(double width) => width < 360 ? Space.m : readingCardInset;
+
 /// The selected move while it is built, which only one near the screen is.
 class ShownMove {
   BuildContext? _at;
@@ -35,11 +51,7 @@ class ShownMove {
     final move = _at;
     if (move == null || !move.mounted || _isWellPlaced(move, clicked)) return;
     unawaited(
-      Scrollable.ensureVisible(
-        move,
-        alignment: readingBroughtTo,
-        duration: duration,
-      ),
+      Scrollable.ensureVisible(move, alignment: _broughtTo, duration: duration),
     );
   }
 
@@ -50,8 +62,8 @@ class ShownMove {
     final height = page.size.height;
     return clicked
         ? top >= 0 && top + box.size.height <= height
-        : top >= height * readingStillFrom &&
-              top + box.size.height <= height * readingStillTo;
+        : top >= height * _stillFrom &&
+              top + box.size.height <= height * _stillTo;
   }
 }
 
@@ -160,7 +172,7 @@ class _MoveListState extends State<MoveList> {
     if (block == null) return;
     if (_shown.at != null) return _shown.bringUp(clicked: clicked);
     setState(() => _around = widget.blocks[block]);
-    _scroll.jumpTo(-_scroll.position.viewportDimension * readingBroughtTo);
+    _scroll.jumpTo(-_scroll.position.viewportDimension * _broughtTo);
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _shown.bringUp(duration: Duration.zero),
     );
@@ -294,7 +306,7 @@ class _MoveListState extends State<MoveList> {
 /// the rules of the variations in it.
 final class _PageRoom {
   _PageRoom(double width) : inset = _insetIn(width) {
-    rules = max(2, (width - 2 * inset) * variationsShare ~/ variationIndent);
+    rules = max(2, (width - 2 * inset) * _variationsShare ~/ variationIndent);
   }
 
   final double inset;
