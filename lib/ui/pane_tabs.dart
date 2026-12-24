@@ -249,9 +249,10 @@ class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
   double _natural(PaneTab<K> tab, {bool tight = false}) {
     final whole = _width(tab, tab.title);
     final short = tab.short;
-    return short == null || !tight && whole <= paneTabMaxWidth
-        ? min(paneTabMaxWidth, whole)
-        : min(paneTabMaxWidth, _width(tab, short));
+    final most = paneTabMaxWidth * textScaleOf(context);
+    return short == null || !tight && whole <= most
+        ? min(most, whole)
+        : min(most, _width(tab, short));
   }
 
   /// [tab]'s width around [title], at the weight it has when it is up, so
