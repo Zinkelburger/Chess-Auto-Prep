@@ -118,7 +118,7 @@ class _ExplorerPaneState extends State<ExplorerPane>
     super.dispose();
   }
 
-  void _hover(ExplorerRow row, Offset anchor) {
+  void _hover(ExplorerRow row, Rect anchor) {
     _preview.rest(
       () => LinePreview(fen: row.after, lastMove: row.uci, anchor: anchor),
     );
@@ -412,7 +412,7 @@ class _MoveRow extends StatelessWidget {
   });
 
   final ExplorerRow row;
-  final ValueChanged<Offset> onHover;
+  final ValueChanged<Rect> onHover;
   final VoidCallback onLeave;
   final VoidCallback onTap;
 

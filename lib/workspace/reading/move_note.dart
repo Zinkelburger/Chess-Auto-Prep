@@ -6,6 +6,7 @@ import '../../chess/pgn/game_tree.dart';
 import '../../chess/pgn/move_label.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/app_keys.dart';
+import '../../ui/listening_state.dart';
 import '../../ui/move_notation.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
@@ -45,9 +46,13 @@ class MoveNote extends StatefulWidget {
   State<MoveNote> createState() => _MoveNoteState();
 }
 
-class _MoveNoteState extends State<MoveNote> with CommentPreviews<MoveNote> {
+class _MoveNoteState extends State<MoveNote>
+    with ListeningState<MoveNote>, CommentPreviews<MoveNote> {
   @override
   DocumentSession get session => widget.session;
+
+  @override
+  Listenable listenableOf(MoveNote widget) => widget.session.anyChange;
 
   @override
   Widget build(BuildContext context) {

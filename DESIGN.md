@@ -233,8 +233,10 @@ Flat by default. Depth is tonal: reading black under charcoal under graphite,
 separated by 1px outline-grey lines. Menus and popovers are graphite with an
 outline and an 8px radius, not a shadow; so are dialogs. Ink splashes and highlight washes
 are off. The only floating surface is the 200px preview board that appears
-80ms after the pointer rests on a move; it too is set off by a 1px outline, not a
-shadow, as are suggestion lists and drag labels.
+80ms after the pointer rests on a move, beside the pane the move is in and
+level with it, never over the lines being read; it too is set off by a 4px
+margin and a 1px outline, not a shadow, as suggestion lists and drag labels are
+by an outline.
 
 ### Named Rules
 **The No-Shadow Rule.** Separate surfaces with a tonal step or a 1px outline, never a drop shadow or glow.
@@ -347,7 +349,9 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Player and clock:** a game read from a file has, at the right end of each hand's row, the player's name (Body Small, full ink; rating muted) over the seat's clock in 16px mono, 600; the clock of the player on move in full ink, the other muted. Under 40px of height the name sits beside the clock. The name is cut short before the clock ever is.
 
 ### Reading card (signature)
-- **Style:** Reading Black card, 8px radius, 24px inset; movetext in 16px mono at 1.7, the main line's moves at weight 600 where there are variations, comments in 16px prose at a 640px measure. Mistakes are marked and clickable; no per-move evaluations in the movetext.
+- **Style:** Reading Black card, 8px radius, 24px inset; movetext in 16px mono at 1.7, the main line's moves at weight 600 where there are variations, comments in 16px prose at a 640px measure, the column centred in a wider card; under 360px the inset is 12px. A main-line comment is a paragraph; a side line's short note runs on among its moves at the prose's 1.55. A move's number is muted and sits closer to its move than one move does to the next. Mistakes are marked and clickable; no per-move evaluations in the movetext.
+- **Side lines:** indented 14px behind a 1px rule that lights up under the pointer and folds the line, with a muted `⌄` at its head. A folded line is `›` and its first move, muted, in the running text of the line it left; it takes no row of its own.
+- **Still page:** folding keeps the lines on screen where they are, and the page turns only when the cursor leaves its upper two thirds.
 - **Read | Edit | Train:** in Repertoires the card's foot starts with a compact `Read | Edit | Train` segmented button, in the PGN Viewer and Study with `Read | Edit`, then the four move arrows. It is the only control that opens and closes editing there, and turning it moves neither the board (but for the small quiet board above) nor itself; the edit strip (glyphs, note) opens directly above it, so the strip has no Done of its own. In the viewer and Study, Read keeps the board quiet, as a book, and Edit gives it the engine row and the move field; Repertoires keeps them on both, and Train has the lesson in the card and no editing.
 
 ## Do's and Don'ts

@@ -34,7 +34,7 @@ class SearchResults extends StatelessWidget {
   final bool book;
 
   /// The pointer rests on a move, of a row or of the line.
-  final void Function(SearchStep step, Offset anchor) onHover;
+  final void Function(SearchStep step, Rect anchor) onHover;
   final VoidCallback onLeave;
 
   /// Asked to play moves from the board in order: a row's one, or the line

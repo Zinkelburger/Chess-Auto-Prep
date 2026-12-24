@@ -24,7 +24,7 @@ typedef _Hovered = ({
   Crazyhouse board,
   String uci,
   Side orientation,
-  Offset anchor,
+  Rect anchor,
 });
 
 /// Moves of an engine line shown in a row.
@@ -101,7 +101,7 @@ class _BoardLineRowsState extends State<BoardLineRows> {
   }
 
   /// The board appears once the pointer has rested on a move.
-  void _hover(PvStep step, Offset anchor) {
+  void _hover(PvStep step, Rect anchor) {
     _hovered.rest(
       () => (
         board: step.after.board(step.board),
@@ -217,7 +217,7 @@ class _LineRow extends StatelessWidget {
   final VoidCallback onEnter;
   final VoidCallback onExit;
   final VoidCallback onTap;
-  final void Function(PvStep step, Offset anchor) onHover;
+  final void Function(PvStep step, Rect anchor) onHover;
   final VoidCallback onLeave;
   final ValueChanged<int> onPlay;
   final List<AppAction> Function() menu;
