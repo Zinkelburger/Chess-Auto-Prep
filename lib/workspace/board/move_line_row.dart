@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../ui/app_icons.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import 'preview_target.dart';
 
@@ -87,7 +88,7 @@ class _MoveLineRowState extends State<MoveLineRow> {
         children: [
           SizedBox(width: widget.inset),
           SizedBox(
-            width: widget.scoreWidth,
+            width: widget.scoreWidth * textScaleOf(context),
             height: widget.height,
             child: Align(
               alignment: widget.scoreAlignment,

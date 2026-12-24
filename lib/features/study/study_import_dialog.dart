@@ -111,7 +111,7 @@ class _ImportState extends State<_Import> with Attempting<_Import> {
             }),
     ),
     const SizedBox(height: Space.m),
-    if (_source != _Source.file)
+    if (_source != _Source.file) ...[
       TextField(
         controller: _input,
         enabled: !busy,
@@ -125,6 +125,8 @@ class _ImportState extends State<_Import> with Attempting<_Import> {
           problem = null;
         }),
       ),
+      const SizedBox(height: Space.m),
+    ],
     Align(
       alignment: Alignment.centerLeft,
       child: _source == _Source.file
@@ -150,8 +152,8 @@ class _ImportState extends State<_Import> with Attempting<_Import> {
       const Text(
         'Some games are incomplete. A new study preserves their original text.',
       ),
-    const SizedBox(height: Space.m),
-    if (widget.into != null)
+    if (widget.into != null) ...[
+      const SizedBox(height: Space.m),
       Segments<bool>(
         segments: const [
           ButtonSegment(value: false, label: Text('New study')),
@@ -160,6 +162,8 @@ class _ImportState extends State<_Import> with Attempting<_Import> {
         selected: _append,
         onChanged: busy ? null : (value) => setState(() => _append = value),
       ),
+    ],
+    const SizedBox(height: Space.m),
     if (_append)
       Text('Add to ${widget.into!.name}')
     else

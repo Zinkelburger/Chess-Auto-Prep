@@ -64,11 +64,12 @@ class _TagsState extends State<_Tags> {
     body: SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (final row in _rows)
             Padding(
               key: ObjectKey(row),
-              padding: const EdgeInsets.only(bottom: Space.s),
+              padding: const EdgeInsets.only(bottom: Space.m),
               child: Row(
                 children: [
                   Expanded(

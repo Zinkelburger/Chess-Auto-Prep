@@ -6,7 +6,8 @@ import 'theme.dart';
 ///
 /// One look for every segmented choice in the app: compact, no tick on the
 /// chosen one (the fill says it), so a segment never grows when it is
-/// picked and the row beside it never moves.
+/// picked and the row beside it never moves. An answer too wide for its
+/// room, as large text makes it, is set smaller, never broken.
 class Segments<T> extends StatelessWidget {
   const Segments({
     super.key,
@@ -30,8 +31,8 @@ class Segments<T> extends StatelessWidget {
   /// not called then: what is chosen is read from [selected].
   final bool emptyAllowed;
 
-  /// Tighter padding, for a column that has little room. An answer that is
-  /// still too wide, as large text makes it, is set smaller, never broken.
+  /// Tighter padding, for a column that has little room, whose width the
+  /// answers share. Elsewhere they are as wide as their words, at the left.
   final bool narrow;
 
   static const _style = ButtonStyle(
@@ -63,8 +64,17 @@ class Segments<T> extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => SegmentedButton<T>(
-    segments: narrow ? [for (final it in segments) _whole(it)] : segments,
+  Widget build(BuildContext context) => narrow
+      ? _button()
+      : Align(
+          alignment: Alignment.centerLeft,
+          widthFactor: 1,
+          heightFactor: 1,
+          child: _button(),
+        );
+
+  Widget _button() => SegmentedButton<T>(
+    segments: [for (final it in segments) _whole(it)],
     selected: {
       for (final segment in segments)
         if (segment.value == selected) segment.value,

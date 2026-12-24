@@ -2,9 +2,11 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
 import '../../chess/fen.dart';
+import '../../ui/dialog_content.dart';
 import '../../ui/file_names.dart';
 import '../../ui/form_dialog.dart';
 import '../../ui/segments.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../../workspace/board/board_editor.dart';
 
@@ -107,9 +109,8 @@ class _NewChapterDialogState extends State<_NewChapterDialog> {
   /// dialog.
   Widget _form(BuildContext context) {
     final label = Theme.of(context).textTheme.labelSmall;
-    return SizedBox(
+    return DialogContent(
       key: _formKey,
-      width: dialogNarrow,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -158,7 +159,10 @@ class _NewChapterDialogState extends State<_NewChapterDialog> {
     );
     final beside =
         MediaQuery.sizeOf(context).width >=
-        dialogNarrow + Space.xl + BoardEditor.width + dialogRoom;
+        dialogNarrow * textScaleOf(context) +
+            Space.xl +
+            BoardEditor.widthIn(context) +
+            dialogRoom;
     return FormDialog(
       title: 'New chapter',
       width: null,

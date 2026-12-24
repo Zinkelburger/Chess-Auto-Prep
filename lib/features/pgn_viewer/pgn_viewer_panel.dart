@@ -16,6 +16,7 @@ import '../../ui/list_row.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/pane_header.dart';
 import '../../ui/search_field.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
 import '../../workspace/explorer/file_filter.dart';
@@ -560,7 +561,7 @@ class _GameRow extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(
-            width: gameOrdinalWidth,
+            width: gameOrdinalWidth * textScaleOf(context),
             child: Tooltip(
               message: 'Game ${index + 1} in file',
               child: Text('${ordinal + 1}', style: small),

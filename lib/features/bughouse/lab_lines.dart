@@ -9,6 +9,8 @@ import '../../chess/bughouse/table.dart';
 import '../../ui/action_context_menu.dart';
 import '../../ui/app_action.dart';
 import '../../ui/app_icons.dart';
+import '../../ui/bughouse_sizes.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../../workspace/board/line_preview.dart';
 import '../../workspace/board/preview_target.dart';
@@ -275,7 +277,7 @@ class _LineRow extends StatelessWidget {
                   message: scoreHint,
                   waitDuration: previewDelay,
                   child: SizedBox(
-                    width: labScoreWidth,
+                    width: labScoreWidth * textScaleOf(context),
                     child: Text(
                       score,
                       style: monoText.copyWith(

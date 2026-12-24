@@ -7,8 +7,10 @@ import '../../chess/tournament/config.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/attempting.dart';
 import '../../ui/confirm_dialog.dart';
+import '../../ui/dialog_content.dart';
 import '../../ui/field_row.dart';
 import '../../ui/form_dialog.dart';
+import '../../ui/list_row.dart';
 import '../../ui/number_field.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
@@ -24,44 +26,41 @@ Future<void> manageTournamentEngines(
     listenable: run,
     builder: (context, _) => AlertDialog(
       title: const Text('Tournament engines'),
-      content: SizedBox(
-        width: dialogWide,
+      content: DialogContent(
+        width: dialogMedium,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const ListTile(
-                title: Text('Bundled Stockfish'),
-                subtitle: Text('Always available; add named settings below.'),
-              ),
+              const _EngineRow('Bundled Stockfish', 'Always available'),
               for (final engine in run.engines)
-                ListTile(
-                  title: Text(engine.name),
-                  subtitle: Text(
-                    '${engine.threads} ${engine.threads == 1 ? 'core' : 'cores'} · '
-                    '${engine.memory} MB · '
-                    '${engine.executable ?? "Bundled Stockfish"}',
-                  ),
-                  trailing: Wrap(
-                    children: [
-                      ToolButton(
-                        icon: AppIcons.edit,
-                        tooltip: 'Edit ${engine.name}…',
-                        onPressed: run.registryBusy || run.running
-                            ? null
-                            : () => unawaited(_edit(context, run, engine)),
-                      ),
-                      ToolButton(
-                        icon: AppIcons.remove,
-                        tooltip: 'Remove ${engine.name}…',
-                        onPressed: run.registryBusy || run.running
-                            ? null
-                            : () => unawaited(_remove(context, run, engine)),
-                      ),
-                    ],
-                  ),
+                _EngineRow(
+                  engine.name,
+                  '${engine.threads} ${engine.threads == 1 ? 'core' : 'cores'} · '
+                  '${engine.memory} MB · '
+                  '${engine.executable ?? "Bundled Stockfish"}',
+                  actions: [
+                    ToolButton(
+                      icon: AppIcons.edit,
+                      tooltip: 'Edit ${engine.name}…',
+                      onPressed: run.registryBusy || run.running
+                          ? null
+                          : () => unawaited(_edit(context, run, engine)),
+                    ),
+                    ToolButton(
+                      icon: AppIcons.remove,
+                      tooltip: 'Remove ${engine.name}…',
+                      onPressed: run.registryBusy || run.running
+                          ? null
+                          : () => unawaited(_remove(context, run, engine)),
+                    ),
+                  ],
                 ),
-              if (run.engineReport case final report?) Text(report),
+              if (run.engineReport case final report?) ...[
+                const SizedBox(height: Space.s),
+                Text(report, style: Theme.of(context).textTheme.bodySmall),
+              ],
             ],
           ),
         ),
@@ -83,6 +82,43 @@ Future<void> manageTournamentEngines(
     ),
   ),
 );
+
+/// One engine: its name over what it runs with, all of it on hover.
+class _EngineRow extends StatelessWidget {
+  const _EngineRow(this.name, this.facts, {this.actions = const []});
+
+  final String name;
+  final String facts;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: rowExtent(context, twoLineRowHeight),
+    child: Row(
+      children: [
+        Expanded(
+          child: Tooltip(
+            message: facts,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(
+                  facts,
+                  style: Theme.of(context).textTheme.bodySmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ),
+        ...actions,
+      ],
+    ),
+  );
+}
 
 Future<void> _remove(
   BuildContext context,
@@ -156,7 +192,7 @@ class _EditorState extends State<_Editor> with Attempting<_Editor> {
   @override
   Widget build(BuildContext context) => FormDialog(
     title: widget.engine == null ? 'Add UCI engine' : 'Edit engine',
-    width: dialogWide,
+    width: dialogMedium,
     confirm: busy ? 'Testing…' : 'Test and save',
     onConfirm: () => unawaited(_save()),
     busy: busy,
@@ -166,6 +202,7 @@ class _EditorState extends State<_Editor> with Attempting<_Editor> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Space.m,
         children: [
           TextField(
             controller: _name,
@@ -178,10 +215,11 @@ class _EditorState extends State<_Editor> with Attempting<_Editor> {
                 child: TextField(
                   controller: _path,
                   decoration: const InputDecoration(
-                    labelText: 'Executable path (empty = bundled Stockfish)',
+                    labelText: 'Executable (empty = bundled Stockfish)',
                   ),
                 ),
               ),
+              const SizedBox(width: Space.s),
               TextButton.icon(
                 onPressed: busy ? null : () => unawaited(_pick()),
                 icon: const Icon(AppIcons.open, size: IconSize.action),
@@ -189,8 +227,12 @@ class _EditorState extends State<_Editor> with Attempting<_Editor> {
               ),
             ],
           ),
-          _number('Cores', _cores, 1024, (n) => _cores = n),
-          _number('Hash (MB)', _memory, 65536, (n) => _memory = n),
+          Column(
+            children: [
+              _number('Cores', _cores, 1024, (n) => _cores = n),
+              _number('Hash (MB)', _memory, 65536, (n) => _memory = n),
+            ],
+          ),
           TextField(
             controller: _args,
             minLines: 1,
@@ -311,7 +353,6 @@ class EngineOutput extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(top: Space.s),
     padding: const EdgeInsets.all(Space.s),
     constraints: const BoxConstraints(maxHeight: engineOutputHeight),
     decoration: BoxDecoration(

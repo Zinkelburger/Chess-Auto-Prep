@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'theme.dart';
+import 'dialog_content.dart';
 
 /// Asks [title] (a question, naming the thing in curly quotes:
 /// `Delete chapter “Najdorf”?`) and answers whether the user chose
@@ -22,7 +22,7 @@ Future<bool> confirmAction(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(title),
-      content: SizedBox(width: dialogNarrow, child: Text(message)),
+      content: DialogContent(child: Text(message)),
       actions: [
         TextButton(
           autofocus: destructive,

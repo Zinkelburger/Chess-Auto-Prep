@@ -4,6 +4,7 @@ import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/features/tournaments/history_list.dart';
 import 'package:chess_auto_prep/features/tournaments/tournament_run.dart';
 import 'package:chess_auto_prep/storage/pending_writes.dart';
+import 'package:chess_auto_prep/ui/list_row.dart';
 import 'package:chess_auto_prep/ui/progress_line.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
@@ -88,7 +89,7 @@ void main() {
     run.selected = run.history[2];
     await show(tester);
     bool lit(String name) =>
-        tester.widget<ListTile>(find.widgetWithText(ListTile, name)).selected;
+        tester.widget<ListRow>(find.widgetWithText(ListRow, name)).selected;
     expect(lit('Yesterday one'), isTrue);
     expect(lit('Today one'), isFalse);
     for (final heading in [
@@ -100,13 +101,11 @@ void main() {
       expect(find.text(heading), findsOneWidget, reason: heading);
     }
     expect(
-      find.text('completed · 2/2 games\nAlpha 1.5 · Beta 0.5'),
+      find.text('Alpha 1.5 · Beta 0.5'),
       findsNWidgets(4),
+      reason: 'what came of it, once it is over',
     );
-    expect(
-      find.text('running · 1/2 games\nAlpha 1.0 · Beta 0.0'),
-      findsOneWidget,
-    );
+    expect(find.text('Running · 1/2 games'), findsOneWidget);
     final progress = tester.widget<ProgressLine>(find.byType(ProgressLine));
     expect(progress.value, 0.5);
 
@@ -122,12 +121,25 @@ void main() {
       _run('Killed early', created: null, status: 'pending', played: 0),
     ];
     await show(tester);
-    expect(
-      find.text('unfinished · 1/2 games\nAlpha 1.0 · Beta 0.0'),
-      findsOneWidget,
-    );
-    expect(find.textContaining('unfinished · 0/2 games'), findsOneWidget);
+    expect(find.text('Unfinished · 1/2 games'), findsOneWidget);
+    expect(find.text('Unfinished · 0/2 games'), findsOneWidget);
     expect(find.byType(ProgressLine), findsNothing);
+  });
+
+  testWidgets('a run an older copy filed as cancelled reads as stopped', (
+    tester,
+  ) async {
+    run.history = [
+      _run(
+        'Old',
+        created: DateTime(2025, 3, 5),
+        status: 'cancelled',
+        played: 1,
+      ),
+    ];
+    await show(tester);
+    expect(find.text('Stopped · 1/2 games'), findsOneWidget);
+    expect(find.textContaining('ancelled'), findsNothing);
   });
 
   testWidgets('the search finds a run by its name, an engine or its opening', (

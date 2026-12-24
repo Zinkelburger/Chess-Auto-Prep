@@ -16,3 +16,23 @@ String relativeTime(DateTime when, {DateTime? now}) {
   if (since.inDays < 7) return '${since.inDays}d ago';
   return DateFormat.yMMMd().format(when.toLocal());
 }
+
+/// When something was kept, to the minute, for a list of such times:
+/// `Today 14:32`, `Yesterday 9:05`, `Dec 3 14:32`, and the year once it is
+/// another one. [seconds] tells two in one minute apart.
+String momentOf(DateTime when, {DateTime? now, bool seconds = false}) {
+  final local = when.toLocal();
+  final today = (now ?? DateTime.now()).toLocal();
+  final days = DateTime.utc(
+    today.year,
+    today.month,
+    today.day,
+  ).difference(DateTime.utc(local.year, local.month, local.day)).inDays;
+  final day = switch (days) {
+    0 => 'Today',
+    1 => 'Yesterday',
+    _ when local.year == today.year => DateFormat.MMMd().format(local),
+    _ => DateFormat.yMMMd().format(local),
+  };
+  return '$day ${DateFormat(seconds ? 'H:mm:ss' : 'H:mm').format(local)}';
+}

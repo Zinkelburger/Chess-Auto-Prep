@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import 'app_icons.dart';
+import 'field_row.dart';
+import 'list_row.dart';
 import 'listening_state.dart';
 import 'theme.dart';
 
@@ -46,8 +48,8 @@ class ChoiceField extends StatefulWidget {
   /// Fallback field label, such as `Field` or `Value`.
   final String hint;
 
-  /// The field's name, written on its border where nothing beside it
-  /// names it.
+  /// The field's name, written on its border unless the row it stands in
+  /// names it ([NamedByRow]).
   final String? label;
 
   /// False while the choice cannot change: shown, not typed into.
@@ -165,6 +167,8 @@ class _ChoiceFieldState extends State<ChoiceField>
 
   @override
   Widget build(BuildContext context) {
+    final name = widget.label ?? widget.hint;
+    final named = NamedByRow.of(context);
     return RawAutocomplete<String>(
       key: ValueKey(_optionsKey),
       textEditingController: _controller,
@@ -174,26 +178,29 @@ class _ChoiceFieldState extends State<ChoiceField>
       fieldViewBuilder: (context, controller, focus, submit) =>
           ValueListenableBuilder(
             valueListenable: controller,
-            builder: (context, value, _) => TextField(
-              controller: controller,
-              focusNode: focus,
-              enabled: widget.enabled,
-              onChanged: widget.onChanged,
-              onSubmitted: (text) => _submit(text, submit),
-              // The body size, as the search box: a field in a row of
-              // controls is read with them, not above them.
-              style: Theme.of(context).textTheme.bodyMedium,
-              decoration: InputDecoration(
-                isDense: true,
-                labelText: widget.label ?? widget.hint,
-                floatingLabelBehavior: FloatingLabelBehavior.always,
-                prefixIcon: value.text.isEmpty
-                    ? const Icon(AppIcons.search, size: IconSize.menu)
-                    : null,
-                prefixIconConstraints: const BoxConstraints(
-                  minWidth: IconSize.action + Space.s,
+            builder: (context, value, _) => Semantics(
+              label: named ? name : null,
+              child: TextField(
+                controller: controller,
+                focusNode: focus,
+                enabled: widget.enabled,
+                onChanged: widget.onChanged,
+                onSubmitted: (text) => _submit(text, submit),
+                // The body size, as the search box: a field in a row of
+                // controls is read with them, not above them.
+                style: Theme.of(context).textTheme.bodyMedium,
+                decoration: InputDecoration(
+                  isDense: true,
+                  labelText: named ? null : name,
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
+                  prefixIcon: value.text.isEmpty
+                      ? const Icon(AppIcons.search, size: IconSize.menu)
+                      : null,
+                  prefixIconConstraints: const BoxConstraints(
+                    minWidth: IconSize.action + Space.s,
+                  ),
+                  border: const OutlineInputBorder(),
                 ),
-                border: const OutlineInputBorder(),
               ),
             ),
           ),
@@ -230,9 +237,9 @@ class _Suggestions extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxHeight: listRowHeight * 8,
-            maxWidth: choiceFieldMenuWidth,
+          constraints: BoxConstraints(
+            maxHeight: rowExtent(context, listRowHeight) * 8,
+            maxWidth: rowExtent(context, choiceFieldMenuWidth),
           ),
           child: ListView.builder(
             padding: EdgeInsets.zero,
@@ -245,7 +252,7 @@ class _Suggestions extends StatelessWidget {
               return InkWell(
                 onTap: () => onPick(option),
                 child: Container(
-                  height: listRowHeight,
+                  height: rowExtent(context, listRowHeight),
                   alignment: Alignment.centerLeft,
                   padding: const EdgeInsets.symmetric(horizontal: Space.m),
                   color: highlighted

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../ui/attempting.dart';
 import '../../ui/choice_field.dart';
+import '../../ui/field_row.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/number_field.dart';
 import '../../ui/segments.dart';
@@ -41,7 +42,9 @@ class SettingRowView extends StatelessWidget {
         ],
       ],
     );
-    final control = Semantics(label: row.label, child: _control(row.control));
+    final control = NamedByRow(
+      child: Semantics(label: row.label, child: _control(row.control)),
+    );
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: settingRowHeight),
       child: Padding(

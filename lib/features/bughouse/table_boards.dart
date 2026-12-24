@@ -8,7 +8,9 @@ import 'package:flutter/material.dart';
 import '../../chess/bughouse/table.dart';
 import '../../chess/bughouse/table_game.dart';
 import '../../chess/pgn/board_shapes.dart';
+import '../../ui/bughouse_sizes.dart';
 import '../../ui/listening_state.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../../workspace/board/board_view.dart';
 import 'bughouse_lab.dart';
@@ -188,7 +190,7 @@ class _BoardColumn extends StatelessWidget {
           children: [
             if (!lab.single)
               SizedBox(
-                height: labBoardLabelHeight,
+                height: labBoardLabelHeight * textScaleOf(context),
                 child: Text(
                   board.label,
                   style: const TextStyle(fontWeight: FontWeight.w600),
@@ -305,8 +307,8 @@ class _BoardColumn extends StatelessWidget {
 }
 
 /// A player's hand as lila's crazyhouse pocket: five slots, each the size
-/// of a board square, in a grey well beside the turn dot and, with both
-/// boards shown, the seat's letter. Pieces held show in full with their
+/// of a board square and in line with the board, then the turn dot and, with
+/// both boards shown, the seat's letter. Pieces held show in full with their
 /// count; empty slots stay in place, faint. Only the player on move can
 /// drop, by click then square, or drag. While the pointer is over a slot
 /// a − and a + in its corners take one of that piece away or add one.
@@ -342,19 +344,6 @@ class _SeatRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: labSeatInset),
       child: Row(
         children: [
-          TurnDot(side: side, shown: toMove),
-          const SizedBox(width: Space.s),
-          if (!lab.single)
-            SizedBox(
-              width: Space.l,
-              child: Text(
-                seat.letter,
-                style: TextStyle(
-                  color: toMove ? scheme.onSurface : scheme.onSurfaceVariant,
-                  fontWeight: toMove ? FontWeight.w600 : null,
-                ),
-              ),
-            ),
           PocketWell(
             pockets: pockets,
             side: side,
@@ -369,6 +358,18 @@ class _SeatRow extends StatelessWidget {
             onDrag: onDrag,
             onStep: (role, by) => lab.adjustHand(board, side, role, by),
           ),
+          const SizedBox(width: Space.s),
+          TurnDot(side: side, shown: toMove),
+          if (!lab.single) ...[
+            const SizedBox(width: Space.s),
+            Text(
+              seat.letter,
+              style: TextStyle(
+                color: toMove ? scheme.onSurface : scheme.onSurfaceVariant,
+                fontWeight: toMove ? FontWeight.w600 : null,
+              ),
+            ),
+          ],
           // As tall as the hand, which the board's size allows for.
           Expanded(
             child: SizedBox(
