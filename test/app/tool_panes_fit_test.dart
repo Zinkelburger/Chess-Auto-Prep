@@ -9,10 +9,12 @@ import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/ui/workspace_sizes.dart';
 import 'package:chess_auto_prep/workspace/action_layout.dart';
 import 'package:chess_auto_prep/workspace/action_panes.dart';
+import 'package:chess_auto_prep/workspace/workspace_tabs.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/app_fonts.dart';
 import '../support/repertoire_sides.dart';
 import '../support/window_fixture.dart';
 
@@ -151,8 +153,14 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await open(tester, Mode.repertoires, const Size(1280, 720));
     expect(find.byType(NavigationPages), findsOneWidget);
-    expect(tester.getRect(_pane(0)).width, greaterThan(300));
-    expect(tester.getRect(_pane(1)).width, greaterThan(240));
+    // There is no room for both side by side, so each has the whole width.
+    final (moves, search) = (
+      tester.getRect(_pane(0)),
+      tester.getRect(_pane(1)),
+    );
+    expect(moves.width, greaterThan(400));
+    expect(search.width, moves.width);
+    expect(search.top, greaterThan(moves.bottom));
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationPages),
@@ -163,6 +171,51 @@ void main() {
     expect(find.byType(LibraryPanel), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  // Side by side at 1280 a pane has its least width: every tool has to work
+  // in it, with no part cropped and no bar under the pane to look for.
+  for (final mode in [
+    Mode.repertoires,
+    Mode.pgnViewer,
+    Mode.study,
+    Mode.myGames,
+  ]) {
+    testWidgets('every tool of ${mode.label} fits the least width of a pane', (
+      tester,
+    ) async {
+      await tester.runAsync(loadAppFonts);
+      await open(tester, mode, const Size(1280, 720));
+      final layout = tester
+          .widget<ActionPanes>(find.byType(ActionPanes))
+          .layout;
+      layout.joinAll();
+      for (final tab in layout.pane(0).tabs) {
+        if (tab.id == WorkspaceTab.moves || !layout.canSplit(tab.id)) continue;
+        layout.split(0, tab.id, PaneSplitDirection.right);
+        layout.resize(layout.root as ActionPaneSplit, 0.9);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: tab.title);
+        final fresh = layout.visible.last;
+        final pane = tester.getRect(_pane(fresh));
+        expect(pane.top, tester.getRect(_pane(0)).top, reason: 'side by side');
+        expect(pane.width, closeTo(toolPaneMinWidth, 1));
+        for (final button
+            in find
+                .descendant(
+                  of: _pane(fresh),
+                  matching: find.bySubtype<ButtonStyleButton>(),
+                )
+                .evaluate()) {
+          final box = button.renderObject! as RenderBox;
+          final right = box.localToGlobal(Offset(box.size.width, 0)).dx;
+          expect(right, lessThanOrEqualTo(pane.right), reason: '$button');
+        }
+        layout.joinAll();
+        layout.closeTab(0, tab.id);
+        await tester.pumpAndSettle();
+      }
+    });
+  }
 
   // The default window, and the height the release notes quote.
   for (final window in [const Size(1280, 720), const Size(1280, 800)]) {

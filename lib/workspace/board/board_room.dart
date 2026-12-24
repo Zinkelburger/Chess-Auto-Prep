@@ -34,11 +34,9 @@ double boardSideIn(double height, double engineAsks) =>
 
 /// The least a card needs for [columns] panes side by side at a text
 /// [scale], its margin included. Alone, a pane keeps a page's width.
-double cardLeastWidth(int columns, double scale) =>
-    (columns == 1
-        ? readingPaneMinWidth
-        : columns * toolPaneMinWidth * scale + (columns - 1) * paneGap) +
-    Space.l;
+double cardLeastWidth(int columns, double scale) => columns == 1
+    ? readingPaneMinWidth
+    : columns * toolPaneMinWidth * scale + (columns - 1) * paneGap + Space.l;
 
 /// How wide the board's side of [room], its margins included, starts and
 /// stays until the divider is dragged.
@@ -60,14 +58,15 @@ double startingBoardWidth(
       width - cardLeastWidth(columns, scale) >= boardLeastShare * width
       ? columns
       : 1;
+  final least = cardLeastWidth(beside, scale);
   final comfort = max(
-    cardStartShare * width,
-    beside * toolPaneWidth * scale + (beside - 1) * paneGap + Space.l,
+    least,
+    max(
+      cardStartShare * width,
+      beside * toolPaneWidth * scale + (beside - 1) * paneGap + Space.l,
+    ),
   );
   final largest = boardSideIn(room.height - margins, engineAsks) + margins;
-  final small = min(
-    boardComfortSide + margins,
-    width - cardLeastWidth(beside, scale),
-  );
+  final small = min(boardComfortSide + margins, width - least);
   return min(largest, max(width - comfort, small));
 }

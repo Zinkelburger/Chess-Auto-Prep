@@ -564,7 +564,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(refused), findsOneWidget);
     expect(find.text('of 3'), findsOneWidget);
-    await tester.binding.setSurfaceSize(const Size(1280, 480));
+    await tester.binding.setSurfaceSize(const Size(1280, 450));
     await tester.pumpAndSettle();
     expect(find.text(refused), findsOneWidget);
     expect(find.text('of 3'), findsNothing);
@@ -584,7 +584,7 @@ void main() {
     analysis.dispose();
     startAnalysis();
     await pump(tester);
-    await tester.binding.setSurfaceSize(const Size(1280, 480));
+    await tester.binding.setSurfaceSize(const Size(1280, 450));
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byType(BoardView)).width, lessThan(281));
     expect(find.text('of 3'), findsOneWidget);

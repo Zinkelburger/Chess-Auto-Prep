@@ -223,8 +223,8 @@ available and keep their searches. Wider windows show both columns. The
 dividers drag, and so does the gap between two tool panes. Repertoires' Moves
 start at 45% of the card beside Expectimax. Rendered pane widths respect the
 panes' least, including nested splits, while keeping the player's saved
-proportions for wider windows. Minimums keep content usable: 180px for a list
-and for a pane's height, 320px for the board column, 300px for the reading card,
+proportions for wider windows. Minimums keep content usable: 180px for a list,
+140px for a pane's height, 320px for the board column, 320px for the reading card,
 240px for a pane beside another, grown with the text. A
 tool picked while the card is one pane opens under it with the larger part of
 the height, and is laid out to work there. A pane shorter

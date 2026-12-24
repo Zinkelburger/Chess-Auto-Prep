@@ -46,6 +46,12 @@ const paneGap = Space.s;
 /// bar and a button to show before its list, and the moves scroll anyway.
 const paneOverToolShare = 0.4;
 
+/// A lesson over a tool keeps its own button and way out in view.
+const lessonOverToolShare = 0.55;
+
+/// The least height of a pane over or under another: its tabs and a few rows.
+const paneMinHeight = 140.0;
+
 /// The narrowest a document's tab gets before the row shows fewer of them,
 /// and the button that lists the rest.
 const documentTabMinWidth = 112.0;

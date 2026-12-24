@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../ui/app_action.dart';
 import '../ui/pane_tabs.dart';
 import '../ui/theme.dart' show builderMovesShare;
-import '../ui/workspace_sizes.dart' show paneOverToolShare;
+import '../ui/workspace_sizes.dart' show lessonOverToolShare, paneOverToolShare;
 import 'explorer/explorer.dart';
 import 'workspace_tabs.dart';
 
@@ -327,7 +327,12 @@ final class ActionLayout extends ChangeNotifier {
         index,
         tab,
         PaneSplitDirection.below,
-        share: paneOverToolShare,
+        // The moves scroll; what else was alone, a lesson, has a button.
+        share:
+            tab != WorkspaceTab.moves &&
+                pane(index).selected == WorkspaceTab.moves
+            ? paneOverToolShare
+            : lessonOverToolShare,
       );
     }
     show(index, tab);

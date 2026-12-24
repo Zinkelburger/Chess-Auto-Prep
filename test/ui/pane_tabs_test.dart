@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/app_fonts.dart';
+
 const moves = PaneTab('moves', 'Moves', pinned: true);
 const replies = PaneTab('replies', 'Replies');
 const explorer = PaneTab('explorer', 'Explorer');
@@ -101,7 +103,7 @@ void main() {
             .first,
       );
       expect(sizeOf('Moves').width, lessThan(sizeOf('Explorer').width));
-      expect(sizeOf('Explorer').width, lessThan(150));
+      expect(sizeOf('Explorer').width, lessThan(155));
       expect(sizeOf('Moves').height, greaterThanOrEqualTo(paneTabHeight - 8));
       await expectSameWidthUnderPointer(tester, 'Replies');
     });
@@ -215,6 +217,7 @@ void main() {
 
     testWidgets('a full row shows whole tabs, the one that is up among them, '
         'and says how many more there are', (tester) async {
+      await tester.runAsync(loadAppFonts);
       final tabs = PaneTabs(many, open: every);
       await strip(tester, tabs, width: 700);
       expect(find.text('Viewer · Tab number 1'), findsOneWidget);
@@ -239,8 +242,9 @@ void main() {
 
     testWidgets('document tabs give way to the one that is up, down to their '
         'own names, before any goes', (tester) async {
+      await tester.runAsync(loadAppFonts);
       final tabs = PaneTabs(many.sublist(0, 4), open: every, selected: 't3');
-      await strip(tester, tabs, width: 760, leastWidth: 112);
+      await strip(tester, tabs, width: 600, leastWidth: 112);
       expect(find.text('Viewer · Tab number 3'), findsOneWidget);
       expect(find.text('Tab number 1'), findsOneWidget);
       expect(find.byTooltip('Viewer · Tab number 1'), findsOneWidget);

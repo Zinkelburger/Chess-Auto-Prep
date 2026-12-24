@@ -439,7 +439,8 @@ const paneDividerGrab = 4.0;
 const paneMinWidth = 180.0;
 const boardPaneMinWidth = 320.0;
 
-const readingPaneMinWidth = 300.0;
+/// The card with one pane, the margin at its right included.
+const readingPaneMinWidth = 320.0 + Space.l;
 
 /// The board and the card beside it: the least the columns left of them
 /// leave.

@@ -213,7 +213,7 @@ class _Split extends StatelessWidget {
           ? first + second + paneGap
           : max(first, second);
     }
-    return across ? toolPaneMinWidth * scale : paneMinWidth;
+    return across ? toolPaneMinWidth * scale : paneMinHeight;
   }
 
   void _resize(double by, double total, bool across, double scale) {
