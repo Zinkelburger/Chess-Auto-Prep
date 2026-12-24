@@ -10,8 +10,8 @@
 // `flutter run --machine` and turns `driver.py tap text=Play` into an
 // `ext.chessprep.tap` call. Release builds tree-shake the whole file.
 //
-// Everything here lives in lib/debug/ and imports only Flutter: no app
-// widgets, no services, so the layering rules stay intact.
+// Everything here lives in lib/debug/ and imports only Flutter and the window
+// plugin: no app widgets, no services, so the layering rules stay intact.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
@@ -23,6 +23,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:window_manager/window_manager.dart';
 
 /// True when the app was launched with `--dart-define=AGENT_DRIVER=true`.
 const bool agentDriverEnabled = bool.fromEnvironment('AGENT_DRIVER');
@@ -36,6 +37,7 @@ void installAgentDriver() {
   _register('type', _type);
   _register('scroll', _scroll);
   _register('drag', _drag);
+  _register('resize', _resize);
   _register('screenshot', _screenshot);
   _register('settle', _settleExt);
   _register('wait', _wait);
@@ -503,6 +505,27 @@ Future<developer.ServiceExtensionResponse> _drag(
     },
     'frames': frames,
   });
+}
+
+/// Asks for a window of `width` by `height` and waits until it has it.
+Future<developer.ServiceExtensionResponse> _resize(
+  String method,
+  Map<String, String> params,
+) async {
+  final width = double.tryParse(params['width'] ?? '');
+  final height = double.tryParse(params['height'] ?? '');
+  if (width == null || height == null) return _err('width= and height=');
+  final size = Size(width, height);
+  await windowManager.setSize(size);
+  final sw = Stopwatch()..start();
+  while (_viewSize() != size) {
+    if (sw.elapsedMilliseconds > 5000) {
+      return _err('the window stayed at ${_viewSize()}');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+  }
+  final frames = await _settle();
+  return _ok({'width': width, 'height': height, 'frames': frames});
 }
 
 EditableTextState? _editableUnder(Element el) {
