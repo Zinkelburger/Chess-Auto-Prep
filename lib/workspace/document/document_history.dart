@@ -160,9 +160,12 @@ final class KeptBoard {
   NodePath cursor = const NodePath.root();
 
   /// Whether the board was put up to look at one of many positions, so the
-  /// next of them takes its place while nothing was done on it. A search
-  /// started on it makes it a board to keep.
+  /// next of them takes its place while nothing was done on it.
   bool passing = false;
+
+  /// Whether a search was started on the board: it is the player's then, and
+  /// nothing else is put up in its place.
+  bool searched = false;
 
   /// Earlier versions of the board, newest last, and the versions undo
   /// left, the last one left last.
@@ -172,14 +175,14 @@ final class KeptBoard {
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
 
-  /// Whether nothing was done on this board: nothing to undo or redo, no
-  /// moves, the initial position. [shown] is the chapter up, when it is not
+  /// Whether nothing was done on this board: never searched, nothing to undo
+  /// or redo, no moves, the initial position. [shown] is the chapter up, when it is not
   /// [chapter].
   bool isBlank([Chapter? shown]) =>
-      !canUndo && !canRedo && isBlankBoard(shown ?? chapter);
+      !searched && !canUndo && !canRedo && isBlankBoard(shown ?? chapter);
 
   /// Whether the next board looked at may take this one's place.
-  bool get isPassedBy => passing && !canUndo && !canRedo;
+  bool get isPassedBy => passing && !searched && !canUndo && !canRedo;
 
   /// A new board in place of this one, with the cursor at the end of its
   /// main line and nothing to undo or redo.

@@ -5,7 +5,10 @@ import 'package:flutter/material.dart';
 
 import '../../chess/generation/evaluation_source.dart';
 import '../../chess/generation/expectimax_options.dart';
+import '../../chess/generation/finds.dart' show Find;
 import '../../chess/generation/mainline_book.dart' show MainlineConfig;
+import '../../chess/generation/search_node.dart' show OpponentNode;
+import '../../chess/generation/traps.dart' show trapRepliesAt;
 import '../../storage/finds_store.dart' show KeptFind;
 import '../../storage/settings_store.dart';
 import '../../ui/app_icons.dart';
@@ -353,12 +356,18 @@ class SearchStatusLine extends StatelessWidget {
         : null;
   }
 
+  /// Whether [trap] is one in [from]'s own results, which its table marks:
+  /// deeper or older searches found others on the same lines.
+  static bool _holds(FillFound from, KeptFind trap) {
+    if (trap.side != from.side) return false;
+    final KeptFind(:rootFen, find: Find(:sans, :keyPly)) = trap;
+    final node = from.at(rootFen, sans.take(keyPly).toList());
+    return node is OpponentNode &&
+        trapRepliesAt(node).any((reply) => reply.$1.move.san == sans[keyPly]);
+  }
+
   void _nextTrap(FillFound from) {
-    final trap = fill.finds?.nextTrap(
-      side: from.side,
-      rootFen: from.target.rootFen,
-      after: from.target.sans,
-    );
+    final trap = fill.finds?.nextTrap((kept) => _holds(from, kept));
     // Every one of them taken off the list since: the list says so.
     trap == null ? onShowPositions?.call() : onOpenTrap?.call(trap);
   }

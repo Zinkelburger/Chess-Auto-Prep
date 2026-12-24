@@ -247,8 +247,8 @@ deleted from the draft first are left out. A draft whose chapter was renamed
 or deleted has no such button: its lines move from the outline (`Move to
 chapter…`). A refusal says why and moves nothing.
 
-**Next trap** — the board goes to the trap most worth knowing of those the
-searches found on the line searched, one move before it, so the table shows the
+**Next trap** — the board goes to the trap most worth knowing in the results
+shown, one move before it, so the table shows the
 mistake among their replies with how often it is played and what it scores;
 pressed again, to the one after, round and round. Its row is marked in the
 Positions list.

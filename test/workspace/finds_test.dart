@@ -368,34 +368,31 @@ void main() {
       expect(finds.all, hasLength(2));
     });
 
-    test('the next trap is the most worth on the line searched, round and '
-        'round, and never another side\'s or another line\'s', () {
-      void keep(List<Find> finds, {Side side = Side.white}) => store.keep(
-        finds,
-        side: side,
+    test('the next trap is the most worth of those the search holds, round '
+        'and round', () {
+      store.keep(
+        [
+          find('small'),
+          find('big', worth: 9),
+          find('elsewhere', worth: 30),
+          find('only', worth: 20, kind: FindKind.onlyMove),
+        ],
+        side: Side.white,
         rootFen: Fen.initial,
         elo: 1800,
         at: DateTime(2026, 9),
       );
-      keep([
-        find('small'),
-        find('big', worth: 9),
-        find('only', worth: 20, kind: FindKind.onlyMove),
-      ]);
-      keep([find('black', worth: 30)], side: Side.black);
-      KeptFind? next(List<String> after) =>
-          finds.nextTrap(side: Side.white, rootFen: Fen.initial, after: after);
+      KeptFind? next() =>
+          finds.nextTrap((kept) => kept.find.fen != board('elsewhere'));
 
-      final first = next(const ['e4'])!;
+      final first = next()!;
       expect(first.find.worth, 9);
       finds.select(first.id);
-      final second = next(const ['e4'])!;
+      final second = next()!;
       expect(second.find.worth, 1);
       finds.select(second.id);
-      expect(next(const ['e4'])!.id, first.id);
-      expect(next(const ['d4']), isNull);
-      // The reply that is the trap was played before the board searched.
-      expect(next(const ['e4', 'e5']), isNull);
+      expect(next()!.id, first.id);
+      expect(finds.nextTrap((_) => false), isNull);
     });
 
     test('orders, filters and steps through what it shows', () {

@@ -303,9 +303,7 @@ final class FillGaps extends ChangeNotifier {
     final root = positionOf(_session.cursor.fen);
     if (root == null) return 'The position on the board cannot be searched.';
     final target = _boardTarget(chapter, tree);
-    // A board searched on is the player's: the next line looked at does not
-    // take it over under the run.
-    if (_session.isScratch) _session.analysisPage.passing = false;
+    if (_session.isScratch) _session.analysisPage.searched = true;
     _starts.cancel();
     seed ??= _trees.seedAtBoard(request, target.side, target.pins);
     final mirror = request.mirrored ? target.mirror : null;

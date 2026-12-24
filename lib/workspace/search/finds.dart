@@ -184,24 +184,15 @@ final class Finds extends ChangeNotifier {
     return next < 0 || next >= list.length ? null : list[next];
   }
 
-  /// The trap after the one last opened among those [side] can set on the
-  /// line [after] from [rootFen], the most worth first, round and round;
-  /// null when none is kept there.
-  KeptFind? nextTrap({
-    required Side side,
-    required Fen rootFen,
-    required List<String> after,
-  }) {
+  /// The trap after the one last opened among those [held], which says what
+  /// the search on the board holds: the most worth first, round and round;
+  /// null when there is none.
+  KeptFind? nextTrap(bool Function(KeptFind trap) held) {
     load();
     final traps =
         [
           for (final kept in all)
-            if (kept.find.kind == FindKind.trap &&
-                kept.side == side &&
-                kept.rootFen == rootFen &&
-                kept.find.keyPly >= after.length &&
-                listEquals(kept.find.sans.sublist(0, after.length), after))
-              kept,
+            if (kept.find.kind == FindKind.trap && held(kept)) kept,
         ]..sort((a, b) {
           final byWorth = b.find.worth.compareTo(a.find.worth);
           return byWorth != 0 ? byWorth : a.id.compareTo(b.id);

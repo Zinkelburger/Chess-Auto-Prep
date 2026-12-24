@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/generation/evaluation_source.dart';
+import 'package:chess_auto_prep/chess/generation/finds.dart';
 import 'package:chess_auto_prep/chess/opponent_model.dart';
 import 'package:chess_auto_prep/chess/pgn/analysis_board.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
@@ -243,6 +244,28 @@ void main() {
         release: () async {},
       ),
     );
+    // Found by a deeper search, off this one's lines: worth more, and never
+    // walked to from here.
+    store.keep(
+      [
+        Find(
+          kind: FindKind.trap,
+          sans: const ['Kd2', 'Kd8', 'Kc3', 'Kc7'],
+          ply: 4,
+          keyPly: 3,
+          fen: const Fen(kingAndPawn),
+          evalCp: 900,
+          lossCp: 900,
+          share: 1,
+          reach: 1,
+          worth: 1000,
+        ),
+      ],
+      side: Side.white,
+      rootFen: const Fen(kingAndPawn),
+      elo: 2200,
+      at: DateTime(2026),
+    );
     KeptFind? opened;
     await pump(tester, onOpenTrap: (trap) => opened = trap);
     expect(find.text('Next trap'), findsNothing);
@@ -279,6 +302,18 @@ void main() {
       () => fixture.session.showAnalysisBoard(elsewhere, null, true),
     );
     expect(fixture.session.analysisPage, isNot(same(searched)));
+    // An empty board too, which anything put up takes over otherwise.
+    await tester.runAsync(
+      () => fixture.session.showAnalysisBoard(analysisBoard(side: Side.white)),
+    );
+    final empty = fixture.session.analysisPage;
+    await tester.runAsync(
+      () => fill.start(const FillRequest(elo: 2200, depthPlies: 1)),
+    );
+    await tester.runAsync(
+      () => fixture.session.showAnalysisBoard(elsewhere, null, true),
+    );
+    expect(fixture.session.analysisPage, isNot(same(empty)));
     await tester.pump();
     // Another board has nothing of the search to walk.
     await tester.runAsync(
