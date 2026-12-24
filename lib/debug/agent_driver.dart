@@ -37,6 +37,7 @@ void installAgentDriver() {
   _register('tap', _tap);
   _register('type', _type);
   _register('scroll', _scroll);
+  _register('show', _show);
   _register('drag', _drag);
   _register('press', _press);
   _register('resize', _resize);
@@ -89,9 +90,10 @@ Size _viewSize() {
   return view.size;
 }
 
-/// Global rect of the nearest render box under [element], or null if it is
-/// not laid out, offstage, or entirely outside the window.
-Rect? _visibleRect(Element element) {
+/// The part of [element]'s box that shows, in window coordinates, or null if it
+/// is not laid out, offstage, outside the window or scrolled out of sight.
+/// With [hidden] the last two do not matter.
+Rect? _visibleRect(Element element, {bool hidden = false}) {
   final ro = element.renderObject;
   if (ro is! RenderBox || !ro.attached || !ro.hasSize) return null;
   // Anything under an Offstage (Navigator keeps hidden routes this way) is
@@ -101,21 +103,32 @@ Rect? _visibleRect(Element element) {
     if (p is RenderOpacity && p.opacity == 0) return null;
   }
   final topLeft = ro.localToGlobal(Offset.zero);
-  final rect = topLeft & ro.size;
+  var rect = topLeft & ro.size;
   // A sliver child that is laid out but parked off the viewport can report a
   // non-finite origin. `round()` on that throws and takes the whole dump down,
   // so drop the item instead — it is not on screen anyway.
   if (!rect.isFinite) return null;
+  if (hidden) return rect;
   final bounds = Offset.zero & _viewSize();
   if (rect.isEmpty || !rect.overlaps(bounds)) return null;
+  for (RenderObject child = ro; child.parent != null; child = child.parent!) {
+    final clip = child.parent!.describeApproximatePaintClip(child);
+    if (clip == null || !clip.isFinite) continue;
+    rect = rect.intersect(
+      MatrixUtils.transformRect(child.parent!.getTransformTo(null), clip),
+    );
+    // A sliver of a row is not something to click.
+    if (rect.width < 4 || rect.height < 4) return null;
+  }
   return rect;
 }
 
-List<_Item> _inventory() {
+/// What is on screen, and with [hidden] what is scrolled out of sight too.
+List<_Item> _inventory({bool hidden = false}) {
   final items = <_Item>[];
   final seen = <String>{};
   void add(String kind, String value, Element el) {
-    final rect = _visibleRect(el);
+    final rect = _visibleRect(el, hidden: hidden);
     if (rect == null) return;
     final key = '$kind|$value|${rect.left.round()},${rect.top.round()}';
     if (!seen.add(key)) return;
@@ -155,8 +168,9 @@ List<_Item> _inventory() {
 /// each matched exactly first and then as a substring, with optional
 /// `index=` to pick the nth match; or `x=`/`y=` for a raw point.
 ({Offset? point, _Item? item, String? error}) _resolve(
-  Map<String, String> params,
-) {
+  Map<String, String> params, {
+  bool hidden = false,
+}) {
   final x = params['x'];
   final y = params['y'];
   if (x != null && y != null) {
@@ -182,7 +196,7 @@ List<_Item> _inventory() {
       error: 'no target (text=/tooltip=/key=/field= or x=,y=)',
     );
   }
-  final all = _inventory().where((i) => i.kind == kind).toList();
+  final all = _inventory(hidden: hidden).where((i) => i.kind == kind).toList();
   var matches = all.where((i) => i.value == needle).toList();
   if (matches.isEmpty) {
     matches = all
@@ -406,6 +420,20 @@ Future<developer.ServiceExtensionResponse> _tap(
     'tapped': r.item?.toJson() ?? {'x': at.dx, 'y': at.dy},
     'frames': frames,
   });
+}
+
+/// Scrolls the lists around a target until it is in sight, as a player would
+/// with the wheel. A row its list has not built yet cannot be found.
+Future<developer.ServiceExtensionResponse> _show(
+  String method,
+  Map<String, String> params,
+) async {
+  final element = _resolve(params, hidden: true).item?.element;
+  if (element == null || !element.mounted) return _err('nothing like that');
+  await Scrollable.ensureVisible(element, alignment: 0.5);
+  await _settle();
+  final r = _resolve(params);
+  return r.error == null ? _ok({'shown': r.item?.toJson()}) : _err(r.error!);
 }
 
 Future<developer.ServiceExtensionResponse> _scroll(

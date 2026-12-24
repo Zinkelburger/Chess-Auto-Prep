@@ -8,6 +8,7 @@
     driver.py tap text=Play | tooltip=… | key=… | x=10 y=20 [index=N] [count=2]
     driver.py type text="hello" [key=…|text_target=…] [submit=true] [append=true]
     driver.py scroll text=… [dy=300] [dx=0]
+    driver.py show text=…                       scroll until a target that is out of sight shows
     driver.py drag x=10 y=20 | text=… [dx=0] [dy=0]   press, move, release
     driver.py press Escape                      one key, where the focus is
     driver.py resize 1440x900                   the window, up to the display's 3840x2400
@@ -331,7 +332,7 @@ class Daemon:
             path = SHOTS / (name if name.endswith(".png") else f"{name}.png")
             r = self.ext("screenshot", {"path": str(path)})
             return {"result": r}
-        if cmd in ("dump", "tap", "type", "scroll", "drag", "press", "resize", "settle", "wait", "stalls", "ping"):
+        if cmd in ("dump", "tap", "type", "scroll", "show", "drag", "press", "resize", "settle", "wait", "stalls", "ping"):
             seconds = int(args.get("timeout", 30_000)) / 1000 + 10
             return {"result": self.ext(cmd, args, timeout=seconds)}
         return {"error": f"unknown command {cmd!r}"}
