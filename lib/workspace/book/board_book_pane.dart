@@ -71,6 +71,10 @@ class _BoardBookPaneState extends State<BoardBookPane> {
               'Open a game to check it against your books.',
               inset: 0,
             ),
+            BoardBookHidden() => const ListMessage(
+              'Hidden until the whole game is shown',
+              inset: 0,
+            ),
             BoardBookReading() => const ListMessage.loading(
               'Reading your repertoires…',
               inset: 0,

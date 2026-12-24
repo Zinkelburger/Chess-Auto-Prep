@@ -66,7 +66,7 @@ void main() {
       builder.reveal(WorkspaceTab.train);
       final original = builder.snapshot();
       memory.select(Mode.repertoires.name, '/b.pgn', builder);
-      expect(builder.boardFraction, 0.4);
+      expect(builder.boardFraction, isNull);
       expect(builder.book!.value, isFalse);
       builder.resizeBoard(0.3);
       memory.select(Mode.pgnViewer.name, '/a.pgn', viewer);
@@ -74,7 +74,7 @@ void main() {
       memory.select(Mode.repertoires.name, '/a.pgn', builder);
       expect(builder.snapshot(), original);
       memory.reset();
-      expect(builder.boardFraction, 0.4);
+      expect(builder.boardFraction, isNull);
       expect(builder.book!.value, isFalse);
       builder.resizeBoard(0.55);
       expect(await pending.settle(), isNull); // Includes the 250 ms debounce.

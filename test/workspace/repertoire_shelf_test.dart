@@ -110,6 +110,28 @@ void main() {
     expect(shelf.indexOf(italian), isNull);
   });
 
+  test('forgetting one file reads that one again and no other', () async {
+    await shelf.read(gone: () => false);
+    final kept = shelf.indexOf(italian);
+    final opens = store.opens;
+    shelf.forget('/repertoires/Other/Main.pgn');
+    expect(shelf.changedOnly(_path), isFalse);
+    await shelf.read(gone: () => false);
+    expect(store.opens, opens);
+    expect(shelf.indexOf(italian), same(kept));
+    shelf.forget(_path);
+    expect(shelf.changedOnly(_path), isTrue);
+    await shelf.read(gone: () => false);
+    expect(store.opens, opens + 1);
+    // One more file changes nothing once every file is to be looked at.
+    shelf
+      ..forget()
+      ..forget('/repertoires/Other/Main.pgn');
+    expect(shelf.changedOnly('/repertoires/Other/Main.pgn'), isFalse);
+    await shelf.read(gone: () => false);
+    expect(store.opens, opens + 2);
+  });
+
   test('cancellation during the final document read cannot publish', () async {
     store.hold = true;
     var canceled = false;

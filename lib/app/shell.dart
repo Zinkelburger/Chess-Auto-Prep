@@ -18,10 +18,13 @@ import '../ui/move_notation.dart';
 import '../ui/navigation_pages.dart';
 import '../ui/pane_tabs.dart';
 import '../ui/status_bar.dart';
+import '../ui/text_scale.dart';
 import '../ui/theme.dart';
+import '../ui/workspace_sizes.dart';
 import '../workspace/board/board_claim.dart';
 import '../workspace/board/move_field.dart';
 import '../workspace/book/book_chip.dart';
+import '../workspace/book/repertoire_tree.dart' show TreePlace;
 import '../workspace/document/session_results.dart' show BoardHold;
 import '../workspace/reading/edit_switch.dart' show CardSide;
 import '../workspace/search/finds_panel.dart';
@@ -511,6 +514,13 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     inspecting: () => mounted && _inspecting,
   );
 
+  /// A gap `Next gap` found in another chapter: that chapter at it, with the
+  /// replies beside it.
+  Future<void> _openGap(TreePlace place) async {
+    final opened = await _requests.readInRepertoires(place.ref, place.sans);
+    if (mounted && opened is RequestDone) _view.show(WorkspaceTab.replies);
+  }
+
   void _saveHeld() => _actions.saveHeld(context);
 
   /// A context under the window's status scope.
@@ -606,8 +616,9 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
                     tabs: _requests.documents.tabs,
                     onSelect: (id) => unawaited(_requests.documents.select(id)),
                     onClose: (id) => unawaited(_requests.documents.close(id)),
-                    onAdd: () =>
-                        unawaited(_requests.analysis.newEmptyAnalysis()),
+                    onAdd: () => unawaited(_requests.documents.newBoard()),
+                    leastWidth: documentTabMinWidth,
+                    stands: _requests.documents.stands,
                   ),
                   Expanded(child: _split()),
                 ],
@@ -622,10 +633,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   /// workspace filling the rest, with a divider to drag between each pair.
   Widget _split() => LayoutBuilder(
     builder: (context, room) {
-      _columns.fit(
-        room.maxWidth,
-        MediaQuery.textScalerOf(context).scale(14) / 14,
-      );
+      _columns.fit(room.maxWidth, textScaleOf(context));
       return MultiSplitViewTheme(
         data: paneTheme(Theme.of(context).colorScheme),
         child: MultiSplitView(
@@ -672,9 +680,9 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     );
   }
 
-  Widget _navigationOutline() => ValueListenableBuilder(
-    valueListenable: _train.lines.board,
-    builder: (context, lesson, _) => OutlinePanel(
+  Widget _navigationOutline() => ListenableBuilder(
+    listenable: Listenable.merge([_train.lines.board, _train.due]),
+    builder: (context, _) => OutlinePanel(
       key: _outlineContentKey,
       outline: _docs.outline,
       library: _docs.library,
@@ -682,7 +690,9 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
       onOpen: (ref) => unawaited(_requests.open(ref)),
       onMade: (ref) => unawaited(_trainDoors.write(ref)),
       fixed: _requests.training,
-      asking: lesson != null,
+      asking: _train.lines.board.value != null,
+      headed: !_columns.paged,
+      dueIn: _train.due.inChapter,
     ),
   );
 
@@ -718,10 +728,10 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
       workspace: _boardWorkspace,
       tabs: _tabs,
       layout: _inspecting ? null : _view.layout,
+      boardLayout: _view.layout,
       editing: _boardEditing,
       moves: _moves,
       hooks: WorkspaceHooks(
-        builder: _view is RepertoiresView,
         onAnnotate: !_inspecting && _view.editSwitch
             ? _requests.training
                   ? () => unawaited(_trainDoors.turn(CardSide.edit))
@@ -732,11 +742,10 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
             ? (side) => unawaited(_trainDoors.turn(side))
             : null,
         studyTools: !_inspecting && _view.studyTools,
-        noteEditing: _view is RepertoiresView,
         header: _view.header,
         underHeading: _inspecting ? null : _view.underHeading,
+        chapterHeading: () => !_inspecting && _view.chapterHeading,
         quietBoard: _view.quietReading && !_boardEditing.value,
-        largeBoard: _view.quietReading,
         paneActions: _inspecting ? null : () => _view.paneActions(_editing),
         explorerFileBar: _inspecting ? null : _view.explorerFileBar,
         gameCounter: !_inspecting && _view.gameCounter,
@@ -775,10 +784,10 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         onShowPositions: _columns.showPositions,
         onOpenTrap: (trap) => _doors.openFind(trap, before: true),
         onTogglePositions: _columns.togglePositions,
-        // The chapter a book move was found in: in Repertoires, at the
-        // position the move leads to.
+        // In Repertoires, at the position the book's move leads to.
         onOpenPlace: (place) =>
             unawaited(_requests.readInRepertoires(place.ref, place.sans)),
+        onOpenGap: _openGap,
         onEditBooks: _requests.editBooks,
       ),
     ),

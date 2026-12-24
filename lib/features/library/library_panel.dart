@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../storage/chapter_files.dart';
 import '../../ui/app_icons.dart';
+import '../../ui/column_top.dart';
 import '../../ui/list_message.dart';
 import '../../ui/pane_header.dart';
-import '../../ui/search_field.dart';
+import '../../ui/searched_scroll.dart';
 import '../../ui/theme.dart';
-import '../../ui/tool_button.dart';
 import 'deleted_chapters_view.dart';
 import 'library.dart';
 import 'library_actions.dart';
@@ -24,7 +24,9 @@ class LibraryPanel extends StatefulWidget {
     ValueChanged<ChapterRef>? onMade,
     this.today,
     this.dueIn,
+    this.dueInChapter,
     this.onTrain,
+    this.headed = true,
     this.trailing,
   }) : onMade = onMade ?? onOpen;
 
@@ -44,10 +46,17 @@ class LibraryPanel extends StatefulWidget {
   /// How many lines of a repertoire are due; null while that is not known.
   final int? Function(RepertoireFolder repertoire)? dueIn;
 
+  /// How many of one chapter are.
+  final int? Function(ChapterRef chapter)? dueInChapter;
+
   /// Trains a repertoire whole.
   final ValueChanged<RepertoireFolder>? onTrain;
 
-  /// What sits in the toolbar's corner: the host's toggle for the pane.
+  /// Whether the list is named over its search; a column whose tab names it
+  /// already does without.
+  final bool headed;
+
+  /// What sits in the header's corner: the host's toggle for the pane.
   final Widget? trailing;
 
   @override
@@ -56,6 +65,7 @@ class LibraryPanel extends StatefulWidget {
 
 class _LibraryPanelState extends State<LibraryPanel> {
   final _search = TextEditingController();
+  final _scroll = SearchedScroll();
 
   /// Which repertoires are open, by folder path. View state: it belongs to
   /// nobody but this panel, and a rename closing a row is no loss.
@@ -72,6 +82,7 @@ class _LibraryPanelState extends State<LibraryPanel> {
   @override
   void dispose() {
     _search.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -99,21 +110,33 @@ class _LibraryPanelState extends State<LibraryPanel> {
       builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Toolbar(
-            busy: widget.library.busy,
-            // The empty list has its own button; one is enough.
-            onCreate: switch (widget.library.state) {
-              LibraryLoaded() when widget.library.repertoires.isNotEmpty =>
-                _newRepertoire,
-              _ => null,
-            },
-            search: _search,
-            onSearch: widget.library.search,
-            today: widget.library.repertoires.isEmpty ? null : widget.today,
-            trailing: widget.trailing,
-          ),
+          if (widget.headed)
+            PaneHeader('Your repertoires', trailing: widget.trailing),
+          // An empty list has its own button, and nothing to search.
+          if (widget.library.repertoires.isNotEmpty) ...[
+            ?widget.today,
+            SearchLine(
+              controller: _search,
+              hint: 'Search repertoires',
+              onChanged: (words) {
+                widget.library.search(words);
+                _scroll.searched(words);
+              },
+              actions: [
+                ColumnButton(
+                  icon: AppIcons.add,
+                  tooltip: 'New repertoire…',
+                  onPressed: widget.library.busy ? null : _newRepertoire,
+                ),
+              ],
+            ),
+          ],
           Expanded(child: _body(context)),
-          _DeletedLink(onPressed: () => _showDeleted(true)),
+          ColumnFoot(
+            icon: AppIcons.restore,
+            label: 'Deleted chapters',
+            onPressed: () => _showDeleted(true),
+          ),
         ],
       ),
     );
@@ -128,6 +151,7 @@ class _LibraryPanelState extends State<LibraryPanel> {
       ),
       LibraryLoadFailed() => ListMessage(
         'Could not read your repertoires.',
+        inset: Space.m,
         action: OutlinedButton(
           onPressed: library.refresh,
           child: const Text('Try again'),
@@ -161,12 +185,13 @@ class _LibraryPanelState extends State<LibraryPanel> {
       );
     }
     if (library.visible.isEmpty) {
-      return ListMessage('Nothing matches "${library.query}".');
+      return ListMessage('Nothing matches "${library.query}".', inset: Space.m);
     }
     return _list(library);
   }
 
   Widget _list(Library library) => ListView.builder(
+    controller: _scroll.controller,
     itemCount: library.visible.length,
     itemBuilder: (context, index) {
       final folder = library.visible[index];
@@ -179,6 +204,7 @@ class _LibraryPanelState extends State<LibraryPanel> {
         onOpen: widget.onOpen,
         onMade: widget.onMade,
         due: widget.dueIn?.call(folder) ?? 0,
+        dueInChapter: widget.dueInChapter,
         onTrain: switch (widget.onTrain) {
           final train? => () => train(folder),
           null => null,
@@ -186,77 +212,6 @@ class _LibraryPanelState extends State<LibraryPanel> {
       );
     },
   );
-}
-
-class _Toolbar extends StatelessWidget {
-  const _Toolbar({
-    required this.busy,
-    required this.onCreate,
-    required this.search,
-    required this.onSearch,
-    required this.today,
-    required this.trailing,
-  });
-
-  final bool busy;
-
-  /// Null while the list is empty or not read: the header's + then waits.
-  final VoidCallback? onCreate;
-  final TextEditingController search;
-  final ValueChanged<String> onSearch;
-  final Widget? today;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      PaneHeader(
-        'Your repertoires',
-        actions: [
-          if (onCreate case final create?)
-            ToolButton(
-              icon: AppIcons.add,
-              tooltip: 'New repertoire…',
-              onPressed: busy ? null : create,
-            ),
-        ],
-        trailing: trailing,
-      ),
-      ?today,
-      Padding(
-        padding: const EdgeInsets.fromLTRB(Space.m, Space.xs, Space.m, Space.s),
-        child: SearchField(
-          controller: search,
-          hint: 'Search repertoires',
-          onChanged: onSearch,
-        ),
-      ),
-    ],
-  );
-}
-
-/// The way to the deleted chapters, under the list where it is out of the
-/// way until the user wants something back.
-class _DeletedLink extends StatelessWidget {
-  const _DeletedLink({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(Space.xs),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(
-          onPressed: onPressed,
-          icon: const Icon(AppIcons.restore, size: IconSize.action),
-          label: const Text('Deleted chapters'),
-        ),
-      ),
-    );
-  }
 }
 
 class _Unreadable extends StatelessWidget {

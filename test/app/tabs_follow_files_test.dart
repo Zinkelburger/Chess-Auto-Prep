@@ -228,7 +228,7 @@ void main() {
       await w.library.deleteChapter(kidMain);
       await pumpEventQueue();
       expect(w.session.source, benkoMain);
-      expect(titles(), ['Repertoires · Analysis', 'benko · Main']);
+      expect(titles(), ['benko · Main', 'Repertoires · Analysis']);
     });
 
     test('a study goes with its tab, and no other mode’s analysis takes '

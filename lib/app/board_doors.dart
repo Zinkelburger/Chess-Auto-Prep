@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../chess/lichess_game_link.dart';
 import '../chess/pgn/analysis_board.dart' show analysisBoard;
 import '../chess/pgn/tree_edit.dart' show pathOfSans;
 import '../features/library/library.dart';
@@ -48,13 +49,20 @@ final class BoardDoors {
     final session = workspace.session;
     final source = session.source ?? session.analysisPage;
     final game = session.game;
-    final text = await requests.input.clipboard() ?? '';
-    if (!inspecting() ||
+    bool left() =>
+        !inspecting() ||
         source != (session.source ?? session.analysisPage) ||
-        game != session.game) {
+        game != session.game;
+    final text = await requests.input.clipboard() ?? '';
+    if (left()) return;
+    final link = positionOnly ? null : LichessGameLink.of(text);
+    if (link == null) {
+      requests.say(await inspection.paste(text, positionOnly: positionOnly));
       return;
     }
-    requests.say(await inspection.paste(text, positionOnly: positionOnly));
+    final linked = await requests.analysis.linkedGame(link);
+    if (linked == null || left()) return;
+    requests.say(await inspection.paste(linked, link: link));
   }
 
   /// [screen], a mode's own, with Ctrl+V answered there too — it says why
@@ -183,7 +191,7 @@ List<AppAction> boardActions(
     if (scratch && requests.mode == Mode.study)
       AppAction(
         'Add game to study…',
-        () => unawaited(requests.addToStudy([?gameDraft(session)])),
+        () => unawaited(requests.studies.add([?gameDraft(session)])),
         group: 'Document',
       ),
   ];

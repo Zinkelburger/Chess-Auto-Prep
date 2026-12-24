@@ -1,4 +1,5 @@
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
@@ -7,7 +8,7 @@ import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/board/preview_target.dart';
 import 'package:chess_auto_prep/workspace/book/book_mark.dart';
-import 'package:chess_auto_prep/workspace/book/gap_hunt.dart';
+import 'package:chess_auto_prep/workspace/book/book_moves.dart';
 import 'package:chess_auto_prep/workspace/book/replies_pane.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/gestures.dart';
@@ -84,6 +85,18 @@ const filledChapter = '''
 1. e4 {[%expectimax +0.42] [%score 56.0%]} e5 *
 ''';
 
+/// White opens 1. e4, 1. d4 or 1. Nf3, and meets 1. e4 e5 with 2. Nf3.
+final class WhiteOpens implements MovePolicy {
+  const WhiteOpens();
+
+  @override
+  Future<ModelAnswer> policy(Fen fen, int elo) async => fen == Fen.initial
+      ? const ModelShares({'e2e4': 0.5, 'd2d4': 0.3, 'g1f3': 0.2})
+      : fen.fullMove == 2 && fen.value.contains('/4P3/')
+      ? const ModelShares({'g1f3': 1})
+      : const ModelShares({});
+}
+
 void main() {
   late SessionFixture fixture;
   late SettingsStore settings;
@@ -107,7 +120,7 @@ void main() {
   Future<RepliesFixture> show(
     WidgetTester tester, {
     MovePolicy? policy,
-    RepertoireAnswers? answers,
+    BookMoves? answers,
     double width = 400,
     BookMovesFixture? book,
   }) async {
@@ -115,7 +128,7 @@ void main() {
       fixture.session,
       policy: policy ?? OneOpinion(),
       settings: settings,
-      answers: answers,
+      book: answers ?? book?.moves,
     );
     addTearDown(owners.dispose);
     await tester.pumpWidget(
@@ -129,7 +142,7 @@ void main() {
               session: fixture.session,
               replies: owners.replies,
               gaps: owners.gaps,
-              book: (book ?? noBook).moves,
+              book: answers ?? (book ?? noBook).moves,
             ),
           ),
         ),
@@ -216,6 +229,49 @@ void main() {
     );
   });
 
+  testWidgets('the line over the replies is about the position on the board, '
+      'by every chapter of the book', (tester) async {
+    await tester.runAsync(loadAppFonts);
+    fixture.dispose();
+    const open = '// Color: Black\n\n[Event "King"]\n\n1. e4 e5 2. Nf3 Nc6 *\n';
+    const queens = '// Color: Black\n\n[Event "Queen"]\n\n1. d4 d5 *\n';
+    fixture = await openSession(open);
+    fixture.store.documents[chapterRef('KID', 'Queens')] = Opened(
+      queens,
+      scriptedRevision(queens),
+    );
+    final over = BookOver(
+      fixture.session,
+      files: ScriptedFiles(
+        listing: Repertoires([
+          folder('KID', ['Main', 'Queens']),
+        ]),
+      ),
+      store: fixture.store,
+    );
+    addTearDown(over.dispose);
+    await show(tester, policy: const WhiteOpens(), answers: over.moves);
+    expect(find.text('80% covered · 1 gap · Maia 2200'), findsOneWidget);
+    expect(find.text('Queens'), findsOneWidget, reason: '1. d4');
+    expect(find.text('gap'), findsOneWidget, reason: '1. Nf3 only');
+    expect(find.byType(BookMark), findsOneWidget, reason: '1. e4');
+    fixture.session.flip();
+    await tester.pumpAndSettle();
+    expect(find.byType(BookMark), findsOneWidget);
+    expect(find.text('80% covered · 1 gap · Maia 2200'), findsOneWidget);
+    fixture.session.cursor.goTo(NodePath.of([0, 0]));
+    await tester.pumpAndSettle();
+    expect(find.text('100% covered · 0 gaps · Maia 2200'), findsOneWidget);
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.widgetWithText(OutlinedButton, 'Next gap'),
+          )
+          .onPressed,
+      isNull,
+    );
+  });
+
   testWidgets('the status line keeps its whole facts as the pane narrows', (
     tester,
   ) async {
@@ -236,10 +292,9 @@ void main() {
     final files = ScriptedFiles();
     final store = ScriptedDocumentStore();
     fixture.session.cursor.forward();
-    final owners = await show(
-      tester,
-      answers: RepertoireAnswers(files: files, documents: store),
-    );
+    final over = BookOver(fixture.session, files: files, store: store);
+    addTearDown(over.dispose);
+    final owners = await show(tester, answers: over.moves);
     expect(find.textContaining('0% covered · 2 gaps'), findsOneWidget);
     final other = chapterRef('KID', 'Other');
     store
@@ -248,6 +303,7 @@ void main() {
     files.listing = Repertoires([
       folder('KID', ['Main', 'Other']),
     ]);
+    over.shelf.forget();
     owners.gaps.refreshAnswers();
     await tester.pumpAndSettle();
     expect(find.textContaining('covered'), findsNothing);

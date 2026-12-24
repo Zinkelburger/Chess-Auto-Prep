@@ -2,6 +2,7 @@
 // many: the fills, where the words sit, and how the menu opens.
 import 'package:chess_auto_prep/ui/choice_dialog.dart';
 import 'package:chess_auto_prep/ui/list_row.dart';
+import 'package:chess_auto_prep/ui/list_sizes.dart';
 import 'package:chess_auto_prep/ui/pane_header.dart';
 import 'package:chess_auto_prep/ui/row_actions.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
@@ -144,8 +145,8 @@ void main() {
       );
     });
 
-    testWidgets('its controls follow the name after a small gap, and it '
-        'sits a step under the top with nothing under it', (tester) async {
+    testWidgets('its controls follow the name after a small gap, in '
+        'a line as tall as every column\'s', (tester) async {
       await _show(
         tester,
         const PaneHeader(
@@ -157,7 +158,7 @@ void main() {
         tester.getTopLeft(find.byKey(const ValueKey('add'))).dx,
         tester.getTopRight(find.text('Repertoires')).dx + Space.xs,
       );
-      expect(tester.getSize(find.byType(PaneHeader)).height, Space.s + 30);
+      expect(tester.getSize(find.byType(PaneHeader)).height, columnLineHeight);
     });
 
     testWidgets('a count ends a step from the edge, or a small one from its '

@@ -43,7 +43,10 @@ final class RepertoireShelf extends ChangeNotifier {
   final _parsed = <String, (Revision, Map<ChapterRef, RepertoireIndex>)>{};
 
   List<ChapterRef> _refs = const [];
-  bool _stale = true;
+
+  /// The files to look at again: none, the ones named, or every one when
+  /// null.
+  Set<String>? _changed;
   bool _disposed = false;
   Future<_ReadResult>? _reading;
   final _reads = Latest();
@@ -60,7 +63,15 @@ final class RepertoireShelf extends ChangeNotifier {
 
   /// Whether the files must be read again before they are believed: they
   /// changed, or a read of them has not finished.
-  bool get stale => _disposed || _stale || _reading != null;
+  bool get stale => _disposed || _pending || _reading != null;
+
+  bool get _pending => _changed?.isNotEmpty ?? true;
+
+  /// Whether the file at [path] is all that has to be read again.
+  bool changedOnly(String path) =>
+      _reading == null &&
+      (_changed?.isNotEmpty ?? false) &&
+      _changed!.every((changed) => changed == path);
 
   /// [ref]'s index in the last complete snapshot, or null if it was absent.
   RepertoireIndex? indexOf(ChapterRef ref) => _indexed[ref];
@@ -79,11 +90,14 @@ final class RepertoireShelf extends ChangeNotifier {
           ),
   ];
 
-  /// The files changed on disk: they are read again the next time someone
-  /// reads, and only the ones whose bytes changed are parsed again.
-  void forget() {
+  /// The files changed on disk, or only the one at [path]: they are read
+  /// again the next time someone reads, and only the ones whose bytes
+  /// changed are parsed again.
+  void forget([String? path]) {
     _reads.cancel();
-    _stale = true;
+    final changed = _changed;
+    // Once every file is to be looked at, one more changes nothing.
+    _changed = path == null || changed == null ? null : {...changed, path};
     _problem = null;
     if (!_disposed) notifyListeners();
   }
@@ -96,7 +110,7 @@ final class RepertoireShelf extends ChangeNotifier {
       final reading = _reading;
       if (reading != null) {
         if (await reading == _ReadResult.failed) return;
-      } else if (_stale) {
+      } else if (_pending) {
         final result = await (_reading = _readOnce(cancelled).whenComplete(() {
           _reading = null;
           if (!_disposed) notifyListeners();
@@ -152,7 +166,7 @@ final class RepertoireShelf extends ChangeNotifier {
         for (final ref in listed)
           if (indexed.containsKey(ref)) ref,
       ]);
-      _stale = false;
+      _changed = const {};
       _problem = null;
       _version++;
       return _ReadResult.committed;
@@ -160,7 +174,7 @@ final class RepertoireShelf extends ChangeNotifier {
       if (gone() || ticket.overtaken) return _ReadResult.superseded;
       log.w('read the repertoire index', error);
       _problem = '$error';
-      _stale = true;
+      _changed = null;
       return _ReadResult.failed;
     }
   }
@@ -173,6 +187,16 @@ final class RepertoireShelf extends ChangeNotifier {
     Map<String, Revision> revisions,
   ) async {
     final file = chapters.first;
+    final kept = _revisions[file.path];
+    if (kept != null &&
+        !(_changed?.contains(file.path) ?? true) &&
+        chapters.every(_indexed.containsKey)) {
+      for (final chapter in chapters) {
+        indexed[chapter] = _indexed[chapter]!;
+      }
+      revisions[file.path] = kept;
+      return;
+    }
     switch (await _documents.open(file)) {
       case Opened(:final text, :final revision):
         if (_revisions[file.path] == revision &&

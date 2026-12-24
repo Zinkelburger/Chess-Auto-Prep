@@ -207,11 +207,12 @@ final class RepertoireTree extends ChangeNotifier {
   /// How many files the repertoires of [side] are, once read.
   int get fileCount => moves.chapters(side).length;
 
-  /// The files changed on disk: they are read again now if a pane is up,
+  /// The files changed on disk, or only the one at [path]: they are read
+  /// again now if a pane is up,
   /// else when one comes up, and only the ones whose bytes changed are
   /// parsed again. The board stays where it is, free board and all.
-  void forget() {
-    _shelf.forget();
+  void forget([String? path]) {
+    _shelf.forget(path);
     _refresh();
   }
 

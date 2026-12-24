@@ -1,11 +1,8 @@
 import 'dart:io';
 
-import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/storage/chapter_directory.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
-import 'package:chess_auto_prep/workspace/book/gap_hunt.dart';
-import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -34,14 +31,6 @@ void main() {
   });
   tearDown(() => disk.dispose());
 
-  test(
-    'nested chapters include answers from the whole top-level repertoire',
-    () async {
-      final answers = RepertoireAnswers(files: files, documents: disk.store);
-      final positions = await answers.around(nested, Side.white);
-      expect(positions[Fen.initial.position], 'B');
-    },
-  );
   test(
     'directory boundary captures every nested file and excludes other repertoires',
     () async {

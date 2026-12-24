@@ -99,6 +99,13 @@ final class GameFetcher extends ChangeNotifier {
     };
   }
 
+  /// The PGN of the public Lichess game [id], for a link the user pasted;
+  /// null when it could not be had.
+  Future<String?> lichessGame(String id) => _databases.gamePgn(
+    ExplorerGame(id: id, white: '', black: '', result: '*'),
+    ExplorerSource.lichess,
+  );
+
   ChapterRef _kept(String name) =>
       ChapterRef.at(p.join(_collections, 'explorer games', '$name.pgn'));
 

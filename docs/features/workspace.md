@@ -10,9 +10,10 @@ value), `DocumentSession` (`document_session.dart`: the document, edits,
 held edits, scratch analysis board; its cursor and comment lines in
 `DocumentCursor`, `document_cursor.dart`), `WorkspaceView` (`workspace_view.dart`:
 the board column and the reading card; `WorkspaceHooks` in
-`workspace_hooks.dart`, the board column in `board_column.dart`, the
+`workspace_hooks.dart`, the board column in `board_column.dart`, how large the
+board is in `board_room.dart`, the
 navigation row in `nav_row.dart`), `BoardView` (`board_view.dart`), `MoveTreeView` (`move_tree_view.dart`),
-`MoveNote` (`move_note.dart`), `EngineAnalysis` / engine pane
+`EngineAnalysis` / engine pane
 (`engine_analysis.dart`, `engine_pane.dart`, `engine_settings.dart`),
 `Explorer` (`explorer.dart`, `explorer_pane.dart`, `explorer_filters.dart`,
 and `explorer_rows.dart` for the game row and result bar Player openings
@@ -31,7 +32,7 @@ settings), `lib/app/top_bar.dart`, `lib/app/mode_view.dart`
 `lib/app/document_tabs.dart`,
 `lib/app/workspace_requests.dart`, `lib/app/analysis_requests.dart` (analysis
 boards, Paste), `lib/app/import_requests.dart` (a file or the clipboard as a
-repertoire), `lib/app/layout_memory.dart`. Keys:
+repertoire), `lib/app/study_requests.dart` (`Add game to study…`), `lib/app/layout_memory.dart`. Keys:
 `lib/ui/app_keys.dart`. Architecture: [ARCHITECTURE](../ARCHITECTURE.md).
 
 ## Screen
@@ -46,7 +47,11 @@ Top to bottom, left to right:
   tab it runs in; the settings gear alone at the right end.
 - **Document tabs** — one per open file or analysis board, with close buttons
   and a `+` that opens an empty analysis board. Closing the last one leaves an
-  empty analysis board. Each tab keeps its place, its held edits with
+  empty analysis board. That board has a tab only while it is up; left as it
+  was, it waits out of sight. Where the tabs do not fit, they drop the mode for
+  the document's own name, then give way to the one that is up, then the rest
+  go behind a button that says how many and lists them. An empty board comes up
+  as the last tab. Each tab keeps its place, its held edits with
   their undo and redo, and those of edits already written; a file's tab coming back
   reads the file again (`DocumentTabs`, `lib/app/document_tabs.dart`), and
   keeps that undo only while the file is what the tab last wrote: a file
@@ -87,17 +92,22 @@ Top to bottom, left to right:
   `[%cal]`/`[%csl]` shapes of the comment on the move under the cursor (the
   introduction's at the start), except over a comment's line or while part of
   the game is hidden. The engine's threat is a red arrow.
-- **Under the board** — the move field (named `Move` on its border, tooltip
-  `Type a move`) and the game counter where a mode has one, the move field's
-  feedback line, the engine pane (its room the same height on or off), and
-  the move note: the
-  current move with its glyph and note (`14. Nf5!  Good move`), the game's
-  introduction and first move (muted, clickable) at the start; fixed height, a
-  long note scrolls; no card when there is nothing to say, nor when less
-  than 120 px is left under the engine (`moveNoteMinHeight`). In a window so
-  short that the board would be under 300 px (`boardCrampedSide`), the board
-  takes the note's room; wherever the note card is not shown, the note is
-  written in the `Notes` tab or the edit strip.
+- **The board's size** (`board/board_room.dart`) — the same rule in every mode:
+  as large as the height leaves over the row and the engine under it, in what
+  the card leaves of the width ([the numbers](../../DESIGN.md#layout)). It
+  changes with the window and `Lines shown`, never with a pane beside another,
+  the engine going on or off, its gear, `Read | Edit`, a step, a note, a tab or
+  something else taking the board. On Train the engine is in the card, and its
+  room is the board's. Dragging the gutter between the board and the card sets
+  another size, a double click brings this one back.
+- **Under the board** — one row: the move field (named `Move` on its border,
+  tooltip `Type a move`), why the last typed move was refused, and the game
+  counter where a mode has one, at the board's right edge (on a board too
+  narrow for both, the refusal is in the counter's place). A quiet board gives
+  the field room only while it is used, and a tight counter reads `/120` for
+  `of 120`. Then the engine
+  pane. The move's glyph and note are in the move list, and written in the edit
+  strip or the `Notes` tab.
 - **Engine pane** — a labelled sliding switch (`Engine`), the status
   (`Off`, `Starting…`, `Depth 24 · 12 MN/s · 345M nodes · Stockfish 19`,
   shortened to fit; no depth shown past 100), the threat crosshair (`Show
@@ -106,9 +116,8 @@ Top to bottom, left to right:
   per line: a score gutter (White's view, `+0.35`, `#5`) and the moves clipped
   to a row; a chevron (`Show full line`) opens it out. Resting on a move points
   at the line on the board (below); clicking plays the line up to it. The pane keeps its height
-  on, off, paused or showing settings, so the board keeps its size; only a
-  quiet board under 480 px (`boardComfortSide`) grows into the pane's room, up
-  to that size, while the engine is off. A
+  on, off, paused or showing settings; in a low window that is two of its rows,
+  and it scrolls to the rest. A
   quiet board (the viewer and Study on Read; Repertoires keeps its tools on
   both) keeps it blank until the engine
   is on, and a hidden
@@ -116,7 +125,8 @@ Top to bottom, left to right:
 - **Reading card** — the pane tabs (`WorkspaceTab`: `Moves`, `Notes`, `Analysis`, `Game
   review`, `Solitaire`, `Train`, `Replies`, `Explorer`, `Expectimax`, `Audit`,
   `Puzzle`, `Game`, `Book`, `Filter`, `Player openings`, `My book`; each mode
-  lists its own). Moves alone has no tab strip and no frame; the game or
+  lists its own). Moves alone has no tab strip and no frame, and its `+ Tools`
+  after the move arrows; the game or
   chapter heading is the top of the move text and scrolls with it.
 - **Resting on a move** (`board/move_hover.dart`) — one rule for the explorer
   and its `Book`, Replies, Expectimax, engine lines, the fork line and the
@@ -148,7 +158,8 @@ Top to bottom, left to right:
   The page holds still while the cursor steps through its upper two thirds,
   and turns when it leaves them, putting the move a quarter of the way down
   with its note below; a click on a move in sight scrolls nothing, and `Start`
-  goes to the heading.
+  goes to the heading. A pane made lower or narrower keeps the cursor's move in
+  sight, unless the reader had scrolled away from it.
 - **Folded side lines** (`reading/line_folds.dart`) — the `⌄` at the head of a
   variation, or the rule down its side, folds it away, as does `Fold this line`
   in a move's menu. Folded, it is its first move, muted, beside the move it
@@ -183,8 +194,7 @@ Top to bottom, left to right:
   pane in the reading prose size, named `Note on 9... b5` or `Note before the
   first move`. It is the same note the moves show under the move and commits
   the same way (leaving the box, Ctrl+Enter, moving to another move). While it
-  is up, the note card under the board and the edit strip show the note to
-  read and keep no second box. Blank while part of the game is hidden.
+  is up the edit strip keeps no second box for it. Blank while part of the game is hidden.
 - **Explorer** — a source row `Book | Masters | Lichess | TWIC | This file |
   My games` (one typeable `Database` box when narrow), `Filters` at its end for
   the chosen source's chips (folded by default; Lichess `Speed` and `Rating`,
@@ -195,14 +205,16 @@ Top to bottom, left to right:
   `Move`, `Games` (count and share, `<1%`),
   `White / Draw / Black` bar, a `Σ` totals row; no rating column, no sorting.
   A quiet tick beside a move says the player's book plays it here: any chapter
-  of the book in use for the side the board is played from, matched by
-  position, and the open repertoire chapter as it stands, in the book or not.
+  of the book in use, matched by position, and the open repertoire chapter as it
+  stands, in the book or not. It is the book of the chapter's own side however
+  the board is turned, and of the side at the bottom for a game or an analysis.
   At the opponent's turn a move that comes by another order to a position the
   book answers is ticked too. Resting on the tick names the chapters and shows
   their notes (`In Petroff: the solid way`; `In French · Winawer` for a chapter
-  of another repertoire; three chapters, then `In 2 more chapters`). Moves the book plays that this source has no game of follow the
-  listed ones, `–` for `Games` and no bar; where the source has no games at all
-  they stand under its sentence.
+  of another repertoire; three chapters, then `In 2 more chapters`). Moves the
+  book plays that this source has no game of follow the listed ones, `–` for
+  `Games` and no bar; where the source has no games at all, or cannot be
+  reached, they stand under its sentence.
   Under it, the games here (Masters 15, Lichess four top and four recent, TWIC
   12: the strongest played by each move, then the newest by date, each with
   at least half the room when it has the games; with `Classical OTB only`
@@ -227,7 +239,8 @@ Top to bottom, left to right:
   Right-click a tab (or Shift+F10) to close it (`Close tab`, also
   middle-click), move it to a named pane, split or join. A secondary pane's
   last tab closing closes the pane; when the main pane empties, the other
-  pane's tabs come to it. Drag the gap between panes to resize. Ctrl+Tab /
+  pane's tabs come to it. Drag the gap between panes to resize. Panes side by side with less than
+  their least width stand one above the other until the card is wider. Ctrl+Tab /
   Ctrl+Shift+Tab / Ctrl+W walk and close the reading card's tabs.
 
 ## Actions
@@ -284,8 +297,9 @@ line PGN`, the moves it would act on are tinted. Plus the mode's entries (`Comme
 to study…` in the viewer and Study, the quiz markers in Study).
 
 **Edit a note or glyph** — Actions ▸ `Edit`, or `Edit` at the card's foot in
-Repertoires, the viewer and Study opens the strip; Repertoires writes the note
-under the board; the `Notes` tab from a pane's `+` gives the note a whole pane. The comment field edits the prose only; machine
+Repertoires, the viewer and Study opens the strip: undo and redo, the save
+state, one row of marks (the six on the move, the eight on the position) and
+the note; the `Notes` tab from a pane's `+` gives the note a whole pane. The comment field edits the prose only; machine
 tokens are re-attached after the prose on save, clearing the prose keeps them,
 and a comment left empty is removed rather than written as `{}`. Clicking
 another move while typing goes there in one click, and the note stays on the
@@ -371,7 +385,13 @@ a game with a move that cannot be read comes as far as it was read, with its
 variations, comments and players (`Pasted the game as far as it could be
 read: …`), except that in Repertoires a PGN becomes a
 repertoire (Actions ▸ `Paste PGN as repertoire`; there Actions ▸ `Paste FEN`
-takes a FEN only). A FEN may be quoted, a `[FEN "…"]` tag or cut short; one that cannot be
+takes a FEN only). The link of a public Lichess game brings that game, in
+Repertoires too, seen from the side the link says and at its move
+(`…/AbCd1234/black#23`); `Could not get that game from Lichess. Check the link
+and the connection.` An answer that comes once another game, file or mode is up,
+once more of a game being guessed was played, or after another link was pasted
+is dropped. A game with no moves says so, and another address says `That link is
+not to a Lichess game.` A FEN may be quoted, a `[FEN "…"]` tag or cut short; one that cannot be
 played says why (`Not a playable FEN. …`); `Nothing to paste: copy a PGN or
 FEN first.` Ctrl+N / `New analysis tab` opens the `Analysis` tab: a scratch
 copy of the whole current game at the cursor, facing the same way, that never

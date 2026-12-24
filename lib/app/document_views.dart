@@ -8,7 +8,9 @@ import '../chess/pgn/game_tree.dart' show NodePath;
 import '../chess/tactics/reviewed_game.dart';
 import '../features/my_games/my_games.dart';
 import '../features/my_games/my_games_part.dart';
+import '../features/pgn_viewer/export_dialog.dart';
 import '../features/pgn_viewer/filter_pane.dart';
+import '../features/pgn_viewer/list_choices.dart';
 import '../features/pgn_viewer/pgn_viewer_panel.dart';
 import '../features/pgn_viewer/player_side_choice.dart';
 import '../features/study/quiz_menu.dart';
@@ -210,7 +212,7 @@ abstract base class _ReadingView extends DocumentModeView {
       onNextGame: _nextGame,
       onAddToStudy: () {
         final draft = _solitaire!.reviewDraft;
-        if (draft != null) unawaited(requests.addToStudy([draft]));
+        if (draft != null) unawaited(requests.studies.add([draft]));
       },
     ),
     WorkspaceTab.book when workspace.boardBook != null => BoardBookPane(
@@ -286,14 +288,15 @@ abstract base class _ReadingView extends DocumentModeView {
   bool _keeps(AppAction action) => true;
 
   void _addGame() =>
-      unawaited(requests.addToStudy([?gameDraft(workspace.session)]));
+      unawaited(requests.studies.add([?gameDraft(workspace.session)]));
 
   /// A move's menu adds the line through it to a study.
   List<AppAction> _addLine(NodePath path) => [
     AppAction(
       'Add line to study…',
-      () =>
-          unawaited(requests.addToStudy([?lineDraft(workspace.session, path)])),
+      () => unawaited(
+        requests.studies.add([?lineDraft(workspace.session, path)]),
+      ),
       icon: AppIcons.add,
     ),
   ];
@@ -456,24 +459,45 @@ final class ViewerView extends _ReadingView {
       icon: AppIcons.filter,
       group: 'File',
     ),
-    AppAction(
-      'Export games…',
-      _modes.viewer.file == null || _modes.filter.busy
-          ? null
-          : menu.dialogs.exportPgn,
-      icon: AppIcons.saveCopy,
-      group: 'File',
-    ),
-    AppAction(
-      'Add games to study…',
-      _modes.viewer.file == null || _modes.filter.busy ? null : _addSelection,
-      icon: AppIcons.add,
-      group: 'File',
-    ),
+    ..._listActions(menu.context),
   ];
 
+  /// What is done to the list of games, in the Actions menu and behind the
+  /// `⋯` beside the file's name.
+  List<AppAction> _listActions(BuildContext context) {
+    final viewer = _modes.viewer;
+    final several = viewer.games.length > 1;
+    final ready = viewer.file != null && !_modes.filter.busy;
+    return [
+      AppAction(
+        'Order games…',
+        several ? () => unawaited(orderGamesOf(context, viewer)) : null,
+        group: 'File',
+      ),
+      AppAction(
+        'Follow a player…',
+        several ? () => unawaited(followPlayerOf(context, viewer)) : null,
+        group: 'File',
+      ),
+      AppAction(
+        'Export games…',
+        ready
+            ? () => unawaited(exportViewerPgn(context, viewer, requests.say))
+            : null,
+        icon: AppIcons.saveCopy,
+        group: 'File',
+      ),
+      AppAction(
+        'Add games to study…',
+        ready ? _addSelection : null,
+        icon: AppIcons.add,
+        group: 'File',
+      ),
+    ];
+  }
+
   void _addSelection() =>
-      unawaited(requests.addToStudy(_modes.viewer.selectionDrafts()));
+      unawaited(requests.studies.add(_modes.viewer.selectionDrafts()));
 
   @override
   MoveMenu get moveMenu => _addLine;
@@ -493,6 +517,16 @@ final class ViewerView extends _ReadingView {
     onFilter: () => show(WorkspaceTab.filter),
     onOpen: (file) => unawaited(requests.openFile(file)),
     onBrowse: () => unawaited(requests.browse()),
+    fileActions: (context) => [
+      AppAction(
+        AppKey.openFile.action,
+        () => unawaited(requests.openPgnFile()),
+        icon: AppIcons.open,
+        shortcut: AppKey.openFile.label,
+      ),
+      ..._listActions(context),
+      fileEntry,
+    ],
     trailing: toggle,
   );
 
@@ -526,6 +560,10 @@ final class StudyView extends _ReadingView {
 
   @override
   bool get studyTools => true;
+
+  /// A file that is no study has games, not chapters, wherever it is read.
+  @override
+  bool get chapterHeading => _modes.studies.open != null;
 
   void train() {
     _trainer.trainStudy();
@@ -621,7 +659,10 @@ final class StudyView extends _ReadingView {
   /// What a change from the menu became: the sentence when it did not
   /// happen, the study it made or filled opened when it did.
   void _became(StudyResult result) => switch (result) {
-    StudyProblem(:final sentence) => requests.say(sentence),
+    final StudyProblem problem => requests.say(
+      problem.sentence,
+      action: retryAction(problem, _became),
+    ),
     StudyDone(:final opened?, :final chapter) => unawaited(
       requests.open(opened, game: chapter ?? 0),
     ),

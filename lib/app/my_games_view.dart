@@ -223,7 +223,7 @@ final class MyGamesView extends ModeView {
   /// user picks.
   Future<void> _addGameToStudy(Puzzle puzzle) async {
     final game = await _training.sources.gameOf(puzzle);
-    await _requests.addToStudy([studyDraft(puzzle, game)]);
+    await _requests.studies.add([studyDraft(puzzle, game)]);
   }
 
   int _puzzlesOf(CheckedGame checked) =>

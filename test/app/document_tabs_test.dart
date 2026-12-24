@@ -491,6 +491,23 @@ void main() {
     expect(UndoReach.hashes.intersection(reach.toSet()), isEmpty);
   });
 
+  test(
+    'an empty board asked for again is the last tab, and moves none',
+    () async {
+      await w.requests.open(kidMain);
+      await w.requests.open(benkoMain);
+      final documents = w.requests.documents;
+      await documents.newBoard();
+      final blank = documents.tabs.selected;
+      expect(documents.tabs.open, [kidMain, benkoMain, blank]);
+      // Played on, it keeps the place it has.
+      w.session.playMove('e2e4');
+      await documents.select(kidMain);
+      await documents.select(blank);
+      expect(documents.tabs.open, [kidMain, benkoMain, blank]);
+    },
+  );
+
   test('analysis tabs are numbered from the second', () async {
     // A blank board is reused; one with a move on it is not.
     w.session.playMove('e2e4');

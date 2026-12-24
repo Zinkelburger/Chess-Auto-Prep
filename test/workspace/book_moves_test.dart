@@ -200,6 +200,49 @@ void main() {
     },
   );
 
+  test('a chapter is its own side\'s whichever way the board is turned; a '
+      'game is the board\'s', () async {
+    await read();
+    fixture.session.flip();
+    expect(fixture.session.orientation, Side.black);
+    expect(moves.side, Side.white);
+    final walked = moves.walked();
+    expect(walked.answersInOpen(Fen.initial.position), isTrue);
+    expect([for (final (ref, _) in walked.others) ref.name], ['Knights']);
+    await fixture.session.open(fixture.ref, game: 0);
+    fixture.session.flip();
+    expect(moves.side, fixture.session.orientation);
+  });
+
+  test('the chapter\'s own saves read nothing until another is open', () async {
+    await read();
+    final opened = fixture.store.opens;
+    shelf.forget(fixture.ref.path);
+    await pumpEventQueue();
+    expect(fixture.store.opens, opened);
+    shelf.forget(chapterRef('e4', 'Knights').path);
+    await pumpEventQueue();
+    expect(shelf.stale, isFalse);
+    expect(
+      fixture.store.opens,
+      opened + 2,
+      reason: 'the two that changed, not the third',
+    );
+  });
+
+  test('a pass, written to show a threat, is no move of the book', () async {
+    const threat =
+        '// Color: White\n\n[Event "x"]\n\n1. e4 e5 2. -- d5 *\n\n'
+        '[Event "y"]\n\n1. e4 e5 2. Nf3 *\n';
+    fixture.store.documents[chapterRef('e4', 'Knights')] = Opened(
+      threat,
+      scriptedRevision(threat),
+    );
+    await read(book: {'e4'});
+    final here = moves.at(after(['e2e4', 'e7e5']), Side.white);
+    expect([for (final move in here.moves) move.san], ['Nf3']);
+  });
+
   test('a game of a file and a draft beside it are not in the book', () async {
     files.listing = Repertoires([
       RepertoireFolder(

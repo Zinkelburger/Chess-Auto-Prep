@@ -31,7 +31,6 @@ import 'workspace_requests.dart';
 typedef ShellDialogs = ({
   VoidCallback saveCopy,
   VoidCallback saveHeld,
-  VoidCallback exportPgn,
   VoidCallback search,
   VoidCallback accounts,
   VoidCallback addPgn,
@@ -130,6 +129,10 @@ abstract base class ModeView {
 
   /// Whether editing offers the quiz markers a study's training reads.
   bool get studyTools => false;
+
+  /// Whether the game on the board is headed by its chapter's name, as the
+  /// list beside it calls it.
+  bool get chapterHeading => false;
 
   /// What a right-click on a move offers.
   MoveMenu? get moveMenu => null;

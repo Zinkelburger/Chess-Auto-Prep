@@ -1,3 +1,4 @@
+import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/document/document_session.dart';
 import 'package:chess_auto_prep/workspace/explorer/opening_names.dart';
@@ -36,6 +37,7 @@ void main() {
     WidgetTester tester,
     DocumentSession session, {
     OpeningNames? openings,
+    bool byChapter = false,
   }) async {
     final names = openings ?? OpeningNames(() async => const []);
     addTearDown(names.dispose);
@@ -44,7 +46,11 @@ void main() {
       MaterialApp(
         theme: darkTheme(),
         home: Scaffold(
-          body: ReadingHeader(session: session, openings: names),
+          body: ReadingHeader(
+            session: session,
+            openings: names,
+            byChapter: () => byChapter,
+          ),
         ),
       ),
     );
@@ -104,6 +110,44 @@ void main() {
     await pump(tester, viewed.session);
     expect(find.text('Carlsen, Magnus – Nakamura, Hikaru'), findsOneWidget);
     expect(find.text('1-0 · Tata Steel · 2024'), findsOneWidget);
+  });
+
+  testWidgets('a game being guessed does not say how it ended or what opening '
+      'it is', (tester) async {
+    final viewed = await viewerOver(threeGameFile);
+    addTearDown(viewed.dispose);
+    await viewed.open();
+    viewed.session.showOnlyTo(const NodePath.root());
+    await pump(tester, viewed.session);
+    expect(find.text('Carlsen, Magnus – Nakamura, Hikaru'), findsOneWidget);
+    expect(find.text('Tata Steel · 2024'), findsOneWidget);
+    expect(find.textContaining('1-0'), findsNothing);
+    final opening = find.byKey(const ValueKey('reading-opening'));
+    expect(tester.widget<Text>(opening).data, isEmpty);
+    viewed.session.showOnlyTo(null);
+    await tester.pump();
+    expect(find.text('1-0 · Tata Steel · 2024'), findsOneWidget);
+  });
+
+  testWidgets('Study heads a chapter by the name its list gives it, not its '
+      'event', (tester) async {
+    final study = await openStudy(
+      '[Event "Club championship"]\n[StudyName "Endings"]\n'
+      '[ChapterName "Rook against pawn"]\n[White "Smith"]\n[Black "Jones"]\n'
+      '[Result "1-0"]\n\n1. e4 e5 1-0\n\n'
+      '[Event "Endings: Lucena"]\n[StudyName "Endings"]\n'
+      '[ChapterName "Lucena"]\n[Result "*"]\n\n1. d4 *\n',
+    );
+    addTearDown(study.dispose);
+    await pump(tester, study.session, byChapter: true);
+    expect(find.text('Rook against pawn'), findsOneWidget);
+    expect(
+      find.text('Smith – Jones · 1-0 · Club championship'),
+      findsOneWidget,
+    );
+    study.session.showGame(1);
+    await tester.pump();
+    expect(find.text('Lucena'), findsOneWidget);
   });
 
   testWidgets('a viewed game names its opening: the main line\'s before a '

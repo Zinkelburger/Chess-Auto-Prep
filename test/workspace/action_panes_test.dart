@@ -1,12 +1,16 @@
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:chess_auto_prep/ui/workspace_sizes.dart';
 import 'package:chess_auto_prep/workspace/action_layout.dart';
 import 'package:chess_auto_prep/workspace/action_panes.dart';
+import 'package:chess_auto_prep/workspace/board/nav_row.dart';
 import 'package:chess_auto_prep/workspace/workspace_tabs.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/app_fonts.dart';
 import '../support/scripted_explorer.dart';
 import '../support/session_fixture.dart';
 
@@ -66,11 +70,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.getRect(pane(0)).width,
-        greaterThanOrEqualTo(movesPaneComfortWidth),
+        greaterThanOrEqualTo(toolPaneMinWidth),
       );
       expect(
         tester.getRect(pane(1)).width,
-        greaterThanOrEqualTo(searchPaneMinWidth),
+        greaterThanOrEqualTo(toolPaneMinWidth),
       );
       expect(layout.snapshot(), saved);
       layout.select(1);
@@ -80,7 +84,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.getRect(pane(1)).width,
-        greaterThanOrEqualTo(searchPaneMinWidth),
+        greaterThanOrEqualTo(toolPaneMinWidth),
       );
       final narrowed = layout.snapshot();
       await tester.binding.setSurfaceSize(const Size(1400, 900));
@@ -101,19 +105,54 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.getRect(pane(0)).width,
-        greaterThanOrEqualTo(movesPaneComfortWidth),
+        greaterThanOrEqualTo(toolPaneMinWidth),
       );
       expect(
         tester.getRect(pane(1)).width,
-        greaterThanOrEqualTo(searchPaneMinWidth),
+        greaterThanOrEqualTo(toolPaneMinWidth),
       );
       expect(
         tester.getRect(pane(2)).width,
-        greaterThanOrEqualTo(actionPaneMinWidth),
+        greaterThanOrEqualTo(toolPaneMinWidth),
       );
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('panes side by side stand one above the other in a card too '
+      'narrow for both, and are side by side again in a wider one', (
+    tester,
+  ) async {
+    final layout = await pumpPanes(tester);
+    layout.startBuilding();
+    final saved = layout.snapshot();
+    await tester.binding.setSurfaceSize(const Size(420, 680));
+    await tester.pumpAndSettle();
+    final (moves, search) = (tester.getRect(pane(0)), tester.getRect(pane(1)));
+    expect(moves.width, 420);
+    expect(search.width, 420);
+    expect(search.top, moves.bottom + paneGap);
+    // The gap still drags, up and down now.
+    await tester.dragFrom(
+      Offset(200, moves.bottom + paneGap / 2),
+      const Offset(0, 60),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getRect(pane(0)).height, greaterThan(moves.height));
+    layout.restore(saved);
+    // Too low to stack as well: whichever way squeezes them less.
+    await tester.binding.setSurfaceSize(const Size(320, 280));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(pane(1)).left, tester.getRect(pane(0)).left);
+    await tester.binding.setSurfaceSize(const Size(420, 200));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(pane(1)).top, tester.getRect(pane(0)).top);
+    await tester.binding.setSurfaceSize(const Size(900, 680));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(pane(1)).top, tester.getRect(pane(0)).top);
+    expect(layout.snapshot(), saved);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('Repertoires starts with Moves beside Expectimax and the '
       'book shut', (tester) async {
@@ -128,11 +167,7 @@ void main() {
     final search = tester.getRect(pane(1));
     expect(search.left, greaterThanOrEqualTo(moves.right));
     expect(search.height, moves.height);
-    expect(
-      search.width,
-      greaterThan(moves.width),
-      reason: 'the moves wrap; the table keeps its columns',
-    );
+    expect(search.width, moves.width);
     expect(layout.pane(0).isOpen(WorkspaceTab.explorer), isFalse);
     expect(layout.pane(0).isOpen(WorkspaceTab.search), isFalse);
     layout.reveal(WorkspaceTab.search);
@@ -533,8 +568,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Moves alone is a page: no tab row and no frame, the + in '
-      'its corner; a second tab brings the rows back', (tester) async {
+  testWidgets('Moves alone is a page: no tab row and no frame, the + with '
+      'the arrows; a second tab brings the rows back', (tester) async {
+    await tester.runAsync(loadAppFonts);
     final fixture = await openSession('[Result "*"]\n\n1. e4 *');
     final settings = SettingsStore();
     final explorer = explorerOver(fixture.session, settings: settings);
@@ -549,14 +585,34 @@ void main() {
       MaterialApp(
         theme: darkTheme(),
         home: Scaffold(
-          body: ActionPanes(
-            layout: layout,
-            body: (_, index, tab) => Text('Body $index ${tab.title}'),
+          body: Column(
+            children: [
+              Expanded(
+                child: ActionPanes(
+                  layout: layout,
+                  body: (_, index, tab) => Text('Body $index ${tab.title}'),
+                ),
+              ),
+              NavRow(
+                session: fixture.session,
+                tools: ({required compact}) =>
+                    PaneTools(layout: layout, compact: compact),
+              ),
+            ],
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
+    final forward = tester.getRect(find.byTooltip('Forward (→)'));
+    expect(find.text('Tools'), findsOneWidget);
+    expect(
+      tester
+          .renderObject<RenderParagraph>(find.text('Tools'))
+          .didExceedMaxLines,
+      isFalse,
+      reason: 'the word is whole',
+    );
     expect(find.byKey(const ValueKey('tab-row-0')), findsNothing);
     expect(find.text('Moves'), findsNothing);
     expect(find.text('Body 0 Moves'), findsOneWidget);
@@ -568,6 +624,13 @@ void main() {
     expect(find.byKey(const ValueKey('tab-row-1')), findsOneWidget);
     expect(find.text('Body 0 Moves'), findsOneWidget);
     expect(find.text('Body 1 Explorer'), findsOneWidget);
+    expect(find.text('Tools'), findsNothing, reason: 'the rows have their +');
+    expect(tester.getRect(find.byTooltip('Forward (→)')), forward);
+    expect(
+      tester.getSize(pane(1)).height,
+      greaterThan(tester.getSize(pane(0)).height),
+      reason: 'the moves scroll; a tool has its button to show',
+    );
     // The second pane's tab dragged onto the first: one pane again.
     layout.move(1, 0, WorkspaceTab.explorer);
     await tester.pumpAndSettle();

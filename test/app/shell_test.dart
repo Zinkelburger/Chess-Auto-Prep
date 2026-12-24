@@ -380,7 +380,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('PGN Viewer'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('games.pgn'));
+    await tester.tap(find.text('games'));
     await tester.pumpAndSettle();
     expect(w.session.source, games);
     expect(w.session.game, 0);

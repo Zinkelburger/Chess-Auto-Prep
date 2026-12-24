@@ -14,6 +14,7 @@ final class GameSummary {
   const GameSummary({
     required this.title,
     required this.result,
+    this.players,
     String? shortTitle,
     this.event = '',
     this.year = '',
@@ -23,6 +24,9 @@ final class GameSummary {
 
   /// `White – Black`, else the event, else `Game N`.
   final String title;
+
+  /// Who played it, when the file says so.
+  final String? players;
 
   /// [title] for a narrow row: `Karpov, A – Kasparov, G`, so that the second
   /// player is not what is cut off.
@@ -56,6 +60,7 @@ final class GameSummary {
   /// The same game called [title].
   GameSummary called(String title) => GameSummary(
     title: title,
+    players: players,
     result: result,
     event: event,
     year: year,
@@ -103,6 +108,7 @@ GameSummary summarizeTags(
       : white ?? black;
   return GameSummary(
     title: players ?? event ?? 'Game ${index + 1}',
+    players: players,
     shortTitle: white != null && black != null
         ? '${_shortName(white)} – ${_shortName(black)}'
         : null,

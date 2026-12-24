@@ -22,8 +22,6 @@ import 'workspace_tabs.dart';
 final class WorkspaceHooks {
   const WorkspaceHooks({
     this.header = true,
-    this.builder = false,
-    this.noteEditing = false,
     this.onAnnotate,
     this.editSwitch = false,
     this.onTurn,
@@ -50,13 +48,14 @@ final class WorkspaceHooks {
     this.onOpenTrap,
     this.onTogglePositions,
     this.onOpenPlace,
+    this.onOpenGap,
     this.onEditBooks,
     this.onSaveHeld,
     this.quietBoard = false,
-    this.largeBoard = false,
     this.paneActions,
     this.explorerFileBar,
     this.underHeading,
+    this.chapterHeading = _no,
   });
 
   /// Opens the edit strip on the move a right-click was on: `Comment this
@@ -73,8 +72,8 @@ final class WorkspaceHooks {
   /// Whether editing offers the quiz markers a study's training reads.
   final bool studyTools;
 
-  /// Whether Repertoires is on Train: the Analysis tab is the engine's, whose
-  /// room under the board stays blank so the board keeps its size.
+  /// Whether Repertoires is on Train: the Analysis tab has the engine, and
+  /// the board has the room it takes elsewhere.
   final bool trainingTools;
   final VoidCallback? onStudyLesson;
 
@@ -82,16 +81,16 @@ final class WorkspaceHooks {
   /// is read, such as where it left the user's book.
   final Widget? underHeading;
 
+  /// Whether a game is headed by its chapter's name, as Study's list and tab
+  /// call it.
+  final bool Function() chapterHeading;
+  static bool _no() => false;
+
   /// Whether the board has only what is in use under it, as a book has a
   /// diagram and nothing else: the engine's row while the engine is on, the
-  /// move field while it is typed in, the move's note when there is one or
-  /// while it is edited. The viewer's and Study's while reading.
+  /// move field while it is typed in. The viewer's and Study's while
+  /// reading.
   final bool quietBoard;
-
-  /// Whether the board starts as large as the window's height allows, taking
-  /// up to half the width from the card. The modes a game is read in; the
-  /// others have tools beside the moves that need the width.
-  final bool largeBoard;
 
   /// Under the explorer's databases while `This file` is chosen: the
   /// mode's way of narrowing the file's games.
@@ -106,6 +105,9 @@ final class WorkspaceHooks {
 
   /// Opens the chapter a move of the book was found in, where it leads.
   final ValueChanged<TreePlace>? onOpenPlace;
+
+  /// Opens the chapter the next gap is in, at the gap.
+  final ValueChanged<TreePlace>? onOpenGap;
 
   /// Shows the opening books, to edit them.
   final VoidCallback? onEditBooks;
@@ -165,8 +167,6 @@ final class WorkspaceHooks {
   /// the file's game counter under it. My games on its puzzles has neither: the puzzle says
   /// whose game it was and the list is how to get to another.
   final bool header;
-  final bool builder;
-  final bool noteEditing;
   final bool gameCounter;
   final GameOrdering? gameOrdering;
 

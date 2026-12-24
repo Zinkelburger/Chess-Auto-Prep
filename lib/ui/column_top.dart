@@ -1,0 +1,160 @@
+import 'package:flutter/material.dart';
+
+import 'list_sizes.dart';
+import 'search_field.dart';
+import 'theme.dart';
+import 'tool_button.dart';
+
+/// The line under a list column's name: what the list comes to (`2 lines
+/// due`, `827 games`), and at its end the one thing to do with all of it.
+///
+/// Its height never changes, so a filter turned on or a count that comes
+/// late moves no row under it.
+class SummaryLine extends StatelessWidget {
+  const SummaryLine({
+    super.key,
+    required this.summary,
+    this.action,
+    this.height = columnLineHeight,
+  });
+
+  final Widget summary;
+  final Widget? action;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: height,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.m),
+      child: Row(
+        children: [
+          Expanded(child: summary),
+          if (action != null) const SizedBox(width: Space.s),
+          ?action,
+        ],
+      ),
+    ),
+  );
+}
+
+/// How wide [words] are at the text size in use, for a line that says less
+/// where it has less room.
+double wordsWidth(BuildContext context, String words, TextStyle? style) {
+  final painter = TextPainter(
+    text: TextSpan(text: words, style: style),
+    textDirection: TextDirection.ltr,
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final width = painter.width;
+  painter.dispose();
+  return width.ceilToDouble() + 1;
+}
+
+/// The last line before a list's rows: the search, then what else narrows
+/// the list, then its `+`.
+class SearchLine extends StatelessWidget {
+  const SearchLine({
+    super.key,
+    required this.controller,
+    required this.hint,
+    required this.onChanged,
+    this.actions = const [],
+  });
+
+  final TextEditingController controller;
+
+  /// See [SearchField.hint].
+  final String hint;
+  final ValueChanged<String> onChanged;
+
+  /// [ColumnButton]s: the filter first, the `+` last.
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(
+      Space.m,
+      Space.xs,
+      actions.isEmpty ? Space.m : Space.xs,
+      Space.s,
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: columnSearchHeight),
+            child: SearchField(
+              controller: controller,
+              hint: hint,
+              onChanged: onChanged,
+            ),
+          ),
+        ),
+        if (actions.isNotEmpty) const SizedBox(width: Space.xs),
+        ...actions,
+      ],
+    ),
+  );
+}
+
+/// A tool button in a [SearchLine].
+class ColumnButton extends StatelessWidget {
+  const ColumnButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.selected,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  /// See [ToolButton.selected].
+  final bool? selected;
+
+  @override
+  Widget build(BuildContext context) => ToolButton(
+    icon: icon,
+    tooltip: tooltip,
+    onPressed: onPressed,
+    selected: selected,
+    extent: const Size.square(columnButtonSize),
+  );
+}
+
+/// The foot of a list column: the way to what is not in the list, the
+/// deleted things and the earlier versions, out of the way until wanted.
+class ColumnFoot extends StatelessWidget {
+  const ColumnFoot({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.xs),
+      child: TextButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon, size: IconSize.action),
+        label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        style: const ButtonStyle(
+          padding: WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: Space.m),
+          ),
+        ),
+      ),
+    ),
+  );
+}

@@ -14,10 +14,11 @@ import 'book_mark.dart';
 import 'book_moves.dart';
 import 'gap_hunt.dart';
 import 'gap_walk.dart' show MissingReply;
+import 'repertoire_tree.dart' show TreePlace;
 import 'replies.dart';
 
 /// The Replies tab of the reading card: what the opponent plays at the
-/// position on the board, how often, and whether the chapter answers it.
+/// position on the board, how often, and whether the book answers it.
 ///
 /// One row per move, most likely first: the share in a gutter, the move,
 /// and a tick when the chapter already plays it, with how much of what the
@@ -27,7 +28,7 @@ import 'replies.dart';
 /// document's `[%score]` tokens, or `not searched` where no run
 /// reached it, and is left out where none did; nothing is worked out while
 /// browsing. A reply the opponent plays
-/// often enough and the chapter does not answer is a gap and its row says
+/// often enough and no chapter of the book answers is a gap and its row says
 /// so; the gap Next took the user to is the tinted row. Clicking a row plays
 /// the move, which at the opponent's move adds their reply and puts the
 /// board on our answer to write. Resting the pointer on a row draws its move
@@ -39,6 +40,7 @@ class RepliesPane extends StatefulWidget {
     required this.replies,
     required this.gaps,
     required this.book,
+    this.onOpenGap,
   });
 
   final DocumentSession session;
@@ -49,6 +51,9 @@ class RepliesPane extends StatefulWidget {
 
   /// The walk the status line counts, and the gap whose row is tinted.
   final GapHunt gaps;
+
+  /// Opens the chapter a gap is in, where it is.
+  final ValueChanged<TreePlace>? onOpenGap;
 
   @override
   State<RepliesPane> createState() => _RepliesPaneState();
@@ -110,7 +115,12 @@ class _RepliesPaneState extends State<RepliesPane>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Status(replies: widget.replies, gaps: widget.gaps),
+            _Status(
+              replies: widget.replies,
+              gaps: widget.gaps,
+              session: widget.session,
+              onOpenGap: widget.onOpenGap,
+            ),
             Expanded(
               child: Align(
                 alignment: Alignment.topLeft,
@@ -149,7 +159,8 @@ class _RepliesPaneState extends State<RepliesPane>
     // again, so an edit does not move the ticks.
     final walking = widget.gaps.walking;
     final covered =
-        !ourMove && (walking || rows.any((row) => row.covered != null));
+        !ourMove &&
+        (walking || rows.any((row) => row.covered != null && !row.gap));
     // The values a search wrote into the document; the column is left out
     // where none did, rather than saying so on every row.
     final valued = ourMove && rows.any((row) => row.score != null);
@@ -160,7 +171,7 @@ class _RepliesPaneState extends State<RepliesPane>
     final session = widget.session;
     final book = widget.book.at(
       session.cursor.fen,
-      session.orientation,
+      widget.book.side,
       repertoire: session.source?.repertoire,
     );
     return Column(
@@ -196,17 +207,24 @@ class _RepliesPaneState extends State<RepliesPane>
   }
 }
 
-/// One line above the rows: how the chapter is doing — the share of games it
-/// answers and the gaps left — then the model and its rating, which goes
+/// One line above the rows: how the book does on from the board's position —
+/// the share of what they play it answers and the gaps left — then the model and its rating, which goes
 /// first where the pane is too narrow for all of it; and at its end the way
 /// to the next gap, off while there is none.
 class _Status extends StatelessWidget {
-  const _Status({required this.replies, required this.gaps});
+  const _Status({
+    required this.replies,
+    required this.gaps,
+    required this.session,
+    required this.onOpenGap,
+  });
 
   final Replies replies;
   final GapHunt gaps;
+  final DocumentSession session;
+  final ValueChanged<TreePlace>? onOpenGap;
 
-  /// How the chapter is doing, as far as the last walk can say.
+  /// How the book does from here, as far as the last walk can say.
   List<String> get _facts {
     // An old walk is not shown as the answer once a new one failed.
     if (gaps.problem != null) return const ['Could not find gaps'];
@@ -220,9 +238,18 @@ class _Status extends StatelessWidget {
             walk.positionsUnanswered == walk.positionsAsked)) {
       return const [];
     }
-    final found = walk.gaps.length;
+    final here = session.cursor.fen.position;
+    if (walk.reachOf(here) == null) {
+      // Of a line the opponent hardly lets happen, only that is known.
+      return [
+        if (walk.book.opens(here) && walk.positionsUnanswered == 0)
+          'Rarer than 1 in ${replies.onceIn} games',
+      ];
+    }
+    final covered = walk.coveredAt(here);
+    final found = walk.gapsFrom(here).length;
     return [
-      if (walk.positionsUnanswered == 0) '${_percent(walk.covered)} covered',
+      if (covered != null) '${_percent(covered)} covered',
       found == 1 ? '1 gap' : '$found gaps',
     ];
   }
@@ -252,7 +279,9 @@ class _Status extends StatelessWidget {
               ),
             ),
             OutlinedButton.icon(
-              onPressed: gaps.canNextGap ? gaps.nextGap : null,
+              onPressed: gaps.canNextGap
+                  ? () => gaps.nextGap(open: onOpenGap)
+                  : null,
               icon: const Icon(AppIcons.skip, size: IconSize.action),
               label: const Text('Next gap'),
             ),
@@ -264,8 +293,9 @@ class _Status extends StatelessWidget {
 }
 
 const _coveredTip =
-    'Covered is how much of what they play your chapters answer. Where you '
-    'have two moves the weaker one counts, and rare replies are left out.';
+    'Covered is how much of what they play from here your book answers, in '
+    'any chapter. Where this chapter has two moves the weaker one counts, '
+    'and rare replies are left out.';
 
 /// The column names over the rows, in the rows' own widths.
 class _Header extends StatelessWidget {
@@ -400,50 +430,57 @@ class _ReplyRow extends StatelessWidget {
     );
   }
 
-  /// The name of the chapter that answers a reply this one does not; the word
-  /// for a reply it must answer and nothing does; a tick for any other move the
-  /// player's book plays, and at their turn how much of what comes after the
-  /// chapter's own is answered. Nothing for the rest.
+  /// The name of the chapter that answers a reply this one does not, or a
+  /// tick for any other move the player's book plays, and at their turn how
+  /// much of what comes after it is answered; the word for a reply nothing
+  /// answers. Nothing for the rest.
   Widget _mark(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final book = this.book;
+    final Widget mark;
     if (row.elsewhere case final chapter?) {
-      return Text(
-        chapter,
-        style: theme.textTheme.labelSmall,
-        overflow: TextOverflow.ellipsis,
+      mark = Tooltip(
+        message: switch (row.by) {
+          final move? => '${displaySan(context, move)} comes to $chapter',
+          null => book == null ? chapter : BookMark(book).tip,
+        },
+        child: Text(
+          chapter,
+          style: theme.textTheme.labelSmall,
+          overflow: TextOverflow.ellipsis,
+        ),
       );
-    }
-    if (row.gap) return Text('gap', style: theme.textTheme.labelSmall);
-    if (row.inRepertoire || book != null) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (book != null)
-            BookMark(book)
-          else
-            Icon(
-              AppIcons.tick,
-              size: IconSize.menu,
-              color: scheme.onSurfaceVariant,
-            ),
-          if (covered)
-            SizedBox(
-              width: replyCoveredWidth * textScaleOf(context),
-              child: Text(
-                switch (row.covered) {
-                  final part? => _percent(part),
-                  null => row.inRepertoire && !walking ? '–' : '',
-                },
-                textAlign: TextAlign.right,
-                style: monoText.copyWith(color: scheme.onSurface),
-              ),
-            ),
-        ],
+    } else if (book != null) {
+      mark = BookMark(book);
+    } else if (row.inRepertoire) {
+      mark = Icon(
+        AppIcons.tick,
+        size: IconSize.menu,
+        color: theme.colorScheme.onSurfaceVariant,
       );
+    } else if (row.gap) {
+      return Text('gap', style: theme.textTheme.labelSmall);
+    } else {
+      return const SizedBox.shrink();
     }
-    return const SizedBox.shrink();
+    if (!covered) return mark;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(child: mark),
+        SizedBox(
+          width: replyCoveredWidth * textScaleOf(context),
+          child: Text(
+            switch (row.covered) {
+              final part? => _percent(part),
+              null => walking ? '' : '–',
+            },
+            textAlign: TextAlign.right,
+            style: monoText.copyWith(color: theme.colorScheme.onSurface),
+          ),
+        ),
+      ],
+    );
   }
 }
 

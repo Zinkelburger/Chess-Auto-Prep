@@ -1,6 +1,7 @@
 import 'package:dartchess/dartchess.dart' show Side;
 
 import '../fen.dart';
+import '../lichess_game_link.dart';
 import '../position_setup.dart';
 import 'chapter.dart';
 import 'game_text.dart';
@@ -125,6 +126,20 @@ Pasted pastedBoard(String text, {required Side side}) {
   }
   return PastedBoard(_chapterOf(facing, game), note: others);
 }
+
+/// [text], the game Lichess gave for [link], as an analysis board seen from
+/// the side the link says.
+Pasted linkedBoard(String text, LichessGameLink link) =>
+    switch (pastedBoard(text, side: link.side)) {
+      // Said of the game: the clipboard held a link, and that was read.
+      PasteRefused() => const PasteRefused(
+        'That Lichess game has no moves that can be read.',
+      ),
+      PastedBoard(:final chapter, :final note) => PastedBoard(
+        withSide(chapter, link.side),
+        note: note,
+      ),
+    };
 
 /// The part of a pasted game that was read, written as a game of its own:
 /// its variations, comments and glyphs with it, and the tags that say who

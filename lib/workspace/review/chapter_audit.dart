@@ -12,6 +12,7 @@ import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/game_tree.dart';
 import '../../chess/pgn/tree_edit.dart' show pathOfSans, positionOf;
 import '../../chess/pv_text.dart';
+import '../../chess/repertoire_index.dart';
 import '../../diagnostics/log.dart';
 import '../../engines/engine.dart';
 import '../../engines/engine_supervisor.dart';
@@ -23,9 +24,10 @@ import '../../storage/chapter_files.dart';
 import '../../storage/eval_cache.dart';
 import '../../storage/settings_store.dart';
 import '../analysis/engine_jobs.dart';
-import '../book/gap_hunt.dart';
+import '../book/book_moves.dart';
 import '../book/gap_walk.dart';
 import '../book/replies.dart';
+import '../book/walked_book.dart';
 import '../document/document_session.dart';
 import '../latest.dart';
 import '../search/fill_states.dart' show fillEvalDepth;
@@ -89,9 +91,8 @@ final class AuditFailed extends AuditState {
 /// ([EngineJobs]); the board's engine waits while it runs.
 ///
 /// Before the engine is asked, the chapter is walked as the Replies tab
-/// walks it — [walkGaps] over what the repertoire answers
-/// ([RepertoireAnswers] and [answeredPositions]) at the floor the settings
-/// name — so the reach of each position, and which replies are the Replies
+/// walks it — [walkGaps] through it and the rest of the book in use
+/// ([BookMoves]) at the floor the settings name — so the reach of each position, and which replies are the Replies
 /// tab's, are the walk's own: the two tabs cannot disagree about either.
 ///
 /// Findings follow the chapter as it is now: a strong reply the user has
@@ -106,7 +107,7 @@ final class ChapterAudit extends ChangeNotifier {
     required AuditStore Function() store,
     required this._model,
     required this._settings,
-    required this._answers,
+    required this._book,
     required this._lookups,
   }) : _storeOf = store {
     _session.addListener(_documentChanged);
@@ -123,7 +124,7 @@ final class ChapterAudit extends ChangeNotifier {
   /// The opponent model the settings choose, whose shares a finding shows.
   OpponentModel get model => _settings.value.opponentModel;
   final SettingsStore _settings;
-  final RepertoireAnswers _answers;
+  final BookMoves _book;
   final RemoteQueue _lookups;
 
   AuditState _state = const AuditIdle();
@@ -253,7 +254,7 @@ final class ChapterAudit extends ChangeNotifier {
     try {
       final walk = await _gapWalk(ticket, chapter, source);
       if (walk != null) {
-        run.follow(walk, chapter.tree);
+        run.walk = walk;
         await _walk(run, ticket);
       }
     } on Object catch (error) {
@@ -270,27 +271,26 @@ final class ChapterAudit extends ChangeNotifier {
     return null;
   }
 
-  /// The chapter walked as the Replies tab walks it: the same answers
-  /// elsewhere in the repertoire, the same floor, the same model. Null when
+  /// The chapter walked as the Replies tab walks it: the same other chapters
+  /// of the book, the same floor, the same model. Null when
   /// the run was overtaken on the way.
   Future<GapWalk?> _gapWalk(
     Ticket ticket,
     Chapter chapter,
     ChapterRef source,
   ) async {
-    final elsewhere = await _answers.including(
-      source,
-      chapter.tree,
-      chapter.side,
-    );
+    await _book.ready(again: true);
     if (ticket.overtaken) return null;
     return walkGaps(
-      tree: chapter.tree,
+      root: chapter.tree.rootFen,
+      book: WalkedBook(
+        open: RepertoireIndex.of(chapter.tree, chapter.side),
+        others: _book.beside(source, chapter.side),
+      ),
       side: chapter.side,
       floor: 1 / _settings.value.coverOnceIn,
       shares: _model.sharesAt,
       overtaken: () => ticket.overtaken,
-      elsewhere: elsewhere,
     );
   }
 
@@ -349,7 +349,7 @@ final class ChapterAudit extends ChangeNotifier {
     AuditPosition position,
   ) async {
     final here = position.fen.position;
-    final reach = run.reach[here];
+    final reach = run.reachOf(here);
     final lines = await _linesAt(run, position.fen);
     if (lines == null) {
       return run.failure == null
@@ -380,8 +380,7 @@ final class ChapterAudit extends ChangeNotifier {
           position,
           lines: lines,
           shares: shares,
-          answered: run.answered,
-          gaps: run.gaps[here] ?? const {},
+          settled: run.settled,
           leadsInto: leadsInto,
           sanOf: sanOf,
           reach: reach,
@@ -527,27 +526,21 @@ final class _Run {
   final List<AuditPosition> positions;
   final ChessDbMoves? chessDb;
 
-  /// How often each position is reached, by [Fen.position], as the walk
-  /// worked it out; a position reached two ways takes the more often.
-  final reach = <String, double>{};
+  /// The chapter and the book walked, once they are.
+  GapWalk? walk;
 
-  /// The replies the walk lists as gaps, by the position they are played
-  /// from: the Replies tab's, so not the audit's.
-  final gaps = <String, Set<String>>{};
+  /// How often [position] is reached, as the walk worked it out.
+  double? reachOf(String position) => walk?.reachOf(position);
 
-  /// The positions the repertoire answers, this chapter or another.
-  Set<String> answered = const {};
-
-  /// Takes what [walk], over [tree], found.
-  void follow(GapWalk walk, GameTree tree) {
-    for (final MapEntry(key: path, value: reached) in walk.reach.entries) {
-      final position = tree.fenAt(path).position;
-      if (reached > (reach[position] ?? -1)) reach[position] = reached;
-    }
-    for (final gap in walk.gaps.whereType<MissingReply>()) {
-      (gaps[tree.fenAt(gap.at).position] ??= {}).add(gap.uci);
-    }
-    answered = walk.elsewhere.keys.toSet();
+  /// Whether the book answers [position], in this chapter or another or by
+  /// another order of moves, or the Replies tab lists it as a gap: not the
+  /// audit's either way.
+  bool settled(String position) {
+    final walk = this.walk;
+    return walk != null &&
+        (walk.book.answers(position) ||
+            walk.gapAt(position) != null ||
+            walk.intoBook(position) != null);
   }
 
   Engine? _engine;

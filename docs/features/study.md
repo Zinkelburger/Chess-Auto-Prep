@@ -16,13 +16,13 @@ the shared picker in `lib/workspace/document/study_picker.dart`.
 
 ## Navigate and organize
 
-The sidebar has two views. **Your studies** (its `⋯` **Study actions**
-holds **New study…**): `Search studies`, **Import chapters…**, then the
-studies; with none yet, `No studies yet.` and the filled **New study…**. A study: the back arrow (**Back to studies**, to the picker), its
-name with the `⋯` **Study actions**, **Import chapters…** beside **Send to
-Lichess…** (wrapping in a narrow column), **Train study**, **New
-chapter…**, `Search chapters`, then the chapters by ordinal, each with its
-`⋯` **Chapter actions**.
+The sidebar has two views. **Your studies**, with **Import chapters…** in its
+header: `Search studies` and a `+` (**New study…**), the studies, and
+**Deleted studies** under them; with none yet, `No studies yet.` and the
+filled **New study…**. A study: the back arrow (**Back to studies**), its name
+with the `⋯` **Study actions**, `3 chapters` with **Train study**, `Search
+chapters` and a `+` (**New chapter…**), then the chapters by ordinal, each
+with its `⋯` **Chapter actions**.
 Chapter names have full-name tooltips, the active chapter is highlighted and
 revealed on selection, and filtering preserves the original chapter ordinals.
 Drag an ordinal to reorder when the search is empty; **Move to position…** in
@@ -42,11 +42,14 @@ as in `Sicilian Defense: Najdorf Variation`. The chapter menu provides
 **Move to position…**, **Move up/down**, **Copy chapter PGN**, **Clear comments,
 glyphs and shapes…**, **Clear variations…** and **Delete chapter…**. Changing a starting
 position or clearing material asks for confirmation. The last chapter cannot
-be deleted. The study menu (**Study actions**) provides **New study…**,
-**Rename study…**, **Export study PGN…**, **Copy study PGN** and **Delete
-study…**, plus **Retry save** when a write failed. Actions ▸ File has
-**New study…**, **New chapter…**, **Import chapters…** and **Send to
-Lichess…** too, off where the panel's are.
+be deleted. The study menu (**Study actions**) provides **Import chapters…**,
+**Send to Lichess…**, **Rename study…**, **Export study PGN…**, **Copy study
+PGN** and **Delete study…**, plus **Retry save** when a write failed.
+A new study, an import or a rename that was not saved also says so with **Retry
+save** beside the sentence, in the status bar or the dialog that asked, whatever
+the sidebar lists; asked for another study first, it saves both. Actions
+▸ File has **New study…**, **New chapter…**, **Import chapters…** and **Send
+to Lichess…** too, off where the panel's are.
 
 ## Import and export
 
@@ -112,7 +115,9 @@ card's foot, Study opening on **Edit**, where every change autosaves, and
 **Read** holding what is done on the board until saved. A change to the
 study itself — a chapter renamed, moved, tagged, given a start or a training
 side, chapters imported, the links a send writes — is written on Read too,
-with any moves held so far. A chapter opens on its moves alone; **Train**,
+with any moves held so far. A chapter is headed by the name the list and the tab
+give it, with its players, result, event and year under that; it opens on its
+moves alone; **Train**,
 **Game review**, **Solitaire**, **My books**, **Explorer** and **Analysis**
 open under them from the card's `+` or the Actions. **Read in PGN Viewer**
 shows the chapter among the study's games in the viewer; its **Open in

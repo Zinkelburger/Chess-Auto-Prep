@@ -64,7 +64,7 @@ void main() {
   }
 
   /// The share of the board pane, as the user last dragged it.
-  double boardShare(WidgetTester tester) => tester
+  double? boardShare(WidgetTester tester) => tester
       .widget<BoardAndCard>(find.byType(BoardAndCard))
       .layout!
       .boardFraction;

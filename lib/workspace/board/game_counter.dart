@@ -27,6 +27,7 @@ class GameCounter extends StatelessWidget {
         return GameStepper(
           at: at < 0 ? null : at,
           total: order.length,
+          alignment: MainAxisAlignment.end,
           onShow: (index) => session.showGame(order[index]),
         );
       },

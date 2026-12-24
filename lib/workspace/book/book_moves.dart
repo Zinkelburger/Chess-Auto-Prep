@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart' show IterableExtension;
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart';
 
@@ -11,9 +12,16 @@ import '../../storage/chapter_files.dart';
 import '../document/document_session.dart';
 import 'books.dart';
 import 'repertoire_shelf.dart';
+import 'walked_book.dart';
 
 /// A move as each chapter that plays it has it.
 typedef SeenMove = List<(IndexedMove, ChapterRef)>;
+
+/// What a chapter is called to a reader in [repertoire], the one on screen:
+/// its own name there, else with whose it is, since every repertoire has its
+/// `Main`.
+String chapterNameIn(String? repertoire, ChapterRef ref) =>
+    ref.repertoire == repertoire ? ref.name : '${ref.repertoire} · ${ref.name}';
 
 /// One move the book plays, and the chapters that play it.
 final class BookMove {
@@ -24,8 +32,6 @@ final class BookMove {
     required this.chapters,
   });
 
-  /// Chapters of [repertoire], the one on screen, go by their own names; any
-  /// other says whose it is, since every repertoire has its `Main`.
   factory BookMove._of(SeenMove seen, String? repertoire) {
     seen.sort((a, b) => b.$1.lines.compareTo(a.$1.lines));
     final first = seen.first.$1.node;
@@ -36,9 +42,7 @@ final class BookMove {
       chapters: [
         for (final (move, ref) in seen)
           (
-            name: ref.repertoire == repertoire
-                ? ref.name
-                : '${ref.repertoire} · ${ref.name}',
+            name: chapterNameIn(repertoire, ref),
             note: displayComment(move.node.comment ?? ''),
           ),
       ],
@@ -75,6 +79,7 @@ final class BookMoves extends ChangeNotifier {
   }) {
     _shelf.addListener(_changed);
     _books.addListener(_changed);
+    _session.addListener(_followSource);
   }
 
   final DocumentSession _session;
@@ -83,6 +88,11 @@ final class BookMoves extends ChangeNotifier {
 
   /// The chapter on the board, indexed from the session's own tree.
   ({GameTree tree, RepertoireIndex index})? _live;
+
+  /// The chapter that was open when the files were last up to date. Its own
+  /// saves since then change nothing here, since it is read from the session.
+  ({ChapterRef? source})? _currentFor;
+  ChapterRef? _source;
 
   int _watching = 0;
   bool _reading = false;
@@ -99,11 +109,66 @@ final class BookMoves extends ChangeNotifier {
   /// What was read last stays while the files are read again, so the marks
   /// do not go and come as a chapter saves itself.
   void _changed() {
-    if (_disposed || _watching == 0) return;
-    if (_shelf.stale && _shelf.problem == null && !_reading) {
-      unawaited(_read());
-    }
+    if (_disposed) return;
+    if (!_shelf.stale) _currentFor = (source: _session.source);
+    if (_watching == 0) return;
+    if (_behind && _shelf.problem == null && !_reading) unawaited(_read());
     notifyListeners();
+  }
+
+  /// Another chapter: what was written to the one left is read now.
+  void _followSource() {
+    if (_session.source == _source) return;
+    _source = _session.source;
+    _changed();
+  }
+
+  /// Whether every change to the files has been read.
+  bool get current => !_shelf.stale;
+
+  /// Whether the files changed by more than the open chapter's own saves.
+  bool get _behind {
+    if (!_shelf.stale) return false;
+    final source = _session.source;
+    return source == null ||
+        _currentFor != (source: source) ||
+        !_shelf.changedOnly(source.path);
+  }
+
+  /// Completes once the chapters can be looked up: read at least once, and
+  /// again where another chapter was open since; or, when [again], with
+  /// every change there is. Throws when they cannot be read.
+  Future<void> ready({bool again = false}) async {
+    final settled =
+        _shelf.version > 0 &&
+        !again &&
+        _currentFor == (source: _session.source);
+    if (settled || !_shelf.stale) return;
+    await _shelf.read(gone: () => _disposed);
+    if (_shelf.problem case final problem? when !_disposed) {
+      throw StateError(problem);
+    }
+  }
+
+  /// The side whose book counts for the board: the chapter's own, whichever
+  /// way the board is turned, and the board's for a game or an analysis.
+  Side get side => _open()?.$2.side ?? _session.orientation;
+
+  /// The chapters [at] looks in for [side], as the gap walk takes them.
+  WalkedBook walked() {
+    final open = _open();
+    return WalkedBook(open: open?.$2, others: beside(open?.$1, side));
+  }
+
+  /// The book's chapters for [side] but [chapter], its repertoire's first.
+  List<(ChapterRef, RepertoireIndex)> beside(ChapterRef? chapter, Side side) {
+    final others = [
+      for (final other in chapters(side))
+        if (other.$1 != chapter) other,
+    ];
+    bool near((ChapterRef, RepertoireIndex) other) =>
+        other.$1.repertoire == chapter?.repertoire;
+    return [...others.where(near), ...others.whereNot(near)];
   }
 
   Future<void> _read() async {
@@ -136,7 +201,7 @@ final class BookMoves extends ChangeNotifier {
     final seen = <String, SeenMove>{};
     for (final (ref, index) in chapters) {
       for (final move
-          in index.movesAt(position)?.values ?? const <IndexedMove>[]) {
+          in index.playedAt(position)?.values ?? const <IndexedMove>[]) {
         (seen[move.node.uci] ??= []).add((move, ref));
       }
     }
@@ -195,6 +260,7 @@ final class BookMoves extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _session.removeListener(_followSource);
     _shelf.removeListener(_changed);
     _books.removeListener(_changed);
     super.dispose();
@@ -224,7 +290,7 @@ final class BookHere {
     }
     final seen = [
       for (final (ref, index) in _answers)
-        if (index.movesAt(position)?.isNotEmpty ?? false)
+        if (index.playedAt(position)?.isNotEmpty ?? false)
           if (index.into(position) case final into?) (into, ref),
     ];
     return seen.isEmpty ? null : BookMove._of(seen, _repertoire);

@@ -5,26 +5,25 @@ import 'package:flutter/material.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/theme.dart';
 import '../action_layout.dart';
+import 'board_room.dart';
 
-/// The board and reading card share the width recorded by the layout.
-/// Pixel minima keep both usable as the window changes; the current mode
-/// supplies their content without replacing the retained layout owner.
+/// The board and the card beside it, with the gutter between them as the
+/// divider. Until it is dragged the board has its [startingBoardWidth];
+/// after that the share the layout keeps. Pixel minima keep both usable as
+/// the window changes.
 class BoardAndCard extends StatefulWidget {
   const BoardAndCard({
     super.key,
     required this.board,
     required this.card,
     this.layout,
-    this.boardWidth,
+    required this.engineAsks,
   });
 
   final ActionLayout? layout;
 
-  /// How wide the board's side has to be for the largest board a room this
-  /// high takes. Until the divider is dragged the board's side is that wide,
-  /// between [defaultBoardFraction] and half the room; null keeps it at
-  /// [defaultBoardFraction].
-  final double Function(double height)? boardWidth;
+  /// The room the engine asks for under the board; 0 where it is not there.
+  final double engineAsks;
 
   final WidgetBuilder board;
   final WidgetBuilder card;
@@ -35,7 +34,8 @@ class BoardAndCard extends StatefulWidget {
 
 class BoardAndCardState extends State<BoardAndCard>
     with ListeningState<BoardAndCard> {
-  double _share = defaultBoardFraction;
+  /// What the divider was dragged to; null until it is.
+  double? _share;
 
   @override
   Listenable? listenableOf(BoardAndCard widget) => widget.layout;
@@ -43,41 +43,40 @@ class BoardAndCardState extends State<BoardAndCard>
   @override
   void initState() {
     super.initState();
-    _share = widget.layout?.boardFraction ?? defaultBoardFraction;
+    _follow();
   }
 
   @override
   void didUpdateWidget(BoardAndCard oldWidget) {
-    if (oldWidget.layout != widget.layout) {
-      _share = widget.layout?.boardFraction ?? defaultBoardFraction;
-    }
+    if (oldWidget.layout != widget.layout) _follow();
     super.didUpdateWidget(oldWidget);
   }
 
-  @override
-  void changed() =>
-      setState(() => _share = widget.layout?.boardFraction ?? _share);
+  void _follow() => _share = widget.layout?.boardFraction;
 
-  void _resize(double share) {
-    setState(() => _share = share.clamp(0.2, 0.8));
+  @override
+  void changed() => setState(_follow);
+
+  void _resize(double? share) {
+    setState(() => _share = share?.clamp(0.2, 0.8));
     widget.layout?.resizeBoard(_share);
   }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, room) {
-      final width = max(0.0, room.maxWidth - paneDividerWidth);
+      final width = room.maxWidth;
       final minimum = min(
         boardPaneMinWidth,
         width * boardPaneMinWidth / (boardPaneMinWidth + readingPaneMinWidth),
       );
       final maximum = width - min(readingPaneMinWidth, width - minimum);
-      final fit = _share == defaultBoardFraction ? widget.boardWidth : null;
-      final wanted = fit == null
-          ? width * _share
-          : fit(room.maxHeight).clamp(width * _share, width / 2);
+      final wanted = switch (_share) {
+        final share? => width * share,
+        null => startingBoardWidth(room.biggest, engineAsks: widget.engineAsks),
+      };
       final first = wanted.clamp(minimum, maximum);
-      final share = width == 0 ? _share : first / width;
+      final share = width == 0 ? 0.5 : first / width;
       return Stack(
         children: [
           Row(
@@ -87,18 +86,14 @@ class BoardAndCardState extends State<BoardAndCard>
                 width: first,
                 child: widget.board(context),
               ),
-              Container(
-                width: paneDividerWidth,
-                color: Theme.of(context).colorScheme.outlineVariant,
-              ),
               Expanded(child: widget.card(context)),
             ],
           ),
           Positioned(
-            left: first - paneDividerGrab,
+            left: first - Space.l,
             top: 0,
             bottom: 0,
-            width: 2 * paneDividerGrab + paneDividerWidth,
+            width: Space.l,
             child: Semantics(
               label: 'Board width',
               onIncrease: () => _resize(share + 0.05),
@@ -108,7 +103,7 @@ class BoardAndCardState extends State<BoardAndCard>
                 child: GestureDetector(
                   key: const ValueKey('board-card-divider'),
                   behavior: HitTestBehavior.opaque,
-                  onDoubleTap: () => _resize(defaultBoardFraction),
+                  onDoubleTap: () => _resize(null),
                   onHorizontalDragUpdate: width == 0
                       ? null
                       : (drag) => _resize(

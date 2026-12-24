@@ -20,12 +20,16 @@ class ChapterRow extends StatelessWidget {
     required this.onOpen,
     this.onDrop,
     this.asking = false,
+    this.due = 0,
   });
 
   final OutlineChapter chapter;
 
   /// Whether a lesson asks for moves, so the chapter's own are blank.
   final bool asking;
+
+  /// How many of its lines are due.
+  final int due;
   final ValueChanged<ChapterRef> onOpen;
 
   /// Lines dropped on this chapter become lines of it. Null for a chapter
@@ -103,25 +107,19 @@ class ChapterRow extends StatelessWidget {
           ),
         ),
         if (draft)
-          Padding(
-            padding: const EdgeInsets.only(left: Space.s),
-            child: Text('Proposed', style: theme.textTheme.labelSmall),
-          ),
-        if (chapter.lines case final lines?)
-          Padding(
-            padding: const EdgeInsets.only(left: Space.s),
-            child: Text(
-              lines == 1 ? '1 line' : '$lines lines',
-              style: theme.textTheme.labelSmall,
-            ),
-          ),
+          const RowFact('Proposed')
+        else if (due > 0)
+          RowFact('$due due')
+        else if (chapter.lines case final lines?)
+          RowFact(lines == 1 ? '1 line' : '$lines lines'),
       ],
     );
   }
 }
 
-/// One line of the open chapter: what it is called, where it starts, and the
-/// menu of what can be done to it. It can be picked up and dropped on a
+/// One line of the open chapter: its name, or its moves when it has none of
+/// its own, and the menu of what can be done to it. The moves of a named line
+/// are on hover: a few letters of both would tell neither. It can be picked up and dropped on a
 /// chapter or on another line, and other lines can be dropped on it.
 class LineRow extends StatelessWidget {
   const LineRow({
@@ -172,38 +170,53 @@ class LineRow extends StatelessWidget {
   }
 
   Widget _row(BuildContext context) {
-    final theme = Theme.of(context);
+    final moves = displaySan(context, line.moves);
     return ListRow(
       selected: current,
       picked: selected,
       onTap: onTap,
       padding: const EdgeInsets.only(left: Space.m + outlineIndent),
       menu: actions,
-      child: Row(
-        children: [
-          if (!line.shared) ...[
-            Flexible(
-              child: Tooltip(
-                message: line.name,
-                child: Text(line.name, overflow: TextOverflow.ellipsis),
-              ),
-            ),
-            const SizedBox(width: Space.s),
-          ],
-          Expanded(
-            child: Tooltip(
-              message: displaySan(context, line.moves),
-              child: Text(
-                displaySan(context, line.moves),
+      child: Tooltip(
+        message: line.shared ? moves : '${line.name}\n$moves',
+        child: line.shared
+            ? Text(
+                moves,
                 overflow: TextOverflow.ellipsis,
                 style: monoText.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
-              ),
-            ),
-          ),
-        ],
+              )
+            : _LineName(line.name),
       ),
+    );
+  }
+}
+
+/// A line's name, cut before the ending that tells it from its neighbours:
+/// a course numbers its lines (`3.f4 d5 4.exd5 #7`), and one played from
+/// another line is called after it and its own first move
+/// (`Classical — 6...Be7`).
+class _LineName extends StatelessWidget {
+  const _LineName(this.name);
+
+  final String name;
+
+  static final _ending = RegExp(r' (#\d+|— \S{1,12})$');
+
+  @override
+  Widget build(BuildContext context) {
+    final ending = _ending.firstMatch(name)?.group(0);
+    if (ending == null || ending.length == name.length) {
+      return Text(
+        displaySan(context, name),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
+    return CutName(
+      displaySan(context, name.substring(0, name.length - ending.length)),
+      displaySan(context, ending),
     );
   }
 }

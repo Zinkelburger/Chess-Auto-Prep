@@ -178,8 +178,10 @@ void main() {
       await pump(tester);
       expect(position(tester).pixels, 0);
       await pump(tester, active: 30);
-      expect(position(tester).pixels, 30 * listRowHeight);
-      expect(find.text('Chapter 30'), findsOneWidget);
+      // With the chapters before it above it, not at the very top.
+      expect(position(tester).pixels, lessThan(30 * listRowHeight));
+      expect(find.text('Chapter 29').hitTestable(), findsOneWidget);
+      expect(find.text('Chapter 30').hitTestable(), findsOneWidget);
     });
 
     testWidgets('the last row that fits whole is in view already', (

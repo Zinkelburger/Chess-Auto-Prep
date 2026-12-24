@@ -93,7 +93,7 @@ void main() {
       await show(tester);
       expect(inStrip(find.text('1 line due')), findsOneWidget);
       expect(
-        find.textContaining(' · 1 due'),
+        find.textContaining('1 due · '),
         findsOneWidget,
         reason: 'on its repertoire',
       );
@@ -159,7 +159,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(inStrip(find.text('No lines due')), findsOneWidget);
       expect(
-        find.textContaining(' · 1 due'),
+        find.textContaining('1 due · '),
         findsOneWidget,
         reason: 'still due in KID',
       );
@@ -176,7 +176,7 @@ void main() {
         'day, and when a sitting ends', (tester) async {
       due(0, now.add(const Duration(days: 1)));
       await show(tester);
-      expect(inStrip(find.text('1 tomorrow')), findsOneWidget);
+      expect(inStrip(find.text('1 due tomorrow')), findsOneWidget);
       now = now.add(const Duration(days: 1));
       for (final state in [
         AppLifecycleState.inactive,

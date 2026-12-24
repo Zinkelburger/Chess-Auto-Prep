@@ -18,6 +18,9 @@ const _stillFrom = 0.08;
 const _stillTo = 0.7;
 const _broughtTo = 0.25;
 
+/// How long the page takes to turn.
+const _turn = Duration(milliseconds: 100);
+
 /// How much of the page the indents of nested variations may take: deeper
 /// lines keep the last indent, so a course eleven lines deep still has room
 /// for its words.
@@ -45,10 +48,7 @@ class ShownMove {
   /// Scrolls the page when the move is not where it is comfortably read,
   /// bringing it to a quarter of the way down with what follows it below.
   /// Between those heights the page holds still as the cursor walks it.
-  void bringUp({
-    Duration duration = const Duration(milliseconds: 100),
-    bool clicked = false,
-  }) {
+  void bringUp({Duration duration = _turn, bool clicked = false}) {
     final move = _at;
     if (move == null || !move.mounted || _isWellPlaced(move, clicked)) return;
     unawaited(
@@ -143,6 +143,13 @@ class _MoveListState extends State<MoveList> {
   /// The move in [_around] that the page is held by until it is laid out.
   NodePath? _held;
 
+  /// Whether the cursor's move was in sight when the page last came to rest:
+  /// a reader who scrolled away from it is left where they are.
+  bool _inSight = true;
+
+  /// The size the page was last laid out in.
+  Size? _size;
+
   @override
   void initState() {
     super.initState();
@@ -176,20 +183,47 @@ class _MoveListState extends State<MoveList> {
     ..addPostFrameCallback((_) => _revealNow())
     ..ensureVisualUpdate();
 
-  void _revealNow() {
+  void _revealNow({Duration? over}) {
     if (!mounted) return;
+    _inSight = true;
     final move = widget.cursor.value;
     final clicked = _shown.clicked == move;
     _shown.clicked = null;
     if (move.isRoot) return _toTop();
     final block = widget.blocks.blockOf(move);
     if (block == null) return;
-    if (_shown.at != null) return _shown.bringUp(clicked: clicked);
+    if (_shown.at != null) {
+      return _shown.bringUp(clicked: clicked, duration: over ?? _turn);
+    }
     setState(() => _layOutAround(widget.blocks[block]));
     _scroll.jumpTo(-_scroll.position.viewportDimension * _broughtTo);
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _shown.bringUp(duration: Duration.zero),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _shown.bringUp(duration: Duration.zero);
+      // The jump came to rest before the move was there to be seen.
+      _inSight = true;
+    });
+  }
+
+  /// A pane made lower or narrower keeps the cursor's move in sight: the edit
+  /// strip opening under it, a tool beside or below it, the window.
+  void _sizedTo(Size size) {
+    if (size == _size) return;
+    final first = _size == null;
+    _size = size;
+    if (first || !_inSight || widget.cursor.value.isRoot) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.cursor.value.isRoot || _seesCursor()) return;
+      _revealNow(over: Duration.zero);
+    });
+  }
+
+  void _cameToRest() {
+    if (mounted) _inSight = widget.cursor.value.isRoot || _seesCursor();
+  }
+
+  bool _seesCursor() {
+    final move = _shown.at;
+    return move != null && move.mounted && ShownMove._isWellPlaced(move, true);
   }
 
   void _toTop() {
@@ -283,7 +317,19 @@ class _MoveListState extends State<MoveList> {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, room) => _page(_PageRoom(room.maxWidth)),
+    builder: (context, room) {
+      _sizedTo(room.biggest);
+      return NotificationListener<ScrollEndNotification>(
+        // After the frame: where the page came to rest is not laid out yet.
+        onNotification: (_) {
+          WidgetsBinding.instance
+            ..addPostFrameCallback((_) => _cameToRest())
+            ..ensureVisualUpdate();
+          return false;
+        },
+        child: _page(_PageRoom(room.maxWidth)),
+      );
+    },
   );
 
   Widget _page(_PageRoom room) {

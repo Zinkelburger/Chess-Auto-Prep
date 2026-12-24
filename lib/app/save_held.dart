@@ -47,7 +47,7 @@ Future<void> saveHeld(
           'The document changed while you chose. Nothing was added.',
         );
       }
-      await requests.addToStudy([?gameDraft(session)]);
+      await requests.studies.add([?gameDraft(session)]);
   }
 }
 

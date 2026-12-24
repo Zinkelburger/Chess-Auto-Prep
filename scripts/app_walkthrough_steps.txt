@@ -73,6 +73,8 @@ repertoires-audit-done
   tap text="Audit this chapter"
   wait text=Checked timeout=90000
 repertoires-expectimax-running
+  try tap tooltip="1 more tab"
+  try tap tooltip="2 more tabs"
   tap text=Expectimax
   tap tooltip="Start (Home)"
   tap tooltip="Forward (→)"
@@ -140,6 +142,7 @@ repertoires-course-outline
 train-home
   mode Repertoires
   try tap tooltip=Repertoires
+  wait text=Petroff
   type text=Petroff tooltip="Search repertoires"
   pause 1
   try tap text=Petroff
@@ -175,20 +178,18 @@ train-lesson-wrong-answer
   type text=d4 tooltip="Type a move" settle=false
   pause 0.3
 train-sitting-over
-  pause 3
-  type text=Nf3 tooltip="Type a move"
-  pause 2
-  type text=Bc4 tooltip="Type a move"
-  wait text=Replay
-  type text=e4 tooltip="Type a move"
-  pause 2
-  # Missed once, the line comes round again.
-  type text=e4 tooltip="Type a move"
+  # The move missed is shown until Next plays it.
+  tap text=Next
   pause 2
   type text=Nf3 tooltip="Type a move"
   pause 2
   type text=Bc4 tooltip="Type a move"
-  pause 3
+  wait text="Missed moves again · 1 left"
+  type text=e4 tooltip="Type a move"
+  # Missed once, the line comes round again, by its first move alone.
+  wait text="Reviewing"
+  type text=e4 tooltip="Type a move"
+  wait text="Back to lines"
 train-settings
   tap text="Back to lines"
   tap tooltip="Training actions"
@@ -198,9 +199,9 @@ train-settings
 [PGN Viewer]
 viewer-recent-files
   mode "PGN Viewer"
-  wait text="Annotated classics.pgn"
+  wait text="Annotated classics"
 viewer-annotated-game
-  tap text="Annotated classics.pgn"
+  tap text="Annotated classics"
   pause 2
 viewer-annotated-mid-game
   scroll text="Played in a box" dy=700
@@ -239,13 +240,16 @@ viewer-long-list
   when pgn_collections/Fischer.pgn
   tap text=Actions
   tap text="Close file"
-  tap text=Fischer.pgn
+  tap text=Fischer
   pause 3
+viewer-file-menu
+  tap tooltip="File actions"
+  then press Escape
 viewer-search-list
   when pgn_collections/Fischer.pgn
-  type text=Spassky tooltip="Search"
+  type text=Spassky tooltip="Search games"
   pause 1
-  then type text="" tooltip="Search"
+  then type text="" tooltip="Search games"
 viewer-filter
   when pgn_collections/Fischer.pgn
   tap tooltip="Filter games"
@@ -256,7 +260,7 @@ viewer-course
   when pgn_collections/LTR King's Indian Defense Part 2 - Gawain Jones.pgn
   tap text=Actions
   tap text="Close file"
-  tap text="LTR King's Indian Defense Part 2 - Gawain Jones.pgn"
+  tap tooltip="LTR King's Indian Defense Part 2 - Gawain Jones.pgn"
   pause 4
 viewer-game-number
   when pgn_collections/LTR King's Indian Defense Part 2 - Gawain Jones.pgn

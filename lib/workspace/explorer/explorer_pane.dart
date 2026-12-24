@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -174,22 +173,10 @@ class _ExplorerPaneState extends State<ExplorerPane>
             _OpeningName(session: widget.session, openings: widget.openings),
             Expanded(
               child: widget.explorer.choice.source == ExplorerSource.book
-                  // The book's columns are fixed, and its file a link: a
-                  // pane narrower than they need, such as the moves' half
-                  // of Repertoires' card, scrolls them sideways.
-                  ? LayoutBuilder(
-                      builder: (context, room) => SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: SizedBox(
-                          width: math.max(actionPaneMinWidth, room.maxWidth),
-                          height: room.maxHeight,
-                          child: TreePane(
-                            session: widget.session,
-                            tree: widget.tree,
-                            onOpen: widget.onOpenPlace,
-                          ),
-                        ),
-                      ),
+                  ? TreePane(
+                      session: widget.session,
+                      tree: widget.tree,
+                      onOpen: widget.onOpenPlace,
                     )
                   : _body(context),
             ),
@@ -211,21 +198,23 @@ class _ExplorerPaneState extends State<ExplorerPane>
             ? 'Reading the games…'
             : 'Reading the games… $done of $total',
       ),
-      ExplorerNothing(:final sentence) => _nothing(sentence),
-      ExplorerFailed(:final sentence) => _Sentence(
-        sentence,
-        retry: explorer.retry,
-        logIn:
-            explorer.recovery == ExplorerRecovery.login &&
-                widget.onLogIn != null
-            ? _logIn
-            : null,
-        offline: _offline(),
-        download:
-            explorer.recovery == ExplorerRecovery.download &&
-                widget.onDownloadTwic != null
-            ? _downloadTwic
-            : null,
+      ExplorerNothing(:final sentence) => _withPrepared(_Sentence(sentence)),
+      ExplorerFailed(:final sentence) => _withPrepared(
+        _Sentence(
+          sentence,
+          retry: explorer.retry,
+          logIn:
+              explorer.recovery == ExplorerRecovery.login &&
+                  widget.onLogIn != null
+              ? _logIn
+              : null,
+          offline: _offline(),
+          download:
+              explorer.recovery == ExplorerRecovery.download &&
+                  widget.onDownloadTwic != null
+              ? _downloadTwic
+              : null,
+        ),
       ),
       ExplorerShown(:final rows, :final answer) => _table(rows, answer),
     };
@@ -257,7 +246,7 @@ class _ExplorerPaneState extends State<ExplorerPane>
 
   BookHere get _book => widget.tree.moves.at(
     widget.session.cursor.fen,
-    widget.session.orientation,
+    widget.tree.moves.side,
     repertoire: widget.session.source?.repertoire,
   );
 
@@ -274,13 +263,14 @@ class _ExplorerPaneState extends State<ExplorerPane>
     onTap: () => _play(row),
   );
 
-  /// What the database has nothing about, and what the book plays there.
-  Widget _nothing(String sentence) {
+  /// [words] where the database says nothing or cannot be asked, over what
+  /// the book plays there all the same.
+  Widget _withPrepared(Widget words) {
     final prepared = _book.moves;
-    if (prepared.isEmpty) return _Sentence(sentence);
+    if (prepared.isEmpty) return words;
     return ListView(
       children: [
-        ListMessage(sentence, inset: Space.m),
+        words,
         for (final move in prepared) _row(ExplorerRow.unlisted(move), move),
       ],
     );

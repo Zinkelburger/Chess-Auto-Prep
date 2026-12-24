@@ -89,7 +89,10 @@ class SearchRunBar extends StatelessWidget {
               padding: const EdgeInsets.only(left: Space.m, right: Space.xs),
               child: Row(
                 children: [
-                  SizedBox(width: runWidth, child: _runButton()),
+                  SizedBox(
+                    width: runWidth,
+                    child: _runButton(tight: runWidth < searchRunWidth * scale),
+                  ),
                   if (depthInBar) ...[
                     const SizedBox(width: Space.s),
                     _depthBox(width: depthWidth),
@@ -99,20 +102,7 @@ class SearchRunBar extends StatelessWidget {
                     SizedBox(width: repliesWidth, child: replies),
                   ],
                   const Spacer(),
-                  if (onShowPositions case final show?)
-                    ToolButton(
-                      icon: AppIcons.positions,
-                      tooltip: 'Positions the searches found',
-                      onPressed: show,
-                    ),
-                  ToolButton(
-                    icon: AppIcons.settings,
-                    tooltip: settingsOpen
-                        ? 'Show results'
-                        : 'Expectimax settings',
-                    selected: settingsOpen,
-                    onPressed: onToggleSettings,
-                  ),
+                  ..._doors(),
                 ],
               ),
             ),
@@ -136,6 +126,22 @@ class SearchRunBar extends StatelessWidget {
       );
     },
   );
+
+  /// What the searches found and how they search, at the bar's end.
+  List<Widget> _doors() => [
+    if (onShowPositions case final show?)
+      ToolButton(
+        icon: AppIcons.positions,
+        tooltip: 'Positions the searches found',
+        onPressed: show,
+      ),
+    ToolButton(
+      icon: AppIcons.settings,
+      tooltip: settingsOpen ? 'Show results' : 'Expectimax settings',
+      selected: settingsOpen,
+      onPressed: onToggleSettings,
+    ),
+  ];
 
   Widget _depthBox({required double width}) => Tooltip(
     message: _book
@@ -200,8 +206,14 @@ class SearchRunBar extends StatelessWidget {
     ),
   );
 
-  /// Start, Resume or Pause: one button in one place.
-  Widget _runButton() {
+  /// Start, Resume or Pause: one button in one place. A [tight] one gives up
+  /// its margins before its word.
+  Widget _runButton({required bool tight}) {
+    final style = tight
+        ? FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: Space.s),
+          )
+        : null;
     final running = switch (fill.state) {
       final FillRunning running => running,
       _ => null,
@@ -210,6 +222,7 @@ class SearchRunBar extends StatelessWidget {
       return Tooltip(
         message: 'Finish the current position, then pause and keep the results',
         child: FilledButton.icon(
+          style: style,
           icon: const Icon(AppIcons.pause, size: IconSize.action),
           onPressed: running.stopping ? null : fill.finish,
           label: const Text('Pause'),
@@ -237,6 +250,7 @@ class SearchRunBar extends StatelessWidget {
             ? 'Replies followed $depth half-moves deep here; follow $next'
             : 'Searched $depth half-moves deep here; search $next',
         child: FilledButton.icon(
+          style: style,
           onPressed: fill.canStart ? () => onDeeper(next) : null,
           icon: const Icon(AppIcons.run, size: IconSize.action),
           label: const Text('Deeper'),
@@ -248,6 +262,7 @@ class SearchRunBar extends StatelessWidget {
           ? 'Go on from the search at this board'
           : 'Search from the board',
       child: FilledButton.icon(
+        style: style,
         onPressed: fill.canStart ? onSearch : null,
         icon: const Icon(AppIcons.run, size: IconSize.action),
         label: Text(
@@ -256,6 +271,8 @@ class SearchRunBar extends StatelessWidget {
               : _book
               ? 'Build'
               : 'Expectimax',
+          maxLines: 1,
+          softWrap: false,
         ),
       ),
     );

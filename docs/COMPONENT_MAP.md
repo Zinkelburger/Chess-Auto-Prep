@@ -22,9 +22,11 @@ and release builds. Use [the architecture contracts](ARCHITECTURE.md),
 - [`app/workspace_requests.dart`](../lib/app/workspace_requests.dart) coordinates
   opens, mode changes and dirty-draft decisions; its `analysis`
   ([`app/analysis_requests.dart`](../lib/app/analysis_requests.dart)) puts up
-  analysis boards and its `imports`
+  analysis boards, its `imports`
   ([`app/import_requests.dart`](../lib/app/import_requests.dart)) makes
-  repertoires of files and the clipboard.
+  repertoires of files and the clipboard, and its `studies`
+  ([`app/study_requests.dart`](../lib/app/study_requests.dart)) adds chapters
+  to a study.
   [`app/document_tabs.dart`](../lib/app/document_tabs.dart) keeps a tab with
   its document through renames, moves and deletes. [`app/mode.dart`](../lib/app/mode.dart)
   defines every top-level mode.
@@ -217,7 +219,10 @@ comes back to the level it was left on, and Back and Forward keep the id.
   then go by their own names; `leadingTo(after)` is a row's mark, and
   `beside(afters)` the moves the table has no row for. `BookMark`
   (`book_mark.dart`) draws the tick and its hover, and `ExplorerMoveRow(book:)`
-  has room for it.
+  has room for it. `side` is whose book the board on screen asks for, and
+  `walked()` the same chapters as `walkGaps` (`gap_walk.dart`) takes them: a
+  walk by position from one place, whose `GapWalk` says of any position after it
+  what is covered and which gaps are ahead.
 - `workspace/board/move_hover.dart` (`MoveHover`) is what resting on a move
   does in every pane: it writes the move to a `PointedMove`
   (`session.cursor.pointed`, or a board's own), which that board draws, or
@@ -230,9 +235,12 @@ comes back to the level it was left on, and Back and Forward keep the id.
   `line_folds.dart` (`session.cursor.folds`) owns which side lines are folded;
   `line_frame.dart` draws the rule that folds one, and `move_mark.dart` marks where
   each move is written, for the page to be held by it.
+- `workspace/board/board_room.dart` is the board's size: pure functions from the
+  room and the engine's lines, used by `BoardAndCard` for the column and `board_column.dart` for the board in
+  it. `ui/workspace_sizes.dart` holds the numbers, `ui/tab_fit.dart` which tabs a
+  full strip shows, `ui/shown_scrollbars.dart` the scrollbar kept in sight.
 - Repertoires starts with two panes on Read and Edit: Moves on the left, Expectimax
-  on the right (`ActionLayout.startBuilding`), the moves at 45% of the card
-  (`builderMovesShare`). Below 1480px (scaled with text size), library and
+  on the right (`ActionLayout.startBuilding`). Below 1480px (scaled with text size), library and
   chapter navigation share one column with Repertoires/Chapters tabs
   (`NavigationPages`); wider windows show both columns. Both pages retain their
   search and selection while switching or resizing, and what is due stands over
@@ -243,10 +251,11 @@ comes back to the level it was left on, and Back and Forward keep the id.
   `ActionPaneSplit.share`, which the mode's layout remembers. Rendering clamps
   allocations to the selected tools' widths, including nested splits, without
   overwriting saved proportions. Moves reserves 280px before text scaling when
-  space permits; insufficient space divides proportionally. A pane narrower than
-  its tab's least width scrolls
-  sideways: 320px for most tabs, 180px for Moves, 240px for Expectimax, whose
-  bar moves fields down when their text-scaled widths and the gear no longer fit. Repertoires and
+  space permits; insufficient space divides proportionally. Panes side by side
+  without their tabs' least widths stand one above the other; a tab in a pane
+  still narrower than its least scrolls sideways, with its scrollbar in sight.
+  The least is 180px for Moves and 240px for the rest; Expectimax's bar moves
+  fields down when their text-scaled widths and the gear no longer fit. Repertoires and
   the viewer open a tab picked from `+` under a lone pane
   (`ActionLayout.opensBeside`); the lesson (`LessonView`) fits half
   the card, its moves taking the height left and scrolling to the latest
