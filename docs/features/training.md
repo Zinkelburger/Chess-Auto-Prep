@@ -38,7 +38,9 @@ The `Train` tab between sittings, top to bottom:
   do: Review while lines are due. With neither, `Choose a line below to
   practice.` A paused scope has `Resume` instead.
 - **Review** — `Due`, `All learned` or `Choose lines`, which ticks lines for
-  this sitting and narrows Learn to the new ones among them.
+  this sitting and narrows Learn to the new ones among them. Players → `Train
+  these lines` starts a sitting over the book with those lines ticked, due or
+  not, and they stay ticked after it.
 - **Chapters | Lines | Mistakes · n**, each with a search. A chapter's row
   says `12 of 40 learned · 3 due`; a click trains it alone, its menu has
   `Review this chapter`, `Learn this chapter` and its pause. A line's row has

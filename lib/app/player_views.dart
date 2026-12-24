@@ -3,14 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../chess/fen.dart';
-import '../chess/pgn/game_tree.dart';
 import '../chess/players/player.dart';
 import '../features/players/analysis_panel.dart';
 import '../features/players/download_dialog.dart';
+import '../features/players/likely_lines.dart';
 import '../features/players/master_games_dialog.dart';
 import '../features/players/person_actions.dart';
 import '../features/players/person_header.dart' show backToList;
 import '../features/players/player_analysis.dart';
+import '../features/players/player_book.dart';
 import '../features/players/player_book_pane.dart';
 import '../features/players/player_dialogs.dart';
 import '../features/players/player_games.dart';
@@ -21,7 +22,7 @@ import '../ui/app_action.dart';
 import '../ui/app_icons.dart';
 import '../ui/pane_tabs.dart';
 import '../ui/screen_keys.dart';
-import '../workspace/book/book_verdict_view.dart' show leftBookMoment;
+import '../workspace/book/book_chip.dart';
 import '../workspace/document/session_results.dart';
 import '../workspace/workspace.dart';
 import '../workspace/workspace_tabs.dart';
@@ -38,6 +39,7 @@ final class PlayersView extends ModeView {
     this.requests,
     this.players, {
     this.onTrainStudy,
+    this.onTrainLines,
   }) : super(
          workspace,
          PaneTabs(
@@ -59,6 +61,9 @@ final class PlayersView extends ModeView {
   final PlayerModes players;
   final VoidCallback? onTrainStudy;
 
+  /// Trains the lines picked out of the book in use.
+  final ValueChanged<LinePick>? onTrainLines;
+
   late final _person = PersonActions(
     players: players.directory,
     saved: players.saved,
@@ -74,6 +79,7 @@ final class PlayersView extends ModeView {
     players.directory,
     players.analysis,
     players.hunt,
+    players.book,
     workspace.session,
     workspace.analysis,
   ]);
@@ -127,6 +133,28 @@ final class PlayersView extends ModeView {
     return true;
   }
 
+  /// [line] in the newest of their games that came to it by those moves.
+  Future<bool> _openLine(LikelyLine line) async {
+    final game = line.game;
+    return game != null && await _open(game, null, fen: line.fen);
+  }
+
+  /// How to get more games of the player open: from their accounts, or out of
+  /// the master games when they have none.
+  ({String label, VoidCallback run})? _moreGames(BuildContext context) {
+    final player = players.analysis.player;
+    if (player == null || players.analysis.busy) return null;
+    return player.accounts.isEmpty
+        ? (
+            label: 'Add master games…',
+            run: () => unawaited(_masterGames(context)),
+          )
+        : (
+            label: 'Get games…',
+            run: () => unawaited(_getGames(context, player)),
+          );
+  }
+
   /// The chosen player's games out of the master games database.
   Future<void> _masterGames(BuildContext context) async {
     final player = players.analysis.player;
@@ -157,7 +185,7 @@ final class PlayersView extends ModeView {
   @override
   Widget? tab(BuildContext context, WorkspaceTab tab) => switch (tab) {
     WorkspaceTab.player => PlayerTreePane(
-      analysis: players.analysis,
+      book: players.book,
       session: workspace.session,
       onSave: () => unawaited(players.saveLine()),
       onOpen: (i) =>
@@ -169,17 +197,17 @@ final class PlayersView extends ModeView {
     ),
     WorkspaceTab.playerBook => PlayerBookPane(
       book: players.book,
-      onBooks: requests.editBooks,
-      onOpen: (gap) async {
-        if (!await _open(gap.game, null)) return;
-        final game = players.analysis.corpus?.games[gap.game];
-        if (game != null &&
-            workspace.session.source?.path == game.source.file.path) {
-          workspace.session.cursor.goTo(
-            NodePath.of(List.filled(leftBookMoment(gap.gap), 0)),
-          );
-        }
+      session: workspace.session,
+      bookChip: BookChip(books: workspace.books, onEdit: requests.editBooks),
+      onOpen: (line) => unawaited(_openLine(line)),
+      onBook: (place) =>
+          unawaited(requests.readInRepertoires(place.chapter, place.sans)),
+      onAddLine: (line) async {
+        if (await _openLine(line)) await players.saveLine();
       },
+      onTrain: (pick) => onTrainLines?.call(pick),
+      onBooks: requests.editBooks,
+      onGames: _moreGames,
     ),
     _ => null,
   };
@@ -236,16 +264,10 @@ final class PlayersView extends ModeView {
               },
         group: 'Analysis',
       ),
-      AppAction(
-        'Check against my book',
-        analysis.corpus == null
-            ? null
-            : () {
-                tabs.show(WorkspaceTab.playerBook);
-                unawaited(players.book.check());
-              },
-        group: 'Analysis',
-      ),
+      AppAction('Train these lines', switch (players.book.pick) {
+        final pick? => () => onTrainLines?.call(pick),
+        null => null,
+      }, group: 'Analysis'),
       if (player != null)
         AppAction(
           PersonActions.studyLabel(player),

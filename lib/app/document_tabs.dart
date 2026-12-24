@@ -444,7 +444,10 @@ final class DocumentTabs {
     final page = _pages[_shown];
     if (_disposed || mode.shape == ModeShape.page || _comesBack(page)) return;
     if (page == null || page.mode == mode) return;
-    page.mode = mode;
+    page
+      ..mode = mode
+      // What the mode it was put up from had open is not this one's.
+      ..opened = requests.opened(mode);
     _show(page);
   }
 
@@ -481,6 +484,10 @@ final class DocumentTabs {
   /// The mode the document on the board belongs to.
   Mode get modeOnBoard =>
       _pages[session.source ?? session.analysisPage]?.mode ?? requests.mode;
+
+  /// The chapter [mode] comes back to, when its latest tab has one.
+  ChapterRef? latestIn(Mode mode) =>
+      _latest((page) => page.mode == mode && _fits(page), const {})?.source;
 
   /// The puzzles leave the board of My games, or what brought them there is
   /// called off, for the game it last had or an empty board.

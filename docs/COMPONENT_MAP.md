@@ -162,7 +162,11 @@ comes back to the level it was left on, and Back and Forward keep the id.
   repertoire (`Book.everything`) until a book is chosen. Its
   initial Game tab has Book and Game review beside it.
 - Players owns identities, groups, downloads, findings, prepared flags and
-  linked prep studies. An open person has My book beside Game, and Player
+  linked prep studies. `PlayerBook` is what the open person plays into the book
+  in use: it asks `BookMoves` for the book, `likelyLines` for the ways into it
+  and `linesToTrain` for the lines, which `TrainDoors.trainChosen` hands to
+  `Trainer.startChosen`. `PlayerReads` keeps the last few people's games and
+  reads the next one's ahead, two people at once at most. Player
   openings offers saving the current line to a prep study. Failed analysis offers Try again and diagnostic Details;
   an unsuccessful refresh retains the previous corpus and its source revisions.
   `PlayerPosition.addGame` owns result counting for both the corpus and filtered
@@ -218,7 +222,9 @@ comes back to the level it was left on, and Back and Forward keep the id.
   has room for it. `side` is whose book the board on screen asks for, and
   `walked()` the same chapters as `walkGaps` (`gap_walk.dart`) takes them: a
   walk by position from one place, whose `GapWalk` says of any position after it
-  what is covered and which gaps are ahead.
+  what is covered and which gaps are ahead. `linesFor(side)` is the chapters
+  without their model games. `WalkedBook.comingBack` is the one rule for a
+  position no line answers but a move of ours takes back into the book.
 - `workspace/board/move_hover.dart` (`MoveHover`) is what resting on a move
   does in every pane: it writes the move to a `PointedMove`
   (`session.cursor.pointed`, or a board's own), which that board draws, or

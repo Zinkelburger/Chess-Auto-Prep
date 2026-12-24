@@ -199,7 +199,7 @@ TrainingLine _lineOf(
     start: line.tree!.rootFen,
     moves: moves,
     game: index,
-    modelGame: _isModelGame(line),
+    modelGame: isModelGame(line),
     likelihood: _likelihood(line),
     quizStart: window.start,
     quizEnd: window.end,
@@ -234,7 +234,9 @@ List<MoveNode> _mainLine(GameTree tree) {
   return moves;
 }
 
-bool _isModelGame(ChapterLine line) {
+/// Whether [line] is a whole game kept to be read ([TrainingLine.modelGame]),
+/// no line of the repertoire.
+bool isModelGame(ChapterLine line) {
   if (tagValue(line.tags, 'ModelGameWhite') != null ||
       tagValue(line.tags, 'ModelGameResult') != null) {
     return true;

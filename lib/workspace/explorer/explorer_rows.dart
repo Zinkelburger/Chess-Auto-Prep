@@ -25,6 +25,7 @@ class ExplorerColumns extends StatelessWidget {
     required this.bar,
     this.count,
     this.tick,
+    this.tickWidth = IconSize.menu,
   });
 
   final Widget move;
@@ -34,6 +35,7 @@ class ExplorerColumns extends StatelessWidget {
   final Widget? count;
   final Widget bar;
   final Widget? tick;
+  final double tickWidth;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -70,7 +72,7 @@ class ExplorerColumns extends StatelessWidget {
             ),
             const SizedBox(width: Space.s),
           ],
-          SizedBox(width: IconSize.menu, child: tick),
+          SizedBox(width: tickWidth, child: tick),
           SizedBox(width: barred ? Space.m : Space.xs),
         ],
       );
@@ -153,7 +155,10 @@ class ResultBar extends StatelessWidget {
 
 /// The column names over the rows, in the rows' own widths.
 class ExplorerHeader extends StatelessWidget {
-  const ExplorerHeader({super.key});
+  const ExplorerHeader({super.key, this.markGaps = false});
+
+  /// As [ExplorerMoveRow.gap].
+  final bool markGaps;
 
   @override
   Widget build(BuildContext context) {
@@ -172,6 +177,7 @@ class ExplorerHeader extends StatelessWidget {
             style: style,
           ),
         ),
+        tickWidth: markGaps ? explorerGapWidth : IconSize.menu,
       ),
     );
   }
@@ -188,9 +194,15 @@ class ExplorerMoveRow extends StatelessWidget {
     required this.onLeave,
     required this.onTap,
     this.book,
+    this.gap,
   });
 
   final ExplorerRow row;
+
+  /// In a table that marks the replies the book should answer and does not
+  /// (`gap`, the word Replies has for it), whether this is one; null in any
+  /// other.
+  final bool? gap;
 
   /// The book's move this is, which marks it.
   final BookMove? book;
@@ -220,8 +232,10 @@ class ExplorerMoveRow extends StatelessWidget {
             ),
             tick: switch (book) {
               final book? => BookMark(book),
+              null when gap ?? false => const _GapMark(),
               null => null,
             },
+            tickWidth: gap == null ? IconSize.menu : explorerGapWidth,
           ),
         ),
       ),
@@ -244,6 +258,16 @@ class ExplorerMoveRow extends StatelessWidget {
     displaySan(context, row.san),
     style: monoText.copyWith(color: scheme.onSurface),
     overflow: TextOverflow.ellipsis,
+  );
+}
+
+class _GapMark extends StatelessWidget {
+  const _GapMark();
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: 'Your book has no answer to this move',
+    child: Text('gap', style: Theme.of(context).textTheme.labelSmall),
   );
 }
 

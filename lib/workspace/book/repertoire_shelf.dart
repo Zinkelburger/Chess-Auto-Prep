@@ -6,6 +6,7 @@ import '../../chess/book/book_check.dart';
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/chapter_sections.dart';
 import '../../chess/repertoire_index.dart';
+import '../../chess/training/training_line.dart' show isModelGame;
 import '../../diagnostics/log.dart';
 import '../../storage/chapter_files.dart';
 import '../../storage/document_ref.dart';
@@ -31,7 +32,7 @@ final class RepertoireShelf extends ChangeNotifier {
   /// What each chapter plays, as the last whole read left it. A read builds
   /// its own and puts it here when it ends, so [refs] and [indexOf] always
   /// come from the same read.
-  var _indexed = <ChapterRef, RepertoireIndex>{};
+  var _indexed = <ChapterRef, _Indexed>{};
 
   /// The version of each file its chapters were indexed from: a file whose
   /// bytes are the same is not parsed again.
@@ -40,7 +41,7 @@ final class RepertoireShelf extends ChangeNotifier {
   /// Files parsed by reads that did not finish, each with the revision it
   /// was parsed at: the next read takes them rather than parsing again.
   /// Never read by [refs] or [indexOf]; cleared once a read commits.
-  final _parsed = <String, (Revision, Map<ChapterRef, RepertoireIndex>)>{};
+  final _parsed = <String, (Revision, Map<ChapterRef, _Indexed>)>{};
 
   List<ChapterRef> _refs = const [];
 
@@ -74,14 +75,17 @@ final class RepertoireShelf extends ChangeNotifier {
       _changed!.every((changed) => changed == path);
 
   /// [ref]'s index in the last complete snapshot, or null if it was absent.
-  RepertoireIndex? indexOf(ChapterRef ref) => _indexed[ref];
+  RepertoireIndex? indexOf(ChapterRef ref) => _indexed[ref]?.all;
+
+  /// [indexOf] without the chapter's model games ([linesIndex]).
+  RepertoireIndex? linesOf(ChapterRef ref) => _indexed[ref]?.lines;
 
   /// The chapters [inBook] takes, as the book check reads them: what the
   /// viewer's My books tab and My games compare a game with.
   List<BookFile> bookFiles(bool Function(ChapterRef ref) inBook) => [
     for (final ref in _refs)
       if (inBook(ref))
-        if (_indexed[ref] case final index?)
+        if (indexOf(ref) case final index?)
           BookFile(
             path: ref.path,
             section: ref.section,
@@ -151,7 +155,7 @@ final class RepertoireShelf extends ChangeNotifier {
       for (final ref in listed) {
         (byFile[ref.path] ??= []).add(ref);
       }
-      final indexed = <ChapterRef, RepertoireIndex>{};
+      final indexed = <ChapterRef, _Indexed>{};
       final revisions = <String, Revision>{};
       for (final chapters in byFile.values) {
         await _index(chapters, indexed, revisions);
@@ -183,7 +187,7 @@ final class RepertoireShelf extends ChangeNotifier {
   /// the last read made of them when the file's bytes are the same.
   Future<void> _index(
     List<ChapterRef> chapters,
-    Map<ChapterRef, RepertoireIndex> indexed,
+    Map<ChapterRef, _Indexed> indexed,
     Map<String, Revision> revisions,
   ) async {
     final file = chapters.first;
@@ -260,12 +264,12 @@ extension BookFileRef on BookFile {
 /// What each of [sections] of the file [text] plays, the file parsed once
 /// for all of them — on another isolate when it is big enough to hold the
 /// window.
-Future<List<RepertoireIndex>> _indexesIn(
+Future<List<_Indexed>> _indexesIn(
   String text, {
   required String name,
   required List<String?> sections,
 }) {
-  List<RepertoireIndex> indexes() {
+  List<_Indexed> indexes() {
     final file = parseChapter(name: name, text: text);
     return [
       for (final section in sections) _indexOf(sectionView(file, section)),
@@ -277,5 +281,24 @@ Future<List<RepertoireIndex>> _indexesIn(
       : Isolate.run(indexes);
 }
 
-RepertoireIndex _indexOf(SectionView view) =>
-    RepertoireIndex.of(view.chapter.tree, view.chapter.side);
+/// What a chapter plays, with its model games and without.
+typedef _Indexed = ({RepertoireIndex all, RepertoireIndex? lines});
+
+_Indexed _indexOf(SectionView view) {
+  final chapter = view.chapter;
+  final all = RepertoireIndex.of(chapter.tree, chapter.side);
+  return (all: all, lines: linesIndex(chapter, all));
+}
+
+/// What the lines of [chapter] play, its model games left out; [all], what
+/// the whole of it plays, where it has none, and null where it has nothing
+/// else.
+RepertoireIndex? linesIndex(Chapter chapter, RepertoireIndex all) {
+  final lines = [
+    for (final line in chapter.lines)
+      if (!isModelGame(line)) line,
+  ];
+  if (lines.length == chapter.lines.length) return all;
+  if (lines.isEmpty) return null;
+  return RepertoireIndex.of(mergeLines(lines, orElseFrom: all.start), all.side);
+}

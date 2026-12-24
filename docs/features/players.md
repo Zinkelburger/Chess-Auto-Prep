@@ -11,7 +11,9 @@ Code: `lib/features/players/` (owners `Players`, `PlayerAnalysis`,
 `PlayerHunt`, `PlayerBook`, `SavedGames`; `PlayersScreen` is the list,
 `AnalysisPanel` the open person's column with `person_header.dart` and
 `PersonAbout`; `PersonActions` is what both do with a person; tabs
-`PlayerTreePane` and `PlayerBookPane`), composed in
+`PlayerTreePane` and `PlayerBookPane`; `PlayerReads` reads their games,
+`likely_lines.dart` finds the ways into the book and `lines_to_train.dart` the
+lines to train for them), composed in
 `lib/app/player_wiring.dart` (`PlayerModes`) and `lib/app/player_views.dart`.
 Who is open is the window's to know (`WorkspaceRequests.opened`).
 Shared: `lib/chess/players/` (`Player`, `PlayerGroup`, `readPlayerList`,
@@ -72,7 +74,9 @@ from the pane's `+`.
 - **Top** — the back arrow (`Back to all players`, `Back to Club Open`) and the
   name of the list, which is found as it was left: the same group, search and
   place in it. In a group, `‹ 3 of 18 ›` steps to the player before and after
-  in the list's order, whatever the search shows of it.
+  in the list's order, whatever the search shows of it. The next one's games
+  are read ahead, and those of the last few people are kept while their files
+  stay as they were, so a step waits only for someone not read yet.
 - **Name and rating**, with one `⋯` (`Player actions`): `Edit player…`, `Get
   games…` when they have an account, `Add PGN…`, `Add master games…`,
   `Refresh`, `Unlink prep study`, `Delete saved games…`, `Remove player…`.
@@ -88,7 +92,8 @@ from the pane's `+`.
   `Cancel` and a bar; errors with `Try again` and `Details`.
 - **`As White` / `As Black`**, `Search games`, the game count beside a
   `Filters` fold (`Filters (n)` when some are on). They are there while the
-  games are read, so nothing moves when they come.
+  games are read, so nothing moves when they come. The colour chosen is kept
+  from person to person; one who has no games of it is shown with the other.
 - **`Positions` / `Games` / `Findings`** switch. It and the colour stay in sight
   while the rest scrolls.
 - No game yet: `Get games…` (with an account), `Add PGN…` and `Add master
@@ -112,18 +117,36 @@ Tabs:
 - **Player openings** — `<name> as White · n games`, then `Add line to prep
   study` (off until the board is past the start), a move table (`Move`, `Games`,
   `White / Draw / Black` bar) for the board position, then the games reaching
-  it, newest first, as everywhere their games are listed. Off their games: `None of these games reached the position on the board.`
-  with `Go to the first move`.
-- **My book** — `Check my book`, `Choose book`, the summary
-  `n games against your white book · n reach a gap`, then rows marked
-  `Unanswered reply` or `Past the end of the book`.
+  it, newest first, as everywhere their games are listed. A move the book in
+  use plays has the tick of the other tables, and the book's moves these games
+  never had follow the rest. A common reply of theirs that is a gap (see
+  below) says `gap` instead. Off their games: `None of
+  these games reached the position on the board.` with `Go to the first move`.
+- **My book** — the ways this person goes into the book in use, for the colour
+  looked at. `Train these lines`, the book's chip, `136 games as White · 1 gap`,
+  then up to eight rows the book answers and the gaps, most likely first (`Line`, `Likely`, `Your book`): the
+  moves up to the one of theirs to be answered, over `20 games · +19 =0 −1 ·
+  <chapter>` (from their side; with the repertoire's name when several play that
+  colour); how often they go there when the book is played against them; and
+  `move 20`, how far its longest line there goes, or `gap` when it has no
+  answer to a common reply there or further on, which the tooltip names.
+  Resting on a row shows the position, a click puts it on the board in their
+  newest game that had it, and `gap` opens the book at the position the answer
+  is missing from. The row's `⋯`: `Open in Repertoires`, `Add line to prep
+  study`. Under the rows the other colour is one button (`As Black: 5 lines, 2
+  gaps`).
+  With fewer than ten games every reply counts, and `Get games…` (or `Add
+  master games…`) is beside the count. Otherwise one line says what is missing
+  with the one thing that helps: `No games as White, 31 as Black.` (`As Black`),
+  `Your book has no Black repertoire.` (`Choose book`), `None of them go into
+  your Black book.`, `No games match. Loosen the filters.`
 
 ## Actions
 
 On the list, its add button, `Paste players…` and `Refresh` are also in the
 Actions menu's `Players` group. With a person open the menu has `Back to …`,
 `Get games…`, `Add PGN…` and `Add master games…`; `Analyze with engine` and
-`Check against my book`; and `New prep study` / `Open prep study` and `Add line
+`Train these lines`; and `New prep study` / `Open prep study` and `Add line
 to prep study`.
 
 **Add or edit a player** — `Add player…` / `Edit player…` → dialog with `Name`,
@@ -265,9 +288,37 @@ cores it leaves, and while another job runs the button says which one to stop
 first. Changing source, colour, filters or settings stops the run; a stopped
 run keeps its partial report. Findings can be dismissed and restored.
 
-**Check against my book** — My book tab or Actions → walks the filtered games
-through the book in use for our colour; a row opens its game at the gap.
-No chapter for that colour in the book: `Your book has no white repertoire to check against.`
+**The ways into the book** — follow the filtered games of one colour through
+every chapter of the book in use for the other, by position, so any order of
+moves counts. Model games are no part of it. The user's moves are the book's;
+one with fewer than a fifth of the lines of its repertoire's main move there is
+an aside and not followed. Where the book has no move, one that comes back to a
+line of it is an answer, as in `Replies` ([Repertoires](repertoires.md)).
+
+- **Common** — a reply played more than once and in at least one game of twenty
+  there; with fewer than ten games of the colour, any reply.
+- **Likely** — the product of the shares of the replies along the way, at least
+  2%. The likeliest way is split into its common replies while their games
+  mostly agree on them, until the book would answer more than eight; gaps come
+  on top. A way is written in the order of moves most of the games had, and
+  opens in the newest of those.
+- **Gap** — a common reply without an answer, also where a line of the book
+  ends before it or on it. `n gaps` counts each once, however many ways lead
+  to it. `Player openings` marks the same ones, in place of the tick.
+- **A chapter that starts from a set-up position** is come to as their games
+  come to it. A move on the way there is no gap; a common one that goes
+  elsewhere in 19 games of 20 is, unless the book answers it.
+
+It is worked out from the stored games and the book alone as soon as the tab is
+up; no engine runs.
+
+**Train these lines** — My book tab or Actions → a sitting over the opening book
+with the lines through those ways ticked, twenty at most, only those of the
+colour the user will have: every way gets one, the rest go by how likely each
+way is, and inside one by how often they played each reply. It is an ordinary
+sitting ([Training](training.md)): the grades and the schedule are the lines'
+own. A sitting not over yet comes back up instead. When the book has only
+model games or paused lines there, it says so.
 
 ## Data
 

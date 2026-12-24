@@ -703,6 +703,9 @@ const moveFieldWidth = 112.0;
 const explorerMoveWidth = 64.0;
 const explorerGamesWidth = 96.0;
 
+/// The mark after a row where it may be the word `gap` rather than a tick.
+const explorerGapWidth = 28.0;
+
 /// How wide a tooltip with a player's own note in it gets.
 const tooltipMaxWidth = 320.0;
 
@@ -759,6 +762,12 @@ const pinnedChoiceHeight = 40.0;
 /// and how the player scored from it.
 const positionGamesWidth = 56.0;
 const positionScoreWidth = 52.0;
+
+/// The gutters of the likely lines table: how often they go into a line, how
+/// far the book goes there, and the row's `⋯`.
+const likelyChanceWidth = 56.0;
+const likelyBookWidth = 72.0;
+const likelyMenuWidth = 40.0;
 
 /// The Players page: how wide its list grows in a wide window, the
 /// search box at the head of its actions, the column a person's saved games

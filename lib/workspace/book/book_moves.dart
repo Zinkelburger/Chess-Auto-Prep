@@ -89,6 +89,9 @@ final class BookMoves extends ChangeNotifier {
   /// The chapter on the board, indexed from the session's own tree.
   ({GameTree tree, RepertoireIndex index})? _live;
 
+  /// The same without its model games.
+  ({RepertoireIndex all, RepertoireIndex? lines})? _liveLines;
+
   /// The chapter that was open when the files were last up to date. Its own
   /// saves since then change nothing here, since it is read from the session.
   ({ChapterRef? source})? _currentFor;
@@ -189,6 +192,23 @@ final class BookMoves extends ChangeNotifier {
             when index.side == side)
           (ref, index),
   ];
+
+  /// [chapters] without their model games, which are there to be read and no
+  /// part of the repertoire.
+  List<(ChapterRef, RepertoireIndex)> linesFor(Side side) => [
+    for (final (ref, index) in chapters(side))
+      if (_linesOf(ref, index) case final lines?) (ref, lines),
+  ];
+
+  RepertoireIndex? _linesOf(ChapterRef ref, RepertoireIndex index) {
+    if (!identical(index, _live?.index)) return _shelf.linesOf(ref);
+    if (_liveLines case final known? when identical(known.all, index)) {
+      return known.lines;
+    }
+    final lines = linesIndex(_session.chapter!, index);
+    _liveLines = (all: index, lines: lines);
+    return lines;
+  }
 
   /// The moves [chapters] play at [position] ([Fen.position]), by UCI.
   Map<String, SeenMove> seenAt(String position, Side side) =>

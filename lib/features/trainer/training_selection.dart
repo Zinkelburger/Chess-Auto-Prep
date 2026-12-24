@@ -239,6 +239,11 @@ final class TrainingSelection extends ChangeNotifier {
     notifyListeners();
   }
 
+  void pickAll(Iterable<LineKey> keys) {
+    picked.addAll(keys);
+    notifyListeners();
+  }
+
   void pick(LineKey key, bool on) {
     on ? picked.add(key) : picked.remove(key);
     notifyListeners();

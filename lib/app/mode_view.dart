@@ -244,6 +244,7 @@ Map<Mode, ModeView> modeViews({
           requests,
           players,
           onTrainStudy: study.train,
+          onTrainLines: (pick) => unawaited(trainDoors().trainChosen(pick)),
         ),
         Mode.databases => DatabasesView(workspace, databases, requests),
         Mode.engineTournament => TournamentView(

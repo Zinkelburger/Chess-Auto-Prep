@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../chess/training/training_line.dart';
 import '../features/trainer/trainer.dart';
 import '../features/trainer/trainer_state.dart';
 import '../storage/chapter_files.dart';
@@ -102,6 +103,29 @@ final class TrainDoors {
   Future<void> startToday({required bool due}) async {
     _toTrain();
     await trainer.startBook(due: due, wanted: () => requests.training);
+  }
+
+  /// A sitting over the lines [pick] takes out of the opening book in use:
+  /// the ones an opponent is likely to go into. The chapter that comes back
+  /// up with Repertoires is not what is trained. As in [trainRepertoire], a
+  /// sitting that is not over comes back up instead.
+  Future<void> trainChosen(
+    List<TrainingLine> Function(List<TrainingLine> book) pick,
+  ) async {
+    var nothing = false;
+    if (!trainer.underWay) {
+      trainer.selection.looksAt(requests.documents.latestIn(Mode.repertoires));
+    }
+    _toTrain();
+    if (trainer.underWay) return;
+    await trainer.startChosen((book) {
+      final lines = pick(book);
+      nothing = lines.isEmpty;
+      return lines;
+    }, wanted: () => requests.training);
+    if (nothing && mounted()) {
+      requests.say('Your book has only model games or paused lines there.');
+    }
   }
 
   /// Back to the paused sitting, going on.

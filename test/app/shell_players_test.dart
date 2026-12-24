@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io' show FileSystemException;
-import 'dart:isolate' show ReceivePort;
 
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter_sections.dart'
@@ -12,6 +11,7 @@ import 'package:chess_auto_prep/engines/engine_line.dart';
 import 'package:chess_auto_prep/features/players/player_analysis.dart';
 import 'package:chess_auto_prep/features/players/player_hunt.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
+import 'package:chess_auto_prep/features/trainer/training_selection.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/my_accounts.dart';
@@ -102,26 +102,50 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('Check my book reads the games against the book on another isolate, '
-      'whatever the app holds besides', () async {
-    const white =
-        '// Color: White\n\n[Event "Sicilian"]\n[Result "*"]\n\n'
-        '1. e4 c5 2. Nf3 *\n';
-    w.store.documents[benkoMain] = Opened(white, scriptedRevision(white));
-    await w.library.refresh();
-    final analysis = w.parts.players.analysis;
-    await analysis.select(player);
-    analysis.setSide(Side.black);
-    final book = w.parts.players.book;
-    // The app's owners hold things no isolate can be sent, as the real
-    // Maia launcher's pending load is: a port stands in for them here.
-    final port = ReceivePort();
-    addTearDown(port.close);
-    void holdsAPort() => port.hashCode;
-    book.addListener(holdsAPort);
-    addTearDown(() => book.removeListener(holdsAPort));
-    await book.check();
-    expect(book.status, '1 game against your white book · 0 reach a gap');
+  testWidgets('Train these lines starts a lesson over the book, the chapter '
+      'Repertoires was left on notwithstanding', (tester) async {
+    await w.pumpShell(tester);
+    await w.requests.open(kidMain);
+    await tester.pumpAndSettle();
+    w.parts.players.choose(player);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My book'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 game as White'), findsOneWidget);
+    await tester.tap(find.text('Train these lines'));
+    await tester.pumpAndSettle();
+    expect(w.requests.training, isTrue);
+    expect(w.session.source, kidMain, reason: 'it came back up');
+    final trainer = w.lineTrainer;
+    expect(trainer.selection.scope, TrainScope.book);
+    expect(trainer.selection.picked, isNotEmpty);
+    expect(trainer.lesson?.line.key.source, kidMain.path);
+    expect(w.requests.status, isNull);
+    // Its end is an ordinary sitting's, and the way back is Back's.
+    expect(w.requests.backTo?.mode, Mode.players);
+    trainer.leave();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('after a gap is looked at in the book, Back from '
+      'Repertoires goes straight to the person', (tester) async {
+    await w.pumpShell(tester);
+    w.parts.players.choose(player);
+    await tester.pumpAndSettle();
+    await w.requests.open(ChapterRef.at('/collections/player.pgn'), game: 0);
+    await tester.pumpAndSettle();
+    await w.requests.readInRepertoires(kidMain, const ['c5']);
+    await tester.pumpAndSettle();
+    await w.requests.back();
+    await tester.pumpAndSettle();
+    expect(w.requests.mode, Mode.players);
+    w.requests.switchTo(Mode.repertoires);
+    await tester.pumpAndSettle();
+    expect(w.session.source, kidMain);
+    await w.requests.back();
+    await tester.pumpAndSettle();
+    expect(w.requests.mode, Mode.players);
+    expect(w.requests.opened(Mode.players), player.id);
   });
 
   testWidgets('editing prep notes preserves imported file and alias metadata', (

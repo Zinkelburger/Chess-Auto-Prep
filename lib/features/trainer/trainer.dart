@@ -411,7 +411,38 @@ class Trainer extends ChangeNotifier {
   /// [due] false the ones never trained. False when there are none, or
   /// something else was asked for before they were read, or [wanted] no
   /// longer holds.
-  Future<bool> startBook({required bool due, bool Function()? wanted}) async {
+  Future<bool> startBook({required bool due, bool Function()? wanted}) =>
+      _overBook(wanted, (_) {
+        due
+            ? _sit(SittingKind.review, queues.toReviewNow(onlyDue: true))
+            : learn();
+        // What the caller counted is not there any more.
+        if (_lesson == null) trained.value++;
+      });
+
+  /// Starts a sitting over the lines [pick] takes out of those of the opening
+  /// book in use that can be trained, due or not, and leaves them chosen
+  /// ([TrainingSelection.picked]) for another. False as for [startBook].
+  Future<bool> startChosen(
+    List<TrainingLine> Function(List<TrainingLine> book) pick, {
+    bool Function()? wanted,
+  }) => _overBook(wanted, (ready) {
+    final lines = pick([
+      for (final line in queues.available)
+        if (_trainable(line, ready.progress)) line,
+    ]);
+    if (lines.isEmpty) return;
+    selection
+      ..chooseLines(true)
+      ..pickAll([for (final line in lines) line.key]);
+    _sit(SittingKind.review, byChapter(lines, scope: ready.lines));
+  });
+
+  /// Reads the opening book in use, then has [start] start a sitting over it.
+  Future<bool> _overBook(
+    bool Function()? wanted,
+    void Function(TrainerReady ready) start,
+  ) async {
     final request = _lineRequests.begin();
     selection.showBook();
     show();
@@ -423,10 +454,9 @@ class Trainer extends ChangeNotifier {
         wanted?.call() == false) {
       return false;
     }
-    due ? _sit(SittingKind.review, queues.toReviewNow(onlyDue: true)) : learn();
-    // What the caller counted is not there any more.
-    if (_lesson == null) trained.value++;
-    return _lesson != null;
+    final before = _lesson;
+    start(state);
+    return _lesson != null && _lesson != before;
   }
 
   bool get _trainsBook =>
