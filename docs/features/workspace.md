@@ -299,7 +299,8 @@ moves of each game are counted.`
 and redo work as on a chapter; the strip says `Not saved`. The document tab `+`
 opens an empty one. Ctrl+V (`Paste PGN or FEN`) puts a pasted PGN (first
 game, variations and comments kept; `Pasted the first of N games.` when
-there were more), bare moves or a FEN on a new analysis board from any mode;
+there were more), bare moves or a FEN on a new analysis board from any mode
+but Databases, whose own board takes it;
 a game with a move that cannot be read comes as far as it was read, with its
 variations, comments and players (`Pasted the game as far as it could be
 read: …`), except that in Repertoires a PGN becomes a
