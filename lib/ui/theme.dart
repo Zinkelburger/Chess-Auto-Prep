@@ -938,7 +938,7 @@ const fieldControlWidth = 144.0;
 /// their table may take, and where the panes and the top line fold.
 const databaseBoardShare = 0.44;
 const databaseSearchShare = 0.42;
-const databaseMovesShare = 0.44;
+const databaseMovesShare = 0.48;
 const databasePanesWidth = 620.0;
 const databaseHeadingBreak = 900.0;
 
