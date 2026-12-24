@@ -9,9 +9,18 @@ part of 'document_session.dart';
 /// file. Only the session puts the cursor on a path it has not checked: one
 /// it found in the document it just put up.
 final class DocumentCursor implements ValueListenable<NodePath> {
-  DocumentCursor._(this._tree, this._shownTo, this._stays) {
-    _path.addListener(closeCommentLine);
+  DocumentCursor._(this._tree, this._shownTo, this._stays, this._document) {
+    _path
+      ..addListener(closeCommentLine)
+      ..addListener(() => folds.openTo(value));
   }
+
+  /// Names the document on screen: its file and game, or the analysis board.
+  final Object? Function() _document;
+
+  /// The side lines the reader has folded; the cursor opens the ones it goes
+  /// into.
+  late final folds = LineFolds(_document, _tree, () => value);
 
   /// The move tree of the document on screen, read at every step.
   final GameTree? Function() _tree;
@@ -164,6 +173,7 @@ final class DocumentCursor implements ValueListenable<NodePath> {
   }
 
   void _dispose() {
+    folds.dispose();
     _path.dispose();
     _commentLine.dispose();
   }

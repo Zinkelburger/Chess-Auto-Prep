@@ -36,7 +36,7 @@ class SearchLine extends StatelessWidget {
   /// prepares, and the row tells them from White's side as the table does.
   final bool forWhite;
 
-  final void Function(SearchStep step, Offset anchor) onHover;
+  final void Function(SearchStep step, Rect anchor) onHover;
   final VoidCallback onLeave;
 
   /// Asked to play the line up to a move: every step as far as it.

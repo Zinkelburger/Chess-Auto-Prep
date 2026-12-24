@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart' show Move, Side;
@@ -11,7 +12,7 @@ import '../../ui/theme.dart';
 
 /// What the small board under a hovered engine move shows: the position
 /// after the move, the move itself for the highlight, and where on the
-/// screen the move is so the board can sit under it.
+/// screen the move is so the board can sit level with it.
 final class LinePreview {
   const LinePreview({
     required this.fen,
@@ -24,14 +25,12 @@ final class LinePreview {
   /// As UCI.
   final String lastMove;
 
-  /// The bottom centre of the hovered move, in screen coordinates.
-  final Offset anchor;
+  /// The hovered move's box, in screen coordinates.
+  final Rect anchor;
 }
 
-/// Floats a small board over everything while [preview] has one to show:
-/// centred under the hovered move, or above it when there is no room below. It
-/// takes no pointer, so the move under it keeps the hover. [child] is laid out
-/// as if the board were not there.
+/// Floats a small board beside [child] while [preview] has one to show, as
+/// [FloatingPreview] does.
 class LinePreviewOverlay extends StatelessWidget {
   const LinePreviewOverlay({
     super.key,
@@ -92,10 +91,10 @@ final class HoverPreview<T extends Object> extends ValueNotifier<T?> {
 }
 
 /// Floats what [builder] makes of [preview]'s value, [size] big, over
-/// everything while there is one: centred under the point [anchor] gives,
-/// or above it when there is no room below, inside a 1px outline. It takes
-/// no pointer, so the move under it keeps the hover. [child] is laid out
-/// as if it were not there.
+/// everything while there is one, inside a margin and a 1px outline: beside [child] and
+/// level with the hovered move, so it covers neither the line being read nor
+/// the moves about to be ([previewPlace]). It takes no pointer. [child] is
+/// laid out as if it were not there.
 class FloatingPreview<T extends Object> extends StatefulWidget {
   const FloatingPreview({
     super.key,
@@ -108,8 +107,8 @@ class FloatingPreview<T extends Object> extends StatefulWidget {
 
   final ValueListenable<T?> preview;
 
-  /// The bottom centre of the hovered move, in screen coordinates.
-  final Offset Function(T value) anchor;
+  /// The hovered move's box, in screen coordinates.
+  final Rect Function(T value) anchor;
   final Size size;
   final Widget Function(BuildContext context, T value) builder;
   final Widget child;
@@ -148,39 +147,63 @@ class _FloatingPreviewState<T extends Object> extends State<FloatingPreview<T>>
   Widget _floating(BuildContext context) {
     final preview = widget.preview.value;
     if (preview == null) return const SizedBox.shrink();
-    final size = widget.size;
-    final at = _place(widget.anchor(preview), size, MediaQuery.sizeOf(context));
+    final size = widget.size + const Offset(2 * Space.xs, 2 * Space.xs);
+    final pane = this.context.findRenderObject()! as RenderBox;
+    final at = previewPlace(
+      move: widget.anchor(preview),
+      pane: pane.localToGlobal(Offset.zero) & pane.size,
+      size: size,
+      window: MediaQuery.sizeOf(context),
+    );
     return Positioned(
       left: at.dx,
       top: at.dy,
       width: size.width,
       height: size.height,
       child: IgnorePointer(
-        // Flat, as every surface is: an outline sets it off, not a shadow.
+        // Flat, as every surface is: an outline sets it off, not a shadow,
+        // and a margin, as it often floats over another board.
         child: Material(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(4),
             side: BorderSide(color: Theme.of(context).colorScheme.outline),
           ),
           clipBehavior: Clip.antiAlias,
-          child: widget.builder(context, preview),
+          child: Padding(
+            padding: const EdgeInsets.all(Space.xs),
+            child: widget.builder(context, preview),
+          ),
         ),
       ),
     );
   }
 }
 
-/// Where the top left corner of something [size] big goes: centred under
-/// [anchor], kept inside the window, and flipped above the anchor when it
-/// would run off the bottom.
-Offset _place(Offset anchor, Size size, Size window) {
-  final left = (anchor.dx - size.width / 2).clamp(
-    0.0,
-    (window.width - size.width).clamp(0.0, double.infinity),
+/// Where the top left corner of something [size] big goes in [window]: to the
+/// left of [pane], where the board it is about usually is, or to its right
+/// when the left has no room, level with [move] in it. With room on neither
+/// side it goes under the move, or over it at the bottom of the window.
+Offset previewPlace({
+  required Rect move,
+  required Rect pane,
+  required Size size,
+  required Size window,
+}) {
+  double within(double at, double extent, double room) =>
+      at.clamp(Space.s, max(Space.s, room - extent - Space.s));
+  final level = within(
+    move.center.dy - size.height / 2,
+    size.height,
+    window.height,
   );
-  var top = anchor.dy + previewBoardGap;
-  if (top + size.height > window.height - Space.s) {
-    top = anchor.dy - size.height - previewBoardGap;
-  }
-  return Offset(left, top < 0 ? 0 : top);
+  final left = pane.left - previewBoardGap - size.width;
+  if (left >= Space.s) return Offset(left, level);
+  final right = pane.right + previewBoardGap;
+  if (right + size.width <= window.width - Space.s) return Offset(right, level);
+  final under = move.bottom + previewBoardGap;
+  final fits = under + size.height <= window.height - Space.s;
+  return Offset(
+    within(move.center.dx - size.width / 2, size.width, window.width),
+    fits ? under : max(0, move.top - size.height - previewBoardGap),
+  );
 }

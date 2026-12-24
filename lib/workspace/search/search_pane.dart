@@ -173,7 +173,7 @@ class _SearchPaneState extends State<SearchPane>
     setState(() => _refusal = refusal);
   }
 
-  void _hover(Fen after, String uci, Offset anchor) {
+  void _hover(Fen after, String uci, Rect anchor) {
     LinePreview shown() =>
         LinePreview(fen: after, lastMove: uci, anchor: anchor);
     if (_pointerStill) {

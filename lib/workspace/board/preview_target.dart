@@ -3,10 +3,52 @@ import 'package:flutter/material.dart';
 import '../../ui/move_notation.dart';
 import '../../ui/theme.dart';
 
-/// Where a move's floating board hangs: under the middle of [context]'s box.
-Offset previewAnchor(BuildContext context) {
-  final box = context.findRenderObject() as RenderBox;
-  return box.localToGlobal(Offset(box.size.width / 2, box.size.height));
+/// A move that says when the pointer comes to rest on it, with its box on
+/// the screen, for the board floated beside it.
+///
+/// With [moved] only a pointer that moved counts: in a page that scrolls as
+/// the arrow keys walk it, the moves passing under a still one float nothing.
+class PreviewRegion extends StatefulWidget {
+  const PreviewRegion({
+    super.key,
+    required this.onHover,
+    required this.onLeave,
+    this.moved = false,
+    required this.child,
+  });
+
+  final ValueChanged<Rect> onHover;
+  final VoidCallback onLeave;
+  final bool moved;
+  final Widget child;
+
+  @override
+  State<PreviewRegion> createState() => _PreviewRegionState();
+}
+
+class _PreviewRegionState extends State<PreviewRegion> {
+  bool _over = false;
+
+  void _hover() {
+    if (_over) return;
+    _over = true;
+    final box = context.findRenderObject()! as RenderBox;
+    widget.onHover(box.localToGlobal(Offset.zero) & box.size);
+  }
+
+  void _leave() {
+    if (!_over) return;
+    _over = false;
+    widget.onLeave();
+  }
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: widget.moved ? null : (_) => _hover(),
+    onHover: (_) => _hover(),
+    onExit: (_) => _leave(),
+    child: widget.child,
+  );
 }
 
 /// A row or a move that floats the board after it while the pointer rests
@@ -21,8 +63,8 @@ class PreviewTarget extends StatelessWidget {
     required this.child,
   });
 
-  /// Called with where the board hangs, under this target.
-  final ValueChanged<Offset> onHover;
+  /// Called with this target's box, for the board to sit level with.
+  final ValueChanged<Rect> onHover;
   final VoidCallback onLeave;
   final VoidCallback onTap;
 
@@ -32,9 +74,9 @@ class PreviewTarget extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => MouseRegion(
-    onEnter: (_) => onHover(previewAnchor(context)),
-    onExit: (_) => onLeave(),
+  Widget build(BuildContext context) => PreviewRegion(
+    onHover: onHover,
+    onLeave: onLeave,
     child: InkWell(
       onTap: onTap,
       borderRadius: token ? moveTokenRadius : null,
@@ -63,7 +105,7 @@ class LineMoveToken extends StatelessWidget {
   final String san;
   final double height;
   final bool strong;
-  final ValueChanged<Offset> onHover;
+  final ValueChanged<Rect> onHover;
   final VoidCallback onLeave;
   final VoidCallback? onTap;
 
@@ -81,7 +123,9 @@ class LineMoveToken extends StatelessWidget {
               if (label.isNotEmpty)
                 TextSpan(
                   text: '$label ',
-                  style: TextStyle(color: scheme.onSurfaceVariant),
+                  style: moveNumberGap(
+                    monoText,
+                  ).copyWith(color: scheme.onSurfaceVariant),
                 ),
               TextSpan(text: displaySan(context, san)),
             ],

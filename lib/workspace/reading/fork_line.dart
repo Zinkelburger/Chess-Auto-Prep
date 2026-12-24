@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../chess/pgn/game_tree.dart';
 import '../../chess/pgn/move_label.dart';
+import '../../ui/app_icons.dart';
 import '../../ui/app_keys.dart';
 import '../../ui/list_row.dart' show rowExtent;
 import '../../ui/listening_state.dart';
 import '../../ui/theme.dart';
+import '../../ui/tool_button.dart';
 import '../board/line_preview.dart';
 import '../board/preview_target.dart';
 import '../document/document_session.dart';
@@ -82,7 +84,33 @@ class _ForkLineState extends State<ForkLine> with ListeningState<ForkLine> {
         : tree.nodeAt(at)?.children ?? const <MoveNode>[];
     return SizedBox(
       height: rowExtent(context, engineRowHeight),
-      child: moves.length < 2 ? null : _moves(context, at, moves),
+      child: Row(
+        children: [
+          Expanded(
+            child: moves.length < 2
+                ? const SizedBox.shrink()
+                : _moves(context, at, moves),
+          ),
+          if (_forks) _foldAll(),
+          const SizedBox(width: Space.s),
+        ],
+      ),
+    );
+  }
+
+  /// The game's main line alone, and everything again.
+  Widget _foldAll() {
+    final folds = widget.session.cursor.folds;
+    return ListenableBuilder(
+      listenable: folds,
+      builder: (context, _) => ToolButton(
+        icon: folds.allFolded ? AppIcons.unfoldAll : AppIcons.foldAll,
+        size: IconSize.menu,
+        tooltip: folds.allFolded
+            ? 'Open all side lines'
+            : 'Fold all side lines',
+        onPressed: () => folds.turnAll(folded: !folds.allFolded),
+      ),
     );
   }
 
@@ -91,7 +119,7 @@ class _ForkLineState extends State<ForkLine> with ListeningState<ForkLine> {
         preview: _preview,
         orientation: widget.session.orientation,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: readingCardInset),
+          padding: const EdgeInsets.only(left: readingCardInset),
           child: Row(
             children: [
               Tooltip(

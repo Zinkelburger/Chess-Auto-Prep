@@ -22,6 +22,7 @@ import '../../storage/pgn_document_store.dart' as store;
 import '../../storage/reference_change.dart';
 import '../latest.dart';
 import '../reading/comment_line.dart';
+import '../reading/line_folds.dart';
 import 'document_access.dart';
 import 'document_history.dart';
 import 'document_projection.dart';
@@ -136,6 +137,7 @@ final class DocumentSession extends ChangeNotifier {
     () => tree,
     () => _shownTo,
     () => cursorStays,
+    () => (_source, _chapter?.game, isScratch ? analysisPage : null),
   );
 
   /// Why the last edit did not happen; the standing refusal of a document

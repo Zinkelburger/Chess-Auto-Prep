@@ -97,7 +97,7 @@ class _EnginePaneState extends State<EnginePane>
   }
 
   /// The board appears once the pointer has rested on a move.
-  void _hover(PvMove move, Offset anchor) {
+  void _hover(PvMove move, Rect anchor) {
     _preview.rest(
       () => LinePreview(fen: move.after, lastMove: move.uci, anchor: anchor),
     );

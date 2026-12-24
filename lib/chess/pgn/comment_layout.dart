@@ -94,6 +94,17 @@ List<CommentBlock> layoutComment(String comment, {required Fen at}) {
   return layout.blocks;
 }
 
+/// Whether [comment] is a remark short and plain enough to read on in the
+/// same lines as the moves around it, as books print the notes of a side
+/// line: one paragraph, with no heading, quote or diagram in it.
+bool runsOn(String comment) {
+  final text = comment.replaceAll(_machineToken, ' ').trim();
+  return text.length <= _paragraphProseLength &&
+      !text.contains(_shortBreak) &&
+      !text.contains(_marker) &&
+      !text.contains(_bareFen);
+}
+
 /// The state one pass over a comment carries: the blocks so far and the
 /// positions a later line of analysis may start from.
 final class _Layout {

@@ -1,3 +1,4 @@
+import '../../chess/pgn/comment_layout.dart' show runsOn;
 import '../../chess/pgn/comment_text.dart';
 import '../../chess/pgn/game_tree.dart';
 
@@ -6,19 +7,46 @@ import '../../chess/pgn/game_tree.dart';
 /// variations it is, so the list can build only the ones on screen: a book
 /// chapter of ten thousand lines is some thirty thousand of them.
 sealed class MoveBlock {
-  const MoveBlock({required this.depth});
+  const MoveBlock({required this.line});
+
+  /// The first move of the innermost variation this is in; the root on the
+  /// main line.
+  final NodePath line;
 
   /// How many variations this is inside of; 0 on the main line.
-  final int depth;
+  int get depth => line.indexes.where((branch) => branch != 0).length;
 }
 
-/// Moves that follow one another with nothing between them.
+/// Something that stands among the moves of a row without breaking it.
+sealed class Aside {
+  const Aside();
+}
+
+/// A short note in a side line, read on in the same lines as its moves.
+final class NoteAside extends Aside {
+  const NoteAside(this.comment, this.on);
+
+  final String comment;
+
+  /// As in [CommentBlock.on].
+  final NodePath on;
+}
+
+/// A folded variation, named by its first move beside the move it replaces.
+final class FoldAside extends Aside {
+  const FoldAside(this.line, this.move);
+
+  final NodePath line;
+  final MoveNode move;
+}
+
+/// Moves that follow one another, with what stands among them.
 final class MoveRow extends MoveBlock {
   const MoveRow({
-    required super.depth,
+    required super.line,
     required this.first,
     required this.moves,
-    required this.main,
+    required this.asides,
   });
 
   /// Where the first of [moves] is; each other is the main continuation of
@@ -26,8 +54,12 @@ final class MoveRow extends MoveBlock {
   final NodePath first;
   final List<MoveNode> moves;
 
+  /// What stands after each of [moves], by its number in the row; what the
+  /// file wrote before the first is at -1.
+  final Map<int, List<Aside>> asides;
+
   /// On the game's main line, not in a variation.
-  final bool main;
+  bool get main => line.isRoot;
 
   NodePath pathOf(int move) => _pathIn(first, move);
 }
@@ -37,7 +69,7 @@ final class MoveRow extends MoveBlock {
 /// is on the position that variation leaves from.
 final class CommentBlock extends MoveBlock {
   const CommentBlock({
-    required super.depth,
+    required super.line,
     required this.comment,
     required this.on,
   });
@@ -52,20 +84,31 @@ final class MoveBlocks {
   /// row and the ones after it start another. The siblings of a main move are
   /// its variations and interrupt the line, each a line of its own; the
   /// siblings of a variation's first move are not repeated.
-  MoveBlocks(GameTree tree) {
+  ///
+  /// In a variation a short note runs on with the moves instead. One that is
+  /// [folded] is only named, beside the move it replaces, and the line goes
+  /// on.
+  MoveBlocks(this.tree, {bool Function(NodePath line)? folded})
+    : _folded = folded ?? _open {
     if (_shows(tree.rootComment)) {
       _add(
         CommentBlock(
-          depth: 0,
+          line: const NodePath.root(),
           comment: tree.rootComment!,
           on: const NodePath.root(),
         ),
       );
     }
     if (tree.children.isNotEmpty) {
-      _line(const NodePath.root(), tree.children, branch: 0, depth: 0);
+      _line(const NodePath.root(), tree.children, branch: 0);
     }
   }
+
+  /// The tree these are the blocks of.
+  final GameTree tree;
+
+  static bool _open(NodePath line) => false;
+  final bool Function(NodePath line) _folded;
 
   final _blocks = <MoveBlock>[];
   final _opens = <int>[];
@@ -107,6 +150,24 @@ final class MoveBlocks {
     return shows ? _rows[low] : null;
   }
 
+  /// Where [block], of an earlier reading of the same game, is now: the block
+  /// that shows its first move, or the same note. Null when it is gone.
+  int? placeOf(MoveBlock block) {
+    if (block is MoveRow) return blockOf(block.first);
+    final CommentBlock(:on, :comment) = block as CommentBlock;
+    final row = blockOf(on);
+    for (final place in [if (row == null) 0 else row, (row ?? -1) + 1]) {
+      if (place >= length) continue;
+      if (_blocks[place] case CommentBlock(
+        on: final there,
+        comment: final same,
+      ) when there == on && same == comment) {
+        return place;
+      }
+    }
+    return null;
+  }
+
   void _add(MoveBlock block) {
     if (block is MoveRow) _rows.add(_blocks.length);
     _blocks.add(block);
@@ -117,33 +178,20 @@ final class MoveBlocks {
 
   /// The line that starts at `siblings[branch]` under [parent] and follows
   /// main continuations to the end.
-  void _line(
-    NodePath parent,
-    List<MoveNode> siblings, {
-    required int branch,
-    required int depth,
-  }) {
-    var first = parent.child(branch);
-    var row = <MoveNode>[];
-    NodePath last() => _pathIn(first, row.length - 1);
-    void breakRow() {
-      if (row.isEmpty) return;
-      _add(
-        MoveRow(
-          depth: depth,
-          first: first,
-          moves: row,
-          main: depth == 0 && branch == 0,
-        ),
-      );
-      first = _pathIn(first, row.length);
-      row = [];
-    }
-
+  void _line(NodePath parent, List<MoveNode> siblings, {required int branch}) {
+    final start = parent.child(branch);
+    final row = _OpenRow(
+      line: branch == 0 ? const NodePath.root() : start,
+      first: start,
+    );
     void comment(String? comment, NodePath on) {
       if (!_shows(comment)) return;
-      breakRow();
-      _add(CommentBlock(depth: depth, comment: comment!, on: on));
+      if (branch != 0 && runsOn(comment!)) {
+        row.aside(NoteAside(comment, on));
+        return;
+      }
+      _closeRow(row);
+      _add(CommentBlock(line: row.line, comment: comment!, on: on));
     }
 
     var at = (siblings: siblings, branch: branch);
@@ -151,24 +199,75 @@ final class MoveBlocks {
       final node = at.siblings[at.branch];
       // A note the file wrote before the move introduces it, so it is read
       // before it too.
-      comment(node.startingComment, row.isEmpty ? first.parent : last());
-      row.add(node);
-      final path = _shows(node.comment) || at.siblings.length > 1
-          ? last()
-          : null;
-      comment(node.comment, path ?? first);
-      if (at.branch == 0 && at.siblings.length > 1) {
-        breakRow();
-        for (var other = 1; other < at.siblings.length; other++) {
-          _opening++;
-          _line(path!.parent, at.siblings, branch: other, depth: depth + 1);
-          _closes[_closes.length - 1]++;
-        }
+      if (node.startingComment != null) {
+        comment(
+          node.startingComment,
+          row.moves.isEmpty ? row.first.parent : row.last,
+        );
+      }
+      row.moves.add(node);
+      final forks = at.branch == 0 && at.siblings.length > 1;
+      final path = forks || _shows(node.comment) ? row.last : row.first;
+      final open = forks ? _nameFolded(row, path, at.siblings) : const <int>[];
+      comment(node.comment, path);
+      if (open.isNotEmpty) _closeRow(row);
+      for (final other in open) {
+        _opening++;
+        _line(path.parent, at.siblings, branch: other);
+        _closes[_closes.length - 1]++;
       }
       if (node.children.isEmpty) break;
       at = (siblings: node.children, branch: 0);
     }
-    breakRow();
+    _closeRow(row);
+  }
+
+  /// Names the folded variations of the move at [path], and answers which of
+  /// its [siblings] are open.
+  List<int> _nameFolded(_OpenRow row, NodePath path, List<MoveNode> siblings) {
+    final open = <int>[];
+    for (var other = 1; other < siblings.length; other++) {
+      final line = path.parent.child(other);
+      if (_folded(line)) {
+        row.aside(FoldAside(line, siblings[other]));
+      } else {
+        open.add(other);
+      }
+    }
+    return open;
+  }
+
+  void _closeRow(_OpenRow row) {
+    if (row.moves.isEmpty) return;
+    _add(
+      MoveRow(
+        line: row.line,
+        first: row.first,
+        moves: row.moves,
+        asides: row.asides,
+      ),
+    );
+    row.startAgain();
+  }
+}
+
+/// The row of a line still taking moves.
+final class _OpenRow {
+  _OpenRow({required this.line, required this.first});
+
+  final NodePath line;
+  NodePath first;
+  var moves = <MoveNode>[];
+  var asides = <int, List<Aside>>{};
+
+  NodePath get last => _pathIn(first, moves.length - 1);
+
+  void aside(Aside aside) => (asides[moves.length - 1] ??= []).add(aside);
+
+  void startAgain() {
+    first = _pathIn(first, moves.length);
+    moves = [];
+    asides = {};
   }
 }
 
