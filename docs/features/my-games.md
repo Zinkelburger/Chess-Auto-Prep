@@ -183,18 +183,18 @@ first. Each is judged by a Stockfish of its own at depth 15. The review is an
 engine job like a search or an audit: the top bar names it (`Review of your
 games · running`, which leads back here), the board engine goes on beside it
 on the cores it leaves, and while another job runs it says which one to stop
-first and keeps the games queued. A move is `?!`, `?` or `??` when it drops
-the mover's Lichess-style winning chance by 0.1, 0.2 or 0.3; each becomes a
-puzzle from the position before it, the engine's line as the answer and every
-other right move beside it (see Solve). A mistake with more than four right
-first moves is marked but makes no puzzle, since almost any move would solve
-it; nor does one where that closer look finds the move played as good as the
-best, or where the game was decided and stayed so (mated when already lost, a
-long mate let go with a won game), but for a mate in three or less missed.
-Status lines: `Getting your games…`, then how far it is (`340 games
-downloaded`), `Looking for your mistakes… 3 of 20`, `24 games reviewed · 9 new
-puzzles, 5 hidden by filters · 160 older games left`: another press goes on
-with those; `No new games`. Failures: `Set a username first.`; `Analysis
+first and keeps the games queued. A move is `?!`, `?` or `??` by the rule of a
+[game review](pgn-viewer.md), a forced mate missed or allowed included; each
+becomes a puzzle from the position before it, the engine's line as the answer
+and every other right move beside it (see Solve). A mistake with more than
+four right first moves is marked but makes no puzzle, since almost any move
+would solve it; nor does one where that closer look finds the move played as
+good as the best, or where the game was decided and stayed so (mated when
+already lost, a long mate let go with a won game), but for a mate in three or
+less missed. Status lines: `Getting your games…`, then how far it is (`340
+games downloaded`), `Looking for your mistakes… 3 of 20`, `24 games reviewed ·
+9 new puzzles, 5 hidden by filters · 160 older games left`: another press goes
+on with those; `No new games`. Failures: `Set a username first.`; `Analysis
 failed: {detail}.`; `Analysis failed: the puzzles could not be read.`; per
 site `Could not reach {site}, and no games are saved.`, `{site} is limiting
 requests; try again in a few minutes.`, `{site} has no player by that

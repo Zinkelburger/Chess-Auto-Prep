@@ -152,6 +152,48 @@ void main() {
     });
   }
 
+  test('a trap after moves the chapter has is no line, and the count is what '
+      'the draft holds', () async {
+    fixture.externalEdit(
+      chapter.replaceFirst('1. e4 Kd8 *', '1. e4 Kd8 2. Kd2 *'),
+    );
+    await fixture.session.open(fixture.ref);
+    final trap = pvMoves(const Fen(kingAndPawn), [
+      'e2e4',
+      'e8d8',
+      'e1d2',
+      'd8c8',
+    ]).last.after;
+    final fill = FillGaps(
+      session: fixture.session,
+      jobs: EngineJobs(analysis),
+      documents: fixture.store,
+      tools: (_) async => FillReady(
+        evaluator: ScriptedEvaluator(scores: {trap.value: 200}),
+        policy: const ScriptedPolicy({
+          'e8d8': 0.5,
+          'e8f8': 0.5,
+          'd8c8': 0.5,
+          'd8e8': 0.5,
+          'f8g8': 0.5,
+          'f8e8': 0.5,
+        }),
+        release: () async {},
+      ),
+    );
+    addTearDown(fill.dispose);
+    await fill.start(const FillRequest(elo: 2200, depthPlies: 4));
+    await fill.makeLines();
+    final written = fill.lines as LinesWritten;
+    final text = switch (fixture.store.documents[written.draft]) {
+      Opened(:final text) => text,
+      _ => fail('the draft was not written'),
+    };
+    final draft = await readChapter(name: 'draft', text: text);
+    expect(draft.lines, hasLength(written.lines));
+    expect(text, isNot(contains('Kc8')));
+  });
+
   group('lines are not written for a chapter that has moved since the '
       'search', () {
     Future<FillGaps> searched({OpeningNames? openings}) async {
@@ -313,6 +355,35 @@ void main() {
     expect(done.budgetReached, isFalse);
     expect(done.complete, isFalse);
     expect(fill.found!.tree, isA<OurNode>(), reason: 'what it had is kept');
+  });
+
+  test('what Stockfish said in a search before is not the book\'s', () async {
+    await openBookChapter();
+    final after = pvMoves(const Fen(kingAndPawn), ['e2e3']).single.after;
+    final fill = FillGaps(
+      session: fixture.session,
+      jobs: EngineJobs(analysis),
+      documents: fixture.store,
+      tools: (request) async => request.method == SearchMethod.mainline
+          ? _bookOver(
+              (fen) => fen.position == const Fen(kingAndPawn).position
+                  ? const [(uci: 'e2e3', cp: 100)]
+                  : const [],
+            )
+          : FillReady(
+              evaluator: _FirstLegalLine(),
+              policy: const ScriptedPolicy({'e8d8': 1}),
+              release: () async {},
+            ),
+    );
+    addTearDown(fill.dispose);
+    await fill.start(const FillRequest(elo: 2200, depthPlies: 1));
+    expect(fill.engineDepthAt(after), isNotNull);
+    await fill.start(
+      const FillRequest(elo: 2200, method: SearchMethod.mainline),
+    );
+    expect(fill.state, isA<FillDone>());
+    expect(fill.engineDepthAt(after), isNull);
   });
 
   test('one position ChessDB does not answer leaves the book to resume, '

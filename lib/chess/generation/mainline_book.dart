@@ -483,6 +483,46 @@ Future<void> _markOwed(_Node node, _Sources sources) async {
   }
 }
 
+/// [node], a position [plies] half-moves into a book whose lines ran to
+/// [linePlies], as a book of its own goes on from it: a line that ended
+/// there only for its length has more to follow from here, so its end is a
+/// position still to do. One ChessDB knew nothing after stays an end.
+SearchNode withLinesReopened(
+  SearchNode node, {
+  required int plies,
+  int linePlies = MainlineConfig.fullLinePlies,
+}) {
+  if (plies <= 0) return node;
+  SearchNode walk(SearchNode node, int ply) => switch (node) {
+    HorizonNode(:final fen) when ply >= linePlies => FrontierNode(
+      fen: fen,
+      evalForUs: node.evaluated ? node.evalForUs : null,
+    ),
+    OurNode(:final candidates) => OurNode.over(
+      fen: node.fen,
+      evalForUs: node.evaluated ? node.evalForUs : null,
+      candidates: [
+        for (final c in candidates)
+          CandidateMove(move: c.move, child: walk(c.child, ply + 1)),
+      ],
+    ),
+    OpponentNode(:final replies) => OpponentNode.over(
+      fen: node.fen,
+      evalForUs: node.evaluated ? node.evalForUs : null,
+      replies: [
+        for (final r in replies)
+          ReplyMove(
+            move: r.move,
+            probability: r.probability,
+            child: walk(r.child, ply + 1),
+          ),
+      ],
+    ),
+    _ => node,
+  };
+  return walk(node, plies);
+}
+
 /// ChessDB's best move; of several it scores the same, the one masters
 /// played most, then the first it named.
 Future<String> _best(

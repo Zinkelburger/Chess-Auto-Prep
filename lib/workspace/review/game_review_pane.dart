@@ -115,7 +115,11 @@ class GameReviewPane extends StatelessWidget {
         if (ply == 0 || ply > moves.length || tree == null)
           null
         else if (written)
-          writtenReviewMark(moves[ply - 1])
+          reviewedMark(
+            ply == 1 ? tree.children : moves[ply - 2].children,
+            values[ply - 1],
+            values[ply],
+          )
         else if ((values[ply - 1], values[ply]) case (
           final before?,
           final after?,
