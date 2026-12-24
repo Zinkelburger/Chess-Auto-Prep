@@ -55,6 +55,11 @@ List<String?> chapterSections(Iterable<ChapterLine> lines) {
   return names.isEmpty ? const [null] : names;
 }
 
+/// Whether a file whose chapters are [sections] has one [section] names. A
+/// file whose games all name one chapter reads whole without it too.
+bool namesAChapter(List<String?> sections, String? section) =>
+    sections.contains(section) || section == null && sections.length < 2;
+
 /// The chapter names a file's text carries, read off its header lines
 /// without parsing a move: what a library listing needs, for a file of
 /// thousands of games. The same answer as [chapterSections]: in

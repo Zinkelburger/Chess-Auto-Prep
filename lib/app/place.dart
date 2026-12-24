@@ -46,6 +46,20 @@ final class Place {
   /// Which analysis board was up, when [scratch]: each mode has its own.
   final KeptBoard? board;
 
+  /// The same place in its document, which is now [source].
+  Place at(ChapterRef source) => Place(
+    mode: mode,
+    training: training,
+    gamesPart: gamesPart,
+    opened: opened,
+    openedName: openedName,
+    source: source,
+    game: game,
+    cursor: cursor,
+    scratch: scratch,
+    board: board,
+  );
+
   /// `My games`, `Repertoires · Najdorf`, `Players · Jane Doe`: what
   /// Back's tooltip names.
   String get label => switch (openedName ?? source?.name) {

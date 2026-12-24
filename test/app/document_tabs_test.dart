@@ -520,8 +520,11 @@ void main() {
 
   test('taken down, it hands nothing on', () async {
     await w.requests.open(kidMain);
-    final tabs = DocumentTabs(session: w.session, requests: w.requests)
-      ..dispose();
+    final tabs = DocumentTabs(
+      session: w.session,
+      store: w.parts.env.store,
+      requests: w.requests,
+    )..dispose();
     tabs.carry(Mode.study);
   });
 }

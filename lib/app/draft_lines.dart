@@ -57,9 +57,9 @@ DraftOffer? draftOffer({
 }
 
 /// Moves every line of the draft on the board into [into], opens that
-/// chapter where the draft was being read, closes the draft's tab and puts the emptied draft with the
-/// deleted chapters. What could not be done is said in the bar and
-/// everything stays where it was.
+/// chapter where the draft was being read and puts the emptied draft, whose
+/// tab goes with it, with the deleted chapters. What could not be done is
+/// said in the bar and everything stays where it was.
 Future<void> _addAll({
   required ChapterRef draft,
   required ChapterRef into,
@@ -93,7 +93,6 @@ Future<void> _addAll({
   // The draft is deleted only once another chapter is on the board, and
   // only when it could be: an empty draft left behind loses nothing.
   if (await requests.readInRepertoires(into, at) is RequestDone) {
-    await requests.documents.close(open);
     if (await library.deleteChapter(draft) is LibraryDone) {
       fill.draftAdded(draft);
     }
