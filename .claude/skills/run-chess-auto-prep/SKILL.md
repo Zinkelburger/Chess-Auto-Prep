@@ -15,6 +15,9 @@ python3 scripts/app_driver.py tap tooltip="App settings"
 python3 scripts/app_driver.py type text="example" key=field-key
 python3 scripts/app_driver.py scroll text="Section" dy=400
 python3 scripts/app_driver.py drag x=540 y=400 dx=-120   # press, move, release
+python3 scripts/app_driver.py press Escape
+python3 scripts/app_driver.py resize 1440x900
+python3 scripts/app_driver.py textscale 1.25             # the desktop's text size
 python3 scripts/app_driver.py ss settings
 python3 scripts/app_driver.py reload
 python3 scripts/app_driver.py status
@@ -28,6 +31,24 @@ It neither copies nor uses the user's saved accounts and databases. `ss` saves
 a PNG from Flutter's layer tree; inspect the returned image after UI changes.
 `start --visible` uses a real window only for requested demos or native desktop
 behavior that needs testing. It still uses the isolated profile.
+
+The window opens at 1280x720 with text at 100%; `start --size 1440x900
+--text-scale 1.25` opens it otherwise. The text size is GNOME's own setting in
+the profile, which reaches the app the way a user's does.
+
+To see the whole app rather than one screen, or to look for what a change broke
+elsewhere, run the walkthrough. It pictures every mode at five sizes from the
+steps in `scripts/app_walkthrough_steps.txt`, on a fresh profile each time, and
+writes an index naming every step that failed, logged an error or stalled:
+
+```
+python3 scripts/app_walkthrough.py --out build/walkthrough --only "Study,Players"
+```
+
+It fills the profile from `test/fixtures/walkthrough`, or with `--documents DIR`
+and `--support DIR` from copies of those folders; pictures of real data stay out
+of the repository. A size takes about six minutes and holds a slot. Add a step
+when a change adds a screen; `--here` tries steps on the app already running.
 
 `start --offline` gives the app its own network namespace with loopback only:
 the display, the VM service and the session bus still work, nothing else is
