@@ -161,7 +161,7 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
     await tester.pumpAndSettle();
-    expect(find.text('2 games as White'), findsOneWidget);
+    expect(find.text('2 games as White · 1 gap'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

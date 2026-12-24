@@ -283,9 +283,8 @@ final class PlayerAnalysis extends ChangeNotifier {
         wanted: () => ticket.current,
         counted: (games) {
           if (ticket.overtaken) return;
-          status =
-              'Building openings from '
-              '${games == 1 ? '1 game' : '$games games'}…';
+          final from = games == 1 ? '1 game' : '$games games';
+          status = 'Building openings from $from…';
           changed();
         },
       );
