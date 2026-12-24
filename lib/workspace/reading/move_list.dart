@@ -143,6 +143,13 @@ class _MoveListState extends State<MoveList> {
   /// The move in [_around] that the page is held by until it is laid out.
   NodePath? _held;
 
+  /// Whether the cursor's move was in sight when the page last came to rest:
+  /// a reader who scrolled away from it is left where they are.
+  bool _inSight = true;
+
+  /// The size the page was last laid out in.
+  Size? _size;
+
   @override
   void initState() {
     super.initState();
@@ -178,6 +185,7 @@ class _MoveListState extends State<MoveList> {
 
   void _revealNow() {
     if (!mounted) return;
+    _inSight = true;
     final move = widget.cursor.value;
     final clicked = _shown.clicked == move;
     _shown.clicked = null;
@@ -190,6 +198,24 @@ class _MoveListState extends State<MoveList> {
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _shown.bringUp(duration: Duration.zero),
     );
+  }
+
+  /// A pane made lower or narrower keeps the cursor's move in sight: the edit
+  /// strip opening under it, a tool beside or below it, the window.
+  void _sizedTo(Size size) {
+    if (size == _size) return;
+    final first = _size == null;
+    _size = size;
+    if (first || !_inSight || widget.cursor.value.isRoot) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.cursor.value.isRoot || _seesCursor()) return;
+      _revealNow();
+    });
+  }
+
+  bool _seesCursor() {
+    final move = _shown.at;
+    return move != null && move.mounted && ShownMove._isWellPlaced(move, true);
   }
 
   void _toTop() {
@@ -283,7 +309,16 @@ class _MoveListState extends State<MoveList> {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, room) => _page(_PageRoom(room.maxWidth)),
+    builder: (context, room) {
+      _sizedTo(room.biggest);
+      return NotificationListener<ScrollEndNotification>(
+        onNotification: (_) {
+          _inSight = widget.cursor.value.isRoot || _seesCursor();
+          return false;
+        },
+        child: _page(_PageRoom(room.maxWidth)),
+      );
+    },
   );
 
   Widget _page(_PageRoom room) {

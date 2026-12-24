@@ -1,5 +1,6 @@
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
+import 'package:chess_auto_prep/ui/game_stepper.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/ui/workspace_sizes.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
@@ -11,6 +12,7 @@ import 'package:chess_auto_prep/workspace/board/move_shapes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/app_fonts.dart';
 import '../support/fixtures.dart';
 import '../support/session_fixture.dart';
 
@@ -42,24 +44,35 @@ void main() {
     WidgetTester tester,
     double height, {
     ValueChanged<String>? onMove,
+    double width = 420,
+    double text = 1,
+    bool counter = false,
+    bool quiet = false,
   }) async {
     await tester.binding.setSurfaceSize(Size(800, height));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
         theme: darkTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(text)),
+          child: child!,
+        ),
         home: Scaffold(
           body: Align(
             alignment: Alignment.topLeft,
             child: SizedBox(
-              width: 420,
+              width: width,
               height: height,
               child: BoardAndCounter(
                 session: fixture.session,
                 settings: settings,
                 analysis: analysis,
                 onMove: onMove ?? (_) {},
-                counter: false,
+                counter: counter,
+                quiet: quiet,
                 moves: moves,
                 engineAsks: enginePaneHeight(analysis),
                 engine: (open) => EnginePane(
@@ -103,6 +116,39 @@ void main() {
       isTrue,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a narrow quiet board has the whole game counter, and the move '
+      'field takes its room only while it is used', (tester) async {
+    await tester.runAsync(loadAppFonts);
+    fixture.dispose();
+    fixture = await openSession(
+      [
+        for (var game = 1; game <= 120; game++)
+          '[Event "Game $game"]\n[Result "*"]\n\n1. e4 *\n',
+      ].join('\n'),
+    );
+    await fixture.session.open(fixture.ref, game: 6);
+    analysis.dispose();
+    analysis = EngineAnalysis(
+      fixture.session,
+      () async => const StartFailed('test'),
+    );
+    Finder next() => find.byTooltip('Next game (↓)');
+    await pump(tester, 500, width: 290, text: 1.5, counter: true, quiet: true);
+    expect(find.text('of 120'), findsOneWidget);
+    expect(next().hitTestable(), findsOneWidget);
+    moves.focus.requestFocus();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('120'), findsOneWidget);
+    expect(
+      tester.getRect(find.byType(GameStepper)).left,
+      greaterThanOrEqualTo(tester.getRect(find.byType(MoveField)).right),
+    );
+    expect(tester.takeException(), isNull);
+    moves.focus.unfocus();
+    await tester.pumpAndSettle();
+    expect(next().hitTestable(), findsOneWidget);
   });
 
   testWidgets('a low pane squeezes the board and not the rows under it', (

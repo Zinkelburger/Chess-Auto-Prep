@@ -206,8 +206,9 @@ in and out, never during a lesson. The card starts
 with 45% of the width, or 280px for each pane side by side if that is more. A
 board under 480px comes first: the panes go down to their least, 240px each, and
 the engine shows fewer whole lines, two at least, the rest under a scrollbar.
-Panes side by side that a card has no room for stand one above the other until
-it has. So the board is 616px in the default 1440 by 900 window with one pane,
+Panes stand side by side only beside a board of 480px or of all the height gives,
+and one above the other until then, so a wider window never shrinks the board
+(but for the list column that opens beside the first at 1480px). So the board is 616px in the default 1440 by 900 window with one pane,
 563px beside two, and 469px at 1280 by 720. Its size follows the window, the
 panes side by side and the number of engine lines, never what is on or in them.
 A divider that was dragged keeps the player's share; a double click gives it back.

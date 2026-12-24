@@ -52,25 +52,38 @@ void main() {
     expect(_board(1920, 1080, engine: 0), greaterThan(_board(1920, 1080)));
   });
 
-  test('a low window shows fewer whole engine lines before the board is '
-      'small, never fewer than two', () {
-    double room(double side) =>
-        engineRoomIn(side + underBoardHeight + _engine, _engine);
-    expect(room(boardComfortSide), _engine);
-    for (var side = 100.0; side < 700; side++) {
-      final given = room(side);
-      expect((given - engineBarHeight) % engineRowHeight, 0);
-      expect(
-        given,
-        inInclusiveRange(
-          engineBarHeight + engineLeastRows * engineRowHeight,
-          _engine,
-        ),
-      );
-      if (given < _engine) {
-        expect(side, lessThan(boardComfortSide));
+  test('a wider or a higher room never has a smaller board', () {
+    for (final columns in [1, 2, 3]) {
+      for (final scale in [1.0, 1.3, 1.5]) {
+        for (final engine in [0.0, _engine, _engine + 5 * engineRowHeight]) {
+          double board(int width, int height) => startingBoardWidth(
+            Size(width.toDouble(), height.toDouble()),
+            engineAsks: engine,
+            columns: columns,
+            scale: scale,
+          );
+          for (var height = 300; height <= 1400; height += 7) {
+            for (var width = 621; width <= 2600; width += 7) {
+              final reason = '$width by $height, $columns at $scale';
+              final here = board(width, height) - 0.001;
+              expect(board(width + 7, height) >= here, isTrue, reason: reason);
+              expect(board(width, height + 7) >= here, isTrue, reason: reason);
+            }
+          }
+        }
       }
     }
+  });
+
+  test('an engine without room for every line shows whole ones', () {
+    for (var left = 100.0; left < 300; left++) {
+      final room = engineRoomIn(left, _engine);
+      expect(room, lessThanOrEqualTo(left));
+      expect((room - engineBarHeight) % engineRowHeight, 0);
+      expect(room, left >= _engine ? _engine : greaterThan(left - 28));
+    }
+    const least = engineBarHeight + engineLeastRows * engineRowHeight;
+    expect(engineRoomIn(least, _engine), least);
     expect(engineRoomIn(300, 0), 0);
   });
 
@@ -101,7 +114,7 @@ void main() {
         reason: '$room $columns $scale',
       );
       final beside = cardLeastWidth(columns, scale);
-      if (room.width - beside >= boardLeastShare * room.width) {
+      if (room.width - beside >= boardComfortSide + 2 * Space.l) {
         expect(room.width - width, greaterThanOrEqualTo(beside - 0.001));
       }
     }

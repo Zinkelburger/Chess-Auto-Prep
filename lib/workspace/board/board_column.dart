@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../chess/fen.dart';
 import '../../storage/settings_store.dart';
-import '../../ui/listening_state.dart';
 import '../../ui/shown_scrollbars.dart';
 import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
@@ -104,9 +103,9 @@ class _BoardAndCounterState extends State<BoardAndCounter> {
           onMove: widget.session.cursor.commentLine.value == null
               ? widget.onMove
               : null,
-          whenUsed: widget.quiet,
         ),
       ),
+      quiet: widget.quiet,
       counter: widget.counter
           ? GameCounter(session: widget.session, ordering: widget.ordering)
           : null,
@@ -135,9 +134,9 @@ class _Column extends StatelessWidget {
     builder: (context, room) {
       final side = min(room.maxWidth, boardSideIn(room.maxHeight, engineAsks));
       // A board the width holds back leaves the engine all it asks for.
-      final engineRoom = min(
+      final engineRoom = engineRoomIn(
+        room.maxHeight - side - underBoardHeight,
         engineAsks,
-        max(0.0, room.maxHeight - side - underBoardHeight),
       );
       return Align(
         alignment: Alignment.topCenter,
@@ -165,36 +164,70 @@ class _Column extends StatelessWidget {
 /// far edge. A board too narrow for both has the refusal in the counter's
 /// place for as long as there is one.
 class _Navigation extends StatelessWidget {
-  const _Navigation({required this.moves, required this.field, this.counter});
+  const _Navigation({
+    required this.moves,
+    required this.field,
+    this.counter,
+    this.quiet = false,
+  });
 
   final MoveEntry moves;
   final Widget field;
   final Widget? counter;
 
+  /// Whether the field is seen, and has its room, only while it has the keys
+  /// or words in it. It stays in the tree either way, so a letter typed finds
+  /// it.
+  final bool quiet;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, room) {
-      final counterRoom = min(
-        gameCounterWidth * max(1, textScaleOf(context)),
-        max(0.0, room.maxWidth - moveFieldWidth - Space.s),
-      );
-      final both =
-          room.maxWidth - moveFieldWidth - 2 * Space.s - counterRoom >=
-          moveFeedbackMinWidth;
-      return ValueListenableBuilder(
-        valueListenable: moves.problem,
-        builder: (context, problem, _) => Row(
+    builder: (context, room) => ListenableBuilder(
+      listenable: Listenable.merge([moves.problem, moves.focus, moves.words]),
+      builder: (context, _) {
+        final used =
+            !quiet || moves.focus.hasFocus || moves.words.text.isNotEmpty;
+        final before = used ? moveFieldWidth + Space.s : 0.0;
+        return Stack(
           children: [
-            field,
-            const SizedBox(width: Space.s),
-            Expanded(child: MoveFeedback(problem: problem)),
-            if (counter case final counter? when both || problem == null)
-              SizedBox(width: counterRoom, child: counter),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: IgnorePointer(
+                ignoring: !used,
+                child: Opacity(opacity: used ? 1 : 0, child: field),
+              ),
+            ),
+            Positioned.fill(
+              left: before,
+              child: _rest(context, room.maxWidth - before),
+            ),
           ],
-        ),
-      );
-    },
+        );
+      },
+    ),
   );
+
+  /// What is beside the field, in [width]. The counter is as wide as it
+  /// needs at the end of the row, so nothing said beside it moves it.
+  Widget _rest(BuildContext context, double width) {
+    final problem = moves.problem.value;
+    final counter = this.counter;
+    if (problem == null && counter != null) {
+      return Align(alignment: Alignment.centerRight, child: counter);
+    }
+    final forCounter = width - moveFeedbackMinWidth - Space.s;
+    return Row(
+      children: [
+        Expanded(child: MoveFeedback(problem: problem)),
+        if (counter != null &&
+            forCounter >= gameCounterWidth * max(1, textScaleOf(context)))
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: forCounter),
+            child: counter,
+          ),
+      ],
+    );
+  }
 }
 
 /// The board of the column, showing the session at its cursor.
@@ -282,76 +315,17 @@ class ClaimedBoard extends StatelessWidget {
 
 /// The move field at its width, in the row under the board.
 class _Typed extends StatelessWidget {
-  const _Typed({
-    required this.moves,
-    required this.fen,
-    required this.onMove,
-    this.whenUsed = false,
-  });
+  const _Typed({required this.moves, required this.fen, required this.onMove});
 
   final MoveEntry moves;
   final Fen fen;
   final ValueChanged<String>? onMove;
 
-  /// Whether the field is seen only while it has the keys or words in it.
-  final bool whenUsed;
-
   @override
-  Widget build(BuildContext context) {
-    final field = SizedBox(
-      width: moveFieldWidth,
-      child: Center(
-        child: MoveField(entry: moves, fen: fen, onMove: onMove),
-      ),
-    );
-    return whenUsed ? _WhenUsed(moves: moves, child: field) : field;
-  }
-}
-
-/// The move field seen only while it has the keys or words in it. It keeps
-/// its place and stays in the tree either way, so a lesson's letters find it
-/// and nothing beside it moves when it comes.
-class _WhenUsed extends StatefulWidget {
-  const _WhenUsed({required this.moves, required this.child});
-
-  final MoveEntry moves;
-  final Widget child;
-
-  @override
-  State<_WhenUsed> createState() => _WhenUsedState();
-}
-
-class _WhenUsedState extends State<_WhenUsed> with ListeningState<_WhenUsed> {
-  bool _used = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _used = _usedNow;
-  }
-
-  bool get _usedNow =>
-      widget.moves.focus.hasFocus || widget.moves.words.text.isNotEmpty;
-
-  @override
-  Listenable listenableOf(_WhenUsed widget) =>
-      Listenable.merge([widget.moves.focus, widget.moves.words]);
-
-  @override
-  void dispose() {
-    stopListening();
-    super.dispose();
-  }
-
-  @override
-  void changed() {
-    if (!mounted || _usedNow == _used) return;
-    setState(() => _used = _usedNow);
-  }
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    ignoring: !_used,
-    child: Opacity(opacity: _used ? 1 : 0, child: widget.child),
+  Widget build(BuildContext context) => SizedBox(
+    width: moveFieldWidth,
+    child: Center(
+      child: MoveField(entry: moves, fen: fen, onMove: onMove),
+    ),
   );
 }

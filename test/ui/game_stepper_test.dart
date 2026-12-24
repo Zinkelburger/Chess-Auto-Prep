@@ -2,9 +2,11 @@
 // width below which the steps give way.
 import 'package:chess_auto_prep/ui/app_icons.dart';
 import 'package:chess_auto_prep/ui/game_stepper.dart';
-import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/app_fonts.dart';
 
 void main() {
   late List<int> asked;
@@ -93,19 +95,32 @@ void main() {
     expect(box(tester), '1');
   });
 
-  testWidgets('the steps show from the width that fits them whole', (
-    tester,
-  ) async {
-    // Literal, not read from the stepper: it is what is being checked.
-    const fits =
-        2 * (IconSize.menu + 2 * Space.s) +
-        gameNumberWidth +
-        Space.s +
-        Space.xl;
-    await show(tester, at: 2, width: fits);
-    expect(step(AppIcons.next), findsOneWidget);
-    await show(tester, at: 2, width: fits - 1);
-    expect(step(AppIcons.next), findsNothing);
-    expect(find.byType(TextField), findsOneWidget);
+  testWidgets('a narrow row writes the count shorter, then gives up the '
+      'steps, and never cuts a number', (tester) async {
+    await tester.runAsync(loadAppFonts);
+    final seen = <(String, bool)>[];
+    for (var width = 260.0; width > 60; width--) {
+      await show(tester, at: 2, total: 7484, width: width);
+      expect(tester.takeException(), isNull, reason: '$width');
+      final count = find.textContaining('7484');
+      if (width > 120) {
+        expect(
+          tester.renderObject<RenderParagraph>(count).didExceedMaxLines,
+          isFalse,
+          reason: '$width',
+        );
+      }
+      final shown = (
+        tester.widget<Text>(count).data!,
+        step(AppIcons.next).evaluate().isNotEmpty,
+      );
+      if (seen.isEmpty || seen.last != shown) seen.add(shown);
+    }
+    expect(seen, [
+      ('of 7484', true),
+      ('/7484', true),
+      ('of 7484', false),
+      ('/7484', false),
+    ]);
   });
 }

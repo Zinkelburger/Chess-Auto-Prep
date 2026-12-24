@@ -156,6 +156,15 @@ class PaneTabs<K extends Object> extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Puts [id] at the right end, as if it was opened now.
+  void moveToEnd(K id) {
+    if (_open.last == id || !_open.contains(id) || tabOf(id).pinned) return;
+    _open
+      ..remove(id)
+      ..add(id);
+    notifyListeners();
+  }
+
   /// Puts [id] in front of [before]. A pinned tab stays where it is, and
   /// nothing goes in front of it.
   void move(K id, {required K before}) {

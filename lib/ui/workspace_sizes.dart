@@ -12,9 +12,8 @@ import 'theme.dart';
 const boardComfortSide = 480.0;
 
 /// How much of the room the board and the card share the card starts with at
-/// least, and how little of it the board takes to keep panes side by side.
+/// least.
 const cardStartShare = 0.45;
-const boardLeastShare = 0.4;
 
 /// The narrowest the rows under the board get, however small it is: the
 /// move field, the game counter and the engine.

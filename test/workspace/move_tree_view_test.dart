@@ -860,6 +860,51 @@ void main() {
       expect(tester.getRect(find.text('1. Nf3')).top, inInclusiveRange(0, 40));
     });
 
+    testWidgets('keeps the move in sight when the pane gets lower or '
+        'narrower, and leaves a reader who scrolled away', (tester) async {
+      final fixture = await openSession(
+        '[Event "Long"]\n[Result "*"]\n\n'
+        '${[for (var move = 1; move <= 60; move++) '$move. ${move.isOdd ? 'Nf3 {A note} Nf6' : 'Ng1 {A note} Ng8'}'].join(' ')} *\n',
+      );
+      addTearDown(fixture.dispose);
+      await fixture.session.open(fixture.ref, game: 0);
+      await pumpTree(tester, fixture);
+      Future<void> size(double width, double height) async {
+        await tester.binding.setSurfaceSize(Size(width, height));
+        await tester.pumpAndSettle();
+      }
+
+      bool seen(double height) {
+        final move = find.text('10... Ng8');
+        if (move.evaluate().isEmpty) return false;
+        final at = tester.getRect(move);
+        return at.top >= 0 && at.bottom <= height;
+      }
+
+      while (fixture.session.cursor.value.indexes.length < 20) {
+        fixture.session.cursor.forward();
+        await tester.pumpAndSettle();
+      }
+      expect(seen(600), isTrue);
+      final page = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      await size(400, 180);
+      expect(seen(180), isTrue);
+      await size(200, 180);
+      expect(seen(180), isTrue);
+      final before = page.pixels;
+      await size(200, 400);
+      expect(page.pixels, before, reason: 'a higher pane turns no page');
+
+      await tester.drag(find.byType(MoveTreeView), const Offset(0, -900));
+      await tester.pumpAndSettle();
+      expect(seen(400), isFalse);
+      final read = page.pixels;
+      await size(200, 200);
+      expect(page.pixels, read);
+    });
+
     testWidgets('a click on a move in sight does not scroll it from under '
         'the pointer', (tester) async {
       final fixture = await openSession(

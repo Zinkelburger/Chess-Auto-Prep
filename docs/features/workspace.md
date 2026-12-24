@@ -49,7 +49,8 @@ Top to bottom, left to right:
   empty analysis board. That board has a tab only while it is up; left as it
   was, it waits out of sight. Where the tabs do not fit, they drop the mode for
   the document's own name, then give way to the one that is up, then the rest
-  go behind a button that says how many and lists them. Each tab keeps its place, its held edits with
+  go behind a button that says how many and lists them. An empty board comes up
+  as the last tab. Each tab keeps its place, its held edits with
   their undo and redo, and those of edits already written; a file's tab coming back
   reads the file again (`DocumentTabs`, `lib/app/document_tabs.dart`), and
   keeps that undo only while the file is what the tab last wrote: a file
@@ -93,7 +94,9 @@ Top to bottom, left to right:
 - **Under the board** — one row: the move field (named `Move` on its border,
   tooltip `Type a move`), why the last typed move was refused, and the game
   counter where a mode has one, at the board's right edge (on a board too
-  narrow for both, the refusal is in the counter's place). Then the engine
+  narrow for both, the refusal is in the counter's place). A quiet board gives
+  the field room only while it is used, and a tight counter reads `/120` for
+  `of 120`. Then the engine
   pane. The move's glyph and note are in the move list, and written in the edit
   strip or the `Notes` tab.
 - **Engine pane** — a labelled sliding switch (`Engine`), the status
@@ -137,6 +140,7 @@ Top to bottom, left to right:
   pane under 360 px has half the margin. Indents stop once they take a fifth of
   the column, so a course eleven lines deep keeps room for its words.
   The page holds still while the cursor steps through its upper two thirds,
+  and a pane made lower or narrower keeps the cursor's move in sight,
   and turns when it leaves them, putting the move a quarter of the way down
   with its note below; a click on a move in sight scrolls nothing, and `Start`
   goes to the heading.

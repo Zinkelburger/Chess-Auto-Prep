@@ -182,6 +182,8 @@ final class DocumentTabs {
       page.opened = requests.opened(page.mode) ?? page.opened;
     }
     _pages[id] = page;
+    // Out of sight until now, an empty board pushes no tab aside.
+    if (arrived && _blankNow) tabs.moveToEnd(id);
     _show(page);
     if (page.source case final source?) _oneDraft(page, source, arrived);
   }
