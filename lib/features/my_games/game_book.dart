@@ -66,12 +66,24 @@ final class BookNoAccounts extends BookState {
   const BookNoAccounts();
 }
 
-/// Every saved game of the accounts, checked, newest first; and the ways
-/// they left the book, most often first.
+/// Every saved game of the accounts, checked, newest first after the ones
+/// that just came; and the ways they left the book, most often first.
 final class BookChecked extends BookState {
-  const BookChecked({required this.games, required this.ways});
+  const BookChecked({
+    required this.games,
+    required this.ways,
+    this.fresh = const {},
+  });
 
+  /// The new ones, then the others.
   final List<CheckedGame> games;
+
+  /// The ids of the games that came the last time any did; none where that
+  /// is all of them.
+  final Set<String> fresh;
+
+  bool isNew(CheckedGame checked) => fresh.contains(checked.game.id);
+
   final List<SameWay> ways;
 
   /// The ways games left the book of [kind], most often first.
@@ -298,7 +310,9 @@ final class GameBook extends ChangeNotifier {
           _shelf.problem ?? 'The repertoires could not be read.',
         );
       }
-      _become(_checked(corpus, book));
+      final notes = await _cache.notes.read();
+      if (overtaken()) return;
+      _become(_checked(corpus, book, notes.fresh));
       if (failed.isNotEmpty && !_disposed) {
         final sites = failed.map((site) => site.label).join(' and ');
         _problem = 'Could not read your $sites games.';
@@ -322,6 +336,7 @@ final class GameBook extends ChangeNotifier {
   ) async {
     final played = <(ChapterRef, GameSite, PlayedGame)>[];
     final failed = <GameSite>[];
+    final seen = <String>{};
     String? detail;
     for (final MapEntry(key: site, value: account) in accounts.entries) {
       final saved = await _cache.snapshotNewest(
@@ -340,7 +355,10 @@ final class GameBook extends ChangeNotifier {
       final snapshot = saved as CachedGamesSnapshot;
       final file = ChapterRef.at(snapshot.ref.path);
       for (final game in await _readGames(snapshot.games, account.username)) {
-        played.add((file, site, game));
+        // A downloaded game can be in a PGN file of the user's too.
+        if (game.id.isEmpty || seen.add(game.id)) {
+          played.add((file, site, game));
+        }
       }
       if (overtaken()) return null;
     }
@@ -351,6 +369,7 @@ final class GameBook extends ChangeNotifier {
   BookChecked _checked(
     List<(ChapterRef, GameSite, PlayedGame)> played,
     Book selected,
+    Set<String> fresh,
   ) {
     final books = _shelf.bookFiles((ref) => _books.contains(selected, ref));
     final games = [
@@ -362,12 +381,24 @@ final class GameBook extends ChangeNotifier {
           verdict: checkGame(game, books),
         ),
     ]..sort((a, b) => b.game.playedAt.compareTo(a.game.playedAt));
-    return BookChecked(games: List.unmodifiable(games), ways: _ways(games));
+    final came = {
+      for (final checked in games)
+        if (fresh.contains(checked.game.id)) checked.game.id,
+    };
+    if (came.length == games.length) came.clear();
+    return BookChecked(
+      games: List.unmodifiable([
+        ...games.where((checked) => came.contains(checked.game.id)),
+        ...games.where((checked) => !came.contains(checked.game.id)),
+      ]),
+      ways: _ways(games, came),
+      fresh: came,
+    );
   }
 
-  /// The games that left the book, grouped by how, the most games first
-  /// and then the most recent.
-  static List<SameWay> _ways(List<CheckedGame> newestFirst) {
+  /// The games that left the book, grouped by how: the ways a game that just
+  /// came did first, then the most games and then the most recent.
+  static List<SameWay> _ways(List<CheckedGame> newestFirst, Set<String> fresh) {
     final byWay = <String, List<CheckedGame>>{};
     for (final checked in newestFirst) {
       if (checked.verdict case final LeftBook left) {
@@ -376,7 +407,15 @@ final class GameBook extends ChangeNotifier {
     }
     final ways = [for (final games in byWay.values) SameWay(games)];
     // Stable after the sort by size, so a tie keeps the newest first.
-    mergeSort(ways, compare: (a, b) => b.games.length - a.games.length);
+    int news(SameWay way) =>
+        way.games.any((game) => fresh.contains(game.game.id)) ? 1 : 0;
+    mergeSort(
+      ways,
+      compare: (a, b) {
+        final byNews = news(b) - news(a);
+        return byNews != 0 ? byNews : b.games.length - a.games.length;
+      },
+    );
     return List.unmodifiable(ways);
   }
 

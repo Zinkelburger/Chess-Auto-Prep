@@ -1,3 +1,5 @@
+import 'package:dartchess/dartchess.dart' show Side;
+
 import '../pgn/chapter.dart';
 import '../pgn/chapter_edit.dart';
 import '../pgn/chapter_line.dart';
@@ -7,6 +9,8 @@ import '../pgn/pgn_reader.dart';
 import 'analyzed_games.dart';
 import 'mining.dart';
 import 'mistake_counts.dart';
+import 'puzzle.dart' show puzzleOf;
+import 'right_answers.dart';
 
 /// Adding mined puzzles to a tactics set, in exactly the text existing set
 /// files carry, so new puzzles and old ones read alike.
@@ -27,6 +31,7 @@ import 'mistake_counts.dart';
 /// [UserMove "h5"]
 /// [MistakeType "?!"]
 /// [OpponentBestResponse "Be2"]
+/// [Answers "a6/a5"]
 /// [SolutionPv "a6 a4 Rb8 Bg2"]
 /// [SourceMovetext "1. e4 c5 2. Nf3 g6 …"]
 ///
@@ -52,6 +57,7 @@ String puzzleText(MinedPuzzle puzzle, {required String event}) {
   tag('UserMove', puzzle.played);
   tag('MistakeType', puzzle.kind.glyph);
   tag('OpponentBestResponse', puzzle.refutation);
+  if (puzzle.right case final right?) tag('Answers', writtenAnswers(right));
   if (puzzle.engineLine.join(' ') != puzzle.answer.join(' ')) {
     tag('SolutionPv', puzzle.engineLine.join(' '));
   }
@@ -102,6 +108,53 @@ ChapterEdit withMined(
     withLines(set, _spaced(lines, before), preamble: preamble),
     GamesArranged(
       order: [for (var i = 0; i < before; i++) i, for (final _ in added) null],
+      before: before,
+      heading: preamble != set.preamble,
+    ),
+  );
+}
+
+/// [set] as if the games of [games], by id, had not been reviewed: they are
+/// not named as done and have no counts, and the puzzles where the side a
+/// game names has the move are gone. A game that names none keeps them all,
+/// with what was tried on them.
+ChapterEdit withoutReviews(Chapter set, Map<String, Side?> games) {
+  final Set<String> done;
+  try {
+    done = analyzedIn(set.preamble);
+  } on FormatException catch (error) {
+    return ChapterEditRefused('its analysed-games line: ${error.message}');
+  }
+  final before = set.lines.length;
+  final order = [
+    for (final (index, line) in set.lines.indexed)
+      if (puzzleOf(line, index) case final puzzle
+          when puzzle == null || puzzle.toMove != games[puzzle.gameId])
+        index,
+  ];
+  final preamble = done.any(games.containsKey)
+      ? withoutMistakes(
+          withAnalyzed(set.preamble, done.difference(games.keys.toSet())),
+          games.keys.toSet(),
+        )
+      : set.preamble;
+  if (order.length == before && preamble == set.preamble) {
+    return const ChapterUnchanged();
+  }
+  final showing = order.indexOf(set.game ?? -1);
+  return ChapterEdited(
+    withLines(
+      set,
+      spacedAsBefore(set, [for (final index in order) set.lines[index]]),
+      preamble: preamble,
+      game: order.isEmpty || set.game == null
+          ? null
+          : showing < 0
+          ? 0
+          : showing,
+    ),
+    GamesArranged(
+      order: order,
       before: before,
       heading: preamble != set.preamble,
     ),

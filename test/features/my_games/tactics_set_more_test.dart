@@ -104,7 +104,7 @@ void main() {
       set.dispose();
       build(random: Random(3));
       const random = PuzzleFilter(
-        order: PuzzleOrder.random,
+        random: true,
         groupByGame: false,
         hideOneStar: false,
         kinds: {...MistakeKind.values},
@@ -115,7 +115,7 @@ void main() {
       final first = order();
       expect(first, hasLength(5));
 
-      await pick(random.copyWith(unreviewedOnly: false, hideOneStar: true));
+      await pick(random.copyWith(hideOneStar: true));
       await pick(random);
       expect(order(), first, reason: 'still Random: the same order');
 
@@ -123,7 +123,7 @@ void main() {
       // repeat by chance, never all of them.
       final orders = <String>{first.join()};
       for (var i = 0; i < 4; i++) {
-        await pick(random.copyWith(order: PuzzleOrder.newest));
+        await pick(random.copyWith(random: false));
         order();
         await pick(random);
         orders.add(order().join());

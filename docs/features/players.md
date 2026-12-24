@@ -132,7 +132,8 @@ files` (semicolon-separated), `US Chess ID`, `FIDE ID`, `Rating`, `Prep notes`,
 and linked `PGN files` as removable chips → `Save player`. Refusals:
 `Enter a player name.`, `Use digits only.`, `Use 10 digits at most.` (FIDE ID and
 rating), `Enter usernames, not profile URLs.`
-Nothing saves per keystroke. A player added is opened, since getting their games
+Nothing saves per keystroke. Changing the open player's names, accounts, FIDE
+ID or files reads their games again at once. A player added is opened, since getting their games
 comes next.
 
 **Paste players** — `Table with headings (Name, Rating, Chess.com, Lichess) or

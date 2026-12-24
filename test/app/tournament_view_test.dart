@@ -50,6 +50,7 @@ void main() {
         saveHeld: none,
         search: none,
         accounts: none,
+        addPgn: none,
         newBook: none,
       ),
       context: tester.element(find.byType(SizedBox)),

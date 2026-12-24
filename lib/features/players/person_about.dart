@@ -17,7 +17,7 @@ String accountsLine(Player player) {
       .join(', ');
   return [
     if (player.accounts.isEmpty) 'No online accounts',
-    for (final site in GameSite.values)
+    for (final site in GameSite.online)
       if (names(site) case final names when names.isNotEmpty)
         '${site.label} $names',
     if (player.text('uscf_id').isNotEmpty) 'US Chess ${player.text('uscf_id')}',

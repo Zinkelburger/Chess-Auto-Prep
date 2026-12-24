@@ -151,6 +151,23 @@ void main() {
     expect(find.text('5 games, newest first'), findsOneWidget);
   });
 
+  testWidgets('the games that came last are first, in the list and in the '
+      'ways they left the book', (tester) async {
+    await fixture.cache.notes.update(
+      (notes) => notes.copyWith(
+        fresh: {'lichess_game0002', 'lichess_game0005', 'lichess_gone'},
+      ),
+    );
+    await pumpPanel(tester);
+    expect(find.text('New (2)'), findsOneWidget);
+    expect(find.text('Earlier (3)'), findsOneWidget);
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top('2026.09.18'), lessThan(top('Earlier (3)')));
+    expect(top('2026.09.20'), greaterThan(top('Earlier (3)')));
+    await pumpPanel(tester, byOpening: true);
+    expect(find.text('2 games, 1 new'), findsOneWidget);
+  });
+
   testWidgets('with larger text the two-line rows grow rather than cut '
       'their words', (tester) async {
     await tester.binding.setSurfaceSize(const Size(900, 700));

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:chess_auto_prep/chess/players/download_range.dart';
+import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/net/lichess_http.dart';
 import 'package:chess_auto_prep/net/recent_games.dart';
 import 'package:fake_async/fake_async.dart';
@@ -120,6 +121,36 @@ void main() {
       expect(request.headers['Authorization'], 'Bearer tok');
       expect(request.headers['Accept'], 'application/x-chess-pgn');
       expect(request.headers['User-Agent'], appUserAgent);
+    });
+
+    test('since a day, every game of the time controls asked for, those by '
+        'post from half a year before', () async {
+      final since = DateTime.utc(2026, 8);
+      final fetched =
+          await _lichess([
+            () => _pgn(scholarsMate),
+            () => _pgn(quietChesscomGame),
+          ]).recent(
+            'me',
+            since: since,
+            speeds: {GameSpeed.rapid, GameSpeed.classical},
+          );
+      expect((fetched as GamesFetched).games, [
+        scholarsMate,
+        quietChesscomGame,
+      ]);
+      expect(fetched.unread, isEmpty);
+      final [live, byPost] = [
+        for (final request in _asked) request.url.queryParameters,
+      ];
+      expect(live['since'], '${since.millisecondsSinceEpoch}');
+      expect(live['perfType']!.split(',').toSet(), {'rapid', 'classical'});
+      expect(live.containsKey('max'), isFalse);
+      expect(byPost['perfType'], 'correspondence');
+      expect(
+        int.parse(byPost['since']!),
+        since.subtract(const Duration(days: 180)).millisecondsSinceEpoch,
+      );
     });
 
     test('no token, no Authorization header', () async {
@@ -452,6 +483,35 @@ void main() {
             progress: (_) {},
           );
       expect((fetched as GamesFetched).games, hasLength(1));
+    });
+
+    test('since a day, whole months from that one on, of the time controls '
+        'asked for, and the month it could not read by name', () async {
+      String game(String day, String control) =>
+          '[Event "Live"]\n[Site "Chess.com"]\n[Date "$day"]\n[White "me"]\n[Black "x"]\n'
+          '[Result "1-0"]\n[TimeControl "$control"]\n\n1. e4 1-0';
+      final asked = <String>[];
+      http.Response Function() month(String name, List<String> games) => () {
+        asked.add(name);
+        return _pgn(games.join('\n\n'));
+      };
+      final fetched = await _chesscom({
+        '$_archives/archives': () =>
+            _archiveList(['2026/06', '2026/07', '2026/08', '2026/09']),
+        '$_archives/2026/06/pgn': month('06', [game('2026.06.30', '600')]),
+        '$_archives/2026/07/pgn': month('07', [
+          game('2026.07.02', '600'),
+          game('2026.07.03', '60'),
+        ]),
+        '$_archives/2026/08/pgn': () => http.Response('', 500),
+        '$_archives/2026/09/pgn': month('09', [game('2026.09.01', '600')]),
+      }).recent('me', since: DateTime(2026, 7, 20), speeds: {GameSpeed.rapid});
+      expect((fetched as GamesFetched).games, [
+        game('2026.09.01', '600'),
+        game('2026.07.02', '600'),
+      ]);
+      expect(fetched.unread, ['2026-08']);
+      expect(asked, isNot(contains('06')));
     });
 
     test('a span of months stops at the first month before it', () async {

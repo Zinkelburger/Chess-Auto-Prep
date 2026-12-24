@@ -11,8 +11,10 @@ import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/chess/tactics/mistake_counts.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle_edits.dart';
+import 'package:chess_auto_prep/chess/tactics/right_answers.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
+import 'package:chess_auto_prep/features/my_games/games_download.dart';
 import 'package:chess_auto_prep/features/my_games/my_games.dart';
 import 'package:chess_auto_prep/features/my_games/my_games_words.dart';
 import 'package:chess_auto_prep/features/my_games/set_additions.dart';
@@ -41,9 +43,13 @@ void main() {
     expect(done.reviewed, 2);
     expect(done.added, 1);
     expect(r.games.newPuzzles, 1);
-    expect(myGamesLine(done), 'Review complete · 1 new puzzle');
+    expect(myGamesLine(done), '2 games reviewed · 1 new puzzle');
     expect(r.puzzlesOnDisk, hasLength(6));
-    expect(r.setText, endsWith('$scholarsMatePuzzle\n'));
+    final puzzle = scholarsMatePuzzle.replaceFirst(
+      '[SolutionPv',
+      '[Answers "g6"]\n[SolutionPv',
+    );
+    expect(r.setText, endsWith('$puzzle\n'));
     expect(analyzedIn(r.setText), {
       'lichess_abc',
       'lichess_AbCd1234',
@@ -165,7 +171,8 @@ void main() {
     final puzzle = r.puzzlesOnDisk.singleWhere((p) => p.fen == const Fen(fen));
     expect(puzzle.gameId, 'lichess_stalemate');
     expect(puzzle.answer, ['Qb7#']);
-    expect(r.engine.asked, [const Fen(fen)]);
+    // Once for the verdict, once for every move that would have done.
+    expect(r.engine.asked, [const Fen(fen), const Fen(fen)]);
   });
 
   test('only games of the chosen time controls are reviewed', () async {
@@ -298,7 +305,9 @@ void main() {
       ], DateTime(2026));
       r.lichess.error = StateError('network disappeared');
       await r.start();
-      expect((r.games.status as MyGamesDone).notReached, {GameSite.lichess});
+      expect((r.games.status as MyGamesDone).missed.notReached, {
+        GameSite.lichess,
+      });
       expect(
         analyzedIn(r.setText),
         containsAll(['lichess_AbCd1234', 'chesscom_111']),
@@ -597,6 +606,44 @@ void main() {
     },
   );
 
+  test('no puzzle is made where the move played was as good, or where '
+      'almost anything was', () async {
+    r = ReviewRig(accounts: {});
+    final engine = r.engine..asGood = {'a7a6'};
+    var review = (await reviewGame(engine, scholarsMate, 'Me'))!;
+    expect(review.puzzles.single.right, [
+      ['g6', 'a6'],
+    ]);
+    for (final asGood in [
+      {'g8f6'},
+      {'a7a6', 'b7b6', 'h7h6', 'd8e7'},
+    ]) {
+      engine.asGood = asGood;
+      review = (await reviewGame(engine, scholarsMate, 'Me'))!;
+      expect(review.puzzles, isEmpty);
+      expect(review.counts!.blunders, 1, reason: 'still marked');
+    }
+  });
+
+  test('a mate in two let go for an easy win is a puzzle only a mate '
+      'answers', () async {
+    r = ReviewRig(accounts: {});
+    const after =
+        'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4';
+    EngineLine line(Score score, String uci) =>
+        EngineLine(multiPv: 1, depth: 15, score: score, pv: [uci]);
+    final engine = AnsweringEngine({
+      ...scholarsMateLines,
+      const Fen(beforeNf6).position: line(const MateIn(2), 'g7g6'),
+      const Fen(after).position: line(const Centipawns(-750), 'h5f7'),
+    });
+    final review = (await reviewGame(engine, scholarsMate, 'Me'))!;
+    expect(review.puzzles.single.right, [
+      ['g6'],
+    ]);
+    expect(missedMate(PuzzleNote.parse(review.puzzles.single.note)), isTrue);
+  });
+
   group('a checkpoint left behind by a new queue', () {
     final blitz = scholarsMate.replaceFirst(
       '[Result',
@@ -749,10 +796,10 @@ void main() {
 
       final done = r.games.status as MyGamesDone;
       expect(done.added, 1);
-      expect(done.notReached, {GameSite.lichess, GameSite.chesscom});
+      expect(done.missed.notReached, {GameSite.lichess, GameSite.chesscom});
       expect(
         myGamesLine(done),
-        'Review complete · 1 new puzzle · Lichess and Chess.com not reached, '
+        '1 game reviewed · 1 new puzzle · Lichess and Chess.com not reached, '
         'using saved games',
       );
     },

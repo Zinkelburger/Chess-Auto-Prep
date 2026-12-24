@@ -43,16 +43,14 @@ void main() {
     });
     await settings.update(
       settings.value.copyWith(
-        puzzles: const PuzzleFilter(
-          order: PuzzleOrder.random,
-          groupByGame: false,
-        ),
+        puzzles: const PuzzleFilter(random: true, groupByGame: false),
       ),
     );
     await session.open(tacticsRef, game: 0);
     List<Fen> order() => [for (final puzzle in set.queue) puzzle.fen];
     final first = order();
     expect(first, hasLength(4));
+    set.hold(on: true);
 
     for (final puzzle in set.queue.toList()) {
       final refused = session.apply(
@@ -66,8 +64,11 @@ void main() {
         ),
       );
       expect(refused, isNull);
-      expect(order(), first);
+      expect(order(), first, reason: 'the sitting goes through the list');
     }
+    set.hold(on: false);
+    expect(order().toSet(), first.toSet());
+    expect(set.toPlay, hasLength(4), reason: 'all solved, so all again');
   });
 
   group('delete', () {

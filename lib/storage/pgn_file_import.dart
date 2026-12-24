@@ -50,9 +50,12 @@ final class PickedText extends PickedRead {
 
 /// The file could not be read, or is not text.
 final class PickedUnread extends PickedRead {
-  const PickedUnread(this.detail);
+  const PickedUnread(this.detail, {this.missing = false});
 
   final String detail;
+
+  /// There is no file there, rather than one that will not be read.
+  final bool missing;
 }
 
 sealed class ImportResult {
@@ -121,6 +124,9 @@ final class NativePgnFileImport implements PgnFileImport {
           NotText(:final detail) => PickedUnread(detail),
         };
       });
+    } on PathNotFoundException catch (error) {
+      log.w('read $path', error);
+      return PickedUnread('$error', missing: true);
     } on Object catch (error) {
       log.e('read $path', error);
       return PickedUnread('$error');

@@ -197,17 +197,6 @@ List<SettingGroup> settingGroups({
   return [
     SettingGroup('Look', _lookRows(s, change)),
     SettingGroup('Training', _trainingRows(s, change)),
-    SettingGroup('My games', [
-      SettingRow(
-        'Accept other winning moves',
-        ToggleSetting(
-          value: s.acceptAlternativeAnswers,
-          onChanged: (on) =>
-              change((now) => now.copyWith(acceptAlternativeAnswers: on)),
-        ),
-        hint: 'Checks alternative answers at depth 14',
-      ),
-    ]),
     SettingGroup(
       'Engine',
       _engineRows(s, change, coresAvailable, analysisEngines),

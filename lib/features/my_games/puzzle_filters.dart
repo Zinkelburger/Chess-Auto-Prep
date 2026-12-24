@@ -43,19 +43,6 @@ class PuzzleFilters extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: Space.s),
-          Text('Order', style: Theme.of(context).textTheme.labelSmall),
-          const SizedBox(height: Space.xs),
-          _Chips(
-            children: [
-              for (final order in PuzzleOrder.values)
-                ToggleChip(
-                  label: order.label,
-                  selected: filter.order == order,
-                  onSelected: (_) => onChanged(filter.copyWith(order: order)),
-                ),
-            ],
-          ),
           ..._checks(),
           _Days(
             days: filter.days,
@@ -73,9 +60,9 @@ class PuzzleFilters extends StatelessWidget {
       onChanged: (on) => onChanged(filter.copyWith(groupByGame: on)),
     ),
     CheckRow(
-      label: 'Unreviewed only',
-      value: filter.unreviewedOnly,
-      onChanged: (on) => onChanged(filter.copyWith(unreviewedOnly: on)),
+      label: 'Random order',
+      value: filter.random,
+      onChanged: (on) => onChanged(filter.copyWith(random: on)),
     ),
     CheckRow(
       label: 'Hide one-star',

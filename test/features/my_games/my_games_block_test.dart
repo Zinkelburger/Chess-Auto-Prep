@@ -34,7 +34,13 @@ final class _HeldSite implements RecentGames {
   Completer<void> gate = Completer<void>();
 
   @override
-  Future<GamesFetch> recent(String username, {required int max}) async {
+  Future<GamesFetch> recent(
+    String username, {
+    int? max,
+    DateTime? since,
+    Set<GameSpeed>? speeds,
+    void Function(String)? progress,
+  }) async {
     await gate.future;
     return answer;
   }
@@ -146,8 +152,9 @@ void main() {
     await pumpBlock(tester);
     expect(
       find.text(
-        'Add your Lichess or Chess.com username to see where your games '
-        'left your book and to turn your mistakes into puzzles.',
+        'Add your Lichess or Chess.com username, or a PGN of your games, '
+        'to see where they left your book and to turn your mistakes into '
+        'puzzles.',
       ),
       findsOneWidget,
     );
@@ -219,10 +226,10 @@ void main() {
       'change meanwhile, and Resume after', (tester) async {
     await withAccount(tester);
     await pumpBlock(tester);
-    expect(find.byTooltip(RegExp('^Download your new games')), findsOne);
+    expect(find.byTooltip(RegExp('^Get the games you played since')), findsOne);
     await tester.tap(find.text('Get games'));
     await settle(tester, () => games.running);
-    expect(find.text('Getting your recent games…'), findsOneWidget);
+    expect(find.text('Getting your games…'), findsOneWidget);
     expect(button(tester, 'Change').onPressed, isNull);
     expect(chipOn(tester, 'Blitz'), isFalse);
     expect(
@@ -266,26 +273,31 @@ void main() {
   ) async {
     var asked = 0;
     List<String> labels() => [
-      for (final action in myGamesActions(games, onAccounts: () => asked++))
+      for (final action in myGamesActions(
+        games,
+        onAccounts: () => asked++,
+        onAddPgn: () {},
+      ))
         action.label,
     ];
     AppAction named(String label) => myGamesActions(
       games,
       onAccounts: () => asked++,
+      onAddPgn: () {},
     ).firstWhere((action) => action.label == label);
 
     await withAccount(tester);
     await pumpBlock(tester);
-    expect(labels(), ['Get games', 'My accounts…']);
+    expect(labels(), ['Get games', 'Add PGN…', 'My accounts…']);
     named('Get games').run!();
     await settle(tester, () => games.running);
-    expect(labels(), ['Pause', 'My accounts…']);
+    expect(labels(), ['Pause', 'Add PGN…', 'My accounts…']);
     expect(named('My accounts…').run, isNull);
     named('Pause').run!();
     site.gate.complete();
     await settle(tester, () => games.status is MyGamesPaused);
     expect(games.queued, 1);
-    expect(labels(), ['Resume', 'My accounts…']);
+    expect(labels(), ['Resume', 'Add PGN…', 'My accounts…']);
     named('My accounts…').run!();
     expect(asked, 1);
   });

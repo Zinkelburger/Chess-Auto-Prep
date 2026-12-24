@@ -90,7 +90,7 @@ class _MyGamesPanelState extends State<MyGamesPanel> {
           Padding(
             padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, 0),
             child: _PlayButton(
-              ready: widget.set.queue.length,
+              ready: widget.set.toPlay.length,
               filled: !_cardLeads,
               trainer: widget.trainer,
               onPlay: widget.onPlay,

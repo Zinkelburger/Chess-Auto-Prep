@@ -1,17 +1,25 @@
+// What counts as solving a puzzle: any move as good as the stored one,
+// looked up once by a small engine and kept in the puzzle.
 import 'dart:async';
 
+import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/generation/legal_moves.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
+import 'package:chess_auto_prep/chess/pgn/tree_edit.dart' show positionOf;
 import 'package:chess_auto_prep/chess/tactics/analyzed_games.dart';
 import 'package:chess_auto_prep/chess/tactics/mined_set.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle_run.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/features/my_games/puzzle_state.dart';
-import 'package:chess_auto_prep/storage/settings.dart';
+import 'package:chess_auto_prep/features/my_games/puzzle_trainer.dart';
+import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/scripted_engine.dart';
+import '../../support/scripted_store.dart';
+import '../../support/tactics_fixture.dart';
 import '../../support/window_fixture.dart';
 
 void main() {
@@ -20,29 +28,32 @@ void main() {
   final launches = <(int, int)>[];
   Completer<EngineStart>? pendingStart;
 
-  void sitting(void Function(FakeAsync async) body) => fakeAsync((async) {
+  /// A sitting on puzzle [index] of the set as it was kept before the app
+  /// noted right answers, or of [set].
+  void sitting(
+    void Function(FakeAsync async) body, {
+    int index = 3,
+    String? set,
+  }) => fakeAsync((async) {
     engine = ScriptedEngine();
     launches.clear();
     pendingStart = null;
     w = WindowFixture(
       launchEngine: ({required cores, required memoryMb}) async {
         launches.add((cores, memoryMb));
-        return pendingStart?.future ?? Started(engine);
+        return pendingStart?.future ?? Started(engine = ScriptedEngine());
       },
     );
-    unawaited(
-      w.settings.update(
-        w.settings.value.copyWith(
-          acceptAlternativeAnswers: true,
-          autoAdvance: false,
-        ),
-      ),
-    );
+    final text = set ?? uncheckedTacticsSet;
+    w.store.documents[tacticsRef] = Opened(text, scriptedRevision(text));
+    unawaited(w.settings.update(w.settings.value.copyWith(autoAdvance: false)));
     unawaited(w.tactics.load());
     async.flushMicrotasks();
     // The custom Black puzzle asks for d5 against d4; we try e5.
     unawaited(
-      w.trainer.start(first: w.tactics.puzzles.firstWhere((p) => p.index == 3)),
+      w.trainer.start(
+        first: w.tactics.puzzles.firstWhere((p) => p.index == index),
+      ),
     );
     async.flushMicrotasks();
     body(async);
@@ -50,21 +61,34 @@ void main() {
     async.flushMicrotasks();
   });
 
-  void finish(FakeAsync async, int cp, {int depth = 14}) {
-    engine.current.emit(line(depth: depth, score: Centipawns(cp)));
-    engine.current.end();
+  /// Ends the search under way with [scores] by move, best first, and every
+  /// other legal move losing a rook.
+  void finish(FakeAsync async, Map<String, int> scores, {int depth = 15}) {
+    final search = engine.current;
+    final lines = [
+      ...scores.entries.map((e) => (e.key, e.value)),
+      for (final move in legalMovesOf(positionOf(Fen(search.fen.value))!))
+        if (!scores.containsKey(move.uci)) (move.uci, -500),
+    ];
+    for (final (at, (uci, cp)) in lines.take(search.multiPv).indexed) {
+      search.emit(
+        EngineLine(
+          multiPv: at + 1,
+          depth: depth,
+          score: Centipawns(cp),
+          pv: [uci],
+        ),
+      );
+    }
+    search.end();
     async.flushMicrotasks();
   }
 
-  test('preference defaults off and survives settings roundtrip', () {
-    expect(Settings.defaults.acceptAlternativeAnswers, isFalse);
-    final settings = Settings.defaults.copyWith(acceptAlternativeAnswers: true);
-    expect(Settings.fromJson(settings.toJson()), settings);
-    expect(Settings.fromJson('{}').acceptAlternativeAnswers, isFalse);
-  });
+  String setText() => (w.store.documents[tacticsRef]! as Opened).text;
 
   test(
-    'equal black answer holds board, locks input and records one success',
+    'a move as good as the stored one solves the puzzle, once the answers '
+    'are found; the board waits for them',
     () => sitting((async) {
       w.trainer.play('e7e5');
       expect(w.trainer.up!.feedback, isA<CheckingAnswer>());
@@ -74,18 +98,19 @@ void main() {
       w.trainer.play('d7d5');
       async.flushMicrotasks();
       expect(launches, [(1, 64)]);
-      expect(engine.current.depth, 14);
-      expect(engine.current.multiPv, 1);
-      // Both children are scored for White. More positive is worse for Black.
-      finish(async, 100);
-      finish(async, 150);
-      expect(w.trainer.up!.feedback, isA<AlternativeSolved>());
+      expect(engine.current.depth, 15);
+      finish(async, {'d7d5': -20, 'e7e5': -45});
+      expect(
+        w.trainer.up!.feedback,
+        isA<AlternativeSolved>()
+            .having((f) => f.san, 'played', 'e5')
+            .having((f) => f.best, 'best', 'd5'),
+      );
       expect(w.trainer.up!.decided, Outcome.solved);
       expect(w.trainer.board.value!.lastMove, 'e7e5');
       expect(engine.quitCalled, isTrue);
       expect(w.session.tree!.children.single.uci, 'd7d5');
       expect(w.session.cursor.value, const NodePath.root());
-      expect(w.trainer.run!.outcomes.values, [Outcome.solved]);
       expect(w.tactics.at(3)!.stats.successes, 1);
       w.trainer.inspectAlternative();
       expect(w.trainer.board.value, isNull);
@@ -95,12 +120,11 @@ void main() {
   );
 
   test(
-    '51 cp worse for solver is wrong and restores the original board',
+    'a move that loses what the stored one keeps is wrong',
     () => sitting((async) {
       w.trainer.play('e7e5');
       async.flushMicrotasks();
-      finish(async, 100);
-      finish(async, 151);
+      finish(async, {'d7d5': -20, 'e7e5': -50});
       expect(w.trainer.up!.feedback, isA<Incorrect>());
       expect(w.trainer.up!.decided, Outcome.failed);
       expect(w.trainer.board.value, isNull);
@@ -110,50 +134,108 @@ void main() {
   );
 
   test(
-    'better than the stored move is accepted for White too',
+    'the answers are looked for while the solver thinks and kept with the '
+    'puzzle, so no engine is asked about it again',
     () => sitting((async) {
-      unawaited(
-        w.trainer.show(w.tactics.puzzles.firstWhere((p) => p.index == 2)),
-      );
-      async.flushMicrotasks();
-      w.trainer.play('d2d4');
-      async.flushMicrotasks();
-      finish(async, 10);
-      finish(async, -90);
+      expect(launches, isEmpty, reason: 'not while stepping through');
+      async.elapse(checkDelay);
+      expect(launches, hasLength(1));
+      finish(async, {'d7d5': -20, 'e7e5': -30, 'g8f6': -25});
+      expect(w.trainer.up!.feedback, isNull);
+      expect(w.trainer.up!.puzzle.stats.reviews, 0);
+      async.elapse(const Duration(seconds: 1));
+      expect(setText(), contains('[Answers "d5/e5/Nf6"]'));
+      w.trainer.play('g7g5');
+      expect(w.trainer.up!.feedback, isA<Incorrect>());
+      w.trainer.play('g8f6');
       expect(w.trainer.up!.feedback, isA<AlternativeSolved>());
+      expect(w.trainer.up!.decided, Outcome.failed, reason: 'g5 came first');
+      expect(launches, hasLength(1));
+    }),
+  );
+
+  test(
+    'a puzzle that knows its answers asks no engine at all',
+    () => sitting(
+      (async) {
+        async.elapse(const Duration(seconds: 1));
+        w.trainer.play('g8f6');
+        expect(w.trainer.up!.feedback, isA<AlternativeSolved>());
+        expect(w.trainer.up!.decided, Outcome.solved);
+        expect(launches, isEmpty);
+      },
+      set: tacticsSet.replaceFirst(
+        '[SetUp "1"]\n[Answers "d5"]\n\n1... d5',
+        '[SetUp "1"]\n[Answers "d5/Nf6"]\n\n1... d5',
+      ),
+    ),
+  );
+
+  test(
+    'the move the game went wrong with is never right, and asks nobody',
+    () => sitting(index: 1, (async) {
+      w.trainer.play('f7f6');
+      expect(w.trainer.up!.feedback, isA<Incorrect>());
+      expect(launches, isEmpty);
+    }),
+  );
+
+  test(
+    'any checkmate solves the puzzle, whatever the stored line',
+    () => sitting(
+      (async) {
+        w.trainer.play('a1a8');
+        expect(w.trainer.up!.feedback, isA<AlternativeSolved>());
+        expect(w.trainer.up!.decided, Outcome.solved);
+        expect(launches, isEmpty);
+      },
+      index: 0,
+      set: '''
+[Event "Default #1"]
+[Result "*"]
+[FEN "6k1/5ppp/8/8/8/8/1Q3PPP/R5K1 w - - 0 1"]
+[SetUp "1"]
+
+1. Qb8# *
+''',
+    ),
+  );
+
+  test(
+    'a shallow search says nothing and does not grade the attempt',
+    () => sitting((async) {
+      w.trainer.play('e7e5');
+      async.flushMicrotasks();
+      finish(async, {'d7d5': 0}, depth: 13);
+      expect(w.trainer.up!.feedback, isA<AnswerNotChecked>());
+      expect(w.trainer.up!.decided, isNull);
+      expect(w.trainer.up!.waiting, isFalse);
+      expect(w.trainer.board.value, isNull);
+      expect(engine.quitCalled, isTrue);
+      // Trying again looks again.
+      w.trainer.play('e7e5');
+      async.flushMicrotasks();
+      expect(launches, hasLength(2));
+      finish(async, {'d7d5': 0, 'e7e5': 0});
       expect(w.trainer.up!.decided, Outcome.solved);
     }),
   );
 
   test(
-    'shallow answer is unavailable and does not grade the attempt',
-    () => sitting((async) {
-      w.trainer.play('e7e5');
-      async.flushMicrotasks();
-      finish(async, 100, depth: 13);
-      expect(w.trainer.up!.feedback, isA<AnswerNotChecked>());
-      expect(w.trainer.up!.decided, isNull);
-      expect(w.trainer.up!.waiting, isFalse);
-      expect(w.trainer.board.value, isNull);
-      expect(w.trainer.run!.outcomes, isEmpty);
-      expect(engine.quitCalled, isTrue);
-    }),
-  );
-
-  test(
-    'reset drops a delayed launch and quits it when it arrives',
+    'a reset takes the move back and keeps the search going',
     () => sitting((async) {
       pendingStart = Completer<EngineStart>();
       w.trainer.play('e7e5');
       async.flushMicrotasks();
       w.trainer.reset();
-      pendingStart!.complete(Started(engine));
-      async.flushMicrotasks();
-      expect(engine.quitCalled, isTrue);
-      expect(engine.searches, isEmpty);
       expect(w.trainer.up!.feedback, isNull);
       expect(w.trainer.up!.waiting, isFalse);
+      pendingStart!.complete(Started(engine));
+      async.flushMicrotasks();
+      finish(async, {'d7d5': 0, 'e7e5': 0});
       expect(w.trainer.run!.outcomes, isEmpty);
+      w.trainer.play('e7e5');
+      expect(w.trainer.up!.decided, Outcome.solved);
     }),
   );
 
@@ -162,8 +244,6 @@ void main() {
     () => sitting((async) {
       w.trainer.play('e7e5');
       async.flushMicrotasks();
-      expect(w.trainer.up!.feedback, isA<CheckingAnswer>());
-      final before = w.session.chapter;
       w.session.apply(
         (set) => withMined(
           set,
@@ -172,54 +252,95 @@ void main() {
         ),
       );
       async.flushMicrotasks();
-      expect(identical(before, w.session.chapter), isFalse);
       expect(w.trainer.up!.feedback, isA<CheckingAnswer>());
-      finish(async, 100);
-      finish(async, 150);
+      finish(async, {'d7d5': 0, 'e7e5': 0});
       expect(w.trainer.up!.feedback, isA<AlternativeSolved>());
     }),
   );
 
   test(
-    'changing puzzles drops a comparison between its two searches',
+    'another puzzle drops the search and quits its engine, also one still '
+    'starting',
     () => sitting((async) {
       w.trainer.play('e7e5');
       async.flushMicrotasks();
-      finish(async, 0);
-      expect(engine.searches, hasLength(2));
+      final first = engine;
       unawaited(
         w.trainer.show(w.tactics.puzzles.firstWhere((p) => p.index == 0)),
       );
       async.flushMicrotasks();
-      expect(engine.quitCalled, isTrue);
+      expect(first.quitCalled, isTrue);
       expect(w.trainer.up!.puzzle.index, 0);
       expect(w.trainer.up!.feedback, isNull);
       expect(w.trainer.run!.outcomes, isEmpty);
       expect(w.trainer.board.value, isNull);
+      pendingStart = Completer<EngineStart>();
+      async.elapse(checkDelay);
+      unawaited(
+        w.trainer.show(w.tactics.puzzles.firstWhere((p) => p.index == 1)),
+      );
+      async.flushMicrotasks();
+      final late = ScriptedEngine();
+      pendingStart!.complete(Started(late));
+      async.flushMicrotasks();
+      expect(late.quitCalled, isTrue);
+      expect(late.searches, isEmpty);
     }),
   );
 
   test(
-    'close suspension cancels without grading and leaves input resumable',
+    'closing calls the search off without grading; going on looks again',
     () => sitting((async) {
       w.trainer.play('e7e5');
       async.flushMicrotasks();
+      final first = engine;
       w.trainer.suspend();
       async.flushMicrotasks();
-      expect(engine.quitCalled, isTrue);
+      expect(first.quitCalled, isTrue);
       expect(w.trainer.up!.waiting, isFalse);
       w.trainer.resume();
+      async.elapse(checkDelay);
+      expect(launches, hasLength(2));
       w.trainer.play('d7d5');
       expect(w.trainer.up!.decided, Outcome.solved);
     }),
   );
 
   test(
-    'deadline releases input and quits the stalled engine',
+    'where ranking the moves takes too long the one played is judged against '
+    'the best alone, and that nobody ranked them is kept',
+    () => sitting((async) {
+      w.trainer.play('e7e5');
+      async.elapse(const Duration(seconds: 11));
+      expect(w.trainer.up!.feedback, isA<CheckingAnswer>());
+      expect(launches, hasLength(2));
+      expect(engine.current.multiPv, 1);
+      finish(async, {'d7d5': -20});
+      finish(async, {'c2c3': 30});
+      expect(w.trainer.up!.feedback, isA<AlternativeSolved>());
+      async.elapse(const Duration(seconds: 1));
+      expect(setText(), contains('[Answers "d5/e5/*"]'));
+      unawaited(
+        w.trainer.show(w.tactics.puzzles.firstWhere((p) => p.index == 0)),
+      );
+      async.flushMicrotasks();
+      unawaited(
+        w.trainer.show(w.tactics.puzzles.firstWhere((p) => p.index == 3)),
+      );
+      final before = launches.length;
+      async.elapse(const Duration(seconds: 20));
+      expect(launches, hasLength(before), reason: 'not ranked again');
+      w.trainer.play('e7e5');
+      expect(w.trainer.up!.feedback, isA<AlternativeSolved>());
+    }),
+  );
+
+  test(
+    'a stalled engine lets go of the board and is quit',
     () => sitting((async) {
       w.trainer.play('e7e5');
       async.flushMicrotasks();
-      async.elapse(const Duration(seconds: 31));
+      async.elapse(const Duration(seconds: 21));
       expect(engine.quitCalled, isTrue);
       expect(w.trainer.up!.feedback, isA<AnswerNotChecked>());
       expect(w.trainer.up!.waiting, isFalse);
@@ -228,7 +349,7 @@ void main() {
   );
 
   test(
-    'failed engine startup leaves the attempt ungraded',
+    'an engine that cannot start leaves the attempt ungraded',
     () => sitting((async) {
       pendingStart = Completer<EngineStart>()
         ..complete(const StartFailed('unavailable'));
@@ -241,46 +362,16 @@ void main() {
   );
 
   test(
-    'show solution cancels a check without turning a hint into a solve',
+    'showing the solution takes the move back without counting a solve',
     () => sitting((async) {
       w.trainer.play('e7e5');
       async.flushMicrotasks();
       w.trainer.showSolution();
-      async.flushMicrotasks();
-      expect(engine.quitCalled, isTrue);
+      expect(w.trainer.up!.feedback, isA<Revealed>());
+      expect(w.trainer.board.value, isNull);
+      finish(async, {'d7d5': 0, 'e7e5': 0});
       expect(w.trainer.up!.feedback, isA<Revealed>());
       expect(w.trainer.run!.outcomes, isEmpty);
-      expect(w.trainer.board.value, isNull);
-    }),
-  );
-
-  test(
-    'a later accepted move does not replace an earlier failed attempt',
-    () => sitting((async) {
-      unawaited(
-        w.settings.update(
-          w.settings.value.copyWith(acceptAlternativeAnswers: false),
-        ),
-      );
-      async.flushMicrotasks();
-      w.trainer.play('e7e5');
-      expect(w.trainer.up!.decided, Outcome.failed);
-      unawaited(
-        w.settings.update(
-          w.settings.value.copyWith(acceptAlternativeAnswers: true),
-        ),
-      );
-      async.flushMicrotasks();
-      w.trainer.play('e7e5');
-      async.flushMicrotasks();
-      finish(async, 0);
-      finish(async, 0);
-      expect(w.trainer.up!.feedback, isA<AlternativeSolved>());
-      expect(w.trainer.up!.decided, Outcome.failed);
-      expect(w.tactics.at(3)!.stats.reviews, 1);
-      expect(w.tactics.at(3)!.stats.successes, 0);
-      w.trainer.rate(4);
-      expect(w.trainer.board.value!.lastMove, 'e7e5');
     }),
   );
 
@@ -289,9 +380,7 @@ void main() {
     () => sitting((async) {
       w.trainer.play('e7e5');
       async.flushMicrotasks();
-      finish(async, 0);
-      finish(async, 0);
-      engine = ScriptedEngine();
+      finish(async, {'d7d5': 0, 'e7e5': 0});
       unawaited(w.analysis.enable());
       async.flushMicrotasks();
       expect(w.trainer.board.value, isNull);
@@ -306,8 +395,7 @@ void main() {
     () => sitting((async) {
       w.trainer.play('e7e5');
       async.flushMicrotasks();
-      finish(async, 0);
-      finish(async, 0);
+      finish(async, {'d7d5': 0, 'e7e5': 0});
       final expected = w.trainer.board.value!.fen;
       w.trainer.inspectAlternative();
       unawaited(w.requests.analysis.newAnalysisBoard());
@@ -321,7 +409,7 @@ void main() {
   );
 
   test(
-    'illegal move never starts an engine or grades the puzzle',
+    'an illegal move never starts an engine or grades the puzzle',
     () => sitting((async) {
       w.trainer.play('e7e3');
       async.flushMicrotasks();
