@@ -402,7 +402,11 @@ void main() {
       findsOneWidget,
     );
     final search = find.text('Search in Databases').hitTestable();
-    expect(search, findsOneWidget, reason: 'over the table, whatever its length');
+    expect(
+      search,
+      findsOneWidget,
+      reason: 'over the table, whatever its length',
+    );
     await tester.tap(search);
     expect(asked.last.rules.single.field, gameTypeField);
   });
