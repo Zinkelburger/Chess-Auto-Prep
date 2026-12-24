@@ -42,9 +42,13 @@ final class DocumentShown extends DocumentRead {
 }
 
 final class DocumentUnread extends DocumentRead {
-  const DocumentUnread(this.reason);
+  const DocumentUnread(this.reason, {this.gone = false});
 
   final String reason;
+
+  /// Whether there is no such document any more, rather than one that could
+  /// not be read now.
+  final bool gone;
 }
 
 /// Reads [ref] through [documents] as the chapter the workspace shows.
@@ -100,7 +104,10 @@ Future<DocumentRead> _readDocument(
         return DocumentUnread('${ref.name} has no chapter ${game + 1}');
       }
       if (noChapter && !nearest) {
-        return DocumentUnread('${ref.name} is no longer in its file');
+        return DocumentUnread(
+          '${ref.name} is no longer in its file',
+          gone: true,
+        );
       }
       final shown = noGame || noChapter
           ? shownPart(file, game: game, section: ref.section)
@@ -112,7 +119,7 @@ Future<DocumentRead> _readDocument(
         readOnly: readOnly,
       );
     case store.Absent():
-      return DocumentUnread('${ref.name} is no longer on disk');
+      return DocumentUnread('${ref.name} is no longer on disk', gone: true);
     case store.Unreadable(:final detail):
       return DocumentUnread('Could not read ${ref.name}: $detail');
   }
@@ -187,8 +194,8 @@ ChapterEdit onItsGame(ChapterEdit made, int? game) {
 }
 
 /// [version] of a file on the kind of part the board shows: a game while it
-/// shows games ([game] is up), else a chapter: [section], the one up — or,
-/// when it need not [stay] there, the one the version was on.
+/// shows games, else a chapter. It is the part up, [game] or [section] — or,
+/// when the board need not [stay] there, the one the version was on.
 ShownDocument partLike(
   ShownDocument version, {
   required int? game,
@@ -197,7 +204,8 @@ ShownDocument partLike(
 }) {
   final onGame = version.chapter.game != null;
   if (game != null) {
-    return onGame ? version : shownPart(fileOf(version), game: game);
+    final there = onGame && (!stay || version.chapter.game == game);
+    return there ? version : shownPart(fileOf(version), game: game);
   }
   if (!onGame && (!stay || version.view?.section == section)) return version;
   return shownPart(fileOf(version), section: section);

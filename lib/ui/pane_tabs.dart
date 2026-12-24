@@ -141,6 +141,20 @@ class PaneTabs<K extends Object> extends ChangeNotifier {
     if (!isOpen(id)) tabs.removeWhere((tab) => tab.id == id);
   }
 
+  /// The tab [id] is now [tab], where it stood and up if it was: the same
+  /// thing under another identity. One that identity had already gives way.
+  void replace(K id, PaneTab<K> tab) {
+    if (!_known(id)) return;
+    if (tab.id != id) {
+      tabs.removeWhere((known) => known.id == tab.id);
+      _open.remove(tab.id);
+    }
+    tabs[tabs.indexWhere((known) => known.id == id)] = tab;
+    if (_open.indexOf(id) case final at when at >= 0) _open[at] = tab.id;
+    if (_selected == id || !_open.contains(_selected)) _selected = tab.id;
+    notifyListeners();
+  }
+
   void closeCurrent() => close(_selected);
 
   /// The tab to the right of the current one, wrapping round.

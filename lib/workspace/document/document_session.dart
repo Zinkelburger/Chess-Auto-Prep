@@ -91,11 +91,11 @@ final class DocumentSession extends ChangeNotifier {
   /// later save still checks that revision; external edits cannot be
   /// overwritten. The saves under them keep their undo while that revision
   /// is the file's. A chapter the changes left no line of gives way to one
-  /// they have.
-  void restoreDraft(RetainedDraft draft) {
+  /// they have. The board keeps its game, or with [goThere] takes the draft's.
+  void restoreDraft(RetainedDraft draft, {bool goThere = false}) {
     if (_source == null) return;
     final before = _chapter;
-    final shown = _shown = _partUp(draft.shown);
+    final shown = _shown = _partUp(draft.shown, stay: !goThere);
     _named(shown.view);
     _held = draft.held;
     _ended = null;
@@ -469,14 +469,14 @@ final class DocumentSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The open document was deleted, so the analysis board comes up rather
-  /// than a chapter whose file is now in recovery.
+  /// The open document was deleted: an empty board comes up, not the analysis
+  /// last up, which is another tab's; a document being read still arrives.
   void closed() {
     if (_source == null) return;
+    _reads.drop(_source!.path);
     _editors.commit();
-    _reads.drop();
     _setAsideUndo = null;
-    _analysis.putUp();
+    _analysis.putUpEmpty();
   }
 
   /// The analysis board as it was left or, given [board], [board] on a new

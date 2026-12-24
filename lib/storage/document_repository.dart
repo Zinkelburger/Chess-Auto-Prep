@@ -21,6 +21,7 @@ final class DocumentChange {
     this.folder = false,
     this.revision,
     this.renamed = const [],
+    this.text,
   });
   final DocumentChangeKind kind;
   final String path;
@@ -33,6 +34,10 @@ final class DocumentChange {
 
   /// The chapters of a course file this save gave another name.
   final List<SectionRename> renamed;
+
+  /// What this save wrote, for whoever has to know what the file still
+  /// holds; null when the event does not have it.
+  final String? text;
 
   /// Where the file or folder at [path] is after this change.
   String pathAfter(String path) {
@@ -118,6 +123,7 @@ final class DocumentRepository extends ChangeNotifier
           kind: DocumentChangeKind.saved,
           revision: result.receipt.committed,
           renamed: scope.references?.changes ?? const [],
+          text: text,
         ),
       );
       final secondary = result.receipt.secondaryRef;
@@ -153,6 +159,7 @@ final class DocumentRepository extends ChangeNotifier
                 ? result.receipt.committed
                 : null,
             renamed: edit.scope.references?.changes ?? const [],
+            text: edit.text,
           ),
         );
       }

@@ -3,7 +3,6 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart' show SchedulerPhase;
 
 import '../../chess/pgn/game_tree.dart';
 import '../../ui/theme.dart';
@@ -18,6 +17,9 @@ import 'move_mark.dart';
 const _stillFrom = 0.08;
 const _stillTo = 0.7;
 const _broughtTo = 0.25;
+
+/// How long the page takes to turn.
+const _turn = Duration(milliseconds: 100);
 
 /// How much of the page the indents of nested variations may take: deeper
 /// lines keep the last indent, so a course eleven lines deep still has room
@@ -46,10 +48,7 @@ class ShownMove {
   /// Scrolls the page when the move is not where it is comfortably read,
   /// bringing it to a quarter of the way down with what follows it below.
   /// Between those heights the page holds still as the cursor walks it.
-  void bringUp({
-    Duration duration = const Duration(milliseconds: 100),
-    bool clicked = false,
-  }) {
+  void bringUp({Duration duration = _turn, bool clicked = false}) {
     final move = _at;
     if (move == null || !move.mounted || _isWellPlaced(move, clicked)) return;
     unawaited(
@@ -184,7 +183,7 @@ class _MoveListState extends State<MoveList> {
     ..addPostFrameCallback((_) => _revealNow())
     ..ensureVisualUpdate();
 
-  void _revealNow() {
+  void _revealNow({Duration? over}) {
     if (!mounted) return;
     _inSight = true;
     final move = widget.cursor.value;
@@ -193,7 +192,9 @@ class _MoveListState extends State<MoveList> {
     if (move.isRoot) return _toTop();
     final block = widget.blocks.blockOf(move);
     if (block == null) return;
-    if (_shown.at != null) return _shown.bringUp(clicked: clicked);
+    if (_shown.at != null) {
+      return _shown.bringUp(clicked: clicked, duration: over ?? _turn);
+    }
     setState(() => _layOutAround(widget.blocks[block]));
     _scroll.jumpTo(-_scroll.position.viewportDimension * _broughtTo);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -212,18 +213,12 @@ class _MoveListState extends State<MoveList> {
     if (first || !_inSight || widget.cursor.value.isRoot) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || widget.cursor.value.isRoot || _seesCursor()) return;
-      _revealNow();
+      _revealNow(over: Duration.zero);
     });
   }
 
   void _cameToRest() {
-    // A page put right as it is laid out comes to rest too: no reader moved
-    // it, and nothing has a place to be asked for yet.
-    if (WidgetsBinding.instance.schedulerPhase ==
-        SchedulerPhase.persistentCallbacks) {
-      return;
-    }
-    _inSight = widget.cursor.value.isRoot || _seesCursor();
+    if (mounted) _inSight = widget.cursor.value.isRoot || _seesCursor();
   }
 
   bool _seesCursor() {
@@ -325,8 +320,11 @@ class _MoveListState extends State<MoveList> {
     builder: (context, room) {
       _sizedTo(room.biggest);
       return NotificationListener<ScrollEndNotification>(
+        // After the frame: where the page came to rest is not laid out yet.
         onNotification: (_) {
-          _cameToRest();
+          WidgetsBinding.instance
+            ..addPostFrameCallback((_) => _cameToRest())
+            ..ensureVisualUpdate();
           return false;
         },
         child: _page(_PageRoom(room.maxWidth)),

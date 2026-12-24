@@ -152,7 +152,8 @@ mode keeps its own side (the viewer starts on Read, Study and Repertoires on
 Edit). On Read,
 moves played, review annotations and the like show at once but are held in
 memory (`HandEdits.held`): the strip says `Unsaved changes` with
-`Discard` (asks `Discard unsaved changes to “<chapter>”?`) and `Save` / Ctrl+S. On Edit every
+`Discard` (asks `Discard unsaved changes to “<chapter>”?`, and stays on the
+game that is up) and `Save` / Ctrl+S. On Edit every
 change is written as it is made, and turning to Edit writes
 what Read held first. While the file cannot take them (a rename still going,
 a conflict), Save and Edit leave the edits held and say so, and the switch
@@ -271,7 +272,8 @@ file; an existing file is never replaced; the source is untouched. Closing
 the app waits for an export in progress. Refused while filtering: `Wait for
 filtering to finish and select at least one game.`
 
-**Close file** — Actions ▸ `Close file` → back to the recent list.
+**Close file** — Actions ▸ `Close file` closes the file's tab: the viewer's next
+tab comes up, or the recent list.
 
 Keys: ←/→, Home/End, ↑/↓ (game), Enter/Esc (variation), F, Space, Ctrl+S,
 Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+N (Analysis tab), Ctrl+O, F11 — all from

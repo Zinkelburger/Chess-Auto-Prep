@@ -31,7 +31,8 @@ settings), `lib/app/top_bar.dart`, `lib/app/mode_view.dart`
 `lib/app/board_doors.dart`, `lib/app/train_doors.dart`, `lib/app/job_door.dart`,
 `lib/app/document_tabs.dart`,
 `lib/app/workspace_requests.dart`, `lib/app/analysis_requests.dart` (analysis
-boards, Paste), `lib/app/layout_memory.dart`. Keys:
+boards, Paste), `lib/app/import_requests.dart` (a file or the clipboard as a
+repertoire), `lib/app/layout_memory.dart`. Keys:
 `lib/ui/app_keys.dart`. Architecture: [ARCHITECTURE](../ARCHITECTURE.md).
 
 ## Screen
@@ -60,16 +61,24 @@ Top to bottom, left to right:
   a tab that is not up, a rename, move or delete of the file and lines or
   chapters added to it are refused: `“X” has unsaved changes. Save or discard
   them first.`
+  A tab goes along with its document: renaming or moving the file, its folder
+  or a chapter inside it renames the tab where it stands, with its undo, and
+  Back and Forward follow. Deleting the document closes its tab, and `Close
+  file` closes the tab of the file on the board; the mode's next tab comes up,
+  or the empty analysis board. A tab whose file is missing for another reason
+  is passed over when its mode comes up, and the status bar says so; it closes
+  only when it is picked, unless it holds unsaved edits.
   Each tab belongs to a mode, named first (`Viewer · Classic games`; a
   repertoire chapter names its repertoire instead, `Najdorf · Main`): the mode
-  its document came up in, or the one a handoff (`Open in Repertoires`, a pasted
-  board, `Open study`) sent it to. Going to a mode never renames a tab and never
-  brings another mode's document along: the mode's own latest tab comes back at
-  its game, move and held edits, and a mode with none gets the empty analysis
-  board, which travels with the user rather than multiplying. Picking another
-  mode's tab goes to that mode, a viewer tab with the file's game list;
-  closing a tab brings up the next one of the same mode. Modes with a screen of their own leave the board
-  as it is.
+  that asked for its document, however long the file took to read (going to that
+  mode meanwhile waits for it), or the one a
+  handoff (`Open in Repertoires`, a pasted board, `Open study`) sent it to.
+  Going to a mode never renames a tab and never brings another mode's document
+  along: the mode's own latest tab comes back at its game, move and held edits,
+  and a mode with none gets the empty analysis board, which travels with the
+  user rather than multiplying. Picking another mode's tab goes to that mode, a
+  viewer tab with the file's game list; closing a tab brings up the next one of
+  the same mode. Modes with a screen of their own leave the board as it is.
 - **List column** (`«` in its corner hides it) — the mode's own list,
   or `Positions`, the searches' finds (Actions ▸ View ▸ `Positions`,
   or the list button on the Expectimax bar).
@@ -398,7 +407,8 @@ Analysis boards do not come back. The first launch opens Repertoires.
 back and forward buttons. A mode switch or a jump into Repertoires (`Open in
 Repertoires`, a book move's file, a lesson left for its file) is remembered
 with its file and position, whether Train was up, or which analysis board was;
-Back reopens them, with unsaved reading edits their tab kept. Up to 30 places;
+Back reopens them, with unsaved reading edits their tab kept; for a file gone
+since, the mode comes with its latest tab and the status bar says so. Up to 30 places;
 the tooltip names the place.
 
 **Full screen** — F11 or Actions ▸ View ▸ `Full screen`, every mode.
@@ -426,7 +436,8 @@ previous game or puzzle. Training: Space, ↓, Esc, 1–4. Board-square keyboard
 focus: arrows, Enter/Space, Esc. A text field with focus keeps its keys, but
 for Ctrl+S, Ctrl+O, Ctrl+,, F11 and Ctrl+Tab; Esc clears a list's search box,
 and leaves it once it is empty. An open menu or list of suggestions has every
-key: Esc closes it and nothing else, and no key reaches the board.
+key, but for F11 over suggestions: Esc closes it and nothing else, and no key
+reaches the board.
 
 ## Data
 

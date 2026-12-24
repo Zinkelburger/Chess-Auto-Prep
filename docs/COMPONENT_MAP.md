@@ -22,7 +22,11 @@ and release builds. Use [the architecture contracts](ARCHITECTURE.md),
 - [`app/workspace_requests.dart`](../lib/app/workspace_requests.dart) coordinates
   opens, mode changes and dirty-draft decisions; its `analysis`
   ([`app/analysis_requests.dart`](../lib/app/analysis_requests.dart)) puts up
-  analysis boards. [`app/mode.dart`](../lib/app/mode.dart)
+  analysis boards and its `imports`
+  ([`app/import_requests.dart`](../lib/app/import_requests.dart)) makes
+  repertoires of files and the clipboard.
+  [`app/document_tabs.dart`](../lib/app/document_tabs.dart) keeps a tab with
+  its document through renames, moves and deletes. [`app/mode.dart`](../lib/app/mode.dart)
   defines every top-level mode.
 - [`workspace/document/document_session.dart`](../lib/workspace/document/document_session.dart)
   owns the active parsed document, edits and save state; its

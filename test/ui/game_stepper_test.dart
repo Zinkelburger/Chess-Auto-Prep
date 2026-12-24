@@ -124,5 +124,5 @@ void main() {
       ('of 7484', false),
       ('/7484', false),
     ]);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }
