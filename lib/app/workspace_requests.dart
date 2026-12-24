@@ -19,6 +19,7 @@ import '../features/pgn_viewer/pgn_viewer.dart';
 import '../features/study/studies.dart';
 import '../features/study/studies_state.dart';
 import '../storage/chapter_files.dart';
+import '../storage/document_repository.dart';
 import '../storage/saved_place.dart';
 import '../ui/status_bar.dart' show StatusAction;
 import '../workspace/book/books.dart';
@@ -42,6 +43,7 @@ export 'place.dart';
 export 'request_result.dart';
 
 part 'analysis_requests.dart';
+part 'import_requests.dart';
 part 'my_games_requests.dart';
 
 /// The window's cross-mode requests: which mode fills the left column, the
@@ -60,6 +62,7 @@ part 'my_games_requests.dart';
 final class WorkspaceRequests extends ChangeNotifier {
   WorkspaceRequests({
     required DocumentSession session,
+    required DocumentRepository store,
     required this._library,
     required this._viewer,
     required this._games,
@@ -71,7 +74,12 @@ final class WorkspaceRequests extends ChangeNotifier {
     ChapterRef? puzzleSet,
   }) : _session = session {
     myGames = MyGamesRequests._(this, puzzleSet);
-    documents = DocumentTabs(session: session, requests: this, drafts: drafts);
+    documents = DocumentTabs(
+      session: session,
+      store: store,
+      requests: this,
+      drafts: drafts,
+    );
   }
 
   late final DocumentTabs documents;
@@ -83,6 +91,9 @@ final class WorkspaceRequests extends ChangeNotifier {
 
   /// The analysis board's own requests.
   late final analysis = AnalysisRequests._(this);
+
+  /// The requests that make a repertoire of a file or the clipboard.
+  late final imports = ImportRequests._(this);
 
   final DocumentSession _session;
   final Books _books;
@@ -115,7 +126,16 @@ final class WorkspaceRequests extends ChangeNotifier {
   final _chosen = Latest();
   Ticket? _sinceChoice;
 
+  /// The mode the request under way puts its document up for, which may not
+  /// be the one on screen when it arrives; null once it is over ([_ask]).
+  Mode? _askedFor;
+  Mode? get awaiting => _askedFor;
+
   Mode get mode => _mode;
+
+  /// The mode a document coming up now is for: the one that asked for it.
+  /// Null when nobody did and a page is on screen, which has no documents.
+  Mode? get boardMode => _askedFor ?? (onPage ? null : _mode);
 
   /// Whether Repertoires is on Train: the third state of the switch at the
   /// foot of its card, kept while another mode is up.
@@ -202,12 +222,16 @@ final class WorkspaceRequests extends ChangeNotifier {
     // A document still on its way to another mode does not pull the user
     // back from the one they went to, even the one they were in.
     _chosen.cancel();
+    // Nor does it come up on the board of another one. Behind a page it
+    // does, and is there when they go to its mode.
+    final onBoard = opened != null || mode.shape == ModeShape.board;
+    if (onBoard && _askedFor != null && _askedFor != mode) cancelPending();
     if (mode == _mode && opened == _opened[mode]) return;
     _remember(from ?? _here);
     _mode = mode;
     _setOpened(mode, opened);
     notifyListeners();
-    documents.entered(mode);
+    unawaited(documents.entered(mode));
   }
 
   void _setOpened(Mode mode, String? id) =>
@@ -221,17 +245,18 @@ final class WorkspaceRequests extends ChangeNotifier {
   }
 
   /// [mode] on screen for a document a request is about to put up in it,
-  /// and how to put the window back — the mode it was asked from, Back and
-  /// Forward as they were — when the document does not come after all.
+  /// and how to put the mode it was asked from, Back and Forward back when
+  /// it does not come after all. A mode the user has gone to since stays.
   VoidCallback _showModeFor(Mode mode) {
     final left = _mode;
+    _askedFor = mode;
     if (_disposed || mode == left) return () {};
     final back = [..._back];
     final forward = [..._forward];
     final trained = _training;
     _showMode(mode);
     return () {
-      if (_disposed || _mode != mode) return;
+      if (_disposed || _mode != mode || _modeChosenSince) return;
       _back
         ..clear()
         ..addAll(back);
@@ -312,22 +337,26 @@ final class WorkspaceRequests extends ChangeNotifier {
     if (onPage) return;
     final path = place.path;
     if (path == null) return documents.startEmpty(mode);
-    final ticket = _nextRequest();
+    final ticket = _nextRequest(mode);
     final ref = ChapterRef.at(path, section: place.section);
     // The empty board the window was made with, which the file replaces.
     final blank = documents.tabs.selected;
+    // The user may go to another mode while it is read: it waits in its tab.
+    documents.bringBack([place]);
     final result = mode == Mode.pgnViewer
         ? await _inViewer(ticket, ref)
         : await _open(ticket, ref, game: place.game);
     if (_disposed || ticket.overtaken) return;
+    _askedFor = null;
     if (result is RequestDone) {
       documents.carry(mode);
-      // The user went elsewhere while it was read: it waits in its tab.
-      if (_mode != mode) return documents.entered(_mode);
       // Moves played on it while the file was read keep it open.
       return documents.closeIfBlank(blank);
     }
-    if (result is RequestRefused) say(null);
+    if (result is RequestRefused) {
+      say(null);
+      documents.drop(place);
+    }
     documents.startEmpty(mode);
   }
 
@@ -349,6 +378,18 @@ final class WorkspaceRequests extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The documents Back and Forward know go by other names now, those
+  /// [nowAt] has one for.
+  void placesMoved(ChapterRef? Function(ChapterRef) nowAt) {
+    if (_disposed) return;
+    for (final places in [_back, _forward]) {
+      for (final (i, place) in places.indexed) {
+        final to = place.source == null ? null : nowAt(place.source!);
+        if (to != null) places[i] = place.at(to);
+      }
+    }
+  }
+
   /// How many places Back and Forward keep.
   static const historyLimit = 30;
 
@@ -367,23 +408,29 @@ final class WorkspaceRequests extends ChangeNotifier {
 
   Place get _here => onPage ? Place(mode: _mode) : _onBoard;
 
-  Place get _onBoard => Place(
-    mode: _mode,
-    training: training,
-    gamesPart: _mode == Mode.myGames ? myGames.part : null,
-    opened: _opened[_mode],
-    openedName: switch (_opened[_mode]) {
-      final id? => openedName?.call(_mode, id),
-      null when _mode == Mode.myGames && myGames.isSet(_session.source) =>
-        MyGamesPart.puzzles.label,
-      null => null,
-    },
-    source: _session.isScratch ? null : _session.source,
-    game: _session.game,
-    cursor: _session.cursor.value,
-    scratch: _session.isScratch,
-    board: _session.isScratch ? _session.analysisPage : null,
-  );
+  /// The mode on screen and the document up in it. While the mode waits for
+  /// one, the board still shows another mode's, which is no part of it.
+  Place get _onBoard {
+    final own = documents.modeOnBoard == _mode;
+    final source = own ? _session.source : null;
+    return Place(
+      mode: _mode,
+      training: training,
+      gamesPart: _mode == Mode.myGames ? myGames.part : null,
+      opened: _opened[_mode],
+      openedName: switch (_opened[_mode]) {
+        final id? => openedName?.call(_mode, id),
+        null when _mode == Mode.myGames && myGames.isSet(source) =>
+          MyGamesPart.puzzles.label,
+        null => null,
+      },
+      source: source,
+      game: own ? _session.game : null,
+      cursor: own ? _session.cursor.value : const NodePath.root(),
+      scratch: own && _session.isScratch,
+      board: own && _session.isScratch ? _session.analysisPage : null,
+    );
+  }
 
   /// Keeps where the user is before a jump takes them elsewhere. Going
   /// somewhere new forgets the places Forward had.
@@ -405,7 +452,14 @@ final class WorkspaceRequests extends ChangeNotifier {
 
   Future<RequestResult> _travel(List<Place> from, List<Place> to) async {
     if (_disposed || from.isEmpty) return const RequestDropped();
-    final ticket = _nextRequest();
+    return _ask((ticket) => _travelled(ticket, from, to));
+  }
+
+  Future<RequestResult> _travelled(
+    Ticket ticket,
+    List<Place> from,
+    List<Place> to,
+  ) async {
     final place = from.last;
     // The draft question comes before anything moves, so staying with an
     // unsaved draft leaves the window, its mode and both lists as they were.
@@ -429,28 +483,19 @@ final class WorkspaceRequests extends ChangeNotifier {
     // Dropped and not overtaken, the document did not come after all — the
     // file will not take words typed since the question — and the window
     // and both lists are put back. A file gone since is refused, and the
-    // mode alone comes.
+    // mode comes with what it has up.
     RequestResult stayed(RequestResult result) {
       if (result is! RequestDropped || ticket.overtaken) return result;
+      if (_modeChosenSince) return result;
       to.removeLast();
       from.add(place);
       putBack();
       return result;
     }
 
-    if (place.scratch) {
-      final result = _atBoard(place)
-          ? const RequestDone()
-          : await analysis._analysisBoard(
-              ticket,
-              page: place.board,
-              left: leave,
-            );
-      if (!_disposed && result is RequestDone) documents.carry(place.mode);
-      return stayed(result);
-    }
+    if (place.scratch) return stayed(await _boardAgain(ticket, place, leave));
     final source = place.source;
-    if (source == null) return const RequestDone();
+    if (source == null) return _nothingUp(const RequestDone());
     // The viewer is told its file again, as when it was read there first,
     // so its game list and reading place come back with it.
     // A file the viewer still names but the board left (for a repertoire,
@@ -481,6 +526,19 @@ final class WorkspaceRequests extends ChangeNotifier {
     return result;
   }
 
+  /// The analysis board [place] had, up again in its mode.
+  Future<RequestResult> _boardAgain(
+    Ticket ticket,
+    Place place,
+    Go? left,
+  ) async {
+    final result = _atBoard(place)
+        ? const RequestDone()
+        : await analysis._analysisBoard(ticket, page: place.board, left: left);
+    if (!_disposed && result is RequestDone) documents.carry(place.mode);
+    return result;
+  }
+
   /// The mode of [place] on screen, with what it had open from its page, and
   /// how to put back what was.
   VoidCallback _showModeOf(Place place) {
@@ -489,6 +547,7 @@ final class WorkspaceRequests extends ChangeNotifier {
     final trained = _training;
     final part = myGames._part;
     _mode = place.mode;
+    if (_mode.shape != ModeShape.page) _askedFor = _mode;
     if (_mode == Mode.repertoires) _training = place.training;
     if (place.gamesPart case final shown?) myGames._part = shown;
     if (_mode.shape == ModeShape.pageAndBoard) _setOpened(_mode, place.opened);
@@ -538,9 +597,10 @@ final class WorkspaceRequests extends ChangeNotifier {
   ///
   /// Clicking what is already open is not leaving it, so nothing is asked.
   /// When the user answered the draft question by saving a copy, the bar
-  /// says where those words went.
-  Future<RequestResult> open(ChapterRef ref, {int? game}) =>
-      _open(_nextRequest(), ref, game: game);
+  /// says where those words went. It comes up for [mode]: the one that asks,
+  /// unless another is named, wherever the user is when it arrives.
+  Future<RequestResult> open(ChapterRef ref, {int? game, Mode? mode}) =>
+      _ask((ticket) => _open(ticket, ref, game: game), mode: mode);
 
   /// [ref] up in [mode], whichever mode asked. The draft question comes
   /// first, so staying leaves the window, its mode and Back as they were;
@@ -553,7 +613,7 @@ final class WorkspaceRequests extends ChangeNotifier {
     ChapterRef ref, {
     int? game,
   }) async {
-    bool dropped() => ticket.overtaken || _modeChosenSince;
+    bool dropped() => ticket.overtaken || _modeChosenSince && _mode != mode;
     if (dropped()) return const RequestDropped();
     Go? left;
     if (ref != _session.source || game != _session.game) {
@@ -564,18 +624,13 @@ final class WorkspaceRequests extends ChangeNotifier {
     final undo = _showModeFor(mode);
     final result = await _open(ticket, ref, game: game, left: left);
     if (!ticket.current) return result;
-    if (result is RequestDone) {
-      // A document already up was handed over: it is [mode]'s from now on.
-      documents.carry(mode);
-    } else {
-      undo();
-    }
+    // A document already up was handed over: it is [mode]'s from now on.
+    result is RequestDone ? documents.carry(mode) : undo();
     return result;
   }
 
-  /// [open] for the request counted as [ticket], which may have waited for
-  /// something else first.
-  /// [left] is the answer to the draft question when the caller asked it.
+  /// [open] for the request counted as [ticket]; [left] is the answer to the
+  /// draft question when the caller asked it.
   Future<RequestResult> _open(
     Ticket ticket,
     ChapterRef ref, {
@@ -597,8 +652,8 @@ final class WorkspaceRequests extends ChangeNotifier {
         _saidCopy(leave);
         unawaited(_askTheSide());
         return const RequestDone();
-      case OpenFailed(:final reason):
-        return _refused(reason);
+      case OpenFailed(:final reason, :final gone):
+        return _refused(reason, gone: gone);
     }
   }
 
@@ -609,8 +664,9 @@ final class WorkspaceRequests extends ChangeNotifier {
     ChapterRef ref,
     List<String> sans, {
     int? game,
+    Mode? mode,
   }) async {
-    final result = await open(ref, game: game);
+    final result = await open(ref, game: game, mode: mode);
     if (_disposed || result is! RequestDone) return result;
     if (_session.tree case final tree?) {
       _session.cursor.goTo(pathAlong(tree, sans));
@@ -627,14 +683,18 @@ final class WorkspaceRequests extends ChangeNotifier {
     int? game,
   }) async {
     final from = _here;
-    final opening = openAt(ref, sans, game: game);
+    final opening = openAt(ref, sans, game: game, mode: Mode.repertoires);
     final ticket = _asked.now;
     final result = await opening;
     if (ticket.overtaken) return const RequestDropped();
     if (result is! RequestDone) return result;
-    if (_modeChosenSince) return const RequestDropped();
-    // Commit navigation only after the document was accepted, but keep the
-    // departure captured before the read so Back returns to the original file.
+    if (_modeChosenSince) {
+      if (_mode != Mode.repertoires) return const RequestDropped();
+      // They went there while it was read: it is up, and there to be read.
+      train(false);
+      return result;
+    }
+    // Back returns to where they were before the read.
     _inRepertoires(from);
     return result;
   }
@@ -673,33 +733,36 @@ final class WorkspaceRequests extends ChangeNotifier {
     ChapterRef ref, {
     int? game,
     bool keepPlace = false,
-  }) async {
-    final ticket = _nextRequest();
+  }) => _ask(mode: Mode.pgnViewer, (ticket) async {
     final inside = await _viewer.fileFor(ref.path);
-    if (ticket.overtaken || inside == null) return const RequestDropped();
+    if (ticket.overtaken) return const RequestDropped();
+    if (inside == null) return _nothingUp(const RequestDropped());
     return _inViewer(ticket, inside, game: game, keepPlace: keepPlace);
-  }
+  });
 
   /// A study's chapter read in the viewer, among the study's games. A study
   /// is the app's own file in Documents, so it opens where it is.
-  Future<RequestResult> readInViewer(ChapterRef study, {int? game}) =>
-      _inViewer(_nextRequest(), study, game: game);
+  Future<RequestResult> readInViewer(ChapterRef study, {int? game}) => _ask(
+    mode: Mode.pgnViewer,
+    (ticket) => _inViewer(ticket, study, game: game),
+  );
 
   /// Ctrl+O and `Open PGN file…` are one door whose other side depends on
   /// the mode: in Repertoires a file becomes a repertoire, everywhere else
   /// it is read in the viewer.
-  Future<RequestResult> openPgnFile() => _inLibrary ? importFile() : browse();
+  Future<RequestResult> openPgnFile() =>
+      _inLibrary ? imports.importFile() : browse();
 
   /// A file opened or pasted where the repertoires are listed becomes one.
   bool get _inLibrary => _mode == Mode.repertoires;
 
   /// The desktop's file dialog, then the same door as the recent list.
-  Future<RequestResult> browse() async {
-    final ticket = _nextRequest();
+  Future<RequestResult> browse() => _ask(mode: Mode.pgnViewer, (ticket) async {
     final ref = await _viewer.browse();
-    if (ticket.overtaken || ref == null) return const RequestDropped();
+    if (ticket.overtaken) return const RequestDropped();
+    if (ref == null) return _nothingUp(const RequestDropped());
     return _inViewer(ticket, ref);
-  }
+  });
 
   /// A game the explorer listed from [source]: kept as a file in the
   /// collections folder, then opened in the viewer at [ply], the ply the
@@ -708,8 +771,7 @@ final class WorkspaceRequests extends ChangeNotifier {
     ExplorerGame game, {
     required ExplorerSource source,
     required int ply,
-  }) async {
-    final ticket = _nextRequest();
+  }) => _ask(mode: Mode.pgnViewer, (ticket) async {
     if (source == ExplorerSource.thisFile) return _showFileGame(game);
     // The position explored, not its move counters: a set-up position or a
     // game that got there by another move order is at another ply.
@@ -728,7 +790,7 @@ final class WorkspaceRequests extends ChangeNotifier {
         );
         return result;
     }
-  }
+  });
 
   /// A game of the open file `This file` listed: already in hand, so it is
   /// put on the board without reading anything, at the position the
@@ -743,32 +805,6 @@ final class WorkspaceRequests extends ChangeNotifier {
       _session.cursor.goTo(path);
     }
     return const RequestDone();
-  }
-
-  /// The desktop's file dialog, then the file as a new repertoire named
-  /// after it, opened on its first chapter. No form: the name is changed
-  /// from the list, and the side is asked when the chapter opens if the
-  /// file did not say.
-  Future<RequestResult> importFile() async {
-    final ticket = _nextRequest();
-    final result = await _library.importFile();
-    if (ticket.overtaken || result == null) return const RequestDropped();
-    return _imported(ticket, result, name: 'that file');
-  }
-
-  /// The clipboard as a new repertoire, the same way.
-  Future<RequestResult> pasteRepertoire() async {
-    final ticket = _nextRequest();
-    final text = await _input.clipboard() ?? '';
-    if (ticket.overtaken) return const RequestDropped();
-    return _importPasted(ticket, text.trim());
-  }
-
-  Future<RequestResult> _importPasted(Ticket ticket, String text) async {
-    if (text.isEmpty) return _refused('Nothing to paste: copy a PGN first.');
-    final result = await _library.importText(text, name: Library.pastedName);
-    if (ticket.overtaken) return const RequestDropped();
-    return _imported(ticket, result, name: Library.pastedName);
   }
 
   /// [drafts] into a study the user picks — one of theirs, or a new one —
@@ -817,15 +853,14 @@ final class WorkspaceRequests extends ChangeNotifier {
     ChapterRef study, {
     int chapter = 0,
     List<String> at = const [],
-  }) async {
-    final ticket = _nextRequest();
+  }) => _ask(mode: Mode.study, (ticket) async {
     final result = await _openIn(Mode.study, ticket, study, game: chapter);
     if (at.isEmpty || ticket.overtaken || result is! RequestDone) return result;
     if (_session.tree case final tree?) {
       _session.cursor.goTo(pathAlong(tree, at));
     }
     return result;
-  }
+  });
 
   /// The answer to the draft question when a file is up, or [Go] at once
   /// when the analysis board is: it has no file to ask about. Null when the
@@ -836,23 +871,16 @@ final class WorkspaceRequests extends ChangeNotifier {
     return leave is Go ? leave : null;
   }
 
-  /// Takes the document off the board, with the same question about a
-  /// draft the file never took as opening another one asks.
+  /// Takes the document off the board by closing its tab, for the next one
+  /// of the mode or an empty board: with the same question about a draft the
+  /// file never took as opening another one asks.
   Future<RequestResult> closeFile() async {
-    final ticket = _nextRequest();
     if (_session.source == null) return const RequestDropped();
-    final leave = await _leaving.mayLeaveDocument();
-    if (ticket.overtaken || leave is! Go) return const RequestDropped();
-    // The file goes as it does for the analysis board: words typed while
-    // the question waited are written first, and it stays up if they are
-    // not what the copy holds or the file will not take them.
-    if (!await _session.showAnalysisBoard(null, leave.copy) ||
-        ticket.overtaken) {
-      return const RequestDropped();
-    }
-    _session.takeSetAsideUndo();
-    _viewer.closed();
-    _saidCopy(leave);
+    cancelPending();
+    final closed = await documents.close(documents.tabs.selected);
+    if (_disposed || !closed) return const RequestDropped();
+    // The viewer's next file is up with its own list of games.
+    if (_viewer.file == null) _viewer.closed();
     return const RequestDone();
   }
 
@@ -880,25 +908,17 @@ final class WorkspaceRequests extends ChangeNotifier {
     return ticket.overtaken ? const RequestDropped() : result;
   }
 
-  Future<RequestResult> _imported(
-    Ticket ticket,
-    LibraryResult result, {
-    required String name,
-  }) {
-    if (result is LibraryAdded) {
-      return _inLibrary
-          ? _open(ticket, result.first)
-          : _openIn(Mode.repertoires, ticket, result.first);
-    }
-    final sentence = libraryMessage(
-      result,
-      thing: 'repertoire',
-      name: name,
-      failed: 'Could not import the repertoire.',
-    );
-    if (sentence != null) return Future.value(_refused(sentence));
-    say(null);
-    return Future.value(const RequestDropped());
+  /// [result] of a request that came to no document. It may have called off
+  /// one that was on its way: the mode shown for that one then comes with
+  /// its own, rather than with the board of the mode before it. A tab that
+  /// asked sees to that itself.
+  Future<RequestResult> _nothingUp(RequestResult result) async {
+    if (_disposed || onPage || documents.bringingBack) return result;
+    if (documents.modeOnBoard == _mode) return result;
+    _askedFor = null;
+    final said = result is RequestRefused ? result.sentence : null;
+    await documents.entered(_mode, because: said);
+    return result;
   }
 
   /// A repertoire chapter whose file does not say which side it is for is
@@ -928,21 +948,44 @@ final class WorkspaceRequests extends ChangeNotifier {
   /// Supersedes navigation already in flight, including a read in the session.
   void cancelPending() {
     _asked.cancel();
+    _askedFor = null;
     _session.cancelOpening();
   }
 
   /// Whether the user chose a mode, to stay in, since a request began.
   bool get _modeChosenSince => _sinceChoice?.overtaken ?? false;
 
-  Ticket _nextRequest() {
+  /// Runs one request from its ticket to its end, when nothing is on its way
+  /// any more: [mode] as in [_nextRequest]. One refused leaves the mode on
+  /// screen with a document of its own.
+  Future<RequestResult> _ask(
+    Future<RequestResult> Function(Ticket ticket) run, {
+    Mode? mode,
+  }) async {
+    final ticket = _nextRequest(mode);
+    final RequestResult result;
+    try {
+      result = await run(ticket);
+    } finally {
+      if (ticket.current) _askedFor = null;
+    }
+    final refused = ticket.current && result is RequestRefused;
+    return refused ? _nothingUp(result) : result;
+  }
+
+  /// A request of its own, putting its document up for [mode] or the one on
+  /// screen. A page asks for Repertoires.
+  Ticket _nextRequest(Mode? mode) {
     cancelPending();
+    final asking = mode ?? _mode;
+    _askedFor = asking.shape == ModeShape.page ? Mode.repertoires : asking;
     _sinceChoice = _chosen.now;
     return _asked.now;
   }
 
-  RequestRefused _refused(String sentence) {
+  RequestRefused _refused(String sentence, {bool gone = false}) {
     say(sentence);
-    return RequestRefused(sentence);
+    return RequestRefused(sentence, gone: gone);
   }
 
   @override

@@ -27,6 +27,8 @@ import 'package:flutter_test/flutter_test.dart';
 import '../props.dart' show Rand;
 import 'memory_disk.dart' show diskFull;
 import 'monkey_acts.dart';
+import 'monkey_errors.dart';
+import 'monkey_files.dart';
 import 'monkey_players.dart';
 import 'monkey_sides.dart';
 import 'monkey_window.dart';
@@ -54,7 +56,7 @@ final class Monkey {
   late final DateTime _began;
 
   /// The app's own timers that have not fired or been cancelled.
-  final _timers = <_AppTimer>{};
+  final _timers = <AppTimer>{};
   final _errors = <String>[];
   late MonkeyProfile _profile;
   late MonkeyWindow _window;
@@ -72,11 +74,14 @@ final class Monkey {
     _began = tester.binding.clock.now();
     final framework = FlutterError.onError;
     FlutterError.onError = (details) {
-      if (!_flutters(details)) _errors.add(_report(details));
+      if (!isFlutters(details)) _errors.add(reportOf(details));
     };
     void logged(LogEntry entry) {
-      // A disk the sitting filled is no fault of the app's.
-      if (entry.level != LogLevel.error || entry.line.contains(diskFull)) {
+      // Neither a disk the sitting filled nor a file that is no PGN is a
+      // fault of the app's.
+      if (entry.level != LogLevel.error ||
+          entry.line.contains(diskFull) ||
+          entry.line.contains('it is left untouched')) {
         return;
       }
       _errors.add('logged: ${entry.line}');
@@ -96,14 +101,14 @@ final class Monkey {
           } on Object catch (error, stack) {
             return error is TestFailure
                 ? error
-                : TestFailure('$error\n${_frames('$stack')}');
+                : TestFailure('$error\n${framesOf('$stack')}');
           }
         },
-        (error, stack) => _errors.add('$error\n${_frames('$stack')}'),
+        (error, stack) => _errors.add('$error\n${framesOf('$stack')}'),
         zoneSpecification: ZoneSpecification(
           createTimer: (self, parent, zone, duration, run) {
-            late final _AppTimer timer;
-            timer = _AppTimer(
+            late final AppTimer timer;
+            timer = AppTimer(
               parent.createTimer(zone, duration, () {
                 _timers.remove(timer);
                 run();
@@ -113,7 +118,7 @@ final class Monkey {
             );
             return timer;
           },
-          createPeriodicTimer: (self, parent, zone, period, run) => _AppTimer(
+          createPeriodicTimer: (self, parent, zone, period, run) => AppTimer(
             parent.createPeriodicTimer(zone, period, run),
             StackTrace.current,
             _timers,
@@ -188,7 +193,7 @@ final class Monkey {
       }
       final done = act.became ?? act;
       _touched = _touched || mayWrite(done);
-      _saidDelete = _saidDelete || done is On && _deleting.hasMatch(done.label);
+      _saidDelete = _saidDelete || saysDelete(done);
       _always('$what${act.became == null ? '' : ' as ${act.became}'}');
     }
     if (sitting.hurried) {
@@ -288,7 +293,6 @@ final class Monkey {
 
   /// Whether a control naming a deletion has been used.
   bool _saidDelete = false;
-  static final _deleting = RegExp('delete|remove', caseSensitive: false);
 
   /// Everything scripted has answered and every timer has had its time: a
   /// progress line still running would run for ever.
@@ -302,6 +306,8 @@ final class Monkey {
           await _realTurn();
           await tester.pump(const Duration(milliseconds: 400));
         }
+        final edited = _editedOutside;
+        expect(tabsProblem(_window.parts, _profile.disk, edited), isNull);
         return;
       }
     }
@@ -937,62 +943,4 @@ final class Monkey {
         await _open();
     }
   }
-}
-
-final class _AppTimer implements Timer {
-  _AppTimer(this._timer, this._made, this._among) {
-    _among.add(this);
-  }
-
-  final Timer _timer;
-  final StackTrace _made;
-  final Set<_AppTimer> _among;
-
-  @override
-  void cancel() {
-    _among.remove(this);
-    _timer.cancel();
-  }
-
-  @override
-  bool get isActive => _timer.isActive;
-
-  @override
-  int get tick => _timer.tick;
-
-  @override
-  String toString() => _frames('$_made');
-}
-
-/// Whether an error is Flutter's own and nothing the player can meet.
-///
-/// Up or Down in a field whose words are centred trips an assertion of the
-/// caret's: it compares line metrics by identity, and centred ones are made
-/// anew each time. A release build has no assertions and moves the caret.
-bool _flutters(FlutterErrorDetails details) =>
-    details.exception is AssertionError &&
-    '${details.exception}'.contains('editable.dart') &&
-    '${details.exception}'.contains("'isValid'") &&
-    '${details.stack}'.contains('VerticalCaretMovementRun');
-
-String _report(FlutterErrorDetails details) {
-  final text = details.toString().split('\n');
-  final said = details.exceptionAsString().split('\n').take(4).join('\n');
-  // An overflow has no frame of the app in its stack; the line naming where
-  // the widget was made is what tells.
-  final where = [
-    for (final line in text)
-      if (line.contains('.dart:') && line.contains('/lib/')) line.trim(),
-  ].take(4);
-  return [said, ...where, _frames('${details.stack}')].join('\n');
-}
-
-/// The app's own frames of [stack], or its top when it has none.
-String _frames(String stack) {
-  final lines = stack.split('\n');
-  final ours = [
-    for (final line in lines)
-      if (line.contains('package:chess_auto_prep')) line.trim(),
-  ];
-  return (ours.isEmpty ? lines : ours).take(8).join('\n');
 }

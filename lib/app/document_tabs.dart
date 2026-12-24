@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:path/path.dart' as p;
 
+import '../chess/pgn/chapter_sections.dart';
 import '../chess/pgn/game_tree.dart';
 import '../features/my_games/my_games_part.dart';
 import '../storage/chapter_files.dart';
+import '../storage/document_repository.dart';
 import '../storage/saved_place.dart';
 import '../storage/undo_reach.dart';
 import '../ui/pane_tabs.dart';
@@ -14,21 +16,37 @@ import '../workspace/document/document_projection.dart' show fileOf;
 import '../workspace/document/document_session.dart';
 import '../workspace/document/draft_keeper.dart';
 import '../workspace/document/undo_history.dart';
+import '../workspace/latest.dart';
 import 'mode.dart';
 import 'workspace_requests.dart';
+
+part 'document_page.dart';
 
 /// Open files and temporary analyses. The session remains the active document;
 /// tabs retain navigation, drafts and the undo of saves, while files are
 /// reread through its store.
 ///
-/// Each tab belongs to one mode: the mode on screen when its document came
-/// up, or the one a request handed it to ([carry]). Going to a mode brings
+/// Each tab belongs to one mode: the one that asked for its document, or
+/// the one a request handed it to ([carry]). Going to a mode brings
 /// up its own most recent tab ([entered]); one with none gets the empty
 /// analysis board. So no mode shows, or names, another mode's document.
+///
+/// A tab is its document, whatever that is called. When its file, the folder
+/// that is in or its chapter of a course file goes by another name, the tab
+/// does too, where it stood; when the document is no more, neither is the
+/// tab. The board's own says so through the session, which stays on the same
+/// document under another name ([_goesAlong]) or takes a deleted one down;
+/// every other one hears it from the store ([_fileChanged]). What another
+/// program renamed or deleted is found out when the tab is asked for.
 final class DocumentTabs {
-  DocumentTabs({required this.session, required this.requests, this.drafts})
-    : _shown = session.source ?? session.analysisPage {
-    final page = _page();
+  DocumentTabs({
+    required this.session,
+    required this.store,
+    required this.requests,
+    this.drafts,
+  }) : _shown = session.source ?? session.analysisPage,
+       _generation = session.generation {
+    final page = _page(requests.boardMode ?? Mode.repertoires);
     _pages[page.id] = page;
     _recent.add(page.id);
     tabs = PaneTabs([PaneTab(page.id, _title(page))]);
@@ -36,6 +54,7 @@ final class DocumentTabs {
       ..unsavedIn = _unsavedIn
       ..parkedIn = (path) => _parked(path)?.draft;
     session.anyChange.addListener(_follow);
+    store.addListener(_fileChanged);
     requests.addListener(_follow);
     UndoReach.hold(this, () sync* {
       for (final page in _pages.values) {
@@ -47,6 +66,7 @@ final class DocumentTabs {
   }
 
   final DocumentSession session;
+  final DocumentRepository store;
   final WorkspaceRequests requests;
   late final PaneTabs<Object> tabs;
 
@@ -55,17 +75,32 @@ final class DocumentTabs {
   final DraftKeeper? drafts;
   final _pages = <Object, _DocumentPage>{};
 
-  /// The tab of the document last seen on the board.
+  /// The tab of the document last seen on the board, and which document that
+  /// was ([DocumentSession.generation]), whatever it is called.
   Object _shown;
+  int _generation;
 
   /// Tabs in the order their documents were last up, the latest last.
   final _recent = <Object>[];
 
-  /// The tab [select] is bringing back: it keeps its mode while its
-  /// document comes up under the mode still on screen.
-  Object? _selecting;
+  /// The tab [_select] is bringing back, until that is over.
+  _BringingBack? _selecting;
+
+  /// Whether a tab is being brought back and nothing newer was asked for.
+  bool get bringingBack => _selecting?.wanted ?? false;
+
+  /// Whether [page] is that tab: it keeps its mode while its document comes
+  /// up under the mode still on screen, and gets its edits from [_select].
+  bool _comesBack(_DocumentPage? page) =>
+      page != null && bringingBack && _selecting!.page == page;
   bool _disposed = false;
   int _analysisCount = 1;
+
+  /// The tabs left to right, each with the mode it belongs to.
+  Iterable<(Object, Mode)> get modes => [
+    for (final id in tabs.open)
+      if (_pages[id] case final page?) (id, page.mode),
+  ];
 
   /// The files in the tabs, left to right, for the next launch. An analysis
   /// board is in no file, and the puzzles come back with their sitting.
@@ -114,24 +149,27 @@ final class DocumentTabs {
   /// document is up all the same.
   void drop(SavedPlace file) {
     final id = ChapterRef.at(file.path!, section: file.section);
-    if (_disposed || id == _shown || id == _selecting) return;
-    _forget(id);
+    if (_disposed || id == _shown) return;
+    final page = _pages[id];
+    if (page != null && !_comesBack(page)) _forget(page);
   }
 
-  void _forget(Object id) {
+  void _forget(_DocumentPage page) {
+    final id = page.id;
+    if (_pages[id] != page) return;
     tabs.remove(id);
     _pages.remove(id);
     _recent.remove(id);
   }
 
-  _DocumentPage _page() => _DocumentPage(
+  _DocumentPage _page(Mode mode) => _DocumentPage(
     id: session.source ?? session.analysisPage,
     title:
         session.source?.name ??
         (_pages.isEmpty ? 'Analysis' : 'Analysis ${++_analysisCount}'),
-    mode: requests.mode,
+    mode: mode,
     source: session.source,
-    viewedFile: requests.mode == Mode.pgnViewer && session.game != null,
+    viewedFile: mode == Mode.pgnViewer && session.game != null,
     board: session.isScratch ? session.analysisPage : null,
   )..remember(session);
 
@@ -154,16 +192,22 @@ final class DocumentTabs {
   void _follow() {
     if (_disposed) return;
     final id = session.source ?? session.analysisPage;
-    final page = _pages[id] ?? _page();
+    if (id != _shown && session.generation == _generation) _goesAlong(id);
+    _generation = session.generation;
+    final left = _pages[_shown];
+    final mode = requests.boardMode ?? left?.mode ?? Mode.repertoires;
+    final isNew = !_pages.containsKey(id);
+    final page = _pages[id] ?? _page(mode);
     final arrived = id != _shown;
     page.remember(session);
     if (arrived) {
-      _keepUndo(_pages[_shown]);
+      _keepUndo(left);
+      if (left?.movedTo case final to?) _rename(left!, to);
       if (page.undo case final undo?) {
         page.undo = null;
         session.restoreUndo(undo);
       }
-      if (id != _selecting) page.mode = requests.mode;
+      if (!_comesBack(page)) page.mode = mode;
       _shown = id;
       _recent
         ..remove(id)
@@ -175,6 +219,149 @@ final class DocumentTabs {
     _pages[id] = page;
     _show(page);
     if (page.source case final source?) _oneDraft(page, source, arrived);
+    if (arrived && left != null && left.gone) {
+      unawaited(_afterDeleted(left, emptyIsNew: isNew));
+    }
+  }
+
+  /// The board has gone to [id] though no document was put up since: the one
+  /// it shows goes by another name, or an edit left nothing of its chapter
+  /// and it shows another of the file. Its tab goes along, unless the file
+  /// still has what the tab names, as when an undo shows the chapter it was
+  /// made in or the edits are not in the file yet.
+  void _goesAlong(Object id) {
+    final page = _pages[_shown];
+    final was = page?.source;
+    if (page == null || was == null || id is! ChapterRef) return;
+    if (id.path == was.path) {
+      if (session.hasHeldEdits) return;
+      final sections = chapterSections(fileOf(session.shown!).lines);
+      if (namesAChapter(sections, was.section)) return;
+      requests.placesMoved((ref) => ref == was ? id : null);
+    }
+    _rename(page, id);
+    _shown = id;
+  }
+
+  /// The document of [page] is [to] now, and so is its tab, where it stood.
+  void _rename(_DocumentPage page, ChapterRef to) {
+    final from = page.id;
+    if (from == to) return;
+    if (_pages.remove(to) case final other?) {
+      page.draft ??= other.draft;
+      _recent.remove(to);
+      if (_selecting?.page == other) _selecting!.page = page;
+    }
+    _pages.remove(from);
+    page.goesBy(to);
+    _pages[to] = page;
+    _recent[_recent.indexOf(from)] = to;
+    tabs.replace(from, PaneTab(to, _title(page)));
+  }
+
+  /// A change the store committed: the tabs that are not up follow it, as
+  /// [_goesAlong] does for the one that is.
+  void _fileChanged() {
+    final change = store.lastChange;
+    if (_disposed || change == null) return;
+    final path = change.path;
+    switch (change.kind) {
+      case DocumentChangeKind.created:
+        _pages[ChapterRef.at(path)]?.gone = false;
+      case DocumentChangeKind.saved:
+        _saved(change);
+      case DocumentChangeKind.moved:
+        ChapterRef? now(ChapterRef ref) {
+          final at = change.pathAfter(ref.path);
+          return at == ref.path ? null : ref.inFile(at);
+        }
+
+        requests.placesMoved(now);
+        for (final page in [..._pages.values]) {
+          final from = page.movedTo ?? page.source;
+          final to = from == null ? null : now(from);
+          if (to == null) continue;
+          // The one up goes along once the session does, or once it is left.
+          page.id == _shown ? page.movedTo = to : _rename(page, to);
+        }
+      case DocumentChangeKind.deleted:
+        for (final page in [..._pages.values]) {
+          if (page.source?.path != path) continue;
+          // The one up is the session's to take down, which may keep it
+          // while it has words its file did not take.
+          page.gone = true;
+          if (page.id != _shown) unawaited(_goes(page));
+        }
+    }
+  }
+
+  /// The tabs that are not up.
+  List<_DocumentPage> get _aside => [
+    for (final page in _pages.values)
+      if (page.id != _shown) page,
+  ];
+
+  /// A course file was saved: the tabs of its other chapters go by the names
+  /// it has for them now, back to an earlier one when that was undone, and
+  /// one whose chapter it no longer has goes. A tab that holds unsaved
+  /// changes to the file stays with them.
+  void _saved(DocumentChange change) {
+    ChapterRef part(String? section) =>
+        ChapterRef.at(change.path, section: section);
+    for (final rename in change.renamed) {
+      final (from, to) = (part(rename.from), part(rename.to));
+      requests.placesMoved((ref) => ref == from ? to : null);
+      final page = from == _shown ? null : _pages[from];
+      if (page != null) _rename(page, to);
+    }
+    final parts = [
+      for (final page in _aside)
+        if (page.source?.path == change.path &&
+            page.game == null &&
+            page.draft == null)
+          page,
+    ];
+    final text = change.text;
+    if (parts.isEmpty || text == null) return;
+    final sections = sectionsInText(text);
+    for (final page in parts) {
+      if (namesAChapter(sections, page.source!.section)) continue;
+      final earlier = page.formerly.reversed
+          .where((name) => sections.contains(name))
+          .map(part)
+          .where((ref) => !_pages.containsKey(ref))
+          .firstOrNull;
+      earlier == null ? _forget(page) : _rename(page, earlier);
+    }
+  }
+
+  /// The document of [page] is no more: its tab goes, once the unsaved
+  /// changes it holds are in their checkpoint.
+  Future<void> _goes(_DocumentPage page) async {
+    if (page.draft != null && !await _letGo(page)) return;
+    if (!_disposed && page.gone && page.id != _shown) _forget(page);
+  }
+
+  /// The file of [left] was deleted while it was up, and something else is
+  /// now: its tab goes, and when that is the empty board the session put up
+  /// for it, the next tab of the mode takes its place, as when one closes.
+  Future<void> _afterDeleted(
+    _DocumentPage left, {
+    required bool emptyIsNew,
+  }) async {
+    unawaited(_goes(left));
+    final empty = _pages[_shown];
+    final mode = requests.mode;
+    if (empty == null || !_blankNow || requests.onPage) return;
+    // What the user asked for since takes the board.
+    if (requests.awaiting != null) return;
+    if (_latest((page) => page.mode == mode && _fits(page), {empty}) == null) {
+      return;
+    }
+    await _bringUp(mode, leaving: empty);
+    if (emptyIsNew && !_disposed && _shown != empty.id && empty.isBlank) {
+      _forget(empty);
+    }
   }
 
   /// A file has one set of unsaved changes, whichever of its chapters or
@@ -196,12 +383,10 @@ final class DocumentTabs {
       }
       return;
     }
-    if (!arrived || _selecting != null) return;
+    if (!arrived || _comesBack(page)) return;
     final draft = _parked(source.path)?.draft;
     if (draft == null || draft.revision != session.persistedRevision) return;
-    final game = session.game;
     session.restoreDraft(draft);
-    if (game != null) session.showGame(game);
   }
 
   /// The tab holding the unsaved changes to the file at [path], if one does.
@@ -245,10 +430,8 @@ final class DocumentTabs {
   /// for that mode before the mode came on screen. A tab being brought
   /// back keeps its own mode ([select]).
   void carry(Mode mode) {
-    if (_disposed || mode.shape == ModeShape.page || _shown == _selecting) {
-      return;
-    }
     final page = _pages[_shown];
+    if (_disposed || mode.shape == ModeShape.page || _comesBack(page)) return;
     if (page == null || page.mode == mode) return;
     page
       ..mode = mode
@@ -260,18 +443,20 @@ final class DocumentTabs {
   /// [mode] has come on screen because the user went there: unless the
   /// document up is already its own, its most recent tab comes back, or,
   /// with none, the empty analysis board. A mode on a page leaves the
-  /// document alone.
-  void entered(Mode mode) {
+  /// document alone, and one whose document is on its way waits for it.
+  /// The bar says [because] of what it was gone to, if something was wrong.
+  Future<void> entered(Mode mode, {String? because}) async {
     if (_disposed || requests.onPageIn(mode)) return;
-    if (_pages[_shown]?.mode == mode) return;
-    unawaited(_bringUp(mode).then((_) => _puzzlesGoOn()));
+    if (_pages[_shown]?.mode == mode || requests.awaiting == mode) return;
+    await _bringUp(mode, because: because);
+    _puzzlesGoOn();
   }
 
   /// [mode] comes on screen at launch with no file to put up: the empty
   /// board the window was made with is its own, whatever tabs of it are back.
   void startEmpty(Mode mode) {
     if (_disposed || requests.onPageIn(mode)) return;
-    if (!_blankNow) return entered(mode);
+    if (!_blankNow) return unawaited(entered(mode));
     if (_pages[_shown]?.mode == mode) return;
     carry(mode);
     _puzzlesGoOn();
@@ -299,7 +484,7 @@ final class DocumentTabs {
     if (_disposed) return;
     final setUp = requests.myGames.isSet(session.source);
     if (!setUp && _pages[_shown]?.mode == Mode.myGames) return;
-    unawaited(_bringUp(Mode.myGames, leaving: setUp ? _shown : null));
+    unawaited(_bringUp(Mode.myGames, leaving: setUp ? _pages[_shown] : null));
   }
 
   /// Whether [page] can come up in its mode as it stands: beside the games
@@ -309,26 +494,57 @@ final class DocumentTabs {
       !requests.myGames.isSet(page.source);
 
   /// [mode]'s latest tab other than [leaving]; else an empty board, the
-  /// one up or one in a tab, taken into [mode]; else a new one.
-  Future<void> _bringUp(Mode mode, {Object? leaving}) async {
-    final own = _latest((page) => page.mode == mode && _fits(page), leaving);
-    if (own == null && _shown != leaving && _blankNow) {
-      carry(mode);
-      return;
-    }
-    final page = own ?? _latest((page) => page.isBlank, leaving ?? _shown);
-    if (page == null) {
-      await requests.analysis.newEmptyAnalysis();
-      return;
-    }
-    page.mode = mode;
-    await _select(page.id);
+  /// one up or one in a tab, taken into [mode]; else a new one. A tab whose
+  /// document does not come up is passed over and stays, for its file may
+  /// only be out of reach for now. The bar says why the first of them did
+  /// not, or [because], unless the user asked for something else meanwhile.
+  Future<void> _bringUp(
+    Mode mode, {
+    _DocumentPage? leaving,
+    String? because,
+  }) async {
+    final past = {?leaving};
+    var problem = because;
+    RequestResult result;
+    do {
+      final own = _latest((page) => page.mode == mode && _fits(page), past);
+      result = own == null
+          ? await _bringUpEmpty(mode, past)
+          : await _select(own.id);
+      if (_disposed) return;
+      if (own == null) break;
+      past.add(own);
+      if (result is RequestRefused) problem ??= result.sentence;
+    } while (result is RequestRefused);
+    if (result is RequestDone && problem != null) requests.say(problem);
   }
 
-  _DocumentPage? _latest(bool Function(_DocumentPage) test, Object? leaving) {
+  /// An empty board for [mode], other than the tabs [past].
+  Future<RequestResult> _bringUpEmpty(
+    Mode mode,
+    Set<_DocumentPage> past,
+  ) async {
+    final up = _pages[_shown];
+    if (!past.contains(up) && _blankNow) {
+      carry(mode);
+      return const RequestDone();
+    }
+    final page = _latest((page) => page.isBlank, {...past, ?up});
+    if (page == null) return requests.analysis.newEmptyAnalysis();
+    page.mode = mode;
+    return _select(page.id);
+  }
+
+  _DocumentPage? _latest(
+    bool Function(_DocumentPage) test,
+    Set<_DocumentPage> past,
+  ) {
     for (final id in _recent.reversed) {
       final page = _pages[id];
-      if (id != leaving && page != null && tabs.isOpen(id) && test(page)) {
+      if (page != null &&
+          !past.contains(page) &&
+          tabs.isOpen(id) &&
+          test(page)) {
         return page;
       }
     }
@@ -340,23 +556,37 @@ final class DocumentTabs {
       session.isScratch && session.analysisPage.isBlank(session.chapter);
 
   /// The user picks the tab [id]: its document comes up in its mode, and My
-  /// games turns to the part it belongs to.
-  Future<void> select(Object id) {
+  /// games turns to the part it belongs to. One whose document is no more
+  /// says so and goes, unless it holds unsaved changes. The one up already
+  /// keeps its place, and its mode comes back when another was shown for a
+  /// document on its way.
+  Future<void> select(Object id) async {
     final page = _pages[id];
-    if (!_disposed && page?.mode == Mode.myGames && tabs.selected != id) {
-      requests.myGames.follow(page!.source);
-    }
-    return _select(id);
-  }
-
-  Future<void> _select(Object id) async {
-    if (_disposed) return;
-    if (tabs.selected == id) {
+    if (!_disposed && page != null && tabs.selected == id) {
       requests.cancelPending();
+      if (page.mode != requests.mode) {
+        _comeTo(page.mode, page.opened, requests.here);
+      }
       return;
     }
+    if (!_disposed && page?.mode == Mode.myGames) {
+      requests.myGames.follow(page!.source);
+    }
+    final result = await _select(id);
+    if (_disposed || page == null || result is! RequestRefused) return;
+    if (result.gone && page.draft == null) _forget(page);
+    if (modeOnBoard == requests.mode) return;
+    await entered(requests.mode, because: result.sentence);
+  }
+
+  Future<RequestResult> _select(Object id) async {
+    if (_disposed) return const RequestDropped();
+    if (tabs.selected == id) {
+      requests.cancelPending();
+      return const RequestDone();
+    }
     final page = _pages[id];
-    if (page == null) return;
+    if (page == null) return const RequestDropped();
     // Capture before the read notifies and updates the active page.
     final mode = page.mode;
     final opened = page.opened;
@@ -372,34 +602,25 @@ final class DocumentTabs {
     final from = requests.here;
     // The user going to another mode meanwhile keeps them there.
     final choice = requests.modeChoice;
-    _selecting = id;
+    final bringing = _selecting = _BringingBack(page);
     // Whether the tab's document came up, so it may take its mode.
     var done = true;
     try {
       if (page.source case final source?) {
-        final opening = switch (mode) {
-          _ when page.viewedFile => requests.openFile(
-            source,
-            game: read,
-            keepPlace: true,
-          ),
-          // Handed to the viewer, it comes back among its games, as then.
-          Mode.pgnViewer when page.game != null => requests.readInViewer(
-            source,
-            game: read,
-          ),
-          _ => requests.open(source, game: read),
-        };
+        final opening = _openAgain(page, source, read);
         // The pick's own request, which anything the user asks next
         // overtakes.
-        final asked = requests.navigation;
+        final asked = bringing.asked = requests.navigation;
         final result = await opening;
         // A newer request (another game, another file) wins over the tab.
-        if (_disposed || asked.overtaken || session.source != source) return;
+        if (_disposed || asked.overtaken) return const RequestDropped();
+        if (session.source != source) {
+          return await _unopened(page, source, result);
+        }
         done = result is RequestDone;
         // The tab's game up before the user chose another mode keeps its
         // edits and place, even though the window stays where they went.
-        if (!done && session.game != read) return;
+        if (!done && session.game != read) return result;
         if (draft != null &&
             !await _restore(
               parked!,
@@ -407,20 +628,57 @@ final class DocumentTabs {
               draft,
               wanted: () => asked.current,
             )) {
-          return;
+          return const RequestDropped();
         }
         if (game != null && game != read) session.showGame(game);
-        if (!asked.current) return;
+        if (!asked.current) return const RequestDropped();
       } else if (page.board case final board?) {
-        final result = await requests.analysis.analysisBoard(page: board);
-        if (_disposed || result is! RequestDone) return;
+        final opening = requests.analysis.analysisBoard(
+          page: board,
+          mode: mode,
+        );
+        bringing.asked = requests.navigation;
+        final result = await opening;
+        if (_disposed || result is! RequestDone) return result;
       }
     } finally {
-      if (_selecting == id) _selecting = null;
+      if (_selecting == bringing) _selecting = null;
     }
     if (done && choice.current) _comeTo(mode, opened, from);
     if (cursor != null) session.cursor.goTo(cursor);
     if (side != null && session.orientation != side) session.flip();
+    return const RequestDone();
+  }
+
+  /// The document of [page] asked for on [game], the way it was last up.
+  Future<RequestResult> _openAgain(
+    _DocumentPage page,
+    ChapterRef source,
+    int? game,
+  ) => switch (page.mode) {
+    _ when page.viewedFile => requests.openFile(
+      source,
+      game: game,
+      keepPlace: true,
+    ),
+    // Handed to the viewer, it comes back among its games, as then.
+    Mode.pgnViewer when page.game != null => requests.readInViewer(
+      source,
+      game: game,
+    ),
+    final mode => requests.open(source, game: game, mode: mode),
+  };
+
+  /// [source], the document of [page], did not come up, as [result] says.
+  /// One renamed while it was read is asked for by its new name.
+  Future<RequestResult> _unopened(
+    _DocumentPage page,
+    ChapterRef source,
+    RequestResult result,
+  ) async {
+    final renamed = page.source != source && _pages[page.id] == page;
+    final gone = result is RequestRefused && result.gone;
+    return gone && renamed ? _select(page.id) : result;
   }
 
   /// [mode] for a tab last up beside [opened]: a mode on its page has no
@@ -481,34 +739,32 @@ final class DocumentTabs {
     if (_pages[id]?.isBlank ?? false) await close(id);
   }
 
-  Future<void> close(Object id) async {
-    if (_disposed || !tabs.isOpen(id)) return;
+  /// Closes the tab [id], whatever its document is called by the time it
+  /// can; answers whether it is closed.
+  Future<bool> close(Object id) async {
+    final page = _pages[id];
+    if (_disposed || page == null) return false;
     if (tabs.selected == id) {
       // The mode on screen stays: its next tab, or an empty board, comes up.
-      await _bringUp(requests.mode, leaving: id);
-      if (_disposed) return;
-      if (tabs.selected == id) {
-        requests.cancelPending();
-        return;
-      }
+      await _bringUp(requests.mode, leaving: page);
+      // Still up: the user kept it, or asked for something newer meanwhile,
+      // which is on its way.
+      if (_disposed || tabs.selected == page.id) return false;
     }
-    if (!await _letGo(id) ||
-        _disposed ||
-        !tabs.isOpen(id) ||
-        tabs.selected == id) {
-      return;
+    if (!await _letGo(page) || _disposed || tabs.selected == page.id) {
+      return false;
     }
-    _forget(id);
+    _forget(page);
+    return true;
   }
 
-  /// Whether the tab [id] may close: the edits it holds, if any, are in
+  /// Whether the tab of [page] may close: the edits it holds, if any, are in
   /// their checkpoint. When they cannot be written the tab stays open with
   /// them, and the bar says why.
-  Future<bool> _letGo(Object id) async {
-    final page = _pages[id];
-    final path = page?.source?.path;
+  Future<bool> _letGo(_DocumentPage page) async {
+    final path = page.source?.path;
     final drafts = this.drafts;
-    if (page?.draft == null || path == null || drafts == null) return true;
+    if (page.draft == null || path == null || drafts == null) return true;
     final problem = await drafts.kept(path);
     if (problem == null) return true;
     if (!_disposed) requests.say('$problem Its tab stays open.');
@@ -519,55 +775,8 @@ final class DocumentTabs {
     _disposed = true;
     UndoReach.release(this);
     session.anyChange.removeListener(_follow);
+    store.removeListener(_fileChanged);
     requests.removeListener(_follow);
     tabs.dispose();
-  }
-}
-
-final class _DocumentPage {
-  _DocumentPage({
-    required this.id,
-    required this.title,
-    required this.mode,
-    this.source,
-    this.board,
-    required this.viewedFile,
-  });
-  final Object id;
-  final String title;
-  Mode mode;
-
-  /// What [mode] had open from its page while this was up, by id.
-  String? opened;
-  final ChapterRef? source;
-  final bool viewedFile;
-  final KeptBoard? board;
-  int? game;
-
-  /// Where the board was left; null in a tab of the last run not yet read.
-  NodePath? cursor;
-  Side? side;
-  RetainedDraft? draft;
-
-  /// The undo of saves this tab's file made, while another document is up.
-  SetAsideUndo? undo;
-
-  /// Whether this is an analysis board, set aside, that nothing was done
-  /// on: it is no mode's in particular.
-  bool get isBlank => board?.isBlank() ?? false;
-
-  void remember(DocumentSession session) {
-    cursor = session.cursor.value;
-    side = session.orientation;
-    game = session.game;
-    // Edits another reading of the file put away stay parked here; only
-    // keeping or discarding them lets the tab forget them.
-    final ended = session.heldEditsEnded;
-    final retained = session.retainedDraft;
-    if (retained != null ||
-        ended == HeldEditsEnded.kept ||
-        ended == HeldEditsEnded.discarded) {
-      draft = retained;
-    }
   }
 }

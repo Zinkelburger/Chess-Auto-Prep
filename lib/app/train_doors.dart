@@ -139,7 +139,7 @@ final class TrainDoors {
 
   /// A PGN from a file into the repertoires, trained whole at once.
   Future<void> importCourse() async {
-    final result = await requests.importFile();
+    final result = await requests.imports.importFile();
     if (!mounted() || result is! RequestDone || !requests.training) return;
     final source = workspace.session.source;
     final selection = trainer.selection;
