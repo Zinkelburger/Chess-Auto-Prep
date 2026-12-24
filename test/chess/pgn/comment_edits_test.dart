@@ -1,4 +1,5 @@
 import 'package:chess_auto_prep/chess/pgn/board_shapes.dart';
+import 'package:chess_auto_prep/chess/pgn/branch_edits.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter_edit.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter_edits.dart';
@@ -6,6 +7,7 @@ import 'package:chess_auto_prep/chess/pgn/comment_edits.dart';
 import 'package:chess_auto_prep/chess/pgn/game_text.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/chess/pgn/games_written.dart';
+import 'package:chess_auto_prep/chess/pgn/line_id_pins.dart';
 import 'package:chess_auto_prep/chess/pgn/line_moves.dart';
 import 'package:chess_auto_prep/chess/pgn/move_text.dart';
 import 'package:dartchess/dartchess.dart' show Square;
@@ -333,6 +335,55 @@ void main() {
     );
     final moved = linesAddedTo(chapter, lines: endgame.lines) as ChapterEdited;
     expect(reread(moved.chapter).tree.rootFen, endgame.tree.rootFen);
+  });
+
+  group('erasing an arrow keeps a line whose moves were deleted', () {
+    const arrow = BoardShape(Square.e2, Square.e4, ShapeColour.green);
+
+    /// [text] with its first move deleted, then an arrow drawn at the start
+    /// and erased.
+    String drawnAndErased(String text) {
+      var chapter = parseChapter(name: 'Lines', text: text);
+      for (final edit in [
+        (Chapter c) => movesDeleted(c, at: NodePath.of([0])),
+        for (final shapes in const <List<BoardShape>>[
+          [arrow],
+          [],
+        ])
+          (Chapter c) =>
+              setShapes(c, at: const NodePath.root(), shapes: shapes),
+      ]) {
+        chapter = switch (edit(chapter)) {
+          final ChapterEdited done => reread(
+            withIdsPinned(chapter, done.chapter, done.games).chapter,
+          ),
+          _ => fail('the edit was refused'),
+        };
+      }
+      return writeChapter(chapter);
+    }
+
+    const line =
+        '// Endings\n// Color: White\n\n[Event "Repertoire Line"]\n'
+        '[White "Me"]\n[Black "Training"]\n[Result "*"]\n';
+
+    test('with the position it starts from', () {
+      const root = '8/8/8/4k3/8/8/4P3/4K3 w - - 0 1';
+      final text = drawnAndErased(
+        '$line[FEN "$root"]\n[SetUp "1"]\n\n1. Kd2 Kd4 *\n',
+      );
+      expect(parseChapter(name: 'Lines', text: text).tree.rootFen.value, root);
+    });
+
+    test('with the id its training is kept under', () {
+      final text = drawnAndErased('$line[LineID "abc"]\n\n1. e4 e5 *\n');
+      expect(text, contains('[LineID "abc"]'));
+    });
+
+    test('with an id it never named', () {
+      final text = drawnAndErased('$line\n1. e4 e5 *\n');
+      expect(text, contains('[LineID "line_'));
+    });
   });
 
   test('an edit to the prose keeps the engine and clock tokens', () {

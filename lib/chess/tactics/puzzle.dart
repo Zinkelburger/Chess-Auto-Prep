@@ -3,11 +3,11 @@ import 'package:dartchess/dartchess.dart' show Side;
 import '../fen.dart';
 import '../pgn/chapter_line.dart';
 import '../pgn/comment_text.dart';
+import '../pgn/game_review.dart' show ReviewMark;
 import '../pgn/game_text.dart';
 
-/// How bad the move a puzzle was mined from was. The review marks a move `?!`,
-/// `?` or `??` when it drops the mover's winning chance by 0.1, 0.2 or 0.3; a
-/// puzzle with no `MistakeType` header was written by hand or imported, and is
+/// How bad the move a puzzle was mined from was, as a review marks it `?!`,
+/// `?` or `??` ([ReviewMark]); a puzzle with no `MistakeType` header was written by hand or imported, and is
 /// custom.
 enum MistakeKind {
   blunder('??', 'blunder', 'blunders'),
@@ -23,6 +23,13 @@ enum MistakeKind {
   /// What a person calls one, and more than one.
   final String word;
   final String plural;
+
+  /// The kind of a move a review gave [mark].
+  static MistakeKind marked(ReviewMark mark) => switch (mark) {
+    ReviewMark.blunder => blunder,
+    ReviewMark.mistake => mistake,
+    ReviewMark.inaccuracy => inaccuracy,
+  };
 
   static MistakeKind of(String? glyph) => switch (glyph?.trim()) {
     '??' => blunder,

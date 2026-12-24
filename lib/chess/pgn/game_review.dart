@@ -34,21 +34,24 @@ enum ReviewMark {
 /// A move's mark and the words Lichess puts before "X was best.".
 typedef ReviewJudgement = ({ReviewMark mark, String words});
 
-/// How Lichess judges a move by the evaluations before and after it
+/// An evaluation as the side that moved sees it: centipawns, a mate for it
+/// a large number and one against it a large negative one, and whether it is
+/// a mate.
+typedef MoverScore = ({int cp, bool mate});
+
+/// The one rule for which moves are mistakes: the marks a review writes, its
+/// graph and counts, and the puzzles made of a game all ask it.
+///
+/// It is how Lichess judges a move by the evaluations before and after it
 /// (`lila` `Advice`): by the winning chances its side gave away, 0.1 an
 /// inaccuracy, 0.2 a mistake, 0.3 a blunder; and when a forced mate appears
-/// against it or slips away, by how much was left. [whiteMoved] says whose
-/// move it was. Never overwrites a user's glyph; the caller checks.
-ReviewJudgement? judgeMove(
-  ReviewValue before,
-  ReviewValue after, {
-  required bool whiteMoved,
-}) {
-  final side = whiteMoved ? 1 : -1;
-  final wasMate = before.eval.startsWith('#');
-  final isMate = after.eval.startsWith('#');
+/// against it or slips away, by how much was left. A mate missed at +7.5 is
+/// a mistake though the winning chances hardly fell.
+ReviewJudgement? judgeScores(MoverScore before, MoverScore after) {
+  final (cp: was, mate: wasMate) = before;
+  final (cp: now, mate: isMate) = after;
   if (!wasMate && !isMate) {
-    final lost = (winningChances(before.cp) - winningChances(after.cp)) * side;
+    final lost = winningChances(was) - winningChances(now);
     final mark = lost >= 0.3
         ? ReviewMark.blunder
         : lost >= 0.2
@@ -58,8 +61,6 @@ ReviewJudgement? judgeMove(
         : null;
     return mark == null ? null : (mark: mark, words: mark.label);
   }
-  // The same evaluations from the mover's side: a mate for them is positive.
-  final was = before.cp * side, now = after.cp * side;
   if (!wasMate && isMate && now < 0) {
     return (
       mark: was < -999
@@ -82,6 +83,20 @@ ReviewJudgement? judgeMove(
     );
   }
   return null;
+}
+
+/// [judgeScores] of two evaluations as a review holds them, White's.
+/// [whiteMoved] says whose move it was. Never overwrites a user's glyph; the
+/// caller checks.
+ReviewJudgement? judgeMove(
+  ReviewValue before,
+  ReviewValue after, {
+  required bool whiteMoved,
+}) {
+  final side = whiteMoved ? 1 : -1;
+  MoverScore seen(ReviewValue value) =>
+      (cp: value.cp * side, mate: value.eval.startsWith('#'));
+  return judgeScores(seen(before), seen(after));
 }
 
 /// The judgement a review gives [move], played from [from]; none when it is
@@ -111,6 +126,39 @@ ReviewMark? moveReviewMark(
 ReviewMark? writtenReviewMark(MoveNode move) => ReviewMark.ofNag(
   int.tryParse(_nagMarker.firstMatch(move.comment ?? '')?.group(1) ?? '') ?? 0,
 );
+
+/// The mark a review gave the move played, the first of [ways], read back
+/// from the file: the one it wrote; or, where the move has a glyph of the
+/// user's own, which a review leaves alone, what it makes of the evaluations
+/// [before] and [after] the move, when it put a better line beside it. A
+/// move with neither was the engine's own choice, or no mistake.
+ReviewMark? reviewedMark(
+  List<MoveNode> ways,
+  ReviewValue? before,
+  ReviewValue? after,
+) {
+  final move = ways.first;
+  if (writtenReviewMark(move) case final written?) return written;
+  if (before == null || after == null || betterLineIn(ways) == null) {
+    return null;
+  }
+  return judgeMove(before, after, whiteMoved: !move.fen.whiteToMove)?.mark;
+}
+
+/// The better line a review put beside the move played, the first of
+/// [ways]: the variation it marked, or the one there already that its note
+/// says was best.
+MoveNode? betterLineIn(List<MoveNode> ways) {
+  final note = ways.first.comment ?? '';
+  return ways
+      .skip(1)
+      .where(
+        (way) =>
+            _lineMarker.hasMatch(way.comment ?? '') ||
+            note.contains('. ${way.san} was best.'),
+      )
+      .firstOrNull;
+}
 
 /// What the review writes is marked, so it can be taken out again without
 /// touching anything the file had: an eval it added, a glyph and its

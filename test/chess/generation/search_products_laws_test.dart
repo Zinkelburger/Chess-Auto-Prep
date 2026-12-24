@@ -184,8 +184,24 @@ void _expectPlan(
     }
   }
   _expectAnswered(lines, plan, known);
-  for (final entry in withTraps(plan, traps).entries) {
+  final all = withTraps(plan, traps, known: known);
+  for (final entry in all.entries) {
     _expectWritten(tree, entry);
+    expect(known.containsAll(entry.line.decisions), isFalse);
+  }
+  // No game is there for a mistake another one plays.
+  final played = {
+    for (final entry in plan.entries)
+      for (final line in [entry.line, ...entry.sidelines.map((s) => s.$2)])
+        for (final move in line.moves)
+          if (!move.ours) move.decision,
+  };
+  for (final entry in all.entries.skip(plan.lines)) {
+    final mistakes = {
+      for (final move in entry.line.moves)
+        if (move.trap) move.decision,
+    };
+    expect(played.containsAll(mistakes), isFalse);
   }
   for (final trap in traps) {
     _expectTrap(tree, trap);

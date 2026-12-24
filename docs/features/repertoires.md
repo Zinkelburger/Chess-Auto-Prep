@@ -143,7 +143,8 @@ more chapters (Lichess `ChapterName`, Chessable player headers) becomes one
 course file. A game with no `Event` tag, or moves with no tags at all, is a
 game too. A file under this app's own heading (a restored version) keeps the
 chapters its `[ChapterName]`s give it, or the one its heading names, with its
-side, `// Root:` and `// Draft`. It is written in a hidden staging folder and moved into place →
+side, `// Root:` and `// Draft`, and its lines left with no moves, which any
+other import leaves out. It is written in a hidden staging folder and moved into place →
 `That PGN has no moves to train.`, `Could not read that file.`,
 `Could not import the repertoire.`
 
@@ -305,7 +306,9 @@ longer available.`, `Could not rename the book.`, `Could not delete the book.`
   (path, section).
 - `[LineID]` is a line's training identity. A game without one is trained under an id derived from
   its moves and place, so any edit that rewrites, moves or re-places it pins
-  `[LineID]` first. Losing it orphans the line's training history. Two games
+  `[LineID]` first. A line whose moves were all deleted stays in the file with
+  its name, id and `[FEN]`; only a game made to hold arrows drawn on an empty
+  chapter goes with the last of them. Losing the id orphans the line's training history. Two games
   sharing a `[LineID]` train the first under it; when an edit takes that one's
   moves or place, the other is pinned to the id it trained under too.
 - A move played where no line goes on is written as a new game at the end

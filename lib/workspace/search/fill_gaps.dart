@@ -174,9 +174,9 @@ final class FillGaps extends ChangeNotifier {
   EngineAnswers? _answers;
   CandidateAnswers? _shortlists;
 
-  /// The engine source and depth the cached scores and lines were found
-  /// at: those of the last run started.
-  (EvaluationSource, int)? _scope;
+  /// The method, engine source and depth the cached scores and lines were
+  /// found with: those of the last run started.
+  (SearchMethod, EvaluationSource, int)? _scope;
   (Object?, Fen, Side)? _board;
   (Object?, Fen, Side) get _boardNow => (
     _session.source ?? _session.analysisPage,
@@ -244,13 +244,19 @@ final class FillGaps extends ChangeNotifier {
     }
   }
 
-  /// Whether the last run was made on another file than the one on the board,
-  /// so what became of it says nothing about this board.
+  /// Whether the last run was made on another document than the one on the
+  /// board, so what became of it says nothing about this board. An analysis
+  /// board saved as a chapter is still the board that was searched.
   bool get isElsewhere {
-    final ran = _trees.found?.target.keptBeside;
-    final here = _session.source;
-    return ran != null &&
-        (here?.path != ran.path || here?.section != ran.section);
+    final found = _trees.found;
+    if (found == null) return false;
+    return switch (found.target.document) {
+      ChapterRef(:final path, :final section) =>
+        _session.source?.path != path || _session.source?.section != section,
+      final page =>
+        (_session.source != null || page != _session.analysisPage) &&
+            _draftsBeside == null,
+    };
   }
 
   /// The chapter the last run's lines are drafted beside: the repertoire
@@ -306,7 +312,7 @@ final class FillGaps extends ChangeNotifier {
           mirrorStart(seed);
     }
     _trees.remember();
-    final scope = (request.source, request.evalDepth);
+    final scope = (request.method, request.source, request.evalDepth);
     if (_scope != scope) {
       // Scores' depths and principal variations share one evaluation scope.
       // A cached score in the next run may supply neither; retaining an old
@@ -391,6 +397,7 @@ final class FillGaps extends ChangeNotifier {
       chapter: repertoire && _session.readOnly == null
           ? (chapter, source)
           : null,
+      document: source ?? _session.analysisPage,
       keptBeside: _session.readOnly == null ? source : null,
       pins: repertoire ? chapterPins(chapter) : const {},
     );

@@ -322,5 +322,33 @@ void main() {
 
       expect(withTraps(plan, traps).lines, plan.lines);
     });
+
+    test('leaves out a trap the chapter answers already', () {
+      final plan = planDraft([linesOf(tree).first]);
+      final trap = trapsOf(tree).single;
+      final known = {
+        for (final move in trap.moves)
+          if (move.ours) move.decision,
+      };
+
+      expect(withTraps(plan, [trap], known: known).lines, plan.lines);
+      final some = {known.first};
+      expect(withTraps(plan, [trap], known: some).lines, plan.lines + 1);
+    });
+
+    test('does not write a trap a sideline already plays', () {
+      final main = linesOf(tree).first;
+      final trap = trapsOf(tree).single;
+      final plan = DraftPlan(
+        entries: [
+          DraftEntry(
+            line: main,
+            sidelines: [(1, DraftLine(moves: trap.moves, reach: 0.3))],
+          ),
+        ],
+      );
+
+      expect(withTraps(plan, [trap]).lines, 1);
+    });
   });
 }

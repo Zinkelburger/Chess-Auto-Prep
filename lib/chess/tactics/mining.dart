@@ -1,7 +1,7 @@
 import 'package:dartchess/dartchess.dart';
 
 import '../fen.dart';
-import '../generation/eval.dart' show winningChances;
+import '../pgn/game_review.dart' show judgeScores;
 import '../pgn/game_text.dart';
 import '../pgn/game_tree.dart';
 import '../pgn/tree_edit.dart' show positionOf;
@@ -10,8 +10,8 @@ import 'puzzle.dart';
 
 /// Turning the engine's opinion of the user's moves into puzzles: which move
 /// lost enough to be a mistake, and the puzzle that asks for the better one.
-/// The thresholds and texts are fixed, number for number, so a game already
-/// mined keeps giving the same puzzles.
+/// The texts are a stored format: a game already mined keeps giving the same
+/// puzzles.
 
 /// What the engine said about one position, from the side to move: a score
 /// in centipawns, or the mate distance UCI gives (`mate -3` is being mated
@@ -31,21 +31,16 @@ final class Verdict {
   };
 }
 
-/// How bad a move that took the mover's winning chance down by [drop] was,
-/// or null when it lost too little to count: 0.1 is an inaccuracy, 0.2 a
-/// mistake, 0.3 a blunder.
-MistakeKind? mistakeFor(double drop) => drop >= 0.3
-    ? MistakeKind.blunder
-    : drop >= 0.2
-    ? MistakeKind.mistake
-    : drop >= 0.1
-    ? MistakeKind.inaccuracy
-    : null;
-
 /// How bad the move between [before] (the mover to play) and [after] (the
-/// opponent to play) was.
-MistakeKind? judge(Verdict before, Verdict after) =>
-    mistakeFor(winningChances(before.packed) - winningChances(-after.packed));
+/// opponent to play) was, by the review's own rule ([judgeScores]); null
+/// when it lost too little to count.
+MistakeKind? judge(Verdict before, Verdict after) {
+  final judged = judgeScores(
+    (cp: before.packed, mate: before.mate != null),
+    (cp: -after.packed, mate: after.mate != null),
+  );
+  return judged == null ? null : MistakeKind.marked(judged.mark);
+}
 
 /// A score as the note writes it, from the side [before]'s mover: `+0.6`,
 /// `-2.1`, `#3`, `#-4`. The note is a stored format existing sets carry, so
@@ -176,14 +171,16 @@ final class MinedPuzzle {
 }
 
 /// The puzzle [move] makes when it was a mistake, or null when it was not
-/// one or the engine gave no line to learn.
+/// one or the engine gave no line to learn. [marked] is the mark a review
+/// already gave the move; without it the move is judged here ([judge]).
 MinedPuzzle? minedFrom(
   PlayedMove move,
   Verdict before,
   Verdict after,
-  SourceGame game,
-) {
-  final kind = judge(before, after);
+  SourceGame game, {
+  MistakeKind? marked,
+}) {
+  final kind = marked ?? judge(before, after);
   if (kind == null) return null;
   final line = [for (final m in pvMoves(move.before, before.pv)) m.san];
   if (line.isEmpty) return null;

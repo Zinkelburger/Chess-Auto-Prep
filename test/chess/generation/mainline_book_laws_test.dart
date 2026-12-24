@@ -76,6 +76,20 @@ Iterable<SearchNode> _positions(SearchNode tree) sync* {
   };
 }
 
+/// Every position of [tree] with its half-moves from the start, [plies] on.
+Iterable<(SearchNode, int)> _placed(SearchNode tree, int plies) sync* {
+  yield (tree, plies);
+  yield* switch (tree) {
+    OurNode(:final candidates) => candidates.expand(
+      (c) => _placed(c.child, plies + 1),
+    ),
+    OpponentNode(:final replies) => replies.expand(
+      (r) => _placed(r.child, plies + 1),
+    ),
+    _ => const <(SearchNode, int)>[],
+  };
+}
+
 /// Whether [node] is a game over the book has not looked at yet, by a mate, a
 /// stalemate or the fifty moves: it needs no score.
 bool _over(SearchNode node) {
@@ -175,6 +189,45 @@ void main() {
     // moves the book had not come to yet. Then two whose engine scored a
     // reply past the branching depth just before a pause.
     regressionSeeds: const [5000160, 806635, 4680, 707172],
+  );
+
+  forAllAsync(
+    'a book gone on from at any position in it is the one built there, its '
+    'lines as long',
+    _books,
+    (book) async {
+      // Our move at a position is the first chosen there, so a book that
+      // comes to one twice may hold another choice than one built from it.
+      final whole = _treeIn(await _build(book, book.wide))!;
+      final inside = [
+        for (final (node, plies) in _placed(whole, 0))
+          if (plies > 0 && (node is OurNode || node is OpponentNode))
+            (node, plies),
+      ];
+      if (inside.isEmpty) return;
+      final (node, plies) = Rand(book.dice).pick(inside);
+      final there = (
+        world: book.world,
+        root: node.fen.value,
+        side: book.side,
+        narrow: book.narrow,
+        wide: book.wide,
+        floor: book.floor,
+        dice: book.dice,
+      );
+      final on = await _build(
+        there,
+        book.wide,
+        seed: withLinesReopened(node, plies: plies, linePlies: 7),
+      );
+      final fresh = await _build(there, book.wide);
+      expect(on, isA<SearchComplete>());
+      expect(
+        expectedLine(_treeIn(on)!).length,
+        expectedLine(_treeIn(fresh)!).length,
+      );
+    },
+    runs: 120,
   );
 
   // Only a deep book has lines that are near-copies of another for most of

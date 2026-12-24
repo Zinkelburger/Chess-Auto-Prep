@@ -174,7 +174,8 @@ the most played, and every other one met in at least one of `Search replies
 met once in` games (default 100, counted from the board over all the games
 there) and played ten times or more. Past that the line goes on with the most
 played reply, and where masters never went with ChessDB's best, to at most 40
-half-moves. Where ChessDB does
+half-moves; `Resume` on a position inside a finished book runs its lines to 40
+from there. Where ChessDB does
 not know the board's position or a reply masters play, Stockfish gives the
 score and our answer (depth 30, or after two minutes the depth reached once
 that is at least 20; it starts only when first needed, and `Pause` does not
@@ -212,8 +213,9 @@ into a kept line as a sideline of at most 6 plies. A line that comes to a
 position another line or the chapter answers is written up to that answer,
 which says `Transposes.`, so no answer found is left out and none is written
 twice; lines whose
-every move of ours the chapter already plays are left out; trap lines follow
-the lines. A position is answered with one move whatever the move order: the
+every move of ours the chapter already plays are left out; a trap no line
+already plays follows the lines, unless the chapter has every move of ours in
+it. A position is answered with one move whatever the move order: the
 chapter's own where the search looked at it, else the move of the likeliest
 line through it. Each line is continued by up to 6 plies of Stockfish's best
 line, unvalued (in the mainline book only where the line ends on
