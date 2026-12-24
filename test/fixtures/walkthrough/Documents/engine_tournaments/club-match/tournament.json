@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "id": "club-match",
+  "createdAt": "2026-12-20T18:00:00.000",
+  "finishedAt": "2026-12-20T18:04:00.000",
+  "status": "completed",
+  "config": {
+    "name": "Club match",
+    "engines": [
+      {
+        "id": "stockfish-1",
+        "name": "Stockfish A",
+        "executablePath": "",
+        "hashMb": 128,
+        "threads": 1,
+        "ponder": false
+      },
+      {
+        "id": "stockfish-2",
+        "name": "Stockfish B",
+        "executablePath": "",
+        "hashMb": 128,
+        "threads": 1,
+        "ponder": false
+      }
+    ],
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "openingLabel": "Start position",
+    "timeControl": {
+      "kind": "movetime",
+      "movetimeMs": 2000,
+      "baseMs": 60000,
+      "incrementMs": 600,
+      "depth": 12,
+      "nodes": 1000000
+    },
+    "gamesPerPairing": 4,
+    "alternateColors": true,
+    "format": "roundRobin",
+    "concurrency": 1,
+    "adjudication": {
+      "drawEnabled": true,
+      "drawMoveNumber": 40,
+      "drawMoveCount": 8,
+      "drawScoreCp": 10,
+      "resignEnabled": true,
+      "resignMoveCount": 4,
+      "resignScoreCp": 900,
+      "twoSidedResign": true,
+      "maxMoves": 300,
+      "fiftyMoveRule": true,
+      "threefoldRepetition": true
+    },
+    "annotateMoves": false,
+    "site": "Chess Auto Prep"
+  },
+  "games": [
+    {
+      "gameIndex": 0,
+      "round": 1,
+      "whiteIndex": 0,
+      "blackIndex": 1,
+      "whiteName": "Stockfish A",
+      "blackName": "Stockfish B",
+      "result": "blackWins",
+      "termination": "checkmate",
+      "plies": 14,
+      "startedAt": "2026-12-20T18:00:00.000",
+      "durationMs": 40000
+    },
+    {
+      "gameIndex": 1,
+      "round": 2,
+      "whiteIndex": 1,
+      "blackIndex": 0,
+      "whiteName": "Stockfish B",
+      "blackName": "Stockfish A",
+      "result": "whiteWins",
+      "termination": "checkmate",
+      "plies": 11,
+      "startedAt": "2026-12-20T18:01:00.000",
+      "durationMs": 40000
+    },
+    {
+      "gameIndex": 2,
+      "round": 3,
+      "whiteIndex": 0,
+      "blackIndex": 1,
+      "whiteName": "Stockfish A",
+      "blackName": "Stockfish B",
+      "result": "blackWins",
+      "termination": "checkmate",
+      "plies": 12,
+      "startedAt": "2026-12-20T18:02:00.000",
+      "durationMs": 40000
+    },
+    {
+      "gameIndex": 3,
+      "round": 4,
+      "whiteIndex": 1,
+      "blackIndex": 0,
+      "whiteName": "Stockfish B",
+      "blackName": "Stockfish A",
+      "result": "draw",
+      "termination": "drawAdjudication",
+      "plies": 17,
+      "startedAt": "2026-12-20T18:03:00.000",
+      "durationMs": 40000
+    }
+  ]
+}
