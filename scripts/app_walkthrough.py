@@ -173,16 +173,19 @@ def fill_profile(profile: Path, documents: Path | None, support: Path | None) ->
 
 
 def make_due(docs: Path) -> None:
-    """Makes a dozen lines learned and due, so there is something to review."""
+    """Makes two lines learned and due, so there is something to review."""
     rows = docs / "repertoire_reviews.csv"
-    header = ("repertoire_id,line_id,line_name,difficulty,interval_days,due_utc,"
+    header: list[str] = ("repertoire_id,line_id,line_name,difficulty,interval_days,due_utc,"
               "last_rating,last_reviewed_utc,pass_count,fail_count,excluded").split(",")
-    kept = []
+    kept: list[dict[str, str]] = []
     if rows.exists():
         with rows.open(newline="") as f:
             kept = list(csv.DictReader(f))
     now = datetime.datetime.now(datetime.timezone.utc)
-    stamp = lambda days: (now + datetime.timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+    def stamp(days: int) -> str:
+        return (now + datetime.timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
     chapter = str(docs / "repertoires/Petroff/Main.pgn")
     for line, name in (("petroff_nc3", "Main line"), ("petroff_d4", "8...Bg4")):
         kept.append(dict(zip(header, (chapter, line, name, "2.50", "3.00", stamp(-1), "good",
