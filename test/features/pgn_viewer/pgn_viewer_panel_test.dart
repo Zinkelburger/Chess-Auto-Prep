@@ -366,7 +366,7 @@ void main() {
     await tester.tap(find.text('Newest first'));
     await tester.pumpAndSettle();
     expect(fixture.viewer.sort, GameOrder.dateDesc);
-    expect(find.text('3 games · newest first'), findsOneWidget);
+    expect(find.byTooltip('3 games · newest first'), findsOneWidget);
   });
 
   testWidgets('a game come to by its number is unfolded, scrolled to and '

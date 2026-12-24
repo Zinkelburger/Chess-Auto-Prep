@@ -19,7 +19,11 @@ void main() {
 
   tearDown(() => fixture.dispose());
 
-  Future<void> show(WidgetTester tester, {ChapterRef? selected}) async {
+  Future<void> show(
+    WidgetTester tester, {
+    ChapterRef? selected,
+    int? Function(ChapterRef chapter)? due,
+  }) async {
     fixture = await openLibrary([kid]);
     await tester.pumpWidget(
       MaterialApp(
@@ -29,6 +33,8 @@ void main() {
             child: LibraryPanel(
               library: fixture.library,
               selected: selected,
+              dueIn: due == null ? null : (_) => 2,
+              dueInChapter: due,
               onOpen: (_) {},
             ),
           ),
@@ -66,6 +72,22 @@ void main() {
 
     expect(marked(tester, 'Main'), isTrue);
     expect(marked(tester, 'Classical'), isFalse);
+  });
+
+  testWidgets('what is due comes first on a repertoire, and on its chapters', (
+    tester,
+  ) async {
+    await show(tester, due: (chapter) => chapter.name == 'Main' ? 2 : 0);
+    expect(find.text('2 due · 2 chapters'), findsOneWidget);
+    await expand(tester);
+    expect(find.text('2 due'), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.text('2 due'),
+        matching: find.widgetWithText(ListRow, 'Main'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a repertoire is renamed from its row', (tester) async {

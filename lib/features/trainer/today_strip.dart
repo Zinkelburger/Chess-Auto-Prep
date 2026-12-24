@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../ui/column_top.dart';
+import '../../ui/list_row.dart';
 import '../../ui/list_sizes.dart';
 import 'due_today.dart';
 import 'trainer.dart';
@@ -68,7 +69,7 @@ class _TodayStripState extends State<TodayStrip> {
     builder: (context, _) {
       final (:words, :label, :run) = _now();
       return SummaryLine(
-        height: columnTwoLineHeight,
+        height: rowExtent(context, columnTwoLineHeight),
         summary: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -86,25 +87,14 @@ class _TodayStripState extends State<TodayStrip> {
   );
 
   /// Filled, for it is the day's work; on Train, whose card has a filled one
-  /// of its own, outlined, and gone while that one says Resume. Its room is
-  /// kept then, so nothing beside it moves.
-  Widget _button(String label, VoidCallback? run) {
+  /// of its own, outlined, and none while that one says Resume.
+  Widget? _button(String label, VoidCallback? run) {
     const compact = ButtonStyle(visualDensity: VisualDensity.compact);
     if (!widget.training || trainer.state is TrainerEmpty) {
       return FilledButton(onPressed: run, style: compact, child: Text(label));
     }
-    final button = OutlinedButton(
-      onPressed: run,
-      style: compact,
-      child: Text(label),
-    );
-    return Visibility(
-      visible: label != 'Resume',
-      maintainState: true,
-      maintainAnimation: true,
-      maintainSize: true,
-      child: button,
-    );
+    if (label == 'Resume') return null;
+    return OutlinedButton(onPressed: run, style: compact, child: Text(label));
   }
 
   ({String words, String label, VoidCallback? run}) _now() {

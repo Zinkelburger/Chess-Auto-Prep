@@ -204,10 +204,9 @@ void main() {
     );
     expect(line, findsOneWidget);
     expect(tester.takeException(), isNull);
-    expect(find.byTooltip(name), findsOneWidget);
     await tester.longPress(find.text(name));
     await tester.pumpAndSettle();
-    expect(find.text(name), findsNWidgets(2));
+    expect(find.text('$name\n1.d4 d5 2.c4 e6'), findsOneWidget);
   });
 
   testWidgets('the ⋯ menu moves a line to a chapter picked by name', (

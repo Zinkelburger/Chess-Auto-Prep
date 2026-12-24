@@ -91,10 +91,10 @@ opened. Turning to the puzzles brings `Puzzle` up, and turning away from them
 
 - **Game** — the moves of the game on the board, headed by its players. While
   a puzzle is on the board it is the game the puzzle came from, read and not
-  played: `White (Elo) – Black (Elo)`, result and date, the review's counts,
+  played: `White (Elo) – Black (Elo)`, the date, the review's counts,
   and the moves with the puzzle's in bold with its mark, scrolled into view.
   Until the answer is on view the moves stop at that one, over `The rest shows
-  with the answer.`; after it the whole game shows, a move clicked opens the
+  with the answer.`; after it the result and the whole game show, a move clicked opens the
   game there, `Open the game` opens it at the puzzle, and under `Answer` are
   the answer's own moves. `Play a puzzle to see its game.` / `This puzzle has
   no game.`
