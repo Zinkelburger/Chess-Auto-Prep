@@ -65,7 +65,12 @@ final class PlayerModes {
       chosenModel: _chosenModel,
       reports: env.playerReports,
     );
-    book = PlayerBook(analysis, workspace.shelf, workspace.books);
+    book = PlayerBook(
+      analysis,
+      workspace.tree.moves,
+      workspace.shelf,
+      workspace.books,
+    );
     saved = SavedGames(
       directory,
       cache,

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../chess/training/training_line.dart';
 import '../features/trainer/trainer.dart';
 import '../features/trainer/trainer_state.dart';
 import '../storage/chapter_files.dart';
@@ -102,6 +103,22 @@ final class TrainDoors {
   Future<void> startToday({required bool due}) async {
     _toTrain();
     await trainer.startBook(due: due, wanted: () => requests.training);
+  }
+
+  /// A sitting over the lines [pick] takes out of the opening book in use:
+  /// the ones an opponent is likely to go into.
+  Future<void> trainChosen(
+    List<TrainingLine> Function(List<TrainingLine> book) pick,
+  ) async {
+    _toTrain();
+    final started = await trainer.startChosen(
+      pick,
+      wanted: () => requests.training,
+    );
+    if (started || !mounted() || !requests.training) return;
+    if (trainer.state is TrainerReady) {
+      requests.say('Your book has only model games or paused lines there.');
+    }
   }
 
   /// Back to the paused sitting, going on.

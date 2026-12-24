@@ -92,6 +92,21 @@ final class PlayerPosition {
     }
   }
 
+  /// This position over the games of [corpus] in [kept] alone.
+  PlayerPosition among(Set<int> kept, List<AnalyzedGame> corpus) {
+    final only = PlayerPosition(
+      fen: fen,
+      side: side,
+      line: line,
+      ply: ply,
+      start: start,
+    );
+    for (final index in _games) {
+      if (kept.contains(index)) only.addGame(index, corpus[index].result);
+    }
+    return only;
+  }
+
   double? get score => wins + draws + losses == 0
       ? null
       : (wins + draws / 2) / (wins + draws + losses);
@@ -113,17 +128,23 @@ final class PlayerPosition {
 }
 
 final class PlayerCorpus {
-  const PlayerCorpus(
+  PlayerCorpus(
     this.games,
     this.positions,
     this.openings, {
     required this.unmatched,
     required this.unread,
-  });
+  }) : _byKey = {for (final at in positions) at.key: at};
   final List<AnalyzedGame> games;
   final OpeningIndex openings;
   final List<PlayerPosition> positions;
   final int unmatched, unread;
+
+  final Map<String, PlayerPosition> _byKey;
+
+  /// Where their games with [side] came to [fen], or null when none did.
+  PlayerPosition? at(Fen fen, Side side) =>
+      _byKey['${side.name}:${fen.position}'];
 }
 
 /// What FIDE IDs say of a player: the ones that are theirs, and in their
@@ -171,7 +192,7 @@ PlayerCorpus buildPlayerCorpus(
   List<PlayerGame> sources, {
   PlayerIds ids = const PlayerIds(),
 }) {
-  final read = <(AnalyzedGame, GameTree)>[];
+  final read = <(AnalyzedGame, GameTree, String?)>[];
   final seen = <String>{};
   final known = <String, _NamesOf>{};
   var unmatched = 0, unread = 0;
@@ -197,14 +218,19 @@ PlayerCorpus buildPlayerCorpus(
     }
     if (!seen.add(_identity(source, game.tags, tree))) continue;
     final result = tagValue(game.tags, 'Result') ?? game.terminator ?? '*';
-    read.add((AnalyzedGame(source, game.tags, side, result), tree));
+    read.add((
+      AnalyzedGame(source, game.tags, side, result),
+      tree,
+      game.terminator,
+    ));
   }
   // The newest first, as what they play now is what to prepare for; games
   // of one day, or of none, stay as their files have them.
   mergeSort(read, compare: (a, b) => b.$1.played.compareTo(a.$1.played));
-  final games = [for (final (game, _) in read) game];
   final positions = <String, PlayerPosition>{};
-  for (final (index, (game, tree)) in read.indexed) {
+  final openings = OpeningIndexBuilder();
+  for (final (index, (game, tree, terminator)) in read.indexed) {
+    openings.add(tags: game.tags, tree: tree, terminator: terminator);
     final side = game.side;
     var fen = tree.rootFen;
     MoveNode? node = tree.children.firstOrNull;
@@ -232,9 +258,9 @@ PlayerCorpus buildPlayerCorpus(
     }
   }
   return PlayerCorpus(
-    games,
+    [for (final (game, _, _) in read) game],
     positions.values.toList(),
-    OpeningIndex.of(games.map((g) => g.source.text).toList()),
+    openings.build(),
     unmatched: unmatched,
     unread: unread,
   );

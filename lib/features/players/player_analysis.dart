@@ -135,10 +135,11 @@ final class PlayerAnalysis extends ChangeNotifier {
     changed();
   }
 
-  bool includes(AnalyzedGame game) {
-    if (game.side != side || !game.search.contains(query.toLowerCase())) {
-      return false;
-    }
+  bool includes(AnalyzedGame game) => game.side == side && _passes(game);
+
+  /// Whether the search and the filters keep [game], whatever its colour.
+  bool _passes(AnalyzedGame game) {
+    if (!game.search.contains(query.toLowerCase())) return false;
     if (recentDays != null) {
       final date = DateTime.tryParse(game.date.replaceAll('.', '-'));
       if (date == null ||
@@ -158,17 +159,18 @@ final class PlayerAnalysis extends ChangeNotifier {
     return true;
   }
 
-  /// What [gameIndexes] depends on; the filters are plain fields that
-  /// callers assign directly, so the cache compares values, not events.
-  Object get _gamesKey => (
+  /// What the games that pass the filters depend on; the filters are plain
+  /// fields that callers assign directly, so a cache compares values, not
+  /// events.
+  Object get filtered => (
     corpus,
-    side,
     query,
     recentDays,
     // Recent games age by the day.
     recentDays == null ? null : _today(),
     speeds.join(','),
   );
+  Object get _gamesKey => (filtered, side);
   static (int, int, int) _today() {
     final now = DateTime.now();
     return (now.year, now.month, now.day);
@@ -184,14 +186,17 @@ final class PlayerAnalysis extends ChangeNotifier {
   List<int> get gameIndexes {
     final key = _gamesKey;
     if (key != _gamesKeyCached) {
-      _gameIndexes = List.unmodifiable([
-        for (final (i, g) in (corpus?.games ?? <AnalyzedGame>[]).indexed)
-          if (includes(g)) i,
-      ]);
+      _gameIndexes = List.unmodifiable(gamesAs(side));
       _gamesKeyCached = key;
     }
     return _gameIndexes;
   }
+
+  /// The indexes of the games with [side] that the filters keep.
+  List<int> gamesAs(Side side) => [
+    for (final (i, g) in (corpus?.games ?? <AnalyzedGame>[]).indexed)
+      if (g.side == side && _passes(g)) i,
+  ];
 
   /// The filtered, sorted positions. Computed again only when an input
   /// changed, including [evals], which the Eval order reads; the list cannot
@@ -222,19 +227,8 @@ final class PlayerAnalysis extends ChangeNotifier {
     final result = <PlayerPosition>[];
     for (final at in data.positions) {
       if (at.side != side || at.fen.ply < minPly) continue;
-      final included = at.games.where(kept.contains).toList();
-      if (included.length < minGames) continue;
-      final filtered = PlayerPosition(
-        fen: at.fen,
-        side: at.side,
-        line: at.line,
-        ply: at.ply,
-        start: at.start,
-      );
-      for (final index in included) {
-        filtered.addGame(index, data.games[index].result);
-      }
-      result.add(filtered);
+      final filtered = at.among(kept, data.games);
+      if (filtered.count >= minGames) result.add(filtered);
     }
     result.sort((a, b) {
       final by = switch (order) {

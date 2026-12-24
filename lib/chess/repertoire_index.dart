@@ -39,7 +39,7 @@ final class IndexedMove {
 /// place of the same move — a line that repeats the position and plays the
 /// move again — holds lines already counted there, and adds none.
 final class RepertoireIndex {
-  RepertoireIndex._(this.side, this._moves, this._into);
+  RepertoireIndex._(this.side, this.start, this._moves, this._into);
 
   factory RepertoireIndex.of(GameTree tree, Side side) {
     final moves = <String, Map<String, IndexedMove>>{};
@@ -71,11 +71,15 @@ final class RepertoireIndex {
     }
 
     visit(tree.rootFen, tree.children);
-    return RepertoireIndex._(side, moves, into);
+    return RepertoireIndex._(side, tree.rootFen, moves, into);
   }
 
   /// The side the file is a repertoire for.
   final Side side;
+
+  /// Where the file starts: a set-up position in a chapter that leaves out
+  /// the moves before its opening.
+  final Fen start;
 
   final Map<String, Map<String, IndexedMove>> _moves;
   final Map<String, IndexedMove> _into;
