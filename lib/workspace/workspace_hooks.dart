@@ -57,6 +57,7 @@ final class WorkspaceHooks {
     this.paneActions,
     this.explorerFileBar,
     this.underHeading,
+    this.chapterHeading = false,
   });
 
   /// Opens the edit strip on the move a right-click was on: `Comment this
@@ -81,6 +82,10 @@ final class WorkspaceHooks {
   /// Under the heading: what the mode has to say about the game before it
   /// is read, such as where it left the user's book.
   final Widget? underHeading;
+
+  /// Whether a game is headed by its chapter's name, as Study's list and tab
+  /// call it.
+  final bool chapterHeading;
 
   /// Whether the board has only what is in use under it, as a book has a
   /// diagram and nothing else: the engine's row while the engine is on, the

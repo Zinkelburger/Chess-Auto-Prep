@@ -58,6 +58,9 @@ final class DueToday extends ChangeNotifier {
   int? inRepertoire(RepertoireFolder repertoire) =>
       _sum(repertoire.chapters.contains);
 
+  /// How many lines of the one chapter are.
+  int? inChapter(ChapterRef chapter) => _sum((ref) => ref == chapter);
+
   int? _sum(bool Function(ChapterRef ref) wanted) {
     var sum = 0;
     for (final MapEntry(key: ref, value: due) in (_due ?? const {}).entries) {

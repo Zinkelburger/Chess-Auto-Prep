@@ -7,7 +7,9 @@ import '../chess/pgn/game_tree.dart' show NodePath;
 import '../chess/tactics/reviewed_game.dart';
 import '../features/my_games/my_games.dart';
 import '../features/my_games/my_games_part.dart';
+import '../features/pgn_viewer/export_dialog.dart';
 import '../features/pgn_viewer/filter_pane.dart';
+import '../features/pgn_viewer/list_choices.dart';
 import '../features/pgn_viewer/pgn_viewer_panel.dart';
 import '../features/pgn_viewer/player_side_choice.dart';
 import '../features/study/quiz_menu.dart';
@@ -432,21 +434,42 @@ final class ViewerView extends _ReadingView {
       icon: AppIcons.filter,
       group: 'File',
     ),
-    AppAction(
-      'Export games…',
-      _modes.viewer.file == null || _modes.filter.busy
-          ? null
-          : menu.dialogs.exportPgn,
-      icon: AppIcons.saveCopy,
-      group: 'File',
-    ),
-    AppAction(
-      'Add games to study…',
-      _modes.viewer.file == null || _modes.filter.busy ? null : _addSelection,
-      icon: AppIcons.add,
-      group: 'File',
-    ),
+    ..._listActions(menu.context),
   ];
+
+  /// What is done to the list of games, in the Actions menu and behind the
+  /// `⋯` beside the file's name.
+  List<AppAction> _listActions(BuildContext context) {
+    final viewer = _modes.viewer;
+    final several = viewer.games.length > 1;
+    final ready = viewer.file != null && !_modes.filter.busy;
+    return [
+      AppAction(
+        'Order games…',
+        several ? () => unawaited(orderGamesOf(context, viewer)) : null,
+        group: 'File',
+      ),
+      AppAction(
+        'Follow a player…',
+        several ? () => unawaited(followPlayerOf(context, viewer)) : null,
+        group: 'File',
+      ),
+      AppAction(
+        'Export games…',
+        ready
+            ? () => unawaited(exportViewerPgn(context, viewer, requests.say))
+            : null,
+        icon: AppIcons.saveCopy,
+        group: 'File',
+      ),
+      AppAction(
+        'Add games to study…',
+        ready ? _addSelection : null,
+        icon: AppIcons.add,
+        group: 'File',
+      ),
+    ];
+  }
 
   void _addSelection() =>
       unawaited(requests.addToStudy(_modes.viewer.selectionDrafts()));
@@ -469,6 +492,16 @@ final class ViewerView extends _ReadingView {
     onFilter: () => show(WorkspaceTab.filter),
     onOpen: (file) => unawaited(requests.openFile(file)),
     onBrowse: () => unawaited(requests.browse()),
+    fileActions: (context) => [
+      AppAction(
+        AppKey.openFile.action,
+        () => unawaited(requests.openPgnFile()),
+        icon: AppIcons.open,
+        shortcut: AppKey.openFile.label,
+      ),
+      ..._listActions(context),
+      fileEntry,
+    ],
     trailing: toggle,
   );
 

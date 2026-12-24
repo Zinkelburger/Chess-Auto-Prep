@@ -107,7 +107,6 @@ void main() {
       dialogs: (
         saveCopy: none,
         saveHeld: none,
-        exportPgn: none,
         search: none,
         accounts: none,
         newBook: none,

@@ -119,9 +119,9 @@ final class AnalysisRequests {
     return const RequestDone();
   }
 
-  /// Ctrl+V: the clipboard, taken for what it holds. A FEN, a PGN or bare
-  /// moves come up as a new analysis board, except that in
-  /// Repertoires, with a chapter up, a PGN becomes a new repertoire.
+  /// Ctrl+V: the clipboard, taken for what it holds. A FEN, a PGN, bare
+  /// moves or a Lichess game's link come up as a new analysis board, except
+  /// that in Repertoires, with a chapter up, a PGN becomes a new repertoire.
   Future<RequestResult> paste() => _paste(repertoire: true);
 
   /// Actions ▸ Paste FEN: a FEN on the clipboard, and nothing else, as a
@@ -139,6 +139,9 @@ final class AnalysisRequests {
       return _requests._refused(
         'Bughouse pastes from Actions: Paste FEN or dual FEN, or Paste moves.',
       );
+    }
+    if (positionOnly ? null : LichessGameLink.of(text) case final link?) {
+      return _pasteLinked(ticket, link);
     }
     if (repertoire &&
         _requests._inLibrary &&
@@ -160,6 +163,46 @@ final class AnalysisRequests {
         }
         return result;
     }
+  }
+
+  /// The game [link] leads to on a new analysis board, seen from the side
+  /// and at the move the link says.
+  Future<RequestResult> _pasteLinked(
+    Ticket ticket,
+    LichessGameLink link,
+  ) async {
+    final text = await linkedGame(link);
+    if (ticket.overtaken || text == null) return const RequestDropped();
+    switch (boards.pastedBoard(text, side: link.side)) {
+      case boards.PasteRefused(:final reason):
+        return _requests._refused(reason);
+      case boards.PastedBoard(:final chapter, :final note):
+        final result = await _toBoard(ticket, withSide(chapter, link.side));
+        if (result is! RequestDone) return result;
+        if (link.ply case final ply?) {
+          _session.cursor.goTo(NodePath.of(List.filled(ply, 0)));
+        }
+        if (note != null) _requests.say(note, problem: false);
+        return result;
+    }
+  }
+
+  /// The PGN of the game [link] leads to, or null once the status bar says
+  /// that it could not be had. Lichess is asked only for a link the user
+  /// pasted.
+  Future<String?> linkedGame(LichessGameLink link) async {
+    const fetching = 'Getting that game from Lichess…';
+    _requests.say(fetching, problem: false);
+    final text = await _requests._games.lichessGame(link.id);
+    // What was said since, by a later request, stands.
+    if (_requests.status != fetching) return text;
+    _requests.say(
+      text == null
+          ? 'Could not get that game from Lichess. Check the link and the '
+                'connection.'
+          : null,
+    );
+    return text;
   }
 
   /// A position set up by hand as a new analysis board, seen from [side].

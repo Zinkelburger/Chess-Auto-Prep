@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../chess/explorer_answer.dart' show ExplorerGame;
 import '../chess/explorer_choice.dart' show ExplorerSource;
 import '../chess/fen.dart';
+import '../chess/lichess_game_link.dart';
 import '../chess/pgn/analysis_board.dart' as boards;
 import '../chess/pgn/chapter.dart';
 import '../chess/pgn/game_tree.dart' show NodePath;

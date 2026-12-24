@@ -173,6 +173,27 @@ void main() {
     expect(savedLine(), ['e4', 'c5']);
   });
 
+  test('a Lichess link pasted in the Analysis tab stays in that tab', () async {
+    final messenger =
+        TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async => call.method == 'Clipboard.getData'
+          ? {'text': 'https://lichess.org/AbCd1234/black#1'}
+          : null,
+    );
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final inspection = w.parts.workspace.inspection!;
+    w.session.playMove('d2d4');
+    inspecting = await inspection.show();
+    await doors.paste();
+    expect(inspection.session.cursor.currentMove?.san, 'e4');
+    expect(inspection.session.orientation, Side.black);
+    expect(w.session.cursor.currentMove?.san, 'd4');
+  });
+
   group('Ctrl+V on a mode\'s own screen', () {
     Future<void> screen(WidgetTester tester, {bool field = false}) async {
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(

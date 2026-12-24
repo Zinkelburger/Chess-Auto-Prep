@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../chess/lichess_game_link.dart';
 import '../../chess/pgn/analysis_board.dart';
 import '../../chess/pgn/chapter.dart';
+import '../../chess/pgn/game_tree.dart' show NodePath;
 import '../../engines/engine_supervisor.dart';
 import '../../storage/pgn_document_store.dart';
 import '../analysis/engine_analysis.dart';
@@ -104,15 +106,23 @@ final class CollectionAnalysis extends ChangeNotifier {
   }
 
   /// Paste stays in this scratch game and cannot replace the source file.
-  /// Answers why nothing was pasted, or null.
-  Future<String?> paste(String text, {bool positionOnly = false}) async {
+  /// [text] is seen from the side and at the move of the [link] it came
+  /// from, when it came from one. Answers why nothing was pasted, or null.
+  Future<String?> paste(
+    String text, {
+    bool positionOnly = false,
+    LichessGameLink? link,
+  }) async {
     switch (positionOnly
         ? pastedPosition(text)
-        : pastedBoard(text, side: session.orientation)) {
+        : pastedBoard(text, side: link?.side ?? session.orientation)) {
       case PasteRefused(:final reason):
         return reason;
       case PastedBoard(:final chapter):
-        await put(chapter);
+        await put(link == null ? chapter : withSide(chapter, link.side));
+        if (link?.ply case final ply? when active) {
+          session.cursor.goTo(NodePath.of(List.filled(ply, 0)));
+        }
         return null;
     }
   }

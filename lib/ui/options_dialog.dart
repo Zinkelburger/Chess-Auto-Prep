@@ -4,7 +4,8 @@ import 'list_row.dart';
 import 'theme.dart';
 
 /// Asks the user to take one of a few [options], each a row that answers
-/// it at once, with Cancel under them. Answers null when they back out.
+/// it at once, with Cancel under them; the [current] one, when there is one,
+/// is marked. Answers null when they back out.
 ///
 /// For a short fixed set (a side, a promotion piece, where held moves go);
 /// a long or growing list is `showChoiceDialog`, which can be searched.
@@ -12,6 +13,7 @@ Future<T?> showOptionsDialog<T extends Object>(
   BuildContext context, {
   required String title,
   required List<(T, String)> options,
+  T? current,
   String? message,
 }) => showDialog<T>(
   context: context,
@@ -29,6 +31,7 @@ Future<T?> showOptionsDialog<T extends Object>(
           ],
           for (final (value, label) in options)
             ListRow(
+              selected: value == current,
               onTap: () => Navigator.of(context).pop(value),
               child: Align(alignment: Alignment.centerLeft, child: Text(label)),
             ),

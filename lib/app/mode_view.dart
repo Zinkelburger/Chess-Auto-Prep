@@ -31,7 +31,6 @@ import 'workspace_requests.dart';
 typedef ShellDialogs = ({
   VoidCallback saveCopy,
   VoidCallback saveHeld,
-  VoidCallback exportPgn,
   VoidCallback search,
   VoidCallback accounts,
   VoidCallback newBook,

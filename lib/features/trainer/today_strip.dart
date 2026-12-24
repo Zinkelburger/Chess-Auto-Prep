@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../ui/theme.dart';
+import '../../ui/column_top.dart';
+import '../../ui/list_sizes.dart';
 import 'due_today.dart';
 import 'trainer.dart';
 import 'trainer_state.dart';
@@ -29,6 +30,8 @@ class TodayStrip extends StatefulWidget {
   /// lines: a paused lesson is resumed there, and the one here is no longer
   /// the way in.
   final bool training;
+
+  /// The book the lines are counted in, under how many there are.
   final Widget bookChip;
   final VoidCallback onReview;
   final VoidCallback onLearn;
@@ -64,36 +67,45 @@ class _TodayStripState extends State<TodayStrip> {
     listenable: Listenable.merge([due, trainer]),
     builder: (context, _) {
       final (:words, :label, :run) = _now();
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(Space.m, 0, Space.m, Space.xs),
-        child: Column(
+      return SummaryLine(
+        height: columnTwoLineHeight,
+        summary: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            widget.bookChip,
-            Row(
-              children: [
-                Expanded(child: Text(words)),
-                const SizedBox(width: Space.s),
-                if (!widget.training || trainer.state is TrainerEmpty)
-                  FilledButton(onPressed: run, child: Text(label))
-                else if (label == 'Resume')
-                  // The room of the button, so nothing below it moves.
-                  const Visibility(
-                    visible: false,
-                    maintainState: true,
-                    maintainAnimation: true,
-                    maintainSize: true,
-                    child: OutlinedButton(onPressed: null, child: Text('')),
-                  )
-                else
-                  OutlinedButton(onPressed: run, child: Text(label)),
-              ],
+            Tooltip(
+              message: words,
+              child: Text(words, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
+            widget.bookChip,
           ],
         ),
+        action: _button(label, run),
       );
     },
   );
+
+  /// Filled, for it is the day's work; on Train, whose card has a filled one
+  /// of its own, outlined, and gone while that one says Resume. Its room is
+  /// kept then, so nothing beside it moves.
+  Widget _button(String label, VoidCallback? run) {
+    const compact = ButtonStyle(visualDensity: VisualDensity.compact);
+    if (!widget.training || trainer.state is TrainerEmpty) {
+      return FilledButton(onPressed: run, style: compact, child: Text(label));
+    }
+    final button = OutlinedButton(
+      onPressed: run,
+      style: compact,
+      child: Text(label),
+    );
+    return Visibility(
+      visible: label != 'Resume',
+      maintainState: true,
+      maintainAnimation: true,
+      maintainSize: true,
+      child: button,
+    );
+  }
 
   ({String words, String label, VoidCallback? run}) _now() {
     if (trainer.lesson?.suspended ?? false) {

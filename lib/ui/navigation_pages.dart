@@ -57,6 +57,8 @@ class _NavigationPagesState extends State<NavigationPages> {
     final scheme = Theme.of(context).colorScheme;
     final selected = _selected == index;
     return Expanded(
+      // By the length of its word, so that large text cuts neither.
+      flex: label.length,
       child: Padding(
         padding: const EdgeInsets.all(paneTabInset),
         child: Semantics(
@@ -74,7 +76,7 @@ class _NavigationPagesState extends State<NavigationPages> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(paneTabRadius),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: Space.s),
+                padding: const EdgeInsets.symmetric(horizontal: Space.xs),
                 minimumSize: const Size(0, paneTabHeight - 2 * paneTabInset),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 textStyle: Theme.of(context).textTheme.bodySmall?.copyWith(

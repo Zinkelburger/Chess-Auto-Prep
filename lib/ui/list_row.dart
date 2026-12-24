@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_keys.dart';
+import 'list_sizes.dart';
 import 'row_actions.dart';
 import 'theme.dart';
 
@@ -9,6 +10,34 @@ import 'theme.dart';
 /// its rows' extent grows it the same way or the words overflow.
 double rowExtent(BuildContext context, double height) =>
     MediaQuery.textScalerOf(context).scale(height);
+
+/// The room for the numbers in front of [count] rows, as wide on each: their
+/// digits and the gap to the name.
+double ordinalWidth(BuildContext context, int count) =>
+    MediaQuery.textScalerOf(
+      context,
+    ).scale('$count'.length * ordinalDigitWidth) +
+    Space.m;
+
+/// Brings row [index] of a list of rows [extent] tall into view: as little as
+/// it takes for a neighbour of what is on screen, and a third of the way down
+/// for one from further away, so the rows before it show too.
+void revealRow(ScrollController scroll, int index, double extent) {
+  if (!scroll.hasClients) return;
+  final position = scroll.position;
+  final view = position.viewportDimension;
+  final top = index * extent;
+  final bottom = top + extent;
+  final from = position.pixels;
+  if (top >= from && bottom <= from + view) return;
+  final near = top > from - view && bottom < from + 2 * view;
+  final to = !near
+      ? top - view / 3
+      : top < from
+      ? top
+      : bottom - view;
+  scroll.jumpTo(to.clamp(0.0, position.maxScrollExtent));
+}
 
 /// One row of a list: a fixed height, the whole row a click target, the
 /// selected row filled in Selection Grey and lines picked among several
@@ -97,6 +126,7 @@ class _ListRowState extends State<ListRow> {
                   key: _button,
                   controller: _menu,
                   tooltip: widget.menuTooltip,
+                  extent: const Size(rowMenuWidth, columnButtonSize),
                   children: menu,
                 ),
               ],
@@ -128,4 +158,18 @@ class _ListRowState extends State<ListRow> {
     }
     return Semantics(selected: widget.selected, child: row);
   }
+}
+
+/// The one fact a row says after its name (`2 due`, `98 lines`), in the small
+/// muted size at the row's end. It is never cut: the name gives way to it.
+class RowFact extends StatelessWidget {
+  const RowFact(this.words, {super.key});
+
+  final String words;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: Space.s),
+    child: Text(words, style: Theme.of(context).textTheme.labelSmall),
+  );
 }

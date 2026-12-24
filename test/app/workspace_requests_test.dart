@@ -534,6 +534,31 @@ void main() {
       expect(w.store.creates, isEmpty);
     });
 
+    test('Ctrl+V takes the link of a Lichess game to that game', () async {
+      // With a chapter up, where a PGN would become a repertoire.
+      await w.requests.open(kid);
+      input.clipboardText = 'https://lichess.org/AbCd1234WXYZ/black#1';
+      expect(await w.requests.analysis.paste(), isA<RequestDone>());
+      expect(w.lichess.gamesAsked, [('AbCd1234', false)]);
+      expect(w.session.isScratch, isTrue);
+      expect(w.session.orientation, Side.black);
+      expect(w.session.cursor.currentMove?.san, 'e4');
+      expect(w.requests.status, isNull);
+      expect(w.store.creates, isEmpty);
+    });
+
+    test(
+      'a link Lichess does not answer says so and changes nothing',
+      () async {
+        w.lichess.pgn = null;
+        await w.requests.open(kid);
+        input.clipboardText = 'lichess.org/AbCd1234';
+        await w.requests.analysis.paste();
+        expect(w.requests.status, startsWith('Could not get that game'));
+        expect(w.session.source, kid);
+      },
+    );
+
     test('a paste from a mode without a board leaves the user in a mode '
         'they chose meanwhile', () async {
       w.requests.switchTo(Mode.databases);

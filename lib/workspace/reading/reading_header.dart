@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../chess/openings.dart';
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/game_summary.dart';
+import '../../chess/pgn/study.dart';
 import '../../ui/theme.dart';
 import '../document/document_session.dart';
 import '../explorer/opening_names.dart';
@@ -27,10 +28,15 @@ class ReadingHeader extends StatelessWidget {
     super.key,
     required this.session,
     required this.openings,
+    this.byChapter = false,
   });
 
   final DocumentSession session;
   final OpeningNames openings;
+
+  /// Whether a game is headed by its chapter's name, as the list and the tab
+  /// of a study call it, with its players under that.
+  final bool byChapter;
 
   @override
   Widget build(BuildContext context) {
@@ -50,6 +56,11 @@ class ReadingHeader extends StatelessWidget {
             ),
           );
         }
+        final (:title, :summary) = _words(
+          chapter,
+          byChapter: byChapter,
+          answerHidden: session.shownTo != null,
+        );
         // The moves have their own inset at the sides too. The `+` of a
         // card that is one page sits in the top right corner, so the name
         // stays clear of it on both sides and remains centred.
@@ -64,19 +75,20 @@ class ReadingHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                _title(chapter),
+                title,
                 style: text.titleMedium,
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: Space.xs),
-              Text(
-                _summary(chapter),
-                style: text.bodySmall,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-              ),
+              if (summary.isNotEmpty)
+                Text(
+                  summary,
+                  style: text.bodySmall,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                ),
               if (chapter.game != null)
                 Text(
                   openingLine(
@@ -99,31 +111,37 @@ class ReadingHeader extends StatelessWidget {
   }
 }
 
-/// A viewed game is headed by its players or its event; a chapter by its
-/// name.
-String _title(Chapter chapter) {
+/// The heading of [chapter] and the line under it: a merged chapter's name,
+/// with the side it is played from and how much of the file it holds; one
+/// game of a file by its players or its event, with its result and where it
+/// was played, or [byChapter] by its chapter's name, with its players too.
+/// The result waits while the answer is hidden: it says what is coming.
+({String title, String summary}) _words(
+  Chapter chapter, {
+  required bool byChapter,
+  required bool answerHidden,
+}) {
   final index = chapter.game;
-  if (index == null || index >= chapter.lines.length) return chapter.name;
-  return summarizeGame(chapter.lines[index], index: index).title;
-}
-
-/// What the line under the name says: for one game of a file, its result
-/// and where it was played; for a merged chapter, the side it is played
-/// from and how much of the file it holds.
-String _summary(Chapter chapter) => chapter.game == null
-    ? '${chapter.side == Side.white ? 'White' : 'Black'} · ${_lineCount(chapter)}'
-    : _gameLine(chapter);
-
-/// The result and the event of the game on the board. Empty parts are left
-/// out rather than written as `?`.
-String _gameLine(Chapter chapter) {
-  final index = chapter.game!;
-  if (index >= chapter.lines.length) return '';
-  final game = summarizeGame(chapter.lines[index], index: index);
-  return [
-    if (game.result.isNotEmpty) game.result,
-    if (game.setting.isNotEmpty) game.setting,
-  ].join(' · ');
+  if (index == null) {
+    final side = chapter.side == Side.white ? 'White' : 'Black';
+    return (title: chapter.name, summary: '$side · ${_lineCount(chapter)}');
+  }
+  if (index >= chapter.lines.length) return (title: chapter.name, summary: '');
+  final line = chapter.lines[index];
+  final game = summarizeGame(line, index: index);
+  final named = byChapter
+      ? studyChapterName(line, index: index, study: studyNameIn(chapter.lines))
+      : null;
+  return (
+    title: named ?? game.title,
+    // Empty parts are left out rather than written as `?`.
+    summary: [
+      if (named != null && game.players != null && game.players != named)
+        game.players!,
+      if (!answerHidden && game.result.isNotEmpty) game.result,
+      if (game.setting.isNotEmpty) game.setting,
+    ].join(' · '),
+  );
 }
 
 /// How many games of the file the chapter holds: the games merged into the

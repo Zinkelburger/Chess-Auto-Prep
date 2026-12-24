@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart';
 
 import '../features/books/books_panel.dart' show newBook;
 import '../features/my_games/my_games_block.dart';
-import '../features/pgn_viewer/export_dialog.dart';
 import '../features/settings/setting_rows.dart';
 import '../features/settings/settings_dialog.dart';
 import '../ui/app_action.dart';
@@ -127,9 +126,6 @@ final class WindowActions {
           dialogs: (
             saveCopy: () => unawaited(_saveCopy(context)),
             saveHeld: () => saveHeld(context),
-            exportPgn: () => unawaited(
-              exportViewerPgn(context, documents.viewer, requests.say),
-            ),
             search: () => unawaited(search.search(_view.layout)),
             accounts: () => unawaited(editAccounts(context, training.myGames)),
             newBook: () =>
