@@ -271,7 +271,7 @@ final class SqliteMasterCorpus implements MasterCorpus {
     Future<void>? cancel,
   }) async {
     final known = _hitsFor(path);
-    final condition = among == null ? null : _among(among);
+    final condition = among == null ? null : _Among.of(among);
     final result = await _read(
       'browse master games',
       _unread,
@@ -387,10 +387,13 @@ Future<CorpusResult<T>> _read<T>(
 ShapeHits? _hitsFor(String path) =>
     _lastHits?.path == path ? _lastHits?.hits : null;
 
-/// What the spawned isolate runs. Made here, away from [_killable]'s port
-/// and completer, which a closure made beside them would try to send.
-Future<void> Function(SendPort) _answering<T>(FutureOr<T> Function() work) =>
-    (answer) async => Isolate.exit(answer, (await work(),));
+/// What the spawned isolate runs. The work comes as its message: whatever a
+/// closure given to [Isolate.spawn] as the entry point holds is never freed,
+/// and a search holds megabytes of games.
+Future<void> _answer((SendPort, FutureOr<Object?> Function()) job) async {
+  final (answer, work) = job;
+  Isolate.exit(answer, (await work(),));
+}
 
 /// [work]'s answer from another isolate, or null when [cancel] came first.
 Future<(T,)?> _killable<T>(FutureOr<T> Function() work, Future<void> cancel) {
@@ -416,8 +419,8 @@ Future<(T,)?> _killable<T>(FutureOr<T> Function() work, Future<void> cancel) {
   };
   unawaited(
     Isolate.spawn(
-      _answering(work),
-      port.sendPort,
+      _answer,
+      (port.sendPort, work),
       onError: port.sendPort,
       onExit: port.sendPort,
       debugName: 'master games',
@@ -492,14 +495,31 @@ CorpusPosition Function() _reachingPart(
 /// The games a search is held to, as a condition: a list of ids SQLite looks
 /// up one by one while there are few, and past that a bit for each game,
 /// asked as it walks the games in the order they are shown.
-typedef _Among = ({bool few, GameCondition condition});
+sealed class _Among {
+  factory _Among.of(PositionGames games) =>
+      games.length <= _mostListed ? _Ids(games.ids) : _Bits(games.bits);
 
-_Among _among(PositionGames games) => games.length <= _mostListed
-    ? _listed(games.ids)
-    : (few: false, condition: hasBit(games.bits));
+  /// Written out by the isolate that searches: millions of games are too
+  /// many to go through in the window's.
+  GameCondition get condition;
+}
 
-_Among _listed(List<int> ids) =>
-    (few: true, condition: (sql: 'id IN (${ids.join(',')})', args: const []));
+final class _Ids implements _Among {
+  const _Ids(this.ids);
+  final List<int> ids;
+
+  @override
+  GameCondition get condition =>
+      (sql: 'id IN (${ids.join(',')})', args: const []);
+}
+
+final class _Bits implements _Among {
+  const _Bits(this.bits);
+  final Uint8List bits;
+
+  @override
+  GameCondition get condition => hasBit(bits);
+}
 
 /// Reading a row costs as much as passing a hundred by.
 const _mostListed = 20000;
@@ -526,12 +546,12 @@ GameCondition _all(List<GameCondition> conditions) => (
       ?among?.condition,
       (sql: notLeftOut(db), args: const []),
     ]);
-    final few = among != null && among.few;
+    final few = among is _Ids;
     final rows = switch (query.condition) {
       final condition? => _pageOf(db, filter, _all([from, condition]), few),
       // To put the strongest first every game has to be asked anyway.
       null when filter.strongestFirst || few => switch (_kept(query, from)) {
-        (:final condition, :final few) => _pageOf(db, filter, condition, few),
+        final kept => _pageOf(db, filter, kept.condition, kept is _Ids),
       },
       null => _pageWalked(db, filter, query, from),
     };
@@ -557,12 +577,12 @@ _Among _kept(GameQuery query, GameCondition from) {
     ids.add(id);
     return true;
   });
-  if (ids.length <= _mostListed) return _listed(ids);
+  if (ids.length <= _mostListed) return _Ids(ids);
   final bits = Uint8List((ids.reduce(max) >> 3) + 1);
   for (final id in ids) {
     bits[id >> 3] |= 1 << (id & 7);
   }
-  return (few: false, condition: hasBit(bits));
+  return _Bits(bits);
 }
 
 const _page = corpusPageGames + 1;
@@ -669,7 +689,7 @@ CorpusCount _count(
     final query = GameQuery(db, filter.rules, known: known);
     final from = among == null
         ? (sql: notLeftOut(db), args: const <Object?>[])
-        : _among(among).condition;
+        : _Among.of(among).condition;
     if (query.condition case final condition? when among == null) {
       final (:sql, :args) = _all([from, condition]);
       final rows = db.select(

@@ -526,7 +526,8 @@ the same member, so one made inside an instance member sends `this` along
 whenever a neighbour uses it, and an owner holding a future, port or socket
 cannot be sent at all. An isolate that may be killed must not be one native
 code calls into: a kill during such a call aborts the process, so SQLite is
-given no Dart functions.
+given no Dart functions. Its work goes in the message of `Isolate.spawn`, not
+in the entry point, whose closure is never freed.
 
 **Reading and writing a game.** `chess/pgn/` owns the PGN grammar; dartchess
 is used for legality and positions, never text. Reading a game yields its
