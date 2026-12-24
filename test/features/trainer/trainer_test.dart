@@ -326,7 +326,7 @@ void main() {
         AttemptPhase.drilling,
       });
       expect(lesson.line.name, 'Italian', reason: 'the next line is up');
-      expect(lesson.tally, (lines: 1, right: 3, wrong: 0));
+      expect((lesson.recap.lines, lesson.recap.clean), (1, 1));
     });
   });
 
@@ -369,7 +369,8 @@ void main() {
       final lesson = trainer.lesson!;
       expect(lesson.learning, isFalse);
       play(async, lesson, 'e2e4');
-      play(async, lesson, 'b1c3'); // wrong: Nf3
+      play(async, lesson, 'b1c3'); // wrong
+      play(async, lesson, 'g1f3'); // as shown
       play(async, lesson, 'f1b5');
       expect(lesson.drill.pass, Pass.replay);
       play(async, lesson, 'g1f3');
@@ -423,10 +424,11 @@ void main() {
       trainer.review();
       lesson = trainer.lesson!;
       play(async, lesson, 'e2e4');
-      play(async, lesson, 'b1c3'); // wrong: Nf3
+      play(async, lesson, 'b1c3'); // wrong
+      play(async, lesson, 'g1f3'); // as shown
       play(async, lesson, 'f1b5');
       play(async, lesson, 'g1f3'); // the replay
-      async.flushMicrotasks();
+      async.elapse(missedPause);
       final review = files.reviews[ruy]!;
       expect((review.lastRating, review.fails), ('again', 1));
       expect(lesson.state, isNot(isA<AwaitingRating>()));
@@ -475,10 +477,11 @@ void main() {
         play(async, lesson, uci);
       }
       play(async, lesson, 'd2d4'); // wrong in the quiz
+      play(async, lesson, 'e2e4'); // as shown
       play(async, lesson, 'g1f3');
       play(async, lesson, 'f1b5');
       play(async, lesson, 'e2e4'); // the replay
-      async.flushMicrotasks();
+      async.elapse(missedPause);
       expect(files.reviews.values.single.lastRating, 'again');
       expect(lesson.line.name, 'Italian');
       expect(lesson.left, 1, reason: 'the Ruy is back at the end');
@@ -492,8 +495,10 @@ void main() {
       async.flushMicrotasks();
       expect(lesson.state, isA<SittingOver>());
       expect(files.reviews.values.single.lastRating, 'good');
-      expect(lesson.tally.lines, 1, reason: 'one line, however often');
-      expect(lesson.tally.wrong, 1, reason: 'the replay is not a second miss');
+      expect(lesson.recap.lines, 1, reason: 'one line, however often');
+      expect(lesson.recap.clean, 0, reason: 'it was missed once');
+      final missed = lesson.recap.misses.single;
+      expect((missed.ply, missed.played!.san), (0, 'd4'));
     });
   });
 

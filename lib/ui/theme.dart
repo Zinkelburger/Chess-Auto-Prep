@@ -320,6 +320,17 @@ const shapeRed = Color(0xCCCC2222);
 const shapeBlue = Color(0xCC003088);
 const shapeYellow = Color(0xCCE6A800);
 
+/// The verdict on a move, on the corner of its square: [shapeGreen] and
+/// [shapeRed] in full, with a white sign and rim that read on either square.
+abstract final class BoardMarkColors {
+  static const right = Color(0xFF15781B);
+  static const wrong = Color(0xFFCC2222);
+  static const ink = Color(0xFFFFFFFF);
+}
+
+/// How much of its square's side a [BoardMarkColors] badge takes.
+const boardBadgeShare = 0.4;
+
 /// An engine's moves drawn on its board as lila draws them: its choice in
 /// lila's pale blue, the moves close behind it in pale grey, each arrow as
 /// wide as [engineArrowWidth] or thinner the further behind it is.
@@ -379,19 +390,22 @@ final class BoardTheme extends ThemeExtension<BoardTheme> {
   /// Everything the board is given: colours, pieces, and how it behaves
   /// under a mouse. Both sides may move, there are no premoves, and a
   /// dragged piece stays its own size under the pointer rather than
-  /// growing above a finger. [coordinates] is the user's setting.
-  ChessboardSettings settings({required bool coordinates}) =>
-      ChessboardSettings(
-        colorScheme: _colors,
-        animationDuration: animation,
-        // BoardView paints full-square hints behind the pieces.
-        showValidMoves: false,
-        dragTargetKind: DragTargetKind.none,
-        enableCoordinates: coordinates,
-        enablePremoves: false,
-        dragFeedbackScale: 1,
-        dragFeedbackOffset: Offset.zero,
-      );
+  /// growing above a finger. [coordinates] is the user's setting; [slide] is
+  /// how long a move takes when it is not [animation].
+  ChessboardSettings settings({
+    required bool coordinates,
+    Duration slide = animation,
+  }) => ChessboardSettings(
+    colorScheme: _colors,
+    animationDuration: slide,
+    // BoardView paints full-square hints behind the pieces.
+    showValidMoves: false,
+    dragTargetKind: DragTargetKind.none,
+    enableCoordinates: coordinates,
+    enablePremoves: false,
+    dragFeedbackScale: 1,
+    dragFeedbackOffset: Offset.zero,
+  );
 
   /// The small board that floats under a hovered engine move: the same
   /// colours and pieces, no animation because it shows one position.

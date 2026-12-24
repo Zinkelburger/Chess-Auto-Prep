@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chess_auto_prep/chess/pgn/board_shapes.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/training/drill.dart';
 import 'package:chess_auto_prep/chess/training/records.dart';
@@ -11,6 +12,8 @@ import 'package:chess_auto_prep/features/trainer/progress.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/training_progress.dart';
 import 'package:chess_auto_prep/storage/training_store.dart';
+import 'package:chess_auto_prep/workspace/board/board_badge.dart';
+import 'package:dartchess/dartchess.dart' show Square;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -230,6 +233,130 @@ void main() {
         });
       }
     }
+  });
+
+  group('a miss', () {
+    test('stands on the right move until it is played', () {
+      fakeAsync((async) {
+        final lesson = sitting(async, SittingKind.review, [lines.first]);
+        lesson.play('e2e4');
+        async.elapse(const Duration(seconds: 1));
+        lesson.play('d2d4');
+        expect(
+          lesson.claim.badge,
+          const BoardBadge(Square.d4, BadgeMark.wrong),
+        );
+        async.elapse(const Duration(hours: 1));
+        final claim = lesson.claim;
+        expect(claim.badge, isNull);
+        expect(claim.fen, lines.first.fenBefore(2), reason: 'taken back');
+        expect(claim.shapes, const [
+          BoardShape(Square.g1, Square.f3, ShapeColour.green),
+        ]);
+        claim.onMove!('b1c3');
+        expect(lesson.drill.stage, isA<Correcting>());
+        expect(files.inner.attempts, hasLength(2), reason: 'one miss');
+        claim.onMove!('g1f3');
+        expect(files.inner.attempts, hasLength(2));
+        async.elapse(const Duration(seconds: 1));
+        expect(lesson.drill.move.san, 'Bb5');
+      });
+    });
+
+    test('is a miss in the recap, once, and in the grade', () {
+      fakeAsync((async) {
+        final lesson = sitting(async, SittingKind.review, [
+          lines.first,
+        ], rateReviews: false);
+        play(async, lesson, ['d2d4', 'e2e4', 'g1f3', 'f1b5', 'e2e4']);
+        async.elapse(const Duration(seconds: 5));
+        expect(files.inner.reviews[lines.first.key]!.lastRating, 'again');
+        play(async, lesson, ['d2d4', 'e2e4', 'e2e4']);
+        async.elapse(const Duration(seconds: 5));
+        play(async, lesson, ['e2e4']);
+        async.elapse(const Duration(seconds: 5));
+        expect(lesson.state, isA<SittingOver>());
+        expect((lesson.recap.lines, lesson.recap.clean), (1, 0));
+        final missed = lesson.recap.misses.single;
+        expect((missed.ply, missed.played!.san), (0, 'd4'));
+        lesson.look(missed);
+        expect(lesson.claim.fen, lines.first.fenBefore(0));
+        expect(lesson.claim.shapes, const [
+          BoardShape(Square.e2, Square.e4, ShapeColour.green),
+        ]);
+      });
+    });
+  });
+
+  test('a hint shows the piece, then the move, and the line counts as '
+      'missed', () {
+    fakeAsync((async) {
+      final lesson = sitting(async, SittingKind.review, [
+        lines.first,
+      ], rateReviews: false);
+      lesson.hint();
+      expect(lesson.claim.shapes, const [
+        BoardShape.circle(Square.e2, ShapeColour.green),
+      ]);
+      expect(lesson.claim.onMove, isNotNull);
+      play(async, lesson, ['e2e4']);
+      expect(lesson.drill.move.san, 'Nf3');
+      lesson
+        ..hint()
+        ..hint();
+      expect(lesson.claim.shapes.single.isCircle, isFalse);
+      play(async, lesson, ['g1f3', 'f1b5']);
+      expect(files.inner.attempts.map((a) => a.played), ['Bb5']);
+      expect(lesson.drill.missed, [0, 2]);
+      expect(lesson.recap.misses.map((m) => m.played), [null, null]);
+      play(async, lesson, ['e2e4', 'g1f3']);
+      expect(files.inner.reviews[lines.first.key]!.lastRating, 'again');
+    });
+  });
+
+  test('a right answer is ticked at once, and the reply comes after the '
+      'move delay', () {
+    fakeAsync((async) {
+      final lesson = sitting(async, SittingKind.review, [lines.first]);
+      lesson.play('e2e4');
+      expect(lesson.claim.badge, const BoardBadge(Square.e4, BadgeMark.right));
+      async.elapse(const Duration(milliseconds: 299));
+      expect(lesson.claim.onMove, isNull);
+      async.elapse(const Duration(milliseconds: 1));
+      expect(lesson.claim.badge, isNull);
+      expect(lesson.claim.lastMove, 'e7e5');
+      expect(lesson.claim.onMove, isNotNull);
+    });
+  });
+
+  test('nothing has to be waited out: going on ends each moment', () {
+    fakeAsync((async) {
+      final lesson = sitting(
+        async,
+        SittingKind.review,
+        lines,
+        rateReviews: false,
+      );
+      for (final uci in _ruy) {
+        lesson
+          ..play(uci)
+          ..proceed();
+      }
+      expect(lesson.drill.stage, isA<Finished>());
+      async.flushMicrotasks();
+      expect(lesson.comesBack, isNotNull);
+      lesson.proceed();
+      expect(lesson.line.key, lines.last.key);
+      // The moves the two share go by, then the miss does.
+      lesson
+        ..proceed()
+        ..play('f1e2')
+        ..proceed()
+        ..proceed()
+        ..proceed();
+      expect(async.elapsed, Duration.zero);
+      expect(lesson.drill.pass, Pass.replay);
+    });
   });
 
   test('a sitting that is over stays over', () {

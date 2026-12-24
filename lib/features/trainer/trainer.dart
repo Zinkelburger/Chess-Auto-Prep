@@ -7,6 +7,7 @@ import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/study.dart';
 import '../../chess/pgn/study_training.dart';
 import '../../chess/training/line_order.dart';
+import '../../chess/training/schedule.dart';
 import '../../chess/training/sitting.dart';
 import '../../chess/training/training_line.dart';
 import '../../chess/training/training_options.dart';
@@ -273,6 +274,9 @@ class Trainer extends ChangeNotifier {
   final ProgressFiles _files;
   final EngineAnalysis _analysis;
   final TrainerTime _time;
+
+  /// The schedules of the lines marked untrained since the app started.
+  final _setAside = <LineKey, Review>{};
   TrainerState _state = const TrainerIdle();
 
   /// Whether Study trains the whole study, or its open chapter alone.
@@ -299,6 +303,10 @@ class Trainer extends ChangeNotifier {
 
   /// The board while a sitting holds it; null otherwise.
   final board = ValueNotifier<BoardClaim?>(null);
+
+  /// The board once a sitting is over and its recap is up: the last line's end
+  /// or a missed move looked at. A step in the file gives the board back.
+  final recap = ValueNotifier<BoardClaim?>(null);
 
   static const _pauseReason = 'Hidden while training';
 
@@ -523,7 +531,7 @@ class Trainer extends ChangeNotifier {
     final lesson = _lesson;
     if (lesson == null || !lesson.suspended) return;
     if (_state case final TrainerReady ready) lesson.follow(ready.lines);
-    if (lesson.state is SittingOver && lesson.tally.lines == 0) return leave();
+    if (lesson.state is SittingOver && lesson.recap.lines == 0) return leave();
     if (selection.active) selection.looksAt(_session.source);
     _analysis.pause(this, _pauseReason);
     _over = _document;
@@ -547,6 +555,7 @@ class Trainer extends ChangeNotifier {
       });
     }
     board.value = null;
+    _endRecap();
     _analysis.resume(this);
     trained.value++;
     notifyListeners();
@@ -572,13 +581,32 @@ class Trainer extends ChangeNotifier {
   void _lessonChanged() {
     final lesson = _lesson;
     final held = board.value != null;
-    board.value =
-        lesson == null || lesson.suspended || lesson.state is SittingOver
+    final over = lesson?.state is SittingOver;
+    if (over && (held || lesson!.looking != null)) _showRecap(lesson!.claim);
+    board.value = lesson == null || lesson.suspended || over
         ? null
         : lesson.claim;
-    if (board.value == null) _analysis.resume(this);
-    if (held && lesson?.state is SittingOver) trained.value++;
+    if (board.value == null && recap.value == null) _analysis.resume(this);
+    if (held && over) trained.value++;
     notifyListeners();
+  }
+
+  void _showRecap(BoardClaim claim) {
+    if (recap.value == null) _session.cursor.addListener(_stepped);
+    recap.value = claim;
+  }
+
+  /// The board goes back to the document; the recap itself stays up.
+  void _stepped() {
+    _endRecap();
+    _lesson?.look(null);
+  }
+
+  void _endRecap() {
+    if (recap.value == null) return;
+    _session.cursor.removeListener(_stepped);
+    recap.value = null;
+    _analysis.resume(this);
   }
 
   /// Keeps up with the session: another chapter reads everything again,
@@ -859,6 +887,7 @@ class Trainer extends ChangeNotifier {
           loaded: read,
           time: _time,
           pendingWrites: pendingWrites,
+          setAside: _setAside,
         ),
       ),
       _ => TrainerFailed(read),
@@ -911,6 +940,7 @@ class Trainer extends ChangeNotifier {
     final state = _state;
     if (state is TrainerReady) state.progress.dispose();
     board.dispose();
+    recap.dispose();
     trained.dispose();
     for (final waiting in _settling) {
       if (!waiting.isCompleted) waiting.complete();

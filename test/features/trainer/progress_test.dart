@@ -176,6 +176,33 @@ void main() {
     expect(files.inner.history, hasLength(1));
   });
 
+  test('a line marked untrained and then learned again has the schedule it '
+      'had', () async {
+    final line = lines.first;
+    final had = Review(
+      key: line.key,
+      lineName: line.name,
+      ease: 2.6,
+      intervalDays: 40,
+      due: DateTime.utc(2026, 10, 20),
+      lastRating: 'easy',
+      lastReviewed: DateTime.utc(2026, 9, 10),
+      passes: 6,
+    );
+    files.inner.reviews[line.key] = had;
+    final progress = await progressOf();
+    await progress.mark([line], known: false);
+    expect(files.inner.reviews[line.key]!.untrained, isTrue);
+    await progress.mark([line], known: true);
+    expect(files.inner.reviews[line.key], had);
+    // Learned since, it is not given an old schedule back.
+    await progress.mark([line], known: false);
+    await progress.finished(line, Rating.good, clean: true);
+    await progress.mark([line], known: false);
+    await progress.mark([line], known: true);
+    expect(files.inner.reviews[line.key]!.intervalDays, 1);
+  });
+
   group('read again while it is used', () {
     test('keeps a rating that did not land, for the line where its file is '
         'now', () async {

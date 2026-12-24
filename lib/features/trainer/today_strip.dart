@@ -63,7 +63,7 @@ class _TodayStripState extends State<TodayStrip> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([due, trainer]),
     builder: (context, _) {
-      final (:words, :label, :run) = _now();
+      final (:words, :next, :label, :run) = _now();
       return Padding(
         padding: const EdgeInsets.fromLTRB(Space.m, 0, Space.m, Space.xs),
         child: Column(
@@ -72,7 +72,7 @@ class _TodayStripState extends State<TodayStrip> {
             widget.bookChip,
             Row(
               children: [
-                Expanded(child: Text(words)),
+                Expanded(child: _words(context, words, next)),
                 const SizedBox(width: Space.s),
                 if (!widget.training || trainer.state is TrainerEmpty)
                   FilledButton(onPressed: run, child: Text(label))
@@ -95,10 +95,29 @@ class _TodayStripState extends State<TodayStrip> {
     },
   );
 
-  ({String words, String label, VoidCallback? run}) _now() {
+  /// What is due, and under it what comes next. The room of both is kept, so
+  /// the list below does not move as one goes.
+  Widget _words(BuildContext context, String words, String? next) =>
+      ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: MediaQuery.textScalerOf(context).scale(twoLineRowHeight),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(words),
+            if (next != null)
+              Text(next, style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
+      );
+
+  ({String words, String? next, String label, VoidCallback? run}) _now() {
     if (trainer.lesson?.suspended ?? false) {
       return (
         words: 'Training is paused',
+        next: null,
         label: 'Resume',
         run: widget.onResume,
       );
@@ -108,19 +127,25 @@ class _TodayStripState extends State<TodayStrip> {
     if (due.unreadable) {
       return (
         words: 'Training progress could not be read',
+        next: null,
         label: 'Review',
         run: training ? null : widget.onReview,
       );
     }
     return switch (due.inUse) {
-      null => (words: 'Counting…', label: 'Review', run: null),
+      null => (words: 'Counting…', next: null, label: 'Review', run: null),
       0 => (
         words: 'No lines due',
+        next: switch (due.tomorrow ?? 0) {
+          0 => null,
+          final lines => '$lines tomorrow',
+        },
         label: 'Learn',
         run: training ? null : widget.onLearn,
       ),
       final lines => (
         words: lines == 1 ? '1 line due' : '$lines lines due',
+        next: null,
         label: 'Review',
         run: training ? null : widget.onReview,
       ),

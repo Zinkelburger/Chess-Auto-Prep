@@ -33,6 +33,7 @@ enum Act {
   sibling,
   illegal,
   next,
+  hint,
   space,
   blink,
   wait,
@@ -114,6 +115,7 @@ const _weighted = [
   (Act.sibling, 8),
   (Act.illegal, 2),
   (Act.next, 6),
+  (Act.hint, 3),
   (Act.space, 6),
   (Act.blink, 5),
   (Act.wait, 14),
@@ -276,7 +278,6 @@ final class _Run {
   /// goes no worse than the graded one is practice: its answers are logged,
   /// and its streaks go out with the line's next grade.
   bool graded = false;
-  var total = (right: 0, wrong: 0);
 
   /// When an answer last could not be logged, and when the save under way
   /// began: a save tries the answers not logged once, before its rows.
@@ -361,6 +362,8 @@ final class _Run {
         expect(lesson.drill, same(held), reason: 'an illegal move is nothing');
       case Act.next:
         lesson.next();
+      case Act.hint:
+        hint();
       case Act.space:
         proceed();
       case Act.blink:
@@ -472,13 +475,15 @@ final class _Run {
     expect(owed, isEmpty, reason: 'missed and never asked again');
     expect(files.reviews, progress.reviews, reason: 'rows on disk');
     expect(
-      (lesson.tally.right, lesson.tally.wrong),
-      (total.right, total.wrong),
-    );
-    expect(
-      lesson.tally.lines,
+      lesson.recap.lines,
       inInclusiveRange(rounds.length, {...rounds.keys, ...left}.length),
     );
+    if (left.isEmpty) {
+      expect(
+        lesson.recap.clean,
+        rounds.keys.where((key) => outcomes[key]!.every((o) => !o.$2)).length,
+      );
+    }
   }
 
   // ---------------------------------------------------------------- answers
@@ -503,6 +508,26 @@ final class _Run {
     ];
   }
 
+  /// The move of a quiz the user did not know.
+  void forgot(TrainingLine line, _Move move) {
+    misses++;
+    answered.remove(move);
+    taught.remove(move);
+    known.remove(move);
+    owed.add((line.key, move));
+  }
+
+  void hint() {
+    final drill = lesson.drill;
+    final asked =
+        !lesson.suspended && lesson.state is Drilling && drill.stage is Asking;
+    lesson.hint();
+    if (!asked) return expect(lesson.drill, same(drill));
+    if (drill.pass == Pass.quiz) {
+      forgot(lesson.line, moveAt(lesson.line, drill.shown));
+    }
+  }
+
   void play(String uci) {
     final drill = lesson.drill;
     final line = lesson.line;
@@ -510,20 +535,25 @@ final class _Run {
     final right = node.fen.position == expected.fen.position;
     final theirs = repertoire.contains((drill.fen.position, node.fen.position));
     final move = moveAt(line, drill.shown);
-    final tally = lesson.tally;
-    if (right || !theirs) {
+    final missed = lesson.recap.misses.length;
+    if (drill.stage is Correcting && !right) {
+      lesson.play(uci);
+      expect(lesson.drill, same(drill), reason: 'the right one is waited for');
+      return;
+    }
+    final helped = switch (drill.stage) {
+      Correcting() || Asking(hinted: true) => right,
+      _ => false,
+    };
+    // A move played with help proves nothing but in a walkthrough.
+    final counts = !helped || drill.pass == Pass.walkthrough;
+    if (counts && (right || !theirs)) {
       final quiz = drill.pass == Pass.quiz;
       if (quiz && right) {
         rights++;
-        total = (right: total.right + 1, wrong: total.wrong);
         answered.add(move);
       } else if (quiz) {
-        misses++;
-        total = (right: total.right, wrong: total.wrong + 1);
-        answered.remove(move);
-        taught.remove(move);
-        known.remove(move);
-        owed.add((line.key, move));
+        forgot(line, move);
       } else if (right && drill.pass == Pass.walkthrough) {
         taught.add(move);
       }
@@ -546,13 +576,12 @@ final class _Run {
     settled();
     if (right || theirs) {
       expect(lesson.drill.stage, isNot(isA<Missed>()), reason: 'told wrong');
-      expect(lesson.tally.wrong, tally.wrong, reason: 'told wrong');
+      expect(lesson.recap.misses, hasLength(missed), reason: 'told wrong');
       expect(wrongs(), before);
-    } else {
+    } else if (lesson.state is! LineNotSaved) {
       expect(lesson.drill.stage, isA<Missed>());
     }
     if (theirs && !right) {
-      expect(lesson.tally, tally);
       expect(lesson.drill.missed, drill.missed);
     }
   }
@@ -609,7 +638,7 @@ final class _Run {
     if (!lesson.suspended) {
       expect(
         lesson.claim.onMove != null,
-        lesson.state is Drilling && drill.stage is Asking,
+        lesson.state is Drilling && drill.takesMoves,
       );
     }
     saved();
@@ -647,6 +676,9 @@ final class _Run {
           isFalse,
           reason: 'taught twice',
         );
+      // The same question, once the piece has been shown.
+      case Asking(hinted: true):
+        break;
       case Asking():
         final move = moveAt(line, drill.shown);
         owed.removeWhere((o) => o.$2 == move);
@@ -712,7 +744,8 @@ final class _Run {
     }
     if (state is LineNotSaved) grading = null;
     final wentOn =
-        (was is SavingLine || was is Drilling && seen.settled != null) &&
+        (was is SavingLine ||
+            !c.rateReviews && was is Drilling && seen.settled != null) &&
         (state is SittingOver && was is! SittingOver ||
             state is Drilling && drill.settled == null);
     if (wentOn) leaving ? left.add(seen.line.key) : written(seen.line.key);
@@ -740,7 +773,7 @@ final class _Run {
     ];
     if (files.logAs != null) logsFailed = async.elapsed;
     if (savingSince > logsFailed + files.takes) {
-      expect(logged..sort(), [...given[key]!]..sort());
+      expect(logged..sort(), [...?given[key]]..sort());
     }
     if (outcomes[key]!.last.$1 != 'again') forgive(key);
     rounds[key] = (rounds[key] ?? 0) + 1;
@@ -766,6 +799,6 @@ void main() {
     _cases,
     (c) => fakeAsync((async) => _Run(c, async).run()),
     runs: 500,
-    regressionSeeds: [701345, 806681, 806705],
+    regressionSeeds: [701345, 806681, 806705, 806528, 806659, 806683],
   );
 }

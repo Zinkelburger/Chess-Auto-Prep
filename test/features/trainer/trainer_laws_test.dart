@@ -365,8 +365,12 @@ final class _Run {
     if (lesson == null) return fixture.session.playMove(move.uci);
     final line = lesson.line;
     final asked = (fen.position, line.moves[lesson.drill.shown].fen.position);
+    final held = lesson.drill;
     lesson.play(move.uci);
     final shown = lesson.drill;
+    if (held.stage is Correcting && shown.stage is Correcting) {
+      return expect(shown, same(held), reason: 'only the right move is taken');
+    }
     final ours = repertoire.contains((asked.$1, shown.fen.position));
     expect(
       shown.stage is Missed,
@@ -380,7 +384,10 @@ final class _Run {
     final held =
         lesson != null && !lesson.suspended && lesson.state is! SittingOver;
     expect(trainer.board.value != null, held, reason: 'holds the board');
-    expect(analysis.paused, held, reason: 'the engine would tell');
+    // Over, its recap has the board until a step in the file.
+    final recapped = trainer.recap.value != null;
+    if (recapped) expect(lesson?.state, isA<SittingOver>());
+    expect(analysis.paused, held || recapped, reason: 'the engine would tell');
     expect(
       trainer.queues.learnCount,
       lessThanOrEqualTo(trainer.queues.untrained.length),
@@ -445,6 +452,6 @@ void main() {
     },
     runs: 300,
     // Read again twice while a change was still being written.
-    regressionSeeds: [806542],
+    regressionSeeds: [806542, 806487, 806513],
   );
 }

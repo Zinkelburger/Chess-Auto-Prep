@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../chess/pgn/board_shapes.dart';
+import '../../chess/pgn/game_tree.dart' show MoveNode;
 import '../../chess/training/drill.dart';
 import '../../chess/training/schedule.dart';
 import '../../chess/training/sitting.dart';
@@ -9,24 +11,34 @@ import '../../chess/training/sitting_moves.dart';
 import '../../chess/training/training_line.dart';
 import '../../chess/training/training_options.dart';
 import '../../storage/training_progress.dart';
+import '../../workspace/board/board_badge.dart';
 import '../../workspace/board/board_claim.dart';
 import 'progress.dart';
+import 'recap.dart';
 
 /// What a sitting was started for: the lines never trained, the lines due,
 /// or one line the user picked.
 enum SittingKind { learn, review, line }
 
-/// How long each timed moment of a drill stays on the board.
-const correctionDelay = Duration(milliseconds: 1200);
-const rewindDelay = Duration(milliseconds: 800);
+/// How long each timed moment of a drill stays on the board, unless the user
+/// goes on before that. The reply to a right answer comes after
+/// [TrainingOptions.replyMillis]; what there is to read stays longer.
+const missedDelay = Duration(milliseconds: 700);
+const elsewhereDelay = Duration(milliseconds: 700);
+const theirMoveDelay = Duration(milliseconds: 600);
 const replayDelay = Duration(milliseconds: 500);
+
+/// How long a piece takes to its square in a lesson: long enough to follow.
+const lessonSlide = Duration(milliseconds: 200);
 
 /// How long a move that plays itself is seen: as long as the board takes to
 /// slide the piece.
 const passingDelay = Duration(milliseconds: 120);
 
-/// How long a graded line stays on the board, whole, before the next one.
+/// How long a graded line stays on the board, whole, before the next one:
+/// longer when it says what was missed.
 const finishedPause = Duration(milliseconds: 1000);
+const missedPause = Duration(milliseconds: 2000);
 
 /// Where a sitting is.
 sealed class LessonState {
@@ -79,8 +91,9 @@ final class SittingOver extends LessonState {
 /// walked through before its quiz.
 ///
 /// A graded line is graded as soon as nothing more will be asked of it. What
-/// still plays itself, and the finished line standing on the board, are only
-/// shown: skipping them, going on, pausing or leaving loses nothing.
+/// still plays itself, a correction of the last move, and the finished line
+/// standing on the board are only shown: skipping them, going on, pausing or
+/// leaving loses nothing.
 ///
 /// A move already answered right in this sitting plays itself in the lines
 /// that share it ([SittingMoves]); a sitting of one picked line asks all of
@@ -152,10 +165,17 @@ class Lesson extends ChangeNotifier {
   /// walked through first and rated for the user.
   bool _learning;
 
-  /// The lines rated in this sitting, each once however often it came round.
-  final Set<LineKey> _rated = {};
+  /// What the sitting has come to so far.
+  final recap = SittingRecap();
   LessonState _state = const Drilling();
-  ({int lines, int right, int wrong}) _tally = (lines: 0, right: 0, wrong: 0);
+
+  /// How long the piece last moved takes to its square. Nothing slides when
+  /// another line comes up or this one jumps to another place in it.
+  Duration _slide = Duration.zero;
+
+  /// The missed move the recap has on the board.
+  MissedMove? _looking;
+  MissedMove? get looking => _looking;
 
   /// An answer the log did not take, until the next one it does.
   ProgressWrite? _unlogged;
@@ -190,7 +210,7 @@ class Lesson extends ChangeNotifier {
     if (_advanceOnResume) {
       _advanceOnResume = false;
       _nextLine();
-    } else if (_state is Drilling && _isGraded) {
+    } else if (_state is Drilling && _isGraded && !_drill.takesMoves) {
       _goOn();
     } else {
       _arm();
@@ -252,6 +272,7 @@ class Lesson extends ChangeNotifier {
       now: there,
     );
     _scope = _keyed(scope);
+    recap.relocated((key) => (source: after(key.source), id: key.id));
     _left.setAll(0, [for (final line in _left) there(line)]);
     _drill = _drill.over(there(line));
     notifyListeners();
@@ -272,9 +293,6 @@ class Lesson extends ChangeNotifier {
   /// The lines of the sitting after this one.
   int get left => _left.length;
 
-  /// Lines finished, and the answers given in the quiz and the replays.
-  ({int lines, int right, int wrong}) get tally => _tally;
-
   bool get learning => _learning;
 
   /// The line's row as it stands, for what each rating would schedule.
@@ -286,16 +304,76 @@ class Lesson extends ChangeNotifier {
   /// Why the last line excluded from the lesson is still in training.
   ProgressWrite? get notExcluded => _notExcluded;
 
+  /// When the line just graded comes back, once its grade is saved.
+  DateTime? get comesBack =>
+      _isGraded && _given != null && !_writing ? review.due : null;
+
   /// The board while the sitting holds it: the drill's position, from the
-  /// line's side, taking a move only while one is asked for.
-  BoardClaim get claim => BoardClaim(
-    fen: _drill.fen,
-    orientation: line.side,
-    lastMove: _drill.lastMove,
-    onMove: !_suspended && _state is Drilling && _drill.stage is Asking
-        ? play
-        : null,
-  );
+  /// line's side, taking a move only while one is waited for, with the verdict
+  /// on the move just played and the help given with the next. Once the
+  /// sitting is over, the end of its last line, or the missed move looked at.
+  BoardClaim get claim {
+    if (_looking case final missed? when _state is SittingOver) {
+      return _claimOn(missed);
+    }
+    final stage = _drill.stage;
+    return BoardClaim(
+      fen: _drill.fen,
+      orientation: line.side,
+      lastMove: _drill.lastMove,
+      onMove: !_suspended && _state is Drilling && _drill.takesMoves
+          ? play
+          : null,
+      slide: _slide,
+      badge: switch (stage) {
+        Missed(:final tried) => _badge(tried, BadgeMark.wrong),
+        Answered() when line.isYours(_drill.ply) => _badge(
+          _drill.move,
+          BadgeMark.right,
+        ),
+        _ => null,
+      },
+      shapes: switch (stage) {
+        Correcting() => _arrow(_drill.move),
+        Asking(hinted: true) => [
+          if (squaresOf(_drill.move) case (:final from, to: _))
+            BoardShape.circle(from, ShapeColour.green),
+        ],
+        _ => const [],
+      },
+    );
+  }
+
+  static BoardClaim _claimOn(MissedMove missed) {
+    final (:line, :ply, played: _) = missed;
+    return BoardClaim(
+      fen: line.fenBefore(ply),
+      orientation: line.side,
+      lastMove: ply == 0 ? null : line.moves[ply - 1].uci,
+      onMove: null,
+      slide: Duration.zero,
+      shapes: _arrow(line.moves[ply]),
+    );
+  }
+
+  static BoardBadge? _badge(MoveNode move, BadgeMark mark) =>
+      switch (squaresOf(move)) {
+        (from: _, :final to) => BoardBadge(to, mark),
+        null => null,
+      };
+
+  static List<BoardShape> _arrow(MoveNode move) => [
+    if (squaresOf(move) case (:final from, :final to))
+      BoardShape(from, to, ShapeColour.green),
+  ];
+
+  /// Puts [missed] on the board once the sitting is over; null when the board
+  /// has gone back to the document.
+  void look(MissedMove? missed) {
+    if (_disposed || _state is! SittingOver) return;
+    _looking = missed;
+    notifyListeners();
+  }
 
   /// The user's move on the board.
   void play(String uci) {
@@ -307,27 +385,37 @@ class Lesson extends ChangeNotifier {
     final answered = _drill.answer(uci);
     if (answered == null) return;
     final (drill, answer) = answered;
+    if (answer == null) return _changed(drill);
     _moves.answered(line, answer);
     // The quiz is what counts: a replayed miss is not a second one.
-    if (_drill.pass == Pass.quiz) {
-      _tally = answer.correct
-          ? (lines: _tally.lines, right: _tally.right + 1, wrong: _tally.wrong)
-          : (lines: _tally.lines, right: _tally.right, wrong: _tally.wrong + 1);
+    if (drill.stage case Missed(:final tried) when drill.pass == Pass.quiz) {
+      recap.missed(line, answer.ply, tried);
     }
     _changed(drill);
     unawaited(_log(line, answer));
   }
 
-  /// Goes on from a move being shown, past moves playing themselves, or from
-  /// a graded line to the next.
+  /// Help with the move asked for: the piece to move, then the move. In a quiz
+  /// the line counts as missed, for the move was not remembered.
+  void hint() {
+    if (_disposed || _suspended || _state is! Drilling) return;
+    final hinted = _drill.hint();
+    if (hinted == null) return;
+    if (_drill.pass == Pass.quiz) {
+      _moves.missed(line, _drill.shown);
+      recap.missed(line, _drill.shown, null);
+    }
+    _changed(hinted);
+  }
+
+  /// Goes on from what is being shown, whether or not it would go on by
+  /// itself: to the next move, or from a finished line to the next line.
   void next() {
     if (_disposed || _suspended || _state is! Drilling) return;
-    if (_drill.stage is Showing || _drill.stage is Passing) {
-      _changed(_drill.next());
-    } else if (_isGraded) {
-      _goOn();
-      notifyListeners();
-    }
+    if (_drill.stage is Asking) return;
+    if (_drill.stage is! Finished) return _changed(_drill.next());
+    _goOn();
+    notifyListeners();
   }
 
   /// Space: goes on as [next] does, or takes the grade the line's
@@ -423,6 +511,7 @@ class Lesson extends ChangeNotifier {
     final next = _begun(line, kind, _progress, options, _moves, missedBefore);
     _learning = next.learning;
     _drill = next.drill;
+    _slide = Duration.zero;
     _state = const Drilling();
     _arm();
   }
@@ -450,6 +539,7 @@ class Lesson extends ChangeNotifier {
   }
 
   void _changed(Drill drill) {
+    _slide = _slideTo(drill);
     _drill = drill;
     if (options.rateReviews) {
       if (drill.stage case Finished(:final clean)) {
@@ -460,6 +550,12 @@ class Lesson extends ChangeNotifier {
     }
     _arm();
     notifyListeners();
+  }
+
+  Duration _slideTo(Drill drill) {
+    if (drill.stage is Passing) return passingDelay;
+    final jump = (drill.shown - _drill.shown).abs() > 2;
+    return jump || drill.pass != _drill.pass ? Duration.zero : lessonSlide;
   }
 
   /// Whether the line on the board has been graded and is only being shown.
@@ -478,13 +574,14 @@ class Lesson extends ChangeNotifier {
     _timer?.cancel();
     if (_disposed || _suspended || _state is! Drilling) return;
     final wait = switch (_drill.stage) {
-      Finished() => finishedPause,
-      Missed() || Elsewhere() => correctionDelay,
+      Finished(:final clean) => clean ? finishedPause : missedPause,
+      Missed() => missedDelay,
+      Elsewhere() => elsewhereDelay,
       Passing() => passingDelay,
-      Corrected() when _drill.pass == Pass.walkthrough => rewindDelay,
-      Answered() when _drill.pass == Pass.replay => replayDelay,
+      Corrected() || Answered() when _drill.pass == Pass.replay => replayDelay,
+      Answered() when !line.isYours(_drill.ply) => theirMoveDelay,
       Corrected() || Answered() => Duration(milliseconds: options.replyMillis),
-      Asking() || Showing() => null,
+      Asking() || Showing() || Correcting() => null,
     };
     if (wait == null) return;
     _timer = Timer(wait, () {
@@ -527,7 +624,7 @@ class Lesson extends ChangeNotifier {
     final here = round == _round;
     if (result is ProgressWritten) {
       final asksAsIs = here && line.asksAs(drill.line);
-      _kept(asksAsIs ? drill.over(line) : drill, rating);
+      _kept(asksAsIs ? drill.over(line) : drill, rating, clean: clean);
       if (here) _writing = false;
       if (here && _state is SavingLine) {
         _suspended ? _advanceOnResume = true : _nextLine();
@@ -545,11 +642,10 @@ class Lesson extends ChangeNotifier {
 
   /// The line of [drill] is rated: it counts, and after Again it is due now,
   /// so it comes round once more.
-  void _kept(Drill drill, Rating rating) {
+  void _kept(Drill drill, Rating rating, {required bool clean}) {
     final key = drill.line.key;
-    _rated.add(key);
+    recap.done(key, clean: clean);
     _moves.rated(drill, rating);
-    _tally = (lines: _rated.length, right: _tally.right, wrong: _tally.wrong);
     if (rating != Rating.again || kind == SittingKind.line) return;
     final now = _scope[key];
     if (now == null || _left.any((later) => later.key == key)) return;

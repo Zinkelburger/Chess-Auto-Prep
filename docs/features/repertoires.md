@@ -33,13 +33,14 @@ the outline share one column as two pages, the today row over both.
 
 - **Card foot** — `Read | Edit | Train`, the one switch for what is being done
   with the chapter. Read and Edit share a card; Train has its own tabs and
-  panes, and the board stays as wide as it was when the card is turned.
+  panes. The board stays as it was between Read and Edit and is larger on
+  Train, at one size for as long as Train is up.
 - **List header** — `Your repertoires` and a `+` (`New repertoire…`, shown
   once the list has a repertoire).
 - **Today** — the opening book in use (its chip: the name, or `All
   repertoires`, opens a searchable list to use another; the pencil is `Edit
   opening books`), then `12 lines due` with `Review`, or `No lines due` with
-  `Learn`. The button starts a sitting over the book. It is the one filled
+  `Learn` and how many come due the next day (`5 tomorrow`). The button starts a sitting over the book. It is the one filled
   button on Read and Edit; on Train, whose card has its own once it has lines,
   it is outlined.
   While a lesson is paused the row says `Training is paused` with `Resume`.

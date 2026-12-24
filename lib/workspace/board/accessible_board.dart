@@ -21,12 +21,16 @@ class AccessibleBoard extends StatefulWidget {
     required this.movable,
     required this.onMove,
     required this.child,
+    this.verdict,
   });
   final Fen fen;
   final Side orientation;
   final bool movable;
   final ValueChanged<String> onMove;
   final Widget child;
+
+  /// What the board marks the move just played with, said as it appears.
+  final String? verdict;
 
   @override
   State<AccessibleBoard> createState() => _AccessibleBoardState();
@@ -185,12 +189,15 @@ class _AccessibleBoardState extends State<AccessibleBoard> {
               ExcludeSemantics(child: widget.child),
               for (var index = 0; index < 64; index++)
                 _cell(context, Square(index), size.maxWidth / 8),
-              if (_focused || _notice != null)
+              for (final words in [
+                if (_focused || _notice != null) _notice ?? _square(_cursor),
+                ?widget.verdict,
+              ])
                 Positioned.fill(
                   child: IgnorePointer(
                     child: Semantics(
                       liveRegion: true,
-                      label: _notice ?? _square(_cursor),
+                      label: words,
                       child: const SizedBox.expand(),
                     ),
                   ),

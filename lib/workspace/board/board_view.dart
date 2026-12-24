@@ -10,6 +10,7 @@ import '../../chess/pgn/board_shapes.dart';
 import '../../chess/pgn/tree_edit.dart';
 import '../../ui/theme.dart';
 import 'accessible_board.dart';
+import 'board_badge.dart';
 
 /// A board showing one position, and the way a move is played on it.
 ///
@@ -38,6 +39,8 @@ class BoardView extends StatefulWidget {
     this.shapes = const [],
     this.threat,
     this.onDraw,
+    this.badge,
+    this.slide,
   });
 
   final Fen fen;
@@ -65,6 +68,13 @@ class BoardView extends StatefulWidget {
   /// Where a shape the user draws goes; null keeps it on this board alone.
   final ValueChanged<BoardShape>? onDraw;
 
+  /// The verdict on the move just played.
+  final BoardBadge? badge;
+
+  /// How long a move takes to its square; null for the time every board
+  /// takes. Nothing slides when the system asks for less motion.
+  final Duration? slide;
+
   @override
   State<BoardView> createState() => _BoardViewState();
 }
@@ -87,9 +97,17 @@ class _BoardViewState extends State<BoardView> {
     );
   }
 
+  Duration get _slide => MediaQuery.disableAnimationsOf(context)
+      ? Duration.zero
+      : widget.slide ?? BoardTheme.animation;
+
   @override
   void didUpdateWidget(BoardView old) {
     super.didUpdateWidget(old);
+    // The board under this one hears of a new slide only after the position
+    // that is to take it.
+    // ignore: invalid_use_of_internal_member
+    _controller.animationDuration = _slide;
     if (old.fen != widget.fen) {
       _drawn = const [];
       _drawing = null;
@@ -115,7 +133,7 @@ class _BoardViewState extends State<BoardView> {
 
   ChessboardSettings _settings(BuildContext context) {
     final theme = BoardTheme.of(context);
-    final base = theme.settings(coordinates: widget.coordinates);
+    final base = theme.settings(coordinates: widget.coordinates, slide: _slide);
     // chessground has no public selection callback. Keep this read-only
     // painter bridge here so hints follow its actual tap/drag/cancel state.
     // ignore: invalid_use_of_internal_member
@@ -148,6 +166,7 @@ class _BoardViewState extends State<BoardView> {
         orientation: widget.orientation,
         movable: widget.movable,
         onMove: widget.onMove,
+        verdict: widget.badge?.mark.words,
         child: LayoutBuilder(
           builder: (context, constraints) => Listener(
             onPointerDown: (event) => _down(event, constraints.maxWidth),
@@ -193,6 +212,12 @@ class _BoardViewState extends State<BoardView> {
                     ),
                   ),
                 ),
+                if (widget.badge case final badge?)
+                  BoardBadgeView(
+                    badge: badge,
+                    size: constraints.maxWidth,
+                    orientation: widget.orientation,
+                  ),
               ],
             ),
           ),

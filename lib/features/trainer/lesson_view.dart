@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../../chess/pgn/comment_text.dart';
+import '../../chess/pgn/game_tree.dart' show MoveNode;
 import '../../chess/pgn/move_label.dart';
 import '../../chess/training/drill.dart';
 import '../../chess/training/schedule.dart';
@@ -17,6 +18,7 @@ import '../../ui/row_actions.dart';
 import '../../ui/theme.dart';
 import '../../workspace/board/move_field.dart';
 import 'lesson.dart';
+import 'recap_view.dart';
 import 'trainer.dart';
 import 'trainer_state.dart';
 import 'trainer_words.dart';
@@ -158,7 +160,7 @@ class _LessonViewState extends State<LessonView>
               Space.s,
             ),
             child: widget.lesson.state is SittingOver
-                ? _Over(lesson: widget.lesson, trainer: widget.trainer)
+                ? RecapView(lesson: widget.lesson, trainer: widget.trainer)
                 : _OnLine(
                     lesson: widget.lesson,
                     trainer: widget.trainer,
@@ -210,10 +212,9 @@ class _OnLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final drill = lesson.drill;
-    final wrong = drill.stage is Missed || drill.stage is Corrected;
     final moves = peeking
         ? _LinePeek(drill: drill, onClose: () => onPeek(false))
-        : _MovesSoFar(drill: drill);
+        : _MovesSoFar(lesson: lesson);
     // One layout at every size: the heading, the prompt, the control and
     // the way out keep their places and the moves take the height left.
     // A short pane, such as the half of the card a second pane leaves,
@@ -243,9 +244,7 @@ class _OnLine extends StatelessWidget {
                   SizedBox(height: short ? Space.s : Space.l),
                   Text(
                     displaySan(context, prompt(lesson)),
-                    style: text.titleLarge?.copyWith(
-                      color: wrong ? Theme.of(context).colorScheme.error : null,
-                    ),
+                    style: text.titleLarge,
                   ),
                   SizedBox(height: short ? Space.xs : Space.m),
                   Expanded(child: _Squeezable(child: moves)),
@@ -337,7 +336,7 @@ class _Heading extends StatelessWidget {
         ),
         Text(
           '${lineNamed(lesson) ? '${lesson.line.chapter} · ' : ''}'
-          '${lesson.learning ? 'Learning' : 'Reviewing'}'
+          '${lessonStep(lesson)}'
           '${lesson.left > 0 ? ' · ${lesson.left} more after this' : ''}',
           style: text.bodySmall,
           maxLines: 1,
@@ -348,20 +347,18 @@ class _Heading extends StatelessWidget {
   }
 }
 
-/// The moves on the board, why the last one tried is asked again, and the note
-/// on the last of them: nothing from further down the line, which is what is
-/// being asked.
+/// The moves on the board, what became of the last one tried, and the notes
+/// there is time to read: nothing from further down the line, which is what
+/// is being asked.
 class _MovesSoFar extends StatelessWidget {
-  const _MovesSoFar({required this.drill});
+  const _MovesSoFar({required this.lesson});
 
-  final Drill drill;
+  final Lesson lesson;
 
   @override
   Widget build(BuildContext context) {
-    final moves = drill.line.moves;
-    final note = drill.shown == 0
-        ? null
-        : displayComment(moves[drill.shown - 1].comment ?? '');
+    final drill = lesson.drill;
+    final notes = _notes(drill);
     // Anchored at the end: in a short pane the move just played and its
     // note are what stays in view, the first moves scroll off the top.
     return LayoutBuilder(
@@ -375,15 +372,24 @@ class _MovesSoFar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  displaySan(context, numberedMoves(moves.take(drill.shown))),
+                  displaySan(
+                    context,
+                    numberedMoves(drill.line.moves.take(drill.shown)),
+                  ),
                   style: monoText,
                 ),
-                if (elsewhere(drill) case final words?) ...[
+                for (final words in [elsewhere(drill), lineOutcome(lesson)])
+                  if (words != null) ...[
+                    const SizedBox(height: Space.s),
+                    Text(displaySan(context, words)),
+                  ],
+                for (final (move, note) in notes) ...[
                   const SizedBox(height: Space.s),
-                  Text(displaySan(context, words)),
-                ],
-                if (note != null && note.isNotEmpty) ...[
-                  const SizedBox(height: Space.s),
+                  if (notes.length > 1)
+                    Text(
+                      displaySan(context, numberedMoves([move])),
+                      style: monoText,
+                    ),
                   Text(note, style: Theme.of(context).textTheme.bodyMedium),
                 ],
               ],
@@ -392,6 +398,29 @@ class _MovesSoFar extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// The notes to read now: of the move being learned and the reply before it,
+  /// of the right move after a miss, else of the opponent's last move. A right
+  /// answer goes on too soon for its note, which is left for the end.
+  static List<(MoveNode, String)> _notes(Drill drill) {
+    final line = drill.line;
+    final shown = drill.shown;
+    final plies = switch (drill.stage) {
+      Showing() => [shown - 2, shown - 1],
+      Missed() || Correcting() => [shown],
+      Answered() ||
+      Corrected() ||
+      Passing() when line.isYours(drill.ply) => const <int>[],
+      _ => [shown - 1],
+    };
+    return [
+      for (final ply in plies)
+        if (ply >= 0)
+          if (displayComment(line.moves[ply].comment ?? '') case final note
+              when note.isNotEmpty && (ply == plies.last || !line.isYours(ply)))
+            (line.moves[ply], note),
+    ];
   }
 }
 
@@ -457,7 +486,8 @@ class _LinePeek extends StatelessWidget {
       displayComment(drill.line.moves[ply - 1].comment ?? '').isNotEmpty;
 }
 
-/// The one control the moment needs: Next while a move is being shown, the
+/// The one control the moment needs, in a place that keeps its height: Next
+/// while there is something to read, help while a move is asked for, the
 /// ratings when a review is done, the retry when its rating did not save.
 class _Control extends StatelessWidget {
   const _Control({required this.lesson, required this.short});
@@ -468,35 +498,56 @@ class _Control extends StatelessWidget {
   final bool short;
 
   @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return switch (lesson.state) {
-      Drilling() when lesson.drill.stage is Showing => Align(
-        alignment: Alignment.centerLeft,
-        child: Tooltip(
-          message: AppKey.nextStep.tip('Next'),
-          child: FilledButton(
-            onPressed: lesson.next,
-            child: const Text('Next'),
-          ),
-        ),
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(
+      minHeight: MediaQuery.textScalerOf(context).scale(_height),
+    ),
+    child: Align(alignment: Alignment.centerLeft, child: _control(context)),
+  );
+
+  /// A button's.
+  static const _height = 40.0;
+
+  Widget _control(BuildContext context) => switch (lesson.state) {
+    Drilling() => _drilling(),
+    AwaitingRating(:final graded) => _Ratings(
+      lesson: lesson,
+      graded: graded,
+      asked: !short,
+    ),
+    SavingLine() => Text(
+      'Saving…',
+      style: Theme.of(context).textTheme.bodySmall,
+    ),
+    LineNotSaved(:final failure) => ProblemLine(
+      progressProblem(failure, doing: 'save the rating'),
+      action: OutlinedButton(
+        onPressed: lesson.retry,
+        child: const Text('Try again'),
       ),
-      AwaitingRating(:final graded) => _Ratings(
-        lesson: lesson,
-        graded: graded,
-        asked: !short,
-      ),
-      SavingLine() => Text('Saving…', style: text.bodySmall),
-      LineNotSaved(:final failure) => ProblemLine(
-        progressProblem(failure, doing: 'save the rating'),
-        action: OutlinedButton(
-          onPressed: lesson.retry,
-          child: const Text('Try again'),
-        ),
-      ),
-      _ => const SizedBox(height: Space.xl),
-    };
-  }
+    ),
+    SittingOver() => const SizedBox.shrink(),
+  };
+
+  Widget _drilling() => switch (lesson.drill.stage) {
+    Showing() || Missed() || Correcting() || Finished() => Tooltip(
+      message: AppKey.nextStep.tip('Next'),
+      child: FilledButton(onPressed: lesson.next, child: const Text('Next')),
+    ),
+    // It stays while a move is answered, so it does not come and go.
+    Asking(hinted: true) => _help('Show move', 'Shows the move to play'),
+    _ => _help(
+      'Hint',
+      lesson.drill.pass == Pass.quiz
+          ? 'Shows the piece to move. The line counts as missed.'
+          : 'Shows the piece to move',
+    ),
+  };
+
+  Widget _help(String label, String tip) => Tooltip(
+    message: tip,
+    child: OutlinedButton(onPressed: lesson.hint, child: Text(label)),
+  );
 }
 
 /// How well the user knew the line, each button saying what it schedules.
@@ -615,51 +666,6 @@ class _Footer extends StatelessWidget {
   );
 }
 
-/// The sitting is over: what it came to, and the ways on.
-class _Over extends StatelessWidget {
-  const _Over({required this.lesson, required this.trainer});
-
-  final Lesson lesson;
-  final Trainer trainer;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final tally = lesson.tally;
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(sittingOver(lesson.kind), style: text.titleMedium),
-          const SizedBox(height: Space.s),
-          Text(
-            '${tally.lines} ${tally.lines == 1 ? 'line' : 'lines'} · '
-            '${tally.right} right · ${tally.wrong} wrong',
-            style: text.bodySmall,
-          ),
-          const SizedBox(height: Space.l),
-          Wrap(spacing: Space.s, runSpacing: Space.s, children: _ways()),
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _ways() => [
-    FilledButton(onPressed: trainer.leave, child: const Text('Back to lines')),
-    // What review() takes: all learned or the picked lines, when chosen.
-    if (trainer.queues.reviewCount > 0)
-      OutlinedButton(
-        onPressed: trainer.review,
-        child: Text('Review ${trainer.queues.reviewCount} more'),
-      ),
-    if (trainer.queues.untrained.isNotEmpty)
-      OutlinedButton(
-        onPressed: trainer.learn,
-        child: Text('Learn more · ${trainer.queues.untrained.length} left'),
-      ),
-  ];
-}
-
 /// Whether [lesson] is waiting for the user's move.
 bool askingFor(Lesson lesson) =>
-    lesson.state is Drilling && lesson.drill.stage is Asking;
+    lesson.state is Drilling && lesson.drill.takesMoves;

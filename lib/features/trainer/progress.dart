@@ -37,7 +37,9 @@ class TrainingProgress extends ChangeNotifier {
     required ProgressLoaded loaded,
     required this._time,
     this.pendingWrites,
-  }) : _sources = Map.of(loaded.sources),
+    Map<LineKey, Review>? setAside,
+  }) : _setAside = setAside ?? {},
+       _sources = Map.of(loaded.sources),
        _reviews = {...loaded.reviews},
        _streaks = {...loaded.streaks},
        _saved = {...loaded.streaks},
@@ -56,6 +58,10 @@ class TrainingProgress extends ChangeNotifier {
   final Map<StreakKey, MoveStreak> _streaks;
   final Map<StreakKey, MoveStreak> _saved;
   final List<Attempt> _mistakes;
+
+  /// The schedule each line had when it was marked untrained, so marking it
+  /// learned again gives that back. Whoever makes the progress keeps it.
+  final Map<LineKey, Review> _setAside;
   Future<void> _writes = Future.value();
 
   /// Line outcomes a write did not finish, oldest first, for [retry]. A
@@ -466,8 +472,21 @@ class TrainingProgress extends ChangeNotifier {
     );
   }
 
+  /// The lines of [lines] that [mark] would change.
+  List<TrainingLine> markable(
+    List<TrainingLine> lines, {
+    required bool known,
+  }) => [
+    for (final line in lines)
+      if (!line.modelGame &&
+          line.yourMoves > 0 &&
+          known == reviewOf(line).untrained)
+        line,
+  ];
+
   /// Puts the untrained lines of [lines] on the schedule as known, or — when
-  /// not [known] — the trained ones back to untrained.
+  /// not [known] — the trained ones back to untrained. A line marked
+  /// untrained and then learned again has the schedule it had before.
   Future<ProgressWrite> mark(List<TrainingLine> lines, {required bool known}) {
     final operation = _operation();
     final command = (
@@ -478,19 +497,20 @@ class TrainingProgress extends ChangeNotifier {
     return _serially(
       () => _afterUnsaved(lines, () {
         final rows = <_Marked>[];
-        for (final line in lines) {
-          if (line.modelGame || line.yourMoves == 0) continue;
+        for (final line in markable(lines, known: known)) {
           final review = reviewOf(line);
-          if (known == !review.untrained) continue;
-          final after = known
+          final before = _setAside[line.key];
+          final after = !known
+              ? markedUnknown(review)
+              : before == null
               ? markedKnown(review, now: now, nth: rows.length)
-              : markedUnknown(review);
+              : before.copyWith(excluded: review.excluded);
           rows.add((
             review: (before: _reviews[line.key], after: asWritten(after)),
             history: HistoryRow(
               key: line.key,
               at: now,
-              rating: known ? Rating.good.name : '',
+              rating: after.lastRating,
               mistake: false,
               kind: HistoryKind.marked,
             ),
@@ -514,6 +534,7 @@ class TrainingProgress extends ChangeNotifier {
       history: [for (final row in rows) row.history],
       command: command,
     );
+    if (result is ProgressWritten) rows.forEach(_putAside);
     final refused = result is ProgressUnreadable && !result.wholeFile;
     if (!refused || rows.length == 1) return result;
     final half = rows.length ~/ 2;
@@ -525,6 +546,15 @@ class TrainingProgress extends ChangeNotifier {
       ));
     }
     return result;
+  }
+
+  void _putAside(_Marked row) {
+    final (:before, :after) = row.review;
+    if (after.untrained && before != null) {
+      _setAside[after.key] = before;
+    } else {
+      _setAside.remove(after.key);
+    }
   }
 
   /// Writes the rows under [operation], or [command]'s, or a new one. A

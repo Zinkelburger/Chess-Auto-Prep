@@ -58,11 +58,58 @@ final class TrainingQueues {
   late final List<TrainingLine> due = _queue(dueNow, available);
   late final List<TrainingLine> untrained = _queue(toLearn, available);
 
-  /// How many lines of the scope are due, whichever are picked.
-  late final int scopeDue = _queue(dueNow, [
+  /// The lines of the scope whose chapters are not paused, whichever are
+  /// picked: what its counts are of.
+  late final List<TrainingLine> _unpaused = [
     for (final line in _ready?.lines ?? const <TrainingLine>[])
       if (!_paused.contains(line.key)) line,
-  ]).length;
+  ];
+
+  /// How many lines of the scope are due, whichever are picked.
+  late final int scopeDue = _queue(dueNow, _unpaused).length;
+
+  /// Where the lines of the scope stand, those of paused chapters apart. A
+  /// scope paused as a whole is counted as it would be resumed.
+  late final ({Map<LineStatus, int> counts, int paused}) standings = () {
+    final lines = _ready?.lines ?? const <TrainingLine>[];
+    final progress = _ready?.progress;
+    if (progress == null) return (counts: const <LineStatus, int>{}, paused: 0);
+    Map<LineStatus, int> count(List<TrainingLine> of) =>
+        countsOf(of, progress.reviews, progress.now);
+    if (_unpaused.isEmpty) return (counts: count(lines), paused: 0);
+    final paused = count([
+      for (final line in lines)
+        if (_paused.contains(line.key)) line,
+    ]);
+    return (
+      counts: count(_unpaused),
+      paused: [
+        LineStatus.learned,
+        LineStatus.due,
+        LineStatus.untrained,
+      ].fold(0, (sum, status) => sum + paused[status]!),
+    );
+  }();
+
+  /// The next day a line of the scope comes back that is not due yet, in days
+  /// from today, and how many do; null when none is on the schedule.
+  late final ({int days, int lines})? next = () {
+    final progress = _ready?.progress;
+    if (progress == null) return null;
+    var days = 0, lines = 0;
+    for (final line in _unpaused) {
+      final due = progress.reviews[line.key]?.due;
+      if (due == null ||
+          line.yourMoves == 0 ||
+          progress.status(line) != LineStatus.learned) {
+        continue;
+      }
+      final away = calendarDays(progress.now, due);
+      if (lines == 0 || away < days) (days, lines) = (away, 0);
+      if (away == days) lines++;
+    }
+    return lines == 0 ? null : (days: days, lines: lines);
+  }();
 
   /// The lines a review takes, however many a sitting is limited to: those
   /// due, or every learned or picked one when that is chosen.
@@ -93,9 +140,13 @@ final class TrainingQueues {
       _limited(untrained, only, _options.learnLimit);
 
   /// A sitting of review: of what is chosen to review, or with [onlyDue] of
-  /// the lines due whatever is chosen.
+  /// the lines due whatever is chosen. A limit takes the soonest due; they are
+  /// asked a chapter at a time.
   List<TrainingLine> toReviewNow({ChapterRef? only, bool onlyDue = false}) =>
-      _limited(onlyDue ? due : review, only, _options.reviewLimit);
+      byChapter(
+        _limited(onlyDue ? due : review, only, _options.reviewLimit),
+        scope: _ready?.lines ?? const [],
+      );
 
   List<TrainingLine> _limited(
     List<TrainingLine> lines,

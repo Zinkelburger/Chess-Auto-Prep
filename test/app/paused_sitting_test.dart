@@ -172,7 +172,7 @@ void main() {
     await settled();
     expect(trainer().lesson, same(lesson));
     trainer().resume();
-    await playOut(lesson, ['d2d4', 'g1f3', 'e2e4']);
+    await playOut(lesson, ['d2d4', 'e2e4', 'g1f3', 'e2e4']);
     expect(lesson.state, isA<SittingOver>());
     expect(review('ruy')!.key.source, at('KID/Spanish.pgn').path);
     expect(review('ruy')!.fails, 1);
@@ -202,7 +202,7 @@ void main() {
       trainer().resume();
       expect(trainer().lesson, same(lesson));
       await playOut(lesson, ['e2e4', 'g1f3', 'f1c4', 'e2e4', 'g1f3']);
-      expect(lesson.tally.wrong, 0);
+      expect(lesson.recap.misses, isEmpty);
       expect(lesson.state, isA<SittingOver>());
       expect(review('ruy')!.lastRating, 'good');
     });

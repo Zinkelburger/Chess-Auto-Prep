@@ -128,11 +128,17 @@ final class SittingMoves {
         _answered.add(move);
         _missed.remove(move);
       case AttemptPhase.drilling:
-        _answered.remove(move);
-        _missed.add(move);
+        missed(line, answer.ply);
       case AttemptPhase.replaying:
         break;
     }
+  }
+
+  /// The move of [line] at [ply] was not known when a quiz asked for it.
+  void missed(TrainingLine line, int ply) {
+    final move = _moveAt(line, ply);
+    _answered.remove(move);
+    _missed.add(move);
   }
 
   /// [drill]'s line was rated [rating]. After Again it comes round asking

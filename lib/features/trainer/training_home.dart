@@ -20,6 +20,8 @@ import 'study_training_controls.dart';
 import 'trainer.dart';
 import 'trainer_state.dart';
 import 'trainer_words.dart';
+import 'training_marks.dart';
+import 'training_queues.dart';
 import 'training_rows.dart';
 import 'training_selection.dart';
 
@@ -376,7 +378,7 @@ class _Header extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final selection = trainer.selection;
     final progress = ready.progress;
-    final counts = countsOf(ready.lines, progress.reviews, progress.now);
+    final (:counts, :paused) = trainer.queues.standings;
     final excluded = counts[LineStatus.excluded]!;
     // A line due is one learned before.
     final learned = counts[LineStatus.learned]! + counts[LineStatus.due]!;
@@ -392,7 +394,7 @@ class _Header extends StatelessWidget {
                 child: TrainScopeButtons(trainer: trainer),
               ),
             ),
-            _actions(progress),
+            _actions(context, progress),
           ],
         ),
         if (selection.active)
@@ -413,10 +415,13 @@ class _Header extends StatelessWidget {
         else
           const SizedBox(height: Space.s),
         Text(
-          '$learned learned · '
-          '${trainer.queues.scopeDue} due · '
-          '${counts[LineStatus.untrained]} untrained'
-          '${excluded > 0 ? ' · $excluded excluded' : ''}',
+          [
+            '$learned learned',
+            _due(trainer.queues),
+            '${counts[LineStatus.untrained]} untrained',
+            if (excluded > 0) '$excluded excluded',
+            if (paused > 0) '$paused paused',
+          ].join(' · '),
           style: text.bodySmall,
         ),
         const SizedBox(height: Space.s),
@@ -431,6 +436,11 @@ class _Header extends StatelessWidget {
       ],
     );
   }
+
+  static String _due(TrainingQueues queues) => switch (queues) {
+    TrainingQueues(scopeDue: 0, :final next?) => '0 due, ${comingWords(next)}',
+    _ => '${queues.scopeDue} due',
+  };
 
   static String _name(TrainingSelection selection) =>
       (selection.scope == TrainScope.chapter
@@ -517,24 +527,28 @@ class _Header extends StatelessWidget {
     );
   }
 
-  Widget _actions(TrainingProgress progress) {
+  Widget _actions(BuildContext context, TrainingProgress progress) {
     final selection = trainer.selection;
-    void mark({required bool known}) => unawaited(
-      trainer.changeProgress(progress.mark(ready.lines, known: known)),
-    );
+    VoidCallback? mark({required bool known}) {
+      final lines = progress.markable(ready.lines, known: known);
+      return lines.isEmpty
+          ? null
+          : () => unawaited(markLines(context, trainer, known: known));
+    }
+
     return RowActions(
       tooltip: 'Training actions',
       children: [
         if (onSettings != null)
           rowAction('Training settings…', onSettings!, icon: AppIcons.settings),
         rowAction(
-          'Mark every line learned',
-          () => mark(known: true),
+          'Mark every line learned…',
+          mark(known: true),
           busy: progress.stale,
         ),
         rowAction(
-          'Mark every line untrained',
-          () => mark(known: false),
+          'Mark every line untrained…',
+          mark(known: false),
           busy: progress.stale,
         ),
         if (selection.active &&

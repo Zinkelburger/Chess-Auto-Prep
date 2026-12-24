@@ -18,8 +18,8 @@ import 'training_scope.dart';
 /// How many lines are due now, in each repertoire and in the opening book in
 /// use: what the list of repertoires says before anything is opened.
 ///
-/// The schedule says which files have a line due, and only those are read,
-/// so a large collection costs what today's work costs. Counted while the
+/// The schedule says which files have a line due today or tomorrow, and only
+/// those are read, so a large collection costs what its work costs. Counted while the
 /// list is on screen ([watch]) and no lesson runs, and again when a sitting
 /// ends, the book or the list changes, or the window is returned to. A save
 /// recounts the one file it wrote, and only when that has a line due.
@@ -45,7 +45,7 @@ final class DueToday extends ChangeNotifier {
   final Books _books;
   final DateTime Function() _now;
 
-  Map<ChapterRef, int>? _due;
+  Map<ChapterRef, _Days>? _due;
 
   /// Whether the training files could not be read, so nothing is known.
   bool get unreadable => _unreadable;
@@ -53,18 +53,25 @@ final class DueToday extends ChangeNotifier {
 
   /// How many lines are due in the opening book in use, or null until that
   /// is known.
-  int? get inUse => _sum(_books.includes);
+  int? get inUse => _sum(_books.includes, (days) => days.today);
+
+  /// How many more come due tomorrow.
+  int? get tomorrow => _sum(_books.includes, (days) => days.tomorrow);
 
   /// How many lines of [repertoire] are due, or null until that is known.
   int? inRepertoire(RepertoireFolder repertoire) =>
-      _sum(repertoire.chapters.contains);
+      _sum(repertoire.chapters.contains, (days) => days.today);
 
-  int? _sum(bool Function(ChapterRef ref) wanted) {
+  int? _sum(bool Function(ChapterRef ref) wanted, int Function(_Days days) of) {
+    final due = _due;
+    if (due == null) return null;
     var sum = 0;
-    for (final MapEntry(key: ref, value: due) in (_due ?? const {}).entries) {
-      if (wanted(ref) && !_trainer.selection.chapterPaused(ref)) sum += due;
+    for (final MapEntry(key: ref, value: days) in due.entries) {
+      if (wanted(ref) && !_trainer.selection.chapterPaused(ref)) {
+        sum += of(days);
+      }
     }
-    return _due == null ? null : sum;
+    return sum;
   }
 
   /// The lines to ask of a file as last read, so one that did not change is
@@ -98,9 +105,9 @@ final class DueToday extends ChangeNotifier {
     unawaited(saved ? _recount(change!.path) : refresh());
   }
 
-  /// The lines whose schedule says today, by file, as last read: some may be
-  /// in no chapter any more.
-  Map<String, Set<LineKey>> _waiting = const {};
+  /// The lines whose schedule says today, or tomorrow, by file, as last read:
+  /// some may be in no chapter any more.
+  Map<String, _Waiting> _waiting = const {};
 
   /// Counts the file at [path] again: lines may be gone from it, or be in a
   /// chapter called something else now.
@@ -122,12 +129,15 @@ final class DueToday extends ChangeNotifier {
     notifyListeners();
   }
 
-  static Map<ChapterRef, int> _dueIn(
+  static Map<ChapterRef, _Days> _dueIn(
     Map<ChapterRef, Set<LineKey>> lines,
-    Set<LineKey> keys,
+    _Waiting keys,
   ) => {
     for (final MapEntry(key: ref, value: own) in lines.entries)
-      ref: own.intersection(keys).length,
+      ref: (
+        today: own.intersection(keys.today).length,
+        tomorrow: own.intersection(keys.tomorrow).length,
+      ),
   };
 
   void _bookChanged() {
@@ -154,12 +164,15 @@ final class DueToday extends ChangeNotifier {
     }
     if (read is! ProgressLoaded) return;
     final now = _now().toUtc();
-    final waiting = <String, Set<LineKey>>{};
+    final waiting = <String, _Waiting>{};
     for (final review in read.reviews.values) {
-      if (review.excluded || review.untrained || !review.dueAt(now)) continue;
-      (waiting[review.key.source] ??= {}).add(review.key);
+      if (review.excluded || review.untrained) continue;
+      final today = review.dueAt(now);
+      if (!today && calendarDays(now, review.due!) != 1) continue;
+      final file = waiting[review.key.source] ??= (today: {}, tomorrow: {});
+      (today ? file.today : file.tomorrow).add(review.key);
     }
-    final due = <ChapterRef, int>{};
+    final due = <ChapterRef, _Days>{};
     for (final MapEntry(key: path, value: keys) in waiting.entries) {
       final lines = await _linesOf(path, chapters[path] ?? const []);
       if (count.overtaken) return;
@@ -211,3 +224,9 @@ final class DueToday extends ChangeNotifier {
     super.dispose();
   }
 }
+
+/// How many lines of a chapter are due, and how many more tomorrow.
+typedef _Days = ({int today, int tomorrow});
+
+/// The lines of a file that are.
+typedef _Waiting = ({Set<LineKey> today, Set<LineKey> tomorrow});

@@ -107,10 +107,11 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   /// lesson reaches as well as the field.
   final _moves = MoveEntry();
 
-  /// Who holds the board: a lesson first, then the explorer Book's free
-  /// board.
+  /// Who holds the board: a lesson first, then its recap, a puzzle, and the
+  /// explorer Book's free board.
   late final _claim = FirstClaim([
     _train.lines.board,
+    _train.lines.recap,
     _train.puzzles.board,
     _ws.tree.board,
   ]);

@@ -121,8 +121,8 @@ keyboard; density is high but calm, and nothing moves or changes size while
 the player is reading.
 
 Colour is information, never mood. The one accent is a slate blue that marks
-what can be clicked without pulling the eye; red, amber and blue appear only
-as review marks and Lichess-style board shapes. Conventions follow lila
+what can be clicked without pulling the eye; green, red, amber and blue appear only
+as marks on moves and Lichess-style board shapes. Conventions follow lila
 (Lichess): its board, its arrow colours and geometry, its explorer table, its
 compact engine lines. When in doubt, do what Lichess does, quieter.
 
@@ -156,6 +156,7 @@ Neutral charcoal with a single desaturated blue; all other colour is semantic.
 ### Semantic
 - **Board Light / Board Dark**: Lichess brown squares; last move and selection in translucent green.
 - **Review Inaccuracy / Mistake / Blunder**: the ?!, ? and ?? marks and their graph points, nowhere else.
+- **Board badge** (`BoardBadge`, `BoardMarkColors`): the verdict on the move just played, where Lichess puts it: a disc two fifths of the square on its upper right corner, a white tick on green or a white cross on red. It is a mark and never a decoration: a lesson's right or wrong, and nothing on a board where nothing was asked.
 - **Board shapes**: Lichess green (no key), red (Shift, and the engine threat), blue (Alt), yellow (Ctrl).
 - **Result White / Draw / Black**: the explorer's result bar, kept dimmer than the moves beside it.
 
@@ -336,6 +337,12 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Style:** lila's crazyhouse pocket, kept on purpose over the flat rules: five square-sized slots (pawn to queen) in a #888 grey well with lila's inset top shade, 4px radius, beside the seat's letter. A held piece shows in full with its count in white bold on lila's orange (#D64F00) in the slot's lower right; an empty slot keeps its place with the piece at 10% opacity. On the player's turn a slot brightens to #AAA under the pointer, a picked piece takes the board's selection green, and its drop squares are ringed on the board.
 - **Add and take away:** while the pointer is over a slot (or one of its controls has focus), that slot shows a − in its upper left corner and a + in its upper right: a dark chip (`labHandStep`, 4px radius) with a white sign, two fifths of the slot within 16–24px. Hidden, they take no room, so the hands are only a square tall and the board gets the height; a − with nothing to take and a + at 16 are left out.
 - **Player and clock:** a game read from a file has, at the right end of each hand's row, the player's name (Body Small, full ink; rating muted) over the seat's clock in 16px mono, 600; the clock of the player on move in full ink, the other muted. Under 40px of height the name sits beside the clock. The name is cut short before the clock ever is.
+
+### Lessons
+- **Verdict:** on the board, as a badge, at once. The words beside it keep still: the prompt does not flicker through `Correct` between two questions, and only a miss changes it.
+- **Motion:** a move slides in 200 ms, long enough to follow; a jump to another place or line does not slide. Nothing slides when the system asks for less motion.
+- **Time:** the reply 0.3 s after a right move; longer only where there is something to read (0.7 s for a wrong move, 1 s for a finished line, 2 s when it says what was missed), and a correction as long as the player takes. Space ends any of them, and the button that does the same stands where the one control always is.
+- **End:** what happened and what is next, in plain numbers. No praise, points or streaks.
 
 ### Reading card (signature)
 - **Style:** Reading Black card, 8px radius, 24px inset; movetext in 16px mono at 1.7, the main line's moves at weight 600 where there are variations, comments in 16px prose at a 640px measure. Mistakes are marked and clickable; no per-move evaluations in the movetext.
