@@ -1,0 +1,35 @@
+[Event "Rook endings: Lucena"]
+[Site "https://lichess.org/study/walkthru/lucena01"]
+[Result "*"]
+[StudyName "Rook endings"]
+[ChapterName "Lucena: building the bridge"]
+[Orientation "white"]
+[FEN "1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1"]
+[SetUp "1"]
+
+{ The one win to know by heart. The king is in front of its pawn and cut off from nothing; the rook has to give it shelter. [%csl Gb8][%cal Gc1c4] }
+1. Rd1+ $1 Ke7 2. Rd4 $1 { The bridge. The rook waits on the fourth rank to block the checks. [%cal Gd4b4] } 2... Ra1 (2... Kf6 3. Kc7 Rc2+ 4. Kd6 Rb2 5. Kc6 Rc2+ 6. Kb5 Rb2+ 7. Rb4 $18) 3. Kc7 Rc1+ 4. Kb6 Rb1+ 5. Kc6 Rc1+ (5... Kf6 6. Rd5 $1 { The other bridge, one rank higher. } Rc1+ 7. Rc5) 6. Kb5 Rb1+ 7. Rb4 $18 { and the pawn goes in. } *
+
+[Event "Rook endings: Philidor"]
+[Site "https://lichess.org/study/walkthru/philidor"]
+[Result "*"]
+[StudyName "Rook endings"]
+[ChapterName "Philidor: the third-rank defence"]
+[Orientation "black"]
+[FEN "4k3/8/8/3KP3/8/r7/8/7R b - - 0 1"]
+[SetUp "1"]
+
+{ Keep the rook on the third rank from Black's side until the pawn steps there, then go behind it. }
+1... Rg3 2. Rh8+ Kd7 3. Rh7+ Ke8 4. Ra7 Rg6 $1 { Nothing gets past. } 5. e6 Rg1 $1 { Now, and only now. } 6. Kd6 Rd1+ *
+
+[Event "Rook endings: Vancura"]
+[Site "https://lichess.org/study/walkthru/vancura1"]
+[Result "*"]
+[StudyName "Rook endings"]
+[ChapterName "Vancura"]
+[Orientation "black"]
+[FEN "R7/6k1/P4r2/8/2K5/8/8/8 b - - 0 1"]
+[SetUp "1"]
+
+{ Side checks against the rook's pawn. }
+1... Rc6+ 2. Kb5 Rf6 *

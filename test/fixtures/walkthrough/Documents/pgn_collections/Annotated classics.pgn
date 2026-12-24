@@ -1,0 +1,23 @@
+[Event "Paris Opera"]
+[Site "Paris FRA"]
+[Date "1858.11.02"]
+[Round "?"]
+[White "Morphy, Paul"]
+[Black "Duke Karl / Count Isouard"]
+[Result "1-0"]
+[ECO "C41"]
+[Annotator "Walkthrough"]
+
+{ Played in a box at the opera, between acts. Every white move develops or threatens, and most do both; the game is still the shortest lesson there is on time. }
+1. e4 { [%eval 0.33] } e5 { [%eval 0.25] } 2. Nf3 { [%eval 0.3] } d6 { Solid and a little passive. (2... Nc6 is the move everybody knows.) [%eval 0.75] } ({ The main road is } 2... Nc6 3. Bb5 (3. Bc4 Bc5 4. c3 Nf6 5. d3) (3. d4 exd4 4. Nxd4 Nf6 5. Nxc6 bxc6 6. e5 Qe7 7. Qe2 Nd5 8. c4) 3... a6 4. Ba4 Nf6 5. O-O Be7) 3. d4 { [%eval 0.7] } Bg4 $2 { Giving up the bishop to hold e5 for one move. [%eval 1.2] [%csl Rg4][%cal Rg4f3] } (3... exd4 $1 4. Nxd4 Nf6 5. Nc3 Be7 6. Be2 O-O 7. O-O $14 { is what the opening is for. }) (3... Nf6 4. Nc3 Nbd7 5. Bc4 Be7 6. O-O O-O 7. Re1 c6 8. a4 b6 9. b3) 4. dxe5 { [%eval 1.15] } Bxf3 { [%eval 1.1] } (4... dxe5 $2 5. Qxd8+ Kxd8 6. Nxe5 $16) 5. Qxf3 { [%eval 1.05] } dxe5 { [%eval 1.1] } 6. Bc4 { Threatening mate on f7. [%eval 1.0] [%cal Gc4f7,Gf3f7] } Nf6 $6 { [%eval 1.9] } (6... Qf6 7. Qb3 b6 8. Nc3 c6 9. O-O Nd7 $14) (6... Qd7 7. Qb3 c6 8. a4 Nf6 9. O-O Bd6) 7. Qb3 $1 { Two targets, f7 and b7, and one move to meet both. [%eval 1.95] [%cal Gb3b7,Gb3f7] } Qe7 { Meets the first. [%eval 1.9] } (7... Bd6 8. Bxf7+ Ke7 9. Qxb7 Nbd7 10. Bc4 $18) 8. Nc3 $1 { [%eval 1.8] } ({ The pawn was there: } 8. Qxb7 Qb4+ 9. Qxb4 Bxb4+ 10. c3 Bc5 $16 { is an ending a pawn up, and Morphy had an opera to watch. }) 8... c6 { [%eval 1.95] } 9. Bg5 { Black is in what's like a zugzwang here: the queen shuts in the bishop, the bishop shuts in the rook. [%eval 1.9] [%csl Rf8,Rh8][%cal Rg5f6] } b5 $4 { [%eval 5.1] } (9... Qc7 10. O-O-O Bc5 11. Bxf7+ Ke7 12. Bc4 $16) (9... Na6 10. Bxf6 gxf6 11. Bxa6 bxa6 12. Qa4 Qb7 13. Nd5) 10. Nxb5 $3 { The attack is worth more than the piece. [%eval 5.0] } cxb5 { [%eval 5.3] } (10... Qb4+ 11. Qxb4 Bxb4+ 12. c3 $18) 11. Bxb5+ { [%eval 5.2] [%cal Gb5e8] } Nbd7 { [%eval 5.4] } 12. O-O-O { [%eval 5.3] [%cal Gd1d7] } Rd8 { [%eval 7.6] } 13. Rxd7 $1 { Another defender goes. [%eval 7.5] } Rxd7 { [%eval 7.7] } 14. Rd1 { All of White is playing; Black's king's side has not moved. [%eval 7.6] } Qe6 { [%eval 14.0] } (14... Qb4 15. Bxf6 Qxb3 16. Bxd7#) 15. Bxd7+ { [%eval #2] } (15. Bxf6 Qxb3 16. axb3 gxf6 17. Rxd7 $18) 15... Nxd7 { [%eval #2] } 16. Qb8+ $3 { [%eval #1] [%cal Gb3b8] } Nxb8 { [%eval #1] } 17. Rd8# { The last two white pieces give the mate. [%csl Gd8,Gg5] } 1-0
+
+[Event "London"]
+[Site "London ENG"]
+[Date "1851.06.21"]
+[Round "?"]
+[White "Anderssen, Adolf"]
+[Black "Kieseritzky, Lionel"]
+[Result "1-0"]
+[ECO "C33"]
+
+1. e4 e5 2. f4 exf4 3. Bc4 Qh4+ 4. Kf1 b5 5. Bxb5 Nf6 6. Nf3 Qh6 7. d3 Nh5 8. Nh4 Qg5 9. Nf5 c6 10. g4 Nf6 11. Rg1 cxb5 12. h4 Qg6 13. h5 Qg5 14. Qf3 Ng8 15. Bxf4 Qf6 16. Nc3 Bc5 17. Nd5 Qxb2 18. Bd6 Bxg1 19. e5 Qxa1+ 20. Ke2 Na6 21. Nxg7+ Kd8 22. Qf6+ Nxf6 23. Be7# 1-0

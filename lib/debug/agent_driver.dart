@@ -10,12 +10,13 @@
 // `flutter run --machine` and turns `driver.py tap text=Play` into an
 // `ext.chessprep.tap` call. Release builds tree-shake the whole file.
 //
-// Everything here lives in lib/debug/ and imports only Flutter: no app
-// widgets, no services, so the layering rules stay intact.
+// Everything here lives in lib/debug/ and imports only Flutter and the window
+// plugin: no app widgets, no services, so the layering rules stay intact.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -23,6 +24,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+import 'package:window_manager/window_manager.dart';
 
 /// True when the app was launched with `--dart-define=AGENT_DRIVER=true`.
 const bool agentDriverEnabled = bool.fromEnvironment('AGENT_DRIVER');
@@ -35,7 +38,10 @@ void installAgentDriver() {
   _register('tap', _tap);
   _register('type', _type);
   _register('scroll', _scroll);
+  _register('show', _show);
   _register('drag', _drag);
+  _register('press', _press);
+  _register('resize', _resize);
   _register('screenshot', _screenshot);
   _register('settle', _settleExt);
   _register('wait', _wait);
@@ -85,9 +91,10 @@ Size _viewSize() {
   return view.size;
 }
 
-/// Global rect of the nearest render box under [element], or null if it is
-/// not laid out, offstage, or entirely outside the window.
-Rect? _visibleRect(Element element) {
+/// The part of [element]'s box that shows, in window coordinates, or null if it
+/// is not laid out, offstage, outside the window or scrolled out of sight.
+/// With [hidden] the last two do not matter.
+Rect? _visibleRect(Element element, {bool hidden = false}) {
   final ro = element.renderObject;
   if (ro is! RenderBox || !ro.attached || !ro.hasSize) return null;
   // Anything under an Offstage (Navigator keeps hidden routes this way) is
@@ -97,21 +104,32 @@ Rect? _visibleRect(Element element) {
     if (p is RenderOpacity && p.opacity == 0) return null;
   }
   final topLeft = ro.localToGlobal(Offset.zero);
-  final rect = topLeft & ro.size;
+  var rect = topLeft & ro.size;
   // A sliver child that is laid out but parked off the viewport can report a
   // non-finite origin. `round()` on that throws and takes the whole dump down,
   // so drop the item instead — it is not on screen anyway.
   if (!rect.isFinite) return null;
+  if (hidden) return rect;
   final bounds = Offset.zero & _viewSize();
   if (rect.isEmpty || !rect.overlaps(bounds)) return null;
+  for (RenderObject child = ro; child.parent != null; child = child.parent!) {
+    final clip = child.parent!.describeApproximatePaintClip(child);
+    if (clip == null || !clip.isFinite) continue;
+    rect = rect.intersect(
+      MatrixUtils.transformRect(child.parent!.getTransformTo(null), clip),
+    );
+    // A sliver of a row is not something to click.
+    if (rect.width < 4 || rect.height < 4) return null;
+  }
   return rect;
 }
 
-List<_Item> _inventory() {
+/// What is on screen, and with [hidden] what is scrolled out of sight too.
+List<_Item> _inventory({bool hidden = false}) {
   final items = <_Item>[];
   final seen = <String>{};
   void add(String kind, String value, Element el) {
-    final rect = _visibleRect(el);
+    final rect = _visibleRect(el, hidden: hidden);
     if (rect == null) return;
     final key = '$kind|$value|${rect.left.round()},${rect.top.round()}';
     if (!seen.add(key)) return;
@@ -135,7 +153,8 @@ List<_Item> _inventory() {
     } else if (w is Switch) {
       add('switch', '${w.value}', el);
     }
-    el.visitChildren(visit);
+    // Not the pages kept behind the one that shows.
+    el.debugVisitOnstageChildren(visit);
   }
 
   final root = WidgetsBinding.instance.rootElement;
@@ -147,12 +166,31 @@ List<_Item> _inventory() {
   return items;
 }
 
+/// The lists on screen that scroll up and down.
+List<ScrollableState> _lists() {
+  final lists = <ScrollableState>[];
+  void visit(Element el) {
+    if (el is StatefulElement && el.state is ScrollableState) {
+      final state = el.state as ScrollableState;
+      if (axisDirectionToAxis(state.axisDirection) == Axis.vertical &&
+          _visibleRect(el) != null) {
+        lists.add(state);
+      }
+    }
+    el.debugVisitOnstageChildren(visit);
+  }
+
+  WidgetsBinding.instance.rootElement?.visitChildren(visit);
+  return lists;
+}
+
 /// Resolves a target from params: `text=`, `tooltip=`, `key=`, `field=`,
 /// each matched exactly first and then as a substring, with optional
 /// `index=` to pick the nth match; or `x=`/`y=` for a raw point.
 ({Offset? point, _Item? item, String? error}) _resolve(
-  Map<String, String> params,
-) {
+  Map<String, String> params, {
+  bool hidden = false,
+}) {
   final x = params['x'];
   final y = params['y'];
   if (x != null && y != null) {
@@ -178,7 +216,7 @@ List<_Item> _inventory() {
       error: 'no target (text=/tooltip=/key=/field= or x=,y=)',
     );
   }
-  final all = _inventory().where((i) => i.kind == kind).toList();
+  final all = _inventory(hidden: hidden).where((i) => i.kind == kind).toList();
   var matches = all.where((i) => i.value == needle).toList();
   if (matches.isEmpty) {
     matches = all
@@ -404,6 +442,39 @@ Future<developer.ServiceExtensionResponse> _tap(
   });
 }
 
+/// Scrolls the lists around a target until it is in sight, as a player would
+/// with the wheel. A row that is not built yet is looked for down each list.
+Future<developer.ServiceExtensionResponse> _show(
+  String method,
+  Map<String, String> params,
+) async {
+  Element? find() => _resolve(params, hidden: true).item?.element;
+  var element = find();
+  final lists = [
+    if (element == null)
+      for (final list in _lists())
+        if (list.position.hasContentDimensions) list.position,
+  ];
+  for (final list in lists) {
+    final from = list.pixels;
+    // Far enough for a long game or a side panel, not for a whole database.
+    for (var page = 0; page < 40 && element == null; page++) {
+      final at = page * list.viewportDimension;
+      list.jumpTo(math.min(at, list.maxScrollExtent));
+      await _settle(quiet: 20);
+      element = find();
+      if (at >= list.maxScrollExtent) break;
+    }
+    if (element != null) break;
+    list.jumpTo(from);
+  }
+  if (element == null || !element.mounted) return _err('nothing like that');
+  await Scrollable.ensureVisible(element, alignment: 0.5);
+  await _settle();
+  final r = _resolve(params);
+  return r.error == null ? _ok({'shown': r.item?.toJson()}) : _err(r.error!);
+}
+
 Future<developer.ServiceExtensionResponse> _scroll(
   String method,
   Map<String, String> params,
@@ -503,6 +574,66 @@ Future<developer.ServiceExtensionResponse> _drag(
     },
     'frames': frames,
   });
+}
+
+const _keys = {
+  'Escape': (PhysicalKeyboardKey.escape, LogicalKeyboardKey.escape),
+  'Enter': (PhysicalKeyboardKey.enter, LogicalKeyboardKey.enter),
+  'Space': (PhysicalKeyboardKey.space, LogicalKeyboardKey.space),
+  'Up': (PhysicalKeyboardKey.arrowUp, LogicalKeyboardKey.arrowUp),
+  'Down': (PhysicalKeyboardKey.arrowDown, LogicalKeyboardKey.arrowDown),
+  'Left': (PhysicalKeyboardKey.arrowLeft, LogicalKeyboardKey.arrowLeft),
+  'Right': (PhysicalKeyboardKey.arrowRight, LogicalKeyboardKey.arrowRight),
+  'Home': (PhysicalKeyboardKey.home, LogicalKeyboardKey.home),
+  'End': (PhysicalKeyboardKey.end, LogicalKeyboardKey.end),
+};
+
+/// Presses and releases one of [_keys] where the keyboard's focus is.
+Future<developer.ServiceExtensionResponse> _press(
+  String method,
+  Map<String, String> params,
+) async {
+  final keys = _keys[params['name']];
+  if (keys == null) return _err('name= is one of ${_keys.keys.join(', ')}');
+  final (physical, logical) = keys;
+  final at = Duration(
+    milliseconds: DateTime.now().millisecondsSinceEpoch % (1 << 31),
+  );
+  _sinceInput.reset();
+  for (final event in [
+    KeyDownEvent(physicalKey: physical, logicalKey: logical, timeStamp: at),
+    KeyUpEvent(physicalKey: physical, logicalKey: logical, timeStamp: at),
+  ]) {
+    HardwareKeyboard.instance.handleKeyEvent(event);
+    // The focused widget hears of keys through this handler, which has no
+    // replacement a program can call.
+    // ignore: deprecated_member_use
+    final focus = ServicesBinding.instance.keyEventManager.keyMessageHandler;
+    // ignore: deprecated_member_use
+    focus?.call(KeyMessage([event], null));
+  }
+  return _ok({'pressed': params['name'], 'frames': await _settle()});
+}
+
+/// Asks for a window of `width` by `height` and waits until it has it.
+Future<developer.ServiceExtensionResponse> _resize(
+  String method,
+  Map<String, String> params,
+) async {
+  final width = double.tryParse(params['width'] ?? '');
+  final height = double.tryParse(params['height'] ?? '');
+  if (width == null || height == null) return _err('width= and height=');
+  final size = Size(width, height);
+  await windowManager.setSize(size);
+  final sw = Stopwatch()..start();
+  while (_viewSize() != size) {
+    if (sw.elapsedMilliseconds > 5000) {
+      return _err('the window stayed at ${_viewSize()}');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+  }
+  final frames = await _settle();
+  return _ok({'width': width, 'height': height, 'frames': frames});
 }
 
 EditableTextState? _editableUnder(Element el) {

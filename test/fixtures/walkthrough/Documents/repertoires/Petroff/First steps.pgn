@@ -1,0 +1,10 @@
+// Color: White
+
+[Event "First steps"]
+[White "Italian"]
+[Black "Two moves"]
+[Result "*"]
+[LineID "first_steps_italian"]
+
+{ A chapter short enough to train to its end. }
+1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 *
