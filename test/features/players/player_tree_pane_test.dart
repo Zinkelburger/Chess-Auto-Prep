@@ -160,7 +160,9 @@ void main() {
 
   testWidgets('a move the book plays is marked, and a reply of theirs it has '
       'no answer to is a gap', (tester) async {
-    const text = '// Color: Black\n\n[Event "1"]\n\n1. e4 e5 2. Nf3 Nc6 *\n';
+    const text =
+        '// Color: Black\n\n[Event "1"]\n\n1. e4 e5 2. Nf3 Nc6 *\n\n'
+        '[Event "About"]\n\n1. -- *\n';
     w.store.documents[kidMain] = Opened(text, scriptedRevision(text));
     await tester.runAsync(() async {
       await w.parts.books.load();
@@ -184,6 +186,7 @@ void main() {
     expect(inRow('e4', find.text('gap')), findsNothing);
     expect(inRow('d4', find.byType(BookMark)), findsNothing);
     expect(inRow('d4', find.text('gap')), findsOneWidget);
+    expect(find.text('--'), findsNothing, reason: 'nobody moves there');
     // At the user's own turn nothing is a gap: 1...c5 is not their answer.
     await tester.tap(find.text('e4'));
     await tester.pump();

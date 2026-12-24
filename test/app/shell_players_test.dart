@@ -127,6 +127,27 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('after a gap is looked at in the book, Back from '
+      'Repertoires goes straight to the person', (tester) async {
+    await w.pumpShell(tester);
+    w.parts.players.choose(player);
+    await tester.pumpAndSettle();
+    await w.requests.open(ChapterRef.at('/collections/player.pgn'), game: 0);
+    await tester.pumpAndSettle();
+    await w.requests.readInRepertoires(kidMain, const ['c5']);
+    await tester.pumpAndSettle();
+    await w.requests.back();
+    await tester.pumpAndSettle();
+    expect(w.requests.mode, Mode.players);
+    w.requests.switchTo(Mode.repertoires);
+    await tester.pumpAndSettle();
+    expect(w.session.source, kidMain);
+    await w.requests.back();
+    await tester.pumpAndSettle();
+    expect(w.requests.mode, Mode.players);
+    expect(w.requests.opened(Mode.players), player.id);
+  });
+
   testWidgets('editing prep notes preserves imported file and alias metadata', (
     tester,
   ) async {

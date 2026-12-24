@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 
 import '../../chess/fen.dart';
 import '../../chess/training/training_line.dart';
+import '../../storage/chapter_files.dart';
 import '../../workspace/book/book_moves.dart';
 import '../../workspace/book/books.dart';
 import '../../workspace/book/repertoire_shelf.dart';
@@ -65,9 +66,16 @@ final class PlayerBook extends ChangeNotifier {
   /// Whether the book in use has anything for [side].
   bool has(Side side) => _chapters(side).isNotEmpty;
 
-  /// How many repertoires of it have chapters for [side].
-  int repertoires(Side side) =>
-      {for (final chapter in _chapters(side)) chapter.repertoire}.length;
+  /// What to call [ref] of the chapters for [side]: by its name, with its
+  /// repertoire's where another has a chapter called the same.
+  String nameOf(ChapterRef ref, Side side) =>
+      _chapters(side).any(
+        (other) =>
+            other.ref.name == ref.name &&
+            other.ref.repertoire != ref.repertoire,
+      )
+      ? '${ref.repertoire} · ${ref.name}'
+      : ref.name;
 
   /// The ways into the book in their games as [theirs].
   LikelyLines as(Side theirs) {

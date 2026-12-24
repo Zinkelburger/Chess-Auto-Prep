@@ -184,7 +184,6 @@ class _PlayerBookPaneState extends State<PlayerBookPane> {
       );
     }
     final cursor = widget.session.cursor.fen;
-    final manyRepertoires = book.repertoires(ours) > 1;
     return ListView(
       children: [
         CountLine(_count(found, theirs), action: _more(context, found)),
@@ -199,9 +198,8 @@ class _PlayerBookPaneState extends State<PlayerBookPane> {
           _LineRow(
             line: line,
             chapter: switch (line.place?.chapter) {
-              final ref? when manyRepertoires =>
-                '${ref.repertoire} · ${ref.name}',
-              final ref => ref?.name,
+              final ref? => book.nameOf(ref, ours),
+              null => null,
             },
             selected: cursor.isAt(line.fen.position),
             hover: _hover,

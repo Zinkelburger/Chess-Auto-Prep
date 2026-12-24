@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../chess/explorer_answer.dart';
 import '../../chess/fen.dart';
+import '../../chess/pgn/tree_edit.dart' show nullMoveSan;
 import '../../ui/app_icons.dart';
 import '../../ui/list_message.dart';
 import '../../ui/pane_header.dart';
@@ -160,6 +161,8 @@ class _PlayerTreePaneState extends State<PlayerTreePane> {
   Iterable<Widget> _moves(Fen fen, ExplorerAnswer answer) {
     final rows = explorerRows(fen, answer);
     final here = widget.book.moves.at(fen, analysis.side.opposite);
+    // A course has nobody move where it talks about the position.
+    final plays = here.moves.where((move) => move.san != nullMoveSan).toList();
     final theirs = fen.whiteToMove == (analysis.side == Side.white);
     final scarce = analysis.gameIndexes.length < scarceGames;
     ExplorerMoveRow row(ExplorerRow row, BookMove? move) => ExplorerMoveRow(
@@ -168,7 +171,7 @@ class _PlayerTreePaneState extends State<PlayerTreePane> {
       book: move,
       gap:
           theirs &&
-          here.moves.isNotEmpty &&
+          plays.isNotEmpty &&
           isCommonReply(row.games, answer.total, scarce: scarce),
       onHover: (anchor) => _hover.rest(
         anchor,
@@ -181,7 +184,7 @@ class _PlayerTreePaneState extends State<PlayerTreePane> {
     return [
       for (final move in rows) row(move, here.leadingTo(move.after)),
       for (final move in here.beside([for (final row in rows) row.after]))
-        row(ExplorerRow.unlisted(move), move),
+        if (plays.contains(move)) row(ExplorerRow.unlisted(move), move),
     ];
   }
 

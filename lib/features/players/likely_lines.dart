@@ -4,7 +4,7 @@ import 'package:dartchess/dartchess.dart' show Side;
 
 import '../../chess/fen.dart';
 import '../../chess/pgn/game_tree.dart' show MoveNode;
-import '../../chess/pgn/tree_edit.dart' show moveNode;
+import '../../chess/pgn/tree_edit.dart' show moveNode, nullMoveSan;
 import '../../chess/repertoire_index.dart';
 import '../../chess/uci_move.dart';
 import '../../storage/chapter_files.dart';
@@ -411,13 +411,20 @@ final class _Walk {
   );
 }
 
-/// What the book has at one position.
+/// What the book has at one position. A ply where a course has nobody move,
+/// to talk about the position, is no move of it.
 final class _BookHere {
   _BookHere(List<BookChapter> book, this._position)
     : _chapters = [
         for (final chapter in book)
           if (chapter.index.movesAt(_position) case final moves?)
-            (chapter, moves),
+            (
+              chapter,
+              {
+                for (final MapEntry(key: uci, value: move) in moves.entries)
+                  if (move.node.san != nullMoveSan) uci: move,
+              },
+            ),
       ];
 
   final String _position;

@@ -100,6 +100,17 @@ void main() {
     expect(found.gaps, 0);
   });
 
+  test('where a course has nobody move, it only talks', () {
+    final found = likelyLines(
+      alexPlays([(10, '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6')]),
+      blackBook({
+        'Open': linesOf(['1. e4 e5 2. Nf3 Nc6 3. -- a6']),
+      }),
+    );
+    expect(moves(found.lines.single), 'e4 e5 Nf3');
+    expect(found.gaps, 0);
+  });
+
   test('positions are matched whatever the order of moves', () {
     final found = likelyLines(
       alexPlays([(10, '1. Nf3 Nf6 2. c4 g6 3. d4 Bg7')]),
