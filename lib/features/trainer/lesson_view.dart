@@ -563,7 +563,7 @@ class _Control extends StatelessWidget {
   );
 
   /// A button's.
-  static const _height = 40.0;
+  static const _height = 32.0;
 
   Widget _control(BuildContext context) => switch (lesson.state) {
     Drilling() => _drilling(),

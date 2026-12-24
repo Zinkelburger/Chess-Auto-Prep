@@ -42,8 +42,8 @@ the outline share one column as two pages, the today row over both.
   opening books`), then `12 lines due` with `Review`, or `No lines due` with
   `Learn` and how many come due the next day (`5 tomorrow`). The button starts a
   sitting over the book; `Learn` is dim when the book has no line never trained.
-  It is the one filled button on Read and Edit; on Train, whose card has its own once it has lines,
-  it is outlined.
+  It is the one filled button on Read and Edit; on Train, whose card has its own
+  once it has lines, it is outlined.
   While a lesson is paused the row says `Training is paused` with `Resume`.
   Paused chapters, excluded lines and model games are not counted.
   `Counting…` until it is known; `Training progress could not be read`.
