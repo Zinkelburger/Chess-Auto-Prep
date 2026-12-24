@@ -3,7 +3,7 @@ final class TrainingOptions {
   const TrainingOptions({
     this.learnLimit = 10,
     this.reviewLimit = 0,
-    this.replyMillis = 700,
+    this.replyMillis = 300,
     this.replayMistakes = true,
     this.rateReviews = false,
     this.repertoirePath = '',
@@ -13,6 +13,8 @@ final class TrainingOptions {
 
   final int learnLimit;
   final int reviewLimit;
+
+  /// How long a right answer stands before the reply is played.
   final int replyMillis;
   final bool replayMistakes;
 
@@ -54,7 +56,7 @@ final class TrainingOptions {
   Map<String, Object> toJson() => {
     'learnLimit': learnLimit,
     'reviewLimit': reviewLimit,
-    'replyMillis': replyMillis,
+    'replyDelay': replyMillis,
     'replayMistakes': replayMistakes,
     'rateReviews': rateReviews,
     'repertoirePath': repertoirePath,
@@ -69,6 +71,8 @@ final class TrainingOptions {
       return n is int ? n.clamp(min, max) : fallback;
     }
 
+    // 700 was the delay nobody had chosen, under the name used before.
+    final before = number('replyMillis', 700, 200, 2000);
     return TrainingOptions(
       repertoirePath: value['repertoirePath'] is String
           ? value['repertoirePath'] as String
@@ -81,7 +85,12 @@ final class TrainingOptions {
           : const {},
       learnLimit: number('learnLimit', 10, 0, 1000),
       reviewLimit: number('reviewLimit', 0, 0, 1000),
-      replyMillis: number('replyMillis', 700, 200, 2000),
+      replyMillis: number(
+        'replyDelay',
+        before == 700 ? 300 : before,
+        200,
+        2000,
+      ),
       replayMistakes: value['replayMistakes'] is bool
           ? value['replayMistakes'] as bool
           : true,

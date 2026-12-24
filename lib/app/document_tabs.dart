@@ -271,13 +271,11 @@ final class DocumentTabs {
       case DocumentChangeKind.saved:
         _saved(change);
       case DocumentChangeKind.moved:
-        ChapterRef? now(ChapterRef ref) => ref.path == path
-            ? ref.inFile(change.movedTo!)
-            : change.folder && p.isWithin(path, ref.path)
-            ? ref.inFile(
-                p.join(change.movedTo!, p.relative(ref.path, from: path)),
-              )
-            : null;
+        ChapterRef? now(ChapterRef ref) {
+          final at = change.pathAfter(ref.path);
+          return at == ref.path ? null : ref.inFile(at);
+        }
+
         requests.placesMoved(now);
         for (final page in [..._pages.values]) {
           final from = page.movedTo ?? page.source;

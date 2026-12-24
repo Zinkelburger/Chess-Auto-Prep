@@ -330,7 +330,7 @@ void main() {
       await next.load();
       expect(next.value.training, options);
       final invalid = Settings.fromJson(
-        '{"training":{"learnLimit":-1,"replyMillis":99999,"drillLimit":10,"shuffleDrill":true}}',
+        '{"training":{"learnLimit":-1,"replyDelay":99999,"drillLimit":10,"shuffleDrill":true}}',
       );
       expect(invalid.training.learnLimit, 0);
       expect(invalid.training.replyMillis, 2000);

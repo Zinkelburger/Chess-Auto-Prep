@@ -12,6 +12,7 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/app_fonts.dart';
 import '../support/repertoire_sides.dart';
 import '../support/window_fixture.dart';
 
@@ -19,6 +20,7 @@ Finder _pane(int index) => find.byKey(ValueKey('action-pane-$index'));
 
 void main() {
   late WindowFixture w;
+  setUpAll(loadAppFonts);
   setUp(() => w = WindowFixture());
   tearDown(() => w.dispose());
 

@@ -73,13 +73,17 @@ comes back to the level it was left on, and Back and Forward keep the id.
 - Train in Repertoires and in Study share one owner (`Trainer`) and one home
   (`TrainingHome`). `TrainingSelection` follows the chapter on the board and
   keeps the scope, picks and pauses; `TrainingOptions` persists the repertoire,
-  review choice and pauses. `DueToday` counts what is due for the list
-  (`TodayStrip`), reading only the files with a line due.
+  review choice and pauses. `TrainingQueues` is what of the scope is due, new,
+  paused or next, worked out from both. `DueToday` counts what is due for the
+  list (`TodayStrip`), reading only the files with a line due today or tomorrow.
+  The lesson puts its position, verdict, arrows and slide on the board through
+  one `BoardClaim` (`Trainer.board`, then `Trainer.recap` once it is over);
+  `BoardBadge` in `workspace/board/` is the mark on a square's corner.
   Analysis/Explorer help opens a scratch study detour at the lesson position;
   Resume restores the retained lesson. A mode, card, tab or file detour suspends the current
   lesson and its timers; Resume reclaims the board in the visible Train pane.
-  `Stop for now` ends it. Accepted ratings finish saving while paused; a changed
-  source invalidates the retained lesson. Training records remain under Documents.
+  `Stop for now` ends it. Accepted ratings finish saving while paused; the lesson
+  follows every change to its files. Training records remain under Documents.
 - The analysis board (`chess/pgn/analysis_board.dart`, `DocumentSession.showAnalysisBoard`)
   takes the clipboard and the board editor through `app/board_doors.dart`.
   Ctrl+V reads by content: a FEN (quoted, a `[FEN "…"]` tag, or cut short and

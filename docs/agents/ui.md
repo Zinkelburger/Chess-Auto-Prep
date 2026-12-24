@@ -26,7 +26,8 @@ surface, filters, and the Do's and Don'ts. Read it before changing anything
 the player sees, and update it when a deliberate design rule changes.
 
 In code, `lib/ui/theme.dart` owns every visual value (`Space`, `IconSize`,
-text styles, colours); widgets never hard-code them. Keyboard bindings live in
+text styles, colours), but for what is drawn over the pieces, in
+`lib/ui/board_marks.dart`; widgets never hard-code them. Keyboard bindings live in
 `ui/app_keys.dart`, which controls show in their tooltips and Settings lists.
 Moves are rendered through `ui/move_notation.dart`.
 

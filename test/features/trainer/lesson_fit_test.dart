@@ -109,7 +109,7 @@ void main() {
           await tester.pump(const Duration(seconds: 2));
           await tester.pumpAndSettle();
         }
-        inView(find.text('Line complete!'));
+        inView(find.text('Line complete'));
         inView(find.widgetWithText(FilledButton, 'Good · 10d'));
         inView(find.widgetWithText(OutlinedButton, 'Again · now'));
         inView(find.text('Stop for now'));

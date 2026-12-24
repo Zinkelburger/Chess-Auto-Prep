@@ -179,11 +179,13 @@ void main() {
     for (final move in answers) {
       lesson.next();
       lesson.play(move);
-      await tester.pump(reply * 2);
+      await tester.pump(reply);
+      await tester.pump(theirMoveDelay);
     }
     for (final move in answers) {
       lesson.play(move);
       await tester.pump(reply);
+      await tester.pump(theirMoveDelay);
     }
     await tester.pump(finishedPause);
     expect(w.progress.reviews.keys, [expected]);

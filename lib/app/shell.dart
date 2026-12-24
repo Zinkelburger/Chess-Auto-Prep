@@ -107,10 +107,11 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   /// lesson reaches as well as the field.
   final _moves = MoveEntry();
 
-  /// Who holds the board: a lesson first, then the explorer Book's free
-  /// board.
+  /// Who holds the board: a lesson first, then its recap, a puzzle, and the
+  /// explorer Book's free board.
   late final _claim = FirstClaim([
     _train.lines.board,
+    _train.lines.recap,
     _train.puzzles.board,
     _ws.tree.board,
   ]);
@@ -444,8 +445,12 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   }
 
   /// A clicked engine line goes to the Book's free board, follows stored
-  /// moves on a revealed puzzle, or plays into the document.
-  void _engineMove(String uci) => _suggestedMove(uci, book: _ws.tree.watching);
+  /// moves on a revealed puzzle, or plays into the document. The document is
+  /// not what a recap has on the board, so nothing is played there.
+  void _engineMove(String uci) {
+    if (_train.lines.recap.value != null) return;
+    _suggestedMove(uci, book: _ws.tree.watching);
+  }
 
   void _suggestedMove(String uci, {bool book = false}) {
     final puzzle = _train.puzzles.up;

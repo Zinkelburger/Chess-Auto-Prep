@@ -17,48 +17,39 @@ import '../support/window_fixture.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test(
-    'retained training follows its origin when the detour file changes',
-    () async {
-      final app = WindowFixture();
-      addTearDown(app.dispose);
-      await app.library.refresh();
-      await app.session.open(kidMain);
-      await app.lineTrainer.reload();
-      app.lineTrainer.learn();
-      final lesson = app.lineTrainer.lesson!;
-      await app.session.open(benkoMain);
-      expect(lesson.suspended, isTrue);
-      expect(
-        await app.library.renameChapter(benkoMain, 'Detour'),
-        isA<LibraryDone>(),
-      );
-      await pumpEventQueue();
-      expect(app.lineTrainer.lesson, same(lesson));
-      expect(
-        await app.library.renameChapter(kidMain, 'Origin'),
-        isA<LibraryDone>(),
-      );
-      await pumpEventQueue();
-      expect(
-        app.lineTrainer.lesson,
-        isNull,
-        reason: 'the training source changed',
-      );
-    },
-  );
+  test('a paused sitting follows its own file when that is renamed', () async {
+    final app = WindowFixture();
+    addTearDown(app.dispose);
+    await app.library.refresh();
+    await app.session.open(kidMain);
+    await app.lineTrainer.reload();
+    app.lineTrainer.learn();
+    final lesson = app.lineTrainer.lesson!;
+    await app.session.open(benkoMain);
+    expect(lesson.suspended, isTrue);
+    expect(
+      await app.library.renameChapter(benkoMain, 'Detour'),
+      isA<LibraryDone>(),
+    );
+    await pumpEventQueue();
+    expect(app.lineTrainer.lesson, same(lesson));
+    expect(
+      await app.library.renameChapter(kidMain, 'Origin'),
+      isA<LibraryDone>(),
+    );
+    await pumpEventQueue();
+    expect(app.lineTrainer.lesson, same(lesson));
+    expect(lesson.line.key.source, '/repertoires/KID/Origin.pgn');
+  });
 
-  test('saving a section in Chapter scope keeps the sitting going', () async {
+  test('saving a section keeps the sitting going, whatever its scope', () async {
     const path = '/repertoires/KID/Week 1/Course.pgn';
     const text =
         '// Color: White\n\n[Event "Italian"]\n[ChapterName "A"]\n\n1. e4 e5 *\n\n'
         '[Event "Alapin"]\n[ChapterName "B"]\n\n1. e4 c5 *\n';
     final a = ChapterRef.at(path, section: 'A');
     final b = ChapterRef.at(path, section: 'B');
-    for (final (scope, keeps) in [
-      (TrainScope.chapter, true),
-      (TrainScope.repertoire, false),
-    ]) {
+    for (final scope in [TrainScope.chapter, TrainScope.repertoire]) {
       final app = WindowFixture();
       addTearDown(app.dispose);
       app.store.documents[a.wholeFile] = Opened(text, scriptedRevision(text));
@@ -84,11 +75,7 @@ void main() {
       await app.parts.catalog.synchronize();
       await pumpEventQueue();
       expect(app.session.source, a);
-      expect(
-        app.lineTrainer.lesson,
-        keeps ? same(lesson) : isNot(same(lesson)),
-        reason: '$scope',
-      );
+      expect(app.lineTrainer.lesson, same(lesson), reason: '$scope');
     }
   });
 

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import 'chapter_files.dart';
 import 'document_ref.dart';
 import 'edit_scope.dart';
 import 'pending_writes.dart';
@@ -37,6 +38,29 @@ final class DocumentChange {
   /// What this save wrote, for whoever has to know what the file still
   /// holds; null when the event does not have it.
   final String? text;
+
+  /// Where the file or folder at [path] is after this change.
+  String pathAfter(String path) {
+    final to = movedTo;
+    if (to == null) return path;
+    return p.equals(path, this.path)
+        ? to
+        : p.isWithin(this.path, path)
+        ? p.join(to, p.relative(path, from: this.path))
+        : path;
+  }
+
+  /// What [ref] is called after this change, and where it is.
+  ChapterRef chapterAfter(ChapterRef ref) {
+    final to = pathAfter(ref.path);
+    final moved = to == ref.path ? ref : ref.inFile(to);
+    return renamed.fold(
+      moved,
+      (ref, change) => change.path == ref.path && change.from == ref.section
+          ? ChapterRef.at(ref.path, heading: ref.heading, section: change.to)
+          : ref,
+    );
+  }
 
   bool touches(String root) =>
       path == root ||

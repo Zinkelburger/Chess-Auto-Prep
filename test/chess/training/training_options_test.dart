@@ -18,7 +18,7 @@ void main() {
     const options = TrainingOptions.defaults;
     expect(
       (options.learnLimit, options.reviewLimit, options.replyMillis),
-      (10, 0, 700),
+      (10, 0, 300),
     );
     expect(
       (options.replayMistakes, options.rateReviews, options.reviewAll),
@@ -59,7 +59,7 @@ void main() {
         TrainingOptions.fromJson(<String, Object?>{
           'learnLimit': learn,
           'reviewLimit': review,
-          'replyMillis': reply,
+          'replyDelay': reply,
         });
     final low = read(-1, -1, 199);
     expect((low.learnLimit, low.reviewLimit, low.replyMillis), (0, 0, 200));
@@ -78,6 +78,13 @@ void main() {
       (bottom.learnLimit, bottom.reviewLimit, bottom.replyMillis),
       (0, 0, 200),
     );
+  });
+
+  test('a delay chosen under its old name is kept, the old default is not', () {
+    int read(int before) => TrainingOptions.fromJson(<String, Object?>{
+      'replyMillis': before,
+    }).replyMillis;
+    expect((read(1200), read(700)), (1200, 300));
   });
 
   test('paused scopes keep only their names', () {
