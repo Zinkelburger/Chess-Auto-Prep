@@ -2,7 +2,10 @@ import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter_edit.dart';
 import 'package:chess_auto_prep/chess/pgn/games_written.dart';
 import 'package:chess_auto_prep/chess/tactics/analyzed_games.dart';
+import 'package:chess_auto_prep/chess/tactics/mining.dart';
+import 'package:chess_auto_prep/chess/tactics/mistake_counts.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle.dart';
+import 'package:chess_auto_prep/chess/tactics/reviewed_game.dart';
 import 'package:chess_auto_prep/features/my_games/set_additions.dart';
 import 'package:chess_auto_prep/features/my_games/tactics_set.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
@@ -10,6 +13,7 @@ import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/workspace/document/document_saver.dart'
     hide Saved;
 import 'package:chess_auto_prep/workspace/document/document_session.dart';
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/my_games_fixture.dart';
@@ -119,6 +123,28 @@ void main() {
       final result = await additions.add('lichess_abc', [minedScholarsMate()]);
       expect((result as Added).added, 0);
       expect(setText(), tacticsSet);
+    });
+
+    test('a game asked for by hand adds the side that was not asked for '
+        'before, once', () async {
+      ReviewedMistakes game(Side side, List<MinedPuzzle> puzzles) => (
+        id: 'lichess_abc',
+        side: side,
+        puzzles: puzzles,
+        counts: const MistakeCounts(blunders: 1),
+      );
+      final white = game(Side.white, const []);
+      final black = game(Side.black, [minedScholarsMate()]);
+      expect((await additions.addAsked(white) as Added).added, 0);
+      expect((await additions.addAsked(black) as Added).added, 1);
+      additions.acknowledge(SetAdditions.askedKey(black));
+      expect((await additions.addAsked(black) as Added).added, 0);
+      expect(
+        puzzlesOf(
+          parseChapter(name: 'Default', text: setText()).lines,
+        ).where((puzzle) => puzzle.fen == minedScholarsMate().fen),
+        hasLength(1),
+      );
     });
 
     test('an unconfirmed checkpoint whose puzzle changed its answer is not '

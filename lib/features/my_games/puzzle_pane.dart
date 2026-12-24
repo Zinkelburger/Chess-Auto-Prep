@@ -206,7 +206,12 @@ class _FeedbackLine extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme.bodyMedium;
     final (words, colour) = switch (up.feedback) {
-      null => ('Find the best move.', scheme.onSurface),
+      null => (
+        up.puzzle.played == null
+            ? 'Find the best move.'
+            : 'Find a better move.',
+        scheme.onSurface,
+      ),
       Correct(:final found, :final of) => (
         'Correct! ($found/$of)',
         scheme.primary,

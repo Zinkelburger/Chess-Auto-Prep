@@ -1,18 +1,25 @@
 import 'dart:async';
 
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 
 import '../../chess/fen.dart';
+import '../../chess/pgn/collection_player.dart' show PlayerSides;
+import '../../chess/pgn/game_text.dart' show PgnHeader;
 import '../../chess/pgn/pgn_reader.dart';
 import '../../chess/tactics/analyzed_games.dart' show isAnalyzed;
 import '../../chess/tactics/game_ids.dart';
 import '../../chess/tactics/mining.dart';
 import '../../chess/tactics/mistake_counts.dart';
+import '../../chess/tactics/puzzle.dart' show PuzzleNote;
 import '../../chess/tactics/reviewed_game.dart';
+import '../../chess/tactics/right_answers.dart';
 import '../../diagnostics/log.dart';
 import '../../engines/engine.dart';
 import '../../engines/engine_line.dart';
 import '../../engines/engine_supervisor.dart';
+import '../../engines/right_answers_check.dart';
 import '../../net/recent_games.dart';
 import '../../storage/my_accounts.dart';
 import '../../storage/my_games_files.dart';
@@ -21,9 +28,13 @@ import '../../storage/settings_store.dart';
 import '../../workspace/analysis/engine_jobs.dart';
 import 'set_additions.dart';
 
-/// How many of each account's newest games a review looks at: the old
-/// app's `last 20 games`.
+/// How many of each account's games a review looks at: the newest it has not
+/// done, so pressing again goes on backwards.
 const reviewWindow = 20;
+
+/// All the games that just came down are looked at in one go, up to this
+/// many: a weekend's, not a year's.
+const mostReviewed = 100;
 
 /// Where the review of the user's games stands. `my_games_words.dart` has
 /// the one line the screen shows for each.
@@ -36,22 +47,34 @@ final class MyGamesIdle extends MyGamesStatus {
 }
 
 final class MyGamesDownloading extends MyGamesStatus {
-  const MyGamesDownloading({this.pausing = false});
+  const MyGamesDownloading({this.pausing = false, this.progress = ''});
+
+  /// How far the site is, in its own words: `340 games downloaded`.
+  final String progress;
 
   /// Pause was pressed: the review stops once the games are in.
   final bool pausing;
 }
 
+/// What a download did not bring: the sites it did not happen for, so their
+/// saved games stood in, and what of a site's games could not be read. The
+/// next download asks for both again.
+final class GamesMissed {
+  const GamesMissed({this.notReached = const {}, this.unread = const {}});
+
+  final Set<GameSite> notReached;
+  final Map<GameSite, List<String>> unread;
+}
+
 /// [done] of [total] games are reviewed, and [added] puzzles are in the
-/// set. [notReached] are the sites whose download did not happen, so their
-/// saved games stood in.
+/// set.
 final class MyGamesReviewing extends MyGamesStatus {
   const MyGamesReviewing({
     required this.done,
     required this.total,
     this.added = 0,
     this.pausing = false,
-    this.notReached = const {},
+    this.missed = const GamesMissed(),
   });
 
   final int done;
@@ -60,31 +83,39 @@ final class MyGamesReviewing extends MyGamesStatus {
 
   /// Pause was pressed: the review stops after the game being looked at.
   final bool pausing;
-  final Set<GameSite> notReached;
+  final GamesMissed missed;
 }
 
 final class MyGamesPaused extends MyGamesStatus {
   const MyGamesPaused({
     required this.left,
     this.added = 0,
-    this.notReached = const {},
+    this.missed = const GamesMissed(),
   });
 
   final int left;
   final int added;
-  final Set<GameSite> notReached;
+  final GamesMissed missed;
 }
 
 final class MyGamesDone extends MyGamesStatus {
   const MyGamesDone({
     required this.reviewed,
     this.added = 0,
-    this.notReached = const {},
+    this.hidden = 0,
+    this.older = 0,
+    this.missed = const GamesMissed(),
   });
 
   final int reviewed;
   final int added;
-  final Set<GameSite> notReached;
+
+  /// How many of those puzzles the list's filters leave out.
+  final int hidden;
+
+  /// How many saved games of the chosen time controls no review has done.
+  final int older;
+  final GamesMissed missed;
 }
 
 /// No games came down and none are saved for the accounts that failed.
@@ -121,6 +152,10 @@ typedef ReviewEngine = Future<EngineStart> Function();
 /// A game waiting to be reviewed.
 typedef _Queued = ({GameSite site, String username, String id, String text});
 
+/// One account's games to review now, how many more there are, and whether
+/// any are saved at all.
+typedef _ToReview = ({List<_Queued> games, int older, bool saved});
+
 /// The user's accounts and the review of their games: download the newest
 /// games of each account, let Stockfish judge every move the user made in
 /// them, and add their mistakes to the tactics set as puzzles.
@@ -148,20 +183,30 @@ final class MyGames extends ChangeNotifier {
 
   final PendingWrites pendingWrites;
 
+  /// The side the user had in the game [tags] describe, by their usernames;
+  /// null when neither name is one of them, or both are.
+  Side? sideIn(List<PgnHeader> tags) => {
+    for (final account in _accounts.values)
+      ?PlayerSides(account.username, const []).of(tags),
+  }.singleOrNull;
+
   /// Puts the mistakes a review marked in [games] into the puzzles, one
-  /// write a game, as the review of the downloaded games does. Answers how
+  /// write a game, as the review of the downloaded games does. [others] are
+  /// the opponent's in a game of the user's: they become puzzles too, but
+  /// are not counted as what the user did there. Answers how
   /// many puzzles were new, how many of those the list's filters hide, and
   /// what went wrong when a game was not saved.
   Future<({int added, int hidden, String? problem})> addReviewed(
-    List<ReviewedMistakes> games,
-  ) async {
+    List<ReviewedMistakes> games, {
+    Set<ReviewedMistakes> others = const {},
+  }) async {
     var added = 0;
     final known = await _set.positions();
     for (final game in games) {
-      switch (await _set.add(game.id, game.puzzles, counts: game.counts)) {
+      switch (await _set.addAsked(game, counted: !others.contains(game))) {
         case Added(added: final more):
           added += more;
-          _set.acknowledge(game.id);
+          _set.acknowledge(SetAdditions.askedKey(game));
         case NotAdded(:final reason):
           return (added: added, hidden: 0, problem: reason);
       }
@@ -187,6 +232,11 @@ final class MyGames extends ChangeNotifier {
   Map<GameSite, Account> _accounts = const {};
   MyGamesStatus _status = const MyGamesIdle();
   List<_Queued> _queue = const [];
+
+  /// The saved games left for another time when the queue was made, and the
+  /// puzzles there were then.
+  int _older = 0;
+  Set<Fen>? _puzzlesBefore;
 
   /// Quits the engine of the review under way; null between reviews.
   Future<void> Function()? _quit;
@@ -325,10 +375,10 @@ final class MyGames extends ChangeNotifier {
 
   Future<void> _start() async {
     if (running) return;
-    var (added, notReached) = switch (_status) {
-      MyGamesPaused(:final added, :final notReached) => (added, notReached),
-      MyGamesFailed(:final added) => (added, const <GameSite>{}),
-      _ => (0, const <GameSite>{}),
+    var (added, missed) = switch (_status) {
+      MyGamesPaused(:final added, :final missed) => (added, missed),
+      MyGamesFailed(:final added) => (added, const GamesMissed()),
+      _ => (0, const GamesMissed()),
     };
     if (_queue.isNotEmpty) {
       _become(MyGamesReviewing(done: 0, total: _queue.length, added: added));
@@ -336,13 +386,22 @@ final class MyGames extends ChangeNotifier {
       if (retried == null || _disposed) return;
       added = retried;
       if (!await _dropDone()) return;
-      if (_queue.isEmpty) {
-        return _become(MyGamesDone(reviewed: 0, added: added));
-      }
-      return _review(notReached, added);
+      if (_queue.isEmpty) return _become(await _done(0, added, missed));
+      return _review(missed, added);
     }
-    final missed = await _download();
-    if (missed != null) await _review(missed, 0);
+    final fetched = await _download();
+    if (fetched != null) await _review(fetched, 0);
+  }
+
+  Future<MyGamesDone> _done(int reviewed, int added, GamesMissed missed) async {
+    final before = _puzzlesBefore;
+    return MyGamesDone(
+      reviewed: reviewed,
+      added: added,
+      hidden: added == 0 || before == null ? 0 : await _set.hidden(before),
+      older: _older,
+      missed: missed,
+    );
   }
 
   Future<int?> _retryCheckpoints(int added) async {
@@ -381,7 +440,7 @@ final class MyGames extends ChangeNotifier {
             total: r.total,
             added: r.added,
             pausing: true,
-            notReached: r.notReached,
+            missed: r.missed,
           ),
         );
       default:
@@ -398,112 +457,246 @@ final class MyGames extends ChangeNotifier {
   /// Fetches every account's games and queues the ones not reviewed yet.
   /// Answers the sites that were not reached when there is something to
   /// review now, or null when the job ends here.
-  Future<Set<GameSite>?> _download() async {
+  Future<GamesMissed?> _download() async {
     await load();
     if (_accounts.isEmpty) {
       _become(const MyGamesFailed(MyGamesProblem.noAccounts));
       return null;
     }
     _become(const MyGamesDownloading());
+    final done = await _set.analyzed();
+    if (_disposed) return null;
+    if (done == null) {
+      _become(const MyGamesFailed(MyGamesProblem.setUnreadable));
+      return null;
+    }
+    _puzzlesBefore = await _set.positions();
+    _older = 0;
+    var saved = false;
     final games = <_Queued>[];
+    final unread = <GameSite, List<String>>{};
     final problems = <GameSite, GamesNotFetched>{};
     final accounts = Map<GameSite, Account>.of(_accounts);
     for (final source in _sites) {
       final account = accounts[source.site];
       if (account == null) continue;
-      games.addAll(await _gamesOf(source, account.username, problems));
+      final found = await _gamesOf(
+        source,
+        account.username,
+        done,
+        problems,
+        unread,
+      );
       if (_disposed) return null;
+      games.addAll(found.games);
+      _older += found.older;
+      saved |= found.saved;
     }
-    if (games.isEmpty && problems.isNotEmpty) {
+    if (games.isEmpty && !saved && problems.isNotEmpty) {
       _become(MyGamesNotDownloaded(problems));
       return null;
     }
     _queue = games;
     if (!await _dropDone()) return null;
-    final missed = problems.keys.toSet();
+    final missed = GamesMissed(
+      notReached: problems.keys.toSet(),
+      unread: unread,
+    );
     if (_queue.isEmpty) {
-      _become(MyGamesDone(reviewed: 0, notReached: missed));
+      _become(await _done(0, 0, missed));
       return null;
     }
     if (_pausing) {
-      _become(MyGamesPaused(left: _queue.length, notReached: missed));
+      _become(MyGamesPaused(left: _queue.length, missed: missed));
       return null;
     }
     return missed;
   }
 
-  /// [username]'s newest games from [source], kept for the next time the
-  /// site cannot be reached; or the kept ones when it cannot be now.
-  Future<List<_Queued>> _gamesOf(
+  /// [username]'s games from [source], saved, then the newest saved ones
+  /// not [done]; from the saved ones alone when the site cannot be reached.
+  Future<_ToReview> _gamesOf(
     RecentGames source,
     String username,
+    Set<String> done,
     Map<GameSite, GamesNotFetched> problems,
+    Map<GameSite, List<String>> unread,
   ) async {
     final site = source.site;
-    final max = await _toAskFor(site, username);
-    GamesFetch fetched;
-    try {
-      fetched = await source.recent(username, max: max);
-    } on Object {
-      fetched = const GamesNotFetched(GamesProblem.unreachable);
-    }
-    List<String>? fetchedGames;
-    var kept = false;
+    final began = _now();
+    final (:fetched, :hadSome, :saved) = await _fetch(source, username);
+    final speeds = this.speeds;
+    var window = reviewWindow;
+    List<String>? unsaved;
     switch (fetched) {
-      case GamesFetched(:final games, :final unread, :final complete):
-        fetchedGames = games;
+      case GamesFetched(:final games, :final complete):
         if (!complete) {
-          log.w('download ${site.label} games', 'not read: $unread');
+          unread[site] = fetched.unread;
+          log.w(
+            'download ${site.label} games',
+            'not read: ${fetched.unread.join(', ')}',
+          );
         }
-        kept = await _keep(site, username, games, _now(), complete: complete);
+        final added = await _keep(
+          site,
+          username,
+          games,
+          began,
+          complete: complete,
+        );
+        if (added == null) unsaved = games;
+        // An account's first download is years of games; after that it is
+        // what was played since the last one.
+        if (hadSome && added != null) {
+          window = added.length.clamp(reviewWindow, mostReviewed);
+        }
       case final GamesNotFetched failed:
         problems[site] = failed;
     }
     // The saved file is the review's source, as on an offline launch; games
-    // that came down but could not be saved are reviewed all the same.
-    final speeds = this.speeds;
-    final snapshot = await _cache.snapshotNewest(
+    // that came down but could not be saved come before it.
+    final read = await _cache.snapshotNewest(
       site,
       username,
-      max: reviewWindow,
+      max: unsaved == null ? window : window + unsaved.length,
       speeds: speeds,
+      except: done,
     );
-    final List<String> texts;
-    if (fetchedGames != null && !kept) {
-      // The saved file lacks this download: its games come first, then the
-      // saved ones it did not bring again.
-      final seen = <String>{};
-      texts = [
-        for (final game in [
-          ...fetchedGames.where((game) => keepsSpeed(speeds, game)),
-          if (snapshot is CachedGamesSnapshot)
-            for (final saved in snapshot.games) saved.text,
-        ])
-          if (gameIdIn(game) case final id when id.isEmpty || seen.add(id))
-            game,
-      ].take(reviewWindow).toList();
-    } else if (snapshot is CachedGamesSnapshot &&
-        (snapshot.games.isNotEmpty || fetchedGames == null)) {
-      texts = [for (final game in snapshot.games) game.text];
-    } else {
-      if (snapshot case CachedGamesUnavailable(:final detail)) {
-        log.w('read the saved ${site.label} games', detail);
-      }
-      texts = [
-        for (final game in fetchedGames ?? const <String>[])
-          if (keepsSpeed(speeds, game)) game,
-      ].take(reviewWindow).toList();
+    if (read case CachedGamesUnavailable(:final detail)) {
+      log.w('read the saved ${site.label} games', detail);
     }
-    return [
-      for (final text in texts)
-        (site: site, username: username, id: gameIdIn(text), text: text),
+    final snapshot = read is CachedGamesSnapshot ? read : null;
+    final seen = <String>{...done};
+    final texts = [
+      for (final game in [
+        ...?unsaved?.where((game) => keepsSpeed(speeds, game)),
+        for (final game in snapshot?.games ?? const <CachedGame>[]) game.text,
+      ])
+        if (gameIdIn(game) case final id when id.isEmpty || seen.add(id)) game,
     ];
+    return (
+      games: [
+        for (final text in texts.take(window))
+          (site: site, username: username, id: gameIdIn(text), text: text),
+      ],
+      older:
+          (snapshot?.left ?? 0) +
+          (texts.length > window ? texts.length - window : 0),
+      saved: saved,
+    );
+  }
+
+  /// Every game of the chosen time controls the saved file may not have
+  /// yet, whether it had any of them, and whether it has any game. That is
+  /// what was played since the last download that left nothing out, or for
+  /// one with no such download the newest [bookCheckWindow] and whatever
+  /// lies between those and the games already saved.
+  Future<({GamesFetch fetched, bool hadSome, bool saved})> _fetch(
+    RecentGames source,
+    String username,
+  ) async {
+    final site = source.site;
+    Future<GamesFetch> ask(Set<GameSpeed> speeds, {DateTime? since}) async {
+      try {
+        return await source.recent(
+          username,
+          max: since == null ? bookCheckWindow : null,
+          since: since,
+          speeds: speeds,
+          progress: _progress,
+        );
+      } on Object catch (error) {
+        log.w('download ${site.label} games', error);
+        return const GamesNotFetched(GamesProblem.unreachable);
+      }
+    }
+
+    // Read once per time control asked of: a chip turned on since the last
+    // download has games from before it to catch up on.
+    final notes = await _cache.notes.read();
+    final file = await _cache.snapshotNewest(site, username, max: 0);
+    final there = file is CachedGamesSnapshot && file.revision != null;
+    final complete = there
+        ? notes.complete[_fileOf(site, username)] ??
+              const <GameSpeed, DateTime>{}
+        : const <GameSpeed, DateTime>{};
+    final kept = speeds.where(complete.containsKey).toSet();
+    final behind = speeds.difference(kept);
+    final parts = <GamesFetch>[];
+    if (kept.isNotEmpty) {
+      final since = kept
+          .map((speed) => complete[speed]!)
+          .reduce((a, b) => a.isBefore(b) ? a : b);
+      parts.add(await ask(kept, since: since.subtract(_overlap)));
+    }
+    var hadSome = kept.isNotEmpty;
+    if (behind.isNotEmpty && parts.every((part) => part is GamesFetched)) {
+      final saved = await _cache.snapshotNewest(
+        site,
+        username,
+        max: bookCheckWindow,
+        speeds: behind,
+      );
+      final games = saved is CachedGamesSnapshot
+          ? saved.games
+          : const <CachedGame>[];
+      final oldest = [
+        for (final game in games.reversed) ?playedOn(game.text),
+      ].firstOrNull;
+      var enough = false;
+      if (oldest != null) {
+        hadSome = true;
+        final since = await ask(behind, since: oldest.subtract(_overlap));
+        parts.add(since);
+        enough =
+            since is! GamesFetched ||
+            {
+                  for (final game in games) gameIdIn(game.text),
+                  for (final game in since.games) gameIdIn(game),
+                }.length >=
+                bookCheckWindow;
+      }
+      if (!enough) parts.add(await ask(behind));
+    }
+    return (
+      fetched: _joined(parts),
+      hadSome: hadSome,
+      saved: file is CachedGamesSnapshot && file.left > 0,
+    );
+  }
+
+  /// A game under way when the last download began ended after it.
+  static const _overlap = Duration(days: 1);
+
+  /// The parts of one download as one. The first deciding that nothing came
+  /// down is that; a later one is a part that could not be read.
+  static GamesFetch _joined(List<GamesFetch> parts) {
+    if (parts.first is GamesNotFetched || parts.length == 1) return parts.first;
+    return GamesFetched(
+      [
+        for (final part in parts)
+          if (part is GamesFetched) ...part.games,
+      ],
+      unread: [
+        for (final part in parts)
+          if (part is GamesFetched) ...part.unread else 'older games',
+      ],
+    );
+  }
+
+  String _fileOf(GameSite site, String username) =>
+      p.basename(_cache.refFor(site, username).path);
+
+  void _progress(String words) {
+    if (_status case MyGamesDownloading(:final pausing)) {
+      _become(MyGamesDownloading(pausing: pausing, progress: words));
+    }
   }
 
   /// Saves a download and dates the account by it. The file is a cache: a
   /// save that fails is logged, and the next download simply tries again.
-  /// Whether the games were saved.
-  Future<bool> _keep(
+  /// The games the file did not have, or null when they were not saved.
+  Future<List<String>?> _keep(
     GameSite site,
     String username,
     List<String> games,
@@ -520,33 +713,24 @@ final class MyGames extends ChangeNotifier {
       );
       if (kept case GamesNotKept(:final detail)) {
         log.w('save the ${site.label} download', detail);
-        return false;
+        return null;
       }
-      // Part of a download is kept but not recorded as one.
-      if (!complete) return true;
+      final added = (kept as GamesKept).added;
+      // Part of a download is kept but not recorded as one, so the next
+      // asks for all of it again.
+      if (!complete) return added;
+      await _cache.notes.update(
+        (notes) => notes.completed(_fileOf(site, username), speeds, when),
+      );
       if (await _store.setDownloaded(site, when, expectedUsername: username) &&
           _accounts[site]?.username == username) {
         _accounts = {..._accounts, site: Account(username, downloaded: when)};
       }
-      return true;
+      return added;
     } on Object catch (error) {
       log.w('save the ${site.label} download', error);
-      return false;
+      return null;
     }
-  }
-
-  /// The review looks at the newest [reviewWindow] games, and the book check
-  /// reads the newest [bookCheckWindow] saved ones: until that many are
-  /// saved, a download asks for that many, and after that only for what a
-  /// review needs.
-  Future<int> _toAskFor(GameSite site, String username) async {
-    final saved = await _cache.snapshotNewest(
-      site,
-      username,
-      max: bookCheckWindow,
-    );
-    final count = saved is CachedGamesSnapshot ? saved.games.length : 0;
-    return count < bookCheckWindow ? bookCheckWindow : reviewWindow;
   }
 
   /// Takes the games reviewed since they were queued off the queue, and any
@@ -567,7 +751,7 @@ final class MyGames extends ChangeNotifier {
     return true;
   }
 
-  Future<void> _review(Set<GameSite> notReached, int added) async {
+  Future<void> _review(GamesMissed missed, int added) async {
     final total = _queue.length;
     _become(
       MyGamesReviewing(
@@ -575,7 +759,7 @@ final class MyGames extends ChangeNotifier {
         total: total,
         added: added,
         pausing: _pausing,
-        notReached: notReached,
+        missed: missed,
       ),
     );
     final jobs = _jobs;
@@ -594,17 +778,13 @@ final class MyGames extends ChangeNotifier {
       );
     }
     try {
-      await _reviewOnEngine(total, added, notReached);
+      await _reviewOnEngine(total, added, missed);
     } finally {
       jobs?.release(this);
     }
   }
 
-  Future<void> _reviewOnEngine(
-    int total,
-    int added,
-    Set<GameSite> notReached,
-  ) async {
+  Future<void> _reviewOnEngine(int total, int added, GamesMissed missed) async {
     final EngineStart start;
     try {
       start = await _engine();
@@ -629,7 +809,7 @@ final class MyGames extends ChangeNotifier {
         _quit = stop;
         MyGamesStatus ended;
         try {
-          ended = await _reviewQueue(engine, total, added, notReached);
+          ended = await _reviewQueue(engine, total, added, missed);
         } on Object catch (error) {
           ended = MyGamesFailed(
             MyGamesProblem.engine,
@@ -659,7 +839,7 @@ final class MyGames extends ChangeNotifier {
     Engine engine,
     int total,
     int added,
-    Set<GameSite> notReached,
+    GamesMissed missed,
   ) async {
     var done = 0;
     while (_queue.isNotEmpty && !_pausing) {
@@ -692,17 +872,13 @@ final class MyGames extends ChangeNotifier {
           total: total,
           added: added,
           pausing: _pausing,
-          notReached: notReached,
+          missed: missed,
         ),
       );
     }
     return _queue.isEmpty
-        ? MyGamesDone(reviewed: done, added: added, notReached: notReached)
-        : MyGamesPaused(
-            left: _queue.length,
-            added: added,
-            notReached: notReached,
-          );
+        ? await _done(done, added, missed)
+        : MyGamesPaused(left: _queue.length, added: added, missed: missed);
   }
 
   void _become(MyGamesStatus status) {
@@ -772,7 +948,17 @@ Future<GameReview?> reviewGame(
     if (kind == null) continue;
     counts = counts.plus(kind);
     final puzzle = minedFrom(move, before, after, game);
-    if (puzzle != null) found.add(puzzle);
+    if (puzzle == null) continue;
+    final right = await findRightAnswers(
+      engine,
+      puzzle.fen,
+      puzzle.answer,
+      mate: missedMate(PuzzleNote.parse(puzzle.note)),
+      upTo: mostAnswers,
+    );
+    if (right == null) return null;
+    // Where almost anything was better there is no move to find.
+    if (right.first.length <= mostAnswers) found.add(puzzle.answeredBy(right));
   }
   return (puzzles: found, counts: counts);
 }

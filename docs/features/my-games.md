@@ -19,8 +19,9 @@ keeps a puzzle on the board only beside its controls, and
 `lib/app/mode_wiring.dart` wires it all. Pure parts are in
 `lib/chess/tactics/` and `lib/chess/book/`; downloads in
 `lib/net/recent_games.dart`; the games cache and usernames in
-`lib/storage/my_games_files.dart` and `lib/storage/my_accounts.dart`; the
-alternative-answer check in `lib/engines/alternative_answer.dart`. The verdict
+`lib/storage/my_games_files.dart`, `my_games_notes.dart` and `my_accounts.dart`;
+which moves solve a puzzle in `lib/chess/tactics/right_answers.dart` and
+`lib/engines/right_answers_check.dart`. The verdict
 panel, the repertoire index and the book chip are shared with other modes
 (`lib/workspace/book/`).
 
@@ -149,23 +150,33 @@ readable `TimeControl` always passes; daily/correspondence counts as
 `Classical`.
 
 **Get games** — the transport button or Actions `Get games` → one pausable
-job per press. For each account: download (200 games while fewer than 200 are
-saved, else 20), save into the games cache, then take the newest 20 saved
-games of the chosen speeds that no review has done. Each is judged by a
-Stockfish of its own at depth 15. The review is an engine job like a search or
+job per press. For each account it downloads every game of the chosen speeds
+played since the last download that left nothing out, however many there are;
+the first time, or for a speed chosen for the first time, the newest 200 and
+everything since the oldest of the newest 200 already saved, so a gap in an
+older file is filled. They are saved into the games cache; then every game that
+just came down is reviewed (the newest 100 at most), and when there are fewer
+than 20, older saved games no review has done make up the 20, newest first.
+Each is judged by a Stockfish of its own at depth 15. The review is an engine job like a search or
 an audit: the top bar names it (`Review of your games · running`, which leads
 back here), the board engine goes on beside it on the cores it leaves, and
 while another job runs it says which one to stop first and keeps the games
 queued. A move is `?!`, `?` or `??` when it drops the mover's Lichess-style
 winning chance by 0.1, 0.2 or 0.3; each becomes a puzzle from the position
-before it, the engine's line as the answer. Status lines: `Getting your recent
-games…`, `Looking for your mistakes… 3 of 20`, `Review complete · 4 new
-puzzles`. Failures: `Set a username first.`; `Analysis failed: {detail}.`;
+before it, the engine's line as the answer and every other right move beside it
+(see Solve). A mistake with more than four other right first moves is marked
+but makes no puzzle, since almost any move would solve it. Status lines: `Getting your games…`, then how far
+it is (`340 games downloaded`), `Looking
+for your mistakes… 3 of 20`, `Review complete · 9 new puzzles, 5 hidden by your
+filters · 160 older games not reviewed`: another press goes on with those.
+Failures: `Set a username first.`; `Analysis failed: {detail}.`;
 `Analysis failed: the puzzles could not be read.`; per site `Could not reach
 {site}, and no games are saved.`, `{site} is limiting requests; try again in a
 few minutes.`, `{site} has no player by that username.`, `{site} could not
 answer (HTTP {n}).` A site that cannot be reached is answered from its saved
-games: `· Lichess not reached, using saved games`. A sitting goes on
+games: `· Lichess not reached, using saved games`. A download that got only part
+of the games keeps them, says what is missing (`· Chess.com: could not read
+2026-08`), and the next press asks for that part again. A sitting goes on
 undisturbed while games come down and puzzles are added.
 
 Games that were never downloaded give puzzles too: `Add mistakes to puzzles`
@@ -199,7 +210,9 @@ in Repertoires at that position. Clicking a book move's file name (`Open
 
 **Play** — `Play {n} puzzles`, or a puzzle's row → the puzzles come up with
 the Puzzle tab, and the queue (exactly the filtered, searched list, in its
-order) starts, from the clicked row when one was clicked.
+order) starts. From a clicked row it starts there, goes on to the end and then
+back to the rows passed over. Deleting the puzzle on the board goes on to the
+next.
 
 **Play a game's puzzles** — its counts in the Games list, or Actions `Play the
 puzzles of this game` with it on the board → a sitting of just those, in the
@@ -207,9 +220,21 @@ order they were played, whatever the filters say (one-star puzzles are left
 out while `Hide one-star` is on). A sitting under way waits with its results,
 and `Resume puzzles` goes on with it after the recap.
 
-**Solve** — play on the board. The right move: `Correct! (1/2)` and the
+**Solve** — play on the board. A right move: `Correct! (1/2)` and the
 opponent's reply follows after 600 ms; the last one: `Correct!`. A wrong move:
-`Incorrect — {san} is not it.`, the board stays at the puzzle. Only the first
+`Incorrect — {san} is not it.`, the board stays at the puzzle.
+
+Right is what holds the position, not the one move the engine named first:
+every move the review would not have marked, which is one that gives up less
+than 0.1 of the best one's winning chance (about 55 centipawns in a level game,
+more when one side is winning), each mate of a mating side, and
+any checkmate; never the move played in the game. A right move that is not the
+stored one ends the puzzle: `Correct! {san} is just as good.` The review
+writes these moves into the puzzle. A puzzle made before that, or by hand, is
+looked up once by a private Stockfish (1 core, 64 MiB, depth 15) while it is
+on the board, and keeps the answer; a move played before the look-up ends reads
+`Checking…`. When no answer comes (no engine, 30 s) it reads `Not checked —
+{reason}` and grades nothing. Only the first
 attempt at a puzzle in a sitting is recorded (`ReviewCount`, `SuccessCount`,
 `LastReviewed`, `TimeToSolve` in its headers); a later solve reads `Solved,
 after a wrong try.` With auto-advance on (default) the next puzzle comes 3 s
@@ -228,15 +253,6 @@ the engine on, its verdict in Book and its review a tab away. Back (Alt+←)
 returns to the puzzle. A game no longer saved comes up from what the puzzle
 kept of it, and a puzzle of no game (`Open on analysis board`) alone, both on
 an analysis board.
-
-**Accept other winning moves** — Settings → My games, off by default. On, a
-move that is not the stored answer reads `Checking…` with input locked; a
-private Stockfish (1 core, 64 MiB) scores both resulting positions at depth 14
-within 30 s. At most 50 cp worse passes: `Correct! {san} is just as good.` The
-stored answer is not changed; `Analyze` shows the accepted move as a
-temporary line. No verdict (timeout, no engine, cancelled) reads `Not checked
-— {reason}` and grades nothing. Reset, navigation, leaving the puzzle or
-closing cancels the check.
 
 **Show solution** — the button, Space or Actions → `Solution: {moves}` and the
 board steps to the next answer move. Nothing is written; the puzzle counts as
@@ -268,14 +284,16 @@ previous puzzle and Esc ends the sitting; elsewhere ↓/↑ walk the games.
 - **Puzzle set** `Documents/tactics_sets/Default.pgn`, one game per puzzle:
   `Event`, `White`, `Black`, `Date`, `Result "*"`, `FEN`, `SetUp "1"`,
   `GameId`, `UserMove`, `MistakeType` (`??`/`?`/`?!`; anything else is
-  custom), `OpponentBestResponse`, `SolutionPv`, `SourceMovetext`; the
-  trainable line is the mainline, the eval note a comment. Attempts add
+  custom), `OpponentBestResponse`, `Answers`, `SolutionPv`, `SourceMovetext`; the
+  trainable line is the mainline, the eval note a comment. `Answers` lists the
+  right moves of each turn, `/` between them and a space between turns, the
+  stored one first (`Bf4/Bd3 Qxe5`). Attempts add
   `ReviewCount`, `SuccessCount`, `LastReviewed`, `TimeToSolve`, `StarRating`.
   `HintsUsed`, `FlawTags`, `CorrectLine` are kept in place but not written or
   read. A puzzle is identified by its FEN; mining skips FENs already present.
   Every header and comment must survive a round trip; edits touch only the
-  puzzle's own game, and only attempts, ratings, deletions and mining edit the
-  file: the board writes nothing in it.
+  puzzle's own game, and only attempts, ratings, `Answers`, deletions and mining
+  edit the file: the board writes nothing in it.
 - **Heading lines** at the top of the set: `; ChessAutoPrep-Analyzed-v1: `
   (base64url JSON list of reviewed game ids; always the first line; an
   unreadable one blocks mining) and `; ChessAutoPrep-Mistakes-v1: ` (base64url
@@ -289,13 +307,15 @@ previous puzzle and Esc ends the sitting; elsewhere ↓/↑ walk the games.
   without duplicates; appending new games keeps no version copy. Read by the
   games lists, the explorer's `My games` source and Players. A game opened on
   the board is an ordinary document of it, so moves and notes made there save
-  into that file; a drawing stays on the board. Lichess: one streamed export,
-  standard chess, no clocks, a connected token sent as a bearer header and
+  into that file; a drawing stays on the board. `my_games.json` beside them
+  notes, for each file and speed, when the last download that left nothing out
+  began; without it the next download asks for more. Lichess: one streamed
+  export (correspondence games in a second one, from half a year further back,
+  since Lichess goes by when a game began), standard chess, no clocks, a connected token sent as a bearer header and
   dropped if refused; 429 waits 60 s, 120 s, 240 s, then gives up; transport
   errors retry after 2 s. Chess.com: monthly archives newest first.
 - **Settings**: `puzzles` (the filter; `days` null means every date, the
-  default), `autoAdvance` (on), `acceptAlternativeAnswers` (off),
-  `myGameSpeeds` (all four). Usernames and last-download dates are the shared
+  default), `autoAdvance` (on), `myGameSpeeds` (all four). Usernames and last-download dates are the shared
   preferences `lichess_username` / `chesscom_username`. The last place is kept
   as `myGames`, or as `tactics` on the puzzles.
 - Verdicts are not stored; they are worked out again on each read from the

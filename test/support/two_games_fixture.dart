@@ -34,10 +34,20 @@ const customPuzzle = '''
 1... d5 2. c4 e6 *
 ''';
 
+/// [twoPuzzles] and the custom one with their right moves looked up, so no
+/// engine is asked while one is on the board.
+final checkedPuzzles = '$twoPuzzles$customPuzzle'
+    .replaceFirst('[SolutionPv "Nc6', '[Answers "Nc6"]\n[SolutionPv "Nc6')
+    .replaceFirst('[SolutionPv "Rg8', '[Answers "Rg8"]\n[SolutionPv "Rg8')
+    .replaceFirst(
+      '[SetUp "1"]\n\n1... d5 2. c4 e6',
+      '[SetUp "1"]\n[Answers "d5 e6"]\n\n1... d5 2. c4 e6',
+    );
+
 /// Those games saved for "Me" in [w], and [set] the puzzles.
 void saveTwoGames(WindowFixture w, {String? set}) {
   w.accounts.accounts[GameSite.lichess] = const Account('Me');
-  final puzzles = set ?? '$twoPuzzles$customPuzzle';
+  final puzzles = set ?? checkedPuzzles;
   w.store.documents[tacticsRef] = Opened(puzzles, scriptedRevision(puzzles));
   w.store.documents[w.gamesCache.refFor(GameSite.lichess, 'Me')] = Opened(
     twoSavedGames,

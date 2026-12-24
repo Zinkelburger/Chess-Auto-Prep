@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/generation/legal_moves.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/pgn/pgn_reader.dart';
+import 'package:chess_auto_prep/chess/pgn/tree_edit.dart' show positionOf;
 import 'package:chess_auto_prep/chess/repetition.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/chess/tactics/mining.dart';
@@ -148,7 +150,33 @@ final class AnsweringEngine implements Engine {
     asked.add(fen);
     onSearch?.call();
     final line = lines[fen.position] ?? _line();
-    return Search(lines: Stream.fromIterable([line]), stop: () async {});
+    return Search(
+      lines: Stream.fromIterable([
+        line,
+        if (multiPv > 1) ..._others(fen, line, multiPv),
+      ]),
+      stop: () async {},
+    );
+  }
+
+  /// The moves besides [best]'s, each a good deal worse, as an engine asked
+  /// for several lines sends them.
+  static Iterable<EngineLine> _others(Fen fen, EngineLine best, int count) {
+    final position = positionOf(fen);
+    if (position == null) return const [];
+    final moves = [
+      for (final move in legalMovesOf(position))
+        if (move.uci != best.pv.firstOrNull) move.uci,
+    ];
+    return [
+      for (final (i, uci) in moves.take(count - 1).indexed)
+        EngineLine(
+          multiPv: i + 2,
+          depth: best.depth,
+          score: const Centipawns(-900),
+          pv: [uci],
+        ),
+    ];
   }
 
   @override
@@ -175,10 +203,75 @@ final class ScriptedSite implements RecentGames {
   Object? error;
 
   @override
-  Future<GamesFetch> recent(String username, {required int max}) async {
+  Future<GamesFetch> recent(
+    String username, {
+    int? max,
+    DateTime? since,
+    Set<GameSpeed>? speeds,
+    void Function(String)? progress,
+  }) async {
     asked.add(username);
     if (error case final failure?) throw failure;
     return answers.length > 1 ? answers.removeAt(0) : answers.single;
+  }
+}
+
+/// A site that answers what it is asked, from the games [played] there: the
+/// newest, or all since a day, of the time controls named.
+final class PlayingSite implements RecentGames {
+  PlayingSite(this.site);
+
+  @override
+  final GameSite site;
+
+  /// Newest last.
+  final played = <String>[];
+  final asked = <({int? max, DateTime? since, Set<GameSpeed>? speeds})>[];
+
+  /// What the next answer says it could not read.
+  List<String> unread = const [];
+
+  @override
+  Future<GamesFetch> recent(
+    String username, {
+    int? max,
+    DateTime? since,
+    Set<GameSpeed>? speeds,
+    void Function(String)? progress,
+  }) async {
+    asked.add((max: max, since: since, speeds: speeds));
+    final missing = unread;
+    unread = const [];
+    final games = [
+      for (final game in played.reversed)
+        if ((speeds == null || keepsSpeed(speeds, game)) &&
+            (since == null || !playedOn(game)!.isBefore(_day(since))))
+          game,
+    ];
+    progress?.call('${games.length} games downloaded');
+    return GamesFetched(
+      max == null ? games : games.take(max).toList(),
+      unread: missing,
+    );
+  }
+
+  static DateTime _day(DateTime when) =>
+      DateTime(when.year, when.month, when.day);
+
+  /// [count] games of "Me", one a day from [from] on.
+  void play(int count, {required DateTime from, String control = '180+0'}) {
+    for (var i = 0; i < count; i++) {
+      final day = DateTime(from.year, from.month, from.day + i);
+      final date =
+          '${day.year}.${'${day.month}'.padLeft(2, '0')}.'
+          '${'${day.day}'.padLeft(2, '0')}';
+      played.add(
+        '[Event "Rated game"]\n'
+        '[Site "https://lichess.org/G${'${played.length}'.padLeft(7, '0')}"]\n'
+        '[Date "$date"]\n[White "Me"]\n[Black "Rival"]\n[Result "*"]\n'
+        '[TimeControl "$control"]\n\n1. e4 e5 *',
+      );
+    }
   }
 }
 
@@ -254,6 +347,7 @@ final class ReviewRig {
     GamesFetch? chesscom,
     ReviewEngine? engine,
     EngineJobs? jobs,
+    RecentGames? site,
     Map<GameSite, Account>? accounts,
     Map<String, EngineLine>? lines,
     DateTime Function() now = DateTime.now,
@@ -279,7 +373,7 @@ final class ReviewRig {
     );
     games = MyGames(
       accounts: this.accounts,
-      sites: [this.lichess, this.chesscom],
+      sites: site == null ? [this.lichess, this.chesscom] : [site],
       cache: cache,
       set: additions,
       engine: engine ?? () async => Started(this.engine),

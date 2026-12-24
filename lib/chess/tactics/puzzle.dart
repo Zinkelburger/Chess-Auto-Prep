@@ -4,6 +4,7 @@ import '../fen.dart';
 import '../pgn/chapter_line.dart';
 import '../pgn/comment_text.dart';
 import '../pgn/game_text.dart';
+import 'right_answers.dart';
 
 /// How bad the move a puzzle was mined from was. The review marks a move `?!`,
 /// `?` or `??` when it drops the mover's winning chance by 0.1, 0.2 or 0.3; a
@@ -107,6 +108,7 @@ final class Puzzle {
     this.gameId = '',
     this.note,
     this.sourceMoves = '',
+    this.right,
   });
 
   /// Which game of the file it is, counting from zero.
@@ -116,6 +118,10 @@ final class Puzzle {
 
   /// The answer's moves as SAN, the solver's first.
   final List<String> answer;
+
+  /// Every move that answers at each of the solver's turns, from the
+  /// `Answers` header; null when nobody has looked yet.
+  final RightAnswers? right;
 
   final MistakeKind kind;
   final PuzzleStats stats;
@@ -216,6 +222,7 @@ Puzzle? puzzleOf(ChapterLine line, int index) {
     gameId: tag('GameId') ?? '',
     note: PuzzleNote.parse(tree.rootComment ?? tree.children[0].comment),
     sourceMoves: tag('SourceMovetext') ?? '',
+    right: readAnswers(tag('Answers'), answer),
     stats: PuzzleStats(
       reviews: count('ReviewCount'),
       successes: count('SuccessCount'),

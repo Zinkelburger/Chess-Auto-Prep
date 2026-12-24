@@ -111,7 +111,7 @@ final class TrainingWiring {
       now: env.now,
     );
     final puzzles = PuzzleTrainer(
-      alternativeEngine: () => env.launchEngine(cores: 1, memoryMb: 64),
+      answersEngine: () => env.launchEngine(cores: 1, memoryMb: 64),
       set: tactics,
       session: session,
       analysis: workspace.analysis,

@@ -6,6 +6,7 @@ import '../pgn/game_text.dart';
 import '../pgn/games_written.dart';
 import '../pgn/rewrite_gate.dart';
 import 'puzzle.dart';
+import 'right_answers.dart';
 
 /// Writing how a puzzle went back into its game's headers: pure functions
 /// from one set [Chapter] to the next, each rewriting the one game it is
@@ -51,6 +52,17 @@ ChapterEdit ratePuzzle(
   return _withTags(set, index, {'StarRating': stars == 0 ? null : '$stars'});
 }
 
+/// The puzzle at [index], which must still be the one at [fen], with every
+/// move that answers it, so nobody has to look again.
+ChapterEdit writeAnswers(
+  Chapter set, {
+  required int index,
+  required Fen fen,
+  required RightAnswers right,
+}) => _puzzleAt(set, index, fen) == null
+    ? _gone
+    : _withTags(set, index, {'Answers': writtenAnswers(right)});
+
 /// The set without the puzzle at [index], which must still be the one at
 /// [fen]: a list read before another write moved the games must not take
 /// out the wrong one. Every other game comes through byte for byte; the
@@ -89,6 +101,7 @@ Puzzle? _puzzleAt(Chapter set, int index, Fen fen) {
 /// Where the stats headers go and in what order, and the headers they go
 /// before when the game has none of them yet.
 const _statsOrder = [
+  'Answers',
   'ReviewCount',
   'SuccessCount',
   'LastReviewed',

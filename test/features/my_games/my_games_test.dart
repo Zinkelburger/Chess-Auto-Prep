@@ -43,7 +43,11 @@ void main() {
     expect(r.games.newPuzzles, 1);
     expect(myGamesLine(done), 'Review complete · 1 new puzzle');
     expect(r.puzzlesOnDisk, hasLength(6));
-    expect(r.setText, endsWith('$scholarsMatePuzzle\n'));
+    final puzzle = scholarsMatePuzzle.replaceFirst(
+      '[SolutionPv',
+      '[Answers "g6"]\n[SolutionPv',
+    );
+    expect(r.setText, endsWith('$puzzle\n'));
     expect(analyzedIn(r.setText), {
       'lichess_abc',
       'lichess_AbCd1234',
@@ -165,7 +169,8 @@ void main() {
     final puzzle = r.puzzlesOnDisk.singleWhere((p) => p.fen == const Fen(fen));
     expect(puzzle.gameId, 'lichess_stalemate');
     expect(puzzle.answer, ['Qb7#']);
-    expect(r.engine.asked, [const Fen(fen)]);
+    // Once for the verdict, once for every move that would have done.
+    expect(r.engine.asked, [const Fen(fen), const Fen(fen)]);
   });
 
   test('only games of the chosen time controls are reviewed', () async {
@@ -298,7 +303,9 @@ void main() {
       ], DateTime(2026));
       r.lichess.error = StateError('network disappeared');
       await r.start();
-      expect((r.games.status as MyGamesDone).notReached, {GameSite.lichess});
+      expect((r.games.status as MyGamesDone).missed.notReached, {
+        GameSite.lichess,
+      });
       expect(
         analyzedIn(r.setText),
         containsAll(['lichess_AbCd1234', 'chesscom_111']),
@@ -749,7 +756,7 @@ void main() {
 
       final done = r.games.status as MyGamesDone;
       expect(done.added, 1);
-      expect(done.notReached, {GameSite.lichess, GameSite.chesscom});
+      expect(done.missed.notReached, {GameSite.lichess, GameSite.chesscom});
       expect(
         myGamesLine(done),
         'Review complete · 1 new puzzle · Lichess and Chess.com not reached, '

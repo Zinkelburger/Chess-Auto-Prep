@@ -10,6 +10,7 @@ import '../../chess/tactics/mined_set.dart';
 import '../../chess/tactics/mining.dart';
 import '../../chess/tactics/mistake_counts.dart';
 import '../../chess/tactics/puzzle.dart';
+import '../../chess/tactics/reviewed_game.dart';
 import '../../diagnostics/log.dart';
 import '../../storage/edit_scope.dart';
 import '../../storage/pending_writes.dart';
@@ -114,9 +115,29 @@ final class SetAdditions {
     String gameId,
     List<MinedPuzzle> puzzles, {
     MistakeCounts? counts,
-  }) {
-    final command = _commands.putIfAbsent(gameId, () {
-      final accepted = _MinedCheckpoint(gameId, puzzles, counts);
+  }) => _accept(gameId, _MinedCheckpoint(gameId, puzzles, counts));
+
+  /// Adds what the user asked for by hand: [game]'s mistakes by one side,
+  /// though the game is marked done, since that says nothing of the other
+  /// side. A position the set has is still not added twice.
+  Future<Addition> addAsked(ReviewedMistakes game, {bool counted = true}) =>
+      _accept(
+        askedKey(game),
+        _MinedCheckpoint(
+          game.id,
+          game.puzzles,
+          counted ? game.counts : null,
+          asked: true,
+        ),
+      );
+
+  /// What [addAsked] keeps [game]'s checkpoint under, for [acknowledge].
+  static String askedKey(ReviewedMistakes game) =>
+      '${game.side.name} ${game.id}';
+
+  Future<Addition> _accept(String key, _MinedCheckpoint asked) {
+    final command = _commands.putIfAbsent(key, () {
+      final accepted = asked;
       accepted.write = pendingWrites.accept<Addition>(
         resource: this,
         label: 'Mined tactics set',
@@ -230,12 +251,15 @@ final class SetAdditions {
         if (isAnalyzed(done, command.id)) {
           // The file moved on since this checkpoint landed unconfirmed; its
           // own puzzles still in the set confirm it, as in the session.
-          if (command.text == null) return const Added(0);
-          return command.matches(set)
-              ? Added(command.added!)
-              : const NotAdded(
-                  'the set changed after an unconfirmed checkpoint',
-                );
+          final landed = command.text != null && command.matches(set);
+          if (landed) return Added(command.added!);
+          if (!command.asked) {
+            return command.text == null
+                ? const Added(0)
+                : const NotAdded(
+                    'the set changed after an unconfirmed checkpoint',
+                  );
+          }
         }
         final edit = _edit(set, command);
         if (edit is! ChapterEdited) return _notEdited(edit);
@@ -293,24 +317,32 @@ final class SetAdditions {
 
 /// Frozen input and the one publication receipt still owed to the caller.
 final class _MinedCheckpoint {
-  _MinedCheckpoint(this.id, List<MinedPuzzle> puzzles, this.counts)
-    : puzzles = List.unmodifiable([
-        for (final puzzle in puzzles)
-          MinedPuzzle(
-            fen: puzzle.fen,
-            played: puzzle.played,
-            kind: puzzle.kind,
-            answer: List.unmodifiable(puzzle.answer),
-            engineLine: List.unmodifiable(puzzle.engineLine),
-            note: puzzle.note,
-            refutation: puzzle.refutation,
-            game: puzzle.game,
-          ),
-      ]);
+  _MinedCheckpoint(
+    this.id,
+    List<MinedPuzzle> puzzles,
+    this.counts, {
+    this.asked = false,
+  }) : puzzles = List.unmodifiable([
+         for (final puzzle in puzzles)
+           MinedPuzzle(
+             fen: puzzle.fen,
+             played: puzzle.played,
+             kind: puzzle.kind,
+             answer: List.unmodifiable(puzzle.answer),
+             engineLine: List.unmodifiable(puzzle.engineLine),
+             note: puzzle.note,
+             right: puzzle.right,
+             refutation: puzzle.refutation,
+             game: puzzle.game,
+           ),
+       ]);
 
   final String id;
   final List<MinedPuzzle> puzzles;
   final MistakeCounts? counts;
+
+  /// Asked for by hand, so the game being marked done does not stop it.
+  final bool asked;
   late final PendingObligation<Addition> write;
   String? text;
   int? added;

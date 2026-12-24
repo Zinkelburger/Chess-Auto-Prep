@@ -11,6 +11,7 @@ import 'package:chess_auto_prep/app/document_views.dart';
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/app/mode_view.dart';
 import 'package:chess_auto_prep/app/repertoire_views.dart';
+import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/features/pgn_viewer/filter_pane.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
@@ -154,18 +155,66 @@ void main() {
       final before = w.tactics.puzzles.length;
       entry(view.actions(await menu(tester)), 'Add mistakes to puzzles').run!();
       await tester.pumpAndSettle();
-      expect(w.requests.status, 'Added 1 puzzle.');
+      expect(w.requests.status, 'Added 1 of Black’s mistakes.');
       await w.tactics.load();
       expect(w.tactics.puzzles.length, before + 1);
       expect(w.tactics.puzzles.last.answer.first, 'g6');
 
       entry(view.actions(await menu(tester)), 'Add mistakes to puzzles').run!();
       await tester.pumpAndSettle();
-      expect(w.requests.status, 'These mistakes are already in your puzzles.');
+      expect(
+        w.requests.status,
+        'Black’s mistakes are already in your puzzles.',
+      );
       w.requests.statusAction!.onPressed();
       await tester.pumpAndSettle();
       expect(w.requests.mode, Mode.myGames);
       expect(w.requests.myGames.puzzling, isTrue);
+    });
+
+    testWidgets('the other side\'s mistakes can still be added when the first '
+        'side asked for had none', (tester) async {
+      start();
+      final view = viewer();
+      final ref = collectionRef('open');
+      final text = reviewedGame();
+      w.store.documents[ref] = Opened(text, scriptedRevision(text));
+      await w.requests.openFile(ref);
+      await tester.pumpAndSettle();
+      Future<void> add() async {
+        entry(
+          view.actions(await menu(tester)),
+          'Add mistakes to puzzles',
+        ).run!();
+        await tester.pumpAndSettle();
+      }
+
+      await w.tactics.load();
+      final before = w.tactics.puzzles.length;
+      await add();
+      expect(w.requests.status, 'No mistakes by White to add.');
+      w.session.flip();
+      await add();
+      expect(w.requests.status, 'Added 1 of Black’s mistakes.');
+      await w.tactics.load();
+      expect(w.tactics.puzzles.length, before + 1);
+    });
+
+    testWidgets('a game of the user\'s adds their own mistakes, whichever way '
+        'the board stands and whoever was followed before', (tester) async {
+      start();
+      await w.accounts.setUsername(GameSite.lichess, 'Vexler, Ada');
+      await w.parts.training.myGames.load();
+      final view = viewer();
+      final ref = collectionRef('open');
+      final text = reviewedGame();
+      w.store.documents[ref] = Opened(text, scriptedRevision(text));
+      await w.requests.openFile(ref);
+      w.parts.documents.viewer.follow('Somebody Else');
+      await tester.pumpAndSettle();
+      entry(view.actions(await menu(tester)), 'Add mistakes to puzzles').run!();
+      await tester.pumpAndSettle();
+      expect(w.requests.status, 'Added 1 of Black’s mistakes.');
     });
 
     testWidgets('says when the filters keep the new puzzles out of the list', (
@@ -182,7 +231,10 @@ void main() {
       w.tactics.setFilter(w.tactics.filter.copyWith(kinds: {}));
       entry(view.actions(await menu(tester)), 'Add mistakes to puzzles').run!();
       await tester.pumpAndSettle();
-      expect(w.requests.status, 'Added 1 puzzle. Your filters hide it.');
+      expect(
+        w.requests.status,
+        'Added 1 of Black’s mistakes. Your filters hide it.',
+      );
       w.requests.statusAction!.onPressed();
       await tester.pumpAndSettle();
       expect(w.tactics.queue, isEmpty);

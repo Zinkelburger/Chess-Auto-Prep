@@ -165,7 +165,13 @@ final class MonkeySite implements RecentGames {
   final GameSite site;
 
   @override
-  Future<GamesFetch> recent(String username, {required int max}) async {
+  Future<GamesFetch> recent(
+    String username, {
+    int? max,
+    DateTime? since,
+    Set<GameSpeed>? speeds,
+    void Function(String)? progress,
+  }) async {
     await _later(400);
     return site == GameSite.lichess
         ? const GamesFetched([scholarsMate])

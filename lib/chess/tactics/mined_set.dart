@@ -7,6 +7,7 @@ import '../pgn/pgn_reader.dart';
 import 'analyzed_games.dart';
 import 'mining.dart';
 import 'mistake_counts.dart';
+import 'right_answers.dart';
 
 /// Adding mined puzzles to a tactics set, in exactly the text existing set
 /// files carry, so new puzzles and old ones read alike.
@@ -27,6 +28,7 @@ import 'mistake_counts.dart';
 /// [UserMove "h5"]
 /// [MistakeType "?!"]
 /// [OpponentBestResponse "Be2"]
+/// [Answers "a6/a5"]
 /// [SolutionPv "a6 a4 Rb8 Bg2"]
 /// [SourceMovetext "1. e4 c5 2. Nf3 g6 …"]
 ///
@@ -52,6 +54,7 @@ String puzzleText(MinedPuzzle puzzle, {required String event}) {
   tag('UserMove', puzzle.played);
   tag('MistakeType', puzzle.kind.glyph);
   tag('OpponentBestResponse', puzzle.refutation);
+  if (puzzle.right case final right?) tag('Answers', writtenAnswers(right));
   if (puzzle.engineLine.join(' ') != puzzle.answer.join(' ')) {
     tag('SolutionPv', puzzle.engineLine.join(' '));
   }

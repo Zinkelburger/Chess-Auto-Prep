@@ -13,6 +13,7 @@ import 'mistake_counts.dart';
 /// A reviewed game's mistakes as puzzles, with no engine run again.
 typedef ReviewedMistakes = ({
   String id,
+  Side side,
   List<MinedPuzzle> puzzles,
   MistakeCounts counts,
 });
@@ -53,7 +54,7 @@ ReviewedMistakes? mistakesOf(ChapterLine line, Side side) {
     before = (fen: played.fen, comment: played.comment);
     ways = played.children;
   }
-  return (id: id, puzzles: puzzles, counts: counts);
+  return (id: id, side: side, puzzles: puzzles, counts: counts);
 }
 
 /// The evaluation in [comment], from the side to move at [fen], with [pv].

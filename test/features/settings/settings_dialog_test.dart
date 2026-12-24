@@ -103,7 +103,6 @@ void main() {
     for (final place in [
       'Look',
       'Training',
-      'My games',
       'Engine',
       'Repertoire',
       'Expectimax',
@@ -128,18 +127,6 @@ void main() {
     }
     expect(find.text('Board coordinates'), findsOneWidget);
     expect(find.text('CPU cores'), findsNothing);
-  });
-
-  testWidgets('alternative answers can be enabled from their settings row', (
-    tester,
-  ) async {
-    await pump(tester);
-    await selectPlace(tester, 'My games');
-    await tester.pumpAndSettle();
-    expect(find.text('Accept other winning moves'), findsOneWidget);
-    await tester.tap(find.byType(Switch));
-    await tester.pumpAndSettle();
-    expect(store.value.acceptAlternativeAnswers, isTrue);
   });
 
   testWidgets('a place shows its rows; a number is stepped and typed', (
@@ -182,17 +169,7 @@ void main() {
     await tester.tap(find.text('Hide'));
     await tester.pumpAndSettle();
     expect(store.value.boardCoordinates, isFalse);
-    await tester.scrollUntilVisible(
-      find.text('Files'),
-      100,
-      scrollable: find
-          .descendant(
-            of: find.byType(ListView).first,
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    await tester.tap(find.text('Files'));
+    await selectPlace(tester, 'Files');
     await tester.pumpAndSettle();
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
@@ -432,17 +409,7 @@ void main() {
 
   testWidgets('the log folder opens from App', (tester) async {
     await pump(tester);
-    await tester.scrollUntilVisible(
-      find.text('App'),
-      100,
-      scrollable: find
-          .descendant(
-            of: find.byType(ListView).first,
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    await tester.tap(find.text('App'));
+    await selectPlace(tester, 'App');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Open'));
     expect(opened, 1);

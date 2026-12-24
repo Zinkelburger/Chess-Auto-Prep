@@ -12,9 +12,10 @@ void main() {
 
   test('downloading and reviewing say so, and Pausing… once Pause is '
       'pressed', () {
+    expect(myGamesLine(const MyGamesDownloading()), 'Getting your games…');
     expect(
-      myGamesLine(const MyGamesDownloading()),
-      'Getting your recent games…',
+      myGamesLine(const MyGamesDownloading(progress: '340 games downloaded')),
+      '340 games downloaded',
     );
     expect(myGamesLine(const MyGamesDownloading(pausing: true)), 'Pausing…');
     expect(
@@ -42,7 +43,7 @@ void main() {
         const MyGamesReviewing(
           done: 0,
           total: 2,
-          notReached: {GameSite.chesscom},
+          missed: GamesMissed(notReached: {GameSite.chesscom}),
         ),
       ),
       'Looking for your mistakes… 1 of 2 · Chess.com not reached, using '
@@ -60,6 +61,30 @@ void main() {
     expect(
       myGamesLine(const MyGamesDone(reviewed: 3, added: 2)),
       'Review complete · 2 new puzzles',
+    );
+  });
+
+  test('what the filters hide, what waits and what is missing are said', () {
+    expect(
+      myGamesLine(
+        const MyGamesDone(
+          reviewed: 20,
+          added: 9,
+          hidden: 5,
+          older: 160,
+          missed: GamesMissed(
+            unread: {
+              GameSite.chesscom: ['2026-08'],
+            },
+          ),
+        ),
+      ),
+      'Review complete · 9 new puzzles, 5 hidden by your filters · 160 older '
+      'games not reviewed · Chess.com: could not read 2026-08',
+    );
+    expect(
+      myGamesLine(const MyGamesDone(reviewed: 1, added: 1, hidden: 1)),
+      'Review complete · 1 new puzzle, hidden by your filters',
     );
   });
 

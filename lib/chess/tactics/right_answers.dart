@@ -1,0 +1,98 @@
+import '../fen.dart';
+import '../generation/eval.dart';
+import '../pgn/tree_edit.dart' show positionOf;
+import 'puzzle.dart';
+
+/// Which moves answer a puzzle. The question is what was better than the
+/// move played in the game, and often more than one move was: every move
+/// that keeps what the best one keeps is right, whichever of them the
+/// engine happened to put first.
+
+/// The mover's winning chances ([winningChances], −1 to 1) a move has to give
+/// up against the best one to be wrong: as much as the review calls an
+/// inaccuracy, so no move is wrong here that it would not have marked. 55
+/// centipawns in a level position, more when one side is winning.
+const answerTolerance = 0.1;
+
+/// A position more than this many first moves answer asks nothing: whatever
+/// is played but the mistake is right.
+const mostAnswers = 4;
+
+/// The moves of [lines] that answer, best first: the engine's ranking of a
+/// position, scores from the side to move in packed centipawns
+/// ([mateBaseCp]). With [mate], what was missed was the mate itself, and
+/// only a move that still mates answers.
+List<({String uci, int cp})> answersAmong(
+  List<({String uci, int cp})> lines, {
+  bool mate = false,
+}) {
+  if (lines.isEmpty) return const [];
+  final best = lines.first.cp;
+  return [
+    for (final line in lines)
+      if (mate && Eval(best).mating
+          ? Eval(line.cp).mating
+          : winningChances(best) - winningChances(line.cp) < answerTolerance)
+        line,
+  ];
+}
+
+/// The right moves at each of the solver's turns in a puzzle, as SAN: the
+/// stored answer's first, then those as good. Null where nobody has looked.
+typedef RightAnswers = List<List<String>>;
+
+/// The position at each of the solver's turns along [answer] from [fen],
+/// as far as its moves can be played.
+List<Fen> turnsOf(Fen fen, List<String> answer) {
+  final turns = <Fen>[];
+  var position = positionOf(fen);
+  for (final (ply, san) in answer.indexed) {
+    final move = position?.parseSan(san);
+    if (move == null) break;
+    if (ply.isEven) turns.add(Fen(position!.fen));
+    position = position!.play(move);
+  }
+  return turns;
+}
+
+/// The `Answers` header: the turns apart by blanks, the moves of one turn
+/// by slashes, as `Bf4/Bd3/Bd2 Qxe5`.
+String writtenAnswers(RightAnswers answers) =>
+    answers.map((turn) => turn.join('/')).join(' ');
+
+/// Reads [writtenAnswers] back; null when it is not there or is not one
+/// turn for each of the solver's moves in [answer], as after the answer
+/// was changed by hand.
+RightAnswers? readAnswers(String? header, List<String> answer) {
+  final text = header?.trim() ?? '';
+  if (text.isEmpty) return null;
+  final turns = [for (final turn in text.split(_blanks)) turn.split('/')];
+  if (turns.length != (answer.length + 1) ~/ 2) return null;
+  for (final (at, turn) in turns.indexed) {
+    if (!turn.contains(answer[at * 2])) return null;
+  }
+  return turns;
+}
+
+final _blanks = RegExp(r'\s+');
+
+/// Whether what a mistake missed was a forced mate rather than the win: the
+/// move played still won easily, so only a mate answers.
+bool missedMate(PuzzleNote? note) {
+  if (note == null) return false;
+  final before = _packed(note.before), after = _packed(note.after);
+  if (before == null || after == null || !Eval(before).mating) return false;
+  return !Eval(after).mating &&
+      winningChances(before) - winningChances(after) < answerTolerance;
+}
+
+/// A note's evaluation, `+0.6` or `#-4`, in packed centipawns.
+int? _packed(String written) {
+  if (written.startsWith('#')) {
+    final mate = int.tryParse(written.substring(1));
+    if (mate == null) return null;
+    return mate < 0 ? -mateBaseCp - mate : mateBaseCp - mate;
+  }
+  final pawns = double.tryParse(written);
+  return pawns == null ? null : (pawns * 100).round();
+}

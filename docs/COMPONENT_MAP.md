@@ -145,8 +145,9 @@ comes back to the level it was left on, and Back and Forward keep the id.
   on the shared board and can inspect the source game. Text search and filters
   define both the visible puzzle list and Play's counted queue.
   `PuzzleTrainer.continueSession` restores a parked run as it was left, and
-  `startGame` plays one game's puzzles with the run under way set aside. Alternative answers use
-  a supervised finite engine job; unavailable checks do not invent grades.
+  `startGame` plays one game's puzzles with the run under way set aside. A puzzle's
+  right moves are found once by a supervised finite engine job and kept in it;
+  unavailable checks do not invent grades.
 - It reads saved games against the book in use, which is every
   repertoire (`Book.everything`) until a book is chosen. Its
   initial Game tab has Book and Game review beside it.

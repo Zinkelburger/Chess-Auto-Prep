@@ -101,7 +101,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(w.session.source, tacticsRef);
     expect(find.text('Black to play · 2 moves'), findsOneWidget);
-    expect(find.text('Find the best move.'), findsOneWidget);
+    expect(find.text('Find a better move.'), findsOneWidget);
     expect(find.text('Puzzle 1 of 4'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pumpAndSettle();
@@ -114,6 +114,7 @@ void main() {
     await tester.tap(find.text('4. Qe2??'));
     await tester.pumpAndSettle();
     expect(w.session.game, 0);
+    final rows = [for (final puzzle in w.tactics.queue) puzzle.index];
     expect(find.text('White to play'), findsOneWidget);
     // The board's move is judged, not written into the set.
     w.trainer.play('h5f7');
@@ -121,7 +122,7 @@ void main() {
     expect(find.text('Correct!'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
-    expect(w.session.game, 1);
+    expect(w.session.game, rows[rows.indexOf(0) + 1], reason: 'the next row');
   });
 
   testWidgets('leaving My games puts the puzzle down: the board is the '

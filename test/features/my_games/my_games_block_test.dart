@@ -34,7 +34,13 @@ final class _HeldSite implements RecentGames {
   Completer<void> gate = Completer<void>();
 
   @override
-  Future<GamesFetch> recent(String username, {required int max}) async {
+  Future<GamesFetch> recent(
+    String username, {
+    int? max,
+    DateTime? since,
+    Set<GameSpeed>? speeds,
+    void Function(String)? progress,
+  }) async {
     await gate.future;
     return answer;
   }
@@ -222,7 +228,7 @@ void main() {
     expect(find.byTooltip(RegExp('^Download your new games')), findsOne);
     await tester.tap(find.text('Get games'));
     await settle(tester, () => games.running);
-    expect(find.text('Getting your recent games…'), findsOneWidget);
+    expect(find.text('Getting your games…'), findsOneWidget);
     expect(button(tester, 'Change').onPressed, isNull);
     expect(chipOn(tester, 'Blitz'), isFalse);
     expect(

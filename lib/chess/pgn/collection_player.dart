@@ -1,5 +1,7 @@
 import 'package:dartchess/dartchess.dart' show Side;
 
+import '../players/master_names.dart';
+import '../players/player.dart' show fideIdOf;
 import 'game_text.dart';
 
 /// Whose side a collection's games are shown from: a collection that is one
@@ -73,26 +75,55 @@ Map<String, int> playerCounts(List<List<PgnHeader>> games) {
   return {for (final key in ranked) spelling[key]!: counts[key]!};
 }
 
-/// The side [player] had in the game [tags] describe, or null when they
-/// are not in it or are both players. The name as written wins; failing
-/// that, the surname (what comes before a comma), so `Carlsen` finds
-/// `Carlsen, Magnus`.
-Side? sideOfPlayer(String player, List<PgnHeader> tags) {
-  String norm(String? name) => (name ?? '').trim().toLowerCase();
-  final wanted = norm(player);
-  if (wanted.isEmpty || wanted == '?') return null;
-  final white = norm(tagValue(tags, 'White'));
-  final black = norm(tagValue(tags, 'Black'));
-  final side = _oneOf(white == wanted, black == wanted);
-  if (side != null || white == wanted) return side;
-  String surname(String name) => name.split(',').first.trim();
-  final name = surname(wanted);
-  if (name.isEmpty) return null;
-  return _oneOf(surname(white) == name, surname(black) == name);
-}
+/// Which side one followed player had in each game of a file.
+///
+/// The name as it is written wins, then the same name written another way,
+/// then one that only could be theirs: `Polgar,J` for `Polgar, Judit`, and
+/// any given name for a bare `Polgar`. A different given name is another
+/// person, whatever the surname. Where the file gives FIDE IDs for the name
+/// followed, an ID decides over any of these: one of theirs is them, and
+/// another is not.
+final class PlayerSides {
+  /// [player] in [games], the headers of every game of the file.
+  factory PlayerSides(String player, Iterable<List<PgnHeader>> games) {
+    final wanted = _norm(player);
+    return PlayerSides._(player.trim(), wanted, {
+      if (wanted.isNotEmpty)
+        for (final tags in games)
+          for (final colour in const ['White', 'Black'])
+            if (_norm(tagValue(tags, colour)) == wanted)
+              ?fideIdOf(tagValue(tags, '${colour}FideId')),
+    });
+  }
 
-Side? _oneOf(bool white, bool black) => white == black
-    ? null
-    : white
-    ? Side.white
-    : Side.black;
+  PlayerSides._(this._player, this._wanted, this._ids);
+
+  final String _player;
+  final String _wanted;
+  final Set<int> _ids;
+  final _matches = <String, NameMatch>{};
+
+  static String _norm(String? name) => (name ?? '').trim().toLowerCase();
+
+  /// Their side in the game [tags] describe, or null when they are not in
+  /// it or it could be either.
+  Side? of(List<PgnHeader> tags) {
+    if (_wanted.isEmpty || _wanted == '?') return null;
+    final (white, black) = (_claim(tags, 'White'), _claim(tags, 'Black'));
+    return white == black
+        ? null
+        : white > black
+        ? Side.white
+        : Side.black;
+  }
+
+  /// How sure it is that [colour] is them; 0 when it is somebody else.
+  int _claim(List<PgnHeader> tags, String colour) {
+    final id = fideIdOf(tagValue(tags, '${colour}FideId'));
+    if (id != null && _ids.isNotEmpty) return _ids.contains(id) ? 4 : 0;
+    final written = _norm(tagValue(tags, colour));
+    if (written.isEmpty || written == '?') return 0;
+    if (written == _wanted) return 3;
+    return (_matches[written] ??= matchName(_player, written)).index;
+  }
+}

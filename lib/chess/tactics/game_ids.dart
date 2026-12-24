@@ -55,6 +55,10 @@ String playedAt(String gameText) {
   return '$day ${tags['UTCTime'] ?? ''}'.trim();
 }
 
+/// The day the game was played, or null when it does not say.
+DateTime? playedOn(String gameText) =>
+    DateTime.tryParse(playedAt(gameText).split(' ').first.replaceAll('.', '-'));
+
 /// A game's time control, with [unknown] for a `TimeControl` header that
 /// is missing or says nothing this can read.
 ///
