@@ -41,15 +41,21 @@ final class AnalysisRequests {
     final ticket = _requests._nextRequest();
     final leave = await _requests._leavingFile();
     if (ticket.overtaken || leave == null) return const RequestDropped();
-    if (!await _session.showAnalysisBoard(
-          boards.analysisBoard(side: Side.white),
-          leave.copy,
-        ) ||
-        ticket.overtaken) {
-      return const RequestDropped();
-    }
+    final board = boards.analysisBoard(side: Side.white);
+    return await _putUp(ticket, board, leave)
+        ? const RequestDone()
+        : const RequestDropped();
+  }
+
+  /// [board] up for the request counted as [ticket], and whether it is. It
+  /// belongs to the mode that asked, though the empty board it took the
+  /// place of may have been another's.
+  Future<bool> _putUp(Ticket ticket, Chapter board, Go leave) async {
+    final shown = await _session.showAnalysisBoard(board, leave.copy);
+    if (!shown || ticket.overtaken) return false;
+    if (_requests._askedFor case final mode?) _requests.documents.carry(mode);
     _requests._saidCopy(leave);
-    return const RequestDone();
+    return true;
   }
 
   /// A separate analysis tab with the entire current game, its variations
@@ -77,11 +83,11 @@ final class AnalysisRequests {
       if (ticket.overtaken) return const RequestDropped();
       leave = await _requests._leavingFile();
       if (ticket.overtaken || leave == null) return const RequestDropped();
-      shown = await _session.showAnalysisBoard(board, leave.copy);
+      shown = await _putUp(ticket, board, leave);
     } finally {
       _session.copiedOut();
     }
-    if (!shown || ticket.overtaken) return const RequestDropped();
+    if (!shown) return const RequestDropped();
     _session.cursor.goTo(cursor);
     // A read-only line preview belongs only in the new scratch tab. Preserve
     // the full source game and insert the visible line as a variation there.
@@ -90,7 +96,6 @@ final class AnalysisRequests {
         _session.playMove(move.uci);
       }
     }
-    _requests._saidCopy(leave);
     return const RequestDone();
   }
 
@@ -106,15 +111,11 @@ final class AnalysisRequests {
     final ticket = _requests._nextRequest();
     final leave = await _requests._leavingFile();
     if (ticket.overtaken || leave == null) return const RequestDropped();
-    final shown = await _session.showAnalysisBoard(
-      boards.analysisBoard(side: side, root: root, sans: sans),
-      leave.copy,
-    );
-    if (!shown || ticket.overtaken) return const RequestDropped();
+    final board = boards.analysisBoard(side: side, root: root, sans: sans);
+    if (!await _putUp(ticket, board, leave)) return const RequestDropped();
     if (_session.tree case final tree?) {
       _session.cursor.goTo(pathAlong(tree, sans.take(ply).toList()));
     }
-    _requests._saidCopy(leave);
     return const RequestDone();
   }
 
@@ -144,13 +145,13 @@ final class AnalysisRequests {
         !_session.isScratch &&
         text.trim().isNotEmpty &&
         boards.pastedFen(text) == null) {
-      return _requests._importPasted(ticket, text.trim());
+      return _requests.imports._importPasted(ticket, text.trim());
     }
     switch (positionOnly
         ? boards.pastedPosition(text)
         : boards.pastedBoard(text, side: _session.orientation)) {
       case boards.PasteRefused(:final reason):
-        return _requests._refused(reason);
+        return _requests._nothingUp(_requests._refused(reason));
       case boards.PastedBoard(:final chapter, :final note):
         final result = await _toBoard(ticket, chapter);
         // What the paste left out is said, not silently dropped.
@@ -191,14 +192,10 @@ final class AnalysisRequests {
         !_requests.myGames.puzzling &&
         _keepBoard.contains(_requests._mode);
     if (!stays) _requests._askedFor = Mode.repertoires;
-    if (!await _session.showAnalysisBoard(board, leave.copy) ||
-        ticket.overtaken) {
-      return const RequestDropped();
-    }
+    if (!await _putUp(ticket, board, leave)) return const RequestDropped();
     if (!stays && !_requests._modeChosenSince) {
       _requests._inRepertoires(from);
     }
-    _requests._saidCopy(leave);
     return const RequestDone();
   }
 

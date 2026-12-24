@@ -90,11 +90,12 @@ final class DocumentSession extends ChangeNotifier {
   /// later save still checks that revision; external edits cannot be
   /// overwritten. The saves under them keep their undo while that revision
   /// is the file's. A chapter the changes left no line of gives way to one
-  /// they have.
-  void restoreDraft(RetainedDraft draft) {
+  /// they have. The board keeps the game that is up, or goes to the one the
+  /// draft shows when the user asked for the draft and [goThere].
+  void restoreDraft(RetainedDraft draft, {bool goThere = false}) {
     if (_source == null) return;
     final before = _chapter;
-    final shown = _shown = _partUp(draft.shown);
+    final shown = _shown = _partUp(draft.shown, stay: !goThere);
     _named(shown.view);
     _held = draft.held;
     _ended = null;

@@ -51,6 +51,19 @@ void main() {
   });
 
   group('PaneTabs order', () {
+    test('replace gives a tab another identity where it stands', () {
+      const lines = PaneTab('lines', 'Lines');
+      final tabs = PaneTabs(all, open: ['replies', 'explorer', 'graph'])
+        ..show('explorer')
+        ..replace('replies', lines);
+      expect(tabs.open, ['moves', 'lines', 'explorer', 'graph']);
+      expect(tabs.selected, 'explorer');
+      tabs.replace('explorer', const PaneTab('graph', 'Search'));
+      expect(tabs.open, ['moves', 'lines', 'graph']);
+      expect(tabs.selected, 'graph', reason: 'the tab up stays up');
+      expect(tabs.tabOf('graph').title, 'Search');
+    });
+
     test('next and previous wrap round the open tabs', () {
       final tabs = PaneTabs(all, open: ['replies', 'graph']);
       tabs.next();

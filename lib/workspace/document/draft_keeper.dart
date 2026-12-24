@@ -362,6 +362,7 @@ final class DraftKeeper {
         )),
         revision: draft.revision,
       ),
+      goThere: true,
     );
   }
 

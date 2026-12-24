@@ -439,6 +439,45 @@ void main() {
       expect(titles(), contains('Study · Openings'));
     });
 
+    /// Asks for a viewer file and [then] something else before it is read.
+    Future<void> overtaken(Future<Object?> Function() then) async {
+      put(games, threeGameFile);
+      w.store.hold = true;
+      final asking = w.requests.openFile(games);
+      await pumpEventQueue();
+      expect(w.requests.mode, Mode.pgnViewer);
+      await then();
+      w.store.hold = false;
+      w.store.releaseAll();
+      await asking;
+      await pumpEventQueue();
+    }
+
+    test('picking the tab that is up goes back to its mode', () async {
+      await w.requests.open(kidMain);
+      await overtaken(() => w.requests.documents.select(kidMain));
+      expect(w.requests.mode, Mode.repertoires);
+      expect(w.session.source, kidMain);
+      expect(titles(), contains('KID · Main'));
+    });
+
+    test('called off for a paste that comes to nothing, the viewer is left '
+        'with a board of its own', () async {
+      await w.requests.open(kidMain);
+      w.input.clipboardText = 'nothing of chess';
+      await overtaken(w.requests.analysis.paste);
+      expect(w.requests.mode, Mode.pgnViewer);
+      expect(w.requests.documents.modeOnBoard, Mode.pgnViewer);
+      expect(w.session.isScratch, isTrue);
+      expect(titles(), contains('KID · Main'));
+      expect(w.requests.status, isNotNull, reason: 'why nothing was pasted');
+    });
+
+    test('called off for a new board, the board is the viewer’s', () async {
+      await overtaken(w.requests.analysis.newEmptyAnalysis);
+      expect(w.requests.documents.modeOnBoard, Mode.pgnViewer);
+    });
+
     test('a position set up from a page goes to Repertoires', () async {
       await go(Mode.databases);
       await w.requests.analysis.openPosition(

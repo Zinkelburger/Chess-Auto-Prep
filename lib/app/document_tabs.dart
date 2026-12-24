@@ -430,17 +430,18 @@ final class DocumentTabs {
   /// document up is already its own, its most recent tab comes back, or,
   /// with none, the empty analysis board. A mode on a page leaves the
   /// document alone.
-  void entered(Mode mode) {
+  Future<void> entered(Mode mode) async {
     if (_disposed || requests.onPageIn(mode)) return;
     if (_pages[_shown]?.mode == mode) return;
-    unawaited(_bringUp(mode).then((_) => _puzzlesGoOn()));
+    await _bringUp(mode);
+    _puzzlesGoOn();
   }
 
   /// [mode] comes on screen at launch with no file to put up: the empty
   /// board the window was made with is its own, whatever tabs of it are back.
   void startEmpty(Mode mode) {
     if (_disposed || requests.onPageIn(mode)) return;
-    if (!_blankNow) return entered(mode);
+    if (!_blankNow) return unawaited(entered(mode));
     if (_pages[_shown]?.mode == mode) return;
     carry(mode);
     _puzzlesGoOn();
@@ -533,9 +534,17 @@ final class DocumentTabs {
 
   /// The user picks the tab [id]: its document comes up in its mode, and My
   /// games turns to the part it belongs to. One whose document is no more
-  /// says so and goes.
+  /// says so and goes. The one up already keeps its place, and its mode comes
+  /// back when another was shown for a document on its way.
   Future<void> select(Object id) {
     final page = _pages[id];
+    if (!_disposed && page != null && tabs.selected == id) {
+      requests.cancelPending();
+      if (page.mode != requests.mode) {
+        _comeTo(page.mode, page.opened, requests.here);
+      }
+      return Future.value();
+    }
     if (!_disposed && page?.mode == Mode.myGames && tabs.selected != id) {
       requests.myGames.follow(page!.source);
     }

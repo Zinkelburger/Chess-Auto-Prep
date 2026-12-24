@@ -159,7 +159,7 @@ abstract base class _RepertoireView extends DocumentModeView {
   @override
   AppAction get fileEntry => AppAction(
     'Paste PGN as repertoire',
-    () => unawaited(requests.pasteRepertoire()),
+    () => unawaited(requests.imports.pasteRepertoire()),
     // On the analysis board Ctrl+V pastes onto the board instead.
     shortcut: workspace.session.isScratch ? null : AppKey.paste.label,
     group: 'File',

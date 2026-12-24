@@ -31,6 +31,12 @@ void main() {
     _cases,
     (steps) => _Run(steps).run().timeout(const Duration(seconds: 30)),
     runs: 120,
+    regressions: const [
+      // Close file with nothing up while it is read.
+      [(_Do.open, 608, hurried: true), (_Do.closeFile, 0, hurried: false)],
+      // An empty board asked for while the viewer's first file is read.
+      [(_Do.open, 2468, hurried: true), (_Do.board, 0, hurried: false)],
+    ],
     timeout: const Timeout(Duration(minutes: 20)),
   );
 }
@@ -208,6 +214,8 @@ final class _Run {
   };
 
   bool _there(DocumentRef ref) => switch (_files[ref.path]) {
+    // Only a course chapter is a part of its file.
+    final _? when !p.isWithin('/repertoires', ref.path) => true,
     final text? => namesAChapter(sectionsInText(text), ref.section),
     null => false,
   };
@@ -332,6 +340,9 @@ final class _Run {
     switch (what) {
       case _Do.open:
         await _open(n);
+      // A page has no row of tabs.
+      case _Do.tab || _Do.close when requests.onPage:
+        return;
       case _Do.tab:
         await documents.select(_pick(documents.tabs.open, n)!);
       case _Do.close:
@@ -438,7 +449,9 @@ final class _Run {
     final session = w.session;
     final note = 'Note ${++_names}.';
     session.cursor.toEnd();
-    if (session.setComment(session.cursor.value, note) &&
+    final at = session.cursor.value;
+    final before = session.tree?.nodeAt(at)?.comment ?? '';
+    if (session.setComment(at, '$before $note'.trim()) &&
         session.hasHeldEdits) {
       unsaved.add(note);
     }

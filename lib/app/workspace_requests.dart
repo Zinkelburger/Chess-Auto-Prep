@@ -43,6 +43,7 @@ export 'place.dart';
 export 'request_result.dart';
 
 part 'analysis_requests.dart';
+part 'import_requests.dart';
 part 'my_games_requests.dart';
 
 /// The window's cross-mode requests: which mode fills the left column, the
@@ -90,6 +91,9 @@ final class WorkspaceRequests extends ChangeNotifier {
 
   /// The analysis board's own requests.
   late final analysis = AnalysisRequests._(this);
+
+  /// The requests that make a repertoire of a file or the clipboard.
+  late final imports = ImportRequests._(this);
 
   final DocumentSession _session;
   final Books _books;
@@ -228,7 +232,7 @@ final class WorkspaceRequests extends ChangeNotifier {
     _mode = mode;
     _setOpened(mode, opened);
     notifyListeners();
-    documents.entered(mode);
+    unawaited(documents.entered(mode));
   }
 
   void _setOpened(Mode mode, String? id) =>
@@ -470,7 +474,7 @@ final class WorkspaceRequests extends ChangeNotifier {
     // mode comes with what it has up.
     RequestResult stayed(RequestResult result) {
       if (result is RequestRefused && ticket.current) {
-        documents.entered(place.mode);
+        unawaited(documents.entered(place.mode));
       }
       if (result is! RequestDropped || ticket.overtaken) return result;
       to.removeLast();
@@ -735,7 +739,8 @@ final class WorkspaceRequests extends ChangeNotifier {
   /// Ctrl+O and `Open PGN file…` are one door whose other side depends on
   /// the mode: in Repertoires a file becomes a repertoire, everywhere else
   /// it is read in the viewer.
-  Future<RequestResult> openPgnFile() => _inLibrary ? importFile() : browse();
+  Future<RequestResult> openPgnFile() =>
+      _inLibrary ? imports.importFile() : browse();
 
   /// A file opened or pasted where the repertoires are listed becomes one.
   bool get _inLibrary => _mode == Mode.repertoires;
@@ -744,7 +749,8 @@ final class WorkspaceRequests extends ChangeNotifier {
   Future<RequestResult> browse() async {
     final ticket = _nextRequest();
     final ref = await _viewer.browse();
-    if (ticket.overtaken || ref == null) return const RequestDropped();
+    if (ticket.overtaken) return const RequestDropped();
+    if (ref == null) return _nothingUp(const RequestDropped());
     return _inViewer(ticket, ref);
   }
 
@@ -765,7 +771,7 @@ final class WorkspaceRequests extends ChangeNotifier {
     if (ticket.overtaken) return const RequestDropped();
     switch (kept) {
       case GameNotKept(:final sentence):
-        return _refused(sentence);
+        return _nothingUp(_refused(sentence));
       case GameKept(:final ref, ply: final at):
         final result = await _inViewer(ticket, ref, game: 0);
         if (_disposed || result is! RequestDone) return result;
@@ -790,32 +796,6 @@ final class WorkspaceRequests extends ChangeNotifier {
       _session.cursor.goTo(path);
     }
     return const RequestDone();
-  }
-
-  /// The desktop's file dialog, then the file as a new repertoire named
-  /// after it, opened on its first chapter. No form: the name is changed
-  /// from the list, and the side is asked when the chapter opens if the
-  /// file did not say.
-  Future<RequestResult> importFile() async {
-    final ticket = _nextRequest();
-    final result = await _library.importFile();
-    if (ticket.overtaken || result == null) return const RequestDropped();
-    return _imported(ticket, result, name: 'that file');
-  }
-
-  /// The clipboard as a new repertoire, the same way.
-  Future<RequestResult> pasteRepertoire() async {
-    final ticket = _nextRequest();
-    final text = await _input.clipboard() ?? '';
-    if (ticket.overtaken) return const RequestDropped();
-    return _importPasted(ticket, text.trim());
-  }
-
-  Future<RequestResult> _importPasted(Ticket ticket, String text) async {
-    if (text.isEmpty) return _refused('Nothing to paste: copy a PGN first.');
-    final result = await _library.importText(text, name: Library.pastedName);
-    if (ticket.overtaken) return const RequestDropped();
-    return _imported(ticket, result, name: Library.pastedName);
   }
 
   /// [drafts] into a study the user picks — one of theirs, or a new one —
@@ -888,7 +868,7 @@ final class WorkspaceRequests extends ChangeNotifier {
   /// file never took as opening another one asks.
   Future<RequestResult> closeFile() async {
     cancelPending();
-    if (_session.source == null) return const RequestDropped();
+    if (_session.source == null) return _nothingUp(const RequestDropped());
     final closed = await documents.close(documents.tabs.selected);
     if (_disposed || !closed) return const RequestDropped();
     // The viewer's next file is up with its own list of games.
@@ -920,25 +900,14 @@ final class WorkspaceRequests extends ChangeNotifier {
     return ticket.overtaken ? const RequestDropped() : result;
   }
 
-  Future<RequestResult> _imported(
-    Ticket ticket,
-    LibraryResult result, {
-    required String name,
-  }) {
-    if (result is LibraryAdded) {
-      return _inLibrary
-          ? _open(ticket, result.first)
-          : _openIn(Mode.repertoires, ticket, result.first);
-    }
-    final sentence = libraryMessage(
-      result,
-      thing: 'repertoire',
-      name: name,
-      failed: 'Could not import the repertoire.',
-    );
-    if (sentence != null) return Future.value(_refused(sentence));
-    say(null);
-    return Future.value(const RequestDropped());
+  /// [result] of a request that came to no document. It may have called off
+  /// one that was on its way: the mode shown for that one then comes with
+  /// its own, rather than with the board of the mode before it.
+  Future<RequestResult> _nothingUp(RequestResult result) async {
+    if (_disposed || onPage || documents.modeOnBoard == _mode) return result;
+    await documents.entered(_mode);
+    if (result is RequestRefused) say(result.sentence);
+    return result;
   }
 
   /// A repertoire chapter whose file does not say which side it is for is
