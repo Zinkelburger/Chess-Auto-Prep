@@ -12,7 +12,9 @@ import 'package:chess_auto_prep/features/tournaments/setup_dialog.dart';
 import 'package:chess_auto_prep/features/tournaments/standings_table.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/ui/choice_dialog.dart';
+import 'package:chess_auto_prep/ui/choice_field.dart';
 import 'package:chess_auto_prep/ui/confirm_dialog.dart';
+import 'package:chess_auto_prep/ui/dialog_content.dart';
 import 'package:chess_auto_prep/ui/game_stepper.dart';
 import 'package:chess_auto_prep/ui/name_dialog.dart';
 import 'package:chess_auto_prep/ui/number_field.dart';
@@ -72,7 +74,7 @@ void _wordsWhole(WidgetTester tester) {
   }
 }
 
-/// The digits of the field in [box] are all inside it.
+/// What the field in [box] holds is all inside it.
 void _numberWhole(WidgetTester tester, Finder box) {
   final field = tester.renderObject<RenderEditable>(
     find
@@ -164,8 +166,10 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: group.name);
           _wordsWhole(tester);
-          for (final box in find.byType(NumberField).evaluate()) {
-            _numberWhole(tester, find.byWidget(box.widget));
+          for (final type in [NumberField, ChoiceField]) {
+            for (final box in find.byType(type).evaluate()) {
+              _numberWhole(tester, find.byWidget(box.widget));
+            }
           }
         }
       });
@@ -237,6 +241,54 @@ void main() {
       });
     });
   }
+
+  testWidgets('fields taller than the window scroll beside a scrollbar, the '
+      'first one\'s name whole; with room for all there is no bar', (
+    tester,
+  ) async {
+    Future<void> fields(int count) => _pump(
+      tester,
+      1,
+      Center(
+        child: SizedBox(
+          width: dialogNarrow,
+          height: 200,
+          child: DialogFields(
+            child: Column(
+              children: [
+                for (var i = 0; i < count; i++)
+                  TextField(
+                    decoration: InputDecoration(labelText: 'Field $i'),
+                    autofocus: i == 0,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await fields(2);
+    await tester.pumpAndSettle();
+    final wide = tester.getSize(find.byType(TextField).first).width;
+    expect(wide, dialogNarrow);
+
+    await fields(9);
+    await tester.pumpAndSettle();
+    final box = tester.getRect(find.byType(DialogFields));
+    expect(
+      tester.getRect(find.text('Field 0')).top,
+      greaterThanOrEqualTo(box.top),
+    );
+    expect(
+      tester.getRect(find.byType(TextField).first).right,
+      lessThan(box.right),
+      reason: 'the bar is beside the fields, not over them',
+    );
+    expect(
+      tester.widget<Scrollbar>(find.byType(Scrollbar)).thumbVisibility,
+      isTrue,
+    );
+  });
 
   testWidgets('Settings uses a tall window, and shows every place in it', (
     tester,

@@ -227,22 +227,8 @@ class _BoardColumn extends StatelessWidget {
               ),
             ),
             seat(bottom),
-            if (!lab.single) ...[
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  border: Border(
-                    top: BorderSide(
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
-                  ),
-                ),
-                child: BoardLineRows(
-                  lab: lab,
-                  lines: engine.lines,
-                  board: board,
-                ),
-              ),
-            ],
+            if (!lab.single)
+              BoardLineRows(lab: lab, lines: engine.lines, board: board),
           ],
         ),
       ),

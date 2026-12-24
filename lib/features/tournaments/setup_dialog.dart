@@ -11,6 +11,7 @@ import '../../chess/tournament/config.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/check_row.dart';
 import '../../ui/choice_field.dart';
+import '../../ui/dialog_content.dart';
 import '../../ui/field_row.dart';
 import '../../ui/form_dialog.dart';
 import '../../ui/number_field.dart';
@@ -81,7 +82,7 @@ class _SetupState extends State<_Setup> {
     onConfirm: _start,
     canFail: true,
     problem: _problem,
-    body: SingleChildScrollView(
+    body: DialogFields(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

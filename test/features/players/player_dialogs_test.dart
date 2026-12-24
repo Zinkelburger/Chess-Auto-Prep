@@ -333,8 +333,15 @@ void main() {
 
     testWidgets('previews the players read, then adds them', (tester) async {
       await show(tester, (c) => importPlayers(c, owner));
+      final empty = tester.getSize(find.byType(TextField)).height;
+      expect(empty, greaterThan(200), reason: 'no blank under the field');
       await tester.enterText(find.byType(TextField), table);
       await press(tester, 'Preview players');
+      expect(
+        tester.getSize(find.byType(TextField)).height,
+        lessThan(empty),
+        reason: 'the players read are listed under it',
+      );
       expect(
         find.text(
           '2 players · people already listed keep their notes and filled '

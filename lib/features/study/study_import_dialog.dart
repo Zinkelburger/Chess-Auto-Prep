@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../storage/chapter_files.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/attempting.dart';
+import '../../ui/dialog_content.dart';
 import '../../ui/form_dialog.dart';
 import '../../ui/segments.dart';
 import '../../ui/theme.dart';
@@ -183,7 +184,7 @@ class _ImportState extends State<_Import> with Attempting<_Import> {
     problem: problem,
     confirm: _append ? 'Add chapters' : 'Import study',
     onConfirm: _data == null || (_append && !_data!.complete) ? null : _import,
-    body: SingleChildScrollView(
+    body: DialogFields(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

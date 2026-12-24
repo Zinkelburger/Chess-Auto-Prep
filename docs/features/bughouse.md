@@ -26,17 +26,18 @@ board, either of which may be to wait. How it works is in
 
 `Bughouse` is in the mode menu under `Data & engines`. Entering the mode
 pauses the workspace's Stockfish (`Paused while Bughouse is open`). The boards are on the left and the
-panel on the right: 440–640 px beside board 1 alone, 440–480 px beside both.
+panel on the right. The boards are as large as the window's height allows
+while the panel keeps 440 px, and never under 200 px; the panel takes the rest.
 
-- **Boards** — `1 board` (the default) shows board 1 alone, 200–720 px.
-  `2 boards` shows both boards side by side, each 200–480 px, sized to the
-  window. Board 1 has A (White) and C (Black); board 2 has D (White) and B
+- **Boards** — `1 board` (the default) shows board 1 alone, `2 boards` both
+  side by side. Board 1 has A (White) and C (Black); board 2 has D (White) and B
   (Black). The teams are A + B and C + D. With two boards, A + B's colour is
   at the bottom of both boards unless flipped, and each board has its name
   above it and its engine rows under it.
-- **Hands** — above and below each board, as lila's crazyhouse pocket: a turn
-  dot, the seat letter (two boards only), then five square-sized slots (P N
-  B R Q) with counts. While the pointer is over a slot, or one of its
+- **Hands** — above and below each board, from its left edge: five
+  square-sized slots (P N B R Q), dark with a faint piece while empty, grey
+  with the count while held, then a turn dot and the seat letter (two boards
+  only). While the pointer is over a slot, or one of its
   controls has the keyboard's focus, the slot shows a − in its upper left
   corner and a + in its upper right: `One knight fewer for Black`,
   `One more knight for Black`; a − with nothing to take and a + at 16 are

@@ -586,15 +586,7 @@ ThemeData darkTheme() {
         ),
       ),
     ),
-    // Every field is an outlined box with its name on the border: the
-    // search, choice and number controls and a dialog's text fields alike.
-    inputDecorationTheme: const InputDecorationTheme(
-      isDense: true,
-      border: OutlineInputBorder(),
-      // A field of several lines has its name on the first, where the
-      // words will go, not in the middle of the box.
-      alignLabelWithHint: true,
-    ),
+    inputDecorationTheme: _field,
     popupMenuTheme: _popupMenu(_sized(base.textTheme)),
     dialogTheme: _dialog(_sized(base.textTheme)),
     // A selected tile is filled in Selection Grey, its words in ink: the
@@ -621,6 +613,16 @@ ThemeData darkTheme() {
     extensions: const [_board],
   );
 }
+
+/// Every field is an outlined box with its name on the border: the search,
+/// choice and number controls and a dialog's text fields alike. A field of
+/// several lines has its name on the first, where the words will go, not in
+/// the middle of the box.
+const _field = InputDecorationTheme(
+  isDense: true,
+  border: OutlineInputBorder(),
+  alignLabelWithHint: true,
+);
 
 /// A slider sits in a row as tall as an engine line: a thin grey track,
 /// a light round thumb, no tick marks and no bubble, since the row writes

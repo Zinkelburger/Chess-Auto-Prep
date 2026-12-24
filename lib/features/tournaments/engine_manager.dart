@@ -198,7 +198,7 @@ class _EditorState extends State<_Editor> with Attempting<_Editor> {
     busy: busy,
     canFail: true,
     problem: problem,
-    body: SingleChildScrollView(
+    body: DialogFields(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -215,7 +215,7 @@ class _EditorState extends State<_Editor> with Attempting<_Editor> {
                 child: TextField(
                   controller: _path,
                   decoration: const InputDecoration(
-                    labelText: 'Executable (empty = bundled Stockfish)',
+                    labelText: 'Executable (empty = bundled)',
                   ),
                 ),
               ),

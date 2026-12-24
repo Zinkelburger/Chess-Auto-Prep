@@ -323,7 +323,8 @@ spare strips `[pointer] K Q R B N P [bin]` above and below (swap with the
 flip); a spare dragged lands, clicked becomes a brush that paints every square
 pressed or stroked; right-click empties a square. Beside it: side to move,
 Start position, Clear board, Flip board, castling boxes (enabled only with
-king and rook at home), en passant as `None` plus the candidates; under it the
+king and rook at home), `En passant` as `None` plus the candidates where there
+are any; under it the
 FEN, which sets the board as soon as it reads (`Could not read that FEN.`).
 An illegal setup names its reason while `Use this position` waits. The result
 is a new analysis board. The same editor is embedded in Study's new-chapter

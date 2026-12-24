@@ -8,7 +8,7 @@ import '../../storage/backups.dart';
 import '../../storage/chapter_files.dart';
 import '../../storage/disk_usage.dart' show formatBytes;
 import '../../ui/attempting.dart';
-import '../../ui/dialog_content.dart';
+import '../../ui/confirm_dialog.dart';
 import '../../ui/form_dialog.dart';
 import '../../ui/list_message.dart';
 import '../../ui/list_row.dart';
@@ -34,11 +34,18 @@ Future<String?> showBackupHistory(
     log.w('read version history', error);
   }
   if (!context.mounted) return null;
+  if (versions != null && versions.isEmpty) {
+    await showNotice(
+      context,
+      title: _title(ref),
+      message: 'No earlier versions.',
+      more: _whatIsKept,
+    );
+    return null;
+  }
   return showDialog<String>(
     context: context,
-    builder: (_) => versions != null && versions.isEmpty
-        ? _NoHistory(ref)
-        : _History(history: history, ref: ref, versions: versions),
+    builder: (_) => _History(history: history, ref: ref, versions: versions),
   );
 }
 
@@ -48,35 +55,6 @@ String _title(ChapterRef ref) => 'Version history · ${ref.fileName}';
 const _whatIsKept =
     'Every version from the last 2 hours is kept. Older ones thin out with '
     'age, down to one a week.';
-
-class _NoHistory extends StatelessWidget {
-  const _NoHistory(this.ref);
-
-  final ChapterRef ref;
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(_title(ref)),
-    content: DialogContent(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: Space.s,
-        children: [
-          const Text('No earlier versions.'),
-          Text(_whatIsKept, style: Theme.of(context).textTheme.bodySmall),
-        ],
-      ),
-    ),
-    actions: [
-      TextButton(
-        autofocus: true,
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Close'),
-      ),
-    ],
-  );
-}
 
 class _History extends StatefulWidget {
   const _History({
@@ -94,13 +72,14 @@ class _History extends StatefulWidget {
 }
 
 class _HistoryState extends State<_History> with Attempting<_History> {
-  late List<BackupVersion>? _versions = widget.versions;
+  List<BackupVersion>? _versions;
   BackupVersion? _selected;
   String? _text;
 
   @override
   void initState() {
     super.initState();
+    _versions = widget.versions;
     if (_versions?.firstOrNull case final newest?) {
       unawaited(_select(newest));
     } else {

@@ -231,7 +231,7 @@ class _PlayerDialogState extends State<_PlayerDialog>
     busy: busy,
     canFail: true,
     problem: problem,
-    body: SingleChildScrollView(
+    body: DialogFields(
       child: Form(
         key: _form,
         child: Column(

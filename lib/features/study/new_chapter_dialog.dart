@@ -168,7 +168,7 @@ class _NewChapterDialogState extends State<_NewChapterDialog> {
       width: null,
       confirm: 'Create',
       onConfirm: editing && _position == null ? null : _create,
-      body: SingleChildScrollView(
+      body: DialogFields(
         child: !editing
             ? _form(context)
             : beside

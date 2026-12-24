@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'dialog_content.dart';
+import 'theme.dart';
 
 /// Asks [title] (a question, naming the thing in curly quotes:
 /// `Delete chapter “Najdorf”?`) and answers whether the user chose
@@ -39,3 +40,35 @@ Future<bool> confirmAction(
   );
   return answer ?? false;
 }
+
+/// Says one thing the player asked about, with nothing to decide: [message],
+/// with [more] in the small style under it, and Close.
+Future<void> showNotice(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String more,
+}) => showDialog<void>(
+  context: context,
+  builder: (context) => AlertDialog(
+    title: Text(title),
+    content: DialogContent(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: Space.s,
+        children: [
+          Text(message),
+          Text(more, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        autofocus: true,
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Close'),
+      ),
+    ],
+  ),
+);
