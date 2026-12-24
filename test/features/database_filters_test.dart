@@ -1,12 +1,13 @@
 import 'package:chess_auto_prep/chess/game_filter.dart';
 import 'package:chess_auto_prep/features/databases/database_library.dart';
-import 'package:chess_auto_prep/features/databases/databases_screen.dart';
 import 'package:chess_auto_prep/storage/master_corpus.dart';
+import 'package:chess_auto_prep/storage/master_lines.dart';
 import 'package:chess_auto_prep/storage/pending_writes.dart';
 import 'package:chess_auto_prep/ui/choice_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/databases_page.dart';
 import '../support/scripted_corpus.dart';
 import '../support/scripted_store.dart';
 import '../support/viewer_fixture.dart';
@@ -21,6 +22,7 @@ CorpusGame _game(int id, String white) => (
   result: '1-0',
   whiteElo: 2400,
   blackElo: 2300,
+  moves: '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6',
 );
 
 /// Answers every search from two games, filtered by player as typed.
@@ -31,6 +33,7 @@ final class _Corpus extends ScriptedCorpus {
   Future<CorpusResult<CorpusSize>> size(String path) async => const CorpusRead((
     games: 2,
     unindexed: 0,
+    unplaced: 0,
     bytes: 100,
     firstDate: '2026.09.27',
     lastDate: '2026.09.27',
@@ -43,6 +46,7 @@ final class _Corpus extends ScriptedCorpus {
   Future<CorpusResult<CorpusPage>> search(
     String path,
     CorpusFilter filter, {
+    PositionGames? among,
     Future<void>? cancel,
   }) async {
     searched.add(filter);
@@ -88,13 +92,7 @@ void main() {
     addTearDown(library.dispose);
     await tester.binding.setSurfaceSize(const Size(1200, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: DatabasesScreen(library: library, onOpen: (_) {}),
-        ),
-      ),
-    );
+    await tester.pumpWidget(DatabasesPage(library));
     await tester.runAsync(library.refresh);
     await tester.pump();
 
@@ -102,8 +100,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pump();
-    expect(find.text('Alice — Bob'), findsOneWidget);
-    expect(find.text('Carol — Bob'), findsNothing);
+    expect(find.text('Alice (2400) – Bob (2300)'), findsOneWidget);
+    expect(find.text('Carol (2400) – Bob (2300)'), findsNothing);
 
     // The box gives up the focus, as it does when the button is clicked:
     // it follows a filter changed from outside only while nobody types.
@@ -118,7 +116,7 @@ void main() {
     final shown = tester.widget<TextField>(_value()).controller!.text;
     expect(library.message, 'Imported 5 games · 0 skipped.');
     expect(shown, ruleValue(library.filter, playerField));
-    final listed = find.text('Carol — Bob').evaluate().isNotEmpty;
+    final listed = find.text('Carol (2400) – Bob (2300)').evaluate().isNotEmpty;
     expect(listed, shown.isEmpty);
   });
 }

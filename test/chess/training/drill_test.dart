@@ -44,12 +44,19 @@ Drill _settle(Drill drill) {
   return d;
 }
 
+/// Answers [wrong], then plays the [right] move once it is shown.
+Drill _miss(Drill drill, String wrong, String right) {
+  final shown = _settle(_play(drill, wrong));
+  expect(shown.stage, isA<Correcting>());
+  return _settle(_play(shown, right));
+}
+
 void main() {
   test(
     'optional replay keeps a mistake in the result without another pass',
     () {
       var d = Drill.start(_line(_white), learn: false, replayMistakes: false);
-      d = _settle(_play(d, 'd2d4'));
+      d = _miss(d, 'd2d4', 'e2e4');
       d = _settle(_play(d, 'g1f3'));
       d = _settle(_play(d, 'f1b5'));
       expect(d.stage, isA<Finished>());
@@ -62,7 +69,7 @@ void main() {
     var d = Drill.start(_line(_white), learn: false);
     expect((d.pass, d.stage.runtimeType, d.shown), (Pass.quiz, Asking, 0));
     d = _settle(_play(d, 'e2e4'));
-    expect((d.stage.runtimeType, d.shown, d.expected), (Asking, 2, 'Nf3'));
+    expect((d.stage.runtimeType, d.shown, d.move.san), (Asking, 2, 'Nf3'));
     d = _settle(_play(d, 'g1f3'));
     d = _settle(_play(d, 'f1b5'));
     expect(d.stage, isA<Finished>());
@@ -72,32 +79,93 @@ void main() {
   test('for Black, starts with the opponent\'s move on the board', () {
     final d = Drill.start(_line(_black), learn: false);
     expect((d.stage.runtimeType, d.shown, d.lastMove), (Asking, 1, 'e2e4'));
-    expect(d.expected, 'e5');
+    expect(d.move.san, 'e5');
   });
 
-  test('a wrong move stays on the board, then the right one replaces it', () {
+  test('a wrong move is taken back, and the right one waited for', () {
     var d = Drill.start(_line(_white), learn: false);
-    final (missed, answer) = d.answer('d2d4')!;
+    final (missed, answer!) = d.answer('d2d4')!;
     expect(answer.correct, isFalse);
     expect((answer.played, answer.expected, answer.ply), ('d4', 'e4', 0));
     expect(answer.phase, AttemptPhase.drilling);
-    expect(missed.stage, isA<Missed>());
+    expect((missed.stage as Missed).tried.san, 'd4');
     expect(missed.lastMove, 'd2d4');
-    d = missed.tick();
-    expect((d.stage.runtimeType, d.lastMove), (Corrected, 'e2e4'));
-    expect(d.ply, 0, reason: 'the corrected move is the one asked for');
-    d = _settle(d);
-    expect((d.stage.runtimeType, d.expected), (Asking, 'Nf3'));
+    final shown = missed.tick();
+    expect((shown.stage as Correcting).tried!.san, 'd4');
+    expect((shown.fen, shown.move.san, shown.timed), (d.fen, 'e4', false));
+    expect(shown.answer('c2c4'), isNull, reason: 'not the move shown');
+    final (right, again) = shown.answer('e2e4')!;
+    expect(again, isNull, reason: 'a move just shown was not remembered');
+    expect((right.stage.runtimeType, right.lastMove), (Corrected, 'e2e4'));
+    d = _settle(right);
+    expect((d.stage.runtimeType, d.move.san), (Asking, 'Nf3'));
+    expect(d.missed, [0]);
+  });
+
+  test('a correction the user goes on from plays itself', () {
+    final d = Drill.start(_line(_white), learn: false);
+    final shown = _settle(_play(d, 'd2d4'));
+    final on = shown.next();
+    expect((on.stage.runtimeType, on.shown), (Corrected, 1));
+  });
+
+  test('the last move missed settles the grade before it is put right', () {
+    var d = Drill.start(_line(_white), learn: false, replayMistakes: false);
+    d = _settle(_play(d, 'e2e4'));
+    d = _settle(_play(d, 'g1f3'));
+    expect(d.settled, isNull);
+    d = _play(d, 'f1c4');
+    expect(d.settled, isFalse);
+    expect(_settle(d).stage, isA<Correcting>());
+    expect(_settle(d).settled, isFalse);
+  });
+
+  test('whatever shows by itself is over when the user goes on', () {
+    final d = Drill.start(_line(_white), learn: false);
+    expect(_play(d, 'e2e4').next().stage, isA<Asking>());
+    expect(_play(d, 'd2d4').next().stage, isA<Correcting>());
+    expect(d.next(), same(d), reason: 'a question is not passed over');
+  });
+
+  group('a hint', () {
+    test('shows the piece, then the move, and counts as a miss', () {
+      final d = Drill.start(_line(_white), learn: false);
+      final piece = d.hint()!;
+      expect((piece.stage as Asking).hinted, isTrue);
+      expect(piece.missed, [0]);
+      expect(piece.fen, d.fen);
+      final (played, record) = piece.answer('e2e4')!;
+      expect(record, isNull, reason: 'found with help');
+      expect(played.stage, isA<Corrected>());
+      expect(played.missed, [0]);
+      final move = piece.hint()!;
+      expect((move.stage as Correcting).tried, isNull);
+      expect(move.hint(), isNull);
+      expect(move.missed, [0]);
+    });
+
+    test('outlives a move of another line', () {
+      final d = Drill.start(_line(_white), learn: false).hint()!;
+      final tried = d.playedElsewhere('d2d4', (from, to) => true)!;
+      expect((tried.tick().stage as Asking).hinted, isTrue);
+    });
+
+    test('costs nothing while a line is learned', () {
+      final d = Drill.start(_line(_white), learn: true).next().hint()!;
+      expect(d.missed, isEmpty);
+      final (_, record) = d.answer('e2e4')!;
+      expect(record!.phase, AttemptPhase.learning);
+    });
   });
 
   test('the missed moves are replayed on their own, then it finishes', () {
     var d = Drill.start(_line(_white), learn: false);
     d = _settle(_play(d, 'e2e4'));
-    d = _settle(_play(d, 'b1c3')); // wrong: Nf3
+    d = _miss(d, 'b1c3', 'g1f3');
     d = _settle(_play(d, 'f1b5'));
     expect((d.pass, d.stage.runtimeType, d.shown), (Pass.replay, Asking, 2));
     expect(d.replaying, [2]);
-    final (replayed, answer) = d.answer('g1f3')!;
+    final (replayed, answer!) = d.answer('g1f3')!;
     expect(answer.phase, AttemptPhase.replaying);
     d = _settle(replayed);
     expect(d.stage, isA<Finished>());
@@ -106,12 +174,12 @@ void main() {
 
   test('every missed move is replayed, one after another', () {
     var d = Drill.start(_line(_white), learn: false);
-    d = _settle(_play(d, 'd2d4')); // wrong: e4
-    d = _settle(_play(d, 'b1c3')); // wrong: Nf3
+    d = _miss(d, 'd2d4', 'e2e4');
+    d = _miss(d, 'b1c3', 'g1f3');
     d = _settle(_play(d, 'f1b5'));
     expect(d.replaying, [0, 2]);
     d = _settle(_play(d, 'e2e4'));
-    expect((d.stage.runtimeType, d.expected), (Asking, 'Nf3'));
+    expect((d.stage.runtimeType, d.move.san), (Asking, 'Nf3'));
     d = _settle(_play(d, 'g1f3'));
     expect(d.stage, isA<Finished>());
   });
@@ -120,7 +188,7 @@ void main() {
     // Two knights can reach f3 only one way here, but the answer is
     // compared by position, not by text.
     final d = Drill.start(_line(_white), learn: false);
-    expect(d.answer('e2e4')!.$2.correct, isTrue);
+    expect(d.answer('e2e4')!.$2!.correct, isTrue);
   });
 
   test('an illegal move or one while nothing is asked is no answer', () {
@@ -137,10 +205,10 @@ void main() {
     );
     d = d.next();
     expect((d.stage.runtimeType, d.shown), (Asking, 0));
-    final (played, answer) = d.answer('e2e4')!;
+    final (played, answer!) = d.answer('e2e4')!;
     expect(answer.phase, AttemptPhase.learning);
     d = _settle(played);
-    expect((d.stage.runtimeType, d.expected), (Showing, 'Nf3'));
+    expect((d.stage.runtimeType, d.move.san), (Showing, 'Nf3'));
     d = _settle(_play(d.next(), 'g1f3'));
     d = _settle(_play(d.next(), 'f1b5'));
     expect((d.pass, d.stage.runtimeType, d.shown), (Pass.quiz, Asking, 0));
@@ -150,15 +218,19 @@ void main() {
     var d = Drill.start(_line(_black), learn: true);
     expect((d.stage.runtimeType, d.shown), (Answered, 1));
     d = d.tick();
-    expect((d.stage.runtimeType, d.shown, d.expected), (Showing, 2, 'e5'));
+    expect((d.stage.runtimeType, d.shown, d.move.san), (Showing, 2, 'e5'));
   });
 
-  test('a wrong answer is corrected and asked again, and does not count', () {
+  test('a wrong answer while learning does not count, and the right one '
+      'played after it is the move learned', () {
     var d = Drill.start(_line(_white), learn: true).next();
-    d = _play(d, 'd2d4');
+    d = _settle(_play(d, 'd2d4'));
+    expect(d.stage, isA<Correcting>());
     expect(d.missed, isEmpty);
-    d = d.tick().tick();
-    expect((d.stage.runtimeType, d.shown, d.expected), (Asking, 0, 'e4'));
+    final (played, answer!) = d.answer('e2e4')!;
+    expect((answer.correct, answer.phase), (true, AttemptPhase.learning));
+    d = _settle(played);
+    expect((d.stage.runtimeType, d.move.san), (Showing, 'Nf3'));
   });
 
   test('quiz markers play the moves before the start and stop after the '
@@ -171,9 +243,9 @@ void main() {
 1. e4 e5 2. Nf3 { [%tstart] } Nc6 3. Bb5 { [%tend] } a6 4. Ba4 *
 ''');
     var d = Drill.start(line, learn: false);
-    expect((d.stage.runtimeType, d.shown, d.expected), (Asking, 2, 'Nf3'));
+    expect((d.stage.runtimeType, d.shown, d.move.san), (Asking, 2, 'Nf3'));
     d = _settle(_play(d, 'g1f3'));
-    expect((d.shown, d.expected), (4, 'Bb5'));
+    expect((d.shown, d.move.san), (4, 'Bb5'));
     d = _settle(_play(d, 'f1b5'));
     expect(d.stage, isA<Finished>());
     expect(d.shown, 5, reason: 'the board stops on the end marker');
@@ -209,7 +281,7 @@ void main() {
       expect(d.answer('g1f3'), isNull, reason: 'nothing is asked yet');
       expect(seen(d), [1, 2, 3, 4]);
       expect(
-        (_settle(d).stage.runtimeType, _settle(d).expected),
+        (_settle(d).stage.runtimeType, _settle(d).move.san),
         (Asking, 'Bb5'),
       );
       expect((d.next().stage.runtimeType, d.next().shown), (Asking, 4));
@@ -223,10 +295,10 @@ void main() {
         plan: const DrillPlan(teach: {2}, ask: {2, 4}),
       );
       d = _settle(d);
-      expect((d.stage.runtimeType, d.expected), (Showing, 'Nf3'));
+      expect((d.stage.runtimeType, d.move.san), (Showing, 'Nf3'));
       d = _settle(_play(d.next(), 'g1f3'));
       expect(
-        (d.pass, d.stage.runtimeType, d.expected),
+        (d.pass, d.stage.runtimeType, d.move.san),
         (Pass.quiz, Asking, 'Nf3'),
       );
     });

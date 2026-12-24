@@ -33,15 +33,17 @@ the outline share one column as two pages, the today row over both.
 
 - **Card foot** — `Read | Edit | Train`, the one switch for what is being done
   with the chapter. Read and Edit share a card; Train has its own tabs and
-  panes, and the board stays as wide as it was when the card is turned.
+  panes. The board stays as it was between Read and Edit and is larger on
+  Train, at one size for as long as Train is up.
 - **List header** — `Your repertoires`; in one shared column the tab says it
   instead.
-- **Today** — `12 lines due` with `Review`, or `No lines due` with `Learn`,
-  and under the words the opening book they are counted over (the name, or
-  `All repertoires`, opens a searchable list to use another; the pencil is
-  `Edit opening books`). The button starts a sitting over the book. It is the
-  one filled button on Read and Edit; on Train, whose card has its own once it
-  has lines, it is outlined.
+- **Today** — `12 lines due` with `Review`; with none due, how many come due
+  the next day (`5 due tomorrow`) or `No lines due`, with `Learn`. Under the
+  words is the opening book they are counted over (the name, or `All
+  repertoires`, opens a searchable list to use another; the pencil is `Edit
+  opening books`). The button starts a sitting over the book; `Learn` is dim
+  when the book has no line never trained. It is the one filled button on Read
+  and Edit; on Train, whose card has its own once it has lines, it is outlined.
   While a lesson is paused the row says `Training is paused` with `Resume`.
   Paused chapters, excluded lines and model games are not counted.
   `Counting…` until it is known; `Training progress could not be read`.

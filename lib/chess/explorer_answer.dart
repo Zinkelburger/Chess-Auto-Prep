@@ -70,6 +70,7 @@ final class ExplorerAnswer {
     this.white,
     this.draws,
     this.black,
+    this.whole = false,
   });
 
   static const empty = ExplorerAnswer(moves: []);
@@ -85,6 +86,10 @@ final class ExplorerAnswer {
   final int? white;
   final int? draws;
   final int? black;
+
+  /// Whether the games were read to their ends for this, where the database
+  /// otherwise counts only their first moves.
+  final bool whole;
 
   int get whiteTotal => white ?? moves.fold(0, (n, m) => n + m.white);
   int get drawTotal => draws ?? moves.fold(0, (n, m) => n + m.draws);

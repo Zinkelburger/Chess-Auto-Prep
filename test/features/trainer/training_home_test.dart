@@ -177,12 +177,18 @@ void main() {
     await tap(tester, find.text(item));
   }
 
+  Future<void> markEvery(WidgetTester tester, String how) async {
+    await tap(tester, find.byTooltip('Training actions'));
+    await tap(tester, find.text('Mark every line $how…'));
+    await tap(tester, find.text('Mark $how'));
+  }
+
   testWidgets('the whole repertoire is counted and offered to learn', (
     tester,
   ) async {
     await pump(tester);
     expect(find.text('KID'), findsOneWidget);
-    expect(find.text('0 learned · 0 due · 3 untrained'), findsOneWidget);
+    expect(find.text('0 learned · 3 untrained'), findsOneWidget);
     expect(find.text('0 of 2 learned'), findsOneWidget);
     expect(find.text('0 of 1 learned'), findsOneWidget);
     expect(find.textContaining('Review '), findsNothing, reason: 'none due');
@@ -220,12 +226,12 @@ void main() {
     await tap(tester, find.text('Other'));
     expect(trainer.selection.scope, TrainScope.chapter);
     expect(trainer.selection.chapter, kidOther);
-    expect(find.text('0 learned · 0 due · 1 untrained'), findsOneWidget);
+    expect(find.text('0 learned · 1 untrained'), findsOneWidget);
     expect(find.text("Queen's Gambit"), findsOneWidget);
     expect(find.text('Chapters'), findsNothing, reason: 'its lines are shown');
 
     await tap(tester, find.text('Repertoire'));
-    expect(find.text('0 learned · 0 due · 3 untrained'), findsOneWidget);
+    expect(find.text('0 learned · 3 untrained'), findsOneWidget);
     expect(find.text('Main'), findsOneWidget);
   });
 
@@ -250,7 +256,10 @@ void main() {
     final box = find.bySemanticsLabel('Learned: Ruy');
     await tap(tester, box);
     expect(ready().progress.reviewOf(ruy).untrained, isFalse);
-    expect(find.text('1 learned · 0 due · 2 untrained'), findsOneWidget);
+    expect(
+      find.text('1 learned · 1 due tomorrow · 2 untrained'),
+      findsOneWidget,
+    );
     await tap(tester, box);
     expect(ready().progress.reviewOf(ruy).untrained, isTrue);
   });
@@ -284,11 +293,11 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Paused'), findsNWidgets(2), reason: 'both chapters');
-    expect(trainer.learnCount, 0);
+    expect(trainer.queues.learnCount, 0);
 
     await tap(tester, find.widgetWithText(FilledButton, 'Resume'));
     expect(trainer.selection.scopePaused, isFalse);
-    expect(trainer.learnCount, 3);
+    expect(trainer.queues.learnCount, 3);
   });
 
   testWidgets('a paused chapter is said in the list and resumed from its own '
@@ -318,9 +327,9 @@ void main() {
     expect(find.text('1 of 2 learned · 1 due'), findsOneWidget);
     trainer.selection.pauseScope(true, chapter: kidMain);
     await tester.pumpAndSettle();
-    expect(find.text('1 learned · 0 due · 2 untrained'), findsOneWidget);
+    expect(find.text('0 learned · 1 untrained · 2 paused'), findsOneWidget);
     expect(find.text('1 of 2 learned'), findsOneWidget);
-    expect(trainer.reviewCount, 0);
+    expect(trainer.queues.reviewCount, 0);
   });
 
   testWidgets('a window left open overnight counts the new day\'s lines when '
@@ -333,7 +342,7 @@ void main() {
     );
     await trainer.reload();
     await tester.pumpAndSettle();
-    expect(find.textContaining('· 0 due ·'), findsOneWidget);
+    expect(find.textContaining('· 1 due tomorrow ·'), findsOneWidget);
     now = _now.add(const Duration(hours: 20));
     tester.binding
       ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
@@ -424,23 +433,20 @@ void main() {
 
   testWidgets('reviews take every learned line when told', (tester) async {
     await pump(tester);
-    await scopeMenu(tester, 'Mark every line learned');
-    expect(find.text('3 learned · 0 due · 0 untrained'), findsOneWidget);
-    expect(trainer.reviewCount, 0);
-    expect(
-      find.text('Nothing due. Choose a line below to practice.'),
-      findsOneWidget,
-    );
+    await markEvery(tester, 'learned');
+    expect(find.textContaining('3 learned · '), findsOneWidget);
+    expect(trainer.queues.reviewCount, 0);
+    expect(find.text('Choose a line below to practice.'), findsOneWidget);
 
     await tap(tester, find.text('All learned'));
     expect(trainer.options.reviewAll, isTrue);
     expect(settings.value.training.reviewAll, isTrue);
-    expect(trainer.reviewCount, 3);
+    expect(trainer.queues.reviewCount, 3);
     await tap(tester, find.text('Due'));
     expect(trainer.options.reviewAll, isFalse);
 
-    await scopeMenu(tester, 'Mark every line untrained');
-    expect(find.text('0 learned · 0 due · 3 untrained'), findsOneWidget);
+    await markEvery(tester, 'untrained');
+    expect(find.text('0 learned · 3 untrained'), findsOneWidget);
   });
 
   testWidgets('the review chips show which lines a review takes', (
@@ -483,7 +489,7 @@ void main() {
   testWidgets('a progress change that did not save is said', (tester) async {
     await pump(tester);
     progress.nextWrite = const ProgressFailed('disk full');
-    await scopeMenu(tester, 'Mark every line learned');
+    await markEvery(tester, 'learned');
     expect(
       find.text('Could not save training progress: disk full'),
       findsOneWidget,

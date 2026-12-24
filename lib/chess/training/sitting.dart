@@ -70,6 +70,24 @@ List<TrainingLine> soonestDue(
   return [for (final (_, line) in indexed) line];
 }
 
+/// [lines], given soonest due first, a chapter at a time: the chapter with the
+/// soonest line first, and the lines of each in the order [scope] has them.
+/// Going from one opening to another and back is what makes a review jump.
+List<TrainingLine> byChapter(
+  List<TrainingLine> lines, {
+  required List<TrainingLine> scope,
+}) {
+  (String, String) chapterOf(TrainingLine l) => (l.key.source, l.chapter);
+  final taken = {for (final line in lines) line.key};
+  final chapters = {
+    for (final line in lines) chapterOf(line): <TrainingLine>[],
+  };
+  for (final line in scope) {
+    if (taken.remove(line.key)) chapters[chapterOf(line)]!.add(line);
+  }
+  return [for (final own in chapters.values) ...own];
+}
+
 /// How many of [lines] stand where. A line with none of the user's moves is
 /// left out, as the queues leave it out, so the untrained and due counts
 /// are what Learn and Review have left to take; a model game still counts.

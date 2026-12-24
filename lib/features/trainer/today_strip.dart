@@ -67,7 +67,7 @@ class _TodayStripState extends State<TodayStrip> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([due, trainer]),
     builder: (context, _) {
-      final (:words, :label, :run) = _now();
+      final (:words, :detail, :label, :run) = _now();
       return SummaryLine(
         height: rowExtent(context, columnTwoLineHeight),
         summary: Column(
@@ -75,7 +75,7 @@ class _TodayStripState extends State<TodayStrip> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Tooltip(
-              message: words,
+              message: detail ?? words,
               child: Text(words, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
             widget.bookChip,
@@ -97,10 +97,12 @@ class _TodayStripState extends State<TodayStrip> {
     return OutlinedButton(onPressed: run, style: compact, child: Text(label));
   }
 
-  ({String words, String label, VoidCallback? run}) _now() {
+  /// What there is to do now; [detail] is what the words leave out, on hover.
+  ({String words, String? detail, String label, VoidCallback? run}) _now() {
     if (trainer.lesson?.suspended ?? false) {
       return (
         words: 'Training is paused',
+        detail: null,
         label: 'Resume',
         run: widget.onResume,
       );
@@ -110,19 +112,24 @@ class _TodayStripState extends State<TodayStrip> {
     if (due.unreadable) {
       return (
         words: 'Training progress could not be read',
+        detail: null,
         label: 'Review',
         run: training ? null : widget.onReview,
       );
     }
+    final tomorrow = due.tomorrow ?? 0;
     return switch (due.inUse) {
-      null => (words: 'Counting…', label: 'Review', run: null),
+      null => (words: 'Counting…', detail: null, label: 'Review', run: null),
       0 => (
-        words: 'No lines due',
+        // None today, then: the room is for one of the two.
+        words: tomorrow == 0 ? 'No lines due' : '$tomorrow due tomorrow',
+        detail: tomorrow == 0 ? null : 'No lines due today',
         label: 'Learn',
-        run: training ? null : widget.onLearn,
+        run: training || due.anyNew == false ? null : widget.onLearn,
       ),
       final lines => (
         words: lines == 1 ? '1 line due' : '$lines lines due',
+        detail: null,
         label: 'Review',
         run: training ? null : widget.onReview,
       ),
