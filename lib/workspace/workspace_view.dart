@@ -295,18 +295,7 @@ class _ReadingCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (!hooks.trainingTools)
-                      ListenableBuilder(
-                        listenable: Listenable.merge([
-                          editing,
-                          workspace.solitaire,
-                        ]),
-                        builder: (context, _) => ForkLine(
-                          session: workspace.session,
-                          keepsRoom: editing.value,
-                          folds: workspace.solitaire?.recordRead == null,
-                        ),
-                      ),
+                    if (!hooks.trainingTools) _forkLine(editing),
                     const Divider(height: 1),
                     NavRow(
                       session: workspace.session,
@@ -326,6 +315,17 @@ class _ReadingCard extends StatelessWidget {
       ),
     );
   }
+
+  /// Under a solitaire's record it folds nothing: the moves are not the
+  /// document's.
+  Widget _forkLine(ValueListenable<bool> editing) => ListenableBuilder(
+    listenable: Listenable.merge([editing, view.workspace.solitaire]),
+    builder: (context, _) => ForkLine(
+      session: view.workspace.session,
+      keepsRoom: editing.value,
+      folds: view.workspace.solitaire?.recordRead == null,
+    ),
+  );
 }
 
 /// The moves, the opponent's replies, the explorer or the search, under

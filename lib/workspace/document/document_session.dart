@@ -137,12 +137,7 @@ final class DocumentSession extends ChangeNotifier {
     () => tree,
     () => _shownTo,
     () => cursorStays,
-    () => (
-      file: _source ?? analysisPage,
-      game: _chapter?.game,
-      games: _chapter?.lines ?? const [],
-      arrangement: _arrangement,
-    ),
+    this,
   );
 
   /// Why the last edit did not happen; the standing refusal of a document
