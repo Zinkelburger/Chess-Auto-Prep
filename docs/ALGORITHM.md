@@ -315,8 +315,12 @@ probabilities from the two inference configurations.
 
 `scripts/ci.sh test test/engines/maia/maia_model_test.dart` checks the app's
 inference against the shipped model and the Linux runtime from the
-`onnxruntime` package, and skips without them. Its shares must match what
-`tree_builder/src/maia.c` gives for the same positions to five decimals,
+`onnxruntime` package, and skips without them. Its shares must be within 0.005
+of what `tree_builder/src/maia.c` gave for the same positions, likeliest moves
+in the same order. On one computer the two agree to five decimals, but the
+shares themselves depend on the instructions the processor offers: hiding AVX2
+and FMA from the runtime moved them by up to 0.0039. So a tree continued on
+another computer can hold slightly different shares for new positions. Also,
 building a session must start no runtime thread, and repeated builds and
 disposals must hand back their session options and weights.
 
