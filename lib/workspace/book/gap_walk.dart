@@ -2,6 +2,7 @@ import 'package:collection/collection.dart' show HeapPriorityQueue;
 import 'package:dartchess/dartchess.dart' show NormalMove, Side;
 
 import '../../chess/fen.dart';
+import '../../chess/generation/legal_moves.dart';
 import '../../chess/pgn/game_tree.dart';
 import '../../chess/pgn/tree_edit.dart';
 import '../../chess/uci_move.dart';
@@ -82,6 +83,10 @@ final class GapWalk {
 
   double? reachOf(String position) => _spots[position]?.reach;
 
+  /// The move of ours at [position] that comes into the book by another order
+  /// of moves, where the book has none written there; null for the rest.
+  MoveNode? intoBook(String position) => _spots[position]?.into;
+
   /// How much of what the opponent plays on from [position] is answered.
   ///
   /// Where the open chapter has two moves of ours the weaker one counts,
@@ -119,12 +124,23 @@ final class GapWalk {
 final class PlayedReplies {
   final _after = <String, MoveNode?>{};
   final _over = <String, bool>{};
+  final _ours = <String, List<MoveNode>>{};
 
   MoveNode? _play(_Spot spot, String uci) =>
       _after.putIfAbsent('${spot.position} $uci', () {
         final move = parseUci(uci);
         return move == null ? null : moveNode(spot.fen, move);
       });
+
+  /// Every move of ours at [spot].
+  List<MoveNode> _choices(_Spot spot) => _ours[spot.position] ??= () {
+    final position = positionOf(spot.fen);
+    return [
+      if (position != null)
+        for (final named in legalMovesOf(position))
+          ?moveNode(spot.fen, named.move),
+    ];
+  }();
 
   bool _isOver(_Spot spot) => _over.putIfAbsent(
     spot.position,
@@ -136,8 +152,9 @@ final class PlayedReplies {
 /// what comes up at least as often as [floor].
 ///
 /// At our move the open chapter's moves are followed, and where it has none
-/// those of the rest of the book, each with the reach it arrived with; a
-/// position with none is a gap. At the opponent's move each reply the model
+/// those of the rest of the book, each with the reach it arrived with; where
+/// nothing is written, a move that comes to a position the book holds by
+/// another order of moves. A position with none is a gap. At the opponent's move each reply the model
 /// gives is followed with its share of the reach, into whichever chapter
 /// answers it. Each position is walked once, from the likeliest way there,
 /// so a book of a thousand lines costs one model answer per opponent
@@ -185,6 +202,12 @@ final class _Spot {
   bool unknown = false;
 
   Gap? gap;
+
+  /// The moves of ours no line writes here that come to one all the same.
+  List<MoveNode> transposing = const [];
+
+  /// The one of those that counts.
+  MoveNode? into;
 
   /// The reply that comes here most often, and from where.
   (_Spot, String, String)? by;
@@ -264,6 +287,14 @@ final class _Walk {
       spot.next.add((_reached(move.node.fen, spot.reach), 1));
     }
     if (moves.isNotEmpty || played._isOver(spot)) return;
+    spot.transposing = [
+      for (final node in played._choices(spot))
+        if (book.holds(node.fen.position)) node,
+    ];
+    for (final node in spot.transposing) {
+      spot.next.add((_reached(node.fen, spot.reach), 1));
+    }
+    if (spot.transposing.isNotEmpty) return;
     spot.gap = switch (spot.by) {
       (final before, final uci, final san) when !book.holds(spot.position) =>
         MissingReply(
@@ -324,6 +355,9 @@ final class _Walk {
       spot.followed = spot.ours && !spot.own && all.isNotEmpty
           ? [_best(all)]
           : all;
+      spot.into = spot.transposing
+          .where((node) => node.fen.isAt(spot.followed.first.position))
+          .firstOrNull;
     }
   }
 

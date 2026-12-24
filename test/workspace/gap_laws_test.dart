@@ -131,7 +131,16 @@ Map<Fen, double>? _after(
   if (_ours(fen, c.chapter.side)) {
     final here = own[fen.position] ?? const {};
     final moves = here.isEmpty ? other[fen.position] ?? const {} : here;
-    return {for (final after in moves.values) after: 1};
+    if (moves.isNotEmpty) return {for (final after in moves.values) after: 1};
+    final position = positionOf(fen)!;
+    // By another order of moves: any move that comes to a written position.
+    return {
+      for (final move in legalMovesOf(position))
+        if (moveNode(fen, move)!.fen case final after
+            when own.containsKey(after.position) ||
+                other.containsKey(after.position))
+          after: 1,
+    };
   }
   if (positionOf(fen)!.isGameOver) return const {};
   return _shares(

@@ -201,8 +201,8 @@ final class GapHunt extends ChangeNotifier {
   void _bookChanged() {
     final others = _others;
     if (_walkedFor == null || _session.game != null) return;
-    // Being read for a walk already, or still not to be read.
-    if (others == null && (_problem == null || !_book.current)) return;
+    // Being read for a walk already, or not read yet.
+    if (others == null && (_walking || !_book.current)) return;
     final now = _book.walked().others;
     if (others != null && _same(others, now)) return;
     _rewalk();
@@ -239,26 +239,29 @@ final class GapHunt extends ChangeNotifier {
     wanted ? _book.watch() : _book.unwatch();
   }
 
-  /// A repertoire chapter is walked, and the analysis board; a single game
-  /// of a file is not, since its gaps are not anybody's to fill.
+  /// A repertoire chapter is walked; a single game of a file is not, since
+  /// its gaps are not anybody's to fill. The analysis board is walked with
+  /// what a table that shows the book has had read, and has nothing read for
+  /// itself.
   void _rewalk({bool again = false}) {
     final ticket = _walks.begin();
     _others = null;
     _problem = null;
-    if (_session.game != null) {
+    final chapter = !_session.isScratch;
+    if (_session.game != null || !(chapter || _book.current)) {
       _walk = null;
       _walking = false;
       _keepRead(false);
       return;
     }
     _walking = true;
-    _keepRead(true);
+    _keepRead(chapter);
     unawaited(_walked(ticket, again: again));
   }
 
   Future<void> _walked(Ticket ticket, {required bool again}) async {
     try {
-      await _book.ready(again: again);
+      if (!_session.isScratch) await _book.ready(again: again);
       if (ticket.overtaken) return;
       final book = _book.walked();
       _others = book.others;

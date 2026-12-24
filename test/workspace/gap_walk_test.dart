@@ -201,6 +201,24 @@ void main() {
     expect(asked, hasLength(asked.toSet().length));
   });
 
+  test('a reply no line writes is no gap where a move of ours comes back '
+      'into the book', () async {
+    final found = (await walked(
+      white(['1. e4 e5 2. Nf3']),
+      // After 1. e4 Nc6 nothing is written; 2. Nf3 e5 3. Bb5 is, by 1... e5.
+      others: {
+        'Spanish': white(['1. Nf3 Nc6 2. e4 e5 3. Bb5']),
+      },
+      shares: (fen) async => fen.position == after('1. e4')
+          ? {'e7e5': 0.5, 'b8c6': 0.3, 'c7c5': 0.2}
+          : const {},
+    ))!;
+    expect(found.intoBook(after('1. e4 Nc6'))!.san, 'Nf3');
+    expect(found.coveredAt(after('1. e4 Nc6')), 1);
+    expect((found.gaps.single as MissingReply).san, 'c5');
+    expect(found.intoBook(after('1. e4 c5')), isNull);
+  });
+
   test('coverage is not said where the model left a position on the way '
       'unanswered', () async {
     final silent = (await walked(

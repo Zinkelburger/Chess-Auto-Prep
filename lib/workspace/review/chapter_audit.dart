@@ -532,11 +532,16 @@ final class _Run {
   /// How often [position] is reached, as the walk worked it out.
   double? reachOf(String position) => walk?.reachOf(position);
 
-  /// Whether the book answers [position], in this chapter or another, or the
-  /// Replies tab lists it as a gap: not the audit's either way.
-  bool settled(String position) =>
-      walk != null &&
-      (walk!.book.answers(position) || walk!.gapAt(position) != null);
+  /// Whether the book answers [position], in this chapter or another or by
+  /// another order of moves, or the Replies tab lists it as a gap: not the
+  /// audit's either way.
+  bool settled(String position) {
+    final walk = this.walk;
+    return walk != null &&
+        (walk.book.answers(position) ||
+            walk.gapAt(position) != null ||
+            walk.intoBook(position) != null);
+  }
 
   Engine? _engine;
   Future<Engine?>? _starting;

@@ -12,13 +12,13 @@ import '../../chess/pgn/tree_edit.dart';
 import '../../chess/uci_move.dart';
 import '../../diagnostics/log.dart';
 import '../../engines/move_policy.dart';
+import '../../storage/chapter_files.dart' show ChapterRef;
 import '../../storage/settings_store.dart';
 import '../document/document_session.dart';
 import '../latest.dart';
 import 'book_moves.dart' show chapterNameIn;
 import 'gap_hunt.dart';
 import 'gap_walk.dart' show GapWalk, MissingReply, indexOfReply;
-import 'walked_book.dart';
 
 /// What a reply row says when the position after it is answered by another
 /// line of the open chapter rather than by another chapter.
@@ -35,6 +35,7 @@ final class ReplyRow {
     required this.inRepertoire,
     required this.gap,
     this.elsewhere,
+    this.by,
     this.covered,
     this.score,
   });
@@ -63,6 +64,10 @@ final class ReplyRow {
   /// The chapter of the book that answers the position after it, when this
   /// chapter does not play it: the answer is on another page.
   final String? elsewhere;
+
+  /// Our move that comes to a line of [elsewhere] by another order of moves,
+  /// when no line answers the reply itself.
+  final String? by;
 
   /// How much of what the opponent plays after this reply of theirs the book
   /// answers, as the last walk found it; null where it cannot say
@@ -231,6 +236,7 @@ final class Replies extends ChangeNotifier {
       final after = node.fen.position;
       final open = !played && walk?.gapAt(after) is MissingReply;
       if (share < shownFrom && !played && !open) continue;
+      final answer = played || walk == null ? null : _answerTo(walk, after);
       rows.add(
         ReplyRow(
           uci: uci,
@@ -240,7 +246,8 @@ final class Replies extends ChangeNotifier {
           after: node.fen,
           inRepertoire: played && !_session.isScratch,
           gap: open,
-          elsewhere: played ? null : _answeredIn(walk?.book, after),
+          elsewhere: answer?.chapter,
+          by: answer?.by,
           covered: walk?.coveredAt(after),
           score: ourMove && played ? scoreIn(siblings[at].comment) : null,
         ),
@@ -249,14 +256,22 @@ final class Replies extends ChangeNotifier {
     return RepliesShown(List.unmodifiable(rows), ourMove: ourMove);
   }
 
-  /// The name of the chapter that answers [position], the open one first.
-  String? _answeredIn(WalkedBook? book, String position) {
-    if (book == null) return null;
-    if (book.answersInOpen(position)) return hereLabel;
-    final chapter = book.answeredBy(position);
-    return chapter == null
-        ? null
-        : chapterNameIn(_session.source?.repertoire, chapter);
+  /// The chapter that answers [position], the open one first, or the one a
+  /// move of ours comes to from there, and that move.
+  ({String chapter, String? by})? _answerTo(GapWalk walk, String position) {
+    final book = walk.book;
+    if (book.answersInOpen(position)) return (chapter: hereLabel, by: null);
+    String named(ChapterRef ref) =>
+        chapterNameIn(_session.source?.repertoire, ref);
+    if (book.answeredBy(position) case final chapter?) {
+      return (chapter: named(chapter), by: null);
+    }
+    final into = walk.intoBook(position);
+    if (into == null) return null;
+    final after = into.fen.position;
+    if (book.opens(after)) return (chapter: hereLabel, by: into.san);
+    final place = book.placeOf(after);
+    return place == null ? null : (chapter: named(place.ref), by: into.san);
   }
 
   @override

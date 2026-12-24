@@ -439,10 +439,16 @@ class _ReplyRow extends StatelessWidget {
     final book = this.book;
     final Widget mark;
     if (row.elsewhere case final chapter?) {
-      mark = Text(
-        chapter,
-        style: theme.textTheme.labelSmall,
-        overflow: TextOverflow.ellipsis,
+      mark = Tooltip(
+        message: switch (row.by) {
+          final move? => '${displaySan(context, move)} comes to $chapter',
+          null => book == null ? chapter : BookMark(book).tip,
+        },
+        child: Text(
+          chapter,
+          style: theme.textTheme.labelSmall,
+          overflow: TextOverflow.ellipsis,
+        ),
       );
     } else if (book != null) {
       mark = BookMark(book);

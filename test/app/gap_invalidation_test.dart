@@ -37,6 +37,7 @@ void main() {
         folder('benko', ['Main']),
         folder('Unrelated', ['Main']),
       ]);
+      await fixture.parts.books.load();
       await fixture.library.refresh();
       await fixture.session.open(benkoMain);
       final workspace = fixture.parts.workspace;
