@@ -160,6 +160,7 @@ final class AppParts {
   late final WorkspaceRequests requests = WorkspaceRequests(
     puzzleSet: env.folders.tacticsSet,
     session: session,
+    store: env.store,
     library: documents.library,
     viewer: documents.viewer,
     games: workspace.games,
@@ -326,6 +327,7 @@ final class AppParts {
   void prepareToClose() {
     _place.flush();
     requests.cancelPending();
+    documents.autoplay.stop();
     players.stop();
     databases.download?.stop();
     tournaments?.stop();

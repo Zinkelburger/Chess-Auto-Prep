@@ -15,8 +15,12 @@ final class AnalysisRequests {
   /// The analysis board as it was left, in place of the file that is up,
   /// with the same question about a draft the file never took as opening
   /// another one asks.
-  Future<RequestResult> analysisBoard({KeptBoard? page}) =>
-      _analysisBoard(_requests._nextRequest(), page: page);
+  /// It comes up for [mode], the one on screen unless a tab is another's.
+  Future<RequestResult> analysisBoard({KeptBoard? page, Mode? mode}) =>
+      _requests._ask(
+        (ticket) => _analysisBoard(ticket, page: page),
+        mode: mode,
+      );
 
   /// [analysisBoard] for the request counted as [ticket], with [left] the
   /// answer to the draft question when the caller asked it.
@@ -36,61 +40,72 @@ final class AnalysisRequests {
     return const RequestDone();
   }
 
-  Future<RequestResult> newEmptyAnalysis() async {
-    final ticket = _requests._nextRequest();
+  Future<RequestResult> newEmptyAnalysis() => _requests._ask((ticket) async {
     final leave = await _requests._leavingFile();
     if (ticket.overtaken || leave == null) return const RequestDropped();
-    if (!await _session.showAnalysisBoard(
-          boards.analysisBoard(side: Side.white),
-          leave.copy,
-        ) ||
-        ticket.overtaken) {
-      return const RequestDropped();
-    }
+    final board = boards.analysisBoard(side: Side.white);
+    return await _putUp(ticket, board, leave)
+        ? const RequestDone()
+        : const RequestDropped();
+  });
+
+  /// [board] up for the request counted as [ticket], and whether it is. It
+  /// belongs to the mode that asked, though the empty board it took the
+  /// place of may have been another's.
+  /// [passing] as in [DocumentSession.showAnalysisBoard].
+  Future<bool> _putUp(
+    Ticket ticket,
+    Chapter board,
+    Go leave, {
+    bool passing = false,
+  }) async {
+    final shown = await _session.showAnalysisBoard(board, leave.copy, passing);
+    if (!shown || ticket.overtaken) return false;
+    if (_requests._askedFor case final mode?) _requests.documents.carry(mode);
     _requests._saidCopy(leave);
-    return const RequestDone();
+    return true;
   }
 
   /// A separate analysis tab with the entire current game, its variations
   /// and comments, positioned and oriented exactly like the source.
   Future<RequestResult> newAnalysisBoard() async {
     if (_session.shownTo != null) return const RequestDropped();
-    final ticket = _requests._nextRequest();
-    _session.snapshot();
-    final cursor = _session.cursor.value;
-    final preview = _session.cursor.commentLine.value;
-    final side = _session.orientation;
-    final Go? leave;
-    final bool shown;
-    // The tab says Analysis from the keypress on, so nothing played or
-    // taken back before the copy is up goes to the document being copied.
-    _session.copyOut();
-    try {
-      final board = withSide(
-        await readChapter(
-          name: boards.analysisBoardName,
-          text: gameText(_session),
-        ),
-        side,
-      );
-      if (ticket.overtaken) return const RequestDropped();
-      leave = await _requests._leavingFile();
-      if (ticket.overtaken || leave == null) return const RequestDropped();
-      shown = await _session.showAnalysisBoard(board, leave.copy);
-    } finally {
-      _session.copiedOut();
-    }
-    if (!shown || ticket.overtaken) return const RequestDropped();
-    _session.cursor.goTo(cursor);
-    // A read-only line preview belongs only in the new scratch tab. Preserve
-    // the full source game and insert the visible line as a variation there.
-    if (preview != null) {
-      for (final move in preview.moves.take(preview.at + 1)) {
-        _session.playMove(move.uci);
+    return _requests._ask((ticket) async {
+      _session.snapshot();
+      final cursor = _session.cursor.value;
+      final preview = _session.cursor.commentLine.value;
+      final side = _session.orientation;
+      final Go? leave;
+      final bool shown;
+      // The tab says Analysis from the keypress on, so nothing played or
+      // taken back before the copy is up goes to the document being copied.
+      _session.copyOut();
+      try {
+        final board = withSide(
+          await readChapter(
+            name: boards.analysisBoardName,
+            text: gameText(_session),
+          ),
+          side,
+        );
+        if (ticket.overtaken) return const RequestDropped();
+        leave = await _requests._leavingFile();
+        if (ticket.overtaken || leave == null) return const RequestDropped();
+        shown = await _putUp(ticket, board, leave);
+      } finally {
+        _session.copiedOut();
       }
-    }
-    _requests._saidCopy(leave);
-    return const RequestDone();
+      if (!shown) return const RequestDropped();
+      _session.cursor.goTo(cursor);
+      // A read-only line preview belongs only in the new scratch tab. Preserve
+      // the full source game and insert the visible line as a variation there.
+      if (preview != null) {
+        for (final move in preview.moves.take(preview.at + 1)) {
+          _session.playMove(move.uci);
+        }
+      }
+      return const RequestDone();
+    });
   }
 
   /// A line on a new analysis board, from [root] seen from [side], with the
@@ -102,22 +117,18 @@ final class AnalysisRequests {
     required List<String> sans,
     required int ply,
     required Side side,
-  }) async {
-    final ticket = _requests._nextRequest();
+  }) => _requests._ask((ticket) async {
     final leave = await _requests._leavingFile();
     if (ticket.overtaken || leave == null) return const RequestDropped();
-    final shown = await _session.showAnalysisBoard(
-      boards.analysisBoard(side: side, root: root, sans: sans),
-      leave.copy,
-      true,
-    );
-    if (!shown || ticket.overtaken) return const RequestDropped();
+    final board = boards.analysisBoard(side: side, root: root, sans: sans);
+    if (!await _putUp(ticket, board, leave, passing: true)) {
+      return const RequestDropped();
+    }
     if (_session.tree case final tree?) {
       _session.cursor.goTo(pathAlong(tree, sans.take(ply).toList()));
     }
-    _requests._saidCopy(leave);
     return const RequestDone();
-  }
+  });
 
   /// Ctrl+V: the clipboard, taken for what it holds. A FEN, a PGN, bare
   /// moves or a Lichess game's link come up as a new analysis board, except
@@ -131,8 +142,7 @@ final class AnalysisRequests {
   Future<RequestResult> _paste({
     bool positionOnly = false,
     bool repertoire = false,
-  }) async {
-    final ticket = _requests._nextRequest();
+  }) => _requests._ask((ticket) async {
     final text = await _requests._input.clipboard() ?? '';
     if (ticket.overtaken) return const RequestDropped();
     if (_requests._mode == Mode.bughouse) {
@@ -151,7 +161,7 @@ final class AnalysisRequests {
         !_session.isScratch &&
         text.trim().isNotEmpty &&
         boards.pastedFen(text) == null) {
-      return _requests._importPasted(ticket, text.trim());
+      return _requests.imports._importPasted(ticket, text.trim());
     }
     switch (positionOnly
         ? boards.pastedPosition(text)
@@ -166,7 +176,7 @@ final class AnalysisRequests {
         }
         return result;
     }
-  }
+  });
 
   /// The game [link] leads to on a new analysis board, seen from the side
   /// and at the move the link says.
@@ -225,10 +235,11 @@ final class AnalysisRequests {
   }
 
   /// A position set up by hand as a new analysis board, seen from [side].
-  Future<RequestResult> openPosition(Fen fen, {required Side side}) => _toBoard(
-    _requests._nextRequest(),
-    boards.analysisBoard(side: side, root: fen),
-  );
+  Future<RequestResult> openPosition(Fen fen, {required Side side}) =>
+      _requests._ask(
+        (ticket) =>
+            _toBoard(ticket, boards.analysisBoard(side: side, root: fen)),
+      );
 
   /// The modes that show the analysis board where they are. The rest have
   /// no board and send it to Repertoires.
@@ -246,10 +257,6 @@ final class AnalysisRequests {
     final leave = await _requests._leavingFile();
     if (ticket.overtaken || leave == null) return const RequestDropped();
     final from = _requests._here;
-    if (!await _session.showAnalysisBoard(board, leave.copy) ||
-        ticket.overtaken) {
-      return const RequestDropped();
-    }
     // On Train the board is the lesson's and on Puzzles the puzzle's: a
     // position is read beside them.
     final stays =
@@ -257,10 +264,11 @@ final class AnalysisRequests {
         !_requests.training &&
         !_requests.myGames.puzzling &&
         _keepBoard.contains(_requests._mode);
+    if (!stays) _requests._askedFor = Mode.repertoires;
+    if (!await _putUp(ticket, board, leave)) return const RequestDropped();
     if (!stays && !_requests._modeChosenSince) {
       _requests._inRepertoires(from);
     }
-    _requests._saidCopy(leave);
     return const RequestDone();
   }
 
@@ -269,8 +277,7 @@ final class AnalysisRequests {
   Future<RequestResult> saveBoardToRepertoire(
     RepertoireFolder into,
     String name,
-  ) async {
-    final ticket = _requests._nextRequest();
+  ) => _requests._ask((ticket) async {
     final board = _session.chapter;
     if (!_session.isScratch || board == null) return const RequestDropped();
     final result = await _requests._library.saveBoard(into, name, board);
@@ -287,12 +294,13 @@ final class AnalysisRequests {
     return sentence == null
         ? const RequestDropped()
         : _requests._refused(sentence);
-  }
+  });
 
   /// The analysis board as the first chapter of a new repertoire [name],
   /// opened in Repertoires.
-  Future<RequestResult> saveBoardAsRepertoire(String name) async {
-    final ticket = _requests._nextRequest();
+  Future<RequestResult> saveBoardAsRepertoire(String name) => _requests._ask((
+    ticket,
+  ) async {
     final board = _session.chapter;
     if (!_session.isScratch || board == null) return const RequestDropped();
     final result = await _requests._library.saveBoardAsRepertoire(name, board);
@@ -309,5 +317,5 @@ final class AnalysisRequests {
     return sentence == null
         ? const RequestDropped()
         : _requests._refused(sentence);
-  }
+  });
 }

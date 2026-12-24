@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import 'app_icons.dart';
+import 'app_keys.dart';
 import 'field_row.dart';
 import 'list_row.dart';
 import 'listening_state.dart';
@@ -78,6 +79,18 @@ class _ChoiceFieldState extends State<ChoiceField>
 
   /// The suggestions under a new key have heard nothing from the box yet.
   bool _optionsUnread = false;
+
+  /// The suggestions, on screen while they are open.
+  final _open = GlobalKey();
+
+  /// Under open suggestions no key of the window brings anything else up, as
+  /// under a menu; full screen changes nothing they are over.
+  KeyEventResult _key(FocusNode _, KeyEvent event) =>
+      _open.currentContext != null &&
+          AppKey.worksWhileTyping(event) &&
+          !AppKey.fullScreen.accepts(event)
+      ? KeyEventResult.handled
+      : KeyEventResult.ignored;
 
   /// Whether the last Enter picked a suggestion.
   bool _picked = false;
@@ -169,7 +182,7 @@ class _ChoiceFieldState extends State<ChoiceField>
   Widget build(BuildContext context) {
     final name = widget.label ?? widget.hint;
     final named = NamedByRow.of(context);
-    return RawAutocomplete<String>(
+    final field = RawAutocomplete<String>(
       key: ValueKey(_optionsKey),
       textEditingController: _controller,
       focusNode: _focus,
@@ -205,7 +218,13 @@ class _ChoiceFieldState extends State<ChoiceField>
             ),
           ),
       optionsViewBuilder: (context, pick, options) =>
-          _Suggestions(options: options.toList(), onPick: pick),
+          _Suggestions(key: _open, options: options.toList(), onPick: pick),
+    );
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: _key,
+      child: field,
     );
   }
 }
@@ -220,7 +239,7 @@ final class _Controller extends TextEditingController {
 
 /// The suggestions under the box, as a short list to click.
 class _Suggestions extends StatelessWidget {
-  const _Suggestions({required this.options, required this.onPick});
+  const _Suggestions({super.key, required this.options, required this.onPick});
 
   final List<String> options;
   final ValueChanged<String> onPick;

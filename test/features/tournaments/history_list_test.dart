@@ -73,6 +73,26 @@ void main() {
     );
   }
 
+  testWidgets('a search longer than the column scrolls and overflows nothing', (
+    tester,
+  ) async {
+    run.history = const [];
+    tester.view.physicalSize = const Size(200, 300);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Scaffold(body: TournamentHistory(run: run)),
+      ),
+    );
+    expect(find.text('No tournaments yet.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'long name ' * 60);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('Nothing matches'), findsOneWidget);
+  });
+
   testWidgets('runs are grouped under the day or month they were made, '
       'each heading once, with their status, count and scores', (tester) async {
     final now = DateTime.now();

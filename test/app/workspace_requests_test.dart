@@ -210,14 +210,14 @@ void main() {
     test('the clipboard becomes a repertoire, opened in Repertoires', () async {
       w.requests.switchTo(Mode.study);
       input.clipboardText = pasted;
-      expect(await w.requests.pasteRepertoire(), isA<RequestDone>());
+      expect(await w.requests.imports.pasteRepertoire(), isA<RequestDone>());
       expect(w.requests.mode, Mode.repertoires);
       expect(w.session.source?.path, '/repertoires/Pasted repertoire/Main.pgn');
     });
 
     test('an empty clipboard is refused and writes nothing', () async {
       input.clipboardText = '  ';
-      final result = await w.requests.pasteRepertoire();
+      final result = await w.requests.imports.pasteRepertoire();
       expect(
         (result as RequestRefused).sentence,
         'Nothing to paste: copy a PGN first.',
@@ -228,7 +228,7 @@ void main() {
 
     test('a clipboard with no moves is refused in plain English', () async {
       input.clipboardText = 'just words';
-      final result = await w.requests.pasteRepertoire();
+      final result = await w.requests.imports.pasteRepertoire();
       expect(
         (result as RequestRefused).sentence,
         'That PGN has no moves to train.',
@@ -240,7 +240,7 @@ void main() {
     });
 
     test('a closed file dialog imports nothing', () async {
-      expect(await w.requests.importFile(), isA<RequestDropped>());
+      expect(await w.requests.imports.importFile(), isA<RequestDropped>());
       expect(w.requests.status, isNull);
     });
 

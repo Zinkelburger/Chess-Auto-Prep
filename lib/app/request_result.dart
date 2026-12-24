@@ -11,7 +11,10 @@ final class RequestDone extends RequestResult {
 /// It could not be done, and [sentence] — also in [WorkspaceRequests.status]
 /// — says why.
 final class RequestRefused extends RequestResult {
-  const RequestRefused(this.sentence);
+  const RequestRefused(this.sentence, {this.gone = false});
+
+  /// Whether what was asked for is no more, rather than out of reach now.
+  final bool gone;
 
   final String sentence;
 }

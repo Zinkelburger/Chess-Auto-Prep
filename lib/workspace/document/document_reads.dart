@@ -17,8 +17,14 @@ final class _DocumentReads {
   Ticket get now => _opens.now;
   Ticket begin() => _opens.begin();
 
-  /// Overtakes whatever is being read; the request up stays pending.
-  void drop() => _opens.cancel();
+  /// What is being read, or was last.
+  String? _reading;
+
+  /// Overtakes a read of the file at [path]; the request up stays pending.
+  void drop(String path) {
+    if (_reading == path) _opens.cancel();
+  }
+
   void close() => _opens.close();
 
   /// A newer navigation intent supersedes a read even if it stays here.
@@ -30,6 +36,7 @@ final class _DocumentReads {
   /// Reads [ref] in and puts it up, unless a newer request overtakes it.
   Future<OpenResult> read(ChapterRef ref, int? game, [CopySaved? copy]) {
     final ticket = _opens.begin();
+    _reading = ref.path;
     return switching(ticket, () => _opened(ref, game, ticket, copy));
   }
 
@@ -37,6 +44,7 @@ final class _DocumentReads {
   /// is no longer in the file, the one nearest it is put up.
   Future<OpenResult> again(ChapterRef ref, int? game) {
     final ticket = _opens.begin();
+    _reading = ref.path;
     return switching(
       ticket,
       () => _opened(ref, game, ticket, null, nearest: true),
@@ -101,9 +109,10 @@ final class _DocumentReads {
     // which must not answer with text older than that write.
     await _session._saver.flush();
     if (ticket.overtaken) return const OpenOvertaken();
+    // Counted before the wait: a change that begins as it ends is then seen.
+    final version = _session.access.versionOf(ref.path);
     await _session.access.settled(ref.path);
     if (ticket.overtaken) return const OpenOvertaken();
-    final version = _session.access.versionOf(ref.path);
     final receipt = _session._saver.lastReceipt;
     final (leftAsIs, drafts) = (
       !_session._saver.settled,
@@ -122,9 +131,9 @@ final class _DocumentReads {
     }
     final DocumentShown shown;
     switch (read) {
-      case DocumentUnread(:final reason):
+      case DocumentUnread(:final reason, :final gone):
         log.w('open ${ref.path}', reason);
-        return OpenFailed(reason);
+        return OpenFailed(reason, gone: gone);
       case DocumentShown():
         shown = read;
     }
