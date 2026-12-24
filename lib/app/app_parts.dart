@@ -389,7 +389,6 @@ final class AppParts {
     _disposed = true;
     tournaments?.dispose();
     updates?.dispose();
-    databases.dispose();
     players.dispose();
     labs.dispose();
     _training.dispose();
@@ -397,6 +396,7 @@ final class AppParts {
     _place.dispose();
     requests.dispose();
     _workspace.dispose();
+    databases.dispose();
     documents.dispose();
     account.dispose();
     books.dispose();
