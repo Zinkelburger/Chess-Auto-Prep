@@ -243,10 +243,16 @@ class ProcessIdentity(TournamentDirCase):
     def test_the_recorded_runner_still_reads_as_running(self):
         directory = self.write("match", status="running")
         runner = subprocess.Popen(
-            [sys.executable, "-c", "import time; time.sleep(60)", "--root", str(self.root)]
+            [sys.executable, "-c", "import time; print(flush=True); time.sleep(60)",
+             "--root", str(self.root)],
+            stdout=subprocess.PIPE,
         )
+        assert runner.stdout is not None
+        self.addCleanup(runner.stdout.close)
         self.addCleanup(runner.wait)
         self.addCleanup(runner.kill)
+        # Linux shows an empty command line for a moment after the start.
+        runner.stdout.readline()
         (directory / et.RUN_FILE).write_text(
             json.dumps({"pid": runner.pid, "argv": ["dart", "run", "x.dart", "--root", str(self.root)]}),
             encoding="utf-8",

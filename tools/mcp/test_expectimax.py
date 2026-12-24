@@ -496,10 +496,16 @@ class RunDirectoryTest(unittest.TestCase):
         import subprocess
 
         process = subprocess.Popen(
-            [sys.executable, "-c", "import time; time.sleep(60)", str(directory / ex.BASE)]
+            [sys.executable, "-c", "import time; print(flush=True); time.sleep(60)",
+             str(directory / ex.BASE)],
+            stdout=subprocess.PIPE,
         )
+        assert process.stdout is not None
+        self.addCleanup(process.stdout.close)
         self.addCleanup(process.wait)
         self.addCleanup(process.kill)
+        # Linux shows an empty command line for a moment after the start.
+        process.stdout.readline()
         return process.pid
 
     def test_a_reused_pid_is_not_the_build(self):

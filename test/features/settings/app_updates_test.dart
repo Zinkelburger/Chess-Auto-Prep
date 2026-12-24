@@ -462,6 +462,8 @@ void main() {
     releases.answer = LatestRelease(parseRelease(releaseJson()));
     await until(() => updates.prompt != null);
     expect(settings.value.updates.lastChecked, isNotNull);
+    // The download it starts must be done before its folder is removed.
+    await until(() => updates.status is UpdateDownloaded);
   });
 
   test('nothing is published after the owner is gone', () async {
