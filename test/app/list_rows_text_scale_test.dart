@@ -1,8 +1,4 @@
-import 'package:chess_auto_prep/chess/book/book_check.dart';
-import 'package:chess_auto_prep/chess/fen.dart';
-import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/chess/players/player.dart';
-import 'package:chess_auto_prep/chess/repertoire_index.dart';
 import 'package:chess_auto_prep/features/my_games/puzzle_list.dart';
 import 'package:chess_auto_prep/features/players/analysis_panel.dart';
 import 'package:chess_auto_prep/features/players/player_analysis.dart';
@@ -12,7 +8,6 @@ import 'package:chess_auto_prep/features/players/players_screen.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
-import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -119,7 +114,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a player\'s games, and the games that left the book', (
+  testWidgets('a player\'s games, and the lines they go into in the book', (
     tester,
   ) async {
     final players = w.parts.players;
@@ -144,34 +139,29 @@ void main() {
     expect(find.text('Bob'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    final file = BookFile(
-      path: '/book.pgn',
-      name: 'Book',
-      index: RepertoireIndex.of(
-        const GameTree(rootFen: Fen.initial),
-        Side.black,
-      ),
-    );
-    players.book.gaps = [
-      for (final game in [0, 1])
-        (
-          game: game,
-          gap: LeftBook(
-            kind: Deviation.theirs,
-            ply: 0,
-            played: '1.e4',
-            playedUci: 'e2e4',
-            book: const [],
-            place: BookPlace(file, const []),
-            position: Fen.initial.position,
-          ),
-        ),
-    ];
+    await tester.runAsync(() async {
+      await w.parts.books.load();
+      await w.library.refresh();
+    });
     await pumpScaled(
       tester,
-      PlayerBookPane(book: players.book, onOpen: (_) {}, onBooks: () {}),
+      PlayerBookPane(
+        book: players.book,
+        session: w.session,
+        bookChip: const Text('Test book'),
+        onOpen: (_) {},
+        onBook: (_) {},
+        onAddLine: (_) {},
+        onTrain: (_) {},
+        onBooks: () {},
+        onGames: (_) => (label: 'Get games…', run: () {}),
+      ),
     );
-    expect(find.text('Unanswered reply'), findsNWidgets(2));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('2 games as White'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

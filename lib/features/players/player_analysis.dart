@@ -1,14 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart';
-import 'package:path/path.dart' as p;
 
-import '../../chess/pgn/chapter.dart' show readOffThreadFrom;
-import '../../chess/pgn/game_text.dart';
 import '../../chess/players/download_range.dart';
 import '../../chess/players/player.dart';
 import '../../chess/tactics/game_ids.dart';
@@ -21,6 +17,7 @@ import '../../storage/pgn_document_store.dart';
 import '../../ui/relative_time.dart';
 import '../../workspace/latest.dart';
 import 'player_games.dart';
+import 'player_reads.dart';
 
 enum PositionOrder { frequent, lowScore, highScore, badEval }
 
@@ -40,6 +37,10 @@ final class PlayerAnalysis extends ChangeNotifier {
   final GamesCache cache;
   final List<RecentGames> sites;
   final PendingWrites pending;
+  late final _reads = PlayerReads(documents, cache);
+
+  /// Reads the games of [next], who may be opened after this person.
+  void readAhead(Player next) => unawaited(_reads.readAhead(next));
 
   /// The players whose saved games are being deleted. Nothing is downloaded
   /// for one of them, and no engine run started on their games, until that
@@ -80,20 +81,13 @@ final class PlayerAnalysis extends ChangeNotifier {
   void follow(Player next, {required bool shown}) {
     final before = player;
     player = next;
-    if (!shown || before == null || _readBy(before) == _readBy(next)) {
+    if (!shown ||
+        before == null ||
+        PlayerReads.readBy(before) == PlayerReads.readBy(next)) {
       return changed();
     }
     unawaited(select(next, download: busy && _retryDownload));
   }
-
-  /// What of a record decides which games are read and whose they are.
-  static String _readBy(Player player) => jsonEncode([
-    player.names,
-    [for (final a in player.accounts) '${a.site.name} ${a.username}'],
-    player.files,
-    '${player.fields['fide_id']}',
-    player.fields['master_games'],
-  ]);
 
   Future<void> retry() async {
     final current = player;
@@ -284,24 +278,26 @@ final class PlayerAnalysis extends ChangeNotifier {
         }
       }
       if (ticket.overtaken) return;
-      final (games, revisions) = await _readGames(next, ticket, notes);
-      if (ticket.overtaken) return;
-      status =
-          'Building openings from ${games.length == 1 ? '1 game' : '${games.length} games'}…';
-      changed();
-      final result = await analyzePlayerGames(next, games);
+      final read = await _reads.read(
+        next,
+        counted: (games) {
+          if (ticket.overtaken) return;
+          status =
+              'Building openings from '
+              '${games == 1 ? '1 game' : '$games games'}…';
+          changed();
+        },
+      );
       final fetched = await _stalestDownload(next);
       if (ticket.overtaken) return;
-      if (!await _validate(revisions, ticket)) {
-        throw StateError('Games changed while being read. Reload this player.');
-      }
+      final result = read.corpus;
       corpus = result;
       _corpusPlayer = next;
       evals.clear();
       _revisions
         ..clear()
-        ..addAll(revisions);
-      warnings = notes;
+        ..addAll(read.revisions);
+      warnings = [...notes, ...read.notes];
       if (!same && result.games.isNotEmpty) {
         side = result.games.any((g) => g.side == _wanted)
             ? _wanted
@@ -411,57 +407,6 @@ final class PlayerAnalysis extends ChangeNotifier {
     }
   }
 
-  Future<(List<PlayerGame>, Map<DocumentRef, Revision>)> _readGames(
-    Player next,
-    Ticket ticket,
-    List<String> notes,
-  ) async {
-    final paths = next.files.toSet();
-    for (final account in next.accounts) {
-      paths.add(cache.refFor(account.site, account.username).path);
-    }
-    final games = <PlayerGame>[];
-    final revisions = <DocumentRef, Revision>{};
-    for (final path in paths) {
-      if (ticket.overtaken) return (<PlayerGame>[], <DocumentRef, Revision>{});
-      final ref = DocumentRef(path);
-      switch (await documents.open(ref)) {
-        case Opened(:final text, :final revision):
-          revisions[ref] = revision;
-          final texts = await _gameTexts(text);
-          if (ticket.overtaken) {
-            return (<PlayerGame>[], <DocumentRef, Revision>{});
-          }
-          for (final (i, g) in texts.indexed) {
-            games.add(PlayerGame(file: ref, index: i, text: g));
-          }
-        case Unreadable(:final detail):
-          notes.add('${p.basename(path)}: $detail');
-        case Absent():
-          if (next.files.contains(path)) {
-            notes.add('${p.basename(path)} is missing. Link the file again.');
-          }
-      }
-    }
-    if (paths.isNotEmpty && revisions.isEmpty && notes.isNotEmpty) {
-      throw StateError(notes.join('\n'));
-    }
-    return (games, revisions);
-  }
-
-  Future<bool> _validate(
-    Map<DocumentRef, Revision> revisions,
-    Ticket ticket,
-  ) async {
-    for (final e in revisions.entries) {
-      final read = await documents.open(e.key);
-      if (ticket.overtaken || read is! Opened || read.revision != e.value) {
-        return false;
-      }
-    }
-    return ticket.current;
-  }
-
   String get fingerprint => sha256
       .convert(
         utf8.encode(
@@ -485,19 +430,13 @@ final class PlayerAnalysis extends ChangeNotifier {
   Future<bool> currentSources() async {
     if (busy || corpus == null) return false;
     final ticket = _selections.now;
-    final revisions = Map.of(_revisions);
-    for (final e in revisions.entries) {
-      final read = await documents.open(e.key);
-      if (ticket.overtaken || read is! Opened || read.revision != e.value) {
-        return false;
-      }
-    }
-    return ticket.current;
+    return await _reads.current(_revisions) && ticket.current;
   }
 
   @override
   void dispose() {
     _disposed = true;
+    _reads.dispose();
     _selections.close();
     super.dispose();
   }
@@ -510,14 +449,3 @@ String _noGames(Player player, int unmatched) => unmatched == 0
     : '${unmatched == 1 ? 'The one game read does' : 'The $unmatched games '
                     'read do'} not name ${player.name}. Edit player ▸ Names used in '
           'PGN files takes the name they use.';
-
-/// The games of [text], split off the UI isolate once the file is large, as
-/// the saved-games count does. Top-level, so the closure sends only the text.
-Future<List<String>> _gameTexts(String text) {
-  List<String> split() => [
-    for (final game in splitChapterText(text).games) game.text,
-  ];
-  return text.length < readOffThreadFrom
-      ? Future.value(split())
-      : Isolate.run(split);
-}

@@ -272,10 +272,15 @@ final class _Walk {
   bool _isCommon(int games, _Theirs at) =>
       isCommonReply(games, at.total, scarce: scarce);
 
+  /// The common replies from [at]; where a line of the book ends, only those
+  /// that come back to another of its lines.
+  Iterable<(int, _Ours)> _commonAt(_Theirs at) => at.replies.where(
+    (reply) => _isCommon(reply.$1, at) && (at.goesOn || reply.$2.answered),
+  );
+
   List<_Ours> _common(List<_Theirs> from) => {
     for (final at in from)
-      for (final (games, reply) in at.replies)
-        if (_isCommon(games, at)) reply,
+      for (final (_, reply) in _commonAt(at)) reply,
   }.toList();
 
   /// The common replies to the user's moves at [at], or null where it
@@ -284,11 +289,7 @@ final class _Walk {
     if (!at.answered || at.sans.length >= _plies) return null;
     final next = at.next ??= _after(at.fen, at.sans);
     for (final their in next) {
-      if (!their.goesOn) return null;
-      final common = their.replies.fold(
-        0,
-        (sum, reply) => _isCommon(reply.$1, their) ? sum + reply.$1 : sum,
-      );
+      final common = _commonAt(their).fold(0, (sum, reply) => sum + reply.$1);
       if (common == 0 || common < their.total * _mostOfTheirs) return null;
     }
     final replies = _common(next);
@@ -384,11 +385,9 @@ final class _Walk {
     void visit(_Ours at, double chance) {
       if (!gone.add(at) || at.sans.length >= _plies) return;
       for (final their in at.next ?? _after(at.fen, at.sans)) {
-        // A line that ends is an end, not a hole in the middle of one.
-        if (!their.goesOn) continue;
-        for (final (games, reply) in their.replies) {
+        for (final (games, reply) in _commonAt(their)) {
           final onward = chance * games / their.total;
-          if (!_isCommon(games, their) || onward < _leastChance) continue;
+          if (onward < _leastChance) continue;
           if (reply.answered) {
             visit(reply, onward);
           } else {

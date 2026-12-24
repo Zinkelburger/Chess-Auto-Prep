@@ -81,6 +81,7 @@ final class PlayerModes {
     requests
       ..openedName = _nameOf
       ..addListener(_followOpened);
+    analysis.addListener(_readNext);
     directory
       ..addListener(_followDirectory)
       ..addListener(_followOpened);
@@ -147,6 +148,13 @@ final class PlayerModes {
     if (requests.mode != Mode.players || analysis.player?.id == id) return;
     hunt.stop();
     unawaited(analysis.select(player));
+  }
+
+  /// Once the person open in a group is read, so is the next in it.
+  void _readNext() {
+    if (_disposed || analysis.busy || analysis.corpus == null) return;
+    final next = directory.after(analysis.player?.id);
+    if (next != null) analysis.readAhead(next);
   }
 
   /// Opens [player]. Their games are read again when they are the person
@@ -647,6 +655,7 @@ final class PlayerModes {
   void dispose() {
     _disposed = true;
     requests.removeListener(_followOpened);
+    analysis.removeListener(_readNext);
     directory
       ..removeListener(_followDirectory)
       ..removeListener(_followOpened);

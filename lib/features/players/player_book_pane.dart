@@ -158,11 +158,11 @@ class _PlayerBookPaneState extends State<PlayerBookPane> {
     }
     if (!corpus.games.any((game) => game.side == theirs)) {
       final others = corpus.games.length;
-      return _say('No games as ${_colour(theirs)}, $others as '
-          '${_colour(ours)}.', (
-        label: 'As ${_colour(ours)}',
-        run: () => analysis.setSide(ours),
-      ));
+      return _say(
+        'No games as ${_colour(theirs)}, $others as '
+        '${_colour(ours)}.',
+        (label: 'As ${_colour(ours)}', run: () => analysis.setSide(ours)),
+      );
     }
     if (book.problem case final problem?) {
       return _say(problem, (label: 'Try again', run: book.retry));
@@ -184,6 +184,7 @@ class _PlayerBookPaneState extends State<PlayerBookPane> {
       );
     }
     final cursor = widget.session.cursor.fen;
+    final manyRepertoires = book.repertoires(ours) > 1;
     return ListView(
       children: [
         CountLine(_count(found, theirs), action: _more(context, found)),
@@ -197,6 +198,11 @@ class _PlayerBookPaneState extends State<PlayerBookPane> {
         for (final line in found.lines)
           _LineRow(
             line: line,
+            chapter: switch (line.place?.chapter) {
+              final ref? when manyRepertoires =>
+                '${ref.repertoire} · ${ref.name}',
+              final ref => ref?.name,
+            },
             selected: cursor.isAt(line.fen.position),
             hover: _hover,
             onOpen: () => _open(line),
@@ -241,8 +247,13 @@ class _PlayerBookPaneState extends State<PlayerBookPane> {
     final said = !book.has(side.opposite)
         ? 'your book has no ${_colour(side.opposite)} repertoire'
         : [
-            lines == 1 ? '1 line' : '$lines lines',
-            if (other.gaps > 0) other.gaps == 1 ? '1 gap' : '${other.gaps} gaps',
+            switch (lines) {
+              0 => 'no lines',
+              1 => '1 line',
+              _ => '$lines lines',
+            },
+            if (other.gaps > 0)
+              other.gaps == 1 ? '1 gap' : '${other.gaps} gaps',
           ].join(', ');
     return Align(
       alignment: Alignment.centerLeft,
@@ -309,6 +320,7 @@ class _Header extends StatelessWidget {
 class _LineRow extends StatelessWidget {
   const _LineRow({
     required this.line,
+    required this.chapter,
     required this.selected,
     required this.hover,
     required this.onOpen,
@@ -317,6 +329,10 @@ class _LineRow extends StatelessWidget {
   });
 
   final LikelyLine line;
+
+  /// The chapter of the book it is in, and whose where every repertoire of
+  /// the book may have one of that name.
+  final String? chapter;
   final bool selected;
   final MoveHover hover;
   final VoidCallback onOpen;
@@ -343,6 +359,7 @@ class _LineRow extends StatelessWidget {
         height: twoLineRowHeight,
         selected: selected,
         onTap: onOpen,
+        menuTooltip: 'Line actions',
         menu: [
           rowAction(
             'Open in Repertoires',
@@ -368,7 +385,7 @@ class _LineRow extends StatelessWidget {
                     [
                       record.games == 1 ? '1 game' : '${record.games} games',
                       '+${record.wins} =${record.draws} −${record.losses}',
-                      ?place?.chapter.name,
+                      ?chapter,
                     ].join(' · '),
                     style: theme.textTheme.labelSmall,
                     maxLines: 1,

@@ -55,8 +55,19 @@ final class PlayerBook extends ChangeNotifier {
     _shelf.forget();
   }
 
-  /// Whether the book in use has a chapter for [side].
-  bool has(Side side) => moves.chapters(side).isNotEmpty;
+  /// The chapters of the book in use for [side] with any moves in them.
+  List<BookChapter> _chapters(Side side) => [
+    for (final (ref, index) in moves.chapters(side))
+      if (index.movesAt(index.start.position)?.isNotEmpty ?? false)
+        (ref: ref, index: index, repertoire: p.dirname(ref.path)),
+  ];
+
+  /// Whether the book in use has anything for [side].
+  bool has(Side side) => _chapters(side).isNotEmpty;
+
+  /// How many repertoires of it have chapters for [side].
+  int repertoires(Side side) =>
+      {for (final chapter in _chapters(side)) chapter.repertoire}.length;
 
   /// The ways into the book in their games as [theirs].
   LikelyLines as(Side theirs) {
@@ -65,10 +76,10 @@ final class PlayerBook extends ChangeNotifier {
       _inputs = inputs;
       _found.clear();
     }
-    return _found[theirs] ??= likelyLines(_games(theirs), [
-      for (final (ref, index) in moves.chapters(theirs.opposite))
-        (ref: ref, index: index, repertoire: p.dirname(ref.path)),
-    ]);
+    return _found[theirs] ??= likelyLines(
+      _games(theirs),
+      _chapters(theirs.opposite),
+    );
   }
 
   TheirGames _games(Side theirs) => switch (analysis.corpus) {

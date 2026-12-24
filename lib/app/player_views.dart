@@ -6,10 +6,10 @@ import '../chess/fen.dart';
 import '../chess/players/player.dart';
 import '../features/players/analysis_panel.dart';
 import '../features/players/download_dialog.dart';
+import '../features/players/likely_lines.dart';
 import '../features/players/master_games_dialog.dart';
 import '../features/players/person_actions.dart';
 import '../features/players/person_header.dart' show backToList;
-import '../features/players/likely_lines.dart';
 import '../features/players/player_analysis.dart';
 import '../features/players/player_book.dart';
 import '../features/players/player_book_pane.dart';
@@ -200,9 +200,8 @@ final class PlayersView extends ModeView {
       session: workspace.session,
       bookChip: BookChip(books: workspace.books, onEdit: requests.editBooks),
       onOpen: (line) => unawaited(_openLine(line)),
-      onBook: (place) => unawaited(
-        requests.readInRepertoires(place.chapter, place.sans),
-      ),
+      onBook: (place) =>
+          unawaited(requests.readInRepertoires(place.chapter, place.sans)),
       onAddLine: (line) async {
         if (await _openLine(line)) await players.saveLine();
       },
@@ -265,14 +264,10 @@ final class PlayersView extends ModeView {
               },
         group: 'Analysis',
       ),
-      AppAction(
-        'Train these lines',
-        switch (players.book.pick) {
-          final pick? => () => onTrainLines?.call(pick),
-          null => null,
-        },
-        group: 'Analysis',
-      ),
+      AppAction('Train these lines', switch (players.book.pick) {
+        final pick? => () => onTrainLines?.call(pick),
+        null => null,
+      }, group: 'Analysis'),
       if (player != null)
         AppAction(
           PersonActions.studyLabel(player),

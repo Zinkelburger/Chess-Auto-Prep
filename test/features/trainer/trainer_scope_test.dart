@@ -331,6 +331,31 @@ void main() {
     });
   });
 
+  test('lines picked out of the book are asked for among those that can be '
+      'trained, due or not, and are what is trained', () async {
+    const text =
+        '// Color: White\n\n[Event "A"]\n[LineID "a"]\n\n1. e4 e5 *\n\n'
+        '[Event "B"]\n[LineID "b"]\n\n1. d4 d5 *\n\n'
+        '[Event "Model"]\n[ModelGameResult "1-0"]\n\n1. c4 *\n';
+    session.store.documents[ref('KID', 'Other')] = Opened(
+      text,
+      scriptedRevision(text),
+    );
+    final offered = <String>[];
+    final started = await trainer.startChosen((book) {
+      offered.addAll([
+        for (final line in book)
+          if (line.key.source == ref('KID', 'Other').path) line.name,
+      ]);
+      return [book.lastWhere((line) => line.name == 'B')];
+    });
+    expect(started, isTrue);
+    expect(offered, ['A', 'B']);
+    expect(trainer.lesson!.line.name, 'B');
+    expect([for (final key in trainer.selection.picked) key.id], ['b']);
+    expect(await trainer.startChosen((_) => const []), isFalse);
+  });
+
   test('a book edit still being written does not hold training up', () {
     fakeAsync((clock) {
       bookStore.hold = Completer<void>();

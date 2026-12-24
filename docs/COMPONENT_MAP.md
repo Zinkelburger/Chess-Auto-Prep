@@ -156,7 +156,11 @@ comes back to the level it was left on, and Back and Forward keep the id.
   repertoire (`Book.everything`) until a book is chosen. Its
   initial Game tab has Book and Game review beside it.
 - Players owns identities, groups, downloads, findings, prepared flags and
-  linked prep studies. An open person has My book beside Game, and Player
+  linked prep studies. `PlayerBook` is what the open person plays into the book
+  in use: it asks `BookMoves` for the book, `likelyLines` for the ways into it
+  and `linesToTrain` for the lines, which `TrainDoors.trainChosen` hands to
+  `Trainer.startChosen`. `PlayerReads` keeps the last few people's games and
+  reads the next one's ahead. Player
   openings offers saving the current line to a prep study. Failed analysis offers Try again and diagnostic Details;
   an unsuccessful refresh retains the previous corpus and its source revisions.
   `PlayerPosition.addGame` owns result counting for both the corpus and filtered

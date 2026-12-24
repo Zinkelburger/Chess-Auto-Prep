@@ -1,10 +1,10 @@
-// The My book tab: what it says before a check (no player, no games left
-// by the filters, ready), the check's button, and a row per game that left
-// the book, saying which kind of gap it is and opening its game.
-import 'package:chess_auto_prep/chess/book/book_check.dart';
-import 'package:chess_auto_prep/chess/pgn/pgn_reader.dart';
+// The My book tab: a row for every way the person goes into the user's book,
+// how likely, how it went, and how far the book goes or that it stops; what
+// its buttons and rows do; and, with nothing to list, the one line that says
+// why and the one thing that helps.
 import 'package:chess_auto_prep/chess/players/player.dart';
-import 'package:chess_auto_prep/chess/repertoire_index.dart';
+import 'package:chess_auto_prep/features/players/likely_lines.dart';
+import 'package:chess_auto_prep/features/players/player_analysis.dart';
 import 'package:chess_auto_prep/features/players/player_book.dart';
 import 'package:chess_auto_prep/features/players/player_book_pane.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
@@ -14,133 +14,202 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/opponent_fixture.dart';
 import '../../support/scripted_store.dart';
 import '../../support/window_fixture.dart';
 
-const _games =
-    '[Event "Club"]\n[White "Alex"]\n[Black "Bob"]\n[Date "2026.09.20"]\n'
-    '[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 1-0\n\n'
-    '[Event "Club"]\n[White "Alex"]\n[Black "Cy"]\n[Date "2026.09.21"]\n'
-    '[Result "0-1"]\n\n1. d4 d5 0-1\n';
-
-LeftBook _left(Deviation kind, String played) => LeftBook(
-  kind: kind,
-  ply: 1,
-  played: played,
-  playedUci: 'e7e5',
-  book: const [],
-  place: BookPlace(
-    BookFile(
-      path: '/repertoires/KID/Main.pgn',
-      name: 'Main',
-      index: RepertoireIndex.of(readGame('1. e4 *').tree!, Side.white),
-    ),
-    const ['e4'],
-  ),
-  position: '',
-);
+const _spanish = '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6';
+const _scotch = '1. e4 e5 2. Nf3 Nc6 3. d4 exd4';
 
 void main() {
   late WindowFixture w;
-  late Player alex;
-  final opened = <PlayerBookGap>[];
-  var books = 0;
+  final opened = <LikelyLine>[], added = <LikelyLine>[];
+  final places = <BookSpot>[];
+  final picks = <LinePick>[];
+  var books = 0, more = 0;
 
-  setUp(() async {
-    opened.clear();
-    books = 0;
+  setUp(() {
+    for (final list in [opened, added, places, picks]) {
+      list.clear();
+    }
+    books = more = 0;
     w = WindowFixture();
-    const ref = DocumentRef('/collections/alex.pgn');
-    w.store.documents[ref] = Opened(_games, scriptedRevision(_games));
-    alex = Player.create('Alex').edited({
-      'pgn_files': [ref.path],
-    });
-    await w.parts.players.directory.save(alex);
+    const text = '// Color: Black\n\n[Event "1"]\n\n$_spanish *\n';
+    w.store.documents[kidMain] = Opened(text, scriptedRevision(text));
   });
   tearDown(() => w.dispose());
 
-  PlayerBook book() => w.parts.players.book;
+  PlayerAnalysis analysis() => w.parts.players.analysis;
 
-  Future<void> show(WidgetTester tester) async {
+  /// Alex's games read, [white] of them as White and [black] as Black, and
+  /// the pane up with the book read.
+  Future<void> show(
+    WidgetTester tester, {
+    List<(int, String)>? white,
+    List<(int, String)> black = const [],
+    String? search,
+    double width = 560,
+  }) async {
+    await tester.runAsync(() async {
+      await w.parts.books.load();
+      await w.library.refresh();
+      if (white == null) return;
+      final games = gamesOfAlex(white) + gamesOfAlex(black, side: Side.black);
+      const ref = DocumentRef('/collections/alex.pgn');
+      w.store.documents[ref] = Opened(games, scriptedRevision(games));
+      final alex = Player.create('Alex').edited({
+        'pgn_files': [ref.path],
+      });
+      await analysis().select(alex);
+    });
+    if (search != null) analysis().search(search);
+    await tester.binding.setSurfaceSize(Size(width, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
         theme: darkTheme(),
         home: Scaffold(
           body: PlayerBookPane(
-            book: book(),
+            book: w.parts.players.book,
+            session: w.session,
+            bookChip: const Text('The book'),
             onOpen: opened.add,
+            onBook: places.add,
+            onAddLine: added.add,
+            onTrain: picks.add,
             onBooks: () => books++,
+            onGames: (_) => (label: 'Get games…', run: () => more++),
           ),
         ),
       ),
     );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
   }
 
-  FilledButton check(WidgetTester tester) =>
-      tester.widget<FilledButton>(find.byType(FilledButton));
+  FilledButton train(WidgetTester tester) => tester.widget<FilledButton>(
+    find.widgetWithText(FilledButton, 'Train these lines'),
+  );
 
-  testWidgets('before any games are read, says so and checks nothing', (
+  testWidgets('a row for each way: its moves, how often and how it went, and '
+      'how far the book goes or that it has a gap', (tester) async {
+    await show(
+      tester,
+      white: [(15, _spanish), (5, _scotch)],
+      black: [(3, '1. e4 c5')],
+    );
+    expect(find.text('20 games as White · 1 gap'), findsOneWidget);
+    expect(find.text('1.e4 e5 2.Nf3 Nc6 3.Bb5'), findsOneWidget);
+    expect(find.text('15 games · +15 =0 −0 · Main'), findsOneWidget);
+    expect(find.text('75%'), findsOneWidget);
+    expect(find.text('move 3'), findsOneWidget);
+    expect(find.text('1.e4 e5 2.Nf3 Nc6 3.d4'), findsOneWidget);
+    expect(find.text('25%'), findsOneWidget);
+    expect(
+      find.byTooltip(
+        'Your book has no answer to 3.d4 (5 games). Click to open it there.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Get games…'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a row opens their game there, its gap the book, its menu '
+      'either, and the button trains the lines', (tester) async {
+    await show(tester, white: [(15, _spanish), (5, _scotch)]);
+    await tester.tap(find.text('1.e4 e5 2.Nf3 Nc6 3.d4'));
+    expect(opened.single.sans.last, 'd4');
+    await tester.tap(find.text('gap'));
+    expect(places.single.chapter, kidMain);
+    expect(places.single.sans, ['e4', 'e5', 'Nf3', 'Nc6']);
+    expect(opened, hasLength(1), reason: 'the gap is not the row');
+
+    await tester.tap(find.byTooltip('Line actions').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add line to prep study'));
+    await tester.pumpAndSettle();
+    expect(added.single.sans.last, 'Bb5');
+    await tester.tap(find.byTooltip('Line actions').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open in Repertoires'));
+    await tester.pumpAndSettle();
+    expect(places.last.sans.last, 'Bb5');
+
+    await tester.tap(find.text('Train these lines'));
+    expect(
+      picks.single(blackLines({'Main': '[Event "1"]\n\n$_spanish *\n'})),
+      hasLength(1),
+    );
+  });
+
+  testWidgets('the other colour is a click away, and says what it has', (
     tester,
   ) async {
-    await show(tester);
-    expect(find.text('No games read yet.'), findsOneWidget);
-    expect(check(tester).onPressed, isNull);
+    await show(tester, white: [(3, '1. d4 d5')], black: [(12, '1. e4 c5')]);
+    await tester.tap(find.text('As Black: your book has no White repertoire'));
+    await tester.pump();
+    expect(analysis().side, Side.black);
+    expect(find.text('Your book has no White repertoire.'), findsOneWidget);
+    expect(train(tester).onPressed, isNull);
     await tester.tap(find.text('Choose book'));
     expect(books, 1);
-  });
-
-  testWidgets('with games, offers the check; with none left by the filters, '
-      'says so and offers none', (tester) async {
-    await tester.runAsync(() => w.parts.players.analysis.select(alex));
-    await show(tester);
-    expect(
-      find.text(
-        'Compare this player’s replies with your book for the opposite '
-        'colour.',
-      ),
-      findsOneWidget,
-    );
-    expect(check(tester).onPressed, isNotNull);
-    w.parts.players.analysis.search('nobody');
+    analysis().setSide(Side.white);
     await tester.pump();
-    expect(
-      find.text(
-        'No games match. Change the colour or filters in the left panel.',
-      ),
-      findsOneWidget,
-    );
-    expect(check(tester).onPressed, isNull);
+    expect(find.text('3 games as White · 1 gap'), findsOneWidget);
   });
 
-  testWidgets('while a check runs, the button says so and is off', (
-    tester,
-  ) async {
-    await tester.runAsync(() => w.parts.players.analysis.select(alex));
-    book().busy = true;
-    await show(tester);
-    expect(find.text('Checking…'), findsOneWidget);
-    expect(check(tester).onPressed, isNull);
-    book().busy = false;
+  testWidgets('with a handful of games, offers to get more', (tester) async {
+    await show(tester, white: [(3, _spanish)]);
+    expect(find.text('3 games as White'), findsOneWidget);
+    expect(find.text('No games as Black'), findsOneWidget);
+    await tester.tap(find.text('Get games…'));
+    expect(more, 1);
   });
 
-  testWidgets('a game that left the book is a row naming the kind of gap, '
-      'and opens where it left', (tester) async {
-    await tester.runAsync(() => w.parts.players.analysis.select(alex));
-    final theirs = (game: 0, gap: _left(Deviation.theirs, '1...e5'));
-    final ended = (game: 1, gap: _left(Deviation.bookEnded, '2.c4'));
-    book()
-      ..gaps = [theirs, ended]
-      ..status = '2 games against your black book · 2 reach a gap';
+  testWidgets('with no games of the colour asked for, says how many of the '
+      'other there are', (tester) async {
+    await show(tester, white: const [], black: [(4, '1. e4 c5')]);
+    expect(analysis().side, Side.black, reason: 'the one they have');
+    analysis().setSide(Side.white);
+    await tester.pump();
+    expect(find.text('No games as White, 4 as Black.'), findsOneWidget);
+    await tester.tap(find.text('As Black'));
+    expect(analysis().side, Side.black);
+  });
+
+  testWidgets('with nobody open, no games, or none left by the filters, says '
+      'so and trains nothing', (tester) async {
     await show(tester);
-    expect(
-      find.text('2 games against your black book · 2 reach a gap'),
-      findsOneWidget,
+    expect(find.text('No games read yet.'), findsOneWidget);
+    expect(train(tester).onPressed, isNull);
+    await show(tester, white: const []);
+    expect(find.text('This player has no games yet.'), findsOneWidget);
+    await show(tester, white: [(12, _spanish)], search: 'nobody');
+    expect(find.text('No games match. Loosen the filters.'), findsOneWidget);
+    expect(train(tester).onPressed, isNull);
+  });
+
+  testWidgets('a book their games never go into says so', (tester) async {
+    await show(tester, white: [(12, '1. e4 c5')]);
+    const text =
+        '// Color: Black\n\n[Event "1"]\n[SetUp "1"]\n'
+        '[FEN "4k3/8/8/8/8/8/8/4K3 w - - 0 1"]\n\n1. Kd2 Kd7 *\n';
+    w.store.documents[kidMain] = Opened(text, scriptedRevision(text));
+    w.shelf.forget();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
-    expect(find.text('Unanswered reply'), findsOneWidget);
-    expect(find.text('Past the end of the book'), findsOneWidget);
-    expect(find.text('Alex – Bob · 2026.09.20'), findsOneWidget);
-    expect(find.text('Alex – Cy · 2026.09.21'), findsOneWidget);
-    await tester.tap(find.text('Past the end of the book'));
-    expect(opened.single.game, 1);
+    await tester.pump();
+    expect(find.text('None of them go into your Black book.'), findsOneWidget);
+    expect(train(tester).onPressed, isNull);
+  });
+
+  testWidgets('in a narrow pane a row keeps its last moves', (tester) async {
+    await show(tester, white: [(15, _spanish), (5, _scotch)], width: 320);
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('3.Bb5'), findsOneWidget);
   });
 }

@@ -1,18 +1,14 @@
 // Players on its page and with someone open: what their menus offer for the
 // player or list in hand; a game opened from the analysis at its start, at
-// the board's position or where it left the book, and nothing for a game
+// the board's position or where it goes into the book, and nothing for a game
 // that is not there; and a group's prep sheet copied.
 import 'dart:io';
 
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/app/mode_view.dart';
 import 'package:chess_auto_prep/app/player_views.dart';
-import 'package:chess_auto_prep/chess/book/book_check.dart';
-import 'package:chess_auto_prep/chess/pgn/pgn_reader.dart';
 import 'package:chess_auto_prep/chess/players/player.dart';
-import 'package:chess_auto_prep/chess/repertoire_index.dart';
 import 'package:chess_auto_prep/features/players/analysis_panel.dart';
-import 'package:chess_auto_prep/features/players/player_book_pane.dart';
 import 'package:chess_auto_prep/features/players/player_tree_pane.dart';
 import 'package:chess_auto_prep/features/players/players_screen.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
@@ -21,7 +17,6 @@ import 'package:chess_auto_prep/storage/player_files.dart';
 import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/workspace_tabs.dart';
-import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -152,7 +147,7 @@ void main() {
     const forAPlayer = [
       'Add PGN…',
       'Analyze with engine',
-      'Check against my book',
+      'Train these lines',
       'Add line to prep study',
     ];
 
@@ -199,6 +194,8 @@ void main() {
         'they have an account', (tester) async {
       final view = analysis();
       await choose(tester, player);
+      w.parts.players.book.watch();
+      await settle(tester);
       var actions = view.actions(await menu(tester));
       for (final label in forAPlayer) {
         expect(on(actions, label), isTrue, reason: label);
@@ -269,60 +266,30 @@ void main() {
       expect(w.session.cursor.fen, at);
     });
 
-    /// The book check's pane up, and the row of game [game], which left
-    /// the book at its second move, pressed.
-    Future<void> openGap(
-      WidgetTester tester,
-      PlayersView view, {
-      int game = 0,
-    }) async {
+    /// The My book pane up, and a line of the person's opened from it.
+    Future<void> openLine(WidgetTester tester, PlayersView view) async {
       await show(
         tester,
         Builder(
           builder: (context) => view.tab(context, WorkspaceTab.playerBook)!,
         ),
       );
-      final book = BookFile(
-        path: '/repertoires/KID/Main.pgn',
-        name: 'Main',
-        index: RepertoireIndex.of(readGame('1. e4 *').tree!, Side.white),
-      );
-      tester.widget<PlayerBookPane>(find.byType(PlayerBookPane)).onOpen((
-        game: game,
-        gap: LeftBook(
-          kind: Deviation.theirs,
-          ply: 1,
-          played: '1...e5',
-          playedUci: 'e7e5',
-          book: const [],
-          place: BookPlace(book, const ['e4']),
-          position: '',
-        ),
-      ));
+      await settle(tester);
+      await tester.tap(find.text('1.e4'));
       await settle(tester);
     }
 
-    testWidgets('from the book check, a game opens where it left the book', (
-      tester,
-    ) async {
+    testWidgets('from My book, a line opens in a game of theirs, at the '
+        'position', (tester) async {
       final view = analysis();
       await choose(tester, player);
-      await openGap(tester, view);
+      await openLine(tester, view);
       expect(w.session.source?.path, ref.path);
-      expect(w.session.cursor.currentMove?.san, 'e5');
+      expect(w.session.cursor.currentMove?.san, 'e4');
     });
 
-    testWidgets('from the book check, a game that is not there opens '
-        'nothing', (tester) async {
-      final view = analysis();
-      await choose(tester, player);
-      await openGap(tester, view, game: 5);
-      expect(tester.takeException(), isNull);
-      expect(w.session.source?.path, isNot(ref.path));
-    });
-
-    testWidgets('from the book check, games changed since they were read '
-        'are said, and the board stays', (tester) async {
+    testWidgets('from My book, games changed since they were read are said, '
+        'and the board stays', (tester) async {
       final view = analysis();
       await choose(tester, player);
       await show(tester, view.list(const SizedBox()));
@@ -331,7 +298,7 @@ void main() {
       expect(w.session.cursor.value.isRoot, isTrue);
       const changed = '$_games\n';
       w.store.documents[ref] = Opened(changed, scriptedRevision(changed));
-      await openGap(tester, view);
+      await openLine(tester, view);
       expect(
         w.requests.status,
         'Games changed. Reload this player before opening a result.',

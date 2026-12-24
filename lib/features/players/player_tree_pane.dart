@@ -201,7 +201,8 @@ class _PlayerTreePaneState extends State<PlayerTreePane> {
                 onPressed: widget.onStart,
                 child: const Text('Go to the first move'),
               ),
-              if (widget.onSave != null && session.cursor.value.indexes.isNotEmpty)
+              if (widget.onSave != null &&
+                  session.cursor.value.indexes.isNotEmpty)
                 TextButton.icon(
                   onPressed: widget.onSave,
                   icon: const Icon(AppIcons.add, size: IconSize.action),

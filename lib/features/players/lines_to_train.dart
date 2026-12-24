@@ -90,8 +90,9 @@ List<int> _shared(
   bool eachFirst = false,
 }) {
   final shares = List.filled(weights.length, 0);
-  double claim(int i) =>
-      eachFirst && shares[i] == 0 ? 1e9 + weights[i] : weights[i] / (shares[i] + 1);
+  double claim(int i) => eachFirst && shares[i] == 0
+      ? 1e9 + weights[i]
+      : weights[i] / (shares[i] + 1);
   for (var left = most; left > 0; left--) {
     int? next;
     for (var i = 0; i < weights.length; i++) {
