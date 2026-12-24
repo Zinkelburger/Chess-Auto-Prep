@@ -5,6 +5,7 @@ import 'package:chess_auto_prep/chess/pgn/board_shapes.dart';
 import 'package:chess_auto_prep/ui/board_marks.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
+import 'package:chess_auto_prep/workspace/board/pointed_move.dart';
 import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter/gestures.dart';
@@ -354,6 +355,7 @@ void main() {
       List<BoardShape> shapes = const [],
       BoardShape? threat,
       bool keeps = false,
+      PointedMove? pointed,
     }) async {
       await tester.binding.setSurfaceSize(const Size(400, 400));
       await tester.pumpWidget(
@@ -366,6 +368,7 @@ void main() {
             shapes: shapes,
             threat: threat,
             onDraw: keeps ? kept.add : null,
+            pointed: pointed,
           ),
         ),
       );
@@ -442,6 +445,28 @@ void main() {
       expect(drawn(tester), {
         const Circle(color: shapeYellow, orig: Square.c3),
       });
+    });
+
+    testWidgets('the move pointed at is an arrow of its own, only from the '
+        'position on the board, and castling goes to the king’s square', (
+      tester,
+    ) async {
+      final pointed = PointedMove();
+      addTearDown(pointed.dispose);
+      const castles = Fen('4k3/8/8/8/8/8/8/4K2R w K - 0 1');
+      await board(tester, fen: castles, pointed: pointed);
+      List<EngineArrow> arrows() =>
+          tester.widget<BoardArrows>(find.byType(BoardArrows)).engine;
+      expect(arrows(), isEmpty);
+      pointed.value = (from: castles, uci: 'e1h1');
+      await tester.pump();
+      expect(
+        (arrows().single.from, arrows().single.to),
+        (Square.e1, Square.g1),
+      );
+      pointed.value = (from: Fen.initial, uci: 'e2e4');
+      await tester.pump();
+      expect(arrows(), isEmpty);
     });
 
     testWidgets('a left click wipes only what was drawn here: kept shapes '

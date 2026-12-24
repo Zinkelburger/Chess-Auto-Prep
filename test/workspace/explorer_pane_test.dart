@@ -385,7 +385,9 @@ void main() {
     await tester.tap(find.text('My games'));
     await tester.pumpAndSettle();
     expect(find.text('d4'), findsOneWidget);
-    expect(find.text('e4'), findsNothing);
+    expect(find.text('1 · 100%'), findsOneWidget);
+    expect(find.text('e4'), findsOneWidget, reason: 'the chapter plays it');
+    expect(find.text('–'), findsOneWidget, reason: 'and no game here did');
     expect(find.text('Me – Rival'), findsOneWidget);
     expect(find.text('0-1'), findsOneWidget);
     await tester.tap(find.text('Me – Rival'));

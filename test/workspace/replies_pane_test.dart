@@ -133,6 +133,7 @@ void main() {
 
   testWidgets('shows their replies with shares, a tick for the one the '
       'chapter plays and the word gap for the one it does not', (tester) async {
+    await tester.runAsync(loadAppFonts);
     fixture.session.cursor.forward();
     await show(tester);
     expect(find.text('Their reply'), findsOneWidget);
@@ -163,6 +164,8 @@ void main() {
       'there is answered', (tester) async {
     fixture.dispose();
     fixture = await openSession(answered);
+    settings.dispose();
+    settings = SettingsStore(initial: const Settings(coverOnceIn: 20));
     fixture.session.cursor.forward();
     await show(tester, policy: const Answers());
     expect(find.text('Covered'), findsOneWidget);
@@ -185,7 +188,7 @@ void main() {
   ) async {
     await tester.runAsync(loadAppFonts);
     fixture.session.cursor.forward();
-    await show(tester, width: 400);
+    await show(tester);
     expect(find.text('0% covered · 2 gaps · Maia 2200'), findsOneWidget);
     await show(tester, width: 300);
     expect(find.text('0% covered · 2 gaps'), findsOneWidget);

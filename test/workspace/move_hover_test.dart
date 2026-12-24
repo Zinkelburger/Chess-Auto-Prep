@@ -1,4 +1,5 @@
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/ui/board_marks.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/board/board_claim.dart';
@@ -7,7 +8,6 @@ import 'package:chess_auto_prep/workspace/board/board_view.dart';
 import 'package:chess_auto_prep/workspace/board/move_field.dart';
 import 'package:chess_auto_prep/workspace/board/move_hover.dart';
 import 'package:chess_auto_prep/workspace/board/pointed_move.dart';
-import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:dartchess/dartchess.dart' show Side, Square;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/material.dart';

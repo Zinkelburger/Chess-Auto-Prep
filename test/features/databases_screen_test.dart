@@ -19,9 +19,15 @@ import 'package:chess_auto_prep/ui/choice_field.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/ui/toggle_chip.dart';
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
+import 'package:chess_auto_prep/workspace/book/book_mark.dart';
+import 'package:chess_auto_prep/workspace/book/book_moves.dart';
+import 'package:chess_auto_prep/workspace/explorer/explorer_rows.dart';
+import 'package:dartchess/dartchess.dart' show Side;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/book_moves_fixture.dart';
 import '../support/databases_page.dart';
 import '../support/scripted_corpus.dart';
 import '../support/scripted_explorer.dart' show startAnswer;
@@ -145,6 +151,10 @@ final class _Corpus extends ScriptedCorpus {
   }
 }
 
+/// The table's row for the move [san].
+Finder _moveRow(String san) =>
+    find.ancestor(of: find.text(san), matching: find.byType(ExplorerMoveRow));
+
 /// A rule row's boxes: its field, how it compares, its value.
 Finder _box(int row, int part) => find.descendant(
   of: find.byType(ChoiceField).at(row * 3 + part),
@@ -197,14 +207,18 @@ void main() {
     return library;
   }
 
-  Future<void> show(WidgetTester tester, DatabaseLibrary library) async {
+  Future<void> show(
+    WidgetTester tester,
+    DatabaseLibrary library, {
+    BookMoves? book,
+  }) async {
     opened = [];
     board = PositionBoard(library);
     addTearDown(board.dispose);
     await tester.binding.setSurfaceSize(const Size(1200, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
-      DatabasesPage(library, board: board, onOpen: opened.add),
+      DatabasesPage(library, board: board, book: book, onOpen: opened.add),
     );
     await tester.runAsync(library.refresh);
     await tester.pump();
@@ -743,6 +757,68 @@ void main() {
     await searched(tester);
     expect(databases.answered, isTrue);
     expect(find.text('d4'), findsNothing);
+  });
+
+  testWidgets('the player’s own moves are marked, one no game found played '
+      'has a row, and the row under the pointer is drawn on the board', (
+    tester,
+  ) async {
+    final corpus = _Corpus();
+    corpus.positions[Fen.initial.position] = (
+      games: PositionGames.none,
+      answer: startAnswer,
+    );
+    final mine = BookMovesFixture({
+      'Open games':
+          '// Color: White\n\n[Event "Open games"]\n\n1. e4 {Best by test.} (1. b4) *',
+      'Sicilian': '// Color: Black\n\n[Event "Sicilian"]\n\n1. d4 d5 *',
+    });
+    addTearDown(mine.dispose);
+    // Chapters are parsed off the UI isolate, outside the test's clock.
+    await tester.runAsync(() async {
+      mine.moves.watch();
+      await pumpEventQueue();
+      await Future.doWhile(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        return mine.moves.chapters(Side.white).isEmpty;
+      });
+    });
+    await show(tester, library(corpus), book: mine.moves);
+    await searched(tester);
+    final marks = find.byType(BookMark);
+    expect(
+      [for (final mark in tester.widgetList<BookMark>(marks)) mark.tip],
+      ['In Open games: Best by test.', 'In Open games'],
+    );
+    expect(
+      find.descendant(of: _moveRow('e4'), matching: marks),
+      findsOneWidget,
+    );
+    expect(find.descendant(of: _moveRow('b4'), matching: marks), findsOne);
+    expect(
+      find.descendant(of: _moveRow('b4'), matching: find.text('–')),
+      findsOneWidget,
+    );
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.text('b4')));
+    await tester.pump();
+    expect(board.pointed.value?.uci, 'b2b4');
+    await mouse.moveTo(Offset.zero);
+    await tester.pump();
+    expect(board.pointed.value, isNull);
+
+    // From the other side it is that side's book.
+    board.flip();
+    await tester.pump();
+    expect(find.text('b4'), findsNothing);
+    expect(
+      find.descendant(of: _moveRow('d4'), matching: marks),
+      findsOneWidget,
+    );
+    expect(marks, findsOneWidget);
   });
 
   testWidgets('a row says how its game went on from the position', (

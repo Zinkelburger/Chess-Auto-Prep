@@ -1,5 +1,7 @@
+import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
+import 'package:chess_auto_prep/ui/board_marks.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_pane.dart';
@@ -8,6 +10,7 @@ import 'package:chess_auto_prep/workspace/board/board_view.dart';
 import 'package:chess_auto_prep/workspace/board/move_field.dart';
 import 'package:chess_auto_prep/workspace/board/move_shapes.dart';
 import 'package:chess_auto_prep/workspace/reading/move_note.dart';
+import 'package:dartchess/dartchess.dart' show Square;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -116,6 +119,24 @@ void main() {
       expect(field.left, lessThan(board.left), reason: 'the board is centred');
     }
     expect(squeezed, greaterThan(0));
+  });
+
+  testWidgets('a move pointed at is drawn on the board, and never while an '
+      'answer is hidden', (tester) async {
+    final cursor = fixture.session.cursor;
+    cursor.pointed.value = (from: cursor.boardFen, uci: 'e2e4');
+    await pump(tester, 900);
+    List<EngineArrow> drawn() =>
+        tester.widget<BoardArrows>(find.byType(BoardArrows)).engine;
+    expect(drawn().single, (
+      from: Square.e2,
+      to: Square.e4,
+      colour: engineBestArrow,
+      width: engineArrowWidth,
+    ));
+    fixture.session.showOnlyTo(const NodePath.root());
+    await tester.pump();
+    expect(drawn(), isEmpty);
   });
 
   testWidgets('playing a move of the file leaves the arrows and circles in '

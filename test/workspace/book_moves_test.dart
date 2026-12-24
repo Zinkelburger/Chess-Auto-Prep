@@ -202,11 +202,11 @@ void main() {
         path: '/repertoires/e4',
         modified: DateTime(2026),
         chapters: [
-          ChapterRef(
+          const ChapterRef(
             repertoire: 'e4',
             name: 'Knights',
             path: '/repertoires/e4/Knights.pgn',
-            heading: const ChapterHeading(draft: true),
+            heading: ChapterHeading(draft: true),
           ),
         ],
       ),
