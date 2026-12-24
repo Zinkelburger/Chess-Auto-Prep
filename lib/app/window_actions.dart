@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../features/books/books_panel.dart' show newBook;
+import '../features/my_games/add_pgn.dart';
 import '../features/my_games/my_games_block.dart';
 import '../features/pgn_viewer/export_dialog.dart';
 import '../features/settings/setting_rows.dart';
@@ -132,6 +133,7 @@ final class WindowActions {
             ),
             search: () => unawaited(search.search(_view.layout)),
             accounts: () => unawaited(editAccounts(context, training.myGames)),
+            addPgn: () => unawaited(addPgnGames(context, training.myGames)),
             newBook: () =>
                 unawaited(newBook(context, workspace.books, say: requests.say)),
           ),

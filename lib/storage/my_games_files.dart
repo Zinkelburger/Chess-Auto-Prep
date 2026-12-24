@@ -132,7 +132,12 @@ final class GamesCache {
   /// `Documents/games_library`.
   final String folder;
 
+  /// The file of [username]'s games from [site]. The games out of the user's
+  /// own PGN files are in one file whatever names they go by there.
   DocumentRef refFor(GameSite site, String username) {
+    if (site == GameSite.pgn) {
+      return DocumentRef(p.join(folder, 'pgn_games.pgn'));
+    }
     final key = username.trim().toLowerCase().replaceAll(
       RegExp('[^a-z0-9_-]'),
       '_',
@@ -304,6 +309,41 @@ final class GamesCache {
   }
 
   static const _keepAttempts = 3;
+
+  /// Takes the games with these [ids] out of the file; the version before
+  /// is kept with its backups. Whether they are gone.
+  Future<bool> remove(GameSite site, String username, Set<String> ids) async {
+    final ref = refFor(site, username);
+    try {
+      for (var attempt = 1; attempt <= _keepAttempts; attempt++) {
+        final read = await _store.open(ref);
+        if (read is Absent) return true;
+        if (read is! Opened || read.readOnly != null) return false;
+        final games = await _gamesOf(read.text);
+        final kept = [
+          for (final (index, game) in games.indexed)
+            if (!ids.contains(gameIdIn(game))) index,
+        ];
+        if (kept.length == games.length) return true;
+        if (kept.isEmpty) {
+          return await discard(site, username) is GamesDiscarded;
+        }
+        final saved = await _store.save(
+          ref,
+          '${[for (final index in kept) games[index]].join('\n\n')}\n',
+          expected: read.revision,
+          scope: GamesRearranged(
+            GamesArranged(order: kept, before: games.length),
+          ),
+        );
+        if (saved is Saved) return true;
+        if (saved is! Conflict) return false;
+      }
+    } on Object catch (error) {
+      log.w('take out ${site.label} games', error);
+    }
+    return false;
+  }
 
   Future<_Attempt> _appended(
     DocumentRef ref,

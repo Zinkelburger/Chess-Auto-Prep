@@ -171,11 +171,16 @@ final class PuzzleTrainer extends ChangeNotifier {
     _lookForAnswers();
   }
 
-  /// Starts a run over the filtered queue, from [first] when given: the
-  /// ones above it come after the last.
+  /// Starts a run over the puzzles not solved yet, or over the whole list
+  /// when [first] is one that is, from [first] when given: the ones above it
+  /// come after the last.
   Future<void> start({Puzzle? first}) async {
     if (_disposed || _suspended) return;
-    final queue = [for (final puzzle in _set.queue) puzzle.fen];
+    final solved =
+        first != null && _set.standingOf(first) == PuzzleStanding.solved;
+    final queue = [
+      for (final puzzle in solved ? _set.queue : _set.toPlay) puzzle.fen,
+    ];
     if (first != null && !queue.contains(first.fen)) queue.insert(0, first.fen);
     if (queue.isEmpty) return;
     await _begin(PuzzleRun(queue: queue), first: first?.fen);
@@ -259,6 +264,7 @@ final class PuzzleTrainer extends ChangeNotifier {
     _finished = run.recap;
     final before = _aside.isEmpty ? null : _aside.removeLast();
     _run = before?.run;
+    if (_run == null) _set.hold(on: false);
     _left = before?.left;
     if (before != null) _parked = true;
     if (_up != null) {
@@ -622,6 +628,7 @@ final class PuzzleTrainer extends ChangeNotifier {
     _finished = null;
     _left = null;
     _run = run;
+    _set.hold(on: true);
     notifyListeners();
     await _bringUp(first ?? run.queue.first);
   }

@@ -56,12 +56,16 @@ void main() {
     expect(myGamesLine(const MyGamesPaused(left: 4)), 'Paused — 4 games left');
     expect(
       myGamesLine(const MyGamesDone(reviewed: 3)),
-      'Review complete · 0 new puzzles',
+      '3 games reviewed · 0 new puzzles',
     );
     expect(
       myGamesLine(const MyGamesDone(reviewed: 3, added: 2)),
-      'Review complete · 2 new puzzles',
+      '3 games reviewed · 2 new puzzles',
     );
+  });
+
+  test('nothing new is said as that', () {
+    expect(myGamesLine(const MyGamesDone(reviewed: 0)), 'No new games');
   });
 
   test('what the filters hide, what waits and what is missing are said', () {
@@ -79,12 +83,12 @@ void main() {
           ),
         ),
       ),
-      'Review complete · 9 new puzzles, 5 hidden by your filters · 160 older '
-      'games not reviewed · Chess.com: could not read 2026-08',
+      '20 games reviewed · 9 new puzzles, 5 hidden by filters · 160 older '
+      'games left · Chess.com: could not read 2026-08',
     );
     expect(
       myGamesLine(const MyGamesDone(reviewed: 1, added: 1, hidden: 1)),
-      'Review complete · 1 new puzzle, hidden by your filters',
+      '1 game reviewed · 1 new puzzle, hidden by your filters',
     );
   });
 

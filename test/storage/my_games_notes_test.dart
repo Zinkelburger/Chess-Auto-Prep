@@ -30,7 +30,6 @@ void main() {
       (notes) => notes
           .completed('lichess_me.pgn', {GameSpeed.rapid}, when)
           .copyWith(
-            names: ['Vexler, Ada'],
             files: {
               weekend: {'a', 'b'},
               elsewhere: const {},
@@ -43,7 +42,6 @@ void main() {
     expect(notes.complete, {
       'lichess_me.pgn': {GameSpeed.rapid: when},
     });
-    expect(notes.names, ['Vexler, Ada']);
     expect(notes.files, {
       p.join(root.path, 'New', 'otb', 'weekend.pgn'): {'a', 'b'},
       elsewhere: const <String>{},
@@ -65,7 +63,7 @@ void main() {
         if (entity is File) entity.readAsStringSync(),
     ];
     expect(kept, contains('{"format": "somebody else'));
-    await store.update((notes) => notes.copyWith(names: ['Me']));
-    expect((await notesIn('Docs').read()).names, ['Me']);
+    await store.update((notes) => notes.copyWith(fresh: {'a'}));
+    expect((await notesIn('Docs').read()).fresh, {'a'});
   });
 }

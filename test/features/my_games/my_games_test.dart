@@ -13,6 +13,7 @@ import 'package:chess_auto_prep/chess/tactics/puzzle.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle_edits.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
+import 'package:chess_auto_prep/features/my_games/games_download.dart';
 import 'package:chess_auto_prep/features/my_games/my_games.dart';
 import 'package:chess_auto_prep/features/my_games/my_games_words.dart';
 import 'package:chess_auto_prep/features/my_games/set_additions.dart';
@@ -41,7 +42,7 @@ void main() {
     expect(done.reviewed, 2);
     expect(done.added, 1);
     expect(r.games.newPuzzles, 1);
-    expect(myGamesLine(done), 'Review complete · 1 new puzzle');
+    expect(myGamesLine(done), '2 games reviewed · 1 new puzzle');
     expect(r.puzzlesOnDisk, hasLength(6));
     final puzzle = scholarsMatePuzzle.replaceFirst(
       '[SolutionPv',
@@ -604,6 +605,25 @@ void main() {
     },
   );
 
+  test('no puzzle is made where the move played was as good, or where '
+      'almost anything was', () async {
+    r = ReviewRig(accounts: {});
+    final engine = r.engine..asGood = {'a7a6'};
+    var review = (await reviewGame(engine, scholarsMate, 'Me'))!;
+    expect(review.puzzles.single.right, [
+      ['g6', 'a6'],
+    ]);
+    for (final asGood in [
+      {'g8f6'},
+      {'a7a6', 'b7b6', 'h7h6', 'd8e7'},
+    ]) {
+      engine.asGood = asGood;
+      review = (await reviewGame(engine, scholarsMate, 'Me'))!;
+      expect(review.puzzles, isEmpty);
+      expect(review.counts!.blunders, 1, reason: 'still marked');
+    }
+  });
+
   group('a checkpoint left behind by a new queue', () {
     final blitz = scholarsMate.replaceFirst(
       '[Result',
@@ -759,7 +779,7 @@ void main() {
       expect(done.missed.notReached, {GameSite.lichess, GameSite.chesscom});
       expect(
         myGamesLine(done),
-        'Review complete · 1 new puzzle · Lichess and Chess.com not reached, '
+        '1 game reviewed · 1 new puzzle · Lichess and Chess.com not reached, '
         'using saved games',
       );
     },

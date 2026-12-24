@@ -5,8 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../chess/tactics/game_ids.dart';
 import '../diagnostics/log.dart';
 
-/// The user's Lichess and Chess.com usernames and when each account's games
-/// last came down.
+/// The user's Lichess and Chess.com usernames, the names they go by in PGN
+/// files, and when each one's games last came in.
 ///
 /// The SharedPreferences keys existing profiles keep them under, so a
 /// username typed before is still the one downloaded for. Two processes
@@ -19,10 +19,12 @@ import '../diagnostics/log.dart';
 const _usernameKeys = {
   GameSite.lichess: 'lichess_username',
   GameSite.chesscom: 'chesscom_username',
+  GameSite.pgn: 'pgn_player_names',
 };
 const _downloadedKeys = {
   GameSite.lichess: 'lichess_last_fetch_ms',
   GameSite.chesscom: 'chesscom_last_fetch_ms',
+  GameSite.pgn: 'pgn_last_read_ms',
 };
 
 /// One account as the preferences hold it.

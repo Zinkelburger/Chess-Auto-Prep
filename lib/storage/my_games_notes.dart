@@ -15,7 +15,6 @@ import 'recovery_quarantine.dart';
 final class MyGamesNotes {
   const MyGamesNotes({
     this.complete = const {},
-    this.names = const [],
     this.files = const {},
     this.fresh = const {},
   });
@@ -24,9 +23,6 @@ final class MyGamesNotes {
   /// when the last download that left nothing out began. Everything played
   /// up to then is in the file, so the next one asks from there.
   final Map<String, Map<GameSpeed, DateTime>> complete;
-
-  /// The names the user goes by in PGN files.
-  final List<String> names;
 
   /// The user's PGN files by path, each with the ids of the games of theirs
   /// it was last seen to hold.
@@ -37,12 +33,10 @@ final class MyGamesNotes {
 
   MyGamesNotes copyWith({
     Map<String, Map<GameSpeed, DateTime>>? complete,
-    List<String>? names,
     Map<String, Set<String>>? files,
     Set<String>? fresh,
   }) => MyGamesNotes(
     complete: complete ?? this.complete,
-    names: names ?? this.names,
     files: files ?? this.files,
     fresh: fresh ?? this.fresh,
   );
@@ -143,7 +137,6 @@ final class MyGamesNotesFile implements MyGamesNotesStore {
                 speed.name: until.millisecondsSinceEpoch,
             },
         },
-        'names': notes.names,
         'files': [
           for (final MapEntry(:key, :value) in notes.files.entries)
             {'path': _stored(key), 'games': value.toList()},
@@ -170,7 +163,6 @@ final class MyGamesNotesFile implements MyGamesNotesStore {
         },
         _ => const {},
       },
-      names: _texts(json['names']),
       files: {
         if (json['files'] case final List<Object?> files)
           for (final file in files)

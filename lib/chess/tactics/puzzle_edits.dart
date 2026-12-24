@@ -14,7 +14,8 @@ import 'right_answers.dart';
 ///
 /// The headers are the set format's, in its order, as existing set files carry
 /// them: `ReviewCount`, `SuccessCount`, `LastReviewed` (local ISO time),
-/// `TimeToSolve` (seconds of the last attempt), `HintsUsed` and `StarRating`. A
+/// `TimeToSolve` (seconds of the last attempt), `LastResult` (`solved` or
+/// `failed`), `HintsUsed` and `StarRating`. A
 /// header the game already has is changed where it stands; a new one goes in
 /// that order, before the long ones.
 
@@ -35,6 +36,7 @@ ChapterEdit recordAttempt(
     'SuccessCount': '${stats.successes + (solved ? 1 : 0)}',
     'LastReviewed': now.toIso8601String(),
     'TimeToSolve': '${(seconds * 1000).round() / 1000}',
+    'LastResult': solved ? 'solved' : 'failed',
   });
 }
 
@@ -106,6 +108,7 @@ const _statsOrder = [
   'SuccessCount',
   'LastReviewed',
   'TimeToSolve',
+  'LastResult',
   'HintsUsed',
   'StarRating',
 ];

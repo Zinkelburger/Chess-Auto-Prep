@@ -16,11 +16,14 @@ String myGamesLine(MyGamesStatus status) => switch (status) {
         '${_missed(missed)}',
   MyGamesPaused(:final left, :final missed) =>
     'Paused — ${_count(left, 'game')} left${_missed(missed)}',
-  MyGamesDone(:final added, :final hidden, :final older, :final missed) =>
-    'Review complete · ${_count(added, 'new puzzle')}'
-        '${_hidden(hidden, added)}'
-        '${older == 0 ? '' : ' · ${_count(older, 'older game')} not reviewed'}'
-        '${_missed(missed)}',
+  MyGamesDone(reviewed: 0, added: 0, :final missed) =>
+    'No new games${_missed(missed)}',
+  final MyGamesDone done =>
+    '${_count(done.reviewed, 'game')} reviewed · '
+        '${_count(done.added, 'new puzzle')}'
+        '${_hidden(done.hidden, done.added)}'
+        '${done.older == 0 ? '' : ' · ${_count(done.older, 'older game')} left'}'
+        '${_missed(done.missed)}',
   MyGamesNotDownloaded(:final problems) => [
     for (final MapEntry(key: site, value: failed) in problems.entries)
       _notFetched(site, failed),
@@ -38,7 +41,7 @@ String _hidden(int hidden, int added) => hidden == 0
     ? ''
     : hidden >= added
     ? ', hidden by your filters'
-    : ', $hidden hidden by your filters';
+    : ', $hidden hidden by filters';
 
 /// Names the sites whose saved games stood in for a download, and what of
 /// the others could not be read.

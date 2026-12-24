@@ -6,6 +6,7 @@ import '../features/library/chapter_outline.dart';
 import '../features/library/library.dart';
 import '../features/my_games/game_book.dart';
 import '../features/my_games/my_games.dart';
+import '../features/my_games/pgn_files.dart';
 import '../features/my_games/puzzle_trainer.dart';
 import '../features/my_games/set_additions.dart';
 import '../features/my_games/source_games.dart';
@@ -174,6 +175,11 @@ final class TrainingWiring {
         jobs: workspace.jobs,
         settings: env.settings,
         now: env.now,
+        files: PgnFiles(
+          picker: env.viewerPicker,
+          files: env.fileImport,
+          notes: games.notes,
+        ),
       ),
       book: GameBook(
         accounts: env.accounts,

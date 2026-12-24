@@ -64,30 +64,18 @@ void main() {
     expect(find.text('Custom'), findsOneWidget);
   });
 
-  testWidgets('the order chips and the three ticks each change one thing', (
-    tester,
-  ) async {
+  testWidgets('the three ticks each change one thing', (tester) async {
     await pumpFilters(tester, const PuzzleFilter());
-    bool chosen(String label) => tester
-        .widget<FilterChip>(find.widgetWithText(FilterChip, label))
-        .selected;
-    expect(chosen('Newest first'), isTrue);
-    expect(chosen('Worst success rate'), isFalse);
-    await tester.tap(find.text('Worst success rate'));
-    await tester.pump();
-    expect(kept.last.order, PuzzleOrder.worstSuccess);
-    expect(chosen('Newest first'), isFalse);
-    expect(chosen('Worst success rate'), isTrue);
     await tester.tap(find.text('Group by game'));
     await tester.pump();
     expect(kept.last.groupByGame, isFalse);
-    await tester.tap(find.text('Unreviewed only'));
+    await tester.tap(find.text('Random order'));
     await tester.pump();
-    expect(kept.last.unreviewedOnly, isTrue);
+    expect(kept.last.random, isTrue);
     await tester.tap(find.text('Hide one-star'));
     await tester.pump();
     expect(kept.last.hideOneStar, isFalse);
-    expect(kept.last.order, PuzzleOrder.worstSuccess, reason: 'kept');
+    expect(kept.last.random, isTrue, reason: 'kept');
     expect(kept.last.groupByGame, isFalse, reason: 'kept');
   });
 

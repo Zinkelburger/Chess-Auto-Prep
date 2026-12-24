@@ -51,6 +51,7 @@ void main() {
         exportPgn: none,
         search: none,
         accounts: none,
+        addPgn: none,
         newBook: none,
       ),
       context: tester.element(find.byType(SizedBox)),

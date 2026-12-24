@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../../chess/fen.dart';
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/chapter_edit.dart';
 import '../../chess/pgn/chapter_line.dart';
@@ -94,6 +95,7 @@ final class TacticsSet extends ChangeNotifier {
     PuzzleFilter filter,
     DateTime day,
     int seed,
+    Map<Fen, PuzzleStanding> held,
     List<Puzzle> queue,
   })?
   _queued;
@@ -120,6 +122,34 @@ final class TacticsSet extends ChangeNotifier {
   List<Puzzle> get queue => _query.isEmpty
       ? filteredQueue
       : filteredQueue.where((puzzle) => puzzle.matches(_query)).toList();
+
+  /// What Play plays of [queue]: the puzzles not solved yet, or every one
+  /// again once they all are.
+  List<Puzzle> get toPlay {
+    final open = [
+      for (final puzzle in queue)
+        if (standingOf(puzzle) != PuzzleStanding.solved) puzzle,
+    ];
+    return open.isEmpty ? queue : open;
+  }
+
+  /// Which part of the list [puzzle] is in: where it stands, or stood when
+  /// the sitting under way began.
+  PuzzleStanding standingOf(Puzzle puzzle) =>
+      _held[puzzle.fen] ?? puzzle.stats.standing;
+
+  /// Where the puzzles stood when a sitting began, so a solved one does not
+  /// move down the list under the solver.
+  Map<Fen, PuzzleStanding> _held = const {};
+
+  /// Keeps the list in the order it has while [on]: a sitting is under way.
+  void hold({required bool on}) {
+    if (on == _held.isNotEmpty) return;
+    _held = on
+        ? {for (final puzzle in puzzles) puzzle.fen: puzzle.stats.standing}
+        : const {};
+    if (!on) notifyListeners();
+  }
 
   PuzzleFilter get filter => _settings.value.puzzles;
 
@@ -148,23 +178,31 @@ final class TacticsSet extends ChangeNotifier {
         identical(memo.puzzles, puzzles) &&
         memo.filter == filter &&
         memo.day == day &&
-        memo.seed == _seed) {
+        memo.seed == _seed &&
+        identical(memo.held, _held)) {
       return memo.queue;
     }
-    final queue = queueOf(puzzles, filter, today: day, seed: _seed);
+    final queue = queueOf(
+      puzzles,
+      filter,
+      today: day,
+      seed: _seed,
+      held: _held,
+    );
     _queued = (
       puzzles: puzzles,
       filter: filter,
       day: day,
       seed: _seed,
+      held: _held,
       queue: queue,
     );
     return queue;
   }
 
   /// The puzzles of the user's game [gameId], in the order they came up in
-  /// it, whatever the filters let through: but not one the user hid with a
-  /// single star, while those are hidden.
+  /// it, whatever their date: but only of the kinds the filters let through,
+  /// and not one the user hid with a single star while those are hidden.
   List<Puzzle> ofGame(String gameId) {
     if (gameId.isEmpty) return const [];
     final held = puzzles;
@@ -180,7 +218,9 @@ final class TacticsSet extends ChangeNotifier {
     }
     return [
       for (final puzzle in _byGame.$2[gameId] ?? const <Puzzle>[])
-        if (!(filter.hideOneStar && puzzle.stats.stars == 1)) puzzle,
+        if (filter.kinds.contains(puzzle.kind) &&
+            !(filter.hideOneStar && puzzle.stats.stars == 1))
+          puzzle,
     ];
   }
 
@@ -297,7 +337,7 @@ final class TacticsSet extends ChangeNotifier {
   void _settingsChanged() {
     final was = _queued?.filter;
     if (was == filter) return;
-    if (filter.order == PuzzleOrder.random && was?.order != filter.order) {
+    if (filter.random && !(was?.random ?? false)) {
       _seed = _random.nextInt(_seeds);
     }
     notifyListeners();

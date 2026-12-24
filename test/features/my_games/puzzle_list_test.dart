@@ -214,6 +214,35 @@ void main() {
     expect(find.text('0/0'), findsNothing, reason: 'new puzzles say nothing');
   });
 
+  testWidgets('new puzzles come first, then the failed, then the solved; '
+      'Play leaves out the solved', (tester) async {
+    final tried = tacticsSet
+        .replaceFirst(
+          '[FlawTags "opening hasty"]',
+          '[FlawTags "opening hasty"]\n[ReviewCount "3"]\n[SuccessCount "2"]',
+        )
+        .replaceFirst(
+          '[UserMove "f6"]',
+          '[UserMove "f6"]\n[ReviewCount "2"]\n[SuccessCount "1"]\n'
+              '[LastResult "failed"]',
+        );
+    w.store.documents[tacticsRef] = Opened(tried, scriptedRevision(tried));
+    await pumpPanel(tester);
+    await tester.pump();
+    final tops = [
+      for (final text in [
+        'New (2)',
+        'Failed (1)',
+        '1... f6?',
+        'Solved (1)',
+        '4. Qe2??',
+      ])
+        tester.getTopLeft(find.text(text)).dy,
+    ];
+    expect(tops, [...tops]..sort());
+    expect(find.text('Play 3 puzzles'), findsOneWidget);
+  });
+
   testWidgets('with no set yet it says how to get one, unless the block '
       'above already asks for a username', (tester) async {
     w.store.documents.remove(tacticsRef);
@@ -223,8 +252,9 @@ void main() {
     expect(find.text(words), findsNothing);
     expect(
       find.text(
-        'Add your Lichess or Chess.com username to see where your games '
-        'left your book and to turn your mistakes into puzzles.',
+        'Add your Lichess or Chess.com username, or a PGN of your games, '
+        'to see where they left your book and to turn your mistakes into '
+        'puzzles.',
       ),
       findsOneWidget,
     );

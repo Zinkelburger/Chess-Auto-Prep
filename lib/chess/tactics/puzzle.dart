@@ -33,6 +33,17 @@ enum MistakeKind {
   };
 }
 
+/// Where a puzzle stands with the solver, in the order they are practised.
+enum PuzzleStanding {
+  unseen('New'),
+  failed('Failed'),
+  solved('Solved');
+
+  const PuzzleStanding(this.label);
+
+  final String label;
+}
+
 /// How a puzzle has gone so far, from the headers written after each attempt; a
 /// `HintsUsed` header is kept in the file and not read, as this app gives no
 /// hints. Zero reviews means never tried.
@@ -43,6 +54,7 @@ final class PuzzleStats {
     this.lastReviewed,
     this.seconds,
     this.stars = 0,
+    this.lastSolved,
   });
 
   final int reviews;
@@ -57,11 +69,17 @@ final class PuzzleStats {
   /// 1 to 5, or 0 when unrated. One star means "hide this puzzle".
   final int stars;
 
-  bool get isNew => reviews == 0;
+  /// Whether the last attempt found the answer; null when the file does not
+  /// say, as after attempts made before it was written down.
+  final bool? lastSolved;
 
-  /// The share of attempts solved; 0 for a puzzle never tried, so a new
-  /// puzzle sorts with the ones always failed.
-  double get successRate => reviews == 0 ? 0 : successes / reviews;
+  PuzzleStanding get standing => isNew
+      ? PuzzleStanding.unseen
+      : lastSolved ?? successes > 0
+      ? PuzzleStanding.solved
+      : PuzzleStanding.failed;
+
+  bool get isNew => reviews == 0;
 }
 
 /// The note a mined puzzle carries before its first move:
@@ -229,6 +247,11 @@ Puzzle? puzzleOf(ChapterLine line, int index) {
       lastReviewed: DateTime.tryParse(tag('LastReviewed') ?? ''),
       seconds: double.tryParse(tag('TimeToSolve') ?? ''),
       stars: count('StarRating').clamp(0, 5),
+      lastSolved: switch (tag('LastResult')) {
+        'solved' => true,
+        'failed' => false,
+        _ => null,
+      },
     ),
   );
 }

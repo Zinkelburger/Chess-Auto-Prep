@@ -14,12 +14,15 @@ import 'package:chess_auto_prep/engines/engine.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/features/my_games/my_games.dart';
+import 'package:chess_auto_prep/features/my_games/pgn_files.dart';
 import 'package:chess_auto_prep/features/my_games/set_additions.dart';
 import 'package:chess_auto_prep/features/my_games/tactics_set.dart';
 import 'package:chess_auto_prep/net/recent_games.dart';
 import 'package:chess_auto_prep/storage/my_accounts.dart';
 import 'package:chess_auto_prep/storage/my_games_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/storage/pgn_file_import.dart';
+import 'package:chess_auto_prep/storage/pgn_file_picker.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
 import 'package:chess_auto_prep/workspace/document/document_saver.dart';
@@ -29,6 +32,7 @@ import 'package:path/path.dart' as p;
 
 import 'scripted_store.dart';
 import 'tactics_fixture.dart';
+import 'viewer_fixture.dart' show ScriptedPicker;
 
 /// A Lichess game where "Me", with Black, walks into Scholar's mate with
 /// `3... Nf6??`.
@@ -130,6 +134,10 @@ final class AnsweringEngine implements Engine {
 
   final Map<String, EngineLine> lines;
   final asked = <Fen>[];
+
+  /// The moves, by UCI, a search for several lines finds as good as the
+  /// best.
+  Set<String> asGood = const {};
   void Function()? onSearch;
   bool quitCalled = false;
   int quitCalls = 0;
@@ -161,23 +169,25 @@ final class AnsweringEngine implements Engine {
 
   /// The moves besides [best]'s, each a good deal worse, as an engine asked
   /// for several lines sends them.
-  static Iterable<EngineLine> _others(Fen fen, EngineLine best, int count) {
+  Iterable<EngineLine> _others(Fen fen, EngineLine best, int count) {
     final position = positionOf(fen);
     if (position == null) return const [];
     final moves = [
       for (final move in legalMovesOf(position))
         if (move.uci != best.pv.firstOrNull) move.uci,
-    ];
+    ]..sort((a, b) => _order(a) - _order(b));
     return [
       for (final (i, uci) in moves.take(count - 1).indexed)
         EngineLine(
           multiPv: i + 2,
           depth: best.depth,
-          score: const Centipawns(-900),
+          score: asGood.contains(uci) ? best.score : const Centipawns(-900),
           pv: [uci],
         ),
     ];
   }
+
+  int _order(String uci) => asGood.contains(uci) ? 0 : 1;
 
   @override
   Future<EngineExit> get exited => _exited.future;
@@ -348,6 +358,8 @@ final class ReviewRig {
     ReviewEngine? engine,
     EngineJobs? jobs,
     RecentGames? site,
+    PgnFileImport? files,
+    PgnFilePicker? picker,
     Map<GameSite, Account>? accounts,
     Map<String, EngineLine>? lines,
     DateTime Function() now = DateTime.now,
@@ -380,6 +392,13 @@ final class ReviewRig {
       jobs: jobs,
       settings: settings,
       now: now,
+      files: files == null
+          ? null
+          : PgnFiles(
+              picker: picker ?? ScriptedPicker(),
+              files: files,
+              notes: cache.notes,
+            ),
     );
   }
 

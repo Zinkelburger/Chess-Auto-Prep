@@ -5,6 +5,7 @@ import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/features/my_games/my_games.dart';
+import 'package:chess_auto_prep/features/my_games/puzzle_list.dart';
 import 'package:chess_auto_prep/features/my_games/puzzle_pane.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
@@ -22,6 +23,16 @@ import '../support/scripted_store.dart';
 import '../support/study_fixture.dart' show studiesRoot;
 import '../support/tactics_fixture.dart';
 import '../support/window_fixture.dart';
+
+/// The rows of the column, below the search.
+final _list = find
+    .descendant(
+      of: find.byType(PuzzleList),
+      matching: find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      ),
+    )
+    .first;
 
 /// The puzzles of My games in the window: the list in the left column, the puzzle on the
 /// shared board, the Puzzle tab on the reading card.
@@ -221,6 +232,11 @@ void main() {
       'solution', (tester) async {
     final engine = withEngine();
     await toTactics(tester);
+    await tester.scrollUntilVisible(
+      find.text('Black to play'),
+      40,
+      scrollable: _list,
+    );
     await tester.tap(find.text('Black to play'));
     await tester.pumpAndSettle();
     final puzzle = w.trainer.up!.puzzle;
@@ -279,6 +295,11 @@ void main() {
   testWidgets('an Explorer move beyond the solution leaves the puzzle '
       'intact', (tester) async {
     await toTactics(tester);
+    await tester.scrollUntilVisible(
+      find.text('Black to play'),
+      40,
+      scrollable: _list,
+    );
     await tester.tap(find.text('Black to play'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Show solution'));

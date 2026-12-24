@@ -42,6 +42,7 @@ void main() {
         '[SuccessCount "0"]\n'
         '[LastReviewed "2026-09-22T20:18:43.000"]\n'
         '[TimeToSolve "44.096"]\n'
+        '[LastResult "failed"]\n'
         '[FlawTags "opening hasty"]\n',
       ),
     );
