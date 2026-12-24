@@ -121,8 +121,8 @@ keyboard; density is high but calm, and nothing moves or changes size while
 the player is reading.
 
 Colour is information, never mood. The one accent is a slate blue that marks
-what can be clicked without pulling the eye; red, amber and blue appear only
-as review marks and Lichess-style board shapes. Conventions follow lila
+what can be clicked without pulling the eye; green, red, amber and blue appear only
+as marks on moves and Lichess-style board shapes. Conventions follow lila
 (Lichess): its board, its arrow colours and geometry, its explorer table, its
 compact engine lines. When in doubt, do what Lichess does, quieter.
 
@@ -156,6 +156,7 @@ Neutral charcoal with a single desaturated blue; all other colour is semantic.
 ### Semantic
 - **Board Light / Board Dark**: Lichess brown squares; last move and selection in translucent green.
 - **Review Inaccuracy / Mistake / Blunder**: the ?!, ? and ?? marks and their graph points, nowhere else.
+- **Board badge** (`BoardBadge`, `BoardMarkColors`): the verdict on the move just played, where Lichess puts it: a disc two fifths of the square on its upper right corner, a white tick on green or a white cross on red. It is a mark and never a decoration: a lesson's right or wrong, and nothing on a board where nothing was asked.
 - **Board shapes**: Lichess green (no key), red (Shift, and the engine threat), blue (Alt), yellow (Ctrl).
 - **Result White / Draw / Black**: the explorer's result bar, kept dimmer than the moves beside it.
 
@@ -192,7 +193,8 @@ an optional left list column, then the workspace: the board column (board,
 the typed-move field named `Move` with its feedback line, compact engine
 lines, note card) beside the reading card's
 panes, first shared two parts board to three parts card; in the PGN Viewer and
-Study the board starts as large as the height allows, in up to half the width. Panes split right or
+Study, and in Repertoires on Train, the board starts as large as the height
+allows, in up to half the width. Panes split right or
 below from a tab's context menu; each pane has a browser-style tab strip
 (34px tabs, the chosen one filled). The sentence about the last action sits
 in the top bar's empty middle on one line (all of it on hover), in the error
@@ -227,8 +229,10 @@ Flat by default. Depth is tonal: reading black under charcoal under graphite,
 separated by 1px outline-grey lines. Menus and popovers are graphite with an
 outline and an 8px radius, not a shadow; so are dialogs. Ink splashes and highlight washes
 are off. The only floating surface is the 200px preview board that appears
-80ms after the pointer rests on a move; it too is set off by a 1px outline, not a
-shadow, as are suggestion lists and drag labels.
+80ms after the pointer rests on a move, beside the pane the move is in and
+level with it, never over the lines being read; it too is set off by a 4px
+margin and a 1px outline, not a shadow, as suggestion lists and drag labels are
+by an outline.
 
 ### Named Rules
 **The No-Shadow Rule.** Separate surfaces with a tonal step or a 1px outline, never a drop shadow or glow.
@@ -337,9 +341,18 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Add and take away:** while the pointer is over a slot (or one of its controls has focus), that slot shows a − in its upper left corner and a + in its upper right: a dark chip (`labHandStep`, 4px radius) with a white sign, two fifths of the slot within 16–24px. Hidden, they take no room, so the hands are only a square tall and the board gets the height; a − with nothing to take and a + at 16 are left out.
 - **Player and clock:** a game read from a file has, at the right end of each hand's row, the player's name (Body Small, full ink; rating muted) over the seat's clock in 16px mono, 600; the clock of the player on move in full ink, the other muted. Under 40px of height the name sits beside the clock. The name is cut short before the clock ever is.
 
+### Lessons
+- **Board:** larger than on Read and Edit, for it is all there is to look at. Its size may change when Train is entered or left, never during a lesson or between two.
+- **Verdict:** on the board, as a badge, at once. The words beside it keep still: the prompt does not flicker through `Correct` between two questions, and only a miss changes it.
+- **Motion:** a move slides in 200 ms, long enough to follow; a jump to another place or line does not slide. Nothing slides when the system asks for less motion.
+- **Time:** the reply 0.3 s after a right move; longer only where there is something to read (0.7 s for a wrong move, 1 s for a finished line, 2 s when it says what was missed), and a correction as long as the player takes. Space ends any of them, and the button that does the same stands where the one control always is.
+- **End:** what happened and what is next, in plain numbers. No praise, points or streaks.
+
 ### Reading card (signature)
-- **Style:** Reading Black card, 8px radius, 24px inset; movetext in 16px mono at 1.7, the main line's moves at weight 600 where there are variations, comments in 16px prose at a 640px measure. Mistakes are marked and clickable; no per-move evaluations in the movetext.
-- **Read | Edit | Train:** in Repertoires the card's foot starts with a compact `Read | Edit | Train` segmented button, in the PGN Viewer and Study with `Read | Edit`, then the four move arrows. It is the only control that opens and closes editing there, and turning it moves neither the board (but for the small quiet board above) nor itself; the edit strip (glyphs, note) opens directly above it, so the strip has no Done of its own. In the viewer and Study, Read keeps the board quiet, as a book, and Edit gives it the engine row and the move field; Repertoires keeps them on both, and Train has the lesson in the card and no editing.
+- **Style:** Reading Black card, 8px radius, 24px inset; movetext in 16px mono at 1.7, the main line's moves at weight 600 where there are variations, comments in 16px prose at a 640px measure, the column centred in a wider card; under 360px the inset is 12px. A main-line comment is a paragraph; a side line's short note runs on among its moves at the prose's 1.55. A move's number is muted and sits closer to its move than one move does to the next. Mistakes are marked and clickable; no per-move evaluations in the movetext.
+- **Side lines:** indented 14px behind a 1px rule that lights up under the pointer and folds the line, with a muted `⌄` at its head. A folded line is `›` and its first move, muted, in the running text of the line it left; it takes no row of its own.
+- **Still page:** folding keeps the lines on screen where they are, and the page turns only when the cursor leaves its upper two thirds.
+- **Read | Edit | Train:** in Repertoires the card's foot starts with a compact `Read | Edit | Train` segmented button, in the PGN Viewer and Study with `Read | Edit`, then the four move arrows. It is the only control that opens and closes editing there, and turning it moves neither the board (but for the small quiet board above, and for Train, whose board is larger) nor itself; the edit strip (glyphs, note) opens directly above it, so the strip has no Done of its own. In the viewer and Study, Read keeps the board quiet, as a book, and Edit gives it the engine row and the move field; Repertoires keeps them on both, and Train has the lesson in the card and no editing.
 
 ## Do's and Don'ts
 

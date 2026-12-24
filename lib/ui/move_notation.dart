@@ -29,6 +29,14 @@ String displaySan(BuildContext context, String text) {
   return notation?.figurines ?? false ? figurineSan(text) : text;
 }
 
+/// A move's number, drawn in towards the move so that the two read as one:
+/// a whole monospaced space, after a full stop with most of its width empty,
+/// parts them further than one move is from the next.
+TextStyle moveNumberGap(TextStyle move) => TextStyle(
+  letterSpacing: -0.08 * move.fontSize!,
+  wordSpacing: -0.25 * move.fontSize!,
+);
+
 /// White figurines for both sides, the way printed chess books set them.
 const _figurines = {'K': '♔', 'Q': '♕', 'R': '♖', 'B': '♗', 'N': '♘'};
 

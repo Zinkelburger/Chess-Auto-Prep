@@ -105,6 +105,7 @@ final class AppParts {
     filter: documents.filter,
     games: gamesCache,
     books: books,
+    masterGamesChanged: databases.edition,
   );
   Workspace get workspace => _workspace.workspace;
 

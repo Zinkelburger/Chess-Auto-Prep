@@ -6,7 +6,7 @@ app; production code lives under `lib/`, tests under `test/`.
 write ownership, theme literals, symbols only from `ui/app_icons.dart`, raw
 Material dialogs, progress indicators, segmented buttons, checkbox tiles,
 chips and icon buttons only inside `ui/`, `Isolate.run` only outside instance
-members); `scripts/ci.sh lint` runs it. What each mode
+members, no Dart function given to SQLite); `scripts/ci.sh lint` runs it. What each mode
 does is in [the mode specs](features/README.md); where the code is, in
 [the component map](COMPONENT_MAP.md); stores and recovery files, in
 [DATA_INTEGRITY.md](DATA_INTEGRITY.md).
@@ -121,7 +121,7 @@ Actions menu; a panel takes the one or two owners it reads.
 | Owner | Holds | Never holds |
 |---|---|---|
 | `DocumentSession` | The parsed move tree as an immutable value, `shownTo` while a puzzle hides the rest, the store revision, dirty state, undo receipts | Engine output, explorer data, panel state |
-| `DocumentCursor` (`session.cursor`) | The move the cursor is on, the position there, and a comment's line on the board in its place | The document; it reads the session's tree and `shownTo` |
+| `DocumentCursor` (`session.cursor`) | The move the cursor is on, the position there, a comment's line on the board in its place, and which side lines are folded (`folds`) | The document; it reads the session's tree and `shownTo` |
 | `DocumentSaver` | The debounced save of the session's draft and its outcome | The tree or cursor |
 | `EngineAnalysis` | The engine job for the cursor position and its latest snapshot | Anything about the document |
 | `Explorer` | The explorer query for the cursor position and the session's answers (`ExplorerAnswers` via `ExplorerDatabases`) | The document; a listed game kept as a file (`GameFetcher`) |
@@ -524,7 +524,10 @@ Work goes to another isolate through a top-level or static function that
 takes only plain data. A closure shares its context with every closure in
 the same member, so one made inside an instance member sends `this` along
 whenever a neighbour uses it, and an owner holding a future, port or socket
-cannot be sent at all.
+cannot be sent at all. An isolate that may be killed must not be one native
+code calls into: a kill during such a call aborts the process, so SQLite is
+given no Dart functions. Its work goes in the message of `Isolate.spawn`, not
+in the entry point, whose closure is never freed.
 
 **Reading and writing a game.** `chess/pgn/` owns the PGN grammar; dartchess
 is used for legality and positions, never text. Reading a game yields its
@@ -634,7 +637,8 @@ only for an offline screenshot.
 ## Interface
 
 [DESIGN.md](../DESIGN.md) is the visual and copy specification;
-`lib/ui/theme.dart` owns every visual value. A widget file can be deleted and
+`lib/ui/theme.dart` owns every visual value, but for what is drawn over the
+pieces, in `lib/ui/board_marks.dart`. A widget file can be deleted and
 rewritten from its owner's public API and the theme alone:
 
 - Owners expose values, typed states and commands; they know nothing of

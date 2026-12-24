@@ -662,6 +662,60 @@ void main() {
     }
   });
 
+  test('a grade refused because another program changed the row lands on the '
+      'row as it now stands', () async {
+    final source = p.join(documents.path, 'repertoires', 'main.pgn');
+    await File(source).writeAsString(blackChapter);
+    final line = trainingLines(
+      parseChapter(name: 'Main', text: blackChapter),
+      source: source,
+    ).first;
+    Future<TrainingProgress> program(DateTime now) async {
+      final store = TrainingStore(
+        documents,
+        support: Directory(p.join(documents.path, 'Support')),
+      );
+      final progress = TrainingProgress(
+        files: store,
+        loaded: await store.read({source}) as ProgressLoaded,
+        time: (now: () => now, jitter: () => 0),
+      );
+      addTearDown(progress.dispose);
+      return progress;
+    }
+
+    final here = await program(DateTime.utc(2026, 9, 30));
+    final there = await program(DateTime.utc(2026, 9, 29));
+    expect(
+      await there.finished(line, Rating.easy, clean: true),
+      isA<ProgressWritten>(),
+    );
+    final theirs = there.reviewOf(line);
+    expect(
+      await here.finished(line, Rating.again, clean: false),
+      isA<ProgressConflict>(),
+    );
+    expect(await here.retry(line), isA<ProgressWritten>());
+    expect(here.stale, isFalse);
+    final expected = rated(
+      theirs,
+      Rating.again,
+      now: DateTime.utc(2026, 9, 30),
+      clean: false,
+      jitter: 0,
+    );
+    expect(here.reviewOf(line), asWritten(expected));
+    // A header, their grade and this one, once.
+    expect(await file(historyFile).readAsLines(), hasLength(3));
+    expect(await here.retry(line), isA<ProgressWritten>());
+    expect(await file(historyFile).readAsLines(), hasLength(3));
+    expect(
+      await here.finished(line, Rating.good, clean: true),
+      isA<ProgressWritten>(),
+      reason: 'and the next grades are taken again',
+    );
+  });
+
   test('a mark refused by one unreadable row does not hold back the other '
       'lines it named', () async {
     final source = p.join(documents.path, 'repertoires', 'main.pgn');

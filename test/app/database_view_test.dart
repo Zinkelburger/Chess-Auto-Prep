@@ -9,15 +9,19 @@ import 'package:chess_auto_prep/app/mode_view.dart';
 import 'package:chess_auto_prep/features/databases/database_library.dart';
 import 'package:chess_auto_prep/features/databases/twic_download.dart';
 import 'package:chess_auto_prep/storage/master_corpus.dart';
+import 'package:chess_auto_prep/storage/master_lines.dart';
 import 'package:chess_auto_prep/storage/pending_writes.dart';
 import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import '../support/scripted_corpus.dart';
+import '../support/scripted_input.dart';
 import '../support/viewer_fixture.dart';
 import '../support/window_fixture.dart';
 
@@ -31,6 +35,7 @@ const _alice = (
   result: '1-0',
   whiteElo: 2400,
   blackElo: 2300,
+  moves: '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6',
 );
 
 /// One game, whose text comes when [held] is completed, if it is set.
@@ -41,6 +46,7 @@ class _Corpus extends ScriptedCorpus {
   Future<CorpusResult<CorpusSize>> size(String path) async => const CorpusRead((
     games: 1,
     unindexed: 0,
+    unplaced: 0,
     bytes: 100,
     firstDate: '2026.09.27',
     lastDate: '2026.09.27',
@@ -53,6 +59,7 @@ class _Corpus extends ScriptedCorpus {
   Future<CorpusResult<CorpusPage>> search(
     String path,
     CorpusFilter filter, {
+    PositionGames? among,
     Future<void>? cancel,
   }) async => const CorpusRead((games: [_alice], more: false));
 
@@ -73,9 +80,11 @@ class _Corpus extends ScriptedCorpus {
 
 void main() {
   late WindowFixture w;
+  late ScriptedInput input;
   late _Corpus corpus;
   setUp(() {
-    w = WindowFixture();
+    input = ScriptedInput();
+    w = WindowFixture(input: input);
     corpus = _Corpus();
   });
   tearDown(() => w.dispose());
@@ -164,6 +173,8 @@ void main() {
     Future<DatabasesView> listed(WidgetTester tester) async {
       final databases = view();
       w.requests.switchTo(Mode.databases);
+      await tester.binding.setSurfaceSize(const Size(1280, 680));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
         MaterialApp(
           theme: darkTheme(),
@@ -176,7 +187,9 @@ void main() {
     }
 
     Future<void> open(WidgetTester tester) async {
-      await tester.tap(find.text('Alice — Bob'));
+      await tester.tap(find.text('Alice (2400) – Bob (2300)'));
+      await tester.pump();
+      await tester.tap(find.text('Open in PGN Viewer'));
       await tester.pump();
     }
 
@@ -204,6 +217,69 @@ void main() {
       await kept(tester);
       expect(w.requests.mode, Mode.pgnViewer);
       expect(w.session.source?.path, contains('database games'));
+    });
+
+    testWidgets('opens at the move the board has it on, the same way up', (
+      tester,
+    ) async {
+      final databases = await listed(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.pump();
+      expect(databases.board.game?.id, _alice.id);
+      final fen = databases.board.line.fen;
+      expect(databases.board.line.last!.san, 'e4');
+      await tester.tap(find.text('Open in PGN Viewer'));
+      await kept(tester);
+      expect(w.requests.mode, Mode.pgnViewer);
+      expect(w.session.cursor.fen.isAt(fen.position), isTrue);
+      expect(w.session.orientation, Side.black);
+    });
+
+    testWidgets('Esc puts the game away, and what is typed in a rule stays '
+        'the rule’s', (tester) async {
+      final databases = await listed(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(databases.board.game, isNotNull);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(databases.board.game, isNull);
+      await tester.tap(find.byType(TextField).last);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.pump();
+      expect(databases.board.orientation, Side.white);
+      // A click beside the box gives the page its keys back.
+      await tester.tapAt(tester.getCenter(find.textContaining('Page 1')));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.pump();
+      expect(databases.board.orientation, Side.black);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+    testWidgets('Ctrl+V sets the position of a FEN or of bare moves, and says '
+        'why it cannot', (tester) async {
+      final databases = await listed(tester);
+      Future<void> paste(String text) async {
+        input.clipboardText = text;
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump();
+      }
+
+      await paste('8/8/8/8/8/k7/p7/K7 b - - 0 60');
+      expect(databases.library.position.value, startsWith('8/8/8/8/8/k7/p7'));
+      expect(databases.board.orientation, Side.black);
+      await paste('1.e4 c5 2.Nf3');
+      expect(databases.library.position.ply, 3);
+      expect(databases.board.line.moves, hasLength(3));
+      await paste('nothing like it');
+      expect(find.textContaining('The clipboard holds no'), findsOneWidget);
+      expect(databases.library.position.ply, 3);
     });
 
     testWidgets('does not come up once the mode is left', (tester) async {

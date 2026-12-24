@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show Listenable;
+
 import '../chess/generation/evaluation_source.dart';
 import '../engines/engine_supervisor.dart';
 import '../engines/fixed_depth.dart';
@@ -28,6 +30,7 @@ import '../workspace/explorer/file_filter.dart';
 import '../workspace/explorer/game_fetcher.dart';
 import '../workspace/explorer/local_games.dart';
 import '../workspace/explorer/opening_names.dart';
+import '../workspace/explorer/whole_games.dart';
 import '../workspace/review/chapter_audit.dart';
 import '../workspace/review/game_review.dart';
 import '../workspace/review/solitaire.dart';
@@ -50,6 +53,7 @@ final class WorkspaceWiring {
     required this._filter,
     required GamesCache games,
     required this._books,
+    required this._masterGamesChanged,
   }) : _gamesCache = games {
     _catalog.addListener(_filesChanged);
     _saver.addListener(_saveAnswered);
@@ -57,6 +61,7 @@ final class WorkspaceWiring {
   }
 
   final AppEnvironment _env;
+  final Listenable _masterGamesChanged;
   final DocumentSession _session;
   final DocumentSaver _saver;
   final RepertoireCatalog _catalog;
@@ -138,6 +143,8 @@ final class WorkspaceWiring {
     book: _env.masterBook,
     thisFile: _fileTree,
     myGames: _myGamesTree,
+    whole: WholeGames(corpus: _env.masterCorpus, path: _env.masterGames),
+    twicChanged: _masterGamesChanged,
   );
   late final _explorer = Explorer(
     session: _session,

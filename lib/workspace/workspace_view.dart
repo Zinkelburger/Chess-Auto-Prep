@@ -96,11 +96,14 @@ class WorkspaceView extends StatelessWidget {
             board: (_) => _BoardSide(view: this),
             card: (_) => _ReadingCard(view: this),
             layout: layout,
-            boardWidth: hooks.largeBoard
+            boardWidth: hooks.largeBoard || hooks.trainingTools
                 ? (height) =>
                       boardColumnWidth(
                         height - 2 * Space.l,
-                        workspace.analysis,
+                        // Training has the engine in the card.
+                        engineRoom: hooks.trainingTools
+                            ? 0
+                            : enginePaneHeight(workspace.analysis),
                       ) +
                       2 * Space.l
                 : null,
@@ -185,8 +188,7 @@ class _BoardSide extends StatelessWidget {
                 hooks.builder &&
                 !view._notesUp &&
                 (!hooks.editSwitch || editing.value),
-            reserveNote:
-                hooks.builder || hooks.noteEditing || hooks.trainingTools,
+            reserveNote: hooks.builder || hooks.noteEditing,
             editing: hooks.noteEditing && !hooks.editSwitch && !view._notesUp
                 ? editing
                 : null,
@@ -218,7 +220,6 @@ class _BoardSide extends StatelessWidget {
             claim: claim,
             settings: workspace.settings,
             moves: moves,
-            sizedFor: hooks.trainingTools ? workspace.analysis : null,
           ),
         },
       ),
@@ -295,14 +296,7 @@ class _ReadingCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (!hooks.trainingTools)
-                      ValueListenableBuilder(
-                        valueListenable: editing,
-                        builder: (context, editing, _) => ForkLine(
-                          session: workspace.session,
-                          keepsRoom: editing,
-                        ),
-                      ),
+                    if (!hooks.trainingTools) _forkLine(editing),
                     const Divider(height: 1),
                     NavRow(
                       session: workspace.session,
@@ -322,6 +316,17 @@ class _ReadingCard extends StatelessWidget {
       ),
     );
   }
+
+  /// Under a solitaire's record it folds nothing: the moves are not the
+  /// document's.
+  Widget _forkLine(ValueListenable<bool> editing) => ListenableBuilder(
+    listenable: Listenable.merge([editing, view.workspace.solitaire]),
+    builder: (context, _) => ForkLine(
+      session: view.workspace.session,
+      keepsRoom: editing.value,
+      folds: view.workspace.solitaire?.recordRead == null,
+    ),
+  );
 }
 
 /// The moves, the opponent's replies, the explorer or the search, under
@@ -576,9 +581,10 @@ class _MovesTab extends StatelessWidget {
         heading: hooks.header
             ? _Heading(workspace: workspace, hooks: hooks)
             : null,
-        preview: solitaire?.active == true && solitaire?.record != null
-            ? (tree: solitaire!.record!, onRead: solitaire.inspect)
-            : null,
+        preview: switch (solitaire?.recordRead) {
+          final record? => (tree: record, onRead: solitaire!.inspect),
+          null => null,
+        },
       ),
     );
     return solitaire == null

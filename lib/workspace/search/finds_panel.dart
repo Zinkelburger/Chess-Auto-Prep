@@ -22,6 +22,7 @@ import '../../ui/theme.dart';
 import '../../ui/toggle_chip.dart';
 import '../../ui/tool_button.dart';
 import '../board/line_preview.dart';
+import '../board/preview_target.dart';
 import '../document/document_session.dart';
 import 'finds.dart';
 
@@ -200,7 +201,7 @@ class _FindsPanelState extends State<FindsPanel>
     _narrow();
   }
 
-  void _hover(KeptFind kept, Offset anchor) {
+  void _hover(KeptFind kept, Rect anchor) {
     _preview.rest(() {
       final last = _lastMove(kept);
       if (last == null) return null;
@@ -424,22 +425,17 @@ class _FindRow extends StatelessWidget {
   final VoidCallback onOpen;
   final VoidCallback onRemove;
   final VoidCallback? onTrain;
-  final ValueChanged<Offset> onHover;
+  final ValueChanged<Rect> onHover;
   final VoidCallback onLeave;
-
-  Offset _anchor(BuildContext context) {
-    final box = context.findRenderObject() as RenderBox;
-    return box.localToGlobal(Offset(box.size.width, box.size.height / 2));
-  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final find = kept.find;
-    return MouseRegion(
-      onEnter: (_) => onHover(_anchor(context)),
-      onExit: (_) => onLeave(),
+    return PreviewRegion(
+      onHover: onHover,
+      onLeave: onLeave,
       child: ListRow(
         selected: open,
         onTap: onOpen,

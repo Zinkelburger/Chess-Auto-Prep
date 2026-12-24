@@ -23,9 +23,10 @@
 /// never cut: a 10-day line trained again the same evening stays at 10 days.
 /// Neither the spread nor the new date brings it back sooner than it was due.
 ///
-/// Days are the user's own calendar days: a line due on a day is due from
-/// the start of it, whatever the hour it was last reviewed at. The files hold
-/// the due moment in UTC.
+/// Days are the user's own, and turn at four in the morning: what is trained
+/// after midnight still belongs to the evening. A line due on a day is due
+/// from the start of it, whatever the hour it was last reviewed at. The files
+/// hold the due moment in UTC.
 library;
 
 import 'dart:math';
@@ -260,17 +261,21 @@ double _spread(double days, double jitter) {
   return (days + jitter * spread).clamp(1.0, maxIntervalDays);
 }
 
-/// How many calendar days after [from]'s day [to]'s day is, both read on the
-/// user's clock: 1 from any time today to any time tomorrow, whether the day
-/// between them had 23, 24 or 25 hours.
+/// The hour a day of training starts at, on the user's clock.
+const dayTurnsAt = 4;
+
+/// How many days after [from]'s day [to]'s day is, both read on the user's
+/// clock: 1 from any time today to any time tomorrow, whether the day between
+/// them had 23, 24 or 25 hours.
 int calendarDays(DateTime from, DateTime to) =>
     _day(to).difference(_day(from)).inDays;
 
-/// [at]'s local date, as the UTC midnight of that date: days there are all
-/// 24 hours long.
+/// The day [at] belongs to, as the UTC midnight of its date: days there are
+/// all 24 hours long.
 DateTime _day(DateTime at) {
   final local = at.toLocal();
-  return DateTime.utc(local.year, local.month, local.day);
+  final before = local.hour < dayTurnsAt ? 1 : 0;
+  return DateTime.utc(local.year, local.month, local.day - before);
 }
 
 /// The same time of day [days] calendar days after [now], to the nearest
@@ -279,7 +284,7 @@ DateTime _daysAfter(DateTime now, double days) {
   final count = days.round();
   if (count <= 0) return now;
   final at = now.toLocal();
-  return DateTime(
+  final then = DateTime(
     at.year,
     at.month,
     at.day + count,
@@ -289,4 +294,8 @@ DateTime _daysAfter(DateTime now, double days) {
     at.millisecond,
     at.microsecond,
   ).toUtc();
+  // A clock put forward skips the hour before the day turns.
+  return calendarDays(now, then) > count
+      ? then.subtract(const Duration(hours: 1))
+      : then;
 }

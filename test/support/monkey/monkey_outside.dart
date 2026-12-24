@@ -14,6 +14,7 @@ import 'package:chess_auto_prep/net/lichess_login.dart';
 import 'package:chess_auto_prep/net/lichess_studies.dart';
 import 'package:chess_auto_prep/net/recent_games.dart';
 import 'package:chess_auto_prep/storage/master_corpus.dart';
+import 'package:chess_auto_prep/storage/master_lines.dart';
 import 'package:chess_auto_prep/storage/pgn_file_picker.dart';
 import 'package:chess_auto_prep/storage/viewer_drafts.dart';
 import 'package:chess_auto_prep/storage/viewer_places.dart';
@@ -271,6 +272,7 @@ final class MonkeyCorpus extends ScriptedCorpus {
         result: '1/2-1/2',
         whiteElo: i == 2 ? 0 : 2830,
         blackElo: i == 2 ? 0 : 2780,
+        moves: i == 2 ? '' : '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6',
       ),
   ];
 
@@ -280,6 +282,7 @@ final class MonkeyCorpus extends ScriptedCorpus {
     return const CorpusRead((
       games: 3,
       unindexed: 0,
+      unplaced: 0,
       bytes: 4096,
       firstDate: '2024.01.01',
       lastDate: '2024.03.01',
@@ -293,6 +296,7 @@ final class MonkeyCorpus extends ScriptedCorpus {
   Future<CorpusResult<CorpusPage>> search(
     String path,
     CorpusFilter filter, {
+    PositionGames? among,
     Future<void>? cancel,
   }) async {
     await _later(120);

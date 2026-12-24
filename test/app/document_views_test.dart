@@ -458,7 +458,7 @@ void main() {
       for (final line in state.lines.skip(1)) {
         await state.progress.setExcluded(line, excluded: true);
       }
-      expect(w.lineTrainer.learnCount, 1);
+      expect(w.lineTrainer.queues.learnCount, 1);
       expect(on(view.actions(await menu(tester)), 'Learn'), isTrue);
     });
 
@@ -471,7 +471,7 @@ void main() {
       w.progress.nextWrite = const ProgressConflict();
       await state.progress.setExcluded(state.lines.first, excluded: true);
       expect(state.progress.stale, isTrue);
-      expect(w.lineTrainer.learnCount, greaterThan(0));
+      expect(w.lineTrainer.queues.learnCount, greaterThan(0));
       expect(on(view.actions(await menu(tester)), 'Learn'), isFalse);
     });
   });

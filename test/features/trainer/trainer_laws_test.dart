@@ -160,9 +160,14 @@ final class _Run {
   late final Trainer trainer;
   var skipped = Duration.zero;
 
-  /// What the repertoire played when the sitting on now started.
-  Set<(String, String)> repertoire = {};
-  Lesson? sitting;
+  /// What the repertoire plays as its files stand.
+  Set<(String, String)> get repertoire => {
+    for (final line in ready?.lines ?? const <TrainingLine>[])
+      if (!line.modelGame)
+        for (final (ply, move) in line.moves.indexed)
+          if (line.moverAt(ply) == line.side)
+            (line.fenBefore(ply).position, move.fen.position),
+  };
 
   TrainerReady? get ready => switch (trainer.state) {
     final TrainerReady ready => ready,
@@ -202,9 +207,9 @@ final class _Run {
     final line = picked(pick);
     switch (kind) {
       case Act.learn:
-        takes(trainer.learnCount, trainer.learn, {LineStatus.untrained});
+        takes(trainer.queues.learnCount, trainer.learn, {LineStatus.untrained});
       case Act.review:
-        takes(trainer.reviewCount, trainer.review, {
+        takes(trainer.queues.reviewCount, trainer.review, {
           LineStatus.due,
           if (trainer.options.reviewAll) LineStatus.learned,
         });
@@ -360,8 +365,12 @@ final class _Run {
     if (lesson == null) return fixture.session.playMove(move.uci);
     final line = lesson.line;
     final asked = (fen.position, line.moves[lesson.drill.shown].fen.position);
+    final held = lesson.drill;
     lesson.play(move.uci);
     final shown = lesson.drill;
+    if (held.stage is Correcting && shown.stage is Correcting) {
+      return expect(shown, same(held), reason: 'only the right move is taken');
+    }
     final ours = repertoire.contains((asked.$1, shown.fen.position));
     expect(
       shown.stage is Missed,
@@ -372,21 +381,18 @@ final class _Run {
 
   void laws() {
     final lesson = trainer.lesson;
-    if (!identical(lesson, sitting)) {
-      sitting = lesson;
-      repertoire = {
-        for (final line in ready?.lines ?? const <TrainingLine>[])
-          if (!line.modelGame)
-            for (final (ply, move) in line.moves.indexed)
-              if (line.moverAt(ply) == line.side)
-                (line.fenBefore(ply).position, move.fen.position),
-      };
-    }
     final held =
         lesson != null && !lesson.suspended && lesson.state is! SittingOver;
     expect(trainer.board.value != null, held, reason: 'holds the board');
+    // Over, its recap has the board until a step in the file.
+    final recapped = trainer.recap.value != null;
+    if (recapped) expect(lesson?.state, isA<SittingOver>());
     expect(analysis.paused, held, reason: 'the engine would tell');
-    expect(trainer.learnCount, lessThanOrEqualTo(trainer.untrainedCount));
+    if (recapped) expect(analysis.position, trainer.recap.value!.fen);
+    expect(
+      trainer.queues.learnCount,
+      lessThanOrEqualTo(trainer.queues.untrained.length),
+    );
     if (ready case final ready?) {
       // A paused chapter's lines are in no queue and no count of what is due.
       final selection = trainer.selection;
@@ -399,9 +405,9 @@ final class _Run {
         ready.progress.reviews,
         ready.progress.now,
       );
-      expect(trainer.untrainedCount, counts[LineStatus.untrained]);
-      expect(trainer.dueCount, counts[LineStatus.due]);
-      expect(trainer.scopeDueCount, trainer.dueCount);
+      expect(trainer.queues.untrained.length, counts[LineStatus.untrained]);
+      expect(trainer.queues.due.length, counts[LineStatus.due]);
+      expect(trainer.queues.scopeDue, trainer.queues.due.length);
       expect(
         {for (final line in ready.lines) line.key}.length,
         ready.lines.length,
@@ -447,6 +453,6 @@ void main() {
     },
     runs: 300,
     // Read again twice while a change was still being written.
-    regressionSeeds: [806542],
+    regressionSeeds: [806542, 806487, 806513],
   );
 }

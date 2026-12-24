@@ -114,7 +114,10 @@ final class TrainingPayload {
     ChapterSpellings? spellings,
   }) {
     final next = Map<String, Uint8List?>.of(original);
-    final markedNew = MarkedNew(original[historyFile], added: history);
+    final markedNew = (
+      before: MarkedNew(original[historyFile]),
+      after: MarkedNew(original[historyFile], added: history),
+    );
     if (reviews.isNotEmpty) {
       next[reviewsFile] = _merged(
         original[reviewsFile],
@@ -216,7 +219,7 @@ Uint8List _merged(
   String name,
   List<({String? before, String after})> changes,
   ChapterSpellings? spellings,
-  MarkedNew markedNew,
+  _Marked markedNew,
 ) {
   final text = _text(name, bytes);
   final marked = _marked(bytes);
@@ -285,6 +288,9 @@ Uint8List _merged(
 bool _isRow(List<String> cells, String name) =>
     (name == reviewsFile ? decodeReview(cells) : decodeStreak(cells)) != null;
 
+/// When each line was marked new, as a change finds it and as it leaves it.
+typedef _Marked = ({MarkedNew before, MarkedNew after});
+
 /// What a change does to one record: takes the place of [was], the row that
 /// says how the line [key] stands, spelled as its chapter is now; or, where
 /// [spelled] is given, puts that there.
@@ -295,31 +301,37 @@ typedef _Held = ({String key, List<String> was, String? spelled});
 /// checked against. The change goes there, or where that names an older
 /// spelling into the row of the present one if there is any; the older row
 /// then stays as it is, unless it would still stand over the change, as after
-/// a clock set back: then it takes the same values.
+/// a clock set back: then it takes the same values. A line this change marks
+/// new was not yet when the row that stood was read.
 Map<int, _Held> _heldReviews(
   List<CsvRecord> records,
   Map<String, ({String? before, String after})> wanted,
   ChapterSpellings? spellings,
-  MarkedNew markedNew,
+  _Marked markedNew,
 ) {
   final rows = _rowsOf(records, reviewsFile, wanted.keys.toSet(), spellings);
   final held = <int, _Held>{};
   for (final MapEntry(:key, value: of) in rows.entries) {
     final line = decodeReview(of.first.cells)!.key;
-    DateTime? marked() => markedNew.of(
-      line.id,
-      (source) =>
-          source == line.source ||
-          spellings?.sourceOf(source, {line.source}) != null,
-    );
+    DateTime? Function() marked(MarkedNew at) =>
+        () => at.of(
+          line.id,
+          (source) =>
+              source == line.source ||
+              spellings?.sourceOf(source, {line.source}) != null,
+        );
     final reviews = [for (final row in of) decodeReview(row.cells)!];
-    final stands = of[standing(reviews, marked)];
+    final stands = of[standing(reviews, marked(markedNew.before))];
     final into = stands.older ? of.first : stands;
     held[into.at] = (key: key, was: stands.cells, spelled: null);
     final after = _cells(wanted[key]!.after);
     for (final (at, row) in of.indexed) {
       if (row.at == into.at ||
-          standing([decodeReview(after)!, reviews[at]], marked) == 0) {
+          standing([
+                decodeReview(after)!,
+                reviews[at],
+              ], marked(markedNew.after)) ==
+              0) {
         continue;
       }
       held[row.at] = (
