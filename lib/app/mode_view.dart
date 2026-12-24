@@ -34,6 +34,7 @@ typedef ShellDialogs = ({
   VoidCallback exportPgn,
   VoidCallback search,
   VoidCallback accounts,
+  VoidCallback addPgn,
   VoidCallback newBook,
 });
 

@@ -41,6 +41,7 @@ import '../storage/lichess_token.dart';
 import '../storage/master_book.dart';
 import '../storage/master_corpus.dart';
 import '../storage/my_accounts.dart';
+import '../storage/my_games_notes.dart';
 import '../storage/pending_writes.dart';
 import '../storage/pgn_document_store.dart';
 import '../storage/pgn_export.dart';
@@ -132,6 +133,7 @@ final class AppEnvironment {
     this.pickExecutable = _noFile,
     required this.gameSites,
     required this.accounts,
+    MyGamesNotesStore? myGamesNotes,
     required this.progressFiles,
     required this.models,
     required this.launchEngine,
@@ -168,6 +170,7 @@ final class AppEnvironment {
        lookups = lookups ?? RemoteQueue.none(),
        books = books ?? MemoryBooks(),
        players = players ?? MemoryPlayers(),
+       myGamesNotes = myGamesNotes ?? MemoryMyGamesNotes(),
        playerReports = playerReports ?? PlayerReports(),
        coresAvailable = coresAvailable ?? Platform.numberOfProcessors {
     settings.pendingWrites = pendingWrites;
@@ -260,6 +263,11 @@ final class AppEnvironment {
         ChesscomGamesApi(client),
       ],
       accounts: PreferencesAccounts(),
+      myGamesNotes: MyGamesNotesFile(
+        p.join(documents.path, 'games_library'),
+        support: support,
+        documents: documents.path,
+      ),
       progressFiles: TrainingStore(
         documents,
         support: support,
@@ -395,6 +403,7 @@ final class AppEnvironment {
 
   /// Where the user's own games are downloaded from.
   final List<RecentGames> gameSites;
+  final MyGamesNotesStore myGamesNotes;
 
   /// The user's usernames on those sites.
   final AccountStore accounts;

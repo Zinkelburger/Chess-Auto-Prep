@@ -51,6 +51,7 @@ List<AppAction> puzzleBoardActions({
 List<AppAction> myGamesActions(
   MyGames games, {
   required VoidCallback onAccounts,
+  required VoidCallback onAddPgn,
 }) => [
   // The same three states as the button: Pause while it runs, Resume
   // after a pause, else Get games.
@@ -65,6 +66,11 @@ List<AppAction> myGamesActions(
       icon: games.queued > 0 ? AppIcons.run : AppIcons.download,
       group: 'My games',
     ),
+  AppAction(
+    'Add PGN…',
+    games.running || games.savingAccounts ? null : onAddPgn,
+    group: 'My games',
+  ),
   AppAction(
     games.accounts.isEmpty ? 'Add accounts…' : 'My accounts…',
     games.running ? null : onAccounts,

@@ -15,7 +15,8 @@ import 'book_words.dart';
 import 'game_book.dart';
 
 /// The user's saved games, each with what their book says about it, or the
-/// places the games keep leaving the book. Clicking either opens the game at
+/// places the games keep leaving the book, the games that just came first.
+/// Clicking either opens the game at
 /// that moment; a game's mistakes, where the review made puzzles of them,
 /// play those puzzles.
 ///
@@ -175,26 +176,46 @@ class _GamesListState extends State<GamesList> {
         Expanded(
           child: shown.isEmpty
               ? ListMessage('Nothing matches "$query".')
-              : ListView.builder(
+              : CustomScrollView(
                   key: const PageStorageKey('games'),
-                  itemCount: shown.length,
-                  itemExtent: rowExtent(context, twoLineRowHeight),
-                  itemBuilder: (context, at) => _GameRow(
-                    checked: shown[at],
-                    mistakes: widget.book.mistakesOf(shown[at]),
-                    open: _isOpen(shown[at]),
-                    puzzles: widget.puzzlesOf?.call(shown[at]) ?? 0,
-                    onOpen: () => widget.onOpen(shown[at]),
-                    onPuzzles: switch (widget.onPuzzles) {
-                      final play? => () => play(shown[at]),
-                      null => null,
-                    },
-                  ),
+                  slivers: _parts(checked, shown),
                 ),
         ),
       ],
     );
   }
+
+  /// The games that came last under `New`, and the others; with no new
+  /// ones, just the games.
+  List<Widget> _parts(BookChecked checked, List<CheckedGame> shown) {
+    final fresh = shown.where(checked.isNew).toList();
+    if (fresh.isEmpty) return [_rows(shown)];
+    final others = shown.skip(fresh.length).toList();
+    return [
+      SliverToBoxAdapter(child: SectionLabel('New (${fresh.length})')),
+      _rows(fresh),
+      if (others.isNotEmpty) ...[
+        SliverToBoxAdapter(child: SectionLabel('Earlier (${others.length})')),
+        _rows(others),
+      ],
+    ];
+  }
+
+  Widget _rows(List<CheckedGame> games) => SliverFixedExtentList.builder(
+    itemCount: games.length,
+    itemExtent: rowExtent(context, twoLineRowHeight),
+    itemBuilder: (context, at) => _GameRow(
+      checked: games[at],
+      mistakes: widget.book.mistakesOf(games[at]),
+      open: _isOpen(games[at]),
+      puzzles: widget.puzzlesOf?.call(games[at]) ?? 0,
+      onOpen: () => widget.onOpen(games[at]),
+      onPuzzles: switch (widget.onPuzzles) {
+        final play? => () => play(games[at]),
+        null => null,
+      },
+    ),
+  );
 }
 
 /// One game: how it went and against whom on the first line, what the book
@@ -352,7 +373,13 @@ class _Openings extends StatelessWidget {
       if (ways.isEmpty) continue;
       items.add(SectionLabel('${deviationHeading(kind)} (${ways.length})'));
       for (final way in ways) {
-        items.add(_WayRow(way: way, onOpen: () => onOpen(way.games.first)));
+        items.add(
+          _WayRow(
+            way: way,
+            fresh: way.games.where(checked.isNew).length,
+            onOpen: () => onOpen(way.games.first),
+          ),
+        );
       }
     }
     if (items.isEmpty) {
@@ -365,9 +392,12 @@ class _Openings extends StatelessWidget {
 /// One way games left the book: the move and how many games, then what the
 /// book has there and in which file. Opens the newest of those games.
 class _WayRow extends StatelessWidget {
-  const _WayRow({required this.way, required this.onOpen});
+  const _WayRow({required this.way, required this.fresh, required this.onOpen});
 
   final SameWay way;
+
+  /// How many of its games came last.
+  final int fresh;
   final VoidCallback onOpen;
 
   @override
@@ -393,7 +423,8 @@ class _WayRow extends StatelessWidget {
               ),
               const SizedBox(width: Space.s),
               Text(
-                count == 1 ? '1 game' : '$count games',
+                '${count == 1 ? '1 game' : '$count games'}'
+                '${fresh == 0 ? '' : ', $fresh new'}',
                 style: theme.textTheme.labelSmall,
               ),
             ],

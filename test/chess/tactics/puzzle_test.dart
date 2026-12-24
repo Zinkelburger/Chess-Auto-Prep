@@ -60,7 +60,7 @@ void main() {
 
   test('a puzzle never tried is new; the headers give its record', () {
     expect(puzzles[0].stats.isNew, isTrue);
-    expect(puzzles[0].stats.successRate, 0);
+    expect(puzzles[0].stats.standing, PuzzleStanding.unseen);
     final tried = puzzlesOf(
       parseChapter(
         name: 'Default',
@@ -74,7 +74,8 @@ void main() {
       ).lines,
     ).first.stats;
     expect(tried.reviews, 4);
-    expect(tried.successRate, 0.75);
+    expect(tried.successes, 3);
+    expect(tried.standing, PuzzleStanding.solved);
     expect(tried.lastReviewed, DateTime(2026, 9, 21, 8));
     expect(tried.seconds, 12.5);
     expect(tried.stars, 2);

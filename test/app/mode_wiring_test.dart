@@ -92,7 +92,7 @@ void main() {
     });
   });
 
-  test("a puzzle's other answers are checked on one thread and a small "
+  test("a puzzle's right answers are looked for on one thread and a small "
       'table', () async {
     final asked = <(int, int)>[];
     final w = WindowFixture(
@@ -102,7 +102,7 @@ void main() {
       },
     );
     addTearDown(w.dispose);
-    await w.parts.training.puzzles.alternativeEngine!();
+    await w.parts.training.puzzles.answersEngine!();
     expect(asked, [(1, 64)]);
   });
 }

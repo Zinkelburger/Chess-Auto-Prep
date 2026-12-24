@@ -37,10 +37,12 @@ void main() {
       text,
       contains(
         '[OpponentBestResponse "Nd4"]\n'
+        '[Answers "Qxf7#"]\n'
         '[ReviewCount "1"]\n'
         '[SuccessCount "0"]\n'
         '[LastReviewed "2026-09-22T20:18:43.000"]\n'
         '[TimeToSolve "44.096"]\n'
+        '[LastResult "failed"]\n'
         '[FlawTags "opening hasty"]\n',
       ),
     );
@@ -102,7 +104,7 @@ void main() {
       startsWith(
         '[Event "Default #4"]\n[Result "*"]\n'
         '[FEN "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1"]\n'
-        '[SetUp "1"]\n[ReviewCount "1"]\n[SuccessCount "1"]\n',
+        '[SetUp "1"]\n[Answers "d5"]\n[ReviewCount "1"]\n[SuccessCount "1"]\n',
       ),
     );
   });

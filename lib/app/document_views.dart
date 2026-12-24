@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
 import '../chess/explorer_choice.dart';
@@ -354,41 +355,64 @@ final class ViewerView extends _ReadingView {
   }
 
   /// The mistakes a review marked, into the puzzles of My games: those of
-  /// the player followed, in every game of theirs in the file; with nobody
-  /// followed, those of the side at the bottom, in the game on the board.
+  /// the player followed, in every game of theirs in the file. With nobody
+  /// followed, or somebody who is not in this file, those of the user's own
+  /// side in the game on the board, or of the side at the bottom when the
+  /// game is not theirs.
   Future<void> _addMistakes() async {
     final session = workspace.session;
     session.snapshot();
     final lines = session.chapter?.lines ?? const [];
     final viewer = _modes.viewer;
-    final mine = [
-      if (viewer.followed == null)
-        if (session.game case final game? when game < lines.length)
-          ?mistakesOf(lines[game], session.orientation)
-        else if (lines.length == 1)
-          ?mistakesOf(lines.single, session.orientation),
-      if (viewer.followed != null)
-        for (final (index, line) in lines.indexed)
-          if (viewer.followedIn(index) case (:final side, opponent: _))
-            ?mistakesOf(line, side),
+    final theirs = [
+      for (final (index, line) in lines.indexed)
+        if (viewer.followedIn(index) case (:final side, opponent: _))
+          (line: line, side: side),
     ];
-    final found = mine.fold(0, (sum, game) => sum + game.puzzles.length);
-    if (found == 0) {
-      return requests.say('No mistakes to add.', problem: false);
+    final onBoard = session.game ?? (lines.length == 1 ? 0 : lines.length);
+    if (theirs.isEmpty && onBoard < lines.length) {
+      final line = lines[onBoard];
+      theirs.add((
+        line: line,
+        side: _myGames.sideIn(line.tags) ?? session.orientation,
+      ));
     }
-    final (:added, :hidden, :problem) = await _myGames.addReviewed(mine);
+    if (theirs.isEmpty) return;
+    final others = <ReviewedMistakes>{};
+    final found = <ReviewedMistakes>[];
+    for (final (:line, :side) in theirs) {
+      final game = mistakesOf(line, side);
+      if (game == null) continue;
+      found.add(game);
+      if (_myGames.sideIn(line.tags) == side.opposite) others.add(game);
+    }
+    final whose = theirs.length > 1
+        ? viewer.followed!
+        : theirs.single.side == Side.white
+        ? 'White'
+        : 'Black';
+    if (found.every((game) => game.puzzles.isEmpty)) {
+      return requests.say('No mistakes by $whose to add.', problem: false);
+    }
+    final (:added, :hidden, :problem) = await _myGames.addReviewed(
+      found,
+      others: others,
+    );
     if (problem != null) {
       return requests.say('The puzzles could not be saved: $problem.');
     }
     requests.say(
       switch (added) {
-        0 => 'These mistakes are already in your puzzles.',
-        1 when hidden > 0 => 'Added 1 puzzle. Your filters hide it.',
-        1 => 'Added 1 puzzle.',
-        _ when hidden == 0 => 'Added $added puzzles.',
+        0 => '$whose’s mistakes are already in your puzzles.',
+        1 when hidden > 0 =>
+          'Added 1 of $whose’s mistakes. Your filters hide it.',
+        1 => 'Added 1 of $whose’s mistakes.',
+        _ when hidden == 0 => 'Added $added of $whose’s mistakes.',
         _ when hidden >= added =>
-          'Added $added puzzles. Your filters hide them.',
-        _ => 'Added $added puzzles. Your filters hide $hidden of them.',
+          'Added $added of $whose’s mistakes. Your filters hide them.',
+        _ =>
+          'Added $added of $whose’s mistakes. Your filters hide $hidden '
+              'of them.',
       },
       action: (label: 'Show puzzles', onPressed: _showPuzzles),
       problem: false,

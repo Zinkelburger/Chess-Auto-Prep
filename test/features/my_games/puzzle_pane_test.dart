@@ -67,7 +67,7 @@ void main() {
     expect(find.text('vs Other · $date'), findsOneWidget);
     expect(find.text('You played f6 (mistake)', findRichText: true), findsOne);
     expect(find.textContaining('allowing', findRichText: true), findsNothing);
-    expect(find.text('Find the best move.'), findsOneWidget);
+    expect(find.text('Find a better move.'), findsOneWidget);
     expect(find.text('Puzzle 1 of 4'), findsOneWidget);
     expect(enabled(tester, 'Show solution'), isTrue);
     expect(
@@ -112,7 +112,7 @@ void main() {
     expect(find.text('Next'), findsOneWidget, reason: 'the attempt counted');
     await tester.tap(find.byTooltip('Try it again from the start'));
     await tester.pump();
-    expect(find.text('Find the best move.'), findsOneWidget);
+    expect(find.text('Find a better move.'), findsOneWidget);
 
     w.trainer.play('e7e5');
     await tester.pump();

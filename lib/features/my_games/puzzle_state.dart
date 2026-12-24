@@ -26,9 +26,13 @@ final class CheckingAnswer extends Feedback {
   const CheckingAnswer();
 }
 
+/// [san] answers too; [best] is the stored answer, which mates in [mateIn]
+/// where it does.
 final class AlternativeSolved extends Feedback {
-  const AlternativeSolved(this.san);
+  const AlternativeSolved(this.san, {required this.best, this.mateIn});
   final String san;
+  final String best;
+  final int? mateIn;
 }
 
 final class AnswerNotChecked extends Feedback {
