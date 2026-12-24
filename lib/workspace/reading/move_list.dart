@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show SchedulerPhase;
 
 import '../../chess/pgn/game_tree.dart';
 import '../../ui/theme.dart';
@@ -195,9 +196,11 @@ class _MoveListState extends State<MoveList> {
     if (_shown.at != null) return _shown.bringUp(clicked: clicked);
     setState(() => _layOutAround(widget.blocks[block]));
     _scroll.jumpTo(-_scroll.position.viewportDimension * _broughtTo);
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _shown.bringUp(duration: Duration.zero),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _shown.bringUp(duration: Duration.zero);
+      // The jump came to rest before the move was there to be seen.
+      _inSight = true;
+    });
   }
 
   /// A pane made lower or narrower keeps the cursor's move in sight: the edit
@@ -211,6 +214,16 @@ class _MoveListState extends State<MoveList> {
       if (!mounted || widget.cursor.value.isRoot || _seesCursor()) return;
       _revealNow();
     });
+  }
+
+  void _cameToRest() {
+    // A page put right as it is laid out comes to rest too: no reader moved
+    // it, and nothing has a place to be asked for yet.
+    if (WidgetsBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      return;
+    }
+    _inSight = widget.cursor.value.isRoot || _seesCursor();
   }
 
   bool _seesCursor() {
@@ -313,7 +326,7 @@ class _MoveListState extends State<MoveList> {
       _sizedTo(room.biggest);
       return NotificationListener<ScrollEndNotification>(
         onNotification: (_) {
-          _inSight = widget.cursor.value.isRoot || _seesCursor();
+          _cameToRest();
           return false;
         },
         child: _page(_PageRoom(room.maxWidth)),

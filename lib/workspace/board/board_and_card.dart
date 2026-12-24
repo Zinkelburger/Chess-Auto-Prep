@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../ui/listening_state.dart';
-import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../action_layout.dart';
 import 'board_room.dart';
@@ -37,7 +36,6 @@ class BoardAndCardState extends State<BoardAndCard>
     with ListeningState<BoardAndCard> {
   /// What the divider was dragged to; null until it is.
   double? _share;
-  int _columns = 1;
 
   @override
   Listenable? listenableOf(BoardAndCard widget) => widget.layout;
@@ -54,10 +52,7 @@ class BoardAndCardState extends State<BoardAndCard>
     super.didUpdateWidget(oldWidget);
   }
 
-  void _follow() {
-    _share = widget.layout?.boardFraction;
-    _columns = widget.layout?.columns ?? 1;
-  }
+  void _follow() => _share = widget.layout?.boardFraction;
 
   @override
   void changed() => setState(_follow);
@@ -78,12 +73,7 @@ class BoardAndCardState extends State<BoardAndCard>
       final maximum = width - min(readingPaneMinWidth, width - minimum);
       final wanted = switch (_share) {
         final share? => width * share,
-        null => startingBoardWidth(
-          room.biggest,
-          engineAsks: widget.engineAsks,
-          columns: _columns,
-          scale: textScaleOf(context),
-        ),
+        null => startingBoardWidth(room.biggest, engineAsks: widget.engineAsks),
       };
       final first = wanted.clamp(minimum, maximum);
       final share = width == 0 ? 0.5 : first / width;

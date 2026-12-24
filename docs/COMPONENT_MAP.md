@@ -209,8 +209,7 @@ comes back to the level it was left on, and Back and Forward keep the id.
   `line_frame.dart` draws the rule that folds one, and `move_mark.dart` marks where
   each move is written, for the page to be held by it.
 - `workspace/board/board_room.dart` is the board's size: pure functions from the
-  room, the engine's lines and the panes side by side (`ActionLayout.columns`),
-  used by `BoardAndCard` for the column and `board_column.dart` for the board in
+  room and the engine's lines, used by `BoardAndCard` for the column and `board_column.dart` for the board in
   it. `ui/workspace_sizes.dart` holds the numbers, `ui/tab_fit.dart` which tabs a
   full strip shows, `ui/shown_scrollbars.dart` the scrollbar kept in sight.
 - Repertoires starts with two panes on Read and Edit: Moves on the left, Expectimax

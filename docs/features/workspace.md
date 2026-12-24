@@ -86,7 +86,7 @@ Top to bottom, left to right:
 - **The board's size** (`board/board_room.dart`) — the same rule in every mode:
   as large as the height leaves over the row and the engine under it, in what
   the card leaves of the width ([the numbers](../../DESIGN.md#layout)). It
-  changes with the window, the panes side by side and `Lines shown`, never with
+  changes with the window and `Lines shown`, never with a pane beside another,
   the engine going on or off, its gear, `Read | Edit`, a step, a note, a tab or
   something else taking the board. On Train the engine is in the card, and its
   room is the board's. Dragging the gutter between the board and the card sets
@@ -140,10 +140,10 @@ Top to bottom, left to right:
   pane under 360 px has half the margin. Indents stop once they take a fifth of
   the column, so a course eleven lines deep keeps room for its words.
   The page holds still while the cursor steps through its upper two thirds,
-  and a pane made lower or narrower keeps the cursor's move in sight,
   and turns when it leaves them, putting the move a quarter of the way down
   with its note below; a click on a move in sight scrolls nothing, and `Start`
-  goes to the heading.
+  goes to the heading. A pane made lower or narrower keeps the cursor's move in
+  sight, unless the reader had scrolled away from it.
 - **Folded side lines** (`reading/line_folds.dart`) — the `⌄` at the head of a
   variation, or the rule down its side, folds it away, as does `Fold this line`
   in a move's menu. Folded, it is its first move, muted, beside the move it

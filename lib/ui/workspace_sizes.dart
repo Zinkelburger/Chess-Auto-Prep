@@ -8,11 +8,10 @@ import 'theme.dart';
 
 /// The board starts as large as its room allows. Up to this side it comes
 /// before the comfort of what is around it: the engine shows fewer of its
-/// lines at a time, and the tool panes go down to their least width.
+/// lines at a time, and the card goes down to its least width.
 const boardComfortSide = 480.0;
 
-/// How much of the room the board and the card share the card starts with at
-/// least.
+/// How much of the room the board and the card share the card starts with.
 const cardStartShare = 0.45;
 
 /// The narrowest the rows under the board get, however small it is: the
@@ -34,11 +33,10 @@ const moveFeedbackMinWidth = 140.0;
 /// them, its symbol alone.
 const navToolsWidth = 104.0;
 
-/// Every tab is laid out to fit [toolPaneMinWidth]; panes side by side start
-/// at [toolPaneWidth], and stand one above the other in a card without the
-/// least width for each. The gap between two is their divider.
+/// Every tab is laid out to fit [toolPaneMinWidth]; panes side by side stand
+/// one above the other in a card without that width for each. The gap between
+/// two is their divider.
 const toolPaneMinWidth = 240.0;
-const toolPaneWidth = 280.0;
 const paneGap = Space.s;
 
 /// A tool opened under a pane takes the larger part of the height: it has a

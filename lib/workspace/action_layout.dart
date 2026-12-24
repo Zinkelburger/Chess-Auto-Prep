@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
@@ -239,23 +238,6 @@ final class ActionLayout extends ChangeNotifier {
   ActionPaneNode get root => _root;
   List<int> get visible => _root.indices.toList();
   int get count => visible.length;
-
-  /// How many panes the layout has side by side at most.
-  int get columns => _columnsOf(_root);
-
-  static int _columnsOf(ActionPaneNode node) => switch (node) {
-    ActionPaneLeaf() => 1,
-    ActionPaneSplit(
-      direction: PaneSplitDirection.right,
-      :final first,
-      :final second,
-    ) =>
-      _columnsOf(first) + _columnsOf(second),
-    ActionPaneSplit(:final first, :final second) => math.max(
-      _columnsOf(first),
-      _columnsOf(second),
-    ),
-  };
   int get active => _active;
   PaneTabs<WorkspaceTab> get tabs => _panes[_active];
   PaneTabs<WorkspaceTab> pane(int index) => _panes[index];

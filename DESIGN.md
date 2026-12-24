@@ -203,14 +203,14 @@ was refused, the game counter at the board's far edge) and the engine's room,
 kept whether the engine is on, off or out of sight; nothing else. On Train the
 engine is in the card and its room is the board's: the size may change on the way
 in and out, never during a lesson. The card starts
-with 45% of the width, or 280px for each pane side by side if that is more. A
-board under 480px comes first: the panes go down to their least, 240px each, and
-the engine shows fewer whole lines, two at least, the rest under a scrollbar.
-Panes stand side by side only beside a board of 480px or of all the height gives,
-and one above the other until then, so a wider window never shrinks the board
-(but for the list column that opens beside the first at 1480px). So the board is 616px in the default 1440 by 900 window with one pane,
-563px beside two, and 469px at 1280 by 720. Its size follows the window, the
-panes side by side and the number of engine lines, never what is on or in them.
+with 45% of the width. A board under 480px comes first: the card goes down to
+its least, and the engine shows fewer whole lines, two at least, the rest under a
+scrollbar. The panes share what the card has: side by side where each gets 240px,
+one above the other where it does not, and the board is the same either way. So
+it is 616px in the default 1440 by 900 window and 469px at 1280 by 720, with two
+panes side by side in both. Its size follows the window and the number of engine
+lines, never what is on, and a wider or higher window never shrinks it (but for
+the outline, which opens beside the list at 1480px).
 A divider that was dragged keeps the player's share; a double click gives it back.
 
 Panes split right or below from a tab's context menu, 8px apart; each has a

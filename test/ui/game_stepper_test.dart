@@ -2,6 +2,7 @@
 // width below which the steps give way.
 import 'package:chess_auto_prep/ui/app_icons.dart';
 import 'package:chess_auto_prep/ui/game_stepper.dart';
+import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +20,7 @@ void main() {
     double width = 400,
   }) => tester.pumpWidget(
     MaterialApp(
+      theme: darkTheme(),
       home: Scaffold(
         body: Center(
           child: SizedBox(
