@@ -17,6 +17,10 @@ const columnSearchHeight = 36.0;
 const columnButtonSize = 32.0;
 const rowMenuWidth = 28.0;
 
+/// Beside each of a column's tabs, half of what is above and below, so that
+/// large text cuts neither word.
+const columnTabInset = paneTabInset / 2;
+
 /// The digits of a game's or a chapter's number in front of its name, each at
 /// the small size.
 const ordinalDigitWidth = 8.0;

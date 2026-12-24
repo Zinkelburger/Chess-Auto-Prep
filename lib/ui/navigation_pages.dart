@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'list_sizes.dart';
 import 'theme.dart';
 
 /// Repertoire navigation shares one column when the workspace needs its room.
@@ -62,7 +63,7 @@ class _NavigationPagesState extends State<NavigationPages> {
       child: Padding(
         padding: const EdgeInsets.symmetric(
           vertical: paneTabInset,
-          horizontal: paneTabInset / 2,
+          horizontal: columnTabInset,
         ),
         child: Semantics(
           selected: selected,
@@ -103,7 +104,7 @@ class _NavigationPagesState extends State<NavigationPages> {
         height: paneTabHeight,
         child: Row(
           children: [
-            const SizedBox(width: paneTabInset / 2),
+            const SizedBox(width: columnTabInset),
             _tab(context, 0, widget.listLabel),
             _tab(context, 1, 'Chapters'),
             widget.trailing,
