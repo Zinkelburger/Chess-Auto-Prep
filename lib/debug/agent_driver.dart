@@ -164,6 +164,24 @@ List<_Item> _inventory({bool hidden = false}) {
   return items;
 }
 
+/// The lists on screen that scroll up and down.
+List<ScrollableState> _lists() {
+  final lists = <ScrollableState>[];
+  void visit(Element el) {
+    if (el is StatefulElement && el.state is ScrollableState) {
+      final state = el.state as ScrollableState;
+      if (axisDirectionToAxis(state.axisDirection) == Axis.vertical &&
+          _visibleRect(el) != null) {
+        lists.add(state);
+      }
+    }
+    el.visitChildren(visit);
+  }
+
+  WidgetsBinding.instance.rootElement?.visitChildren(visit);
+  return lists;
+}
+
 /// Resolves a target from params: `text=`, `tooltip=`, `key=`, `field=`,
 /// each matched exactly first and then as a substring, with optional
 /// `index=` to pick the nth match; or `x=`/`y=` for a raw point.
@@ -423,12 +441,31 @@ Future<developer.ServiceExtensionResponse> _tap(
 }
 
 /// Scrolls the lists around a target until it is in sight, as a player would
-/// with the wheel. A row its list has not built yet cannot be found.
+/// with the wheel. A row that is not built yet is looked for down each list.
 Future<developer.ServiceExtensionResponse> _show(
   String method,
   Map<String, String> params,
 ) async {
-  final element = _resolve(params, hidden: true).item?.element;
+  Element? find() => _resolve(params, hidden: true).item?.element;
+  var element = find();
+  final lists = [
+    if (element == null)
+      for (final list in _lists())
+        if (list.position.hasContentDimensions) list.position,
+  ];
+  for (final list in lists) {
+    final from = list.pixels;
+    // Far enough for a long game or a side panel, not for a whole database.
+    for (var page = 0; page < 40 && element == null; page++) {
+      final at = page * list.viewportDimension;
+      if (at > list.maxScrollExtent) break;
+      list.jumpTo(at);
+      await _settle(quiet: 20);
+      element = find();
+    }
+    if (element != null) break;
+    list.jumpTo(from);
+  }
   if (element == null || !element.mounted) return _err('nothing like that');
   await Scrollable.ensureVisible(element, alignment: 0.5);
   await _settle();
