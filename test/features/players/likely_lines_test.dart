@@ -446,6 +446,96 @@ void main() {
     );
   });
 
+  group('with several moves of ours to choose from', () {
+    /// Two repertoires that answer 1.e4, and one of them 2.Nf3 twice.
+    final book = [
+      ...bookOf({
+        'Open': linesOf([
+          '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6',
+          '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5',
+          '1. e4 e5 2. Nf3 Nf6 3. Nxe5 d6',
+        ]),
+      }),
+      ...bookOf({
+        'Modern': linesOf(['1. e4 g6 2. d4 Bg7 3. Nc3 c6']),
+      }, repertoire: 'Modern'),
+    ];
+    const open = [
+      (12, '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6'),
+      (3, '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5'),
+      (2, '1. e4 e5 2. Nf3 Nf6 3. Nxe5 d6'),
+      (80, '1. e4 c5 2. Nf3 d6'),
+    ];
+    const spanish = [('e4 e5 Nf3 Nc6 Bb5', 80), ('e4 e5 Nf3 Nc6 Bc4', 20)];
+    List<(String, int)> rows(List<(int, String)> played) => [
+      for (final line in likelyLines(alexPlays(played), book).lines)
+        (moves(line), percent(line)),
+    ];
+
+    test('one they hardly met or never did does not stop the others from '
+        'being followed, nor is anything said of it', () {
+      expect(rows(open), spanish);
+      expect(rows([...open, (1, '1. e4 g6 2. d4 Bg7')]), spanish);
+      // Two games of one move each are no 100%.
+      expect(rows([...open, (2, '1. e4 g6 2. d4 Bg7')]), spanish);
+      expect(rows([...open, (2, '1. e4 g6 2. h4 Bg7')]), spanish);
+    });
+
+    test('each their games say enough about is followed, as likely as they '
+        'go there when we choose it', () {
+      expect(
+        rows([
+          ...open,
+          (9, '1. e4 g6 2. d4 Bg7 3. Nc3 c6'),
+          (1, '1. e4 g6 2. Nf3 Bg7'),
+        ]).toSet(),
+        {('e4 g6 d4 Bg7 Nc3', 90), ...spanish},
+      );
+    });
+
+    test('where they met each only a few times, those met about as often '
+        'are', () {
+      expect(
+        rows([
+          (3, '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6'),
+          (3, '1. e4 g6 2. d4 Bg7 3. Nc3 c6'),
+          (10, '1. e4 c5'),
+        ]).toSet(),
+        {('e4 g6 d4 Bg7 Nc3', 100), ('e4 e5 Nf3 Nc6 Bb5', 100)},
+      );
+    });
+
+    test(
+      'gaps of one do not fill the list: past eight the line stays whole and '
+      'has them',
+      () {
+        const odd = [
+          'a3', 'b3', 'c3', 'd3', 'e3', 'g3', 'h3', 'a4', 'b4', 'h4', //
+        ];
+        final found = likelyLines(
+          alexPlays([
+            (20, '1. e4 e5 2. Nf3 Nc6'),
+            for (final san in odd) (3, '1. e4 g6 2. $san Bg7'),
+          ]),
+          book,
+        );
+        expect([for (final line in found.lines) moves(line)], ['e4']);
+        expect(found.gaps, odd.length);
+      },
+    );
+
+    test('where what follows is all different, the line stays whole', () {
+      const odd = ['a3', 'b3', 'c3', 'd3', 'e3', 'g3', 'h3', 'a4', 'b4', 'h4'];
+      expect(
+        rows([
+          for (final san in odd) (1, '1. e4 e5 2. $san a5'),
+          (2, '1. e4 g6 2. d4 Bg7'),
+        ]),
+        [('e4', 100)],
+      );
+    });
+  });
+
   test('one gap on two ways is one gap', () {
     final found = likelyLines(
       alexPlays([

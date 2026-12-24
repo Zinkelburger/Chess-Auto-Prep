@@ -105,6 +105,23 @@ void main() {
     );
   });
 
+  test('a choice of ours they hardly met is not trained for them', () {
+    expect(
+      picked(
+        [
+          (12, '1. e4 e5 2. Nf3 Nc6'),
+          (1, '1. e4 g6 2. d4 Bg7'),
+          (50, '1. e4 c5'),
+        ],
+        {
+          'Open': linesOf(['1. e4 e5 2. Nf3 Nc6 3. Bb5 a6']),
+          'Modern': linesOf(['1. e4 g6 2. d4 Bg7']),
+        },
+      ),
+      ['e4 e5 Nf3 Nc6 Bb5 a6'],
+    );
+  });
+
   test('a way the book has no answer to has nothing to train', () {
     expect(
       picked(

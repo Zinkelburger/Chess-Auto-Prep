@@ -124,10 +124,11 @@ Tabs:
   these games reached the position on the board.` with `Go to the first move`.
 - **My book** — the ways this person goes into the book in use, for the colour
   looked at. `Train these lines`, the book's chip, `136 games as White · 1 gap`,
-  then up to eight rows the book answers and the gaps, most likely first (`Line`, `Likely`, `Your book`): the
-  moves up to the one of theirs to be answered, over `20 games · +19 =0 −1 ·
-  <chapter>` (from their side; with the repertoire's name when several play that
-  colour); how often they go there when the book is played against them; and
+  then up to eight rows the book answers and the gaps, most likely first
+  (`Line`, `Likely`, `Your book`): the moves up to the one of theirs to be
+  answered, over `20 games · +19 =0 −1 · <chapter>` (from their side; with the
+  repertoire's name when several play that colour); how often they go there
+  when the moves of the line are played against them; and
   `move 20`, how far its longest line there goes, or `gap` when it has no
   answer to a common reply there or further on, which the tooltip names.
   Resting on a row shows the position, a click puts it on the board in their
@@ -297,11 +298,18 @@ line of it is an answer, as in `Replies` ([Repertoires](repertoires.md)).
 
 - **Common** — a reply played more than once and in at least one game of twenty
   there; with fewer than ten games of the colour, any reply.
-- **Likely** — the product of the shares of the replies along the way, at least
-  2%. A reply played once says nothing, unless there are fewer than ten games. The likeliest way is split into its common replies while their games
-  mostly agree on them, until the book would answer more than eight; gaps come
-  on top. A way is written in the order of moves most of the games had, and
-  opens in the newest of those.
+- **Likely** — how often they go there when the user plays the moves of that
+  line: the product of the shares of the replies along it, at least 2%. A reply
+  played once says nothing, unless there are fewer than ten games. The
+  likeliest way is split into its common replies while their games mostly agree
+  on them, until the book would answer more than eight, or leave more than
+  eight gaps beside those. A way is written in the order of moves most of the
+  games had, and opens in the newest of those.
+- **Several moves of the user's** in one position (1...e5 in one repertoire,
+  1...g6 in another) are each followed, so lines of different ones add up to
+  more than 100%. One met in fewer than ten games, and not half as often as
+  another, says too little: it gets no row, no gap and no line to train, and
+  does not keep the others from being followed.
 - **Gap** — a common reply without an answer, also where a line of the book
   ends before it or on it. `n gaps` counts each once, however many ways lead
   to it. `Player openings` marks the same ones, in place of the tick.

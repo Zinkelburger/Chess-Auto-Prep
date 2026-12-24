@@ -19,7 +19,7 @@ const _leastPlayed = 2;
 const scarceGames = 10;
 
 /// How many ways the book answers are listed: what can be gone over in an
-/// evening. The gaps come on top.
+/// evening. As many gaps come on top.
 const likelyLinesListed = 8;
 
 /// Ways less likely than this are left out.
@@ -110,8 +110,9 @@ final class LikelyLine {
   /// The newest of the games with those moves.
   final int? game;
 
-  /// How likely they are to come here when the user plays the book: the
-  /// shares of their replies along the way, the user's moves being certain.
+  /// How likely they are to come here when the user plays the moves of the
+  /// line: the shares of their replies along it, the user's being certain. Of
+  /// lines that part at a move of the user's each has its own.
   final double chance;
 
   final LikelyRecord record;
@@ -139,24 +140,24 @@ final class LikelyLine {
 final class LikelyLines {
   const LikelyLines({
     required this.games,
-    required this.lines,
+    this.lines = const [],
+    this.gaps = 0,
     this._gapsAt = _none,
   });
 
   /// How many games it is from.
   final int games;
 
-  /// The most likely first.
+  /// The most likely first: at most [likelyLinesListed] the book answers, and
+  /// as many it does not.
   final List<LikelyLine> lines;
+
+  /// How many gaps there are on the lines, listed or not, one on several of
+  /// them counted once.
+  final int gaps;
 
   final Set<String> Function(Fen fen) _gapsAt;
   static Set<String> _none(Fen fen) => const {};
-
-  /// The gaps on [lines], one on several of them counted once.
-  int get gaps => {
-    for (final line in lines)
-      for (final gap in line.gaps) gap.after.position,
-  }.length;
 
   /// Their common replies at [fen], by UCI, that the book has no answer to,
   /// whether or not a line comes there; none at the user's own turn, or
@@ -170,12 +171,26 @@ final class LikelyLines {
 /// than [likelyLinesListed].
 LikelyLines likelyLines(TheirGames games, List<BookChapter> book) {
   if (games.count == 0 || book.isEmpty) {
-    return LikelyLines(games: games.count, lines: const []);
+    return LikelyLines(games: games.count);
   }
   final walk = _Walk(games, book);
+  final lines = walk.lines();
+  final listed = {
+    for (final answered in [true, false])
+      ...lines
+          .where((line) => line.answered == answered)
+          .take(likelyLinesListed),
+  };
   return LikelyLines(
     games: games.count,
-    lines: walk.lines(),
+    lines: [
+      for (final line in lines)
+        if (listed.contains(line)) line,
+    ],
+    gaps: {
+      for (final line in lines)
+        for (final gap in line.gaps) gap.after.position,
+    }.length,
     gapsAt: walk.gapsAt,
   );
 }
@@ -313,12 +328,21 @@ final class _Walk {
     return at;
   }
 
-  /// The positions after the moves the user plays at [at].
-  List<_Theirs> _after(_Ours at) => at.next ??= [
-    for (final uci in {...at.book.played, ..._ourWay(at.fen.position)})
-      if (played(at.fen, uci) case final node?)
-        _theirsAt(node.fen, [...at.sans, node.san]),
-  ];
+  /// The positions after the moves the user plays at [at]. With several to
+  /// choose from, not those met too rarely to say how they go on: in fewer
+  /// than [scarceGames] games, and not half as often as another one.
+  List<_Theirs> _after(_Ours at) => at.next ??= () {
+    final all = [
+      for (final uci in {...at.book.played, ..._ourWay(at.fen.position)})
+        if (played(at.fen, uci) case final node?)
+          _theirsAt(node.fen, [...at.sans, node.san]),
+    ];
+    final most = all.fold(0, (most, their) => math.max(most, their.total));
+    return [
+      for (final their in all)
+        if (their.total >= scarceGames || their.total * 2 >= most) their,
+    ];
+  }();
 
   /// Whether a reply is common enough to prepare for: one game in twenty, and
   /// more than a stray. Where a line of the book has ended a single game is
@@ -366,20 +390,20 @@ final class _Walk {
   /// followed to where it starts.
   List<_Ours> _onward(_Ours at) => at.onward ??= () {
     at.onward = const [];
-    return {
-      for (final their in _after(at))
-        for (final reply in _met(their))
-          if (_isOnTheWay(reply.to)) ..._onward(reply.to) else reply.to,
-    }.toList();
+    return {for (final their in _after(at)) ..._metAt(their)}.toList();
   }();
+
+  /// What the user meets at [at], the ways to a chapter followed to where it
+  /// starts.
+  Set<_Ours> _metAt(_Theirs at) => {
+    for (final reply in _met(at))
+      if (_isOnTheWay(reply.to)) ..._onward(reply.to) else reply.to,
+  };
 
   List<LikelyLine> lines() {
     final start = _isOurs(Fen.initial)
         ? _onward(_oursAt(Fen.initial, const []))
-        : {
-            for (final reply in _met(_theirsAt(Fen.initial, const [])))
-              if (_isOnTheWay(reply.to)) ..._onward(reply.to) else reply.to,
-          };
+        : _metAt(_theirsAt(Fen.initial, const []));
     var rows = start.toList();
     final settled = <_Ours>{};
     // One come to by another order once it was split is listed already.
@@ -395,13 +419,16 @@ final class _Walk {
         for (final row in split ?? const <_Ours>[])
           if (!gone.contains(row)) row,
       };
-      if (split == null ||
-          !_keepsMost(at, split) ||
-          next.where((row) => row.book.answers).length > likelyLinesListed) {
+      final answered = next
+          .where((row) => row.book.answers && _chance(row) >= _leastChance)
+          .length;
+      if (split == null || answered > likelyLinesListed) {
         settled.add(at);
       } else {
         gone.add(at);
         rows = next.toList();
+        // Two ways that came together leave room for one there was none for.
+        settled.clear();
       }
     }
     // One that mostly comes out of another by a further order of moves is on
@@ -411,44 +438,38 @@ final class _Walk {
         if (_chance(row) >= _leastChance)
           if (_chanceBeside(row, rows.toSet()) >= _leastChance) row,
     ];
-    final past = rows
-        .where((row) => row.book.answers)
-        .skip(likelyLinesListed)
-        .toSet();
-    return [
-      for (final row in rows)
-        if (!past.contains(row)) _line(row, _chance(row)),
-    ];
+    return [for (final row in rows) _line(row, _chance(row))];
   }
 
-  /// Whether most of [at] is still listed once [split].
-  bool _keepsMost(_Ours at, List<_Ours> split) {
-    final listed = split.map(_chance).where((chance) => chance >= _leastChance);
+  /// The common replies to the user's moves at [at], or null where it
+  /// stands as it is: their games thin out, or the book ends, after every one
+  /// of those moves.
+  List<_Ours>? _split(_Ours at) {
+    if (!at.book.answers || at.fen.ply >= _plies) return null;
+    final after = _after(at);
+    if (!after.any((their) => _agree(their, at) && !_ended(their))) return null;
+    final replies = {for (final their in after) ..._metAt(their)};
+    // Back in a position already gone through: it would go round.
+    return replies.any((reply) => reply.fen.ply <= at.fen.ply)
+        ? null
+        : replies.toList();
+  }
+
+  /// Whether most of what they play at [their], after a move of the user's at
+  /// [at], would be listed.
+  bool _agree(_Theirs their, _Ours at) {
+    final games = _met(their).fold(0, (sum, reply) => sum + reply.games);
+    if (games == 0 || games < their.total * _mostOfTheirs) return false;
+    final listed = _metAt(
+      their,
+    ).map(_chance).where((chance) => chance >= _leastChance);
     return listed.fold(0.0, (sum, chance) => sum + chance) >=
         _chance(at) * _mostListed;
   }
 
-  /// The common replies to the user's moves at [at], or null where it
-  /// stands as it is: their games thin out, or the book ends.
-  List<_Ours>? _split(_Ours at) {
-    if (!at.book.answers || at.fen.ply >= _plies) return null;
-    for (final uci in at.book.played) {
-      final node = played(at.fen, uci);
-      if (node == null) continue;
-      final their = _theirsAt(node.fen, [...at.sans, node.san]);
-      final met = _met(their);
-      final games = met.fold(0, (sum, reply) => sum + reply.games);
-      if (games == 0 || games < their.total * _mostOfTheirs) return null;
-      if (!their.book.writes && met.any((reply) => _isGap(reply, their))) {
-        return null;
-      }
-    }
-    final replies = _onward(at);
-    // Back in a position already gone through: it would go round.
-    return replies.isEmpty || replies.any((r) => r.fen.ply <= at.fen.ply)
-        ? null
-        : replies;
-  }
+  /// Whether the book's lines stop at [their] and their games go on.
+  bool _ended(_Theirs their) =>
+      !their.book.writes && _met(their).any((reply) => _isGap(reply, their));
 
   final _chances = <_Ours, double>{};
 

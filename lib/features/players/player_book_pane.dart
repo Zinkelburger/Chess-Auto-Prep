@@ -301,7 +301,7 @@ class _Header extends StatelessWidget {
             column(
               likelyChanceWidth * scale,
               'Likely',
-              'How often their games go here when you play your book',
+              'How often they go here when you play these moves',
             ),
             column(
               likelyBookWidth * scale,
