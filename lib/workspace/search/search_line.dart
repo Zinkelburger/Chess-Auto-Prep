@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../chess/fen.dart';
-import '../../chess/generation/draft_lines.dart' show expectimaxText;
+import '../../chess/generation/draft_lines.dart' show scoreText;
 import '../../chess/generation/search_node.dart';
 import '../../chess/generation/traps.dart' show trapRepliesAt;
 import '../../ui/theme.dart';
@@ -12,7 +12,7 @@ import '../board/move_line_row.dart';
 typedef SearchStep = ({String uci, Fen after});
 
 /// The search's line from the board, in one row over the table and written
-/// as an engine line is: what the position is worth, then the prepared
+/// as an engine line is: what the prepared side scores, then the prepared
 /// side's best move, the reply players make most often, and so on to where
 /// the search ends. A reply that is a trap is marked `?`, as in the table.
 ///
@@ -32,8 +32,7 @@ class SearchLine extends StatelessWidget {
   /// The board's position in the search shown.
   final SearchNode node;
 
-  /// Whether that search prepares White: its values are for the side it
-  /// prepares, and the row tells them from White's side as the table does.
+  /// Whether that search prepares White: the score is the side's it is for.
   final bool forWhite;
 
   final void Function(SearchStep step, Rect anchor) onHover;
@@ -48,17 +47,16 @@ class SearchLine extends StatelessWidget {
     final steps = [
       for (final step in line) (uci: step.move.uci, after: step.child.fen),
     ];
-    final value = node.valuation.value;
     final (prepared, modelled) = forWhite
         ? ('White', 'Black')
         : ('Black', 'White');
     return MoveLineRow(
       // A new position's line starts shut, whatever the last one was.
       key: ValueKey(node.fen.value),
-      score: expectimaxText(forWhite ? value : 1 - value),
+      score: scoreText(node.valuation.value),
       scoreTip:
-          'What this position is worth: $prepared plays its best moves, '
-          '$modelled the reply played most. Scored from White\'s side.',
+          'What $prepared scores from here. The line is $prepared\'s best '
+          'moves and the reply $modelled plays most.',
       moves: [
         for (final (index, step) in line.indexed)
           (label: _label(step.from.fen, first: index == 0), san: _san(step)),

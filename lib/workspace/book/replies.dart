@@ -4,7 +4,7 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart';
 
 import '../../chess/fen.dart';
-import '../../chess/generation/draft_lines.dart' show expectimaxIn;
+import '../../chess/generation/draft_lines.dart' show scoreIn;
 import '../../chess/opponent_model.dart';
 import '../../chess/pgn/game_tree.dart' show GameTree, NodePath;
 import '../../chess/pgn/move_label.dart';
@@ -29,7 +29,7 @@ final class ReplyRow {
     required this.inRepertoire,
     required this.gap,
     this.elsewhere,
-    this.expectimax,
+    this.score,
   });
 
   /// Standard UCI, as the model names it.
@@ -57,10 +57,10 @@ final class ReplyRow {
   /// when this chapter does not play it: the answer is on another page.
   final String? elsewhere;
 
-  /// What a fill said the position after this move of ours is worth, as
-  /// its `[%expectimax]` token wrote it (`+0.42`), or null when no run
-  /// reached it. Read from the document, never computed here.
-  final String? expectimax;
+  /// What a search said we score after this move of ours, as it wrote the
+  /// move's `[%score]` (`56.0%`), or null when no run reached it. Read from
+  /// the document, never computed here.
+  final String? score;
 }
 
 /// What the Replies table shows for the position on the board.
@@ -233,9 +233,7 @@ final class Replies extends ChangeNotifier {
               reach != null &&
               reach * share >= floor,
           elsewhere: ourMove ? null : elsewhere,
-          expectimax: ourMove && played
-              ? expectimaxIn(siblings[at].comment)
-              : null,
+          score: ourMove && played ? scoreIn(siblings[at].comment) : null,
         ),
       );
     }

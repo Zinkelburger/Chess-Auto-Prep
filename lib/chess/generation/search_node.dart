@@ -353,12 +353,19 @@ typedef ExpectedMove = ({
   double? share,
 });
 
+/// The one of [replies] players make most often; two played equally often are
+/// told apart by UCI, so it is the same on every run.
+ReplyMove likeliestReply(List<ReplyMove> replies) => replies.reduce(
+  (a, b) =>
+      b.probability > a.probability ||
+          b.probability == a.probability && b.move.uci.compareTo(a.move.uci) < 0
+      ? b
+      : a,
+);
+
 /// The line the search expects from [node]: at our turn the move it plays,
 /// at theirs the reply players make most often, until the tree ends. It is
 /// one path through the tree, the one a game is likeliest to take.
-///
-/// Two replies played equally often are told apart by UCI, so the line is
-/// the same on every run.
 List<ExpectedMove> expectedLine(SearchNode node) {
   final line = <ExpectedMove>[];
   var at = node;
@@ -373,14 +380,7 @@ List<ExpectedMove> expectedLine(SearchNode node) {
         ));
         at = chosen.child;
       case OpponentNode(:final replies) when replies.isNotEmpty:
-        final likeliest = replies.reduce(
-          (a, b) =>
-              b.probability > a.probability ||
-                  b.probability == a.probability &&
-                      b.move.uci.compareTo(a.move.uci) < 0
-              ? b
-              : a,
-        );
+        final likeliest = likeliestReply(replies);
         line.add((
           from: at,
           move: likeliest.move,

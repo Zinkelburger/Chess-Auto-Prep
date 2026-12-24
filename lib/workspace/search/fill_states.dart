@@ -451,6 +451,7 @@ final class FillTarget {
     required this.sans,
     required this.side,
     this.chapter,
+    this.document,
     this.keptBeside,
     this.pins = const {},
   });
@@ -460,6 +461,9 @@ final class FillTarget {
   final List<String> sans;
   final Side side;
   final (Chapter, ChapterRef)? chapter;
+
+  /// What was on the board: the file, or the analysis board's own page.
+  final Object? document;
 
   /// The file the search's tree is kept beside, which is where Resume looks
   /// for it: the file on the board, whichever side the search plays and
