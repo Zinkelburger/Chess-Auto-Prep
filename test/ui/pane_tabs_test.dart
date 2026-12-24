@@ -179,6 +179,8 @@ void main() {
       double width = 600,
       VoidCallback? onAdd,
       void Function(String, Offset)? onContextMenu,
+      double? leastWidth,
+      bool Function(String)? stands,
     }) async {
       addTearDown(tabs.dispose);
       await tester.pumpWidget(
@@ -193,6 +195,8 @@ void main() {
                     tabs: tabs,
                     onAdd: onAdd,
                     onContextMenu: onContextMenu,
+                    leastWidth: leastWidth,
+                    stands: stands,
                   ),
                 ),
               ],
@@ -204,51 +208,58 @@ void main() {
     }
 
     final many = [
-      moves,
-      for (var i = 1; i <= 8; i++) PaneTab('t$i', 'Tab number $i'),
+      for (var i = 1; i <= 8; i++)
+        PaneTab('t$i', 'Viewer · Tab number $i', short: 'Tab number $i'),
     ];
-    ScrollPosition scroll(WidgetTester tester) =>
-        tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    final every = [for (var i = 1; i <= 8; i++) 't$i'];
 
-    testWidgets('a tab that comes up out of view is scrolled to', (
-      tester,
-    ) async {
-      final tabs = PaneTabs(many, open: [for (var i = 1; i <= 8; i++) 't$i']);
-      await strip(tester, tabs, width: 200);
-      expect(scroll(tester).pixels, 0);
+    testWidgets('a full row shows whole tabs, the one that is up among them, '
+        'and says how many more there are', (tester) async {
+      final tabs = PaneTabs(many, open: every);
+      await strip(tester, tabs, width: 700);
+      expect(find.text('Viewer · Tab number 1'), findsOneWidget);
+      expect(find.text('Viewer · Tab number 8'), findsNothing);
+      expect(find.byTooltip('5 more tabs'), findsOneWidget);
       tabs.show('t8');
       await tester.pumpAndSettle();
-      expect(scroll(tester).pixels, greaterThan(0));
+      final row = tester.getRect(find.byType(PaneTabStrip<String>));
+      final up = tester.getRect(find.text('Viewer · Tab number 8'));
+      expect(row.contains(up.topLeft) && row.contains(up.bottomRight), isTrue);
+      expect(find.text('Viewer · Tab number 1'), findsNothing);
+      await tester.tap(find.byTooltip('5 more tabs'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(MenuItemButton, 'Viewer · Tab number 2'),
+      );
+      await tester.pumpAndSettle();
+      expect(tabs.selected, 't2');
+      expect(find.text('Viewer · Tab number 2'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the wheel scrolls the row, either way it turns', (
+    testWidgets('document tabs give way to the one that is up, down to their '
+        'own names, before any goes', (tester) async {
+      final tabs = PaneTabs(many.sublist(0, 4), open: every, selected: 't3');
+      await strip(tester, tabs, width: 760, leastWidth: 112);
+      expect(find.text('Viewer · Tab number 3'), findsOneWidget);
+      expect(find.text('Tab number 1'), findsOneWidget);
+      expect(find.byTooltip('Viewer · Tab number 1'), findsOneWidget);
+      expect(find.byTooltip('1 more tab'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a tab with no place in the row is there only while it is up', (
       tester,
     ) async {
-      final tabs = PaneTabs(many, open: [for (var i = 1; i <= 8; i++) 't$i']);
-      await strip(tester, tabs, width: 200);
-      final at = tester.getCenter(find.text('Moves'));
-      await tester.sendEventToBinding(
-        const PointerScrollEvent(
-          scrollDelta: Offset(0, 40),
-        ).copyWith(position: at),
-      );
-      await tester.pump();
-      expect(scroll(tester).pixels, 40);
-      await tester.sendEventToBinding(
-        const PointerScrollEvent(
-          scrollDelta: Offset(30, 0),
-        ).copyWith(position: at),
-      );
-      await tester.pump();
-      expect(scroll(tester).pixels, 70);
-      // A trackpad's smallest step counts too.
-      await tester.sendEventToBinding(
-        const PointerScrollEvent(
-          scrollDelta: Offset(0, 1),
-        ).copyWith(position: at),
-      );
-      await tester.pump();
-      expect(scroll(tester).pixels, 71);
+      final tabs = PaneTabs(all, open: ['replies', 'explorer']);
+      await strip(tester, tabs, stands: (id) => id != 'replies');
+      expect(find.text('Replies'), findsNothing);
+      tabs.show('replies');
+      await tester.pumpAndSettle();
+      expect(find.text('Replies'), findsOneWidget);
+      tabs.show('explorer');
+      await tester.pumpAndSettle();
+      expect(find.text('Replies'), findsNothing);
     });
 
     testWidgets('a new board can be asked for with every tab open, and the '

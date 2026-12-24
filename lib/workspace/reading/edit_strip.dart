@@ -39,13 +39,15 @@ class EditStrip extends StatefulWidget {
     required this.saver,
     required this.editing,
     this.onSave,
-    this.commentInNote = false,
+    this.note = true,
     this.studyTools = false,
     this.done = true,
   });
 
   final DocumentSession session;
-  final bool commentInNote;
+
+  /// Whether the note is written here; not while the Notes tab has it.
+  final bool note;
   final bool studyTools;
 
   /// Whether the strip has its own Done to close it.
@@ -199,7 +201,7 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
                   child: _MoveTools(
                     session: widget.session,
                     studyTools: widget.studyTools,
-                    note: !widget.commentInNote,
+                    note: widget.note,
                   ),
                 ),
             ],
@@ -342,14 +344,7 @@ class _MoveTools extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const SizedBox(height: Space.s),
-      Wrap(
-        spacing: Space.m,
-        runSpacing: Space.xs,
-        children: [
-          _Glyphs(session: session),
-          _Glyphs(session: session, position: true),
-        ],
-      ),
+      _Glyphs(session: session),
       if (studyTools && !session.cursor.value.isRoot)
         _QuizControls(session: session),
       const SizedBox(height: Space.s),
@@ -470,87 +465,112 @@ class _Notice extends StatelessWidget {
       Text(text, style: Theme.of(context).textTheme.bodySmall);
 }
 
-/// The six marks a reader prints after a move, one at a time: pressing the
+/// The marks a reader prints after a move, one at a time of each kind: the
+/// six on the move, then the eight on the position it leads to. Pressing the
 /// one the move has takes it off. Off at the start position, which is not a
-/// move. It follows the cursor itself; the strip around it does not.
+/// move. They are one kind of button in one row, in two groups; where that is
+/// too wide each group has its own row, and where even that is, each breaks.
 class _Glyphs extends StatelessWidget {
-  const _Glyphs({required this.session, this.position = false});
-  final bool position;
+  const _Glyphs({required this.session});
 
   final DocumentSession session;
 
-  List<int> get _nags =>
-      position ? [10, 13, 14, 15, 16, 17, 18, 19] : [3, 1, 5, 6, 2, 4];
+  static const _onMove = [3, 1, 5, 6, 2, 4];
+  static const _onPosition = [10, 13, 14, 15, 16, 17, 18, 19];
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: session.cursor,
-    builder: (context, at, _) => _buttons(at),
+    builder: (context, at, _) => Wrap(
+      spacing: Space.m,
+      runSpacing: Space.xs,
+      children: [_group(at, _onMove), _group(at, _onPosition, position: true)],
+    ),
   );
 
-  Widget _buttons(NodePath at) {
+  Widget _group(NodePath at, List<int> nags, {bool position = false}) {
     final move = session.cursor.currentMove;
     final current = move?.nags
         .where(position ? isPositionGlyph : isGlyph)
         .firstOrNull;
-    if (position) {
-      return Wrap(
-        spacing: Space.xs,
-        runSpacing: Space.xs,
-        children: [
-          for (final nag in _nags)
-            Tooltip(
-              message: nagMeaning(nag)!,
-              child: ToggleChip(
-                label: nagGlyph(nag)!,
-                // The file may write `=` another way than this strip does.
-                selected: current != null && nagGlyph(nag) == nagGlyph(current),
-                onSelected: move == null
-                    ? null
-                    : (on) =>
-                          session.setGlyph(at, on ? nag : null, position: true),
-              ),
-            ),
-        ],
-      );
-    }
-    return LayoutBuilder(
-      builder: (context, box) => box.maxWidth >= glyphRowWidth
-          ? _joined(at, move, current, _nags)
-          // The narrowest pane has room for three: good marks over poor.
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              spacing: Space.xs,
-              children: [
-                _joined(at, move, current, _nags.sublist(0, 3)),
-                _joined(at, move, current, _nags.sublist(3)),
-              ],
-            ),
+    // The file may write `=` another way than this strip does.
+    final chosen = current == null ? null : nagGlyph(current);
+    return Wrap(
+      runSpacing: Space.xs,
+      children: [
+        for (final nag in nags)
+          _GlyphButton(
+            glyph: nagGlyph(nag)!,
+            meaning: nagMeaning(nag)!,
+            selected: nagGlyph(nag) == chosen,
+            onPressed: move == null
+                ? null
+                : () => session.setGlyph(
+                    at,
+                    nagGlyph(nag) == chosen ? null : nag,
+                    position: position,
+                  ),
+          ),
+      ],
     );
   }
+}
 
-  Widget _joined(NodePath at, MoveNode? move, int? current, List<int> nags) =>
-      ToggleButtons(
-        isSelected: [for (final nag in nags) nag == current],
-        onPressed: move == null
-            ? null
-            : (index) => session.setGlyph(
-                at,
-                nags[index] == current ? null : nags[index],
+/// One mark, flat until it is the move's: then filled as every chosen thing.
+class _GlyphButton extends StatelessWidget {
+  const _GlyphButton({
+    required this.glyph,
+    required this.meaning,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  final String glyph;
+  final String meaning;
+  final bool selected;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: meaning,
+      child: Semantics(
+        button: true,
+        enabled: onPressed != null,
+        selected: selected,
+        child: Material(
+          color: selected ? scheme.surfaceContainerHigh : Colors.transparent,
+          borderRadius: BorderRadius.circular(paneTabRadius),
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: BorderRadius.circular(paneTabRadius),
+            hoverColor: hoverTint,
+            focusColor: hoverTint,
+            child: Container(
+              constraints: const BoxConstraints(
+                minWidth: glyphButtonWidth,
+                minHeight: glyphButtonHeight,
               ),
-        constraints: const BoxConstraints(
-          minWidth: glyphButtonWidth,
-          minHeight: glyphButtonHeight,
-        ),
-        children: [
-          for (final nag in nags)
-            Tooltip(
-              message: nagMeaning(nag)!,
-              child: Text(nagGlyph(nag)!, style: monoText),
+              padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Text(
+                  glyph,
+                  style: monoText.copyWith(
+                    color: onPressed == null
+                        ? Theme.of(context).disabledColor
+                        : scheme.onSurface,
+                  ),
+                ),
+              ),
             ),
-        ],
-      );
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _QuizControls extends StatelessWidget {

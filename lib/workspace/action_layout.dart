@@ -1,16 +1,17 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
 import '../ui/app_action.dart';
 import '../ui/pane_tabs.dart';
 import '../ui/theme.dart' show builderMovesShare;
+import '../ui/workspace_sizes.dart' show paneOverToolShare;
 import 'explorer/explorer.dart';
 import 'workspace_tabs.dart';
 
-/// The board's share until the player drags the divider, and again once they
-/// double-click it.
-const defaultBoardFraction = 0.4;
+/// The share layouts were saved with while the divider had not been dragged.
+const _undraggedBoardShare = 0.4;
 
 enum PaneSplitDirection { right, below }
 
@@ -84,15 +85,15 @@ final class ActionLayout extends ChangeNotifier {
   int _active = 0;
 
   bool _restoring = false;
-  double _boardFraction = defaultBoardFraction;
+  double? _boardFraction;
 
   /// The board's share of the room it has with the card, as the divider was
-  /// dragged to; [defaultBoardFraction] until it is.
-  double get boardFraction => _boardFraction;
+  /// dragged to; null until it is.
+  double? get boardFraction => _boardFraction;
 
-  void resizeBoard(double share) {
-    if (!share.isFinite) return;
-    final next = share.clamp(0.2, 0.8);
+  void resizeBoard(double? share) {
+    if (share != null && !share.isFinite) return;
+    final next = share?.clamp(0.2, 0.8);
     if (next == _boardFraction) return;
     _boardFraction = next;
     notifyListeners();
@@ -193,9 +194,10 @@ final class ActionLayout extends ChangeNotifier {
           ? data['active'] as int
           : visible.first;
       final share = data['board'];
-      _boardFraction = share is num && share.isFinite
+      _boardFraction =
+          share is num && share.isFinite && share != _undraggedBoardShare
           ? share.toDouble().clamp(0.2, 0.8)
-          : defaultBoardFraction;
+          : null;
       if (_book != null) _book!.value = data['book'] == true;
     } finally {
       _restoring = false;
@@ -238,6 +240,23 @@ final class ActionLayout extends ChangeNotifier {
   ActionPaneNode get root => _root;
   List<int> get visible => _root.indices.toList();
   int get count => visible.length;
+
+  /// How many panes the layout has side by side at most.
+  int get columns => _columnsOf(_root);
+
+  static int _columnsOf(ActionPaneNode node) => switch (node) {
+    ActionPaneLeaf() => 1,
+    ActionPaneSplit(
+      direction: PaneSplitDirection.right,
+      :final first,
+      :final second,
+    ) =>
+      _columnsOf(first) + _columnsOf(second),
+    ActionPaneSplit(:final first, :final second) => math.max(
+      _columnsOf(first),
+      _columnsOf(second),
+    ),
+  };
   int get active => _active;
   PaneTabs<WorkspaceTab> get tabs => _panes[_active];
   PaneTabs<WorkspaceTab> pane(int index) => _panes[index];
@@ -304,7 +323,12 @@ final class ActionLayout extends ChangeNotifier {
         count == 1 &&
         !pane(index).isOpen(tab) &&
         canSplit(tab)) {
-      return split(index, tab, PaneSplitDirection.below);
+      return split(
+        index,
+        tab,
+        PaneSplitDirection.below,
+        share: paneOverToolShare,
+      );
     }
     show(index, tab);
   }
@@ -382,6 +406,7 @@ final class ActionLayout extends ChangeNotifier {
     WorkspaceTab tab,
     PaneSplitDirection direction, {
     int? from,
+    double share = 0.5,
   }) {
     if (!visible.contains(index) || !canSplit(tab)) return;
     final fresh = [0, 1, 2, 3].firstWhere((i) => !visible.contains(i));
@@ -394,7 +419,12 @@ final class ActionLayout extends ChangeNotifier {
     _root = _replace(
       _root,
       index,
-      ActionPaneSplit(direction, ActionPaneLeaf(index), ActionPaneLeaf(fresh)),
+      ActionPaneSplit(
+        direction,
+        ActionPaneLeaf(index),
+        ActionPaneLeaf(fresh),
+        share: share,
+      ),
     );
     if (from == 0 && index != 0 && pane(0).open.length == 1) {
       // The main pane cannot lose its last tab: it goes where the tab was

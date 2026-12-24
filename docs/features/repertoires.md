@@ -89,8 +89,8 @@ the outline share one column as two pages, the today row over both.
   chapters…` while chapter moves rewrite the books; a save problem is a
   problem line with `Retry save`. With none: `An opening book is the
   repertoires and chapters you mean to play.` with `New opening book…`.
-- **Workspace** — board, move note card (editable on Edit, including the
-  chapter introduction) and the action panes. Read and Edit open two panes:
+- **Workspace** — board and the action panes; on Edit the strip under the
+  panes has the move's note, at the start the chapter introduction. Read and Edit open two panes:
   `Moves` on the left (45%), `Expectimax` on the right and selected; the book
   button under the moves opens the Explorer there, shut at first. Also
   available from a pane's `+`: `Notes`, `Replies`, `Audit`, `Analysis`, `Game

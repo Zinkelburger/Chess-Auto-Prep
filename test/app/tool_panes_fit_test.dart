@@ -6,6 +6,7 @@ import 'package:chess_auto_prep/features/library/outline_panel.dart';
 import 'package:chess_auto_prep/features/trainer/lesson_view.dart';
 import 'package:chess_auto_prep/ui/navigation_pages.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:chess_auto_prep/ui/workspace_sizes.dart';
 import 'package:chess_auto_prep/workspace/action_layout.dart';
 import 'package:chess_auto_prep/workspace/action_panes.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -138,7 +139,7 @@ void main() {
     await tester.tap(find.text('Reset workspace layout'));
     await tester.pumpAndSettle();
     expect(tester.widget<NavigationPages>(navigation).selected, 1);
-    expect(layout.boardFraction, 0.4);
+    expect(layout.boardFraction, isNull);
     expect((layout.root as ActionPaneSplit).share, builderMovesShare);
     expect(tester.takeException(), isNull);
   });
@@ -174,10 +175,10 @@ void main() {
       final moves = tester.getRect(_pane(0));
       final search = tester.getRect(_pane(1));
       expect(find.byType(NavigationPages), findsOneWidget);
-      expect(moves.width, greaterThanOrEqualTo(movesPaneComfortWidth));
+      expect(moves.width, greaterThanOrEqualTo(toolPaneMinWidth));
       expect(
         search.width,
-        greaterThanOrEqualTo(searchPaneMinWidth),
+        greaterThanOrEqualTo(toolPaneMinWidth),
         reason: 'narrower, the Expectimax pane would scroll sideways',
       );
       expect(search.right, lessThanOrEqualTo(window.width));

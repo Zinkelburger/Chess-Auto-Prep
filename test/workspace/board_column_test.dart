@@ -1,22 +1,20 @@
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:chess_auto_prep/ui/workspace_sizes.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_pane.dart';
 import 'package:chess_auto_prep/workspace/board/board_column.dart';
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
 import 'package:chess_auto_prep/workspace/board/move_field.dart';
 import 'package:chess_auto_prep/workspace/board/move_shapes.dart';
-import 'package:chess_auto_prep/workspace/reading/move_note.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fixtures.dart';
 import '../support/session_fixture.dart';
 
-/// The board and the note under it share the column's height: the note has
-/// its room while the board is big enough to play on, and gives it up in a
-/// window too short for both.
+/// The board over its row and the engine's room, whatever the height.
 void main() {
   late SessionFixture fixture;
   late EngineAnalysis analysis;
@@ -63,7 +61,7 @@ void main() {
                 onMove: onMove ?? (_) {},
                 counter: false,
                 moves: moves,
-                noteEditable: true,
+                engineAsks: enginePaneHeight(analysis),
                 engine: (open) => EnginePane(
                   session: fixture.session,
                   analysis: analysis,
@@ -80,25 +78,31 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('a tall column keeps the note under a board with room to '
-      'play on', (tester) async {
-    await pump(tester, 900);
-    expect(find.byType(MoveNote), findsOneWidget);
-    expect(
-      tester.getSize(find.byType(BoardView)).width,
-      greaterThanOrEqualTo(boardCrampedSide),
+  testWidgets('a low column shows fewer whole engine lines under a scrollbar, '
+      'a tall one all of them', (tester) async {
+    Rect gear() => tester.getRect(find.byTooltip('Show lines'));
+    Rect last() => tester.getRect(find.text('Memory'));
+    await pump(tester, 700);
+    await tester.tap(find.byTooltip('Engine settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Memory').hitTestable(), findsOneWidget);
+    await pump(tester, 480);
+    await tester.pumpAndSettle();
+    final room = find.ancestor(
+      of: find.byType(EnginePane),
+      matching: find.byType(Scrollable),
     );
-  });
-
-  testWidgets('a short column gives the note\'s room to the board', (
-    tester,
-  ) async {
-    await pump(tester, 600);
-    expect(find.byType(MoveNote), findsNothing);
+    final shown = tester.getRect(room.first);
+    expect(shown.height, engineBarHeight + engineLeastRows * engineRowHeight);
+    expect(shown.contains(gear().center), isTrue);
+    expect(last().top, greaterThanOrEqualTo(shown.bottom));
     expect(
-      tester.getSize(find.byType(BoardView)).width,
-      greaterThan(boardCrampedSide),
+      ScrollbarTheme.of(
+        tester.element(find.byType(EnginePane)),
+      ).thumbVisibility?.resolve({}),
+      isTrue,
     );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a low pane squeezes the board and not the rows under it', (

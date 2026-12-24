@@ -25,11 +25,8 @@ const listColumnWidth = 260.0;
 /// The breakpoint follows the text scale.
 const navigationSideBySideMinWidth = 1480.0;
 
-/// A reading pane needs room for a sentence, not only a legal move token.
-const movesPaneComfortWidth = 280.0;
-
 /// How wide the chapter outline between the list and the board starts out:
-/// 220 leaves Repertoires' two tool panes their room at 1280px.
+/// room for a chapter's name and the start of its lines.
 const outlineColumnWidth = 220.0;
 
 /// How tall one row of the outline is, and how far a line sits in under the
@@ -173,22 +170,6 @@ const readingCardInset = Space.xl;
 /// looked at, so bigger than a hover board and smaller than the board.
 const diagramSize = 160.0;
 
-/// Below this side the board is too small to play on: in a window that
-/// short it takes the room kept for the note under it.
-const boardCrampedSide = 300.0;
-
-/// While the engine is off a quiet board smaller than this grows into the
-/// engine's room, no further: a larger one keeps its size either way.
-const boardComfortSide = 480.0;
-
-/// The narrowest the rows under the board get, however small it is: the
-/// move field, the game counter and the engine.
-const underBoardMinWidth = 280.0;
-
-/// The least room under the board worth showing the move's note in: its
-/// move row and two lines of prose.
-const moveNoteMinHeight = 120.0;
-
 /// How far a variation block sits in from the line it interrupts.
 const variationIndent = 14.0;
 
@@ -229,22 +210,12 @@ const paneTabCloseSize = 26.0;
 const paneTabRadius = 6.0;
 const paneTabUnderline = 2.0;
 
-/// The Search tab: its number fields, the table's header and rows, and
-/// the columns for how often a reply is played and for the two values.
-///
-/// A pane narrower than its tab's least width scrolls sideways rather than
-/// squeezing it: [actionPaneMinWidth] for most tabs, less for the two the
-/// builder shows side by side, which are laid out to fit narrower.
-const actionPaneMinWidth = 320.0;
-
 /// The Audit tab's controls, its status and a finding or two; in a lower
 /// pane they scroll as one.
 const auditPaneMinHeight = 200.0;
-const searchPaneMinWidth = 240.0;
 
 /// How much of Repertoires' card the moves start with, beside Expectimax:
-/// at the default 1280px window with the outline open that leaves the
-/// Expectimax table its three value columns.
+/// they wrap, and its table's three value columns do not.
 const builderMovesShare = 0.45;
 
 const reviewGraphHeight = 160.0;
@@ -481,12 +452,9 @@ const workspaceMinWidth =
 const editStripBreak = 200.0;
 const editStripHeldBreak = 360.0;
 
-/// One of the six glyph buttons in the edit strip.
-const glyphButtonWidth = 36.0;
-const glyphButtonHeight = 30.0;
-
-/// The six on one line, with the rules between and around them.
-const glyphRowWidth = 6 * glyphButtonWidth + 7;
+/// One of the glyph buttons in the edit strip.
+const glyphButtonWidth = 30.0;
+const glyphButtonHeight = 28.0;
 
 /// What the dividers between panes look like: the outline colour, the
 /// accent while one is being dragged.
@@ -965,8 +933,6 @@ const readingNumberColor = _muted;
 
 /// Keyboard cursor on a chessboard square.
 const boardFocusWidth = 3.0;
-
-const double moveFeedbackHeight = 36;
 
 /// A dialog is a raised panel like a menu: graphite, a 1px outline and the
 /// reading card's radius, with no shadow and no tint, titled in the 18px

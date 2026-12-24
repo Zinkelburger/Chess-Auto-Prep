@@ -1,5 +1,6 @@
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:chess_auto_prep/ui/workspace_sizes.dart';
 import 'package:chess_auto_prep/workspace/action_layout.dart';
 import 'package:chess_auto_prep/workspace/action_panes.dart';
 import 'package:chess_auto_prep/workspace/workspace_tabs.dart';
@@ -66,11 +67,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.getRect(pane(0)).width,
-        greaterThanOrEqualTo(movesPaneComfortWidth),
+        greaterThanOrEqualTo(toolPaneMinWidth),
       );
       expect(
         tester.getRect(pane(1)).width,
-        greaterThanOrEqualTo(searchPaneMinWidth),
+        greaterThanOrEqualTo(toolPaneMinWidth),
       );
       expect(layout.snapshot(), saved);
       layout.select(1);
@@ -80,7 +81,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.getRect(pane(1)).width,
-        greaterThanOrEqualTo(searchPaneMinWidth),
+        greaterThanOrEqualTo(toolPaneMinWidth),
       );
       final narrowed = layout.snapshot();
       await tester.binding.setSurfaceSize(const Size(1400, 900));
@@ -101,15 +102,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.getRect(pane(0)).width,
-        greaterThanOrEqualTo(movesPaneComfortWidth),
+        greaterThanOrEqualTo(toolPaneMinWidth),
       );
       expect(
         tester.getRect(pane(1)).width,
-        greaterThanOrEqualTo(searchPaneMinWidth),
+        greaterThanOrEqualTo(toolPaneMinWidth),
       );
       expect(
         tester.getRect(pane(2)).width,
-        greaterThanOrEqualTo(actionPaneMinWidth),
+        greaterThanOrEqualTo(toolPaneMinWidth),
       );
       expect(tester.takeException(), isNull);
     },

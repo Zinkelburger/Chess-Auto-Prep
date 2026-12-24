@@ -46,14 +46,12 @@ move list, engine and explorer are described in [workspace](workspace.md).
   file.`, `Nothing matches "<query>".`, `No games match the filter.`,
   `Filtering games…`.
 - **Board** with the game counter under it — `‹ [n] of N ›`, the number
-  typeable to jump. It starts as large as the window's height allows, in up to
-  half the width beside the list; dragging the divider sets another size, and
-  a double click on the divider brings this one back. Study's board is the same. On Read the board is quiet: the engine row appears only
-  while the engine is on, the move field while typed in, the
-  move-note card when the move has a note. On Edit the engine row and the move
-  field are always there.
+  typeable to jump, at the board's right edge. Its size is every mode's
+  ([workspace](workspace.md)). On Read the board is quiet, Study's too: the
+  engine row appears only while the engine is on, the move field while typed
+  in. On Edit both are always there.
 - **Reading card** — opens on `Moves` alone: no tab strip, no frame, `+
-  Tools` in its corner. The game's heading (players, result · event · year, opening
+  Tools` after the move arrows. The game's heading (players, result · event · year, opening
   name) is the top of the move text and scrolls with it. Where the game left
   the user's book, one line under the heading says so, e.g. `You left book:
   3...Nf6 (book 3...cxd4) · Main`, with `Show my line`. Its foot is `Read |
@@ -70,7 +68,7 @@ move list, engine and explorer are described in [workspace](workspace.md).
   and Redo (on Edit), the save state (`Saved`, `Unsaved changes`, `Unsaved changes · this file is
   read-only`, `Edits stay unsaved until you save them`), `Discard` and `Save`
   while edits are held, then on Edit the glyphs and the comment field. `Read`
-  closes it; there is no `Done`.
+  closes it; there is no `Done`. The `Notes` tab takes the comment field from it.
 - **Actions menu** — Document: `Edit` / `Done editing`, `Undo`, `Redo`,
   `Save` (Ctrl+S) and `Discard changes` while edits are held; Board: `Flip board`,
   `Engine on`/`off`, `Paste PGN or FEN`, `Edit position…`, `Play through` /

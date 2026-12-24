@@ -281,28 +281,20 @@ class _MoveFieldState extends State<MoveField> with ListeningState<MoveField> {
   static const _longestMove = 8;
 }
 
-/// A stable full-width line below board controls, also announced on refusal.
+/// Why a typed move was not played, beside the field; also announced.
 class MoveFeedback extends StatelessWidget {
-  const MoveFeedback({super.key, required this.entry});
-  final MoveEntry entry;
+  const MoveFeedback({super.key, required this.problem});
+  final String? problem;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: moveFeedbackHeight,
-    child: ValueListenableBuilder(
-      valueListenable: entry.problem,
-      builder: (context, problem, _) => Semantics(
-        liveRegion: true,
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: Text(
-            problem ?? '',
-            maxLines: 2,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.error,
-            ),
-          ),
-        ),
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Text(
+      problem ?? '',
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+        color: Theme.of(context).colorScheme.error,
       ),
     ),
   );
