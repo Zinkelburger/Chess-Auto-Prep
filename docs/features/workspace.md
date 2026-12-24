@@ -31,7 +31,7 @@ settings), `lib/app/top_bar.dart`, `lib/app/mode_view.dart`
 `lib/app/document_tabs.dart`,
 `lib/app/workspace_requests.dart`, `lib/app/analysis_requests.dart` (analysis
 boards, Paste), `lib/app/import_requests.dart` (a file or the clipboard as a
-repertoire), `lib/app/layout_memory.dart`. Keys:
+repertoire), `lib/app/study_requests.dart` (`Add game to study…`), `lib/app/layout_memory.dart`. Keys:
 `lib/ui/app_keys.dart`. Architecture: [ARCHITECTURE](../ARCHITECTURE.md).
 
 ## Screen

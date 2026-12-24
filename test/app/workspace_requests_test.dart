@@ -741,7 +741,7 @@ void main() {
       w.requests.switchTo(Mode.pgnViewer);
       w.session.playMove('d2d4');
       expect(
-        await w.requests.addToStudy([gameDraft(w.session)!]),
+        await w.requests.studies.add([gameDraft(w.session)!]),
         isA<RequestDone>(),
       );
       expect(input.chaptersAsked, ['']);
@@ -761,7 +761,7 @@ void main() {
     test('a new study is made for what is added to it', () async {
       input.study = (into: const NewStudy('Openings'), name: '');
       await w.requests.open(kid);
-      final added = await w.requests.addToStudy([
+      final added = await w.requests.studies.add([
         gameDraft(w.session)!,
         gameDraft(w.session)!.named('Second'),
       ]);
@@ -773,10 +773,31 @@ void main() {
       expect(w.requests.status, 'Added 2 chapters to Openings.');
     });
 
+    test(
+      'a new study that was not saved is tried again from the bar',
+      () async {
+        input.study = (into: const NewStudy('Openings'), name: '');
+        await w.requests.open(kid);
+        w.store.creates.add(const IoFailure('disk full'));
+        expect(
+          await w.requests.studies.add([gameDraft(w.session)!]),
+          isA<RequestRefused>(),
+        );
+        expect(w.requests.status, contains('disk full'));
+        w.requests.statusAction!.onPressed();
+        await pumpEventQueue();
+        expect(w.requests.status, 'Added a chapter to Openings.');
+        expect(
+          w.store.documents,
+          contains(ChapterRef.at('$studiesRoot/Openings.pgn')),
+        );
+      },
+    );
+
     test('backing out of the picker adds nothing and says nothing', () async {
       w.session.playMove('d2d4');
       expect(
-        await w.requests.addToStudy([gameDraft(w.session)!]),
+        await w.requests.studies.add([gameDraft(w.session)!]),
         isA<RequestDropped>(),
       );
       expect(w.requests.status, isNull);

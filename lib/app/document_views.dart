@@ -212,7 +212,7 @@ abstract base class _ReadingView extends DocumentModeView {
       onNextGame: _nextGame,
       onAddToStudy: () {
         final draft = _solitaire!.reviewDraft;
-        if (draft != null) unawaited(requests.addToStudy([draft]));
+        if (draft != null) unawaited(requests.studies.add([draft]));
       },
     ),
     WorkspaceTab.book when workspace.boardBook != null => BoardBookPane(
@@ -288,14 +288,15 @@ abstract base class _ReadingView extends DocumentModeView {
   bool _keeps(AppAction action) => true;
 
   void _addGame() =>
-      unawaited(requests.addToStudy([?gameDraft(workspace.session)]));
+      unawaited(requests.studies.add([?gameDraft(workspace.session)]));
 
   /// A move's menu adds the line through it to a study.
   List<AppAction> _addLine(NodePath path) => [
     AppAction(
       'Add line to study…',
-      () =>
-          unawaited(requests.addToStudy([?lineDraft(workspace.session, path)])),
+      () => unawaited(
+        requests.studies.add([?lineDraft(workspace.session, path)]),
+      ),
       icon: AppIcons.add,
     ),
   ];
@@ -496,7 +497,7 @@ final class ViewerView extends _ReadingView {
   }
 
   void _addSelection() =>
-      unawaited(requests.addToStudy(_modes.viewer.selectionDrafts()));
+      unawaited(requests.studies.add(_modes.viewer.selectionDrafts()));
 
   @override
   MoveMenu get moveMenu => _addLine;

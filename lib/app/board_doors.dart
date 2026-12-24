@@ -191,7 +191,7 @@ List<AppAction> boardActions(
     if (scratch && requests.mode == Mode.study)
       AppAction(
         'Add game to study…',
-        () => unawaited(requests.addToStudy([?gameDraft(session)])),
+        () => unawaited(requests.studies.add([?gameDraft(session)])),
         group: 'Document',
       ),
   ];

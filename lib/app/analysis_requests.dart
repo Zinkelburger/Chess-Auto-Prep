@@ -185,7 +185,8 @@ final class AnalysisRequests {
     LichessGameLink link,
   ) async {
     final text = await linkedGame(link);
-    if (ticket.overtaken || text == null) return const RequestDropped();
+    if (ticket.overtaken) return const RequestDropped();
+    if (text == null) return _requests._nothingUp(const RequestDropped());
     switch (boards.linkedBoard(text, link)) {
       case boards.PasteRefused(:final reason):
         return _requests._refused(reason);
