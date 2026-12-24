@@ -1,27 +1,35 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 
 import '../../chess/explorer_answer.dart';
 import '../../chess/explorer_choice.dart';
+import '../../chess/fen.dart';
 import '../../chess/game_filter.dart';
+import '../../chess/move_sequence.dart' show normalSan;
+import '../../chess/pgn/move_label.dart' show plainSans;
 import '../../diagnostics/log.dart';
 import '../../storage/chapter_files.dart';
 import '../../storage/disk_problems.dart';
 import '../../storage/disk_usage.dart';
 import '../../storage/master_corpus.dart';
+import '../../storage/master_lines.dart' show PositionGames;
 import '../../storage/pending_writes.dart';
 import '../../storage/pgn_document_store.dart';
 import '../../storage/pgn_file_picker.dart';
 import '../../workspace/explorer/game_fetcher.dart';
+import 'found_positions.dart';
 import 'twic_download.dart';
 
 enum DatabaseActivity { idle, reading, importing }
 
-/// What the database is, said on the page under its heading.
+/// What the database is, said on the page while it is empty and on hover
+/// after that.
 const databaseAbout =
     'Games from The Week in Chess (theweekinchess.com), a free weekly '
     'bulletin of recent tournament games, and the PGN files you import. The '
@@ -30,6 +38,10 @@ const databaseAbout =
 /// Browsing and adding to the master games database at [path]. One search
 /// runs at a time: a newer one stops the one it overtakes, so typing never
 /// queues SQLite workers and a slow search never holds up the next.
+///
+/// A search is a position and the rules together ([CorpusFilter.rules]). The
+/// games that reach the position are found first and the rules read only
+/// those; what they played next is [answer].
 final class DatabaseLibrary extends ChangeNotifier {
   DatabaseLibrary({
     required this.path,
@@ -42,6 +54,7 @@ final class DatabaseLibrary extends ChangeNotifier {
     this.places,
     this.measureWith = _measure,
     this.delay = const Duration(milliseconds: 300),
+    this.rest = const Duration(milliseconds: 150),
     this.patience = const Duration(seconds: 10),
   });
 
@@ -51,6 +64,10 @@ final class DatabaseLibrary extends ChangeNotifier {
   /// How long typing a rule's value must rest before the games are
   /// searched.
   final Duration delay;
+
+  /// How long the board must rest on a position it was walked to before the
+  /// position is searched, so a held arrow key asks once.
+  final Duration rest;
 
   /// `<support>/master_games.db`; null where there is none to keep.
   final String? path;
@@ -83,11 +100,34 @@ final class DatabaseLibrary extends ChangeNotifier {
   /// they are being counted or could not be.
   int? total;
 
+  /// The games the [page] was picked from, when a position was searched for.
+  PositionGames? _pageAmong;
+
+  /// What the games kept played from the position searched for, once it is
+  /// known; until then what the last search found, which [answered] says.
+  ({Fen position, ExplorerAnswer answer})? get answer => _answer;
+  ({Fen position, ExplorerAnswer answer})? _answer;
+
+  /// Whether [total] is of the search on the page.
+  bool get counted => _counted == _key();
+
+  /// Whether [answer] is about the search on the page.
+  bool get answered => _answer != null && _answerOf == _key();
+  String? _answerOf;
+
+  /// The position searched for: the start, which every game reaches, when
+  /// none is set.
+  Fen get position => filter.rules.position ?? Fen.initial;
+
+  /// The games that reach the positions looked at last.
+  final _places = FoundPositions();
+
   /// Whether the rules have been read against the games, or counted, for
   /// longer than [patience].
   bool slow = false;
 
-  /// Whether games are being indexed for the material and castling rules.
+  /// Whether games are being indexed for positions and the material and
+  /// castling rules.
   bool indexing = false;
   bool _stopIndexing = false;
   DatabaseActivity activity = DatabaseActivity.idle;
@@ -107,10 +147,54 @@ final class DatabaseLibrary extends ChangeNotifier {
   /// The search whose [total] is known or being counted.
   String? _counted;
 
+  /// Whether the database may have changed since [size] was read.
+  bool _sizeStale = true;
+
   Future<void> search(CorpusFilter value) {
     _typing?.cancel();
+    message = null;
     filter = value;
-    return refresh();
+    return _read();
+  }
+
+  /// Searches for the games that reach [position], with the rules as they
+  /// are; at once, or when the board was [walked] there, once it rests.
+  void look(Fen position, {bool walked = false}) {
+    final wanted = position.position;
+    if (wanted == this.position.position) return;
+    _typing?.cancel();
+    message = null;
+    filter = filter.copyWith(
+      rules: wanted == Fen.initial.position
+          ? filter.rules.copyWith(clearPosition: true)
+          : filter.rules.copyWith(position: position),
+      offset: 0,
+    );
+    if (walked && rest > Duration.zero) {
+      _notify();
+      _typing = Timer(rest, () => unawaited(_read()));
+    } else {
+      unawaited(_read());
+    }
+  }
+
+  /// Every rule and the order off; the position stays.
+  Future<void> clearRules() =>
+      search(CorpusFilter(rules: GameFilter(position: filter.rules.position)));
+
+  /// The next page (1) or the one before (−1).
+  Future<void> turn(int by) =>
+      search(filter.copyWith(offset: filter.offset + by * corpusPageGames));
+
+  /// How many plies into [game], of the ones on the [page], its search first
+  /// finds it: at the position searched for, else at the end of a `Moves`
+  /// rule's moves; null when the search names no place in it.
+  int? plyIn(CorpusGame game) {
+    if (_pageAmong case final among?) return among.plyIn(game.id);
+    if (!filter.rules.readsMoves) return null;
+    return filter.rules.reachIn([
+      for (final san in plainSans(game.moves)) normalSan(san),
+    ]);
   }
 
   /// Takes [rules] as they are typed; the games are searched once the
@@ -121,7 +205,8 @@ final class DatabaseLibrary extends ChangeNotifier {
     _notify();
     if (same) return;
     _typing?.cancel();
-    _typing = Timer(delay, () => unawaited(refresh()));
+    message = null;
+    _typing = Timer(delay, () => unawaited(_read()));
   }
 
   /// Takes [rules] at once: a rule added or removed, all turned to any.
@@ -141,13 +226,25 @@ final class DatabaseLibrary extends ChangeNotifier {
     final asked = rules ?? filter.rules;
     final active = asked.active;
     return [
+      asked.position?.position ?? '',
       for (final rule in active)
         '${rule.field}\n${rule.rule.name}\n${rule.value}',
       if (active.length > 1) '${asked.any}',
     ].join('\n\n');
   }
 
-  Future<void> refresh() async {
+  /// The search on the page and the size of the database it is of.
+  String _key() =>
+      '${size.games} ${size.unindexed} ${size.unplaced}\n${_signature()}';
+
+  /// Reads the database again: its size, which another part of the app may
+  /// have changed, and the games of the search.
+  Future<void> refresh() {
+    _sizeStale = true;
+    return _read();
+  }
+
+  Future<void> _read() async {
     _revision++;
     _overtaken.complete();
     _overtaken = Completer<void>();
@@ -169,7 +266,7 @@ final class DatabaseLibrary extends ChangeNotifier {
   /// count over every game takes a minute and is still wanted.
   void _asked() {
     _answered();
-    if (filter.rules.isEmpty) return;
+    if (filter.rules.active.isEmpty) return;
     _waiting = Timer(patience, () {
       slow = true;
       _notify();
@@ -190,59 +287,128 @@ final class DatabaseLibrary extends ChangeNotifier {
       problem = null;
       _asked();
       _notify();
-      final count = await corpus.size(path);
-      if (_disposed) return;
-      if (revision != _revision) continue;
-      final result = await corpus.search(
-        path,
-        filter,
-        cancel: _overtaken.future,
-      );
-      if (_disposed) return;
-      if (revision != _revision) continue;
-      switch (count) {
-        case CorpusRead(:final value):
-          size = value;
-        case CorpusFailure(:final detail):
-          problem = detail;
-      }
-      switch (result) {
-        case CorpusRead(:final value):
-          page = value;
-          unawaited(_count(path, revision));
-        case CorpusFailure(:final detail):
-          page = (games: const [], more: false);
-          total = null;
-          _counted = null;
-          _answered();
-          problem = detail;
-      }
-      return;
+      if (await _readOnce(path, revision)) return;
     }
   }
 
-  /// Counts the games the rules keep, after their first page is up: the
-  /// page stops at a hundred matches and the count reads them all. Another
-  /// page of the same search keeps the count it has.
-  Future<void> _count(String path, int revision) async {
-    final search = '${size.games}\n${size.unindexed}\n${_signature()}';
-    if (filter.rules.isEmpty) {
-      total = size.games;
-      _counted = search;
-      return;
+  /// One search, start to first page; false when a newer one overtook it.
+  Future<bool> _readOnce(String path, int revision) async {
+    bool overtaken() => _disposed || revision != _revision;
+    if (_sizeStale) {
+      final read = await corpus.size(path);
+      if (overtaken()) return _disposed;
+      switch (read) {
+        case CorpusRead(:final value):
+          _sizeStale = false;
+          size = value;
+          _places.of(value);
+        case CorpusFailure(:final detail):
+          problem = detail;
+      }
     }
+    PositionGames? among;
+    if (filter.rules.position case final position?) {
+      switch (await _reaching(path, position)) {
+        case CorpusRead(:final value):
+          among = value.games;
+        case CorpusFailure(:final detail):
+          if (overtaken()) return _disposed;
+          _nothing(detail);
+          return true;
+      }
+      if (overtaken()) return _disposed;
+    }
+    final result = await corpus.search(
+      path,
+      filter,
+      among: among,
+      cancel: _overtaken.future,
+    );
+    if (overtaken()) return _disposed;
+    switch (result) {
+      case CorpusRead(:final value):
+        page = value;
+        _pageAmong = among;
+        unawaited(_count(path, revision, among));
+      case CorpusFailure(:final detail):
+        _nothing(detail);
+    }
+    return true;
+  }
+
+  /// The search failed: no games, and why.
+  void _nothing(String detail) {
+    page = (games: const [], more: false);
+    _pageAmong = null;
+    total = null;
+    _answer = null;
+    _counted = null;
+    _answered();
+    problem = detail;
+  }
+
+  /// The games that reach [position], found now or a moment ago.
+  Future<CorpusResult<CorpusPosition>> _reaching(
+    String path,
+    Fen position,
+  ) async {
+    if (_places.at(position) case final found?) return CorpusRead(found);
+    final read = await corpus.reaching(
+      path,
+      position,
+      cancel: _overtaken.future,
+    );
+    if (read case CorpusRead(:final value)) _places.keep(position, value);
+    return read;
+  }
+
+  /// Counts the games the search keeps and what they played next, after
+  /// their first page is up: the page stops at a hundred matches and the
+  /// count reads them all. Another page of the same search keeps the count
+  /// it has.
+  ///
+  /// With no position set the table is of every game's first move, so the
+  /// games are only gone through for it when all of them are indexed: the
+  /// count is of the rest too.
+  Future<void> _count(String path, int revision, PositionGames? among) async {
+    final search = _key();
     if (_counted == search) return _answered();
     _counted = search;
-    total = null;
-    final result = await corpus.count(path, filter, cancel: _overtaken.future);
-    if (_disposed || revision != _revision) {
-      if (_counted == search && total == null) _counted = null;
-      return;
+    final position = this.position;
+    final ruled = filter.rules.active.isNotEmpty;
+    total = ruled ? null : among?.length ?? size.games;
+    bool overtaken() {
+      if (!_disposed && revision == _revision) return false;
+      if (_counted == search) _counted = null;
+      return true;
     }
-    total = switch (result) {
-      CorpusRead(:final value) => value,
-      CorpusFailure() => null,
-    };
+
+    CorpusPosition? found;
+    if (among != null || size.unplaced == 0 && size.games > 0) {
+      final read = await _reaching(path, position);
+      if (overtaken()) return;
+      if (read case CorpusRead(:final value)) found = value;
+    }
+    var answer = found?.answer;
+    if (ruled) {
+      final result = await corpus.count(
+        path,
+        filter,
+        among: found?.games,
+        cancel: _overtaken.future,
+      );
+      if (overtaken()) return;
+      switch (result) {
+        case CorpusRead(:final value):
+          total = value.games;
+          answer = value.answer;
+        case CorpusFailure():
+          total = null;
+          answer = null;
+      }
+    }
+    _answer = answer == null ? null : (position: position, answer: answer);
+    _answerOf = search;
     _answered();
     _notify();
   }
@@ -265,7 +431,7 @@ final class DatabaseLibrary extends ChangeNotifier {
       ? 'Wait for the TWIC download to finish.'
       : 'Wait for the import to finish.';
 
-  /// Reads every game the material and castling rules cannot search yet,
+  /// Reads every game a position, material or castling search skips yet,
   /// a few thousand at a time until none is left or [stopIndexing]. Each
   /// batch is kept as it finishes, so a stopped run goes on from there.
   Future<void> indexGames() async {
@@ -281,8 +447,9 @@ final class DatabaseLibrary extends ChangeNotifier {
     message = null;
     _notify();
     var indexed = 0;
+    final before = size.games;
     while (!_stopIndexing && !_disposed) {
-      final batch = corpus.indexShapes(path);
+      final batch = corpus.indexGames(path);
       pending.watch(this, batch);
       final result = await batch;
       if (_disposed) return;
@@ -298,13 +465,22 @@ final class DatabaseLibrary extends ChangeNotifier {
       _notify();
     }
     indexing = false;
-    if (problem == null) {
-      final games = indexed == 1 ? '1 game' : '$indexed games';
-      message = size.unindexed == 0
-          ? 'Indexed $games.'
-          : 'Stopped. Index games again to go on.';
-    }
+    final failed = problem;
+    final done = size.unplaced == 0 && size.unindexed == 0;
     await refresh();
+    if (_disposed) return;
+    if (failed != null) {
+      problem = failed;
+    } else {
+      final left = before - size.games;
+      message = !done
+          ? 'Stopped. Index games again to go on.'
+          : left > 0
+          ? 'Indexed ${_games(indexed)} · '
+                '${_number(left)} repeated or unreadable left out.'
+          : 'Indexed ${_games(indexed)}.';
+    }
+    _notify();
   }
 
   void stopIndexing() {
@@ -316,9 +492,10 @@ final class DatabaseLibrary extends ChangeNotifier {
   /// Whether a stop was asked for and the batch under way is finishing.
   bool get stoppingIndex => indexing && _stopIndexing;
 
-  CorpusSize _withUnindexed(int unindexed) => (
+  CorpusSize _withUnindexed(int left) => (
     games: size.games,
-    unindexed: unindexed,
+    unindexed: min(size.unindexed, left),
+    unplaced: min(size.unplaced, left),
     bytes: size.bytes,
     firstDate: size.firstDate,
     lastDate: size.lastDate,
@@ -369,10 +546,15 @@ final class DatabaseLibrary extends ChangeNotifier {
       if (_disposed) return;
       switch (result) {
         case CorpusRead(value: final counts):
-          message = counts.$1 == 0
+          message = counts == (0, 0)
               ? 'This file was already imported.'
-              : 'Imported ${counts.$1 == 1 ? '1 game' : '${counts.$1} games'} · ${counts.$2} skipped.';
-          filter = const CorpusFilter();
+              : counts.$1 == 0
+              ? 'No new games · ${_number(counts.$2)} skipped.'
+              : 'Imported ${_games(counts.$1)} · '
+                    '${_number(counts.$2)} skipped.';
+          filter = CorpusFilter(
+            rules: GameFilter(position: filter.rules.position),
+          );
         case CorpusFailure(:final detail):
           problem = detail;
       }
@@ -479,6 +661,12 @@ final class DatabaseLibrary extends ChangeNotifier {
     await refresh();
   }
 
+  /// Says why what was asked could not be done, until the next search.
+  void refuse(String reason) {
+    problem = reason;
+    _notify();
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -494,6 +682,10 @@ final class DatabaseLibrary extends ChangeNotifier {
     super.dispose();
   }
 }
+
+String _games(int count) => count == 1 ? '1 game' : '${_number(count)} games';
+
+String _number(int n) => NumberFormat.decimalPattern().format(n);
 
 Future<List<StoreUsage>> _measure(StoragePlaces places) => measureStorage(
   places.stores,

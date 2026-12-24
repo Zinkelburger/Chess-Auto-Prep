@@ -28,6 +28,7 @@ import '../workspace/explorer/file_filter.dart';
 import '../workspace/explorer/game_fetcher.dart';
 import '../workspace/explorer/local_games.dart';
 import '../workspace/explorer/opening_names.dart';
+import '../workspace/explorer/whole_games.dart';
 import '../workspace/review/chapter_audit.dart';
 import '../workspace/review/game_review.dart';
 import '../workspace/review/solitaire.dart';
@@ -138,6 +139,7 @@ final class WorkspaceWiring {
     book: _env.masterBook,
     thisFile: _fileTree,
     myGames: _myGamesTree,
+    whole: WholeGames(corpus: _env.masterCorpus, path: _env.masterGames),
   );
   late final _explorer = Explorer(
     session: _session,

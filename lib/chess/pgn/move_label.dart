@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'game_tree.dart';
 
 /// The number printed before a move: `5.` for White, `5...` for a Black move
@@ -55,4 +57,29 @@ String continuation(MoveNode node, {required int plies}) {
   }
   if (next.isNotEmpty) words.add('…');
   return words.join(' ');
+}
+
+/// The moves of a game's plain main line as a database writes it, `1. e4 e5
+/// 2. Nf3`: its words that are not move numbers.
+List<String> plainSans(String movetext) => [
+  for (final word in movetext.split(' '))
+    if (word.isNotEmpty && !_digit.hasMatch(word)) word,
+];
+
+final _digit = RegExp('^[0-9]');
+
+/// How a game from the start whose moves are [sans] goes on after its first
+/// [from], numbered, for [plies] plies, with an ellipsis when it goes
+/// further: `15.Nd5 Nxd5 16.exd5 …`.
+String sansFrom(List<String> sans, int from, {required int plies}) {
+  final end = math.min(from + plies, sans.length);
+  return [
+    for (var ply = from; ply < end; ply++)
+      ply.isEven
+          ? '${ply ~/ 2 + 1}.${sans[ply]}'
+          : ply == from
+          ? '${ply ~/ 2 + 1}...${sans[ply]}'
+          : sans[ply],
+    if (end > from && end < sans.length) '…',
+  ].join(' ');
 }

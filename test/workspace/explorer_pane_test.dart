@@ -375,8 +375,8 @@ void main() {
     expect(explorer.state, isA<ExplorerShown>());
   });
 
-  testWidgets('where the TWIC table stops, one button searches the whole '
-      'games for the line, beside the moves a quicker order reached too', (
+  testWidgets('one button searches the master games for the position: where '
+      'the TWIC table stops, and under the moves a quicker order reached', (
     tester,
   ) async {
     fixture = await openSession(
@@ -391,7 +391,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('The TWIC table stops at move 15.'), findsOneWidget);
     await tester.tap(find.text('Search in Databases'));
-    expect(asked.single.rules.single.value, endsWith('16.Ng1 Ng8'));
+    expect(asked.single, GameFilter.none);
 
     book.answer = (_, _) => const BookFound(startAnswer);
     explorer.choose(explorer.choice.copyWith(classicalOnly: true));
@@ -402,7 +402,7 @@ void main() {
       findsOneWidget,
     );
     await tester.tap(find.text('Search in Databases'));
-    expect(asked.last.rules, hasLength(2));
+    expect(asked.last.rules.single.field, gameTypeField);
   });
 
   testWidgets('a failure is a sentence with Try again, and the table comes '

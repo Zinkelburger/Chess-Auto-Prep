@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../chess/explorer_answer.dart';
+import '../../ui/app_icons.dart';
 import '../../ui/list_row.dart';
+import '../../ui/move_notation.dart';
 import '../../ui/theme.dart';
+import '../board/preview_target.dart';
+import 'explorer.dart' show ExplorerRow;
 
 /// One row of a table of moves: the move, its games, the bar at its capped width,
 /// then the tick or the room for one, so every row's columns start and end in
@@ -123,6 +127,126 @@ class ResultBar extends StatelessWidget {
     final fits = painter.width + Space.xs <= width;
     painter.dispose();
     return fits;
+  }
+}
+
+/// The column names over the rows, in the rows' own widths.
+class ExplorerHeader extends StatelessWidget {
+  const ExplorerHeader({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.labelSmall;
+    return SizedBox(
+      height: explorerHeaderHeight,
+      child: ExplorerColumns(
+        move: Text('Move', style: style),
+        games: Text('Games', style: style, textAlign: TextAlign.right),
+        bar: Text(
+          'White / Draw / Black',
+          style: style,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+  }
+}
+
+/// One move of the table: the move, its games and share, and how they went.
+/// Clicking it is [onTap]; resting on it asks for the board after it.
+class ExplorerMoveRow extends StatelessWidget {
+  const ExplorerMoveRow({
+    super.key,
+    required this.row,
+    required this.onHover,
+    required this.onLeave,
+    required this.onTap,
+  });
+
+  final ExplorerRow row;
+  final ValueChanged<Offset> onHover;
+  final VoidCallback onLeave;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: Colors.transparent,
+      child: PreviewTarget(
+        onHover: onHover,
+        onLeave: onLeave,
+        onTap: onTap,
+        child: SizedBox(
+          height: replyRowHeight,
+          child: ExplorerColumns(
+            move: _move(context, scheme),
+            games: Text(
+              '${formatGameCount(row.games)} · ${row.share}',
+              textAlign: TextAlign.right,
+              style: monoText.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            bar: ResultBar(
+              white: row.white,
+              draws: row.draws,
+              black: row.black,
+            ),
+            tick: _tick(scheme),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The move alone: every row would carry the same number.
+  Widget _move(BuildContext context, ColorScheme scheme) => Text(
+    displaySan(context, row.san),
+    style: monoText.copyWith(color: scheme.onSurface),
+    overflow: TextOverflow.ellipsis,
+  );
+
+  /// A tick for a move the chapter plays here; the room for one otherwise,
+  /// so the bars line up.
+  Widget? _tick(ColorScheme scheme) => row.inRepertoire
+      ? Icon(AppIcons.tick, size: IconSize.menu, color: scheme.onSurfaceVariant)
+      : null;
+}
+
+/// The `Σ` row: every game at the position, however it went on.
+class ExplorerTotals extends StatelessWidget {
+  const ExplorerTotals({super.key, required this.answer});
+
+  final ExplorerAnswer answer;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final total =
+        answer.whiteTotal +
+        answer.drawTotal +
+        answer.blackTotal +
+        answer.undecidedTotal;
+    return SizedBox(
+      height: replyRowHeight,
+      child: ExplorerColumns(
+        move: Text(
+          'Σ',
+          style: monoText.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        games: Text(
+          formatGameCount(total),
+          textAlign: TextAlign.right,
+          style: monoText.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        bar: ResultBar(
+          white: answer.whiteTotal,
+          draws: answer.drawTotal,
+          black: answer.blackTotal,
+        ),
+      ),
+    );
   }
 }
 

@@ -112,11 +112,11 @@ against. That removes most of the risk from a Dart implementation.
 
 ## 3. Three search accelerators worth stealing outright
 
-These are independent of the file format and apply to **our own SQLite store**.
-Our `book` table answers position→moves in 4 µs but only to **ply 29**. Past
-that we have no index at all. These are exactly the tools for that gap, and
-they cost ~6 bytes per game (~12 MB for our 1.9 M games), computed during the
-import replay we already do.
+These are independent of the file format. Our own store finds a position past
+the `book` table's ply 29 by replaying packed moves instead (`lines`, see
+[Databases](features/databases.md#data)): about 100 bytes a game, exact, and
+under a second or so over 1.9 M games. Of these three it keeps only the count of pieces a
+game ended with.
 
 **Material signature** (`src/matsig.h`) — 24 bits: pawn counts 0–8 in 4 bits,
 other pieces 0–3 in 2 bits each, per side. Stored per game as the *final*
@@ -213,23 +213,16 @@ GPL *code* is the only encumbered path, and we do not need to.
 
 Ranked by value per unit of work.
 
-1. **Take the three accelerators (matsig / hpSig / stored lines) into our own
-   SQLite store.** No format work, no interop risk, ~12 MB, and it buys the
-   thing we genuinely lack: searching master games *past ply 29*. This is the
-   highest-value item and it is independent of everything else.
-2. **Take the Filter model** — a byte per game carrying the match ply — as the
-   representation behind filters/slices on the Databases page, with the
-   `searchindex.cpp` dimension list as the menu.
-3. **Export PGN (gzipped) and let `pgnscid` do the conversion.** Still the
+1. **Export PGN (gzipped) and let `pgnscid` do the conversion.** Still the
    right answer for "give me a Scid database": Scid's own docs call `pgnscid`
    more reliable than its GUI import for large files, and it reads `.pgn.gz`
    directly.
-4. **Read `.si4`/`.si5` as an import path**, if and when someone wants to bring
+2. **Read `.si4`/`.si5` as an import path**, if and when someone wants to bring
    a Mega Database or Monsterbase collection in. Now clearly feasible: the v5
    spec is fully documented, the move encoding is ~150 lines, and there is a
    reference database plus vector tables to test against. Read si4 too — that
    is what most existing collections are.
-5. **Writing SCID5** is possible (`codec_scid5.h` is MIT and could be ported
+3. **Writing SCID5** is possible (`codec_scid5.h` is MIT and could be ported
    directly) but I would still not do it. It only saves the user one
    `pgnscid` command, and it makes us responsible for producing files another
    program must accept.
@@ -296,5 +289,3 @@ pass while proving nothing.
   matters only for Scid vs. PC, which cannot read v5.
 - **Reading** Scid databases. The encoder is the hard half; a reader is
   mostly the same tables run backwards.
-- The three search accelerators and the Filter model from sections 3 and 4,
-  which are about making *our* store faster and are independent of this.

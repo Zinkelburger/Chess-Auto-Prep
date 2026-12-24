@@ -10,10 +10,8 @@ import '../../chess/openings.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/list_message.dart';
 import '../../ui/listening_state.dart';
-import '../../ui/move_notation.dart';
 import '../../ui/theme.dart';
 import '../board/line_preview.dart';
-import '../board/preview_target.dart';
 import '../book/book_chip.dart';
 import '../book/books.dart';
 import '../book/repertoire_tree.dart';
@@ -241,9 +239,9 @@ class _ExplorerPaneState extends State<ExplorerPane>
         explorer.choose(explorer.choice.copyWith(source: ExplorerSource.twic));
   }
 
-  /// Past the moves TWIC's table counts: the games played down this line.
+  /// Every TWIC game that reached the position, on the Databases page.
   VoidCallback? _search() {
-    final rules = widget.explorer.deeperGames;
+    final rules = widget.explorer.everyGame;
     final search = widget.onSearchGames;
     return rules == null || search == null ? null : () => search(rules);
   }
@@ -275,20 +273,19 @@ class _ExplorerPaneState extends State<ExplorerPane>
               ? _downloadTwic
               : null,
         ),
-      (_) => const _Header(),
+      (_) => const ExplorerHeader(),
       for (final row in rows)
-        (_) => _MoveRow(
+        (_) => ExplorerMoveRow(
           key: ValueKey(row.uci),
           row: row,
           onHover: (anchor) => _hover(row, anchor),
           onLeave: _leave,
           onTap: () => _play(row),
         ),
-      (_) => _Totals(answer: answer),
-      if (explorer.deeperGames != null)
-        (_) => _Sentence(
+      (_) => ExplorerTotals(answer: answer),
+      if (explorer.countsFirstMoves)
+        (_) => const _Sentence(
           'Only games that got here by move ${Explorer.countedMoves} are counted.',
-          search: _search(),
         ),
       if (answer.games.isNotEmpty) (_) => const Divider(height: 1),
       for (final game in answer.games)
@@ -299,6 +296,11 @@ class _ExplorerPaneState extends State<ExplorerPane>
           onTap: widget.onOpenGame == null || fetching != null
               ? null
               : () => widget.onOpenGame!(game),
+        ),
+      if (_search() case final search?)
+        (_) => Align(
+          alignment: Alignment.centerLeft,
+          child: _SearchButton(onPressed: search),
         ),
     ];
     return ListView.builder(
@@ -359,14 +361,7 @@ class _Sentence extends StatelessWidget {
       );
     }
     if (search case final find?) {
-      return Tooltip(
-        message: 'Search whole games for the moves on the board',
-        child: TextButton.icon(
-          onPressed: find,
-          icon: const Icon(AppIcons.search, size: IconSize.action),
-          label: const Text('Search in Databases'),
-        ),
-      );
+      return _SearchButton(onPressed: find);
     }
     if (retry case final again?) {
       return OutlinedButton(
@@ -378,122 +373,21 @@ class _Sentence extends StatelessWidget {
   }
 }
 
-/// The column names over the rows, in the rows' own widths.
-class _Header extends StatelessWidget {
-  const _Header();
+/// The way to every game that reached the position, not the few listed.
+class _SearchButton extends StatelessWidget {
+  const _SearchButton({required this.onPressed});
+
+  final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final style = theme.textTheme.labelSmall;
-    return SizedBox(
-      height: explorerHeaderHeight,
-      child: ExplorerColumns(
-        move: Text('Move', style: style),
-        games: Text('Games', style: style, textAlign: TextAlign.right),
-        bar: Text(
-          'White / Draw / Black',
-          style: style,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    );
-  }
-}
-
-class _MoveRow extends StatelessWidget {
-  const _MoveRow({
-    super.key,
-    required this.row,
-    required this.onHover,
-    required this.onLeave,
-    required this.onTap,
-  });
-
-  final ExplorerRow row;
-  final ValueChanged<Offset> onHover;
-  final VoidCallback onLeave;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: Colors.transparent,
-      child: PreviewTarget(
-        onHover: onHover,
-        onLeave: onLeave,
-        onTap: onTap,
-        child: SizedBox(
-          height: replyRowHeight,
-          child: ExplorerColumns(
-            move: _move(context, scheme),
-            games: Text(
-              '${formatGameCount(row.games)} · ${row.share}',
-              textAlign: TextAlign.right,
-              style: monoText.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            bar: ResultBar(
-              white: row.white,
-              draws: row.draws,
-              black: row.black,
-            ),
-            tick: _tick(scheme),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// The move alone: every row would carry the same number.
-  Widget _move(BuildContext context, ColorScheme scheme) => Text(
-    displaySan(context, row.san),
-    style: monoText.copyWith(color: scheme.onSurface),
-    overflow: TextOverflow.ellipsis,
+  Widget build(BuildContext context) => Tooltip(
+    message: 'Every game that reached this position',
+    child: TextButton.icon(
+      onPressed: onPressed,
+      icon: const Icon(AppIcons.search, size: IconSize.action),
+      label: const Text('Search in Databases'),
+    ),
   );
-
-  /// A tick for a move the chapter plays here; the room for one otherwise,
-  /// so the bars line up.
-  Widget? _tick(ColorScheme scheme) => row.inRepertoire
-      ? Icon(AppIcons.tick, size: IconSize.menu, color: scheme.onSurfaceVariant)
-      : null;
-}
-
-/// The `Σ` row: every game at the position, however it went on.
-class _Totals extends StatelessWidget {
-  const _Totals({required this.answer});
-
-  final ExplorerAnswer answer;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final total =
-        answer.whiteTotal +
-        answer.drawTotal +
-        answer.blackTotal +
-        answer.undecidedTotal;
-    return SizedBox(
-      height: replyRowHeight,
-      child: ExplorerColumns(
-        move: Text(
-          'Σ',
-          style: monoText.copyWith(color: scheme.onSurfaceVariant),
-        ),
-        games: Text(
-          formatGameCount(total),
-          textAlign: TextAlign.right,
-          style: monoText.copyWith(color: scheme.onSurfaceVariant),
-        ),
-        bar: ResultBar(
-          white: answer.whiteTotal,
-          draws: answer.drawTotal,
-          black: answer.blackTotal,
-        ),
-      ),
-    );
-  }
 }
 
 /// The name of the opening the board is in, lila's line over its explorer

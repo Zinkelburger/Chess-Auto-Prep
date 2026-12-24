@@ -279,15 +279,17 @@ TWIC`; `Download the TWIC database to explore master games offline.` with
 index for this database is not built. Turn off Classical OTB only to see all
 games.`
 
-TWIC's table counts each game's first 15 moves (`bookPlies`), so an empty
-answer never says there are no games: up to move 15 it reads `No TWIC games
-reached this position by move 15.` (`No classical TWIC games …`), past it `The
-TWIC table stops at move 15.` with `Search in Databases`, which opens
-[Databases](databases.md) with the board's line as a `Moves` rule (and `Game
-type is Classical` with the filter on) and searches whole games. Past move 15
-a position a quicker order reached keeps its rows, with `Only games that got
-here by move 15 are counted.` and the same button. A line from a position of
-its own has no button: every master game starts at the start.
+TWIC's table counts each game's first 15 moves (`bookPlies`). Past them, and
+at a position none of its games had reached by then (a set-up ending, a rare
+line), the games themselves are gone through (`WholeGames`, the
+[Databases](databases.md) search; under a second or two) and the strongest
+listed. That needs every game indexed; until then an empty answer reads `No
+TWIC games reached this position by move 15.` (`No classical TWIC games …`)
+or, past it, `The TWIC table stops at move 15.`, and rows a quicker order
+reached carry `Only games that got here by move 15 are counted.` `Search in
+Databases`, under the table and beside those sentences, opens Databases on the
+board's position, with the moves that led there and `Game type is Classical`
+with the filter on.
 
 Past move 25 an empty `This file` or `My games` table reads `Only the first 25
 moves of each game are counted.`
@@ -397,7 +399,8 @@ key: Esc closes it and nothing else, and no key reaches the board.
   three empty answers in a row on a line (TWIC, on this machine, is asked
   everywhere). Answers cached in memory only (2000
   entries); nothing on disk.
-- **Local sources** — TWIC reads `master_games.db` with no network; `This
+- **Local sources** — TWIC reads `master_games.db` with no network; a search
+  through whole games stops when the board moves on; `This
   file` indexes the open file's main lines to ply 50 (`indexedPlies`) and
   lists 100 games; `My games` reads the downloaded games. An account whose
   games cannot be read is left out and named (`Could not read your Lichess

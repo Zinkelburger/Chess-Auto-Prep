@@ -11,12 +11,14 @@ import 'package:chess_auto_prep/storage/settings.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/workspace/explorer/explorer.dart';
 import 'package:chess_auto_prep/workspace/explorer/local_games.dart';
+import 'package:chess_auto_prep/workspace/explorer/whole_games.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import '../support/scripted_explorer.dart';
 import '../support/session_fixture.dart';
+import '../support/whole_corpus.dart';
 
 const chapter = '''
 // Color: White
@@ -90,6 +92,7 @@ void main() {
   late ScriptedLocalGames thisFile;
   late ScriptedLocalGames myGames;
   late Explorer explorer;
+  WholeGames? whole;
 
   setUp(() async {
     fixture = await openSession(chapter);
@@ -98,6 +101,7 @@ void main() {
     book = ScriptedBook(present: true);
     thisFile = ScriptedLocalGames();
     myGames = ScriptedLocalGames();
+    whole = null;
   });
 
   tearDown(() {
@@ -114,6 +118,7 @@ void main() {
       book: book,
       thisFile: thisFile,
       myGames: myGames,
+      whole: whole,
     );
     // A pane shows it: nothing is asked for a table nobody sees.
     explorer.addListener(_shown);
@@ -529,36 +534,32 @@ void main() {
     }
 
     test('past it an empty answer says where the table stops, not that '
-        'there are no games, and offers the line as a search', () async {
+        'there are no games, and offers the position as a search', () async {
       book.answer = (_, _) => const BookFound(ExplorerAnswer.empty);
       await startAt(31);
       expect(
         (explorer.state as ExplorerNothing).sentence,
         'The TWIC table stops at move 15.',
       );
-      final rule = explorer.deeperGames!.rules.single;
-      expect(rule.field, movesField);
-      expect(rule.rule, FilterRule.startsWith);
-      expect(rule.value, startsWith('1.Nf3 Nf6 2.Ng1 Ng8 3.Nf3'));
-      expect(rule.value, endsWith('16.Ng1'));
+      expect(explorer.everyGame, GameFilter.none);
     });
 
     test('the search keeps to classical games when the table does', () async {
       book.answer = (_, _) => const BookFound(ExplorerAnswer.empty);
       await startAt(30, classicalOnly: true);
-      expect(explorer.deeperGames!.rules.last.field, gameTypeField);
-      expect(explorer.deeperGames!.rules.last.value, 'Classical');
+      expect(explorer.everyGame!.rules.single.field, gameTypeField);
+      expect(explorer.everyGame!.rules.single.value, 'Classical');
     });
 
-    test('inside it an empty answer is about the first 15 moves, and a '
-        'search of the same line would find nothing more', () async {
+    test('inside it an empty answer is about the first 15 moves, and '
+        'games may have got there later', () async {
       book.answer = (_, _) => const BookFound(ExplorerAnswer.empty);
       await startAt(29);
       expect(
         (explorer.state as ExplorerNothing).sentence,
         'No TWIC games reached this position by move 15.',
       );
-      expect(explorer.deeperGames, isNull);
+      expect(explorer.everyGame, isNotNull);
       explorer.choose(explorer.choice.copyWith(classicalOnly: true));
       await pumpEventQueue();
       expect(
@@ -567,11 +568,46 @@ void main() {
       );
     });
 
-    test('moves a quicker order reached still show past it, with the way on '
-        'to the games that got there later', () async {
+    test('moves a quicker order reached still show past it, and say they '
+        'are not all', () async {
       await startAt(32);
       expect(explorer.state, isA<ExplorerShown>());
-      expect(explorer.deeperGames, isNotNull);
+      expect(explorer.countsFirstMoves, isTrue);
+      expect(explorer.everyGame, isNotNull);
+    });
+
+    test('past it the games themselves answer, and an answer the board has '
+        'left behind is not taken for one that found nothing', () async {
+      book.answer = (_, _) => const BookFound(ExplorerAnswer.empty);
+      final corpus = WholeCorpus();
+      whole = WholeGames(corpus: corpus, path: '/master_games.db');
+      await startAt(32);
+      expect(corpus.reached.single, fixture.session.cursor.fen);
+      fixture.session.cursor.back();
+      await pumpEventQueue();
+      corpus.answer(1, played: 'g1f3');
+      await pumpEventQueue();
+      fixture.session.cursor.forward();
+      await pumpEventQueue();
+      expect(corpus.reached, hasLength(3), reason: 'asked again');
+      corpus.answer(2, played: 'g1f3');
+      await pumpEventQueue();
+      expect(shown().rows.single.san, 'Nf3');
+      expect(shown().answer.games.single.white, 'Whole');
+      expect(explorer.countsFirstMoves, isFalse);
+    });
+
+    test('games that never get there say so of whole games', () async {
+      book.answer = (_, _) => const BookFound(ExplorerAnswer.empty);
+      final corpus = WholeCorpus();
+      whole = WholeGames(corpus: corpus, path: '/master_games.db');
+      await startAt(32);
+      corpus.answer(0);
+      await pumpEventQueue();
+      expect(
+        (explorer.state as ExplorerNothing).sentence,
+        'No TWIC games reached this position.',
+      );
     });
 
     test(
@@ -594,8 +630,7 @@ void main() {
       },
     );
 
-    test('a line from a position of its own cannot be searched by moves: '
-        'every master game starts at the start', () async {
+    test('a position set up can be searched for as any other', () async {
       book.answer = (_, _) => const BookFound(ExplorerAnswer.empty);
       fixture = await openSession(deepChapter);
       await start();
@@ -605,7 +640,7 @@ void main() {
         (explorer.state as ExplorerNothing).sentence,
         'The TWIC table stops at move 15.',
       );
-      expect(explorer.deeperGames, isNull);
+      expect(explorer.everyGame, GameFilter.none);
     });
   });
 

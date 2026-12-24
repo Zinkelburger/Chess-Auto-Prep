@@ -12,7 +12,6 @@ import '../features/settings/setting_rows.dart';
 import '../features/tournaments/tournament_run.dart';
 import '../features/trainer/train_pane.dart';
 import '../storage/finds_store.dart';
-import '../storage/master_corpus.dart' show CorpusFilter;
 import '../ui/confirm_dialog.dart';
 import '../ui/listening_state.dart';
 import '../ui/move_notation.dart';
@@ -33,6 +32,7 @@ import '../workspace/workspace_keys.dart';
 import '../workspace/workspace_tabs.dart';
 import '../workspace/workspace_view.dart';
 import 'board_doors.dart';
+import 'database_view.dart';
 import 'draft_lines.dart';
 import 'full_screen.dart';
 import 'job_door.dart';
@@ -681,9 +681,10 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     ),
   );
 
-  /// The Databases page on the master games [rules] keep.
+  /// The Databases page on the master games that reach the board's position,
+  /// of the ones [rules] keep.
   void _searchGames(GameFilter rules) {
-    unawaited(widget.databases.search(CorpusFilter(rules: rules)));
+    (_views[Mode.databases]! as DatabasesView).searchBoard(rules);
     _requests.switchTo(Mode.databases);
   }
 
