@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'column_top.dart';
 import 'list_sizes.dart';
 import 'theme.dart';
 
@@ -57,9 +58,12 @@ class _NavigationPagesState extends State<NavigationPages> {
   Widget _tab(BuildContext context, int index, String label) {
     final scheme = Theme.of(context).colorScheme;
     final selected = _selected == index;
+    final words = Theme.of(context).textTheme.bodySmall;
+    final chosen = words?.copyWith(fontWeight: FontWeight.w600);
     return Expanded(
-      // By the length of its word, so that large text cuts neither.
-      flex: label.length,
+      // By the width of its word, so that large text cuts neither, and as the
+      // chosen one, so that choosing moves neither.
+      flex: wordsWidth(context, label, chosen).round(),
       child: Padding(
         padding: const EdgeInsets.symmetric(
           vertical: paneTabInset,
@@ -80,12 +84,10 @@ class _NavigationPagesState extends State<NavigationPages> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(paneTabRadius),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+                padding: const EdgeInsets.symmetric(horizontal: columnTabInset),
                 minimumSize: const Size(0, paneTabHeight - 2 * paneTabInset),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                textStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontWeight: selected ? FontWeight.w600 : null,
-                ),
+                textStyle: selected ? chosen : words,
               ),
               child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
