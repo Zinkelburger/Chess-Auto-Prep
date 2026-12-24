@@ -1,12 +1,14 @@
 import 'dart:io';
 
 import 'package:chess_auto_prep/app/mode.dart';
+import 'package:chess_auto_prep/ui/app_keys.dart';
 import 'package:chess_auto_prep/workspace/reading/edit_switch.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/app_fonts.dart';
 import '../support/monkey/monkey.dart';
 import '../support/monkey/monkey_acts.dart';
+import '../support/monkey/monkey_files.dart';
 import '../support/monkey/monkey_window.dart' show Profile;
 import '../support/props.dart';
 
@@ -32,6 +34,11 @@ void main() {
         (sitting) => Monkey(tester, sitting, scratch, trace: trace).play(),
         runs: 6,
         regressions: [
+          // Closed on a rename while autoplay went on moving.
+          Sitting(Profile.broken, [
+            Press(AppKey.play),
+            Files(FileAct.rename, 2),
+          ], hurried: true),
           // The window closed between the study being made and its link.
           Sitting(Profile.games, [
             Open(Mode.players, 'p3'),

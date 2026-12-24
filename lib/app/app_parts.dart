@@ -326,6 +326,7 @@ final class AppParts {
   void prepareToClose() {
     _place.flush();
     requests.cancelPending();
+    documents.autoplay.stop();
     players.stop();
     databases.download?.stop();
     tournaments?.stop();
