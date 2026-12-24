@@ -182,6 +182,34 @@ void main() {
     expect(found.gaps, 0, reason: 'the book is not about 1.e4 or 2.Bf4');
   });
 
+  test('a first move on the way to a chapter that starts later is no gap, '
+      'whatever another chapter plays', () {
+    final found = likelyLines(
+      alexPlays([
+        (6, '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7'),
+        (5, '1. e4 e5'),
+        (4, '1. c4 e5'),
+      ]),
+      [
+        ...blackBook({
+          'Indian': linesOf(
+            ['3. Nc3 Bg7'],
+            tags:
+                '[SetUp "1"]\n[FEN "rnbqkb1r/pppppp1p/5np1/8/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3"]\n',
+          ),
+        }),
+        ...blackBook({
+          'Open': linesOf(['1. e4 e5']),
+        }),
+      ],
+    );
+    expect(
+      [for (final line in found.lines) (moves(line), line.gaps.length)],
+      [('d4 Nf6 c4 g6 Nc3', 0), ('e4', 0), ('c4', 1)],
+    );
+    expect(found.onTheWay, isNotEmpty);
+  });
+
   test('of a person with a few games, every one counts', () {
     final book = blackBook({
       'Open': linesOf(['1. e4 e5 2. Nf3 Nc6']),

@@ -165,6 +165,7 @@ class _PlayerTreePaneState extends State<PlayerTreePane> {
     final plays = here.moves.where((move) => move.san != nullMoveSan).toList();
     final theirs = fen.whiteToMove == (analysis.side == Side.white);
     final scarce = analysis.gameIndexes.length < scarceGames;
+    final onTheWay = widget.book.as(analysis.side).onTheWay;
     ExplorerMoveRow row(ExplorerRow row, BookMove? move) => ExplorerMoveRow(
       key: ValueKey(row.uci),
       row: row,
@@ -172,7 +173,8 @@ class _PlayerTreePaneState extends State<PlayerTreePane> {
       gap:
           theirs &&
           plays.isNotEmpty &&
-          isCommonReply(row.games, answer.total, scarce: scarce),
+          isCommonReply(row.games, answer.total, scarce: scarce) &&
+          !onTheWay.contains(row.after.position),
       onHover: (anchor) => _hover.rest(
         anchor,
         from: fen,

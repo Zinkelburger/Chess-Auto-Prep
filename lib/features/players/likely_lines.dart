@@ -122,7 +122,11 @@ final class LikelyLine {
 
 /// What one colour of their games says about the user's book.
 final class LikelyLines {
-  const LikelyLines({required this.games, required this.lines});
+  const LikelyLines({
+    required this.games,
+    required this.lines,
+    this.onTheWay = const {},
+  });
 
   /// How many games it is from.
   final int games;
@@ -130,9 +134,17 @@ final class LikelyLines {
   /// The most likely first.
   final List<LikelyLine> lines;
 
+  /// The positions ([Fen.position]) their games go through to where a chapter
+  /// of the book starts from a position set up. The book has nothing there
+  /// and still knows where it goes: they are no gaps.
+  final Set<String> onTheWay;
+
   /// How many of [lines] have a gap in them.
   int get gaps => lines.where((line) => line.gaps.isNotEmpty).length;
 }
+
+/// What [TheirGames.wayTo] says.
+typedef WayTo = ({double chance, List<String> sans, Set<String> through});
 
 /// The person's games of one colour, as the walk asks them.
 abstract interface class TheirGames {
@@ -146,9 +158,9 @@ abstract interface class TheirGames {
   LikelyRecord at(Fen fen);
 
   /// How likely they are to come to [fen] when the user plays for it, by any
-  /// order of moves the games had, and the moves of one of them; null when
-  /// none did.
-  ({double chance, List<String> sans})? wayTo(Fen fen);
+  /// order of moves the games had, the moves of one of them, and the positions
+  /// ([Fen.position]) those orders go through; null when none did.
+  WayTo? wayTo(Fen fen);
 }
 
 /// The likeliest ways the person of [games] goes into [book], the user
@@ -158,7 +170,7 @@ abstract interface class TheirGames {
 LikelyLines likelyLines(TheirGames games, List<BookChapter> book) =>
     games.count == 0 || book.isEmpty
     ? LikelyLines(games: games.count, lines: const [])
-    : LikelyLines(games: games.count, lines: _Walk(games, book).lines());
+    : _Walk(games, book).found();
 
 /// A position of the book with the user to play, or a reply it lacks.
 final class _Ours {
@@ -210,12 +222,16 @@ final class _Walk {
   final _books = <String, _BookHere>{};
   final _theirs = <String, _Theirs>{};
   final _ours = <String, _Ours>{};
+  final _onTheWay = <String>{};
   late final _entries = [
     for (final start in {for (final chapter in book) chapter.index.start})
       ?_entry(start),
   ];
 
-  List<LikelyLine> lines() {
+  LikelyLines found() =>
+      LikelyLines(games: games.count, lines: _lines(), onTheWay: _onTheWay);
+
+  List<LikelyLine> _lines() {
     var rows = {
       for (final entry in _entries) ...[?entry.ours, ..._common(entry.their)],
     }.toList();
@@ -254,6 +270,7 @@ final class _Walk {
     }
     final way = games.wayTo(start);
     if (way == null) return null;
+    _onTheWay.addAll(way.through);
     return (
       chance: way.chance,
       their: ours ? const [] : [_theirsAt(start, way.sans)],
@@ -273,10 +290,12 @@ final class _Walk {
       isCommonReply(games, at.total, scarce: scarce);
 
   /// The common replies from [at]; where a line of the book ends, only those
-  /// that come back to another of its lines.
-  Iterable<(int, _Ours)> _commonAt(_Theirs at) => at.replies.where(
-    (reply) => _isCommon(reply.$1, at) && (at.goesOn || reply.$2.answered),
-  );
+  /// that come back to another of its lines, and none that is [_onTheWay].
+  Iterable<(int, _Ours)> _commonAt(_Theirs at) => at.replies.where((reply) {
+    final (games, ours) = reply;
+    if (!_isCommon(games, at)) return false;
+    return ours.answered || at.goesOn && !_onTheWay.contains(ours.fen.position);
+  });
 
   List<_Ours> _common(List<_Theirs> from) => {
     for (final at in from)
@@ -485,7 +504,7 @@ final class NoGames implements TheirGames {
   @override
   LikelyRecord at(Fen fen) => (games: 0, wins: 0, draws: 0, losses: 0);
   @override
-  ({double chance, List<String> sans})? wayTo(Fen fen) => null;
+  WayTo? wayTo(Fen fen) => null;
 }
 
 /// The games of a corpus that the filters keep.
@@ -523,7 +542,7 @@ final class CorpusGames implements TheirGames {
   }
 
   @override
-  ({double chance, List<String> sans})? wayTo(Fen fen) {
+  WayTo? wayTo(Fen fen) {
     final target = _corpus.at(fen, _side);
     if (target == null || !target.start.isAt(Fen.initial.position)) return null;
     final there = target.games.intersection(_kept);
@@ -550,6 +569,13 @@ final class CorpusGames implements TheirGames {
       return seen[at.position] = chance;
     }
 
-    return (chance: from(Fen.initial), sans: target.line);
+    return (
+      chance: from(Fen.initial),
+      sans: target.line,
+      through: {
+        for (final MapEntry(key: position, value: chance) in seen.entries)
+          if (chance > 0) position,
+      },
+    );
   }
 }

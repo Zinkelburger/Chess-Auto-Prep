@@ -296,9 +296,9 @@ reply is common when it was played more than once and in at least one game of
 twenty there. A way's likelihood is the product of the shares of the replies
 along it, and the likeliest way is split into its common replies while their
 games mostly agree on them, until there would be more than eight. A chapter
-that starts from a set-up position is entered as their games come to it. A
-reply where a line of the book simply ends is not a gap. It is worked out from
-the stored games and the book alone as soon as the tab is up; no engine runs.
+that starts from a set-up position is entered as their games come to it, and
+the moves on the way there are no gaps. Nor is a reply where a line of the book
+simply ends. It is worked out from the stored games and the book alone as soon as the tab is up; no engine runs.
 
 **Train these lines** — My book tab or Actions → a sitting over the opening book
 with the lines through those ways ticked, twenty at most: every way gets one,
