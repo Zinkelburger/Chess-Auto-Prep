@@ -101,7 +101,7 @@ final class PlayerBook extends ChangeNotifier {
   LinePick? get pick {
     final side = analysis.side;
     final likely = as(side);
-    if (!likely.lines.any((line) => line.answered)) return null;
+    if (!anythingToTrain(likely)) return null;
     final games = _games(side);
     return (book) => linesToTrain(likely, games, book, side: side.opposite);
   }

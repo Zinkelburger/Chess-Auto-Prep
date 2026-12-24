@@ -212,9 +212,9 @@ void main() {
   });
 
   testWidgets('a book their games never go into says so', (tester) async {
-    await show(tester, white: [(12, '1. e4 c5')]);
+    await show(tester, white: const [], black: [(12, '1. e4 c5')]);
     const text =
-        '// Color: Black\n\n[Event "1"]\n[SetUp "1"]\n'
+        '// Color: White\n\n[Event "1"]\n[SetUp "1"]\n'
         '[FEN "4k3/8/8/8/8/8/8/4K3 w - - 0 1"]\n\n1. Kd2 Kd7 *\n';
     w.store.documents[kidMain] = Opened(text, scriptedRevision(text));
     w.shelf.forget();
@@ -222,7 +222,7 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
     await tester.pump();
-    expect(find.text('None of them go into your Black book.'), findsOneWidget);
+    expect(find.text('None of them go into your White book.'), findsOneWidget);
     expect(train(tester).onPressed, isNull);
   });
 

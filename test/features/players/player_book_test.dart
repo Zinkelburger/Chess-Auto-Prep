@@ -122,6 +122,19 @@ void main() {
     expect(book().pick, isNull);
   });
 
+  test('a book whose one line their games follow to its end can be '
+      'trained', () async {
+    writeBook('1. e4 e5 2. Nf3 Nc6 3. Bb5 *');
+    book().watch();
+    await settle();
+    final found = book().as(Side.white);
+    expect(found.lines.map((line) => line.answered), everyElement(isFalse));
+    final lines = trainedLines({
+      'Main': '[Event "1"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 *\n',
+    });
+    expect(book().pick!(lines), lines);
+  });
+
   test('only the lines of the colour they are met with are picked', () async {
     book().watch();
     await settle();

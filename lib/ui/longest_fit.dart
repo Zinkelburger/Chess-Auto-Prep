@@ -15,9 +15,11 @@ class LongestFit extends StatelessWidget {
     builder: (context, constraints) {
       final scaler = MediaQuery.textScalerOf(context);
       final direction = Directionality.of(context);
+      // As [Text] draws it, letter spacing and all.
+      final drawn = DefaultTextStyle.of(context).style.merge(style);
       final shown = choices.firstWhere((choice) {
         final painter = TextPainter(
-          text: TextSpan(text: choice, style: style),
+          text: TextSpan(text: choice, style: drawn),
           textDirection: direction,
           textScaler: scaler,
           maxLines: 1,

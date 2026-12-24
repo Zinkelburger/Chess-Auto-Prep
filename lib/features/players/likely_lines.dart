@@ -10,12 +10,10 @@ import '../../storage/chapter_files.dart';
 import '../../workspace/book/walked_book.dart';
 import 'their_games.dart';
 
-/// Whether a reply played in [games] of the [total] games that went on from
-/// a position is common enough to prepare for: one game in twenty, and more
-/// than once. Of a person with only a few games ([scarce]) every game counts,
-/// being all there is to go by.
-bool isCommonReply(int games, int total, {required bool scarce}) =>
-    games >= (scarce ? 1 : 2) && games * 20 >= total;
+/// How many games it takes to say that they play a move: one may be a stray.
+/// Of a person with fewer than [scarceGames] every game counts, being all
+/// there is to go by.
+const _leastPlayed = 2;
 
 /// With fewer games of one colour than this, every reply counts.
 const scarceGames = 10;
@@ -121,8 +119,9 @@ final class LikelyLine {
   /// Whether the book has a move here. Where it has none the line is a gap.
   final bool answered;
 
-  /// The positions ([Fen.position]) where lines of the book go on from here:
-  /// this one, or those a move of the user's comes back to.
+  /// The positions ([Fen.position]) where the book has its lines through
+  /// here: this one, also when they all end on it, or those a move of the
+  /// user's comes back to. None for a reply it does not have.
   final Set<String> takenUp;
 
   /// Where the book has this position, or for a gap the one before it.
@@ -228,18 +227,21 @@ final class _Walk {
   _Walk(this.games, List<BookChapter> chapters)
     : _chapters = chapters,
       _side = chapters.first.index.side,
-      _scarce = games.count < scarceGames {
+      _least = games.count < scarceGames ? 1 : _leastPlayed {
     _ways = [
       for (final start in {for (final chapter in chapters) chapter.index.start})
-        if (!start.isAt(Fen.initial.position)) ?games.wayTo(start),
+        if (!start.isAt(Fen.initial.position))
+          ?games.wayTo(start, atLeast: _least),
     ];
-    if (_ways.isNotEmpty) _follow(Fen.initial);
+    _follow(Fen.initial);
   }
 
   final TheirGames games;
   final List<BookChapter> _chapters;
   final Side _side;
-  final bool _scarce;
+
+  /// How often they must have played a move for it to say what they play.
+  final int _least;
   late final _walked = WalkedBook(
     others: [for (final chapter in _chapters) (chapter.ref, chapter.index)],
   );
@@ -247,7 +249,8 @@ final class _Walk {
 
   /// The positions on the way to a chapter where the book has nothing else to
   /// play: what they play there instead is a gap in it. Where it has moves of
-  /// its own, those are its answer to a game that goes elsewhere.
+  /// its own, those are its answer to a game that goes elsewhere. The first
+  /// move is always one of them.
   final _onlyWay = <String>{};
 
   final _books = <String, _BookHere>{};
@@ -275,7 +278,8 @@ final class _Walk {
 
   void _follow(Fen fen) {
     final position = fen.position;
-    if (!_leadsOn(position) || !_onlyWay.add(position)) return;
+    final starts = fen.isAt(Fen.initial.position);
+    if (!starts && !_leadsOn(position) || !_onlyWay.add(position)) return;
     final ours = _isOurs(fen);
     if (ours && _bookAt(fen).answers) {
       _onlyWay.remove(position);
@@ -316,13 +320,14 @@ final class _Walk {
         _theirsAt(node.fen, [...at.sans, node.san]),
   ];
 
-  /// Where a line of the book has ended a single game is no reason to have
-  /// gone on, however few there are.
-  bool _isCommon(_Reply reply, _Theirs at) => isCommonReply(
-    reply.games,
-    at.total,
-    scarce: _scarce && !(at.book.holds && !at.book.writes),
-  );
+  /// Whether a reply is common enough to prepare for: one game in twenty, and
+  /// more than a stray. Where a line of the book has ended a single game is
+  /// no reason to have gone on, however few there are.
+  bool _isCommon(_Reply reply, _Theirs at) {
+    final ended = at.book.holds && !at.book.writes;
+    return reply.games >= (ended ? _leastPlayed : _least) &&
+        reply.games * 20 >= at.total;
+  }
 
   bool _isGap(_Reply reply, _Theirs at) =>
       _isCommon(reply, at) &&
@@ -331,8 +336,8 @@ final class _Walk {
       !reply.to.book.answers;
 
   /// The common replies at [at]: those the user has a move against, and the
-  /// gaps. On the way to a chapter the ones that go there, however few games
-  /// each is.
+  /// gaps. On the way to a chapter the ones that go there, however rare each
+  /// is.
   List<_Reply> _met(_Theirs at) => at.met ??= () {
     bool follows(_Reply reply) =>
         reply.to.book.answers || _isOnTheWay(reply.to);
@@ -342,7 +347,11 @@ final class _Walk {
     ];
     return common.any(follows) || !_leadsOn(at.fen.position)
         ? common
-        : [...common, ...at.replies.where(follows)];
+        : [
+            ...common,
+            for (final reply in at.replies)
+              if (reply.games >= _least && follows(reply)) reply,
+          ];
   }();
 
   Set<String> gapsAt(Fen fen) => _isOurs(fen)
@@ -447,7 +456,9 @@ final class _Walk {
   double _chance(_Ours target) =>
       _chances[target] ??= _chanceBeside(target, const {});
 
-  /// [_chance], but for the games that go through one of [others] first.
+  /// [_chance], but for the games that go through one of [others] first. What
+  /// they go on with after a move of the user's that one game had, that game
+  /// does not say.
   double _chanceBeside(_Ours target, Set<_Ours> others) {
     final seen = <_Theirs, double>{};
     late final double Function(_Ours) ours;
@@ -456,7 +467,9 @@ final class _Walk {
       seen[at] = 0;
       return seen[at] = at.replies.fold(
         0.0,
-        (sum, reply) => sum + reply.games / at.total * ours(reply.to),
+        (sum, reply) => reply.games < _least
+            ? sum
+            : sum + reply.games / at.total * ours(reply.to),
       );
     }
 
@@ -587,7 +600,7 @@ final class _BookHere {
     };
   }();
 
-  late final Set<String> takenUp = writes
+  late final Set<String> takenUp = holds && _back.isEmpty
       ? {_fen.position}
       : {for (final node in _back) node.fen.position};
 
