@@ -1,6 +1,7 @@
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/generation/legal_moves.dart';
 import 'package:chess_auto_prep/chess/generation/mainline_book.dart';
+import 'package:chess_auto_prep/chess/generation/search_node.dart';
 import 'package:chess_auto_prep/chess/pgn/analysis_board.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/engines/on_demand_evaluator.dart';
@@ -13,7 +14,7 @@ import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
 import 'package:chess_auto_prep/workspace/search/fill_gaps.dart';
 import 'package:chess_auto_prep/workspace/search/fill_states.dart';
 import 'package:chess_auto_prep/workspace/search/search_pane.dart';
-import 'package:dartchess/dartchess.dart' show Side;
+import 'package:dartchess/dartchess.dart' show Position, Role, Side;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -25,6 +26,33 @@ import '../support/session_fixture.dart';
 
 /// White king and pawn against a bare king: few moves, so a book is small.
 const kingAndPawn = '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1';
+
+/// The ends of [node]'s lines that come before [plies] half-moves with the
+/// game not over.
+List<SearchNode> _endsBefore(int plies, SearchNode node) => switch (node) {
+  OurNode(:final candidates) => [
+    for (final c in candidates) ..._endsBefore(plies - 1, c.child),
+  ],
+  OpponentNode(:final replies) => [
+    for (final r in replies) ..._endsBefore(plies - 1, r.child),
+  ],
+  TerminalNode() => const [],
+  _ => plies > 0 ? [node] : const [],
+};
+
+/// The longest of [node]'s lines, as UCI.
+List<String> _longest(SearchNode node) => [
+  for (final (uci, child) in switch (node) {
+    OurNode(:final candidates) => [
+      for (final c in candidates) (c.move.uci, c.child),
+    ],
+    OpponentNode(:final replies) => [
+      for (final r in replies) (r.move.uci, r.child),
+    ],
+    _ => const <(String, SearchNode)>[],
+  })
+    [uci, ..._longest(child)],
+].fold(const [], (a, b) => b.length > a.length ? b : a);
 
 /// The Expectimax tab while a ChessDB mainline book is built: what its
 /// button offers and what its status says.
@@ -39,16 +67,29 @@ void main() {
   /// Told each question ChessDB is asked, by its number.
   late void Function(int asked) onAsked;
 
+  /// Whether the pawns furthest back move first, so nothing repeats.
+  late bool pawnsFirst;
+
   /// Whether ChessDB knows no position at all, and the engine then asked.
   late bool unknown;
   late ScriptedEngine engine;
+
+  List<NamedMove> choices(Position board) {
+    final legal = legalMovesOf(board);
+    bool pawn(NamedMove move) =>
+        board.board.roleAt(move.move.from) == Role.pawn;
+    return [
+      if (pawnsFirst) ...legal.where(pawn),
+      if (pawnsFirst) ...legal.where((m) => !pawn(m)) else ...legal,
+    ].take(2).toList();
+  }
 
   /// ChessDB scores the first two legal moves everywhere, the first best.
   http.Response chessDb(http.Request request) {
     onAsked(++asked);
     if (unknown) return http.Response('unknown', 200);
     final board = positionOf(request.url.queryParameters['board']!);
-    final moves = legalMovesOf(board).take(2).toList();
+    final moves = choices(board);
     return http.Response(
       [
         for (final (i, move) in moves.indexed)
@@ -63,6 +104,7 @@ void main() {
     limit = 1000;
     onAsked = (_) {};
     unknown = false;
+    pawnsFirst = false;
     engine = ScriptedEngine();
     fixture = await openSession('[Event "x"]\n[Result "*"]\n\n*\n');
     analysis = EngineAnalysis(
@@ -92,7 +134,7 @@ void main() {
         ),
         // Masters play the first two legal moves everywhere.
         practiceAt: (fen) async => [
-          for (final move in legalMovesOf(positionOf(fen.value)).take(2))
+          for (final move in choices(positionOf(fen.value)))
             (uci: move.uci, games: 100),
         ],
         engine: OnDemandEvaluator(
@@ -222,6 +264,42 @@ void main() {
     expect(find.textContaining('Finished · '), findsNothing);
     expect(find.text('Make lines'), findsNothing);
     await fixture.session.open(fixture.ref);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Finished · '), findsOneWidget);
+    expect(find.text('Make lines'), findsOneWidget);
+  });
+
+  testWidgets('a book gone on from inside runs its lines to full length '
+      'from there', (tester) async {
+    // The kings alone would repeat long before a line is full.
+    pawnsFirst = true;
+    await fixture.session.showAnalysisBoard(analysisBoard(side: Side.white));
+    await pump(tester);
+    await run(tester, 'Build');
+    final line = _longest(fill.found!.tree);
+    expect(line, hasLength(MainlineConfig.fullLinePlies));
+    line.take(6).forEach(fixture.session.playMove);
+    await tester.pumpAndSettle();
+    await run(tester, 'Resume');
+    expect((fill.state as FillDone).complete, isTrue);
+    // ChessDB knows every position here, so only its length ends a line.
+    final short = _endsBefore(MainlineConfig.fullLinePlies, fill.found!.tree);
+    expect(short, isEmpty);
+  });
+
+  testWidgets('what became of an analysis board\'s run is not said over a '
+      'chapter, but is over the chapter it was saved as', (tester) async {
+    await pump(tester);
+    await run(tester, 'Build');
+    expect(find.textContaining('Finished · '), findsOneWidget);
+    await fixture.session.open(fixture.ref);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Finished · '), findsNothing);
+    fixture.externalEdit(
+      '// Color: White\n[Event "Main"]\n[Result "*"]\n[FEN "$kingAndPawn"]\n'
+      '[SetUp "1"]\n\n*',
+    );
+    await fixture.session.reloadFromDisk();
     await tester.pumpAndSettle();
     expect(find.textContaining('Finished · '), findsOneWidget);
     expect(find.text('Make lines'), findsOneWidget);

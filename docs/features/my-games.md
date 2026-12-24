@@ -156,8 +156,9 @@ Stockfish of its own at depth 15. The review is an engine job like a search or
 an audit: the top bar names it (`Review of your games · running`, which leads
 back here), the board engine goes on beside it on the cores it leaves, and
 while another job runs it says which one to stop first and keeps the games
-queued. A move is `?!`, `?` or `??` when it drops the mover's Lichess-style
-winning chance by 0.1, 0.2 or 0.3; each becomes a puzzle from the position
+queued. A move is `?!`, `?` or `??` by the rule of a [game
+review](pgn-viewer.md), a forced mate missed or allowed included; each becomes
+a puzzle from the position
 before it, the engine's line as the answer. Status lines: `Getting your recent
 games…`, `Looking for your mistakes… 3 of 20`, `Review complete · 4 new
 puzzles`. Failures: `Set a username first.`; `Analysis failed: {detail}.`;

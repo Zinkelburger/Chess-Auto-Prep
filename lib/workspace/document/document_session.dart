@@ -485,8 +485,13 @@ final class DocumentSession extends ChangeNotifier {
   /// The analysis board as it was left or, given [board], [board] on a new
   /// one, or on the one up when nothing was played or edited on it. False
   /// when another document was asked for meanwhile, or the session went.
-  Future<bool> showAnalysisBoard([Chapter? board, CopySaved? copy]) =>
-      _analysis.show(board, copy);
+  /// [passing] is one of many positions looked at in turn: the next takes
+  /// its place unless something was done on it.
+  Future<bool> showAnalysisBoard([
+    Chapter? board,
+    CopySaved? copy,
+    bool passing = false,
+  ]) => _analysis.show(board, copy, passing: passing);
 
   Future<bool> restoreAnalysisPage(KeptBoard page, [CopySaved? copy]) =>
       _analysis.restore(page, copy);
