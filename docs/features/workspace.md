@@ -173,7 +173,7 @@ Top to bottom, left to right:
   My games` (one typeable `Database` box when narrow), `Filters` at its end for
   the chosen source's chips (folded by default; Lichess `Speed` and `Rating`,
   defaults Blitz/Rapid/Classical and 2000/2200/2500; TWIC `Classical OTB only`
-  and `Download TWIC…`; none for Masters). One line names the board's opening
+  with `Download TWIC…` and `Search in Databases` beside it; none for Masters). One line names the board's opening
   (`C60 Ruy Lopez`, from the bundled lichess book by position; it keeps the
   last named one and is blank, same height, before the first). The table:
   `Move` (ticked when the chapter plays it), `Games` (count and share, `<1%`),
@@ -315,15 +315,20 @@ TWIC`; `Download the TWIC database to explore master games offline.` with
 index for this database is not built. Turn off Classical OTB only to see all
 games.`
 
-TWIC's table counts each game's first 15 moves (`bookPlies`), so an empty
-answer never says there are no games: up to move 15 it reads `No TWIC games
-reached this position by move 15.` (`No classical TWIC games …`), past it `The
-TWIC table stops at move 15.` with `Search in Databases`, which opens
-[Databases](databases.md) with the board's line as a `Moves` rule (and `Game
-type is Classical` with the filter on) and searches whole games. Past move 15
-a position a quicker order reached keeps its rows, with `Only games that got
-here by move 15 are counted.` and the same button. A line from a position of
-its own has no button: every master game starts at the start.
+TWIC's table counts each game's first 15 moves (`bookPlies`). Past them, and
+at a position none of its games had reached by then (a set-up ending, a rare
+line), the games themselves are gone through (`WholeGames`, the
+[Databases](databases.md) search; under a second or two) and the strongest
+listed. That needs every game indexed; until then an empty answer reads `No
+TWIC games reached this position by move 15.` (`No classical TWIC games …`)
+or, past it, `The TWIC table stops at move 15.`, and rows a quicker order
+reached carry `Only games that got here by move 15 are counted.` `Search in
+Databases`, beside `Download TWIC…` over the table, opens Databases on the
+board's position, with the moves that led there and `Game type is Classical`
+with the filter on.
+
+These answers are kept until the master games change: a download, an import,
+an indexing run or a delete drops them and the board's position is asked again.
 
 Past move 25 an empty `This file` or `My games` table reads `Only the first 25
 moves of each game are counted.`
@@ -333,7 +338,8 @@ moves of each game are counted.`
 and redo work as on a chapter; the strip says `Not saved`. The document tab `+`
 opens an empty one. Ctrl+V (`Paste PGN or FEN`) puts a pasted PGN (first
 game, variations and comments kept; `Pasted the first of N games.` when
-there were more), bare moves or a FEN on a new analysis board from any mode;
+there were more), bare moves or a FEN on a new analysis board from any mode
+but Databases, whose own board takes it;
 a game with a move that cannot be read comes as far as it was read, with its
 variations, comments and players (`Pasted the game as far as it could be
 read: …`), except that in Repertoires a PGN becomes a
@@ -434,7 +440,8 @@ key: Esc closes it and nothing else, and no key reaches the board.
   three empty answers in a row on a line (TWIC, on this machine, is asked
   everywhere). Answers cached in memory only (2000
   entries); nothing on disk.
-- **Local sources** — TWIC reads `master_games.db` with no network; `This
+- **Local sources** — TWIC reads `master_games.db` with no network; a search
+  through whole games stops when the board moves on; `This
   file` indexes the open file's main lines to ply 50 (`indexedPlies`) and
   lists 100 games; `My games` reads the downloaded games. An account whose
   games cannot be read is left out and named (`Could not read your Lichess

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:chess_auto_prep/chess/game_filter.dart';
 import 'package:chess_auto_prep/chess/game_shape.dart';
@@ -9,7 +10,8 @@ import 'package:chess_auto_prep/chess/pgn/main_line.dart';
 import 'package:chess_auto_prep/chess/pgn/pgn_reader.dart';
 import 'package:chess_auto_prep/storage/master_corpus.dart';
 import 'package:chess_auto_prep/storage/master_games_import.dart';
-import 'package:chess_auto_prep/storage/master_shapes.dart';
+import 'package:chess_auto_prep/storage/master_index.dart';
+import 'package:chess_auto_prep/storage/master_lines.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
@@ -184,8 +186,12 @@ void main() {
             as CorpusRead<CorpusPage>;
     final count =
         await corpus.count(database, CorpusFilter(rules: rules))
-            as CorpusRead<int>;
-    expect(count.value, page.value.games.length, reason: 'count and page');
+            as CorpusRead<CorpusCount>;
+    expect(
+      count.value.games,
+      page.value.games.length,
+      reason: 'count and page',
+    );
     return [for (final game in page.value.games) game.id]..sort();
   }
 
@@ -352,7 +358,7 @@ void main() {
     var left = games.length;
     final batches = <int>[];
     while (left > 0) {
-      final batch = await indexShapes(database, workers: 2, chunk: 2);
+      final batch = await indexGames(database, workers: 2, chunk: 2);
       batches.add(batch.indexed);
       left = batch.left;
     }
@@ -361,7 +367,7 @@ void main() {
     expect(size.value.unindexed, 0);
     expect(await one(castlingField, castlingOpposite), [2]);
     expect(await one(imbalanceField, 'B vs N'), [1, 2]);
-    expect(await indexShapes(database), (indexed: 0, left: 0));
+    expect(await indexGames(database), (indexed: 0, left: 0));
   });
 
   test('indexing fills in around the games imported since', () async {
@@ -371,7 +377,11 @@ void main() {
     db.close();
     final more = File(p.join(temp.path, 'more.pgn'));
     await more.writeAsString(
-      games.map((g) => g.replaceFirst('Round "1"', 'Round "2"')).join('\n'),
+      games
+          .map(
+            (g) => g.replaceFirst(RegExp('Date "[^"]*"'), 'Date "2001.01.01"'),
+          )
+          .join('\n'),
     );
     expect(importMasterPgn(database, more.path), (games.length, 0));
     final size = await corpus.size(database) as CorpusRead<CorpusSize>;
@@ -379,7 +389,7 @@ void main() {
     expect(await one(castlingField, castlingOpposite), [7]);
     var left = games.length;
     while (left > 0) {
-      left = (await indexShapes(database, workers: 1, chunk: 2)).left;
+      left = (await indexGames(database, workers: 1, chunk: 2)).left;
     }
     expect(await one(castlingField, castlingOpposite), [2, 7]);
     final check = sqlite3.open(database);
@@ -392,14 +402,14 @@ void main() {
       next = (row['last'] as int) + 1;
     }
     expect(next, 2 * games.length + 1);
-    expect(shapedGames(check), 2 * games.length);
+    expect(IndexTable.shapes.gamesIn(check), 2 * games.length);
   });
 
   test('the shape of a stored game is the shape of its moves', () {
-    final shape = shapeOfMovetext(exchange)!;
+    final shape = readMovetext(exchange)!.shape;
     expect(shape.plies, 24);
     expect(shape.castling, castledShort | castledLong << 2);
-    expect(shapeOfMovetext('1. e4 e5 2. Ke3'), isNull);
+    expect(readMovetext('1. e4 e5 2. Ke3'), isNull);
     // What old imports kept where a move should be: unreadable, not thrown.
     for (final junk in [
       '1. +/- +/-',
@@ -407,7 +417,7 @@ void main() {
       '1. e4 e5 2. -- 1',
       '1. 1',
     ]) {
-      expect(shapeOfMovetext(junk), isNull, reason: junk);
+      expect(readMovetext(junk), isNull, reason: junk);
     }
     expect(
       mainLineSans(readGame(games.first).tree),
@@ -453,4 +463,55 @@ void main() {
     // The database is still read afterwards.
     expect(await found(GameFilter.none), [1, 2, 3, 4, 5]);
   });
+
+  // SQLite calling into an isolate that was being killed aborted the whole
+  // process, so a failure here ends the test run rather than the test.
+  test('searches overtaken at any moment stop without harm', () async {
+    final many = p.join(p.dirname(database), 'many.db');
+    File(database).copySync(many);
+    final db = sqlite3.open(many);
+    final columns = [
+      for (final column in db.select('PRAGMA table_info(games)'))
+        if (column['name'] != 'id') column['name'],
+    ].join(', ');
+    db
+      ..execute(
+        'WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n '
+        'WHERE i < 8000) INSERT INTO games ($columns) '
+        'SELECT $columns FROM games, n',
+      )
+      ..close();
+    final some = Int32List.fromList([for (var id = 1; id < 40000; id++) id]);
+    final among = PositionGames(
+      some,
+      Uint16List(some.length),
+      Uint16List(some.length),
+      Uint8List(some.length),
+    );
+    GameFilter only(String field, FilterRule rule, String value) => GameFilter(
+      rules: [HeaderRule(field: field, rule: rule, value: value)],
+    );
+    final player = only(playerField, FilterRule.contains, 'carlsen');
+    final asked = [
+      (among, CorpusFilter(rules: player)),
+      (among, CorpusFilter(rules: player, offset: corpusPageGames)),
+      (among, const CorpusFilter(strongestFirst: true)),
+      (null, CorpusFilter(rules: only(movesField, FilterRule.contains, 'Qh5'))),
+      (null, CorpusFilter(rules: only('Event', FilterRule.regex, '^T.*z'))),
+    ];
+    var stopped = 0;
+    for (var run = 0; run < 300; run++) {
+      final (games, filter) = asked[run % asked.length];
+      final cancel = Future<void>.delayed(
+        Duration(microseconds: 700 * (run % 101)),
+      );
+      final answers = await Future.wait([
+        corpus.search(many, filter, among: games, cancel: cancel),
+        corpus.count(many, filter, among: games, cancel: cancel),
+      ]);
+      stopped += answers.whereType<CorpusFailure<Object>>().length;
+    }
+    expect(stopped, greaterThan(100));
+    expect(await found(GameFilter.none), [1, 2, 3, 4, 5]);
+  }, timeout: const Timeout(Duration(minutes: 5)));
 }

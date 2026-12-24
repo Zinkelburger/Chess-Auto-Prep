@@ -2,15 +2,16 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:chess_auto_prep/features/databases/database_library.dart';
-import 'package:chess_auto_prep/features/databases/databases_screen.dart';
 import 'package:chess_auto_prep/features/databases/twic_download.dart';
 import 'package:chess_auto_prep/storage/disk_usage.dart';
 import 'package:chess_auto_prep/storage/master_corpus.dart';
+import 'package:chess_auto_prep/storage/master_lines.dart';
 import 'package:chess_auto_prep/storage/pending_writes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import '../support/databases_page.dart';
 import '../support/scripted_corpus.dart';
 import '../support/scripted_store.dart';
 import '../support/viewer_fixture.dart';
@@ -158,13 +159,7 @@ void main() {
       final databases = library();
       addTearDown(databases.dispose);
       await tester.runAsync(databases.measure);
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: DatabasesScreen(library: databases, onOpen: (_) {}),
-          ),
-        ),
-      );
+      await tester.pumpWidget(DatabasesPage(databases));
       expect(find.text('Storage · 7.9 KB'), findsOneWidget);
       expect(find.byTooltip('Delete Master games…'), findsNothing);
       await tester.tap(find.text('Storage · 7.9 KB'));
@@ -213,6 +208,7 @@ final class _GrowingCorpus extends ScriptedCorpus {
   Future<CorpusResult<CorpusPage>> search(
     String path,
     CorpusFilter filter, {
+    PositionGames? among,
     Future<void>? cancel,
   }) async => const CorpusRead((games: [], more: false));
   @override

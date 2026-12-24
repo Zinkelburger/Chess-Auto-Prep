@@ -15,6 +15,7 @@ import 'package:chess_auto_prep/chess/pgn/main_line.dart';
 import 'package:chess_auto_prep/chess/pgn/pgn_reader.dart';
 import 'package:chess_auto_prep/chess/players/master_names.dart';
 import 'package:chess_auto_prep/storage/master_book.dart';
+import 'package:chess_auto_prep/storage/master_corpus.dart';
 import 'package:chess_auto_prep/storage/master_games_import.dart';
 import 'package:chess_auto_prep/storage/master_players.dart';
 import 'package:chess_auto_prep/storage/master_search.dart';
@@ -445,13 +446,12 @@ void main() {
       try {
         for (final filter in filters) {
           final query = GameQuery(db, filter);
-          final stored = {
-            for (final row in db.select(
-              'SELECT id FROM games WHERE ${query.where}',
-              query.args,
-            ))
-              row['id'] as int,
-          };
+          final stored = <int>{};
+          query.walk((sql: '1', args: const []), stored.add);
+          if (query.condition case (:final sql, :final args)?) {
+            final asked = db.select('SELECT id FROM games WHERE $sql', args);
+            expect({for (final row in asked) row['id']}, stored);
+          }
           for (final (i, game) in games.indexed) {
             final viewer = filter.keeps(
               (name) => tagValue(game.read.tags, name),
@@ -505,6 +505,67 @@ void main() {
           reason: 'TWIC, after $at plies, classical only: $classicalOnly',
         );
         _checkListed(answer, games, counted, fen);
+      }
+      Directory(folder.path).listSync().forEach((f) => f.deleteSync());
+    },
+    runs: 25,
+    timeout: _busyMachine,
+  );
+
+  forAllAsync(
+    'a position finds the games the viewer finds there, and their moves',
+    _positions,
+    (c) async {
+      final (games, picks) = c;
+      final path = imported(games);
+      const corpus = SqliteMasterCorpus();
+      for (final (which, ply) in picks) {
+        final line = games[which % games.length].line;
+        final at = ply % (line.length + 1);
+        final fen = at == 0 ? Fen.initial : line[at - 1].fen;
+        // Beside a rule on the headers every other time.
+        final rules = GameFilter(
+          rules: [
+            if ((which + ply).isOdd)
+              const HeaderRule(field: 'Result', value: '1-0'),
+          ],
+        );
+        final found = switch (await corpus.reaching(path, fen)) {
+          CorpusRead(:final value) => value,
+          CorpusFailure(:final detail) => fail(detail),
+        };
+        final here = {
+          for (final (i, game) in games.indexed)
+            if (game.read.tree!.mainLineTo(fen) case final to?)
+              i + 1: to.indexes.length,
+        };
+        expect({
+          for (final id in found.games.ids) id: found.games.plyIn(id),
+        }, here);
+        final kept = [
+          for (final id in here.keys)
+            if (rules.keeps((name) => games[id - 1].headers[name])) id,
+        ];
+        final filter = CorpusFilter(rules: rules);
+        final page = await corpus.search(path, filter, among: found.games);
+        final listed = (page as CorpusRead<CorpusPage>).value.games;
+        expect([for (final game in listed) game.id]..sort(), kept);
+        final count = await corpus.count(path, filter, among: found.games);
+        final counted = (count as CorpusRead<CorpusCount>).value;
+        expect(counted.games, kept.length);
+        final played = _counted(
+          [for (final id in kept) games[id - 1]],
+          fen,
+          plies: 1000,
+          firstVisitOnly: true,
+        );
+        expect(_answered(counted.answer!), played);
+        final answer = counted.answer!;
+        expect(
+          answer.whiteTotal + answer.drawTotal + answer.blackTotal,
+          kept.length,
+        );
+        if (rules.isEmpty) expect(_answered(found.answer), played);
       }
       Directory(folder.path).listSync().forEach((f) => f.deleteSync());
     },

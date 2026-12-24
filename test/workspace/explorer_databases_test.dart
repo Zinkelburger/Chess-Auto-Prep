@@ -4,9 +4,11 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/net/lichess_explorer.dart';
 import 'package:chess_auto_prep/storage/master_book.dart';
 import 'package:chess_auto_prep/workspace/explorer/explorer.dart';
+import 'package:chess_auto_prep/workspace/explorer/whole_games.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/scripted_explorer.dart';
+import '../support/whole_corpus.dart';
 
 void main() {
   late ScriptedExplorerApi lichess;
@@ -41,6 +43,46 @@ void main() {
     expect(lichess.asked, isEmpty);
     await databases.ask(Fen.initial, ExplorerChoice.defaults);
     expect(lichess.asked, hasLength(1));
+  });
+
+  group('past the first 15 moves', () {
+    const twic = ExplorerChoice(source: ExplorerSource.twic);
+    const deep = Fen('8/8/8/8/8/k7/p7/K7 w - - 0 60');
+    late WholeCorpus corpus;
+    late ExplorerDatabases databases;
+    setUp(() {
+      corpus = WholeCorpus();
+      databases = ExplorerDatabases(
+        lichess: lichess,
+        book: book,
+        thisFile: thisFile,
+        myGames: myGames,
+        whole: WholeGames(corpus: corpus, path: '/master_games.db'),
+      );
+    });
+
+    test('the games themselves are gone through, and the strongest of them '
+        'named', () async {
+      final asked = databases.ask(deep, twic);
+      await pumpEventQueue();
+      corpus.answer(0, played: 'a1b1');
+      final (answer, _, _) = await asked;
+      expect(answer!.whole, isTrue);
+      expect(answer.moves.single.uci, 'a1b1');
+      expect(answer.games.single.id, '7');
+      expect(answer.games.single.blackElo, isNull);
+      expect(corpus.searched.single.strongestFirst, isTrue);
+    });
+
+    test('the table answers while some games are not indexed, and always for '
+        'a position it knows before then', () async {
+      final (first, _, _) = await databases.ask(Fen.initial, twic);
+      expect(first, same(startAnswer));
+      corpus.unplaced = 1;
+      final (answer, _, _) = await databases.ask(deep, twic);
+      expect(answer, same(startAnswer));
+      expect(corpus.reached, isEmpty);
+    });
   });
 
   test('a missing book and an unreachable network each say so', () async {

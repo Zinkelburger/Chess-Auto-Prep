@@ -817,6 +817,7 @@ const personRowBreak = 720.0;
 /// A named control on one line of a column or a dialog: the row, and the
 /// width a typeable choice takes at its end, which is a number stepper's.
 const fieldRowHeight = 36.0;
+const fieldControlWidth = 144.0;
 
 /// The tournament setup: how wide a choice's box is at the end of its row,
 /// and the least room its two columns of rows stand side by side in.
@@ -826,14 +827,13 @@ const tournamentColumnsWidth = 560.0;
 /// A tick and its words.
 const checkRowHeight = 32.0;
 
-/// The Databases page's rules column: a rule's field, rule and value on
-/// one line ([filterRowWidth]) with room to spare.
-const databaseFiltersWidth = 460.0;
-
-/// The narrowest Databases page that puts the rules beside the games;
-/// under it they stack.
-const databaseColumnsWidth = 900.0;
-const fieldControlWidth = 144.0;
+/// The Databases page: the shares its board, the panes over its games and
+/// their table may take, and where the panes and the top line fold.
+const databaseBoardShare = 0.44;
+const databaseSearchShare = 0.42;
+const databaseMovesShare = 0.48;
+const databasePanesWidth = 620.0;
+const databaseHeadingBreak = 900.0;
 
 /// The bar that says a download or an engine pass is running: a line, not
 /// a stripe.

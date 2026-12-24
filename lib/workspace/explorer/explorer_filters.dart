@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../chess/explorer_choice.dart';
+import '../../chess/game_filter.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/choice_field.dart';
 import '../../ui/fold_button.dart';
@@ -19,6 +20,7 @@ class ExplorerSourceBar extends StatefulWidget {
     this.book,
     this.thisFile,
     this.onDownload,
+    this.onSearchGames,
   });
 
   /// Under the databases while `This file` is chosen: what narrows the
@@ -27,6 +29,10 @@ class ExplorerSourceBar extends StatefulWidget {
 
   final Explorer explorer;
   final VoidCallback? onDownload;
+
+  /// Beside TWIC: asked for every game that reached the position, of the
+  /// ones its filter keeps. Null offers none.
+  final ValueChanged<GameFilter>? onSearchGames;
 
   /// Beside the databases while `Book` is chosen: which book, and the way
   /// to edit them.
@@ -77,6 +83,9 @@ class _ExplorerSourceBarState extends State<ExplorerSourceBar> {
                   icon: const Icon(AppIcons.download, size: IconSize.action),
                   label: const Text('Download TWIC…'),
                 ),
+              if (choice.source == ExplorerSource.twic)
+                if (widget.onSearchGames case final search?)
+                  _SearchButton(explorer: _explorer, onSearch: search),
               if (summary != null)
                 ConstrainedBox(
                   constraints: const BoxConstraints(
@@ -124,6 +133,27 @@ class _ExplorerSourceBarState extends State<ExplorerSourceBar> {
     ),
     null => null,
   };
+}
+
+/// The way to every game that reached the position, not the few listed.
+class _SearchButton extends StatelessWidget {
+  const _SearchButton({required this.explorer, required this.onSearch});
+
+  final Explorer explorer;
+  final ValueChanged<GameFilter> onSearch;
+
+  @override
+  Widget build(BuildContext context) {
+    final rules = explorer.everyGame;
+    return Tooltip(
+      message: 'Every game that reached this position',
+      child: TextButton.icon(
+        onPressed: rules == null ? null : () => onSearch(rules),
+        icon: const Icon(AppIcons.search, size: IconSize.action),
+        label: const Text('Search in Databases'),
+      ),
+    );
+  }
 }
 
 /// The databases side by side, the chosen one pressed.
