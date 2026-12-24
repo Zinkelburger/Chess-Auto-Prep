@@ -210,12 +210,8 @@ void main() {
       'was made for in one step, and goes', (tester) async {
     const proposed =
         '// Color: Black\n// Draft\n\n'
-        '[Event "A"]\n[Result "*"]\n'
-        '[FEN "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"]\n'
-        '[SetUp "1"]\n\n1... e5 2. Nf3 Nc6 *\n\n'
-        '[Event "B"]\n[Result "*"]\n'
-        '[FEN "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"]\n'
-        '[SetUp "1"]\n\n1... e6 2. d4 d5 *\n';
+        '[Event "A"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 *\n\n'
+        '[Event "B"]\n[Result "*"]\n\n1. e4 e6 2. d4 d5 *\n';
     final draft = ChapterRef.at(
       '/repertoires/KID/Main (draft).pgn',
       heading: const ChapterHeading(draft: true),
@@ -236,7 +232,7 @@ void main() {
     await tester.pumpAndSettle();
     final before = w.session.chapter!.lines.length;
     expect(find.textContaining('proposed'), findsNothing);
-    await w.requests.readInRepertoires(draft, const []);
+    await w.requests.readInRepertoires(draft, const ['e4', 'e6']);
     await tester.pumpAndSettle();
     expect(w.session.source?.path, draft.path);
     expect(find.text('2 lines proposed'), findsOneWidget);
@@ -244,6 +240,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(w.session.source, kid);
     expect(w.session.chapter?.lines.length, before + 2);
+    expect(
+      w.session.cursor.currentMove?.san,
+      'e6',
+      reason: 'the chapter opens where the draft was being read',
+    );
     expect(find.text('2 lines added to Main'), findsOneWidget);
     expect(w.store.documents.containsKey(draft), isFalse);
     expect(
