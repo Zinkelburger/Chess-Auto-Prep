@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../ui/app_action.dart';
 import '../ui/app_icons.dart';
+import '../ui/list_row.dart';
 import '../ui/pane_tabs.dart';
 import '../ui/shown_scrollbars.dart';
 import '../ui/text_scale.dart';
@@ -203,7 +204,9 @@ class _ReadingCard extends StatelessWidget {
                 constraints: BoxConstraints(
                   maxHeight: max(
                     0,
-                    card.maxHeight - 2 * navRowHeight - cardPanesMinHeight(context),
+                    card.maxHeight -
+                        _footMost(context) -
+                        cardPanesMinHeight(context),
                   ),
                 ),
                 child: ShownScrollbars(
@@ -233,6 +236,10 @@ class _ReadingCard extends StatelessWidget {
       ),
     );
   }
+
+  /// The most [_foot] takes: the fork's moves, and the arrows on two rows.
+  static double _footMost(BuildContext context) =>
+      rowExtent(context, engineRowHeight) + 1 + 2 * navRowHeight;
 
   /// The fork's moves and the row with the arrows. While part of the game is
   /// hidden the arrows would walk into it.
