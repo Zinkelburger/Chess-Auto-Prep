@@ -135,8 +135,7 @@ final class WorkspaceRequests extends ChangeNotifier {
 
   /// The mode a document coming up now is for: the one that asked for it.
   /// Null when nobody did and a page is on screen, which has no documents.
-  Mode? get boardMode =>
-      _askedFor ?? (_mode.shape == ModeShape.page ? null : _mode);
+  Mode? get boardMode => _askedFor ?? (onPage ? null : _mode);
 
   /// Whether Repertoires is on Train: the third state of the switch at the
   /// foot of its card, kept while another mode is up.

@@ -85,6 +85,15 @@ void main() {
         (_Do.mode, 104, hurried: true),
         (_Do.closeFile, 1, hurried: false),
       ],
+      // An edit taken back from the list of Players, whose page has no board.
+      [
+        (_Do.read, 0, hurried: false),
+        (_Do.open, 2731, hurried: false),
+        (_Do.comment, 0, hurried: false),
+        (_Do.open, 4082, hurried: false),
+        (_Do.mode, 2332, hurried: false),
+        (_Do.undo, 2, hurried: false),
+      ],
       // An empty board asked for while the viewer's first file is read.
       [(_Do.open, 2468, hurried: true), (_Do.board, 0, hurried: false)],
     ],
@@ -494,9 +503,16 @@ final class _Run {
         _renamed = false;
         final folder = _pick(w.library.repertoires, n);
         if (folder == null) return;
+        final name = 'Folder ${++_names}';
         _renamed =
-            await w.library.renameRepertoire(folder, 'Folder ${++_names}')
-                is LibraryDone;
+            await w.library.renameRepertoire(folder, name) is LibraryDone;
+        if (!_renamed) return;
+        final to = p.join(p.dirname(folder.path), name);
+        _outside.addAll([
+          for (final path in _outside)
+            if (p.isWithin(folder.path, path))
+              p.join(to, p.relative(path, from: folder.path)),
+        ]);
       case _Do.delete:
         await _delete(n);
       case _Do.deletedOutside:

@@ -83,9 +83,12 @@ class _ChoiceFieldState extends State<ChoiceField>
   /// The suggestions, on screen while they are open.
   final _open = GlobalKey();
 
-  /// Under open suggestions the window's keys do nothing, as under a menu.
+  /// Under open suggestions no key of the window brings anything else up, as
+  /// under a menu; full screen changes nothing they are over.
   KeyEventResult _key(FocusNode _, KeyEvent event) =>
-      _open.currentContext != null && AppKey.worksWhileTyping(event)
+      _open.currentContext != null &&
+          AppKey.worksWhileTyping(event) &&
+          !AppKey.fullScreen.accepts(event)
       ? KeyEventResult.handled
       : KeyEventResult.ignored;
 

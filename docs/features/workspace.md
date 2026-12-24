@@ -424,7 +424,8 @@ previous game or puzzle. Training: Space, ↓, Esc, 1–4. Board-square keyboard
 focus: arrows, Enter/Space, Esc. A text field with focus keeps its keys, but
 for Ctrl+S, Ctrl+O, Ctrl+,, F11 and Ctrl+Tab; Esc clears a list's search box,
 and leaves it once it is empty. An open menu or list of suggestions has every
-key: Esc closes it and nothing else, and no key reaches the board.
+key, but for F11 over suggestions: Esc closes it and nothing else, and no key
+reaches the board.
 
 ## Data
 
