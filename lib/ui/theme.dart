@@ -286,15 +286,12 @@ const searchRowHeight = 32.0;
 const searchShareWidth = 48.0;
 const searchValueWidth = 56.0;
 
-/// Their likeliest reply beside a move of ours: room for `Nxd4? 48%`.
+/// The likeliest reply (`Nxd4? 48%`), then the least the move's own column
+/// keeps, and what it keeps with room for `2 traps`: a pane with less to
+/// spare leaves a column out. Last, the score before the search's line.
 const searchReplyWidth = 80.0;
-
-/// The least the move's own column keeps, and what it keeps with room for
-/// `2 traps` beside the move: a pane with less to spare leaves a column out.
 const searchMoveWidth = 64.0;
 const searchMoveTrapsWidth = 80.0;
-
-/// The score before the search's line over the table: room for `100.0%`.
 const searchLineScoreWidth = 52.0;
 
 /// The Replies table: a row per move the model expects, as tall as an
