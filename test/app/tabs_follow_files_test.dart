@@ -13,6 +13,7 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/monkey/monkey_outside.dart' show MemoryDrafts;
+import '../support/scripted_input.dart';
 import '../support/scripted_store.dart';
 import '../support/study_fixture.dart';
 import '../support/viewer_fixture.dart';
@@ -463,8 +464,11 @@ void main() {
 
     test('called off for a paste that comes to nothing, the viewer is left '
         'with a board of its own', () async {
+      w.dispose();
+      w = WindowFixture(
+        input: ScriptedInput()..clipboardText = 'nothing of chess',
+      );
       await w.requests.open(kidMain);
-      w.input.clipboardText = 'nothing of chess';
       await overtaken(w.requests.analysis.paste);
       expect(w.requests.mode, Mode.pgnViewer);
       expect(w.requests.documents.modeOnBoard, Mode.pgnViewer);

@@ -45,6 +45,10 @@ Future<void> withFiles(AppParts parts, FileAct what, int n) async {
   final study = n.isOdd ? _nth(kept, n ~/ 2) : null;
   final name = 'Renamed $n';
   switch (what) {
+    // A page has no row of tabs and no file to close.
+    case FileAct.tab || FileAct.closeTab || FileAct.closeFile
+        when requests.onPage:
+      return;
     case FileAct.open:
       if (chapter != null) await requests.readInRepertoires(chapter, const []);
       if (study != null) await requests.openStudy(study);

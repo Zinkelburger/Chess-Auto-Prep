@@ -101,9 +101,10 @@ final class _DocumentReads {
     // which must not answer with text older than that write.
     await _session._saver.flush();
     if (ticket.overtaken) return const OpenOvertaken();
+    // Counted before the wait: a change that begins as it ends is then seen.
+    final version = _session.access.versionOf(ref.path);
     await _session.access.settled(ref.path);
     if (ticket.overtaken) return const OpenOvertaken();
-    final version = _session.access.versionOf(ref.path);
     final receipt = _session._saver.lastReceipt;
     final (leftAsIs, drafts) = (
       !_session._saver.settled,

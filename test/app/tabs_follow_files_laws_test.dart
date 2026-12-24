@@ -34,6 +34,12 @@ void main() {
     regressions: const [
       // Close file with nothing up while it is read.
       [(_Do.open, 608, hurried: true), (_Do.closeFile, 0, hurried: false)],
+      // A chapter opened as its rename begins.
+      [
+        (_Do.delete, 0, hurried: false),
+        (_Do.rename, 1828, hurried: true),
+        (_Do.open, 1099, hurried: false),
+      ],
       // An empty board asked for while the viewer's first file is read.
       [(_Do.open, 2468, hurried: true), (_Do.board, 0, hurried: false)],
     ],
@@ -340,8 +346,8 @@ final class _Run {
     switch (what) {
       case _Do.open:
         await _open(n);
-      // A page has no row of tabs.
-      case _Do.tab || _Do.close when requests.onPage:
+      // A page has no row of tabs and no file to close.
+      case _Do.tab || _Do.close || _Do.closeFile when requests.onPage:
         return;
       case _Do.tab:
         await documents.select(_pick(documents.tabs.open, n)!);
