@@ -49,7 +49,10 @@ Reached from the mode menu (`Databases`, in the `Data & engines` group of
   board`, `Edit position…`, `Position from the open board`, `Starting
   position`, and the name of the opening it is in.
 - **Moves** — top right: the explorer's table of what the games found played
-  next, with counts, shares, results and `Σ`. It counts whole games, not
+  next, with counts, shares, results and `Σ`, the tick on the moves the
+  player's book plays and a row for those no game found played (see
+  [Explorer](workspace.md#screen)). Resting on a row draws its move on the
+  board. The book is asked for the side the board is seen from. It counts whole games, not
   their first 15 moves. While another position is looked for the last table
   stays, dimmed, and takes no click; it can be played from while games are
   being indexed.

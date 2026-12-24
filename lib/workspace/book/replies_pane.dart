@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../ui/app_icons.dart';
 import '../../ui/listening_state.dart';
+import '../../ui/longest_fit.dart';
 import '../../ui/move_notation.dart';
 import '../../ui/theme.dart';
 import '../board/line_preview.dart';
+import '../board/move_hover.dart';
 import '../board/preview_target.dart';
 import '../document/document_session.dart';
 import 'gap_hunt.dart';
@@ -15,7 +17,9 @@ import 'replies.dart';
 /// position on the board, how often, and whether the chapter answers it.
 ///
 /// One row per move, most likely first: the share in a gutter, the move,
-/// and a tick when the chapter already plays it. At our own move a column
+/// and a tick when the chapter already plays it, with how much of what the
+/// opponent goes on with is answered, so a thin line shows before it is
+/// opened. At our own move a column
 /// after the move holds what a search said the move is worth, read off the
 /// document's `[%score]` tokens, or `not searched` where no run
 /// reached it, and is left out where none did; nothing is worked out while
@@ -23,8 +27,8 @@ import 'replies.dart';
 /// often enough and the chapter does not answer is a gap and its row says
 /// so; the gap Next took the user to is the tinted row. Clicking a row plays
 /// the move, which at the opponent's move adds their reply and puts the
-/// board on our answer to write. Resting the pointer on a row floats the
-/// position after it.
+/// board on our answer to write. Resting the pointer on a row draws its move
+/// on the board ([MoveHover]).
 class RepliesPane extends StatefulWidget {
   const RepliesPane({
     super.key,
@@ -45,34 +49,27 @@ class RepliesPane extends StatefulWidget {
 
 class _RepliesPaneState extends State<RepliesPane>
     with ListeningState<RepliesPane> {
-  final _preview = HoverPreview<LinePreview>();
+  late final _hover = MoveHover(
+    pointed: () => widget.session.cursor.pointed,
+    board: () => widget.session.cursor.boardFen,
+  );
 
   @override
   Listenable listenableOf(RepliesPane widget) => widget.replies;
 
   /// A row rebuilt or gone from under the pointer never hears it leave, so
-  /// the floated board goes whenever the table does.
+  /// what it showed goes whenever the table does.
   @override
-  void changed() => _leave();
+  void changed() => _hover.leave();
 
   @override
   void dispose() {
-    _preview.dispose();
+    _hover.dispose();
     super.dispose();
   }
 
-  void _hover(ReplyRow row, Rect anchor) {
-    _preview.rest(
-      () => LinePreview(fen: row.after, lastMove: row.uci, anchor: anchor),
-    );
-  }
-
-  void _leave() {
-    _preview.leave();
-  }
-
   void _play(ReplyRow row) {
-    _leave();
+    _hover.leave();
     widget.session.playMove(row.uci);
   }
 
@@ -85,7 +82,7 @@ class _RepliesPaneState extends State<RepliesPane>
         widget.session,
       ]),
       builder: (context, _) => LinePreviewOverlay(
-        preview: _preview,
+        preview: _hover.preview,
         orientation: widget.session.orientation,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -124,6 +121,9 @@ class _RepliesPaneState extends State<RepliesPane>
   }
 
   Widget _rows(List<ReplyRow> rows, {required bool ourMove}) {
+    // Known for the rows the last walk went into; a dash says it left one out
+    // as too rare.
+    final covered = rows.any((row) => row.covered != null);
     // The values a search wrote into the document; the column is left out
     // where none did, rather than saying so on every row.
     final valued = ourMove && rows.any((row) => row.score != null);
@@ -131,62 +131,74 @@ class _RepliesPaneState extends State<RepliesPane>
       MissingReply(:final uci) => uci,
       _ => null,
     };
-    return ListView.builder(
-      itemCount: rows.length,
-      itemBuilder: (context, index) {
-        final row = rows[index];
-        return _ReplyRow(
-          key: ValueKey(row.uci),
-          row: row,
-          marked: row.uci == marked,
-          valued: valued,
-          onHover: (anchor) => _hover(row, anchor),
-          onLeave: _leave,
-          onTap: () => _play(row),
-        );
-      },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Header(ours: ourMove, covered: covered),
+        Expanded(
+          child: ListView.builder(
+            itemCount: rows.length,
+            itemBuilder: (context, index) {
+              final row = rows[index];
+              return _ReplyRow(
+                key: ValueKey(row.uci),
+                row: row,
+                ours: ourMove,
+                covered: covered,
+                marked: row.uci == marked,
+                valued: valued,
+                onHover: (anchor) => _hover.rest(
+                  anchor,
+                  from: widget.session.cursor.fen,
+                  line: [(uci: row.uci, after: row.after)],
+                ),
+                onLeave: _hover.leave,
+                onTap: () => _play(row),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }
 
-/// One line above the rows: whose move, the model and its rating, and how
-/// the chapter is doing — the gaps left and the share of games it answers —
-/// with the way to the next gap at its end, off while there is none.
+/// One line above the rows: how the chapter is doing — the share of games it
+/// answers and the gaps left — then the model and its rating, which goes
+/// first where the pane is too narrow for all of it; and at its end the way
+/// to the next gap, off while there is none.
 class _Status extends StatelessWidget {
   const _Status({required this.replies, required this.gaps});
 
   final Replies replies;
   final GapHunt gaps;
 
-  String get _words {
-    final table = replies.table;
-    final who = switch (table) {
-      RepliesShown(ourMove: true) => 'Our candidates',
-      _ => 'Their replies',
-    };
-    final rating = '$who · ${replies.opponent}';
+  /// How the chapter is doing, as far as the last walk can say.
+  List<String> get _facts {
     // An old walk is not shown as the answer once a new one failed.
-    if (gaps.problem != null) return '$rating · could not find gaps';
+    if (gaps.problem != null) return const ['Could not find gaps'];
     final walk = gaps.walk;
-    if (gaps.walking && walk == null) return '$rating · finding gaps…';
+    if (gaps.walking && walk == null) return const ['Finding gaps…'];
     // Where the model could not answer, the replies are unknown rather than
     // covered: a model that answered nothing found nothing, and one that
     // missed some positions cannot say how much the chapter covers.
     if (walk == null ||
         (walk.positionsAsked > 0 &&
             walk.positionsUnanswered == walk.positionsAsked)) {
-      return rating;
+      return const [];
     }
     final found = walk.gaps.length;
-    final counted = found == 1 ? '1 gap' : '$found gaps';
-    if (walk.positionsUnanswered > 0) return '$rating · $counted';
-    final covered = (walk.covered * 100).round();
-    return '$rating · $counted · $covered% covered';
+    return [
+      if (walk.positionsUnanswered == 0) '${_percent(walk.covered)} covered',
+      found == 1 ? '1 gap' : '$found gaps',
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final facts = _facts;
+    final all = [...facts, replies.opponent].join(' · ');
     return SizedBox(
       height: repliesStatusHeight,
       child: Padding(
@@ -195,15 +207,14 @@ class _Status extends StatelessWidget {
           children: [
             Expanded(
               child: Tooltip(
-                message:
-                    'Coverage uses the least-covered choice at each of your '
-                    'turns. Gaps include all alternatives; replies below your '
-                    'frequency setting are excluded.',
-                child: Text(
-                  _words,
+                message: '$all\n$_coveredTip',
+                child: LongestFit(
+                  choices: [
+                    all,
+                    for (var n = facts.length; n > 0; n--)
+                      facts.take(n).join(' · '),
+                  ],
                   style: text.bodySmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ),
@@ -219,10 +230,52 @@ class _Status extends StatelessWidget {
   }
 }
 
+const _coveredTip =
+    'Covered is how much of what they play your chapters answer. Where you '
+    'have two moves the weaker one counts, and rare replies are left out.';
+
+/// The column names over the rows, in the rows' own widths.
+class _Header extends StatelessWidget {
+  const _Header({required this.ours, required this.covered});
+
+  /// The rows are our own candidates, not the opponent's replies.
+  final bool ours;
+
+  /// Whether any row says how much of it is covered.
+  final bool covered;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.labelSmall;
+    return SizedBox(
+      height: explorerHeaderHeight,
+      child: Row(
+        children: [
+          SizedBox(
+            width: replyShareWidth,
+            child: Text('Played', style: style, textAlign: TextAlign.center),
+          ),
+          Expanded(
+            child: Text(ours ? 'Our move' : 'Their reply', style: style),
+          ),
+          if (covered)
+            Tooltip(
+              message: _coveredTip,
+              child: Text('Covered', style: style),
+            ),
+          const SizedBox(width: Space.m),
+        ],
+      ),
+    );
+  }
+}
+
 class _ReplyRow extends StatelessWidget {
   const _ReplyRow({
     super.key,
     required this.row,
+    required this.ours,
+    required this.covered,
     required this.marked,
     required this.valued,
     required this.onHover,
@@ -231,6 +284,10 @@ class _ReplyRow extends StatelessWidget {
   });
 
   final ReplyRow row;
+  final bool ours;
+
+  /// Whether the table says how much of a reply is covered.
+  final bool covered;
 
   /// This is the gap Next took the user to.
   final bool marked;
@@ -298,16 +355,35 @@ class _ReplyRow extends StatelessWidget {
     );
   }
 
-  /// A tick for a move the chapter plays; the name of the chapter that
-  /// answers a reply this one does not; the word for a reply it must answer
-  /// and nothing does. Nothing for the rest.
+  /// A tick for a move the chapter plays, and at their turn how much of what
+  /// comes after it is answered; the name of the chapter that answers a reply
+  /// this one does not; the word for a reply it must answer and nothing does.
+  /// Nothing for the rest.
   Widget _mark(ThemeData theme) {
     final scheme = theme.colorScheme;
     if (row.inRepertoire) {
-      return Icon(
-        AppIcons.tick,
-        size: IconSize.menu,
-        color: scheme.onSurfaceVariant,
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            AppIcons.tick,
+            size: IconSize.menu,
+            color: scheme.onSurfaceVariant,
+          ),
+          // Kept while the chapter is being walked, so the ticks stay put.
+          if (!ours)
+            SizedBox(
+              width: replyCoveredWidth,
+              child: Text(
+                switch (row.covered) {
+                  final part? => _percent(part),
+                  null => covered ? '–' : '',
+                },
+                textAlign: TextAlign.right,
+                style: monoText.copyWith(color: scheme.onSurface),
+              ),
+            ),
+        ],
       );
     }
     if (row.elsewhere case final chapter?) {
@@ -325,5 +401,5 @@ class _ReplyRow extends StatelessWidget {
 /// `31%`, or `<1%` for a share the chapter plays but the model barely does.
 String _percent(double share) {
   final percent = (share * 100).round();
-  return percent < 1 ? '<1%' : '$percent%';
+  return percent < 1 && share > 0 ? '<1%' : '$percent%';
 }

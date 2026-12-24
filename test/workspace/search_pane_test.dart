@@ -817,46 +817,40 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the board floated over a move goes when the board moves on '
+  testWidgets('the arrow of the move pointed at goes when the board moves on '
       'under the still pointer', (tester) async {
     await searched(tester);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer();
     addTearDown(mouse.removePointer);
     await mouse.moveTo(tester.getCenter(find.text('e4')));
+    expect(fixture.session.cursor.pointed.value?.uci, 'e2e4');
     await tester.pump(previewDelay);
-    expect(find.byType(StaticChessboard), findsOneWidget);
+    expect(find.byType(StaticChessboard), findsNothing, reason: 'a move away');
     fixture.session.playMove('e2e4');
     await tester.pump();
     expect(find.text('Their reply'), findsOneWidget, reason: 'other rows');
-    expect(find.byType(StaticChessboard), findsNothing);
+    expect(fixture.session.cursor.pointed.value, isNull);
   });
 
-  testWidgets('a clicked row floats no board over the rows that come up '
-      'under the still pointer; it floats once the pointer moves', (
-    tester,
-  ) async {
+  testWidgets('the rows a click brings up under the still pointer are not '
+      'pointed at until it moves', (tester) async {
     await searched(tester);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer();
     addTearDown(mouse.removePointer);
     final at = tester.getCenter(find.byType(PreviewTarget).first);
     await mouse.moveTo(at);
-    await tester.pump(previewDelay);
-    expect(find.byType(StaticChessboard), findsOneWidget);
+    final pointed = fixture.session.cursor.pointed;
+    expect(pointed.value, isNotNull);
     await mouse.down(at);
     await mouse.up();
     await tester.pump();
     expect(find.text('Their reply'), findsOneWidget, reason: 'the move played');
     await tester.pump(previewDelay);
-    expect(
-      find.byType(StaticChessboard),
-      findsNothing,
-      reason: 'the reply now under the pointer was not pointed at',
-    );
+    expect(pointed.value, isNull);
     await mouse.moveTo(at + const Offset(3, 0));
-    await tester.pump(previewDelay);
-    expect(find.byType(StaticChessboard), findsOneWidget);
+    expect(pointed.value?.from, fixture.session.cursor.fen);
   });
 
   testWidgets('a board another search covered with other settings says so '

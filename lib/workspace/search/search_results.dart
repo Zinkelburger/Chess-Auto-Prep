@@ -33,8 +33,9 @@ class SearchResults extends StatelessWidget {
   /// expectimax.
   final bool book;
 
-  /// The pointer rests on a move, of a row or of the line.
-  final void Function(SearchStep step, Rect anchor) onHover;
+  /// The pointer rests on a row's move, or on the last of these of the
+  /// line.
+  final void Function(List<SearchStep> steps, Rect anchor) onHover;
   final VoidCallback onLeave;
 
   /// Asked to play moves from the board in order: a row's one, or the line
@@ -100,7 +101,7 @@ class SearchResults extends StatelessWidget {
                 model: found.request.model,
               ),
               onHover: (row, anchor) =>
-                  onHover((uci: row.move.uci, after: row.after), anchor),
+                  onHover([(uci: row.move.uci, after: row.after)], anchor),
               onLeave: onLeave,
               onPlay: (row) => onPlay([(uci: row.move.uci, after: row.after)]),
             ),

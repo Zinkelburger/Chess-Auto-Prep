@@ -31,6 +31,7 @@ import 'line_folds.dart';
 import 'move_blocks.dart';
 import 'move_list.dart';
 import 'move_mark.dart';
+import 'touched_moves.dart';
 
 /// The move list, read like a book: the main line as running text, each
 /// comment on it as a paragraph of its own under its move, each variation as
@@ -86,6 +87,7 @@ class _MoveTreeViewState extends State<MoveTreeView>
 
   final _selection = Selection<NodePath>();
   final _found = ScrolledMove();
+  final _touched = TouchedMoves();
 
   /// The lines last built, and the tree, orientation and folds they show.
   ({GameTree tree, Side side, int folds, Widget lines})? _built;
@@ -114,6 +116,7 @@ class _MoveTreeViewState extends State<MoveTreeView>
   @override
   void dispose() {
     _selection.dispose();
+    _touched.dispose();
     super.dispose();
   }
 
@@ -226,6 +229,7 @@ class _MoveTreeViewState extends State<MoveTreeView>
     final builder = _LineBuilder(
       widget.session,
       _selection,
+      _touched,
       moveMenu: (path) => const [],
       onDeleteFrom: _deleteFrom,
       onFold: _fold,
@@ -259,6 +263,7 @@ class _MoveTreeViewState extends State<MoveTreeView>
     final builder = _LineBuilder(
       widget.session,
       _selection,
+      _touched,
       boldMain: tree.hasVariations,
       moveMenu: (path) => widget.moveMenu?.call(path) ?? const [],
       onDeleteFrom: _deleteFrom,
@@ -298,7 +303,8 @@ typedef _Comment<T> = T Function(String comment, Fen at, NodePath from);
 final class _LineBuilder {
   _LineBuilder(
     this.session,
-    this.selection, {
+    this.selection,
+    this.touched, {
     required this.moveMenu,
     required this.onDeleteFrom,
     required this.onFold,
@@ -317,6 +323,9 @@ final class _LineBuilder {
   final DocumentSession session;
   final ({GameTree tree, ValueChanged<NodePath> onRead})? preview;
   final Selection<NodePath> selection;
+
+  /// What the entry pointed at in an open menu acts on.
+  final TouchedMoves touched;
 
   /// Asked when a move's menu opens, not when the lines are built, so the
   /// entries are the mode's as they are then.
@@ -407,6 +416,7 @@ final class _LineBuilder {
     line: line,
     move: move,
     cursor: session.cursor,
+    touched: touched,
     onHover: (at) => onHover(move.fen, move.uci, at),
     onLeave: onLeave,
     onOpen: () => onFold(line),
@@ -422,6 +432,7 @@ final class _LineBuilder {
         label: moveNumberLabel(node, startsLine: depth == 0),
         san: node.san,
         selected: selection.of(NodePath.of(limit.indexes.take(depth + 1))),
+        touched: touched,
         quizStarts: false,
         quizEnds: false,
         onHover: (at) => onHover(node.fen, node.uci, at),
@@ -452,6 +463,7 @@ final class _LineBuilder {
       nags: node.nags,
       main: main,
       selected: selection.of(path),
+      touched: touched,
       quizStarts: hasToken(node.comment, quizStartMarker),
       quizEnds: hasToken(node.comment, quizEndMarker),
       onTap: () {
@@ -468,45 +480,70 @@ final class _LineBuilder {
         // The variation the move is in, by its first move.
         final line = linesTo(path).lastOrNull;
         return [
-          AppAction(
-            'Promote variation',
-            line == null ? null : edit(() => promoteVariation(session, line)),
-            icon: AppIcons.promote,
+          (
+            AppAction(
+              'Promote variation',
+              line == null ? null : edit(() => promoteVariation(session, line)),
+              icon: AppIcons.promote,
+            ),
+            line == null ? null : MoveSpan.from(line),
           ),
-          AppAction(
-            'Make main line',
-            line == null ? null : edit(() => makeMainLine(session, path)),
-            icon: AppIcons.mainLine,
+          (
+            AppAction(
+              'Make main line',
+              line == null ? null : edit(() => makeMainLine(session, path)),
+              icon: AppIcons.mainLine,
+            ),
+            // It takes the lines this one branches from up with it.
+            line == null ? null : MoveSpan.from(linesTo(path).first),
           ),
-          AppAction(
-            'Delete from here',
-            edit(() => onDeleteFrom(path)),
-            icon: AppIcons.delete,
+          (
+            AppAction(
+              'Delete from here',
+              edit(() => onDeleteFrom(path)),
+              icon: AppIcons.delete,
+            ),
+            MoveSpan.from(path),
           ),
           if (shapesIn(node.comment).isNotEmpty)
-            AppAction(
-              'Remove shapes',
-              edit(() => removeShapes(session, path)),
-              icon: AppIcons.remove,
+            (
+              AppAction(
+                'Remove shapes',
+                edit(() => removeShapes(session, path)),
+                icon: AppIcons.remove,
+              ),
+              null,
             ),
           if (line != null)
-            AppAction(
-              'Fold this line',
-              still(() => onFold(line)),
-              icon: AppIcons.foldAll,
+            (
+              AppAction(
+                'Fold this line',
+                still(() => onFold(line)),
+                icon: AppIcons.foldAll,
+              ),
+              null,
             ),
-          AppAction(
-            'Copy line PGN',
-            () => _copy(writeLineTo(tree, path)),
-            icon: AppIcons.copy,
+          (
+            AppAction(
+              'Copy line PGN',
+              () => _copy(writeLineTo(tree, path)),
+              icon: AppIcons.copy,
+            ),
+            MoveSpan.upTo(path),
           ),
-          AppAction(
-            'Copy FEN',
-            () => _copy(node.fen.value),
-            icon: AppIcons.copy,
+          (
+            AppAction(
+              'Copy FEN',
+              () => _copy(node.fen.value),
+              icon: AppIcons.copy,
+            ),
+            null,
           ),
           for (final action in moveMenu(path))
-            AppAction(action.label, still(action.run), icon: action.icon),
+            (
+              AppAction(action.label, still(action.run), icon: action.icon),
+              null,
+            ),
         ];
       },
     );
@@ -538,6 +575,18 @@ final class _LineBuilder {
   }
 }
 
+/// An entry of a move's menu, with the moves it acts on where that is more
+/// than the one clicked.
+typedef _MoveAction = (AppAction, MoveSpan?);
+
+/// The move at the cursor keeps its own tint among the ones a menu is about
+/// to act on.
+Color? _tint({required bool selected, required bool? touched}) => selected
+    ? cursorTint
+    : touched ?? false
+    ? selectedTint
+    : null;
+
 void _copy(String text) =>
     unawaited(Clipboard.setData(ClipboardData(text: text)));
 
@@ -549,6 +598,7 @@ class _FoldedLine extends StatelessWidget {
     required this.line,
     required this.move,
     required this.cursor,
+    required this.touched,
     required this.onHover,
     required this.onLeave,
     required this.onOpen,
@@ -557,6 +607,7 @@ class _FoldedLine extends StatelessWidget {
   final NodePath line;
   final MoveNode move;
   final ValueListenable<NodePath> cursor;
+  final TouchedMoves touched;
   final ValueChanged<Rect> onHover;
   final VoidCallback onLeave;
   final VoidCallback onOpen;
@@ -576,11 +627,14 @@ class _FoldedLine extends StatelessWidget {
           onTap: onOpen,
           borderRadius: moveTokenRadius,
           hoverColor: hoverTint,
-          child: ValueListenableBuilder(
-            valueListenable: cursor,
-            builder: (context, at, child) => DecoratedBox(
+          child: ListenableBuilder(
+            listenable: Listenable.merge([cursor, touched]),
+            builder: (context, child) => DecoratedBox(
               decoration: BoxDecoration(
-                color: at.startsWith(line) ? cursorTint : null,
+                color: _tint(
+                  selected: cursor.value.startsWith(line),
+                  touched: touched.value?.holds(line),
+                ),
                 borderRadius: moveTokenRadius,
               ),
               child: child,
@@ -627,6 +681,7 @@ class _MoveToken extends StatefulWidget {
     this.main = false,
     this.inText = false,
     required this.selected,
+    required this.touched,
     required this.quizStarts,
     required this.quizEnds,
     required this.onHover,
@@ -653,6 +708,7 @@ class _MoveToken extends StatefulWidget {
   /// Set in a line of prose, among the notes of a side line.
   final bool inText;
   final ValueListenable<bool> selected;
+  final TouchedMoves touched;
 
   /// A quiz starts at this move, or ends after it. Shown as a small flag, so
   /// a marker that is only a token in the file is still something the reader
@@ -665,7 +721,7 @@ class _MoveToken extends StatefulWidget {
   final VoidCallback onTap;
 
   /// What the right button offers for this move, asked when it opens.
-  final List<AppAction> Function() actions;
+  final List<_MoveAction> Function() actions;
 
   @override
   State<_MoveToken> createState() => _MoveTokenState();
@@ -709,7 +765,11 @@ class _MoveTokenState extends State<_MoveToken>
       showActionContextMenu(
         context,
         position ?? token.localToGlobal(Offset(0, token.size.height)),
-        actions,
+        [for (final (action, _) in actions) action],
+        onPointed: (pointed) => widget.touched.value = [
+          for (final (action, moves) in actions)
+            if (identical(action, pointed)) moves,
+        ].firstOrNull,
       ),
     );
   }
@@ -788,11 +848,18 @@ class _MoveTokenState extends State<_MoveToken>
             onSecondaryTapUp: (details) => _openMenu(details.globalPosition),
             onLongPress: _openMenu,
             borderRadius: moveTokenRadius,
-            child: Container(
-              padding: widget.inText ? moveInTextPadding : moveTokenPadding,
-              decoration: BoxDecoration(
-                color: _selected ? cursorTint : null,
-                borderRadius: moveTokenRadius,
+            child: ValueListenableBuilder(
+              valueListenable: widget.touched,
+              builder: (context, touched, child) => Container(
+                padding: widget.inText ? moveInTextPadding : moveTokenPadding,
+                decoration: BoxDecoration(
+                  color: _tint(
+                    selected: _selected,
+                    touched: touched?.holds(widget.path),
+                  ),
+                  borderRadius: moveTokenRadius,
+                ),
+                child: child,
               ),
               child: MoveMark(move: widget.path, child: _label(scheme)),
             ),

@@ -67,8 +67,8 @@ search.
   side prepared scores from here, then the search's line from the board
   (`52.1%  5.Nbd2 d6 6.c3`): our best move, the reply played most, and so on to
   where the search ends, a trap reply marked `?`. Clicking a move plays the line up to it, which
-  on a repertoire chapter adds it to the chapter; hovering floats the
-  position; the chevron opens a long line out.
+  on a repertoire chapter adds it to the chapter; resting on one draws the
+  line's first move on the board and floats the position of a later one; the chevron opens a long line out.
 - **Table** — at our move `Your move`, `They play`, `Score`, `Engine`; at theirs
   `Their reply`, `Played`, `Score`, `Engine`. `Score` is the share of the points
   the side prepared scores after the move when it plays its best and the other
@@ -92,9 +92,9 @@ search.
   against their best`). The Engine hover's depth can be `Depth unknown (saved or
   database result)`. A number nobody has given is
   a dash (`Nothing has scored this move`). In a mainline book the last column is
-  `ChessDB`. Clicking a row plays the move; hovering floats the position,
-  except over the rows that come up under the pointer after a click, until
-  the pointer moves.
+  `ChessDB`. Clicking a row plays the move; resting on it draws the move on
+  the board, except over the rows that come up under the pointer after a click,
+  until the pointer moves.
 - **Table states** — `Press ▶ Expectimax to see what each move here scores
   against the replies players make.`, `Evaluating the first moves…`, `The game is over here.`,
   `Not reached yet.` / `The search ended before this position. Expectimax

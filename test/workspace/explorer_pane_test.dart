@@ -4,6 +4,7 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/game_filter.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/net/lichess_explorer.dart';
+import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/master_book.dart';
 import 'package:chess_auto_prep/storage/my_accounts.dart';
 import 'package:chess_auto_prep/storage/my_games_files.dart';
@@ -11,6 +12,7 @@ import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/ui/choice_field.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:chess_auto_prep/workspace/book/book_mark.dart';
 import 'package:chess_auto_prep/workspace/book/repertoire_shelf.dart';
 import 'package:chess_auto_prep/workspace/book/repertoire_tree.dart';
 import 'package:chess_auto_prep/workspace/explorer/explorer.dart';
@@ -64,7 +66,7 @@ void main() {
   });
 
   /// The owner is made inside the test body, so its futures run under the
-  /// test's clock.
+  /// test's clock. [beside] are other chapters of the book, by name.
   Future<void> show(
     WidgetTester tester, {
     LocalGames? thisFile,
@@ -74,6 +76,7 @@ void main() {
     ValueChanged<GameFilter>? onSearchGames,
     OpeningNames? openings,
     double width = 960,
+    Map<String, String> beside = const {},
   }) async {
     final names = openings ?? OpeningNames(() async => const []);
     addTearDown(names.dispose);
@@ -88,10 +91,23 @@ void main() {
     addTearDown(explorer.dispose);
     final games = gamesOver(fixture.store, lichess: lichess, book: book);
     addTearDown(games.dispose);
-    final books = booksWith();
+    final books = booksWith(beside.isEmpty ? null : {'KID'});
+    for (final MapEntry(key: name, value: text) in beside.entries) {
+      fixture.store.documents[chapterRef('KID', name)] = Opened(
+        text,
+        scriptedRevision(text),
+      );
+    }
     final tree = RepertoireTree(
       session: fixture.session,
-      shelf: RepertoireShelf(files: ScriptedFiles(), documents: fixture.store),
+      shelf: RepertoireShelf(
+        files: ScriptedFiles(
+          listing: Repertoires([
+            if (beside.isNotEmpty) folder('KID', ['Main', ...beside.keys]),
+          ]),
+        ),
+        documents: fixture.store,
+      ),
       books: books,
     );
     addTearDown(tree.dispose);
@@ -166,6 +182,63 @@ void main() {
     expect(find.text('2024'), findsOneWidget);
   });
 
+  testWidgets('a move another chapter of the book plays is marked too, and one '
+      'the database does not list has a row under the others', (tester) async {
+    await show(
+      tester,
+      beside: {
+        'Flank': '''
+// Color: White
+
+[Event "Flank"]
+[Result "*"]
+
+1. d4 {Now and then.} d5 *
+
+[Event "Flank"]
+[Result "*"]
+
+1. b3 *
+''',
+      },
+    );
+    String tipOn(String move) => tester
+        .widget<BookMark>(
+          find.descendant(
+            of: find.ancestor(
+              of: find.text(move),
+              matching: find.byType(ExplorerMoveRow),
+            ),
+            matching: find.byType(BookMark),
+          ),
+        )
+        .tip;
+    expect(tipOn('e4'), 'In Main');
+    expect(tipOn('d4'), 'In Flank: Now and then.');
+    expect(tipOn('b3'), 'In Flank');
+    expect(find.text('–'), findsOneWidget, reason: 'no games for b3');
+    expect(
+      tester.getTopLeft(find.text('b3')).dy,
+      greaterThan(tester.getTopLeft(find.text('d4')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('b3')).dy,
+      lessThan(tester.getTopLeft(find.text('Σ')).dy),
+    );
+    await tester.tap(find.text('b3'));
+    await tester.pumpAndSettle();
+    expect(fixture.session.cursor.currentMove?.san, 'b3');
+  });
+
+  testWidgets('where the database has no games the book\'s moves are still '
+      'listed', (tester) async {
+    lichess.answer = (_) => const ExplorerFetched(ExplorerAnswer.empty);
+    await show(tester);
+    expect(find.text('No games found for this position.'), findsOneWidget);
+    expect(find.text('e4'), findsOneWidget);
+    expect(find.byType(BookMark), findsOneWidget);
+  });
+
   testWidgets('the narrowest pane keeps the moves and their games, and leaves '
       'out the bars', (tester) async {
     // In the fonts the player sees: the test font is wider than any.
@@ -179,8 +252,8 @@ void main() {
     expect(tester.getSize(move).width, greaterThan(20));
   });
 
-  testWidgets('the board floated over a move goes when the board moves on '
-      'under the still pointer', (tester) async {
+  testWidgets('resting on a move draws it on the board, floating nothing, '
+      'until the board moves on under the still pointer', (tester) async {
     lichess.answer = (query) =>
         ExplorerFetched(query.fen == Fen.initial ? startAnswer : afterE4Answer);
     await show(tester);
@@ -188,12 +261,16 @@ void main() {
     await mouse.addPointer();
     addTearDown(mouse.removePointer);
     await mouse.moveTo(tester.getCenter(find.textContaining('d4')));
+    expect(fixture.session.cursor.pointed.value, (
+      from: Fen.initial,
+      uci: 'd2d4',
+    ));
     await tester.pump(previewDelay);
-    expect(find.byType(StaticChessboard), findsOneWidget);
+    expect(find.byType(StaticChessboard), findsNothing);
     fixture.session.cursor.forward();
     await tester.pumpAndSettle();
     expect(find.textContaining('d4'), findsNothing, reason: 'its row is gone');
-    expect(find.byType(StaticChessboard), findsNothing);
+    expect(fixture.session.cursor.pointed.value, isNull);
   });
 
   testWidgets('clicking a move plays it into the document', (tester) async {

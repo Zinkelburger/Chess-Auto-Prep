@@ -5,13 +5,14 @@ import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/settings.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:chess_auto_prep/workspace/board/preview_target.dart';
 import 'package:chess_auto_prep/workspace/book/gap_hunt.dart';
 import 'package:chess_auto_prep/workspace/book/replies_pane.dart';
-import 'package:chessground/chessground.dart' show StaticChessboard;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/app_fonts.dart';
 import '../support/replies_fixture.dart';
 import '../support/scripted_files.dart';
 import '../support/scripted_policy.dart';
@@ -32,6 +33,23 @@ final class OneOpinion implements MovePolicy {
   Future<ModelAnswer> policy(Fen fen, int elo) async => fen.whiteToMove
       ? const ModelShares({'e2e4': 0.7, 'd2d4': 0.3})
       : const ModelShares({'e7e5': 0.6, 'c7c5': 0.4});
+}
+
+/// After 1. e4 half e5, three in ten c5 and two in ten e6; after 1. e4 e5
+/// 2. Nf3 three in four Nc6.
+final class Answers implements MovePolicy {
+  const Answers();
+
+  @override
+  Future<ModelAnswer> policy(Fen fen, int elo) async => ModelShares(
+    fen.whiteToMove
+        ? const {'e2e4': 1}
+        : fen.fullMove == 1
+        ? const {'e7e5': 0.5, 'c7c5': 0.3, 'e7e6': 0.2}
+        : fen.fullMove == 2
+        ? const {'b8c6': 0.75, 'g8f6': 0.25}
+        : const {},
+  );
 }
 
 /// A model that answers only after 1. e4 and fails everywhere else.
@@ -84,6 +102,7 @@ void main() {
     WidgetTester tester, {
     MovePolicy? policy,
     RepertoireAnswers? answers,
+    double width = 400,
   }) async {
     final owners = RepliesFixture(
       fixture.session,
@@ -97,7 +116,7 @@ void main() {
         theme: darkTheme(),
         home: Scaffold(
           body: SizedBox(
-            width: 400,
+            width: width,
             height: 400,
             child: RepliesPane(
               session: fixture.session,
@@ -116,13 +135,63 @@ void main() {
       'chapter plays and the word gap for the one it does not', (tester) async {
     fixture.session.cursor.forward();
     await show(tester);
-    expect(find.textContaining('Their replies · Maia 2200'), findsOneWidget);
+    expect(find.text('Their reply'), findsOneWidget);
     // c5 is unanswered, and after 1. e4 e5 the chapter stops: two gaps.
-    expect(find.textContaining('2 gaps · 0% covered'), findsOneWidget);
+    expect(find.text('0% covered · 2 gaps · Maia 2200'), findsOneWidget);
     expect(find.text('60%'), findsOneWidget);
     expect(find.text('40%'), findsOneWidget);
     expect(find.byIcon(Icons.check), findsOneWidget);
     expect(find.text('gap'), findsOneWidget);
+  });
+
+  /// A Black player's answers to 1... e5, and none to 1... c5 2. Nf3.
+  const answered = '''
+// Color: White
+
+[Event "Open"]
+[Result "*"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bb5 *
+
+[Event "Sicilian"]
+[Result "*"]
+
+1. e4 c5 *
+''';
+
+  testWidgets('beside each reply of theirs is how much of what they play from '
+      'there is answered', (tester) async {
+    fixture.dispose();
+    fixture = await openSession(answered);
+    fixture.session.cursor.forward();
+    await show(tester, policy: const Answers());
+    expect(find.text('Covered'), findsOneWidget);
+    Finder at(String san) => find.ancestor(
+      of: find.textContaining(san),
+      matching: find.byType(PreviewTarget),
+    );
+    Finder says(String san, String words) =>
+        find.descendant(of: at(san), matching: find.text(words));
+    expect(says('e5', '75%'), findsOneWidget, reason: '2... Nf6 is a gap');
+    expect(says('c5', '0%'), findsOneWidget);
+    expect(says('e6', 'gap'), findsOneWidget);
+    fixture.session.cursor.toStart();
+    await tester.pumpAndSettle();
+    expect(find.text('Covered'), findsNothing, reason: 'our move');
+  });
+
+  testWidgets('the status line keeps its whole facts as the pane narrows', (
+    tester,
+  ) async {
+    await tester.runAsync(loadAppFonts);
+    fixture.session.cursor.forward();
+    await show(tester, width: 400);
+    expect(find.text('0% covered · 2 gaps · Maia 2200'), findsOneWidget);
+    await show(tester, width: 300);
+    expect(find.text('0% covered · 2 gaps'), findsOneWidget);
+    await show(tester, width: 220);
+    expect(find.text('0% covered'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a walk that failed is said, not the walk before it', (
@@ -135,7 +204,7 @@ void main() {
       tester,
       answers: RepertoireAnswers(files: files, documents: store),
     );
-    expect(find.textContaining('2 gaps · 0% covered'), findsOneWidget);
+    expect(find.textContaining('0% covered · 2 gaps'), findsOneWidget);
     final other = chapterRef('KID', 'Other');
     store
       ..documents[other] = Opened(chapter, scriptedRevision(chapter))
@@ -146,16 +215,13 @@ void main() {
     owners.gaps.refreshAnswers();
     await tester.pumpAndSettle();
     expect(find.textContaining('covered'), findsNothing);
-    expect(
-      find.text('Their replies · Maia 2200 · could not find gaps'),
-      findsOneWidget,
-    );
+    expect(find.text('Could not find gaps · Maia 2200'), findsOneWidget);
   });
 
   testWidgets('a model that answered nothing finds no gaps and claims no '
       'coverage', (tester) async {
     await show(tester, policy: const NoOpinion());
-    expect(find.text('Their replies · Maia 2200'), findsOneWidget);
+    expect(find.text('Maia 2200'), findsOneWidget);
     expect(find.textContaining('covered'), findsNothing);
   });
 
@@ -165,24 +231,22 @@ void main() {
     fixture = await openSession(longerChapter);
     fixture.session.cursor.forward();
     await show(tester, policy: FirstReplyOnly());
-    expect(find.text('Their replies · Maia 2200 · 1 gap'), findsOneWidget);
+    expect(find.text('1 gap · Maia 2200'), findsOneWidget);
+    expect(find.text('Covered'), findsNothing);
   });
 
-  testWidgets('the floated board goes when the table changes under the '
-      'pointer', (tester) async {
+  testWidgets('resting on a row draws its move on the board, until the table '
+      'changes under the pointer', (tester) async {
     await show(tester);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer();
     addTearDown(mouse.removePointer);
     await mouse.moveTo(tester.getCenter(find.text('70%')));
-    await tester.pump(previewDelay);
-    final board = tester.widget<StaticChessboard>(
-      find.byType(StaticChessboard),
-    );
-    expect(board.lastMove?.uci, 'e2e4');
+    final pointed = fixture.session.cursor.pointed;
+    expect(pointed.value, (from: Fen.initial, uci: 'e2e4'));
     fixture.session.cursor.forward();
     await tester.pump();
-    expect(find.byType(StaticChessboard), findsNothing);
+    expect(pointed.value, isNull);
   });
 
   testWidgets('clicking a reply plays it into the chapter', (tester) async {
@@ -196,7 +260,7 @@ void main() {
 
   testWidgets('at our move the rows are candidates', (tester) async {
     await show(tester);
-    expect(find.textContaining('Our candidates'), findsOneWidget);
+    expect(find.text('Our move'), findsOneWidget);
     expect(find.text('gap'), findsNothing);
   });
 

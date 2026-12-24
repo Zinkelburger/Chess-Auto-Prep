@@ -75,6 +75,12 @@ void main() {
     expect(found.gaps[1].at, NodePath.of([0, 1]));
     expect((found.gaps[2] as MissingReply).san, 'e6');
     expect(found.covered, closeTo(0.05, 1e-9));
+    // What each reply is worth on its own: 2. Nf3 leaves both of their
+    // replies open, and 1... c5 has no answer at all.
+    expect(found.coveredFrom(NodePath.of([0, 0])), 0);
+    expect(found.coveredFrom(NodePath.of([0, 1])), 0);
+    expect(found.coveredFrom(NodePath.of([0])), closeTo(0.05, 1e-9));
+    expect(found.coveredFrom(NodePath.of([0, 2])), isNull, reason: 'no move');
   });
 
   test('a reply or a dead end the repertoire answers elsewhere is not a '
@@ -110,6 +116,36 @@ void main() {
       elsewhere: elsewhere,
     );
     expect(found!.gaps.map((gap) => (gap as MissingReply).san), ['Nc6', 'Nf6']);
+  });
+
+  test('coverage is said of each position the walk went into, and of none '
+      'where the model left one unanswered', () async {
+    final answered = await walkGaps(
+      tree: tree,
+      side: Side.white,
+      floor: 0.2,
+      shares: model,
+      overtaken: () => false,
+      elsewhere: {
+        for (final path in [
+          NodePath.of([0, 0, 0]),
+        ])
+          // 1. e4 e5 2. Nf3 Nc6 is answered in another chapter.
+          'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq -':
+              '$path',
+      },
+    );
+    expect(answered!.coveredFrom(NodePath.of([0, 0])), 1);
+    expect(answered.coveredFrom(NodePath.of([0, 1])), 0);
+    final silent = await walkGaps(
+      tree: tree,
+      side: Side.white,
+      floor: 0.1,
+      shares: (fen) async => fen.fullMove == 1 ? await model(fen) : null,
+      overtaken: () => false,
+    );
+    expect(silent!.positionsUnanswered, 1);
+    expect(silent.coveredFrom(NodePath.of([0, 0])), isNull);
   });
 
   test('answered positions are the ones where our move is written', () {

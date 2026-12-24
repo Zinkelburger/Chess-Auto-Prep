@@ -15,14 +15,14 @@ import '../../net/lichess_explorer.dart';
 import '../../storage/master_book.dart';
 import '../../storage/master_games_import.dart' show bookPlies;
 import '../../storage/settings_store.dart';
-import '../book/gap_walk.dart' show indexOfReply;
+import '../book/book_moves.dart' show BookMove;
 import '../document/document_session.dart';
 import '../latest.dart';
 import 'local_games.dart';
 import 'whole_games.dart';
 
 /// One move of the table: what the database counted, spelled for the
-/// position on the board, and whether the chapter plays it here.
+/// position on the board.
 final class ExplorerRow {
   const ExplorerRow({
     required this.uci,
@@ -33,12 +33,25 @@ final class ExplorerRow {
     required this.draws,
     required this.black,
     required this.after,
-    required this.inRepertoire,
   });
+
+  /// A move the player's book has here and the database does not list.
+  ExplorerRow.unlisted(BookMove move)
+    : this(
+        uci: move.uci,
+        san: move.san,
+        games: 0,
+        share: '',
+        white: 0,
+        draws: 0,
+        black: 0,
+        after: move.after,
+      );
 
   final String uci;
   final String san;
 
+  /// None for a move the database does not list ([ExplorerRow.unlisted]).
   final int games;
 
   /// `31%`, or `<1%`.
@@ -48,20 +61,13 @@ final class ExplorerRow {
   final int draws;
   final int black;
 
-  /// The position it leaves behind, for the small board under the pointer.
+  /// The position it leaves behind.
   final Fen after;
-
-  final bool inRepertoire;
 }
 
-/// [answer]'s moves as rows of the table, each spelled for [fen] and ticked
-/// when it is one of [played]; a move that cannot be played there is
-/// logged and left out.
-List<ExplorerRow> explorerRows(
-  Fen fen,
-  ExplorerAnswer answer, {
-  List<MoveNode>? played,
-}) {
+/// [answer]'s moves as rows of the table, each spelled for [fen]; a move that
+/// cannot be played there is logged and left out.
+List<ExplorerRow> explorerRows(Fen fen, ExplorerAnswer answer) {
   final rows = <ExplorerRow>[];
   for (final move in answer.moves) {
     final parsed = parseUci(move.uci);
@@ -80,8 +86,6 @@ List<ExplorerRow> explorerRows(
         draws: move.draws,
         black: move.black,
         after: node.fen,
-        inRepertoire:
-            played != null && indexOfReply(fen, played, move.uci) >= 0,
       ),
     );
   }
@@ -337,8 +341,8 @@ final class Explorer extends ChangeNotifier {
     _followTheSession();
   }
 
-  /// Asks again when the board is somewhere else or the tree it marks the
-  /// rows against changed; a refusal, a flip or a save leaves the rows as
+  /// Asks again when the board is somewhere else or the document changed; a
+  /// refusal, a flip or a save leaves the rows as
   /// they are. A move just written tells this twice, cursor then chapter,
   /// and is asked about once.
   void _followTheBoard() {
@@ -507,10 +511,7 @@ final class Explorer extends ChangeNotifier {
     if (answer.isEmpty && answer.games.isEmpty) {
       return ExplorerNothing(_nothingAt(fen, whole: answer.whole));
     }
-    final tree = _session.tree;
-    final siblings =
-        tree?.nodeAt(_session.cursor.value)?.children ?? tree?.children;
-    return ExplorerShown(explorerRows(fen, answer, played: siblings), answer);
+    return ExplorerShown(explorerRows(fen, answer), answer);
   }
 
   /// What an empty answer means: the tables of games on this machine know

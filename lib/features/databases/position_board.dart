@@ -10,6 +10,7 @@ import '../../chess/pgn/move_label.dart' show plainSans;
 import '../../chess/pgn/tree_edit.dart';
 import '../../chess/uci_move.dart';
 import '../../storage/master_corpus.dart';
+import '../../workspace/board/pointed_move.dart';
 import 'database_library.dart';
 
 /// Moves from a position, with how many of them are played on the board.
@@ -53,6 +54,9 @@ final class PositionBoard extends ChangeNotifier {
   }
 
   final DatabaseLibrary library;
+
+  /// The move the pointer rests on in the table, drawn on the board.
+  final pointed = PointedMove();
 
   BoardLine _search = startLine;
   ({CorpusGame game, BoardLine line})? _shown;
@@ -186,6 +190,7 @@ final class PositionBoard extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     library.removeListener(_follow);
+    pointed.dispose();
     super.dispose();
   }
 }

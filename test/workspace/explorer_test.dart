@@ -184,13 +184,11 @@ void main() {
   );
 
   test('the table is the database\'s moves at the board, spelled for the '
-      'position, ticked where the chapter plays them', () async {
+      'position', () async {
     await start();
     final rows = shown().rows;
     expect(rows.map((r) => r.san), ['e4', 'd4']);
     expect(rows.first.share, '60%');
-    expect(rows.first.inRepertoire, isTrue);
-    expect(rows.last.inRepertoire, isFalse);
     expect(rows.first.after.value, startsWith('rnbqkbnr/pppppppp/8/8/4P3'));
     expect(shown().answer.games.single.id, 'abcd1234');
     expect(lichess.asked.single.masters, isTrue);
@@ -718,7 +716,6 @@ void main() {
         ..summary = '2 games';
       myGames.changed();
       expect(shown().rows.map((r) => r.san), ['e4', 'd4']);
-      expect(shown().rows.first.inRepertoire, isTrue);
       expect(explorer.summary, '2 games');
       myGames.answer = afterE4Answer;
       fixture.session.cursor.forward();

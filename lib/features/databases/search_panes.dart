@@ -8,6 +8,7 @@ import '../../ui/listening_state.dart';
 import '../../ui/segments.dart';
 import '../../ui/theme.dart';
 import '../../ui/toggle_chip.dart';
+import '../../workspace/book/book_moves.dart';
 import '../../workspace/explorer/filter_rules.dart';
 import 'database_library.dart';
 import 'found_moves.dart';
@@ -31,11 +32,13 @@ class SearchPanes extends StatefulWidget {
     super.key,
     required this.library,
     required this.board,
+    required this.book,
     required this.onOpen,
   });
 
   final DatabaseLibrary library;
   final PositionBoard board;
+  final BookMoves book;
   final ValueChanged<CorpusGame> onOpen;
 
   @override
@@ -122,6 +125,7 @@ class _SearchPanesState extends State<SearchPanes>
             child: FoundMoves(
               library: widget.library,
               board: widget.board,
+              book: widget.book,
               prompts: true,
             ),
           ),
@@ -142,6 +146,7 @@ class _SearchPanesState extends State<SearchPanes>
     _Pane.moves => FoundMoves(
       library: widget.library,
       board: widget.board,
+      book: widget.book,
       prompts: false,
     ),
     _Pane.filters => _Filters(library: widget.library),

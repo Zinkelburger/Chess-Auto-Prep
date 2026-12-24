@@ -12,7 +12,9 @@ import '../../ui/list_message.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/theme.dart';
 import '../board/line_preview.dart';
+import '../board/move_hover.dart';
 import '../book/book_chip.dart';
+import '../book/book_moves.dart';
 import '../book/books.dart';
 import '../book/repertoire_tree.dart';
 import '../book/tree_pane.dart';
@@ -29,11 +31,12 @@ import 'opening_names.dart';
 /// At the top the databases side by side, the chosen one pressed, and its
 /// filters folded behind `Filters`. Under them the table,
 /// one row per move, most played first: the move, how many games and what
-/// share, and how they ended as a bar; a tick when the chapter plays the
-/// move here; a totals row to close it. Then the games the database names,
-/// which open in the viewer. Clicking a move plays it, and on a repertoire
-/// chapter that writes it; resting the pointer on one floats the position
-/// after it.
+/// share, and how they ended as a bar; a tick when the player's book plays
+/// the move here ([BookMark]), and after them the book's moves the database
+/// does not list; a totals row to close it. Then the games the database
+/// names, which open in the viewer. Clicking a move plays it, and on a
+/// repertoire chapter that writes it; resting the pointer on one draws it on
+/// the board ([MoveHover]).
 ///
 /// `Book` is the user's own active book instead of a database: the moves
 /// its chapters play here ([TreePane]), with the book's name to switch it
@@ -99,36 +102,44 @@ class ExplorerPane extends StatefulWidget {
 
 class _ExplorerPaneState extends State<ExplorerPane>
     with ListeningState<ExplorerPane> {
-  final _preview = HoverPreview<LinePreview>();
+  late final _hover = MoveHover(
+    pointed: () => widget.session.cursor.pointed,
+    board: () => widget.session.cursor.boardFen,
+  );
 
   @override
   Listenable listenableOf(ExplorerPane widget) => widget.explorer;
 
-  /// A row that goes takes the pointer's exit with it, so the floated board
+  /// A row that goes takes the pointer's exit with it, so what it showed
   /// goes whenever the explorer has something new to show: other rows, a
   /// sentence in their place, or a line above them.
   @override
-  void changed() => _leave();
+  void changed() => _hover.leave();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.tree.moves.watch();
+  }
+
+  @override
+  void didUpdateWidget(ExplorerPane old) {
+    super.didUpdateWidget(old);
+    if (old.tree == widget.tree) return;
+    old.tree.moves.unwatch();
+    widget.tree.moves.watch();
+  }
 
   @override
   void dispose() {
-    _preview.dispose();
+    widget.tree.moves.unwatch();
+    _hover.dispose();
     super.dispose();
   }
 
-  void _hover(ExplorerRow row, Rect anchor) {
-    _preview.rest(
-      () => LinePreview(fen: row.after, lastMove: row.uci, anchor: anchor),
-    );
-  }
-
-  void _leave() {
-    _preview.leave();
-  }
-
   void _play(ExplorerRow row) {
-    _leave();
-    if (!widget.explorer.canPlay(row)) return;
+    _hover.leave();
+    if (row.games > 0 && !widget.explorer.canPlay(row)) return;
     (widget.onMove ?? widget.session.playMove)(row.uci);
   }
 
@@ -139,9 +150,10 @@ class _ExplorerPaneState extends State<ExplorerPane>
         widget.explorer,
         widget.games,
         widget.session,
+        widget.tree.moves,
       ]),
       builder: (context, _) => LinePreviewOverlay(
-        preview: _preview,
+        preview: _hover.preview,
         orientation: widget.session.orientation,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -199,7 +211,7 @@ class _ExplorerPaneState extends State<ExplorerPane>
             ? 'Reading the games…'
             : 'Reading the games… $done of $total',
       ),
-      ExplorerNothing(:final sentence) => _Sentence(sentence),
+      ExplorerNothing(:final sentence) => _nothing(sentence),
       ExplorerFailed(:final sentence) => _Sentence(
         sentence,
         retry: explorer.retry,
@@ -243,8 +255,39 @@ class _ExplorerPaneState extends State<ExplorerPane>
     await widget.explorer.retry();
   }
 
+  BookHere get _book => widget.tree.moves.at(
+    widget.session.cursor.fen,
+    widget.session.orientation,
+  );
+
+  Widget _row(ExplorerRow row, BookMove? book) => ExplorerMoveRow(
+    key: ValueKey(row.uci),
+    row: row,
+    book: book,
+    onHover: (anchor) => _hover.rest(
+      anchor,
+      from: widget.session.cursor.fen,
+      line: [(uci: row.uci, after: row.after)],
+    ),
+    onLeave: _hover.leave,
+    onTap: () => _play(row),
+  );
+
+  /// What the database has nothing about, and what the book plays there.
+  Widget _nothing(String sentence) {
+    final prepared = _book.moves;
+    if (prepared.isEmpty) return _Sentence(sentence);
+    return ListView(
+      children: [
+        ListMessage(sentence, inset: Space.m),
+        for (final move in prepared) _row(ExplorerRow.unlisted(move), move),
+      ],
+    );
+  }
+
   Widget _table(List<ExplorerRow> rows, ExplorerAnswer answer) {
     final explorer = widget.explorer;
+    final book = _book;
     final fetching = widget.games.fetching;
     // Each row is made when it scrolls into view.
     final items = <WidgetBuilder>[
@@ -265,14 +308,9 @@ class _ExplorerPaneState extends State<ExplorerPane>
               : null,
         ),
       (_) => const ExplorerHeader(),
-      for (final row in rows)
-        (_) => ExplorerMoveRow(
-          key: ValueKey(row.uci),
-          row: row,
-          onHover: (anchor) => _hover(row, anchor),
-          onLeave: _leave,
-          onTap: () => _play(row),
-        ),
+      for (final row in rows) (_) => _row(row, book.leadingTo(row.after)),
+      for (final move in book.beside([for (final row in rows) row.after]))
+        (_) => _row(ExplorerRow.unlisted(move), move),
       (_) => ExplorerTotals(answer: answer),
       if (explorer.countsFirstMoves)
         (_) => const _Sentence(

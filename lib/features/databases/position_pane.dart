@@ -41,6 +41,7 @@ class PositionPane extends StatelessWidget {
           lastMove: line.last?.uci,
           orientation: board.orientation,
           onMove: board.play,
+          pointed: board.pointed,
         ),
         SizedBox(height: navRowHeight, child: _buttons(line)),
         SizedBox(

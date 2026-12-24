@@ -43,6 +43,9 @@ final class DocumentCursor implements ValueListenable<NodePath> {
   final _path = ValueNotifier<NodePath>(const NodePath.root());
   final _commentLine = ValueNotifier<CommentLine?>(null);
 
+  /// The move the pointer rests on beside the board, drawn there as an arrow.
+  final pointed = PointedMove();
+
   /// The move the cursor is on; the root before the first move.
   @override
   NodePath get value => _path.value;
@@ -182,6 +185,7 @@ final class DocumentCursor implements ValueListenable<NodePath> {
 
   void _dispose() {
     folds.dispose();
+    pointed.dispose();
     _path.dispose();
     _commentLine.dispose();
   }

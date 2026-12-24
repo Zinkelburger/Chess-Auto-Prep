@@ -149,6 +149,7 @@ final class DatabasesView extends ModeView {
             builder: (context, _) => DatabasesScreen(
               library: library,
               board: board,
+              book: workspace.tree.moves,
               openings: workspace.openings,
               onOpen: (game) => unawaited(_open(game)),
               onEditPosition: () => unawaited(_edit(context)),

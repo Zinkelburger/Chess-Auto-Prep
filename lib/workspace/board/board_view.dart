@@ -13,6 +13,7 @@ import '../../ui/board_marks.dart';
 import '../../ui/theme.dart';
 import 'accessible_board.dart';
 import 'board_badge.dart';
+import 'pointed_move.dart';
 
 /// A board showing one position, and the way a move is played on it.
 ///
@@ -43,6 +44,7 @@ class BoardView extends StatefulWidget {
     this.onDraw,
     this.badge,
     this.slide,
+    this.pointed,
   });
 
   final Fen fen;
@@ -76,6 +78,11 @@ class BoardView extends StatefulWidget {
   /// How long a move takes to its square; null for the time every board
   /// takes. Nothing slides when the system asks for less motion.
   final Duration? slide;
+
+  /// The move the pointer rests on beside the board, drawn as a quiet arrow
+  /// while it is from the position shown; null where the board must not show
+  /// one.
+  final PointedMove? pointed;
 
   @override
   State<BoardView> createState() => _BoardViewState();
@@ -227,12 +234,16 @@ class _BoardViewState extends State<BoardView> {
                   // public listenable; setting it does not notify the controller.
                   Positioned.fill(
                     child: IgnorePointer(
-                      child: ValueListenableBuilder(
-                        // ignore: invalid_use_of_internal_member
-                        valueListenable: _controller.pendingPromotionNotifier,
-                        builder: (context, promotion, _) => promotion != null
+                      child: ListenableBuilder(
+                        listenable: Listenable.merge([
+                          // ignore: invalid_use_of_internal_member
+                          _controller.pendingPromotionNotifier,
+                          widget.pointed,
+                        ]),
+                        builder: (context, _) => _asked != null
                             ? const SizedBox.shrink()
                             : BoardArrows(
+                                engine: [?_pointed()],
                                 arrows: [
                                   for (final shape in _shown())
                                     if (!shape.isCircle) shape,
@@ -257,6 +268,21 @@ class _BoardViewState extends State<BoardView> {
           ),
         ),
       ),
+    );
+  }
+
+  /// The move pointed at, as an engine's arrow: under the drawn ones, and
+  /// only from the position on the board.
+  EngineArrow? _pointed() {
+    final at = widget.pointed?.value;
+    if (at == null || !widget.fen.isAt(at.from.position)) return null;
+    final ends = arrowFor(at);
+    if (ends == null) return null;
+    return (
+      from: ends.from,
+      to: ends.to,
+      colour: engineBestArrow,
+      width: engineArrowWidth,
     );
   }
 

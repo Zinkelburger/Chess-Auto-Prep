@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../chess/explorer_answer.dart';
+import '../../chess/fen.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/theme.dart';
 import '../../workspace/board/line_preview.dart';
+import '../../workspace/board/move_hover.dart';
+import '../../workspace/book/book_moves.dart';
 import '../../workspace/explorer/explorer.dart';
 import '../../workspace/explorer/explorer_rows.dart';
 import 'database_library.dart';
@@ -22,6 +25,7 @@ class FoundMoves extends StatefulWidget {
     super.key,
     required this.library,
     required this.board,
+    required this.book,
     required this.prompts,
   });
   final DatabaseLibrary library;
@@ -30,13 +34,19 @@ class FoundMoves extends StatefulWidget {
   final bool prompts;
   final PositionBoard board;
 
+  /// Marks the moves the player's own book plays.
+  final BookMoves book;
+
   @override
   State<FoundMoves> createState() => _FoundMovesState();
 }
 
 class _FoundMovesState extends State<FoundMoves>
     with ListeningState<FoundMoves> {
-  final _preview = HoverPreview<LinePreview>();
+  late final _hover = MoveHover(
+    pointed: () => widget.board.pointed,
+    board: () => widget.board.line.fen,
+  );
   ExplorerAnswer? _answer;
   List<ExplorerRow> _rows = const [];
 
@@ -45,17 +55,28 @@ class _FoundMovesState extends State<FoundMoves>
 
   /// A row that goes takes the pointer's exit with it.
   @override
-  void changed() => _preview.leave();
+  void changed() => _hover.leave();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.book.watch();
+  }
+
+  @override
+  void didUpdateWidget(FoundMoves old) {
+    super.didUpdateWidget(old);
+    if (old.book == widget.book) return;
+    old.book.unwatch();
+    widget.book.watch();
+  }
 
   @override
   void dispose() {
-    _preview.dispose();
+    widget.book.unwatch();
+    _hover.dispose();
     super.dispose();
   }
-
-  void _hover(ExplorerRow row, Rect anchor) => _preview.rest(
-    () => LinePreview(fen: row.after, lastMove: row.uci, anchor: anchor),
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -69,13 +90,16 @@ class _FoundMovesState extends State<FoundMoves>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.prompts) IndexPrompt(library: library),
-        if (found != null && _reached(found.answer) > 0)
+        if (found != null)
           Expanded(
             child: IgnorePointer(
               ignoring: !library.answered,
               child: Opacity(
                 opacity: library.answered ? 1 : 0.5,
-                child: _table(found.answer),
+                child: ListenableBuilder(
+                  listenable: widget.book,
+                  builder: (context, _) => _table(found.position, found.answer),
+                ),
               ),
             ),
           ),
@@ -83,34 +107,47 @@ class _FoundMovesState extends State<FoundMoves>
     );
   }
 
-  Widget _table(ExplorerAnswer answer) => LinePreviewOverlay(
-    preview: _preview,
-    orientation: widget.board.orientation,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const ExplorerHeader(ticked: false),
-        Expanded(
-          child: ListView(
-            children: [
-              for (final row in _rows)
-                ExplorerMoveRow(
-                  key: ValueKey(row.uci),
-                  row: row,
-                  ticked: false,
-                  onHover: (anchor) => _hover(row, anchor),
-                  onLeave: _preview.leave,
-                  onTap: () {
-                    _preview.leave();
-                    widget.board.playFromSearch(row.uci);
-                  },
-                ),
-              ExplorerTotals(answer: answer, ticked: false),
-            ],
+  Widget _table(Fen position, ExplorerAnswer answer) {
+    final book = widget.book.at(position, widget.board.orientation);
+    final beside = book.beside([for (final row in _rows) row.after]);
+    if (_reached(answer) == 0 && beside.isEmpty) return const SizedBox.shrink();
+    return LinePreviewOverlay(
+      preview: _hover.preview,
+      orientation: widget.board.orientation,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const ExplorerHeader(),
+          Expanded(
+            child: ListView(
+              children: [
+                for (final row in _rows)
+                  _row(position, row, book.leadingTo(row.after)),
+                for (final move in beside)
+                  _row(position, ExplorerRow.unlisted(move), move),
+                ExplorerTotals(answer: answer),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
+    );
+  }
+
+  Widget _row(Fen position, ExplorerRow row, BookMove? book) => ExplorerMoveRow(
+    key: ValueKey(row.uci),
+    row: row,
+    book: book,
+    onHover: (anchor) => _hover.rest(
+      anchor,
+      from: position,
+      line: [(uci: row.uci, after: row.after)],
     ),
+    onLeave: _hover.leave,
+    onTap: () {
+      _hover.leave();
+      widget.board.playFromSearch(row.uci);
+    },
   );
 }
 

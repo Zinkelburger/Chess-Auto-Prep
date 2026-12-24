@@ -9,14 +9,15 @@ import '../../ui/listening_state.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
 import '../board/line_preview.dart';
+import '../board/move_hover.dart';
 import '../board/preview_target.dart';
 import '../document/document_session.dart';
 import 'move_list.dart' show readingInsetIn;
 
 /// Where the file goes on in more than one way from the board, the moves it
 /// goes on with, on one line under the moves: the main one bold and first,
-/// then each variation's. Clicking one goes there; resting on one floats its
-/// position.
+/// then each variation's. Clicking one goes there; resting on one draws it on
+/// the board ([MoveHover]).
 ///
 /// A file with no variation has no line at all. In one that has any, and in
 /// one being edited, the line keeps its place, blank between the forks, so
@@ -44,7 +45,10 @@ class ForkLine extends StatefulWidget {
 }
 
 class _ForkLineState extends State<ForkLine> with ListeningState<ForkLine> {
-  final _preview = HoverPreview<LinePreview>();
+  late final _hover = MoveHover(
+    pointed: () => widget.session.cursor.pointed,
+    board: () => widget.session.cursor.boardFen,
+  );
 
   /// The tree last looked through for a variation, and whether it has one.
   GameTree? _tree;
@@ -57,14 +61,14 @@ class _ForkLineState extends State<ForkLine> with ListeningState<ForkLine> {
   /// them the pointer's exit.
   @override
   void changed() {
-    _preview.leave();
+    _hover.leave();
     setState(() {});
   }
 
   @override
   void dispose() {
     stopListening();
-    _preview.dispose();
+    _hover.dispose();
     super.dispose();
   }
 
@@ -126,7 +130,7 @@ class _ForkLineState extends State<ForkLine> with ListeningState<ForkLine> {
 
   Widget _moves(BuildContext context, NodePath at, List<MoveNode> moves) =>
       LinePreviewOverlay(
-        preview: _preview,
+        preview: _hover.preview,
         orientation: widget.session.orientation,
         child: LayoutBuilder(
           builder: (context, room) => Padding(
@@ -155,14 +159,12 @@ class _ForkLineState extends State<ForkLine> with ListeningState<ForkLine> {
                             san: move.san,
                             height: rowExtent(context, engineRowHeight),
                             strong: branch == 0,
-                            onHover: (anchor) => _preview.rest(
-                              () => LinePreview(
-                                fen: move.fen,
-                                lastMove: move.uci,
-                                anchor: anchor,
-                              ),
+                            onHover: (anchor) => _hover.rest(
+                              anchor,
+                              from: widget.session.cursor.fen,
+                              line: [(uci: move.uci, after: move.fen)],
                             ),
-                            onLeave: _preview.leave,
+                            onLeave: _hover.leave,
                             onTap: () =>
                                 widget.session.cursor.goTo(at.child(branch)),
                           ),

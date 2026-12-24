@@ -29,6 +29,7 @@ final class ReplyRow {
     required this.inRepertoire,
     required this.gap,
     this.elsewhere,
+    this.covered,
     this.score,
   });
 
@@ -56,6 +57,11 @@ final class ReplyRow {
   /// The chapter of the repertoire that answers the position after it,
   /// when this chapter does not play it: the answer is on another page.
   final String? elsewhere;
+
+  /// How much of what the opponent plays after this reply of theirs the
+  /// repertoire answers, as the last walk found it; null where it cannot
+  /// say ([GapWalk.coveredFrom]) and for a reply the chapter does not play.
+  final double? covered;
 
   /// What a search said we score after this move of ours, as it wrote the
   /// move's `[%score]` (`56.0%`), or null when no run reached it. Read from
@@ -233,6 +239,9 @@ final class Replies extends ChangeNotifier {
               reach != null &&
               reach * share >= floor,
           elsewhere: ourMove ? null : elsewhere,
+          covered: ourMove || !played
+              ? null
+              : walk?.coveredFrom(cursor.child(at)),
           score: ourMove && played ? scoreIn(siblings[at].comment) : null,
         ),
       );

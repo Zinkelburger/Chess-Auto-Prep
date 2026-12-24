@@ -10,6 +10,7 @@ import '../../ui/problem_line.dart';
 import '../../ui/progress_line.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
+import '../../workspace/book/book_moves.dart';
 import '../../workspace/explorer/opening_names.dart';
 import 'database_library.dart';
 import 'found_games.dart';
@@ -28,6 +29,7 @@ class DatabasesScreen extends StatelessWidget {
     super.key,
     required this.library,
     required this.board,
+    required this.book,
     required this.openings,
     required this.onOpen,
     required this.onEditPosition,
@@ -35,6 +37,9 @@ class DatabasesScreen extends StatelessWidget {
   });
   final DatabaseLibrary library;
   final PositionBoard board;
+
+  /// The player's own book, which marks its moves in the table.
+  final BookMoves book;
   final OpeningNames openings;
 
   /// Asked to open a game in the PGN Viewer, where the board is in it.
@@ -95,6 +100,7 @@ class DatabasesScreen extends StatelessWidget {
                 child: SearchPanes(
                   library: library,
                   board: board,
+                  book: book,
                   onOpen: onOpen,
                 ),
               ),

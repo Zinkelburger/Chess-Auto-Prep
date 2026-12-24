@@ -95,8 +95,8 @@ Top to bottom, left to right:
   threat` / `Hide threat`) and a gear (`Engine settings`: `Lines shown`, `CPU
   cores`, `Memory`, the same values as Settings ▸ Engine). Below, one fixed row
   per line: a score gutter (White's view, `+0.35`, `#5`) and the moves clipped
-  to a row; a chevron (`Show full line`) opens it out. Resting on a move floats
-  its board; clicking plays the line up to it. The pane keeps its height
+  to a row; a chevron (`Show full line`) opens it out. Resting on a move points
+  at the line on the board (below); clicking plays the line up to it. The pane keeps its height
   on, off, paused or showing settings, so the board keeps its size; only a
   quiet board under 480 px (`boardComfortSide`) grows into the pane's room, up
   to that size, while the engine is off. A
@@ -109,10 +109,17 @@ Top to bottom, left to right:
   `Puzzle`, `Game`, `Book`, `Filter`, `Player openings`, `My book`; each mode
   lists its own). Moves alone has no tab strip and no frame; the game or
   chapter heading is the top of the move text and scrolls with it.
+- **Resting on a move** (`board/move_hover.dart`) — one rule for the explorer
+  and its `Book`, Replies, Expectimax, engine lines, the fork line and the
+  Databases table. A move that can be played from the board is drawn on it at
+  once as a pale arrow, under the arrows the note holds, and floats nothing.
+  A move further down a line draws the line's first move and floats the
+  position it comes to. Nothing is drawn while an answer is hidden, or on a
+  lesson's board; rows that come under a still pointer show nothing.
 - **Floated board** (`board/line_preview.dart`) — resting on a move for 80 ms
-  floats the position after it, 200 px, wherever moves are listed: the move
-  list and its comments, the fork line, engine lines, the explorer, Replies,
-  Expectimax and `Positions`. It stands beside the pane the move is in, level
+  floats the position after it, 200 px, where the arrow above cannot show it:
+  moves deeper in a line, the move list and its comments, and `Positions`. It
+  stands beside the pane the move is in, level
   with it: to the left, over the board's side; to the right where the left has
   no room; under or over the move only where neither has. It never leaves the
   window and never covers the line being read. In the move list a move that
@@ -176,8 +183,17 @@ Top to bottom, left to right:
   with `Download TWIC…` and `Search in Databases` beside it; none for Masters). One line names the board's opening
   (`C60 Ruy Lopez`, from the bundled lichess book by position; it keeps the
   last named one and is blank, same height, before the first). The table:
-  `Move` (ticked when the chapter plays it), `Games` (count and share, `<1%`),
+  `Move`, `Games` (count and share, `<1%`),
   `White / Draw / Black` bar, a `Σ` totals row; no rating column, no sorting.
+  A quiet tick beside a move says the player's book plays it here: any chapter
+  of the book in use for the side the board is played from, matched by
+  position, and the open repertoire chapter as it stands, in the book or not.
+  At the opponent's turn a move that comes by another order to a position the
+  book answers is ticked too. Resting on the tick names the chapters and shows
+  their notes (`In Petroff: the solid way`; three chapters, then `In 2 more
+  chapters`). Moves the book plays that this source has no game of follow the
+  listed ones, `–` for `Games` and no bar; where the source has no games at all
+  they stand under its sentence.
   Under it, the games here (Masters 15, Lichess four top and four recent, TWIC
   12: the strongest played by each move, then the newest by date, each with
   at least half the room when it has the games; with `Classical OTB only`
@@ -253,7 +269,9 @@ In a drill, a move's first letter typed on the lesson goes to the field.
 the move is in, one place up) and `Make main line`, both off on a main-line
 move, `Delete from here` (no confirmation; Ctrl+Z restores), `Remove
 shapes` (a move whose comment has arrows or circles), `Fold this line` (a move
-in a variation), `Copy line PGN`, `Copy FEN`, plus the mode's entries (`Comment this move` and `Add line
+in a variation), `Copy line PGN`, `Copy FEN`. While the pointer or the arrow
+keys are on `Promote variation`, `Make main line`, `Delete from here` or `Copy
+line PGN`, the moves it would act on are tinted. Plus the mode's entries (`Comment this move` and `Add line
 to study…` in the viewer and Study, the quiz markers in Study).
 
 **Edit a note or glyph** — Actions ▸ `Edit`, or `Edit` at the card's foot in

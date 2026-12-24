@@ -9,8 +9,10 @@ import '../../storage/settings_store.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/engine_switch.dart';
 import '../../ui/listening_state.dart';
+import '../../ui/longest_fit.dart';
 import '../../ui/theme.dart';
 import '../board/line_preview.dart';
+import '../board/move_hover.dart';
 import '../board/move_line_row.dart';
 import '../document/document_session.dart';
 import 'engine_analysis.dart';
@@ -25,8 +27,9 @@ import 'engine_status.dart';
 ///
 /// A row keeps its height while it has no line yet, so the moves below never
 /// jump as lines arrive; switched off, only the switch and status remain.
-/// Resting the pointer on a move floats the position
-/// after it on a small board; clicking a move plays the line up to it.
+/// Resting the pointer on a move draws the line's first move on the board
+/// and floats the position further in ([MoveHover]); clicking a move plays
+/// the line up to it.
 /// A chevron opens a long line out to several rows. The crosshair at the
 /// status row's end shows what the side not to move threatens, as a red
 /// arrow on the board; the choice is the user's setting. The gear beside it
@@ -65,7 +68,10 @@ class EnginePane extends StatefulWidget {
 
 class _EnginePaneState extends State<EnginePane>
     with ListeningState<EnginePane> {
-  final _preview = HoverPreview<LinePreview>();
+  late final _hover = MoveHover(
+    pointed: () => widget.session.cursor.pointed,
+    board: () => widget.session.cursor.boardFen,
+  );
 
   /// The position the rows' lines are for; null while there are none.
   Fen? _linesFor;
@@ -87,30 +93,19 @@ class _EnginePaneState extends State<EnginePane>
     final linesFor = widget.analysis.snapshot?.fen;
     if (linesFor == _linesFor) return;
     _linesFor = linesFor;
-    _leave();
+    _hover.leave();
   }
 
   @override
   void dispose() {
-    _preview.dispose();
+    _hover.dispose();
     super.dispose();
-  }
-
-  /// The board appears once the pointer has rested on a move.
-  void _hover(PvMove move, Rect anchor) {
-    _preview.rest(
-      () => LinePreview(fen: move.after, lastMove: move.uci, anchor: anchor),
-    );
-  }
-
-  void _leave() {
-    _preview.leave();
   }
 
   /// Plays the line up to and including [index]. A move that does not
   /// land, because the document refused it, ends the walk there.
   void _play(List<PvMove> moves, int index) {
-    _leave();
+    _hover.leave();
     final play = widget.onMove ?? widget.session.playMove;
     for (final move in moves.take(index + 1)) {
       play(move.uci);
@@ -127,7 +122,7 @@ class _EnginePaneState extends State<EnginePane>
         widget.settingsOpen,
       ]),
       builder: (context, _) => LinePreviewOverlay(
-        preview: _preview,
+        preview: _hover.preview,
         orientation: widget.session.orientation,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -167,8 +162,15 @@ class _EnginePaneState extends State<EnginePane>
       key: ValueKey('${snapshot.fen.value}:$multiPv'),
       score: line.score.text,
       moves: [for (final move in moves) (label: move.label, san: move.san)],
-      onHover: (index, anchor) => _hover(moves[index], anchor),
-      onLeave: _leave,
+      onHover: (index, anchor) => _hover.rest(
+        anchor,
+        from: snapshot.fen,
+        line: [
+          for (final move in moves.take(index + 1))
+            (uci: move.uci, after: move.after),
+        ],
+      ),
+      onLeave: _hover.leave,
       onTap: (index) => _play(moves, index),
     );
   }
@@ -232,7 +234,7 @@ class _Header extends StatelessWidget {
           Expanded(
             child: Tooltip(
               message: status.first,
-              child: _Status(
+              child: LongestFit(
                 choices: status,
                 // Figures of one width, so the numbers ticking over do not
                 // shuffle the words after them.
@@ -267,41 +269,6 @@ class _Header extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The longest of [choices] that fits the room, the last one cut short
-/// when none does: a narrow board column says the depth and the speed
-/// rather than half of the engine's name. The tooltip says all of it.
-class _Status extends StatelessWidget {
-  const _Status({required this.choices, required this.style});
-
-  final List<String> choices;
-  final TextStyle? style;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final scaler = MediaQuery.textScalerOf(context);
-      final direction = Directionality.of(context);
-      final shown = choices.firstWhere((choice) {
-        final painter = TextPainter(
-          text: TextSpan(text: choice, style: style),
-          textDirection: direction,
-          textScaler: scaler,
-          maxLines: 1,
-        )..layout();
-        final fits = painter.width <= constraints.maxWidth;
-        painter.dispose();
-        return fits;
-      }, orElse: () => choices.last);
-      return Text(
-        shown,
-        style: style,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      );
-    },
-  );
 }
 
 /// A small icon at the header's end, muted, in the accent while it is on.

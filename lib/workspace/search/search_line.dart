@@ -5,19 +5,19 @@ import '../../chess/generation/draft_lines.dart' show scoreText;
 import '../../chess/generation/search_node.dart';
 import '../../chess/generation/traps.dart' show trapRepliesAt;
 import '../../ui/theme.dart';
+import '../board/move_hover.dart' show LineStep;
 import '../board/move_line_row.dart';
 
-/// A move of the search's line as the pane plays and floats it: the move
-/// and the position it leaves.
-typedef SearchStep = ({String uci, Fen after});
+/// A move of the search's line as the pane plays and points at it.
+typedef SearchStep = LineStep;
 
 /// The search's line from the board, in one row over the table and written
 /// as an engine line is: what the prepared side scores, then the prepared
 /// side's best move, the reply players make most often, and so on to where
 /// the search ends. A reply that is a trap is marked `?`, as in the table.
 ///
-/// Clicking a move plays the line up to it; resting on one floats the
-/// position after it. The row keeps its height until its chevron opens a
+/// Clicking a move plays the line up to it; resting on one says how far in
+/// it is. The row keeps its height until its chevron opens a
 /// long line out.
 class SearchLine extends StatelessWidget {
   const SearchLine({
@@ -35,7 +35,8 @@ class SearchLine extends StatelessWidget {
   /// Whether that search prepares White: the score is the side's it is for.
   final bool forWhite;
 
-  final void Function(SearchStep step, Rect anchor) onHover;
+  /// Told the line as far as the move the pointer rests on.
+  final void Function(List<SearchStep> steps, Rect anchor) onHover;
   final VoidCallback onLeave;
 
   /// Asked to play the line up to a move: every step as far as it.
@@ -65,7 +66,7 @@ class SearchLine extends StatelessWidget {
       scoreWidth: searchLineScoreWidth,
       scoreAlignment: Alignment.centerLeft,
       inset: Space.m,
-      onHover: (index, anchor) => onHover(steps[index], anchor),
+      onHover: (index, anchor) => onHover(steps.sublist(0, index + 1), anchor),
       onLeave: onLeave,
       onTap: (index) => onPlay(steps.sublist(0, index + 1)),
     );

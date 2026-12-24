@@ -97,15 +97,20 @@ the outline share one column as two pages, the today row over both.
   button under the moves opens the Explorer there, shut at first. Also
   available from a pane's `+`: `Notes`, `Replies`, `Audit`, `Analysis`, `Game
   review`. Train opens one pane with `Train` and `Moves`.
-- **Replies tab** — status line `Their replies · Maia 2200 · 4 gaps · 87%
-  covered` (`Our candidates` at our move; the opponent model and its
-  rating, `DSC 2200` with DSC), a `Next gap` button, then one row
+- **Replies tab** — status line `87% covered · 4 gaps · Maia 2200` (the
+  opponent model and its rating, `DSC 2200` with DSC; a narrow pane drops the
+  model first, then the gaps, and resting on the line says all of it and what
+  covered means), a `Next gap` button, then under `Played`, `Their reply` (`Our
+  move` at ours) and `Covered` one row
   per move, most likely first: share (`<1%` below one), move, a tick when the
-  chapter plays it, and `gap`, or the name of the sibling chapter that answers
-  it (`Petroff`, `this chapter`). At our move, once any move there has a
+  chapter plays it with how much of what they play from there the chapters
+  answer (`18%`; `–` for a reply too rare for the count), and `gap`, or the name
+  of the sibling chapter that answers
+  it (`Petroff`, `this chapter`). The shares covered come from the walk that
+  finds the gaps and are blank until it is done. At our move, once any move there has a
   stored score from a search, a column says it (`scores 52.1%`), or `not
-  searched`. Hovering floats the position;
-  clicking plays the move. Empty: `Open a chapter to see what they play.`
+  searched`. Resting on a row draws the move on the board;
+  clicking plays it. Empty: `Open a chapter to see what they play.`
 - **Audit tab** — an `Audit` button (`Stop` while running), a `ChessDB` chip
   (off; `Also ask ChessDB for good replies (sends positions)`), a status
   (`Checked 212 positions · 3 findings`, `Stopped at k of N positions ·

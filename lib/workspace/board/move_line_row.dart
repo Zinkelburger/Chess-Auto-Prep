@@ -58,10 +58,14 @@ class _MoveLineRowState extends State<MoveLineRow> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    var line = '';
     final moves = Wrap(
       children: [
         for (final (index, move) in widget.moves.indexed)
           LineMoveToken(
+            // Another line under the pointer, as the engine thinks on, is not
+            // what it was pointed at.
+            key: ValueKey(line += ' ${move.san}'),
             label: move.label,
             san: move.san,
             height: widget.height,

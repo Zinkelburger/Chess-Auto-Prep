@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/gestures.dart' show PointerHoverEvent;
 import 'package:flutter/material.dart';
 
 import '../../chess/fen.dart';
@@ -11,6 +10,7 @@ import '../../storage/settings_store.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/theme.dart';
 import '../board/line_preview.dart';
+import '../board/move_hover.dart';
 import '../document/document_session.dart';
 import 'fill_gaps.dart';
 import 'fill_states.dart';
@@ -39,7 +39,7 @@ import 'search_status.dart';
 /// it says how many. The
 /// table follows the board and fills in while the search runs; the search
 /// itself stays where it was started. Clicking a row plays the move;
-/// resting on it floats the position after it.
+/// resting on it draws it on the board ([MoveHover]).
 ///
 /// A search on a repertoire chapter can then be turned into lines, written
 /// into a draft chapter beside it; nothing is written until asked.
@@ -90,7 +90,10 @@ class SearchPane extends StatefulWidget {
 
 class _SearchPaneState extends State<SearchPane>
     with ListeningState<SearchPane> {
-  final _preview = HoverPreview<LinePreview>();
+  late final _hover = MoveHover(
+    pointed: () => widget.session.cursor.pointed,
+    board: () => widget.session.cursor.boardFen,
+  );
 
   /// Whether the gear's settings are shown where the results are.
   bool _settingsOpen = false;
@@ -100,14 +103,6 @@ class _SearchPaneState extends State<SearchPane>
 
   /// Why the last press of the button did nothing. Cleared by the next.
   String? _refusal;
-
-  /// A row was clicked and the pointer has not moved since: the rows of the
-  /// new position came up under it, and floating a board over them there
-  /// would hide the very rows the click asked for.
-  bool _pointerStill = false;
-
-  /// What the still pointer rests on, floated once it moves.
-  LinePreview Function()? _resting;
 
   /// The run and the position the rows are for.
   (FillTarget?, Fen)? _rowsFor;
@@ -127,7 +122,7 @@ class _SearchPaneState extends State<SearchPane>
   Listenable listenableOf(SearchPane widget) =>
       Listenable.merge([widget.fill, widget.session.anyChange]);
 
-  /// A row that goes takes the pointer's exit with it, so the floated board
+  /// A row that goes takes the pointer's exit with it, so what it showed
   /// goes with the rows: at another position, or when another run starts.
   /// The values filling in as the run goes keep it.
   @override
@@ -135,12 +130,12 @@ class _SearchPaneState extends State<SearchPane>
     final rowsFor = _rowsNow;
     if (rowsFor == _rowsFor) return;
     _rowsFor = rowsFor;
-    _leave();
+    _hover.leave();
   }
 
   @override
   void dispose() {
-    _preview.dispose();
+    _hover.dispose();
     super.dispose();
   }
 
@@ -176,36 +171,11 @@ class _SearchPaneState extends State<SearchPane>
     setState(() => _refusal = refusal);
   }
 
-  void _hover(Fen after, String uci, Rect anchor) {
-    LinePreview shown() =>
-        LinePreview(fen: after, lastMove: uci, anchor: anchor);
-    if (_pointerStill) {
-      _resting = shown;
-      return;
-    }
-    _preview.rest(shown);
-  }
-
-  void _leave() {
-    _resting = null;
-    _preview.leave();
-  }
-
-  /// The pointer moved after a click: what it rests on floats again.
-  void _pointerMoved(PointerHoverEvent event) {
-    if (!_pointerStill || event.delta == Offset.zero) return;
-    _pointerStill = false;
-    final resting = _resting;
-    _resting = null;
-    if (resting != null) _preview.rest(resting);
-  }
-
   /// Plays [steps] from the board in order: a row's move, or the line as
   /// far as the move clicked. A move that does not land, because the
   /// document refused it, ends the walk there.
   void _play(List<SearchStep> steps) {
-    _leave();
-    _pointerStill = true;
+    _hover.leave();
     for (final step in steps) {
       widget.session.playMove(step.uci);
       if (!widget.session.cursor.fen.isAt(step.after.position)) return;
@@ -226,7 +196,7 @@ class _SearchPaneState extends State<SearchPane>
       ?widget.fill.finds,
     ]),
     builder: (context, _) => LinePreviewOverlay(
-      preview: _preview,
+      preview: _hover.preview,
       orientation: widget.session.orientation,
       child: LayoutBuilder(
         builder: (context, size) => SingleChildScrollView(
@@ -275,17 +245,17 @@ class _SearchPaneState extends State<SearchPane>
                 locked: widget.fill.running,
                 onProblem: _problem,
               )
-            : Listener(
-                onPointerHover: _pointerMoved,
-                child: SearchResults(
-                  fill: widget.fill,
-                  session: widget.session,
-                  book: _book,
-                  onHover: (step, anchor) =>
-                      _hover(step.after, step.uci, anchor),
-                  onLeave: _leave,
-                  onPlay: _play,
+            : SearchResults(
+                fill: widget.fill,
+                session: widget.session,
+                book: _book,
+                onHover: (steps, anchor) => _hover.rest(
+                  anchor,
+                  from: widget.session.cursor.fen,
+                  line: steps,
                 ),
+                onLeave: _hover.leave,
+                onPlay: _play,
               ),
       ),
       if (widget.fill.treeSaveProblem case final problem?) _treeSave(problem),

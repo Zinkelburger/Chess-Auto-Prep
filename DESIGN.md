@@ -228,8 +228,10 @@ search rows, 44px two-line rows (a name over what is known of it, or a game's pl
 Flat by default. Depth is tonal: reading black under charcoal under graphite,
 separated by 1px outline-grey lines. Menus and popovers are graphite with an
 outline and an 8px radius, not a shadow; so are dialogs. Ink splashes and highlight washes
-are off. The only floating surface is the 200px preview board that appears
-80ms after the pointer rests on a move, beside the pane the move is in and
+are off. Resting on a move that can be played from the board draws it there as
+a pale arrow (`engineBestArrow`) and floats nothing. The only floating surface
+is the 200px preview board, for a move the board's own position does not have:
+deeper in a line, or in a list of other positions. It appears 80ms after the pointer rests on a move, beside the pane the move is in and
 level with it, never over the lines being read; it too is set off by a 4px
 margin and a 1px outline, not a shadow, as suggestion lists and drag labels are
 by an outline.
@@ -304,6 +306,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Opening:** at once, with no fade, grow or slide; a right-click menu, a move's included, appears under the pointer on the release.
 - **Keys:** while a menu is open the keys are its own: the arrows walk its rows, Enter picks one, Esc closes it and nothing else. A button's menu is an `app_menu`.
 - **Symbols:** an entry's symbol sits in muted ink in a 16px slot before the label, the verb table's symbol where it has one: copy for Copy line PGN / Copy FEN, a bin for Delete from here, an up arrow for Promote variation, a tick for Make main line, a speech mark for Comment this move, the move list's play and stop marks for the quiz markers. In every menu, once one row has a symbol, rows without one keep the slot empty so the labels line up.
+- **What it will touch:** in the menu of a move, the row the pointer or the arrow keys are on tints the moves it would act on (`selectedTint`): the variation for Promote variation, the move and all after it for Delete from here, the line so far for Copy line PGN. No other row tints anything.
 - **Actions menu:** named sections for the work, then two submenus: `Copy`, and `View` for everything about the window itself (splits, tabs, Positions, full screen, Reset workspace layout). Each mode's own create, import and run buttons are there too, with the button's label, symbol and enabled state; an entry with nothing to act on (Train this chapter on the analysis board) is shown off.
 
 ### Inputs / Fields
@@ -322,16 +325,17 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Problem line:** `problem_line`, what could not be done in the error colour on a fixed-height line (all of it on hover), its one fix (`Try again`, `Retry save`) at its end; screen readers say it as it appears.
 - **Progress line:** `progress_line`, a 2px line while something runs, held empty when nothing does, so nothing under it moves.
 - **Result bar:** three grey parts with their own quiet ink, at most 220px wide.
+- **Book mark** (`BookMark`): in any table of statistics, a small muted tick beside a move the player's own book plays from here; resting on it names the chapters and shows their notes, at most 320px wide. It has no colour of its own and its slot is kept in every row, so moves line up. A move the book plays and the table has no game of is a row of its own after the counted ones, with a muted `–` for its count.
 
 ### Tool panes (Expectimax is the pattern)
 - **Bar:** a fixed-height row that never reflows: the pane's one action (a button that keeps its place and width whatever it says: Expectimax, Pause, Resume, Deeper — Resume only where there is something left to go on with), the one or two values changed on every use, an icon for the list the pane's results feed (Positions) and a gear at the end.
-- **Status:** one fixed-height line under the bar: what will run, then progress, then the outcome or the problem, in as few words as fit (`Maia 2200 · best 4 moves`, `Depth 3 (40%) · 95 positions`, then `Finished depth 8 · 412 positions`); where the words are a shorthand, resting on the line says them as a sentence. A secondary action for the running state, or the way into the outcome's results (`Next trap`), sits at its end. A fact that frames the whole pane sits at its start as a text button that names it and changes it (Expectimax: the side prepared, which turns the board).
+- **Status:** one fixed-height line under the bar: what will run, then progress, then the outcome or the problem, in as few words as fit (`Maia 2200 · best 4 moves`, `Depth 3 (40%) · 95 positions`, then `Finished depth 8 · 412 positions`); where the words are a shorthand, resting on the line says them as a sentence. A line of facts that is too long drops whole facts from its end (`longest_fit`), never cuts one short, and says all of them on hover. A secondary action for the running state, or the way into the outcome's results (`Next trap`), sits at its end. A fact that frames the whole pane sits at its start as a text button that names it and changes it (Expectimax: the side prepared, which turns the board).
 - **Line:** over the table, the result as one engine-style row (`move_line_row`, shared with the engine pane): the position's score in a left gutter, then the moves, each a click that plays the line that far; a chevron opens a long line out.
 - **Value table:** a fixed header and 32px rows; the move takes the room left by fixed mono gutters (48px share, 56px values). A score for the side being prepared is a percentage of the points (`47.7%`), that side's own; an engine's evaluation is in pawns from White's side, everywhere. A pane too narrow drops whole columns rather than squeezing any, first what another row or pane also says (the likeliest reply, then the engine), never the ones the pane is for, and a column with nothing in any row is left out rather than shown as dashes. A value the search does not hold reads a muted `–`, never a blank cell. A mark such as the trap's `?` says what it means on hover, and the column header explains it. What lies below a row is said in the label style beside the move (`2 traps`), with the rest on hover; it gives way first when the move's column is tight.
 - **Gear:** swaps the pane's content in place for the remaining settings, one named row each with a one-line explanation on screen, and back. The same rows appear as a Settings group and write the same saved values. While the action runs they are shown but locked, with one line saying why.
 
 ### Engine lines
-- **Style:** an inline bar, not a Lichess headline: a small switch and status, then 28px rows with a 54px score gutter and the moves after it. Hovering a move floats its board.
+- **Style:** an inline bar, not a Lichess headline: a small switch and status, then 28px rows with a 54px score gutter and the moves after it. Resting on a move draws the line's first move on the board, and floats the board of a later one.
 - **Status:** depth, speed and nodes, then the engine's own name (`Depth 24 · 12 MN/s · 345M nodes · Stockfish 19`), in tabular figures; the rows carry no depth. The gear's rows are typeable steppers, as in Settings ▸ Engine.
 - **Room:** the switch's row and the rows below keep their height whether the engine is on, off, paused or showing its settings; empty rows are blank space, never a placeholder. The board above does not change size when the engine is switched, but for a quiet board under 480px (a low window, read as a book), which has the engine's room while it is off.
 - **Bughouse:** one block of rows per board, each row one move for the player on move there, the move in bold, its score in pawns for A + B (a line without one reads a muted `—`, a choice to wait a muted `sit` that says why on hover); with two boards the rows sit under their board and both move lists stand side by side in the panel. The engine's moves are drawn on the board as lila draws them: its choice in pale blue (`engineBestArrow`), close alternatives in thinner pale grey (`engineOtherArrow`).
@@ -358,7 +362,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 
 ### Do:
 - **Do** keep every gap on the 4 / 8 / 12 / 16 / 24 scale and every size in `lib/ui/theme.dart`.
-- **Do** reuse the controls in `lib/ui/` (search_field, choice_field, number_field, field_row, check_row, toggle_chip, segments, tool_button, game_stepper, pane_header, list_row, list_message, problem_line, progress_line, form_dialog, name_dialog, confirm_dialog, options_dialog, choice_dialog, app_menu, menu_entry, row_actions, action_context_menu, pane_tabs, selection, app_action). A stepper or choice sits in a `field_row` that names it; a set of on/off choices is `toggle_chip`s, which never grow a tick.
+- **Do** reuse the controls in `lib/ui/` (search_field, choice_field, number_field, field_row, check_row, toggle_chip, segments, tool_button, game_stepper, pane_header, list_row, list_message, problem_line, progress_line, form_dialog, name_dialog, confirm_dialog, options_dialog, choice_dialog, app_menu, menu_entry, row_actions, longest_fit, action_context_menu, pane_tabs, selection, app_action). A stepper or choice sits in a `field_row` that names it; a set of on/off choices is `toggle_chip`s, which never grow a tick.
 - **Do** write labels and tooltips behaviour-first: the first sentence says what the control does; the binding comes from `ui/app_keys.dart`.
 - **Do** follow Lichess conventions for the board, arrows, explorer and engine lines.
 - **Do** give feedback lines, rows and panes fixed heights so nothing jumps.

@@ -75,8 +75,10 @@ class _PreviewRegionState extends State<PreviewRegion> {
   );
 }
 
-/// A row or a move that floats the board after it while the pointer rests
-/// on it, and goes there when clicked.
+/// A row or a move that says when the pointer comes to rest on it, and goes
+/// there when clicked. A pointer left on the table points at nothing: the
+/// rows the arrow keys or a click bring up under it stay quiet until it
+/// moves.
 class PreviewTarget extends StatelessWidget {
   const PreviewTarget({
     super.key,
@@ -101,6 +103,7 @@ class PreviewTarget extends StatelessWidget {
   Widget build(BuildContext context) => PreviewRegion(
     onHover: onHover,
     onLeave: onLeave,
+    moved: true,
     child: InkWell(
       onTap: onTap,
       borderRadius: token ? moveTokenRadius : null,

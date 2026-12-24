@@ -281,6 +281,7 @@ class _ColumnBoard extends StatelessWidget {
         coordinates: settings.value.boardCoordinates,
         shapes: shapesOnBoard(session),
         threat: threatOnBoard(session, analysis.threat.value),
+        pointed: session.shownTo == null ? session.cursor.pointed : null,
         onDraw: keeps ? (shape) => drawIntoComment(session, shape) : null,
       );
     },
@@ -360,6 +361,7 @@ class ClaimedBoard extends StatelessWidget {
                     shapes: claim.shapes,
                     badge: claim.badge,
                     slide: claim.slide,
+                    pointed: claim.pointed,
                     coordinates: settings.value.boardCoordinates,
                   ),
                 ),

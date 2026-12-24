@@ -20,6 +20,7 @@ import '../../storage/document_ref.dart';
 import '../../storage/operation_id.dart';
 import '../../storage/pgn_document_store.dart' as store;
 import '../../storage/reference_change.dart';
+import '../board/pointed_move.dart';
 import '../latest.dart';
 import '../reading/comment_line.dart';
 import '../reading/line_folds.dart';

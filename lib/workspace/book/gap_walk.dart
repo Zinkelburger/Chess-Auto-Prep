@@ -56,6 +56,7 @@ final class GapWalk {
     required this.positionsUnanswered,
     this.elsewhere = const {},
     this.covered = 0,
+    this._coverage = const {},
   });
 
   /// Most reached first.
@@ -82,6 +83,16 @@ final class GapWalk {
   /// missing mass must never be added. Replies below the floor are excluded.
   /// Unknown model answers prevent the UI from displaying this estimate.
   final double covered;
+
+  /// [covered] of the games that go through each position in [reach].
+  final Map<NodePath, double> _coverage;
+
+  /// How much of what the opponent plays on from the position at [path] is
+  /// answered. Null where the walk did not go, below the floor, and
+  /// everywhere when the model left a position unanswered, since what it
+  /// leaves out would count as covered.
+  double? coveredFrom(NodePath path) =>
+      positionsUnanswered > 0 ? null : _coverage[path];
 }
 
 /// The positions at which [tree], played from [side], has a move of ours:
@@ -136,6 +147,7 @@ Future<GapWalk?> walkGaps({
     positionsUnanswered: walk.unanswered,
     elsewhere: elsewhere,
     covered: walk.coverage[const NodePath.root()] ?? 1,
+    coverage: {for (final path in walk.reach.keys) path: walk.coverage[path]!},
   );
 }
 

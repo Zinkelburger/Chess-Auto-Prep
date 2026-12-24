@@ -201,6 +201,18 @@ comes back to the level it was left on, and Back and Forward keep the id.
   of a file too large to hold every game's tree of, for `IndexBuild` and `FileFilter`;
   both asking at once share one reading. `chess/pgn/game_listing.dart` is what the
   viewer's list says about a file's games.
+- `workspace/book/book_moves.dart` (`BookMoves`, one per workspace at
+  `RepertoireTree.moves`) says what the player's book plays at a position, for
+  any table of statistics: `watch()` while the table is up, `at(fen, side)` for
+  the board, then `leadingTo(after)` for a row's mark and `beside(afters)` for
+  the moves the table has no row for. `BookMark` (`book_mark.dart`) draws the
+  tick and its hover; `explorerRows(book:)` does all of it.
+- `workspace/board/move_hover.dart` (`MoveHover`) is what resting on a move
+  does in every pane: it writes the move to a `PointedMove`
+  (`session.cursor.pointed`, or a board's own), which that board draws, or
+  floats the board through `LinePreviewOverlay`. A pane gives it the anchor,
+  the position the line starts from and the line, and calls `leave()` when its
+  rows go.
 - `workspace/reading/move_tree_view.dart` draws a game or chapter as rows and notes:
   `move_blocks.dart` lays them out as values, `move_list.dart` builds the ones near
   the screen, brings a move into view and holds the page as lines fold.

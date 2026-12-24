@@ -121,10 +121,11 @@ Actions menu; a panel takes the one or two owners it reads.
 | Owner | Holds | Never holds |
 |---|---|---|
 | `DocumentSession` | The parsed move tree as an immutable value, `shownTo` while a puzzle hides the rest, the store revision, dirty state, undo receipts | Engine output, explorer data, panel state |
-| `DocumentCursor` (`session.cursor`) | The move the cursor is on, the position there, a comment's line on the board in its place, and which side lines are folded (`folds`) | The document; it reads the session's tree and `shownTo` |
+| `DocumentCursor` (`session.cursor`) | The move the cursor is on, the position there, a comment's line on the board in its place, which side lines are folded (`folds`), and the move the pointer rests on in a pane (`pointed`) | The document; it reads the session's tree and `shownTo` |
 | `DocumentSaver` | The debounced save of the session's draft and its outcome | The tree or cursor |
 | `EngineAnalysis` | The engine job for the cursor position and its latest snapshot | Anything about the document |
 | `Explorer` | The explorer query for the cursor position and the session's answers (`ExplorerAnswers` via `ExplorerDatabases`) | The document; a listed game kept as a file (`GameFetcher`) |
+| `BookMoves` (`RepertoireTree.moves`) | The open chapter's index by position; what the book in use plays anywhere, read from `RepertoireShelf` while a table shows it | The files' text, which chapters are in the book (`Books`) |
 | `Replies` / `GapHunt` | The opponent model's table for the cursor / the walk over the open chapter and the gap `Next gap` marked; both ask one `ReplyModel` cache, which asks the model the settings choose and keeps each model's answers apart | A copy of the tree or cursor |
 | `ActionLayout` | Which tool tabs sit in which pane and the split shares; `LayoutMemory` persists deliberate choices | Data |
 | `FileFilter` | The game filter's rules for the open file and which games pass; cleared when another file opens | The games |

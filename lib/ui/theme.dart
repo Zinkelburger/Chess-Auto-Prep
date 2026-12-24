@@ -300,6 +300,7 @@ const searchLineScoreWidth = 52.0;
 const replyRowHeight = engineRowHeight;
 const repliesStatusHeight = 44.0;
 const replyShareWidth = engineScoreWidth;
+const replyCoveredWidth = 48.0;
 const repliesMaxWidth = 440.0;
 
 /// How many rows a line opens out to when its chevron is pressed.
@@ -721,6 +722,9 @@ const moveFieldWidth = 112.0;
 /// is a stripe the eye reads before the moves.
 const explorerMoveWidth = 64.0;
 const explorerGamesWidth = 96.0;
+
+/// How wide a tooltip with a player's own note in it gets.
+const tooltipMaxWidth = 320.0;
 
 /// The widest the end of the Explorer tab's source row grows — the
 /// filters' summary or what a source on this machine is over — so the
