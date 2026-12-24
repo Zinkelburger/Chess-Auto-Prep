@@ -129,7 +129,7 @@ repertoires-course-chapter
   pause 1
   tap text="King's Indian (ChessDB)"
   pause 1
-  tap text=Main
+  tap text="Model games"
   pause 2
 repertoires-course-outline
   when repertoires/King's Indian (ChessDB)
