@@ -1,5 +1,6 @@
 import 'dart:math' show max;
 
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
 import '../../chess/generation/evaluation_source.dart';
@@ -243,6 +244,11 @@ class SearchStatusLine extends StatelessWidget {
         false,
       );
     }
+    if (_otherSide case final side?) {
+      final words =
+          'The last search was for ${side == Side.white ? 'White' : 'Black'}';
+      return (words, words, false);
+    }
     return _back == null
         ? ('No results open here', 'No results open here', false)
         : (
@@ -256,8 +262,19 @@ class SearchStatusLine extends StatelessWidget {
   /// are not shown beside these settings'.
   bool get _otherSettings => fill.nodeAtBoard() != null;
 
+  /// The side the last search was for, where it covers the board and only the
+  /// side at the bottom keeps its results from being shown.
+  Side? get _otherSide {
+    final found = fill.found;
+    return found != null &&
+            found.side != session.orientation &&
+            fill.nodeAtBoard(request: found.request, side: found.side) != null
+        ? found.side
+        : null;
+  }
+
   /// The way back to the last search, offered where the board has left it.
-  VoidCallback? get _back => _hasResults || _otherSettings
+  VoidCallback? get _back => _hasResults || _otherSettings || _otherSide != null
       ? null
       : SearchResults.wayBack(fill, session);
 
@@ -272,11 +289,12 @@ class SearchStatusLine extends StatelessWidget {
       return '$words. ${_ofMainline ? 'Build' : 'Expectimax'} goes on from '
           'this board\'s last search with these settings, or starts one.';
     }
-    return _ofMainline
+    final what = _ofMainline
         ? 'Plays the chapter\'s move, else ChessDB\'s best, against the '
               'replies masters play.'
         : 'The share of the points each move brings when you play your best '
               'moves and the opponent replies as players do.';
+    return '$what Goes on from a search saved here, if there is one.';
   }
 
   bool get _ofMainline => _options.method == SearchMethod.mainline;

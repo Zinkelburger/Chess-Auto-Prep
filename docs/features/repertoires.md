@@ -101,7 +101,7 @@ the outline share one column as two pages, the today row over both.
   any width, with the tabs `Moves` (up) and `Expectimax`; a tool picked from
   its `+` is one more tab, and a tab splits off to stand beside or under the
   others (`Split right`). A layout saved while Moves and Expectimax stood side
-  by side by default, and not arranged further, opens as the tabs with its
+  by side by default (2.1.2 and before), its divider not moved and no tool opened, opens as the tabs with its
   board size and book kept; any other saved layout opens as it was left. The book
   button under the panes opens the Explorer under the moves, shut at first, and
   brings the moves up first where another tab has their place. Also

@@ -60,9 +60,12 @@ gear.
     paused`; with one, `half-moves` follows it.
 
   For the mainline book: `For [Black] play ChessDB's best moves` / `against the
-  replies masters play for [8] half-moves` (empty is 8). A number that cannot
-  be taken is said on the status line (`Opponent rating: 1100 to 2900`), is not
-  saved, and starts nothing. Each clause has its own line and breaks between
+  replies masters play for [8] half-moves` (empty is 8). What cannot be taken
+  is said on the status line (`Opponent rating: 1100 to 2900`, `Replies from:
+  Lichess masters, Lichess players` where the words fit both), leaves the
+  setting as it was before the typing, and starts nothing: the button pressed
+  straight from a box uses what stands there or says why not. Left for
+  anything else, the box shows its setting again. Each clause has its own line and breaks between
   words and values where the pane is narrow.
 - **Status line** — one line under the bar, always there. Over results it
   starts with the side they are for (`White` / `Black`, a button that turns the
@@ -76,7 +79,8 @@ gear.
   it says what a search tells (`Shows what each move here should score in a
   game`), or why there is nothing here (`This position is outside the last
   search`, with `Go back` where the document holds the line it started from;
-  `This board was searched with other settings`; `No results open here`), and
+  `This board was searched with other settings`; `The last search was for
+  White` once the board is turned; `No results open here`), and
   resting on it that `Expectimax` goes on from the last saved search, or starts
   one. Neither the outcome nor the foot is shown over another file than the
   one searched. Where the line is too narrow for all of it the count of positions

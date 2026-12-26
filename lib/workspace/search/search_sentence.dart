@@ -161,8 +161,8 @@ class SearchSentence extends StatelessWidget {
     ),
   );
 
-  /// Where the opponent's replies come from: typed or picked, taken at
-  /// once. Each opponent model is a choice of its own, and picking one
+  /// Where the opponent's replies come from: typed or picked, and taken as
+  /// soon as the words fit one source alone. Each opponent model is a choice of its own, and picking one
   /// makes it the app's model; a database leaves the model as it is.
   Widget _replies(BuildContext context) => Tooltip(
     key: const ValueKey('replies'),
@@ -177,16 +177,18 @@ class SearchSentence extends StatelessWidget {
               : searchDatabaseWidth),
       child: _inLine(
         context,
-        ChoiceField(
-          text: _options.replies.labelWith(settings.value.opponentModel),
-          options: [
-            for (final model in OpponentModel.values) model.label,
-            for (final source in ReplySource.values)
-              if (source != ReplySource.maia) source.label,
-          ],
-          hint: SearchSettingCopy.replies.$1,
-          enabled: !locked,
-          onSubmitted: _repliesPicked,
+        Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          // Left, the box shows the setting again, which is no problem.
+          onFocusChange: (inside) => inside ? null : onProblem(null),
+          child: ChoiceField(
+            text: _options.replies.labelWith(settings.value.opponentModel),
+            options: _sources,
+            hint: SearchSettingCopy.replies.$1,
+            enabled: !locked,
+            onChanged: _repliesTyped,
+          ),
         ),
       ),
     ),
@@ -209,6 +211,28 @@ class SearchSentence extends StatelessWidget {
         child: field,
       ),
     );
+  }
+
+  static final _sources = [
+    for (final model in OpponentModel.values) model.label,
+    for (final source in ReplySource.values)
+      if (source != ReplySource.maia) source.label,
+  ];
+
+  /// Words that fit one source are that source, so a search started straight
+  /// after uses it; until they do, the status line says which there are.
+  void _repliesTyped(String text) {
+    final words = text.trim().toLowerCase();
+    final fits = _sources.where((s) => s.toLowerCase().contains(words));
+    final exact = fits.where((s) => s.toLowerCase() == words);
+    final one = exact.firstOrNull ?? (fits.length == 1 ? fits.single : null);
+    final offered = fits.isEmpty ? _sources : fits;
+    onProblem(
+      one == null
+          ? '${SearchSettingCopy.replies.$1}: ${offered.join(', ')}'
+          : null,
+    );
+    if (one != null) _repliesPicked(one);
   }
 
   void _repliesPicked(String picked) {

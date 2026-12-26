@@ -228,6 +228,9 @@ class _SearchPaneState extends State<SearchPane>
   Widget _panel() {
     final hasResults = SearchResults.shows(widget.fill, widget.session);
     final results = hasResults && !_settingsOpen;
+    // What was typed in a box went with it, as when the wheel steps the
+    // board on to results: it must not hold the button.
+    if (results) _invalid = null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

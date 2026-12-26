@@ -244,7 +244,7 @@ const searchBarHeight = 56.0;
 const searchStatusHeight = 32.0;
 const searchRunWidth = 148.0;
 
-/// The boxes in the sentence over the button's row, each as wide as the
+/// The boxes in the sentence that says what is searched, each as wide as the
 /// longest value it holds: a count of moves, `until paused`, a model's name
 /// and a database's.
 const searchCountWidth = 48.0;

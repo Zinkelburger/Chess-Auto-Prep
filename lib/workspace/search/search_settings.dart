@@ -374,8 +374,8 @@ class _Segments<T extends Object> extends StatelessWidget {
 
 /// A number typed into a box and taken as it is typed, so a search started
 /// straight after uses it. What cannot be taken is said through
-/// [onProblem] and leaves the setting as it was; leaving the box puts the
-/// setting's value back.
+/// [onProblem] and leaves the setting as it was before the typing (`100` is
+/// not taken as the 10 it starts with); leaving the box shows that again.
 ///
 /// With [empty], no number is a value too, and the box says those words for
 /// it until it is typed in.
@@ -420,6 +420,9 @@ class _SearchNumberBoxState extends State<SearchNumberBox>
   late final _box = TextEditingController(text: _shown);
   final _focus = FocusNode();
 
+  /// The setting as it was when the typing began.
+  late int? _before = widget.value;
+
   String get _shown => widget.value?.toString() ?? widget.empty ?? '';
 
   String get _range =>
@@ -450,6 +453,7 @@ class _SearchNumberBoxState extends State<SearchNumberBox>
   @override
   void changed() {
     if (_focus.hasFocus) {
+      _before = widget.value;
       // What is typed takes the value's place.
       _box.selection = TextSelection(
         baseOffset: 0,
@@ -473,7 +477,8 @@ class _SearchNumberBoxState extends State<SearchNumberBox>
               (typed >= widget.min && typed <= widget.max ||
                   widget.orZero && typed == 0);
     widget.onProblem(taken ? null : _range);
-    if (taken && typed != widget.value) widget.onChanged(typed);
+    final next = taken ? typed : _before;
+    if (next != widget.value) widget.onChanged(next);
   }
 
   @override

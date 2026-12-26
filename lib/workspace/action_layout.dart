@@ -728,9 +728,13 @@ final _tabbedStart = {
   },
 };
 
-/// Whether [tree] and [panes] are Moves beside Expectimax, half each: what
-/// Repertoires started as before, saved along with a dragged board or an open
-/// book rather than arranged.
+/// The share Moves had where Repertoires started beside Expectimax: 0.45 up
+/// to 2.1.2, half after it.
+const _oldStartShares = [0.45, 0.5];
+
+/// Whether [tree] and [panes] are Moves beside Expectimax, the divider where
+/// it stood: what Repertoires started as before, saved along with a dragged
+/// board or an open book rather than arranged.
 bool _oldStart(ActionPaneNode tree, Map<Object?, Object?> panes) {
   bool holds(int index, WorkspaceTab tab) {
     final open = (panes['$index']! as Map)['open'];
@@ -739,7 +743,7 @@ bool _oldStart(ActionPaneNode tree, Map<Object?, Object?> panes) {
 
   return tree is ActionPaneSplit &&
       tree.direction == PaneSplitDirection.right &&
-      tree.share == 0.5 &&
+      _oldStartShares.contains(tree.share) &&
       tree.first is ActionPaneLeaf &&
       tree.second is ActionPaneLeaf &&
       holds(tree.first.indices.single, WorkspaceTab.moves) &&

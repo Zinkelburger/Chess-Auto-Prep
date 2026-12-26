@@ -180,13 +180,40 @@ void main() {
       },
     });
 
-    test('as it started comes up as tabs, its board and book kept', () {
-      expect(builder.restore(before()), isTrue);
-      expect(builder.count, 1);
-      expect(builder.openIn(0), [WorkspaceTab.moves, WorkspaceTab.search]);
-      expect(builder.pane(0).selected, WorkspaceTab.moves);
-      expect(builder.boardFraction, 0.6);
-      expect(builder.book!.value, isTrue);
+    // 2.1.2 and before gave the moves 0.45; half each came after it.
+    for (final share in [0.45, 0.5]) {
+      test('as it started, the moves at $share, comes up as tabs, its board '
+          'and book kept', () {
+        expect(builder.restore(before(share: share)), isTrue);
+        expect(builder.count, 1);
+        expect(builder.openIn(0), [WorkspaceTab.moves, WorkspaceTab.search]);
+        expect(builder.pane(0).selected, WorkspaceTab.moves);
+        expect(builder.boardFraction, 0.6);
+        expect(builder.book!.value, isTrue);
+      });
+    }
+
+    test('that cannot be read leaves the tabs as they are', () {
+      final now = builder.snapshot();
+      final broken = jsonDecode(before()) as Map<String, Object?>;
+      (broken['panes']! as Map).remove('1');
+      for (final saved in ['', '[]', '{"tree":0}', jsonEncode(broken)]) {
+        expect(builder.restore(saved), isFalse);
+      }
+      expect(builder.snapshot(), now);
+    });
+
+    test('is another mode\'s to split so by its own choice', () async {
+      final fixture = await openSession('[Result "*"]\n\n1. e4 *');
+      addTearDown(fixture.dispose);
+      final settings = SettingsStore();
+      addTearDown(settings.dispose);
+      final explorer = explorerOver(fixture.session, settings: settings);
+      addTearDown(explorer.dispose);
+      final players = ActionLayout(newWorkspaceTabs(), explorer);
+      addTearDown(players.dispose);
+      expect(players.restore(before(share: 0.45)), isTrue);
+      expect(players.count, 2);
     });
 
     test('arranged by the user stays as it was left', () {

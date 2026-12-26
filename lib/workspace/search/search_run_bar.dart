@@ -69,7 +69,11 @@ class SearchRunBar extends StatelessWidget {
               children: [
                 SizedBox(
                   width: width,
-                  child: _runButton(tight: width < whole),
+                  // Pressing it does not leave the box being typed in: what
+                  // stands there is what is searched, or says why not.
+                  child: TextFieldTapRegion(
+                    child: _runButton(tight: width < whole),
+                  ),
                 ),
                 const Spacer(),
                 ..._doors(),
