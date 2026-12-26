@@ -20,8 +20,8 @@ double _board(double width, double height, {double engine = _engine}) =>
 void main() {
   test('the board takes the height in the windows people have', () {
     expect(_board(1440, 900), closeTo(616, 2));
-    expect(_board(1920, 1080), closeTo(801, 2));
-    expect(_board(1280, 720), closeTo(469, 2));
+    expect(_board(1920, 1080), closeTo(809, 2));
+    expect(_board(1280, 720), closeTo(477, 2));
   });
 
   test('the card beside it has room for two panes in those windows', () {

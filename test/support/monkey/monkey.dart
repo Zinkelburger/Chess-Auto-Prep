@@ -622,6 +622,8 @@ final class Monkey {
         await _move(uci, drag: drag);
       case Turn(:final side):
         await _turn(side);
+      case Press(key: AppKey.typeMove, :final which):
+        await _typeMove(which);
       case Press(:final key, :final which):
         await _pressed(key.keys[which] as SingleActivator);
       case Sweep():
@@ -757,7 +759,7 @@ final class Monkey {
         // A menu that is open is where a stray key does its harm.
         if (_menuIsOpen && rand.chance(30)) {
           final key = rand.pick(AppKey.values);
-          return Press(key, rand.nextInt(key.keys.length));
+          return Press(key, rand.nextInt(waysToPress(key)));
         }
         final all = controls();
         // Moves have acts of their own; a square is seldom worth a click.
@@ -856,6 +858,21 @@ final class Monkey {
     if (position == null || !board!.movable) return null;
     final moves = legalMovesOf(position);
     return moves.isEmpty ? null : rand.pick(moves).uci;
+  }
+
+  /// Presses the letters of the board's [nth] move, wherever the focus is: a
+  /// text field that has it takes them as words.
+  Future<void> _typeMove(int nth) async {
+    final board = _board;
+    final position = board == null ? null : positionOf(board.fen);
+    final moves = position == null ? const <Never>[] : legalMovesOf(position);
+    if (moves.isEmpty) return;
+    for (final letter in moves[nth % moves.length].uci.split('')) {
+      await tester.sendKeyEvent(
+        LogicalKeyboardKey(letter.codeUnitAt(0)),
+        character: letter,
+      );
+    }
   }
 
   Future<void> _move(String uci, {required bool drag}) async {

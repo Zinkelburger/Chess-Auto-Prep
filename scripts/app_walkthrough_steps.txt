@@ -3,7 +3,8 @@
 # [Section]     may be run alone (--only), so it starts by going to its mode
 # step-name     the picture's name
 #   command     an app_driver.py command, or
-#               mode NAME, menu TARGET (a right click), pause SECONDS
+#               mode NAME, menu TARGET (a right click), pause SECONDS,
+#               move SAN (typed with the keys, no field clicked)
 #   try ...     a command whose exact target is only there at some sizes
 #   when FILE   leave the step out when Documents has no such file
 #   then ...    done after the picture, to clear the way
@@ -49,7 +50,7 @@ repertoires-read
   tap text=Read
 repertoires-read-unsaved
   tap tooltip="Start (Home)"
-  type text=d4 tooltip="Type a move"
+  move d4
   pause 1
 repertoires-discard-dialog
   tap text=Discard
@@ -170,7 +171,7 @@ train-lesson-your-turn
   tap text=Next
   pause 2
 train-lesson-right-answer
-  type text=e4 tooltip="Type a move" settle=false
+  move e4 settle=false
   pause 0.3
 train-lesson-paused
   pause 2
@@ -180,25 +181,25 @@ train-lesson-wrong-answer
   tap text=Train
   tap text=Resume
   tap text=Next
-  type text=Nf3 tooltip="Type a move"
+  move Nf3
   wait text="Remember 3.Bc4"
   tap text=Next
-  type text=Bc4 tooltip="Type a move"
+  move Bc4
   pause 2
-  type text=d4 tooltip="Type a move" settle=false
+  move d4 settle=false
   pause 0.3
 train-sitting-over
   # The move missed is shown until Next plays it.
   tap text=Next
   pause 2
-  type text=Nf3 tooltip="Type a move"
+  move Nf3
   pause 2
-  type text=Bc4 tooltip="Type a move"
+  move Bc4
   wait text="Missed moves again · 1 left"
-  type text=e4 tooltip="Type a move"
+  move e4
   # Missed once, the line comes round again, by its first move alone.
   wait text="Reviewing"
-  type text=e4 tooltip="Type a move"
+  move e4
   wait text="Back to lines"
 train-settings
   tap text="Back to lines"
@@ -241,7 +242,7 @@ viewer-solitaire-playing
   tap text="Start solitaire"
   pause 2
 viewer-solitaire-wrong-guess
-  type text=a3 tooltip="Type a move"
+  move a3
   pause 4
   then press Escape
   then pause 1
@@ -336,8 +337,8 @@ my-games-puzzle-solving
   tap text=Play
   pause 2
 my-games-puzzle-wrong
-  type text=a6 tooltip="Type a move"
-  type text=Kg7 tooltip="Type a move"
+  move a6
+  move Kg7
   pause 1
 my-games-puzzle-solution
   tap text="Show solution"

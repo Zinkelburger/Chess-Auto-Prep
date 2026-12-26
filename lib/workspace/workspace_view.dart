@@ -71,8 +71,8 @@ class WorkspaceView extends StatelessWidget {
   /// turns it, and the strip's Done turns it off.
   final ValueNotifier<bool> editing;
 
-  /// The words and focus of the move field under the board. The shell owns
-  /// them: a lesson types into it.
+  /// The move being typed on the board. The shell owns it: the workspace's
+  /// keys and a lesson type it.
   final MoveEntry moves;
 
   /// What the mode on screen and the shell add.

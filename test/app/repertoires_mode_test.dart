@@ -19,7 +19,7 @@ import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/training_progress.dart';
 import 'package:chess_auto_prep/ui/app_keys.dart';
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
-import 'package:chess_auto_prep/workspace/board/move_field.dart';
+import 'package:chess_auto_prep/workspace/board/nav_row.dart';
 import 'package:chess_auto_prep/workspace/document/chapter_commands.dart';
 import 'package:chess_auto_prep/workspace/reading/edit_switch.dart';
 import 'package:flutter/material.dart';
@@ -316,7 +316,7 @@ void main() {
       await show(tester, open: kidMain, size: size);
       List<Rect> places() => [
         tester.getRect(find.byType(BoardView).first),
-        tester.getRect(find.byType(MoveField)),
+        tester.getRect(find.byType(NavRow)),
       ];
       final edit = places();
       await turn(tester, 'Train');
