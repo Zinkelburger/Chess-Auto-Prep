@@ -125,7 +125,8 @@ class _AppMenuState extends State<AppMenu> {
       },
       child: Actions(
         actions: {
-          if (widget.onSide case final onSide?)
+          // Shut, the arrows on its button walk the focus as elsewhere.
+          if (widget.onSide case final onSide? when _open)
             DirectionalFocusIntent: _Sideways(onSide),
         },
         child: MenuAnchor(

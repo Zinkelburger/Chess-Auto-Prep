@@ -505,7 +505,7 @@ class PaneTools extends StatelessWidget {
 
 /// The pane's `+`: every tab the mode has, opened as the layout opens a
 /// picked tab, then an empty pane and the ways to have fewer.
-class _PaneMenu extends StatelessWidget {
+class _PaneMenu extends StatefulWidget {
   const _PaneMenu({
     required this.layout,
     required this.actions,
@@ -519,9 +519,17 @@ class _PaneMenu extends StatelessWidget {
   final bool labeled;
 
   @override
+  State<_PaneMenu> createState() => _PaneMenuState();
+}
+
+class _PaneMenuState extends State<_PaneMenu> {
+  @override
   Widget build(BuildContext context) {
+    final _PaneMenu(:layout, :actions, :index, :labeled) = widget;
     final tabs = layout.pane(index);
     return AppMenu(
+      // The mode's entries say how things stand now: `Engine on` or `off`.
+      onOpen: () => setState(() {}),
       children: alignMenu([
         for (final tab in tabs.tabs)
           MenuEntry(

@@ -6,6 +6,7 @@
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/chess/pgn/game_review.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
+import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/features/settings/setting_rows.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
@@ -20,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/app_fonts.dart';
 import '../support/repertoire_sides.dart';
+import '../support/scripted_engine.dart';
 import '../support/scripted_store.dart';
 import '../support/study_fixture.dart';
 import '../support/viewer_fixture.dart';
@@ -333,6 +335,53 @@ void main() {
     expect(now.keys, ['File', 'Board', 'View']);
     expect(now['File'], before['File']);
     expect(now['Board'], contains('Edit moves'));
+  });
+
+  testWidgets('the Analysis tab in Repertoires: Ctrl+V is its Board menu’s '
+      'alone, and the board out of sight is not offered to be saved', (
+    tester,
+  ) async {
+    await w.pumpShell(tester);
+    expect(w.session.isScratch, isTrue);
+    expect((await menus(tester))['File'], contains('Save to repertoire…'));
+    for (final chapter in [false, true]) {
+      if (chapter) await w.requests.open(kidMain);
+      await tester.pumpAndSettle();
+      tester
+          .widget<WorkspaceView>(find.byType(WorkspaceView))
+          .layout!
+          .open(0, WorkspaceTab.analysis);
+      await tester.pumpAndSettle();
+      expect(w.parts.workspace.inspection!.active, isTrue);
+      expect(
+        (await menus(tester))['File'],
+        isNot(contains('Save to repertoire…')),
+      );
+      await openMenu(tester, TopMenu.file);
+      expect(find.text('Paste PGN as repertoire'), findsOneWidget);
+      expect(find.text('Ctrl+V'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await openMenu(tester, TopMenu.board);
+      expect(find.text('Ctrl+V'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('the engine turned on from a `+` is turned off from it', (
+    tester,
+  ) async {
+    w.dispose();
+    w = WindowFixture(
+      launchEngine: ({required cores, required memoryMb}) async =>
+          Started(ScriptedEngine()),
+    );
+    await openWithHeldMove(tester);
+    await openTool(tester, 'Engine on');
+    expect(w.analysis.enabled, isTrue);
+    await openTool(tester, 'Engine off');
+    expect(w.analysis.enabled, isFalse);
   });
 
   testWidgets('Undo is in the Board menu only while the strip that has it is '

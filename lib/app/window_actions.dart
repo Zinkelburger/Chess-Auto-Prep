@@ -98,7 +98,8 @@ final class WindowActions {
     columns.reset();
   }
 
-  /// The files stay the mode's, and the board is the Analysis tab's.
+  /// The files stay the mode's, and the board is the Analysis tab's: what is
+  /// done with the mode's own board, which is out of sight, is not offered.
   List<AppAction> _inspected(BuildContext context) => [
     ..._modeActions(context).where((action) => action.menu == TopMenu.file),
     ...documentActions(
@@ -111,12 +112,16 @@ final class WindowActions {
 
   List<AppAction> _modeActions(BuildContext context) => _view.actions((
     editing: editing,
-    board: () => boardActions(
-      context,
-      doors: doors,
-      library: documents.library,
-      onAnalyze: _view.offersNewAnalysis ? () => unawaited(analyze()) : null,
-    ),
+    board: () => inspecting()
+        ? const []
+        : boardActions(
+            context,
+            doors: doors,
+            library: documents.library,
+            onAnalyze: _view.offersNewAnalysis
+                ? () => unawaited(analyze())
+                : null,
+          ),
     dialogs: (
       saveCopy: () => unawaited(_saveCopy(context)),
       search: () => unawaited(search.search(_view.layout)),

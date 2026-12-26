@@ -237,6 +237,20 @@ void main() {
       expect(find.byType(MenuItemButton), findsOneWidget);
     });
 
+    testWidgets('shut, an arrow on a menu’s button opens none', (tester) async {
+      await bar(tester);
+      Focus.of(tester.element(find.text('View'))).requestFocus();
+      await tester.pump();
+      for (final key in [
+        LogicalKeyboardKey.arrowRight,
+        LogicalKeyboardKey.arrowLeft,
+      ]) {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        expect(find.byType(MenuItemButton), findsNothing);
+      }
+    });
+
     testWidgets('come and go with what there is, an open one too', (
       tester,
     ) async {
