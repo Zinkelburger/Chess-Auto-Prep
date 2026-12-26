@@ -33,11 +33,11 @@ void main() {
     expect((bare.detail, bare.eco), ('', ''));
   });
 
-  test('a short title keeps a first name to its letter', () {
-    expect(
-      summarizeGame(lines[0], index: 0).shortTitle,
-      'Carlsen, M – Nakamura, H',
-    );
+  test('a short title has the surnames, a full one the names as they are '
+      'said', () {
+    final game = summarizeGame(lines[0], index: 0);
+    expect(game.shortTitle, 'Carlsen – Nakamura');
+    expect(game.fullTitle, 'Magnus Carlsen – Hikaru Nakamura');
     final handles = parseChapter(
       name: 'x',
       text:
@@ -47,6 +47,20 @@ void main() {
       summarizeGame(handles, index: 0).shortTitle,
       'DrNykterstein – Smith, J., Jr',
     );
+  });
+
+  test('a heading says the year once and no boards', () {
+    GameSummary of(String event) => summarizeGame(
+      parseChapter(
+        name: 'x',
+        text:
+            '[Event "$event"]\n[Date "2026.05.01"]\n[White "A"]\n'
+            '[Black "B"]\n\n1. e4 *\n',
+      ).lines.single,
+      index: 0,
+    );
+    expect(of('Final 2026 - Boards 1-24').shownSetting, 'Final 2026');
+    expect(of('Troll Masters').shownSetting, 'Troll Masters · 2026');
   });
 
   test('a draw reads as halves', () {
@@ -81,7 +95,9 @@ void main() {
   test('the search text holds the title, result and setting, lowercased', () {
     expect(
       summarizeGame(lines[0], index: 0).searchText,
-      'carlsen, magnus – nakamura, hikaru 1-0 tata steel · 2024',
+      'carlsen, magnus – nakamura, hikaru '
+      'magnus carlsen – hikaru nakamura carlsen – nakamura '
+      '1-0 tata steel · 2024',
     );
   });
 

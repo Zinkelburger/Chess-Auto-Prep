@@ -88,6 +88,26 @@ void main() {
     expect(lines.isFolded(NodePath.of([2])), isTrue);
   });
 
+  test('lines start open three deep, and one opened shows all under it', () {
+    final lines = folds();
+    tree = readGame(
+      '1. e4 (1. d4 d5 (1... Nf6 2. c4 (2. Nf3 g6 (2... e6 3. c4 (3. g3)))))'
+      ' e5 *',
+    ).tree!;
+    final third = NodePath.of([1, 1, 1]);
+    final fourth = NodePath.of([1, 1, 1, 1]);
+    expect(tree.nodeAt(fourth)!.san, 'e6');
+    expect(lines.isFolded(third), isFalse);
+    expect(lines.isFolded(fourth), isTrue);
+    lines.turn(fourth);
+    expect(lines.isFolded(fourth), isFalse);
+    expect(lines.isFolded(NodePath.of([1, 1, 1, 1, 1])), isFalse);
+    lines
+      ..turnAll(folded: true)
+      ..turnAll(folded: false);
+    expect(lines.isFolded(fourth), isFalse, reason: 'every line is open');
+  });
+
   group('the chapters of a study', () {
     String chapter(String name) =>
         '[Event "Study: $name"]\n[ChapterName "$name"]\n[Result "*"]\n\n'

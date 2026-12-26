@@ -634,7 +634,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
     expect(session.game, 1);
-    expect(find.text('Ding, Liren – Giri, Anish'), findsOneWidget);
+    expect(find.textContaining(RegExp('Ding.* – .*Giri')), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.pump();
     expect(session.game, 0);

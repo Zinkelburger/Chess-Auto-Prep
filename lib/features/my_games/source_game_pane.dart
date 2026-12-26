@@ -237,10 +237,11 @@ class _MovesState extends State<_Moves> {
     return Text.rich(
       TextSpan(
         children: [
-          TextSpan(
-            text: number,
-            style: const TextStyle(color: readingNumberColor),
-          ),
+          if (number.isNotEmpty)
+            TextSpan(
+              text: '$number ',
+              style: const TextStyle(color: readingNumberColor),
+            ),
           TextSpan(text: san),
           if (marked)
             TextSpan(

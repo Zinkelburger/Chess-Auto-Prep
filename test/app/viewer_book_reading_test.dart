@@ -39,7 +39,8 @@ void main() {
     expect(_pane(0), findsOneWidget);
     expect(_pane(1), findsNothing);
     expect(find.byKey(const ValueKey('tab-row-0')), findsNothing);
-    expect(find.text('Carlsen, Magnus – Nakamura, Hikaru'), findsWidgets);
+    final heading = find.textContaining(RegExp('Carlsen – .*Nakamura'));
+    expect(find.descendant(of: _pane(0), matching: heading), findsOneWidget);
     expect(find.text('Analyze game'), findsNothing);
     expect(find.text('Solitaire'), findsNothing);
     expect(find.text('Notes'), findsNothing);

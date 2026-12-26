@@ -209,7 +209,7 @@ void main() {
     expect(trainer().up!.puzzle.index, 0);
     await tap(tester, 'Game');
     expect(find.text('g6?', findRichText: true), findsOneWidget);
-    expect(find.text('3.Qxe5+', findRichText: true), findsNothing);
+    expect(find.text('3. Qxe5+', findRichText: true), findsNothing);
     expect(find.text('Open the game'), findsNothing);
     for (final (tab, view) in [
       ('Book', 'Hidden while the puzzle is up.'),

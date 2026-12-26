@@ -38,18 +38,25 @@ void main() {
     DocumentSession session, {
     OpeningNames? openings,
     bool byChapter = false,
+    bool folds = true,
+    double width = 500,
   }) async {
     final names = openings ?? OpeningNames(() async => const []);
     addTearDown(names.dispose);
-    await tester.binding.setSurfaceSize(const Size(500, 600));
+    await tester.binding.setSurfaceSize(Size(width, 600));
     await tester.pumpWidget(
       MaterialApp(
         theme: darkTheme(),
         home: Scaffold(
-          body: ReadingHeader(
-            session: session,
-            openings: names,
-            byChapter: () => byChapter,
+          body: Column(
+            children: [
+              ReadingHeader(
+                session: session,
+                openings: names,
+                byChapter: () => byChapter,
+                folds: folds,
+              ),
+            ],
           ),
         ),
       ),
@@ -67,7 +74,7 @@ void main() {
     );
     expect(find.byType(SegmentedButton<Side>), findsNothing);
     expect(find.text('Saved'), findsNothing);
-    expect(find.byType(IconButton), findsNothing);
+    expect(find.byType(IconButton), findsOneWidget, reason: 'folds the lines');
   });
 
   testWidgets('says how many lines cannot be edited here', (tester) async {
@@ -108,8 +115,81 @@ void main() {
     addTearDown(viewed.dispose);
     await viewed.open();
     await pump(tester, viewed.session);
-    expect(find.text('Carlsen, Magnus – Nakamura, Hikaru'), findsOneWidget);
-    expect(find.text('1-0 · Tata Steel · 2024'), findsOneWidget);
+    // The test's letters are wide: the full names do not fit on its line.
+    expect(find.text('Carlsen – Nakamura  1-0'), findsOneWidget);
+    expect(find.byTooltip('Magnus Carlsen – Hikaru Nakamura'), findsOneWidget);
+    expect(find.text('Tata Steel · 2024'), findsOneWidget);
+    await pump(tester, viewed.session, width: 900);
+    expect(find.text('Magnus Carlsen – Hikaru Nakamura  1-0'), findsOneWidget);
+  });
+
+  testWidgets("a course's line is headed by its title, over its chapter, in "
+      'two lines', (tester) async {
+    final viewed = await viewerOver(
+      [
+        for (final n in [1, 2])
+          '[Event "Quickstarter"]\n[Site "?"]\n[White "5.Be2 6.Be3 #$n"]\n'
+              '[Black "?"]\n[Result "*"]\n\n1. d4 *\n\n',
+        '[Event "Next"]\n[White "7.d5"]\n[Black "?"]\n[Result "*"]\n\n'
+            '1. d4 *\n',
+      ].join(),
+    );
+    addTearDown(viewed.dispose);
+    await viewed.open();
+    await pump(tester, viewed.session);
+    expect(find.text('5.Be2 6.Be3 #1'), findsOneWidget);
+    expect(find.text('Quickstarter'), findsOneWidget);
+    expect(find.textContaining('?'), findsNothing);
+    expect(
+      tester.getSize(find.byType(ReadingHeader)).height,
+      lessThan(80),
+      reason: 'the page is for the moves',
+    );
+  });
+
+  testWidgets('its button leaves the main line alone, and opens every line '
+      "again; none where the moves are not the session's", (tester) async {
+    final viewed = await viewerOver('[Event "E"]\n\n1. e4 (1. d4 d5) e5 *\n');
+    addTearDown(viewed.dispose);
+    await viewed.open();
+    await pump(tester, viewed.session);
+    final folds = viewed.session.cursor.folds;
+    expect(folds.allFolded, isFalse);
+    await tester.tap(find.byTooltip('Fold all side lines'));
+    await tester.pump();
+    expect(folds.allFolded, isTrue);
+    await tester.tap(find.byTooltip('Open all side lines'));
+    await tester.pump();
+    expect(folds.isFolded(NodePath.of([1])), isFalse);
+    await pump(tester, viewed.session, folds: false);
+    expect(find.byTooltip('Fold all side lines'), findsNothing);
+  });
+
+  testWidgets('a first variation moves nothing under the heading', (
+    tester,
+  ) async {
+    final heights = <double>{};
+    for (final moves in ['1. e4 e5', '1. e4 (1. d4 d5) e5']) {
+      final viewed = await viewerOver('[Event "E"]\n\n$moves *\n');
+      addTearDown(viewed.dispose);
+      await viewed.open();
+      await pump(tester, viewed.session);
+      heights.add(tester.getSize(find.byType(ReadingHeader)).height);
+    }
+    expect(heights, hasLength(1));
+  });
+
+  testWidgets("a course's title with a comma in it is no player's name", (
+    tester,
+  ) async {
+    final study = await openStudy(
+      '[Event "Endings: Najdorf"]\n[StudyName "Endings"]\n'
+      '[ChapterName "Najdorf"]\n[White "Sicilian, Najdorf"]\n[Black "Me"]\n'
+      '[Result "*"]\n\n1. e4 *\n',
+    );
+    addTearDown(study.dispose);
+    await pump(tester, study.session);
+    expect(find.text('Sicilian, Najdorf – Me'), findsOneWidget);
   });
 
   testWidgets('a game being guessed does not say how it ended or what opening '
@@ -119,14 +199,14 @@ void main() {
     await viewed.open();
     viewed.session.showOnlyTo(const NodePath.root());
     await pump(tester, viewed.session);
-    expect(find.text('Carlsen, Magnus – Nakamura, Hikaru'), findsOneWidget);
+    expect(find.text('Carlsen – Nakamura'), findsOneWidget);
     expect(find.text('Tata Steel · 2024'), findsOneWidget);
     expect(find.textContaining('1-0'), findsNothing);
     final opening = find.byKey(const ValueKey('reading-opening'));
     expect(tester.widget<Text>(opening).data, isEmpty);
     viewed.session.showOnlyTo(null);
     await tester.pump();
-    expect(find.text('1-0 · Tata Steel · 2024'), findsOneWidget);
+    expect(find.textContaining('1-0'), findsOneWidget);
   });
 
   testWidgets('Study heads a chapter by the name its list gives it, not its '
@@ -140,11 +220,8 @@ void main() {
     );
     addTearDown(study.dispose);
     await pump(tester, study.session, byChapter: true);
-    expect(find.text('Rook against pawn'), findsOneWidget);
-    expect(
-      find.text('Smith – Jones · 1-0 · Club championship'),
-      findsOneWidget,
-    );
+    expect(find.text('Rook against pawn  1-0'), findsOneWidget);
+    expect(find.text('Smith – Jones · Club championship'), findsOneWidget);
     study.session.showGame(1);
     await tester.pump();
     expect(find.text('Lucena'), findsOneWidget);

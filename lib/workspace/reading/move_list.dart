@@ -21,10 +21,10 @@ const _broughtTo = 0.25;
 /// How long the page takes to turn.
 const _turn = Duration(milliseconds: 100);
 
-/// How much of the page the indents of nested variations may take: deeper
-/// lines keep the last indent, so a course eleven lines deep still has room
-/// for its words.
-const _variationsShare = 0.2;
+/// How much of the page the indents of nested variations may take: enough
+/// that a line eleven deep in a course has a rule of its own and room for its
+/// words. Deeper ones keep the last indent.
+const _variationsShare = 0.4;
 
 /// The room between the edge of a pane of moves [width] wide and its words:
 /// half of the card's in a pane so narrow that a third of it would be margin.
@@ -124,6 +124,13 @@ class _MoveListState extends State<MoveList> {
   /// The variation whose rule the pointer is on.
   final _pointed = ValueNotifier<NodePath?>(null);
 
+  /// The variation the pointer is anywhere in, and the one the cursor is in,
+  /// by their first moves; null on the main line.
+  final _over = ValueNotifier<NodePath?>(null);
+  late final _reading = ValueNotifier(_lineOf(widget.cursor.value));
+
+  static NodePath? _lineOf(NodePath move) => linesTo(move).lastOrNull;
+
   /// Where the built blocks are, by their number.
   final _built = <int, BuildContext>{};
 
@@ -174,19 +181,24 @@ class _MoveListState extends State<MoveList> {
     widget.cursor.removeListener(_reveal);
     _scroll.dispose();
     _pointed.dispose();
+    _over.dispose();
+    _reading.dispose();
     super.dispose();
   }
 
   /// After the frame, because a move has no place until it is laid out. One
   /// is asked for: a move that is not built has nothing to redraw.
-  void _reveal() => WidgetsBinding.instance
-    ..addPostFrameCallback((_) => _revealNow())
-    ..ensureVisualUpdate();
+  void _reveal() {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => _revealNow())
+      ..ensureVisualUpdate();
+  }
 
   void _revealNow({Duration? over}) {
     if (!mounted) return;
     _inSight = true;
     final move = widget.cursor.value;
+    _reading.value = _lineOf(move);
     final clicked = _shown.clicked == move;
     _shown.clicked = null;
     if (move.isRoot) return _toTop();
@@ -243,7 +255,8 @@ class _MoveListState extends State<MoveList> {
     for (final place in _built.keys.toList()..sort()) {
       final box = _built[place]!.findRenderObject()! as RenderBox;
       final top = box.localToGlobal(Offset.zero, ancestor: page).dy;
-      if (top + box.size.height <= 0 || top >= page.size.height) continue;
+      // The last of a block in sight may be the room under its words.
+      if (top + box.size.height <= Space.s || top >= page.size.height) continue;
       final block = old[place];
       first ??= block.line;
       if (block is CommentBlock && widget.blocks.placeOf(block) != null) {
@@ -392,27 +405,50 @@ class _MoveListState extends State<MoveList> {
     final lines = linesTo(block.line).toList();
     var child = widget.build(block, _shown);
     for (var inner = 0; inner < min(rules, lines.length); inner++) {
-      final line = lines[lines.length - 1 - inner];
+      final depth = lines.length - 1 - inner;
+      final line = lines[depth];
       child = LineFrame(
         line: line,
+        indent: _indentAt(depth),
         begins: inner < blocks.opensAt(index),
         ends: inner < blocks.closesAt(index),
         pointed: _pointed,
+        over: _over,
+        reading: _reading,
         onPoint: _point,
         onFold: widget.onFold == null ? null : _fold,
         child: child,
       );
     }
-    return child;
+    if (lines.isEmpty || widget.onFold == null) return child;
+    return MouseRegion(
+      opaque: false,
+      onEnter: (_) => _pass(lines.last),
+      onExit: (_) => _pass(null),
+      child: child,
+    );
+  }
+
+  void _pass(NodePath? line) {
+    if (mounted) _over.value = line;
   }
 }
+
+/// How far the variation [depth] others deep sits in from the one around it.
+double _indentAt(int depth) =>
+    depth < variationsWide ? variationIndent : deepVariationIndent;
 
 /// How a page of moves [width] wide is set: one column no wider than prose is
 /// read at, in the middle of a wide card, with room for its margins and for
 /// the rules of the variations in it.
 final class _PageRoom {
   _PageRoom(double width) : inset = _insetIn(width) {
-    rules = max(2, (width - 2 * inset) * _variationsShare ~/ variationIndent);
+    final room = (width - 2 * inset) * _variationsShare;
+    var deep = 0;
+    for (var used = 0.0; used + _indentAt(deep) <= room; deep++) {
+      used += _indentAt(deep);
+    }
+    rules = max(2, deep);
   }
 
   final double inset;

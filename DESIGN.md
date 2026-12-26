@@ -131,7 +131,7 @@ The system is dark only. There is no light theme and no appearance setting.
 **Key Characteristics:**
 - Blue-grey surfaces in three steps, the reading card a step lighter than the window, like a page on a desk. Nothing is near black.
 - One light blue accent; every other hue means a specific chess fact.
-- Inter for interface, Source Code Pro for moves and numbers, bundled figurines.
+- Inter for interface, Source Code Pro for moves and numbers in columns, Inter for the reading page, bundled figurines.
 - Flat: depth comes from tonal steps and 1px outlines, not shadows.
 - Fixed heights for rows, feedback lines and panes so reading never jumps.
 
@@ -171,7 +171,7 @@ Dark blue-grey neutrals with a single clear blue; all other colour is semantic.
 **Body Font:** Inter (with Noto Sans Symbols 2 for figurines)
 **Label/Mono Font:** Source Code Pro (with Noto Sans Symbols 2)
 
-**Character:** A plain, legible sans for every control and sentence, and a monospace for anything a chess player reads as notation: moves, FENs, evaluations, counts in tables.
+**Character:** A plain, legible sans for every control and sentence, and a monospace for notation that stands in columns: moves in tables and engine lines, FENs, evaluations, counts.
 
 ### Hierarchy
 - **Title** (600, 18px): dialog and pane headings; rare.
@@ -179,12 +179,12 @@ Dark blue-grey neutrals with a single clear blue; all other colour is semantic.
 - **Body Small** (400, 13px, muted ink): secondary lines, status, tooltips' context.
 - **Label** (12px, muted ink): column headers, captions, field labels. 12px is the floor for all text except board coordinates.
 - **Mono** (13px): moves, scores and numbers in tables and engine lines.
-- **Reading Moves** (16px mono, 1.7 line height) and **Reading Prose** (16px, 1.55): the reading card's movetext and comments; prose capped at 640px measure.
+- **Reading Moves** (16px Inter, 1.7 line height, 600 on the main line), **Reading Prose** (16px, 1.55) and **Side Lines** (15px, 1.55): the reading card's movetext, comments and variations; the column capped at 600px.
 
 ### Named Rules
 **The Twelve-Pixel Floor Rule.** Nothing the player must read is smaller than 12px; only board coordinates go below.
 
-**The Notation-Is-Mono Rule.** If a chess player would write it on a scoresheet or read it off an engine, it is Source Code Pro.
+**The Notation-Is-Mono Rule.** In tables, engine lines, fields and lists of moves, where notation stands in columns, it is Source Code Pro. On the reading page moves are set in the prose's own face, as a book sets them, told from the words by weight and ink.
 
 ## Layout
 
@@ -354,7 +354,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 ### Lists and tables
 - **Column top:** the list column of every mode with files starts the same way, each line of a fixed height, so a filter turned on or a count that comes late moves no row:
   1. `pane_header`, 40px: the back arrow when there is a list to go back to, the name of what is listed in Ink (whole on hover), then what is done to the whole of it, a `⋯` (or the one button there is), and at the end of the line the one thing to do with all of it, a `ColumnAction` (`Review 2`, `Play 12`, `Train`): small, outlined, its label the whole message and the rest on hover. It is left out, never shown off or replaced by a sentence, when there is nothing to do. Two pages in one column have their tabs in place of the name, and where those leave no room the button is at the foot of the column, so that no row moves as it comes and goes.
-  2. `SummaryLine`, 40px, only where a sum is worth a line of its own (`827 games`, `13 of 827` with the ✕ that clears the filter).
+  2. `SummaryLine`, 40px, only where a sum is worth a line of its own. The PGN Viewer writes its own, `827 games` or `13 of 827` with the ✕ that clears the filter, small under the file's name, in a 48px header.
   A column that lists more than one thing (My games) has its segments here.
   3. `SearchLine`: the search, the filter button (blue while on), then the `+`. A `+` always makes a new one of what is listed, never a menu. A column with tabs for a name has its `⋯` after it.
   4. The rows, to the foot of the column. What is seldom wanted (`Deleted chapters`, the opening book in use) is in the column's `⋯`, and what belongs to one row (`Version history…`) in that row's. A `ColumnFoot` stands under the rows only while there is no list to have a menu, or something waits for the player (`restore pending`).
@@ -398,10 +398,11 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **End:** what happened and what is next, in plain numbers. No praise, points or streaks.
 
 ### Reading card (signature)
-- **Style:** Reading Page card, 8px radius, 24px inset; movetext in 16px mono at 1.7, the main line's moves at weight 600 where there are variations, comments in 16px prose at a 640px measure, the column centred in a wider card; under 360px the inset is 12px. A main-line comment is a paragraph; a side line's short note runs on among its moves at the prose's 1.55. A move's number is muted and sits closer to its move than one move does to the next. Mistakes are marked and clickable; no per-move evaluations in the movetext.
-- **Side lines:** indented 14px behind a 1px rule that lights up under the pointer and folds the line, with a muted `⌄` at its head. A folded line is `›` and its first move, muted, in the running text of the line it left; it takes no row of its own.
+- **Heading:** two lines at the left edge of the text, no more: the players or the line's title at 18px with the result after them, then where it was played and the opening in one muted line. What does not fit is on hover.
+- **Style:** Reading Page card, 8px radius, 24px inset, the text in one column of at most 600px, centred in a wider card; under 360px the inset is 12px. Three voices: the main line's moves in ink at weight 600, its comments as paragraphs in ink, side lines a step smaller with their moves a shade quieter and their notes muted. A side line's short note runs on among its moves. A move's number is muted. The move on the board has the accent's tint. Mistakes are marked and clickable; no per-move evaluations in the movetext.
+- **Side lines:** each behind its own 1px rule, 14px in, 8px from the fourth on, so that a line eleven deep can be followed; the rule of the line being read is a step lighter. The rule lights up under the pointer and folds the line; the muted `⌄` at its head shows only while the pointer is in the line. A folded line is `›` and its first move, muted, in the running text of the line it left; it takes no row of its own. Lines more than three deep start folded.
 - **Still page:** folding keeps the lines on screen where they are, and the page turns only when the cursor leaves its upper two thirds.
-- **Read | Edit | Train:** in Repertoires the card's foot starts with a compact `Read | Edit | Train` segmented button, in the PGN Viewer and Study with `Read | Edit`, then the four move arrows. It is the only control that opens and closes editing there, and turning it moves neither the board nor itself, but for Train, whose board is larger; the edit strip opens directly above it, so the strip has no Done of its own. The strip is the same in every mode: undo, redo and what became of the words; one row of flat marks, the six on the move and the eight on the position; the note. While the Notes tab has the note, the strip has no second box for it. In the viewer and Study, Read keeps the board quiet, as a book, and Edit gives it the engine row and the move field; Repertoires keeps them on both, and Train has the lesson in the card and no editing.
+- **Read | Edit | Train:** in Repertoires the card's foot starts with a compact `Read | Edit | Train` segmented button, in the PGN Viewer and Study with `Read | Edit`, then the four move arrows. It is the only control that opens and closes editing there, and turning it moves neither the board nor itself, but for Train, whose board is larger; the edit strip opens directly above it, so the strip has no Done of its own. The strip is the same in every mode and two lines high: undo, redo, the six marks on the move as flat buttons, one more for the position whose menu names its eight in words, and `Saved` at the end; then the note in a one-line box that grows as it is typed in and never repeats what the moves over it say. Only what needs an answer (edits to save, a save that failed) adds a line. While the Notes tab has the note, the strip has no second box for it. In the viewer and Study, Read keeps the board quiet, as a book, and Edit gives it the engine row and the move field; Repertoires keeps them on both, and Train has the lesson in the card and no editing.
 
 ## Do's and Don'ts
 

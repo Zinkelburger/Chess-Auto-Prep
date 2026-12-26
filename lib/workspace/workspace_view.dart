@@ -275,15 +275,10 @@ class _ReadingCard extends StatelessWidget {
     );
   }
 
-  /// Under a solitaire's record it folds nothing: the moves are not the
-  /// document's.
-  Widget _forkLine(ValueListenable<bool> editing) => ListenableBuilder(
-    listenable: Listenable.merge([editing, view.workspace.solitaire]),
-    builder: (context, _) => ForkLine(
-      session: view.workspace.session,
-      keepsRoom: editing.value,
-      folds: view.workspace.solitaire?.recordRead == null,
-    ),
+  Widget _forkLine(ValueListenable<bool> editing) => ValueListenableBuilder(
+    valueListenable: editing,
+    builder: (context, keepsRoom, _) =>
+        ForkLine(session: view.workspace.session, keepsRoom: keepsRoom),
   );
 }
 
@@ -533,7 +528,9 @@ class _MovesTab extends StatelessWidget {
         moveMenu: (path) => [
           if (hooks.onAnnotate != null)
             AppAction('Comment this move', () {
-              workspace.session.cursor.goTo(path);
+              workspace.session.cursor
+                ..goTo(path)
+                ..noteAsked.value = path;
               hooks.onAnnotate!();
             }, icon: AppIcons.comment),
           ...?hooks.moveMenu?.call(path),
@@ -620,6 +617,8 @@ class _Heading extends StatelessWidget {
         session: workspace.session,
         openings: workspace.openings,
         byChapter: hooks.chapterHeading,
+        // The record of a solitaire is not the document's moves.
+        folds: workspace.solitaire?.recordRead == null,
       ),
       ?hooks.underHeading,
     ],

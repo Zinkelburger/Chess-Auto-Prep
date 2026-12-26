@@ -3,10 +3,13 @@ import 'dart:math' show max;
 
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 
 import '../../chess/game_filter.dart';
+import '../../chess/pgn/game_listing.dart' show GameDetail;
 import '../../chess/pgn/game_order.dart';
 import '../../chess/pgn/game_summary.dart';
+import '../../chess/pgn/shown_names.dart';
 import '../../storage/chapter_files.dart';
 import '../../ui/app_action.dart';
 import '../../ui/app_icons.dart';
@@ -44,7 +47,6 @@ class PgnViewerPanel extends StatefulWidget {
     required this.onBrowse,
     this.onFilter,
     this.fileActions = _none,
-    this.trailing,
   });
 
   static List<AppAction> _none(BuildContext context) => const [];
@@ -66,9 +68,6 @@ class PgnViewerPanel extends StatefulWidget {
   /// The desktop's file dialog, which the host runs so its key and its menu
   /// entry go through the same door.
   final VoidCallback onBrowse;
-
-  /// What sits in the top right corner: the host's toggle for the pane.
-  final Widget? trailing;
 
   @override
   State<PgnViewerPanel> createState() => _PgnViewerPanelState();
@@ -192,35 +191,64 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
     },
   );
 
-  Widget _fileHeader(BuildContext context, ChapterRef file) => PaneHeader(
-    file.name,
-    leading: ToolButton(
-      icon: AppIcons.back,
-      tooltip: 'Back to recent files',
-      onPressed: () => _choose(another: true),
-    ),
-    actions: [
-      RowActions(
-        tooltip: 'File actions',
-        children: menuEntries(widget.fileActions(context)),
-      ),
-    ],
-    trailing: widget.trailing,
-  );
-
-  Widget _recentHeader() => PaneHeader(
-    'Recent files',
-    actions: [
-      // With none yet the sentence has its own button; one is enough.
-      if (_viewer.recent.isNotEmpty)
-        ToolButton(
-          icon: AppIcons.open,
-          tooltip: AppKey.openFile.tip(AppKey.openFile.action),
-          onPressed: widget.onBrowse,
+  /// The open file's name and, small under it, how many games are listed:
+  /// one row, with the way to the other files before it and what is done to
+  /// the whole file after it.
+  Widget _fileHeader(BuildContext context, ChapterRef file) {
+    final names = _shownNames();
+    return SizedBox(
+      height: rowExtent(context, _headerHeight),
+      child: Padding(
+        padding: const EdgeInsets.only(right: Space.xs),
+        child: Row(
+          children: [
+            ToolButton(
+              icon: AppIcons.back,
+              tooltip: 'Back to recent files',
+              onPressed: () => _choose(another: true),
+            ),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Tooltip(
+                    message: p.basename(file.path),
+                    child: DefaultTextStyle.merge(
+                      style: Theme.of(context).textTheme.titleSmall,
+                      child: _FileName(names[file.path]!, alone: true),
+                    ),
+                  ),
+                  if (_viewer.games.length > 1)
+                    GamesSummary(viewer: _viewer, filter: widget.filter),
+                ],
+              ),
+            ),
+            RowActions(
+              tooltip: 'File actions',
+              children: menuEntries(widget.fileActions(context)),
+            ),
+          ],
         ),
-    ],
-    trailing: widget.trailing,
-  );
+      ),
+    );
+  }
+
+  static const _headerHeight = twoLineRowHeight + Space.xs;
+
+  /// What each file of the recent list and the open one are called here, and
+  /// how much of it another of them starts with.
+  Map<String, _ShownFile> _shownNames() {
+    final names = _viewer.fileNames;
+    final starts = sharedStarts([for (final name in names.values) name.whole]);
+    return {
+      for (final (at, MapEntry(key: path, value: name))
+          in names.entries.indexed)
+        path: (name: name, start: starts[at]),
+    };
+  }
+
+  Widget _recentHeader() => const PaneHeader('Recent files');
 
   Widget _recent(ChapterRef? open) {
     final recent = _viewer.recent;
@@ -235,15 +263,34 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
         ),
       );
     }
-    final names = [for (final path in recent) ChapterRef.at(path).name];
+    final names = _shownNames();
+    final whole = [for (final path in recent) names[path]!.name.whole];
     return ListView(
       children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Space.m,
+              Space.xs,
+              Space.m,
+              Space.s,
+            ),
+            child: Tooltip(
+              message: AppKey.openFile.tip(AppKey.openFile.action),
+              child: OutlinedButton.icon(
+                onPressed: widget.onBrowse,
+                icon: const Icon(AppIcons.open, size: IconSize.action),
+                label: Text(AppKey.openFile.action),
+              ),
+            ),
+          ),
+        ),
         for (final (at, path) in recent.indexed)
           _RecentRow(
-            name: names[at],
-            alike: _alike(names, at),
+            file: names[path]!,
             path: path,
-            folder: names.where((name) => name == names[at]).length > 1
+            folder: whole.where((name) => name == whole[at]).length > 1
                 ? _viewer.folderShown(path)
                 : null,
             open: path == open?.path,
@@ -253,44 +300,26 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
     );
   }
 
-  /// How many letters the name at [at] starts with that another of [names]
-  /// does too, back to a whole word.
-  static int _alike(List<String> names, int at) {
-    final name = names[at];
-    var most = 0;
-    for (final (other, against) in names.indexed) {
-      if (other == at || against == name) continue;
-      var same = 0;
-      while (same < name.length &&
-          same < against.length &&
-          name[same] == against[same]) {
-        same++;
-      }
-      most = max(most, same);
-    }
-    return name.substring(0, most).lastIndexOf(' ') + 1;
-  }
-
   Widget _games(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      // One game has nothing to be found among.
       if (_viewer.games.length > 1)
-        GamesSummary(viewer: _viewer, filter: widget.filter),
-      SearchLine(
-        controller: _search,
-        hint: 'Search games',
-        onChanged: _viewer.search,
-        actions: [
-          if (widget.onFilter case final filter?)
-            ColumnButton(
-              key: const ValueKey('filter-games'),
-              icon: AppIcons.filter,
-              tooltip: 'Filter games',
-              selected: widget.filter.narrowing,
-              onPressed: filter,
-            ),
-        ],
-      ),
+        SearchLine(
+          controller: _search,
+          hint: 'Search games',
+          onChanged: _viewer.search,
+          actions: [
+            if (widget.onFilter case final filter?)
+              ColumnButton(
+                key: const ValueKey('filter-games'),
+                icon: AppIcons.filter,
+                tooltip: 'Filter games',
+                selected: widget.filter.narrowing,
+                onPressed: filter,
+              ),
+          ],
+        ),
       Expanded(child: _rows(context)),
     ],
   );
@@ -371,14 +400,13 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
     required bool indented,
   }) => _GameRow(
     index: index,
-    ordinal: _viewer.ordinalOf(index),
     game: game,
     followed: _viewer.followedIn(index),
     open: index == current,
     indented: indented,
-    detailed: _viewer.detailed,
+    detail: _viewer.detailOf(index),
+    withEco: _viewer.withEco,
     concealed: index == current && _viewer.concealed,
-    ordinals: _viewer.games.length,
     onOpen: () => _viewer.showGame(index),
   );
 
@@ -419,6 +447,7 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
     final single = chapter.size == 1;
     return _ChapterRow(
       title: chapter.title,
+      start: _viewer.startOf(chapter.title),
       count: single ? null : chapter.size,
       unfolded: single ? null : unfolded,
       holdsCurrent: holds,
@@ -444,13 +473,34 @@ typedef _ChapterItem = ({
   bool holds,
 });
 
+/// [name] on one line, cut before what parts it from the names that start as
+/// it does, when that is far enough along to be cut off.
+Widget _alike(String name, int start) {
+  if (start < _longStart) {
+    return Text(name, maxLines: 1, overflow: TextOverflow.ellipsis);
+  }
+  var end = name.lastIndexOf(' ', start);
+  // `2` alone says little: `Part 2`.
+  if (end > 0 && name.length - end <= _shortEnd) {
+    end = name.lastIndexOf(' ', end - 1);
+  }
+  return end <= 0
+      ? Text(name, maxLines: 1, overflow: TextOverflow.ellipsis)
+      : CutName(name.substring(0, end), name.substring(end));
+}
+
+const _shortEnd = 5;
+
+/// A start shorter than this is told from the next by what fits.
+const _longStart = 16;
+
 /// A chapter of the open file, as Repertoires' outline shows one: its name,
-/// bold and accented while the game on the board is in it, and how many
-/// games it holds. A chapter of several games folds; one of a single game
-/// opens it.
+/// bold while the game on the board is in it, and how many games it holds. A
+/// chapter of several games folds; one of a single game opens it.
 class _ChapterRow extends StatelessWidget {
   const _ChapterRow({
     required this.title,
+    required this.start,
     required this.count,
     required this.unfolded,
     required this.holdsCurrent,
@@ -458,6 +508,9 @@ class _ChapterRow extends StatelessWidget {
   });
 
   final String title;
+
+  /// How much of [title] another chapter's starts with.
+  final int start;
 
   /// How many games it holds; null for a chapter of one game.
   final int? count;
@@ -491,17 +544,11 @@ class _ChapterRow extends StatelessWidget {
           Expanded(
             child: Tooltip(
               message: title,
-              child: Text(
-                title,
-                overflow: TextOverflow.ellipsis,
+              child: DefaultTextStyle.merge(
                 style: TextStyle(
                   fontWeight: holdsCurrent ? FontWeight.w600 : null,
-                  // A folded chapter holding the game says so; an open
-                  // one-game chapter is the selected row.
-                  color: holdsCurrent && count != null
-                      ? theme.colorScheme.primary
-                      : null,
                 ),
+                child: _alike(title, start),
               ),
             ),
           ),
@@ -516,26 +563,25 @@ class _ChapterRow extends StatelessWidget {
   }
 }
 
-/// One game of the open file: its number, its players and how it ended, and
-/// under them when and where it was played and its opening's code. In a
-/// followed player's collection the row is the colour they had and who they
-/// played: their own name on every row says nothing.
+/// One game of the open file: who played it and how it ended, or a course's
+/// line by its title, and where it helps to tell the games apart a quiet
+/// second line. In a followed player's collection the row is the colour they
+/// had and who they played: their own name on every row says nothing. The
+/// whole of the names, and what every row would repeat, are on hover.
 class _GameRow extends StatelessWidget {
   const _GameRow({
     required this.index,
-    required this.ordinal,
     required this.game,
     required this.open,
     required this.onOpen,
     this.followed,
     this.indented = false,
-    this.detailed = false,
+    this.detail,
+    this.withEco = false,
     this.concealed = false,
-    required this.ordinals,
   });
 
   final int index;
-  final int ordinal;
   final GameSummary game;
 
   /// The followed player's colour in this game and their opponent, when
@@ -548,65 +594,65 @@ class _GameRow extends StatelessWidget {
   /// It is listed under its chapter's heading.
   final bool indented;
 
-  /// The row has the second line, as every row of the list then does.
-  final bool detailed;
+  /// The second line, or null in a list whose rows have one line.
+  final GameDetail? detail;
+
+  /// The second line ends in the opening's code.
+  final bool withEco;
 
   /// The game is being guessed: how it ended and its opening are not said.
   final bool concealed;
 
-  /// How many games are numbered, for the room their numbers take.
-  final int ordinals;
-
   final VoidCallback onOpen;
+
+  String get _whole => [
+    game.fullTitle,
+    [
+      if (!indented && game.detail.isNotEmpty) game.detail,
+      if (game.eco.isNotEmpty && !concealed) game.eco,
+      'game ${index + 1}',
+    ].join(' · '),
+  ].join('\n');
 
   @override
   Widget build(BuildContext context) {
     final small = Theme.of(context).textTheme.labelSmall;
+    final detail = this.detail;
+    final eco = detail != null && withEco && game.eco.isNotEmpty;
     return ListRow(
       selected: open,
       onTap: onOpen,
-      height: detailed ? twoLineRowHeight : listRowHeight,
+      height: detail == null ? listRowHeight : twoLineRowHeight,
       padding: EdgeInsets.fromLTRB(
-        indented ? Space.m + IconSize.action : Space.m,
+        indented ? Space.xs + IconSize.action + Space.xs : Space.m,
         0,
         Space.m,
         0,
       ),
       child: Row(
         children: [
-          SizedBox(
-            width: ordinalWidth(context, ordinals),
-            child: Tooltip(
-              message: 'Game ${index + 1} in file',
-              child: Text('${ordinal + 1}', style: small),
-            ),
-          ),
           if (followed case (:final side, opponent: _)) ...[
             _SideMark(side),
             const SizedBox(width: Space.s),
           ],
           Expanded(
             child: Tooltip(
-              message: detailed && game.detail.isNotEmpty
-                  ? '${game.title}\n${game.detail}'
-                  : game.title,
+              message: _whole,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    followed?.opponent ??
-                        (detailed ? game.shortTitle : game.title),
+                    followed?.opponent ?? game.shortTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (detailed) _Detail(game),
+                  if (detail != null) _Detail(detail),
                 ],
               ),
             ),
           ),
-          if (!concealed &&
-              (game.result.isNotEmpty || detailed && game.eco.isNotEmpty))
+          if (!concealed && (game.result.isNotEmpty || eco))
             Padding(
               padding: const EdgeInsets.only(left: Space.s),
               child: Column(
@@ -614,7 +660,7 @@ class _GameRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(game.result, style: small),
-                  if (detailed) Text(game.eco, style: small),
+                  if (detail != null) Text(eco ? game.eco : '', style: small),
                 ],
               ),
             ),
@@ -624,12 +670,12 @@ class _GameRow extends StatelessWidget {
   }
 }
 
-/// The second line of a game's row: `1985 · World Champi… (7)`, the round as
-/// a caption gives it, and the event cut before it.
+/// The second line of a game's row: `1985 · World Champi… (7)`, the round
+/// after the event, which is cut before it.
 class _Detail extends StatelessWidget {
-  const _Detail(this.game);
+  const _Detail(this.detail);
 
-  final GameSummary game;
+  final GameDetail detail;
 
   /// The longest round (`12.5`) that keeps its room; a file that writes more
   /// there has it cut with the rest.
@@ -637,16 +683,16 @@ class _Detail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final GameSummary(:place, :round, :detail) = game;
+    final (:place, :round) = detail;
     Text line(String words) => Text(
       words,
       style: Theme.of(context).textTheme.labelSmall,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
-    if (place.isEmpty || round.isEmpty || round.length > _longest) {
-      return line(detail);
-    }
+    if (round.isEmpty) return line(place);
+    if (place.isEmpty) return line('Round $round');
+    if (round.length > _longest) return line('$place ($round)');
     return Row(
       children: [
         Flexible(child: line(place)),
@@ -681,24 +727,77 @@ class _SideMark extends StatelessWidget {
   }
 }
 
-/// A file opened before, by its name as the column's header gives it, with
-/// the folder it is in after it where another of the list has the same name;
-/// the whole path is on hover.
+/// A file's name as shown here, and how much of the whole of it another file
+/// starts with.
+typedef _ShownFile = ({FileTitle name, int start});
+
+extension on FileTitle {
+  String get whole => rest.isEmpty ? title : '$title - $rest';
+}
+
+/// What a file is called, and after it, muted, what its name says besides (an
+/// author, the boards): in a row as far as there is room, and [alone] in the
+/// heading only whole. Of files whose names start alike it is the end that
+/// stays in sight.
+class _FileName extends StatelessWidget {
+  const _FileName(this.file, {this.alone = false});
+
+  final _ShownFile file;
+  final bool alone;
+
+  @override
+  Widget build(BuildContext context) {
+    final (:name, :start) = file;
+    // Two parts of one thing: what parts them is after its title.
+    if (start > name.title.length) return _alike(name.whole, start);
+    if (name.rest.isEmpty || start >= _longStart) {
+      return _alike(name.title, start);
+    }
+    if (!alone) return _both(context);
+    return LayoutBuilder(
+      builder: (context, room) {
+        final title = DefaultTextStyle.of(context).style;
+        final rest = Theme.of(context).textTheme.labelSmall;
+        final wide =
+            wordsWidth(context, name.title, title) +
+            wordsWidth(context, '  ${name.rest}', rest);
+        return wide <= room.maxWidth
+            ? _both(context)
+            : _alike(name.title, start);
+      },
+    );
+  }
+
+  Widget _both(BuildContext context) {
+    final name = file.name;
+    return Text.rich(
+      TextSpan(
+        text: name.title,
+        children: [
+          TextSpan(
+            text: '  ${name.rest}',
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+}
+
+/// A file opened before, with the folder it is in after it where another of
+/// the list has the same name; the whole path is on hover.
 class _RecentRow extends StatelessWidget {
   const _RecentRow({
-    required this.name,
-    required this.alike,
+    required this.file,
     required this.path,
     required this.folder,
     required this.open,
     required this.onOpen,
   });
 
-  final String name;
-
-  /// How much of the name's start others of the list have too: it is cut
-  /// there, so that the parts of one course are told apart.
-  final int alike;
+  final _ShownFile file;
   final String path;
 
   /// The folder as the viewer names it, from the user's home down; null when
@@ -709,13 +808,6 @@ class _RecentRow extends StatelessWidget {
   final bool open;
   final VoidCallback onOpen;
 
-  /// A start shorter than this is told from the next by what fits.
-  static const _longStart = 16;
-
-  Widget _name() => alike < _longStart
-      ? Text(name, maxLines: 1, overflow: TextOverflow.ellipsis)
-      : CutName(name.substring(0, alike), name.substring(alike));
-
   @override
   Widget build(BuildContext context) => ListRow(
     selected: open,
@@ -724,7 +816,7 @@ class _RecentRow extends StatelessWidget {
       message: path,
       child: Row(
         children: [
-          Flexible(child: _name()),
+          Flexible(child: _FileName(file)),
           if (folder case final folder?)
             Flexible(
               child: Padding(

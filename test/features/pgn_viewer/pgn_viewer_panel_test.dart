@@ -17,6 +17,7 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/app_fonts.dart';
 import '../../support/viewer_fixture.dart';
 
 /// The search box over the games, beside the other boxes of the column.
@@ -192,9 +193,10 @@ void main() {
     expect(find.text('/home/me/Old'), findsOneWidget);
     // Two parts of a course are told apart by the end of their names.
     for (final end in ['1', '2']) {
-      expect(find.text(end).hitTestable(), findsOneWidget);
+      expect(find.text(' Part $end').hitTestable(), findsOneWidget);
     }
-    expect(find.byTooltip('Open PGN file… (Ctrl+O)'), findsOneWidget);
+    // The way to any other file says so in words.
+    expect(find.text('Open PGN file…'), findsOneWidget);
     await tester.tap(find.text('twic'));
     expect(opened, [ChapterRef.at('/home/me/Downloads/twic.pgn')]);
   });
@@ -220,9 +222,9 @@ void main() {
     await pump(tester);
     expect(find.text('games'), findsOneWidget);
     expect(find.text('3 games'), findsOneWidget);
-    expect(find.text('Carlsen, M – Nakamura, H'), findsOneWidget);
+    expect(find.text('Carlsen – Nakamura'), findsOneWidget);
     expect(find.text('½-½'), findsOneWidget);
-    await tester.tap(find.text('Ding, L – Giri, A'));
+    await tester.tap(find.text('Ding – Giri'));
     await tester.pumpAndSettle();
     expect(fixture.session.game, 1);
   });
@@ -235,7 +237,7 @@ void main() {
     await pump(tester);
     await tester.enterText(_searchBox, 'giri');
     await tester.pumpAndSettle();
-    expect(find.text('Ding, L – Giri, A'), findsOneWidget);
+    expect(find.text('Ding – Giri'), findsOneWidget);
     expect(find.text('Club night'), findsNothing);
     await tester.enterText(_searchBox, 'fischer');
     await tester.pumpAndSettle();
@@ -279,10 +281,10 @@ void main() {
       greaterThan(6 * 10),
       reason: 'whole',
     );
-    expect(find.text('Ding, L – Giri, A'), findsNothing);
+    expect(find.text('Ding – Giri'), findsNothing);
     await tester.tap(find.byTooltip('Clear filters'));
     await tester.pumpAndSettle();
-    expect(find.text('Ding, L – Giri, A'), findsOneWidget);
+    expect(find.text('Ding – Giri'), findsOneWidget);
     expect(fixture.filter.narrowing, isFalse);
   });
 
@@ -308,16 +310,16 @@ void main() {
     await fixture.open();
     await pump(tester);
     expect(fixture.viewer.followed, 'Kasparov, Gary');
-    expect(find.text('Chandler, Murray G'), findsOneWidget);
-    expect(find.text('Galle, Andre'), findsOneWidget);
-    expect(find.textContaining('Kasparov, Gary –'), findsNothing);
+    expect(find.text('Chandler'), findsOneWidget);
+    expect(find.text('Galle'), findsOneWidget);
+    expect(find.textContaining('Kasparov –'), findsNothing);
     expect(find.byTooltip('Had White'), findsNWidgets(2));
     expect(find.byTooltip('Had Black'), findsOneWidget);
     expect(fixture.viewer.followedSides, (white: 2, black: 1));
     fixture.viewer.follow('');
     await tester.pumpAndSettle();
     expect(find.byTooltip('Had White'), findsNothing);
-    expect(find.text('Kasparov, Gary – Galle, Andre'), findsOneWidget);
+    expect(find.text('Kasparov – Galle'), findsOneWidget);
   });
 
   testWidgets('games between the same players are told apart by a second '
@@ -325,11 +327,11 @@ void main() {
     fixture = await viewerOver(_matchGames);
     await fixture.open();
     await pump(tester);
-    expect(find.text('1984 · World Championship'), findsOneWidget);
-    // The event is what is cut, never the round.
-    expect(find.text(' (3)'), findsOneWidget);
+    // Every row would repeat the event; two of 1985 need their round.
+    expect(find.text('1984'), findsOneWidget);
+    expect(find.text(' (2)'), findsOneWidget);
     expect(find.text('B44'), findsOneWidget);
-    expect(find.text('Karpov, A – Kasparov, G'), findsNWidgets(2));
+    expect(find.text('Karpov – Kasparov'), findsNWidgets(2));
     await tester.enterText(_searchBox, 'e20');
     await tester.pumpAndSettle();
     expect(find.text(' (1)'), findsOneWidget);
@@ -346,9 +348,46 @@ void main() {
     expect(find.text('World Championship'), findsNothing);
   });
 
+  testWidgets('a row has no number and all of the names on hover, and one '
+      'game has no search', (tester) async {
+    fixture = await viewerOver(_matchGames);
+    await fixture.open();
+    await pump(tester);
+    expect(find.text('1'), findsNothing);
+    expect(
+      find.byTooltip(
+        'Gary Kasparov – Anatoly Karpov\n'
+        '1985 · World Championship · round 1 · E20 · game 2',
+      ),
+      findsOneWidget,
+    );
+    fixture.dispose();
+    fixture = await viewerOver(_matchGames.split('\n\n').take(2).join('\n\n'));
+    await fixture.open();
+    await pump(tester);
+    expect(find.byType(SearchField), findsNothing);
+  });
+
+  testWidgets('chapters that start alike are cut before what parts them', (
+    tester,
+  ) async {
+    fixture = await viewerOver(
+      [
+        for (final end in ['9.b4', '9.b4', '9.Ne1'])
+          '[Event "Classical Variation - 7.O-O Nc6 8.d5 Ne7 $end"]\n'
+              '[White "Line"]\n[Black "?"]\n[Result "*"]\n\n1. d4 *\n\n',
+      ].join(),
+    );
+    await fixture.open();
+    await pump(tester);
+    expect(find.text(' Ne7 9.b4').hitTestable(), findsOneWidget);
+    expect(find.text(' 9.Ne1').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('a followed player\'s score is of the games listed', (
     tester,
   ) async {
+    await tester.runAsync(loadAppFonts);
     fixture = await viewerOver(_matchGames);
     await fixture.open();
     await pump(tester);
@@ -364,9 +403,29 @@ void main() {
     expect(tester.widget<Text>(score).data, '+0 =1 −1  25%');
   });
 
+  testWidgets('the heading has the end of a short name, and not the author of '
+      'a long one', (tester) async {
+    await tester.runAsync(loadAppFonts);
+    for (final (name, shown) in [
+      ('Smith - Jones', 'Smith  Jones'),
+      (
+        'A long course on one opening Part 1 - Somebody Longnamed',
+        'A long course on one opening Part 1',
+      ),
+    ]) {
+      fixture = await viewerOver(threeGameFile, name: name);
+      await fixture.open();
+      await pump(tester);
+      expect(find.text(shown), findsOneWidget);
+      expect(find.byTooltip('$name.pgn'), findsOneWidget);
+      if (name.startsWith('Smith')) fixture.dispose();
+    }
+  });
+
   testWidgets('the score says how many of the games listed are theirs', (
     tester,
   ) async {
+    await tester.runAsync(loadAppFonts);
     fixture = await viewerOver(
       '$_matchGames\n[Event "x"]\n[White "A"]\n[Black "B"]\n[Result "1-0"]'
       '\n\n1. e4 1-0\n',
@@ -377,7 +436,6 @@ void main() {
     await tester.pumpAndSettle();
     final score = find.byKey(const ValueKey('followed-score'));
     expect(find.text('4 games'), findsOneWidget);
-    // Wide letters in tests: the wins go before the number of games does.
     expect(tester.widget<Text>(score).data, endsWith('50% in 3'));
   });
 

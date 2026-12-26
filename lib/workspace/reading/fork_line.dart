@@ -2,12 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../chess/pgn/game_tree.dart';
 import '../../chess/pgn/move_label.dart';
-import '../../ui/app_icons.dart';
 import '../../ui/app_keys.dart';
 import '../../ui/list_row.dart' show rowExtent;
 import '../../ui/listening_state.dart';
 import '../../ui/theme.dart';
-import '../../ui/tool_button.dart';
 import '../board/line_preview.dart';
 import '../board/move_hover.dart';
 import '../board/preview_target.dart';
@@ -24,21 +22,12 @@ import 'move_list.dart' show readingInsetIn;
 /// nothing over it moves as the cursor does or as the first variation is
 /// played.
 class ForkLine extends StatefulWidget {
-  const ForkLine({
-    super.key,
-    required this.session,
-    this.keepsRoom = false,
-    this.folds = true,
-  });
+  const ForkLine({super.key, required this.session, this.keepsRoom = false});
 
   final DocumentSession session;
 
   /// Whether the line is there before the file has a variation.
   final bool keepsRoom;
-
-  /// Whether the moves over the line are the session's, for its end to have
-  /// the button that folds their side lines.
-  final bool folds;
 
   @override
   State<ForkLine> createState() => _ForkLineState();
@@ -105,25 +94,8 @@ class _ForkLineState extends State<ForkLine> with ListeningState<ForkLine> {
                 ? const SizedBox.shrink()
                 : _moves(context, at, moves),
           ),
-          if (_forks && widget.folds) _foldAll(),
           const SizedBox(width: Space.s),
         ],
-      ),
-    );
-  }
-
-  /// The game's main line alone, and everything again.
-  Widget _foldAll() {
-    final folds = widget.session.cursor.folds;
-    return ListenableBuilder(
-      listenable: folds,
-      builder: (context, _) => ToolButton(
-        icon: folds.allFolded ? AppIcons.unfoldAll : AppIcons.foldAll,
-        size: IconSize.menu,
-        tooltip: folds.allFolded
-            ? 'Open all side lines'
-            : 'Fold all side lines',
-        onPressed: () => folds.turnAll(folded: !folds.allFolded),
       ),
     );
   }

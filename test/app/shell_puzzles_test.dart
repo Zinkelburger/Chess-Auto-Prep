@@ -7,6 +7,7 @@ import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/features/my_games/my_games.dart';
 import 'package:chess_auto_prep/features/my_games/puzzle_list.dart';
 import 'package:chess_auto_prep/features/my_games/puzzle_pane.dart';
+import 'package:chess_auto_prep/features/my_games/source_game_pane.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/ui/column_top.dart';
@@ -375,7 +376,13 @@ void main() {
       await tester.tap(find.text('Game'));
       await tester.pumpAndSettle();
       expect(find.text('Me – Rival'), findsOneWidget);
-      expect(find.text('4.Qe2??'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SourceGamePane),
+          matching: find.text('4. Qe2??'),
+        ),
+        findsOneWidget,
+      );
       final puzzle = w.trainer.up!.puzzle;
       expect(find.text('Open the game'), findsNothing);
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
