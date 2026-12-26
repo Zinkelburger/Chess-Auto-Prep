@@ -365,8 +365,8 @@ void main() {
     await tester.tap(find.byTooltip('Show the opening book under the moves'));
     await tester.pumpAndSettle();
     expect(find.byType(ExplorerPane), findsOneWidget);
-    await tester.ensureVisible(find.textContaining('Carlsen, M'));
-    await tester.tap(find.textContaining('Carlsen, M'));
+    await tester.ensureVisible(find.textContaining('Carlsen'));
+    await tester.tap(find.textContaining('Carlsen'));
     await tester.pumpAndSettle();
 
     final opened = w.session.source!;
@@ -395,8 +395,8 @@ void main() {
     await tester.tap(find.byTooltip('Show the opening book under the moves'));
     await tester.pumpAndSettle();
     expect(find.byType(ExplorerPane), findsOneWidget);
-    await tester.ensureVisible(find.textContaining('Carlsen, M'));
-    await tester.tap(find.textContaining('Carlsen, M'));
+    await tester.ensureVisible(find.textContaining('Carlsen'));
+    await tester.tap(find.textContaining('Carlsen'));
     await tester.pumpAndSettle();
     expect(find.text('Could not fetch that game.'), findsOneWidget);
     expect(w.session.source, kid);
