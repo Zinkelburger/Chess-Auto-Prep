@@ -121,25 +121,35 @@ const monoText = TextStyle(
 /// How wide one character of [monoText] is.
 const monoCharacterWidth = 7.8;
 
-/// The reading column's own two sizes: moves in mono at 16 with its line
-/// height, prose upright in the text face. A comment is read, so it gets a
-/// book's measure rather than the column's width.
+/// The reading page, set as a chess book is: moves and words in one face, so
+/// that a line of analysis and what is said of it read on as one text. In
+/// tables and engine lines, where moves stand in columns, they are
+/// [monoText].
 const readingMoveText = TextStyle(
-  fontFamily: 'SourceCodePro',
+  fontFamily: 'Inter',
   fontFamilyFallback: figurineFont,
   fontSize: 16,
   height: 1.7,
 );
 
-/// The main line's moves among its variations': the same face, a step
-/// bolder.
+/// The main line's moves among its comments and variations: a step bolder.
 const mainLineWeight = TextStyle(fontWeight: FontWeight.w600);
 const readingProseText = TextStyle(fontSize: 16, height: 1.55);
+
+/// A side line, its moves and the notes among them: a step smaller than the
+/// main line, and [sideLineInk] for its moves, muted ink for its words.
+const sideLineText = TextStyle(
+  fontFamily: 'Inter',
+  fontFamilyFallback: figurineFont,
+  fontSize: 15,
+  height: 1.55,
+);
+final sideLineInk = Color.lerp(_text, _muted, 0.25)!;
 
 /// What a move's glyph means, beside the move under the board: the prose
 /// face a step down, so it reads as a gloss rather than a second move.
 const readingGlossText = TextStyle(fontSize: 14, height: 1.55);
-const proseMaxWidth = 640.0;
+const proseMaxWidth = 600.0;
 
 /// The room around one move in the moves: enough that the eye parts the
 /// tokens, little enough that a line still reads as a line.
@@ -172,8 +182,12 @@ const readingCardInset = Space.xl;
 /// looked at, so bigger than a hover board and smaller than the board.
 const diagramSize = 160.0;
 
-/// How far a variation block sits in from the line it interrupts.
+/// How far a variation block sits in from the line it interrupts. In a line
+/// already [variationsWide] deep the next sits in by less, so that each of
+/// eleven has a rule of its own and the words still have their room.
 const variationIndent = 14.0;
+const deepVariationIndent = 8.0;
+const variationsWide = 3;
 
 /// The row of first / back / forward / end buttons under the moves.
 const navRowHeight = 36.0;
@@ -429,11 +443,14 @@ const readingPaneMinWidth = 320.0 + Space.l;
 const workspaceMinWidth =
     boardPaneMinWidth + paneDividerWidth + readingPaneMinWidth;
 
-/// The room the edit strip needs to stay on one line: its own buttons and
-/// the save state, and those with Discard and Save after them. In less, they
-/// go under each other.
-const editStripBreak = 200.0;
-const editStripHeldBreak = 360.0;
+/// The room the edit strip needs for what became of the words and the
+/// buttons that answer it to be on one line. In less, they go under each
+/// other.
+const editStripBreak = 320.0;
+
+/// The room its tools need on one line: undo and redo, the marks, and
+/// whether the words are saved.
+const editToolsBreak = 400.0;
 
 /// One of the glyph buttons in the edit strip.
 const glyphButtonWidth = 30.0;

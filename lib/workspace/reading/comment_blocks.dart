@@ -86,7 +86,12 @@ class CommentBlocks extends StatelessWidget {
     required this.from,
     required this.shown,
     required this.onRead,
+    this.aside = false,
   });
+
+  /// Whether it is on a move of a side line, whose words are set quieter than
+  /// the main line's.
+  final bool aside;
 
   /// The comment as the file has it, tokens and all.
   final String comment;
@@ -130,10 +135,7 @@ class CommentBlocks extends StatelessWidget {
       Paragraph(:final spans) => _paragraph(context, spans),
       Heading(:final text) => Text(
         text,
-        style: readingProseText.copyWith(
-          color: scheme.onSurface,
-          fontWeight: FontWeight.w600,
-        ),
+        style: _prose(context).copyWith(fontWeight: FontWeight.w600),
       ),
       Quote(:final spans) => Container(
         padding: const EdgeInsets.only(left: Space.m),
@@ -153,12 +155,17 @@ class CommentBlocks extends StatelessWidget {
 
   Widget _paragraph(BuildContext context, List<CommentSpan> spans) => Text.rich(
     TextSpan(
-      style: readingProseText.copyWith(
-        color: Theme.of(context).colorScheme.onSurface,
-      ),
+      style: _prose(context),
       children: [for (final span in spans) _span(span)],
     ),
   );
+
+  TextStyle _prose(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return aside
+        ? sideLineText.copyWith(color: scheme.onSurfaceVariant)
+        : readingProseText.copyWith(color: scheme.onSurface);
+  }
 
   /// The comment as part of another text: a note that runs on with the moves
   /// around it ([runsOn]), as it reads there.
@@ -183,6 +190,7 @@ class CommentBlocks extends StatelessWidget {
               move: move,
               from: from,
               shown: shown,
+              aside: aside,
               onHover: onHover,
               onLeave: onLeave,
               onTap: fromComment == null
@@ -208,11 +216,13 @@ class _InlineMove extends StatelessWidget {
     required this.move,
     required this.from,
     required this.shown,
+    required this.aside,
     required this.onHover,
     required this.onLeave,
     required this.onTap,
   });
 
+  final bool aside;
   final PvMove move;
   final NodePath from;
   final ValueListenable<CommentLine?> shown;
@@ -242,8 +252,12 @@ class _InlineMove extends StatelessWidget {
           ),
           child: Text(
             move.text,
-            style: readingMoveText.copyWith(
-              color: onTap == null ? scheme.onSurface : scheme.primary,
+            style: (aside ? sideLineText : readingProseText).copyWith(
+              color: onTap != null
+                  ? scheme.primary
+                  : aside
+                  ? scheme.onSurfaceVariant
+                  : scheme.onSurface,
             ),
           ),
         ),

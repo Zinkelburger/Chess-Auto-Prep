@@ -25,27 +25,23 @@ import '../document/document_session.dart';
 /// not take stay with their move ([DocumentSession.refusedNoteAt]) and are in
 /// the field whenever it is on that move.
 class CommentField extends StatefulWidget {
-  const CommentField({
-    super.key,
-    required this.session,
-    this.labelled = true,
-    this.fill = false,
-  });
+  const CommentField({super.key, required this.session, this.fill = false});
 
   final DocumentSession session;
 
-  /// Whether the field names the move its words are for. Where a heading
-  /// above it already shows the move, it carries no label of its own.
-  final bool labelled;
-
   /// Whether the box takes all the height it is given, in the reading
-  /// card's prose size: the Notes tab's page. Otherwise it is two to four
-  /// lines.
+  /// card's prose size: the Notes tab's page. Otherwise it is one line that
+  /// says what it is for, and shows the words, up to [_typedLines] of them,
+  /// while they are typed: until then they are read in the moves right over
+  /// it.
   final bool fill;
 
   @override
   State<CommentField> createState() => _CommentFieldState();
 }
+
+/// How many lines the box grows to as a note is typed; a longer one scrolls.
+const _typedLines = 6;
 
 class _CommentFieldState extends State<CommentField>
     with ListeningState<CommentField> {
@@ -103,8 +99,21 @@ class _CommentFieldState extends State<CommentField>
   }
 
   void _onFocusChanged() {
-    if (!_focus.hasFocus) _commit();
+    if (!_focus.hasFocus) {
+      _commit();
+    } else if (!widget.fill) {
+      // The words were not on screen to be clicked in: typing goes on after
+      // them.
+      _controller.selection = TextSelection.collapsed(
+        offset: _controller.text.length,
+      );
+    }
+    if (mounted) setState(() {});
   }
+
+  /// Whether the words are on screen: not while the box waits to be typed in,
+  /// but for ones the document refused, which are nowhere else.
+  bool get _open => widget.fill || _focus.hasFocus || _refused;
 
   /// Save or navigation needs the draft, including text whose field still
   /// has focus. It goes to the move it was typed for before the command runs.
@@ -217,6 +226,13 @@ class _CommentFieldState extends State<CommentField>
   /// Which move the words are for, so a note is never typed under the
   /// wrong one: `Note on 9... b5`, or the chapter's own at the start.
   String? _label(BuildContext context) {
+    final name = _name(context);
+    return name == null || _open || _controller.text.isEmpty
+        ? name
+        : 'Edit ${name[0].toLowerCase()}${name.substring(1)}';
+  }
+
+  String? _name(BuildContext context) {
     final at = _at;
     if (at == null) return null;
     if (at.isRoot) return 'Note before the first move';
@@ -229,7 +245,11 @@ class _CommentFieldState extends State<CommentField>
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final introduction = _introduction;
+    // In the strip it is right over it, in the moves.
+    final introduction = widget.fill ? _introduction : '';
+    final open = _open;
+    final label = _label(context);
+    final style = widget.fill ? readingProseText : text.bodyMedium;
     final field = CallbackShortcuts(
       bindings: AppKey.commitComment.bind(_commit),
       child: Semantics(
@@ -240,20 +260,47 @@ class _CommentFieldState extends State<CommentField>
           enabled: _at != null,
           // The board shows another move than the one these words are for.
           readOnly: widget.session.handEditsWait,
-          minLines: widget.fill ? null : 2,
-          maxLines: widget.fill ? null : 4,
+          minLines: widget.fill ? null : 1,
+          maxLines: widget.fill
+              ? null
+              : open
+              ? _typedLines
+              : 1,
+          keyboardType: TextInputType.multiline,
           expands: widget.fill,
           textAlignVertical: TextAlignVertical.top,
-          style: widget.fill ? readingProseText : text.bodyMedium,
-          // The label sits above the box, never inside it as a prompt.
+          style: open ? style : style?.copyWith(color: Colors.transparent),
+          // On the border while there are words in the box; until it is
+          // typed in, the name is what the box shows.
           decoration: InputDecoration(
             isDense: true,
             border: const OutlineInputBorder(),
-            labelText: widget.labelled ? _label(context) : null,
+            labelText: open ? label : null,
             floatingLabelBehavior: FloatingLabelBehavior.always,
           ),
         ),
       ),
+    );
+    // One stack either way: taken apart, the field would lose the keys that
+    // have just come to it.
+    final box = Stack(
+      alignment: AlignmentDirectional.centerStart,
+      fit: widget.fill ? StackFit.expand : StackFit.loose,
+      children: [
+        field,
+        if (!open && label != null)
+          IgnorePointer(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.m),
+              child: Text(
+                label,
+                style: text.bodySmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+      ],
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -267,7 +314,7 @@ class _CommentFieldState extends State<CommentField>
           ),
           const SizedBox(height: Space.s),
         ],
-        if (widget.fill) Expanded(child: field) else field,
+        if (widget.fill) Expanded(child: box) else box,
       ],
     );
   }

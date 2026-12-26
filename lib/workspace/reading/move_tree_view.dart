@@ -124,22 +124,33 @@ class _MoveTreeViewState extends State<MoveTreeView>
   /// the tree on screen, and Ctrl+Z puts them back.
   void _deleteFrom(NodePath path) => deleteFrom(widget.session, path);
 
-  CommentBlocks _comment(String comment, Fen at, NodePath from) =>
-      CommentBlocks(
-        comment: comment,
-        at: at,
-        orientation: widget.session.orientation,
-        onHover: hoverMove,
-        onLeave: leaveMove,
-        from: from,
-        shown: session.cursor.commentLine,
-        onRead: (moves, at) => readFrom(from, moves, at),
-      );
+  CommentBlocks _comment(
+    String comment,
+    Fen at,
+    NodePath from, {
+    required bool aside,
+  }) => CommentBlocks(
+    comment: comment,
+    at: at,
+    orientation: widget.session.orientation,
+    onHover: hoverMove,
+    onLeave: leaveMove,
+    from: from,
+    shown: session.cursor.commentLine,
+    // A note the file wrote before a side line is on the move it leaves.
+    aside: aside,
+    onRead: (moves, at) => readFrom(from, moves, at),
+  );
 
-  Widget _readComment(String comment, Fen at, NodePath from) => Padding(
+  Widget _readComment(
+    String comment,
+    Fen at,
+    NodePath from, {
+    required bool aside,
+  }) => Padding(
     padding: const EdgeInsets.only(left: Space.xs),
     child: widget.preview == null
-        ? _comment(comment, at, from)
+        ? _comment(comment, at, from, aside: aside)
         : Padding(
             padding: const EdgeInsets.symmetric(vertical: Space.xs),
             child: Text(
@@ -149,9 +160,13 @@ class _MoveTreeViewState extends State<MoveTreeView>
           ),
   );
 
-  List<InlineSpan> _noteInText(String comment, Fen at, NodePath from) =>
-      widget.preview == null
-      ? _comment(comment, at, from).inText(context)
+  List<InlineSpan> _noteInText(
+    String comment,
+    Fen at,
+    NodePath from, {
+    required bool aside,
+  }) => widget.preview == null
+      ? _comment(comment, at, from, aside: true).inText(context)
       : [
           TextSpan(
             text: displaySan(context, displayComment(comment)),
@@ -260,11 +275,14 @@ class _MoveTreeViewState extends State<MoveTreeView>
 
   Widget _lines(GameTree tree, Side side) {
     _selection.reset();
+    // The record of a sitting is short, and its owner moves about in it.
+    final folds = widget.preview == null ? _folds : null;
+    final blocks = MoveBlocks(tree, folded: folds?.isFolded);
     final builder = _LineBuilder(
       widget.session,
       _selection,
       _touched,
-      boldMain: tree.hasVariations,
+      boldMain: blocks.length > 1,
       moveMenu: (path) => widget.moveMenu?.call(path) ?? const [],
       onDeleteFrom: _deleteFrom,
       onFold: _fold,
@@ -274,8 +292,6 @@ class _MoveTreeViewState extends State<MoveTreeView>
       onLeave: leaveMove,
       preview: widget.preview,
     );
-    // The record of a sitting is short, and its owner moves about in it.
-    final folds = widget.preview == null ? _folds : null;
     return LinePreviewOverlay(
       preview: preview,
       orientation: side,
@@ -283,7 +299,7 @@ class _MoveTreeViewState extends State<MoveTreeView>
         // Another game starts at the top: the scroll offset belongs to the
         // game it was scrolled in, and an edit keeps it.
         key: ValueKey((widget.session.source, widget.session.game)),
-        blocks: MoveBlocks(tree, folded: folds?.isFolded),
+        blocks: blocks,
         cursor: widget.session.cursor,
         heading: widget.heading,
         build: builder.block,
@@ -297,8 +313,10 @@ class _MoveTreeViewState extends State<MoveTreeView>
 typedef MoveMenu = List<AppAction> Function(NodePath path);
 
 /// A comment laid out from the position [at], belonging to the move at
-/// [from] — the one a line of analysis in it is played from.
-typedef _Comment<T> = T Function(String comment, Fen at, NodePath from);
+/// [from] — the one a line of analysis in it is played from; [aside] in a
+/// variation.
+typedef _Comment<T> =
+    T Function(String comment, Fen at, NodePath from, {required bool aside});
 
 final class _LineBuilder {
   _LineBuilder(
@@ -316,8 +334,9 @@ final class _LineBuilder {
     this.boldMain = false,
   });
 
-  /// Whether there are variations for the main line to stand out from. A
-  /// game without any is one line, and bold throughout would say nothing.
+  /// Whether there is anything for the main line to stand out from. A game
+  /// without a comment or a variation is one line, and bold throughout would
+  /// say nothing.
   final bool boldMain;
 
   final DocumentSession session;
@@ -355,6 +374,7 @@ final class _LineBuilder {
       words,
       _at(on),
       on,
+      aside: !block.line.isRoot,
     ),
     MoveRow() => _row(block, shown),
   };
@@ -373,7 +393,7 @@ final class _LineBuilder {
     void aside(Aside aside) => switch (aside) {
       FoldAside(:final line, :final move) => add(_foldedLine(line, move)),
       NoteAside(comment: final words, :final on) => parts.add(
-        noteInText(words, _at(on), on),
+        noteInText(words, _at(on), on, aside: true),
       ),
     };
     row.asides[-1]?.forEach(aside);
@@ -383,7 +403,8 @@ final class _LineBuilder {
           node,
           row.pathOf(index),
           numbered: index == 0 || row.asides.containsKey(index - 1),
-          main: boldMain && row.main,
+          main: row.main,
+          strong: boldMain && row.main,
           inText: inText,
           shown: shown,
         ),
@@ -401,7 +422,7 @@ final class _LineBuilder {
     padding: EdgeInsets.only(left: moveInTextPadding.left),
     child: Text.rich(
       TextSpan(
-        style: readingProseText,
+        style: sideLineText.copyWith(color: readingNumberColor),
         children: [
           for (final (index, part) in parts.indexed) ...[
             if (index > 0) const TextSpan(text: ' '),
@@ -449,6 +470,7 @@ final class _LineBuilder {
     NodePath path, {
     required bool numbered,
     required bool main,
+    required bool strong,
     required bool inText,
     required ShownMove shown,
   }) {
@@ -462,6 +484,7 @@ final class _LineBuilder {
       san: node.san,
       nags: node.nags,
       main: main,
+      strong: strong,
       selected: selection.of(path),
       touched: touched,
       quizStarts: hasToken(node.comment, quizStartMarker),
@@ -479,6 +502,7 @@ final class _LineBuilder {
     final tree = session.tree;
     if (preview != null || tree == null) return const [];
     final still = _stillAt(path);
+    final folds = session.cursor.folds;
     // Off, not missing, where the file is only followed.
     VoidCallback? edit(VoidCallback run) =>
         session.takesHandEdits ? still(run) : null;
@@ -519,6 +543,18 @@ final class _LineBuilder {
         ),
       if (line != null)
         entry('Fold this line', AppIcons.foldAll, still(() => onFold(line))),
+      if (tree.hasVariations)
+        folds.allFolded
+            ? entry(
+                openSideLines,
+                AppIcons.unfoldAll,
+                () => folds.turnAll(folded: false),
+              )
+            : entry(
+                foldSideLines,
+                AppIcons.foldAll,
+                () => folds.turnAll(folded: true),
+              ),
       entry(
         'Copy line PGN',
         AppIcons.copy,
@@ -641,10 +677,7 @@ class _FoldedLine extends StatelessWidget {
       Icon(AppIcons.collapsed, size: variationIndent, color: muted),
       Text(
         '$san${move.nags.map(nagGlyph).nonNulls.join()}',
-        style: readingMoveText.copyWith(
-          color: muted,
-          height: readingProseText.height,
-        ),
+        style: sideLineText.copyWith(color: muted),
       ),
     ],
   );
@@ -660,7 +693,8 @@ class _MoveToken extends StatefulWidget {
     required this.label,
     required this.san,
     this.nags = const [],
-    this.main = false,
+    this.main = true,
+    this.strong = false,
     this.inText = false,
     required this.selected,
     required this.touched,
@@ -683,9 +717,10 @@ class _MoveToken extends StatefulWidget {
   /// The move's glyphs; the review's ?!, ? and ?? read in their colours.
   final List<int> nags;
 
-  /// On the main line, whose moves are set bolder than a variation's, as in
-  /// print. The face is monospaced, so a promoted move keeps its width.
+  /// On the main line, whose moves are set larger than a variation's, as in
+  /// print, and bolder where there is anything for them to stand out from.
   final bool main;
+  final bool strong;
 
   /// Set in a line of prose, among the notes of a side line.
   final bool inText;
@@ -758,58 +793,64 @@ class _MoveTokenState extends State<_MoveToken>
 
   /// The move's number and SAN, with a flag on either side when a quiz
   /// starts at it or ends after it.
-  Widget _label(ColorScheme scheme) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      if (widget.quizStarts)
-        Icon(AppIcons.run, size: IconSize.menu, color: scheme.onSurfaceVariant),
-      // A pane dragged narrower than one move cuts the move rather than
-      // spilling past its edge.
-      Flexible(
-        child: Text.rich(
-          softWrap: false,
-          overflow: TextOverflow.clip,
-          TextSpan(
-            children: [
-              if (widget.label.isNotEmpty)
-                TextSpan(
-                  text: '${widget.label} ',
-                  style: moveNumberGap(
-                    readingMoveText,
-                  ).copyWith(color: scheme.onSurfaceVariant),
-                ),
-              TextSpan(
-                text: displaySan(context, widget.san),
-                style: widget.main ? mainLineWeight : null,
-              ),
-              for (final nag in widget.nags)
-                if (nagGlyph(nag) case final glyph?)
+  Widget _label(ColorScheme scheme) {
+    final style = widget.main
+        ? readingMoveText.copyWith(color: scheme.onSurface)
+        : sideLineText.copyWith(color: sideLineInk);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.quizStarts)
+          Icon(
+            AppIcons.run,
+            size: IconSize.menu,
+            color: scheme.onSurfaceVariant,
+          ),
+        // A pane dragged narrower than one move cuts the move rather than
+        // spilling past its edge.
+        Flexible(
+          child: Text.rich(
+            softWrap: false,
+            overflow: TextOverflow.clip,
+            TextSpan(
+              children: [
+                if (widget.label.isNotEmpty)
                   TextSpan(
-                    text: glyph,
-                    style: switch (ReviewMark.ofNag(nag)) {
-                      final mark? => TextStyle(
-                        color: markColor(mark),
-                        fontWeight: FontWeight.w700,
-                      ),
-                      null => null,
-                    },
+                    text: '${widget.label} ',
+                    style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
-            ],
-          ),
-          style: readingMoveText.copyWith(
-            color: scheme.onSurface,
-            height: widget.inText ? readingProseText.height : null,
+                TextSpan(
+                  text: displaySan(context, widget.san),
+                  style: widget.strong ? mainLineWeight : null,
+                ),
+                for (final nag in widget.nags)
+                  if (nagGlyph(nag) case final glyph?)
+                    TextSpan(
+                      text: glyph,
+                      style: switch (ReviewMark.ofNag(nag)) {
+                        final mark? => TextStyle(
+                          color: markColor(mark),
+                          fontWeight: FontWeight.w700,
+                        ),
+                        null => null,
+                      },
+                    ),
+              ],
+            ),
+            style: style,
+            // A sign drawn from another face (`∓`) lifts no move off its line.
+            strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
           ),
         ),
-      ),
-      if (widget.quizEnds)
-        Icon(
-          AppIcons.stop,
-          size: IconSize.menu,
-          color: scheme.onSurfaceVariant,
-        ),
-    ],
-  );
+        if (widget.quizEnds)
+          Icon(
+            AppIcons.stop,
+            size: IconSize.menu,
+            color: scheme.onSurfaceVariant,
+          ),
+      ],
+    );
+  }
 
   /// The right button, and a long press for a pointer that has no right
   /// button, open what can be done to this move.

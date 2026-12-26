@@ -173,9 +173,7 @@ class _BookDeviationLineState extends State<BookDeviationLine> {
       return Padding(
         padding: const EdgeInsets.only(bottom: Space.s),
         child: Wrap(
-          alignment: WrapAlignment.center,
           crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: Space.s,
           children: [
             Text(
               displaySan(

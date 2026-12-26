@@ -12,6 +12,7 @@ import '../../chess/pgn/game_text.dart';
 import '../../chess/pgn/game_tree.dart' show NodePath;
 import '../../chess/pgn/main_line.dart' show mainLineSans;
 import '../../chess/pgn/reading_place.dart';
+import '../../chess/pgn/shown_names.dart';
 import '../../chess/pgn/study.dart' show ChapterDraft;
 import '../../storage/chapter_files.dart';
 import '../../storage/pending_writes.dart';
@@ -106,9 +107,27 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
   List<int>? _sorted;
   List<GameSummary> _rows = const [];
 
-  /// Whether the rows say where and when each game was played.
-  bool _detailed = false;
-  bool get detailed => file != null && _detailed;
+  /// Whether the rows have a second line: where and when each game was
+  /// played, as far as that tells them apart.
+  bool get detailed => file != null && (_listing?.details.isNotEmpty ?? false);
+
+  /// The second line of game [index], where the rows have one.
+  GameDetail? detailOf(int index) => detailed ? _listing!.details[index] : null;
+
+  /// Whether the rows say the opening's code.
+  bool get withEco => file != null && (_listing?.withEco ?? false);
+
+  /// How much of the chapter's [title] another chapter's starts with.
+  int startOf(String title) => _listing?.chapterStarts[title] ?? 0;
+
+  /// The files opened before as they are listed, and the open one.
+  Map<String, FileTitle> get fileNames {
+    final paths = {...recent, ?file?.path}.toList();
+    return Map.fromIterables(
+      paths,
+      fileTitles([for (final path in paths) p.basename(path)]),
+    );
+  }
 
   /// Each game's chapter, when the file has chapters; else null.
   List<String>? _chapterOf;
@@ -126,12 +145,6 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
   GameOrder _sort = GameOrder.fileOrder;
   GameOrder get sort => _sort;
   List<int>? _order;
-  Map<int, int>? _ordinals;
-  int ordinalOf(int game) =>
-      (_ordinals ??= {
-        for (final (i, index) in gameOrder.indexed) index: i,
-      })[game] ??
-      game;
   @override
   List<int> get gameOrder => file == null
       ? List.generate(_session.gameCount ?? 0, (i) => i)
@@ -144,7 +157,6 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
     _reading.capture();
     _selection = null;
     _order = null;
-    _ordinals = null;
     notifyListeners();
   }
 
@@ -299,7 +311,6 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
     _query = query;
     _selection = null;
     _order = null;
-    _ordinals = null;
     notifyListeners();
   }
 
@@ -380,7 +391,6 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
     _orient();
     _selection = null;
     _order = null;
-    _ordinals = null;
     // Queue the prepend in open order, before a bookmark lookup can yield.
     final intent = Object();
     _unsavedRecent[intent] = ref.path;
@@ -455,7 +465,6 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
     _query = '';
     _selection = null;
     _order = null;
-    _ordinals = null;
     notifyListeners();
   }
 
@@ -517,9 +526,9 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
   List<String> get players => file == null ? const [] : _players;
 
   /// The side the followed player had in the game at [index] of the file
-  /// and who they played, or null when nobody is followed or they are not
-  /// one of its two players: what a row of their collection says instead
-  /// of repeating their name.
+  /// and who they played, as a row calls them, or null when nobody is
+  /// followed or they are not one of its two players: what a row of their
+  /// collection says instead of repeating their name.
   ({Side side, String opponent})? followedIn(int index) {
     final lines = _rowsLines;
     if (file == null || lines == null || index >= lines.length) return null;
@@ -531,7 +540,8 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
       side == Side.white ? 'Black' : 'White',
     )?.trim();
     if (opponent == null || opponent.isEmpty || opponent == '?') return null;
-    return (side: side, opponent: opponent);
+    final names = _listing?.names;
+    return (side: side, opponent: names?.short(opponent) ?? opponent);
   }
 
   /// How many of the file's games the followed player had White in and how
@@ -657,10 +667,8 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
     _chapterOf = listing.chapterOf;
     _chapterSizes = listing.chapterSizes;
     _rows = listing.rows;
-    _detailed = listing.detailed;
     _selection = null;
     _order = null;
-    _ordinals = null;
   }
 
   /// The filter applied: the list is another list.
@@ -669,7 +677,6 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
     _filterSeen = _filter.revision;
     _selection = null;
     _order = null;
-    _ordinals = null;
     notifyListeners();
   }
 

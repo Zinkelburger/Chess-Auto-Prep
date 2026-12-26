@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../../chess/game_filter.dart';
 import '../../chess/pgn/game_order.dart';
 import '../../ui/app_icons.dart';
-import '../../ui/column_top.dart';
+import '../../ui/column_top.dart' show wordsWidth;
+import '../../ui/list_row.dart' show rowExtent;
 import '../../ui/list_sizes.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
@@ -17,9 +18,9 @@ import 'pgn_viewer.dart';
 /// theirs when not all of them are (`50% in 13`). It follows the search and
 /// the filter, so it answers how they do in whatever is asked for.
 ///
-/// One line, whatever it says, so nothing under it moves. A column too narrow
-/// for it all leaves out the order, then the score's parts, all of it on
-/// hover.
+/// One small line, whatever it says, so nothing under it moves. A column too
+/// narrow for it all leaves out the order, then the score's parts, all of it
+/// on hover.
 class GamesSummary extends StatelessWidget {
   const GamesSummary({super.key, required this.viewer, required this.filter});
 
@@ -42,16 +43,17 @@ class GamesSummary extends StatelessWidget {
         ? null
         : viewer.sort.label.toLowerCase();
     final score = viewer.followedScore;
-    return SummaryLine(
-      summary: LayoutBuilder(
+    final style = Theme.of(context).textTheme.labelSmall;
+    return SizedBox(
+      height: rowExtent(context, smallLineHeight),
+      child: LayoutBuilder(
         builder: (context, room) {
           double wide(String words, TextStyle? style) =>
               wordsWidth(context, words, style);
-          final ink = DefaultTextStyle.of(context).style;
           final clear = filter.narrowing ? columnButtonSize : 0.0;
-          final least = wide(count, ink) + clear;
+          final least = wide(count, style) + clear;
           double scoring(String? words) =>
-              words == null ? 0.0 : wide(words, resultBarText) + Space.s;
+              words == null ? 0.0 : wide(words, style) + Space.s;
           final scores = score == null || score.percent == null
               ? const <String>[]
               : score.said(of: viewer.visible.length);
@@ -71,9 +73,10 @@ class GamesSummary extends StatelessWidget {
                       child: Tooltip(
                         message: '$count$ordered',
                         child: Text(
-                          least + scored + wide(ordered, ink) <= room.maxWidth
+                          least + scored + wide(ordered, style) <= room.maxWidth
                               ? '$count$ordered'
                               : count,
+                          style: style,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -84,7 +87,7 @@ class GamesSummary extends StatelessWidget {
                         icon: AppIcons.close,
                         tooltip: 'Clear filters',
                         size: IconSize.menu,
-                        extent: const Size.square(columnButtonSize),
+                        extent: const Size(columnButtonSize, smallLineHeight),
                         onPressed: () => filter.apply(GameFilter.none),
                       ),
                   ],
@@ -99,9 +102,7 @@ class GamesSummary extends StatelessWidget {
                   child: Text(
                     said,
                     key: const ValueKey('followed-score'),
-                    style: resultBarText.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
+                    style: style,
                   ),
                 ),
             ],

@@ -4,6 +4,11 @@ import '../../chess/pgn/chapter_line.dart';
 import '../../chess/pgn/comment_text.dart';
 import '../../chess/pgn/game_tree.dart';
 
+/// What folds every side line and opens them again are called, at the heading
+/// and in a move's menu.
+const foldSideLines = 'Fold all side lines';
+const openSideLines = 'Open all side lines';
+
 /// The document whose side lines are read: its [file], or the board that is
 /// in none, and which of its [games] is up when they are not one tree.
 /// [arrangement] changes whenever a game may stand elsewhere than it did.
@@ -17,9 +22,11 @@ typedef FoldedIn = ({
 /// Which side lines the reader has folded away, for each document read in
 /// this window. Only how the moves are read: nothing of it is in the PGN.
 ///
-/// A document starts with every line open, unless its side lines are longer
-/// than anyone reads through ([longSideLines]): a course merged into one
-/// tree starts as its main line, with the lines leaving it folded. Going to a
+/// A document starts with its lines open three deep, and the ones that leave
+/// those folded: nobody follows a fourth line of lines without asking for it.
+/// Where its side lines are longer than anyone reads through
+/// ([longSideLines]), as in a course merged into one tree, it starts as its
+/// main line, with every line leaving it folded. Going to a
 /// move inside a folded line opens the way to it, and nothing folds by
 /// itself after that.
 ///
@@ -63,6 +70,9 @@ final class LineFolds extends ChangeNotifier {
       games: games,
       allFolded: tree != null && longSideLines(tree),
     );
+    if (tree != null && !folds.allFolded) {
+      folds.others.addAll(_linesAt(_deepOpen + 1, tree));
+    }
     // One with no side line has nothing to keep, and may get a course's.
     if (tree != null && tree.hasVariations) {
       _kept.add(folds);
@@ -143,6 +153,29 @@ bool _openTo(_Folds folds, GameTree tree, NodePath path) {
     opened = true;
   }
   return opened;
+}
+
+/// How many variations deep a document's lines start open.
+const _deepOpen = 3;
+
+/// Every variation of [tree] that is [depth] deep, by the moves to it.
+Iterable<String> _linesAt(int depth, GameTree tree) sync* {
+  final waiting = [(tree.children, const NodePath.root(), 0)];
+  while (waiting.isNotEmpty) {
+    var (siblings, parent, inside) = waiting.removeLast();
+    while (siblings.isNotEmpty) {
+      for (var branch = 1; branch < siblings.length; branch++) {
+        final line = parent.child(branch);
+        if (inside + 1 == depth) {
+          yield _movesTo(tree, line);
+        } else {
+          waiting.add((siblings[branch].children, line, inside + 1));
+        }
+      }
+      parent = parent.mainChild;
+      siblings = siblings.first.children;
+    }
+  }
 }
 
 /// The first move of every variation the move at [path] is in, the outermost
