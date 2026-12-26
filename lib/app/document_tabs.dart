@@ -38,8 +38,8 @@ part 'document_page.dart';
 /// Each document belongs to one mode: the one that asked for it, or the one a
 /// request handed it to ([carry]). Going to a mode brings up its own most
 /// recent tab ([entered]); one with none gets an empty analysis board, the
-/// same one from mode to mode while nothing is done on it ([_DocumentPage.wandersTo]). So no
-/// mode shows, or names, another mode's document.
+/// same one from mode to mode while nothing is done on it. So no mode shows,
+/// or names, another mode's document.
 ///
 /// A tab is its document, whatever that is called. When its file, the folder
 /// that is in or its chapter of a course file goes by another name, the tab
@@ -908,9 +908,15 @@ final class DocumentTabs {
   /// work.
   Future<bool> close(Object id) async {
     if (_disposed || !tabs.isOpen(id) || !tabs.tabOf(id).closes) return false;
-    final page = _pages[id];
-    if (tabs.selected == id) await _upNext(id);
-    if (_disposed) return false;
+    final page = _pages[id]?..closing = true;
+    final problem = tabs.selected == id ? await _upNext(id) : null;
+    final closed = !_disposed && await _close(id, page);
+    page?.closing = false;
+    if (problem != null && !_disposed) requests.say(problem);
+    return closed;
+  }
+
+  Future<bool> _close(Object id, _DocumentPage? page) async {
     if (page == null) {
       if (tabs.selected == id) return false;
       tabs.remove(id);
@@ -936,8 +942,8 @@ final class DocumentTabs {
   /// The tab that was up last before [leaving], in its mode; one whose
   /// document does not come up is passed over, as in [_bringUp]. With no
   /// other tab an empty board comes up where the user is, or, from a page,
-  /// where they were.
-  Future<void> _upNext(Object leaving) async {
+  /// where they were. Answers why the first one passed over did not come up.
+  Future<String?> _upNext(Object leaving) async {
     final past = {leaving};
     String? problem;
     while (true) {
@@ -946,21 +952,18 @@ final class DocumentTabs {
           .firstOrNull;
       if (next is Mode) {
         requests.showPage(next);
-        if (problem != null) requests.say(problem);
-        return;
+        return problem;
       }
       final result = switch (_pages[next]) {
         final page? => await _goTo(page),
         null => await _nothingNext(),
       };
-      if (_disposed) return;
-      if (next != null && result is RequestRefused) {
-        problem ??= result.sentence;
-        past.add(next);
-        continue;
+      if (_disposed) return null;
+      if (next == null || result is! RequestRefused) {
+        return result is RequestDone ? problem : null;
       }
-      if (result is RequestDone && problem != null) requests.say(problem);
-      return;
+      problem ??= result.sentence;
+      past.add(next);
     }
   }
 

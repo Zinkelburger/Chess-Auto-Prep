@@ -39,6 +39,7 @@ import 'package:chess_auto_prep/storage/tournaments.dart';
 import 'package:chess_auto_prep/storage/viewer_drafts.dart';
 import 'package:chess_auto_prep/storage/viewer_places.dart';
 import 'package:chess_auto_prep/ui/navigation_pages.dart';
+import 'package:chess_auto_prep/ui/pane_tabs.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/book/repertoire_shelf.dart';
@@ -363,13 +364,24 @@ final class WindowFixture {
       );
       await tester.pumpAndSettle();
     }
-    await tester.tap(find.text('benko'));
-    await tester.tap(find.text('KID'));
+    await tester.tap(underTabs('benko'));
+    await tester.tap(underTabs('KID'));
     await tester.pumpAndSettle();
   }
 
   void dispose() => parts.dispose();
 }
+
+/// The words [text] anywhere but in the row of tabs, which names what is open
+/// as the lists under it do.
+Finder underTabs(String text) => find.byElementPredicate(
+  (element) => switch (element.widget) {
+    Text(:final data) when data == text =>
+      element.findAncestorWidgetOfExactType<PaneTabStrip<Object>>() == null,
+    _ => false,
+  },
+  description: '“$text” under the tabs',
+);
 
 /// The question put before a document is left: it records what it was
 /// asked and answers what the test set.

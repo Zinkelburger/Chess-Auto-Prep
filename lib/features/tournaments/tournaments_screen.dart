@@ -41,7 +41,6 @@ class TournamentsScreen extends StatefulWidget {
 
 class _ScreenState extends State<TournamentsScreen> {
   Tournament? _previewOf;
-  bool _statistics = false;
   Future<TournamentResult<List<String?>>>? _previews;
   TournamentRun get run => widget.run;
   @override
@@ -224,7 +223,7 @@ class _ScreenState extends State<TournamentsScreen> {
           ),
           const SizedBox(height: Space.m),
         ],
-        TournamentStandingsTable(tournament: t, statistics: _statistics),
+        TournamentStandingsTable(tournament: t, statistics: run.statistics),
         const SizedBox(height: Space.xs),
         _gamesBar(t),
       ],
@@ -247,8 +246,8 @@ class _ScreenState extends State<TournamentsScreen> {
       ),
       CheckRow(
         label: 'Show rating statistics',
-        value: _statistics,
-        onChanged: (on) => setState(() => _statistics = on),
+        value: run.statistics,
+        onChanged: (on) => setState(() => run.statistics = on),
       ),
       CheckRow(
         label: 'Show final positions',

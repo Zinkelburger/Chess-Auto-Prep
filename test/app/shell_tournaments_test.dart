@@ -110,4 +110,26 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('its tab closed and the page gone to again, it is on what it '
+      'was left on', (tester) async {
+    final app = WindowFixture(
+      tournaments: ScriptedTournaments(),
+      launchTournament: (_, _) async => const StartFailed('not launched'),
+    );
+    addTearDown(app.dispose);
+    await app.pumpShell(tester);
+    app.requests.switchTo(Mode.engineTournament);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Dragon');
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing matches "Dragon".'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close Engine tournament'));
+    await tester.pumpAndSettle();
+    expect(app.requests.mode, Mode.repertoires);
+    app.requests.switchTo(Mode.engineTournament);
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing matches "Dragon".'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Dragon'), findsOneWidget);
+  });
 }

@@ -25,6 +25,7 @@ import '../storage/store_fixture.dart';
 import '../support/my_games_fixture.dart';
 import '../support/native_window_fixture.dart';
 import '../support/scripted_policy.dart';
+import '../support/window_fixture.dart';
 
 final _written = Directory(p.join('test', 'fixtures', 'two_game_modes_2.0.8'));
 final _set = p.join('Documents', 'tactics_sets', 'Default.pgn');
@@ -128,7 +129,7 @@ void main() {
     expect(layout(tester).boardFraction, closeTo(0.35, 0.001));
     expect(layout(tester).openIn(0), [WorkspaceTab.moves, WorkspaceTab.book]);
     expect(layout(tester).tabs.selected, WorkspaceTab.book);
-    await tester.tap(find.text('Puzzles'));
+    await tester.tap(underTabs('Puzzles'));
     await real(tester);
     expect(find.byType(PuzzleList), findsOneWidget);
     expect(layout(tester).tabs.selected, WorkspaceTab.puzzle);
@@ -149,7 +150,7 @@ void main() {
     expect(tried.stats.stars, 4);
     // Every part, a game and a puzzle looked at.
     for (final part in ['Games', 'Openings', 'Puzzles']) {
-      await tester.tap(find.text(part));
+      await tester.tap(underTabs(part));
       await real(tester);
     }
     // The one tried before was found once, so the other is what is left.
@@ -162,7 +163,7 @@ void main() {
     expect(text(_library), was(_library));
 
     // One tried: only its own headers change, in the shape 2.0.8 reads.
-    await tester.tap(find.text('Puzzles'));
+    await tester.tap(underTabs('Puzzles'));
     await real(tester);
     final puzzles = w.parts.training.puzzles;
     expect(puzzles.up!.puzzle.index, 1, reason: 'the one never tried');
@@ -201,7 +202,7 @@ void main() {
     await tester.tap(find.text('Games'));
     await real(tester);
     expect((await kept())['lastPlace'], containsPair('mode', 'myGames'));
-    await tester.tap(find.text('Puzzles'));
+    await tester.tap(underTabs('Puzzles'));
     await real(tester);
     final settings = await kept();
     expect(settings['lastPlace'], containsPair('mode', 'tactics'));

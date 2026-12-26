@@ -25,7 +25,10 @@ board, either of which may be to wait. How it works is in
 ## Screen
 
 `Bughouse` is in the mode menu under `Data & engines`. Entering the mode
-pauses the workspace's Stockfish (`Paused while Bughouse is open`). The boards are on the left and the
+pauses the workspace's Stockfish (`Paused while Bughouse is open`). The row of
+tabs stays over it, with a `Bughouse` tab: another tab goes to its document and
+this one comes back to the boards, hands, line and engine switch as they were;
+closing it keeps them too ([Tabs](workspace.md#screen)). The boards are on the left and the
 panel on the right. The boards are as large as the window's height allows
 while the panel keeps 440 px, and never under 200 px; the panel takes the rest.
 

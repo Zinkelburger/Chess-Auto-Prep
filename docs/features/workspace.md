@@ -45,40 +45,54 @@ Top to bottom, left to right:
   status sentence in the middle; while a heavy engine job runs, its name with
   `· running` (`Expectimax search · running`), which goes back to the mode and
   tab it runs in; the settings gear alone at the right end.
-- **Document tabs** — one per open file or analysis board, with close buttons
-  and a `+` that opens an empty analysis board. Closing the last one leaves an
-  empty analysis board. That board has a tab only while it is up; left as it
-  was, it waits out of sight. Where the tabs do not fit, they drop the mode for
-  the document's own name, then give way to the one that is up, then the rest
-  go behind a button that says how many and lists them. An empty board comes up
-  as the last tab. Each tab keeps its place, its held edits with
-  their undo and redo, and those of edits already written; a file's tab coming back
-  reads the file again (`DocumentTabs`, `lib/app/document_tabs.dart`), and
-  keeps that undo only while the file is what the tab last wrote: a file
-  changed outside meanwhile is shown as it is now, with neither. A file has
-  one set of held edits, whichever of its chapters or games is up: opened
-  from a list, it comes back with the ones its tab holds. While they wait in
-  a tab that is not up, a rename, move or delete of the file and lines or
-  chapters added to it are refused: `“X” has unsaved changes. Save or discard
-  them first.`
-  A tab goes along with its document: renaming or moving the file, its folder
-  or a chapter inside it renames the tab where it stands, with its undo, and
-  Back and Forward follow. Deleting the document closes its tab, and `Close
-  file` closes the tab of the file on the board; the mode's next tab comes up,
-  or the empty analysis board. A tab whose file is missing for another reason
-  is passed over when its mode comes up, and the status bar says so; it closes
-  only when it is picked, unless it holds unsaved edits.
-  Each tab belongs to a mode, named first (`Viewer · Classic games`; a
-  repertoire chapter names its repertoire instead, `Najdorf · Main`): the mode
-  that asked for its document, however long the file took to read (going to that
-  mode meanwhile waits for it), or the one a
-  handoff (`Open in Repertoires`, a pasted board, `Open study`) sent it to.
-  Going to a mode never renames a tab and never brings another mode's document
-  along: the mode's own latest tab comes back at its game, move and held edits,
-  and a mode with none gets the empty analysis board, which travels with the
-  user rather than multiplying. Picking another mode's tab goes to that mode, a
-  viewer tab with the file's game list; closing a tab brings up the next one of
-  the same mode. Modes with a screen of their own leave the board as it is.
+- **Tabs** — one row under the top bar, in the same place in every mode: a tab
+  for each open file and analysis board, and one for each page visited
+  (`Bughouse`, `Databases`, `Engine tournament`, `Players`). A tab that was
+  seen goes only when it is closed or its document is deleted. Click a tab to
+  go to it: a document comes up in its mode, a page as it was left. Close it
+  with its button, the middle mouse button or Ctrl+W; drag it to the place of
+  another. Ctrl+Tab and Ctrl+Shift+Tab go to the next and previous tab, round
+  the ends of the row (`DocumentTabs`, `lib/app/document_tabs.dart`).
+  - `+` opens a new analysis board as the last tab, every time. It belongs to
+    the mode on screen; from a page or on Train it opens in Repertoires on
+    Read. Like a browser's new tab, a board nothing was done on gives its tab
+    to the document opened on it; one opened from elsewhere leaves it alone.
+  - A tab says its document's short name; a repertoire's `Main` goes by the
+    repertoire, and the board a person was opened on in Players by the person.
+    Only tabs that would read alike say more: `KID · Najdorf`,
+    `Viewer · Openings`, then the file or folder. On hover each says its mode
+    and whole name (`Repertoires · KID · Main`). Names are cut at 180 px
+    (`tabNames`, `lib/app/tab_names.dart`).
+  - Closing the tab that is up brings back the one that was up before it, in
+    its own mode. Closing the last leaves an empty analysis board, which has
+    no close button while nothing is done on it. Closing a page loses nothing
+    on it and stops none of its work: the mode menu, or Back, brings it back.
+  - Going to a mode brings back its own latest tab, at its game, move and held
+    edits. A mode with none gets an empty analysis board: the same one goes
+    along from mode to mode while nothing is done on it, so walking through
+    the modes leaves one tab. A board made with `+`, or with a person open on
+    it, stays its mode's.
+  - Where the tabs do not fit they give way to the one that is up, down to
+    112 px; then the rest go behind a button that says how many and lists them.
+  - Each tab belongs to the mode that asked for its document, however long the
+    file took to read (going to that mode meanwhile waits for it), or the one a
+    handoff (`Open in Repertoires`, a pasted board, `Open study`) sent it to.
+  - Each tab keeps its place, its held edits with their undo and redo, and
+    those of edits already written. A file's tab coming back reads the file
+    again, and keeps that undo only while the file is what the tab last wrote:
+    a file changed outside meanwhile is shown as it is now, with neither. A
+    file has one set of held edits, whichever of its chapters or games is up:
+    opened from a list, it comes back with the ones its tab holds. While they
+    wait in a tab that is not up, a rename, move or delete of the file and
+    lines or chapters added to it are refused: `“X” has unsaved changes. Save
+    or discard them first.`
+  - A tab goes along with its document: renaming or moving the file, its folder
+    or a chapter inside it renames the tab where it stands, with its undo, and
+    Back and Forward follow. Deleting the document closes its tab, and the
+    mode's next tab, or an empty analysis board, comes up. `Close file` closes
+    the tab of the file on the board. A tab whose file is missing for another
+    reason is passed over when its mode comes up, and the status bar says so;
+    it closes only when it is picked, unless it holds unsaved edits.
 - **List column** (`«` in its corner hides it) — the mode's own list,
   or `Positions`, the searches' finds (Actions ▸ View ▸ `Positions`,
   or the list button on the Expectimax bar).
@@ -243,8 +257,7 @@ Top to bottom, left to right:
   middle-click), move it to a named pane, split or join. A secondary pane's
   last tab closing closes the pane; when the main pane empties, the other
   pane's tabs come to it. Drag the gap between panes to resize. Panes side by side with less than
-  their least width stand one above the other until the card is wider. Ctrl+Tab /
-  Ctrl+Shift+Tab / Ctrl+W walk and close the reading card's tabs.
+  their least width stand one above the other until the card is wider.
 
 ## Actions
 
@@ -379,7 +392,7 @@ moves of each game are counted.`
 
 **Analysis board** — a document no file holds (`DocumentSession.isScratch`,
 `lib/chess/pgn/analysis_board.dart`): moves, variations, comments, glyphs, undo
-and redo work as on a chapter; the strip says `Not saved`. The document tab `+`
+and redo work as on a chapter; the strip says `Not saved`. The row of tabs' `+`
 opens an empty one. Ctrl+V (`Paste PGN or FEN`) puts a pasted PGN (first
 game, variations and comments kept; `Pasted the first of N games.` when
 there were more), bare moves or a FEN on a new analysis board from any mode
@@ -428,7 +441,7 @@ chapter, game and the person open in Players; written when the place changes). A
 that mode on an empty analysis board, with nothing said. Players opens at
 the level it was left on, and reads the person's games when the mode is first
 shown; a person removed since leaves its list and is logged. The files in the
-other tabs come back beside it in their order (`openTabs`), each read when its
+other tabs, and the pages', come back beside it in their order (`openTabs`), each read when its
 tab is picked; one that is gone or cannot be read is left out and logged.
 Analysis boards do not come back. The first launch opens Repertoires.
 
@@ -436,8 +449,9 @@ Analysis boards do not come back. The first launch opens Repertoires.
 back and forward buttons. A mode switch or a jump into Repertoires (`Open in
 Repertoires`, a book move's file, a lesson left for its file) is remembered
 with its file and position, whether Train was up, or which analysis board was;
-Back reopens them, with unsaved reading edits their tab kept; for a file gone
-since, the mode comes with its latest tab and the status bar says so. Up to 30 places;
+Back reopens them, with unsaved reading edits their tab kept, in a new tab when
+theirs was closed; an empty board closed since is not brought back, only its
+mode; for a file gone since, the mode comes with its latest tab and the status bar says so. Up to 30 places;
 the tooltip names the place.
 
 **Full screen** — F11 or Actions ▸ View ▸ `Full screen`, every mode.
@@ -457,10 +471,10 @@ Every binding is an `AppKey`: handlers bind it, tooltips name it and Settings �
 Shortcuts lists it. Board: ←/→, Home/End (also PgUp/PgDn), Enter (into the
 variation at the cursor), Esc (out of the variation, then the edit strip
 where there is no `Read | Edit`, then a sitting), F flip, Ctrl+Z undo,
-Ctrl+Shift+Z or Ctrl+Y redo, Ctrl+S save, Ctrl+Tab / Ctrl+Shift+Tab / Ctrl+W tabs, Ctrl+Enter finish a comment,
+Ctrl+Shift+Z or Ctrl+Y redo, Ctrl+S save, Ctrl+Enter finish a comment,
 Shift+F10 or the Menu key for a move's or tab's menu. Window: Ctrl+,
 settings, Ctrl+O open, Ctrl+V paste (PGN or FEN), Ctrl+N Analysis tab,
-F11 full screen, Alt+← / Alt+→ history, Space play / show solution, ↑/↓ next or
+F11 full screen, Ctrl+Tab / Ctrl+Shift+Tab / Ctrl+W the row of tabs, Alt+← / Alt+→ history, Space play / show solution, ↑/↓ next or
 previous game or puzzle. Training: Space, ↓, Esc, 1–4. Board-square keyboard
 focus: arrows, Enter/Space, Esc. A text field with focus keeps its keys, but
 for Ctrl+S, Ctrl+O, Ctrl+,, F11 and Ctrl+Tab; Esc clears a list's search box,

@@ -57,6 +57,9 @@ final class _DocumentPage {
   /// Whether this is an empty board the user has not been shown, behind a
   /// page: it has no tab until it is.
   bool hidden = false;
+
+  /// Whether its tab is on its way out, so its name is free again.
+  bool closing = false;
   int? game;
 
   /// Where the board was left; null in a tab of the last run not yet read.
@@ -140,7 +143,10 @@ final class _TabWords {
 
   /// `Analysis`, or the first `Analysis 2` no other board has.
   String boardName(Iterable<_DocumentPage> pages) {
-    final taken = {for (final page in pages) page.title};
+    final taken = {
+      for (final page in pages)
+        if (!page.closing) page.title,
+    };
     var name = boards.analysisBoardName;
     for (var n = 2; taken.contains(name); n++) {
       name = '${boards.analysisBoardName} $n';

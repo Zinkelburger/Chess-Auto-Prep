@@ -484,6 +484,7 @@ final class WorkspaceRequests extends ChangeNotifier {
     }
     from.removeLast();
     to.add(_here);
+    final emptyClosed = _emptyClosed(place);
     final putBack = _showModeOf(place);
     // A page, and what was open found gone, leave the board as it is.
     if (onPage) return const RequestDone();
@@ -500,10 +501,7 @@ final class WorkspaceRequests extends ChangeNotifier {
       return result;
     }
 
-    // With its empty board closed since, the mode comes with what it has.
-    if (documents.isGone(place.board)) {
-      return _nothingUp(const RequestDone());
-    }
+    if (emptyClosed) return _nothingUp(const RequestDone());
     if (place.scratch) return stayed(await _boardAgain(ticket, place, leave));
     final source = place.source;
     if (source == null) return _nothingUp(const RequestDone());
@@ -577,12 +575,17 @@ final class WorkspaceRequests extends ChangeNotifier {
   /// Whether going to [place] leaves the document on the board where it is,
   /// so there is no draft to ask about.
   bool _alreadyAt(Place place) => switch (place) {
-    _ when documents.isGone(place.board) => true,
+    _ when _emptyClosed(place) => true,
     Place(scratch: true) => _atBoard(place),
     Place(:final source?) =>
       source == _session.source && place.game == _session.game,
     _ => true,
   };
+
+  /// Whether [place] is another mode on an empty board whose tab is gone:
+  /// that mode then comes with what it has.
+  bool _emptyClosed(Place place) =>
+      place.mode != _mode && documents.isGone(place.board);
 
   /// Whether the analysis board [place] had is the one up.
   bool _atBoard(Place place) =>

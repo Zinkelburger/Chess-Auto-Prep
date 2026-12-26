@@ -20,8 +20,8 @@ class TournamentHistory extends StatefulWidget {
 }
 
 class _HistoryState extends State<TournamentHistory> {
-  final _search = TextEditingController();
-  String _query = '';
+  late final _search = TextEditingController(text: widget.run.search);
+  String get _query => widget.run.search;
   @override
   void dispose() {
     _search.dispose();
@@ -45,7 +45,7 @@ class _HistoryState extends State<TournamentHistory> {
           child: SearchField(
             controller: _search,
             hint: 'Name, engine or opening',
-            onChanged: (value) => setState(() => _query = value),
+            onChanged: (value) => setState(() => widget.run.search = value),
           ),
         ),
         Expanded(

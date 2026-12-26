@@ -188,11 +188,11 @@ Neutral charcoal with a single desaturated blue; all other colour is semantic.
 
 ## Layout
 
-The window is a top bar (mode name, Actions, Settings), a document tab strip,
-an optional left list column, then the workspace: the board column beside the
-reading card's panes. The board and the card start on one line, with the same
-16px around and between them; that gutter is the divider, and no line is drawn
-in it. The sentence about the last action sits
+The window is a top bar (mode name, Actions, Settings), one row of tabs in the
+same place in every mode, and under it the mode's page, or an optional left list
+column and the workspace: the board column beside the reading card's panes. The
+board and the card start on one line, with the same 16px around and between
+them; that gutter is the divider, and no line is drawn in it. The sentence about the last action sits
 in the top bar's empty middle on one line (all of it on hover), in the error
 colour only when the action could not be done; it never pushes the page down.
 
@@ -323,7 +323,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 
 ### Pane tabs
 - **Style:** 34px tall, up to 220px wide and never wider than the strip (a long title ends in an ellipsis), 6px radius; the chosen tab filled in Selection Grey; a 2px line shows where a dragged tab will land. Tabs close from the right-click menu. The list column's Repertoires / Chapters / Positions tabs use the same height and inset.
-- **Full strip:** no tab is ever half in sight. Document tabs drop the mode for the document's own name, then give way evenly to the chosen one, which stays whole, down to 112px (the whole title on hover); pane tabs, whose names are a word, are never cut. Past that the strip shows fewer, the chosen one always among them, and a button with the number of the rest lists them (`3 ⌄`). An empty analysis board has a tab only while it is up.
+- **Full strip:** no tab is ever half in sight. Document tabs, 180px at most, say the document's short name and more only where two would read alike (mode and whole name on hover); they give way evenly to the chosen one, which stays whole, down to 112px; pane tabs, whose names are a word, are never cut. Past that the strip shows fewer, the chosen one always among them, and a button with the number of the rest lists them (`3 ⌄`). A tab that was seen goes only when it is closed or its document is deleted.
 - **Page:** Moves alone has no strip and no frame; its `+ Tools` is at the end of the row with the arrows, as Lichess has its menu, and covers no words.
 
 ### Menus

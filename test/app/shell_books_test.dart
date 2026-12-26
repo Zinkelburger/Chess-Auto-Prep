@@ -42,12 +42,12 @@ void main() {
     expect(find.byType(LibraryPanel), findsNothing);
     expect(find.byType(BooksPanel), findsOneWidget);
     expect(find.text('In use'), findsWidgets);
-    expect(find.text('benko'), findsOneWidget);
-    expect(find.text('KID'), findsOneWidget);
+    expect(underTabs('benko'), findsOneWidget);
+    expect(underTabs('KID'), findsOneWidget);
     expect(w.parts.books.includes(kidMain), isTrue);
     // The KID row's box takes the whole repertoire out.
     final kidRow = find.ancestor(
-      of: find.text('KID'),
+      of: underTabs('KID'),
       matching: find.byType(InkWell),
     );
     await tester.tap(
@@ -82,7 +82,7 @@ void main() {
       await editBooks(tester);
       expect(books.includes(nested), isTrue);
       final kidRow = find.ancestor(
-        of: find.text('KID'),
+        of: underTabs('KID'),
         matching: find.byType(InkWell),
       );
       await tester.tap(

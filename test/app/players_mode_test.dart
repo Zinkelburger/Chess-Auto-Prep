@@ -67,7 +67,7 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester, int person) async {
-    final row = find.text(people[person].name);
+    final row = underTabs(people[person].name);
     await tester.ensureVisible(row);
     await tester.tap(row);
     await settle(tester);
@@ -107,8 +107,8 @@ void main() {
     expect(find.byType(AnalysisPanel), findsOneWidget);
     expect(openNow(), 'Player 21');
     await goBack(tester, 'all players');
-    expect(find.text('Player 21'), findsOneWidget);
-    expect(find.text('Player 03'), findsNothing);
+    expect(underTabs('Player 21'), findsOneWidget);
+    expect(underTabs('Player 03'), findsNothing);
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       'player 2',
@@ -118,15 +118,15 @@ void main() {
     await settle(tester);
     await tester.drag(find.byType(ListView), const Offset(0, -700));
     await settle(tester);
-    await tester.ensureVisible(find.text('Player 20'));
+    await tester.ensureVisible(underTabs('Player 20'));
     await settle(tester);
     final at = scrolled(tester);
     expect(at, greaterThan(0));
-    await tester.tap(find.text('Player 20'));
+    await tester.tap(underTabs('Player 20'));
     await settle(tester);
     await goBack(tester, 'Club');
     expect(scrolled(tester), at);
-    expect(find.text('Player 20'), findsOneWidget);
+    expect(underTabs('Player 20'), findsOneWidget);
     // Someone not in the group is not among them.
     expect(w.parts.players.directory.visible, hasLength(25));
   });
@@ -156,11 +156,11 @@ void main() {
   ) async {
     await show(tester);
     w.store.hold = true;
-    await tester.tap(find.text('Player 00'));
+    await tester.tap(underTabs('Player 00'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     final colour = find.text('As White');
-    final name = find.text('Player 00');
+    final name = underTabs('Player 00');
     final before = (tester.getTopLeft(colour), tester.getTopLeft(name));
     w.store.hold = false;
     w.store.releaseAll();
@@ -215,8 +215,8 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
     await settle(tester);
     expect(find.byType(PlayersScreen), findsOneWidget);
-    expect(find.text('Player 06'), findsNothing);
-    expect(find.text('Player 07'), findsOneWidget);
+    expect(underTabs('Player 06'), findsNothing);
+    expect(underTabs('Player 07'), findsOneWidget);
   });
 
   testWidgets('going to another mode and back finds the same level', (

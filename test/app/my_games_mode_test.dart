@@ -48,7 +48,7 @@ void main() {
   }
 
   Future<void> tap(WidgetTester tester, String label) async {
-    await tester.tap(find.text(label).hitTestable().first);
+    await tester.tap(underTabs(label).hitTestable().first);
     await tester.pumpAndSettle();
   }
 
@@ -320,12 +320,14 @@ void main() {
     expect(w.session.source, library);
     await tapTip(tester, 'Play 2 puzzles');
     final fen = trainer().up!.puzzle.fen;
-    expect(find.text('My games · Puzzles'), findsOneWidget);
+    final puzzles = find.byTooltip('My games · Puzzles');
+    expect(puzzles, findsOneWidget);
     await w.requests.documents.select(library);
     await tester.pumpAndSettle();
     expect(part(), MyGamesPart.games);
     expect(trainer().up, isNull);
-    await tap(tester, 'My games · Puzzles');
+    await tester.tap(puzzles);
+    await tester.pumpAndSettle();
     expect(part(), MyGamesPart.puzzles);
     expect(trainer().up?.puzzle.fen, fen);
     expect(trainer().run!.outcomes, isEmpty);

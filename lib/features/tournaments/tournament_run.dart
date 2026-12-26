@@ -54,6 +54,11 @@ final class TournamentRun extends ChangeNotifier {
   bool running = false;
   bool stopping = false;
   bool registryBusy = false;
+
+  /// What the page was left on, for when it is come back to: the words its
+  /// list was searched for, and whether the table is the statistics.
+  String search = '';
+  bool statistics = false;
   bool _disposed = false;
   final _reads = Latest();
   String? _pgn;

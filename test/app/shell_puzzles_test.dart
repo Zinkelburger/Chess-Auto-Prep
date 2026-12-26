@@ -47,7 +47,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('My games'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Puzzles'));
+    await tester.tap(underTabs('Puzzles'));
     await tester.pumpAndSettle();
   }
 
