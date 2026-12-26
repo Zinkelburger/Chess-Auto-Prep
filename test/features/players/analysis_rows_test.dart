@@ -96,7 +96,7 @@ void main() {
   testWidgets('a game names the opponent by surname, with the whole name on '
       'hover and a draw as it is written elsewhere', (tester) async {
     AnalyzedGame against(String name) => AnalyzedGame(
-      PlayerGame(file: const DocumentRef('/games.pgn'), index: 0, text: ''),
+      const PlayerGame(file: DocumentRef('/games.pgn'), index: 0, text: ''),
       [PgnTag('White', name), const PgnTag('Black', 'Me')],
       Side.black,
       '1/2-1/2',

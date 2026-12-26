@@ -118,7 +118,12 @@ class _SearchState extends State<_Search> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _line(beside),
+          _line(
+            beside:
+                room.maxWidth >=
+                databasePlayerWidth +
+                    databaseStatusWidth * textScaleOf(context),
+          ),
           ProgressLine(active: _working(library)),
           if (_rules)
             ConstrainedBox(
@@ -138,7 +143,8 @@ class _SearchState extends State<_Search> {
     },
   );
 
-  Widget _line(bool beside) {
+  /// What is being done is beside the search where a few words fit there.
+  Widget _line({required bool beside}) {
     final search = PlayerSearch(
       library: widget.library,
       open: _rules,

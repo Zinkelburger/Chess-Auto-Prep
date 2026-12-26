@@ -815,13 +815,15 @@ const checkRowHeight = 32.0;
 /// is left the table of moves beside the games. Where both do not fit side by
 /// side the table is over them, with that part of the height; a game looked
 /// at takes its own part of the table's column. Then the widest the player's
-/// box grows, and how much of the rules shows before they scroll.
+/// box grows, the least room beside it for its button and what is being done,
+/// and how much of the rules shows before they scroll.
 const databaseBoardShare = 0.44;
 const databaseMovesShare = 0.44;
 const databasePanesWidth = 620.0;
 const databaseStackedShare = 0.42;
 const databaseGameShare = 0.48;
 const databasePlayerWidth = 360.0;
+const databaseStatusWidth = 240.0;
 const databaseRulesShare = 0.4;
 
 /// The least room a row of games says three moves of each side in; in less
