@@ -176,7 +176,7 @@ void main() {
     await tap(tester, 'Puzzles');
     await halfWay(tester);
     await tap(tester, 'Games');
-    await tap(tester, '1?? 1?');
+    await tap(tester, '1 blunder');
     expect(part(), MyGamesPart.puzzles);
     expect(trainer().run!.queue, hasLength(2));
     expect(trainer().up!.puzzle.index, 0, reason: 'as they were played');
@@ -205,7 +205,7 @@ void main() {
     tester,
   ) async {
     await toMyGames(tester);
-    await tap(tester, '1?? 1?');
+    await tap(tester, '1 blunder');
     expect(trainer().up!.puzzle.index, 0);
     await tap(tester, 'Game');
     expect(find.text('g6?', findRichText: true), findsOneWidget);
@@ -254,7 +254,7 @@ void main() {
     tester,
   ) async {
     await toMyGames(tester);
-    await tap(tester, '1?? 1?');
+    await tap(tester, '1 blunder');
     Future<MenuItemButton> open(int puzzle) async {
       final row = find.text(w.tactics.at(puzzle)!.label);
       await tester.scrollUntilVisible(
