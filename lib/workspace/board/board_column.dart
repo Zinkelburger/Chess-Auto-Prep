@@ -179,7 +179,8 @@ class _Column extends StatelessWidget {
 }
 
 /// Puts the box of a typed move [top] down, right under the board and over
-/// what is there, so nothing moves for it; higher where it would not fit.
+/// the whole row there, so nothing moves for it and no half of a word shows
+/// beside it; higher where it would not fit.
 class _UnderBoard extends SingleChildLayoutDelegate {
   const _UnderBoard(this.top);
 
@@ -187,7 +188,7 @@ class _UnderBoard extends SingleChildLayoutDelegate {
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      constraints.loosen();
+      constraints.copyWith(minHeight: 0);
 
   @override
   Offset getPositionForChild(Size size, Size child) =>

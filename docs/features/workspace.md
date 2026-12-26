@@ -284,8 +284,8 @@ typed to go, and `Retry save` finishes an undo or a redo begun in another mode. 
 puzzle, a game review) is not an edit made by hand.
 
 **Type a move** — with no text field in use, a move's first letter (a–h, N, B,
-R, Q, K, O or 0) opens a small box under the board with the letter in it,
-whatever else has the focus; it moves nothing and is gone once the move is
+R, Q, K, O or 0) opens a box over the row under the board with the letter in
+it, whatever else has the focus; it moves nothing and is gone once the move is
 played, when it is emptied, on Esc, and when the focus goes elsewhere. SAN or UCI in any case (`nf3`, `g1f3`, `0-0`, `e1h1`,
 `e8=Q`, `e7e8q`, `N1f3`; marks and needless disambiguation optional) → played
 the moment the words name one legal move that longer words could not turn into

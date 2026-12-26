@@ -186,7 +186,7 @@ String? _characterOf(KeyEvent event) {
 /// another (see [readTypedMove]).
 ///
 /// Always on the board that takes the moves, and nothing to see until one is
-/// being typed: then a small box holds the words, with why they are no move
+/// being typed: then a box holds the words, with why they are no move
 /// beside them. The move goes to [onMove], the way a move made on the board
 /// goes, so a typed move is saved, taken back and judged as a dragged one is.
 /// Enter plays what the words still leave; Esc, and the focus going elsewhere,
@@ -366,20 +366,21 @@ class _MoveFieldState extends State<MoveField> with ListeningState<MoveField> {
             color: problem == null ? scheme.outline : scheme.error,
           ),
         ),
-        child: Padding(
+        child: Container(
+          // As high as the row under it, which it covers whole.
+          constraints: const BoxConstraints(minHeight: navRowHeight),
           padding: const EdgeInsets.symmetric(
             horizontal: Space.m,
             vertical: Space.xs,
           ),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox(
                 width: moveFieldWidth * textScaleOf(context),
                 child: Semantics(label: 'Typed move', child: _box(theme)),
               ),
               if (problem != null)
-                Flexible(
+                Expanded(
                   child: Semantics(
                     liveRegion: true,
                     child: Text(

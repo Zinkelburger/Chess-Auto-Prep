@@ -202,7 +202,7 @@ the width. Under it are the game counter, at the board's far edge, and the
 engine's room, kept whether the engine is on, off or out of sight; nothing else.
 Without a counter the engine is right under the board, whose size is the same. A
 switch that is off says so by itself, with no word beside it. A move being typed
-has a small outlined box over what is under the board while it is typed, and
+has an outlined box over the row under the board while it is typed, and
 there is no field or hint for it otherwise. On Train the
 engine is in the card and its room is the board's: the size may change on the way
 in and out, never during a lesson. The card starts
