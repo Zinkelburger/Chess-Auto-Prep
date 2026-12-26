@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
 import '../../chess/fen.dart';
+import '../../chess/pgn/game_summary.dart' show shownResult;
 import '../../chess/tournament/config.dart';
 import '../../chess/tournament/result.dart';
 import '../../storage/settings_store.dart';
@@ -69,11 +71,6 @@ class _ScreenState extends State<TournamentsScreen> {
                 onPressed: () =>
                     unawaited(manageTournamentEngines(context, run)),
                 child: const Text('Engines…'),
-              ),
-              ToolButton(
-                icon: AppIcons.refresh,
-                tooltip: 'Refresh tournaments',
-                onPressed: () => unawaited(run.refresh()),
               ),
               if (run.running)
                 OutlinedButton.icon(
@@ -166,14 +163,28 @@ class _ScreenState extends State<TournamentsScreen> {
           ),
         ),
       ),
-      SliverList.builder(
-        itemCount: t.games.length,
-        itemBuilder: (context, index) =>
-            _game(t, t.games[index], switch (positions) {
-              TournamentSaved(:final value) when index < value.length =>
-                value[index],
-              _ => null,
-            }),
+      SliverLayoutBuilder(
+        builder: (context, page) {
+          final boards = positions is TournamentSaved<List<String?>>;
+          final columns =
+              page.crossAxisExtent ~/
+              (tournamentGameWidth * textScaleOf(context));
+          return SliverGrid.builder(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: math.max(1, columns),
+              mainAxisExtent: boards
+                  ? tournamentBoardSize + 2 * Space.xs
+                  : rowExtent(context, twoLineRowHeight),
+            ),
+            itemCount: t.games.length,
+            itemBuilder: (context, index) =>
+                _game(t, t.games[index], switch (positions) {
+                  TournamentSaved(:final value) when index < value.length =>
+                    value[index],
+                  _ => null,
+                }),
+          );
+        },
       ),
       const SliverPadding(padding: EdgeInsets.only(bottom: Space.l)),
     ],
@@ -263,17 +274,14 @@ class _ScreenState extends State<TournamentsScreen> {
 
   /// One game, opened by a click anywhere on it, its last position included.
   Widget _game(Tournament t, TournamentGame g, String? fen) => ListRow(
-    height: fen == null ? twoLineRowHeight : null,
-    padding: EdgeInsets.symmetric(
-      horizontal: Space.l,
-      vertical: fen == null ? 0 : Space.xs,
-    ),
+    height: null,
+    padding: const EdgeInsets.symmetric(horizontal: Space.l),
     onTap: () => widget.open(t, g.index),
     child: Row(
       children: [
         if (fen != null) ...[
           StaticChessboard(
-            size: 92,
+            size: tournamentBoardSize,
             orientation: Side.white,
             fen: fen,
             settings: BoardTheme.of(context).previewSettings,
@@ -292,10 +300,10 @@ class _ScreenState extends State<TournamentsScreen> {
               ),
               Text(
                 [
-                  g.result,
+                  shownResult(g.result),
                   _ending(g.termination),
-                  if (g.detail.isNotEmpty) g.detail,
-                ].join(' · '),
+                  g.detail,
+                ].where((fact) => fact.isNotEmpty).join(' · '),
                 style: Theme.of(context).textTheme.bodySmall,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

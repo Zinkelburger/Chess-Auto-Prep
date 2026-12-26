@@ -26,12 +26,8 @@ class FoundMoves extends StatefulWidget {
     required this.library,
     required this.board,
     required this.book,
-    required this.prompts,
   });
   final DatabaseLibrary library;
-
-  /// Whether the way to index games is shown over the table.
-  final bool prompts;
   final PositionBoard board;
 
   /// Marks the moves the player's own book plays.
@@ -86,24 +82,16 @@ class _FoundMovesState extends State<FoundMoves>
       _answer = found.answer;
       _rows = explorerRows(found.position, found.answer);
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (widget.prompts) IndexPrompt(library: library),
-        if (found != null)
-          Expanded(
-            child: IgnorePointer(
-              ignoring: !library.answered,
-              child: Opacity(
-                opacity: library.answered ? 1 : 0.5,
-                child: ListenableBuilder(
-                  listenable: widget.book,
-                  builder: (context, _) => _table(found.position, found.answer),
-                ),
-              ),
-            ),
-          ),
-      ],
+    if (found == null) return const SizedBox.shrink();
+    return IgnorePointer(
+      ignoring: !library.answered,
+      child: Opacity(
+        opacity: library.answered ? 1 : 0.5,
+        child: ListenableBuilder(
+          listenable: widget.book,
+          builder: (context, _) => _table(found.position, found.answer),
+        ),
+      ),
     );
   }
 
@@ -170,19 +158,20 @@ class IndexPrompt extends StatelessWidget {
         : size.unindexed;
     if (left == 0 && !library.indexing) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.all(Space.m),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.symmetric(vertical: Space.s),
+      child: Row(
         children: [
-          Text(
-            left == 1
-                ? '1 game is not indexed. Searches for a position, material '
-                      'or castling skip it.'
-                : '${formatGames(left)} games are not indexed. Searches for a '
-                      'position, material or castling skip them.',
-            style: Theme.of(context).textTheme.bodySmall,
+          Expanded(
+            child: Text(
+              left == 1
+                  ? '1 game is not indexed. Searches for a position, material '
+                        'or castling skip it.'
+                  : '${formatGames(left)} games are not indexed. Searches for '
+                        'a position, material or castling skip them.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ),
-          const SizedBox(height: Space.s),
+          const SizedBox(width: Space.m),
           library.indexing
               ? OutlinedButton.icon(
                   icon: const Icon(AppIcons.stop, size: IconSize.action),

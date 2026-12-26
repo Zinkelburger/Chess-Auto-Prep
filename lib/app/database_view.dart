@@ -11,6 +11,7 @@ import '../chess/pgn/tree_edit.dart' show nullMoveSan;
 import '../features/databases/database_library.dart';
 import '../features/databases/databases_screen.dart';
 import '../features/databases/position_board.dart';
+import '../features/databases/storage_list.dart';
 import '../features/databases/twic_download_dialog.dart';
 import '../storage/master_corpus.dart';
 import '../ui/app_action.dart';
@@ -43,7 +44,9 @@ final class DatabasesView extends ModeView {
   Listenable get changes => Listenable.merge([library, board]);
 
   @override
-  void entered() {
+  void entered() => _read();
+
+  void _read() {
     unawaited(library.refresh());
     unawaited(library.measure());
   }
@@ -54,35 +57,48 @@ final class DatabasesView extends ModeView {
   @override
   bool get onPage => true;
 
+  /// With no games the page has no board.
   @override
-  List<TopMenu> get menus => const [TopMenu.file, TopMenu.board, TopMenu.view];
+  List<TopMenu> get menus => [
+    TopMenu.file,
+    if (!library.vacant) TopMenu.board,
+    TopMenu.view,
+  ];
 
-  /// The page's own buttons, on the same terms, and what its board does.
+  /// What fills the database and keeps it, which the page itself offers only
+  /// while it is empty, and what its board does.
   @override
   List<AppAction> actions(ModeMenu menu) => [
-    AppAction(
-      'Import PGN…',
-      library.activity == DatabaseActivity.idle &&
-              !library.busy &&
-              library.path != null
-          ? () => unawaited(library.importFile())
-          : null,
-      menu: TopMenu.file,
-    ),
     if (library.offersDownload)
       AppAction(
         'Download TWIC…',
-        library.activity == DatabaseActivity.importing
-            ? null
-            : () => unawaited(showTwicDownload(menu.context, library)),
+        library.canDownload
+            ? () => unawaited(showTwicDownload(menu.context, library))
+            : null,
         menu: TopMenu.file,
       ),
+    AppAction(
+      'Import PGN…',
+      library.canImport ? () => unawaited(library.importFile()) : null,
+      menu: TopMenu.file,
+    ),
     if (board.game case final game?)
       AppAction(
         'Open in PGN Viewer',
         library.opening == null ? () => unawaited(_open(game)) : null,
         menu: TopMenu.file,
       ),
+    if (library.places != null)
+      AppAction(
+        'Storage…',
+        () => unawaited(showStorage(menu.context, library)),
+        menu: TopMenu.file,
+      ),
+    AppAction('Refresh', _read, menu: TopMenu.file),
+    if (!library.vacant) ..._boardActions(menu),
+  ];
+
+  List<AppAction> _boardActions(ModeMenu menu) => [
     AppAction(
       AppKey.flip.action,
       board.flip,
@@ -134,8 +150,6 @@ final class DatabasesView extends ModeView {
               book: workspace.tree.moves,
               openings: workspace.openings,
               onOpen: (game) => unawaited(_open(game)),
-              onEditPosition: () => unawaited(_edit(context)),
-              onTakeBoard: _takeBoard,
             ),
           ),
         ),
@@ -179,6 +193,8 @@ final class DatabasesView extends ModeView {
   /// The clipboard's FEN, or its game's main line: bare moves at their end,
   /// a whole game at its start to be walked.
   Future<void> _paste() async {
+    // With no games there is no board to put it on.
+    if (library.vacant) return;
     final text = await requests.input.clipboard() ?? '';
     if (requests.mode != Mode.databases) return;
     switch (pastedBoard(text, side: board.orientation)) {

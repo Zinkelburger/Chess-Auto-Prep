@@ -13,6 +13,7 @@ import '../../chess/pgn/collection_player.dart' show collectionPlayer;
 import '../../chess/pgn/game_text.dart';
 import '../../chess/pgn/game_tree.dart';
 import '../../chess/pgn/pgn_reader.dart';
+import '../../chess/pgn/shown_names.dart';
 import '../../chess/players/master_names.dart';
 import '../../chess/players/player.dart';
 import '../../chess/tactics/game_ids.dart';
@@ -141,6 +142,11 @@ final class PlayerCorpus {
   final int unmatched, unread;
 
   final Map<String, PlayerPosition> _byKey;
+
+  /// What the people of the games are called in their lists.
+  late final names = PlayerNames([
+    for (final game in games) ...[game.tag('White'), game.tag('Black')],
+  ]);
 
   /// Where their games with [side] came to [fen], or null when none did.
   PlayerPosition? at(Fen fen, Side side) =>

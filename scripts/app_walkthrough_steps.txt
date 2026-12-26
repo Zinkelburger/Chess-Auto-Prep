@@ -417,17 +417,19 @@ databases-games
 databases-player-rule
   type text=Carlsen field="" 
   pause 6
-databases-second-rule
-  tap text="Add rule"
+databases-rules
+  tap text=Filters
   pause 1
 databases-no-match
   type text=Zzyzx field=Carlsen
   pause 6
 databases-storage-dialog
-  tap text=Storage
+  tap text=File
+  tap text=Storage…
   pause 1
   then press Escape
 databases-download-dialog
+  tap text=File
   tap text="Download TWIC…"
   pause 2
   then press Escape

@@ -10,29 +10,13 @@ import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
 import 'database_library.dart';
 
-/// What the app keeps on disk, measured: a button in the heading that opens
-/// the list. It is for the day the disk fills up, not for every visit.
-class StorageButton extends StatelessWidget {
-  const StorageButton({super.key, required this.library});
-  final DatabaseLibrary library;
-
-  @override
-  Widget build(BuildContext context) => TextButton.icon(
-    key: const ValueKey('storage'),
-    icon: const Icon(AppIcons.storage, size: IconSize.action),
-    onPressed: () => unawaited(
-      showDialog<void>(
-        context: context,
-        builder: (_) => _StorageDialog(library: library),
-      ),
-    ),
-    label: Text(
-      library.measuring && library.storage.isEmpty
-          ? 'Storage · measuring…'
-          : 'Storage · ${formatBytes(_total(library.storage))}',
-    ),
-  );
-}
+/// Shows what the app keeps on disk, measured. It is for the day the disk
+/// fills up, so it is a row of the File menu and nothing on the page.
+Future<void> showStorage(BuildContext context, DatabaseLibrary library) =>
+    showDialog<void>(
+      context: context,
+      builder: (_) => _StorageDialog(library: library),
+    );
 
 int _total(List<StoreUsage> stores) =>
     stores.fold(0, (sum, store) => sum + store.bytes);
@@ -47,7 +31,11 @@ class _StorageDialog extends StatelessWidget {
     builder: (context, _) {
       final muted = Theme.of(context).colorScheme.onSurfaceVariant;
       return AlertDialog(
-        title: Text('Storage · ${formatBytes(_total(library.storage))}'),
+        title: Text(
+          library.measuring && library.storage.isEmpty
+              ? 'Storage · measuring…'
+              : 'Storage · ${formatBytes(_total(library.storage))}',
+        ),
         content: SizedBox(
           width: dialogMedium,
           child: ListView(

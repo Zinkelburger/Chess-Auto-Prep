@@ -184,6 +184,23 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('games stand side by side where there is room, in order, and '
+      'one under the other where there is not', (tester) async {
+    final t = _played();
+    run
+      ..history = [t]
+      ..selected = t;
+    await show(tester);
+    Rect at(String game) => tester.getRect(find.text(game));
+    expect(at('2. Beta – Alpha').top, at('1. Alpha – Beta').top);
+    expect(at('2. Beta – Alpha').left, greaterThan(at('1. Alpha – Beta').left));
+    tester.view.physicalSize = const Size(800, 900);
+    await tester.pumpAndSettle();
+    expect(at('2. Beta – Alpha').left, at('1. Alpha – Beta').left);
+    expect(at('2. Beta – Alpha').top, greaterThan(at('1. Alpha – Beta').top));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a finished run lists its games with how each ended, and '
       'each opens its own game', (tester) async {
     final t = _played();

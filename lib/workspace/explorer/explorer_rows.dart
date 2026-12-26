@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../chess/explorer_answer.dart';
+import '../../chess/pgn/game_summary.dart' show shownResult;
+import '../../chess/pgn/shown_names.dart';
 import '../../ui/list_row.dart';
 import '../../ui/longest_fit.dart';
 import '../../ui/move_notation.dart';
@@ -309,17 +311,22 @@ class ExplorerTotals extends StatelessWidget {
   }
 }
 
-/// One game the explorer lists: the players with their ratings when known,
-/// how it ended and when. Clicking it opens the game.
+/// One game the explorer lists: the players by surname with their ratings when
+/// known, how it ended and when; the whole of the names on hover. Clicking it
+/// opens the game.
 class ExplorerGameRow extends StatelessWidget {
   const ExplorerGameRow({
     super.key,
     required this.game,
+    required this.names,
     this.fetching = false,
     required this.onTap,
   });
 
   final ExplorerGame game;
+
+  /// What the players of the list this is in are called there.
+  final PlayerNames names;
 
   /// The game is being fetched to open; said where its year is.
   final bool fetching;
@@ -332,22 +339,27 @@ class ExplorerGameRow extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final muted = theme.textTheme.bodySmall;
+    final (white, black) = names.pairing(game.white, game.black);
     return ListRow(
       onTap: onTap,
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              '${_player(game.white, game.whiteElo)} – '
-              '${_player(game.black, game.blackElo)}',
-              style: muted,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            child: Tooltip(
+              message:
+                  '${names.spoken(game.white)} – ${names.spoken(game.black)}',
+              child: Text(
+                '${_player(white, game.whiteElo)} – '
+                '${_player(black, game.blackElo)}',
+                style: muted,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
           const SizedBox(width: Space.m),
           Text(
-            game.result,
+            shownResult(game.result),
             style: monoText.copyWith(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(width: Space.m),
@@ -368,3 +380,8 @@ class ExplorerGameRow extends StatelessWidget {
     );
   }
 }
+
+/// What the players of [games] are called in their list.
+PlayerNames namesIn(List<ExplorerGame> games) => PlayerNames([
+  for (final game in games) ...[game.white, game.black],
+]);

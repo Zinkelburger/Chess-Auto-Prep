@@ -106,7 +106,8 @@ Lists:
 - **Positions** — up to 100 rows; header `Position`, `Games`, `Score`, and
   `Eval` once a pass has run; the headers sort (Games most first, Score worst
   then best, Eval worst first). A row shows the moves over `+4 =2 −3`.
-- **Games** — a row per game naming the opponent, with ECO and event.
+- **Games** — a row per game naming the opponent by surname (the whole name on
+  hover), with ECO and event.
 - **Findings** — `Analyze with engine` (`Stop · done / total` while running),
   `Analysis settings` fold, progress words, `Dismissed (n)` / `Back to findings`,
   then the finding rows: the kind in full (`Strong reply absent from these

@@ -289,7 +289,8 @@ void main() {
         Mode.study: ['File', 'Board', 'Game', 'View'],
         Mode.players: ['File', 'View'],
         Mode.myGames: ['File', 'Board', 'View'],
-        Mode.databases: ['File', 'Board', 'View'],
+        // Empty here, so there is no board on it.
+        Mode.databases: ['File', 'View'],
         Mode.engineTournament: ['View'],
         Mode.bughouse: ['File', 'Board', 'View'],
       });
@@ -383,13 +384,13 @@ void main() {
     expect(w.analysis.enabled, isFalse);
   });
 
-  testWidgets('Undo is in the Board menu only while the strip that has it is '
-      'shut', (tester) async {
+  testWidgets('Undo is in the Board menu whether the strip that has it is out '
+      'or not', (tester) async {
     await openWithHeldMove(tester);
     expect((await menus(tester))['Board'], contains('Undo'));
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
-    expect((await menus(tester))['Board'], isNot(contains('Undo')));
+    expect((await menus(tester))['Board'], contains('Undo'));
     expect(find.byTooltip('Undo (Ctrl+Z)'), findsOneWidget);
   });
 

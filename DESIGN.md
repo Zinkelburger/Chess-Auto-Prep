@@ -344,7 +344,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - Empty fields contain no example text or typing prompts. Keep names on labels, search purposes in accessible names and hover help, and required formats in labels. New names start blank; saved values and functional settings remain visible.
 - **Style:** every field is a dense outlined box with its name on the border (the theme's default), the shared `search_field`, `choice_field`, `number_field` controls and a dialog's text fields alike; search always shows its magnifier and clear action.
 - **Choices:** typeable ChoiceField, NumberStepper or a segmented button. Never a dropdown the player cannot type into.
-- **Filters:** compact Field / Rule / Value rows; selected sets as removable chips.
+- **Filters:** compact Field / Rule / Value rows; selected sets as removable chips. What is nearly always asked has a named box of its own in sight (`Player` in Databases); the rows wait behind `Filters (n)`.
 - **On and off:** a `check_row` (a tick flush with the fields over it and its words, the row clickable) for a setting in a pane or dialog, `toggle_chip`s for a set of choices; the Settings dialog's rows keep their switch. A tick that enables a number beside it (`Last 14 days`, Maia fallback under N games) stays one composite row.
 - **Named values:** a stepper or choice sits in a `field_row`: its name on the left, the control at the end of the line; the control's border then repeats no name.
 - **Numbers:** a `number_field`'s box is as wide as its largest number and its unit, which sits in the box.

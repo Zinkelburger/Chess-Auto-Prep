@@ -2,28 +2,29 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../storage/master_corpus.dart';
 import '../../ui/app_icons.dart';
+import '../../ui/list_row.dart' show rowExtent;
 import '../../ui/problem_line.dart';
 import '../../ui/progress_line.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
-import '../../ui/tool_button.dart';
 import '../../workspace/book/book_moves.dart';
 import '../../workspace/explorer/opening_names.dart';
 import 'database_library.dart';
 import 'found_games.dart';
+import 'found_moves.dart';
 import 'position_board.dart';
 import 'position_pane.dart';
-import 'search_panes.dart';
-import 'storage_list.dart';
+import 'search_line.dart';
+import 'shown_game.dart';
 import 'twic_download_dialog.dart';
 
 /// The Databases page: a board with the position searched for on the left;
-/// on the right what the master games played from it, the rules that narrow
-/// them, and the games themselves, any of which can be stepped through on
-/// the board.
+/// on the right the player's box, what the master games played from the
+/// position, and the games themselves, any of which can be stepped through
+/// on the board. With no games to search it is the way to get some instead.
 class DatabasesScreen extends StatelessWidget {
   const DatabasesScreen({
     super.key,
@@ -32,8 +33,6 @@ class DatabasesScreen extends StatelessWidget {
     required this.book,
     required this.openings,
     required this.onOpen,
-    required this.onEditPosition,
-    this.onTakeBoard,
   });
   final DatabaseLibrary library;
   final PositionBoard board;
@@ -45,29 +44,14 @@ class DatabasesScreen extends StatelessWidget {
   /// Asked to open a game in the PGN Viewer, where the board is in it.
   final ValueChanged<CorpusGame> onOpen;
 
-  /// Asked for the board editor.
-  final VoidCallback onEditPosition;
-
-  /// Asked for the position on the workspace's board; null when it has none.
-  final VoidCallback? onTakeBoard;
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([library, board]),
     builder: (context, _) => Padding(
       padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.l, Space.s),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _Heading(library: library),
-          ProgressLine(
-            active:
-                library.activity != DatabaseActivity.idle || library.indexing,
-          ),
-          const SizedBox(height: Space.s),
-          Expanded(child: LayoutBuilder(builder: _columns)),
-        ],
-      ),
+      child: library.vacant
+          ? _NoGames(library: library)
+          : LayoutBuilder(builder: _columns),
     ),
   );
 
@@ -75,7 +59,7 @@ class DatabasesScreen extends StatelessWidget {
   /// the width that leaves the games room.
   Widget _columns(BuildContext context, BoxConstraints room) {
     final side = math.min(
-      room.maxHeight - PositionPane.chrome(context),
+      room.maxHeight - navRowHeight,
       room.maxWidth * databaseBoardShare,
     );
     return Row(
@@ -83,32 +67,15 @@ class DatabasesScreen extends StatelessWidget {
       children: [
         SizedBox(
           width: math.max(side, 0),
-          child: PositionPane(
-            board: board,
-            openings: openings,
-            onEdit: onEditPosition,
-            onTakeBoard: onTakeBoard,
-          ),
+          child: PositionPane(board: board, openings: openings),
         ),
         const SizedBox(width: Space.l),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                height: room.maxHeight * databaseSearchShare,
-                child: SearchPanes(
-                  library: library,
-                  board: board,
-                  book: book,
-                  onOpen: onOpen,
-                ),
-              ),
-              const Divider(height: 1),
-              Expanded(
-                child: FoundGames(library: library, board: board),
-              ),
-            ],
+          child: _Search(
+            library: library,
+            board: board,
+            book: book,
+            onOpen: onOpen,
           ),
         ),
       ],
@@ -116,86 +83,237 @@ class DatabasesScreen extends StatelessWidget {
   }
 }
 
-/// What the database holds, or what is being done to it or went wrong, and
-/// the page's actions. The top bar already names the mode, so the page
-/// carries no title of its own. In a narrow window the actions have a line
-/// of their own.
-class _Heading extends StatelessWidget {
-  const _Heading({required this.library});
+/// The search and what it found: who and what is searched for on one line
+/// with what is being done to the database, the rules under it while they are
+/// open, then the moves beside the games. Where the two do not fit side by
+/// side the moves are over the games.
+///
+/// A game put on the board has its moves under the table, or in its place
+/// where the table is over the games.
+class _Search extends StatefulWidget {
+  const _Search({
+    required this.library,
+    required this.board,
+    required this.book,
+    required this.onOpen,
+  });
+
   final DatabaseLibrary library;
+  final PositionBoard board;
+  final BookMoves book;
+  final ValueChanged<CorpusGame> onOpen;
+
+  @override
+  State<_Search> createState() => _SearchState();
+}
+
+class _SearchState extends State<_Search> {
+  bool _rules = false;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, room) {
-      final actions = Wrap(
-        spacing: Space.s,
-        runSpacing: Space.xs,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: _actions(context),
+      final library = widget.library;
+      final beside = room.maxWidth >= databasePanesWidth * textScaleOf(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _line(
+            beside:
+                room.maxWidth >=
+                databasePlayerWidth +
+                    databaseStatusWidth * textScaleOf(context),
+          ),
+          ProgressLine(active: _working(library)),
+          if (_rules)
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: room.maxHeight * databaseRulesShare,
+              ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.only(bottom: Space.s),
+                child: SearchRules(library: library),
+              ),
+            ),
+          IndexPrompt(library: library),
+          const SizedBox(height: Space.xs),
+          Expanded(child: beside ? _beside() : _stacked()),
+        ],
       );
-      return room.maxWidth < databaseHeadingBreak
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [actions, _status(context)],
-            )
-          : Row(
-              children: [
-                Expanded(child: _status(context)),
-                const SizedBox(width: Space.m),
-                actions,
-              ],
-            );
     },
   );
 
-  List<Widget> _actions(BuildContext context) {
-    final download = library.activity == DatabaseActivity.importing
-        ? null
-        : () => unawaited(showTwicDownload(context, library));
-    const icon = Icon(AppIcons.download, size: IconSize.action);
-    const label = Text('Download TWIC…');
-    return [
-      if (library.offersDownload)
-        Tooltip(
-          message:
-              'Download weekly issues of The Week in Chess into the '
-              'master games',
-          // The page's task while there is nothing to look at; after that
-          // the games are.
-          child: library.size.games == 0
-              ? FilledButton.icon(icon: icon, onPressed: download, label: label)
-              : OutlinedButton.icon(
-                  icon: icon,
-                  onPressed: download,
-                  label: label,
-                ),
-        ),
-      Tooltip(
-        message: 'Add a PGN file’s games to the master games',
-        child: OutlinedButton.icon(
-          icon: const Icon(AppIcons.open, size: IconSize.action),
-          onPressed:
-              library.activity == DatabaseActivity.idle &&
-                  !library.busy &&
-                  library.path != null
-              ? () => unawaited(library.importFile())
-              : null,
-          label: const Text('Import PGN…'),
-        ),
-      ),
-      if (library.places != null) StorageButton(library: library),
-      ToolButton(
-        icon: AppIcons.refresh,
-        tooltip: 'Refresh',
-        onPressed: () {
-          unawaited(library.refresh());
-          unawaited(library.measure());
-        },
-      ),
-    ];
+  /// What is being done is beside the search where a few words fit there.
+  Widget _line({required bool beside}) {
+    final search = PlayerSearch(
+      library: widget.library,
+      open: _rules,
+      onOpen: () => setState(() => _rules = !_rules),
+    );
+    final status = _Status(library: widget.library);
+    // The names on the boxes stand half over them.
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.xs),
+      child: beside
+          ? Row(
+              children: [
+                Expanded(flex: 3, child: search),
+                const SizedBox(width: Space.m),
+                Expanded(flex: 2, child: status),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [search, status],
+            ),
+    );
   }
 
-  Widget _status(BuildContext context) {
+  Widget _beside() => LayoutBuilder(
+    builder: (context, room) => Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          // Never too narrow for each move's share of the games.
+          width: math.max(
+            room.maxWidth * databaseMovesShare,
+            explorerShareBreak * textScaleOf(context),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: _moves()),
+              if (widget.board.game != null) ...[
+                const Divider(height: Space.l),
+                SizedBox(
+                  height: room.maxHeight * databaseGameShare,
+                  child: _game(),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const VerticalDivider(width: Space.l),
+        Expanded(child: _games()),
+      ],
+    ),
+  );
+
+  Widget _stacked() => LayoutBuilder(
+    builder: (context, room) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: room.maxHeight * databaseStackedShare,
+          child: widget.board.game == null ? _moves() : _game(),
+        ),
+        const Divider(height: 1),
+        Expanded(child: _games()),
+      ],
+    ),
+  );
+
+  Widget _moves() => FoundMoves(
+    library: widget.library,
+    board: widget.board,
+    book: widget.book,
+  );
+
+  Widget _game() => ShownGame(
+    library: widget.library,
+    board: widget.board,
+    onOpen: widget.onOpen,
+  );
+
+  Widget _games() => FoundGames(library: widget.library, board: widget.board);
+}
+
+/// Whether anything is being read, added or indexed.
+bool _working(DatabaseLibrary library) =>
+    library.activity != DatabaseActivity.idle || library.indexing;
+
+/// An empty database: what it is for and the way to fill it, with nothing
+/// around it that would have nothing to show.
+class _NoGames extends StatelessWidget {
+  const _NoGames({required this.library});
+  final DatabaseLibrary library;
+
+  @override
+  Widget build(BuildContext context) {
+    const importLabel = Text('Import PGN…');
+    const importIcon = Icon(AppIcons.open, size: IconSize.action);
+    final import = library.canImport
+        ? () => unawaited(library.importFile())
+        : null;
+    final offered = library.offersDownload;
+    return Align(
+      alignment: Alignment.topLeft,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: emptyPageWidth * textScaleOf(context),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: Space.s),
+            Text(
+              offered
+                  ? 'Download tournament games from The Week in Chess (TWIC), '
+                        'or import a PGN file, to search them by player and '
+                        'position.'
+                  : 'Import a PGN file to search its games by player and '
+                        'position.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: Space.m),
+            Wrap(
+              spacing: Space.s,
+              runSpacing: Space.s,
+              children: offered
+                  ? [
+                      FilledButton.icon(
+                        icon: const Icon(
+                          AppIcons.download,
+                          size: IconSize.action,
+                        ),
+                        onPressed: library.canDownload
+                            ? () =>
+                                  unawaited(showTwicDownload(context, library))
+                            : null,
+                        label: const Text('Download TWIC…'),
+                      ),
+                      OutlinedButton.icon(
+                        icon: importIcon,
+                        onPressed: import,
+                        label: importLabel,
+                      ),
+                    ]
+                  : [
+                      FilledButton.icon(
+                        icon: importIcon,
+                        onPressed: import,
+                        label: importLabel,
+                      ),
+                    ],
+            ),
+            const SizedBox(height: Space.s),
+            ProgressLine(active: _working(library)),
+            _Status(library: library),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// What went wrong with the database or is being done to it, else what the
+/// last thing done came to; its room stays when there is nothing to say.
+class _Status extends StatelessWidget {
+  const _Status({required this.library});
+  final DatabaseLibrary library;
+
+  @override
+  Widget build(BuildContext context) {
     if (library.problem case final problem?) return ProblemLine(problem);
     final said = switch (library) {
       DatabaseLibrary(activity: DatabaseActivity.importing) =>
@@ -204,64 +322,27 @@ class _Heading extends StatelessWidget {
         'Indexing games · ${formatGames(library.size.unplaced)} left',
       DatabaseLibrary(slow: true) =>
         'This search is taking long. Change or clear the rules to stop it.',
-      DatabaseLibrary(:final message?) => message,
-      _ => _summary(library.size),
+      DatabaseLibrary(:final message) => message,
     };
     return SizedBox(
-      height: problemLineHeight,
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Tooltip(
-          message: databaseAbout,
-          child: Text(
-            said,
-            style: Theme.of(context).textTheme.bodySmall,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ),
+      height: rowExtent(context, problemLineHeight),
+      child: said == null
+          ? null
+          : Align(
+              alignment: Alignment.centerLeft,
+              child: Tooltip(
+                message: said,
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    said,
+                    style: Theme.of(context).textTheme.bodySmall,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ),
     );
   }
-}
-
-/// `Master games · 2.0 GB · Sep 2020 – Sep 2026 · TWIC issues 1340–1612 ·
-/// 2 PGN files imported`, or what is missing. The list says how many games.
-String _summary(CorpusSize size) {
-  if (size.games == 0) return 'Master games · empty';
-  return [
-    'Master games',
-    _bytes(size.bytes),
-    ?_span(size),
-    if (size.firstIssue > 0)
-      size.firstIssue == size.lastIssue
-          ? 'TWIC issue ${size.firstIssue}'
-          : 'TWIC issues ${size.firstIssue}–${size.lastIssue}',
-    if (size.imports > 0)
-      size.imports == 1
-          ? '1 PGN file imported'
-          : '${size.imports} PGN files imported',
-  ].join(' · ');
-}
-
-String _bytes(int bytes) => bytes >= 1 << 30
-    ? '${(bytes / (1 << 30)).toStringAsFixed(1)} GB'
-    : '${(bytes / (1 << 20)).toStringAsFixed(1)} MB';
-
-/// `Sep 2020 – Sep 2026` from PGN dates; null when neither is readable.
-String? _span(CorpusSize size) {
-  final first = _month(size.firstDate);
-  final last = _month(size.lastDate);
-  if (first == null && last == null) return null;
-  if (first == null || last == null || first == last) return first ?? last;
-  return '$first – $last';
-}
-
-String? _month(String pgnDate) {
-  final parts = pgnDate.split('.');
-  final year = int.tryParse(parts.first);
-  if (year == null) return null;
-  final month = parts.length > 1 ? int.tryParse(parts[1]) : null;
-  if (month == null || month < 1 || month > 12) return '$year';
-  return DateFormat.yMMM().format(DateTime(year, month));
 }

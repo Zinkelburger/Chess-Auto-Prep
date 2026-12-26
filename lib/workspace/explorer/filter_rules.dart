@@ -15,6 +15,9 @@ import '../../ui/tool_button.dart';
 /// Typing a value is [onEdit], which the owner applies once it rests;
 /// adding and removing a rule and turning all to any are [onApply], which
 /// apply at once.
+///
+/// The first [held] rules have a control of their own elsewhere on the page:
+/// they get no row here, and keep their places in what is handed on.
 class FilterRules extends StatelessWidget {
   const FilterRules({
     super.key,
@@ -24,9 +27,15 @@ class FilterRules extends StatelessWidget {
     required this.onEdit,
     required this.onApply,
     this.between = const [],
+    this.held = 0,
+    this.blank = const HeaderRule(),
   });
 
   final GameFilter filter;
+  final int held;
+
+  /// The rule a new row starts as.
+  final HeaderRule blank;
 
   /// What the field box offers, as people call each ([fieldLabel]).
   final List<String> fields;
@@ -40,11 +49,16 @@ class FilterRules extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rules = filter.rules.isEmpty ? const [HeaderRule()] : filter.rules;
+    assert(filter.rules.length >= held, 'the held rules are always there');
+    final rules = filter.rules.length > held
+        ? filter.rules
+        : [...filter.rules, blank];
+    final asked = rules.skip(held).length;
+    final elsewhere = rules.take(held).any((rule) => !rule.isBlank);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final (index, rule) in rules.indexed)
+        for (final (index, rule) in rules.indexed.skip(held))
           _RuleRow(
             key: ValueKey(index),
             rule: rule,
@@ -62,14 +76,13 @@ class FilterRules extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             TextButton.icon(
-              onPressed: () => onApply(
-                filter.copyWith(rules: [...rules, const HeaderRule()]),
-              ),
+              onPressed: () =>
+                  onApply(filter.copyWith(rules: [...rules, blank])),
               icon: const Icon(AppIcons.add, size: IconSize.action),
               label: const Text('Add rule'),
             ),
             ...between,
-            if (rules.length > 1)
+            if (asked > 1 || elsewhere)
               Segments<bool>(
                 segments: const [
                   ButtonSegment(value: false, label: Text('All')),

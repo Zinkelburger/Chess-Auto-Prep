@@ -2,6 +2,7 @@
 // cut, in every dialog and row that sizes itself, in a small window too.
 import 'package:chess_auto_prep/chess/explorer_answer.dart';
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/pgn/shown_names.dart';
 import 'package:chess_auto_prep/chess/tournament/config.dart';
 import 'package:chess_auto_prep/chess/tournament/result.dart';
 import 'package:chess_auto_prep/features/settings/lichess_account.dart';
@@ -207,6 +208,7 @@ void main() {
                 bar: ResultBar(white: 40, draws: 35, black: 25),
               ),
               ExplorerGameRow(
+                names: PlayerNames(const []),
                 game: const ExplorerGame(
                   id: 'a',
                   white: 'White',

@@ -280,6 +280,7 @@ class _ExplorerPaneState extends State<ExplorerPane>
     final explorer = widget.explorer;
     final book = _book;
     final fetching = widget.games.fetching;
+    final names = namesIn(answer.games);
     // Each row is made when it scrolls into view.
     final items = <WidgetBuilder>[
       if (explorer.notice case final notice?)
@@ -312,6 +313,7 @@ class _ExplorerPaneState extends State<ExplorerPane>
         (_) => ExplorerGameRow(
           key: ValueKey(game.id),
           game: game,
+          names: names,
           fetching: fetching == game.id,
           onTap: widget.onOpenGame == null || fetching != null
               ? null

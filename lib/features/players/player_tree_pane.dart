@@ -141,6 +141,7 @@ class _PlayerTreePaneState extends State<PlayerTreePane> {
             for (final game in answer.games)
               ExplorerGameRow(
                 game: game,
+                names: corpus.names,
                 onTap: () {
                   final index = int.tryParse(game.id);
                   if (index != null) widget.onOpen(index);

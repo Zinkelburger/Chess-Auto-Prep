@@ -7,6 +7,7 @@ import 'package:chess_auto_prep/workspace/board/board_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/listed_corpus.dart';
 import '../support/scripted_explorer.dart';
 import '../support/scripted_store.dart';
 import '../support/window_fixture.dart';
@@ -22,11 +23,7 @@ void main() {
     final chapter = app.parts.session.chapter;
     app.requests.switchTo(Mode.databases);
     await tester.pumpAndSettle();
-    expect(find.text('Import PGN…'), findsOneWidget);
-    expect(
-      find.text('Import a PGN to add your own games here.'),
-      findsOneWidget,
-    );
+    expect(find.widgetWithText(FilledButton, 'Import PGN…'), findsOneWidget);
     expect(app.parts.session.chapter, same(chapter));
     await app.requests.back();
     await tester.pumpAndSettle();
@@ -39,7 +36,10 @@ void main() {
       'with the moves that led there, and Back returns to the board', (
     tester,
   ) async {
-    final app = WindowFixture();
+    final app = WindowFixture(
+      masterGames: '/master_games.db',
+      masterCorpus: ListedCorpus(),
+    );
     addTearDown(app.dispose);
     final moves = [
       '1. e4 e5',
