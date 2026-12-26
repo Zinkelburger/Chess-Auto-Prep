@@ -239,6 +239,14 @@ void main() {
     await w.requests.readInRepertoires(draft, const ['e6']);
     await tester.pumpAndSettle();
     expect(w.session.source?.path, draft.path);
+    // The menu has it on either tab, the Expectimax tab on its foot.
+    await tester.tap(find.text('Actions'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(MenuItemButton, 'Add to Main'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Expectimax'));
+    await tester.pumpAndSettle();
     expect(find.text('2 lines proposed'), findsOneWidget);
     await tester.tap(find.widgetWithText(OutlinedButton, 'Add to Main'));
     await tester.pumpAndSettle();

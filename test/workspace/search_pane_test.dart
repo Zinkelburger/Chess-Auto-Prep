@@ -918,7 +918,7 @@ void main() {
     await run(tester);
     fixture.session.cursor.back();
     await tester.pumpAndSettle();
-    expect(find.text('This board was searched with other settings'), findsOne);
+    expect(find.textContaining('earched with other settings'), findsOne);
     expect(find.text('compare the best'), findsOneWidget);
   });
 

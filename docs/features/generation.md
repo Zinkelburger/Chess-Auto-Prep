@@ -256,7 +256,8 @@ line the chapter does not already have.`, `The chapter was moved, renamed or
 deleted since …`. A write with an uncertain outcome is retried with the same
 path and bytes, never written twice.
 
-**Add a draft's lines** — `Add to <chapter>` on a draft → every line of the
+**Add a draft's lines** — `Add to <chapter>` on a draft, on the tab's foot or in
+Actions → every line of the
 draft moves into the chapter it was made for (the one in its folder it is
 named after), that chapter opens at the move the draft was at, the draft's tab
 closes and the emptied

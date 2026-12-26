@@ -22,6 +22,7 @@ import '../workspace/reading/edit_switch.dart';
 import '../workspace/workspace.dart';
 import '../workspace/workspace_tabs.dart';
 import 'document_views.dart';
+import 'draft_lines.dart';
 import 'mode.dart';
 import 'mode_view.dart';
 import 'read_edit.dart';
@@ -226,6 +227,15 @@ final class RepertoiresView extends _RepertoireView {
         workspace.fill.canStart ? menu.dialogs.search : null,
         group: 'Repertoire',
       ),
+      // The Expectimax tab has the button; a draft may open on its moves.
+      if (draftOffer(
+            session: session,
+            library: _modes.library,
+            requests: requests,
+            fill: workspace.fill,
+          )
+          case final offer?)
+        AppAction('Add to ${offer.chapter}', offer.add, group: 'Repertoire'),
       // The analysis board is no repertoire: nothing to train, no gaps.
       AppAction(
         'Train this chapter',

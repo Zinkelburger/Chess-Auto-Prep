@@ -147,7 +147,7 @@ the outline share one column as two pages, the today row over both.
 The Actions menu: File — `New repertoire…`, `New chapter…` (off until a
 repertoire is open), `Edit opening books` (`New opening book…` while they are
 up), `Open PGN file…` (Ctrl+O), `Paste PGN as repertoire` (Ctrl+V);
-Repertoire — `Expectimax from here`, `Train this chapter`, `Next gap`, `Audit
+Repertoire — `Expectimax from here`, `Add to <chapter>` (on a draft chapter), `Train this chapter`, `Next gap`, `Audit
 this chapter`, `Play as Black` / `Play as White`, or on Train, Training —
 `Learn`, `Review`; Document — `Edit`, `Undo`, `Redo`, `Save a copy…` (a copy
 beside the file, under a name asked for); Board — `Flip board`, `Engine on`,
