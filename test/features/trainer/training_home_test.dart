@@ -382,7 +382,9 @@ void main() {
     expect(trainer.state, isA<TrainerLoading>());
     expect(head(), before);
     expect(tester.getTopLeft(find.text('Reading training progress…')), counts);
+    await tester.pump(progress.readTakes);
     await tester.pumpAndSettle();
+    expect(trainer.state, isA<TrainerReady>());
     expect(head(), before);
   });
 
