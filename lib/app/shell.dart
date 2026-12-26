@@ -19,7 +19,6 @@ import '../ui/navigation_pages.dart';
 import '../ui/pane_tabs.dart';
 import '../ui/screen_keys.dart';
 import '../ui/status_bar.dart';
-import '../ui/text_scale.dart';
 import '../ui/theme.dart';
 import '../ui/workspace_sizes.dart';
 import '../workspace/board/board_claim.dart';
@@ -418,7 +417,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   ]);
 
   /// The open chapter decides what is trained, the layout remembered for it
-  /// and whether the outline column is there.
+  /// and whether its outline is there.
   @override
   void changed() {
     _aimTraining();
@@ -653,11 +652,12 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   );
 
   /// The columns the mode puts side by side, under one set of keys: the
-  /// mode's own list, the outline when a repertoire chapter is open, and the
-  /// workspace filling the rest, with a divider to drag between each pair.
+  /// mode's own list, with the outline as its second page when a repertoire
+  /// chapter is open, and the workspace filling the rest, with a divider to
+  /// drag between them.
   Widget _split() => LayoutBuilder(
     builder: (context, room) {
-      _columns.fit(room.maxWidth, textScaleOf(context));
+      _columns.fit(room.maxWidth);
       return MultiSplitViewTheme(
         data: paneTheme(Theme.of(context).colorScheme),
         child: MultiSplitView(
@@ -714,7 +714,6 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
       onMade: (ref) => unawaited(_trainDoors.write(ref)),
       fixed: _requests.training,
       asking: _train.lines.board.value != null,
-      headed: !_columns.paged,
       dueIn: _train.due.inChapter,
     ),
   );
@@ -739,8 +738,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
 
   Widget _pane(BuildContext context, Area area) => switch (area.data) {
     // The mode's list or the Positions.
-    WindowPane.list => _columns.paged ? _pages() : _navigationList(),
-    WindowPane.outline => _navigationOutline(),
+    WindowPane.list => _columns.outlineShown ? _pages() : _navigationList(),
     _ => WorkspaceView(
       workspace: _boardWorkspace,
       tabs: _tabs,

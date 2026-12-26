@@ -334,7 +334,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ExplorerPane), findsNWidgets(4));
     expect(tester.takeException(), isNull);
-    layout.pane(0).show(WorkspaceTab.search);
+    layout.pane(0).add(WorkspaceTab.search.tab);
     await tester.pumpAndSettle();
     expect(find.byType(ExplorerPane), findsNWidgets(3));
     expect(find.byType(SearchSentence), findsOneWidget);
@@ -570,6 +570,37 @@ void main() {
     layout.closeTab(1, WorkspaceTab.notes);
     await tester.pumpAndSettle();
     expect(inStrip, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a tool that is not about the move takes the edit strip\'s '
+      'room, and a note half typed is kept', (tester) async {
+    editing.value = true;
+    final layout = ActionLayout(viewerTabs(), explorer);
+    addTearDown(layout.dispose);
+    final marks = find.byTooltip('Judge the position');
+    final note = find.descendant(
+      of: find.byType(EditStrip),
+      matching: find.byType(TextField),
+    );
+    final move = NodePath.of([0]);
+    session.cursor.goTo(move);
+    await pump(tester, layout: layout);
+    expect(marks, findsOneWidget);
+    await tester.enterText(note, 'Half a thought');
+    layout.pane(0).add(WorkspaceTab.search.tab);
+    await tester.pumpAndSettle();
+    expect(layout.pane(0).selected, WorkspaceTab.search);
+    expect(marks, findsNothing);
+    expect(note, findsNothing);
+    expect(session.commentAt(move), startsWith('Half a thought'));
+    // Beside the moves it leaves the strip where it is.
+    layout.pane(0).show(WorkspaceTab.moves);
+    await tester.pumpAndSettle();
+    expect(marks, findsOneWidget);
+    layout.split(0, WorkspaceTab.search, PaneSplitDirection.right, from: 0);
+    await tester.pumpAndSettle();
+    expect(marks, findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

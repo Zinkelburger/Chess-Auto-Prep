@@ -97,15 +97,35 @@ class WorkspaceView extends StatelessWidget {
 
   /// Whether the Notes tab is up in a pane. It is where the note is written
   /// then, so the edit strip keeps no second box for the same words.
-  bool get _notesUp {
+  bool get _notesUp => _up.contains(WorkspaceTab.notes);
+
+  /// Whether what is up is about the move on the board, so that its note and
+  /// marks belong under it. Under a tool alone, such as Expectimax, they
+  /// would only take its room.
+  bool get _marksBelong {
+    final up = _up;
+    return up.isEmpty || !up.every(_tools.contains);
+  }
+
+  static const _tools = {
+    WorkspaceTab.search,
+    WorkspaceTab.replies,
+    WorkspaceTab.audit,
+    WorkspaceTab.filter,
+    WorkspaceTab.player,
+    WorkspaceTab.playerBook,
+  };
+
+  /// The tabs in sight, one for each pane that has any.
+  List<WorkspaceTab> get _up {
     final layout = this.layout;
-    return layout == null
-        ? tabs.selected == WorkspaceTab.notes
-        : layout.visible.any(
-            (i) =>
-                !layout.isEmpty(i) &&
-                layout.pane(i).selected == WorkspaceTab.notes,
-          );
+    return [
+      if (layout == null)
+        tabs.selected
+      else
+        for (final i in layout.visible)
+          if (!layout.isEmpty(i)) layout.pane(i).selected,
+    ];
   }
 }
 
@@ -211,17 +231,18 @@ class _ReadingCard extends StatelessWidget {
                 ),
                 child: ShownScrollbars(
                   child: SingleChildScrollView(
-                    child: ValueListenableBuilder<bool>(
+                    child: ValueListenableBuilder(
                       valueListenable: _Changes(
                         layout ?? tabs,
-                        () => view._notesUp,
+                        () => (notes: view._notesUp, marks: view._marksBelong),
                       ),
-                      builder: (context, notesUp, _) => EditStrip(
+                      builder: (context, up, _) => EditStrip(
                         session: workspace.session,
                         saver: workspace.saver,
                         editing: editing,
                         onSave: hooks.onSaveHeld,
-                        note: !notesUp,
+                        note: !up.notes,
+                        marks: up.marks,
                         studyTools: hooks.studyTools,
                         done: !hooks.editSwitch,
                       ),

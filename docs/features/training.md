@@ -6,8 +6,8 @@ the card in [Repertoires](repertoires.md), and the `Train` tab in
 line, and with no word or move of the file changed.
 
 Code: `lib/features/trainer/` (`Trainer` scope and loading in `trainer.dart`,
-`TrainingSelection` what Repertoires trains, `TrainingHome` and its rows
-between sittings, `TrainingQueues` what is due and new, `TrainingProgress` in
+`TrainingSelection` what Repertoires trains, `TrainingHead`, `TrainingHome`
+and its rows between sittings, `TrainingQueues` what is due and new, `TrainingProgress` in
 `progress.dart`, `Lesson` the sitting in `lesson.dart`, `LessonView`,
 `SittingRecap` and `RecapView` its end, `DueToday` the counts over the list),
 pure rules in `lib/chess/training/` (`schedule.dart` SM-2, `drill.dart` one
@@ -22,37 +22,46 @@ line, `sitting_moves.dart` what a sitting has covered, `sitting.dart`,
 The `Train` tab between sittings, top to bottom:
 
 - **Scope** — `Chapter | Repertoire | Book`, the last being the opening book
-  in use, whose chip is under it; in Study `This chapter | Whole study` and
-  `Training sides…`. A chapter that comes up on the board is what is trained;
-  the wider scopes last while the same chapter stays up. With no chapter up,
-  the repertoire last trained is offered whole.
-- **Training actions** (`⋯`) — `Training settings…`, `Mark every line
-  learned…` and `Mark every line untrained…`, which say how many lines that is
-  and ask first, `Pause chapter training` or `Pause repertoire training`,
-  `Reload progress`.
+  in use, and under it the name of what is trained (for the book its chip); in
+  Study `This chapter | Whole study`, and `3 chapters need a training side.`
+  with `Training sides…` while some have none. A chapter that comes up on the
+  board is what is trained; the wider scopes last while the same chapter stays
+  up. With no chapter up, the repertoire last trained is offered whole. The
+  scope and the name stand in the same place while the lines are read.
 - **Counts** — `12 learned · 3 due · 40 untrained · 1 excluded`; those due are
   among the learned. With none due, when the next are: `5 due tomorrow`.
   Lines of paused chapters are counted apart (`· 8 paused`), for no button
   takes them.
 - **Start** — `Review 3` and `Learn 10`, the filled one being what there is to
-  do: Review while lines are due. With neither, `Choose a line below to
-  practice.` A paused scope has `Resume` instead.
-- **Review** — `Due`, `All learned` or `Choose lines`, which ticks lines for
-  this sitting and narrows Learn to the new ones among them. Players → `Train
-  these lines` starts a sitting over the book with those lines ticked, due or
-  not, and they stay ticked after it.
-- **Chapters | Lines | Mistakes · n**, each with a search. A chapter's row
-  says `12 of 40 learned · 3 due`; a click trains it alone, its menu has
-  `Review this chapter`, `Learn this chapter` and its pause. A line's row has
-  its name, the moves from where it leaves the line above, when it is due and
-  a `Learned` box (cleared and ticked again, it gives the line back the
-  schedule it had, until the app is closed); a click trains it whether or not
-  it is due, its menu has
-  `Train this line`, `Read moves and notes` and `Exclude from training` /
-  `Include in training`. Lines can be put in training order, the file's order,
-  or most likely first when a generated chapter says how likely they are. A
-  mistake's row says `Book: 3...a6 · You: 3...Nf6`; a click puts the position
-  it was made in on the board and leaves the list up.
+  do: Review while lines are due. With neither, `Nothing due. Click a line to
+  practice it.` A paused scope has `Resume` instead.
+- **The list** — a chapter's lines, or for a repertoire or book its chapters.
+  Its controls come only with a list they are for: `Chapters | Lines` in the
+  wider scopes, `Mistakes · n` once there are some, and a search over a list
+  of more than 12 rows. A chapter's row says `12 of 40 learned · 3 due`; a
+  click trains it alone, its menu has `Review this chapter`, `Learn this
+  chapter` and its pause. A line's row has its name, the moves from where it
+  leaves the line above and when it is due; a click trains it whether or not
+  it is due, its menu has `Train this line`, `Read moves and notes`, `Mark
+  learned` / `Mark untrained` (marked untrained and learned again, it has the
+  schedule it had, until the app is closed) and `Exclude from training` /
+  `Include in training`. A mistake's row says `Book: 3...a6 · You: 3...Nf6`; a
+  click puts the position it was made in on the board and leaves the list up.
+- **Training actions** (`⋯`) — what is seldom wanted:
+  - `Choose lines` ticks lines for this sitting: the rows get boxes, the counts
+    say `2 lines chosen`, `Review` and `Learn` take those among them, and
+    `Cancel` goes back. An excluded or paused line and a model game have no
+    box. Players → `Train these lines` starts a sitting over the book with
+    those lines ticked, due or not, and they stay ticked after it.
+  - `Review all learned lines`, ticked while it is on: the button is then
+    `Review 12 learned`.
+  - `Course order`, and `Most likely first` when a generated chapter says how
+    likely its lines are; with neither ticked the lines are in the order they
+    come up in training.
+  - `Training sides…` in Study; `Mark every line learned…` and `Mark every line
+    untrained…`, which say how many lines that is and ask first; `Pause chapter
+    training` or `Pause repertoire training`; `Reload progress`; `Training
+    settings…`.
 - **Empty and failed states** — `Open a chapter from the list to train it.`;
   with no repertoires at all, `Import course PGN…`; a list of repertoires that
   cannot be read says so with `Try again`, and the open chapter can still be
@@ -172,7 +181,8 @@ repertoire or study when that is all that was counted), and lists the moves
 missed, `Book: 5.Nf3 · You: 5.Bc4`: a click puts the position on the board with
 the right move drawn. The other tabs are open again, the engine on the position
 shown. A step in the file gives the board back to it. `Review 8` is the filled
-button while more is due, else `Back to lines`, with `Learn 10` beside it.
+button while more is due (`Review 12 learned` when reviews take every learned
+line), else `Back to lines`, with `Learn 10` beside it.
 
 A tab picked from `+` while the card is one pane opens under the lesson, as in
 the PGN Viewer. The lesson fits that half of the card: the heading, prompt,
@@ -197,8 +207,7 @@ Settings. **New lines per sitting** (default 10) and **Reviews per sitting**
 (default 0) accept 0–1000, 0 meaning all lines; **Move delay**, how long your
 move stands before the reply, is 200–2000 ms (default 300). Replay missed
 moves and Rate difficulty myself are optional. They are captured for a
-sitting, so changing them does not alter an active lesson. The repertoire last
-trained, `Due` / `All learned` and the pauses are kept in the settings too;
+sitting, so changing them does not alter an active lesson. The repertoire last trained, `Review all learned lines` and the pauses are kept in the settings too;
 ticked lines are not.
 
 The progress is four files in Documents: `repertoire_reviews.csv`,

@@ -74,7 +74,7 @@ class ChapterStandingRow extends StatelessWidget {
 }
 
 /// One line: a click trains it, whether or not it is due. While lines are
-/// being chosen a click takes it in or out.
+/// being chosen it has a tick, and a click takes it in or out.
 class TrainingLineRow extends StatelessWidget {
   const TrainingLineRow({
     super.key,
@@ -103,6 +103,8 @@ class TrainingLineRow extends StatelessWidget {
     final status = progress.status(line);
     final choosing = trainer.selection.choosing;
     final asks = status != LineStatus.game && line.yourMoves > 0;
+    // Only a line a sitting would take can be ticked for one.
+    final choosable = asks && !paused && status != LineStatus.excluded;
     final moves = displaySan(
       context,
       departs == 0
@@ -116,10 +118,10 @@ class TrainingLineRow extends StatelessWidget {
           ? 'Paused'
           : statusWord(status, progress.reviews[line.key], progress.now),
       strong: status == LineStatus.due && !paused,
-      leading: asks ? _box(status, choosing: choosing) : null,
+      leading: choosing ? _box(on: choosable) : null,
       // A game is there to be read; a line, to be trained.
       onTap: switch (status) {
-        _ when choosing && asks => () => _pick(!_picked),
+        _ when choosing => choosable ? () => _pick(!_picked) : null,
         LineStatus.game || LineStatus.excluded => _read,
         _ => () => trainer.trainLine(line),
       },
@@ -131,6 +133,7 @@ class TrainingLineRow extends StatelessWidget {
             busy: progress.stale,
           ),
         rowAction('Read moves and notes', _read),
+        if (asks) _mark(),
         if (status != LineStatus.game)
           rowAction(
             status == LineStatus.excluded
@@ -154,29 +157,37 @@ class TrainingLineRow extends StatelessWidget {
   void _pick(bool on) => trainer.selection.pick(line.key, on);
   void _read() => onRead(ready.toRead(line, ReadIn.moves));
 
-  /// Whether the line is learned, or while lines are chosen, chosen.
-  Widget _box(LineStatus status, {required bool choosing}) {
+  /// Marks the line learned, or forgets it; marked learned again it has the
+  /// schedule it had.
+  Widget _mark() {
     final progress = ready.progress;
-    return Tooltip(
-      message: choosing ? 'Train this line' : 'Learned',
-      child: Checkbox(
-        visualDensity: VisualDensity.compact,
-        semanticLabel: choosing
-            ? 'Train ${line.name}'
-            : 'Learned: ${line.name}',
-        value: choosing ? _picked : !progress.reviewOf(line).untrained,
-        onChanged: progress.stale
-            ? null
-            : (on) => choosing
-                  ? _pick(on ?? false)
-                  : unawaited(
-                      trainer.changeProgress(
-                        progress.mark([line], known: on ?? false),
-                      ),
-                    ),
+    final known = !progress.reviewOf(line).untrained;
+    return rowAction(
+      known ? 'Mark untrained' : 'Mark learned',
+      () => unawaited(
+        trainer.changeProgress(progress.mark([line], known: !known)),
       ),
+      busy: progress.stale,
     );
   }
+
+  /// The tick that takes the line into a sitting; its room alone when a
+  /// sitting would not take it.
+  Widget _box({required bool on}) => Padding(
+    padding: const EdgeInsets.only(right: Space.s),
+    child: SizedBox.square(
+      dimension: Checkbox.width,
+      child: on
+          ? Checkbox(
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              semanticLabel: 'Train ${line.name}',
+              value: _picked,
+              onChanged: (on) => _pick(on ?? false),
+            )
+          : null,
+    ),
+  );
 }
 
 /// One wrong answer: a click puts the position it was given in on the board.

@@ -5,7 +5,7 @@ import 'list_sizes.dart';
 import 'text_scale.dart';
 import 'theme.dart';
 
-/// Repertoire navigation shares one column when the workspace needs its room.
+/// The repertoires and the chapters of the open one, two pages of one column.
 /// Both pages stay mounted, retaining searches, selections and scroll positions.
 class NavigationPages extends StatefulWidget {
   const NavigationPages({

@@ -26,10 +26,10 @@ the shared board, tabs and engine [workspace.md](workspace.md).
 
 ## Screen
 
-Mode menu: `Repertoires` (group `Preparation`, with `Players`). Columns left
-to right: the list, the outline (only while a whole-file repertoire chapter is
-open), then the workspace. When the window is too narrow for both, the list and
-the outline share one column as two pages, `Repertoires` and `Chapters`.
+Mode menu: `Repertoires` (group `Preparation`, with `Players`). One column on
+the left, then the workspace. While a whole-file repertoire chapter is open the
+column has two pages at every window width, `Repertoires` (the list) and
+`Chapters` (the outline of the open repertoire).
 
 - **Card foot** — `Read | Edit | Train`, the one switch for what is being done
   with the chapter. Read and Edit share a card; Train has its own tabs and
@@ -37,8 +37,8 @@ the outline share one column as two pages, `Repertoires` and `Chapters`.
   Train, at one size for as long as Train is up.
 - **Top line** — `Your repertoires`, or the two pages' tabs, and at the end the
   one button for today: `Review 12` while lines are due, else `Learn` while
-  there are lines never trained, or `Resume` while a lesson is paused (not on
-  Train, which has its own). With nothing to do, during a lesson and until the
+  there are lines never trained, or `Resume` while a lesson is paused. It is
+  not there beside Train, which has buttons of its own. With nothing to do, during a lesson and until the
   lines are counted there is no button. It starts a sitting over the opening
   book in use; resting on it says how many and of which book, and for `Learn`
   how many come due tomorrow. Paused chapters, excluded lines and model games
@@ -67,8 +67,7 @@ the outline share one column as two pages, `Repertoires` and `Chapters`.
   repertoires.` with `Try again`; a folder that could not be read is named
   above the list
   (`<name> could not be read: <reason>`).
-- **Outline header** — the repertoire's name (`Chapters` on the tab of a
-  shared column), then `Find a chapter or line`, a filter toggle (`Show only
+- **Outline header** — `Find a chapter or line`, a filter toggle (`Show only
   lines through the board position`) and a `+` (`New chapter…`), shown once
   the repertoire has a chapter.
 - **Outline chapter row** — name (bold and accented when open; muted for a

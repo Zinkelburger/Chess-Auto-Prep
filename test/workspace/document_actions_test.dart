@@ -74,8 +74,8 @@ void main() {
     expect(labels(), isNot(contains('Edit moves')));
   });
 
-  test('Undo and Redo are offered while the strip is shut, once there is '
-      'something to step to', () async {
+  test('Undo and Redo are offered with the strip open or shut, once there '
+      'is something to step to', () async {
     AppAction named(String label) =>
         actions().singleWhere((a) => a.label == label);
     expect(labels(), isNot(contains('Undo')));
@@ -84,8 +84,7 @@ void main() {
     expect(labels(), contains('Undo'));
     expect(labels(), isNot(contains('Redo')));
     editing.value = true;
-    expect(labels(), isNot(contains('Undo')));
-    editing.value = false;
+    expect(labels(), contains('Undo'));
     named('Undo').run!();
     await pumpEventQueue();
     expect(fixture.session.commentAt(NodePath.of([0])), isNot('A note'));

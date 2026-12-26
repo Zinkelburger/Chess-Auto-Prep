@@ -12,7 +12,7 @@ import 'trainer_state.dart';
 /// What there is to train today, as one button at the end of the list's top
 /// line: `Review 2` while lines of the opening book in use are due, `Learn`
 /// while it has new ones, `Resume` while a lesson is paused. With nothing to
-/// do it is not there.
+/// do, and beside Train with its own ways in, it is not there.
 class TodayButton extends StatefulWidget {
   const TodayButton({
     super.key,
@@ -27,8 +27,8 @@ class TodayButton extends StatefulWidget {
   final DueToday due;
   final Trainer trainer;
 
-  /// Whether Train is up beside it, with buttons of its own once it has
-  /// lines: a paused lesson is resumed there, and not from here too.
+  /// Whether Train is up beside it, with buttons of its own unless it has no
+  /// lines: one card's worth is enough.
   final bool training;
 
   final VoidCallback onReview;
@@ -78,8 +78,8 @@ class _TodayButtonState extends State<TodayButton> {
   /// What there is to do now, or null; `more` is what the label has no room
   /// to say.
   ({String label, String? short, String more, VoidCallback run})? _now() {
+    if (widget.training && trainer.state is! TrainerEmpty) return null;
     if (trainer.lesson?.suspended ?? false) {
-      if (widget.training && trainer.state is! TrainerEmpty) return null;
       return (
         label: 'Resume',
         short: null,

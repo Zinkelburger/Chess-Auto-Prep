@@ -14,8 +14,8 @@ import 'document_session.dart';
 /// ways to put another position up, after the turning of it.
 ///
 /// Saving, undoing and the engine have their controls beside the moves and
-/// the board. Undo and Redo are here only while the strip that has them is
-/// shut, and Edit only where the card has no `Read | Edit` ([editSwitch]).
+/// the board. Undo and Redo are here too, for the strip that has them is not
+/// always out, and Edit only where the card has no `Read | Edit` ([editSwitch]).
 List<AppAction> documentActions({
   required DocumentSession session,
   required ValueNotifier<bool> editing,
@@ -45,28 +45,26 @@ List<AppAction> documentActions({
       whenOpen(() => _copy(gameText(session))),
       menu: TopMenu.board,
     ),
-    if (!editing.value) ...[
-      if (!editSwitch && session.takesHandEdits)
-        AppAction(
-          'Edit moves',
-          whenOpen(() => editing.value = true),
-          menu: TopMenu.board,
-        ),
-      if (session.canUndo)
-        AppAction(
-          AppKey.undo.action,
-          () => unawaited(session.undo()),
-          shortcut: AppKey.undo.label,
-          menu: TopMenu.board,
-        ),
-      if (session.canRedo)
-        AppAction(
-          AppKey.redo.action,
-          () => unawaited(session.redo()),
-          shortcut: AppKey.redo.label,
-          menu: TopMenu.board,
-        ),
-    ],
+    if (!editing.value && !editSwitch && session.takesHandEdits)
+      AppAction(
+        'Edit moves',
+        whenOpen(() => editing.value = true),
+        menu: TopMenu.board,
+      ),
+    if (session.canUndo)
+      AppAction(
+        AppKey.undo.action,
+        () => unawaited(session.undo()),
+        shortcut: AppKey.undo.label,
+        menu: TopMenu.board,
+      ),
+    if (session.canRedo)
+      AppAction(
+        AppKey.redo.action,
+        () => unawaited(session.redo()),
+        shortcut: AppKey.redo.label,
+        menu: TopMenu.board,
+      ),
   ];
 }
 

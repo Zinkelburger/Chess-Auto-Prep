@@ -315,7 +315,7 @@ class _GameRow extends StatelessWidget {
   }
 }
 
-/// What the review marked in a game: `1?? 2?`. Where puzzles were made of
+/// The worst the review marked in a game: `1 blunder`. Where puzzles were made of
 /// it, it plays just those.
 class _Mistakes extends StatelessWidget {
   const _Mistakes({
@@ -332,11 +332,11 @@ class _Mistakes extends StatelessWidget {
   Widget build(BuildContext context) {
     final many = puzzles == 1 ? '1 puzzle' : '$puzzles puzzles';
     final said = counts?.words;
-    final words = counts?.glyphs ?? many;
+    final words = counts?.worst ?? many;
     if (puzzles == 0 || onPlay == null) {
       return Tooltip(
         message: said ?? many,
-        child: Text(words, style: monoText),
+        child: Text(words, style: Theme.of(context).textTheme.labelSmall),
       );
     }
     return Tooltip(
@@ -345,7 +345,7 @@ class _Mistakes extends StatelessWidget {
         onTap: onPlay,
         child: Text(
           words,
-          style: monoText.copyWith(
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
             color: Theme.of(context).colorScheme.primary,
           ),
         ),

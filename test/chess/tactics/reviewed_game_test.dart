@@ -33,7 +33,7 @@ void main() {
     final line = reviewedChapter().lines.single;
     final mistakes = mistakesOf(line, Side.white)!;
     expect(mistakes.puzzles, isEmpty);
-    expect(mistakes.counts.glyphs, 'clean');
+    expect(mistakes.counts.worst, 'clean');
   });
 
   test('a game no review has marked says nothing', () {
@@ -64,7 +64,7 @@ void main() {
     ], fen: '6k1/5ppp/8/8/8/8/5PPP/Q2R2K1 w - - 0 1');
     expect(writtenReviewMark(line.tree!.children.first), ReviewMark.mistake);
     final mistakes = mistakesOf(line, Side.white)!;
-    expect(mistakes.counts.glyphs, '1?');
+    expect(mistakes.counts.worst, '1 mistake');
     expect(mistakes.puzzles.single.kind, MistakeKind.mistake);
     expect(mistakes.puzzles.single.answer, ['Rd8#']);
   });
@@ -75,7 +75,7 @@ void main() {
       ReviewValue(-40, '-0.40', ['e7e5']),
       ReviewValue(-40, '-0.40', ['g1f3']),
     ]);
-    expect(mistakesOf(line, Side.white)!.counts.glyphs, 'clean');
+    expect(mistakesOf(line, Side.white)!.counts.worst, 'clean');
   });
 
   test('a mistake under the user\'s own glyph is still one', () {
@@ -89,7 +89,7 @@ void main() {
       ReviewValue(10000, '#1', ['h5f7']),
     ]);
     final mistakes = mistakesOf(line, Side.black)!;
-    expect(mistakes.counts.glyphs, '1??');
+    expect(mistakes.counts.worst, '1 blunder');
     expect(mistakes.puzzles.single.answer, ['g6']);
   });
 }

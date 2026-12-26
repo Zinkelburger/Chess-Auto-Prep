@@ -21,7 +21,7 @@ never has its own board or move tree.
 
 | Mode (`app/mode.dart`) | Shape |
 |---|---|
-| Repertoires | The list, the opening books and the chapter outline beside the workspace; its card reads, edits or trains the chapter |
+| Repertoires | The list, the opening books and the chapter outline in one column beside the workspace; its card reads, edits or trains the chapter |
 | PGN Viewer | Workspace plus a game list (collections, filters) |
 | Study | Workspace plus chapters, Lichess import/export and quiz markers |
 | My games | Your games against your book, and a sitting of the puzzles made of their mistakes, on the shared board |

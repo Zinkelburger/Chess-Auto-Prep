@@ -213,8 +213,7 @@ scrollbar. The panes share what the card has: side by side where each gets 240px
 one above the other where it does not, and the board is the same either way. So
 it is 616px in the default 1440 by 900 window and 477px at 1280 by 720, with two
 panes side by side in both. Its size follows the window and the number of engine
-lines, never what is on, and a wider or higher window never shrinks it (but for
-the outline, which opens beside the list at 1480px).
+lines, never what is on, and a wider or higher window never shrinks it.
 A divider that was dragged keeps the player's share; a double click gives it back.
 
 Panes split right or below from a tab's context menu, 8px apart; each has a
@@ -226,11 +225,11 @@ opens under the moves from its button.
 
 Spacing is a five-step scale (4, 8, 12, 16, 24); every gap is one of them,
 except `tightInset` (3), the room around the smallest labels.
-The list column starts 260px wide (300px in Players) and the outline
-220px. Below 1480px, scaled with text size, the repertoire list and chapter
-outline share one 260px column with Repertoires/Chapters tabs; both remain
-available and keep their searches. Wider windows show both columns. The
-dividers drag, and so does the gap between two tool panes. Rendered pane widths respect the
+There is one list column, 260px wide to start with (300px in Players), at every
+window width: a wider window gives its room to the board and the card. In
+Repertoires the list and the open repertoire's chapters are two pages of it,
+Repertoires and Chapters, each keeping its search. The
+divider drags, and so does the gap between two tool panes. Rendered pane widths respect the
 panes' least, including nested splits, while keeping the player's saved
 proportions for wider windows. Minimums keep content usable: 180px for a list,
 140px for a pane's height, 320px for the board column, 320px for the reading card,
@@ -391,6 +390,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Player and clock:** a game read from a file has, at the right end of each hand's row, the player's name (Body Small, full ink; rating muted) over the seat's clock in 16px mono, 600; the clock of the player on move in full ink, the other muted. Under 40px of height the name sits beside the clock. The name is cut short before the clock ever is.
 
 ### Lessons
+- **Start:** what is trained, its counts, the one or two ways to begin, then the lines. A control for the list is there only with a list it is for: a switch where there are two lists, a search over more than 12 rows, ticks while lines are being chosen. What is seldom wanted is in the `⋯`, where a setting that is on has a tick.
 - **Board:** larger than on Read and Edit, for it is all there is to look at. Its size may change when Train is entered or left, never during a lesson or between two.
 - **Verdict:** on the board, as a badge, at once. The words beside it keep still: the prompt does not flicker through `Correct` between two questions, and only a miss changes it.
 - **Motion:** a move slides in 200 ms, long enough to follow; a jump to another place or line does not slide. Nothing slides when the system asks for less motion.

@@ -235,7 +235,9 @@ Top to bottom, left to right:
   pane in the reading prose size, named `Note on 9... b5` or `Note before the
   first move`. It is the same note the moves show under the move and commits
   the same way (leaving the box, Ctrl+Enter, moving to another move). While it
-  is up the edit strip keeps no second box for it. Blank while part of the game is hidden.
+  is up the edit strip keeps no second box for it. Under a tool that is
+  not about the move, such as `Expectimax`, `Replies` or `Audit` alone, the strip
+  gives up its marks and note, and has only what needs an answer. Blank while part of the game is hidden.
 - **Explorer** — a source row `Book | Masters | Lichess | TWIC | This file |
   My games` (one typeable `Database` box when narrow), `Filters` at its end for
   the chosen source's chips (folded by default; Lichess `Speed` and `Rating`,
@@ -510,8 +512,8 @@ document in `settings.json` `workspaceLayouts`; a chapter never arranged
 starts as its repertoire was last arranged. View ▸ `Reset layout`
 restores the mode's default. The board and the panes are
 resized by dragging their dividers (a pane also from its `+`: `More room` /
-`Less room`). The list and the outline go no wider than leaves the board and
-the panes beside it their least width, and give way when the window shrinks.
+`Less room`). The list column goes no wider than leaves the board and
+the panes beside it their least width, and gives way when the window shrinks.
 In a low window the board gets smaller; the rows under it keep their width.
 
 ### Keys

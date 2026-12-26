@@ -245,12 +245,12 @@ comes back to the level it was left on, and Back and Forward keep the id.
   full strip shows, `ui/shown_scrollbars.dart` the scrollbar kept in sight.
 - Repertoires starts with one pane on Read and Edit: Moves, and Expectimax a tab
   beside it (`ActionLayout.startBuilding`; `restore` reads the two panes it
-  started as before as these tabs). Below 1480px (scaled with text size), library and
+  started as before as these tabs). Library and
   chapter navigation share one column with Repertoires/Chapters tabs
-  (`NavigationPages`); wider windows show both columns. Both pages retain their
+  (`NavigationPages`) at every width. Both pages retain their
   search and selection while switching or resizing, and what is due ends the
   line of their tabs, or the column where that has no room
-  (`ModeView.pagedList`). Hiding the compact column
+  (`ModeView.pagedList`). Hiding the column
   hides both pages; Positions selects the list page. Full names remain available
   in tooltips, and outline rows grow with larger text.
   The gap between two panes is a divider: dragged, it sets
