@@ -186,7 +186,8 @@ final class Files extends Act {
   String toString() => 'Files($what${n == 0 ? '' : ', $n'})';
 }
 
-/// One of the keys bound to [key].
+/// One of the keys bound to [key]; for [AppKey.typeMove], which has none of its
+/// own, the letters of one of the board's moves.
 final class Press extends Act {
   Press(this.key, [this.which = 0]);
 
@@ -381,8 +382,11 @@ Act _act(Rand r, Profile profile) {
 
 Press _press(Rand r) {
   final key = r.pick(AppKey.values);
-  return Press(key, r.nextInt(key.keys.length));
+  return Press(key, r.nextInt(waysToPress(key)));
 }
+
+/// How many acts [key] has: its keys, or as many moves as a board may have.
+int waysToPress(AppKey key) => key == AppKey.typeMove ? 40 : key.keys.length;
 
 /// Sittings of up to [most] acts.
 Generator<Sitting> sittings({int most = 24}) => Generator((r) {
