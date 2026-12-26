@@ -1,8 +1,12 @@
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/features/library/library_panel.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/ui/search_field.dart';
+import 'package:chess_auto_prep/workspace/board/board_view.dart';
 import 'package:chess_auto_prep/workspace/board/move_field.dart';
 import 'package:chess_auto_prep/workspace/document/session_results.dart';
+import 'package:chess_auto_prep/workspace/reading/comment_field.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,7 +15,7 @@ import '../support/my_games_parts.dart';
 import '../support/repertoire_sides.dart';
 import '../support/window_fixture.dart';
 
-/// The move field under the board, in each place the user plays moves:
+/// Moves typed with no field to click, in each place the user plays moves:
 /// a typed move takes the path a move made on the board takes, so it is
 /// saved, taken back, judged and graded the same.
 void main() {
@@ -24,16 +28,15 @@ void main() {
     matching: find.byType(TextField),
   );
 
-  bool fieldHasFocus(WidgetTester tester) =>
-      tester.widget<TextField>(field).focusNode!.hasFocus;
-
   String kidOnDisk() => switch (w.store.documents[kidMain]) {
     Opened(:final text) => text,
     _ => '',
   };
 
-  String words(WidgetTester tester) =>
-      tester.widget<TextField>(field).controller!.text;
+  /// The words in the box; null while it is not up.
+  String? words(WidgetTester tester) => field.evaluate().isEmpty
+      ? null
+      : tester.widget<TextField>(field).controller!.text;
 
   /// The window with the KID chapter open: Black to move after 1. e4.
   Future<void> openKid(WidgetTester tester) async {
@@ -54,10 +57,32 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> clickField(WidgetTester tester) async {
-    await tester.tap(field);
+  /// Presses the keys of [text] where the focus is, with no frame between
+  /// them: a fast typist, or a busy computer.
+  Future<void> press(WidgetTester tester, String text) async {
+    for (final letter in text.split('')) {
+      await tester.sendKeyEvent(
+        LogicalKeyboardKey(letter.toLowerCase().codeUnitAt(0)),
+        character: letter,
+      );
+    }
+  }
+
+  Future<void> type(WidgetTester tester, String text) async {
+    for (final letter in text.split('')) {
+      await press(tester, letter);
+      await tester.pumpAndSettle();
+    }
+  }
+
+  /// A click on the board, which every platform takes the focus from a text
+  /// field for when it is a mouse's.
+  Future<void> clickBoard(WidgetTester tester) async {
+    await tester.tap(find.byType(BoardView), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
   }
+
+  const refused = 'That move is not legal here.';
 
   testWidgets('on Train a new move is not added to the repertoire; a '
       'new analysis tab takes it', (tester) async {
@@ -89,26 +114,25 @@ void main() {
   });
 
   group('on a chapter', () {
-    testWidgets('a click puts the keys in the field, and a new move is '
+    testWidgets('a move\'s first letter brings its box up, and the move is '
         'played into the chapter the moment it is named', (tester) async {
       await openKid(tester);
-      expect(find.byTooltip('Type a move'), findsOneWidget);
-      expect(fieldHasFocus(tester), isFalse);
-      await clickField(tester);
-      expect(fieldHasFocus(tester), isTrue);
-      await tester.enterText(field, 'N');
-      await tester.pump();
+      expect(words(tester), isNull);
+      await type(tester, 'N');
+      expect(words(tester), 'N');
       expect(
         w.session.cursor.value,
         const NodePath.root(),
         reason: 'which knight?',
       );
-      await tester.enterText(field, 'Nf6');
-      await tester.pumpAndSettle();
+      await type(tester, 'f6');
       expect(w.session.cursor.currentMove?.san, 'Nf6');
       expect(kidOnDisk(), contains('Nf6'), reason: 'saved');
-      expect(words(tester), isEmpty);
-      expect(fieldHasFocus(tester), isTrue, reason: 'the next move goes too');
+      expect(words(tester), isNull, reason: 'played, so out of the way');
+      await type(tester, 'd4');
+      expect(w.session.cursor.currentMove?.san, 'd4');
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      expect(w.session.cursor.currentMove?.san, 'Nf6', reason: 'keys are back');
     });
 
     testWidgets('a move the chapter holds is followed, not written again', (
@@ -116,9 +140,7 @@ void main() {
     ) async {
       await openKid(tester);
       final before = kidOnDisk();
-      await clickField(tester);
-      await tester.enterText(field, 'c5');
-      await tester.pumpAndSettle();
+      await type(tester, 'c5');
       expect(w.session.cursor.value, NodePath.of([0]));
       expect(kidOnDisk(), before);
     });
@@ -126,70 +148,206 @@ void main() {
     testWidgets('a move typed before the board shows the one before it is '
         'played too', (tester) async {
       await openKid(tester);
-      await clickField(tester);
-      for (final (letter, key) in [
-        ('c', LogicalKeyboardKey.keyC),
-        ('5', LogicalKeyboardKey.digit5),
-        ('N', LogicalKeyboardKey.keyN),
-        ('f', LogicalKeyboardKey.keyF),
-        ('3', LogicalKeyboardKey.digit3),
-      ]) {
-        // No frame between them: a fast typist, or a busy computer.
-        await tester.sendKeyEvent(key, character: letter);
-      }
+      await press(tester, 'c5Nf3');
       await tester.pumpAndSettle();
       expect(w.session.cursor.currentMove?.san, 'Nf3');
-      expect(words(tester), isEmpty);
+      expect(words(tester), isNull);
     });
 
-    testWidgets('Enter plays the one move the words leave', (tester) async {
+    testWidgets('Enter plays the one move the words leave, and asks for more '
+        'when they leave several', (tester) async {
       await openKid(tester);
-      await clickField(tester);
-      await tester.enterText(field, 'Nh');
-      await tester.pump();
+      await type(tester, 'N');
+      await key(tester, LogicalKeyboardKey.enter);
+      expect(find.text('Specify the full move, such as Ngf3.'), findsOneWidget);
+      await type(tester, 'h');
       expect(w.session.cursor.value, const NodePath.root());
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
+      await key(tester, LogicalKeyboardKey.enter);
       expect(w.session.cursor.currentMove?.san, 'Nh6');
-      expect(fieldHasFocus(tester), isTrue);
+      expect(words(tester), isNull);
     });
 
-    testWidgets('words no move is written as are marked, never played or '
-        'asked about', (tester) async {
+    testWidgets('words no move is written as say so, are never played, and '
+        'can be put right', (tester) async {
       await openKid(tester);
-      await clickField(tester);
-      await tester.enterText(field, 'Ke7');
-      await tester.pump();
-      final error = Theme.of(tester.element(field)).colorScheme.error;
-      final border = tester
-          .widget<TextField>(field)
-          .decoration!
-          .enabledBorder!
-          .borderSide;
-      expect(border.color, error);
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
+      await type(tester, 'Ke7');
+      expect(find.text(refused), findsOneWidget);
+      await key(tester, LogicalKeyboardKey.enter);
       expect(w.session.cursor.value, const NodePath.root());
       expect(find.byType(Dialog), findsNothing);
       expect(words(tester), 'Ke7', reason: 'left to be put right');
-      expect(find.text('That move is not legal here.'), findsOneWidget);
+      await tester.enterText(field, 'Nf');
+      await tester.pumpAndSettle();
+      expect(find.text(refused), findsNothing);
+      await tester.enterText(field, '');
+      await tester.pumpAndSettle();
+      expect(words(tester), isNull, reason: 'nothing left to say');
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Esc clears the words and gives the keys back to the board', (
+    testWidgets('Esc puts the box away and gives the keys back', (
       tester,
     ) async {
       await openKid(tester);
-      await clickField(tester);
-      await tester.enterText(field, 'N');
-      await tester.pump();
-      await key(tester, LogicalKeyboardKey.keyF);
+      await type(tester, 'Nf');
+      expect(words(tester), 'Nf');
       expect(w.session.flipped, isFalse, reason: 'the words have the keys');
       await key(tester, LogicalKeyboardKey.escape);
-      expect(words(tester), isEmpty);
-      expect(fieldHasFocus(tester), isFalse);
-      await key(tester, LogicalKeyboardKey.keyF);
+      expect(words(tester), isNull);
+      await type(tester, 'f');
       expect(w.session.flipped, isTrue, reason: 'the keys are back');
+      expect(words(tester), isNull);
+    });
+
+    testWidgets('F flips the board, and is the f pawn\'s when its move '
+        'follows', (tester) async {
+      await openKid(tester);
+      await type(tester, 'f');
+      expect(w.session.flipped, isTrue);
+      await type(tester, 'e5');
+      expect(w.session.flipped, isTrue, reason: 'fe5 is no move here');
+      expect(w.session.cursor.currentMove?.san, 'e5');
+      await type(tester, 'f');
+      expect(w.session.flipped, isFalse);
+      await type(tester, 'f');
+      expect(w.session.flipped, isTrue);
+      await type(tester, '4');
+      expect(w.session.cursor.currentMove?.san, 'f4');
+      expect(w.session.flipped, isFalse, reason: 'that F was a letter');
+    });
+
+    testWidgets('a press on the board puts the box away and is the board\'s', (
+      tester,
+    ) async {
+      await openKid(tester);
+      await type(tester, 'N');
+      await clickBoard(tester);
+      expect(words(tester), isNull);
+      await type(tester, 'c5');
+      expect(w.session.cursor.value, NodePath.of([0]));
+    });
+
+    testWidgets('letters typed in a note, a search or a dialog are no move; '
+        'back on the board they are', (tester) async {
+      await openKid(tester);
+      final note = find.descendant(
+        of: find.byType(CommentField),
+        matching: find.byType(TextField),
+      );
+      final search = find.descendant(
+        of: find.byType(SearchField),
+        matching: find.byType(TextField),
+      );
+      for (final box in [note, search]) {
+        await tester.tap(box.first);
+        await tester.pumpAndSettle();
+        await type(tester, 'Nf6 c5');
+        expect(words(tester), isNull);
+        expect(w.session.cursor.value, const NodePath.root());
+        await clickBoard(tester);
+        await type(tester, 'c5');
+        expect(w.session.cursor.value, NodePath.of([0]), reason: '$box');
+        await key(tester, LogicalKeyboardKey.home);
+      }
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.comma);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
+      await type(tester, 'c5');
+      expect(w.session.cursor.value, const NodePath.root());
+      await key(tester, LogicalKeyboardKey.escape);
+      if (find.byType(Dialog).evaluate().isNotEmpty) {
+        await key(tester, LogicalKeyboardKey.escape);
+      }
+      expect(find.byType(Dialog), findsNothing);
+      await type(tester, 'c5');
+      expect(w.session.cursor.value, NodePath.of([0]));
+    });
+
+    testWidgets('moves typed faster than the board shows them are each read '
+        'where they are played', (tester) async {
+      await openKid(tester);
+      await type(tester, 'd5');
+      await key(tester, LogicalKeyboardKey.home);
+      // Both sides have a move written Nd5 here, so the second is only the
+      // knight of the side to move once the first is on the board.
+      await press(tester, 'Nf6Nc3Nd5Nxd5');
+      await tester.pumpAndSettle();
+      expect(w.session.cursor.currentMove?.san, 'Nxd5');
+      expect(words(tester), isNull);
+      expect(w.session.flipped, isFalse);
+    });
+
+    testWidgets('an f pawn\'s move typed before the board shows the one '
+        'before it is that move, and the board is not left turned', (
+      tester,
+    ) async {
+      await openKid(tester);
+      await press(tester, 'c5f4');
+      await tester.pumpAndSettle();
+      expect(w.session.cursor.currentMove?.san, 'f4');
+      expect(w.session.flipped, isFalse);
+    });
+
+    testWidgets('Enter right after a typed move ends it and does nothing '
+        'else', (tester) async {
+      await openKid(tester);
+      await type(tester, 'c5');
+      await type(tester, 'd4');
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      await type(tester, 'a3');
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      // At the move before the variations: c5 has them after it.
+      await type(tester, 'c5');
+      final at = w.session.cursor.value;
+      expect(w.session.tree!.nodeAt(at)!.children.length, greaterThan(1));
+      await key(tester, LogicalKeyboardKey.enter);
+      expect(w.session.cursor.value, at, reason: 'the Enter was the move\'s');
+      await key(tester, LogicalKeyboardKey.enter);
+      expect(w.session.cursor.value, isNot(at), reason: 'this one is not');
+    });
+
+    testWidgets('leaving the window with a move half typed and coming back '
+        'finds the words and the keys', (tester) async {
+      await openKid(tester);
+      await type(tester, 'N');
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+        await tester.pumpAndSettle();
+      }
+      await type(tester, 'f6');
+      expect(w.session.cursor.currentMove?.san, 'Nf6');
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      expect(w.session.cursor.value, const NodePath.root());
+    }, variant: TargetPlatformVariant.desktop());
+
+    testWidgets('the box has a name for a screen reader', (tester) async {
+      final handle = tester.ensureSemantics();
+      await openKid(tester);
+      await type(tester, 'N');
+      final data = tester.getSemantics(field).getSemanticsData();
+      expect(data.label, contains('Typed move'));
+      expect(data.value, 'N');
+      expect(data.flagsCollection.isTextField, isTrue);
+      handle.dispose();
+    });
+
+    testWidgets('a menu that was open leaves the keys to the board', (
+      tester,
+    ) async {
+      await openKid(tester);
+      await tester.tap(find.text('File'));
+      await tester.pumpAndSettle();
+      await type(tester, 'c5');
+      expect(w.session.cursor.value, const NodePath.root());
+      await key(tester, LogicalKeyboardKey.escape);
+      await type(tester, 'c5');
+      expect(w.session.cursor.value, NodePath.of([0]));
     });
   });
 
@@ -197,17 +355,14 @@ void main() {
     tester,
   ) async {
     await openKid(tester);
-    await clickField(tester);
-    await tester.enterText(field, 'Ke7');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-    expect(find.text('That move is not legal here.'), findsOneWidget);
+    await type(tester, 'Ke7');
+    expect(find.text(refused), findsOneWidget);
     w.requests.toTrain();
     await tester.pumpAndSettle();
     w.lineTrainer.learn();
     await tester.pumpAndSettle();
-    expect(words(tester), isEmpty);
-    expect(find.text('That move is not legal here.'), findsNothing);
+    expect(words(tester), isNull);
+    expect(find.text(refused), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -215,15 +370,12 @@ void main() {
     tester,
   ) async {
     await openKid(tester);
-    await clickField(tester);
-    await tester.enterText(field, 'Ke7');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-    expect(find.text('That move is not legal here.'), findsOneWidget);
+    await type(tester, 'Ke7');
+    expect(find.text(refused), findsOneWidget);
     w.session.cursor.forward();
     await tester.pumpAndSettle();
-    expect(words(tester), isEmpty);
-    expect(find.text('That move is not legal here.'), findsNothing);
+    expect(words(tester), isNull);
+    expect(find.text(refused), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -234,16 +386,33 @@ void main() {
     await w.requests.analysis.newAnalysisBoard();
     await tester.pumpAndSettle();
     expect(w.session.isScratch, isTrue);
-    await clickField(tester);
-    await tester.enterText(field, 'e2e4');
-    await tester.pumpAndSettle();
+    await type(tester, 'e2e4');
     expect(w.session.cursor.currentMove?.san, 'e4');
-    await key(tester, LogicalKeyboardKey.escape);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
     expect(w.session.tree?.children, isEmpty);
+  });
+
+  testWidgets('a typed f pawn\'s move is played on the analysis board the '
+      'way up it was, which its file keeps', (tester) async {
+    await w.pumpShell(tester);
+    await w.requests.analysis.newAnalysisBoard();
+    await tester.pumpAndSettle();
+    final side = w.session.orientation;
+    final playedOn = <Object>[];
+    void look() {
+      if (w.session.cursor.currentMove?.san == 'f4') {
+        playedOn.add(w.session.orientation);
+      }
+    }
+
+    w.session.anyChange.addListener(look);
+    await type(tester, 'f4');
+    w.session.anyChange.removeListener(look);
+    expect(playedOn, isNotEmpty);
+    expect(playedOn, everyElement(side));
   });
 
   testWidgets('on a puzzle a typed move is judged as the board judges it, '
@@ -254,18 +423,47 @@ void main() {
     await tester.tap(find.byTooltip('Play 4 puzzles'));
     await tester.pumpAndSettle();
     expect(find.text('Black to play · 2 moves'), findsOneWidget);
-    await clickField(tester);
-    await tester.enterText(field, 'd5');
-    await tester.pumpAndSettle();
+    await type(tester, 'd5');
     expect(find.text('Incorrect — d5 is not it.'), findsOneWidget);
-    await tester.enterText(field, 'e5');
-    await tester.pumpAndSettle();
+    await type(tester, 'e5');
     expect(find.text('Correct! (1/2)'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(w.session.cursor.currentMove?.san, 'Nf3', reason: 'the reply came');
     expect(w.session.tree?.children.map((move) => move.san), ['e5']);
   });
+
+  testWidgets('a Space typed after a move on a puzzle does not give the '
+      'answer away; the next one does', (tester) async {
+    await w.pumpShell(tester);
+    w.requests.toPuzzles();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Play 4 puzzles'));
+    await tester.pumpAndSettle();
+    await type(tester, 'd5');
+    await key(tester, LogicalKeyboardKey.space);
+    expect(find.text('Incorrect — d5 is not it.'), findsOneWidget);
+    await key(tester, LogicalKeyboardKey.space);
+    expect(find.text('Incorrect — d5 is not it.'), findsNothing);
+  });
+
+  testWidgets('in a Train drill a click on the board puts the box away and '
+      'the lesson has its keys again', (tester) async {
+    await openKid(tester);
+    w.requests.toTrain();
+    await tester.pumpAndSettle();
+    w.lineTrainer.learn();
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.space);
+    expect(find.text('Your move'), findsOneWidget);
+    final lesson = FocusManager.instance.primaryFocus;
+    expect(lesson?.debugLabel, 'lesson');
+    await type(tester, 'c');
+    expect(words(tester), 'c');
+    await clickBoard(tester);
+    expect(words(tester), isNull);
+    expect(FocusManager.instance.primaryFocus, lesson);
+  }, variant: TargetPlatformVariant.desktop());
 
   testWidgets('in a Train drill a letter typed on the lesson starts the '
       'move, which is graded; the lesson then has the keys again', (
@@ -284,15 +482,14 @@ void main() {
     expect(find.text('Your move'), findsOneWidget);
     await key(tester, LogicalKeyboardKey.keyC);
     expect(words(tester), 'c');
-    expect(fieldHasFocus(tester), isTrue);
-    // The rest is typed into the field, after the letter that opened it.
+    // The rest is typed into the box, after the letter that opened it.
     await tester.sendKeyEvent(LogicalKeyboardKey.digit5, character: '5');
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     final attempt = w.progress.attempts.single;
     expect(attempt.played, 'c5');
     expect(attempt.correct, isTrue);
-    expect(fieldHasFocus(tester), isFalse, reason: 'the lesson has the keys');
+    expect(words(tester), isNull, reason: 'the lesson has the keys');
     // On a desktop a field selects its words as the focus comes, and the
     // second letter would replace the first.
   }, variant: TargetPlatformVariant.desktop());

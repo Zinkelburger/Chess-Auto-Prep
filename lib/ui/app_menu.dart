@@ -88,6 +88,16 @@ class _AppMenuState extends State<AppMenu> {
 
   void _closed() {
     FocusManager.instance.removeListener(_moved);
+    // Given back while the rows are still there: a focus that goes with them
+    // is not told to what is around the menu, and the list row it ends would
+    // stay lit as the one the keyboard is on.
+    final row = _first.currentContext;
+    if (mounted && row != null && row.mounted) {
+      final menu = FocusScope.of(row, createDependency: false);
+      if (menu.hasFocus) {
+        menu.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
+      }
+    }
     widget.onClose?.call();
     if (mounted) setState(() => _open = false);
   }

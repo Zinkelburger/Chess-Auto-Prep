@@ -20,13 +20,13 @@ import 'engine_settings.dart';
 import 'engine_status.dart';
 
 /// The engine's lines for the position on the board, laid out as the old
-/// app's engine bar: a labelled sliding switch and the engine's status —
-/// depth, speed, nodes and name — then one fixed-height row per MultiPV
+/// app's engine bar: a labelled sliding switch and, while it is on, the
+/// engine's status — depth, speed, nodes and name — then one fixed-height row per MultiPV
 /// line, each a score gutter and the line's moves. The score is read in the
 /// gutter and nowhere larger.
 ///
 /// A row keeps its height while it has no line yet, so the moves below never
-/// jump as lines arrive; switched off, only the switch and status remain.
+/// jump as lines arrive; switched off, only the switch and the gear remain.
 /// Resting the pointer on a move draws the line's first move on the board
 /// and floats the position further in ([MoveHover]); clicking a move plays
 /// the line up to it.
@@ -185,8 +185,8 @@ double enginePaneHeight(EngineAnalysis analysis) =>
     engineBarHeight +
     max(analysis.multiPv, engineSettingRows) * engineRowHeight;
 
-/// A sliding switch beside the engine's status, visible when off too, the
-/// threat's crosshair and the settings' gear.
+/// A sliding switch, the engine's status and the threat's crosshair while it
+/// is on, and the settings' gear.
 class _Header extends StatelessWidget {
   const _Header({
     required this.analysis,
@@ -203,8 +203,9 @@ class _Header extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final best = analysis.snapshot?.best;
+    // Off, the switch alone says it.
     final (List<String> status, Color? colour) = switch (analysis.state) {
-      EngineOff() => (const ['Off'], null),
+      EngineOff() => (const [], null),
       EngineStarting() => (const ['Starting…'], null),
       EngineFailed(:final reason) => ([reason], scheme.error),
       EnginePaused(:final reason) => ([reason], scheme.onSurfaceVariant),
@@ -229,36 +230,34 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(width: Space.xs),
           Text('Engine', style: text.labelSmall),
-          const SizedBox(width: Space.s),
-          const SizedBox(width: Space.xs),
+          const SizedBox(width: Space.m),
           Expanded(
-            child: Tooltip(
-              message: status.first,
-              child: LongestFit(
-                choices: status,
-                // Figures of one width, so the numbers ticking over do not
-                // shuffle the words after them.
-                style: text.labelSmall?.copyWith(
-                  color: colour,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+            child: status.isEmpty
+                ? const SizedBox.shrink()
+                : Tooltip(
+                    message: status.first,
+                    child: LongestFit(
+                      choices: status,
+                      // Figures of one width, so the numbers ticking over do
+                      // not shuffle the words after them.
+                      style: text.labelSmall?.copyWith(
+                        color: colour,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+          ),
+          if (analysis.enabled)
+            _HeaderToggle(
+              icon: AppIcons.threat,
+              tooltip: analysis.threatShown ? 'Hide threat' : 'Show threat',
+              selected: analysis.threatShown,
+              onPressed: () => unawaited(
+                settings.update(
+                  settings.value.copyWith(engineThreat: !analysis.threatShown),
                 ),
               ),
             ),
-          ),
-          _HeaderToggle(
-            icon: AppIcons.threat,
-            tooltip: analysis.threatShown ? 'Hide threat' : 'Show threat',
-            selected: analysis.threatShown,
-            onPressed: analysis.enabled
-                ? () => unawaited(
-                    settings.update(
-                      settings.value.copyWith(
-                        engineThreat: !analysis.threatShown,
-                      ),
-                    ),
-                  )
-                : null,
-          ),
           _HeaderToggle(
             icon: AppIcons.settings,
             tooltip: settingsOpen.value ? 'Show lines' : 'Engine settings',
@@ -283,7 +282,7 @@ class _HeaderToggle extends StatelessWidget {
   final IconData icon;
   final String tooltip;
   final bool selected;
-  final VoidCallback? onPressed;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {

@@ -229,8 +229,8 @@ final class MyGamesView extends ModeView {
       _training.tactics.ofGame(checked.game.id).length;
 
   @override
-  Widget list(Widget toggle) => ListenableBuilder(
-    listenable: _requests,
+  Widget list() => ListenableBuilder(
+    listenable: Listenable.merge([_requests, workspace.books]),
     builder: (context, _) => MyGamesPanel(
       games: _training.myGames,
       set: _training.tactics,
@@ -238,12 +238,7 @@ final class MyGamesView extends ModeView {
       shown: _parts.part,
       onPart: _parts.turnTo,
       onPlay: _play,
-      bookChip: BookChip(
-        books: workspace.books,
-        onEdit: _requests.editBooks,
-        small: true,
-      ),
-      trailing: toggle,
+      tools: bookActions(context, workspace.books, onEdit: _requests.editBooks),
       child: _parts.part == MyGamesPart.puzzles ? _puzzleList() : _gamesList(),
     ),
   );

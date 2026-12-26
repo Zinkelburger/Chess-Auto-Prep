@@ -138,8 +138,8 @@ What each line asks is what its file gives: a move corrected on Edit, in the
 middle of a sitting or while it is paused, is the move asked for from then on.
 A line whose moves are the same goes on where it was, one whose moves changed
 starts again keeping its misses in the moves it still has, and one that is no
-longer there is not asked. Play on the board or type SAN/UCI in the move
-field; the next move may be typed while the reply is on its way. On Train the
+longer there is not asked. Play on the board or type the move in SAN or
+UCI ([typing a move](workspace.md#actions)); the next move may be typed while the reply is on its way. On Train the
 board is as large as the window's height allows, in what the card leaves of the width, and
 keeps that size and place from one sitting to the next.
 While a lesson has the board nothing done by hand changes the document behind

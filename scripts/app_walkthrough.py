@@ -111,7 +111,7 @@ def perform(line: str) -> bool:
         call("tap", x=150, y=20)
         # The menu's rows, not a tab or a heading that says the same.
         rows = [i["rect"] for i in call("dump")["items"]
-                if i["kind"] == "text" and i["value"] == " ".join(plain) and i["rect"][0] == 116]
+                if i["kind"] == "text" and i["value"] == " ".join(plain) and i["rect"][0] == 150]
         if not rows:
             raise Missed(f"no mode {plain}")
         call("tap", x=rows[-1][0], y=rows[-1][1] + rows[-1][3] / 2)
@@ -121,6 +121,12 @@ def perform(line: str) -> bool:
         time.sleep(float(plain[0]))
     elif cmd == "press":
         call("press", name=plain[0])
+    elif cmd == "move":
+        # Typed as a player does, on whatever has the keys.
+        for letter in plain[0]:
+            call("press", name=letter, settle="false")
+        if args.get("settle") != "false":
+            call("settle")
     else:
         return reach(cmd, args)
     return False

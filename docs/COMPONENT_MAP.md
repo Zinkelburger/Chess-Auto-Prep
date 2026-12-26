@@ -77,7 +77,7 @@ comes back to the level it was left on, and Back and Forward keep the id.
   keeps the scope, picks and pauses; `TrainingOptions` persists the repertoire,
   review choice and pauses. `TrainingQueues` is what of the scope is due, new,
   paused or next, worked out from both. `DueToday` counts what is due for the
-  list (`TodayStrip`), reading only the files with a line due today or tomorrow.
+  list (`TodayButton`, `TodayProblem`), reading only the files with a line due today or tomorrow.
   The lesson puts its position, verdict, arrows and slide on the board through
   one `BoardClaim` (`Trainer.board`, then `Trainer.recap` once it is over);
   `BoardBadge` in `workspace/board/` is the mark on a square's corner.
@@ -131,7 +131,7 @@ comes back to the level it was left on, and Back and Forward keep the id.
   [the viewer spec](features/pgn-viewer.md#actions).
 - Study uses the same document session for chapters, tags, starts, cleanup,
   quiz markers, import/export and retained retry commands. `studyTabs` and
-  `Train study` expose the shared trainer without leaving Study; Train opens
+  `Train` over the chapters expose the shared trainer without leaving Study; Train opens
   under the moves. The chapter
   list has search, drag ordering and move-to-position; the import preview joins
   PGN files, pasted PGN and Lichess URLs with new/current-study destinations.
@@ -246,8 +246,9 @@ comes back to the level it was left on, and Back and Forward keep the id.
   started as before as these tabs). Below 1480px (scaled with text size), library and
   chapter navigation share one column with Repertoires/Chapters tabs
   (`NavigationPages`); wider windows show both columns. Both pages retain their
-  search and selection while switching or resizing, and what is due stands over
-  both (`ModeView.pagedList`). Hiding the compact column
+  search and selection while switching or resizing, and what is due ends the
+  line of their tabs, or the column where that has no room
+  (`ModeView.pagedList`). Hiding the compact column
   hides both pages; Positions selects the list page. Full names remain available
   in tooltips, and outline rows grow with larger text.
   The gap between two panes is a divider: dragged, it sets

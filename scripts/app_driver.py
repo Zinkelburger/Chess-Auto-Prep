@@ -10,7 +10,7 @@
     driver.py scroll text=… [dy=300] [dx=0]
     driver.py show text=…                       scroll until a target that is out of sight shows
     driver.py drag x=10 y=20 | text=… [dx=0] [dy=0]   press, move, release
-    driver.py press Escape                      one key, where the focus is
+    driver.py press Escape                      one key, or one character, where the focus is
     driver.py resize 1440x900                   the window, up to the display's 3840x2400
     driver.py textscale 1.25                    the desktop's text size, while the app runs
     driver.py ss [name]                         screenshot → SHOTS/<name>.png

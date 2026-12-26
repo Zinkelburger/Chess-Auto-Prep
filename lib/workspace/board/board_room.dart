@@ -9,11 +9,11 @@ import '../../ui/workspace_sizes.dart';
 /// beside it: one rule for every mode, so that going from one to another
 /// finds the board where it was.
 ///
-/// The board is as large as the height leaves over the row with the move
-/// field and the engine's room, in what the card leaves of the width. Nothing
-/// here asks whether the engine is on, what the move has to say or which tab
-/// is up, so none of those ever moves the board: only the window and the
-/// number of engine lines do.
+/// The board is as large as the height leaves over the game counter's row and
+/// the engine's room, in what the card leaves of the width. Nothing here asks
+/// whether there is a counter, whether the engine is on or which tab is up, so
+/// none of those ever moves the board: only the window and the number of
+/// engine lines do.
 
 /// The side of the largest board over its row and the engine's room in a
 /// column [height] tall. In a low window the engine gives up room for its

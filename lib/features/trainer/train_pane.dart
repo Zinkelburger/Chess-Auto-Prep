@@ -36,7 +36,7 @@ class TrainPane extends StatefulWidget {
   /// Which book is trained, shown while the scope is the book.
   final Widget? bookChip;
 
-  /// The move field under the board, which a lesson types a move into.
+  /// The move being typed on the board, which a lesson types into.
   final MoveEntry moves;
 
   /// Sends a line to be read, or the board to the place of a mistake.

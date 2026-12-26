@@ -5,8 +5,8 @@ import 'package:chess_auto_prep/features/trainer/lesson_view.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/study_files.dart';
+import 'package:chess_auto_prep/ui/column_top.dart';
 import 'package:dartchess/dartchess.dart' show Side;
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/repertoire_sides.dart';
@@ -29,7 +29,7 @@ void main() {
       await w.pumpShell(tester);
       await w.requests.openStudy(ref, chapter: 1);
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Train study'));
+      await tester.tap(find.widgetWithText(ColumnAction, 'Train'));
       await tester.pumpAndSettle();
       expect(w.lineTrainer.state, isA<TrainerEmpty>());
       expect(
@@ -54,6 +54,8 @@ void main() {
         ),
         findsOneWidget,
       );
+      // Its row scrolls in a narrow card.
+      await tester.ensureVisible(find.text('Training sides…'));
       await tester.tap(find.text('Training sides…'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Set missing to White'));
@@ -67,6 +69,7 @@ void main() {
         w.lineTrainer.studyDocument!.lines.map(studyOrientation),
         everyElement(Side.white),
       );
+      await tester.ensureVisible(find.text('This chapter'));
       await tester.tap(find.text('This chapter'));
       await tester.pumpAndSettle();
       expect((w.lineTrainer.state as TrainerReady).lines.single.game, 1);
@@ -152,7 +155,7 @@ void main() {
       expect(w.lineTrainer.selection.active, isTrue);
       await w.requests.openStudy(ref);
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Train study'));
+      await tester.tap(find.widgetWithText(ColumnAction, 'Train'));
       await tester.pumpAndSettle();
       expect(w.requests.mode, Mode.study);
       expect(w.lineTrainer.selection.active, isFalse);

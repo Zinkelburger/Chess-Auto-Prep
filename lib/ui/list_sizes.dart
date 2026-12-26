@@ -5,10 +5,6 @@ import 'theme.dart';
 /// list comes to, and the search.
 const columnLineHeight = 40.0;
 
-/// What the list comes to, with a second line under it (the opening book the
-/// due lines are counted in).
-const columnTwoLineHeight = twoLineRowHeight + Space.xs;
-
 /// A search field in a list column, as tall as a button in its line.
 const columnSearchHeight = 36.0;
 
@@ -21,9 +17,9 @@ const rowMenuWidth = 28.0;
 /// large text cuts neither word.
 const columnTabInset = paneTabInset / 2;
 
-/// The narrowest My games column whose header has room for the word on the
-/// button that gets the games; in less it is a symbol.
-const myGamesHeaderBreak = 236.0;
+/// Beside the words of the one button over a list: as little as lets
+/// `Review 128` stand beside both tabs of a column as wide as it starts out.
+const columnActionInset = Space.xs + columnTabInset;
 
 /// The digits of a game's or a chapter's number in front of its name, each at
 /// the small size.

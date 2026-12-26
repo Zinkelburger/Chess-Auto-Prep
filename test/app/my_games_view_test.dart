@@ -121,7 +121,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: darkTheme(),
-        home: Scaffold(body: myGames().list(const SizedBox())),
+        home: Scaffold(body: myGames().list()),
       ),
     );
     await tester.pump();

@@ -64,7 +64,6 @@ void main() {
             onMasterGames: (_) {},
             onDownload: (_) {},
             onBack: () {},
-            trailing: const SizedBox.shrink(),
           ),
         ),
       ),

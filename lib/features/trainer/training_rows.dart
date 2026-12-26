@@ -7,6 +7,7 @@ import '../../chess/training/records.dart';
 import '../../chess/training/sitting.dart';
 import '../../chess/training/training_line.dart';
 import '../../storage/chapter_files.dart';
+import '../../ui/list_row.dart';
 import '../../ui/move_notation.dart';
 import '../../ui/relative_time.dart';
 import '../../ui/row_actions.dart';
@@ -236,42 +237,41 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return InkWell(
+    return ListRow(
       onTap: onTap,
-      child: SizedBox(
-        height: MediaQuery.textScalerOf(context).scale(twoLineRowHeight),
-        child: Row(
-          children: [
-            ?leading,
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
-              ),
+      height: twoLineRowHeight,
+      padding: EdgeInsets.zero,
+      menu: menu.isEmpty ? null : menu,
+      child: Row(
+        children: [
+          ?leading,
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
             ),
-            if (status case final status?) ...[
-              const SizedBox(width: Space.s),
-              Text(
-                status,
-                style: strong
-                    ? theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.primary,
-                      )
-                    : theme.textTheme.bodySmall,
-              ),
-            ],
-            if (menu.isNotEmpty) RowActions(children: menu),
+          ),
+          if (status case final status?) ...[
+            const SizedBox(width: Space.s),
+            Text(
+              status,
+              style: strong
+                  ? theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.primary,
+                    )
+                  : theme.textTheme.bodySmall,
+            ),
           ],
-        ),
+        ],
       ),
     );
   }

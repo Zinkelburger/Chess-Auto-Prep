@@ -19,6 +19,7 @@ class ChapterRow extends StatelessWidget {
     required this.chapter,
     required this.onOpen,
     this.onDrop,
+    this.menu,
     this.asking = false,
     this.due = 0,
   });
@@ -36,6 +37,9 @@ class ChapterRow extends StatelessWidget {
   /// that cannot take them: the one they are being dragged out of.
   final ValueChanged<LineDrag>? onDrop;
 
+  /// What can be done to the chapter; null for nothing.
+  final List<Widget>? menu;
+
   @override
   Widget build(BuildContext context) {
     final row = _row(context);
@@ -48,39 +52,27 @@ class ChapterRow extends StatelessWidget {
     final theme = Theme.of(context);
     final heading = chapter.ref.heading;
     final rooted = !heading.startsAtTheStart;
-    return InkWell(
+    return ListRow(
       onTap: () => onOpen(chapter.ref),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: rooted
-              ? outlineRowHeight + outlineRootHeight
-              : outlineRowHeight,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: Space.m,
-            vertical: Space.xs,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _nameRow(theme),
-              if (rooted)
-                Tooltip(
-                  message: asking ? '' : heading.rootText,
-                  child: Text(
-                    asking ? '' : heading.rootText,
-                    overflow: TextOverflow.ellipsis,
-                    style: outlineRootText.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
+      menu: menu,
+      height: rooted ? outlineRowHeight + outlineRootHeight : outlineRowHeight,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _nameRow(theme),
+          if (rooted)
+            Tooltip(
+              message: asking ? '' : heading.rootText,
+              child: Text(
+                asking ? '' : heading.rootText,
+                overflow: TextOverflow.ellipsis,
+                style: outlineRootText.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
-            ],
-          ),
-        ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -91,7 +83,11 @@ class ChapterRow extends StatelessWidget {
       children: [
         Expanded(
           child: Tooltip(
-            message: chapter.name,
+            message: switch (chapter.lines) {
+              final lines? when !asking =>
+                '${chapter.name}\n${lines == 1 ? '1 line' : '$lines lines'}',
+              _ => chapter.name,
+            },
             child: Text(
               chapter.name,
               overflow: TextOverflow.ellipsis,
@@ -109,9 +105,7 @@ class ChapterRow extends StatelessWidget {
         if (draft)
           const RowFact('Proposed')
         else if (due > 0)
-          RowFact('$due due')
-        else if (chapter.lines case final lines?)
-          RowFact(lines == 1 ? '1 line' : '$lines lines'),
+          RowFact('$due due'),
       ],
     );
   }
@@ -125,12 +119,12 @@ class LineRow extends StatelessWidget {
   const LineRow({
     super.key,
     required this.line,
-    required this.current,
-    required this.selected,
-    required this.drag,
+    this.current = false,
+    this.selected = false,
+    this.drag,
     required this.onTap,
-    required this.onDrop,
-    required this.actions,
+    this.onDrop,
+    this.actions,
   });
 
   final OutlineLine line;
@@ -148,7 +142,7 @@ class LineRow extends StatelessWidget {
   final VoidCallback onTap;
 
   /// Lines dropped on this one fold into it as variations.
-  final ValueChanged<LineDrag> onDrop;
+  final ValueChanged<LineDrag>? onDrop;
 
   /// What can be done to the line; null for nothing.
   final List<Widget>? actions;
@@ -156,7 +150,8 @@ class LineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final drag = this.drag;
-    if (drag == null) return _row(context);
+    final onDrop = this.onDrop;
+    if (drag == null || onDrop == null) return _row(context);
     return LineDropTarget(
       accepts: (dropped) => !dropped.games.contains(line.game),
       onDrop: onDrop,
