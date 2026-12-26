@@ -138,8 +138,8 @@ class _Title extends StatelessWidget {
                 if (result.isNotEmpty)
                   TextSpan(
                     text: after,
-                    style: text.bodySmall?.copyWith(
-                      fontSize: text.bodyMedium?.fontSize,
+                    style: text.bodyMedium?.copyWith(
+                      color: text.bodySmall?.color,
                     ),
                   ),
               ],

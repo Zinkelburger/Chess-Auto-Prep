@@ -387,8 +387,10 @@ void main() {
 
   testWidgets('a note asked for has the caret, whether its box is there yet '
       'or not', (tester) async {
-    bool typing() =>
-        tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus;
+    bool typing() => tester
+        .widget<TextField>(find.byType(TextField).first)
+        .focusNode!
+        .hasFocus;
     final cursor = fixture.session.cursor
       ..goTo(sicilian)
       ..noteAsked.value = sicilian;

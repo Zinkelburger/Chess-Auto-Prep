@@ -110,7 +110,10 @@ void main() {
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Good move'));
-    await tester.tap(find.byTooltip('White is better'));
+    await tester.tap(find.byTooltip('Judge the position'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('White is better'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Quiz starts here'));
     await tester.tap(find.text('Quiz ends here'));
     await tester.pumpAndSettle();

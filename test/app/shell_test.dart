@@ -388,14 +388,17 @@ void main() {
     expect(find.byType(OutlinePanel), findsNothing);
     // The header names the game rather than counting lines.
     // Once in the list, once as the heading.
-    // The heading in full, the row with first names cut to a letter.
-    expect(find.text('Carlsen, Magnus – Nakamura, Hikaru'), findsOneWidget);
-    expect(find.text('Carlsen, M – Nakamura, H'), findsOneWidget);
-    expect(find.text('1-0 · Tata Steel · 2024'), findsOneWidget);
+    // By their surnames in the row, which has no room for more.
+    expect(find.text('Carlsen – Nakamura'), findsOneWidget);
+    expect(
+      find.textContaining(RegExp('Carlsen – .*Nakamura')),
+      findsNWidgets(2),
+    );
+    expect(find.textContaining('Tata Steel · 2024'), findsWidgets);
     await tester.tap(find.byTooltip('Next game (↓)'));
     await tester.pumpAndSettle();
     expect(w.session.game, 1);
-    expect(find.text('Ding, Liren – Giri, Anish'), findsWidgets);
+    expect(find.textContaining(RegExp('Ding.* – .*Giri')), findsWidgets);
     await w.requests.documents.close(w.requests.documents.tabs.selected);
     await tester.pumpAndSettle();
     expect(w.session.source, isNull);

@@ -263,7 +263,11 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
           box.maxWidth >= MediaQuery.textScalerOf(context).scale(editToolsBreak)
           ? Row(
               children: [
-                ..._editingButtons(),
+                if (widget.done) ...[
+                  _doneButton(),
+                  const SizedBox(width: Space.s),
+                ],
+                ..._stepButtons(),
                 const SizedBox(width: Space.s),
                 Expanded(child: marks),
                 ?said,
@@ -273,10 +277,8 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: Space.s,
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: _editingButtons(),
-                ),
+                if (widget.done) _doneButton(),
+                Row(mainAxisSize: MainAxisSize.min, children: _stepButtons()),
                 ?said,
                 marks,
               ],
@@ -284,27 +286,24 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
     );
   }
 
-  List<Widget> _editingButtons() => [
-    if (widget.done)
-      Padding(
-        padding: const EdgeInsets.only(right: Space.s),
-        // Save, while there is something to save, is the filled one.
-        child: _held
-            ? OutlinedButton(
-                onPressed: () => widget.editing.value = false,
-                style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                ),
-                child: const Text('Done'),
-              )
-            : FilledButton(
-                onPressed: () => widget.editing.value = false,
-                style: FilledButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                ),
-                child: const Text('Done'),
-              ),
-      ),
+  /// Save, while there is something to save, is the filled one.
+  Widget _doneButton() {
+    void close() => widget.editing.value = false;
+    const compact = VisualDensity.compact;
+    return _held
+        ? OutlinedButton(
+            onPressed: close,
+            style: OutlinedButton.styleFrom(visualDensity: compact),
+            child: const Text('Done'),
+          )
+        : FilledButton(
+            onPressed: close,
+            style: FilledButton.styleFrom(visualDensity: compact),
+            child: const Text('Done'),
+          );
+  }
+
+  List<Widget> _stepButtons() => [
     ToolButton(
       icon: AppIcons.undo,
       tooltip: AppKey.undo.tip('Undo'),

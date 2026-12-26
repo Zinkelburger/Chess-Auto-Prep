@@ -76,7 +76,25 @@ void main() {
     await tester.runAsync(loadAppFonts);
     fixture.session.setComment(sicilian, List.filled(60, 'words').join(' '));
     fixture.session.cursor.goTo(sicilian);
-    await pump(tester);
+    await tester.binding.setSurfaceSize(const Size(500, 600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Scaffold(
+          body: Column(
+            children: [
+              EditStrip(
+                session: fixture.session,
+                saver: fixture.saver,
+                editing: editing,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
     final field = find.byType(TextField);
     Color? ink() => tester.widget<TextField>(field).style?.color;
     double height() => tester.getSize(find.byType(EditStrip)).height;
