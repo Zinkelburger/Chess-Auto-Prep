@@ -3,9 +3,12 @@
 // its unfinished games and its engine score. (Sorting by a column's name is
 // in shell_players_test.dart.)
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/opening_index.dart';
+import 'package:chess_auto_prep/chess/pgn/game_text.dart';
 import 'package:chess_auto_prep/features/players/analysis_rows.dart';
 import 'package:chess_auto_prep/features/players/player_analysis.dart';
 import 'package:chess_auto_prep/features/players/player_games.dart';
+import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/ui/app_icons.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:dartchess/dartchess.dart' show Side;
@@ -88,5 +91,42 @@ void main() {
     expect(find.textContaining('+1 =0 −0 · 2 unfinished · '), findsOneWidget);
     expect(find.text('100%'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
+  });
+
+  testWidgets('a game names the opponent by surname, with the whole name on '
+      'hover and a draw as it is written elsewhere', (tester) async {
+    AnalyzedGame against(String name) => AnalyzedGame(
+      PlayerGame(file: const DocumentRef('/games.pgn'), index: 0, text: ''),
+      [PgnTag('White', name), const PgnTag('Black', 'Me')],
+      Side.black,
+      '1/2-1/2',
+    );
+    final games = [
+      against('Polgar,Judit'),
+      against('Polgar,Susan'),
+      against('Carlsen,Magnus'),
+      against('some_handle'),
+    ];
+    final corpus = PlayerCorpus(
+      games,
+      const [],
+      OpeningIndex.of(const []),
+      unmatched: 0,
+      unread: 0,
+    );
+    await show(
+      tester,
+      Column(
+        children: [
+          for (final game in games)
+            PlayerGameRow(game: game, names: corpus.names, onOpen: () {}),
+        ],
+      ),
+    );
+    for (final name in ['Polgar J', 'Polgar S', 'Carlsen', 'some_handle']) {
+      expect(find.text(name), findsOneWidget);
+    }
+    expect(find.byTooltip('Magnus Carlsen'), findsOneWidget);
+    expect(find.text('½-½'), findsNWidgets(4));
   });
 }

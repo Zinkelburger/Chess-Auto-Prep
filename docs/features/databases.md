@@ -9,7 +9,8 @@ they were looking at, the database downloaded, topped up or extended with a
 PGN file, or disk space freed.
 
 Code: `lib/features/databases/` (`DatabasesScreen` lays out `PositionPane`,
-`SearchPanes` with `FoundMoves` and `ShownGame`, and `FoundGames`;
+`PlayerSearch` with `SearchRules` under it, `FoundMoves`, `ShownGame` and
+`FoundGames`; `showStorage` is the Storage dialog;
 `DatabaseLibrary` owns the search, `PositionBoard` the board; `TwicDownload`,
 `showTwicDownload`), mode wiring `lib/app/database_view.dart`, storage
 `lib/storage/master_games_import.dart` (the only writer of games),
@@ -30,59 +31,66 @@ shared with the explorer (`lib/workspace/explorer/explorer_rows.dart`),
 Reached from the mode menu (`Databases`, in the `Data & engines` group of
 `lib/app/mode.dart`). The page has no list column.
 
-- **Top line** — what the database holds: `Master games · 2.0 GB · Sep 2020 –
-  Sep 2026 · TWIC issues 1340–1612 · 2 PGN files imported`, or `Master games · empty`; resting on it says where the games
-  come from (`databaseAbout`). The same fixed-height line says the problem
-  (error colour), `Importing games…`, `Indexing games · 120,000 left`, `This
-  search is taking long. Change or clear the rules to stop it.` once the
-  rules have taken ten seconds, or the last message (`Imported 120 games · 3
-  skipped.`, `No new games · 120 skipped.`, `This file was already
-  imported.`, `Indexed 311,296 games.`, `Stopped. Index games again to go
-  on.`, `Deleted Master games · freed 2.0 GB.`) until the next search. Beside
-  it (over it in a window narrower than 900 px) `Download TWIC…` (only where
-  the environment has a master games path; filled while the database is
-  empty), `Import PGN…`, `Storage · 4.1 GB` (`Storage · measuring…` before
-  the first measurement) and `Refresh`, which reads the counts and measures
-  the storage again. A line of progress runs under it while anything is read.
+- **Empty database** — nothing but a sentence that says what the page is for
+  and the ways to fill it: `Download TWIC…` (filled, where the environment has
+  a master games path) and `Import PGN…` (filled where TWIC is not offered).
+  There is no board, box or table, and no Board menu, until there is a game;
+  what is being done or went wrong is said under the buttons.
 - **Board** — on the left at every width, as large as the height allows up to
-  44% of the width. Under it the four arrows that walk its line, `Flip
-  board`, `Edit position…`, `Position from the open board`, `Starting
-  position`, and the name of the opening it is in.
-- **Moves** — top right: the explorer's table of what the games found played
-  next, with counts, shares, results and `Σ`, the tick on the moves the
-  player's book plays and a row for those no game found played (see
-  [Explorer](workspace.md#screen)). Resting on a row draws its move on the
-  board. The book is asked for the side the board is seen from. It counts whole games, not
-  their first 15 moves. While another position is looked for the last table
-  stays, dimmed, and takes no click; it can be played from while games are
-  being indexed.
-- **Filters | Game** — beside the table. `Filters` has the PGN Viewer's
-  `Field` / `Rule` / `Value` rows (see [Search](#actions)), `Add rule`, a
-  `Strongest first` chip, and `All` / `Any` from two rules. `Game` has the
-  players, result, date, ECO and event of the game on the board, its moves
-  with the one on the board marked, and `Open in PGN Viewer`, the page's
-  filled button. A game put on the board brings `Game` up, and what was there
-  comes back when it goes. Where the column is under 620 px the three are one
-  switch, `Moves | Filters | Game`.
-- **Game list** — under them, with its own count over it: `1,944,320 games`,
-  or `1,204 of 1,944,320 games` once a position or rules narrow (`Counting
-  games…` until counted), and `Clear filters` while a rule or the order is
-  set, which keeps the position. One 44 px row per game: `White (2400) –
-  Black (2300)` and the result, then how it went on from the position for
-  three moves (`15.Nd5 Nxd5 16.exd5 …`), ECO and event, and the date.
-  Empty: `Download TWIC or import a PGN to browse games.` (`Import a PGN to
-  add your own games here.` without TWIC), `No games reached this position.`
-  (`No indexed games reached this position.` while some are not) or `No games
-  match these filters.`
+  44% of the width. Under it, on one line, the four arrows that walk its moves,
+  the name of the opening it is in, and `Starting position`.
+- **Search line** — on the right, over what it finds: the `Player` box and
+  `Filters`, then room for what is happening: the problem (error colour),
+  `Importing games…`, `Indexing games · 120,000 left`, `This search is taking
+  long. Change or clear the rules to stop it.` once the rules have taken ten
+  seconds, or the last message (`Imported 120 games · 3 skipped.`, `No new games
+  · 120 skipped.`, `This file was already imported.`, `Indexed 311,296 games.`,
+  `Stopped. Index games again to go on.`, `Deleted Master games · freed 2.0
+  GB.`) until the next search. In a narrow window that is a line of its own. A
+  line of progress runs under it while anything is read.
+- **Filters** — closed until asked for; the button counts what is on besides
+  the player (`Filters (2)`). Open, it has under the search line the PGN
+  Viewer's `Field` / `Rule` / `Value` rows (see [Search](#actions)), the first
+  a blank `Date` `≥`; `Add rule`; a `Strongest first` chip; and `All` / `Any`
+  from two rules, the player among them. More rules than two fifths of the
+  height scroll.
+- **Moves** — under the search line, beside the games: the explorer's table of
+  what the games found played next, with counts, shares, results and `Σ`, the
+  tick on the moves the player's book plays and a row for those no game found
+  played (see [Explorer](workspace.md#screen)). Resting on a row draws its move
+  on the board. The book is asked for the side the board is seen from. It
+  counts whole games, not their first 15 moves. While another position is
+  looked for the last table stays, dimmed, and takes no click; it can be played
+  from while games are being indexed.
+- **Game** — a game put on the board comes up under the table, whose rows stay
+  where they are: the players by their whole names, result, date, ECO and
+  event, its moves with the one on the board marked, `Open in PGN Viewer`, the
+  page's filled button, and `Back to the position (Esc)`.
+- **Game list** — beside the moves, with its own count over it: `1,944,320
+  games · Sep 2020 – Sep 2026`, or `1,204 of 1,944,320 games` once a position or
+  rules narrow (`Counting games…` until counted), and `Clear filters` while a
+  player, a rule or the order is set, which keeps the position. Resting on the
+  count says what the database holds (`Master games · 2.0 GB · Sep 2020 – Sep
+  2026 · TWIC issues 1340–1612 · 2 PGN files imported`) and where the games come
+  from. One 44 px row per game: the players by surname (`Carlsen (2830) – Polgar
+  J (2675)`; the initial where the page has two people of one surname) and the
+  result, then how it went on from the position for three moves of each side,
+  or two in a narrow list (`15.Nd5 Nxd5 16.exd5 …`), ECO and event, and the
+  date. The whole names and the event are on hover.
+  Empty: `No games reached this position.` (`No indexed games reached this
+  position.` while some are not), `No games of “Magnus Carlsen”. Try the surname
+  alone.` when a player is all that is searched for, or `No games match these
+  filters.`
 - **Pager** — `Page 2 of 13` (`Page 2` until the games are counted),
   `Previous`, `Next`; 100 games a page.
-- **Index prompt** — over the table while some games have no index: `311,296
-  games are not indexed. Searches for a position, material or castling skip
-  them.` with `Index games` (`Stop` while it runs). Where the panes are one
-  switch it is over `Filters` and `Game` too while the search has a position,
-  material or castling in it.
-- **Menus** — File: `Import PGN…`, `Download TWIC…` (where offered) and, with a
-  game up, `Open in PGN Viewer`; Board: `Flip board`, `Edit position…`, `Paste
+- **Index prompt** — under the search line while some games have no index:
+  `311,296 games are not indexed. Searches for a position, material or castling
+  skip them.` with `Index games` (`Stop` while it runs).
+- **Narrow** — where the right side is under 620 px the moves are over the
+  games, and a game looked at takes the moves' place until it is put back.
+- **Menus** — File: `Download TWIC…` (where offered), `Import PGN…`, `Open in
+  PGN Viewer` with a game up, `Storage…`, and `Refresh`, which reads the counts
+  and measures the storage again; Board: `Flip board`, `Edit position…`, `Paste
   PGN or FEN` and `Position from the open board`.
 
 ## Actions
@@ -91,11 +99,11 @@ Reached from the mode menu (`Databases`, in the `Data & engines` group of
 it or click one in the table to go deeper; ← → Home and End walk the moves
 that led there. A position is also set by `Edit position…` (the board
 editor), by `Position from the open board` (the board of the mode the player
-came from, with its moves), by Ctrl+V (a FEN, seen from the side to move; bare
+came from, with its moves), both in the Board menu, by Ctrl+V (a FEN, seen from the side to move; bare
 moves, at their end; a game, at its start), and by the explorer's `Search in
 Databases` ([the workspace](workspace.md#actions)). Setting one keeps the
 rules, except from the explorer, whose `Classical OTB only` takes their place.
-A paste that holds neither says so on the top line.
+A paste that holds neither says so on the search line.
 
 Every game that reaches the position is found, at any move and by any order
 of moves, promotions and set-up endings included. What counts as the same
@@ -131,7 +139,7 @@ meanwhile. Leaving the mode or searching again before the copy is ready drops
 the open. `Could not keep the game.` on a write failure, with what the disk
 says (`The disk is full.`) when it says something.
 
-**Download TWIC** — `Download TWIC…` here, or in the
+**Download TWIC** — `Download TWIC…` in the File menu, and on the page while it is empty, or in the
 explorer when the TWIC source has no database → dialog `Download TWIC` with `Weeks` (1–520, default 52) → reads theweekinchess.com/twic for
 the newest issue and imports issues newest first, skipping ones already in the
 file, so the same action starts the database and brings it up to date. Status
@@ -161,6 +169,12 @@ imported.` (by SHA-256 of the bytes, so a renamed copy is also caught), or
 what the disk says, which stays until a retry or refresh. The source PGN is
 never changed. A database that cannot be read says `Could not read the master
 games database.`, with what the disk says when it says something.
+
+**Find a player's games** — type a name in `Player`: the games either colour of
+which has it in their name, wherever it stands; `;` between several asks for
+any of them. The list follows once the typing rests. It is the first rule of
+the search, `Player` `contains`; every other rule, a second player too, is in
+`Filters`.
 
 **Search** — each rule is a `Field`, a `Rule` and a `Value`, exactly as in
 the [PGN Viewer's Filter tab](pgn-viewer.md#actions), which documents what
@@ -193,7 +207,8 @@ count or table of this page or of Players; the explorer's table of first
 moves still counts them. New imports and downloads are indexed as they are
 written.
 
-**Storage** — the button among the actions opens a dialog `Storage · <total>` with one
+**Storage** — `Storage…` in the File menu opens a dialog `Storage · <total>`
+(`Storage · measuring…` before the first measurement) with one
 row per store that has bytes, its measured size and its path as a tooltip.
 The total is measured on entering the mode, on `Refresh`, and after a
 download, an import or a delete; a measurement that fails says `Could not

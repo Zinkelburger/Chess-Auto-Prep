@@ -23,8 +23,7 @@ running-task button while a tournament holds the engine job, and from an open
 request. Without tournament storage the screen reads `Tournament storage is
 unavailable.`
 
-- **Top row**: `New tournament…` (filled), `Engines…`, a
-  refresh icon (`Refresh tournaments`), and while a run plays `Stop` (`Stopping
+- **Top row**: `New tournament…` (filled), `Engines…`, and while a run plays `Stop` (`Stopping
   after this move…` once pressed). After a failed save, `Retry save`. The
   mode's name is the top bar's, so the row repeats no heading.
   `New tournament…` is disabled while a run plays or a save waits for retry.
@@ -56,13 +55,15 @@ unavailable.`
 - **Below the crosstable**: `Browse games` (the `games.pgn` path on hover),
   `Show rating statistics`, and `Show final positions` (a saved setting).
 - **Games list**: one row per saved game, `3. Stockfish A – Stockfish B`,
-  then `1-0 · Checkmate` (plus any detail). With final positions on, each row
+  then `1-0 · Checkmate` (plus any detail), side by side in as many columns of
+  320 px as the page has room for. With final positions on, each game
   has a 92 px board of the game's last main-line position; a game whose PGN
   does not replay cleanly gets none.
 
 ## Actions
 
-The page's `New tournament…` and `Engines…` are also in the File menu.
+The page's `New tournament…` and `Engines…` are also in the File menu, with
+`Refresh`, which reads the list again.
 
 **Register an engine** — `Engines…` → `Tournament engines` dialog: a fixed
 `Bundled Stockfish` entry (`Always available`), one

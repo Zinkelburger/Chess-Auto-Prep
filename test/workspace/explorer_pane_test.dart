@@ -177,7 +177,8 @@ void main() {
     expect(find.text('300'), findsOneWidget);
     expect(find.byType(ResultBar), findsNWidgets(3));
     expect(find.text('56%'), findsOneWidget, reason: 'e4: 100 of 180 white');
-    expect(find.text('Carlsen, M (2830) – Nakamura, H (2780)'), findsOneWidget);
+    expect(find.text('Carlsen (2830) – Nakamura (2780)'), findsOneWidget);
+    expect(find.byTooltip('M. Carlsen – H. Nakamura'), findsOneWidget);
     expect(find.text('1-0'), findsOneWidget);
     expect(find.text('2024'), findsOneWidget);
   });

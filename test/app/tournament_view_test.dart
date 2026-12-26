@@ -63,6 +63,19 @@ void main() {
     expect(newOn(await actions(tester)), isFalse);
   });
 
+  testWidgets('the list is read again from the File menu', (tester) async {
+    final refresh = (await actions(
+      tester,
+    )).singleWhere((action) => action.label == 'Refresh');
+    var told = 0;
+    run.addListener(() => told++);
+    await tester.runAsync(() async {
+      refresh.run!();
+      await Future<void>.delayed(Duration.zero);
+    });
+    expect(told, greaterThan(0));
+  });
+
   testWidgets('the page takes the keys when it comes up', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

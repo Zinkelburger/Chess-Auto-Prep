@@ -234,7 +234,8 @@ Top to bottom, left to right:
   Under it, the games here (Masters 15, Lichess four top and four recent, TWIC
   12: the strongest played by each move, then the newest by date, each with
   at least half the room when it has the games; with `Classical OTB only`
-  only classical ones). `This file` and `My games` show `40 games` / `12 of 40 games`.
+  only classical ones), the players by surname and the whole names on hover.
+  `This file` and `My games` show `40 games` / `12 of 40 games`.
   `This file` is read when the file opens; one of more than 8 million characters
   when the explorer first shows it, counting its games as they are read.
 - **Explorer `Book`** — the book in use as an explorer (see

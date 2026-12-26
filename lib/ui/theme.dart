@@ -803,6 +803,11 @@ const fieldControlWidth = 144.0;
 const tournamentChoiceWidth = 160.0;
 const tournamentColumnsWidth = 560.0;
 
+/// A tournament's games: the board of a last position, and the least room a
+/// game stands beside another in.
+const tournamentBoardSize = 92.0;
+const tournamentGameWidth = 320.0;
+
 /// A tick and its words.
 const checkRowHeight = 32.0;
 

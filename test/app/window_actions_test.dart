@@ -289,7 +289,8 @@ void main() {
         Mode.study: ['File', 'Board', 'Game', 'View'],
         Mode.players: ['File', 'View'],
         Mode.myGames: ['File', 'Board', 'View'],
-        Mode.databases: ['File', 'Board', 'View'],
+        // Empty here, so there is no board on it.
+        Mode.databases: ['File', 'View'],
         Mode.engineTournament: ['View'],
         Mode.bughouse: ['File', 'Board', 'View'],
       });

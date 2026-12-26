@@ -1,6 +1,8 @@
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
+import '../../chess/pgn/game_summary.dart' show shownResult;
+import '../../chess/pgn/shown_names.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/move_notation.dart';
 import '../../ui/theme.dart';
@@ -207,12 +209,18 @@ class PositionRow extends StatelessWidget {
   );
 }
 
-/// One of the player's games: who it was against and how it ended, then
-/// when, in which opening and where.
+/// One of the player's games: who it was against, by surname, and how it
+/// ended, then when, in which opening and where. The whole name is on hover.
 class PlayerGameRow extends StatelessWidget {
-  const PlayerGameRow({super.key, required this.game, required this.onOpen});
+  const PlayerGameRow({
+    super.key,
+    required this.game,
+    required this.names,
+    required this.onOpen,
+  });
 
   final AnalyzedGame game;
+  final PlayerNames names;
   final VoidCallback onOpen;
 
   @override
@@ -230,16 +238,21 @@ class PlayerGameRow extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    opponent.isEmpty ? 'Unknown opponent' : opponent,
-                    style: bodySmallInk(theme),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  child: Tooltip(
+                    message: names.spoken(opponent),
+                    child: Text(
+                      opponent.isEmpty
+                          ? 'Unknown opponent'
+                          : names.short(opponent),
+                      style: bodySmallInk(theme),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
                 const SizedBox(width: Space.s),
                 Text(
-                  game.result,
+                  shownResult(game.result),
                   style: monoText.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

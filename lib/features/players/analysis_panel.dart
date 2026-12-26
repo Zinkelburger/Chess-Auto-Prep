@@ -342,6 +342,7 @@ extension on _AnalysisPanelState {
         itemCount: indexes.length,
         itemBuilder: (context, i) => PlayerGameRow(
           game: owner.corpus!.games[indexes[i]],
+          names: owner.corpus!.names,
           onOpen: () => widget.onOpen(indexes[i], null),
         ),
       ),

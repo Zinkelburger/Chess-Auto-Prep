@@ -34,7 +34,7 @@ final class TournamentView extends ModeView {
   @override
   List<TopMenu> get menus => [if (run != null) TopMenu.file, TopMenu.view];
 
-  /// The page's own buttons.
+  /// The page's own buttons, and what is wanted seldom.
   @override
   List<AppAction> actions(ModeMenu menu) => [
     if (run case final run?) ...[
@@ -52,6 +52,7 @@ final class TournamentView extends ModeView {
         () => unawaited(manageTournamentEngines(menu.context, run)),
         menu: TopMenu.file,
       ),
+      AppAction('Refresh', () => unawaited(run.refresh()), menu: TopMenu.file),
     ],
   ];
   @override
