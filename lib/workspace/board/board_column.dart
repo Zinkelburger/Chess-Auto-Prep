@@ -2,10 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../../chess/fen.dart';
 import '../../storage/settings_store.dart';
 import '../../ui/shown_scrollbars.dart';
-import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../../ui/workspace_sizes.dart';
 import '../analysis/engine_analysis.dart';
@@ -18,8 +16,8 @@ import 'game_counter.dart';
 import 'move_field.dart';
 import 'move_shapes.dart';
 
-/// The largest square board that fits over the row with the move field and
-/// the counter and the engine's room, at the top.
+/// The largest square board that fits over the game counter's row and the
+/// engine's room, at the top.
 class BoardAndCounter extends StatefulWidget {
   const BoardAndCounter({
     super.key,
@@ -39,14 +37,14 @@ class BoardAndCounter extends StatefulWidget {
   final SettingsStore settings;
   final EngineAnalysis analysis;
 
-  /// Whether the engine's row and the move field stay away until they are
-  /// used ([WorkspaceHooks.quietBoard]). Their room does not.
+  /// Whether the engine's row stays away until the engine is on
+  /// ([WorkspaceHooks.quietBoard]). Its room does not.
   final bool quiet;
 
   /// The room the engine asks for; 0 where it is not under the board.
   final double engineAsks;
 
-  /// Where a move made on the board or typed into the field goes.
+  /// Where a move made on the board or typed goes.
   final ValueChanged<String> onMove;
 
   /// Whether the game counter sits under the board.
@@ -85,57 +83,62 @@ class _BoardAndCounterState extends State<BoardAndCounter> {
   );
 
   @override
-  Widget build(BuildContext context) => _Column(
-    engineAsks: widget.engineAsks,
-    board: _ColumnBoard(
-      session: widget.session,
-      settings: widget.settings,
-      analysis: widget.analysis,
-      onMove: widget.onMove,
-    ),
-    row: _Navigation(
-      moves: widget.moves,
-      field: ListenableBuilder(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.session,
+    builder: (context, engine) => _Column(
+      engineAsks: widget.engineAsks,
+      board: _ColumnBoard(
+        session: widget.session,
+        settings: widget.settings,
+        analysis: widget.analysis,
+        onMove: widget.onMove,
+      ),
+      typed: ListenableBuilder(
         listenable: widget.session.anyChange,
-        builder: (context, _) => _Typed(
-          moves: widget.moves,
+        builder: (context, _) => MoveField(
+          entry: widget.moves,
           fen: widget.session.cursor.boardFen,
           onMove: widget.session.cursor.commentLine.value == null
               ? widget.onMove
               : null,
         ),
       ),
-      quiet: widget.quiet,
-      counter: widget.counter
+      // A document that is not one game of a file has none to count.
+      counter: widget.counter && widget.session.game != null
           ? GameCounter(session: widget.session, ordering: widget.ordering)
           : null,
+      engine: engine,
     ),
-    engine: widget.engineAsks == 0 ? null : _engine(),
+    child: widget.engineAsks == 0 ? null : _engine(),
   );
 }
 
-/// The board at its size with [row] and the engine's room under it. Whose
-/// board it is makes no difference to where anything stands.
+/// The board at its size with the game counter, where there is one, and the
+/// engine's room right under it, and over them the box of a move being typed.
+/// Whose board it is makes no difference to where it stands.
 class _Column extends StatelessWidget {
   const _Column({
     required this.engineAsks,
     required this.board,
-    required this.row,
+    required this.typed,
+    this.counter,
     this.engine,
   });
 
   final double engineAsks;
   final Widget board;
-  final Widget row;
+  final Widget typed;
+  final Widget? counter;
   final Widget? engine;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, room) {
       final side = min(room.maxWidth, boardSideIn(room.maxHeight, engineAsks));
+      final above = counter == null ? underBoardGap : underBoardHeight;
       // A board the width holds back leaves the engine all it asks for.
       final engineRoom = engineRoomIn(
-        room.maxHeight - side - underBoardHeight,
+        room.maxHeight - side - above,
         engineAsks,
       );
       return Align(
@@ -143,14 +146,30 @@ class _Column extends StatelessWidget {
         child: SizedBox(
           // A low pane squeezes the board, not what is read under it.
           width: max(side, min(room.maxWidth, underBoardMinWidth)),
-          child: Column(
+          child: Stack(
             children: [
-              SizedBox(width: side, child: board),
-              // Room for the field's name on its border.
-              const SizedBox(height: Space.m),
-              SizedBox(height: navRowHeight, child: row),
-              if (engine case final engine?)
-                SizedBox(height: engineRoom, child: engine),
+              Column(
+                children: [
+                  SizedBox(width: side, child: board),
+                  const SizedBox(height: underBoardGap),
+                  if (counter case final counter?)
+                    SizedBox(
+                      height: navRowHeight,
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: counter,
+                      ),
+                    ),
+                  if (engine case final engine?)
+                    SizedBox(height: engineRoom, child: engine),
+                ],
+              ),
+              Positioned.fill(
+                child: CustomSingleChildLayout(
+                  delegate: _UnderBoard(side + underBoardGap),
+                  child: typed,
+                ),
+              ),
             ],
           ),
         ),
@@ -159,75 +178,24 @@ class _Column extends StatelessWidget {
   );
 }
 
-/// The row under the board: the move field right under the board it plays
-/// on, why a typed move was refused, and the game counter at the board's
-/// far edge. A board too narrow for both has the refusal in the counter's
-/// place for as long as there is one.
-class _Navigation extends StatelessWidget {
-  const _Navigation({
-    required this.moves,
-    required this.field,
-    this.counter,
-    this.quiet = false,
-  });
+/// Puts the box of a typed move [top] down, right under the board and over
+/// the whole row there, so nothing moves for it and no half of a word shows
+/// beside it; higher where it would not fit.
+class _UnderBoard extends SingleChildLayoutDelegate {
+  const _UnderBoard(this.top);
 
-  final MoveEntry moves;
-  final Widget field;
-  final Widget? counter;
-
-  /// Whether the field is seen, and has its room, only while it has the keys
-  /// or words in it. It stays in the tree either way, so a letter typed finds
-  /// it.
-  final bool quiet;
+  final double top;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, room) => ListenableBuilder(
-      listenable: Listenable.merge([moves.problem, moves.focus, moves.words]),
-      builder: (context, _) {
-        final used =
-            !quiet || moves.focus.hasFocus || moves.words.text.isNotEmpty;
-        final before = used ? moveFieldWidth + Space.s : 0.0;
-        return Stack(
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: IgnorePointer(
-                ignoring: !used,
-                child: Opacity(opacity: used ? 1 : 0, child: field),
-              ),
-            ),
-            Positioned.fill(
-              left: before,
-              child: _rest(context, room.maxWidth - before),
-            ),
-          ],
-        );
-      },
-    ),
-  );
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.copyWith(minHeight: 0);
 
-  /// What is beside the field, in [width]. The counter is as wide as it
-  /// needs at the end of the row, so nothing said beside it moves it.
-  Widget _rest(BuildContext context, double width) {
-    final problem = moves.problem.value;
-    final counter = this.counter;
-    if (problem == null && counter != null) {
-      return Align(alignment: Alignment.centerRight, child: counter);
-    }
-    final forCounter = width - moveFeedbackMinWidth - Space.s;
-    return Row(
-      children: [
-        Expanded(child: MoveFeedback(problem: problem)),
-        if (counter != null &&
-            forCounter >= gameCounterWidth * max(1, textScaleOf(context)))
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: forCounter),
-            child: counter,
-          ),
-      ],
-    );
-  }
+  @override
+  Offset getPositionForChild(Size size, Size child) =>
+      Offset(0, max(0, min(top, size.height - child.height)));
+
+  @override
+  bool shouldRelayout(_UnderBoard old) => old.top != top;
 }
 
 /// The board of the column, showing the session at its cursor.
@@ -270,8 +238,7 @@ class _ColumnBoard extends StatelessWidget {
   );
 }
 
-/// The board while another owner holds it: its position and the move
-/// field alone, the size of the document's board it stands in for.
+/// The board while another owner holds it: its position alone, the size of the document's board it stands in for.
 class ClaimedBoard extends StatelessWidget {
   const ClaimedBoard({
     super.key,
@@ -306,28 +273,8 @@ class ClaimedBoard extends StatelessWidget {
         coordinates: settings.value.boardCoordinates,
       ),
     ),
-    row: _Navigation(
-      moves: moves,
-      field: _Typed(moves: moves, fen: claim.fen, onMove: claim.onMove),
-    ),
+    typed: MoveField(entry: moves, fen: claim.fen, onMove: claim.onMove),
   );
 
   static void _still(String uci) {}
-}
-
-/// The move field at its width, in the row under the board.
-class _Typed extends StatelessWidget {
-  const _Typed({required this.moves, required this.fen, required this.onMove});
-
-  final MoveEntry moves;
-  final Fen fen;
-  final ValueChanged<String>? onMove;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: moveFieldWidth,
-    child: Center(
-      child: MoveField(entry: moves, fen: fen, onMove: onMove),
-    ),
-  );
 }

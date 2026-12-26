@@ -33,16 +33,4 @@ void main() {
     );
     expect(tabs.selected, WorkspaceTab.moves);
   });
-
-  test('the menu shows or closes each tab that can go, by name', () {
-    final tabs = trainerTabs()..show(WorkspaceTab.explorer);
-    final actions = tabActions(tabs);
-    final labels = [for (final action in actions) action.label];
-    expect(labels, isNot(contains('Close Train')));
-    expect(labels, isNot(contains('Show Train')));
-    expect(
-      labels,
-      containsAll(['Show Analysis', 'Close Moves', 'Close Explorer']),
-    );
-  });
 }

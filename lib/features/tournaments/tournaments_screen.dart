@@ -339,7 +339,7 @@ String _ending(String reason) => switch (reason) {
 };
 
 /// The setup for a tournament, then its run: from the page's button, its
-/// `Run again…` with the last one's settings, or the Actions menu.
+/// `Run again…` with the last one's settings, or the File menu.
 Future<void> newTournament(
   BuildContext context,
   TournamentRun run,

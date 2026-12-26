@@ -1,5 +1,6 @@
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/app/top_bar.dart';
+import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/ui/status_bar.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
@@ -85,6 +86,7 @@ void main() {
                   onSettings: () {},
                   listShown: true,
                   onToggleList: () {},
+                  menus: () => const [TopMenu.file, TopMenu.view],
                   actions: () => const [],
                   actionsChange: ChangeNotifier(),
                   status: status,

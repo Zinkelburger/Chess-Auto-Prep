@@ -62,8 +62,7 @@ unavailable.`
 
 ## Actions
 
-The page's `New tournament…`, `Engines…` and `Refresh` are also in the Actions
-menu's `Tournaments` group.
+The page's `New tournament…` and `Engines…` are also in the File menu.
 
 **Register an engine** — `Engines…` → `Tournament engines` dialog: a fixed
 `Bundled Stockfish` entry (`Always available`), one

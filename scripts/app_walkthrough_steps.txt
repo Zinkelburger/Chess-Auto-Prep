@@ -3,7 +3,8 @@
 # [Section]     may be run alone (--only), so it starts by going to its mode
 # step-name     the picture's name
 #   command     an app_driver.py command, or
-#               mode NAME, menu TARGET (a right click), pause SECONDS, or
+#               mode NAME, menu TARGET (a right click), pause SECONDS,
+#               move SAN (typed with the keys, no field clicked), or
 #               row NAME (in a list, not the tab over it that says the same)
 #   try ...     a command whose exact target is only there at some sizes
 #   when FILE   leave the step out when Documents has no such file
@@ -31,8 +32,14 @@ repertoires-chapter-start
 repertoires-edit-mid-line
   tap text=8...
   pause 1
-repertoires-edit-actions-menu
-  tap text=Actions
+repertoires-file-menu
+  tap text=File
+  then press Escape
+repertoires-board-menu
+  tap text=Board
+  then press Escape
+repertoires-repertoire-menu
+  tap text=Repertoire
   then press Escape
 repertoires-edit-plus-menu
   tap tooltip="Open tools and arrange panes"
@@ -44,7 +51,7 @@ repertoires-read
   tap text=Read
 repertoires-read-unsaved
   tap tooltip="Start (Home)"
-  type text=d4 tooltip="Type a move"
+  move d4
   pause 1
 repertoires-discard-dialog
   tap text=Discard
@@ -70,7 +77,7 @@ repertoires-explorer-twic
   try type text=TWIC field=Masters submit=true
   pause 3
 repertoires-audit-done
-  tap text=Actions
+  tap text=Repertoire
   tap text="Audit this chapter"
   wait text=Checked timeout=90000
 repertoires-expectimax-running
@@ -97,11 +104,11 @@ repertoires-engine-on
   pause 3
   then tap tooltip="Turn engine off"
 repertoires-new-chapter-dialog
-  tap text=Actions
+  tap text=File
   tap text="New chapter…"
   then press Escape
 repertoires-edit-position-dialog
-  tap text=Actions
+  tap text=Board
   tap text="Edit position…"
   then press Escape
 repertoires-opening-books-empty
@@ -161,7 +168,7 @@ train-lesson-your-turn
   tap text=Next
   pause 2
 train-lesson-right-answer
-  type text=e4 tooltip="Type a move" settle=false
+  move e4 settle=false
   pause 0.3
 train-lesson-paused
   pause 2
@@ -171,25 +178,25 @@ train-lesson-wrong-answer
   tap text=Train
   tap text=Resume
   tap text=Next
-  type text=Nf3 tooltip="Type a move"
+  move Nf3
   wait text="Remember 3.Bc4"
   tap text=Next
-  type text=Bc4 tooltip="Type a move"
+  move Bc4
   pause 2
-  type text=d4 tooltip="Type a move" settle=false
+  move d4 settle=false
   pause 0.3
 train-sitting-over
   # The move missed is shown until Next plays it.
   tap text=Next
   pause 2
-  type text=Nf3 tooltip="Type a move"
+  move Nf3
   pause 2
-  type text=Bc4 tooltip="Type a move"
+  move Bc4
   wait text="Missed moves again · 1 left"
-  type text=e4 tooltip="Type a move"
+  move e4
   # Missed once, the line comes round again, by its first move alone.
   wait text="Reviewing"
-  type text=e4 tooltip="Type a move"
+  move e4
   wait text="Back to lines"
 train-settings
   tap text="Back to lines"
@@ -214,8 +221,8 @@ viewer-move-menu
 viewer-tools-menu
   tap tooltip="Open tools and arrange panes"
   then press Escape
-viewer-actions-menu
-  tap text=Actions
+viewer-game-menu
+  tap text=Game
   then press Escape
 viewer-review-graph
   tap tooltip="Open tools and arrange panes"
@@ -232,14 +239,14 @@ viewer-solitaire-playing
   tap text="Start solitaire"
   pause 2
 viewer-solitaire-wrong-guess
-  type text=a3 tooltip="Type a move"
+  move a3
   pause 4
   then press Escape
   then pause 1
   then try tap text=Read
 viewer-long-list
   when pgn_collections/Fischer.pgn
-  tap text=Actions
+  tap text=File
   tap text="Close file"
   tap text=Fischer
   pause 3
@@ -259,7 +266,7 @@ viewer-filter
   pause 2
 viewer-course
   when pgn_collections/LTR King's Indian Defense Part 2 - Gawain Jones.pgn
-  tap text=Actions
+  tap text=File
   tap text="Close file"
   tap tooltip="LTR King's Indian Defense Part 2 - Gawain Jones.pgn"
   pause 4
@@ -283,7 +290,7 @@ study-chapter-menu
   tap tooltip="Study actions"
   then press Escape
 study-new-chapter-dialog
-  tap text=Actions
+  tap text=File
   tap text="New chapter…"
   then press Escape
 study-read
@@ -327,8 +334,8 @@ my-games-puzzle-solving
   tap text=Play
   pause 2
 my-games-puzzle-wrong
-  type text=a6 tooltip="Type a move"
-  type text=Kg7 tooltip="Type a move"
+  move a6
+  move Kg7
   pause 1
 my-games-puzzle-solution
   tap text="Show solution"
@@ -338,7 +345,7 @@ my-games-puzzle-recap
   pause 1
   then try tap text=Done
 my-games-accounts-dialog
-  tap text=Actions
+  tap text=File
   tap text="My accounts…"
   then press Escape
 my-games-get-games-offline
@@ -462,8 +469,8 @@ bughouse-line-played
 bughouse-two-boards
   tap text="2 boards"
   pause 1
-bughouse-actions-menu
-  tap text=Actions
+bughouse-board-menu
+  tap text=Board
   then press Escape
 bughouse-edit-position
   tap text="Edit position…"

@@ -55,7 +55,7 @@ final class PaneTab<K extends Object> {
 /// Which of a pane's tabs are open, in what order, and which one is up:
 /// a browser's tab bar over a fixed set of identities, the way the old
 /// viewer's side panel worked. Pure state, so any pane with more than one
-/// thing to show can own one, and the keys and the Actions menu can drive
+/// thing to show can own one, and the keys and a pane's `+` can drive
 /// it without touching the strip that draws it.
 ///
 /// Closing the tab that is up brings its left neighbour forward, as the

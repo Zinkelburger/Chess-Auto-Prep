@@ -5,12 +5,16 @@ import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/storage/finds_store.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
+import 'package:chess_auto_prep/ui/engine_switch.dart';
 import 'package:chess_auto_prep/ui/pane_tabs.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:chess_auto_prep/ui/workspace_sizes.dart';
 import 'package:chess_auto_prep/workspace/action_layout.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
+import 'package:chess_auto_prep/workspace/analysis/engine_pane.dart';
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
+import 'package:chess_auto_prep/workspace/board/game_counter.dart';
 import 'package:chess_auto_prep/workspace/board/move_field.dart';
 import 'package:chess_auto_prep/workspace/book/gap_hunt.dart';
 import 'package:chess_auto_prep/workspace/book/repertoire_shelf.dart';
@@ -69,7 +73,7 @@ void main() {
   late PaneTabs<WorkspaceTab> tabs;
   late SettingsStore settings;
 
-  /// The comment's box; the move field under the board is always there.
+  /// The comment's box.
   final comment = find.descendant(
     of: find.byType(CommentField),
     matching: find.byType(TextField),
@@ -154,6 +158,7 @@ void main() {
           body: WorkspaceKeys(
             session: session,
             editing: editing,
+            moves: moves,
             child: WorkspaceView(
               workspace: workspace(),
               tabs: layout?.tabs ?? tabs,
@@ -360,38 +365,39 @@ void main() {
     }
   });
 
-  testWidgets('a quiet board has the engine row and the move field only '
-      'while they are used', (tester) async {
+  testWidgets('a quiet board has the engine row only while the engine is on', (
+    tester,
+  ) async {
+    analysis.dispose();
+    analysis = EngineAnalysis(session, () async => Started(ScriptedEngine()));
     await pump(tester, hooks: const WorkspaceHooks(quietBoard: true));
     await tester.pumpAndSettle();
-    expect(find.text('Engine').hitTestable(), findsNothing);
-    final field = find.byType(MoveField);
-    expect(
-      tester
-          .widget<Opacity>(
-            find.ancestor(of: field, matching: find.byType(Opacity)).first,
-          )
-          .opacity,
-      0,
-    );
-    moves.focus.requestFocus();
+    expect(find.text('Engine'), findsNothing);
+    unawaited(analysis.enable());
     await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<Opacity>(
-            find.ancestor(of: field, matching: find.byType(Opacity)).first,
-          )
-          .opacity,
-      1,
-    );
+    expect(find.text('Engine'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  /// The board's place and size, and where the move field under it is.
-  (Rect, Offset) boardAndField(WidgetTester tester) => (
+  /// The board's place and size, and where the engine's switch under it is.
+  (Rect, Offset) boardAndEngine(WidgetTester tester) => (
     tester.getRect(find.byType(BoardView)),
-    tester.getTopLeft(find.byType(MoveField)),
+    tester.getTopLeft(find.byType(EngineSwitch)),
   );
+
+  testWidgets('the engine row is right under the board, and says nothing but '
+      'its name while the engine is off', (tester) async {
+    await pump(tester);
+    final board = tester.getRect(find.byType(BoardView));
+    final row = tester.getRect(find.byType(EnginePane));
+    expect(row.top - board.bottom, underBoardGap);
+    final words = find.descendant(
+      of: find.byType(EnginePane),
+      matching: find.byType(Text),
+    );
+    expect(tester.widgetList<Text>(words).map((t) => t.data), ['Engine']);
+    expect(find.byTooltip('Show threat'), findsNothing);
+  });
 
   /// A window short enough that the board's size is set by its height,
   /// where any room taken under it would shrink it.
@@ -400,14 +406,31 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('a move being typed moves nothing', (tester) async {
+    await pump(tester);
+    await short(tester);
+    final before = boardAndEngine(tester);
+    expect(find.byType(TextField), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyN, character: 'N');
+    await tester.pumpAndSettle();
+    final box = tester.getRect(find.byType(MoveField));
+    expect(moves.words.text, 'N');
+    expect(box.top, greaterThanOrEqualTo(before.$1.bottom));
+    expect(boardAndEngine(tester), before);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(boardAndEngine(tester), before);
+  });
+
   testWidgets('the engine on, off and paused keeps the board\'s size and '
-      'the move field\'s place', (tester) async {
+      'its own place', (tester) async {
     analysis.dispose();
     final engine = ScriptedEngine();
     analysis = EngineAnalysis(session, () async => Started(engine));
     await pump(tester);
     await short(tester);
-    final off = boardAndField(tester);
+    final off = boardAndEngine(tester);
     expect(
       off.$1.width,
       lessThan(560),
@@ -416,10 +439,10 @@ void main() {
     await tester.tap(find.byTooltip('Turn engine on'));
     await tester.pumpAndSettle();
     expect(analysis.enabled, isTrue);
-    expect(boardAndField(tester), off);
+    expect(boardAndEngine(tester), off);
     await tester.tap(find.byTooltip('Turn engine off'));
     await tester.pumpAndSettle();
-    expect(boardAndField(tester), off);
+    expect(boardAndEngine(tester), off);
     expect(tester.takeException(), isNull);
   });
 
@@ -428,15 +451,15 @@ void main() {
   ) async {
     await pump(tester);
     await short(tester);
-    final closed = boardAndField(tester);
+    final closed = boardAndEngine(tester);
     await tester.tap(find.byTooltip('Engine settings'));
     await tester.pumpAndSettle();
     expect(find.text('CPU cores'), findsOneWidget);
-    expect(boardAndField(tester), closed);
+    expect(boardAndEngine(tester), closed);
     await tester.tap(find.byTooltip('Show lines'));
     await tester.pumpAndSettle();
     expect(find.text('CPU cores'), findsNothing);
-    expect(boardAndField(tester), closed);
+    expect(boardAndEngine(tester), closed);
     expect(tester.takeException(), isNull);
   });
 
@@ -549,9 +572,10 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a refused move is said beside the field, in the counter\'s '
-      'place only while there is no room for both', (tester) async {
-    await tester.runAsync(loadAppFonts);
+  testWidgets('the game counter is between the board and the engine row, and '
+      'the board is the same without one', (tester) async {
+    await pump(tester);
+    final board = tester.getRect(find.byType(BoardView));
     final viewed = await viewerOver(threeGameFile);
     addTearDown(viewed.dispose);
     await viewed.open();
@@ -560,23 +584,18 @@ void main() {
     analysis.dispose();
     startAnalysis();
     await pump(tester);
-    const refused = 'That move is not legal here.';
-    moves.problem.value = refused;
-    await tester.pumpAndSettle();
-    expect(find.text(refused), findsOneWidget);
-    expect(find.text('of 3'), findsOneWidget);
-    await tester.binding.setSurfaceSize(const Size(1280, 450));
-    await tester.pumpAndSettle();
-    expect(find.text(refused), findsOneWidget);
-    expect(find.text('of 3'), findsNothing);
-    moves.problem.value = null;
-    await tester.pumpAndSettle();
-    expect(find.text('of 3'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+    expect(tester.getRect(find.byType(BoardView)), board);
+    final counter = tester.getRect(find.byType(GameCounter));
+    expect(counter.top, greaterThanOrEqualTo(board.bottom));
+    expect(counter.right, moreOrLessEquals(board.right));
+    expect(
+      tester.getRect(find.byType(EnginePane)).top,
+      board.bottom + underBoardHeight,
+    );
+  });
 
-  testWidgets('a viewed file\'s game counter fits beside the move field on '
-      'a board held small by the window', (tester) async {
+  testWidgets('a viewed file\'s game counter fits under a board '
+      'held small by the window', (tester) async {
     await tester.runAsync(loadAppFonts);
     final viewed = await viewerOver(threeGameFile);
     addTearDown(viewed.dispose);
@@ -586,7 +605,7 @@ void main() {
     analysis.dispose();
     startAnalysis();
     await pump(tester);
-    await tester.binding.setSurfaceSize(const Size(1280, 450));
+    await tester.binding.setSurfaceSize(const Size(1280, 440));
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byType(BoardView)).width, lessThan(281));
     expect(find.text('of 3'), findsOneWidget);

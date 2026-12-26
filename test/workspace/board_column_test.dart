@@ -2,7 +2,6 @@ import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/ui/board_marks.dart';
-import 'package:chess_auto_prep/ui/game_stepper.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/ui/workspace_sizes.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
@@ -42,6 +41,23 @@ void main() {
     analysis.dispose();
     fixture.dispose();
   });
+
+  /// A file of [count] games on the board, at its first.
+  Future<void> openGames(int count) async {
+    fixture.dispose();
+    fixture = await openSession(
+      [
+        for (var game = 1; game <= count; game++)
+          '[Event "Game $game"]\n[Result "*"]\n\n1. e4 *\n',
+      ].join('\n'),
+    );
+    await fixture.session.open(fixture.ref, game: 0);
+    analysis.dispose();
+    analysis = EngineAnalysis(
+      fixture.session,
+      () async => const StartFailed('test'),
+    );
+  }
 
   Future<void> pump(
     WidgetTester tester,
@@ -98,11 +114,12 @@ void main() {
       'a tall one all of them', (tester) async {
     Rect gear() => tester.getRect(find.byTooltip('Show lines'));
     Rect last() => tester.getRect(find.text('Memory'));
-    await pump(tester, 700);
+    await openGames(2);
+    await pump(tester, 700, counter: true);
     await tester.tap(find.byTooltip('Engine settings'));
     await tester.pumpAndSettle();
     expect(find.text('Memory').hitTestable(), findsOneWidget);
-    await pump(tester, 480);
+    await pump(tester, 480, counter: true);
     await tester.pumpAndSettle();
     final room = find.ancestor(
       of: find.byType(EnginePane),
@@ -121,52 +138,48 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a narrow quiet board has the whole game counter, and the move '
-      'field takes its room only while it is used', (tester) async {
+  testWidgets('a narrow board has the whole game counter, and a typed move '
+      'over it says why it is refused', (tester) async {
     await tester.runAsync(loadAppFonts);
-    fixture.dispose();
-    fixture = await openSession(
-      [
-        for (var game = 1; game <= 120; game++)
-          '[Event "Game $game"]\n[Result "*"]\n\n1. e4 *\n',
-      ].join('\n'),
-    );
+    await openGames(120);
     await fixture.session.open(fixture.ref, game: 6);
-    analysis.dispose();
-    analysis = EngineAnalysis(
-      fixture.session,
-      () async => const StartFailed('test'),
-    );
     Finder next() => find.byTooltip('Next game (↓)');
     await pump(tester, 500, width: 290, text: 1.5, counter: true, quiet: true);
     expect(find.text('of 120'), findsOneWidget);
     expect(next().hitTestable(), findsOneWidget);
-    moves.focus.requestFocus();
+    final board = tester.getRect(find.byType(BoardView));
+    'Ke6'.split('').forEach(moves.type);
     await tester.pumpAndSettle();
-    expect(find.textContaining('120'), findsOneWidget);
-    expect(
-      tester.getRect(find.byType(GameStepper)).left,
-      greaterThanOrEqualTo(tester.getRect(find.byType(MoveField)).right),
-    );
+    expect(find.text('That move is not legal here.'), findsOneWidget);
+    final box = tester.getRect(find.byType(MoveField));
+    expect(box.top, greaterThanOrEqualTo(board.bottom));
+    expect(box.right, lessThanOrEqualTo(board.right));
+    expect(tester.getRect(find.byType(BoardView)), board);
     expect(tester.takeException(), isNull);
     moves.focus.unfocus();
     await tester.pumpAndSettle();
+    expect(find.text('That move is not legal here.'), findsNothing);
     expect(next().hitTestable(), findsOneWidget);
   });
 
-  testWidgets('a low pane squeezes the board and not the rows under it', (
-    tester,
-  ) async {
+  testWidgets('a low pane squeezes the board and not what is under it, and a '
+      'typed move stays in it', (tester) async {
     var squeezed = 0;
     for (var height = 400.0; height > 200; height -= 20) {
       await pump(tester, height);
+      moves.type('N');
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: '$height high');
+      final box = tester.getRect(find.byType(MoveField));
+      expect(box.bottom, lessThanOrEqualTo(height));
+      moves.close();
+      await tester.pumpAndSettle();
       final board = tester.getRect(find.byType(BoardView));
-      if (board.width >= moveFieldWidth) continue;
+      final engine = tester.getRect(find.byType(EnginePane));
+      if (board.width >= underBoardMinWidth) continue;
       squeezed++;
-      final field = tester.getRect(find.byType(MoveField));
-      expect(field.width, greaterThan(moveFieldWidth / 2));
-      expect(field.left, lessThan(board.left), reason: 'the board is centred');
+      expect(engine.width, underBoardMinWidth);
+      expect(engine.left, lessThan(board.left), reason: 'the board is centred');
     }
     expect(squeezed, greaterThan(0));
   });

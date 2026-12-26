@@ -1,6 +1,4 @@
-import '../ui/app_action.dart';
 import '../ui/pane_tabs.dart';
-import 'action_layout.dart';
 
 /// The tabs of the reading card: the moves, the
 /// trainer, the opponent's replies, the explorer (the user's own book
@@ -8,7 +6,7 @@ import 'action_layout.dart';
 /// being solved, what the user's book says about one of their games, and
 /// the chapter's audit, and the filter over the open file's games. A new thing the card can show is a new value here, and the
 /// compiler then asks for its arm in the card's body; the strip, the keys
-/// and the Actions menu know nothing about which tabs there are.
+/// know nothing about which tabs there are.
 enum WorkspaceTab {
   moves('Moves'),
   notes('Notes'),
@@ -135,36 +133,3 @@ PaneTabs<WorkspaceTab> myGamesTabs() => PaneTabs(
     WorkspaceTab.review,
   ],
 );
-
-/// The card's tabs as a browser's menu has them: each one that can be
-/// closed is shown or closed by name, wherever among the panes it is open.
-/// Without a [layout] — the analysis board's single strip — the tabs
-/// are [tabs]' own.
-List<AppAction> tabActions(
-  PaneTabs<WorkspaceTab> tabs, {
-  ActionLayout? layout,
-}) => [
-  for (final tab in tabs.tabs)
-    if (!tab.pinned)
-      (layout?.isOpen(tab.id) ?? tabs.isOpen(tab.id))
-          ? AppAction(
-              'Close ${tab.title}',
-              layout == null
-                  ? () => tabs.close(tab.id)
-                  : switch (layout.paneOf(tab.id)) {
-                      final pane? when layout.canClose(pane, tab.id) =>
-                        () => layout.closeTab(pane, tab.id),
-                      _ => null,
-                    },
-              group: 'View',
-              alternatives: layout?.destinations(tab.id) ?? const [],
-            )
-          : AppAction(
-              'Show ${tab.title}',
-              layout == null
-                  ? () => tabs.show(tab.id)
-                  : () => layout.reveal(tab.id),
-              group: 'View',
-              alternatives: layout?.destinations(tab.id) ?? const [],
-            ),
-];

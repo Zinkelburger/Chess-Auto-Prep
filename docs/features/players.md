@@ -147,10 +147,10 @@ Tabs:
 ## Actions
 
 On the list, its add button, `Paste players…` and `Refresh` are also in the
-Actions menu's `Players` group. With a person open the menu has `Back to …`,
-`Get games…`, `Add PGN…` and `Add master games…`; `Analyze with engine` and
-`Train these lines`; and `New prep study` / `Open prep study` and `Add line
-to prep study`.
+File menu. With a person open File has `Get games…` (where they have an
+account), `Add PGN…`, `Add master games…` and `Save a copy…`, and the Player
+menu `Analyze with engine`, `Train these lines`, `New prep study` / `Open prep
+study` and `Add line to prep study`.
 
 **Add or edit a player** — `Add player…` / `Edit player…` → dialog with `Name`,
 `Chess.com usernames`, `Lichess usernames` (comma-separated), `Names used in PGN
@@ -194,7 +194,7 @@ links is adopted; an unreadable one is reported, never replaced.
 `Link study…` picks a PGN and adds it to `studies`; a chip opens it (at its
 chapter when the link names one).
 
-**Add line to prep study** — Player openings button or Actions → the moves to
+**Add line to prep study** — Player openings button or Player menu → the moves to
 the one on the board, with their notes, arrows and circles, become a new
 chapter `As <our side>, 9. b4` in the prep study, turned to our side; the study
 opens there at that move. From one of their games only the line to the move is
@@ -246,7 +246,7 @@ rest: the games that came down are saved and the line names what was not
 (`Chess.com: could not read 2026-08; the other games were saved.`). It does not
 change when the games last came down; the next download reads the gap again.
 
-**Add master games** — from the `⋯`, the empty state or Actions: the
+**Add master games** — from the `⋯`, the empty state or File: the
 player's games out of the [master games database](databases.md), with no
 network. `Add <name>’s master games` lists every person there who could be
 them, found by their name, their `Names used in PGN files` and their FIDE ID,
@@ -274,7 +274,7 @@ Databases`; `No master games by <names>. …` when none match.
 move N and later). They narrow Positions, Games, Findings and
 both tabs.
 
-**Analyze with engine** — Findings button or Actions → a finite, cancellable
+**Analyze with engine** — Findings button or Player menu → a finite, cancellable
 Stockfish pass over the most played positions: `Depth` (8–30, default 14),
 `Positions to check` (1–1000, default 100). A finding is a position at or below
 −50 cp for the player, or a strong reply (≤ +30 cp) their games never met, by
@@ -324,7 +324,7 @@ line of it is an answer, as in `Replies` ([Repertoires](repertoires.md)).
 It is worked out from the stored games and the book alone as soon as the tab is
 up; no engine runs.
 
-**Train these lines** — My book tab or Actions → a sitting over the opening book
+**Train these lines** — My book tab or Player menu → a sitting over the opening book
 with the lines through those ways ticked, twenty at most, only those of the
 colour the user will have: every way gets one, the rest go by how likely each
 way is, and inside one by how often they played each reply. A line that ends

@@ -757,6 +757,12 @@ final class DocumentTabs {
   bool isGone(KeptBoard? board) =>
       board != null && !tabs.isOpen(board) && board.isBlank();
 
+  /// The board to go back to for [board]: itself, or an empty one that still
+  /// has a tab when it is gone.
+  KeptBoard? standsFor(KeptBoard? board) => isGone(board)
+      ? _latest((page) => page.isBlank && page.wanders, {})?.board ?? board
+      : board;
+
   /// Whether [board] is by now the board of someone other than [person] in
   /// [mode], who keep it.
   bool isAnothers(KeptBoard? board, Mode mode, String? person) {

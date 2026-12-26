@@ -38,6 +38,7 @@ import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/storage/tournaments.dart';
 import 'package:chess_auto_prep/storage/viewer_drafts.dart';
 import 'package:chess_auto_prep/storage/viewer_places.dart';
+import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/ui/navigation_pages.dart';
 import 'package:chess_auto_prep/ui/pane_tabs.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
@@ -399,24 +400,27 @@ final class ScriptedDraftQuestion implements DraftQuestion {
   void withdraw() {}
 }
 
-/// Opens the top bar's Actions menu and takes [label] from it.
-Future<void> chooseAction(WidgetTester tester, String label) async {
-  await tester.tap(find.text('Actions'));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(label).last);
+/// Opens the top bar's [menu].
+Future<void> openMenu(WidgetTester tester, TopMenu menu) async {
+  await tester.tap(find.byKey(ValueKey(menu)));
   await tester.pumpAndSettle();
 }
 
-/// Actions ▸ View ▸ [entry]: `Positions`, or `Back to the list`.
-Future<void> choosePanel(WidgetTester tester, String entry) async {
-  await tester.tap(find.text('Actions'));
+/// Opens the top bar's [menu] and takes [label] from it.
+Future<void> chooseAction(
+  WidgetTester tester,
+  TopMenu menu,
+  String label,
+) async {
+  await openMenu(tester, menu);
+  await tester.tap(find.widgetWithText(MenuItemButton, label));
   await tester.pumpAndSettle();
-  final panels = find.widgetWithText(SubmenuButton, 'View');
-  await tester.ensureVisible(panels);
-  await tester.tap(panels);
+}
+
+/// Opens the tab called [title] from the first pane's `+`.
+Future<void> openTool(WidgetTester tester, String title) async {
+  await tester.tap(find.byTooltip('Open tools and arrange panes').first);
   await tester.pumpAndSettle();
-  final item = find.widgetWithText(MenuItemButton, entry);
-  await tester.ensureVisible(item);
-  await tester.tap(item);
+  await tester.tap(find.widgetWithText(MenuItemButton, title));
   await tester.pumpAndSettle();
 }

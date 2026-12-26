@@ -10,7 +10,7 @@ import 'package:flutter/services.dart';
 /// variation and the menu stayed. This one takes the focus while it is open.
 /// Its keys are its own — the arrows walk the rows, Enter picks one, Escape
 /// closes the menu — and any other key does nothing. Closed, it gives the
-/// focus back to what had it.
+/// focus back to what had it. In a row of menus [onSide] goes to the next.
 class AppMenu extends StatefulWidget {
   const AppMenu({
     super.key,
@@ -19,6 +19,7 @@ class AppMenu extends StatefulWidget {
     this.controller,
     this.onOpen,
     this.onClose,
+    this.onSide,
   });
 
   /// The rows, usually from `menu_entry`.
@@ -31,6 +32,9 @@ class AppMenu extends StatefulWidget {
   final MenuController? controller;
   final VoidCallback? onOpen;
   final VoidCallback? onClose;
+
+  /// ← (−1) and → (1) while the menu is open.
+  final ValueChanged<int>? onSide;
 
   @override
   State<AppMenu> createState() => _AppMenuState();
@@ -52,6 +56,14 @@ class _AppMenuState extends State<AppMenu> {
     ),
     SingleActivator(LogicalKeyboardKey.arrowUp): DirectionalFocusIntent(
       TraversalDirection.up,
+    ),
+  };
+  static const _sideKeys = <ShortcutActivator, Intent>{
+    SingleActivator(LogicalKeyboardKey.arrowLeft): DirectionalFocusIntent(
+      TraversalDirection.left,
+    ),
+    SingleActivator(LogicalKeyboardKey.arrowRight): DirectionalFocusIntent(
+      TraversalDirection.right,
     ),
   };
 
@@ -107,17 +119,44 @@ class _AppMenuState extends State<AppMenu> {
     onKeyEvent: (_, _) =>
         _open ? KeyEventResult.handled : KeyEventResult.ignored,
     child: Shortcuts(
-      shortcuts: _open ? _keys : const {},
-      child: MenuAnchor(
-        controller: widget.controller,
-        onOpen: _opened,
-        onClose: _closed,
-        menuChildren: [
-          for (final (index, child) in widget.children.indexed)
-            if (index == 0) KeyedSubtree(key: _first, child: child) else child,
-        ],
-        builder: widget.builder,
+      shortcuts: {
+        if (_open) ..._keys,
+        if (_open && widget.onSide != null) ..._sideKeys,
+      },
+      child: Actions(
+        actions: {
+          // Shut, the arrows on its button walk the focus as elsewhere.
+          if (widget.onSide case final onSide? when _open)
+            DirectionalFocusIntent: _Sideways(onSide),
+        },
+        child: MenuAnchor(
+          controller: widget.controller,
+          onOpen: _opened,
+          onClose: _closed,
+          menuChildren: [
+            for (final (index, child) in widget.children.indexed)
+              if (index == 0)
+                KeyedSubtree(key: _first, child: child)
+              else
+                child,
+          ],
+          builder: widget.builder,
+        ),
       ),
     ),
   );
+}
+
+/// ↑ and ↓ among the rows as ever, ← and → out to the menus beside.
+class _Sideways extends DirectionalFocusAction {
+  _Sideways(this.onSide);
+
+  final ValueChanged<int> onSide;
+
+  @override
+  void invoke(DirectionalFocusIntent intent) => switch (intent.direction) {
+    TraversalDirection.left => onSide(-1),
+    TraversalDirection.right => onSide(1),
+    _ => super.invoke(intent),
+  };
 }

@@ -188,7 +188,7 @@ Dark blue-grey neutrals with a single clear blue; all other colour is semantic.
 
 ## Layout
 
-The window is a top bar (mode name, Actions, Settings), one row of tabs in the
+The window is a top bar (mode name, menus, Settings), one row of tabs in the
 same place in every mode, and under it the mode's page, or an optional left list
 column and the workspace: the board column beside the reading card's panes. The
 board and the card start on one line, with the same 16px around and between
@@ -199,16 +199,19 @@ pushes the page down.
 
 **The board's size** is one rule in every mode (`workspace/board/board_room.dart`):
 as large as the height leaves over what is under it, in what the card leaves of
-the width. Under it are one row (the typed-move field named `Move`, why a move
-was refused, the game counter at the board's far edge) and the engine's room,
-kept whether the engine is on, off or out of sight; nothing else. On Train the
+the width. Under it are the game counter, at the board's far edge, and the
+engine's room, kept whether the engine is on, off or out of sight; nothing else.
+Without a counter the engine is right under the board, whose size is the same. A
+switch that is off says so by itself, with no word beside it. A move being typed
+has an outlined box over the row under the board while it is typed, and
+there is no field or hint for it otherwise. On Train the
 engine is in the card and its room is the board's: the size may change on the way
 in and out, never during a lesson. The card starts
 with 45% of the width. A board under 480px comes first: the card goes down to
 its least, and the engine shows fewer whole lines, two at least, the rest under a
 scrollbar. The panes share what the card has: side by side where each gets 240px,
 one above the other where it does not, and the board is the same either way. So
-it is 616px in the default 1440 by 900 window and 469px at 1280 by 720, with two
+it is 616px in the default 1440 by 900 window and 477px at 1280 by 720, with two
 panes side by side in both. Its size follows the window and the number of engine
 lines, never what is on, and a wider or higher window never shrinks it (but for
 the outline, which opens beside the list at 1480px).
@@ -253,7 +256,7 @@ Flat by default. Depth is tonal: the window, the reading page a step lighter, ra
 again, separated by 1px outline-grey lines. Menus and popovers are raised panels with an
 outline and an 8px radius, not a shadow; so are dialogs. Ink splashes and highlight washes
 are off. Resting on a move that can be played from the board draws it there as
-a pale arrow (`engineBestArrow`) and floats nothing. The only floating surface
+a pale arrow (`engineBestArrow`) and floats nothing. The only surface that floats by itself
 is the 200px preview board, for a move the board's own position does not have:
 deeper in a line, or in a list of other positions. It appears 80ms after the pointer rests on a move, beside the pane the move is in and
 level with it, never over the lines being read; it too is set off by a 4px
@@ -277,7 +280,7 @@ active pane's a brighter grey. Dividers between panes are 1px lines with a
 - **Primary (filled):** ink on Blue Fill; one per surface, for applying or completing.
 - **Outlined:** ink in a Button Outline stroke; the default secondary action.
 - **Text:** blue accent, for light actions inside rows and bars.
-- **Disabled:** Disabled Fill / Disabled Ink. Options that cannot apply are hidden with a one-line reason rather than shown greyed; a menu entry with nothing to act on now is shown off.
+- **Disabled:** Disabled Fill / Disabled Ink. Options that cannot apply are hidden with a one-line reason rather than shown greyed; a menu entry that must wait a moment is shown off.
 - **Tool buttons:** `tool_button`, an icon-only button in a bar or list header: the symbol at 18px, a compact square, always a tooltip. As a toggle it is drawn in the blue accent while on. Inside a row (a stepper, a chip, a remove or open button beside the row's text) it takes the 16px symbol size; tab closers keep theirs.
 - **Segments:** `segments`, a few answers side by side (`Read | Edit`, `White | Black`): compact, no tick on the chosen one, so a segment never grows when picked.
 - **Hover / Focus:** no splash and no highlight wash; Material's state layer only.
@@ -289,7 +292,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 |---|---|---|
 | New / Add | add | `New repertoire…` makes one; `Add player…` puts one in a set |
 | Open / Import | file_open_outlined | `Open PGN file…` reads into a tab; `Import course PGN…` copies into the library |
-| Save | save_outlined | `Save` |
+| Save | none | `Save` |
 | Save a copy / Export | save_as_outlined | `Save a copy…`, `Export games…` |
 | Send | cloud_upload_outlined | `Send to Lichess…` |
 | Download | download | `Get games`, `Download TWIC…` |
@@ -311,7 +314,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 2. A labelled button carries a symbol only for a verb in the table, at `IconSize.action`; Cancel, Close, Done and Try again never do.
 3. Icon-only buttons live in bars and list headers and always have a tooltip. Where a key does the same, the tooltip comes from `AppKey.tip`, and the label is the AppKey's own wording, so one key has one name.
 4. `…` exactly when the command asks something (a name, a file, a confirmation) before acting; the same label in button and menu form.
-5. Every button that creates, imports or runs in a mode is also an entry in that mode's Actions menu.
+5. A button and a menu row that do the same carry the same label. A row whose control is always on the same screen is left out of the top bar's menus; its key stays, and Settings lists it.
 6. Every menu keeps a 16px symbol slot on every row once any row has a symbol (`menu_entry` does it).
 7. The filled button completes the pane's task: never a retry, never a copy, never one per list row; one per pane.
 
@@ -328,16 +331,16 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Page:** Moves alone has no strip and no frame; its `+ Tools` is at the end of the row with the arrows, as Lichess has its menu, and covers no words.
 
 ### Menus
-- **Style:** Raised Panel, 1px outline, 8px radius, 32px rows with the body-small label. Every menu row is a `menu_entry` (the top bar's Actions and mode menus, a row's `⋯`, a pane's `+`) or a `showActionContextMenu` row (right-click menus), and they look the same.
+- **Style:** Raised Panel, 1px outline, 8px radius, 32px rows with the body-small label. Every menu row is a `menu_entry` (the top bar's menus, a row's `⋯`, a pane's `+`) or a `showActionContextMenu` row (right-click menus), and they look the same.
 - **Opening:** at once, with no fade, grow or slide; a right-click menu, a move's included, appears under the pointer on the release.
 - **Keys:** while a menu is open the keys are its own: the arrows walk its rows, Enter picks one, Esc closes it and nothing else. A button's menu is an `app_menu`.
 - **Symbols:** an entry's symbol sits in muted ink in a 16px slot before the label, the verb table's symbol where it has one: copy for Copy line PGN / Copy FEN, a bin for Delete from here, an up arrow for Promote variation, a tick for Make main line, a speech mark for Comment this move, the move list's play and stop marks for the quiz markers. In every menu, once one row has a symbol, rows without one keep the slot empty so the labels line up.
 - **What it will touch:** in the menu of a move, the row the pointer or the arrow keys are on tints the moves it would act on (`selectedTint`): the variation for Promote variation, the move and all after it for Delete from here, the line so far for Copy line PGN. No other row tints anything.
-- **Actions menu:** named sections for the work, then two submenus: `Copy`, and `View` for everything about the window itself (splits, tabs, Positions, full screen, Reset workspace layout). Each mode's own create, import and run buttons are there too, with the button's label, symbol and enabled state; an entry with nothing to act on (Train this chapter on the analysis board) is shown off.
+- **Top bar's menus:** `File` (what comes in and goes out), `Board` (the position), sometimes one named for the mode's work (`Repertoire`, `Game`, `Player`) and `View` (the window), always in that order beside the mode's name, in ink at the body size. Eight rows at most, the common ones first, with the key at the end; no symbols, headings, rules or submenus, and none ever scrolls. A row for a passing state (a job running) is shown off; one that cannot apply to what is open is left out, and so is a menu with no rows. While one is open, the pointer over the next or ← and → turns to it.
 
 ### Inputs / Fields
 - Empty fields contain no example text or typing prompts. Keep names on labels, search purposes in accessible names and hover help, and required formats in labels. New names start blank; saved values and functional settings remain visible.
-- **Style:** every field is a dense outlined box with its name on the border (the theme's default), the shared `search_field`, `choice_field`, `number_field` controls and a dialog's text fields alike; search always shows its magnifier and clear action. The move field under the board is named `Move` on its border.
+- **Style:** every field is a dense outlined box with its name on the border (the theme's default), the shared `search_field`, `choice_field`, `number_field` controls and a dialog's text fields alike; search always shows its magnifier and clear action.
 - **Choices:** typeable ChoiceField, NumberStepper or a segmented button. Never a dropdown the player cannot type into.
 - **Filters:** compact Field / Rule / Value rows; selected sets as removable chips.
 - **On and off:** a `check_row` (a tick flush with the fields over it and its words, the row clickable) for a setting in a pane or dialog, `toggle_chip`s for a set of choices; the Settings dialog's rows keep their switch. A tick that enables a number beside it (`Last 14 days`, Maia fallback under N games) stays one composite row.
@@ -355,7 +358,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 
   What a search or a filter finds shows from its first row; with it cleared the list is back at the open row, or where it was.
 
-  The buttons carry the same names as in Actions. Headings inside a list are `SectionLabel`s; the count over a list in a pane (`12 of 340`), with its `Filters` or `Clear filters` at the end, is a `CountLine`.
+  The buttons carry the same names as in the menus. Headings inside a list are `SectionLabel`s; the count over a list in a pane (`12 of 340`), with its `Filters` or `Clear filters` at the end, is a `CountLine`.
 - **Page and board:** a mode with a page and a board (Players) opens a row of the page on the board. The board's column starts with the back arrow and the name of the list left, which is found as it was: its group, search and place. In a group it ends that line with `‹ 3 of 18 ›`, so the next one needs no way back.
 - **Tables:** a table wider than its page scrolls sideways with its scrollbar always shown; a crosstable heads its opponents with their places, not their names, and has no such columns for two players. A cell with no value is a muted `–`.
 - **Rows:** `list_row`: fixed height, the whole row a click target, ink on the window, the selected row filled in Selection Grey. A row with actions ends in its `⋯` button, and a right click or Shift+F10 opens the same menu. A row says the name, as much of it as fits, and the one fact that helps to choose it (`2 due`, `12 lines`, the result), never when its file was last written; a name cut short is whole on hover, and where names differ only at their end (`2.Nc3 Nf6 3.f4 #7`) it is the middle that is cut. Numbers right-aligned in mono gutters (engine score 54px, explorer games 96px).

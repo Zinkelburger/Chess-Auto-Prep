@@ -9,6 +9,7 @@ import 'package:chess_auto_prep/features/trainer/training_home.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/recent_pgn_files.dart';
+import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/ui/app_keys.dart';
 import 'package:chess_auto_prep/ui/navigation_pages.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
@@ -61,31 +62,25 @@ void main() {
     }
   }
 
-  testWidgets(
-    'Actions tool context menu opens a split without numbered controls',
-    (tester) async {
-      await pump(tester);
-      await tester.tap(find.text('Actions'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.widgetWithText(SubmenuButton, 'View'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(SubmenuButton, 'View'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Show Replies'));
-      await tester.tap(
-        find.text('Show Replies'),
-        buttons: kSecondaryMouseButton,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.widgetWithText(PopupMenuItem<VoidCallback>, 'Split below'),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('action-pane-1')), findsOneWidget);
-      expect(find.text('Replies'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    },
-  );
+  testWidgets('a tool in a pane’s menu opens in a split from a right click', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(find.byTooltip('Open tools and arrange panes').first);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(MenuItemButton, 'Replies'),
+      buttons: kSecondaryMouseButton,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(PopupMenuItem<VoidCallback>, 'Split below'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('action-pane-1')), findsOneWidget);
+    expect(find.text('Replies'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('opening a chapter puts it in the workspace', (tester) async {
     await pump(tester);
@@ -432,12 +427,7 @@ void main() {
     expect(w.session.hasHeldEdits, isTrue);
     expect(w.store.requestedSaves, isEmpty);
 
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
-    final edit = find.widgetWithText(MenuItemButton, 'Edit');
-    await tester.ensureVisible(edit);
-    await tester.tap(edit);
-    await tester.pumpAndSettle();
+    await chooseAction(tester, TopMenu.board, 'Edit moves');
     await w.saver.flush();
 
     expect(textOf(w.store, games), threeGameFile);
@@ -454,7 +444,7 @@ void main() {
     expect(find.byTooltip('Good move'), findsOneWidget);
   });
 
-  testWidgets('Read or Edit on the Analysis tab quiets or wakes its board', (
+  testWidgets('the Analysis tab has its engine at hand while reading', (
     tester,
   ) async {
     final games = collectionRef('games');
@@ -474,13 +464,9 @@ void main() {
     await tester.pumpAndSettle();
     final inspection = w.parts.workspace.inspection!;
     expect(inspection.active, isTrue);
-    expect(quiet(), isTrue);
-    inspection.editing.value = true;
-    await tester.pump();
+    expect(inspection.editing.value, isFalse);
     expect(quiet(), isFalse);
-    inspection.editing.value = false;
-    await tester.pump();
-    expect(quiet(), isTrue);
+    expect(find.byTooltip('Turn engine on'), findsOneWidget);
   });
 
   testWidgets('Ctrl+Z reaches the document from the outline column', (
@@ -542,47 +528,11 @@ void main() {
     }
   });
 
-  testWidgets('the Actions menu closes and shows the Replies tab', (
-    tester,
-  ) async {
-    await pump(tester);
-    await showLibrary(tester);
-    await tester.tap(inLibrary(find.text('Main')).last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Open tools and arrange panes').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Replies'));
-    await tester.pumpAndSettle();
-    expect(find.text('Replies'), findsOneWidget);
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.widgetWithText(SubmenuButton, 'View'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(SubmenuButton, 'View'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Close Replies'));
-    await tester.tap(find.text('Close Replies'));
-    await tester.pumpAndSettle();
-    expect(find.text('Replies'), findsNothing);
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.widgetWithText(SubmenuButton, 'View'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(SubmenuButton, 'View'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Show Replies'));
-    await tester.tap(find.text('Show Replies'));
-    await tester.pumpAndSettle();
-    expect(find.text('Replies'), findsOneWidget);
-    expect(find.text('Next gap'), findsOneWidget, reason: 'brought up');
-  });
-
   testWidgets('Expectimax from here brings the Search tab up and '
       'starts it, on the analysis board and on a chapter', (tester) async {
     await pump(tester);
     Future<void> searchFromHere() async {
-      await tester.tap(find.text('Actions'));
-      await tester.pumpAndSettle();
+      await openMenu(tester, TopMenu.repertoire);
       final entry = tester.widget<MenuItemButton>(
         find.widgetWithText(MenuItemButton, 'Expectimax from here'),
       );
@@ -604,43 +554,59 @@ void main() {
     await searchFromHere();
   });
 
-  testWidgets('Actions offers the list\'s own buttons, and the repertoire '
-      'entries are off on the analysis board', (tester) async {
+  testWidgets('the menus offer the list\'s own buttons, and leave out what '
+      'only a chapter has on the analysis board', (tester) async {
     await pump(tester);
-    VoidCallback? entry(String label) => tester
-        .widget<MenuItemButton>(find.widgetWithText(MenuItemButton, label))
-        .onPressed;
-    Future<void> open() async {
-      await tester.tap(find.text('Actions'));
+    Future<List<String>> offered(TopMenu menu) async {
+      await openMenu(tester, menu);
+      final labels = [
+        for (final item in find.byType(MenuItemButton).evaluate())
+          ((item.widget as MenuItemButton).child! as Text).data!,
+      ];
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
+      return labels;
     }
 
-    await open();
     expect(w.session.isScratch, isTrue);
-    expect(entry('New repertoire…'), isNotNull);
-    expect(entry('Edit opening books'), isNotNull);
-    expect(entry('New chapter…'), isNull, reason: 'no repertoire open');
-    for (final label in ['Train this chapter', 'Next gap', 'Play as Black']) {
-      if (find.text(label).evaluate().isEmpty) continue;
-      expect(entry(label), isNull, reason: label);
-    }
-    await tester.tapAt(const Offset(5, 700));
-    await tester.pumpAndSettle();
+    expect(await offered(TopMenu.file), [
+      'New repertoire…',
+      'Open PGN file…',
+      'Paste PGN as repertoire',
+      'Save to repertoire…',
+    ]);
+    expect(await offered(TopMenu.repertoire), [
+      'Expectimax from here',
+      'Edit opening books',
+    ]);
 
     await showLibrary(tester);
     await tester.tap(inLibrary(find.text('Main')).last);
     await tester.pumpAndSettle();
-    await open();
-    expect(entry('New chapter…'), isNotNull);
-    expect(entry('Train this chapter'), isNotNull);
+    expect(await offered(TopMenu.file), [
+      'New repertoire…',
+      'New chapter…',
+      'Open PGN file…',
+      'Paste PGN as repertoire',
+      'Save a copy…',
+    ]);
+    expect(await offered(TopMenu.repertoire), [
+      'Expectimax from here',
+      'Next gap',
+      'Audit this chapter',
+      'Play as White',
+      'Edit opening books',
+    ]);
   });
 
-  testWidgets('Actions sits beside the mode menu, at the left', (tester) async {
+  testWidgets('the menus sit beside the mode menu, at the left', (
+    tester,
+  ) async {
     await pump(tester);
     final mode = tester.getTopRight(find.text('Repertoires').first);
-    final actions = tester.getTopLeft(find.text('Actions'));
-    expect(actions.dx, greaterThan(mode.dx));
-    expect(actions.dx - mode.dx, lessThan(Space.xl * 2));
+    final file = tester.getTopLeft(find.text('File'));
+    expect(file.dx, greaterThan(mode.dx));
+    expect(file.dx - mode.dx, lessThan(Space.xl * 2));
   });
 
   testWidgets(
@@ -659,7 +625,7 @@ void main() {
             widget.tooltip?.startsWith('Forward') == true &&
             widget.tooltip!.contains('Alt+→'),
       );
-      final actionsAt = tester.getTopLeft(find.text('Actions'));
+      final menusAt = tester.getTopLeft(find.text('File'));
       final backAt = tester.getTopLeft(back());
       expect(
         tester.getTopRight(forward()).dx,
@@ -670,7 +636,7 @@ void main() {
 
       await w.requests.readInRepertoires(kid, const ['e4', 'c5']);
       await tester.pumpAndSettle();
-      expect(tester.getTopLeft(find.text('Actions')), actionsAt);
+      expect(tester.getTopLeft(find.text('File')), menusAt);
       expect(tester.getTopLeft(back()), backAt);
       expect(tester.widget<IconButton>(back()).onPressed, isNotNull);
       await tester.tap(back());
@@ -684,16 +650,14 @@ void main() {
     },
   );
 
-  testWidgets('Actions turns to Train, whose Train tab cannot be closed', (
+  testWidgets('the card turns to Train, whose Train tab cannot be closed', (
     tester,
   ) async {
     await pump(tester);
     await showLibrary(tester);
     await tester.tap(inLibrary(find.text('Main')).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Train this chapter'));
+    await tester.tap(find.text('Train'));
     await tester.pumpAndSettle();
     expect(w.requests.training, isTrue);
     expect(find.byType(TrainingHome), findsOneWidget);
@@ -715,10 +679,7 @@ void main() {
     await tester.pumpAndSettle();
     await w.requests.open(study, game: 0);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Close file'));
-    await tester.pumpAndSettle();
+    await chooseAction(tester, TopMenu.file, 'Close file');
     expect(w.session.source, isNull);
   });
 
@@ -740,7 +701,7 @@ void main() {
     expect(w.analysis.pausedFor, isNull);
   });
 
-  testWidgets('the side is changed from Actions and written to the file', (
+  testWidgets('the side is changed from Repertoire and written to the file', (
     tester,
   ) async {
     await pump(tester);
@@ -748,10 +709,7 @@ void main() {
     await tester.tap(inLibrary(find.text('Main')).last);
     await tester.pumpAndSettle();
     expect(find.byType(SegmentedButton<Side>), findsNothing);
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Play as White'));
-    await tester.pumpAndSettle();
+    await chooseAction(tester, TopMenu.repertoire, 'Play as White');
     expect(w.session.chapter?.side, Side.white);
     expect(
       find.text('White · 2 lines, 1 from another position'),

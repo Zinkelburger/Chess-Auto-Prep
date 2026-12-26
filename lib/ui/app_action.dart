@@ -1,18 +1,34 @@
 import 'package:flutter/widgets.dart';
 
+/// The top bar's menus, in the order they stand in. File, Board and View
+/// mean the same in every mode; the ones between are named for what the
+/// mode works on, and a mode has one of them at most.
+enum TopMenu {
+  file('File'),
+  board('Board'),
+  repertoire('Repertoire'),
+  game('Game'),
+  player('Player'),
+  view('View');
+
+  const TopMenu(this.label);
+
+  final String label;
+}
+
 /// One thing the user can ask for by name: a menu entry, a button and a
 /// key are ways to the same [run].
 ///
-/// The shell gathers these from the workspace and the mode showing, so the
-/// Actions menu is the same shape whatever is open and however it was
-/// opened. An action with no [run] is shown but cannot be taken now.
+/// The shell gathers these from the workspace and the mode showing for the
+/// top bar's menus. An action with no [run] is shown but cannot be taken now;
+/// one that cannot be taken for a long time is left out by whoever offers it.
 @immutable
 final class AppAction {
   const AppAction(
     this.label,
     this.run, {
     this.shortcut,
-    this.group,
+    this.menu,
     this.icon,
     this.alternatives = const [],
   });
@@ -29,8 +45,9 @@ final class AppAction {
   /// The key, in the words a tooltip uses: `Ctrl+S`, `F`. Null when none.
   final String? shortcut;
 
-  /// Actions under one heading sit together; null puts one at the top.
-  final String? group;
+  /// The top bar's menu it is in; null for one offered elsewhere, as in a
+  /// row's `⋯`.
+  final TopMenu? menu;
 }
 
 /// [description] with the key that does it after it — `Flip board (F)` —

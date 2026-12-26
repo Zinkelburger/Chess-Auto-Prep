@@ -17,12 +17,14 @@ final class _TabDrafts {
 
   /// A file has one set of unsaved changes, whichever of its chapters or
   /// games is up: those on the board now are taken off its other tabs, and
-  /// when it [arrived] some other way than by its tab, the ones a tab parked
-  /// come back on what was asked for. Made on another version than the file
-  /// now has, they stay parked and the checkpoint offers them as a copy.
+  /// when it [arrived] some other way than by its tab, or was read again
+  /// over them, the ones a tab parked come back on what was asked for. Made
+  /// on another version than the file now has, they stay parked and the
+  /// checkpoint offers them as a copy.
   void oneDraft(_DocumentPage page, ChapterRef source, bool arrived) {
     // Kept, or taken back to where the first was made, they are no tab's.
-    final over = switch (session.heldEditsEnded) {
+    final ended = session.heldEditsEnded;
+    final over = switch (ended) {
       HeldEditsEnded.kept || HeldEditsEnded.discarded => true,
       HeldEditsEnded.dropped || null => false,
     };
@@ -34,7 +36,8 @@ final class _TabDrafts {
       }
       return;
     }
-    if (!arrived || _row._comesBack(page)) return;
+    final readOver = ended == HeldEditsEnded.dropped;
+    if (!(arrived || readOver) || _row._comesBack(page)) return;
     final draft = parked(source.path)?.draft;
     if (draft == null || draft.revision != session.persistedRevision) return;
     session.restoreDraft(draft);

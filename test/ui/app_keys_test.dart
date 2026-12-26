@@ -21,6 +21,7 @@ void main() {
     expect(AppKey.save.allLabels, 'Ctrl+S');
     expect(AppKey.enterVariation.allLabels, 'Enter');
     expect(AppKey.rate.allLabels, '1–4');
+    expect(AppKey.typeMove.allLabels, 'e4, Nf3');
   });
 
   test('no key does two things in one place', () {
@@ -89,6 +90,7 @@ void main() {
         'enterVariation': 'Enter / Enter',
         'leave': 'Esc once',
         'flip': 'F',
+        'typeMove': '',
         'undo': 'Ctrl+Z / Cmd+Z',
         'redo': 'Ctrl+Shift+Z / Ctrl+Y / Cmd+Shift+Z / Cmd+Y',
         'save': 'Ctrl+S / Cmd+S',
@@ -96,6 +98,7 @@ void main() {
         'previousTab': 'Ctrl+Shift+Tab',
         'closeTab': 'Ctrl+W once / Cmd+W once',
         'commitComment': 'Ctrl+Enter / Cmd+Enter',
+        'playMove': 'Enter / Enter',
         'clearMove': 'Esc',
         'nextStep': 'Space',
         'skipLine': '↓',

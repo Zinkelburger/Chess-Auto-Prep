@@ -92,7 +92,7 @@ A widget file outside `app/` never imports `dart:io` or `net/`. From
   dialog or menu, and every control has a name. A new owner goes in the wiring
   it belongs to.
 - A mode is a `ModeView` (`app/mode_view.dart`): it owns its card tabs and
-  answers for its list, Actions menu, tab bodies and flags. `Shell` asks the
+  answers for its list, menus, tab bodies and flags. `Shell` asks the
   mode on screen instead of switching on which mode it is; a new mode is a
   subclass in its own file (`document_views.dart` holds the
   viewer and Study, `repertoire_views.dart` Repertoires, which share a base) and one arm of
@@ -121,7 +121,7 @@ A widget file outside `app/` never imports `dart:io` or `net/`. From
 
 The workspace is several small owners. `Workspace` (`workspace/workspace.dart`)
 only holds them for what lays panels out — the shell, `WorkspaceView`, the
-Actions menu; a panel takes the one or two owners it reads.
+top bar's menus; a panel takes the one or two owners it reads.
 
 | Owner | Holds | Never holds |
 |---|---|---|

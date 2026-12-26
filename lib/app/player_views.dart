@@ -9,7 +9,6 @@ import '../features/players/download_dialog.dart';
 import '../features/players/likely_lines.dart';
 import '../features/players/master_games_dialog.dart';
 import '../features/players/person_actions.dart';
-import '../features/players/person_header.dart' show backToList;
 import '../features/players/player_analysis.dart';
 import '../features/players/player_book.dart';
 import '../features/players/player_book_pane.dart';
@@ -19,7 +18,6 @@ import '../features/players/player_tree_pane.dart';
 import '../features/players/players_screen.dart';
 import '../storage/chapter_files.dart';
 import '../ui/app_action.dart';
-import '../ui/app_icons.dart';
 import '../ui/pane_tabs.dart';
 import '../ui/screen_keys.dart';
 import '../workspace/book/book_chip.dart';
@@ -214,7 +212,7 @@ final class PlayersView extends ModeView {
 
   @override
   List<AppAction> actions(ModeMenu menu) =>
-      requests.onPageIn(Mode.players) ? _listActions(menu) : _openActions(menu);
+      onPage ? _listActions(menu) : _openActions(menu);
 
   /// Asks how far back to go, then downloads the open player's games.
   Future<void> _getGames(BuildContext context, Player player) async {
@@ -222,37 +220,39 @@ final class PlayersView extends ModeView {
     if (range != null) await players.download(range);
   }
 
+  @override
+  bool get onPage => requests.onPageIn(Mode.players);
+
+  @override
+  List<TopMenu> get menus => [
+    TopMenu.file,
+    if (!onPage) ...[TopMenu.board, TopMenu.player],
+    TopMenu.view,
+  ];
+
   /// What is done with the person open, their games and the board.
   List<AppAction> _openActions(ModeMenu menu) {
     final analysis = players.analysis;
     final player = analysis.player;
     final idle = player != null && !analysis.busy;
     return [
-      AppAction(
-        backToList(players.directory),
-        players.showDirectory,
-        icon: AppIcons.back,
-        group: 'Player',
-      ),
-      AppAction(
-        'Get games…',
-        icon: AppIcons.download,
-        idle && player.accounts.isNotEmpty && !analysis.deletingPlayer
-            ? () => unawaited(_getGames(menu.context, player))
-            : null,
-        group: 'Player',
-      ),
+      if (player != null && player.accounts.isNotEmpty)
+        AppAction(
+          'Get games…',
+          idle && !analysis.deletingPlayer
+              ? () => unawaited(_getGames(menu.context, player))
+              : null,
+          menu: TopMenu.file,
+        ),
       AppAction(
         'Add PGN…',
-        icon: AppIcons.open,
         idle ? () => unawaited(players.importPgn()) : null,
-        group: 'Player',
+        menu: TopMenu.file,
       ),
       AppAction(
         'Add master games…',
-        icon: AppIcons.add,
         idle ? () => unawaited(_masterGames(menu.context)) : null,
-        group: 'Player',
+        menu: TopMenu.file,
       ),
       AppAction(
         'Analyze with engine',
@@ -262,26 +262,25 @@ final class PlayersView extends ModeView {
                 analysis.configure(list: PlayerList.weaknesses);
                 unawaited(players.hunt.start());
               },
-        group: 'Analysis',
+        menu: TopMenu.player,
       ),
       AppAction('Train these lines', switch (players.book.pick) {
         final pick? => () => onTrainLines?.call(pick),
         null => null,
-      }, group: 'Analysis'),
-      if (player != null)
+      }, menu: TopMenu.player),
+      if (player != null) ...[
         AppAction(
           PersonActions.studyLabel(player),
           () => unawaited(players.openStudy(player)),
-          group: 'Study',
+          menu: TopMenu.player,
         ),
-      AppAction(
-        'Add line to prep study',
-        player == null ? null : () => unawaited(players.saveLine()),
-        group: 'Study',
-      ),
+        AppAction(
+          'Add line to prep study',
+          () => unawaited(players.saveLine()),
+          menu: TopMenu.player,
+        ),
+      ],
       ...documentEntries(menu),
-      ...menu.board(),
-      ...tabActions(tabs, layout: layout),
     ];
   }
 
@@ -292,32 +291,20 @@ final class PlayersView extends ModeView {
     final blocked = owner.busy || owner.needsRetry;
     final adds = addToList(menu.context, owner, onAdded: players.choose);
     return [
-      AppAction(
-        adds.label,
-        blocked ? null : adds.run,
-        icon: AppIcons.add,
-        group: 'Players',
-      ),
+      AppAction(adds.label, blocked ? null : adds.run, menu: TopMenu.file),
       if (!owner.showsGroups)
         AppAction(
           'Paste players…',
           blocked ? null : () => unawaited(importPlayers(menu.context, owner)),
-          icon: AppIcons.paste,
-          group: 'Players',
+          menu: TopMenu.file,
         ),
-      AppAction(
-        'Refresh',
-        () => unawaited(owner.load()),
-        icon: AppIcons.refresh,
-        group: 'Players',
-      ),
+      AppAction('Refresh', () => unawaited(owner.load()), menu: TopMenu.file),
     ];
   }
 
   /// The page of everyone and their groups, until someone is opened.
   @override
-  Widget? screen(Map<ShortcutActivator, VoidCallback> windowKeys) =>
-      requests.onPageIn(Mode.players)
+  Widget? screen(Map<ShortcutActivator, VoidCallback> windowKeys) => onPage
       ? ScreenKeys(
           bindings: windowKeys,
           child: Focus(autofocus: true, child: _page()),

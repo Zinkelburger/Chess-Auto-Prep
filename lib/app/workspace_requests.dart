@@ -536,9 +536,10 @@ final class WorkspaceRequests extends ChangeNotifier {
     Place place,
     Go? left,
   ) async {
+    final board = documents.standsFor(place.board);
     final result = _atBoard(place)
         ? const RequestDone()
-        : await analysis._analysisBoard(ticket, page: place.board, left: left);
+        : await analysis._analysisBoard(ticket, page: board, left: left);
     if (!_disposed && result is RequestDone) documents.carry(place.mode);
     return result;
   }

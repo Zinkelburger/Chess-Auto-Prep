@@ -135,7 +135,7 @@ final class AnalysisRequests {
   /// that in Repertoires, with a chapter up, a PGN becomes a new repertoire.
   Future<RequestResult> paste() => _paste(repertoire: true);
 
-  /// Actions ▸ Paste FEN: a FEN on the clipboard, and nothing else, as a
+  /// Board ▸ Paste FEN: a FEN on the clipboard, and nothing else, as a
   /// new analysis board.
   Future<RequestResult> pasteFen() => _paste(positionOnly: true);
 
@@ -147,7 +147,7 @@ final class AnalysisRequests {
     if (ticket.overtaken) return const RequestDropped();
     if (_requests._mode == Mode.bughouse) {
       return _requests._refused(
-        'Bughouse pastes from Actions: Paste FEN or dual FEN, or Paste moves.',
+        'Bughouse pastes from Board: Paste FEN or dual FEN, or Paste moves.',
       );
     }
     if (positionOnly ? null : LichessGameLink.of(text) case final link?) {

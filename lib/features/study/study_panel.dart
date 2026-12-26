@@ -71,7 +71,7 @@ class _StudyPanelState extends State<StudyPanel> {
   final _scroll = SearchedScroll();
 
   /// The study that was open when the list of studies was asked for: the
-  /// list shows until another study opens, from here or the Actions menu.
+  /// list shows until another study opens, from here or the File menu.
   String? _choosingFrom;
   bool get _choosingStudy =>
       _choosingFrom != null && _choosingFrom == _studies.open?.path;

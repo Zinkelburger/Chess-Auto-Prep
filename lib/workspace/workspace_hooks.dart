@@ -87,9 +87,8 @@ final class WorkspaceHooks {
   static bool _no() => false;
 
   /// Whether the board has only what is in use under it, as a book has a
-  /// diagram and nothing else: the engine's row while the engine is on, the
-  /// move field while it is typed in. The viewer's and Study's while
-  /// reading.
+  /// diagram and nothing else: the engine's row only while the engine is
+  /// on. The viewer's and Study's while reading.
   final bool quietBoard;
 
   /// Under the explorer's databases while `This file` is chosen: the

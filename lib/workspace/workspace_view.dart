@@ -59,7 +59,7 @@ class WorkspaceView extends StatelessWidget {
   final Workspace workspace;
 
   /// Which of the card's tabs are open and which is up. The shell owns it,
-  /// as it owns [editing]: the keys and the Actions menu turn it too.
+  /// as it owns [editing]: the keys turn it too.
   final PaneTabs<WorkspaceTab> tabs;
   final ActionLayout? layout;
 
@@ -67,12 +67,12 @@ class WorkspaceView extends StatelessWidget {
   /// own, so that its Analysis tab leaves the board where it was.
   final ActionLayout? boardLayout;
 
-  /// Whether the edit strip is open. The shell owns it: the Actions menu
+  /// Whether the edit strip is open. The shell owns it: the Board menu
   /// turns it, and the strip's Done turns it off.
   final ValueNotifier<bool> editing;
 
-  /// The words and focus of the move field under the board. The shell owns
-  /// them: a lesson types into it.
+  /// The move being typed on the board. The shell owns it: the workspace's
+  /// keys and a lesson type it.
   final MoveEntry moves;
 
   /// What the mode on screen and the shell add.
@@ -262,7 +262,7 @@ class _ReadingCard extends StatelessWidget {
                 ? navSwitchWidth
                 : navTrainSwitchWidth,
             leading: hooks.editSwitch ? _switch : null,
-            tools: layout == null || !layout.opensBeside
+            tools: layout == null
                 ? null
                 : ({required compact}) => PaneTools(
                     layout: layout,
@@ -289,7 +289,7 @@ class _ReadingCard extends StatelessWidget {
 
 /// The moves, the opponent's replies, the explorer or the search, under
 /// the strip that says which. The tabs are the window's: the shell owns
-/// them, the keys walk them and the Actions menu opens and closes them, so
+/// them and the keys walk them, so
 /// this only draws what is up. A new thing the card can show is one more
 /// arm of [_TabBody]; a control it owns sits in its own body.
 class _Tabbed extends StatelessWidget {

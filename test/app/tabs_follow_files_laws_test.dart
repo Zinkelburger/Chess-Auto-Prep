@@ -44,6 +44,21 @@ void main() {
     (steps) => _Run(steps).run().timeout(const Duration(seconds: 30)),
     runs: 120,
     regressions: const [
+      // Back to an empty board that is gone, with another in the row.
+      [
+        (_Do.open, 1315, hurried: false),
+        (_Do.mode, 2859, hurried: false),
+        (_Do.back, 0, hurried: false),
+        (_Do.back, 0, hurried: false),
+      ],
+      // A file read again over its unsaved changes.
+      [
+        (_Do.open, 2478, hurried: false),
+        (_Do.discard, 724, hurried: false),
+        (_Do.deletedOutside, 940, hurried: false),
+        (_Do.open, 2086, hurried: true),
+        (_Do.park, 921, hurried: false),
+      ],
       // Close file with nothing up while it is read.
       [(_Do.open, 608, hurried: true), (_Do.closeFile, 0, hurried: false)],
       // A chapter opened as its rename begins.
@@ -680,9 +695,7 @@ final class _Run {
         final person = _pick(directory.players, n);
         if (person != null) await directory.remove(person);
       // A page has no file to close.
-      case _Do.closeFile when requests.onPage:
-        return;
-      case _Do.renameUnderPick when requests.onPage:
+      case _Do.closeFile || _Do.renameUnderPick when requests.onPage:
         return;
       case _Do.renameUnderPick:
         await _renameUnderPick(n);
@@ -735,25 +748,30 @@ final class _Run {
         // What the file did not take in the end is not looked for here.
         unsaved.removeWhere((_) => !session.hasHeldEdits);
       case _Do.discard:
-        // With nothing to discard, a note on one game and a look at another.
-        if (!session.hasHeldEdits) {
-          session.holdsEdits = true;
-          _comment(n);
-          session.showGame(n ~/ 3 % 3);
-        }
-        final (up, game) = (session.source, session.game);
-        if (!session.hasHeldEdits) return;
-        final words = writeChapter(fileOf(session.shown!));
-        session.discardHeld();
-        unsaved.removeWhere(words.contains);
-        expect(session.game, game, reason: 'Discard stays on the game up');
-        if (_there(up!)) expect(session.source, up, reason: 'Discard stays');
+        _discard(n);
       case _Do.undo || _Do.redo:
         final held = session.hasHeldEdits;
         await (what == _Do.undo ? session.undo() : session.redo());
         // Which words a step took back or put again is another law's.
         if (held || session.hasHeldEdits) unsaved.clear();
     }
+  }
+
+  void _discard(int n) {
+    final session = w.session;
+    // With nothing to discard, a note on one game and a look at another.
+    if (!session.hasHeldEdits) {
+      session.holdsEdits = true;
+      _comment(n);
+      session.showGame(n ~/ 3 % 3);
+    }
+    final (up, game) = (session.source, session.game);
+    if (!session.hasHeldEdits) return;
+    final words = writeChapter(fileOf(session.shown!));
+    session.discardHeld();
+    unsaved.removeWhere(words.contains);
+    expect(session.game, game, reason: 'Discard stays on the game up');
+    if (_there(up!)) expect(session.source, up, reason: 'Discard stays');
   }
 
   Future<void> _changeFile(_Do what, int n) async {
