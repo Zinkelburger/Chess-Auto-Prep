@@ -110,24 +110,11 @@ class _ListRowState extends State<ListRow> {
 
   /// What brings the `⋯` out, beside the row being the selected one.
   bool _pointed = false;
-  final _within = FocusNode(canRequestFocus: false, skipTraversal: true);
+  bool _focused = false;
   bool _menuOpen = false;
-
-  @override
-  void dispose() {
-    _within.dispose();
-    super.dispose();
-  }
 
   void _set(VoidCallback change) {
     if (mounted) setState(change);
-  }
-
-  /// The menu had the focus from inside the row, which is told of it coming
-  /// and not of it going with the menu: it looks again once that is gone.
-  void _closed() {
-    _set(() => _menuOpen = false);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _set(() {}));
   }
 
   /// The menu, opened where the pointer is when it has one.
@@ -159,11 +146,7 @@ class _ListRowState extends State<ListRow> {
               children: [
                 Expanded(child: widget.child),
                 Opacity(
-                  opacity:
-                      widget.selected ||
-                          _pointed ||
-                          _within.hasFocus ||
-                          _menuOpen
+                  opacity: widget.selected || _pointed || _focused || _menuOpen
                       ? 1
                       : 0,
                   alwaysIncludeSemantics: true,
@@ -173,7 +156,7 @@ class _ListRowState extends State<ListRow> {
                     tooltip: widget.menuTooltip,
                     extent: const Size(rowMenuWidth, columnButtonSize),
                     onOpen: () => _set(() => _menuOpen = true),
-                    onClose: _closed,
+                    onClose: () => _set(() => _menuOpen = false),
                     children: menu,
                   ),
                 ),
@@ -202,9 +185,10 @@ class _ListRowState extends State<ListRow> {
       row = CallbackShortcuts(
         bindings: AppKey.focusMenu.bind<VoidCallback>(_open),
         child: Focus(
-          focusNode: _within,
+          canRequestFocus: false,
+          skipTraversal: true,
           includeSemantics: false,
-          onFocusChange: (_) => _set(() {}),
+          onFocusChange: (within) => _set(() => _focused = within),
           child: MouseRegion(
             onEnter: (_) => _set(() => _pointed = true),
             onExit: (_) => _set(() => _pointed = false),

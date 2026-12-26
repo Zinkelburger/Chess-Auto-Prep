@@ -124,7 +124,7 @@ repertoires-deleted-chapters-empty
   then tap tooltip="Back to repertoires"
 repertoires-version-history
   try tap tooltip=Chapters
-  menu tooltip="Main\n3 lines"
+  menu text="First steps"
   tap text="Version history…"
   pause 1
   then press Escape
