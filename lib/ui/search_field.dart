@@ -17,6 +17,7 @@ class SearchField extends StatelessWidget {
     required this.controller,
     required this.hint,
     required this.onChanged,
+    this.label,
     this.autofocus = false,
     this.onSubmitted,
   });
@@ -25,6 +26,10 @@ class SearchField extends StatelessWidget {
 
   /// Accessible name and hover help, such as `Search repertoires`.
   final String hint;
+
+  /// The box's name on its border, where what it searches does not follow
+  /// from the list under it.
+  final String? label;
 
   final ValueChanged<String> onChanged;
 
@@ -74,6 +79,8 @@ class SearchField extends StatelessWidget {
               style: Theme.of(context).textTheme.bodyMedium,
               decoration: InputDecoration(
                 isDense: true,
+                labelText: label,
+                floatingLabelBehavior: FloatingLabelBehavior.always,
                 prefixIcon: const Icon(AppIcons.search, size: IconSize.action),
                 suffixIcon: value.text.isEmpty
                     ? null

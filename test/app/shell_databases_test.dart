@@ -2,14 +2,51 @@ import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/chess/explorer_answer.dart';
 import 'package:chess_auto_prep/chess/explorer_choice.dart';
 import 'package:chess_auto_prep/storage/master_book.dart';
+import 'package:chess_auto_prep/storage/master_corpus.dart';
+import 'package:chess_auto_prep/storage/master_lines.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/scripted_corpus.dart';
 import '../support/scripted_explorer.dart';
 import '../support/scripted_store.dart';
 import '../support/window_fixture.dart';
+
+/// A database with games, of which every search finds none.
+final class _Corpus extends ScriptedCorpus {
+  @override
+  Future<CorpusResult<CorpusSize>> size(String path) async => const CorpusRead((
+    games: 3,
+    unindexed: 0,
+    unplaced: 0,
+    bytes: 100,
+    firstDate: '',
+    lastDate: '',
+    firstIssue: 0,
+    lastIssue: 0,
+    imports: 0,
+  ));
+
+  @override
+  Future<CorpusResult<CorpusPage>> search(
+    String path,
+    CorpusFilter filter, {
+    PositionGames? among,
+    Future<void>? cancel,
+  }) async => const CorpusRead((games: [], more: false));
+
+  @override
+  Future<CorpusResult<String>> game(String path, int id) async =>
+      const CorpusFailure('no games');
+
+  @override
+  Future<CorpusResult<(int, int)>> importPgn(
+    String source,
+    String path,
+  ) async => const CorpusRead((0, 0));
+}
 
 void main() {
   testWidgets('database mode keeps the workspace and its navigation history', (
@@ -22,11 +59,7 @@ void main() {
     final chapter = app.parts.session.chapter;
     app.requests.switchTo(Mode.databases);
     await tester.pumpAndSettle();
-    expect(find.text('Import PGN…'), findsOneWidget);
-    expect(
-      find.text('Import a PGN to add your own games here.'),
-      findsOneWidget,
-    );
+    expect(find.widgetWithText(FilledButton, 'Import PGN…'), findsOneWidget);
     expect(app.parts.session.chapter, same(chapter));
     await app.requests.back();
     await tester.pumpAndSettle();
@@ -39,7 +72,10 @@ void main() {
       'with the moves that led there, and Back returns to the board', (
     tester,
   ) async {
-    final app = WindowFixture();
+    final app = WindowFixture(
+      masterGames: '/master_games.db',
+      masterCorpus: _Corpus(),
+    );
     addTearDown(app.dispose);
     final moves = [
       '1. e4 e5',

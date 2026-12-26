@@ -806,13 +806,25 @@ const tournamentColumnsWidth = 560.0;
 /// A tick and its words.
 const checkRowHeight = 32.0;
 
-/// The Databases page: the shares its board, the panes over its games and
-/// their table may take, and where the panes and the top line fold.
+/// The Databases page: the part of its width the board may take, and in what
+/// is left the table of moves beside the games. Where both do not fit side by
+/// side the table is over them, with that part of the height; a game looked
+/// at takes its own part of the table's column. Then the widest the player's
+/// box grows, and how much of the rules shows before they scroll.
 const databaseBoardShare = 0.44;
-const databaseSearchShare = 0.42;
-const databaseMovesShare = 0.48;
+const databaseMovesShare = 0.44;
 const databasePanesWidth = 620.0;
-const databaseHeadingBreak = 900.0;
+const databaseStackedShare = 0.42;
+const databaseGameShare = 0.48;
+const databasePlayerWidth = 360.0;
+const databaseRulesShare = 0.4;
+
+/// The least room a row of games says three moves of each side in; in less
+/// it says two.
+const databaseLongRowWidth = 480.0;
+
+/// The widest a page's sentence about what is not there yet runs.
+const emptyPageWidth = 440.0;
 
 /// The bar that says a download or an engine pass is running: a line, not
 /// a stripe.

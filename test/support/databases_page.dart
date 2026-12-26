@@ -56,7 +56,6 @@ class _DatabasesPageState extends State<DatabasesPage> {
         book: widget.book ?? _book!.moves,
         openings: _openings,
         onOpen: widget.onOpen ?? (_) {},
-        onEditPosition: () {},
       ),
     ),
   );

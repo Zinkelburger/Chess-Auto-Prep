@@ -1,9 +1,11 @@
+import 'dart:async';
+
 import 'package:chess_auto_prep/chess/game_filter.dart';
 import 'package:chess_auto_prep/features/databases/database_library.dart';
 import 'package:chess_auto_prep/storage/master_corpus.dart';
 import 'package:chess_auto_prep/storage/master_lines.dart';
 import 'package:chess_auto_prep/storage/pending_writes.dart';
-import 'package:chess_auto_prep/ui/choice_field.dart';
+import 'package:chess_auto_prep/ui/search_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -70,14 +72,14 @@ final class _Corpus extends ScriptedCorpus {
   ) async => const CorpusRead((5, 0));
 }
 
-/// The box a rule's value is typed into.
+/// The box a player is searched for with.
 Finder _value() => find.descendant(
-  of: find.byType(ChoiceField).at(2),
+  of: find.byType(SearchField),
   matching: find.byType(TextField),
 );
 
 void main() {
-  testWidgets('the rule row says what the list shows after an import', (
+  testWidgets('the player box says what the list shows after an import', (
     tester,
   ) async {
     final corpus = _Corpus();
@@ -103,11 +105,8 @@ void main() {
     expect(find.text('Alice (2400) – Bob (2300)'), findsOneWidget);
     expect(find.text('Carol (2400) – Bob (2300)'), findsNothing);
 
-    // The box gives up the focus, as it does when the button is clicked:
-    // it follows a filter changed from outside only while nobody types.
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pump();
-    await tester.tap(find.text('Import PGN…'));
+    // The box follows a filter changed from outside even with the caret in it.
+    unawaited(library.importFile());
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pump();
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));

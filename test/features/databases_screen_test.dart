@@ -1,6 +1,6 @@
 // The Databases page: the summary line of what the master games hold, the
 // game rows and their pages, the filters each search carries, what the list
-// says when it is empty, and the Storage button.
+// says when it is empty, the empty database and the Storage dialog.
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -9,16 +9,23 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/game_filter.dart';
 import 'package:chess_auto_prep/chess/pgn/tree_edit.dart';
 import 'package:chess_auto_prep/features/databases/database_library.dart';
+import 'package:chess_auto_prep/features/databases/databases_screen.dart';
+import 'package:chess_auto_prep/features/databases/found_games.dart';
+import 'package:chess_auto_prep/features/databases/found_moves.dart';
 import 'package:chess_auto_prep/features/databases/position_board.dart';
+import 'package:chess_auto_prep/features/databases/shown_game.dart';
+import 'package:chess_auto_prep/features/databases/storage_list.dart';
 import 'package:chess_auto_prep/features/databases/twic_download.dart';
 import 'package:chess_auto_prep/storage/disk_usage.dart';
 import 'package:chess_auto_prep/storage/master_corpus.dart';
 import 'package:chess_auto_prep/storage/master_lines.dart';
 import 'package:chess_auto_prep/storage/pending_writes.dart';
 import 'package:chess_auto_prep/ui/choice_field.dart';
+import 'package:chess_auto_prep/ui/search_field.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/ui/toggle_chip.dart';
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
+import 'package:chess_auto_prep/workspace/explorer/explorer_rows.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -145,7 +152,49 @@ final class _Corpus extends ScriptedCorpus {
   }
 }
 
-/// A rule row's boxes: its field, how it compares, its value.
+/// The box a player is searched for with.
+final _player = find.descendant(
+  of: find.byType(SearchField),
+  matching: find.byType(TextField),
+);
+
+/// What the button that opens the rules says.
+Finder _filters([int on = 0]) =>
+    find.text(on == 0 ? 'Filters' : 'Filters ($on)');
+
+/// Two games of three people, two of them of one surname.
+final class _NamedCorpus extends _Corpus {
+  @override
+  Future<CorpusResult<CorpusPage>> search(
+    String path,
+    CorpusFilter filter, {
+    PositionGames? among,
+    Future<void>? cancel,
+  }) async => CorpusRead((
+    games: [
+      for (final (id, white, whiteElo, black, blackElo) in const [
+        (1, 'Carlsen,Magnus', 2830, 'Polgar,Judit', 2675),
+        (2, 'Polgar,Susan', 2560, 'Carlsen,Magnus', 2830),
+      ])
+        (
+          id: id,
+          white: white,
+          black: black,
+          event: 'Open',
+          date: '2026.09.27',
+          eco: 'B22',
+          result: '1/2-1/2',
+          whiteElo: whiteElo,
+          blackElo: blackElo,
+          moves: '1. e4 e5',
+        ),
+    ],
+    more: false,
+  ));
+}
+
+/// A rule row's boxes, once the rules are open: its field, how it compares,
+/// its value.
 Finder _box(int row, int part) => find.descendant(
   of: find.byType(ChoiceField).at(row * 3 + part),
   matching: find.byType(TextField),
@@ -210,6 +259,18 @@ void main() {
     await tester.pump();
   }
 
+  Future<void> openRules(WidgetTester tester) async {
+    await tester.tap(_filters());
+    await tester.pump();
+  }
+
+  /// The Storage dialog, which the File menu opens.
+  Future<void> openStorage(WidgetTester tester, DatabaseLibrary library) async {
+    final context = tester.element(find.byType(DatabasesScreen));
+    unawaited(showStorage(context, library));
+    await tester.pumpAndSettle();
+  }
+
   /// Lets a search typed or pressed for run and be shown.
   Future<void> searched(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 300));
@@ -259,7 +320,12 @@ void main() {
     ) async {
       final databases = library(_Corpus(answer: size));
       await show(tester, databases);
-      expect(find.text(summary), findsOneWidget);
+      expect(find.byTooltip('$summary\n$databaseAbout'), findsOneWidget);
+      final years = summary.split(' · ').skip(2).firstOrNull;
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('corpus-count'))).data,
+        ['${formatGames(size.games)} games', ?years].join(' · '),
+      );
     }
 
     testWidgets('everything known', (tester) async {
@@ -361,10 +427,6 @@ void main() {
     testWidgets('no readable date', (tester) async {
       await expectSummary(tester, _someGames, 'Master games · 3.0 MB');
     });
-
-    testWidgets('nothing yet', (tester) async {
-      await expectSummary(tester, emptyCorpus, 'Master games · empty');
-    });
   });
 
   testWidgets('a row names the players with the ratings known, how the game '
@@ -377,7 +439,7 @@ void main() {
     );
     expect(says(0, 'White 0 – Black 0 (2300)'), findsOneWidget);
     expect(says(1, 'White 1 (2400) – Black 1 (2300)'), findsOneWidget);
-    const moves = '1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 …';
+    const moves = '1.e4 e5 2.Nf3 Nc6 …';
     expect(says(1, '$moves   B22 · Open'), findsOneWidget);
     // A game without an opening code leaves no gap where it would be.
     expect(says(3, '$moves   Open'), findsOneWidget);
@@ -414,6 +476,7 @@ void main() {
     final corpus = _Corpus();
     final databases = library(corpus);
     await show(tester, databases);
+    await openRules(tester);
     await tester.enterText(_field(0), 'Event');
     await tester.enterText(_value(0), 'Open');
     await searched(tester);
@@ -450,7 +513,7 @@ void main() {
         tester.widget<Text>(find.byKey(const ValueKey('corpus-count'))).data!;
     expect(count(), '250 games');
     expect(corpus.counts, isEmpty, reason: 'no rule, nothing to count');
-    await tester.enterText(_value(0), 'Carlsen');
+    await tester.enterText(_player, 'Carlsen');
     await tester.pump();
     await searched(tester);
     expect(count(), '1,204 of 250 games');
@@ -464,9 +527,9 @@ void main() {
     await tester.tap(find.text('Next'));
     await searched(tester);
     final before = corpus.searched.length;
-    await tester.enterText(_value(0), 'Car');
+    await tester.enterText(_player, 'Car');
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.enterText(_value(0), 'Carlsen');
+    await tester.enterText(_player, 'Carlsen');
     await tester.pump(const Duration(milliseconds: 100));
     expect(corpus.searched.length, before, reason: 'still typing');
     await searched(tester);
@@ -481,14 +544,18 @@ void main() {
     final databases = library(corpus);
     await show(tester, databases);
     expect(find.text('Clear filters'), findsNothing);
-    await tester.enterText(_value(0), 'Carlsen');
+    await tester.enterText(_player, 'Carlsen');
     await tester.pump();
+    await openRules(tester);
+    await tester.enterText(_field(0), 'ECO');
+    await tester.enterText(_rule(0), 'starts with');
+    await tester.enterText(_value(0), 'B2');
+    await tester.pump();
+    expect(_filters(1), findsOneWidget);
     await tester.tap(find.text('Add rule'));
     await tester.pump();
-    await tester.enterText(_field(1), 'ECO');
-    await tester.enterText(_rule(1), 'starts with');
-    await tester.enterText(_value(1), 'B2');
-    await tester.pump();
+    expect(find.byType(ChoiceField), findsNWidgets(6));
+    expect(_filters(1), findsOneWidget, reason: 'a blank row says nothing');
     await tester.ensureVisible(find.text('Strongest first'));
     await tester.tap(find.text('Strongest first'));
     await searched(tester);
@@ -498,6 +565,7 @@ void main() {
       HeaderRule(field: 'ECO', rule: FilterRule.startsWith, value: 'B2'),
     ]);
     expect(asked.strongestFirst, isTrue);
+    expect(_filters(2), findsOneWidget);
     expect(asked.rules.any, isFalse);
 
     await tester.ensureVisible(find.text('Any'));
@@ -510,6 +578,8 @@ void main() {
     final cleared = corpus.searched.last;
     expect(cleared.rules.isEmpty, isTrue);
     expect(cleared.strongestFirst, isFalse);
+    expect(tester.widget<TextField>(_player).controller!.text, isEmpty);
+    expect(_filters(), findsOneWidget);
     expect(find.text('Clear filters'), findsNothing);
   });
 
@@ -517,6 +587,7 @@ void main() {
       'database offers only the headers it keeps', (tester) async {
     final databases = library(_Corpus());
     await show(tester, databases);
+    await openRules(tester);
     await tester.enterText(_field(0), 'Both ratings');
     await tester.pump();
     expect(tester.widget<TextField>(_rule(0)).controller!.text, '≥');
@@ -559,6 +630,7 @@ void main() {
       final corpus = _Corpus(answer: unindexed)..indexing = Completer();
       final databases = library(corpus);
       await show(tester, databases);
+      await openRules(tester);
       await tester.enterText(_field(0), 'Castling');
       await tester.enterText(_value(0), 'opposite sides');
       await searched(tester);
@@ -568,7 +640,7 @@ void main() {
       await tester.pump();
       expect(find.text('Indexing games · 250 left'), findsOneWidget);
       expect(find.text('Stop'), findsOneWidget);
-      expect(enabled(tester, 'Import PGN…'), isFalse);
+      expect(databases.canImport, isFalse);
 
       corpus.indexing!.complete();
       for (var i = 0; i < 6 && databases.indexing; i++) {
@@ -625,8 +697,8 @@ void main() {
       expect(databases.edition.value, edition + 1);
     });
 
-    testWidgets('are said in a narrow window over whichever pane is up while '
-        'a position is searched for', (tester) async {
+    testWidgets('are said in a narrow window too, whether the rules are open '
+        'or not', (tester) async {
       final databases = library(_Corpus(answer: unindexed, total: 0));
       await show(tester, databases);
       await tester.binding.setSurfaceSize(const Size(760, 640));
@@ -637,8 +709,7 @@ void main() {
         find.text('No indexed games reached this position.'),
         findsOneWidget,
       );
-      await tester.tap(find.text('Filters'));
-      await tester.pump();
+      await openRules(tester);
       expect(find.text('Index games').hitTestable(), findsOneWidget);
       expect(find.text('Add rule'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -650,6 +721,7 @@ void main() {
       final corpus = _Corpus(answer: unindexed)..indexing = Completer();
       final databases = library(corpus);
       await show(tester, databases);
+      await openRules(tester);
       await tester.enterText(_field(0), 'Material');
       await tester.enterText(_value(0), 'RP vs R');
       await searched(tester);
@@ -698,23 +770,155 @@ void main() {
       });
     }
 
-    testWidgets('and where the panes do not fit beside each other, one switch '
-        'shows the moves, the rules or the game', (tester) async {
+    testWidgets('with the moves beside the games, whose table stays where it '
+        'is when a game comes up under it', (tester) async {
+      final corpus = _Corpus();
+      corpus.positions[Fen.initial.position] = (
+        games: PositionGames.none,
+        answer: startAnswer,
+      );
+      final databases = library(corpus);
+      await show(tester, databases);
+      await searched(tester);
+      final table = tester.getRect(find.byType(FoundMoves));
+      final games = tester.getRect(find.byType(FoundGames));
+      expect(table.right, lessThan(games.left));
+      expect(table.top, games.top);
+      final first = tester.getRect(find.byType(ExplorerMoveRow).first);
+      await tester.tap(_row(1));
+      await tester.pump();
+      expect(tester.getRect(find.byType(ExplorerMoveRow).first), first);
+      expect(tester.getRect(find.byType(FoundGames)), games);
+      expect(
+        tester.getRect(find.byType(ShownGame)).top,
+        greaterThan(first.bottom),
+      );
+    });
+
+    testWidgets('and where the two do not fit side by side, the moves are over '
+        'the games and a game looked at takes their place', (tester) async {
       final databases = library(_Corpus());
       await show(tester, databases);
       await tester.binding.setSurfaceSize(const Size(700, 700));
       await tester.pump();
-      expect(find.text('Add rule'), findsNothing);
-      await tester.tap(find.text('Filters'));
-      await tester.pump();
-      expect(find.text('Add rule'), findsOneWidget);
+      expect(
+        tester.getRect(find.byType(FoundMoves)).bottom,
+        lessThan(tester.getRect(find.byType(FoundGames)).top),
+      );
       await tester.tap(_row(1));
       await tester.pump();
-      expect(find.text('Open in PGN Viewer'), findsOneWidget);
-      board.close();
+      expect(find.byType(FoundMoves), findsNothing);
+      expect(find.text('Open in PGN Viewer').hitTestable(), findsOneWidget);
+      await tester.tap(find.byTooltip('Back to the position (Esc)'));
       await tester.pump();
-      expect(find.text('Add rule'), findsOneWidget);
+      expect(board.game, isNull);
+      expect(find.byType(FoundMoves), findsOneWidget);
     });
+
+    testWidgets('and the open rules never push the games off the page', (
+      tester,
+    ) async {
+      final databases = library(_Corpus());
+      await show(tester, databases);
+      await tester.binding.setSurfaceSize(const Size(640, 560));
+      await openRules(tester);
+      for (var i = 0; i < 6; i++) {
+        await tester.ensureVisible(find.text('Add rule'));
+        await tester.tap(find.text('Add rule'));
+        await tester.pump();
+      }
+      expect(_row(0).hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('the player box', () {
+    testWidgets('is the first rule, whatever rules were handed over', (
+      tester,
+    ) async {
+      final corpus = _Corpus();
+      final databases = library(corpus);
+      await show(tester, databases);
+      const classical = HeaderRule(
+        field: gameTypeField,
+        rule: FilterRule.equals,
+        value: 'Classical',
+      );
+      await tester.runAsync(
+        () => databases.search(
+          const CorpusFilter(rules: GameFilter(rules: [classical])),
+        ),
+      );
+      await tester.pump();
+      expect(tester.widget<TextField>(_player).controller!.text, isEmpty);
+      expect(_filters(1), findsOneWidget);
+      await tester.enterText(_player, 'Carlsen');
+      await searched(tester);
+      expect(corpus.searched.last.rules.active, const [
+        HeaderRule(value: 'Carlsen'),
+        classical,
+      ]);
+      expect(_filters(1), findsOneWidget);
+    });
+
+    testWidgets('says who is searched for when another part of the app asks', (
+      tester,
+    ) async {
+      final databases = library(_Corpus());
+      await show(tester, databases);
+      await tester.runAsync(
+        () => databases.search(
+          const CorpusFilter(
+            rules: GameFilter(rules: [HeaderRule(value: 'Anand')]),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.widget<TextField>(_player).controller!.text, 'Anand');
+    });
+
+    testWidgets('leaves a second player in a row of the rules, where it was '
+        'typed', (tester) async {
+      final corpus = _Corpus();
+      final databases = library(corpus);
+      await show(tester, databases);
+      await openRules(tester);
+      await tester.enterText(_field(0), 'Player');
+      await tester.enterText(_value(0), 'Caruana');
+      await searched(tester);
+      expect(tester.widget<TextField>(_player).controller!.text, isEmpty);
+      expect(tester.widget<TextField>(_value(0)).controller!.text, 'Caruana');
+      await tester.enterText(_player, 'Carlsen');
+      await searched(tester);
+      expect(corpus.searched.last.rules.active.map((rule) => rule.value), [
+        'Carlsen',
+        'Caruana',
+      ]);
+      await tester.tap(find.byTooltip('Remove this rule'));
+      await searched(tester);
+      expect(corpus.searched.last.rules.active, const [
+        HeaderRule(value: 'Carlsen'),
+      ]);
+    });
+  });
+
+  testWidgets('a row calls the players by surname, and says the whole names '
+      'on hover', (tester) async {
+    final databases = library(_NamedCorpus());
+    await show(tester, databases);
+    expect(find.text('Carlsen (2830) – Polgar J (2675)'), findsOneWidget);
+    expect(find.text('Polgar S (2560) – Carlsen (2830)'), findsOneWidget);
+    expect(find.text('½-½'), findsNWidgets(2));
+    expect(
+      find.byTooltip('Magnus Carlsen – Judit Polgar\n2026.09.27 · Open · B22'),
+      findsOneWidget,
+    );
+    await tester.tap(_row(1));
+    await tester.pump();
+    expect(
+      find.text('Magnus Carlsen (2830) – Judit Polgar (2675)'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('the table is the explorer’s, over the games found: a click '
@@ -763,10 +967,12 @@ void main() {
     await show(tester, databases);
     board.put(BoardLine(Fen.initial, after));
     await searched(tester);
-    expect(
-      find.textContaining('2...Nc6 3.Bb5 a6 4.Ba4 Nf6', findRichText: true),
-      findsOneWidget,
-    );
+    Finder says(String moves) => find.textContaining(moves, findRichText: true);
+    expect(says('2...Nc6 3.Bb5 a6 4.Ba4 …'), findsOneWidget);
+    // Three moves of each side where the row has the room.
+    await tester.binding.setSurfaceSize(const Size(1900, 900));
+    await tester.pump();
+    expect(says('2...Nc6 3.Bb5 a6 4.Ba4 Nf6'), findsOneWidget);
     await tester.tap(_row(0));
     await tester.pump();
     expect(board.line.last!.san, 'Nf3');
@@ -776,10 +982,11 @@ void main() {
       'again', (tester) async {
     final databases = library(_Corpus(imports: true));
     await show(tester, databases);
+    await openRules(tester);
     await tester.tap(find.text('Strongest first'));
     await searched(tester);
     expect(databases.filter.strongestFirst, isTrue);
-    await tester.tap(find.text('Import PGN…'));
+    unawaited(databases.importFile());
     for (var i = 0; i < 3; i++) {
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pump();
@@ -792,7 +999,7 @@ void main() {
     );
   });
 
-  group('an empty list says what to do', () {
+  group('an empty database is only the way to fill it', () {
     testWidgets('with TWIC offered', (tester) async {
       final databases = library(
         _Corpus(total: 0, answer: emptyCorpus),
@@ -800,24 +1007,56 @@ void main() {
       );
       await show(tester, databases);
       expect(
-        find.text('Download TWIC or import a PGN to browse games.'),
+        find.widgetWithText(FilledButton, 'Download TWIC…'),
         findsOneWidget,
       );
+      expect(enabled(tester, 'Import PGN…'), isTrue);
+      for (final dead in [BoardView, SearchField, FoundMoves, FoundGames]) {
+        expect(find.byType(dead), findsNothing);
+      }
     });
 
     testWidgets('without TWIC', (tester) async {
       final databases = library(_Corpus(total: 0, answer: emptyCorpus));
       await show(tester, databases);
-      expect(
-        find.text('Import a PGN to add your own games here.'),
-        findsOneWidget,
-      );
+      expect(find.widgetWithText(FilledButton, 'Import PGN…'), findsOneWidget);
+      expect(find.text('Download TWIC…'), findsNothing);
     });
 
+    testWidgets('and an import says that it runs', (tester) async {
+      final databases = library(_Corpus(total: 0, answer: emptyCorpus));
+      await show(tester, databases);
+      await tester.tap(find.text('Import PGN…'));
+      await tester.pump();
+      expect(find.text('Importing games…'), findsOneWidget);
+      expect(enabled(tester, 'Import PGN…'), isFalse);
+    });
+
+    testWidgets('once it has games the page is up', (tester) async {
+      final corpus = _Corpus(answer: emptyCorpus);
+      final databases = library(corpus);
+      await show(tester, databases);
+      expect(find.byType(BoardView), findsNothing);
+      corpus.answer = _someGames;
+      await tester.runAsync(databases.refresh);
+      await tester.pump();
+      expect(find.byType(BoardView), findsOneWidget);
+      expect(_row(1), findsOneWidget);
+    });
+  });
+
+  group('an empty list says why', () {
     testWidgets('when the filters match nothing', (tester) async {
       final databases = library(_Corpus(total: 0));
       await show(tester, databases);
-      await tester.enterText(_value(0), 'Nobody');
+      await tester.enterText(_player, 'Magnus Carlsen');
+      await searched(tester);
+      expect(
+        find.text('No games of “Magnus Carlsen”. Try the surname alone.'),
+        findsOneWidget,
+      );
+      await openRules(tester);
+      await tester.enterText(_value(0), '2020');
       await searched(tester);
       expect(find.text('No games match these filters.'), findsOneWidget);
     });
@@ -831,13 +1070,13 @@ void main() {
       download: TwicDownload('/master_games.db'),
     );
     await show(tester, databases);
-    expect(enabled(tester, 'Import PGN…'), isTrue);
-    expect(enabled(tester, 'Download TWIC…'), isTrue);
+    expect(databases.canImport, isTrue);
+    expect(databases.canDownload, isTrue);
     unawaited(databases.importFile());
     await tester.pump();
     expect(find.text('Importing games…'), findsOneWidget);
-    expect(enabled(tester, 'Import PGN…'), isFalse);
-    expect(enabled(tester, 'Download TWIC…'), isFalse);
+    expect(databases.canImport, isFalse);
+    expect(databases.canDownload, isFalse);
     expect(enabled(tester, 'Next'), isFalse);
     await tester.tap(_row(1));
     expect(board.game, isNull);
@@ -851,29 +1090,6 @@ void main() {
     expect(enabled(tester, 'Import PGN…'), isFalse);
   });
 
-  testWidgets('Refresh reads the games and measures the storage again', (
-    tester,
-  ) async {
-    var measured = 0;
-    final corpus = _Corpus();
-    final databases = library(
-      corpus,
-      places: (support: '/support', derived: const [], stores: const []),
-      measure: (_) async {
-        measured++;
-        return const [];
-      },
-    );
-    await show(tester, databases);
-    expect(find.text('Storage · 0 B'), findsOneWidget);
-    final searches = corpus.searched.length;
-    await tester.tap(find.byTooltip('Refresh'));
-    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    await tester.pump();
-    expect(corpus.searched.length, searches + 1);
-    expect(measured, 1);
-  });
-
   testWidgets('Storage says it is measuring until the first sizes come, and '
       'lists only the stores that hold something', (tester) async {
     final sizes = Completer<List<StoreUsage>>();
@@ -884,7 +1100,7 @@ void main() {
     );
     await show(tester, databases);
     unawaited(databases.measure());
-    await tester.pump();
+    await openStorage(tester, databases);
     expect(find.text('Storage · measuring…'), findsOneWidget);
     sizes.complete(const [
       (name: 'Master games', path: '/m', bytes: 2048, removable: true),
@@ -892,10 +1108,8 @@ void main() {
       (name: 'Repertoires', path: '/r', bytes: 1, removable: false),
     ]);
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    await tester.pump();
-    expect(find.text('Storage · 2.0 KB'), findsOneWidget);
-    await tester.tap(find.text('Storage · 2.0 KB'));
     await tester.pumpAndSettle();
+    expect(find.text('Storage · 2.0 KB'), findsOneWidget);
     expect(find.byKey(const ValueKey('store-Master games')), findsOneWidget);
     expect(find.byKey(const ValueKey('store-Repertoires')), findsOneWidget);
     expect(find.byKey(const ValueKey('store-Explorer')), findsNothing);
@@ -919,8 +1133,8 @@ void main() {
     await show(tester, databases);
     await tester.runAsync(databases.measure);
     await tester.pump();
-    await tester.tap(find.text('Storage · 3.0 KB'));
-    await tester.pumpAndSettle();
+    await openStorage(tester, databases);
+    expect(find.text('Storage · 3.0 KB'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Delete Leftover master_games.db.bak…'));
     await tester.pumpAndSettle();
@@ -955,8 +1169,8 @@ void main() {
     await show(tester, databases);
     await tester.runAsync(databases.measure);
     await tester.pump();
-    await tester.tap(find.text('Storage · 3.0 KB'));
-    await tester.pumpAndSettle();
+    await openStorage(tester, databases);
+    expect(find.text('Storage · 3.0 KB'), findsOneWidget);
     bool deletable(String name) =>
         tester
             .widget<IconButton>(

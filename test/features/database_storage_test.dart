@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:chess_auto_prep/features/databases/database_library.dart';
+import 'package:chess_auto_prep/features/databases/databases_screen.dart';
+import 'package:chess_auto_prep/features/databases/storage_list.dart';
 import 'package:chess_auto_prep/features/databases/twic_download.dart';
 import 'package:chess_auto_prep/storage/disk_usage.dart';
 import 'package:chess_auto_prep/storage/master_corpus.dart';
@@ -153,46 +155,46 @@ void main() {
     expect(File('$master-wal').existsSync(), isFalse);
   });
 
-  testWidgets(
-    'Storage opens from the heading; Delete asks first and then frees the file',
-    (tester) async {
-      final databases = library();
-      addTearDown(databases.dispose);
-      await tester.runAsync(databases.measure);
-      await tester.pumpWidget(DatabasesPage(databases));
-      expect(find.text('Storage · 7.9 KB'), findsOneWidget);
-      expect(find.byTooltip('Delete Master games…'), findsNothing);
-      await tester.tap(find.text('Storage · 7.9 KB'));
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('Delete Repertoires…'), findsNothing);
-      await tester.tap(find.byTooltip('Delete Master games…'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-      expect(File(master).existsSync(), isTrue);
-      await tester.tap(find.byTooltip('Delete Master games…'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
-      // The delete, the measure and the recount are real disk work: let them
-      // run, pumping between, instead of settling on a progress animation.
-      bool busy() =>
-          databases.message == null ||
-          databases.measuring ||
-          databases.activity != DatabaseActivity.idle;
+  testWidgets('in Storage, Delete asks first and then frees the file', (
+    tester,
+  ) async {
+    final databases = library();
+    addTearDown(databases.dispose);
+    await tester.runAsync(databases.measure);
+    await tester.pumpWidget(DatabasesPage(databases));
+    unawaited(
+      showStorage(tester.element(find.byType(DatabasesScreen)), databases),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Storage · 7.9 KB'), findsOneWidget);
+    expect(find.byTooltip('Delete Repertoires…'), findsNothing);
+    await tester.tap(find.byTooltip('Delete Master games…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(File(master).existsSync(), isTrue);
+    await tester.tap(find.byTooltip('Delete Master games…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    // The delete, the measure and the recount are real disk work: let them
+    // run, pumping between, instead of settling on a progress animation.
+    bool busy() =>
+        databases.message == null ||
+        databases.measuring ||
+        databases.activity != DatabaseActivity.idle;
+    await tester.pump();
+    for (var i = 0; i < 300 && busy(); i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
       await tester.pump();
-      for (var i = 0; i < 300 && busy(); i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump();
-      }
-      expect(busy(), isFalse);
-      expect(File(master).existsSync(), isFalse);
-      await tester.tap(find.text('Close'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Deleted Master games'), findsOneWidget);
-    },
-  );
+    }
+    expect(busy(), isFalse);
+    expect(File(master).existsSync(), isFalse);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Deleted Master games'), findsOneWidget);
+  });
 }
 
 /// A database that reads as empty, with an import that adds 4,000 bytes to

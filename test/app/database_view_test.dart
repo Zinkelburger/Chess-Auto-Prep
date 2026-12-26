@@ -8,6 +8,7 @@ import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/app/mode_view.dart';
 import 'package:chess_auto_prep/features/databases/database_library.dart';
 import 'package:chess_auto_prep/features/databases/twic_download.dart';
+import 'package:chess_auto_prep/storage/disk_usage.dart';
 import 'package:chess_auto_prep/storage/master_corpus.dart';
 import 'package:chess_auto_prep/storage/master_lines.dart';
 import 'package:chess_auto_prep/storage/pending_writes.dart';
@@ -42,18 +43,28 @@ const _alice = (
 class _Corpus extends ScriptedCorpus {
   Completer<void>? held;
 
+  /// Whether it holds no games.
+  bool empty = false;
+
+  /// How often its size was read.
+  int sized = 0;
+
   @override
-  Future<CorpusResult<CorpusSize>> size(String path) async => const CorpusRead((
-    games: 1,
-    unindexed: 0,
-    unplaced: 0,
-    bytes: 100,
-    firstDate: '2026.09.27',
-    lastDate: '2026.09.27',
-    firstIssue: 0,
-    lastIssue: 0,
-    imports: 0,
-  ));
+  Future<CorpusResult<CorpusSize>> size(String path) async {
+    sized++;
+    if (empty) return const CorpusRead(emptyCorpus);
+    return const CorpusRead((
+      games: 1,
+      unindexed: 0,
+      unplaced: 0,
+      bytes: 100,
+      firstDate: '2026.09.27',
+      lastDate: '2026.09.27',
+      firstIssue: 0,
+      lastIssue: 0,
+      imports: 0,
+    ));
+  }
 
   @override
   Future<CorpusResult<CorpusPage>> search(
@@ -78,6 +89,20 @@ class _Corpus extends ScriptedCorpus {
   ) async => const CorpusRead((1, 0));
 }
 
+/// What the window gives a mode to build its menus from.
+Future<ModeMenu> _menu(WidgetTester tester) async {
+  await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+  final editing = ValueNotifier(false);
+  addTearDown(editing.dispose);
+  void none() {}
+  return (
+    editing: editing,
+    board: () => const <AppAction>[],
+    dialogs: (saveCopy: none, search: none, accounts: none, addPgn: none),
+    context: tester.element(find.byType(SizedBox)),
+  );
+}
+
 void main() {
   late WindowFixture w;
   late ScriptedInput input;
@@ -89,7 +114,12 @@ void main() {
   });
   tearDown(() => w.dispose());
 
-  DatabasesView view({String? path = '/master_games.db', bool twic = false}) {
+  DatabasesView view({
+    String? path = '/master_games.db',
+    bool twic = false,
+    StoragePlaces? places,
+    Future<List<StoreUsage>> Function(StoragePlaces)? measure,
+  }) {
     final library = DatabaseLibrary(
       path: path,
       corpus: corpus,
@@ -97,6 +127,8 @@ void main() {
       documents: w.store,
       collections: w.parts.env.folders.collections,
       pending: PendingWrites(),
+      places: places,
+      measureWith: measure ?? (_) async => const [],
       download: twic
           ? TwicDownload(
               '/master_games.db',
@@ -117,17 +149,7 @@ void main() {
       WidgetTester tester,
       DatabasesView view,
     ) async {
-      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
-      final editing = ValueNotifier(false);
-      addTearDown(editing.dispose);
-      void none() {}
-      final ModeMenu menu = (
-        editing: editing,
-        board: () => const [],
-        dialogs: (saveCopy: none, search: none, accounts: none, addPgn: none),
-        context: tester.element(find.byType(SizedBox)),
-      );
-      return view.actions(menu);
+      return view.actions(await _menu(tester));
     }
 
     bool on(List<AppAction> actions, String label) =>
@@ -159,6 +181,48 @@ void main() {
         isFalse,
       );
     });
+  });
+
+  testWidgets('Refresh, in the File menu, reads the games and measures the '
+      'storage again', (tester) async {
+    var measured = 0;
+    final databases = view(
+      places: (support: '/support', derived: const [], stores: const []),
+      measure: (_) async {
+        measured++;
+        return const [];
+      },
+    );
+    final refresh = databases
+        .actions(await _menu(tester))
+        .singleWhere((action) => action.label == 'Refresh');
+    refresh.run!();
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    expect(corpus.sized, 1);
+    expect(measured, 1);
+  });
+
+  testWidgets('with no games there is a File menu that fills the database and '
+      'no Board menu', (tester) async {
+    corpus.empty = true;
+    final databases = view(
+      twic: true,
+      places: (support: '/support', derived: const [], stores: const []),
+    );
+    w.requests.switchTo(Mode.databases);
+    await tester.runAsync(databases.library.refresh);
+    expect(databases.menus, [TopMenu.file, TopMenu.view]);
+    expect(
+      databases.actions(await _menu(tester)).map((action) => action.label),
+      ['Download TWIC…', 'Import PGN…', 'Storage…', 'Refresh'],
+    );
+    corpus.empty = false;
+    await tester.runAsync(databases.library.refresh);
+    expect(databases.menus, [TopMenu.file, TopMenu.board, TopMenu.view]);
+    expect(
+      databases.actions(await _menu(tester)).map((action) => action.label),
+      containsAll(['Edit position…', 'Flip board']),
+    );
   });
 
   group('a game opened from the list', () {

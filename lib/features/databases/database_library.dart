@@ -96,6 +96,11 @@ final class DatabaseLibrary extends ChangeNotifier {
   CorpusPage page = (games: const [], more: false);
   CorpusSize size = emptyCorpus;
 
+  /// Whether there is nothing to search: the file was looked at and holds no
+  /// game, or there is no file to keep.
+  bool get vacant => path == null || (_looked && size.games == 0);
+  bool _looked = false;
+
   /// Moves on when the database holds other games, or has more of them
   /// indexed, than the last time it was read: what was found in it before
   /// is out of date. Indexing moves it once, at its end.
@@ -306,6 +311,7 @@ final class DatabaseLibrary extends ChangeNotifier {
     if (_sizeStale) {
       final read = await corpus.size(path);
       if (overtaken()) return _disposed;
+      _looked = true;
       switch (read) {
         case CorpusRead(:final value):
           _sizeStale = false;
@@ -434,6 +440,13 @@ final class DatabaseLibrary extends ChangeNotifier {
       indexing ||
       (download?.running ?? false) ||
       removing != null;
+
+  /// Whether a PGN file can be added now.
+  bool get canImport =>
+      path != null && activity == DatabaseActivity.idle && !busy;
+
+  /// Whether TWIC can be asked for now, where it is offered.
+  bool get canDownload => activity != DatabaseActivity.importing;
 
   /// What to wait for while [busy], other than the action asked for.
   String get _wait => indexing

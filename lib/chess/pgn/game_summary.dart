@@ -148,7 +148,7 @@ GameSummary summarizeTags(
     players: players,
     shortTitle: short == null ? null : '${short.$1} – ${short.$2}',
     fullTitle: named?.map(called!.spoken).join(' – '),
-    result: _result(result ?? tagValue(tags, 'Result')),
+    result: shownResult(result ?? tagValue(tags, 'Result')),
     event: players == null ? '' : played ?? '',
     year: _year(tagValue(tags, 'Date')) ?? '',
     round: switch (_known(tagValue(tags, 'Round'))) {
@@ -168,7 +168,9 @@ String? _known(String? value) {
   return trimmed.replaceAll('?', '').isEmpty ? null : trimmed;
 }
 
-String _result(String? value) => switch (value?.trim()) {
+/// How a finished game's result reads in a list: `1-0`, `0-1` or `½-½`; empty
+/// for an unfinished one, because `*` in a list is noise.
+String shownResult(String? value) => switch (value?.trim()) {
   '1-0' => '1-0',
   '0-1' => '0-1',
   '1/2-1/2' => '½-½',

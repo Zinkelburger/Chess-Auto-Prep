@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../chess/pgn/game_summary.dart' show shownResult;
 import '../../chess/pgn/move_label.dart';
+import '../../chess/pgn/shown_names.dart';
 import '../../storage/master_corpus.dart';
 import '../../ui/app_icons.dart';
+import '../../ui/app_keys.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/theme.dart';
+import '../../ui/tool_button.dart';
 import '../../workspace/board/line_preview.dart';
 import '../../workspace/board/preview_target.dart';
 import 'database_library.dart';
@@ -79,16 +83,35 @@ class _ShownGameState extends State<ShownGame> with ListeningState<ShownGame> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            '${playerWithRating(game.white, game.whiteElo)} – '
-            '${playerWithRating(game.black, game.blackElo)}',
-            style: muted.copyWith(color: theme.colorScheme.onSurface),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  '${playerWithRating(spokenName(game.white), game.whiteElo)} – '
+                  '${playerWithRating(spokenName(game.black), game.blackElo)}',
+                  style: muted.copyWith(color: theme.colorScheme.onSurface),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              ToolButton(
+                icon: AppIcons.close,
+                tooltip: AppKey.leave.tip('Back to the position'),
+                size: IconSize.menu,
+                extent: const Size.square(Space.xl),
+                onPressed: widget.board.close,
+              ),
+            ],
           ),
           Text(
             [
-              for (final fact in [game.result, game.date, game.eco, game.event])
+              for (final fact in [
+                shownResult(game.result),
+                game.date,
+                game.eco,
+                game.event,
+              ])
                 if (fact.isNotEmpty) fact,
             ].join(' · '),
             style: muted,
