@@ -165,6 +165,27 @@ void main() {
       expect(today(find.textContaining('Review')), findsNothing);
     });
 
+    testWidgets('the book it counts is changed from the menu of the list, '
+        'on either page', (tester) async {
+      due(0, now);
+      await show(tester, open: kidMain, size: const Size(1280, 720));
+      expect(
+        find.byTooltip('Review the line due in Test book'),
+        findsOneWidget,
+        reason: 'over the chapters',
+      );
+      await tester.tap(find.widgetWithText(TextButton, 'Repertoires').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('More actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Opening book: Test book…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('All repertoires'));
+      await tester.pumpAndSettle();
+      expect(w.parts.books.active.all, isTrue);
+      expect(find.byTooltip('Review the line due'), findsOneWidget);
+    });
+
     testWidgets('is counted again when the window is returned to on another '
         'day, and when a sitting ends', (tester) async {
       due(0, now.add(const Duration(days: 1)));
