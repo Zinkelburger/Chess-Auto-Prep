@@ -76,7 +76,8 @@ void main() {
     expect(w.requests.mode, Mode.players);
     expect(w.requests.opened(Mode.players), _alex);
     expect(find.byType(AnalysisPanel), findsOneWidget);
-    expect(find.text('Alex Example'), findsOneWidget);
+    // Over their games, and on the tab of their board.
+    expect(find.text('Alex Example'), findsNWidgets(2));
     expect(boardShare(tester), closeTo(0.4728, 0.001));
   });
 

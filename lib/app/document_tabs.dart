@@ -72,7 +72,7 @@ final class DocumentTabs {
     session.anyChange.addListener(_follow);
     store.addListener(_fileChanged);
     requests.addListener(_follow);
-    requests.viewer.addListener(_name);
+    requests.viewer.addListener(_listed);
     UndoReach.hold(this, () sync* {
       for (final page in _pages.values) {
         if (page.undo case SetAsideUndo(:final saves, :final undone)?) {
@@ -299,6 +299,12 @@ final class DocumentTabs {
         ),
       );
     }
+  }
+
+  /// The viewer's list may call its files something else now. When it heard
+  /// of a new document first, [_follow] names the row.
+  void _listed() {
+    if ((session.source ?? session.analysisPage) == _shown) _name();
   }
 
   /// Follows the session and the mode. Only a document coming up changes
@@ -985,7 +991,7 @@ final class DocumentTabs {
     session.anyChange.removeListener(_follow);
     store.removeListener(_fileChanged);
     requests.removeListener(_follow);
-    requests.viewer.removeListener(_name);
+    requests.viewer.removeListener(_listed);
     tabs.dispose();
   }
 }
