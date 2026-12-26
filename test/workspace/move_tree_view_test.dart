@@ -278,7 +278,7 @@ void main() {
   });
 
   testWidgets('the main line is bolder than its variations, and only where '
-      'there are any', (tester) async {
+      'there is one, or a comment, to stand out from', (tester) async {
     final fixture = await openSession(annotatedChapter);
     addTearDown(fixture.dispose);
     FontWeight? weightOf(String san) {
@@ -300,6 +300,10 @@ void main() {
     deleteFrom(fixture.session, NodePath.of([1]));
     await tester.pumpAndSettle();
     expect(find.textContaining('c4', findRichText: true), findsNothing);
+    expect(weightOf('d4'), FontWeight.w600, reason: 'there are comments');
+    final bare = await openSession('[Event "Bare"]\n\n1. d4 d5 *\n');
+    addTearDown(bare.dispose);
+    await pumpTree(tester, bare);
     expect(weightOf('d4'), isNull);
   });
 
@@ -946,11 +950,11 @@ void main() {
     double height(String move) => tester.getRect(find.text(move)).height;
     expect(
       height('1... c5'),
-      moreOrLessEquals(1.5 * 16 * readingMoveText.height!, epsilon: 1),
+      moreOrLessEquals(1.5 * 16 * readingProseText.height!, epsilon: 1),
     );
     expect(
       height('1. d4'),
-      moreOrLessEquals(1.5 * 16 * readingProseText.height!, epsilon: 1),
+      moreOrLessEquals(1.5 * 15 * sideLineText.height!, epsilon: 1),
     );
   });
 

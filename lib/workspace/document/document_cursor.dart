@@ -17,6 +17,10 @@ final class DocumentCursor implements ValueListenable<NodePath> {
 
   final DocumentSession _session;
 
+  /// The move whose note was asked to be written, until the box for it, which
+  /// may not be on screen yet, has taken the keys.
+  final noteAsked = ValueNotifier<NodePath?>(null);
+
   /// The side lines the reader has folded; the cursor opens the ones it goes
   /// into.
   late final folds = LineFolds(
@@ -185,6 +189,7 @@ final class DocumentCursor implements ValueListenable<NodePath> {
 
   void _dispose() {
     folds.dispose();
+    noteAsked.dispose();
     pointed.dispose();
     _path.dispose();
     _commentLine.dispose();

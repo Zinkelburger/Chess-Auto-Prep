@@ -528,7 +528,9 @@ class _MovesTab extends StatelessWidget {
         moveMenu: (path) => [
           if (hooks.onAnnotate != null)
             AppAction('Comment this move', () {
-              workspace.session.cursor.goTo(path);
+              workspace.session.cursor
+                ..goTo(path)
+                ..noteAsked.value = path;
               hooks.onAnnotate!();
             }, icon: AppIcons.comment),
           ...?hooks.moveMenu?.call(path),

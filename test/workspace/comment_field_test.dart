@@ -359,14 +359,22 @@ void main() {
     expect(find.text('About this chapter'), findsNothing);
   });
 
-  testWidgets('shows the note the file wrote before the move, read only', (
-    tester,
-  ) async {
+  testWidgets('as a page, shows the note the file wrote before the move, read '
+      'only; under the moves, which have it, not', (tester) async {
     fixture.dispose();
     fixture = await openSession(introducedChapter);
     // 1. d4, then its variation 1. c4, which the note introduces.
     fixture.session.cursor.goTo(NodePath.of([1]));
     await pump(tester);
+    expect(find.text('Before this move'), findsNothing);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Scaffold(
+          body: CommentField(session: fixture.session, fill: true),
+        ),
+      ),
+    );
     expect(find.text('Before this move'), findsOneWidget);
     expect(find.text('A sideline.'), findsOneWidget);
     expect(find.text('[%eval 0.05]'), findsNothing);
@@ -375,6 +383,32 @@ void main() {
       isEmpty,
       reason: 'the field still edits the comment after the move',
     );
+  });
+
+  testWidgets('a note asked for has the caret, whether its box is there yet '
+      'or not', (tester) async {
+    bool typing() =>
+        tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus;
+    final cursor = fixture.session.cursor
+      ..goTo(sicilian)
+      ..noteAsked.value = sicilian;
+    await pump(tester);
+    await tester.pump();
+    expect(typing(), isTrue);
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pump();
+    cursor.noteAsked.value = sicilian;
+    await tester.pumpAndSettle();
+    expect(typing(), isTrue);
+    expect(cursor.noteAsked.value, isNull);
+    // The board went elsewhere before the box took the keys.
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pump();
+    cursor
+      ..noteAsked.value = sicilian
+      ..goTo(const NodePath.root());
+    await tester.pumpAndSettle();
+    expect(typing(), isFalse);
   });
 
   testWidgets('has no such label for a move nothing introduces', (

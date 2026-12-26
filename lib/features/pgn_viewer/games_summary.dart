@@ -57,11 +57,9 @@ class GamesSummary extends StatelessWidget {
           final scores = score == null || score.percent == null
               ? const <String>[]
               : score.said(of: viewer.visible.length);
-          final said =
-              scores
-                  .where((words) => least + scoring(words) <= room.maxWidth)
-                  .firstOrNull ??
-              scores.lastOrNull;
+          final said = scores
+              .where((words) => least + scoring(words) <= room.maxWidth)
+              .firstOrNull;
           final scored = scoring(said);
           final ordered = order == null ? '' : ' · $order';
           return Row(

@@ -151,26 +151,32 @@ Top to bottom, left to right:
   variation an indented block after the move it replaces. In a variation a
   note of one paragraph up to 300 characters runs on with the moves, as books
   print it; a longer one, or one with a heading, quote or diagram, is a
-  paragraph there too. Where there are variations, the main line's moves are
-  bold. The column is no wider than 640 px, in the middle of a wider card; a
-  pane under 360 px has half the margin. Indents stop once they take a fifth of
-  the column, so a course eleven lines deep keeps room for its words.
+  paragraph there too. Moves and words are in one face, as in a book: the main
+  line's moves bold where there is a comment or a variation, its comments in
+  the same size and ink, side lines a step smaller, their moves a shade quieter
+  and their notes muted. The column is no wider than 600 px, in the middle of a
+  wider card; a pane under 360 px has half the margin. Every variation has a
+  rule of its own, 14 px in from the one around it for the first three and 8 px
+  after that, so a line eleven deep still shows what it leaves and what goes on
+  after it; the rule of the line the cursor is in is a step lighter. Indents
+  stop once they take two fifths of the column.
   The page holds still while the cursor steps through its upper two thirds,
   and turns when it leaves them, putting the move a quarter of the way down
   with its note below; a click on a move in sight scrolls nothing, and `Start`
   goes to the heading. A pane made lower or narrower keeps the cursor's move in
   sight, unless the reader had scrolled away from it.
 - **Folded side lines** (`reading/line_folds.dart`) — the `⌄` at the head of a
-  variation, or the rule down its side, folds it away, as does `Fold this line`
-  in a move's menu. Folded, it is its first move, muted, beside the move it
+  variation, drawn while the pointer is in it, or the rule down its side, folds
+  it away, as does `Fold this line` in a move's menu. Folded, it is its first move, muted, beside the move it
   replaces (`3. Nf3 d6! ›g5 ›h6`), and the line it interrupted reads on; a
   click opens it where it stands. The first move on screen that is still
   written keeps its height both ways, a line's first move as its folded name.
-  The button at the end of the fork line does it for every variation
+  The button at the end of the heading does it for every variation
   (`Fold all side lines`, which leaves the main line with its notes, then `Open
-  all side lines`). The cursor going into a folded line opens the way to it;
+  all side lines`), as does a move's menu. The cursor going into a folded line opens the way to it;
   a line folded over the cursor has its tint. A game starts with its
-  lines open; where they come to more than some ten printed pages, as in a
+  lines open three deep, and a line that leaves those folded: one click opens
+  it with all that is under it. Where they come to more than some ten printed pages, as in a
   course's chapter in one tree, it starts as its main line. What is folded is kept
   for each document until the window closes and is never in the PGN; it goes
   with a study's chapter when that is moved, and with a file or course chapter
@@ -185,8 +191,7 @@ Top to bottom, left to right:
   and Study (see [pgn-viewer](pgn-viewer.md) for `Read | Edit` and held edits).
 - **Fork line** (`reading/fork_line.dart`) — over the arrows, where the file
   goes on in more than one way from the board: `3... Nf6 a6`, the main move
-  bold and first. A click goes to a move, and Enter takes the second. Its end
-  has the button that folds the side lines. A game without variations has no such line but on
+  bold and first. A click goes to a move, and Enter takes the second. A game without variations has no such line but on
   Edit; there, and in a game with any, it keeps its height, blank between the
   forks. Not on Train.
 - **Notes** (`notes_pane.dart`) — the note on the move under the cursor (the
@@ -294,15 +299,22 @@ In a drill, a move's first letter typed on the lesson goes to the field.
 the move is in, one place up) and `Make main line`, both off on a main-line
 move, `Delete from here` (no confirmation; Ctrl+Z restores), `Remove
 shapes` (a move whose comment has arrows or circles), `Fold this line` (a move
-in a variation), `Copy line PGN`, `Copy FEN`. While the pointer or the arrow
+in a variation), `Fold all side lines` or `Open all side lines`, `Copy line PGN`, `Copy FEN`. While the pointer or the arrow
 keys are on `Promote variation`, `Make main line`, `Delete from here` or `Copy
 line PGN`, the moves it would act on are tinted. Plus the mode's entries (`Comment this move` and `Add line
-to study…` in the viewer and Study, the quiz markers in Study).
+to study…` in the viewer and Study, the quiz markers in Study). `Comment this
+move` turns to Edit with the caret in the move's note.
 
 **Edit a note or glyph** — Actions ▸ `Edit`, or `Edit` at the card's foot in
-Repertoires, the viewer and Study opens the strip: undo and redo, the save
-state, one row of marks (the six on the move, the eight on the position) and
-the note; the `Notes` tab from a pane's `+` gives the note a whole pane. The comment field edits the prose only; machine
+Repertoires, the viewer and Study opens the strip, two lines high: undo and
+redo, the six marks on the move, `±` (`Judge the position`, whose menu says in
+words what each of its eight marks means; the button shows the one the move
+has) and the save state; then the note. The note's box is one line named for
+its move, `Note on 9... b5`, or `Edit note on 9... b5` where there is one: its
+words are in the moves right over it, and in the box from the click that starts
+typing, up to six lines of them. Edits to save or a save that failed have a line
+of their own over these. The `Notes` tab from a pane's `+` gives the note a
+whole pane. The comment field edits the prose only; machine
 tokens are re-attached after the prose on save, clearing the prose keeps them,
 and a comment left empty is removed rather than written as `{}`. Clicking
 another move while typing goes there in one click, and the note stays on the

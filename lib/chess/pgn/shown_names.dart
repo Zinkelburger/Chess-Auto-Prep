@@ -127,8 +127,9 @@ final class PlayerNames {
     final parts = _parts(name);
     if (parts == null) return name.trim();
     final (:surname, :first) = parts;
-    final others = [
-      for (final other in _firstNames[surname.toLowerCase()] ?? const [])
+    final others = <String>[
+      for (final other
+          in _firstNames[surname.toLowerCase()] ?? const <String>[])
         if (!_sameName(other, first)) other,
     ];
     if (others.isEmpty) return surname;
@@ -172,7 +173,7 @@ String spokenName(String name) {
 /// title with a comma in it: a name has no digits, and a first name begins
 /// with a capital.
 final _surnameFirst = RegExp(
-  r"^(?:W?[GIF]M\s+)?([^,\d]*\p{L}[^,\d]*),\s*(\p{Lu}[^,\d]*)$",
+  r'^(?:W?[GIF]M\s+)?([^,\d]*\p{L}[^,\d]*),\s*(\p{Lu}[^,\d]*)$',
   unicode: true,
 );
 

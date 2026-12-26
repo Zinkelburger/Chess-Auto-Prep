@@ -255,7 +255,8 @@ class _MoveListState extends State<MoveList> {
     for (final place in _built.keys.toList()..sort()) {
       final box = _built[place]!.findRenderObject()! as RenderBox;
       final top = box.localToGlobal(Offset.zero, ancestor: page).dy;
-      if (top + box.size.height <= 0 || top >= page.size.height) continue;
+      // The last of a block in sight may be the room under its words.
+      if (top + box.size.height <= Space.s || top >= page.size.height) continue;
       final block = old[place];
       first ??= block.line;
       if (block is CommentBlock && widget.blocks.placeOf(block) != null) {

@@ -133,9 +133,7 @@ GameSummary summarizeTags(
   return GameSummary(
     title: players ?? event ?? 'Game ${index + 1}',
     players: players,
-    shortTitle: both == null
-        ? null
-        : both.map((names ?? PlayerNames(both)).short).join(' – '),
+    shortTitle: both?.map((names ?? PlayerNames(both)).short).join(' – '),
     fullTitle: both?.map(spokenName).join(' – '),
     result: _result(result ?? tagValue(tags, 'Result')),
     event: players == null ? '' : played ?? '',

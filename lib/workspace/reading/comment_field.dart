@@ -6,6 +6,8 @@ import '../../chess/pgn/comment_text.dart';
 import '../../chess/pgn/game_tree.dart';
 import '../../chess/pgn/move_label.dart';
 import '../../ui/app_keys.dart';
+import '../../ui/list_row.dart' show rowExtent;
+import '../../ui/list_sizes.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/move_notation.dart';
 import '../../ui/theme.dart';
@@ -71,7 +73,24 @@ class _CommentFieldState extends State<CommentField>
     super.initState();
     _focus.addListener(_onFocusChanged);
     widget.session.committingEditors.addListener(_commitBeforeCommand);
+    widget.session.cursor.noteAsked.addListener(_takeKeys);
     changed();
+    _takeKeys();
+  }
+
+  /// Puts the caret in the box when this note was asked to be written: once
+  /// the menu that asked has given the keys back.
+  void _takeKeys() {
+    final asked = widget.session.cursor.noteAsked.value;
+    if (asked == null) return;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        final cursor = mounted ? widget.session.cursor : null;
+        if (cursor == null || cursor.noteAsked.value != asked) return;
+        cursor.noteAsked.value = null;
+        if (cursor.value == asked) _focus.requestFocus();
+      })
+      ..ensureVisualUpdate();
   }
 
   /// Words typed for the document this field was showing are written to it
@@ -80,7 +99,9 @@ class _CommentFieldState extends State<CommentField>
   void didUpdateWidget(CommentField old) {
     if (old.session != widget.session) {
       old.session.committingEditors.removeListener(_commitBeforeCommand);
+      old.session.cursor.noteAsked.removeListener(_takeKeys);
       widget.session.committingEditors.addListener(_commitBeforeCommand);
+      widget.session.cursor.noteAsked.addListener(_takeKeys);
       _commitOnceBuilt(old.session);
       _at = null;
     }
@@ -91,6 +112,7 @@ class _CommentFieldState extends State<CommentField>
   void dispose() {
     stopListening();
     widget.session.committingEditors.removeListener(_commitBeforeCommand);
+    widget.session.cursor.noteAsked.removeListener(_takeKeys);
     _focus.removeListener(_onFocusChanged);
     _commitOnceBuilt(widget.session);
     _focus.dispose();
@@ -136,7 +158,12 @@ class _CommentFieldState extends State<CommentField>
       _in = here;
       _given = text;
       _refused = refused != null;
-      _controller.text = refused ?? text;
+      final shown = refused ?? text;
+      // A note still being typed in goes on at its end.
+      _controller.value = TextEditingValue(
+        text: shown,
+        selection: TextSelection.collapsed(offset: shown.length),
+      );
     });
   }
 
@@ -248,6 +275,7 @@ class _CommentFieldState extends State<CommentField>
     // In the strip it is right over it, in the moves.
     final introduction = widget.fill ? _introduction : '';
     final open = _open;
+    final grows = open && !widget.fill;
     final label = _label(context);
     final style = widget.fill ? readingProseText : text.bodyMedium;
     final field = CallbackShortcuts(
@@ -260,14 +288,11 @@ class _CommentFieldState extends State<CommentField>
           enabled: _at != null,
           // The board shows another move than the one these words are for.
           readOnly: widget.session.handEditsWait,
-          minLines: widget.fill ? null : 1,
-          maxLines: widget.fill
-              ? null
-              : open
-              ? _typedLines
-              : 1,
-          keyboardType: TextInputType.multiline,
-          expands: widget.fill,
+          // A box of one line would take the line breaks out of what is
+          // pasted in it, so the waiting one is a page a line high.
+          minLines: grows ? 1 : null,
+          maxLines: grows ? _typedLines : null,
+          expands: !grows,
           textAlignVertical: TextAlignVertical.top,
           style: open ? style : style?.copyWith(color: Colors.transparent),
           // On the border while there are words in the box; until it is
@@ -287,7 +312,10 @@ class _CommentFieldState extends State<CommentField>
       alignment: AlignmentDirectional.centerStart,
       fit: widget.fill ? StackFit.expand : StackFit.loose,
       children: [
-        field,
+        SizedBox(
+          height: open ? null : rowExtent(context, columnSearchHeight),
+          child: field,
+        ),
         if (!open && label != null)
           IgnorePointer(
             child: Padding(
