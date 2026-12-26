@@ -815,24 +815,7 @@ void main() {
   });
 
   testWidgets('the bar fits a pane at its narrowest', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: darkTheme(),
-        home: Scaffold(
-          body: Center(
-            child: SizedBox(
-              width: 320,
-              height: 480,
-              child: SearchPane(
-                fill: fill,
-                session: fixture.session,
-                settings: settings,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+    await pump(tester, width: 240);
     expect(tester.takeException(), isNull);
     await tester.tap(find.byTooltip('Expectimax settings'));
     await tester.pump();
@@ -843,24 +826,7 @@ void main() {
     testWidgets('the bar fits ${width}px at 130% text', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 1.3;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: darkTheme(),
-          home: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: width,
-                height: 480,
-                child: SearchPane(
-                  fill: fill,
-                  session: fixture.session,
-                  settings: settings,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
+      await pump(tester, width: width);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.enterText(typed('Depth'), '4');
@@ -967,17 +933,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      await tester.tap(find.widgetWithText(FilledButton, 'Expectimax'));
-      // Let the run finish on real time.
-      while (!fill.running) {
-        await Future<void>.delayed(Duration.zero);
-      }
-      while (fill.running) {
-        await Future<void>.delayed(Duration.zero);
-      }
-    });
-    await tester.pumpAndSettle();
+    await run(tester);
     expect(settings.value.expectimax.depth, 2);
     expect(find.text('Your move'), findsOneWidget);
     // Depth is on the Engine value's hover, not a column of its own.
