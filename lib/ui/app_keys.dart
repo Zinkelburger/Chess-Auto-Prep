@@ -209,6 +209,7 @@ enum AppKey {
     fullScreen,
     nextTab,
     previousTab,
+    closeTab,
   };
 
   /// Whether [event] is one of the window's keys that work while typing.

@@ -265,7 +265,7 @@ final class AnalysisRequests {
         !_requests.training &&
         !_requests.myGames.puzzling &&
         _keepBoard.contains(_requests._mode);
-    if (!stays) _requests._askedFor = Mode.repertoires;
+    if (!stays) _requests._awaits(Mode.repertoires);
     if (!await _putUp(ticket, board, leave)) return const RequestDropped();
     if (!stays && !_requests._modeChosenSince) {
       _requests._inRepertoires(from);

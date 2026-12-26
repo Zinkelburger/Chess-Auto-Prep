@@ -1,13 +1,18 @@
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/chess/bughouse/table.dart';
+import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/ui/app_icons.dart';
 import 'package:chess_auto_prep/ui/pane_tabs.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:chess_auto_prep/workspace/reading/comment_field.dart';
 import 'package:chess_auto_prep/workspace/workspace_view.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/scripted_store.dart';
+import '../support/viewer_fixture.dart';
 import '../support/window_fixture.dart';
 
 /// The row of tabs as the window draws it, and its keys.
@@ -103,6 +108,104 @@ void main() {
     await press(tester, LogicalKeyboardKey.keyW);
     expect(tab('Analysis'), findsOneWidget);
     expect(tabs().open, hasLength(1));
+  });
+
+  testWidgets('they work while typing too, and what was typed is kept', (
+    tester,
+  ) async {
+    final file = collectionRef('review');
+    w.store.documents[file] = Opened(
+      threeGameFile,
+      scriptedRevision(threeGameFile),
+    );
+    await w.pumpShell(tester);
+    await w.requests.open(kidMain);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    final note = find.descendant(
+      of: find.byType(CommentField),
+      matching: find.byType(TextField),
+    );
+    await w.requests.openFile(file);
+    await tester.pumpAndSettle();
+    await tester.tap(tab('KID'));
+    await tester.pumpAndSettle();
+    await tester.enterText(note, 'Typed and left');
+    await press(tester, LogicalKeyboardKey.keyW);
+    expect(tabs().open, [file]);
+    expect(
+      (w.store.documents[kidMain] as Opened).text,
+      contains('Typed and left'),
+    );
+
+    await go(tester, Mode.databases);
+    await go(tester, Mode.players);
+    await tester.tap(find.byType(TextField).first);
+    await press(tester, LogicalKeyboardKey.keyW);
+    expect(tabs().open, [file, Mode.databases]);
+  });
+
+  testWidgets('closed from the keyboard, the keys go on working', (
+    tester,
+  ) async {
+    await w.pumpShell(tester);
+    await w.requests.open(kidMain);
+    await tester.pumpAndSettle();
+    await go(tester, Mode.bughouse);
+    await go(tester, Mode.databases);
+    for (final (closed, next) in [
+      ('Databases', Mode.bughouse),
+      ('Bughouse', kidMain),
+    ]) {
+      final icon = find.descendant(
+        of: find.byWidgetPredicate(
+          (it) => it is IconButton && it.tooltip == 'Close $closed',
+        ),
+        matching: find.byIcon(AppIcons.close),
+      );
+      Focus.of(tester.element(icon)).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(tabs().selected, next);
+      expect(tabs().open, hasLength(closed == 'Databases' ? 2 : 1));
+      await press(tester, LogicalKeyboardKey.tab);
+      expect(tabs().selected, isNot(tabs().open.length > 1 ? next : null));
+      await press(tester, LogicalKeyboardKey.tab, shift: true);
+      expect(tabs().selected, next);
+    }
+    final at = w.session.cursor.value;
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    expect(w.session.cursor.value, isNot(at));
+  });
+
+  testWidgets('a tab dragged to the place of another stays there, on a page '
+      'too', (tester) async {
+    await w.pumpShell(tester);
+    await w.requests.open(kidMain);
+    await w.requests.open(benkoMain);
+    await tester.pumpAndSettle();
+    await go(tester, Mode.bughouse);
+    expect(tabs().open, [kidMain, benkoMain, Mode.bughouse]);
+    Future<void> drag(String what, String onto) async {
+      final gesture = await tester.startGesture(tester.getCenter(tab(what)));
+      await gesture.moveBy(const Offset(20, 0));
+      await gesture.moveTo(tester.getCenter(tab(onto)));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+
+    await drag('Bughouse', 'KID');
+    expect(tabs().open, [Mode.bughouse, kidMain, benkoMain]);
+    expect(tabs().selected, Mode.bughouse);
+    await drag('KID', 'benko');
+    expect(tabs().open, [Mode.bughouse, benkoMain, kidMain]);
+    expect(w.requests.mode, Mode.bughouse, reason: 'dragging picks nothing');
+    await tester.tap(tab('KID'));
+    await tester.pumpAndSettle();
+    expect(tabs().open, [Mode.bughouse, benkoMain, kidMain]);
   });
 
   testWidgets('the middle button closes a page’s tab like a document’s', (

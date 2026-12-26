@@ -58,8 +58,6 @@ final class _DocumentPage {
   /// page: it has no tab until it is.
   bool hidden = false;
 
-  /// Whether its tab is on its way out, so its name is free again.
-  bool closing = false;
   int? game;
 
   /// Where the board was left; null in a tab of the last run not yet read.
@@ -77,10 +75,9 @@ final class _DocumentPage {
   static KeptBoard emptyBoard() =>
       KeptBoard(boards.analysisBoard(side: Side.white));
 
-  /// Whether this, an empty board, may be taken into [to]: not one the user
-  /// asked for, and a person's only for another person.
-  bool wandersTo(Mode to) =>
-      !asked && (mode == to || mode.shape != ModeShape.pageAndBoard);
+  /// Whether this, an empty board, may be taken into any mode: not one the
+  /// user asked for, nor a person's.
+  bool get wanders => !asked && mode.shape != ModeShape.pageAndBoard;
 
   /// The mode an empty board in place of this is for: its own, unless that
   /// has no board with nobody open.
@@ -131,22 +128,22 @@ final class _BringingBack {
   /// The request that brings it, once made.
   Ticket? asked;
 
+  final over = Completer<void>();
+
   /// Whether the user has asked for nothing newer.
   bool get wanted => asked?.current ?? true;
 }
 
 /// What the tabs of [DocumentTabs] are called.
 final class _TabWords {
-  _TabWords(this._requests);
+  _TabWords(this._requests, this._pages);
 
   final WorkspaceRequests _requests;
+  final Map<Object, _DocumentPage> _pages;
 
-  /// `Analysis`, or the first `Analysis 2` no other board has.
+  /// `Analysis`, or the first `Analysis 2` none of [pages] has.
   String boardName(Iterable<_DocumentPage> pages) {
-    final taken = {
-      for (final page in pages)
-        if (!page.closing) _ownName(page),
-    };
+    final taken = {for (final page in pages) _ownName(page)};
     var name = boards.analysisBoardName;
     for (var n = 2; taken.contains(name); n++) {
       name = '${boards.analysisBoardName} $n';
@@ -157,7 +154,7 @@ final class _TabWords {
   /// What the tab [id] may be called, the shortest first: its document's
   /// name, then with its repertoire or mode before it, then with its file or
   /// folder. A repertoire's first chapter is called by the repertoire: most
-  /// have a `Main`.
+  /// have a `Main`. Beside another chapter of the same one it says both.
   List<String> ways(Object id, _DocumentPage? page) {
     if (page == null) return [(id as Mode).label];
     final name = _ownName(page);
@@ -166,10 +163,10 @@ final class _TabWords {
         ? p.basename(p.dirname(source.path))
         : null;
     return [
-      if (repertoire != null && name == Library.firstChapter)
-        repertoire
-      else
-        name,
+      if (repertoire == null || name != Library.firstChapter)
+        name
+      else if (!_besideAnother(source!))
+        repertoire,
       '${repertoire ?? (page.mode == Mode.pgnViewer ? 'Viewer' : page.mode.label)} · $name',
       if (source?.section != null)
         '${source!.fileName} · $name'
@@ -177,6 +174,15 @@ final class _TabWords {
         '${p.basename(p.dirname(source.path))} · $name',
     ];
   }
+
+  /// Whether another chapter of the repertoire of [chapter] has a tab.
+  bool _besideAnother(ChapterRef chapter) => _pages.values.any((other) {
+    final source = other.source;
+    return other.mode == Mode.repertoires &&
+        source != null &&
+        source != chapter &&
+        p.dirname(source.path) == p.dirname(chapter.path);
+  });
 
   /// The mode, what of it, and the document: `Repertoires · KID · Main`.
   String whole(_DocumentPage page) => [
@@ -191,11 +197,19 @@ final class _TabWords {
 
   String _ownName(_DocumentPage page) {
     if (isPuzzles(page)) return MyGamesPart.puzzles.label;
-    // The board a person was opened on is theirs.
-    if (page.mode == Mode.players && page.board != null && !page.asked) {
-      return _person(page) ?? page.title;
-    }
-    return page.title;
+    return _isTheirs(page) ? _person(page) ?? page.title : page.title;
+  }
+
+  /// Whether [page] is the board a person was opened on, which goes by them:
+  /// not one made since beside it.
+  bool _isTheirs(_DocumentPage page) {
+    bool isBoard(_DocumentPage page) =>
+        page.mode == Mode.players && page.board != null && !page.asked;
+    if (!isBoard(page)) return false;
+    final first = _pages.values
+        .where((other) => isBoard(other) && other.opened == page.opened)
+        .firstOrNull;
+    return first == null || first == page;
   }
 
   String? _person(_DocumentPage page) => switch (page.opened) {

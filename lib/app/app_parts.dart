@@ -281,6 +281,7 @@ final class AppParts {
   void _bringTabsBack() {
     final files = settings.value.openTabs;
     requests.documents.bringBack(files);
+    players.nameTabs();
     for (final file in files) {
       final path = file.path;
       if (path == null) continue;

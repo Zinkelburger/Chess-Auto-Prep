@@ -82,7 +82,7 @@ final class MyGamesRequests {
     final result = await opening;
     if (_requests._disposed || !solving) return result;
     if (result is RequestDone) {
-      _requests._remember(from);
+      _requests._places.remember(from);
       _requests._partChanged();
     } else if (asked.current) {
       _take(MyGamesPart.puzzles);

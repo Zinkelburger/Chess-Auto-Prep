@@ -5,6 +5,7 @@ import 'package:chess_auto_prep/app/request_result.dart';
 import 'package:chess_auto_prep/chess/bughouse/table.dart';
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
+import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/saved_place.dart';
 import 'package:chess_auto_prep/storage/settings.dart';
@@ -324,6 +325,19 @@ void main() {
       expect(titles(), ['KID', 'Study · Openings', 'Viewer · Openings']);
       await documents().close(study);
       expect(titles(), ['KID', 'Openings']);
+    });
+
+    test('of a repertoire’s Main is the repertoire’s until another of its '
+        'chapters is open', () async {
+      final sidelines = ChapterRef.at('/repertoires/KID/Sidelines.pgn');
+      w.store.documents[sidelines] = w.store.documents[kidMain]!;
+      await w.requests.open(benkoMain);
+      await w.requests.open(kidMain);
+      expect(titles(), ['benko', 'KID']);
+      await w.requests.open(sidelines);
+      expect(titles(), ['benko', 'KID · Main', 'Sidelines']);
+      await documents().close(sidelines);
+      expect(titles(), ['benko', 'KID']);
     });
 
     test('of the board a person was opened on is theirs', () async {

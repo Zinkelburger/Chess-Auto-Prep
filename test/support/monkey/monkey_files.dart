@@ -45,9 +45,8 @@ Future<void> withFiles(AppParts parts, FileAct what, int n) async {
   final study = n.isOdd ? _nth(kept, n ~/ 2) : null;
   final name = 'Renamed $n';
   switch (what) {
-    // A page has no row of tabs and no file to close.
-    case FileAct.tab || FileAct.closeTab || FileAct.closeFile
-        when requests.onPage:
+    // A page has no file to close.
+    case FileAct.closeFile when requests.onPage:
       return;
     case FileAct.open:
       if (chapter != null) await requests.readInRepertoires(chapter, const []);
@@ -102,6 +101,9 @@ String? tabsProblem(AppParts parts, MemoryDisk disk, Set<String> touched) {
   final kept = disk.wasFull || touched.isNotEmpty;
   if (!kept && !requests.onPage && documents.modeOnBoard != requests.mode) {
     return '${requests.mode} shows the board of ${documents.modeOnBoard}';
+  }
+  if (!kept && !requests.onPage && !documents.isUpIn(requests.mode)) {
+    return 'the board up is someone else’s in ${requests.mode}';
   }
   for (final (id, mode) in documents.modes) {
     if (mode.shape == ModeShape.page) return 'a tab of $mode, a page';

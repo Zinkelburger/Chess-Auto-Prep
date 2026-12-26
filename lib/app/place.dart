@@ -77,3 +77,35 @@ final class Place {
       other.scratch == scratch &&
       identical(other.board, board);
 }
+
+/// The places Back and Forward go to, the next of each last.
+final class PlaceHistory {
+  /// How many places Back and Forward keep.
+  static const limit = 30;
+
+  final back = <Place>[];
+  final forward = <Place>[];
+
+  PlaceHistory copy() => PlaceHistory()
+    ..back.addAll(back)
+    ..forward.addAll(forward);
+
+  /// Keeps where the user is before a jump takes them elsewhere. Going
+  /// somewhere new forgets the places Forward had.
+  void remember(Place here) {
+    if (back.lastOrNull?.sameAs(here) ?? false) back.removeLast();
+    back.add(here);
+    if (back.length > limit) back.removeAt(0);
+    forward.clear();
+  }
+
+  /// The documents go by other names now, those [nowAt] has one for.
+  void moved(ChapterRef? Function(ChapterRef) nowAt) {
+    for (final places in [back, forward]) {
+      for (final (i, place) in places.indexed) {
+        final to = place.source == null ? null : nowAt(place.source!);
+        if (to != null) places[i] = place.at(to);
+      }
+    }
+  }
+}

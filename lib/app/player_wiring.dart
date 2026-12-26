@@ -84,7 +84,8 @@ final class PlayerModes {
     analysis.addListener(_readNext);
     directory
       ..addListener(_followDirectory)
-      ..addListener(_followOpened);
+      ..addListener(_followOpened)
+      ..addListener(nameTabs);
     env.settings.addListener(_followSettings);
   }
 
@@ -133,6 +134,12 @@ final class PlayerModes {
   String? _nameOf(Mode mode, String id) => mode == Mode.players
       ? directory.players.where((p) => p.id == id).firstOrNull?.name
       : null;
+
+  /// The tabs of what is up beside people go by those there are, once they
+  /// are read.
+  void nameTabs() {
+    if (!_disposed && directory.loaded) requests.documents.openedChanged();
+  }
 
   /// Reads the games of the person open in Players once they are on screen
   /// and the directory is read, not before. Someone removed since is let go,
@@ -658,7 +665,8 @@ final class PlayerModes {
     analysis.removeListener(_readNext);
     directory
       ..removeListener(_followDirectory)
-      ..removeListener(_followOpened);
+      ..removeListener(_followOpened)
+      ..removeListener(nameTabs);
     env.settings.removeListener(_followSettings);
     book.dispose();
     saved.dispose();

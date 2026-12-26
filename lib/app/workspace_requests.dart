@@ -138,6 +138,22 @@ final class WorkspaceRequests extends ChangeNotifier {
   Mode? _askedFor;
   Mode? get awaiting => _askedFor;
 
+  /// What that mode had open from its page when it was asked.
+  String? _askedBeside;
+
+  void _awaits(Mode mode) {
+    _askedFor = mode;
+    _askedBeside = _opened[mode];
+  }
+
+  /// The file that request is reading, once it is known.
+  ChapterRef? get opening => _opening;
+  ChapterRef? _opening;
+
+  /// The latest request while it is under way, over when it is.
+  Future<void>? get underWay => _underWay;
+  Future<RequestResult>? _underWay;
+
   Mode get mode => _mode;
 
   /// The mode a document coming up now is for: the one that asked for it.
@@ -198,6 +214,11 @@ final class WorkspaceRequests extends ChangeNotifier {
   /// What [mode] has open from its page, or null while it is on it.
   String? opened(Mode mode) => _opened[mode];
 
+  /// What a document coming up now for [mode] is beside: what the mode had
+  /// open when it was asked for.
+  String? openedFor(Mode mode) =>
+      _askedFor == mode ? _askedBeside : _opened[mode];
+
   /// Whether [mode] is on a page rather than the board.
   bool onPageIn(Mode mode) => switch (mode.shape) {
     ModeShape.board => false,
@@ -229,12 +250,13 @@ final class WorkspaceRequests extends ChangeNotifier {
     // A document still on its way to another mode does not pull the user
     // back from the one they went to, even the one they were in.
     _chosen.cancel();
-    // Nor does it come up on the board of another one. Behind a page it
-    // does, and is there when they go to its mode.
+    // Nor does it come up on the board of another one, or beside another
+    // person. Behind a page it does, and is there when they go to its mode.
     final onBoard = opened != null || mode.shape == ModeShape.board;
-    if (onBoard && _askedFor != null && _askedFor != mode) cancelPending();
+    final elsewhere = _askedFor != mode || _askedBeside != opened;
+    if (onBoard && _askedFor != null && elsewhere) cancelPending();
     if (mode == _mode && opened == _opened[mode]) return;
-    _remember(from ?? _here);
+    _places.remember(from ?? _here);
     _mode = mode;
     _setOpened(mode, opened);
     notifyListeners();
@@ -256,20 +278,14 @@ final class WorkspaceRequests extends ChangeNotifier {
   /// it does not come after all. A mode the user has gone to since stays.
   VoidCallback _showModeFor(Mode mode) {
     final left = _mode;
-    _askedFor = mode;
+    _awaits(mode);
     if (_disposed || mode == left) return () {};
-    final back = [..._back];
-    final forward = [..._forward];
+    final places = _places.copy();
     final trained = _training;
     _showMode(mode);
     return () {
       if (_disposed || _mode != mode || _modeChosenSince) return;
-      _back
-        ..clear()
-        ..addAll(back);
-      _forward
-        ..clear()
-        ..addAll(forward);
+      _places = places;
       _mode = left;
       _training = trained;
       notifyListeners();
@@ -281,7 +297,7 @@ final class WorkspaceRequests extends ChangeNotifier {
   /// Repertoires is there to be read.
   void _showMode(Mode mode) {
     if (_disposed || mode == _mode) return;
-    _remember(_here);
+    _places.remember(_here);
     _mode = mode;
     if (mode == Mode.repertoires) _training = false;
     notifyListeners();
@@ -388,26 +404,16 @@ final class WorkspaceRequests extends ChangeNotifier {
   /// The documents Back and Forward know go by other names now, those
   /// [nowAt] has one for.
   void placesMoved(ChapterRef? Function(ChapterRef) nowAt) {
-    if (_disposed) return;
-    for (final places in [_back, _forward]) {
-      for (final (i, place) in places.indexed) {
-        final to = place.source == null ? null : nowAt(place.source!);
-        if (to != null) places[i] = place.at(to);
-      }
-    }
+    if (!_disposed) _places.moved(nowAt);
   }
 
-  /// How many places Back and Forward keep.
-  static const historyLimit = 30;
-
-  final _back = <Place>[];
-  final _forward = <Place>[];
+  var _places = PlaceHistory();
 
   /// Where Back goes, or null when there is nowhere.
-  Place? get backTo => _back.lastOrNull;
+  Place? get backTo => _places.back.lastOrNull;
 
   /// Where Forward goes, or null when there is nowhere.
-  Place? get forwardTo => _forward.lastOrNull;
+  Place? get forwardTo => _places.forward.lastOrNull;
 
   /// Where the user is now, for a jump that changes the mode only once its
   /// document is up ([switchTo]'s `from`).
@@ -418,7 +424,7 @@ final class WorkspaceRequests extends ChangeNotifier {
   /// The mode on screen and the document up in it. While the mode waits for
   /// one, the board still shows another mode's, which is no part of it.
   Place get _onBoard {
-    final own = documents.modeOnBoard == _mode;
+    final own = documents.isUpIn(_mode);
     final source = own ? _session.source : null;
     return Place(
       mode: _mode,
@@ -439,23 +445,12 @@ final class WorkspaceRequests extends ChangeNotifier {
     );
   }
 
-  /// Keeps where the user is before a jump takes them elsewhere. Going
-  /// somewhere new forgets the places Forward had.
-  void _remember(Place here) {
-    if (_back.lastOrNull case final last? when last.sameAs(here)) {
-      _back.removeLast();
-    }
-    _back.add(here);
-    if (_back.length > historyLimit) _back.removeAt(0);
-    _forward.clear();
-  }
-
   /// Back to the place before the last jump: its mode, its document and
   /// where in it. A file gone since is left out and the mode alone comes.
-  Future<RequestResult> back() => _travel(_back, _forward);
+  Future<RequestResult> back() => _travel(_places.back, _places.forward);
 
   /// Forward again, after Back.
-  Future<RequestResult> forward() => _travel(_forward, _back);
+  Future<RequestResult> forward() => _travel(_places.forward, _places.back);
 
   Future<RequestResult> _travel(List<Place> from, List<Place> to) async {
     if (_disposed || from.isEmpty) return const RequestDropped();
@@ -556,10 +551,10 @@ final class WorkspaceRequests extends ChangeNotifier {
     final trained = _training;
     final part = myGames._part;
     _mode = place.mode;
-    if (_mode.shape != ModeShape.page) _askedFor = _mode;
     if (_mode == Mode.repertoires) _training = place.training;
     if (place.gamesPart case final shown?) myGames._part = shown;
     if (_mode.shape == ModeShape.pageAndBoard) _setOpened(_mode, place.opened);
+    if (_mode.shape != ModeShape.page) _awaits(_mode);
     notifyListeners();
     return () {
       _mode = left;
@@ -582,10 +577,13 @@ final class WorkspaceRequests extends ChangeNotifier {
     _ => true,
   };
 
-  /// Whether [place] is another mode on an empty board whose tab is gone:
-  /// that mode then comes with what it has.
+  /// Whether [place] is an empty board whose tab is gone, or one that is a
+  /// person's by now. Another mode then comes with what it has, and an empty
+  /// board that is up does for the one gone.
   bool _emptyClosed(Place place) =>
-      place.mode != _mode && documents.isGone(place.board);
+      documents.isGone(place.board) &&
+          (place.mode != _mode || documents.onEmptyBoard) ||
+      documents.isAnothers(place.board, place.mode, place.opened);
 
   /// Whether the analysis board [place] had is the one up.
   bool _atBoard(Place place) =>
@@ -658,8 +656,10 @@ final class WorkspaceRequests extends ChangeNotifier {
     }
     final leave = left ?? await _leaving.mayLeaveDocument();
     if (ticket.overtaken || leave is! Go) return const RequestDropped();
+    _opening = ref;
     final result = await _session.open(ref, game: game, copy: leave.copy);
     if (ticket.overtaken) return const RequestDropped();
+    _opening = null;
     switch (result) {
       case OpenOvertaken():
         return const RequestDropped();
@@ -717,7 +717,7 @@ final class WorkspaceRequests extends ChangeNotifier {
   /// Repertoires on screen with the document just put up, off Train, Back
   /// going to [from].
   void _inRepertoires(Place from) {
-    _remember(from);
+    _places.remember(from);
     _mode = Mode.repertoires;
     _training = false;
     documents.carry(Mode.repertoires);
@@ -888,7 +888,7 @@ final class WorkspaceRequests extends ChangeNotifier {
   /// asked sees to that itself.
   Future<RequestResult> _nothingUp(RequestResult result) async {
     if (_disposed || onPage || documents.bringingBack) return result;
-    if (documents.modeOnBoard == _mode) {
+    if (documents.isUpIn(_mode)) {
       documents.carry(_mode);
       return result;
     }
@@ -926,6 +926,8 @@ final class WorkspaceRequests extends ChangeNotifier {
   void cancelPending() {
     _asked.cancel();
     _askedFor = null;
+    _underWay = null;
+    _opening = null;
     _session.cancelOpening();
   }
 
@@ -938,7 +940,18 @@ final class WorkspaceRequests extends ChangeNotifier {
   Future<RequestResult> _ask(
     Future<RequestResult> Function(Ticket ticket) run, {
     Mode? mode,
-  }) async {
+  }) {
+    final asking = _asking(run, mode);
+    final asked = _asked.now;
+    return _underWay = asking.whenComplete(() {
+      if (asked.current) _underWay = null;
+    });
+  }
+
+  Future<RequestResult> _asking(
+    Future<RequestResult> Function(Ticket ticket) run,
+    Mode? mode,
+  ) async {
     final ticket = _nextRequest(mode);
     final RequestResult result;
     try {
@@ -955,7 +968,7 @@ final class WorkspaceRequests extends ChangeNotifier {
   Ticket _nextRequest(Mode? mode) {
     cancelPending();
     final asking = mode ?? _mode;
-    _askedFor = asking.shape == ModeShape.page ? Mode.repertoires : asking;
+    _awaits(asking.shape == ModeShape.page ? Mode.repertoires : asking);
     _sinceChoice = _chosen.now;
     return _asked.now;
   }

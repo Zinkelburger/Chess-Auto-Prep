@@ -68,10 +68,7 @@ final class WindowKeys {
     ...AppKey.settings.bind(() => unawaited(actions.settings(context))),
     ...AppKey.nextTab.bind(() => unawaited(requests.documents.step(1))),
     ...AppKey.previousTab.bind(() => unawaited(requests.documents.step(-1))),
-    ...AppKey.closeTab.bind(
-      () =>
-          unawaited(requests.documents.close(requests.documents.tabs.selected)),
-    ),
+    ...AppKey.closeTab.bind(() => unawaited(requests.documents.closeUp())),
     ...AppKey.historyBack.bind(back),
     ...AppKey.historyForward.bind(forward),
   };

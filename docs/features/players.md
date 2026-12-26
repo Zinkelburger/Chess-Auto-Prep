@@ -67,7 +67,9 @@ A full page (no board), capped at `playersPageWidth`.
 
 ### A person
 
-The column (`AnalysisPanel`) beside the shared board; pane tabs
+Each person has a tab of their own over the window, with their own board and
+games ([Tabs](workspace.md#screen)). The column (`AnalysisPanel`) beside the
+shared board; pane tabs
 `Player openings` (pinned), `Game`, `My book` and `Explorer` open, `Expectimax`
 from the pane's `+`.
 

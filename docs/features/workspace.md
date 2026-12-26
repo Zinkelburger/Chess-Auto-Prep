@@ -52,13 +52,15 @@ Top to bottom, left to right:
   go to it: a document comes up in its mode, a page as it was left. Close it
   with its button, the middle mouse button or Ctrl+W; drag it to the place of
   another. Ctrl+Tab and Ctrl+Shift+Tab go to the next and previous tab, round
-  the ends of the row (`DocumentTabs`, `lib/app/document_tabs.dart`).
+  the ends of the row and past one whose file cannot be read, while typing too
+  (`DocumentTabs`, `lib/app/document_tabs.dart`).
   - `+` opens a new analysis board as the last tab, every time. It belongs to
     the mode on screen; from a page or on Train it opens in Repertoires on
     Read. Like a browser's new tab, a board nothing was done on gives its tab
     to the document opened on it; one opened from elsewhere leaves it alone.
   - A tab says its document's short name; a repertoire's `Main` goes by the
-    repertoire, and the board a person was opened on in Players by the person.
+    repertoire (`KID`; `KID · Main` while another of its chapters has a tab),
+    and the board a person was opened on in Players by the person.
     Only tabs that would read alike say more: `KID · Najdorf`,
     `Viewer · Openings`, then the file or folder. On hover each says its mode
     and whole name (`Repertoires · KID · Main`). Names are cut at 180 px
@@ -67,11 +69,18 @@ Top to bottom, left to right:
     its own mode. Closing the last leaves an empty analysis board, which has
     no close button while nothing is done on it. Closing a page loses nothing
     on it and stops none of its work: the mode menu, or Back, brings it back.
+    A tab closed is closed whatever is asked for before the next one is read,
+    and also while its own document is still on its way (`_TabClosing`,
+    `lib/app/tab_closing.dart`).
   - Going to a mode brings back its own latest tab, at its game, move and held
     edits. A mode with none gets an empty analysis board: the same one goes
     along from mode to mode while nothing is done on it, so walking through
-    the modes leaves one tab. A board made with `+`, or with a person open on
-    it, stays its mode's.
+    the modes leaves one tab. A board made with `+` stays its mode's.
+  - In Players each person has their own tabs: their board and their games,
+    which come back beside them. Someone opened from the list gets a board of
+    their own; stepping from one to the next takes a board along while nothing
+    is done on it. Someone removed takes such a board with them, and the rest
+    of their tabs stay, as analysis boards and files of the PGN Viewer.
   - Where the tabs do not fit they give way to the one that is up, down to
     112 px; then the rest go behind a button that says how many and lists them.
     Larger text widens both limits.
@@ -478,7 +487,7 @@ settings, Ctrl+O open, Ctrl+V paste (PGN or FEN), Ctrl+N Analysis tab,
 F11 full screen, Ctrl+Tab / Ctrl+Shift+Tab / Ctrl+W the row of tabs, Alt+← / Alt+→ history, Space play / show solution, ↑/↓ next or
 previous game or puzzle. Training: Space, ↓, Esc, 1–4. Board-square keyboard
 focus: arrows, Enter/Space, Esc. A text field with focus keeps its keys, but
-for Ctrl+S, Ctrl+O, Ctrl+,, F11 and Ctrl+Tab; Esc clears a list's search box,
+for Ctrl+S, Ctrl+O, Ctrl+,, F11, Ctrl+Tab and Ctrl+W; Esc clears a list's search box,
 and leaves it once it is empty. An open menu or list of suggestions has every
 key, but for F11 over suggestions: Esc closes it and nothing else, and no key
 reaches the board.
