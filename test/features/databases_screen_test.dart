@@ -1,6 +1,6 @@
 // The Databases page: the summary line of what the master games hold, the
 // game rows and their pages, the filters each search carries, what the list
-// says when it is empty, the empty database and the Storage dialog.
+// says when it is empty, and the empty database.
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -9,12 +9,10 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/game_filter.dart';
 import 'package:chess_auto_prep/chess/pgn/tree_edit.dart';
 import 'package:chess_auto_prep/features/databases/database_library.dart';
-import 'package:chess_auto_prep/features/databases/databases_screen.dart';
 import 'package:chess_auto_prep/features/databases/found_games.dart';
 import 'package:chess_auto_prep/features/databases/found_moves.dart';
 import 'package:chess_auto_prep/features/databases/position_board.dart';
 import 'package:chess_auto_prep/features/databases/shown_game.dart';
-import 'package:chess_auto_prep/features/databases/storage_list.dart';
 import 'package:chess_auto_prep/features/databases/twic_download.dart';
 import 'package:chess_auto_prep/storage/disk_usage.dart';
 import 'package:chess_auto_prep/storage/master_corpus.dart';
@@ -30,127 +28,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/databases_page.dart';
+import '../support/listed_corpus.dart';
 import '../support/scripted_corpus.dart';
 import '../support/scripted_explorer.dart' show startAnswer;
 import '../support/scripted_store.dart';
 import '../support/viewer_fixture.dart';
-
-CorpusGame _game(int id, {int whiteElo = 2400, String eco = 'B22'}) => (
-  id: id,
-  white: 'White $id',
-  black: 'Black $id',
-  event: 'Open',
-  date: '2026.09.27',
-  eco: eco,
-  result: '1-0',
-  whiteElo: whiteElo,
-  blackElo: 2300,
-  moves: '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6',
-);
-
-const _someGames = (
-  games: 250,
-  unindexed: 0,
-  unplaced: 0,
-  bytes: 3 << 20,
-  firstDate: '',
-  lastDate: '',
-  firstIssue: 0,
-  lastIssue: 0,
-  imports: 0,
-);
-
-/// [total] games, a hundred to a page, and [answer] for the size.
-final class _Corpus extends ScriptedCorpus {
-  _Corpus({this.total = 250, this.answer = _someGames, this.imports = false}) {
-    counted = total;
-  }
-  final int total;
-
-  /// How many games each indexing batch reads.
-  int batch = 100;
-  int batches = 0;
-
-  /// While set, a search for a position waits here.
-  Completer<void>? looking;
-
-  @override
-  Future<CorpusResult<CorpusPosition>> reaching(
-    String path,
-    Fen position, {
-    Future<void>? cancel,
-  }) async {
-    await looking?.future;
-    return super.reaching(path, position, cancel: cancel);
-  }
-
-  /// While set, an indexing batch waits here.
-  Completer<void>? indexing;
-
-  /// Whether an import finishes; otherwise it runs until the test ends.
-  final bool imports;
-  CorpusSize answer;
-  final searched = <CorpusFilter>[];
-
-  /// While set, a game asked for is held here.
-  Completer<CorpusResult<String>>? held;
-
-  @override
-  Future<CorpusResult<CorpusSize>> size(String path) async =>
-      CorpusRead(answer);
-
-  @override
-  Future<CorpusResult<CorpusPage>> search(
-    String path,
-    CorpusFilter filter, {
-    PositionGames? among,
-    Future<void>? cancel,
-  }) async {
-    searched.add(filter);
-    final end = (filter.offset + 100).clamp(0, total);
-    return CorpusRead((
-      games: [
-        for (var id = filter.offset; id < end; id++)
-          if (id == 0)
-            _game(0, whiteElo: 0)
-          else
-            _game(id, eco: id == 3 ? '' : 'B22'),
-      ],
-      more: end < total,
-    ));
-  }
-
-  @override
-  Future<CorpusResult<String>> game(String path, int id) =>
-      held?.future ?? Future.value(const CorpusRead('1. e4 *'));
-
-  @override
-  Future<CorpusResult<(int, int)>> importPgn(String source, String path) =>
-      imports
-      ? Future.value(const CorpusRead((5, 0)))
-      : Completer<CorpusResult<(int, int)>>().future;
-
-  @override
-  Future<CorpusResult<({int indexed, int left})>> indexGames(
-    String path,
-  ) async {
-    await indexing?.future;
-    batches++;
-    final read = batch.clamp(0, answer.unindexed);
-    answer = (
-      games: answer.games,
-      unindexed: answer.unindexed - read,
-      unplaced: answer.unplaced - read,
-      bytes: answer.bytes,
-      firstDate: answer.firstDate,
-      lastDate: answer.lastDate,
-      firstIssue: answer.firstIssue,
-      lastIssue: answer.lastIssue,
-      imports: answer.imports,
-    );
-    return CorpusRead((indexed: read, left: answer.unindexed));
-  }
-}
 
 /// The box a player is searched for with.
 final _player = find.descendant(
@@ -163,7 +45,7 @@ Finder _filters([int on = 0]) =>
     find.text(on == 0 ? 'Filters' : 'Filters ($on)');
 
 /// Two games of three people, two of them of one surname.
-final class _NamedCorpus extends _Corpus {
+final class _NamedCorpus extends ListedCorpus {
   @override
   Future<CorpusResult<CorpusPage>> search(
     String path,
@@ -204,7 +86,7 @@ Finder _rule(int row) => _box(row, 1);
 Finder _value(int row) => _box(row, 2);
 
 /// Counts for ever, as a pattern that never ends does.
-final class _EndlessCorpus extends _Corpus {
+final class _EndlessCorpus extends ListedCorpus {
   @override
   Future<CorpusResult<CorpusCount>> count(
     String path,
@@ -225,7 +107,7 @@ void main() {
   late PositionBoard board;
 
   DatabaseLibrary library(
-    _Corpus corpus, {
+    ListedCorpus corpus, {
     String? path = '/master_games.db',
     TwicDownload? download,
     StoragePlaces? places,
@@ -262,13 +144,6 @@ void main() {
   Future<void> openRules(WidgetTester tester) async {
     await tester.tap(_filters());
     await tester.pump();
-  }
-
-  /// The Storage dialog, which the File menu opens.
-  Future<void> openStorage(WidgetTester tester, DatabaseLibrary library) async {
-    final context = tester.element(find.byType(DatabasesScreen));
-    unawaited(showStorage(context, library));
-    await tester.pumpAndSettle();
   }
 
   /// Lets a search typed or pressed for run and be shown.
@@ -318,7 +193,7 @@ void main() {
       CorpusSize size,
       String summary,
     ) async {
-      final databases = library(_Corpus(answer: size));
+      final databases = library(ListedCorpus(answer: size));
       await show(tester, databases);
       expect(find.byTooltip('$summary\n$databaseAbout'), findsOneWidget);
       final years = summary.split(' · ').skip(2).firstOrNull;
@@ -425,13 +300,13 @@ void main() {
     });
 
     testWidgets('no readable date', (tester) async {
-      await expectSummary(tester, _someGames, 'Master games · 3.0 MB');
+      await expectSummary(tester, someGames, 'Master games · 3.0 MB');
     });
   });
 
   testWidgets('a row names the players with the ratings known, how the game '
       'went and when; a click puts the game on the board', (tester) async {
-    final databases = library(_Corpus());
+    final databases = library(ListedCorpus());
     await show(tester, databases);
     Finder says(int id, String text) => find.descendant(
       of: _row(id),
@@ -455,12 +330,12 @@ void main() {
   testWidgets('while one game opens the button says so and opens no other', (
     tester,
   ) async {
-    final corpus = _Corpus()..held = Completer();
+    final corpus = ListedCorpus()..held = Completer();
     final databases = library(corpus);
     await show(tester, databases);
     await tester.tap(_row(1));
     await tester.pump();
-    final keeping = databases.keep(_game(1));
+    final keeping = databases.keep(listedGame(1));
     await tester.pump();
     expect(enabled(tester, 'Opening…'), isFalse);
     corpus.held!.complete(const CorpusRead('1. e4 *'));
@@ -473,7 +348,7 @@ void main() {
   testWidgets('Next and Previous turn the pages and keep the rules', (
     tester,
   ) async {
-    final corpus = _Corpus();
+    final corpus = ListedCorpus();
     final databases = library(corpus);
     await show(tester, databases);
     await openRules(tester);
@@ -506,7 +381,7 @@ void main() {
   });
 
   testWidgets('the count says how many games the rules keep', (tester) async {
-    final corpus = _Corpus()..counted = 1204;
+    final corpus = ListedCorpus()..counted = 1204;
     final databases = library(corpus);
     await show(tester, databases);
     String count() =>
@@ -521,7 +396,7 @@ void main() {
 
   testWidgets('typing a value searches once the typing rests, and from the '
       'first page', (tester) async {
-    final corpus = _Corpus();
+    final corpus = ListedCorpus();
     final databases = library(corpus);
     await show(tester, databases);
     await tester.tap(find.text('Next'));
@@ -540,7 +415,7 @@ void main() {
 
   testWidgets('each rule is carried into the search, and Clear filters '
       'takes every one away', (tester) async {
-    final corpus = _Corpus();
+    final corpus = ListedCorpus();
     final databases = library(corpus);
     await show(tester, databases);
     expect(find.text('Clear filters'), findsNothing);
@@ -585,7 +460,7 @@ void main() {
 
   testWidgets('a field picked sets how it is usually compared, and the '
       'database offers only the headers it keeps', (tester) async {
-    final databases = library(_Corpus());
+    final databases = library(ListedCorpus());
     await show(tester, databases);
     await openRules(tester);
     await tester.enterText(_field(0), 'Both ratings');
@@ -613,7 +488,7 @@ void main() {
     );
 
     testWidgets('are said, with the way to index them', (tester) async {
-      final databases = library(_Corpus(answer: unindexed));
+      final databases = library(ListedCorpus(answer: unindexed));
       await show(tester, databases);
       expect(
         find.text(
@@ -627,7 +502,7 @@ void main() {
 
     testWidgets('Index games reads them a batch at a time, says how many '
         'are left, and searches again when done', (tester) async {
-      final corpus = _Corpus(answer: unindexed)..indexing = Completer();
+      final corpus = ListedCorpus(answer: unindexed)..indexing = Completer();
       final databases = library(corpus);
       await show(tester, databases);
       await openRules(tester);
@@ -658,7 +533,7 @@ void main() {
     testWidgets('while they are being indexed the table can be played from', (
       tester,
     ) async {
-      final corpus = _Corpus(answer: unindexed)..indexing = Completer();
+      final corpus = ListedCorpus(answer: unindexed)..indexing = Completer();
       final databases = library(corpus);
       await show(tester, databases);
       await tester.tap(find.text('Index games'));
@@ -699,7 +574,7 @@ void main() {
 
     testWidgets('are said in a narrow window too, whether the rules are open '
         'or not', (tester) async {
-      final databases = library(_Corpus(answer: unindexed, total: 0));
+      final databases = library(ListedCorpus(answer: unindexed, total: 0));
       await show(tester, databases);
       await tester.binding.setSurfaceSize(const Size(760, 640));
       board.play('e2e4');
@@ -718,7 +593,7 @@ void main() {
     testWidgets('Stop keeps the batches read and says how to go on', (
       tester,
     ) async {
-      final corpus = _Corpus(answer: unindexed)..indexing = Completer();
+      final corpus = ListedCorpus(answer: unindexed)..indexing = Completer();
       final databases = library(corpus);
       await show(tester, databases);
       await openRules(tester);
@@ -751,7 +626,7 @@ void main() {
       (Size(700, 1000), 'a tall one'),
     ]) {
       testWidgets('in $name', (tester) async {
-        final databases = library(_Corpus());
+        final databases = library(ListedCorpus());
         await show(tester, databases);
         await tester.binding.setSurfaceSize(size);
         await tester.pump();
@@ -772,7 +647,7 @@ void main() {
 
     testWidgets('with the moves beside the games, whose table stays where it '
         'is when a game comes up under it', (tester) async {
-      final corpus = _Corpus();
+      final corpus = ListedCorpus();
       corpus.positions[Fen.initial.position] = (
         games: PositionGames.none,
         answer: startAnswer,
@@ -797,7 +672,7 @@ void main() {
 
     testWidgets('and where the two do not fit side by side, the moves are over '
         'the games and a game looked at takes their place', (tester) async {
-      final databases = library(_Corpus());
+      final databases = library(ListedCorpus());
       await show(tester, databases);
       await tester.binding.setSurfaceSize(const Size(700, 700));
       await tester.pump();
@@ -818,7 +693,7 @@ void main() {
     testWidgets('and the open rules never push the games off the page', (
       tester,
     ) async {
-      final databases = library(_Corpus());
+      final databases = library(ListedCorpus());
       await show(tester, databases);
       await tester.binding.setSurfaceSize(const Size(640, 560));
       await openRules(tester);
@@ -836,7 +711,7 @@ void main() {
     testWidgets('is the first rule, whatever rules were handed over', (
       tester,
     ) async {
-      final corpus = _Corpus();
+      final corpus = ListedCorpus();
       final databases = library(corpus);
       await show(tester, databases);
       const classical = HeaderRule(
@@ -864,7 +739,7 @@ void main() {
     testWidgets('says who is searched for when another part of the app asks', (
       tester,
     ) async {
-      final databases = library(_Corpus());
+      final databases = library(ListedCorpus());
       await show(tester, databases);
       await tester.runAsync(
         () => databases.search(
@@ -879,7 +754,7 @@ void main() {
 
     testWidgets('leaves a second player in a row of the rules, where it was '
         'typed', (tester) async {
-      final corpus = _Corpus();
+      final corpus = ListedCorpus();
       final databases = library(corpus);
       await show(tester, databases);
       await openRules(tester);
@@ -925,7 +800,7 @@ void main() {
       'plays the move and searches there, and the rows wait dimmed', (
     tester,
   ) async {
-    final corpus = _Corpus();
+    final corpus = ListedCorpus();
     corpus.positions[Fen.initial.position] = (
       games: PositionGames.none,
       answer: startAnswer,
@@ -952,7 +827,7 @@ void main() {
   testWidgets('a row says how its game went on from the position', (
     tester,
   ) async {
-    final corpus = _Corpus(total: 1);
+    final corpus = ListedCorpus(total: 1);
     final after = lineTree(Fen.initial, ['e4', 'e5', 'Nf3']).mainLine;
     corpus.positions[after.last.fen.position] = (
       games: PositionGames(
@@ -980,7 +855,7 @@ void main() {
 
   testWidgets('an import that clears the filters shows Strongest first off '
       'again', (tester) async {
-    final databases = library(_Corpus(imports: true));
+    final databases = library(ListedCorpus(imports: true));
     await show(tester, databases);
     await openRules(tester);
     await tester.tap(find.text('Strongest first'));
@@ -1002,7 +877,7 @@ void main() {
   group('an empty database is only the way to fill it', () {
     testWidgets('with TWIC offered', (tester) async {
       final databases = library(
-        _Corpus(total: 0, answer: emptyCorpus),
+        ListedCorpus(total: 0, answer: emptyCorpus),
         download: TwicDownload('/master_games.db'),
       );
       await show(tester, databases);
@@ -1017,14 +892,14 @@ void main() {
     });
 
     testWidgets('without TWIC', (tester) async {
-      final databases = library(_Corpus(total: 0, answer: emptyCorpus));
+      final databases = library(ListedCorpus(total: 0, answer: emptyCorpus));
       await show(tester, databases);
       expect(find.widgetWithText(FilledButton, 'Import PGN…'), findsOneWidget);
       expect(find.text('Download TWIC…'), findsNothing);
     });
 
     testWidgets('and an import says that it runs', (tester) async {
-      final databases = library(_Corpus(total: 0, answer: emptyCorpus));
+      final databases = library(ListedCorpus(total: 0, answer: emptyCorpus));
       await show(tester, databases);
       await tester.tap(find.text('Import PGN…'));
       await tester.pump();
@@ -1033,11 +908,11 @@ void main() {
     });
 
     testWidgets('once it has games the page is up', (tester) async {
-      final corpus = _Corpus(answer: emptyCorpus);
+      final corpus = ListedCorpus(answer: emptyCorpus);
       final databases = library(corpus);
       await show(tester, databases);
       expect(find.byType(BoardView), findsNothing);
-      corpus.answer = _someGames;
+      corpus.answer = someGames;
       await tester.runAsync(databases.refresh);
       await tester.pump();
       expect(find.byType(BoardView), findsOneWidget);
@@ -1047,7 +922,7 @@ void main() {
 
   group('an empty list says why', () {
     testWidgets('when the filters match nothing', (tester) async {
-      final databases = library(_Corpus(total: 0));
+      final databases = library(ListedCorpus(total: 0));
       await show(tester, databases);
       await tester.enterText(_player, 'Magnus Carlsen');
       await searched(tester);
@@ -1066,7 +941,7 @@ void main() {
     tester,
   ) async {
     final databases = library(
-      _Corpus(),
+      ListedCorpus(),
       download: TwicDownload('/master_games.db'),
     );
     await show(tester, databases);
@@ -1085,115 +960,8 @@ void main() {
   testWidgets('with no database to keep there is nothing to import into', (
     tester,
   ) async {
-    final databases = library(_Corpus(), path: null);
+    final databases = library(ListedCorpus(), path: null);
     await show(tester, databases);
     expect(enabled(tester, 'Import PGN…'), isFalse);
-  });
-
-  testWidgets('Storage says it is measuring until the first sizes come, and '
-      'lists only the stores that hold something', (tester) async {
-    final sizes = Completer<List<StoreUsage>>();
-    final databases = library(
-      _Corpus(),
-      places: (support: '/support', derived: const [], stores: const []),
-      measure: (_) => sizes.future,
-    );
-    await show(tester, databases);
-    unawaited(databases.measure());
-    await openStorage(tester, databases);
-    expect(find.text('Storage · measuring…'), findsOneWidget);
-    sizes.complete(const [
-      (name: 'Master games', path: '/m', bytes: 2048, removable: true),
-      (name: 'Explorer', path: '/e', bytes: 0, removable: true),
-      (name: 'Repertoires', path: '/r', bytes: 1, removable: false),
-    ]);
-    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    await tester.pumpAndSettle();
-    expect(find.text('Storage · 2.0 KB'), findsOneWidget);
-    expect(find.byKey(const ValueKey('store-Master games')), findsOneWidget);
-    expect(find.byKey(const ValueKey('store-Repertoires')), findsOneWidget);
-    expect(find.byKey(const ValueKey('store-Explorer')), findsNothing);
-  });
-
-  testWidgets('deleting a leftover copy and deleting a database are each '
-      'explained before they are done', (tester) async {
-    final databases = library(
-      _Corpus(),
-      places: (support: '/support', derived: const [], stores: const []),
-      measure: (_) async => const [
-        (name: 'Master games', path: '/m', bytes: 2048, removable: true),
-        (
-          name: 'Leftover master_games.db.bak',
-          path: '/l',
-          bytes: 1024,
-          removable: true,
-        ),
-      ],
-    );
-    await show(tester, databases);
-    await tester.runAsync(databases.measure);
-    await tester.pump();
-    await openStorage(tester, databases);
-    expect(find.text('Storage · 3.0 KB'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Delete Leftover master_games.db.bak…'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text(
-        'A copy left beside a database the app rebuilds. '
-        'Deleting it frees 1.0 KB.',
-      ),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byTooltip('Delete Master games…'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Frees 2.0 KB. Download TWIC'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-  });
-
-  testWidgets('while one store is being deleted no other can be', (
-    tester,
-  ) async {
-    final databases = library(
-      _Corpus(),
-      places: (support: '/support', derived: const [], stores: const []),
-      measure: (_) async => const [
-        (name: 'Master games', path: '/m', bytes: 2048, removable: true),
-        (name: 'Explorer', path: '/e', bytes: 1024, removable: true),
-      ],
-    );
-    await show(tester, databases);
-    await tester.runAsync(databases.measure);
-    await tester.pump();
-    await openStorage(tester, databases);
-    expect(find.text('Storage · 3.0 KB'), findsOneWidget);
-    bool deletable(String name) =>
-        tester
-            .widget<IconButton>(
-              find.ancestor(
-                of: find.byTooltip('Delete $name…'),
-                matching: find.byType(IconButton),
-              ),
-            )
-            .onPressed !=
-        null;
-    expect(deletable('Master games'), isTrue);
-    await tester.tap(find.byTooltip('Delete Explorer…'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
-    await tester.pump();
-    expect(databases.removing, '/e');
-    expect(deletable('Master games'), isFalse);
-    for (var i = 0; i < 100 && databases.removing != null; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
-      await tester.pump();
-    }
-    expect(deletable('Master games'), isTrue);
   });
 }
