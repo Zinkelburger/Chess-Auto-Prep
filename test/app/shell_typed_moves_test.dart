@@ -265,6 +265,78 @@ void main() {
       expect(w.session.cursor.value, NodePath.of([0]));
     });
 
+    testWidgets('moves typed faster than the board shows them are each read '
+        'where they are played', (tester) async {
+      await openKid(tester);
+      await type(tester, 'd5');
+      await key(tester, LogicalKeyboardKey.home);
+      // Both sides have a move written Nd5 here, so the second is only the
+      // knight of the side to move once the first is on the board.
+      await press(tester, 'Nf6Nc3Nd5Nxd5');
+      await tester.pumpAndSettle();
+      expect(w.session.cursor.currentMove?.san, 'Nxd5');
+      expect(words(tester), isNull);
+      expect(w.session.flipped, isFalse);
+    });
+
+    testWidgets('an f pawn\'s move typed before the board shows the one '
+        'before it is that move, and the board is not left turned', (
+      tester,
+    ) async {
+      await openKid(tester);
+      await press(tester, 'c5f4');
+      await tester.pumpAndSettle();
+      expect(w.session.cursor.currentMove?.san, 'f4');
+      expect(w.session.flipped, isFalse);
+    });
+
+    testWidgets('Enter right after a typed move ends it and does nothing '
+        'else', (tester) async {
+      await openKid(tester);
+      await type(tester, 'c5');
+      await type(tester, 'd4');
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      await type(tester, 'a3');
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      // At the move before the variations: c5 has them after it.
+      await type(tester, 'c5');
+      final at = w.session.cursor.value;
+      expect(w.session.tree!.nodeAt(at)!.children.length, greaterThan(1));
+      await key(tester, LogicalKeyboardKey.enter);
+      expect(w.session.cursor.value, at, reason: 'the Enter was the move\'s');
+      await key(tester, LogicalKeyboardKey.enter);
+      expect(w.session.cursor.value, isNot(at), reason: 'this one is not');
+    });
+
+    testWidgets('leaving the window with a move half typed and coming back '
+        'finds the words and the keys', (tester) async {
+      await openKid(tester);
+      await type(tester, 'N');
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+        await tester.pumpAndSettle();
+      }
+      await type(tester, 'f6');
+      expect(w.session.cursor.currentMove?.san, 'Nf6');
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      expect(w.session.cursor.value, const NodePath.root());
+    }, variant: TargetPlatformVariant.desktop());
+
+    testWidgets('the box has a name for a screen reader', (tester) async {
+      final handle = tester.ensureSemantics();
+      await openKid(tester);
+      await type(tester, 'N');
+      final data = tester.getSemantics(field).getSemanticsData();
+      expect(data.label, contains('Typed move'));
+      expect(data.value, 'N');
+      expect(data.flagsCollection.isTextField, isTrue);
+      handle.dispose();
+    });
+
     testWidgets('a menu that was open leaves the keys to the board', (
       tester,
     ) async {
@@ -323,6 +395,26 @@ void main() {
     expect(w.session.tree?.children, isEmpty);
   });
 
+  testWidgets('a typed f pawn\'s move is played on the analysis board the '
+      'way up it was, which its file keeps', (tester) async {
+    await w.pumpShell(tester);
+    await w.requests.analysis.newAnalysisBoard();
+    await tester.pumpAndSettle();
+    final side = w.session.orientation;
+    final playedOn = <Object>[];
+    void look() {
+      if (w.session.cursor.currentMove?.san == 'f4') {
+        playedOn.add(w.session.orientation);
+      }
+    }
+
+    w.session.anyChange.addListener(look);
+    await type(tester, 'f4');
+    w.session.anyChange.removeListener(look);
+    expect(playedOn, isNotEmpty);
+    expect(playedOn, everyElement(side));
+  });
+
   testWidgets('on a puzzle a typed move is judged as the board judges it, '
       'and nothing is written into the set', (tester) async {
     await w.pumpShell(tester);
@@ -340,6 +432,38 @@ void main() {
     expect(w.session.cursor.currentMove?.san, 'Nf3', reason: 'the reply came');
     expect(w.session.tree?.children.map((move) => move.san), ['e5']);
   });
+
+  testWidgets('a Space typed after a move on a puzzle does not give the '
+      'answer away; the next one does', (tester) async {
+    await w.pumpShell(tester);
+    w.requests.toPuzzles();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Play 4 puzzles'));
+    await tester.pumpAndSettle();
+    await type(tester, 'd5');
+    await key(tester, LogicalKeyboardKey.space);
+    expect(find.text('Incorrect — d5 is not it.'), findsOneWidget);
+    await key(tester, LogicalKeyboardKey.space);
+    expect(find.text('Incorrect — d5 is not it.'), findsNothing);
+  });
+
+  testWidgets('in a Train drill a click on the board puts the box away and '
+      'the lesson has its keys again', (tester) async {
+    await openKid(tester);
+    w.requests.toTrain();
+    await tester.pumpAndSettle();
+    w.lineTrainer.learn();
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.space);
+    expect(find.text('Your move'), findsOneWidget);
+    final lesson = FocusManager.instance.primaryFocus;
+    expect(lesson?.debugLabel, 'lesson');
+    await type(tester, 'c');
+    expect(words(tester), 'c');
+    await clickBoard(tester);
+    expect(words(tester), isNull);
+    expect(FocusManager.instance.primaryFocus, lesson);
+  }, variant: TargetPlatformVariant.desktop());
 
   testWidgets('in a Train drill a letter typed on the lesson starts the '
       'move, which is graded; the lesson then has the keys again', (

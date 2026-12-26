@@ -99,9 +99,10 @@ class _WorkspaceKeysState extends State<WorkspaceKeys> {
     LogicalKeyboardKey.capsLock,
   };
 
-  /// Whether [event] types a move. F flips the board at once, as its tooltip
-  /// says; when what follows makes an f pawn's move of it (`f4`, `fxe5`) the
-  /// board is turned back and the move is typed whole.
+  /// Whether [event] types a move, or ends the one just typed. F flips the
+  /// board at once, as its tooltip says; when what follows makes an f pawn's
+  /// move of it (`f4`, `fxe5`) the board is turned back and the move is typed
+  /// whole.
   bool _typesMove(KeyEvent event) {
     final flipped = _flippedAt;
     if (event is! KeyUpEvent && !_modifiers.contains(event.logicalKey)) {
@@ -109,11 +110,10 @@ class _WorkspaceKeysState extends State<WorkspaceKeys> {
     }
     if (flipped != null &&
         event.timeStamp - flipped < _oneMove &&
-        widget.moves.takesAfterF(event)) {
-      _session.flip();
+        widget.moves.takesAfterF(event, turnBack: _session.flip)) {
       return true;
     }
-    return widget.moves.takes(event);
+    return widget.moves.ends(event) || widget.moves.takes(event);
   }
 
   void _undo() => unawaited(_session.undo());

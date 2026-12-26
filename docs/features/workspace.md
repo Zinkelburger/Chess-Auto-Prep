@@ -289,7 +289,9 @@ it, whatever else has the focus; it moves nothing and is gone once the move is
 played, when it is emptied, on Esc, and when the focus goes elsewhere. SAN or UCI in any case (`nf3`, `g1f3`, `0-0`, `e1h1`,
 `e8=Q`, `e7e8q`, `N1f3`; marks and needless disambiguation optional) → played
 the moment the words name one legal move that longer words could not turn into
-another; Enter plays the one move left (a bare promotion is a queen). Words no
+another; Enter plays the one move left (a bare promotion is a queen). Moves
+may be typed one after another, faster than the board shows them, and an Enter or
+Space within a second of the last letter only ends the move. Words no
 move is written as turn the box's outline red beside `That move is not legal
 here.`, and Enter on words that fit several says `Specify the full move, such as
 Ngf3.` F flips the board at once, as its tooltip says; when the next key within

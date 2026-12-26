@@ -29,10 +29,23 @@ final class MoveEntry {
 
   /// The box in the window, the position it reads the words in, and whether
   /// that board takes a move now.
-  Object? _board;
+  _MoveFieldState? _board;
   Fen? _position;
   bool _takesMoves = false;
   bool _played = false;
+
+  /// Whether a move was just played and the board is not built with it yet:
+  /// what is typed meanwhile is the next move's, and waits in [_ahead].
+  bool _settling = false;
+
+  /// When the last key was typed here, and when the one that played the move
+  /// was, until another key is pressed; then the key that ended it.
+  Duration? _keyAt;
+  Duration? _playedAt;
+  LogicalKeyboardKey? _endedBy;
+
+  /// How long after a move is played Enter or Space still belongs to it.
+  static const _endOfMove = Duration(seconds: 1);
 
   /// The letters typed before the move they are for is asked for, and what
   /// they were typed in.
@@ -54,7 +67,36 @@ final class MoveEntry {
   /// shows it.
   void played() {
     _played = true;
+    _settling = true;
+    _playedAt = _keyAt;
     close();
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        _settling = false;
+        _board?._settled();
+        // With no board to type them on they are for none.
+        if (!_settling && _aheadIn == null) _ahead = '';
+      })
+      ..ensureVisualUpdate();
+  }
+
+  /// Whether [event] is the Enter or the Space a player ends a move with out
+  /// of habit. The move was played at its last letter, so there is nothing
+  /// left for the key to do, least of all walk into a variation, start the
+  /// game playing or show a puzzle's solution.
+  bool ends(KeyEvent event) {
+    if (event is KeyUpEvent) return false;
+    if (event is KeyRepeatEvent && event.logicalKey == _endedBy) return true;
+    final at = _playedAt;
+    _playedAt = null;
+    _endedBy = null;
+    if (at == null ||
+        event.timeStamp - at >= _endOfMove ||
+        !AppKey.playMove.accepts(event) && !AppKey.play.accepts(event)) {
+      return false;
+    }
+    _endedBy = event.logicalKey;
+    return true;
   }
 
   /// Puts the box away and gives the keys back to whatever had them.
@@ -65,12 +107,20 @@ final class MoveEntry {
     focus.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
   }
 
+  /// The keys gone to nobody are a window left for another: they come back
+  /// to the box with it, which has to be there still, or to nobody at all.
   void _focusMoved() {
-    if (!focus.hasFocus) close();
+    final manager = FocusManager.instance;
+    if (focus.hasFocus || manager.primaryFocus == manager.rootScope) return;
+    close();
   }
 
   /// [character] after the words, in the box, which it brings up.
   void type(String character) {
+    if (_settling) {
+      _ahead += character;
+      return;
+    }
     open.value = true;
     focus.requestFocus();
     final text = words.text + character;
@@ -93,16 +143,19 @@ final class MoveEntry {
     final letter = _characterOf(event);
     if (letter == null) return false;
     if (!open.value &&
+        !(_settling && _ahead.isNotEmpty) &&
         (event is! KeyDownEvent || !_firstCharacter.hasMatch(letter))) {
       return false;
     }
+    _keyAt = event.timeStamp;
     type(letter);
     return true;
   }
 
   /// Whether [event] makes the F pressed just before it the first letter of
-  /// a move (`f4`, `fxe5`) rather than the key that flips the board.
-  bool takesAfterF(KeyEvent event) {
+  /// a move (`f4`, `fxe5`) rather than the key that flips the board, which
+  /// [turnBack] undoes before the move is played on it.
+  bool takesAfterF(KeyEvent event, {required VoidCallback turnBack}) {
     final position = _position;
     final letter = _characterOf(event);
     if (!_takesMoves ||
@@ -110,9 +163,11 @@ final class MoveEntry {
         event is! KeyDownEvent ||
         letter == null ||
         !_afterF.hasMatch(letter) ||
-        readTypedMove(position, 'f$letter') is NoMatch) {
+        !_settling && readTypedMove(position, 'f$letter') is NoMatch) {
       return false;
     }
+    _keyAt = event.timeStamp;
+    turnBack();
     type('f');
     type(letter);
     return true;
@@ -141,7 +196,7 @@ final class MoveEntry {
   /// The board takes a move: what was typed ahead is typed now, up to the
   /// move it names. The rest waits for the one after.
   void _typeHeld() {
-    while (_ahead.isNotEmpty && !_played) {
+    while (_ahead.isNotEmpty && !_settling) {
       final next = _ahead[0];
       _ahead = _ahead.substring(1);
       type(next);
@@ -250,20 +305,30 @@ class _MoveFieldState extends State<MoveField> with ListeningState<MoveField> {
   /// Puts the entry in step with the board once the frame is built, as
   /// nobody can be told of its words while the window is being built.
   void _followBoard() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final entry = widget.entry;
-      // Words typed for another position mean nothing in this one; those
-      // typed ahead for it are read now that it is here.
-      entry.follow(widget.fen);
-      // A board that stops taking moves gives the keys back.
-      if (widget.onMove == null) return entry.close();
-      entry._typeHeld();
-      if (_words.text.isNotEmpty) {
-        _heard = '';
-        changed();
-      }
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
+  }
+
+  void _follow() {
+    final entry = widget.entry;
+    // After a move just played, the board is followed once it is there.
+    if (!mounted || entry._settling) return;
+    // Words typed for another position mean nothing in this one; those
+    // typed ahead for it are read now that it is here.
+    entry.follow(widget.fen);
+    // A board that stops taking moves gives the keys back.
+    if (widget.onMove == null) return entry.close();
+    entry._typeHeld();
+    if (_words.text.isEmpty) return;
+    _heard = '';
+    changed();
+  }
+
+  /// The frame after a move was played: the board has it, or shows what it
+  /// did because the move was refused or is still being judged.
+  void _settled() {
+    if (!mounted) return;
+    if (widget.entry._position != widget.fen) return _follow();
+    if (widget.onMove != null) widget.entry._typeHeld();
   }
 
   @override
@@ -337,6 +402,7 @@ class _MoveFieldState extends State<MoveField> with ListeningState<MoveField> {
   }
 
   KeyEventResult _key(FocusNode node, KeyEvent event) {
+    widget.entry._keyAt = event.timeStamp;
     if (_typed(event)) return KeyEventResult.handled;
     if (AppKey.playMove.accepts(event)) {
       _enter(_words.text);
@@ -407,6 +473,9 @@ class _MoveFieldState extends State<MoveField> with ListeningState<MoveField> {
     // next one goes after it.
     selectAllOnFocus: false,
     onSubmitted: _enter,
+    // A press elsewhere gives the keys back to what had them, as Esc does; by
+    // itself the field gives them to nobody, and a lesson lost its own.
+    onTapOutside: (_) => widget.entry.close(),
     // Without this the field lets go of the focus on Enter, and with it of
     // the words that were refused.
     onEditingComplete: () {},

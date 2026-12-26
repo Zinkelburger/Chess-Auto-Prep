@@ -28,8 +28,8 @@ import 'trainer_words.dart';
 /// on the last, the one control the moment needs, and the way out.
 ///
 /// Keys: Space goes on, 1–4 rate, ↓ skips the line, Escape leaves — and
-/// a move typed while one is asked for goes into the move field under the
-/// board by itself, which plays it on the lesson's board.
+/// a move typed while one is asked for goes into the box of the typed move
+/// under the board, which plays it on the lesson's board.
 class LessonView extends StatefulWidget {
   const LessonView({
     super.key,
@@ -45,7 +45,7 @@ class LessonView extends StatefulWidget {
   final Trainer trainer;
   final ValueChanged<LineToRead> onRead;
 
-  /// The move field under the board.
+  /// The move being typed on the board.
   final MoveEntry moves;
 
   @override
@@ -159,7 +159,7 @@ class _LessonViewState extends State<LessonView>
     return (lesson.line.key, drill.pass, missed);
   }
 
-  /// The letter of a move [event] types, which goes to the move field, so a
+  /// The letter of a move [event] types, which goes to the box, so a
   /// move can be typed without going there first.
   static String? _moveCharacter(KeyEvent event) {
     final character = event.character;
