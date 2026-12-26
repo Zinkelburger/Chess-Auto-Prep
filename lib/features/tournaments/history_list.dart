@@ -50,6 +50,7 @@ class _HistoryState extends State<TournamentHistory> {
         ),
         Expanded(
           child: ListView.builder(
+            key: const PageStorageKey('tournaments'),
             // The message is the list's one row, so a long search scrolls.
             itemCount: max(history.length, 1),
             itemBuilder: (context, i) {

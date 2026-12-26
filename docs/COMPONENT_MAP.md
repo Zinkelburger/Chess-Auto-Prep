@@ -28,7 +28,9 @@ and release builds. Use [the architecture contracts](ARCHITECTURE.md),
   ([`app/study_requests.dart`](../lib/app/study_requests.dart)) adds chapters
   to a study.
   [`app/document_tabs.dart`](../lib/app/document_tabs.dart) keeps a tab with
-  its document through renames, moves and deletes. [`app/mode.dart`](../lib/app/mode.dart)
+  its document through renames, moves and deletes; its parts close them
+  ([`app/tab_closing.dart`](../lib/app/tab_closing.dart)) and hold what is not
+  saved ([`app/tab_drafts.dart`](../lib/app/tab_drafts.dart)). [`app/mode.dart`](../lib/app/mode.dart)
   defines every top-level mode.
 - [`workspace/document/document_session.dart`](../lib/workspace/document/document_session.dart)
   owns the active parsed document, edits and save state; its

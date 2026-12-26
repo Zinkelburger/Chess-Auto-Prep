@@ -134,6 +134,7 @@ class _FoundGamesState extends State<FoundGames>
     }
     final idle = library.activity == DatabaseActivity.idle;
     return ListView.builder(
+      key: const PageStorageKey('found games'),
       controller: _scroll,
       itemExtent: rowExtent(context, twoLineRowHeight),
       itemCount: games.length,

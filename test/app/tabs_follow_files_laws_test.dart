@@ -151,6 +151,26 @@ void main() {
         (_Do.close, 0, hurried: false),
         (_Do.back, 0, hurried: false),
       ],
+      // A file renamed as the changes to it are parked in its tab.
+      [
+        (_Do.delete, 3975, hurried: false),
+        (_Do.open, 2893, hurried: false),
+        (_Do.renameFolder, 932, hurried: false),
+        (_Do.park, 1222, hurried: true),
+        (_Do.rename, 2203, hurried: false),
+        (_Do.tab, 2746, hurried: false),
+      ],
+      // The file up deleted as a new tab is asked for, with words it had not
+      // saved.
+      [
+        (_Do.open, 15, hurried: false),
+        (_Do.person, 0, hurried: false),
+        (_Do.delete, 0, hurried: false),
+        (_Do.renameUnderPick, 963, hurried: false),
+        (_Do.comment, 797, hurried: true),
+        (_Do.add, 1712, hurried: true),
+        (_Do.delete, 384, hurried: false),
+      ],
       // The file up deleted as its tab is closed.
       [
         (_Do.add, 0, hurried: false),

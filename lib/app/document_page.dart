@@ -93,6 +93,7 @@ final class _DocumentPage {
     id = source = to;
     movedTo = null;
     title = to.name;
+    draft = draft?.inFile(to.fileName);
     if (undo case final undo?) {
       this.undo = (
         path: to.path,

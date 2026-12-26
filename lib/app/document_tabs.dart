@@ -496,6 +496,7 @@ final class DocumentTabs {
   /// The file of [left] was deleted while it was up, and something else is
   /// now: its tab goes, and when that is the empty board the session put up
   /// for it, the next tab of the mode takes its place, as when one closes.
+  /// What the user asked for since comes first, but may not come after all.
   Future<void> _afterDeleted(
     _DocumentPage left, {
     required bool emptyIsNew,
@@ -510,10 +511,22 @@ final class DocumentTabs {
         requests.awaiting != null;
     final last =
         !stays &&
-        _latest((page) => _isOf(page, mode) && _fits(page), {empty}) == null;
+        _latest(
+              (page) =>
+                  _isOf(page, mode) && _fits(page) ||
+                  page.isBlank && page.wanders,
+              {empty},
+            ) ==
+            null;
     if (last) _reveal();
     unawaited(_goes(left));
-    if (stays || last) return;
+    if (last) return;
+    if (stays) {
+      while (!_disposed && requests.underWay != null) {
+        await requests.underWay;
+      }
+      return _inSight();
+    }
     await _bringUp(mode, leaving: empty);
     if (_disposed) return;
     if (_shown == empty.id) {
@@ -559,9 +572,9 @@ final class DocumentTabs {
     _puzzlesGoOn();
   }
 
-  /// The board on screen is a tab's of its mode, unless one is on its way:
-  /// the file up may be deleted just as its tab is closed for the next, and
-  /// leave the empty board in place of it, which nobody asked for.
+  /// The board on screen is a tab's, unless one is on its way: a file deleted
+  /// just as its tab was closed or left leaves the empty board in place of
+  /// it, which nobody asked for.
   Future<void> _inSight() async {
     if (_disposed || requests.onPage || requests.awaiting != null) return;
     if (_pages[_shown]?.hidden ?? true) await entered(requests.mode);

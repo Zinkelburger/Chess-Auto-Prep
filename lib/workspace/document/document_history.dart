@@ -230,4 +230,11 @@ final class RetainedDraft {
   final ShownDocument shown;
   final HeldEdits held;
   final Revision revision;
+
+  /// The same draft of its file, which is called [name] now.
+  RetainedDraft inFile(String name) => RetainedDraft(
+    shown: renamedShown(shown, name),
+    held: held..renamed(name),
+    revision: revision,
+  );
 }

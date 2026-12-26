@@ -132,4 +132,53 @@ void main() {
     expect(find.text('Nothing matches "Dragon".'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Dragon'), findsOneWidget);
   });
+
+  testWidgets('its list is where it was scrolled to when its tab is gone '
+      'back to', (tester) async {
+    final store = ScriptedTournaments();
+    addTearDown(store.dispose);
+    for (var i = 0; i < 40; i++) {
+      store.records['t$i'] = Tournament({
+        'id': 't$i',
+        'config': {
+          'name': 'Match $i',
+          'engines': [
+            {'name': 'Alpha'},
+            {'name': 'Beta'},
+          ],
+        },
+        'status': 'completed',
+        'games': const <Object?>[],
+      });
+    }
+    final app = WindowFixture(
+      tournaments: store,
+      launchTournament: (_, _) async => const StartFailed('not launched'),
+    );
+    addTearDown(app.dispose);
+    await app.pumpShell(tester);
+    app.requests.switchTo(Mode.engineTournament);
+    await app.parts.tournaments!.listen();
+    await tester.pumpAndSettle();
+    double scrolled() => tester
+        .state<ScrollableState>(
+          find.descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          ),
+        )
+        .position
+        .pixels;
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    final at = scrolled();
+    expect(at, greaterThan(0));
+    final documents = app.requests.documents;
+    await documents.select(documents.tabs.open.first);
+    await tester.pumpAndSettle();
+    expect(app.requests.mode, Mode.repertoires);
+    await documents.select(Mode.engineTournament);
+    await tester.pumpAndSettle();
+    expect(scrolled(), at);
+  });
 }
