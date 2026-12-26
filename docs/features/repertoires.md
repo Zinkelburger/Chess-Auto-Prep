@@ -182,7 +182,7 @@ edit**). The mode opens on **Edit**, where every move is written as it is
 played, or on Train when the app was closed there. On **Read** moves tried,
 notes and glyphs, `Play as Black`, moves added from Replies or Audit, and
 lines renamed, deleted, folded or reordered in the outline are held until
-`Save`; the board keeps its engine and move field. What changes the list is
+`Save`; the board keeps its engine row. What changes the list is
 written at once on either side, and refused while the chapter has unsaved
 changes (`“X” has unsaved changes. Save or discard them first.`): a course
 chapter renamed or deleted, lines moved to another chapter, a draft's `Add

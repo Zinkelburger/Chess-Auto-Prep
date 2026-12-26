@@ -59,8 +59,7 @@ move list, engine and explorer are described in [workspace](workspace.md).
 - **Board** with the game counter under it — `‹ [n] of N ›`, the number
   typeable to jump, at the board's right edge. Its size is every mode's
   ([workspace](workspace.md)). On Read the board is quiet, Study's too: the
-  engine row appears only while the engine is on, the move field while typed
-  in. On Edit both are always there.
+  engine row appears only while the engine is on. On Edit it is always there.
 - **Reading card** — opens on `Moves` alone: no tab strip, no frame, `+
   Tools` after the move arrows. The game's heading (players, result · event · year, opening
   name) is the top of the move text and scrolls with it. Where the game left

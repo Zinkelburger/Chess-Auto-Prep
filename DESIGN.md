@@ -198,16 +198,19 @@ colour only when the action could not be done; it never pushes the page down.
 
 **The board's size** is one rule in every mode (`workspace/board/board_room.dart`):
 as large as the height leaves over what is under it, in what the card leaves of
-the width. Under it are one row (the typed-move field named `Move`, why a move
-was refused, the game counter at the board's far edge) and the engine's room,
-kept whether the engine is on, off or out of sight; nothing else. On Train the
+the width. Under it are the game counter, at the board's far edge, and the
+engine's room, kept whether the engine is on, off or out of sight; nothing else.
+Without a counter the engine is right under the board, whose size is the same. A
+switch that is off says so by itself, with no word beside it. A move being typed
+has a small outlined box over what is under the board while it is typed, and
+there is no field or hint for it otherwise. On Train the
 engine is in the card and its room is the board's: the size may change on the way
 in and out, never during a lesson. The card starts
 with 45% of the width. A board under 480px comes first: the card goes down to
 its least, and the engine shows fewer whole lines, two at least, the rest under a
 scrollbar. The panes share what the card has: side by side where each gets 240px,
 one above the other where it does not, and the board is the same either way. So
-it is 616px in the default 1440 by 900 window and 469px at 1280 by 720, with two
+it is 616px in the default 1440 by 900 window and 477px at 1280 by 720, with two
 panes side by side in both. Its size follows the window and the number of engine
 lines, never what is on, and a wider or higher window never shrinks it (but for
 the outline, which opens beside the list at 1480px).
@@ -252,7 +255,7 @@ Flat by default. Depth is tonal: reading black under charcoal under graphite,
 separated by 1px outline-grey lines. Menus and popovers are graphite with an
 outline and an 8px radius, not a shadow; so are dialogs. Ink splashes and highlight washes
 are off. Resting on a move that can be played from the board draws it there as
-a pale arrow (`engineBestArrow`) and floats nothing. The only floating surface
+a pale arrow (`engineBestArrow`) and floats nothing. The only surface that floats by itself
 is the 200px preview board, for a move the board's own position does not have:
 deeper in a line, or in a list of other positions. It appears 80ms after the pointer rests on a move, beside the pane the move is in and
 level with it, never over the lines being read; it too is set off by a 4px
@@ -336,7 +339,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 
 ### Inputs / Fields
 - Empty fields contain no example text or typing prompts. Keep names on labels, search purposes in accessible names and hover help, and required formats in labels. New names start blank; saved values and functional settings remain visible.
-- **Style:** every field is a dense outlined box with its name on the border (the theme's default), the shared `search_field`, `choice_field`, `number_field` controls and a dialog's text fields alike; search always shows its magnifier and clear action. The move field under the board is named `Move` on its border.
+- **Style:** every field is a dense outlined box with its name on the border (the theme's default), the shared `search_field`, `choice_field`, `number_field` controls and a dialog's text fields alike; search always shows its magnifier and clear action.
 - **Choices:** typeable ChoiceField, NumberStepper or a segmented button. Never a dropdown the player cannot type into.
 - **Filters:** compact Field / Rule / Value rows; selected sets as removable chips.
 - **On and off:** a `check_row` (a tick flush with the fields over it and its words, the row clickable) for a setting in a pane or dialog, `toggle_chip`s for a set of choices; the Settings dialog's rows keep their switch. A tick that enables a number beside it (`Last 14 days`, Maia fallback under N games) stays one composite row.

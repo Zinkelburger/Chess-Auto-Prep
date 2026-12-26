@@ -20,7 +20,7 @@ and `explorer_rows.dart` for the game row and result bar Player openings
 shares),
 the explorer's Book source (`repertoire_tree.dart`, `tree_pane.dart`), pane
 tabs and layout (`workspace_tabs.dart`, `action_layout.dart`,
-`action_panes.dart`), `BoardEditor` (`board_editor.dart`), the move field
+`action_panes.dart`), `BoardEditor` (`board_editor.dart`), the typed move
 (`move_field.dart`, resolver `lib/chess/typed_move.dart`). Window wiring:
 `lib/app/shell.dart`, `lib/app/window_columns.dart` (which columns are
 out and how wide), `lib/app/window_keys.dart` (the window's keys and mouse
@@ -93,25 +93,25 @@ Top to bottom, left to right:
   introduction's at the start), except over a comment's line or while part of
   the game is hidden. The engine's threat is a red arrow.
 - **The board's size** (`board/board_room.dart`) — the same rule in every mode:
-  as large as the height leaves over the row and the engine under it, in what
+  as large as the height leaves over the game counter's row and the engine
+  under it, whether or not there is a counter, in what
   the card leaves of the width ([the numbers](../../DESIGN.md#layout)). It
   changes with the window and `Lines shown`, never with a pane beside another,
   the engine going on or off, its gear, `Read | Edit`, a step, a note, a tab or
   something else taking the board. On Train the engine is in the card, and its
   room is the board's. Dragging the gutter between the board and the card sets
   another size, a double click brings this one back.
-- **Under the board** — one row: the move field (named `Move` on its border,
-  tooltip `Type a move`), why the last typed move was refused, and the game
-  counter where a mode has one, at the board's right edge (on a board too
-  narrow for both, the refusal is in the counter's place). A quiet board gives
-  the field room only while it is used, and a tight counter reads `/120` for
-  `of 120`. Then the engine
-  pane. The move's glyph and note are in the move list, and written in the edit
+- **Under the board** — the game counter at the board's right edge where the
+  document is one game of a file and the mode has one (a tight one reads `/120`
+  for `of 120`), then the engine pane; without a counter the engine pane is
+  right under the board. A move being typed has its box here, over what is
+  there ([below](#actions)). The move's glyph and note are in the move list, and written in the edit
   strip or the `Notes` tab.
-- **Engine pane** — a labelled sliding switch (`Engine`), the status
-  (`Off`, `Starting…`, `Depth 24 · 12 MN/s · 345M nodes · Stockfish 19`,
+- **Engine pane** — a labelled sliding switch (`Engine`), nothing beside it
+  while it is off; while it is on the status
+  (`Starting…`, `Depth 24 · 12 MN/s · 345M nodes · Stockfish 19`,
   shortened to fit; no depth shown past 100), the threat crosshair (`Show
-  threat` / `Hide threat`) and a gear (`Engine settings`: `Lines shown`, `CPU
+  threat` / `Hide threat`); and always a gear (`Engine settings`: `Lines shown`, `CPU
   cores`, `Memory`, the same values as Settings ▸ Engine). Below, one fixed row
   per line: a score gutter (White's view, `+0.35`, `#5`) and the moves clipped
   to a row; a chevron (`Show full line`) opens it out. Resting on a move points
@@ -248,7 +248,7 @@ Top to bottom, left to right:
 
 ## Actions
 
-**Play a move** — board, move field, or an explorer row → an existing move
+**Play a move** — board, typed, or an explorer row → an existing move
 only moves the cursor; a new one at a branch point is added as the last
 variation, with no notice even when it transposes. Whether it goes into the
 file is the mode's rule for every edit made by hand (next).
@@ -283,12 +283,21 @@ when the mode changes, or something else takes the board, goes where it was
 typed to go, and `Retry save` finishes an undo or a redo begun in another mode. A command that names what it changes (renaming a line in a list, rating a
 puzzle, a game review) is not an edit made by hand.
 
-**Type a move** — SAN or UCI in any case (`nf3`, `g1f3`, `0-0`, `e1h1`,
+**Type a move** — with no text field in use, a move's first letter (a–h, N, B,
+R, Q, K, O or 0) opens a small box under the board with the letter in it,
+whatever else has the focus; it moves nothing and is gone once the move is
+played, when it is emptied, on Esc, and when the focus goes elsewhere. SAN or UCI in any case (`nf3`, `g1f3`, `0-0`, `e1h1`,
 `e8=Q`, `e7e8q`, `N1f3`; marks and needless disambiguation optional) → played
 the moment the words name one legal move that longer words could not turn into
-another; Enter plays the one move left (a bare promotion is a queen); Esc
-clears and gives the keys back; words no move is written as turn the box red.
-In a drill, a move's first letter typed on the lesson goes to the field.
+another; Enter plays the one move left (a bare promotion is a queen). Words no
+move is written as turn the box's outline red beside `That move is not legal
+here.`, and Enter on words that fit several says `Specify the full move, such as
+Ngf3.` F flips the board at once, as its tooltip says; when the next key within
+two seconds makes it an f pawn's move (`f4`, `fxe5`), the board turns back and
+the move is typed with its f. What is typed in a note, a search or any other
+field stays there; a click on the board ends it and the letters are moves again.
+In a lesson that asks for a move the letters are the move's, F too. Settings ▸
+Shortcuts lists it as `Play a move by typing it`.
 
 **Move menu** (right-click a move, Shift+F10) — `Promote variation` (the variation
 the move is in, one place up) and `Make main line`, both off on a main-line
