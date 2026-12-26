@@ -837,6 +837,8 @@ final class _Run {
     final picked = _pick(parked.isEmpty ? all : parked, n);
     if (picked == null) return;
     final (mode, ref) = picked;
+    // Opened again, its tab stays though it was being closed.
+    _closed.remove(ref);
     await switch (mode) {
       Mode.study => requests.openStudy(ref),
       Mode.pgnViewer => requests.openFile(ref),
