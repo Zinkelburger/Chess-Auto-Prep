@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle_run.dart';
+import 'package:chess_auto_prep/features/books/books_panel.dart';
 import 'package:chess_auto_prep/features/my_games/games_list.dart';
 import 'package:chess_auto_prep/features/my_games/my_games_part.dart';
 import 'package:chess_auto_prep/features/my_games/puzzle_list.dart';
@@ -91,8 +92,9 @@ void main() {
     expect(find.text('2 games, newest first'), findsOneWidget);
     // One of the three was solved before.
     expect(find.byTooltip('Play 2 puzzles'), findsOneWidget);
-    expect(filled(), findsOneWidget);
-    final block = tester.getTopLeft(find.text('Get games'));
+    expect(filled(), findsNothing);
+    final getGames = find.byTooltip(RegExp('^Get games'));
+    final block = tester.getTopLeft(getGames);
     final play = tester.getTopLeft(find.byTooltip('Play 2 puzzles'));
     for (final (label, list) in [
       ('Openings', GamesList),
@@ -101,10 +103,23 @@ void main() {
     ]) {
       await tap(tester, label);
       expect(find.byType(list), findsOneWidget, reason: label);
-      expect(tester.getTopLeft(find.text('Get games')), block);
+      expect(tester.getTopLeft(getGames), block);
       expect(tester.getTopLeft(find.byTooltip('Play 2 puzzles')), play);
-      expect(filled(), findsOneWidget);
+      expect(filled(), findsNothing);
     }
+  });
+
+  testWidgets('the opening book the games are read against is changed from '
+      'the menu of the column, or edited', (tester) async {
+    await toMyGames(tester);
+    await tapTip(tester, 'More actions');
+    await tap(tester, 'Opening book: Test book…');
+    await tap(tester, 'All repertoires');
+    expect(w.parts.books.active.all, isTrue);
+    await tapTip(tester, 'More actions');
+    expect(find.text('Opening book: All repertoires…'), findsOneWidget);
+    await tap(tester, 'Edit opening books');
+    expect(find.byType(BooksPanel), findsOneWidget);
   });
 
   testWidgets('a sitting left for the games waits as it is, and the switch '

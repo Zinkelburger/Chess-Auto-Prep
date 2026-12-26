@@ -49,6 +49,11 @@ Future<ActionLayout> pumpPanes(
   return layout;
 }
 
+/// Repertoires' tools with Moves on the left and Expectimax split off right.
+void sideBySide(ActionLayout layout) => layout
+  ..startBuilding()
+  ..split(0, WorkspaceTab.search, PaneSplitDirection.right, from: 0);
+
 Future<void> rightClick(WidgetTester tester, Finder target) async {
   await tester.tap(target, buttons: kSecondaryMouseButton);
   await tester.pumpAndSettle();
@@ -63,7 +68,7 @@ void main() {
     'saved and keyboard-sized panes stay usable after window narrowing',
     (tester) async {
       final layout = await pumpPanes(tester);
-      layout.startBuilding();
+      sideBySide(layout);
       layout.resize(layout.root as ActionPaneSplit, 0.1);
       final saved = layout.snapshot();
       await tester.binding.setSurfaceSize(const Size(600, 680));
@@ -98,7 +103,7 @@ void main() {
     'nested splits preserve each leaf minimum when room is available',
     (tester) async {
       final layout = await pumpPanes(tester);
-      layout.startBuilding();
+      sideBySide(layout);
       layout.split(1, WorkspaceTab.explorer, PaneSplitDirection.right);
       layout.resize(layout.root as ActionPaneSplit, 0.1);
       await tester.binding.setSurfaceSize(const Size(1000, 680));
@@ -124,7 +129,7 @@ void main() {
     tester,
   ) async {
     final layout = await pumpPanes(tester);
-    layout.startBuilding();
+    sideBySide(layout);
     final saved = layout.snapshot();
     await tester.binding.setSurfaceSize(const Size(420, 680));
     await tester.pumpAndSettle();
@@ -154,27 +159,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Repertoires starts with Moves beside Expectimax and the '
-      'book shut', (tester) async {
-    final layout = await pumpPanes(tester);
+  testWidgets('Repertoires starts as one pane, Moves up and Expectimax a tab '
+      'beside it, with the book shut', (tester) async {
+    final layout = await pumpPanes(tester, opensBeside: true);
     layout.startBuilding();
     await tester.pumpAndSettle();
-    expect(layout.count, 2);
-    expect(layout.book?.value, isFalse);
+    expect(layout.count, 1);
+    expect(layout.openIn(0), [WorkspaceTab.moves, WorkspaceTab.search]);
     expect(find.text('Body 0 Moves'), findsOneWidget);
-    expect(find.text('Body 1 Expectimax'), findsOneWidget);
-    final moves = tester.getRect(pane(0));
-    final search = tester.getRect(pane(1));
-    expect(search.left, greaterThanOrEqualTo(moves.right));
-    expect(search.height, moves.height);
-    expect(search.width, moves.width);
-    expect(layout.pane(0).isOpen(WorkspaceTab.explorer), isFalse);
-    expect(layout.pane(0).isOpen(WorkspaceTab.search), isFalse);
+    expect(layout.book?.value, isFalse);
     layout.reveal(WorkspaceTab.search);
-    expect(layout.active, 1, reason: 'brought up where it is open');
-    expect(layout.pane(0).isOpen(WorkspaceTab.search), isFalse);
+    await tester.pumpAndSettle();
+    expect(find.text('Body 0 Expectimax'), findsOneWidget);
+    // A tool picked is one more tab.
+    layout.open(0, WorkspaceTab.replies);
+    expect(layout.count, 1);
+    expect(layout.openIn(0), [
+      WorkspaceTab.moves,
+      WorkspaceTab.search,
+      WorkspaceTab.replies,
+    ]);
+    final now = layout.snapshot();
     layout.startBuilding();
-    expect(layout.count, 2, reason: 'a second call changes nothing');
+    expect(layout.snapshot(), now, reason: 'a second call changes nothing');
   });
 
   testWidgets('the book button brings the moves up with the book under them '
@@ -448,7 +455,7 @@ void main() {
   testWidgets('the divider between two panes is dragged, and the size is '
       'kept while the panes change', (tester) async {
     final layout = await pumpPanes(tester);
-    layout.startBuilding();
+    sideBySide(layout);
     await tester.pumpAndSettle();
     final before = tester.getRect(pane(0)).width;
     final divider = find.byKey(const ValueKey('pane-divider-0-1'));
@@ -472,9 +479,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a tab picked from + goes under a lone pane, and joins the '
+  testWidgets('a tab picked from + goes under a lone tab, and joins the '
       'pane it is picked in once there are two', (tester) async {
     final layout = await pumpPanes(tester, opensBeside: true);
+    layout.closeTab(0, WorkspaceTab.search);
+    layout.closeTab(0, WorkspaceTab.moves);
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Open tools and arrange panes'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(MenuItemButton, 'Replies'));

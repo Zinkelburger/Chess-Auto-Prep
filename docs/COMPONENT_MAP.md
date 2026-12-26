@@ -79,7 +79,7 @@ comes back to the level it was left on, and Back and Forward keep the id.
   keeps the scope, picks and pauses; `TrainingOptions` persists the repertoire,
   review choice and pauses. `TrainingQueues` is what of the scope is due, new,
   paused or next, worked out from both. `DueToday` counts what is due for the
-  list (`TodayStrip`), reading only the files with a line due today or tomorrow.
+  list (`TodayButton`, `TodayProblem`), reading only the files with a line due today or tomorrow.
   The lesson puts its position, verdict, arrows and slide on the board through
   one `BoardClaim` (`Trainer.board`, then `Trainer.recap` once it is over);
   `BoardBadge` in `workspace/board/` is the mark on a square's corner.
@@ -133,7 +133,7 @@ comes back to the level it was left on, and Back and Forward keep the id.
   [the viewer spec](features/pgn-viewer.md#actions).
 - Study uses the same document session for chapters, tags, starts, cleanup,
   quiz markers, import/export and retained retry commands. `studyTabs` and
-  `Train study` expose the shared trainer without leaving Study; Train opens
+  `Train` over the chapters expose the shared trainer without leaving Study; Train opens
   under the moves. The chapter
   list has search, drag ordering and move-to-position; the import preview joins
   PGN files, pasted PGN and Lichess URLs with new/current-study destinations.
@@ -243,12 +243,14 @@ comes back to the level it was left on, and Back and Forward keep the id.
   room and the engine's lines, used by `BoardAndCard` for the column and `board_column.dart` for the board in
   it. `ui/workspace_sizes.dart` holds the numbers, `ui/tab_fit.dart` which tabs a
   full strip shows, `ui/shown_scrollbars.dart` the scrollbar kept in sight.
-- Repertoires starts with two panes on Read and Edit: Moves on the left, Expectimax
-  on the right (`ActionLayout.startBuilding`). Below 1480px (scaled with text size), library and
+- Repertoires starts with one pane on Read and Edit: Moves, and Expectimax a tab
+  beside it (`ActionLayout.startBuilding`; `restore` reads the two panes it
+  started as before as these tabs). Below 1480px (scaled with text size), library and
   chapter navigation share one column with Repertoires/Chapters tabs
   (`NavigationPages`); wider windows show both columns. Both pages retain their
-  search and selection while switching or resizing, and what is due stands over
-  both (`ModeView.pagedList`). Hiding the compact column
+  search and selection while switching or resizing, and what is due ends the
+  line of their tabs, or the column where that has no room
+  (`ModeView.pagedList`). Hiding the compact column
   hides both pages; Positions selects the list page. Full names remain available
   in tooltips, and outline rows grow with larger text.
   The gap between two panes is a divider: dragged, it sets
@@ -258,10 +260,10 @@ comes back to the level it was left on, and Back and Forward keep the id.
   space permits; insufficient space divides proportionally. Panes side by side
   without their tabs' least widths stand one above the other; a tab in a pane
   still narrower than its least scrolls sideways, with its scrollbar in sight.
-  The least is 180px for Moves and 240px for the rest; Expectimax's bar moves
-  fields down when their text-scaled widths and the gear no longer fit. Repertoires and
-  the viewer open a tab picked from `+` under a lone pane
-  (`ActionLayout.opensBeside`); the lesson (`LessonView`) fits half
+  The least is 180px for Moves and 240px for the rest; Expectimax's sentence
+  breaks between its words and values. Repertoires and
+  the viewer open a tab picked from `+` under a lone pane with a single tab or a
+  lesson (`ActionLayout.opensBeside`), and as one more tab where it has several; the lesson (`LessonView`) fits half
   the card, its moves taking the height left and scrolling to the latest
   move. As on Lichess, a book button
   leading the nav row shows the main Explorer under the moves
@@ -336,7 +338,8 @@ comes back to the level it was left on, and Back and Forward keep the id.
   Stockfish. Stockfish install failures give the player one plain sentence;
   the file, checksum or `tools/fetch_assets.py` hint goes to the log. The
   Expectimax tab's gear does the
-  same for the search (`workspace/search/search_settings.dart`): its rows and
+  same for the search (`workspace/search/search_settings.dart`): its rows, the
+  sentence over them (`search_sentence.dart`) and
   Settings ▸ Expectimax write `Settings.expectimax`
   (`chess/generation/expectimax_options.dart`), and every way of starting a
   search reads `FillRequest.of(settings)`. `opponentFor` in

@@ -188,9 +188,9 @@ Dark blue-grey neutrals with a single clear blue; all other colour is semantic.
 
 ## Layout
 
-The window is a top bar (mode name, menus, Settings), one row of tabs in the
-same place in every mode, and under it the mode's page, or an optional left list
-column and the workspace: the board column beside the reading card's panes. The
+The window is a top bar (the `«` that hides the list column and brings it back,
+mode name, menus, Settings), one row of tabs in the same place in every mode,
+and under it the mode's page, or an optional left list column and the workspace: the board column beside the reading card's panes. The
 board and the card start on one line, with the same 16px around and between
 them; that gutter is the divider, and no line is drawn in it. The sentence
 about the last action sits in the top bar's empty middle on one line (all of it
@@ -218,8 +218,10 @@ the outline, which opens beside the list at 1480px).
 A divider that was dragged keeps the player's share; a double click gives it back.
 
 Panes split right or below from a tab's context menu, 8px apart; each has a
-browser-style tab strip (34px tabs, the chosen one filled). Repertoires starts
-split on Read and Edit: Moves on the left, Expectimax on the right; the book
+browser-style tab strip (34px tabs, the chosen one filled). A mode starts as one
+pane, its tools tabs in it, at every window width: two panes beside a board
+each come out too narrow to read. Side by side is the player's own choice.
+Repertoires starts with Moves up and Expectimax a tab beside it; the book
 opens under the moves from its button.
 
 Spacing is a five-step scale (4, 8, 12, 16, 24); every gap is one of them,
@@ -233,8 +235,9 @@ panes' least, including nested splits, while keeping the player's saved
 proportions for wider windows. Minimums keep content usable: 180px for a list,
 140px for a pane's height, 320px for the board column, 320px for the reading card,
 240px for a pane beside another, grown with the text. A
-tool picked while the card is one pane opens under it with the larger part of
-the height, and is laid out to work there. A pane shorter
+tool picked while a page or a lesson has the card alone opens under it with the
+larger part of the height, and is laid out to work there; where the pane has
+tabs already it is one more. A pane shorter
 than its content's minimum scrolls as a whole rather than squeezing a list to
 nothing, and whatever in the card holds more than it shows keeps a thin
 scrollbar in sight. Rows are fixed: 34px list rows, 28px engine and reply rows, 32px
@@ -350,18 +353,18 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 
 ### Lists and tables
 - **Column top:** the list column of every mode with files starts the same way, each line of a fixed height, so a filter turned on or a count that comes late moves no row:
-  1. `pane_header`, 40px: the back arrow when there is a list to go back to, the name of what is listed in Ink (whole on hover), then what is done to the whole of it, a `⋯` (or the one button there is), and the `«` in the corner.
-  2. `SummaryLine`, 40px: what the list comes to (`2 lines due`, `827 games`, `13 of 827` with the ✕ that clears the filter), and at its end the one action for all of it (`Review`, `Train study`). Left out where there is nothing to sum up.
+  1. `pane_header`, 40px: the back arrow when there is a list to go back to, the name of what is listed in Ink (whole on hover), then what is done to the whole of it, a `⋯` (or the one button there is), and at the end of the line the one thing to do with all of it, a `ColumnAction` (`Review 2`, `Play 12`, `Train`): small, outlined, its label the whole message and the rest on hover. It is left out, never shown off or replaced by a sentence, when there is nothing to do. Two pages in one column have their tabs in place of the name, and where those leave no room the button is at the foot of the column, so that no row moves as it comes and goes.
+  2. `SummaryLine`, 40px, only where a sum is worth a line of its own (`827 games`, `13 of 827` with the ✕ that clears the filter).
   A column that lists more than one thing (My games) has its segments here.
-  3. `SearchLine`: the search, the filter button (blue while on), and the `+` last. A `+` always makes a new one of what is listed, never a menu.
-  4. The rows. What is out of the way (`Deleted chapters`, `Version history…`) is a `ColumnFoot` with its symbol under them.
+  3. `SearchLine`: the search, the filter button (blue while on), then the `+`. A `+` always makes a new one of what is listed, never a menu. A column with tabs for a name has its `⋯` after it.
+  4. The rows, to the foot of the column. What is seldom wanted (`Deleted chapters`, the opening book in use) is in the column's `⋯`, and what belongs to one row (`Version history…`) in that row's. A `ColumnFoot` stands under the rows only while there is no list to have a menu, or something waits for the player (`restore pending`).
 
   What a search or a filter finds shows from its first row; with it cleared the list is back at the open row, or where it was.
 
   The buttons carry the same names as in the menus. Headings inside a list are `SectionLabel`s; the count over a list in a pane (`12 of 340`), with its `Filters` or `Clear filters` at the end, is a `CountLine`.
 - **Page and board:** a mode with a page and a board (Players) opens a row of the page on the board. The board's column starts with the back arrow and the name of the list left, which is found as it was: its group, search and place. In a group it ends that line with `‹ 3 of 18 ›`, so the next one needs no way back.
 - **Tables:** a table wider than its page scrolls sideways with its scrollbar always shown; a crosstable heads its opponents with their places, not their names, and has no such columns for two players. A cell with no value is a muted `–`.
-- **Rows:** `list_row`: fixed height, the whole row a click target, ink on the window, the selected row filled in Selection Grey. A row with actions ends in its `⋯` button, and a right click or Shift+F10 opens the same menu. A row says the name, as much of it as fits, and the one fact that helps to choose it (`2 due`, `12 lines`, the result), never when its file was last written; a name cut short is whole on hover, and where names differ only at their end (`2.Nc3 Nf6 3.f4 #7`) it is the middle that is cut. Numbers right-aligned in mono gutters (engine score 54px, explorer games 96px).
+- **Rows:** `list_row`: fixed height, the whole row a click target, ink on the window, the selected row filled in Selection Grey. A row with actions ends in its `⋯` button, which shows only on the row under the pointer, the one the keyboard is on and the selected one; its room is kept on the others, so no word moves. A right click or Shift+F10 opens the same menu on any row. A row says the name, as much of it as fits, and the one fact that helps to choose it (`2 due`, the result), on the same line; what every row would repeat (`12 lines`, `3 chapters`) is on hover, and when its file was last written is nowhere; a name cut short is whole on hover, and where names differ only at their end (`2.Nc3 Nf6 3.f4 #7`) it is the middle that is cut. Numbers right-aligned in mono gutters (engine score 54px, explorer games 96px).
 - **Empty, reading, failed:** `list_message`, one sentence at the list's top left where the first row would be, never centred. An empty list adds the one labelled button that fills it (`No repertoires yet.` + `New repertoire…`), and the column's `+` appears only once the list has something in it, so the two never show together. A list being read says `Reading repertoires…`, no spinner. A list that could not be read says `Could not read …` with `Try again`, without asking the player to try again. A search with no result: `Nothing matches "q".` The button is as wide as its words; the Moves pane with no moves says `No moves` at its top left the same way.
 - **Problem line:** `problem_line`, what could not be done in the error colour on a fixed-height line (all of it on hover), its one fix (`Try again`, `Retry save`) at its end; screen readers say it as it appears.
 - **Progress line:** `progress_line`, a 2px line while something runs, held empty when nothing does, so nothing under it moves.
@@ -369,11 +372,12 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Book mark** (`BookMark`): in any table of statistics, a small muted tick beside a move the player's own book plays from here; resting on it names the chapters and shows their notes, at most 320px wide. It has no colour of its own and its slot is kept in every row, so moves line up. A move the book plays and the table has no game of is a row of its own after the counted ones, with a muted `–` for its count. In a table of one opponent's games, `gap` in small ink stands in the next slot of a common reply the book does not answer.
 
 ### Tool panes (Expectimax is the pattern)
-- **Bar:** a fixed-height row that never reflows: the pane's one action (a button that keeps its place and width whatever it says: Expectimax, Pause, Resume, Deeper — Resume only where there is something left to go on with), the one or two values changed on every use, an icon for the list the pane's results feed (Positions) and a gear at the end.
-- **Status:** one fixed-height line under the bar: what will run, then progress, then the outcome or the problem, in as few words as fit (`Maia 2200 · best 4 moves`, `Depth 3 (40%) · 95 positions`, then `Finished depth 8 · 412 positions`); where the words are a shorthand, resting on the line says them as a sentence. A line of facts that is too long drops whole facts from its end (`longest_fit`), never cuts one short, and says all of them on hover. A secondary action for the running state, or the way into the outcome's results (`Next trap`), sits at its end. A fact that frames the whole pane sits at its start as a text button that names it and changes it (Expectimax: the side prepared, which turns the board).
+- **Bar:** a fixed-height row that never reflows: the pane's one action (a button that keeps its place and width whatever it says: Expectimax, Pause, Resume, Deeper — Resume only where there is something left to go on with), an icon for the list the pane's results feed (Positions) and a gear at the end.
+- **Sentence:** until there are results, the pane says what its action will do as one plain sentence, a clause to a line, whose values are typed where they stand (`For Black compare the best 4 moves / against players rated 2200 as Maia predicts them / looking ahead until paused`). Every value is named by the words around it, never by a label or an abbreviation; one that has no part in the run is not there; one with no number says in words what that means. Its boxes are as wide as their longest value and as tall as a line of the sentence. No value is on the screen a second time. Results take the sentence's room, and the gear brings it back.
+- **Status:** one fixed-height line under the bar: what the action tells, then progress, then the outcome or the problem, in as few words as fit (`Shows what each move here should score in a game`, `Depth 3 (40%) · 95 positions`, then `Finished depth 8 · 412 positions`); resting on an outcome says what was run. A line of facts that is too long drops whole facts from its end (`longest_fit`), never cuts one short, and says all of them on hover. A secondary action for the running state, or the way into the outcome's results (`Next trap`), sits at its end. A fact that frames the whole pane sits at its start as a text button that names it and changes it (Expectimax: the side its results are for, which turns the board).
 - **Line:** over the table, the result as one engine-style row (`move_line_row`, shared with the engine pane): the position's score in a left gutter, then the moves, each a click that plays the line that far; a chevron opens a long line out.
 - **Value table:** a fixed header and 32px rows; the move takes the room left by fixed mono gutters (48px share, 56px values). A score for the side being prepared is a percentage of the points (`47.7%`), that side's own; an engine's evaluation is in pawns from White's side, everywhere. A pane too narrow drops whole columns rather than squeezing any, first what another row or pane also says (the likeliest reply, then the engine), never the ones the pane is for, and a column with nothing in any row is left out rather than shown as dashes. A value the search does not hold reads a muted `–`, never a blank cell. A mark such as the trap's `?` says what it means on hover, and the column header explains it. What lies below a row is said in the label style beside the move (`2 traps`), with the rest on hover; it gives way first when the move's column is tight.
-- **Gear:** swaps the pane's content in place for the remaining settings, one named row each with a one-line explanation on screen, and back. The same rows appear as a Settings group and write the same saved values. While the action runs they are shown but locked, with one line saying why.
+- **Gear:** adds under the sentence the settings that are rarely changed, one named row each with a one-line explanation on screen; over results it puts both in their place, and back. The same rows appear as a Settings group and write the same saved values. While the action runs they are shown but locked, with one line saying why.
 
 ### Engine lines
 - **Style:** an inline bar, not a Lichess headline: a small switch and status, then 28px rows with a 54px score gutter and the moves after it. Resting on a move draws the line's first move on the board, and floats the board of a later one.

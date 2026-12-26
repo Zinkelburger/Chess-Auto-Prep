@@ -9,6 +9,7 @@ import 'package:chess_auto_prep/features/my_games/puzzle_list.dart';
 import 'package:chess_auto_prep/features/my_games/puzzle_pane.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/ui/column_top.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/document/study_choice.dart';
 import 'package:chess_auto_prep/workspace/explorer/explorer_pane.dart';
@@ -61,7 +62,7 @@ void main() {
     return engine;
   }
 
-  testWidgets('Play uses the searched puzzles and zero results disable it', (
+  testWidgets('Play uses the searched puzzles, and goes with none found', (
     tester,
   ) async {
     await toTactics(tester);
@@ -71,12 +72,7 @@ void main() {
     );
     await tester.enterText(search, 'no such opponent');
     await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Play'))
-          .onPressed,
-      isNull,
-    );
+    expect(find.byType(ColumnAction), findsNothing);
     await tester.enterText(search, 'Rival');
     await tester.pumpAndSettle();
     final expected = w.tactics.queue.map((p) => p.fen).toList();
@@ -343,7 +339,8 @@ void main() {
   testWidgets('with no username the column asks for one; saving it offers '
       'Get my games and downloads nothing', (tester) async {
     await toTactics(tester);
-    expect(find.text('Get games'), findsNothing);
+    final getGames = find.byTooltip(RegExp('^Get games'));
+    expect(getGames, findsNothing);
     await tester.tap(find.text('Add accounts…'));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -353,7 +350,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(w.accounts.accounts[GameSite.lichess]?.username, 'Me');
-    expect(find.text('Get games'), findsOneWidget);
+    expect(getGames, findsOneWidget);
     expect(w.myGames.status, isA<MyGamesIdle>());
   });
 

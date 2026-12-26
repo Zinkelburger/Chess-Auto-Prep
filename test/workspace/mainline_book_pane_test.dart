@@ -191,7 +191,8 @@ void main() {
   testWidgets('a book paused past its branching depth offers to go on with '
       'its lines, and a finished one the next reply', (tester) async {
     await pump(tester);
-    expect(find.widgetWithText(TextField, 'Branch to'), findsOneWidget);
+    expect(find.text('play ChessDB\'s best moves'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget, reason: 'its half-moves');
     String? running;
     onAsked = (asked) {
       if (asked != 20) return;

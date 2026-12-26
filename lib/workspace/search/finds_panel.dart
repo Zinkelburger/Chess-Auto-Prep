@@ -47,7 +47,6 @@ class FindsPanel extends StatefulWidget {
     this.session,
     this.onTrain,
     this.onBack,
-    this.trailing,
     this.concealed = false,
   });
 
@@ -64,9 +63,6 @@ class FindsPanel extends StatefulWidget {
 
   /// Puts the mode's own list back where the Positions are.
   final VoidCallback? onBack;
-
-  /// What sits in the toolbar's corner: the host's switch and toggle.
-  final Widget? trailing;
 
   /// Whether a lesson has the board: the rows are moves it may be asking.
   final bool concealed;
@@ -252,7 +248,6 @@ class _FindsPanelState extends State<FindsPanel>
                     ),
                   ),
               ],
-              trailing: widget.trailing,
             ),
             _Order(finds: finds),
             _Kinds(finds: finds),

@@ -20,7 +20,7 @@ move list, engine and explorer are described in [workspace](workspace.md).
 
 ## Screen
 
-- **List column** (left; the `«` in its corner hides it) — the back arrow
+- **List column** (left; the `«` in the top bar hides it) — the back arrow
   (`Back to recent files`, the file still open and marked there), the open file's name and its `⋯`
   (`File actions`: `Open PGN file…`, `Order games…` with `File order`, `Newest
   first`, `Rating high`, `Rating low` or `Opening`, which goes by ECO code,

@@ -59,6 +59,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back to studies'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Deleted studies'));
     await tester.pumpAndSettle();
   }
@@ -166,7 +170,7 @@ void main() {
     expect(find.text('Study restored.'), findsNothing);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
-    expect(find.text('Deleted studies'), findsNWidgets(2));
+    expect(find.text('Deleted studies'), findsOneWidget);
 
     study.store
       ..hold = false

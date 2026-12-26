@@ -303,7 +303,6 @@ void main() {
       expect((await menus(tester))['File'], [
         'New study…',
         'New chapter…',
-        'Import chapters…',
         'Open PGN file…',
         'Save a copy…',
         'Open in PGN Viewer',

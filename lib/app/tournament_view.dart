@@ -26,7 +26,7 @@ final class TournamentView extends ModeView {
   }
 
   @override
-  Widget list(Widget toggle) => const SizedBox.shrink();
+  Widget list() => const SizedBox.shrink();
 
   @override
   bool get onPage => true;

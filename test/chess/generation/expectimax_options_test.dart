@@ -20,22 +20,10 @@ void main() {
     expect(read(const {}), options);
   });
 
-  test('the practical method and the model\'s place among the reply '
-      'sources go by the chosen model\'s name', () {
+  test('the model\'s place among the reply sources goes by the chosen '
+      'model\'s name', () {
     expect(OpponentModel.maia.at(2200), 'Maia 2200');
     expect(OpponentModel.dsc.at(2500), 'DSC 2500');
-    expect(
-      SearchMethod.practical.labelWith(OpponentModel.maia),
-      'Maia practical',
-    );
-    expect(
-      SearchMethod.practical.labelWith(OpponentModel.dsc),
-      'DSC practical',
-    );
-    expect(
-      SearchMethod.mainline.labelWith(OpponentModel.dsc),
-      'ChessDB mainline',
-    );
     expect(ReplySource.maia.labelWith(OpponentModel.maia), 'Maia');
     expect(ReplySource.maia.labelWith(OpponentModel.dsc), 'DSC');
     expect(

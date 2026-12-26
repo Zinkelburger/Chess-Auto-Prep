@@ -80,6 +80,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// The `⋯` of a line's row, the first or the last.
+  Finder lineMenu({bool first = false}) => find.descendant(
+    of: first ? find.byType(LineRow).first : find.byType(LineRow).last,
+    matching: find.byTooltip('Actions'),
+  );
+
   testWidgets('a chapter that starts after some moves says so under its '
       'name, and a draft says Proposed', (tester) async {
     fixture = await openLibrary(
@@ -213,7 +219,7 @@ void main() {
     tester,
   ) async {
     await show(tester);
-    await tester.tap(find.byTooltip('Actions').last);
+    await tester.tap(lineMenu());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Move to chapter…'));
     await tester.pumpAndSettle();
@@ -235,7 +241,7 @@ void main() {
   ) async {
     await show(tester);
     fixture.store.saves.add(const IoFailure('read-only disk'));
-    await tester.tap(find.byTooltip('Actions').last);
+    await tester.tap(lineMenu());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Move to chapter…'));
     await tester.pumpAndSettle();
@@ -253,7 +259,7 @@ void main() {
     tester,
   ) async {
     await show(tester);
-    await tester.tap(find.byTooltip('Actions').last);
+    await tester.tap(lineMenu());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Move to chapter…'));
     await tester.pumpAndSettle();
@@ -341,7 +347,7 @@ void main() {
     expect(find.text('KID'), findsOneWidget);
     expect(find.text('Main'), findsOneWidget);
     expect(find.text('Sidelines'), findsOneWidget);
-    expect(find.text('2 lines'), findsOneWidget);
+    expect(find.byTooltip('Main\n2 lines'), findsOneWidget);
     expect(find.text("Queen's"), findsOneWidget);
     expect(find.text('Indian'), findsOneWidget);
     // The moves of a line with a name of its own are on hover.
@@ -349,12 +355,10 @@ void main() {
     expect(find.byTooltip('Indian\n…1...Nf6'), findsOneWidget);
   });
 
-  testWidgets('a chapter says how many of its lines are due, else how many it '
-      'has', (tester) async {
+  testWidgets('a chapter says how many of its lines are due', (tester) async {
     due = (chapter) => chapter == main ? 1 : 0;
     await show(tester);
     expect(find.text('1 due'), findsOneWidget);
-    expect(find.text('2 lines'), findsNothing);
   });
 
   testWidgets('a long name keeps the ending that tells it from the next', (
@@ -399,7 +403,7 @@ void main() {
   ) async {
     await show(tester);
 
-    await tester.tap(find.byTooltip('Actions').first);
+    await tester.tap(lineMenu(first: true));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Rename line…'));
     await tester.pumpAndSettle();
@@ -416,7 +420,7 @@ void main() {
   ) async {
     await show(tester);
 
-    await tester.tap(find.byTooltip('Actions').last);
+    await tester.tap(lineMenu());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete line'));
     await tester.pumpAndSettle();
@@ -446,7 +450,7 @@ void main() {
         .any((row) => row.selected);
     expect(anyPicked(), isTrue);
 
-    await tester.tap(find.byTooltip('Actions').first);
+    await tester.tap(lineMenu(first: true));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete line'));
     await tester.pumpAndSettle();
@@ -563,7 +567,7 @@ void main() {
     await fixture.session.open(main);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Actions').last);
+    await tester.tap(lineMenu());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete line'));
     await tester.pumpAndSettle();

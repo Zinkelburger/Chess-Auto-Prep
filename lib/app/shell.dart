@@ -593,9 +593,9 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         onBack: _keys.back,
         onForward: _keys.forward,
         onSettings: () => unawaited(_actions.settings(context)),
+        listShown: _columns.listShown,
         // A mode with a screen of its own has no list to show or hide.
-        listShown: _columns.listShown || screen != null,
-        onToggleList: _columns.toggleList,
+        onToggleList: screen != null ? null : _columns.toggleList,
         // Under the status scope: a mode's own dialog run from the menu
         // says what became of it in the bar, as from its button.
         actions: () => _actions.entries(_statusContext.currentContext!),
@@ -669,7 +669,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     },
   );
 
-  Widget _navigationList(Widget trailing) => KeyedSubtree(
+  Widget _navigationList() => KeyedSubtree(
     key: _listContentKey,
     child: _columns.positionsShown
         ? ValueListenableBuilder(
@@ -680,24 +680,23 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
               onOpen: _doors.openFind,
               onTrain: _trainFind,
               onBack: _columns.togglePositions,
-              trailing: trailing,
               concealed: lesson != null || _ws.session.shownTo != null,
             ),
           )
-        : _view.list(trailing),
+        : _view.list(),
   );
 
   /// The list and the outline in one column, a page each.
   Widget _pages() {
-    final (:over, :list) = _view.pagedList;
+    final (:action, :over, :list) = _view.pagedList;
     final positions = _columns.positionsShown;
     return NavigationPages(
+      action: positions ? null : action,
       over: positions ? null : over,
       list: positions
-          ? _navigationList(const SizedBox.shrink())
+          ? _navigationList()
           : KeyedSubtree(key: _listContentKey, child: list),
       outline: _navigationOutline(),
-      trailing: ListToggle(shown: true, onPressed: _columns.toggleList),
       listLabel: positions ? 'Positions' : 'Repertoires',
       selected: _columns.page,
       onSelected: _columns.showPage,
@@ -739,14 +738,8 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         );
 
   Widget _pane(BuildContext context, Area area) => switch (area.data) {
-    // The mode's list or the Positions, with the `«` that hides the
-    // column in its top right corner.
-    WindowPane.list =>
-      _columns.paged
-          ? _pages()
-          : _navigationList(
-              ListToggle(shown: true, onPressed: _columns.toggleList),
-            ),
+    // The mode's list or the Positions.
+    WindowPane.list => _columns.paged ? _pages() : _navigationList(),
     WindowPane.outline => _navigationOutline(),
     _ => WorkspaceView(
       workspace: _boardWorkspace,

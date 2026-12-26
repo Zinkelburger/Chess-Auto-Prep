@@ -9,8 +9,8 @@ theirs. Every run also feeds the Positions list (traps, only moves, practical
 choices).
 
 Code: `lib/workspace/search/fill_gaps.dart` (`FillGaps`, the one run at a time),
-`search_pane.dart` (with its `search_run_bar.dart`, `search_status.dart`
-and `search_results.dart`), `search_settings.dart`, `search_line.dart`,
+`search_pane.dart` (with its `search_run_bar.dart`, `search_sentence.dart`,
+`search_status.dart` and `search_results.dart`), `search_settings.dart`, `search_line.dart`,
 `search_table.dart`,
 `fill_states.dart`, `fill_lines.dart` (a run's draft lines),
 `search_trees.dart` (the trees found, and where the board is in them),
@@ -28,32 +28,61 @@ storage in `lib/storage/generation_trees.dart`, `finds_store.dart`,
 
 ## Screen
 
-The `Expectimax` tab of the action panes: open and selected by default in the
+The `Expectimax` tab of the action panes: open beside `Moves` by default in the
 Repertoires on Read and Edit (on a chapter or the analysis board), and offered in Player
 analysis. Modes without the tab (My games, Repertoires on Train) start no
 search.
 
+The tab is one of two things. Where the board has no results it is a sentence
+that says what the next search will do. While a search runs, and where its
+results cover the board, those have the room and the settings are behind the
+gear.
+
 - **Bar** (never moves) — one filled button that reads `Expectimax`, `Pause`,
-  `Resume` or `Deeper` (`Build` for the mainline book) in the same place;
-  `Depth` (empty is `No limit`; 1–64; `Branch to`, empty 8, for the mainline
-  book); a Positions button; a gear
-  (`Expectimax settings` / `Show results`); and the typeable `Replies from`
-  field (`Maia`, `DSC`, `Lichess masters`, `Lichess players`, `TWIC games`),
-  beside the depth when the pane is wide enough, else on its own line.
-  Picking `Maia` or `DSC` also makes it the app's opponent model
-  ([settings](settings.md)); a database leaves the model as it is.
-- **Status line** — the side being prepared (`White` / `Black`) as a text
-  button that turns the board (as F does; held while running), then what will
-  run (`Maia 2200 · best 4 moves`, or `DSC 2500 · …`: who replies and how many of our moves are
-  compared; `best 4 moves, then 2` when later moves compare more than one,
-  `· both sides` when asked; on hover the same as a sentence, `Compares your
-  best 4 moves here, then 1 at each later move, against replies from Maia
-  2200.`), or
+  `Resume` or `Deeper` (`Build` for the mainline book) in the same place, a
+  Positions button and a gear (`Expectimax settings`; open, `Show results` over
+  results and `Fewer settings` over the sentence). Starting a search shuts the
+  gear.
+- **Sentence** — `For [Black] compare the best [4] moves` / `against players
+  rated [2200] as [Maia] predicts them` / `looking ahead [until paused]`, every
+  value typed where it stands and written to its setting as it is typed:
+  - the side, a button that turns the board (as F does);
+  - how many of our best engine moves are compared where the search starts
+    (`Moves compared` in Settings, 1–218, default 4);
+  - the opponent's rating (`Opponent rating` in Settings, 1100–2900: the same
+    one Replies and gaps use);
+  - who says what the opponent replies, a typeable choice (`Replies from` in
+    Settings): `Maia`, `DSC`, `Lichess masters`, `Lichess players`, `TWIC
+    games`. Picking `Maia` or `DSC` also makes it the app's opponent model
+    ([settings](settings.md)); a database leaves the model as it is, and the
+    clause reads `against replies from [TWIC games]`, with no rating;
+  - the depth in half-moves (`Depth`, 1–64). A box with no number says `until
+    paused`; with one, `half-moves` follows it.
+
+  For the mainline book: `For [Black] play ChessDB's best moves` / `against the
+  replies masters play for [8] half-moves` (empty is 8). What cannot be taken
+  is said on the status line (`Opponent rating: 1100 to 2900`, `Replies from:
+  Lichess masters, Lichess players` where the words fit both), leaves the
+  setting as it was before the typing, and starts nothing: the button pressed
+  straight from a box uses what stands there or says why not. Left for
+  anything else, the box shows its setting again. Each clause has its own line and breaks between
+  words and values where the pane is narrow.
+- **Status line** — one line under the bar, always there. Over results it
+  starts with the side they are for (`White` / `Black`, a button that turns the
+  board; held while running), then says
   progress with how much of the depth under way is done (`Depth 3 of 8 (40%)
   · 95 positions`), the outcome (`Finished depth 8 · 412 positions`, `Paused
   at depth 5 · …` after Pause, `Stopped at depth 3 · … · ChessDB stopped
   answering` when something else ended it), or the failure in the error
-  colour. Neither the outcome nor the foot is shown over another file than the
+  colour; resting on it adds what was searched (`Compared the best 4 moves
+  against Maia 2200.`), which the settings may no longer say. Over the sentence
+  it says what a search tells (`Shows what each move here should score in a
+  game`), or why there is nothing here (`This position is outside the last
+  search`, with `Go back` where the document holds the line it started from;
+  `This board was searched with other settings`; `The last search was for
+  White` once the board is turned; `No results open here`), and
+  resting on it that `Expectimax` goes on from the last saved search, or starts
+  one. Neither the outcome nor the foot is shown over another file than the
   one searched. Where the line is too narrow for all of it the count of positions
   is left out (`Finished depth 8`), a run cut short says only why (`ChessDB
   stopped answering`, `Stopped at its limit`), and resting on the line says the
@@ -95,16 +124,10 @@ search.
   `ChessDB`. Clicking a row plays the move; resting on it draws the move on
   the board, except over the rows that come up under the pointer after a click,
   until the pointer moves.
-- **Table states** — `Press ▶ Expectimax to see what each move here scores
-  against the replies players make.`, `Evaluating the first moves…`, `The game is over here.`,
+- **Table states** — `Evaluating the first moves…`, `The game is over here.`,
   `Not reached yet.` / `The search ended before this position. Expectimax
-  goes on from here.`,
-  `No results open here. Build goes on from this board's last saved
-  search, or starts one.` (a saved search is read when the button is pressed), or `This position is outside the last
-  search.` with `Go to where it started` when that line is in the document;
-  where a search with other settings covers the
-  board, `The results here are from a search with other settings. Expectimax
-  searches again with these.`
+  goes on from here.`, and while a search runs on another line `This position
+  is outside the search.` with `Go to where it started`.
 - **Foot** — `Make lines` (`Write the best moves as lines in a draft chapter
   beside this one, traps marked ?`), then `8 lines in Main (draft)` with
   `Open`, which opens the draft where the search started. While a draft chapter is on the board: `8 lines proposed` with
@@ -112,18 +135,17 @@ search.
   which has no chapter to draft beside, the foot offers `Save to
   repertoire…` instead. Save failures show `Retry save` / `Discard tree save` and
   `Discard draft save`.
-- **Gear** — `Method`: `Maia practical` | `ChessDB mainline`. Every `Maia`
-  here reads `DSC` when DSC is the opponent model. For Maia
-  practical: `Maia rating` (hidden when the model is never asked), `Fall back to
-  Maia under` N games at a position (database sources only) and, under a
-  ticked fallback, `Opponent model` (`Maia` | `DSC`: the one place the gear
-  chooses it, since with a model in `Replies from` the bar already does), the Lichess
-  speeds and ratings from the Explorer tab (Lichess players only), `First
-  move` (our best engine moves compared where the search starts, default 4),
-  `Later moves` (how many at every move of ours after; default 1, which goes
-  deepest), `Other side too` (off; the board searched for the other side as
-  well, for its column, at about twice the time), `Search replies met once
-  in` (default 100; 0 searches every reply), `Engine depth` (default 14,
+- **Gear** — under the sentence, the settings that are rarely changed.
+  `Method`: `Against players` | `ChessDB mainline`. Against players: with a
+  database, `Fall back to Maia under` N games at a position and, under a ticked
+  fallback, `Opponent model` (`Maia` | `DSC`: the one place the gear chooses it,
+  since with a model alone the sentence does) and its rating (`Maia rating`; every
+  `Maia` here reads `DSC` when DSC is the opponent model), the Lichess
+  speeds and ratings from the Explorer tab (Lichess players only); then `Moves
+  compared later` (how many at every move of ours after the first; default 1,
+  which goes deepest), `Other side too` (off; the board searched for the other
+  side as well, for its column, at about twice the time), `Search replies met
+  once in` (default 100; 0 searches every reply), `Engine depth` (default 14,
   1–40), `Evaluation` (`Engine`, `ChessDB`, `Lichess`). ChessDB mainline has
   `Search replies met once in` alone. While running: `Pause
   the search to change these.` The same settings are in Settings ▸ Expectimax
@@ -146,8 +168,8 @@ search.
 **Search** — `Expectimax`, or Repertoire ▸ `Expectimax from here`
 (where the tab exists and a position is on the board and not hidden; nothing
 is written to the document) → searches the board for the side at the bottom:
-our best `First move` engine moves compared at the start, then `Later moves`
-of ours at each move after, against the replies players make, the likeliest
+our best `Moves compared` engine moves at the start, then `Moves compared
+later` of ours at each move after, against the replies players make, the likeliest
 positions of each depth first. On a repertoire chapter the search plays the
 moves the chapter already has for its side, and at its first move sets the
 chapter's move beside the engine's best. With `Other side too` the board is
@@ -178,12 +200,12 @@ board.`
 on the board reads its tree at the new position and starts nothing. It stops,
 keeping what it has, when the document or the side at the bottom changes. To
 search from another position, pause and press the button there: `Resume` goes
-on from the board with the values already found, comparing `First move`
+on from the board with the values already found, comparing `Moves compared`
 candidates at it.
 
 **ChessDB mainline** — `Build` → our move is the chapter's own where it has
 one, else ChessDB's best (ties to the move masters played most); their replies are the masters' moves from
-`master_games.db` within `Branch to` half-moves of the board (empty is 8):
+`master_games.db` within the sentence's half-moves of the board (empty is 8):
 the most played, and every other one met in at least one of `Search replies
 met once in` games (default 100, counted from the board over all the games
 there) and played ten times or more. Past that the line goes on with the most
@@ -201,14 +223,14 @@ reads `Depth 3 of 40 · new to ChessDB, asking Stockfish` (`Asking Stockfish`
 where that does not fit). A position ChessDB is late with is asked about up to
 three times, and three misses in a row end the build (`Stopped at depth 8 · … ·
 ChessDB stopped answering`; at the board's own position `ChessDB did not
-answer.`). Within `Branch to` the masters' replies
+answer.`). Within those half-moves the masters' replies
 are followed from positions ChessDB does not know too. ChessDB refusing or
 1,000 requests stops it with what it built (`Stopped at depth 21 · … · asked
 ChessDB all one build may; Resume goes on`); `Resume` continues. Progress is
 said of the 40 half-moves (`Depth 13 of 40`), and a finished book is
 `Finished · 733 positions`. A finished book reads `Deeper`,
-which branches to the opponent's next choice; `Resume` with a greater `Branch
-to` or rarer replies asked for adds those and keeps the lines it has. The
+which branches to the opponent's next choice; `Resume` with more half-moves
+or rarer replies asked for adds those and keeps the lines it has. The
 other settings behind the gear are not the book's: changing them never costs
 it its lines.
 
@@ -233,12 +255,12 @@ it. A position is answered with one move whatever the move order: the
 chapter's own where the search looked at it, else the move of the likeliest
 line through it. Each line is continued by up to 6 plies of Stockfish's best
 line, unvalued (in the mainline book only where the line ends on
-Stockfish's own answer). Refusals: `The search found no
-line the chapter does not already have.`, `The chapter was moved, renamed or
+Stockfish's own answer). Refusals: `The chapter already has these lines.`, `The chapter was moved, renamed or
 deleted since …`. A write with an uncertain outcome is retried with the same
 path and bytes, never written twice.
 
-**Add a draft's lines** — `Add to <chapter>` on a draft → every line of the
+**Add a draft's lines** — `Add to <chapter>` on a draft, on the tab's foot or in
+the Repertoire menu → every line of the
 draft moves into the chapter it was made for (the one in its folder it is
 named after), that chapter opens at the move the draft was at, the draft's tab
 closes and the emptied
