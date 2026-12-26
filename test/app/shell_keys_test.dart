@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/listed_corpus.dart';
 import '../support/my_games_parts.dart';
 import '../support/scripted_store.dart';
 import '../support/viewer_fixture.dart';
@@ -263,6 +264,11 @@ void main() {
     testWidgets('in Databases sets the position its own board searches for', (
       tester,
     ) async {
+      w.dispose();
+      w = WindowFixture(
+        masterGames: '/master_games.db',
+        masterCorpus: ListedCorpus(),
+      );
       await w.pumpShell(tester);
       w.requests.switchTo(Mode.databases);
       await tester.pumpAndSettle();
@@ -271,6 +277,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(w.requests.mode, Mode.databases);
       expect(w.parts.databases.position, const Fen(fen));
+    });
+
+    testWidgets('in an empty Databases, which has no board, sets nothing', (
+      tester,
+    ) async {
+      await w.pumpShell(tester);
+      w.requests.switchTo(Mode.databases);
+      await tester.pumpAndSettle();
+      clipboardHolds(tester, fen);
+      await ctrl(tester, LogicalKeyboardKey.keyV);
+      expect(w.requests.mode, Mode.databases);
+      expect(w.parts.databases.position, Fen.initial);
     });
   });
 
