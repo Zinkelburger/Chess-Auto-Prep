@@ -53,7 +53,7 @@ import 'window_columns.dart';
 import 'window_keys.dart';
 import 'workspace_requests.dart';
 
-/// The window: a top bar with the mode menu and the Actions menu, the
+/// The window: a top bar with the mode menu and the menus beside it, the
 /// mode's list on the left and the workspace filling the rest. What the
 /// lists, the explorer and the keys ask for across modes goes to
 /// [WorkspaceRequests]; this draws its mode and its status and wires the
@@ -85,7 +85,7 @@ class Shell extends StatefulWidget {
   final DatabaseLibrary databases;
   final TournamentRun? tournaments;
 
-  /// Whether the window fills the screen: F11, Esc and the Actions menu.
+  /// Whether the window fills the screen: F11, Esc and the View menu.
   final FullScreen fullScreen;
 
   /// The settings page's rows, as the app wires them, and the one owner
@@ -101,7 +101,7 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> with ListeningState<Shell> {
   /// Whether the edit strip is open: `Read | Edit` in Repertoires, the
-  /// viewer and Study, Actions ▸ Edit and the strip's own Done elsewhere.
+  /// viewer and Study, Board ▸ Edit moves and the strip's own Done elsewhere.
   /// Each mode keeps its own, in [_editingIn] while another is on screen.
   final _editing = ValueNotifier(false);
   final _editingIn = <ModeView, bool>{};
@@ -119,7 +119,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     _ws.tree.board,
   ]);
 
-  /// Each mode's list, tabs, Actions menu and what it adds to the
+  /// Each mode's list, tabs, menus and what it adds to the
   /// workspace; the window asks the one on screen.
   late final _views = modeViews(
     workspace: _ws,
@@ -325,7 +325,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   final _listContentKey = GlobalKey();
   final _outlineContentKey = GlobalKey();
 
-  /// What the Actions menu offers, and the dialogs it opens.
+  /// What the top bar's menus offer, and the dialogs they open.
   late final _actions = WindowActions(
     requests: _requests,
     workspace: _ws,
@@ -581,8 +581,8 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         // Under the status scope: a mode's own dialog run from the menu
         // says what became of it in the bar, as from its button.
         actions: () => _actions.entries(_statusContext.currentContext!),
-        // What the entries' enabled states read, heard only while the
-        // menu is open: the bar itself shows none of it.
+        menus: () => _actions.menus,
+        // What the menus there are and the entries' enabled states read.
         actionsChange: Listenable.merge([
           _view.changes,
           _boardEditing,
@@ -738,8 +738,9 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         header: _view.header,
         underHeading: _inspecting ? null : _view.underHeading,
         chapterHeading: () => !_inspecting && _view.chapterHeading,
-        quietBoard: _view.quietReading && !_boardEditing.value,
-        paneActions: _inspecting ? null : () => _view.paneActions(_editing),
+        // The Analysis tab is there to analyze: its engine is on hand.
+        quietBoard: !_inspecting && _view.quietReading && !_boardEditing.value,
+        paneActions: _inspecting ? null : () => _view.paneActions,
         explorerFileBar: _inspecting ? null : _view.explorerFileBar,
         gameCounter: !_inspecting && _view.gameCounter,
         gameOrdering: _view.gameOrdering,

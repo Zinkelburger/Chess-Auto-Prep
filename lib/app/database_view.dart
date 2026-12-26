@@ -14,7 +14,6 @@ import '../features/databases/position_board.dart';
 import '../features/databases/twic_download_dialog.dart';
 import '../storage/master_corpus.dart';
 import '../ui/app_action.dart';
-import '../ui/app_icons.dart';
 import '../ui/app_keys.dart';
 import '../ui/screen_keys.dart';
 import '../workspace/board/board_editor.dart';
@@ -52,55 +51,15 @@ final class DatabasesView extends ModeView {
   @override
   Widget list() => const SizedBox.shrink();
 
-  /// The page's own buttons, in the same order and on the same terms, and
-  /// what its board does.
+  @override
+  bool get onPage => true;
+
+  @override
+  List<TopMenu> get menus => const [TopMenu.file, TopMenu.board, TopMenu.view];
+
+  /// The page's own buttons, on the same terms, and what its board does.
   @override
   List<AppAction> actions(ModeMenu menu) => [
-    AppAction(
-      'Open in PGN Viewer',
-      switch (board.game) {
-        final game? when library.opening == null => () => unawaited(
-          _open(game),
-        ),
-        _ => null,
-      },
-      icon: AppIcons.openElsewhere,
-      group: 'Board',
-    ),
-    AppAction(
-      AppKey.paste.action,
-      () => unawaited(_paste()),
-      shortcut: AppKey.paste.label,
-      group: 'Board',
-    ),
-    AppAction(
-      'Edit position…',
-      () => unawaited(_edit(menu.context)),
-      icon: AppIcons.position,
-      group: 'Board',
-    ),
-    AppAction(
-      'Position from the open board',
-      _takeBoard,
-      icon: AppIcons.moment,
-      group: 'Board',
-    ),
-    AppAction(
-      AppKey.flip.action,
-      board.flip,
-      shortcut: AppKey.flip.label,
-      icon: AppIcons.flip,
-      group: 'Board',
-    ),
-    if (library.offersDownload)
-      AppAction(
-        'Download TWIC…',
-        library.activity == DatabaseActivity.importing
-            ? null
-            : () => unawaited(showTwicDownload(menu.context, library)),
-        icon: AppIcons.download,
-        group: 'Databases',
-      ),
     AppAction(
       'Import PGN…',
       library.activity == DatabaseActivity.idle &&
@@ -108,18 +67,41 @@ final class DatabasesView extends ModeView {
               library.path != null
           ? () => unawaited(library.importFile())
           : null,
-      icon: AppIcons.open,
-      group: 'Databases',
+      menu: TopMenu.file,
+    ),
+    if (library.offersDownload)
+      AppAction(
+        'Download TWIC…',
+        library.activity == DatabaseActivity.importing
+            ? null
+            : () => unawaited(showTwicDownload(menu.context, library)),
+        menu: TopMenu.file,
+      ),
+    if (board.game case final game?)
+      AppAction(
+        'Open in PGN Viewer',
+        library.opening == null ? () => unawaited(_open(game)) : null,
+        menu: TopMenu.file,
+      ),
+    AppAction(
+      AppKey.flip.action,
+      board.flip,
+      shortcut: AppKey.flip.label,
+      menu: TopMenu.board,
     ),
     AppAction(
-      'Refresh',
-      () {
-        unawaited(library.refresh());
-        unawaited(library.measure());
-      },
-      icon: AppIcons.refresh,
-      group: 'Databases',
+      'Edit position…',
+      () => unawaited(_edit(menu.context)),
+      menu: TopMenu.board,
     ),
+    AppAction(
+      AppKey.paste.action,
+      () => unawaited(_paste()),
+      shortcut: AppKey.paste.label,
+      menu: TopMenu.board,
+    ),
+    if (_takeBoard case final take?)
+      AppAction('Position from the open board', take, menu: TopMenu.board),
   ];
 
   /// The board's keys and the list's: ← and → walk what is on the board, ↑

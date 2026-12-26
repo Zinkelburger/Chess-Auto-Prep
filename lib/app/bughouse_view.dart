@@ -10,7 +10,6 @@ import '../features/bughouse/bughouse_screen.dart';
 import '../storage/pgn_file_import.dart';
 import '../storage/pgn_file_picker.dart';
 import '../ui/app_action.dart';
-import '../ui/app_icons.dart';
 import '../ui/app_keys.dart';
 import '../workspace/workspace.dart';
 import '../workspace/workspace_tabs.dart';
@@ -59,41 +58,47 @@ final class BughouseView extends ModeView {
   static const _pauseReason = 'Paused while Bughouse is open';
 
   @override
+  bool get onPage => true;
+
+  @override
+  List<TopMenu> get menus => const [TopMenu.file, TopMenu.board, TopMenu.view];
+
+  /// The engine has its switch on the page.
+  @override
   List<AppAction> actions(ModeMenu menu) {
     final lab = _labs.lab;
     return [
+      AppAction('New game', lab.newGame, menu: TopMenu.file),
+      AppAction('Open BPGN…', () => unawaited(_open()), menu: TopMenu.file),
       AppAction(
-        _labs.engine.on ? 'Engine off' : 'Engine on',
-        _labs.engine.toggle,
-        group: 'Bughouse',
+        lab.single ? 'Flip board' : 'Flip boards',
+        lab.flip,
+        shortcut: AppKey.flipBoards.label,
+        menu: TopMenu.board,
       ),
       AppAction(
         'Play best move',
         _labs.engine.rowsOn(lab.focus).isEmpty
             ? null
             : () => _labs.engine.playBest(lab.focus),
-        group: 'Bughouse',
+        menu: TopMenu.board,
       ),
-      AppAction('New game', lab.newGame, group: 'Bughouse'),
       AppAction(
-        lab.single ? 'Flip board' : 'Flip boards',
-        lab.flip,
-        shortcut: AppKey.flipBoards.label,
-        group: 'Bughouse',
+        'Paste FEN or dual FEN',
+        () => unawaited(_paste(lab.loadDualFen)),
+        menu: TopMenu.board,
+      ),
+      AppAction(
+        'Paste moves',
+        () => unawaited(_paste(lab.pasteMoves)),
+        menu: TopMenu.board,
       ),
       AppAction(
         'Copy dual FEN',
         () => unawaited(
           Clipboard.setData(ClipboardData(text: lab.position.lichessDualFen)),
         ),
-        icon: AppIcons.copy,
-        group: 'Position',
-      ),
-      AppAction(
-        'Paste FEN or dual FEN',
-        () => unawaited(_paste(lab.loadDualFen)),
-        icon: AppIcons.paste,
-        group: 'Position',
+        menu: TopMenu.board,
       ),
       AppAction(
         'Copy moves',
@@ -102,20 +107,7 @@ final class BughouseView extends ModeView {
             : () => unawaited(
                 Clipboard.setData(ClipboardData(text: lab.movesText)),
               ),
-        icon: AppIcons.copy,
-        group: 'Position',
-      ),
-      AppAction(
-        'Paste moves',
-        () => unawaited(_paste(lab.pasteMoves)),
-        icon: AppIcons.paste,
-        group: 'Position',
-      ),
-      AppAction(
-        'Open BPGN…',
-        () => unawaited(_open()),
-        icon: AppIcons.open,
-        group: 'Position',
+        menu: TopMenu.board,
       ),
     ];
   }

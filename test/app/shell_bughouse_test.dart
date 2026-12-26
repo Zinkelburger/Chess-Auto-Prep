@@ -5,6 +5,7 @@ import 'package:chess_auto_prep/chess/bughouse/table.dart';
 import 'package:chess_auto_prep/storage/pgn_file_import.dart';
 import 'package:chess_auto_prep/storage/pgn_file_picker.dart';
 import 'package:chess_auto_prep/storage/saved_place.dart';
+import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart' show Role, Side, Square;
 import 'package:flutter/gestures.dart';
@@ -271,14 +272,12 @@ void main() {
     MenuItemButton best() => tester.widget<MenuItemButton>(
       find.widgetWithText(MenuItemButton, 'Play best move'),
     );
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
+    await openMenu(tester, TopMenu.board);
     expect(best().onPressed, isNull);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     await engineOn(tester);
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
+    await openMenu(tester, TopMenu.board);
     expect(best().onPressed, isNotNull);
     await tester.tap(find.text('Play best move'));
     await tester.pumpAndSettle();
@@ -290,10 +289,7 @@ void main() {
     w.dispose();
     w = WindowFixture(input: input);
     await toBughouse(tester);
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Paste moves'));
-    await tester.pumpAndSettle();
+    await chooseAction(tester, TopMenu.board, 'Paste moves');
     expect(w.lab.movesText, '1A. e4 1a. d5');
   });
 
@@ -303,10 +299,7 @@ void main() {
 
     Future<void> open(WidgetTester tester, String path) async {
       picker().answer = path;
-      await tester.tap(find.text('Actions'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Open BPGN…'));
-      await tester.pumpAndSettle();
+      await chooseAction(tester, TopMenu.file, 'Open BPGN…');
     }
 
     testWidgets('puts a file\'s moves on the boards', (tester) async {
@@ -339,7 +332,7 @@ void main() {
       await open(tester, path);
       expect(files().reads, [path]);
 
-      await chooseAction(tester, 'New game');
+      await chooseAction(tester, TopMenu.file, 'New game');
       await tester.tapAt(squareCenter(tester, BoardNumber.one, Square.e2));
       await tester.pump();
       await tester.tapAt(squareCenter(tester, BoardNumber.one, Square.e4));

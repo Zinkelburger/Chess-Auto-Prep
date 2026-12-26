@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../ui/app_action.dart';
@@ -5,14 +6,15 @@ import '../ui/app_icons.dart';
 import '../ui/app_keys.dart';
 import '../ui/app_menu.dart';
 import '../ui/choice_dialog.dart';
+import '../ui/listening_state.dart';
 import '../ui/menu_entry.dart';
 import '../ui/theme.dart';
 import '../ui/tool_button.dart';
 import 'mode.dart';
 
-/// The row over the window: the mode menu and, beside it, the Actions menu —
-/// one menu of everything that can be done now, the same shape in every mode.
-/// Both sit at the left, where the pointer already is; the settings gear sits
+/// The row over the window: the mode menu and, beside it, the menus of what
+/// can be done now ([TopMenu]), short enough to be read at a glance. They sit
+/// at the left, where the pointer already is; the settings gear sits
 /// alone at the right end (owner, 2026-09-22), and the rest of the row is
 /// empty. The button that hides the list pane and brings it back is the first
 /// in the row, over the pane: one place whether the pane is there or not, off
@@ -30,6 +32,7 @@ class TopBar extends StatelessWidget {
     required this.onSettings,
     required this.listShown,
     required this.onToggleList,
+    required this.menus,
     required this.actions,
     required this.actionsChange,
     this.activity,
@@ -58,12 +61,16 @@ class TopBar extends StatelessWidget {
   /// Null in a mode with no list pane.
   final VoidCallback? onToggleList;
 
-  /// Everything the Actions menu offers, asked each time it opens rather
-  /// than each time something it reads changes: the engine alone would ask
-  /// five times a second.
+  /// The menus there are now, asked each time [actionsChange] speaks.
+  final List<TopMenu> Function() menus;
+
+  /// Everything the menus offer, asked each time one opens rather than each
+  /// time something they read changes: the engine alone would ask five times
+  /// a second.
   final List<AppAction> Function() actions;
 
-  /// Notifies when what [actions] reads changes, so an open menu keeps up.
+  /// Notifies when what [menus] or [actions] reads changes, so the row and an
+  /// open menu keep up.
   final Listenable actionsChange;
 
   @override
@@ -92,7 +99,7 @@ class TopBar extends StatelessWidget {
           ),
           _ModeMenu(mode: mode, onMode: onMode),
           const SizedBox(width: Space.s),
-          _ActionsMenu(actions: actions, changes: actionsChange),
+          _Menus(menus: menus, actions: actions, changes: actionsChange),
           const SizedBox(width: Space.l),
           // The running job's name takes at most half the middle and the
           // sentence the rest, so the gear after them never moves.
@@ -183,118 +190,136 @@ class _ModeMenu extends StatelessWidget {
   }
 }
 
-/// Named sections for the work and submenus for secondary controls. The
-/// entries are made when the menu opens and kept up to date only while it is open.
-class _ActionsMenu extends StatefulWidget {
-  const _ActionsMenu({required this.actions, required this.changes});
+/// The menus side by side, as a menu bar has them: one is open at a time, and
+/// while one is, resting on the next or pressing ← and → goes to it.
+class _Menus extends StatefulWidget {
+  const _Menus({
+    required this.menus,
+    required this.actions,
+    required this.changes,
+  });
 
+  final List<TopMenu> Function() menus;
   final List<AppAction> Function() actions;
   final Listenable changes;
 
   @override
-  State<_ActionsMenu> createState() => _ActionsMenuState();
+  State<_Menus> createState() => _MenusState();
 }
 
-class _ActionsMenuState extends State<_ActionsMenu> {
-  /// What the menu is listening to while it is open; null while shut.
-  Listenable? _heard;
+class _MenusState extends State<_Menus> with ListeningState<_Menus> {
+  final _controllers = {
+    for (final menu in TopMenu.values) menu: MenuController(),
+  };
+
+  /// The menus on the row, and the one that is open.
+  List<TopMenu> _shown = const [];
+  TopMenu? _open;
+
+  /// Opened by the pointer coming over it, whose click then leaves it open.
+  TopMenu? _hovered;
 
   @override
-  void didUpdateWidget(_ActionsMenu old) {
+  Listenable listenableOf(_Menus widget) => widget.changes;
+
+  @override
+  void initState() {
+    super.initState();
+    _shown = widget.menus();
+  }
+
+  @override
+  void didUpdateWidget(_Menus old) {
     super.didUpdateWidget(old);
-    final heard = _heard;
-    if (heard == null || heard == widget.changes) return;
-    heard.removeListener(_changed);
-    _heard = widget.changes..addListener(_changed);
+    _show(widget.menus());
+  }
+
+  /// The row is redrawn when a menu comes or goes, or while one is open for
+  /// what is in it.
+  @override
+  void changed() {
+    final menus = widget.menus();
+    if (_open == null && listEquals(menus, _shown)) return;
+    setState(() => _show(menus));
+  }
+
+  /// A menu that goes while it is open is open no longer.
+  void _show(List<TopMenu> menus) {
+    _shown = menus;
+    if (!menus.contains(_open)) _open = _hovered = null;
+  }
+
+  void _opened(TopMenu menu) => setState(() => _open = menu);
+
+  void _closed(TopMenu menu) {
+    if (_open != menu || !mounted) return;
+    setState(() => _open = _hovered = null);
+  }
+
+  void _turnTo(TopMenu menu) {
+    final open = _open;
+    if (open == menu) return;
+    if (open != null) _controllers[open]!.close();
+    _controllers[menu]!.open();
+  }
+
+  void _over(TopMenu menu) {
+    if (_open == null || _open == menu) return;
+    _turnTo(menu);
+    _hovered = menu;
+  }
+
+  void _step(int by) {
+    final at = _shown.indexOf(_open ?? _shown.first);
+    _turnTo(_shown[(at + by) % _shown.length]);
+  }
+
+  void _press(TopMenu menu) {
+    if (_open != menu) return _turnTo(menu);
+    if (_hovered == menu) {
+      _hovered = null;
+    } else {
+      _controllers[menu]!.close();
+    }
   }
 
   @override
-  void dispose() {
-    _heard?.removeListener(_changed);
-    super.dispose();
-  }
+  Widget build(BuildContext context) =>
+      Row(children: [for (final menu in _shown) _button(context, menu)]);
 
-  void _opened() {
-    if (!mounted || _heard != null) return;
-    _heard = widget.changes..addListener(_changed);
-    setState(() {});
-  }
-
-  void _closed() {
-    _heard?.removeListener(_changed);
-    _heard = null;
-    if (mounted) setState(() {});
-  }
-
-  void _changed() {
-    if (mounted) setState(() {});
-  }
-
-  List<Widget> _entries(TextTheme text) {
-    // Gather by name, including non-adjacent contributions from the mode
-    // and document. Each section is shown once.
-    final groups = <String, List<AppAction>>{};
-    for (final action in widget.actions()) {
-      (groups[action.group ?? 'Actions'] ??= []).add(action);
-    }
-    final children = <Widget>[];
-    for (final group in groups.entries.where(
-      (group) => !_secondary.containsKey(group.key),
-    )) {
-      if (children.isNotEmpty) {
-        children.add(
-          const Divider(height: 1, indent: Space.l, endIndent: Space.l),
-        );
-      }
-      children.add(
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            Space.l,
-            Space.s,
-            Space.l,
-            Space.xs,
-          ),
-          child: Text(group.key, style: text.labelSmall),
-        ),
-      );
-      children.addAll(group.value.map(MenuEntry.action));
-    }
-    final secondary = groups.entries.where(
-      (group) => _secondary.containsKey(group.key),
-    );
-    if (secondary.isNotEmpty && children.isNotEmpty) {
-      children.add(
-        const Divider(height: 1, indent: Space.l, endIndent: Space.l),
-      );
-    }
-    for (final group in secondary) {
-      children.add(
-        SubmenuButton(
-          leadingIcon: Icon(_secondary[group.key], size: IconSize.menu),
-          menuChildren: menuEntries(group.value),
-          child: Text(group.key),
-        ),
-      );
-    }
-    return alignMenu(children);
-  }
-
-  /// Keep the document's work in view; secondary controls expand beside it.
-  static const _secondary = {'Copy': AppIcons.copy, 'View': AppIcons.layout};
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _button(BuildContext context, TopMenu menu) {
+    final open = _open == menu;
+    final scheme = Theme.of(context).colorScheme;
     return AppMenu(
-      onOpen: _opened,
-      onClose: _closed,
-      children: _heard == null
-          ? const []
-          : _entries(Theme.of(context).textTheme),
-      builder: (context, controller, _) => TextButton.icon(
-        onPressed: controller.isOpen ? controller.close : controller.open,
-        icon: const Icon(AppIcons.dropDown, size: IconSize.action),
-        iconAlignment: IconAlignment.end,
-        label: const Text('Actions'),
+      key: ValueKey(menu),
+      controller: _controllers[menu],
+      onOpen: () => _opened(menu),
+      onClose: () => _closed(menu),
+      onSide: _step,
+      children: [
+        if (open)
+          for (final action in widget.actions())
+            if (action.menu == menu)
+              MenuEntry(action.label, action.run, shortcut: action.shortcut),
+      ],
+      builder: (context, _, _) => MouseRegion(
+        onEnter: (_) => _over(menu),
+        child: TextButton(
+          onPressed: () => _press(menu),
+          style: TextButton.styleFrom(
+            foregroundColor: scheme.onSurface,
+            backgroundColor: open ? scheme.surfaceContainerHighest : null,
+            textStyle: Theme.of(context).textTheme.bodyMedium,
+            padding: const EdgeInsets.all(Space.s),
+            minimumSize: Size.zero,
+            visualDensity: VisualDensity.standard,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(paneTabRadius),
+            ),
+          ),
+          child: Text(menu.label, maxLines: 1, softWrap: false),
+        ),
       ),
     );
   }

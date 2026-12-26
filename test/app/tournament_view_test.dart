@@ -45,14 +45,7 @@ void main() {
     final ModeMenu menu = (
       editing: editing,
       board: () => const [],
-      dialogs: (
-        saveCopy: none,
-        saveHeld: none,
-        search: none,
-        accounts: none,
-        addPgn: none,
-        newBook: none,
-      ),
+      dialogs: (saveCopy: none, search: none, accounts: none, addPgn: none),
       context: tester.element(find.byType(SizedBox)),
     );
     return view().actions(menu);
@@ -65,6 +58,7 @@ void main() {
     tester,
   ) async {
     expect(newOn(await actions(tester)), isTrue);
+    expect(view().menus, [TopMenu.file, TopMenu.view]);
     run.running = true;
     expect(newOn(await actions(tester)), isFalse);
   });

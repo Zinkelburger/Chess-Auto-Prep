@@ -31,7 +31,7 @@ StatusAction? retryAction(StudyProblem problem, StudyOutcome became) =>
       null => null,
     };
 
-/// The study panel's main commands, which the Actions menu offers too: the
+/// The study panel's main commands, which the File menu offers too: the
 /// same dialogs whichever of the two they are asked from.
 Future<void> newStudy(
   BuildContext context,

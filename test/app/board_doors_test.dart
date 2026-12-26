@@ -1,6 +1,6 @@
 // The ways a position comes onto a board from outside a file, on their
 // own: a find from the Positions, Ctrl+V on a mode's own screen, and the
-// board's entries in the Actions menu.
+// board's entries in the menus.
 import 'dart:async';
 
 import 'package:chess_auto_prep/app/board_doors.dart';
@@ -282,7 +282,7 @@ void main() {
     });
   });
 
-  group('the board\'s entries in the Actions menu', () {
+  group('the board\'s entries in the menus', () {
     Future<BuildContext> context(WidgetTester tester) async {
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));
       return tester.element(find.byType(SizedBox));
@@ -297,10 +297,10 @@ void main() {
     ) async {
       final at = await context(tester);
       expect(labels(doors.entries(at)), [
-        AppKey.paste.action,
         'Edit position…',
+        AppKey.paste.action,
       ]);
-      expect(labels(doors.entries(at, paste: false)).first, 'Paste FEN');
+      expect(labels(doors.entries(at, paste: false)).last, 'Paste FEN');
     });
 
     testWidgets('save only the scratch board chosen before a paste completes', (

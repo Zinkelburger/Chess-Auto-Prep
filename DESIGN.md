@@ -189,7 +189,7 @@ Dark blue-grey neutrals with a single clear blue; all other colour is semantic.
 ## Layout
 
 The window is a top bar (the `«` that hides the list column and brings it back,
-mode name, Actions, Settings), a document tab strip,
+mode name, menus, Settings), a document tab strip,
 an optional left list column, then the workspace: the board column beside the
 reading card's panes. The board and the card start on one line, with the same
 16px around and between them; that gutter is the divider, and no line is drawn
@@ -277,7 +277,7 @@ active pane's a brighter grey. Dividers between panes are 1px lines with a
 - **Primary (filled):** ink on Blue Fill; one per surface, for applying or completing.
 - **Outlined:** ink in a Button Outline stroke; the default secondary action.
 - **Text:** blue accent, for light actions inside rows and bars.
-- **Disabled:** Disabled Fill / Disabled Ink. Options that cannot apply are hidden with a one-line reason rather than shown greyed; a menu entry with nothing to act on now is shown off.
+- **Disabled:** Disabled Fill / Disabled Ink. Options that cannot apply are hidden with a one-line reason rather than shown greyed; a menu entry that must wait a moment is shown off.
 - **Tool buttons:** `tool_button`, an icon-only button in a bar or list header: the symbol at 18px, a compact square, always a tooltip. As a toggle it is drawn in the blue accent while on. Inside a row (a stepper, a chip, a remove or open button beside the row's text) it takes the 16px symbol size; tab closers keep theirs.
 - **Segments:** `segments`, a few answers side by side (`Read | Edit`, `White | Black`): compact, no tick on the chosen one, so a segment never grows when picked.
 - **Hover / Focus:** no splash and no highlight wash; Material's state layer only.
@@ -289,7 +289,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 |---|---|---|
 | New / Add | add | `New repertoire…` makes one; `Add player…` puts one in a set |
 | Open / Import | file_open_outlined | `Open PGN file…` reads into a tab; `Import course PGN…` copies into the library |
-| Save | save_outlined | `Save` |
+| Save | none | `Save` |
 | Save a copy / Export | save_as_outlined | `Save a copy…`, `Export games…` |
 | Send | cloud_upload_outlined | `Send to Lichess…` |
 | Download | download | `Get games`, `Download TWIC…` |
@@ -311,7 +311,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 2. A labelled button carries a symbol only for a verb in the table, at `IconSize.action`; Cancel, Close, Done and Try again never do.
 3. Icon-only buttons live in bars and list headers and always have a tooltip. Where a key does the same, the tooltip comes from `AppKey.tip`, and the label is the AppKey's own wording, so one key has one name.
 4. `…` exactly when the command asks something (a name, a file, a confirmation) before acting; the same label in button and menu form.
-5. Every button that creates, imports or runs in a mode is also an entry in that mode's Actions menu.
+5. A button and a menu row that do the same carry the same label. A row whose control is always on the same screen is left out of the top bar's menus; its key stays, and Settings lists it.
 6. Every menu keeps a 16px symbol slot on every row once any row has a symbol (`menu_entry` does it).
 7. The filled button completes the pane's task: never a retry, never a copy, never one per list row; one per pane.
 
@@ -328,12 +328,12 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Page:** Moves alone has no strip and no frame; its `+ Tools` is at the end of the row with the arrows, as Lichess has its menu, and covers no words.
 
 ### Menus
-- **Style:** Raised Panel, 1px outline, 8px radius, 32px rows with the body-small label. Every menu row is a `menu_entry` (the top bar's Actions and mode menus, a row's `⋯`, a pane's `+`) or a `showActionContextMenu` row (right-click menus), and they look the same.
+- **Style:** Raised Panel, 1px outline, 8px radius, 32px rows with the body-small label. Every menu row is a `menu_entry` (the top bar's menus, a row's `⋯`, a pane's `+`) or a `showActionContextMenu` row (right-click menus), and they look the same.
 - **Opening:** at once, with no fade, grow or slide; a right-click menu, a move's included, appears under the pointer on the release.
 - **Keys:** while a menu is open the keys are its own: the arrows walk its rows, Enter picks one, Esc closes it and nothing else. A button's menu is an `app_menu`.
 - **Symbols:** an entry's symbol sits in muted ink in a 16px slot before the label, the verb table's symbol where it has one: copy for Copy line PGN / Copy FEN, a bin for Delete from here, an up arrow for Promote variation, a tick for Make main line, a speech mark for Comment this move, the move list's play and stop marks for the quiz markers. In every menu, once one row has a symbol, rows without one keep the slot empty so the labels line up.
 - **What it will touch:** in the menu of a move, the row the pointer or the arrow keys are on tints the moves it would act on (`selectedTint`): the variation for Promote variation, the move and all after it for Delete from here, the line so far for Copy line PGN. No other row tints anything.
-- **Actions menu:** named sections for the work, then two submenus: `Copy`, and `View` for everything about the window itself (splits, tabs, Positions, full screen, Reset workspace layout). Each mode's own create, import and run buttons are there too, with the button's label, symbol and enabled state; an entry with nothing to act on (Train this chapter on the analysis board) is shown off.
+- **Top bar's menus:** `File` (what comes in and goes out), `Board` (the position), sometimes one named for the mode's work (`Repertoire`, `Game`, `Player`) and `View` (the window), always in that order beside the mode's name, in ink at the body size. Eight rows at most, the common ones first, with the key at the end; no symbols, headings, rules or submenus, and none ever scrolls. A row for a passing state (a job running) is shown off; one that cannot apply to what is open is left out, and so is a menu with no rows. While one is open, the pointer over the next or ← and → turns to it.
 
 ### Inputs / Fields
 - Empty fields contain no example text or typing prompts. Keep names on labels, search purposes in accessible names and hover help, and required formats in labels. New names start blank; saved values and functional settings remain visible.
@@ -355,7 +355,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 
   What a search or a filter finds shows from its first row; with it cleared the list is back at the open row, or where it was.
 
-  The buttons carry the same names as in Actions. Headings inside a list are `SectionLabel`s; the count over a list in a pane (`12 of 340`), with its `Filters` or `Clear filters` at the end, is a `CountLine`.
+  The buttons carry the same names as in the menus. Headings inside a list are `SectionLabel`s; the count over a list in a pane (`12 of 340`), with its `Filters` or `Clear filters` at the end, is a `CountLine`.
 - **Page and board:** a mode with a page and a board (Players) opens a row of the page on the board. The board's column starts with the back arrow and the name of the list left, which is found as it was: its group, search and place. In a group it ends that line with `‹ 3 of 18 ›`, so the next one needs no way back.
 - **Tables:** a table wider than its page scrolls sideways with its scrollbar always shown; a crosstable heads its opponents with their places, not their names, and has no such columns for two players. A cell with no value is a muted `–`.
 - **Rows:** `list_row`: fixed height, the whole row a click target, ink on the window, the selected row filled in Selection Grey. A row with actions ends in its `⋯` button, which shows only on the row under the pointer, the one the keyboard is on and the selected one; its room is kept on the others, so no word moves. A right click or Shift+F10 opens the same menu on any row. A row says the name, as much of it as fits, and the one fact that helps to choose it (`2 due`, the result), on the same line; what every row would repeat (`12 lines`, `3 chapters`) is on hover, and when its file was last written is nowhere; a name cut short is whole on hover, and where names differ only at their end (`2.Nc3 Nf6 3.f4 #7`) it is the middle that is cut. Numbers right-aligned in mono gutters (engine score 54px, explorer games 96px).

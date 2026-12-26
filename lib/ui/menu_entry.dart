@@ -4,7 +4,7 @@ import 'action_context_menu.dart';
 import 'app_action.dart';
 import 'theme.dart';
 
-/// One row of a menu: the top bar's Actions, a row's `⋯`, a pane's `+`.
+/// One row of a menu: the top bar's, a row's `⋯`, a pane's `+`.
 ///
 /// Every menu in the app is built from these so its rows look the same: the
 /// symbol in muted ink in a 16px slot before the label, the key at the end.

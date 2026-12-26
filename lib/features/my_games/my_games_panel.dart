@@ -86,7 +86,7 @@ class _MyGamesPanelState extends State<MyGamesPanel> {
     return ColumnAction(
       label: label,
       short: short,
-      tooltip: playLabel(trainer, ready: ready),
+      tooltip: _playLabel(trainer, ready: ready),
       onPressed: widget.onPlay,
     );
   }
@@ -136,9 +136,8 @@ class _MyGamesPanelState extends State<MyGamesPanel> {
   );
 }
 
-/// What playing the puzzles is called in the Actions menu, and on hover over
-/// the column's button.
-String playLabel(PuzzleTrainer trainer, {required int ready}) =>
+/// What playing the puzzles is called on hover over the column's button.
+String _playLabel(PuzzleTrainer trainer, {required int ready}) =>
     trainer.up != null
     ? 'Show puzzle'
     : trainer.run != null

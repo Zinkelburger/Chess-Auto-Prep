@@ -30,9 +30,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// `Edit opening books` in the Actions menu.
-  Future<void> editBooks(WidgetTester tester) =>
-      chooseAction(tester, 'Edit opening books');
+  /// `Edit opening books` in the menu of the list.
+  Future<void> editBooks(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit opening books'));
+    await tester.pumpAndSettle();
+  }
 
   testWidgets('the books take the list\'s place, a repertoire is ticked out, '
       'and the arrow brings the list back', (tester) async {

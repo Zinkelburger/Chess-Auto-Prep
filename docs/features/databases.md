@@ -81,10 +81,9 @@ Reached from the mode menu (`Databases`, in the `Data & engines` group of
   them.` with `Index games` (`Stop` while it runs). Where the panes are one
   switch it is over `Filters` and `Game` too while the search has a position,
   material or castling in it.
-- **Actions menu** — `Open in PGN Viewer`, `Paste PGN or FEN`, `Edit
-  position…`, `Position from the open board` and `Flip board` in a `Board`
-  group, and the page's buttons in a `Databases` group: `Download TWIC…`
-  (where offered), `Import PGN…`, `Refresh`.
+- **Menus** — File: `Import PGN…`, `Download TWIC…` (where offered) and, with a
+  game up, `Open in PGN Viewer`; Board: `Flip board`, `Edit position…`, `Paste
+  PGN or FEN` and `Position from the open board`.
 
 ## Actions
 

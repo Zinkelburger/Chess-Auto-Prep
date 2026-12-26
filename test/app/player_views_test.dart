@@ -99,14 +99,7 @@ void main() {
     final ModeMenu menu = (
       editing: ValueNotifier(false),
       board: () => const [],
-      dialogs: (
-        saveCopy: none,
-        saveHeld: none,
-        search: none,
-        accounts: none,
-        addPgn: none,
-        newBook: none,
-      ),
+      dialogs: (saveCopy: none, search: none, accounts: none, addPgn: none),
       context: tester.element(find.byType(SizedBox)),
     );
     return menu;
@@ -151,16 +144,15 @@ void main() {
     ];
 
     testWidgets('until the directory is read, offers nothing to do to '
-        'them but going back', (tester) async {
+        'them', (tester) async {
       final view = analysis();
       w.parts.players.analysis.player = null;
       final actions = view.actions(await menu(tester));
-      for (final label in [...forAPlayer, 'Get games…']) {
+      for (final label in ['Add PGN…', 'Add master games…']) {
         expect(on(actions, label), isFalse, reason: label);
       }
-      entry(actions, 'Back to all players')!.run!();
-      expect(w.requests.onPage, isTrue);
-      expect(view.screen(const {}), isNotNull);
+      expect(entry(actions, 'Get games…'), isNull);
+      expect(entry(actions, 'Add line to prep study'), isNull);
     });
 
     testWidgets('the column retries the pending save after entry reloads '
@@ -199,7 +191,7 @@ void main() {
       for (final label in forAPlayer) {
         expect(on(actions, label), isTrue, reason: label);
       }
-      expect(on(actions, 'Get games…'), isFalse);
+      expect(entry(actions, 'Get games…'), isNull);
       final now = w.parts.players.directory.players.single;
       final online = now.edited({'lichess': 'alex'});
       await tester.runAsync(

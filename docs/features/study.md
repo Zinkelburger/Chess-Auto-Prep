@@ -48,9 +48,10 @@ be deleted. The study menu (**Study actions**) provides **Import chapters…**,
 PGN** and **Delete study…**, plus **Retry save** when a write failed.
 A new study, an import or a rename that was not saved also says so with **Retry
 save** beside the sentence, in the status bar or the dialog that asked, whatever
-the sidebar lists; asked for another study first, it saves both. Actions
-▸ File has **New study…**, **New chapter…**, **Import chapters…** and **Send
-to Lichess…** too, off where the panel's are.
+the sidebar lists; asked for another study first, it saves both. The File
+menu has **New study…**, **Open PGN file…** and, with a study open,
+**New chapter…**, **Send to Lichess…**, **Save a copy…**, **Open in PGN Viewer**
+and **Close file**.
 
 ## Import and export
 
@@ -120,12 +121,12 @@ with any moves held so far. A chapter is headed by the name the list and the tab
 give it, with its players, result, event and year under that; it opens on its
 moves alone; **Train**,
 **Game review**, **Solitaire**, **My books**, **Explorer** and **Analysis**
-open under them from the card's `+` or the Actions. **Read in PGN Viewer**
+open under them from the card's `+`. File ▸ **Open in PGN Viewer**
 shows the chapter among the study's games in the viewer; its **Open in
 Study** comes back.
 
-On Edit the strip under the moves has the glyphs and the comment field;
-Actions ▸ **Edit** turns the switch too. A move's menu includes **Comment this move**
+On Edit the strip under the moves has the glyphs and the comment field.
+A move's menu includes **Comment this move**
 and **Add line to study…**, and can be opened by right-click, Shift+F10, or
 the context-menu key while its move token is focused. Move-quality glyphs and
 positional evaluations are separate groups, so choosing `±` keeps an existing
@@ -135,7 +136,7 @@ visible **Quiz starts here** and **Quiz ends here** toggles control the same
 
 **Game review** is the viewer's (see [pgn-viewer](pgn-viewer.md)), with
 `Annotate PGN` on, so the review's marks and lines go into the chapter.
-**Analyze all games** (Actions, or the review's `Analyze all N games`)
+**Analyze all games** (Game, or the review's `Analyze all N games`)
 reviews every chapter without a review, one after another, while the user
 clicks through them.
 

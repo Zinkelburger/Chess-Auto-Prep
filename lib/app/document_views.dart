@@ -25,7 +25,6 @@ import '../workspace/book/board_book.dart';
 import '../workspace/book/board_book_pane.dart';
 import '../workspace/book/book_chip.dart';
 import '../workspace/book/repertoire_shelf.dart' show BookFileRef;
-import '../workspace/document/document_actions.dart';
 import '../workspace/document/game_ordering.dart';
 import '../workspace/document/session_results.dart';
 import '../workspace/document/study_drafts.dart';
@@ -40,8 +39,8 @@ import 'read_edit.dart';
 import 'workspace_requests.dart';
 
 /// The three modes whose list opens a document: Repertoires, the viewer and
-/// Study. They share the Actions menu and differ in the list and in the one
-/// file entry.
+/// Study. They share the File and Board menus and differ in the list and in
+/// the one file entry.
 abstract base class DocumentModeView extends ModeView {
   DocumentModeView(
     super.workspace,
@@ -54,8 +53,9 @@ abstract base class DocumentModeView extends ModeView {
 
   final WorkspaceRequests requests;
 
-  /// Pasting a repertoire in Repertoires, closing the file elsewhere.
-  AppAction get fileEntry;
+  /// Pasting a repertoire in Repertoires, closing the file elsewhere; null
+  /// with none to close.
+  AppAction? get fileEntry;
 
   @override
   Listenable get changes => Listenable.merge([
@@ -67,7 +67,7 @@ abstract base class DocumentModeView extends ModeView {
   ]);
 
   /// What the mode's list makes or brings in, as its buttons do: first in
-  /// the File group.
+  /// the File menu.
   List<AppAction> makes(ModeMenu menu) => const [];
 
   /// What the mode does with the document, after the file entries.
@@ -79,16 +79,16 @@ abstract base class DocumentModeView extends ModeView {
     AppAction(
       AppKey.openFile.action,
       () => unawaited(requests.openPgnFile()),
-      icon: AppIcons.open,
       shortcut: AppKey.openFile.label,
-      group: 'File',
+      menu: TopMenu.file,
     ),
-    fileEntry,
+    ?fileEntry,
     ...works(menu),
-    ...documentEntries(menu),
-    ...menu.board(),
-    ...tabActions(tabs, layout: layout),
+    ...documentEntries(menu, copy: keepsCopies),
   ];
+
+  /// Whether the File menu keeps a copy of what is open.
+  bool get keepsCopies => true;
 }
 
 /// The PGN Viewer and Study: one card for reading a game and editing it.
@@ -189,17 +189,20 @@ abstract base class _ReadingView extends DocumentModeView {
   bool get quietReading => true;
 
   /// The engine, which a quiet board has no control on screen for: here,
-  /// so it can be found.
+  /// so it can be found. Off at any time, on only while the whole game is on
+  /// view: it would read a hidden answer out.
   @override
-  List<AppAction> paneActions(ValueNotifier<bool> editing) => [
-    for (final action in documentActions(
-      session: workspace.session,
-      analysis: workspace.analysis,
-      editing: editing,
-      onSaveCopy: () {},
-    ))
-      if (action.label case 'Engine on' || 'Engine off') action,
-  ];
+  List<AppAction> get paneActions {
+    final analysis = workspace.analysis;
+    return [
+      AppAction(
+        analysis.enabled ? 'Engine off' : 'Engine on',
+        analysis.enabled || workspace.session.shownTo == null
+            ? () => unawaited(analysis.turn(!analysis.enabled))
+            : null,
+      ),
+    ];
+  }
 
   /// After a solitaire game, the next one to play: the next game of the
   /// file, or null when there is none to go to.
@@ -238,54 +241,59 @@ abstract base class _ReadingView extends DocumentModeView {
   @override
   bool get offersNewAnalysis => false;
 
-  /// The same file in the other mode, on the same game.
-  AppAction get _otherMode;
+  /// The same file in the other mode, on the same game; null for one the
+  /// other mode does not read.
+  AppAction? get _otherMode;
+
+  /// Game only while there is a game to do something with.
+  @override
+  List<TopMenu> get menus => [
+    TopMenu.file,
+    TopMenu.board,
+    if (workspace.session.chapter != null) TopMenu.game,
+    TopMenu.view,
+  ];
 
   @override
-  List<AppAction> actions(ModeMenu menu) {
+  List<AppAction> actions(ModeMenu menu) => [
+    ...super.actions(menu),
+    ?_otherMode,
+    ?closeEntry,
+    if (workspace.session.chapter != null) ..._gameActions(),
+  ];
+
+  /// Last in the File menu, as Close is.
+  AppAction? get closeEntry;
+
+  @override
+  AppAction? get fileEntry => null;
+
+  List<AppAction> _gameActions() {
     final autoplay = _modes.autoplay;
-    final open = workspace.session.chapter != null;
+    final review = workspace.review;
+    final playing = _solitaire?.active == true;
     return [
-      ...super.actions(menu).where(_keeps),
       AppAction(
-        workspace.review?.running == true ? 'Stop analysis' : 'Analyze game',
-        !open || (_solitaire?.active == true && _solitaire?.finished == false)
-            ? null
-            : analyze,
-        icon: AppIcons.run,
-        group: 'Game',
+        review?.running == true ? 'Stop analysis' : 'Analyze game',
+        playing && _solitaire?.finished == false ? null : analyze,
+        menu: TopMenu.game,
       ),
+      if (review?.canReviewAll == true)
+        AppAction('Analyze all games', _analyzeAll, menu: TopMenu.game),
       AppAction(
-        'Analyze all games',
-        workspace.review?.canReviewAll == true ? _analyzeAll : null,
-        icon: AppIcons.run,
-        group: 'Game',
-      ),
-      AppAction(
-        _solitaire?.active == true ? 'Stop solitaire' : 'Solitaire chess',
-        !open || workspace.review?.running == true ? null : solitaire,
-        icon: AppIcons.solitaire,
-        group: 'Game',
+        playing ? 'Stop solitaire' : 'Solitaire chess',
+        review?.running == true ? null : solitaire,
+        menu: TopMenu.game,
       ),
       AppAction(
         autoplay.playing ? 'Stop playing' : 'Play through',
-        open ? autoplay.toggle : null,
+        autoplay.toggle,
         shortcut: AppKey.play.label,
-        group: 'Board',
+        menu: TopMenu.game,
       ),
-      AppAction(
-        'Add game to study…',
-        open ? _addGame : null,
-        icon: AppIcons.add,
-        group: 'Game',
-      ),
-      _otherMode,
+      AppAction('Add game to study…', _addGame, menu: TopMenu.game),
     ];
   }
-
-  /// Whether the menu keeps one of the document actions every mode with
-  /// a file offers.
-  bool _keeps(AppAction action) => true;
 
   void _addGame() =>
       unawaited(requests.studies.add([?gameDraft(workspace.session)]));
@@ -429,69 +437,72 @@ final class ViewerView extends _ReadingView {
 
   /// A study read here goes to Study on the same chapter.
   @override
-  AppAction get _otherMode =>
-      AppAction('Open in Study', switch (_modes.studies.open) {
-        final study? => () => unawaited(
-          requests.openStudy(study, chapter: workspace.session.game ?? 0),
-        ),
-        null => null,
-      }, group: 'File');
-
-  /// A file is read here, not kept as a copy: its File actions are opening
-  /// and closing it, then the games list's own.
-  @override
-  bool _keeps(AppAction action) => action.label != 'Save a copy…';
-
-  @override
-  List<AppAction> actions(ModeMenu menu) => [
-    ...super.actions(menu),
-    AppAction(
-      'Add mistakes to puzzles',
-      workspace.review?.annotated == true && !workspace.review!.running
-          ? () => unawaited(_addMistakes())
-          : null,
-      icon: AppIcons.add,
-      group: 'Game',
+  AppAction? get _otherMode => switch (_modes.studies.open) {
+    final study? => AppAction(
+      'Open in Study',
+      () => unawaited(
+        requests.openStudy(study, chapter: workspace.session.game ?? 0),
+      ),
+      menu: TopMenu.file,
     ),
-    AppAction(
-      'Filter games',
-      _modes.viewer.file == null ? null : () => show(WorkspaceTab.filter),
-      icon: AppIcons.filter,
-      group: 'File',
-    ),
-    ..._listActions(menu.context),
+    null => null,
+  };
+
+  /// A file is read here, not kept as a copy.
+  @override
+  bool get keepsCopies => false;
+
+  /// What goes out of the whole file. Filtering, ordering and following a
+  /// player are over the games themselves.
+  @override
+  List<AppAction> works(ModeMenu menu) => _outgoing(menu.context);
+
+  @override
+  List<AppAction> _gameActions() => [
+    ...super._gameActions(),
+    if (workspace.review case final review? when review.annotated)
+      AppAction(
+        'Add mistakes to puzzles',
+        review.running ? null : () => unawaited(_addMistakes()),
+        menu: TopMenu.game,
+      ),
   ];
 
-  /// What is done to the list of games, in the Actions menu and behind the
-  /// `⋯` beside the file's name.
+  /// Behind the `⋯` beside the file's name: what is done to the games listed.
   List<AppAction> _listActions(BuildContext context) {
     final viewer = _modes.viewer;
     final several = viewer.games.length > 1;
-    final ready = viewer.file != null && !_modes.filter.busy;
     return [
       AppAction(
         'Order games…',
         several ? () => unawaited(orderGamesOf(context, viewer)) : null,
-        group: 'File',
       ),
       AppAction(
         'Follow a player…',
         several ? () => unawaited(followPlayerOf(context, viewer)) : null,
-        group: 'File',
       ),
+      ..._outgoing(context),
+    ];
+  }
+
+  List<AppAction> _outgoing(BuildContext context) {
+    final viewer = _modes.viewer;
+    if (viewer.file == null) return const [];
+    final busy = _modes.filter.busy;
+    return [
       AppAction(
         'Export games…',
-        ready
-            ? () => unawaited(exportViewerPgn(context, viewer, requests.say))
-            : null,
+        busy
+            ? null
+            : () => unawaited(exportViewerPgn(context, viewer, requests.say)),
         icon: AppIcons.saveCopy,
-        group: 'File',
+        menu: TopMenu.file,
       ),
       AppAction(
         'Add games to study…',
-        ready ? _addSelection : null,
+        busy ? null : _addSelection,
         icon: AppIcons.add,
-        group: 'File',
+        menu: TopMenu.file,
       ),
     ];
   }
@@ -525,16 +536,13 @@ final class ViewerView extends _ReadingView {
         shortcut: AppKey.openFile.label,
       ),
       ..._listActions(context),
-      fileEntry,
+      ?closeEntry,
     ],
   );
 
   @override
-  AppAction get fileEntry => AppAction(
-    'Close file',
-    _modes.viewer.file == null ? null : () => unawaited(requests.closeFile()),
-    group: 'File',
-  );
+  AppAction? get closeEntry =>
+      _modes.viewer.file == null ? null : _closeFile(requests);
 }
 
 /// Study: the studies and their chapters, and the quiz markers a
@@ -589,13 +597,15 @@ final class StudyView extends _ReadingView {
 
   /// The chapter in the PGN Viewer, to read it with the file's games list.
   @override
-  AppAction get _otherMode =>
-      AppAction('Read in PGN Viewer', switch (workspace.session.source) {
-        final study? => () => unawaited(
-          requests.readInViewer(study, game: workspace.session.game),
-        ),
-        null => null,
-      }, group: 'File');
+  AppAction? get _otherMode => switch (workspace.session.source) {
+    final study? => AppAction(
+      'Open in PGN Viewer',
+      () =>
+          unawaited(requests.readInViewer(study, game: workspace.session.game)),
+      menu: TopMenu.file,
+    ),
+    null => null,
+  };
 
   @override
   MoveMenu get moveMenu =>
@@ -604,53 +614,49 @@ final class StudyView extends _ReadingView {
   @override
   Listenable get changes => Listenable.merge([super.changes, _modes.studies]);
 
-  /// The study panel's own buttons, from the menu.
+  /// The study panel's own `+` buttons, from the menu.
   @override
   List<AppAction> makes(ModeMenu menu) {
     final studies = _modes.studies;
     final busy = studies.busy;
-    final open = studies.open != null;
     final context = menu.context;
     return [
       AppAction(
         'New study…',
         busy ? null : () => unawaited(newStudy(context, studies, _became)),
-        icon: AppIcons.add,
-        group: 'File',
+        menu: TopMenu.file,
       ),
-      AppAction(
-        'New chapter…',
-        busy || !open
-            ? null
-            : () => unawaited(
-                newStudyChapter(context, workspace.session, requests.say),
-              ),
-        icon: AppIcons.add,
-        group: 'File',
-      ),
-      AppAction(
-        'Import chapters…',
-        busy
-            ? null
-            : () => unawaited(importChapters(context, studies, _became)),
-        icon: AppIcons.open,
-        group: 'File',
-      ),
-      if (studies.sender != null)
+      if (studies.open != null)
+        AppAction(
+          'New chapter…',
+          busy
+              ? null
+              : () => unawaited(
+                  newStudyChapter(context, workspace.session, requests.say),
+                ),
+          menu: TopMenu.file,
+        ),
+    ];
+  }
+
+  @override
+  List<AppAction> works(ModeMenu menu) {
+    final studies = _modes.studies;
+    return [
+      if (studies.sender != null && studies.open != null)
         AppAction(
           'Send to Lichess…',
-          busy || !open
+          studies.busy
               ? null
               : () => unawaited(
                   sendStudyToLichess(
-                    context,
+                    menu.context,
                     studies,
                     workspace.session,
                     onLogIn: lichessLogin,
                   ),
                 ),
-          icon: AppIcons.send,
-          group: 'File',
+          menu: TopMenu.file,
         ),
     ];
   }
@@ -680,11 +686,12 @@ final class StudyView extends _ReadingView {
   /// A study opens from the list beside it, not the viewer's, so whatever
   /// is on the board is what there is to close.
   @override
-  AppAction get fileEntry => AppAction(
-    'Close file',
-    workspace.session.source == null
-        ? null
-        : () => unawaited(requests.closeFile()),
-    group: 'File',
-  );
+  AppAction? get closeEntry =>
+      workspace.session.source == null ? null : _closeFile(requests);
 }
+
+AppAction _closeFile(WorkspaceRequests requests) => AppAction(
+  'Close file',
+  () => unawaited(requests.closeFile()),
+  menu: TopMenu.file,
+);
