@@ -44,6 +44,15 @@ void main() {
     (steps) => _Run(steps).run().timeout(const Duration(seconds: 30)),
     runs: 120,
     regressions: const [
+      // The same tab closed twice while its chapter is being saved.
+      [
+        (_Do.open, 0, hurried: false),
+        (_Do.open, 41, hurried: false),
+        (_Do.closeFile, 0, hurried: false),
+        (_Do.comment, 1, hurried: true),
+        (_Do.close, 1237, hurried: true),
+        (_Do.close, 1956, hurried: false),
+      ],
       // Back to an empty board that is gone, with another in the row.
       [
         (_Do.open, 1315, hurried: false),
@@ -518,10 +527,12 @@ final class _Run {
     final documents = w.requests.documents;
     final closes = documents.tabs.tabOf(id).closes;
     _shut.add(id);
-    // One closed already is on its way out for the first of the two.
-    if (closes) _closed.putIfAbsent(id, () => true);
+    // One closed already is on its way out for the first of the two, which
+    // answers whether it went.
+    final first = closes && !_closed.containsKey(id);
+    if (first) _closed[id] = true;
     final closed = await documents.close(id);
-    if (closes && !closed && documents.tabs.isOpen(id)) {
+    if (first && !closed && documents.tabs.isOpen(id)) {
       if (_closed.containsKey(id)) _closed[id] = false;
     }
   }

@@ -294,8 +294,10 @@ final class PuzzleTrainer extends ChangeNotifier {
     // First, so a check under way is noted as called off.
     _cancelTimers();
     _stopChecking();
+    // Taking the move off the board tells the window, which may have put the
+    // puzzle down for that already.
     _left = (
-      up: _up!,
+      up: _up ?? _left?.up ?? up,
       cursor: _set.isOpen && _session.game == up.puzzle.index
           ? _session.cursor.value
           : up.frontier,

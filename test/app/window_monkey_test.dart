@@ -44,6 +44,12 @@ void main() {
             Open(Mode.players, 'p3'),
             On(Pick.tap, 'New prep study'),
           ], hurried: true),
+          // The puzzles left while the move tried is being checked.
+          Sitting(Profile.mine, [
+            Sit(SitAct.play, 3),
+            Sit(SitAct.wrong),
+            Part(MyGamesPart.openings),
+          ]),
           // A move played while the lines' new chapter was being made.
           Sitting(Profile.repertoire, [
             On(Pick.rightTap, 'Actions', 2),
