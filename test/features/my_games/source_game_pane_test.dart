@@ -98,7 +98,7 @@ void main() {
       reason: 'what came of the move is part of the answer',
     );
     expect(find.text('Open the game'), findsNothing);
-    await tester.tap(find.text('1.e4', findRichText: true));
+    await tester.tap(find.text('1. e4', findRichText: true));
     expect(opened, isEmpty, reason: 'the game waits for the answer');
 
     w.trainer.showSolution();
@@ -110,7 +110,7 @@ void main() {
     expect(opened.single.$2, isNull, reason: 'at the puzzle');
 
     // A move clicked opens the game just after it.
-    await tester.tap(find.text('1.e4', findRichText: true));
+    await tester.tap(find.text('1. e4', findRichText: true));
     expect(opened.last.$2, 1);
   });
 
