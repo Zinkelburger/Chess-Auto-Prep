@@ -90,7 +90,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('compact navigation preserves searches and split preferences '
+  testWidgets('the one column keeps its page, searches and split preferences '
       'through wide windows, hiding, positions and reset', (tester) async {
     await open(tester, Mode.repertoires, const Size(1280, 720));
     final navigation = find.byType(NavigationPages);
@@ -107,7 +107,9 @@ void main() {
     final snapshot = layout.snapshot();
     await tester.binding.setSurfaceSize(const Size(1680, 1000));
     await tester.pumpAndSettle();
-    expect(navigation, findsNothing);
+    expect(navigation, findsOneWidget, reason: 'one column at every width');
+    expect(tester.getSize(navigation).width, listColumnWidth);
+    expect(find.text('Your repertoires'), findsNothing);
     expect(tester.widget<TextField>(chapterSearch).controller!.text, 'Main');
     expect(layout.snapshot(), snapshot);
     await tester.binding.setSurfaceSize(const Size(1280, 720));

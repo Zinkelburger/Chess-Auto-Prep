@@ -70,7 +70,7 @@ void main() {
         home: Scaffold(
           body: StatusHost(
             child: SizedBox(
-              width: outlineColumnWidth,
+              width: listColumnWidth,
               child: OutlinePanel(
                 outline: outline,
                 library: fixture.library,

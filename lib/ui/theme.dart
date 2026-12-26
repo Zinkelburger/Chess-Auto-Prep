@@ -20,15 +20,6 @@ const tightInset = 3.0;
 /// chapter's name on one row. The divider takes it down to [paneMinWidth].
 const listColumnWidth = 260.0;
 
-/// Below this width, library and chapters share a navigation column so the
-/// board and Repertoires' two reading/tool panes retain useful space.
-/// The breakpoint follows the text scale.
-const navigationSideBySideMinWidth = 1480.0;
-
-/// How wide the chapter outline between the list and the board starts out:
-/// room for a chapter's name and the start of its lines.
-const outlineColumnWidth = 220.0;
-
 /// How tall one row of the outline is, and how far a line sits in under the
 /// chapter it belongs to.
 const outlineRowHeight = 30.0;

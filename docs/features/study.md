@@ -141,7 +141,8 @@ reviews every chapter without a review, one after another, while the user
 clicks through them.
 
 **Train** opens the shared trainer inside Study. Choose **This chapter**
-or **Whole study**. **Training sides…** assigns each chapter's practice side,
+or **Whole study**. **Training sides…**, in the `⋯` and beside the count of
+chapters that have none, assigns each chapter's practice side,
 with **Set missing to White/Black** for bulk setup and individual overrides.
 These choices are one undoable document edit and do not flip the board.
 Configured chapters remain trainable when other chapters lack a side. Incomplete

@@ -129,6 +129,9 @@ final class TrainingQueues {
     ], progress.reviews);
   }();
 
+  /// Whether a review takes every learned line of the scope, due or not.
+  bool get reviewsAll => _options.reviewAll && _selection.picked.isEmpty;
+
   static int _sitting(int count, int limit) =>
       limit == 0 || count < limit ? count : limit;
 

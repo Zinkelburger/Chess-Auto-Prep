@@ -77,13 +77,14 @@ class RecapView extends StatelessWidget {
   List<Widget> _ways() {
     final TrainingQueues(:reviewCount, :learnCount, :scopeDue) = trainer.queues;
     final due = scopeDue > 0 && reviewCount > 0;
+    final review = reviewLabel(trainer.queues);
     Widget way(String label, VoidCallback go, {bool first = false}) => first
         ? FilledButton(onPressed: go, child: Text(label))
         : OutlinedButton(onPressed: go, child: Text(label));
     return [
-      if (due) way('Review $reviewCount', trainer.review, first: true),
+      if (due) way(review, trainer.review, first: true),
       way('Back to lines', trainer.leave, first: !due),
-      if (!due && reviewCount > 0) way('Review $reviewCount', trainer.review),
+      if (!due && reviewCount > 0) way(review, trainer.review),
       if (learnCount > 0) way('Learn $learnCount', trainer.learn),
     ];
   }
