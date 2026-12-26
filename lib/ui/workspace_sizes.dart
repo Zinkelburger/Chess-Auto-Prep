@@ -15,19 +15,17 @@ const boardComfortSide = 480.0;
 const cardStartShare = 0.45;
 
 /// The narrowest the rows under the board get, however small it is: the
-/// move field, the game counter and the engine.
+/// game counter, the engine and a move being typed.
 const underBoardMinWidth = 280.0;
 
-/// The gap under the board and the row with the move field, always there.
-const underBoardHeight = Space.m + navRowHeight;
+/// The gap under the board, and the height it leaves under itself besides the
+/// engine's room: the game counter's row, in every mode, so that the board is
+/// the same in one without a counter. The box of a move being typed fits it.
+const underBoardGap = Space.xs;
+const underBoardHeight = underBoardGap + navRowHeight;
 
 /// The fewest engine lines a low window shows at once; the rest scroll.
 const engineLeastRows = 2;
-
-/// The game counter at the end of the row under the board, and how much room
-/// has to be left before it for a refused move's words.
-const gameCounterWidth = 176.0;
-const moveFeedbackMinWidth = 140.0;
 
 /// `+ Tools` at the end of the row with the arrows; in less than this beside
 /// them, its symbol alone.

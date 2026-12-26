@@ -631,7 +631,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('a move\'s letters typed in a lesson go to the move field; a '
+  testWidgets('a move\'s letters typed in a lesson are the typed move\'s; a '
       'shortcut\'s do not', (tester) async {
     await pump(tester);
     await tester.tap(find.text('Learn 2'));

@@ -705,9 +705,8 @@ const gameNumberWidth = 52.0;
 /// A digit of the small body text, for a longer number than that.
 const gameDigitWidth = 9.0;
 
-/// The typed-move field under the board: room for `exd8=Q+` and no more,
-/// so the game counter beside it fits on a board 280 pixels wide.
-const moveFieldWidth = 112.0;
+/// The words of a move being typed: room for `exd8=Q+!` and no more.
+const moveFieldWidth = 80.0;
 
 /// The Explorer tab's table: the move gutter, the games gutter, the header
 /// row over them, and the height of one filter chip. The result bar sits after the

@@ -588,20 +588,36 @@ const _keys = {
   'End': (PhysicalKeyboardKey.end, LogicalKeyboardKey.end),
 };
 
-/// Presses and releases one of [_keys] where the keyboard's focus is.
+/// The key of one [character], as a keyboard would have typed it.
+(PhysicalKeyboardKey, LogicalKeyboardKey) _keyOf(String character) => (
+  PhysicalKeyboardKey(character.codeUnitAt(0)),
+  LogicalKeyboardKey(character.toLowerCase().codeUnitAt(0)),
+);
+
+/// Presses and releases one of [_keys], or the key of one character, where
+/// the keyboard's focus is.
 Future<developer.ServiceExtensionResponse> _press(
   String method,
   Map<String, String> params,
 ) async {
-  final keys = _keys[params['name']];
-  if (keys == null) return _err('name= is one of ${_keys.keys.join(', ')}');
+  final name = params['name'] ?? '';
+  final character = name.length == 1 ? name : null;
+  final keys = character == null ? _keys[name] : _keyOf(character);
+  if (keys == null) {
+    return _err('name= is one character or one of ${_keys.keys.join(', ')}');
+  }
   final (physical, logical) = keys;
   final at = Duration(
     milliseconds: DateTime.now().millisecondsSinceEpoch % (1 << 31),
   );
   _sinceInput.reset();
   for (final event in [
-    KeyDownEvent(physicalKey: physical, logicalKey: logical, timeStamp: at),
+    KeyDownEvent(
+      physicalKey: physical,
+      logicalKey: logical,
+      character: character,
+      timeStamp: at,
+    ),
     KeyUpEvent(physicalKey: physical, logicalKey: logical, timeStamp: at),
   ]) {
     HardwareKeyboard.instance.handleKeyEvent(event);
@@ -612,7 +628,8 @@ Future<developer.ServiceExtensionResponse> _press(
     // ignore: deprecated_member_use
     focus?.call(KeyMessage([event], null));
   }
-  return _ok({'pressed': params['name'], 'frames': await _settle()});
+  final frames = params['settle'] == 'false' ? 0 : await _settle();
+  return _ok({'pressed': name, 'frames': frames});
 }
 
 /// Asks for a window of `width` by `height` and waits until it has it.

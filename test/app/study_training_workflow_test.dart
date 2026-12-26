@@ -54,6 +54,8 @@ void main() {
         ),
         findsOneWidget,
       );
+      // Its row scrolls in a narrow card.
+      await tester.ensureVisible(find.text('Training sides…'));
       await tester.tap(find.text('Training sides…'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Set missing to White'));
@@ -67,6 +69,7 @@ void main() {
         w.lineTrainer.studyDocument!.lines.map(studyOrientation),
         everyElement(Side.white),
       );
+      await tester.ensureVisible(find.text('This chapter'));
       await tester.tap(find.text('This chapter'));
       await tester.pumpAndSettle();
       expect((w.lineTrainer.state as TrainerReady).lines.single.game, 1);
