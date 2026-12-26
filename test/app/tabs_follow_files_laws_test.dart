@@ -44,6 +44,12 @@ void main() {
     (steps) => _Run(steps).run().timeout(const Duration(seconds: 30)),
     runs: 120,
     regressions: const [
+      // Staying in a mode whose file gave way to one for another mode.
+      [
+        (_Do.open, 369, hurried: true),
+        (_Do.open, 715, hurried: true),
+        (_Do.mode, 3225, hurried: false),
+      ],
       // The same tab closed twice while its chapter is being saved.
       [
         (_Do.open, 0, hurried: false),

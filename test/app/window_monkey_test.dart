@@ -46,6 +46,14 @@ void main() {
             Open(Mode.players, 'p3'),
             On(Pick.tap, 'New prep study'),
           ], hurried: true),
+          // A menu opened as the Explorer comes up in its tab.
+          Sitting(Profile.players, [
+            Press(AppKey.analysisBoard, 1),
+            On(Pick.tap, 'Close Explorer'),
+            On(Pick.tap, 'Open tab'),
+            On(Pick.tap, 'Explorer'),
+            On(Pick.tap, 'File'),
+          ]),
           // The puzzles left while the move tried is being checked.
           Sitting(Profile.mine, [
             Sit(SitAct.play, 3),

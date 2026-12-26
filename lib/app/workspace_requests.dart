@@ -255,8 +255,12 @@ final class WorkspaceRequests extends ChangeNotifier {
     // person. Behind a page it does, and is there when they go to its mode.
     final onBoard = opened != null || mode.shape == ModeShape.board;
     final elsewhere = _askedFor != mode || _askedBeside != opened;
-    if (onBoard && _askedFor != null && elsewhere) cancelPending();
-    if (mode == _mode && opened == _opened[mode]) return;
+    final instead = onBoard && _askedFor != null && elsewhere;
+    if (instead) cancelPending();
+    if (mode == _mode && opened == _opened[mode]) {
+      if (instead) unawaited(_nothingUp(const RequestDone()));
+      return;
+    }
     _places.remember(from ?? _here);
     _mode = mode;
     _setOpened(mode, opened);

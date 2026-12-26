@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../ui/app_action.dart';
 import '../ui/app_icons.dart';
@@ -235,9 +236,16 @@ class _MenusState extends State<_Menus> with ListeningState<_Menus> {
   }
 
   /// The row is redrawn when a menu comes or goes, or while one is open for
-  /// what is in it.
+  /// what is in it: after the frame when a pane tells of itself as it is
+  /// built, as a tool opened under a menu does.
   @override
   void changed() {
+    final binding = WidgetsBinding.instance;
+    if (binding.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      return binding.addPostFrameCallback((_) {
+        if (mounted) changed();
+      });
+    }
     final menus = widget.menus();
     if (_open == null && listEquals(menus, _shown)) return;
     setState(() => _show(menus));
