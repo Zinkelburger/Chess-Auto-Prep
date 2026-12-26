@@ -14,7 +14,6 @@ abstract final class AppIcons {
 
   /// Open and Import: reads a file in.
   static const open = Icons.file_open_outlined;
-  static const save = Icons.save_outlined;
 
   /// Save a copy and Export: writes elsewhere, the original untouched.
   static const saveCopy = Icons.save_as_outlined;
@@ -60,21 +59,15 @@ abstract final class AppIcons {
   /// Closes a dialog, pane or tab, dismisses a line, clears a field.
   static const close = Icons.close;
 
-  /// Done editing.
-  static const done = Icons.check;
-
   /// The mark on the chosen entry of a menu or list.
   static const tick = Icons.check;
   static const modeMenu = Icons.menu;
-  static const dropDown = Icons.arrow_drop_down;
 
   /// A row's `⋯` menu.
   static const more = Icons.more_horiz;
   static const hideList = Icons.keyboard_double_arrow_left;
   static const showList = Icons.keyboard_double_arrow_right;
 
-  /// The Actions menu's submenus.
-  static const layout = Icons.grid_view_outlined;
   static const newPane = Icons.horizontal_split_outlined;
 
   // Lists, folds and order.
@@ -144,7 +137,6 @@ abstract final class AppIcons {
 
   /// A finished puzzle's game with the engine on.
   static const analyze = Icons.insights;
-  static const solitaire = Icons.psychology_alt_outlined;
   static const won = Icons.emoji_events_outlined;
   static const rated = Icons.star;
   static const unrated = Icons.star_border;

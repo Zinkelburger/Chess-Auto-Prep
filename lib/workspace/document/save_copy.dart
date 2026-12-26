@@ -41,7 +41,7 @@ const copyOvertaken = CopyFailed(
 );
 
 /// What a Save a copy came to, in the words every place that offers one
-/// (the edit strip, the Actions menu, the question on the way out) shows.
+/// (the edit strip, the File menu, the question on the way out) shows.
 String copySaid(CopyResult result) => switch (result) {
   CopySaved(:final name, nowEditing: true) =>
     'Saved a copy as $name. Now editing the copy.',

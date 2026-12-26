@@ -14,7 +14,7 @@ import '../explorer/opening_names.dart';
 /// it who played it and where, or how much of the file a merged chapter
 /// holds and which side it is played from. The side is written, not
 /// switched: it is asked once, when a file does not say, and changed from
-/// the Actions menu after that.
+/// the Repertoire menu after that.
 ///
 /// A game of a file has a third line, its opening, the way lila names the
 /// position on the board: see [openingLine]. The line is there for every

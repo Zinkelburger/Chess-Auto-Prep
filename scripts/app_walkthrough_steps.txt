@@ -31,8 +31,14 @@ repertoires-chapter-start
 repertoires-edit-mid-line
   tap text=8...
   pause 1
-repertoires-edit-actions-menu
-  tap text=Actions
+repertoires-file-menu
+  tap text=File
+  then press Escape
+repertoires-board-menu
+  tap text=Board
+  then press Escape
+repertoires-repertoire-menu
+  tap text=Repertoire
   then press Escape
 repertoires-edit-plus-menu
   tap tooltip="Open tools and arrange panes"
@@ -70,7 +76,7 @@ repertoires-explorer-twic
   try type text=TWIC field=Masters submit=true
   pause 3
 repertoires-audit-done
-  tap text=Actions
+  tap text=Repertoire
   tap text="Audit this chapter"
   wait text=Checked timeout=90000
 repertoires-expectimax-running
@@ -97,11 +103,11 @@ repertoires-engine-on
   pause 3
   then tap tooltip="Turn engine off"
 repertoires-new-chapter-dialog
-  tap text=Actions
+  tap text=File
   tap text="New chapter…"
   then press Escape
 repertoires-edit-position-dialog
-  tap text=Actions
+  tap text=Board
   tap text="Edit position…"
   then press Escape
 repertoires-opening-books-empty
@@ -214,8 +220,8 @@ viewer-move-menu
 viewer-tools-menu
   tap tooltip="Open tools and arrange panes"
   then press Escape
-viewer-actions-menu
-  tap text=Actions
+viewer-game-menu
+  tap text=Game
   then press Escape
 viewer-review-graph
   tap tooltip="Open tools and arrange panes"
@@ -239,7 +245,7 @@ viewer-solitaire-wrong-guess
   then try tap text=Read
 viewer-long-list
   when pgn_collections/Fischer.pgn
-  tap text=Actions
+  tap text=File
   tap text="Close file"
   tap text=Fischer
   pause 3
@@ -259,7 +265,7 @@ viewer-filter
   pause 2
 viewer-course
   when pgn_collections/LTR King's Indian Defense Part 2 - Gawain Jones.pgn
-  tap text=Actions
+  tap text=File
   tap text="Close file"
   tap tooltip="LTR King's Indian Defense Part 2 - Gawain Jones.pgn"
   pause 4
@@ -283,7 +289,7 @@ study-chapter-menu
   tap tooltip="Study actions"
   then press Escape
 study-new-chapter-dialog
-  tap text=Actions
+  tap text=File
   tap text="New chapter…"
   then press Escape
 study-read
@@ -338,7 +344,7 @@ my-games-puzzle-recap
   pause 1
   then try tap text=Done
 my-games-accounts-dialog
-  tap text=Actions
+  tap text=File
   tap text="My accounts…"
   then press Escape
 my-games-get-games-offline
@@ -462,8 +468,8 @@ bughouse-line-played
 bughouse-two-boards
   tap text="2 boards"
   pause 1
-bughouse-actions-menu
-  tap text=Actions
+bughouse-board-menu
+  tap text=Board
   then press Escape
 bughouse-edit-position
   tap text="Edit position…"

@@ -11,6 +11,7 @@ import 'package:chess_auto_prep/app/document_views.dart';
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/app/mode_view.dart';
 import 'package:chess_auto_prep/app/repertoire_views.dart';
+import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/features/pgn_viewer/filter_pane.dart';
@@ -80,14 +81,7 @@ void main() {
     final ModeMenu menu = (
       editing: editing,
       board: () => const [],
-      dialogs: (
-        saveCopy: none,
-        saveHeld: none,
-        search: none,
-        accounts: none,
-        addPgn: none,
-        newBook: none,
-      ),
+      dialogs: (saveCopy: none, search: none, accounts: none, addPgn: none),
       context: tester.element(find.byType(SizedBox)),
     );
     return menu;
@@ -110,10 +104,13 @@ void main() {
 
   group('the PGN Viewer', () {
     const fileEntries = [
-      'Filter games',
       'Export games…',
       'Add games to study…',
+      'Close file',
       'Analyze all games',
+    ];
+    List<String> labels(List<AppAction> actions) => [
+      for (final action in actions) action.label,
     ];
 
     testWidgets('with no file, offers nothing to do to one', (tester) async {
@@ -121,9 +118,8 @@ void main() {
       final view = viewer();
       final actions = view.actions(await menu(tester));
       for (final label in fileEntries) {
-        expect(on(actions, label), isFalse, reason: label);
+        expect(labels(actions), isNot(contains(label)));
       }
-      expect(view.fileEntry.run, isNull);
       expect(view.walk(1), isFalse);
     });
 
@@ -135,7 +131,6 @@ void main() {
       for (final label in [...fileEntries, 'Analyze game', 'Solitaire chess']) {
         expect(on(actions, label), isTrue, reason: label);
       }
-      expect(view.fileEntry.run, isNotNull);
       expect(view.walk(1), isTrue);
     });
 
@@ -249,23 +244,18 @@ void main() {
       final view = viewer();
       await openThreeGames(tester);
       expect(
-        on(view.actions(await menu(tester)), 'Add mistakes to puzzles'),
-        isFalse,
+        labels(view.actions(await menu(tester))),
+        isNot(contains('Add mistakes to puzzles')),
       );
     });
 
-    testWidgets('keeps the board and file entries, but makes no copy of a '
-        'file it reads', (tester) async {
+    testWidgets('makes no copy of a file it reads', (tester) async {
       start();
-      final labels = viewer()
-          .actions(await menu(tester))
-          .map((action) => action.label);
-      expect(labels, isNot(contains('Save a copy…')));
-      expect(labels, containsAll(['Close file', 'Play through']));
-      expect(
-        viewer().actions(await menu(tester)).where((a) => a.group == 'View'),
-        isNotEmpty,
-      );
+      final view = viewer();
+      await openThreeGames(tester);
+      final offered = labels(view.actions(await menu(tester)));
+      expect(offered, isNot(contains('Save a copy…')));
+      expect(offered, containsAll(['Close file', 'Play through']));
     });
 
     testWidgets('Esc ends a solitaire game, and leaves nothing without one', (
@@ -283,8 +273,11 @@ void main() {
 
     testWidgets('a pane `+` offers the engine switch alone', (tester) async {
       start();
-      final actions = viewer().paneActions(editing);
+      final actions = viewer().paneActions;
       expect(actions.map((action) => action.label), ['Engine on']);
+      expect(actions.single.run, isNotNull);
+      w.session.showOnlyTo(NodePath.of([0]));
+      expect(viewer().paneActions.single.run, isNull, reason: 'it would tell');
     });
 
     testWidgets('reading holds what is played; Edit writes it', (tester) async {
@@ -316,7 +309,7 @@ void main() {
       expect(w.parts.workspace.inspection!.active, isTrue);
       expect(w.session.hasHeldEdits, isTrue);
 
-      await chooseAction(tester, 'Edit');
+      await chooseAction(tester, TopMenu.board, 'Edit moves');
       await w.saver.flush();
       final stored = w.store.documents[collectionRef('three')] as Opened;
       expect(stored.text, threeGameFile);
@@ -332,7 +325,7 @@ void main() {
       final board = tester.widget<WorkspaceView>(find.byType(WorkspaceView));
       board.tabs.show(WorkspaceTab.analysis);
       await tester.pumpAndSettle();
-      await chooseAction(tester, 'Edit');
+      await chooseAction(tester, TopMenu.board, 'Edit moves');
       expect(find.byTooltip('Good move'), findsOneWidget);
 
       await tester.tap(find.text('Moves'));
@@ -366,10 +359,8 @@ void main() {
       expect(w.session.holdsEdits, isTrue);
       expect(w.session.hasHeldEdits, isFalse);
 
-      await tester.tap(find.text('Actions'));
-      await tester.pumpAndSettle();
+      await openMenu(tester, TopMenu.game);
       final analyze = find.widgetWithText(MenuItemButton, 'Analyze game');
-      await tester.ensureVisible(analyze);
       await tester.tap(analyze);
       await tester.pump();
       final review = w.parts.workspace.review!;
@@ -630,9 +621,12 @@ void main() {
         'study that is open', (tester) async {
       start(lichess: true);
       final view = study();
-      expect(on(view.makes(await menu(tester)), 'Send to Lichess…'), isFalse);
+      expect(
+        view.works(await menu(tester)).map((action) => action.label),
+        isNot(contains('Send to Lichess…')),
+      );
       await openStudy(tester);
-      expect(on(view.makes(await menu(tester)), 'Send to Lichess…'), isTrue);
+      expect(on(view.works(await menu(tester)), 'Send to Lichess…'), isTrue);
     });
 
     testWidgets('without a way to write to Lichess, there is no Send', (
@@ -642,7 +636,7 @@ void main() {
       final view = study();
       await openStudy(tester);
       expect(
-        view.makes(await menu(tester)).map((action) => action.label),
+        view.works(await menu(tester)).map((action) => action.label),
         isNot(contains('Send to Lichess…')),
       );
     });

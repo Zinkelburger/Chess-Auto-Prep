@@ -24,7 +24,7 @@ tabs and layout (`workspace_tabs.dart`, `action_layout.dart`,
 (`move_field.dart`, resolver `lib/chess/typed_move.dart`). Window wiring:
 `lib/app/shell.dart`, `lib/app/window_columns.dart` (which columns are
 out and how wide), `lib/app/window_keys.dart` (the window's keys and mouse
-back/forward), `lib/app/window_actions.dart` (the Actions menu and
+back/forward), `lib/app/window_actions.dart` (the menus and
 settings), `lib/app/top_bar.dart`, `lib/app/mode_view.dart`
 (`ModeView`; each mode's view in its own file), `lib/app/read_edit.dart`
 (`Read | Edit`), `lib/app/save_held.dart`,
@@ -41,7 +41,13 @@ Top to bottom, left to right:
 
 - **Top bar** — `»` (only while the list column is hidden), Back / Forward
   (Alt+← / Alt+→; disabled when empty, the tooltip names the destination), the
-  mode menu, `Actions`; the window's
+  mode menu, then the menus of what can be done now: `File`, `Board`, in
+  most modes one named for the mode's work (`Repertoire`, `Game`, `Player`) and `View`,
+  eight rows at most each. A menu with nothing in it here is not there, and
+  what cannot be done for long is left out rather than shown off; so are the
+  commands that have their control on screen (`Read | Edit`, the engine's
+  switch, undo and redo on the strip, a pane's tabs). While one menu is open,
+  resting on another or ← and → turns to it. The window's
   status sentence in the middle; while a heavy engine job runs, its name with
   `· running` (`Expectimax search · running`), which goes back to the mode and
   tab it runs in; the settings gear alone at the right end.
@@ -80,7 +86,7 @@ Top to bottom, left to right:
   viewer tab with the file's game list; closing a tab brings up the next one of
   the same mode. Modes with a screen of their own leave the board as it is.
 - **List column** (`«` in its corner hides it) — the mode's own list,
-  or `Positions`, the searches' finds (Actions ▸ View ▸ `Positions`,
+  or `Positions`, the searches' finds (View ▸ `Positions`,
   or the list button on the Expectimax bar).
 - **Board** — Lichess's chessground board: click-click or drag; only legal
   moves land; a pawn on the last rank waits for its piece. Coordinates are a
@@ -180,8 +186,8 @@ Top to bottom, left to right:
   alike), `∞`, `⩲` to `−+`, and ChessBase's `□` only move, `⨀` zugzwang, `↑↑`
   development, `↑` initiative, `→` attack, `=∞` compensation, `⇆` counterplay,
   `⊕` time trouble, `∆` with the idea and `N` novelty; any other number in the
-  file is kept and not drawn. The editing strip opens under it from Actions ▸
-  `Edit`, or with `Edit` at the card's foot in Repertoires, the viewer
+  file is kept and not drawn. The editing strip opens under it from Board ▸
+  `Edit moves`, or with `Edit` at the card's foot in Repertoires, the viewer
   and Study (see [pgn-viewer](pgn-viewer.md) for `Read | Edit` and held edits).
 - **Fork line** (`reading/fork_line.dart`) — over the arrows, where the file
   goes on in more than one way from the board: `3... Nf6 a6`, the main move
@@ -310,8 +316,8 @@ keys are on `Promote variation`, `Make main line`, `Delete from here` or `Copy
 line PGN`, the moves it would act on are tinted. Plus the mode's entries (`Comment this move` and `Add line
 to study…` in the viewer and Study, the quiz markers in Study).
 
-**Edit a note or glyph** — Actions ▸ `Edit`, or `Edit` at the card's foot in
-Repertoires, the viewer and Study opens the strip: undo and redo, the save
+**Edit a note or glyph** — `Edit` at the card's foot in Repertoires, the viewer
+and Study, or Board ▸ `Edit moves` elsewhere and on the Analysis tab, opens the strip: undo and redo, the save
 state, one row of marks (the six on the move, the eight on the position) and
 the note; the `Notes` tab from a pane's `+` gives the note a whole pane. The comment field edits the prose only; machine
 tokens are re-attached after the prose on save, clearing the prose keeps them,
@@ -323,8 +329,9 @@ again whenever it is on that move, with the reason on the edit strip, through
 other moves, chapters, files and modes, until they are put right or taken back.
 Closing the window with one asks first and shows its words.
 
-**Undo and redo** — Ctrl+Z, and Ctrl+Shift+Z or Ctrl+Y (Cmd on a Mac), or the
-Actions menu. Both step through the analysis board's last 200 changes, the
+**Undo and redo** — Ctrl+Z, and Ctrl+Shift+Z or Ctrl+Y (Cmd on a Mac), the
+strip, or the Board menu while the strip is shut and there is something to step
+to. Both step through the analysis board's last 200 changes, the
 last 100 held edits and a file's last 100 saves; a file over half a megabyte
 keeps fewer saves, at least 20. A step over a file is a save of its own: refused when the
 file changed underneath, and one that failed is offered again. Any new edit
@@ -339,7 +346,8 @@ drawing that is in no comment; the comment's shapes and the threat stay, and
 no click changes the document. `Remove shapes` in the move's menu takes all of
 a move's shapes out.
 
-**Engine** — the switch or Actions ▸ `Engine on` → starts or retries a
+**Engine** — the switch, or `Engine on` in the `+` where reading hides it →
+starts or retries a
 failed start. The switch is remembered (`engineOn`): a launch starts the
 engine when it was left on, and a mode that turns it off to hide an answer
 (a puzzle, a lesson, solitaire) does not change what is remembered. Changing cores or memory
@@ -398,7 +406,7 @@ but Databases, whose own board takes it;
 a game with a move that cannot be read comes as far as it was read, with its
 variations, comments and players (`Pasted the game as far as it could be
 read: …`), except that in Repertoires a PGN becomes a
-repertoire (Actions ▸ `Paste PGN as repertoire`; there Actions ▸ `Paste FEN`
+repertoire (File ▸ `Paste PGN as repertoire`; there Board ▸ `Paste FEN`
 takes a FEN only). The link of a public Lichess game brings that game, in
 Repertoires too, seen from the side the link says and at its move
 (`…/AbCd1234/black#23`); `Could not get that game from Lichess. Check the link
@@ -420,7 +428,7 @@ typed into its list that no repertoire has is offered as `New repertoire
 “<name>”`, made at once; the chapter
 opens at the move the board was on. Closing the window forgets analysis boards.
 
-**Edit position** — Actions ▸ `Edit position…` → the
+**Edit position** — Board ▸ `Edit position…` → the
 board editor (`Edit position`) on the board's position, same way up:
 spare strips `[pointer] K Q R B N P [bin]` above and below (swap with the
 flip); a spare dragged lands, clicked becomes a brush that paints every square
@@ -451,12 +459,12 @@ Back reopens them, with unsaved reading edits their tab kept; for a file gone
 since, the mode comes with its latest tab and the status bar says so. Up to 30 places;
 the tooltip names the place.
 
-**Full screen** — F11 or Actions ▸ View ▸ `Full screen`, every mode.
+**Full screen** — F11 or View ▸ `Full screen`, every mode.
 
 **Layout** — panes, open tabs and board size are remembered per mode and
 document in `settings.json` `workspaceLayouts`; a chapter never arranged
-starts as its repertoire was last arranged. Actions ▸ View ▸ `Reset workspace
-layout` restores the mode's default. The board and the panes are
+starts as its repertoire was last arranged. View ▸ `Reset layout`
+restores the mode's default. The board and the panes are
 resized by dragging their dividers (a pane also from its `+`: `More room` /
 `Less room`). The list and the outline go no wider than leaves the board and
 the panes beside it their least width, and give way when the window shrinks.

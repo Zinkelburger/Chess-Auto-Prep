@@ -2,9 +2,9 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/generation/eval.dart';
 import 'package:chess_auto_prep/chess/generation/search_node.dart';
 import 'package:chess_auto_prep/features/library/library_panel.dart';
+import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/workspace/search/finds_panel.dart';
 import 'package:dartchess/dartchess.dart' show Side;
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/window_fixture.dart';
@@ -49,7 +49,7 @@ void main() {
     await w.pumpShell(tester);
     expect(find.byType(LibraryPanel), findsOneWidget);
 
-    await choosePanel(tester, 'Positions');
+    await chooseAction(tester, TopMenu.view, 'Positions');
     expect(find.byType(FindsPanel), findsOneWidget);
     expect(find.byType(LibraryPanel), findsNothing);
     expect(
@@ -64,7 +64,7 @@ void main() {
     expect(w.session.cursor.currentMove?.san, 'e5');
     expect(w.session.orientation, Side.white);
 
-    await choosePanel(tester, 'Back to the list');
+    await chooseAction(tester, TopMenu.view, 'Back to the list');
     expect(find.byType(LibraryPanel), findsOneWidget);
   });
 
@@ -72,38 +72,15 @@ void main() {
     tester,
   ) async {
     await w.pumpShell(tester);
-    await choosePanel(tester, 'Positions');
-    expect(find.byType(FindsPanel), findsOneWidget);
-    await tester.tap(find.byTooltip('Back to the list'));
-    await tester.pumpAndSettle();
-    expect(find.byType(FindsPanel), findsNothing);
-    expect(find.byType(LibraryPanel), findsOneWidget);
-  });
-
-  testWidgets('Positions lives under Actions ▸ Panels', (tester) async {
-    await w.pumpShell(tester);
-    expect(find.text('Positions'), findsNothing);
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.widgetWithText(SubmenuButton, 'View'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(SubmenuButton, 'View'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(MenuItemButton, 'Positions'));
-    await tester.pumpAndSettle();
+    await chooseAction(tester, TopMenu.view, 'Positions');
     expect(find.byType(FindsPanel), findsOneWidget);
     expect(
       find.textContaining('What a search from the Expectimax tab finds'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Actions'));
+    await tester.tap(find.byTooltip('Back to the list'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.widgetWithText(SubmenuButton, 'View'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(SubmenuButton, 'View'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Back to the list'));
-    await tester.pumpAndSettle();
+    expect(find.byType(FindsPanel), findsNothing);
     expect(find.byType(LibraryPanel), findsOneWidget);
   });
 }

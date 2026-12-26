@@ -190,7 +190,7 @@ away; the search's next report on the same table keeps it.
 **Play a line** — clicking a move plays its board's line up to and including
 it. All or nothing: `That line no longer fits the position.` Clicking the
 row outside its moves plays its move on that board; a `sit` row plays
-nothing. Actions ▸ `Play best move` plays the first row's move on the board
+nothing. Board ▸ `Play best move` plays the first row's move on the board
 last used. The right button
 on a row offers `Copy line PGN`: the moves on the boards now followed by the
 line, as far as it plays, in the same form as a move's.
@@ -210,7 +210,7 @@ hand edit a comment where it was made, `{ +P +B }`. Lichess imports it by
 crazyhouse rules, where a piece taken stays in the taker's hand and an edit is
 only a comment, so its import stops at a drop of a piece from a hand edit.
 With two boards it is BPGN moves without a game's tags or clocks.
-**Engine switch** (or Actions ▸ `Engine on`) — Hivemind runs only while the
+**Engine switch** — Hivemind runs only while the
 switch is on and the mode is on screen, as one process. It searches for a
 team, on both boards at once. Two boards: each team with a player on move
 is asked, one after the other. One board: the team of board 1's player on
@@ -235,9 +235,10 @@ for the session (by table, team, clocks and thinking time). Leaving the
 mode quits the engine; so does a change of `Run Hivemind on` or of the
 chosen executable in Settings, which starts the engine now named on the
 table on screen and forgets what the other found.
-**Actions menu** — `Engine on` / `Engine off`, `Play best move`, `New game` (start position),
-`Flip board(s)`, `Copy dual FEN`, `Paste FEN or dual FEN` (one board's FEN
-sets board 1 and starts board 2 afresh), `Copy moves`, `Paste moves`. A FEN
+**Menus** — File: `New game` (start position), `Open BPGN…`; Board: `Flip
+board(s)`, `Play best move`, `Paste FEN or dual FEN` (one board's FEN sets
+board 1 and starts board 2 afresh), `Paste moves`, `Copy dual FEN`, `Copy
+moves`. A FEN
 is copied and saved as Lichess writes one, the hand a ninth rank after the
 board (`…/RNB1K2R/PNpnb w KQkq - 0 10`, a bare `/` when both hands are
 empty), and a dual FEN is two of them joined by `|`. A paste, a set-up box
@@ -264,7 +265,7 @@ first move, to play through (`Not opened: <token> in <file> does not
 play.`, `<file> could not be read.`). Moves on board 2, pasted or opened,
 switch to `2 boards`. The window's
 paste commands are refused here with
-`Bughouse pastes from Actions: Paste FEN or dual FEN, or Paste moves.`
+`Bughouse pastes from Board: Paste FEN or dual FEN, or Paste moves.`
 
 ## Data
 

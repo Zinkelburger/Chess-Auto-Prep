@@ -5,6 +5,7 @@ import 'package:chess_auto_prep/features/pgn_viewer/pgn_viewer_panel.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/ui/pane_tabs.dart';
 import 'package:chess_auto_prep/workspace/explorer/explorer_pane.dart';
 import 'package:chess_auto_prep/workspace/workspace_tabs.dart';
@@ -57,6 +58,11 @@ void main() {
     );
   }
 
+  Future<void> pressEscape(WidgetTester tester) async {
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+  }
+
   Future<void> pressCtrl(WidgetTester tester, LogicalKeyboardKey key) async {
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(key);
@@ -67,22 +73,22 @@ void main() {
   testWidgets('Repertoires offers Open PGN file and Paste PGN, the viewer '
       'Open and Close file', (tester) async {
     await pump(tester);
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
+    await openMenu(tester, TopMenu.file);
     expect(find.text('Open PGN file…'), findsOneWidget);
     expect(find.text('Paste PGN as repertoire'), findsOneWidget);
+    expect(find.text('Ctrl+V'), findsNothing, reason: 'it is the board’s here');
+    expect(find.text('Close file'), findsNothing);
+    await pressEscape(tester);
+    await openMenu(tester, TopMenu.board);
     expect(find.text('Paste PGN or FEN'), findsOneWidget);
     expect(find.text('Edit position…'), findsOneWidget);
     expect(find.text('Ctrl+V'), findsOneWidget);
-    expect(find.text('Close file'), findsNothing);
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
+    await pressEscape(tester);
     await tester.tap(find.text('Repertoires').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('PGN Viewer'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
+    await openMenu(tester, TopMenu.file);
     // The viewer's own empty list offers the file dialog too.
     expect(
       find.widgetWithText(MenuItemButton, 'Open PGN file…'),
@@ -90,12 +96,8 @@ void main() {
     );
     expect(find.text('Paste PGN as repertoire'), findsNothing);
     expect(
-      tester
-          .widget<MenuItemButton>(
-            find.widgetWithText(MenuItemButton, 'Close file'),
-          )
-          .onPressed,
-      isNull,
+      find.text('Close file'),
+      findsNothing,
       reason: 'no file is open to close',
     );
   });
@@ -114,15 +116,12 @@ void main() {
     expect(find.text('Which side is Main for?'), findsOneWidget);
   });
 
-  testWidgets('Paste PGN as repertoire in the Actions menu does the same', (
+  testWidgets('Paste PGN as repertoire in the File menu does the same', (
     tester,
   ) async {
     await pump(tester);
     clipboardHolds(tester, pasted);
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Paste PGN as repertoire'));
-    await tester.pumpAndSettle();
+    await chooseAction(tester, TopMenu.file, 'Paste PGN as repertoire');
     expect(w.session.source?.path, '/repertoires/Pasted repertoire/Main.pgn');
   });
 
@@ -145,10 +144,10 @@ void main() {
     expect(w.session.isScratch, isTrue);
     expect(w.session.cursor.currentMove?.san, 'e5');
     expect(w.store.creates, isEmpty);
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
+    await openMenu(tester, TopMenu.file);
     expect(find.text('Save to repertoire…'), findsOneWidget);
-    expect(find.text('Add game to study…'), findsNothing);
+    await pressEscape(tester);
+    await openMenu(tester, TopMenu.board);
     expect(find.text('Paste PGN or FEN'), findsOneWidget);
   });
 
@@ -158,11 +157,7 @@ void main() {
     clipboardHolds(tester, pasted);
     await pressCtrl(tester, LogicalKeyboardKey.keyV);
     expect(w.session.isScratch, isTrue);
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Save to repertoire…'));
-    await tester.tap(find.text('Save to repertoire…'));
-    await tester.pumpAndSettle();
+    await chooseAction(tester, TopMenu.file, 'Save to repertoire…');
     await tester.tap(find.text('New repertoire…').last);
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -185,11 +180,7 @@ void main() {
     await pump(tester);
     clipboardHolds(tester, pasted);
     await pressCtrl(tester, LogicalKeyboardKey.keyV);
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Save to repertoire…'));
-    await tester.tap(find.text('Save to repertoire…'));
-    await tester.pumpAndSettle();
+    await chooseAction(tester, TopMenu.file, 'Save to repertoire…');
     await tester.enterText(
       find.descendant(
         of: find.byType(AlertDialog),
