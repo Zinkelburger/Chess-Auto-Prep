@@ -421,7 +421,7 @@ class _SearchNumberBoxState extends State<SearchNumberBox>
   final _focus = FocusNode();
 
   /// The setting as it was when the typing began.
-  late int? _before = widget.value;
+  int? _before;
 
   String get _shown => widget.value?.toString() ?? widget.empty ?? '';
 
@@ -432,6 +432,12 @@ class _SearchNumberBoxState extends State<SearchNumberBox>
 
   @override
   Listenable listenableOf(SearchNumberBox widget) => _focus;
+
+  @override
+  void initState() {
+    super.initState();
+    _before = widget.value;
+  }
 
   @override
   void didUpdateWidget(SearchNumberBox old) {
