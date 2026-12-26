@@ -60,12 +60,18 @@ final class WindowKeys {
   };
 
   /// The window's keys a mode with a screen of its own keeps: the settings,
-  /// full screen, and Alt+← and Alt+→ back to where
+  /// full screen, the row of tabs, and Alt+← and Alt+→ back to where
   /// the last jump came from and forward again. The rest are the
   /// workspace's, but for the paste ([BoardDoors.onScreen]).
   Map<ShortcutActivator, VoidCallback> screen(BuildContext context) => {
     ...AppKey.fullScreen.bind(fullScreen.toggle),
     ...AppKey.settings.bind(() => unawaited(actions.settings(context))),
+    ...AppKey.nextTab.bind(() => unawaited(requests.documents.step(1))),
+    ...AppKey.previousTab.bind(() => unawaited(requests.documents.step(-1))),
+    ...AppKey.closeTab.bind(
+      () =>
+          unawaited(requests.documents.close(requests.documents.tabs.selected)),
+    ),
     ...AppKey.historyBack.bind(back),
     ...AppKey.historyForward.bind(forward),
   };

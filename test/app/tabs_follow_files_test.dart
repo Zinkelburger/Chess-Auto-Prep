@@ -40,9 +40,12 @@ void main() {
   void put(DocumentRef ref, String text) =>
       w.store.documents[ref] = Opened(text, scriptedRevision(text));
 
+  /// The whole of what each tab says, on hover; a page has its name alone.
   List<String> titles() {
     final tabs = w.requests.documents.tabs;
-    return [for (final id in tabs.open) tabs.tabOf(id).title];
+    return [
+      for (final id in tabs.open) tabs.tabOf(id).hint ?? tabs.tabOf(id).title,
+    ];
   }
 
   Future<void> go(Mode mode) async {
@@ -71,15 +74,15 @@ void main() {
       await w.requests.documents.closeIfBlank(
         w.requests.documents.tabs.open.first,
       );
-      expect(titles(), ['KID · Main']);
+      expect(titles(), ['Repertoires · KID · Main']);
 
       final renamed = await w.library.renameChapter(kidMain, 'Mainline');
       expect(renamed, isA<LibraryDone>());
-      expect(titles(), ['KID · Mainline']);
+      expect(titles(), ['Repertoires · KID · Mainline']);
       expect(w.requests.documents.tabs.selected, mainline);
 
       await w.requests.documents.close(mainline);
-      expect(titles(), ['Repertoires · Analysis 2']);
+      expect(titles(), ['Repertoires · Analysis']);
       expect(w.requests.status, isNull);
     });
 
@@ -87,9 +90,8 @@ void main() {
       final study = studyRef('Openings');
       put(study, threeChapterStudy);
       await w.requests.openStudy(study, chapter: 1);
-      final before = titles();
       expect(await w.studies.rename(study, 'Lines'), isA<StudyDone>());
-      expect(titles(), [before.first, 'Study · Lines']);
+      expect(titles(), ['Study · Lines']);
       expect(w.session.game, 1);
     });
 
@@ -134,16 +136,22 @@ void main() {
         await w.library.renameChapter(part('Open games'), '1 e4 e5'),
         isA<LibraryDone>(),
       );
-      expect(titles(), [before[0], before[1], 'Course · 1 e4 e5']);
+      expect(titles(), [before[0], 'Repertoires · Course · 1 e4 e5']);
       expect(
         await w.library.renameChapter(part('Sicilian'), '1 e4 c5'),
         isA<LibraryDone>(),
       );
-      expect(titles(), [before[0], 'Course · 1 e4 c5', 'Course · 1 e4 e5']);
+      expect(titles(), [
+        'Repertoires · Course · 1 e4 c5',
+        'Repertoires · Course · 1 e4 e5',
+      ]);
 
       await w.session.undo();
       await pumpEventQueue();
-      expect(titles(), [before[0], 'Course · Sicilian', 'Course · 1 e4 e5']);
+      expect(titles(), [
+        'Repertoires · Course · Sicilian',
+        'Repertoires · Course · 1 e4 e5',
+      ]);
       await w.session.undo();
       await pumpEventQueue();
       expect(titles(), before);
@@ -158,7 +166,10 @@ void main() {
         await w.library.renameChapter(part('Sicilian'), '1 e4 c5'),
         isA<LibraryDone>(),
       );
-      expect(titles().skip(1), ['Course · 1 e4 c5', 'benko · Main']);
+      expect(titles(), [
+        'Repertoires · Course · 1 e4 c5',
+        'Repertoires · benko · Main',
+      ]);
       await w.requests.documents.select(part('1 e4 c5'));
       expect(w.session.source, part('1 e4 c5'));
     });
@@ -168,7 +179,7 @@ void main() {
       w.session.holdsEdits = true;
       w.session.setComment(NodePath.of(const [0]), 'Held note');
       await w.library.renameChapter(kidMain, 'Mainline');
-      expect(titles().last, 'KID · Mainline');
+      expect(titles().last, 'Repertoires · KID · Mainline');
       await w.requests.open(benkoMain);
       await w.requests.documents.select(mainline);
       expect(w.session.hasHeldEdits, isTrue);
@@ -228,7 +239,7 @@ void main() {
       await w.library.deleteChapter(kidMain);
       await pumpEventQueue();
       expect(w.session.source, benkoMain);
-      expect(titles(), ['benko · Main', 'Repertoires · Analysis']);
+      expect(titles(), ['Repertoires · benko · Main']);
     });
 
     test('a study goes with its tab, and no other mode’s analysis takes '
@@ -250,7 +261,7 @@ void main() {
       await w.requests.open(kidMain);
       await w.requests.open(benkoMain);
       await w.library.deleteChapter(kidMain);
-      expect(titles(), ['Repertoires · Analysis', 'benko · Main']);
+      expect(titles(), ['Repertoires · benko · Main']);
       expect(w.session.source, benkoMain);
     });
 
@@ -259,11 +270,17 @@ void main() {
       await w.requests.open(part('French'));
       await w.requests.open(benkoMain);
       await w.library.deleteChapter(part('French'));
-      expect(titles().skip(1), ['Course · Sicilian', 'benko · Main']);
+      expect(titles(), [
+        'Repertoires · Course · Sicilian',
+        'Repertoires · benko · Main',
+      ]);
       await w.requests.documents.select(part('Sicilian'));
       await w.library.deleteChapter(part('Sicilian'));
       await pumpEventQueue();
-      expect(titles().skip(1), ['Course · Open games', 'benko · Main']);
+      expect(titles(), [
+        'Repertoires · Course · Open games',
+        'Repertoires · benko · Main',
+      ]);
       expect(w.session.source, part('Open games'));
     });
 
@@ -291,9 +308,8 @@ void main() {
       await w.requests.documents.close(benkoMain);
       expect(w.session.source, sidelines);
       expect(titles(), [
-        'Repertoires · Analysis',
-        'KID · Sidelines',
-        'KID · Main',
+        'Repertoires · KID · Sidelines',
+        'Repertoires · KID · Main',
       ]);
       expect(w.requests.status, 'Main is no longer on disk');
     });
@@ -360,7 +376,7 @@ void main() {
       await go(Mode.pgnViewer);
       expect(w.requests.mode, Mode.pgnViewer);
       expect(w.session.isScratch, isTrue);
-      expect(titles(), contains('KID · Main'));
+      expect(titles(), contains('Repertoires · KID · Main'));
       expect(w.requests.status, 'Games is no longer on disk');
     });
 
@@ -378,12 +394,11 @@ void main() {
       await w.requests.documents.select(sidelines);
       expect(w.requests.status, 'Sidelines is no longer on disk');
       expect(titles(), [
-        'Repertoires · Analysis',
-        'KID · Main',
-        'benko · Main',
+        'Repertoires · KID · Main',
+        'Repertoires · benko · Main',
       ]);
       await w.requests.documents.select(kidMain);
-      expect(titles(), contains('KID · Main'));
+      expect(titles(), contains('Repertoires · KID · Main'));
       expect(w.session.source, benkoMain);
     });
   });
@@ -393,11 +408,11 @@ void main() {
       put(games, threeGameFile);
       await w.requests.openFile(games);
       expect(await w.requests.closeFile(), isA<RequestDone>());
-      expect(titles(), ['Viewer · Analysis']);
+      expect(titles(), ['PGN Viewer · Analysis']);
       await go(Mode.study);
       await go(Mode.pgnViewer);
       expect(w.session.isScratch, isTrue);
-      expect(titles(), ['Viewer · Analysis']);
+      expect(titles(), ['PGN Viewer · Analysis']);
     });
 
     test('brings up the next file of the mode, with its game list', () async {
@@ -411,7 +426,8 @@ void main() {
       expect(w.viewer.file, games);
     });
 
-    test('takes no analysis from another mode', () async {
+    test('goes to what was up before it, in another mode too, and leaves its '
+        'own mode an empty board', () async {
       put(games, threeGameFile);
       await w.requests.openFile(games);
       await go(Mode.repertoires);
@@ -419,10 +435,11 @@ void main() {
       await go(Mode.pgnViewer);
       expect(w.session.source, games);
       expect(await w.requests.closeFile(), isA<RequestDone>());
-      expect(w.requests.mode, Mode.pgnViewer);
-      expect(w.session.tree!.children, isEmpty);
-      await go(Mode.repertoires);
+      expect(w.requests.mode, Mode.repertoires);
       expect(w.session.tree!.children.single.san, 'e4');
+      await go(Mode.pgnViewer);
+      expect(w.session.tree!.children, isEmpty);
+      expect(titles(), ['Repertoires · Analysis', 'PGN Viewer · Analysis 2']);
     });
   });
 
@@ -468,7 +485,7 @@ void main() {
     test('to a page, the chapter is up when they return', () async {
       await w.requests.open(benkoMain);
       await gone(() => w.requests.open(kidMain), Mode.databases);
-      expect(titles().last, 'KID · Main');
+      expect(titles().last, 'Repertoires · KID · Main');
       await go(Mode.repertoires);
       expect(w.requests.mode, Mode.repertoires);
       expect(w.session.source, kidMain);
@@ -537,7 +554,7 @@ void main() {
         Mode.databases,
       );
       expect(w.requests.mode, Mode.databases);
-      expect(titles().last, 'KID · Main');
+      expect(titles().last, 'Repertoires · KID · Main');
       await go(Mode.study);
       expect(w.session.isScratch, isTrue);
       await go(Mode.repertoires);
@@ -575,7 +592,7 @@ void main() {
       await overtaken(() => w.requests.documents.select(kidMain));
       expect(w.requests.mode, Mode.repertoires);
       expect(w.session.source, kidMain);
-      expect(titles(), contains('KID · Main'));
+      expect(titles(), contains('Repertoires · KID · Main'));
     });
 
     test('called off for a paste that comes to nothing, the viewer is left '
@@ -589,7 +606,7 @@ void main() {
       expect(w.requests.mode, Mode.pgnViewer);
       expect(w.requests.documents.modeOnBoard, Mode.pgnViewer);
       expect(w.session.isScratch, isTrue);
-      expect(titles(), contains('KID · Main'));
+      expect(titles(), contains('Repertoires · KID · Main'));
       expect(w.requests.status, isNotNull, reason: 'why nothing was pasted');
     });
 
@@ -623,7 +640,9 @@ void main() {
         side: Side.white,
       );
       expect(w.requests.mode, Mode.repertoires);
-      expect(titles().last, startsWith('Repertoires · '));
+      final tabs = w.requests.documents.tabs;
+      expect(tabs.selected, w.session.analysisPage);
+      expect(tabs.tabOf(tabs.selected).hint, startsWith('Repertoires · '));
     });
   });
 

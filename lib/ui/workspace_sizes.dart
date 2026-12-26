@@ -49,6 +49,10 @@ const lessonOverToolShare = 0.55;
 /// The least height of a pane over or under another: its tabs and a few rows.
 const paneMinHeight = 140.0;
 
+/// The widest a document's tab gets, however long its name: a name is told by
+/// its start, and the whole of it is a hover away.
+const documentTabMaxWidth = 180.0;
+
 /// The narrowest a document's tab gets before the row shows fewer of them,
 /// and the button that lists the rest.
 const documentTabMinWidth = 112.0;

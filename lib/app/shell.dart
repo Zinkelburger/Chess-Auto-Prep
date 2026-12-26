@@ -17,6 +17,7 @@ import '../ui/listening_state.dart';
 import '../ui/move_notation.dart';
 import '../ui/navigation_pages.dart';
 import '../ui/pane_tabs.dart';
+import '../ui/screen_keys.dart';
 import '../ui/status_bar.dart';
 import '../ui/text_scale.dart';
 import '../ui/theme.dart';
@@ -556,10 +557,27 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     );
   }
 
-  /// The window of the mode on screen: its own screen, keeping the
-  /// window's screen keys, or the workspace.
-  Widget _modeWindow() =>
-      _window(_doors.onScreen(_view.screen(_keys.screen(context))));
+  /// The window of the mode on screen: its own screen under the row of
+  /// tabs, keeping the window's screen keys, or the workspace under it.
+  Widget _modeWindow() {
+    final keys = _keys.screen(context);
+    final screen = _view.screen(keys);
+    return _window(
+      screen == null
+          ? null
+          : _doors.onScreen(
+              ScreenKeys(
+                bindings: keys,
+                child: Column(
+                  children: [
+                    _documentTabs(),
+                    Expanded(child: screen),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
 
   /// The top bar with the status sentence in it, and under it [screen] — a
   /// mode's own — or the columns over the workspace.
@@ -605,27 +623,32 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
             WorkspaceKeys(
               session: _boardWorkspace.session,
               editing: _boardEditing,
-              tabs: _tabs,
               extra: _keys.all(context),
               leave: _keys.leave,
               save: _inspecting ? null : _saveHeld,
               escapeEndsEditing: _inspecting || !_view.editSwitch,
               child: Column(
                 children: [
-                  PaneTabStrip(
-                    tabs: _requests.documents.tabs,
-                    onSelect: (id) => unawaited(_requests.documents.select(id)),
-                    onClose: (id) => unawaited(_requests.documents.close(id)),
-                    onAdd: () => unawaited(_requests.documents.newBoard()),
-                    leastWidth: documentTabMinWidth,
-                    stands: _requests.documents.stands,
-                  ),
+                  _documentTabs(),
                   Expanded(child: _split()),
                 ],
               ),
             ),
       ),
     ],
+  );
+
+  /// Keeps where the row is scrolled to between a page and the board.
+  final _tabRow = GlobalKey();
+
+  Widget _documentTabs() => PaneTabStrip(
+    key: _tabRow,
+    tabs: _requests.documents.tabs,
+    onSelect: (id) => unawaited(_requests.documents.select(id)),
+    onClose: (id) => unawaited(_requests.documents.close(id)),
+    onAdd: () => unawaited(_requests.documents.newBoard()),
+    leastWidth: documentTabMinWidth,
+    mostWidth: documentTabMaxWidth,
   );
 
   /// The columns the mode puts side by side, under one set of keys: the

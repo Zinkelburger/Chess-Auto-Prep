@@ -10,6 +10,8 @@ import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart' show Opened;
 import 'package:chess_auto_prep/storage/study_files.dart';
 import 'package:chess_auto_prep/storage/viewer_drafts.dart';
+import 'package:chess_auto_prep/workspace/document/document_history.dart'
+    show KeptBoard;
 import 'package:chess_auto_prep/workspace/document/document_projection.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -25,7 +27,11 @@ import '../support/window_fixture.dart';
 /// closed under them, and modes change while the disk is slow: a tab names a
 /// document that is there, belongs to one mode and is up in no other; it
 /// keeps its place and its mode through a rename, goes only when it is closed
-/// or its document is no more, and no unsaved word is ever in no place.
+/// or its document is no more, and no unsaved word is ever in no place. Pages
+/// and analysis boards have tabs like any other: one that was seen stays until
+/// it is closed, but for an untouched board whose tab a document opened on it
+/// takes, and walking through the modes leaves no more than one empty board
+/// behind, and one for the person open.
 void main() {
   forAllAsync(
     'a tab goes with its document',
@@ -94,6 +100,15 @@ void main() {
         (_Do.mode, 2332, hurried: false),
         (_Do.undo, 2, hurried: false),
       ],
+      // A tab closed behind the page that is up, and a new one from there.
+      [
+        (_Do.open, 608, hurried: false),
+        (_Do.mode, 7, hurried: false),
+        (_Do.close, 0, hurried: false),
+        (_Do.add, 0, hurried: false),
+        (_Do.mode, 5, hurried: false),
+        (_Do.close, 1, hurried: false),
+      ],
       // An empty board asked for while the viewer's first file is read.
       [(_Do.open, 2468, hurried: true), (_Do.board, 0, hurried: false)],
     ],
@@ -104,6 +119,8 @@ void main() {
 enum _Do {
   open(10),
   tab(6),
+  nextTab(2),
+  add(3),
   close(3),
   closeFile(3),
   mode(8),
@@ -249,6 +266,8 @@ final class _Run {
   /// hurried one waits with those before it.
   Future<void> _take(_Step step) async {
     final before = _tabs();
+    final row = [...w.requests.documents.tabs.open];
+    final untouched = _untouched(w.requests.documents.tabs.selected);
     final settled = waiting.isEmpty;
     w.store.hold = step.hurried;
     final done = _step(step);
@@ -262,7 +281,9 @@ final class _Run {
     waiting.clear();
     await _rest();
     await _laws();
-    if (settled) _kept(step.$1, before);
+    if (!settled) return;
+    _kept(step.$1, before);
+    _rowKept(step, row, untouched: untouched);
   }
 
   /// Everything under way is over, and the lists say what the disk has.
@@ -324,13 +345,53 @@ final class _Run {
     for (final (id, mode) in w.requests.documents.modes) id: mode,
   };
 
+  /// The boards asked for with `+`.
+  final _asked = <Object>{};
+
+  bool _untouched(Object id) =>
+      id is KeptBoard &&
+      id.isBlank(id == w.session.analysisPage ? w.session.chapter : null);
+
+  /// What became of the tabs there were in the [row] before [step]: only the
+  /// one closed is gone, and one of an [untouched] board that was up, when
+  /// what came up has its place.
+  void _rowKept(_Step step, List<Object> row, {required bool untouched}) {
+    final (what, n, hurried: _) = step;
+    final tabs = w.requests.documents.tabs;
+    final closed = what == _Do.close ? row[n % row.length] : null;
+    for (final id in row) {
+      if (id is ChapterRef || id == closed || tabs.isOpen(id)) continue;
+      expect(untouched, isTrue, reason: 'the tab of $id is lost');
+      final came = tabs.open.where((now) => !row.contains(now));
+      expect(came.whereType<ChapterRef>(), isNotEmpty, reason: 'nothing came');
+      untouched = false;
+    }
+    if (what == _Do.add) {
+      expect(tabs.open, [...row, tabs.selected], reason: 'a new tab, and up');
+      expect(w.requests.onPage, isFalse);
+    }
+  }
+
   Future<void> _laws() async {
     final (session, requests) = (w.session, w.requests);
     final documents = requests.documents;
     final open = documents.tabs.open;
     expectDocumentAgrees(session);
-    expect(documents.tabs.selected, session.source ?? session.analysisPage);
+    expect(
+      documents.tabs.selected,
+      requests.onPage ? requests.mode : session.source ?? session.analysisPage,
+    );
     expect(open.toSet(), hasLength(open.length), reason: 'one tab each');
+    expect(
+      {for (final id in open) documents.tabs.tabOf(id).title},
+      hasLength(open.length),
+      reason: 'no two tabs read alike',
+    );
+    expect(
+      open.where((id) => _untouched(id) && !_asked.contains(id)).length,
+      lessThanOrEqualTo(2),
+      reason: 'empty boards piled up',
+    );
     if (!requests.onPage) {
       expect(documents.modeOnBoard, requests.mode, reason: 'whose board it is');
     }
@@ -338,7 +399,7 @@ final class _Run {
       expect(mode.shape, isNot(ModeShape.page), reason: 'the mode of $id');
       if (id is! ChapterRef) continue;
       expect(mode, _home(id), reason: 'the mode that asked for ${id.path}');
-      expect(documents.tabs.tabOf(id).title, endsWith('· ${id.name}'));
+      expect(documents.tabs.tabOf(id).hint, endsWith('· ${id.name}'));
       expect(
         _there(id) || _outside.contains(id.path) || _holds(id),
         isTrue,
@@ -428,8 +489,8 @@ final class _Run {
     switch (what) {
       case _Do.open:
         await _open(n);
-      // A page has no row of tabs and no file to close.
-      case _Do.tab || _Do.close || _Do.closeFile when requests.onPage:
+      // A page has no file to close.
+      case _Do.closeFile when requests.onPage:
         return;
       case _Do.renameUnderPick when requests.onPage:
         return;
@@ -437,6 +498,13 @@ final class _Run {
         await _renameUnderPick(n);
       case _Do.tab:
         await documents.select(_pick(documents.tabs.open, n)!);
+      case _Do.nextTab:
+        await documents.step(n.isEven ? 1 : -1);
+      case _Do.add:
+        final row = documents.tabs.open.toSet();
+        final adding = documents.newBoard();
+        _asked.addAll(documents.tabs.open.toSet().difference(row));
+        await adding;
       case _Do.close:
         await documents.close(_pick(documents.tabs.open, n)!);
       case _Do.closeFile:

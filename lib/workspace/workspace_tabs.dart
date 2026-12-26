@@ -1,5 +1,4 @@
 import '../ui/app_action.dart';
-import '../ui/app_keys.dart';
 import '../ui/pane_tabs.dart';
 import 'action_layout.dart';
 
@@ -138,9 +137,8 @@ PaneTabs<WorkspaceTab> myGamesTabs() => PaneTabs(
 );
 
 /// The card's tabs as a browser's menu has them: each one that can be
-/// closed is shown or closed by name, wherever among the panes it is open,
-/// and the keys that walk them are written beside the entries that take
-/// them. Without a [layout] — the analysis board's single strip — the tabs
+/// closed is shown or closed by name, wherever among the panes it is open.
+/// Without a [layout] — the analysis board's single strip — the tabs
 /// are [tabs]' own.
 List<AppAction> tabActions(
   PaneTabs<WorkspaceTab> tabs, {
@@ -158,7 +156,6 @@ List<AppAction> tabActions(
                         () => layout.closeTab(pane, tab.id),
                       _ => null,
                     },
-              shortcut: tabs.selected == tab.id ? AppKey.closeTab.label : null,
               group: 'View',
               alternatives: layout?.destinations(tab.id) ?? const [],
             )
@@ -170,10 +167,4 @@ List<AppAction> tabActions(
               group: 'View',
               alternatives: layout?.destinations(tab.id) ?? const [],
             ),
-  AppAction(
-    'Next tab',
-    tabs.open.length < 2 ? null : tabs.next,
-    shortcut: AppKey.nextTab.label,
-    group: 'View',
-  ),
 ];

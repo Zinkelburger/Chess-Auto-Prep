@@ -20,6 +20,7 @@ import 'package:chess_auto_prep/workspace/reading/comment_field.dart';
 import 'package:chess_auto_prep/workspace/search/search_pane.dart';
 import 'package:chess_auto_prep/workspace/workspace_keys.dart';
 import 'package:chess_auto_prep/workspace/workspace_tabs.dart';
+import 'package:chess_auto_prep/workspace/workspace_view.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/gestures.dart';
@@ -117,7 +118,10 @@ void main() {
       final copy = FakeAsync();
       copy.run((_) => keys.extra[AppKey.analysisBoard.keys.first]!());
       await tester.pump();
-      expect(keys.tabs.selected, WorkspaceTab.analysis);
+      expect(
+        tester.widget<WorkspaceView>(find.byType(WorkspaceView)).tabs.selected,
+        WorkspaceTab.analysis,
+      );
 
       await tester.tapAt(from);
       await tester.pump();
@@ -150,7 +154,10 @@ void main() {
       final keys = tester.widget<WorkspaceKeys>(find.byType(WorkspaceKeys));
       final copy = FakeAsync();
       copy.run((_) => keys.extra[AppKey.analysisBoard.keys.first]!());
-      expect(keys.tabs.selected, WorkspaceTab.analysis);
+      expect(
+        tester.widget<WorkspaceView>(find.byType(WorkspaceView)).tabs.selected,
+        WorkspaceTab.analysis,
+      );
       // Deliver Undo to the still-mounted keyboard handler before any pump.
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
@@ -553,8 +560,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(SubmenuButton, 'View'));
     await tester.pumpAndSettle();
-    expect(find.text('Next tab'), findsOneWidget);
-    expect(find.text('Ctrl+Tab'), findsOneWidget);
     await tester.ensureVisible(find.text('Close Replies'));
     await tester.tap(find.text('Close Replies'));
     await tester.pumpAndSettle();
@@ -692,9 +697,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(w.requests.training, isTrue);
     expect(find.byType(TrainingHome), findsOneWidget);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    final tabs = tester.widget<WorkspaceView>(find.byType(WorkspaceView)).tabs;
+    tabs.close(WorkspaceTab.train);
     await tester.pumpAndSettle();
     expect(find.byType(TrainingHome), findsOneWidget);
   });

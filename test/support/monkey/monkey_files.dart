@@ -83,16 +83,19 @@ Future<void> withFiles(AppParts parts, FileAct what, int n) async {
 }
 
 /// What is wrong with the document tabs of a window at rest, or null: the one
-/// up is the document on the board, in the mode it belongs to, and each names
+/// up is the page on screen or the document on the board, in the mode it
+/// belongs to, and each names
 /// a file that is there. A file [touched] by another program may be gone from
 /// its tab's words.
 String? tabsProblem(AppParts parts, MemoryDisk disk, Set<String> touched) {
   final AppParts(:requests, :session) = parts;
   final documents = requests.documents;
   final open = documents.tabs.open;
-  final up = session.source ?? session.analysisPage;
+  final up = requests.onPage
+      ? requests.mode
+      : session.source ?? session.analysisPage;
   if (documents.tabs.selected != up) {
-    return 'the tab up is ${documents.tabs.selected}, the document $up';
+    return 'the tab up is ${documents.tabs.selected}, not $up';
   }
   if (open.toSet().length != open.length) return 'a document has two tabs';
   // Words a file did not take keep it on the board, whatever mode is shown.

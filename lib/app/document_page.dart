@@ -8,8 +8,25 @@ final class _DocumentPage {
     required this.mode,
     this.source,
     this.board,
-    required this.viewedFile,
+    this.viewedFile = false,
+    this.asked = false,
   });
+
+  /// The tab of [source], which the last run had open as [saved] says.
+  factory _DocumentPage.ofLastRun(
+    ChapterRef source,
+    SavedPlace saved,
+    Mode mode,
+  ) =>
+      _DocumentPage(
+          id: source,
+          title: source.name,
+          mode: mode,
+          source: source,
+          viewedFile: mode == Mode.pgnViewer && saved.game != null,
+        )
+        ..game = saved.game
+        ..opened = saved.player;
 
   /// The document's identity: its file and chapter, by the name they have
   /// now, or the analysis board itself.
@@ -32,6 +49,14 @@ final class _DocumentPage {
   ChapterRef? movedTo;
   final bool viewedFile;
   final KeptBoard? board;
+
+  /// Whether the user asked for this board with the row's `+`: it is of the
+  /// mode it was made in, and no other takes it.
+  final bool asked;
+
+  /// Whether this is an empty board the user has not been shown, behind a
+  /// page: it has no tab until it is.
+  bool hidden = false;
   int? game;
 
   /// Where the board was left; null in a tab of the last run not yet read.
@@ -43,8 +68,20 @@ final class _DocumentPage {
   SetAsideUndo? undo;
 
   /// Whether this is an analysis board, set aside, that nothing was done
-  /// on: it is no mode's in particular.
+  /// on.
   bool get isBlank => board?.isBlank() ?? false;
+
+  static KeptBoard emptyBoard() =>
+      KeptBoard(boards.analysisBoard(side: Side.white));
+
+  /// Whether this, an empty board, may be taken into [to]: not one the user
+  /// asked for, and a person's only for another person.
+  bool wandersTo(Mode to) =>
+      !asked && (mode == to || mode.shape != ModeShape.pageAndBoard);
+
+  /// The mode an empty board in place of this is for: its own, unless that
+  /// has no board with nobody open.
+  Mode get boardMode => mode.shape == ModeShape.board ? mode : Mode.repertoires;
 
   /// The document is called [to] now: the same file with the same bytes, or
   /// the same chapter in it, so everything else here still holds.
@@ -93,4 +130,75 @@ final class _BringingBack {
 
   /// Whether the user has asked for nothing newer.
   bool get wanted => asked?.current ?? true;
+}
+
+/// What the tabs of [DocumentTabs] are called.
+final class _TabWords {
+  _TabWords(this._requests);
+
+  final WorkspaceRequests _requests;
+
+  /// `Analysis`, or the first `Analysis 2` no other board has.
+  String boardName(Iterable<_DocumentPage> pages) {
+    final taken = {for (final page in pages) page.title};
+    var name = boards.analysisBoardName;
+    for (var n = 2; taken.contains(name); n++) {
+      name = '${boards.analysisBoardName} $n';
+    }
+    return name;
+  }
+
+  /// What the tab [id] may be called, the shortest first: its document's
+  /// name, then with its repertoire or mode before it, then with its file or
+  /// folder. A repertoire's first chapter is called by the repertoire: most
+  /// have a `Main`.
+  List<String> ways(Object id, _DocumentPage? page) {
+    if (page == null) return [(id as Mode).label];
+    final name = _ownName(page);
+    final source = page.source;
+    final repertoire = page.mode == Mode.repertoires && source != null
+        ? p.basename(p.dirname(source.path))
+        : null;
+    return [
+      if (repertoire != null && name == Library.firstChapter)
+        repertoire
+      else
+        name,
+      '${repertoire ?? (page.mode == Mode.pgnViewer ? 'Viewer' : page.mode.label)} · $name',
+      if (source?.section != null)
+        '${source!.fileName} · $name'
+      else if (source != null && repertoire == null)
+        '${p.basename(p.dirname(source.path))} · $name',
+    ];
+  }
+
+  /// The mode, what of it, and the document: `Repertoires · KID · Main`.
+  String whole(_DocumentPage page) => [
+    page.mode.label,
+    if (page.mode == Mode.repertoires && page.source != null)
+      p.basename(p.dirname(page.source!.path)),
+    if (page.mode == Mode.players)
+      if (_person(page) case final person? when person != _ownName(page))
+        person,
+    _ownName(page),
+  ].join(' · ');
+
+  String _ownName(_DocumentPage page) {
+    if (isPuzzles(page)) return MyGamesPart.puzzles.label;
+    // The board a person was opened on is theirs.
+    if (page.mode == Mode.players && page.board != null && !page.asked) {
+      return _person(page) ?? page.title;
+    }
+    return page.title;
+  }
+
+  String? _person(_DocumentPage page) => switch (page.opened) {
+    final id? => _requests.openedName?.call(Mode.players, id),
+    null => null,
+  };
+
+  /// Whether [page] is the puzzles of My games, rather than their file read
+  /// as one in another mode.
+  bool isPuzzles(_DocumentPage page) =>
+      page.mode == Mode.myGames && _requests.myGames.isSet(page.source);
 }

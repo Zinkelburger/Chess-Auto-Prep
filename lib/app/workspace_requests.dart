@@ -341,7 +341,7 @@ final class WorkspaceRequests extends ChangeNotifier {
   }
 
   Future<void> _resumeFile(SavedPlace place, Mode mode) async {
-    if (onPage) return;
+    if (onPage) return documents.startBehind();
     final path = place.path;
     if (path == null) return documents.startEmpty(mode);
     final ticket = _nextRequest(mode);
@@ -500,6 +500,10 @@ final class WorkspaceRequests extends ChangeNotifier {
       return result;
     }
 
+    // With its empty board closed since, the mode comes with what it has.
+    if (documents.isGone(place.board)) {
+      return _nothingUp(const RequestDone());
+    }
     if (place.scratch) return stayed(await _boardAgain(ticket, place, leave));
     final source = place.source;
     if (source == null) return _nothingUp(const RequestDone());
@@ -573,6 +577,7 @@ final class WorkspaceRequests extends ChangeNotifier {
   /// Whether going to [place] leaves the document on the board where it is,
   /// so there is no draft to ask about.
   bool _alreadyAt(Place place) => switch (place) {
+    _ when documents.isGone(place.board) => true,
     Place(scratch: true) => _atBoard(place),
     Place(:final source?) =>
       source == _session.source && place.game == _session.game,
@@ -710,9 +715,9 @@ final class WorkspaceRequests extends ChangeNotifier {
   /// going to [from].
   void _inRepertoires(Place from) {
     _remember(from);
-    documents.carry(Mode.repertoires);
     _mode = Mode.repertoires;
     _training = false;
+    documents.carry(Mode.repertoires);
     notifyListeners();
   }
 
@@ -837,15 +842,15 @@ final class WorkspaceRequests extends ChangeNotifier {
     return leave is Go ? leave : null;
   }
 
-  /// Takes the document off the board by closing its tab, for the next one
-  /// of the mode or an empty board: with the same question about a draft the
+  /// Takes the document off the board by closing its tab, for the one that
+  /// was up before it or an empty board: with the same question about a draft the
   /// file never took as opening another one asks.
   Future<RequestResult> closeFile() async {
     if (_session.source == null) return const RequestDropped();
     cancelPending();
-    final closed = await documents.close(documents.tabs.selected);
+    final closed = await documents.close(_session.source!);
     if (_disposed || !closed) return const RequestDropped();
-    // The viewer's next file is up with its own list of games.
+    // Another of the viewer's files is up with its own list of games.
     if (_viewer.file == null) _viewer.closed();
     return const RequestDone();
   }
@@ -880,7 +885,10 @@ final class WorkspaceRequests extends ChangeNotifier {
   /// asked sees to that itself.
   Future<RequestResult> _nothingUp(RequestResult result) async {
     if (_disposed || onPage || documents.bringingBack) return result;
-    if (documents.modeOnBoard == _mode) return result;
+    if (documents.modeOnBoard == _mode) {
+      documents.carry(_mode);
+      return result;
+    }
     _askedFor = null;
     final said = result is RequestRefused ? result.sentence : null;
     await documents.entered(_mode, because: said);

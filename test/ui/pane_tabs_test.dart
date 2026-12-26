@@ -94,6 +94,21 @@ void main() {
     });
   });
 
+  test('put adds a tab or gives one its words, and brings none up', () {
+    final tabs = PaneTabs(all, open: ['replies'], selected: 'replies');
+    addTearDown(tabs.dispose);
+    var told = 0;
+    tabs.addListener(() => told++);
+    tabs.put(const PaneTab('new', 'New'));
+    expect(tabs.open, ['moves', 'replies', 'new']);
+    tabs.put(const PaneTab('new', 'Newer'));
+    expect(tabs.tabOf('new').title, 'Newer');
+    expect(tabs.selected, 'replies');
+    expect(told, 2);
+    tabs.put(const PaneTab('new', 'Newer'));
+    expect(told, 2, reason: 'nothing changed');
+  });
+
   group('PaneTabStrip layout', () {
     testWidgets('keeps navigation visible while one tab is open', (
       tester,
@@ -168,6 +183,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(tabs.open, ['moves', 'graph', 'replies', 'explorer']);
     });
+
+    testWidgets('dragged to the right it takes the place it is dropped on', (
+      tester,
+    ) async {
+      final tabs = await pumpStrip(
+        tester,
+        open: ['replies', 'explorer', 'graph'],
+      );
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Replies')),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      await gesture.moveTo(tester.getCenter(find.text('Graph')));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tabs.open, ['moves', 'explorer', 'graph', 'replies']);
+    });
   });
 
   test('a tab is the same tab whatever it is called', () {
@@ -195,7 +228,7 @@ void main() {
       VoidCallback? onAdd,
       void Function(String, Offset)? onContextMenu,
       double? leastWidth,
-      bool Function(String)? stands,
+      double? mostWidth,
     }) async {
       addTearDown(tabs.dispose);
       await tester.pumpWidget(
@@ -211,7 +244,7 @@ void main() {
                     onAdd: onAdd,
                     onContextMenu: onContextMenu,
                     leastWidth: leastWidth,
-                    stands: stands,
+                    mostWidth: mostWidth ?? paneTabMaxWidth,
                   ),
                 ),
               ],
@@ -224,7 +257,7 @@ void main() {
 
     final many = [
       for (var i = 1; i <= 8; i++)
-        PaneTab('t$i', 'Viewer · Tab number $i', short: 'Tab number $i'),
+        PaneTab('t$i', 'Tab number $i', hint: 'Viewer · Tab number $i'),
     ];
     final every = [for (var i = 1; i <= 8; i++) 't$i'];
 
@@ -244,39 +277,67 @@ void main() {
       expect(find.text('Tab number 1'), findsNothing);
       await tester.tap(find.byTooltip('4 more tabs'));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.widgetWithText(MenuItemButton, 'Viewer · Tab number 2'),
-      );
+      await tester.tap(find.widgetWithText(MenuItemButton, 'Tab number 2'));
       await tester.pumpAndSettle();
       expect(tabs.selected, 't2');
       expect(find.text('Tab number 2'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('document tabs drop the mode, then give way to the one that is '
-        'up, before any goes', (tester) async {
+    testWidgets(
+      'document tabs give way to the one that is up before any goes',
+      (tester) async {
+        await tester.runAsync(loadAppFonts);
+        final tabs = PaneTabs(many.sublist(0, 4), open: every, selected: 't3');
+        await strip(tester, tabs, width: 480, leastWidth: 112);
+        expect(find.text('Tab number 3'), findsOneWidget);
+        expect(find.text('Tab number 1'), findsOneWidget);
+        expect(find.byTooltip('Viewer · Tab number 1'), findsOneWidget);
+        expect(find.byTooltip('1 more tab'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('a long name is cut to the widest a tab gets, and says the '
+        'rest on hover', (tester) async {
       await tester.runAsync(loadAppFonts);
-      final tabs = PaneTabs(many.sublist(0, 4), open: every, selected: 't3');
-      await strip(tester, tabs, width: 480, leastWidth: 112);
-      expect(find.text('Tab number 3'), findsOneWidget);
-      expect(find.text('Tab number 1'), findsOneWidget);
-      expect(find.byTooltip('Viewer · Tab number 1'), findsOneWidget);
-      expect(find.byTooltip('1 more tab'), findsNothing);
+      const name = 'Tournament of the club, all the games of the first half';
+      final tabs = PaneTabs(
+        const [
+          PaneTab('long', name),
+          PaneTab('own', 'KID', hint: 'Repertoires · KID · Main'),
+          PaneTab('page', 'Bughouse'),
+        ],
+        open: ['long', 'own', 'page'],
+      );
+      await strip(tester, tabs, mostWidth: 180);
+      double widthOf(String id) =>
+          tester.getSize(find.byKey(ValueKey(id))).width;
+      expect(widthOf('long'), 180);
+      expect(widthOf('own'), lessThan(100));
+      expect(find.byTooltip(name), findsOneWidget);
+      expect(find.byTooltip('Repertoires · KID · Main'), findsOneWidget);
+      expect(find.byTooltip('Bughouse'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a tab with no place in the row is there only while it is up', (
-      tester,
-    ) async {
-      final tabs = PaneTabs(all, open: ['replies', 'explorer']);
-      await strip(tester, tabs, stands: (id) => id != 'replies');
-      expect(find.text('Replies'), findsNothing);
-      tabs.show('replies');
+    testWidgets('a tab that cannot be closed has no button, and the middle '
+        'button leaves it', (tester) async {
+      final tabs = PaneTabs(
+        const [PaneTab('a', 'Alone', closes: false), PaneTab('b', 'Other')],
+        open: ['a', 'b'],
+      );
+      await strip(tester, tabs);
+      expect(find.byTooltip('Close Alone'), findsNothing);
+      expect(find.byTooltip('Close Other'), findsOneWidget);
+      final middle = await tester.startGesture(
+        tester.getCenter(find.text('Alone')),
+        kind: PointerDeviceKind.mouse,
+        buttons: kMiddleMouseButton,
+      );
+      await middle.up();
       await tester.pumpAndSettle();
-      expect(find.text('Replies'), findsOneWidget);
-      tabs.show('explorer');
-      await tester.pumpAndSettle();
-      expect(find.text('Replies'), findsNothing);
+      expect(tabs.open, ['a', 'b']);
     });
 
     testWidgets('a new board can be asked for with every tab open, and the '

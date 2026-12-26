@@ -26,7 +26,8 @@ void main() {
     scriptedRevision(threeGameFile),
   );
 
-  String titleOf(Object id) => w.requests.documents.tabs.tabOf(id).title;
+  /// The whole of what the tab [id] says, on hover.
+  String titleOf(Object id) => w.requests.documents.tabs.tabOf(id).hint ?? '';
   String shownTitle() => titleOf(w.requests.documents.tabs.selected);
 
   Future<void> go(Mode mode) async {
@@ -47,7 +48,7 @@ void main() {
     expect(w.session.isScratch, isTrue);
     expect(w.session.tree!.children, isEmpty);
     expect(shownTitle(), startsWith('Study · '));
-    expect(titleOf(classics), 'Viewer · Classic games');
+    expect(titleOf(classics), 'PGN Viewer · Classic games');
   });
 
   test(
@@ -65,22 +66,22 @@ void main() {
       expect(w.session.source, classics);
       expect(w.session.game, 1);
       expect(w.session.cursor.value, cursor);
-      expect(shownTitle(), 'Viewer · Classic games');
+      expect(shownTitle(), 'PGN Viewer · Classic games');
     },
   );
 
   test('tab titles name the mode the document is in, not the mode on '
       'screen', () async {
     await w.requests.open(kidMain);
-    expect(titleOf(kidMain), 'KID · Main');
+    expect(titleOf(kidMain), 'Repertoires · KID · Main');
     await go(Mode.pgnViewer);
-    expect(titleOf(kidMain), 'KID · Main');
+    expect(titleOf(kidMain), 'Repertoires · KID · Main');
     w.requests.openFromPage(Mode.players, 'alex');
     await pumpEventQueue();
-    expect(titleOf(kidMain), 'KID · Main');
+    expect(titleOf(kidMain), 'Repertoires · KID · Main');
     await go(Mode.repertoires);
     expect(w.session.source, kidMain);
-    expect(shownTitle(), 'KID · Main');
+    expect(shownTitle(), 'Repertoires · KID · Main');
   });
 
   test('visiting modes again opens no more tabs', () async {
@@ -95,7 +96,7 @@ void main() {
       Mode.repertoires,
       Mode.pgnViewer,
     ];
-    for (final mode in tour) {
+    for (final mode in [...tour, ...tour]) {
       await go(mode);
     }
     final open = [...w.requests.documents.tabs.open];
@@ -104,6 +105,8 @@ void main() {
       expect(w.requests.mode, mode);
     }
     expect(w.requests.documents.tabs.open, open);
+    // The two files, the board of the person open, and one empty board.
+    expect(open, hasLength(4));
     expect(w.session.source, classics);
     await go(Mode.repertoires);
     expect(w.session.source, kidMain);
@@ -117,7 +120,7 @@ void main() {
       expect(
         shownTitle(),
         startsWith(switch (mode) {
-          Mode.pgnViewer => 'Viewer',
+          Mode.pgnViewer => 'PGN Viewer',
           final mode => mode.label,
         }),
       );
@@ -133,19 +136,20 @@ void main() {
       await go(Mode.databases);
       await go(Mode.repertoires);
       expect(w.session.source, kidMain);
-      expect(shownTitle(), 'KID · Main');
+      expect(shownTitle(), 'Repertoires · KID · Main');
     },
   );
 
-  test('closing the last tab of a mode stays in that mode', () async {
+  test('closing a tab goes to the one that was up before it, in its '
+      'mode', () async {
     keepClassics();
     await w.requests.open(kidMain);
     await go(Mode.pgnViewer);
     await w.requests.openFile(classics, game: 0);
     await w.requests.documents.close(classics);
-    expect(w.requests.mode, Mode.pgnViewer);
-    expect(w.session.source, isNull);
-    expect(shownTitle(), startsWith('Viewer · '));
+    expect(w.requests.mode, Mode.repertoires);
+    expect(w.session.source, kidMain);
+    expect(shownTitle(), 'Repertoires · KID · Main');
   });
 
   test(
@@ -184,8 +188,8 @@ void main() {
         isA<RequestDone>(),
       );
       expect(w.requests.mode, Mode.repertoires);
-      expect(titleOf(kidMain), 'KID · Main');
-      expect(titleOf(classics), 'Viewer · Classic games');
+      expect(titleOf(kidMain), 'Repertoires · KID · Main');
+      expect(titleOf(classics), 'PGN Viewer · Classic games');
       expect(w.session.cursor.value, const NodePath.root());
     },
   );
@@ -202,7 +206,7 @@ void main() {
     // Read in PGN Viewer: the same chapter, already on the board.
     expect(await w.requests.readInViewer(study, game: 1), isA<RequestDone>());
     expect(w.requests.mode, Mode.pgnViewer);
-    expect(shownTitle(), 'Viewer · Openings');
+    expect(shownTitle(), 'PGN Viewer · Openings');
 
     await go(Mode.repertoires);
     await go(Mode.pgnViewer);
@@ -286,7 +290,7 @@ void main() {
       scriptedRevision(threeChapterStudy),
     );
     await w.requests.readInViewer(study, game: 1);
-    expect(shownTitle(), 'Viewer · Openings');
+    expect(shownTitle(), 'PGN Viewer · Openings');
     // Open in Study: the same chapter, already on the board.
     expect(await w.requests.openStudy(study, chapter: 1), isA<RequestDone>());
     expect(shownTitle(), 'Study · Openings');

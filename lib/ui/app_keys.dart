@@ -51,6 +51,22 @@ enum AppKey {
   fullScreen('Full screen', KeyPlace.window, [
     SingleActivator(LogicalKeyboardKey.f11),
   ]),
+
+  /// The row of tabs over every mode.
+  nextTab('Next tab', KeyPlace.window, [
+    SingleActivator(LogicalKeyboardKey.tab, control: true),
+  ]),
+  previousTab('Previous tab', KeyPlace.window, [
+    SingleActivator(LogicalKeyboardKey.tab, control: true, shift: true),
+  ]),
+  closeTab('Close tab', KeyPlace.window, [
+    SingleActivator(
+      LogicalKeyboardKey.keyW,
+      control: true,
+      includeRepeats: false,
+    ),
+    SingleActivator(LogicalKeyboardKey.keyW, meta: true, includeRepeats: false),
+  ]),
   historyBack('Back to the last place', KeyPlace.window, [
     SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true),
   ]),
@@ -136,17 +152,6 @@ enum AppKey {
     SingleActivator(LogicalKeyboardKey.keyS, control: true),
     SingleActivator(LogicalKeyboardKey.keyS, meta: true),
   ]),
-  nextTab('Next tab', KeyPlace.board, [
-    SingleActivator(LogicalKeyboardKey.tab, control: true),
-  ]),
-  previousTab('Previous tab', KeyPlace.board, [
-    SingleActivator(LogicalKeyboardKey.tab, control: true, shift: true),
-  ]),
-  closeTab('Close tab', KeyPlace.board, [
-    SingleActivator(LogicalKeyboardKey.keyW, control: true),
-    SingleActivator(LogicalKeyboardKey.keyW, meta: true),
-  ]),
-
   commitComment('Finish the comment', KeyPlace.comment, [
     SingleActivator(LogicalKeyboardKey.enter, control: true),
     SingleActivator(LogicalKeyboardKey.enter, meta: true),

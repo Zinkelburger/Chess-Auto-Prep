@@ -21,14 +21,29 @@ import 'workspace_sizes.dart';
 /// row. The others open, close and change places like a browser's tabs.
 @immutable
 final class PaneTab<K extends Object> {
-  const PaneTab(this.id, this.title, {this.pinned = false, this.short});
+  const PaneTab(
+    this.id,
+    this.title, {
+    this.pinned = false,
+    this.closes = true,
+    this.hint,
+  });
 
   final K id;
   final String title;
 
-  /// What the tab says when it has no room for the whole [title].
-  final String? short;
+  /// What the tab says on hover, when that is more than its [title].
+  final String? hint;
   final bool pinned;
+
+  /// Whether the user can close it; a [pinned] one never.
+  final bool closes;
+
+  bool _reads(PaneTab<K> other) =>
+      other.title == title &&
+      other.hint == hint &&
+      other.pinned == pinned &&
+      other.closes == closes;
 
   @override
   bool operator ==(Object other) => other is PaneTab<K> && other.id == id;
@@ -123,16 +138,20 @@ class PaneTabs<K extends Object> extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Adds a document tab, or updates its title, and brings it forward.
+  /// Adds a tab, or updates its title, and brings it forward.
   void add(PaneTab<K> tab) {
+    put(tab);
+    show(tab.id);
+  }
+
+  /// Adds [tab] at the right end, or gives the one there already its words.
+  /// The one that is up stays up.
+  void put(PaneTab<K> tab) {
     final at = tabs.indexWhere((known) => known.id == tab.id);
-    if (at < 0) {
-      tabs.add(tab);
-    } else {
-      tabs[at] = tab;
-    }
-    if (!_open.contains(tab.id)) _open.add(tab.id);
-    _selected = tab.id;
+    final open = _open.contains(tab.id);
+    if (at >= 0 && open && tabs[at]._reads(tab)) return;
+    at < 0 ? tabs.add(tab) : tabs[at] = tab;
+    if (!open) _open.add(tab.id);
     notifyListeners();
   }
 
@@ -170,15 +189,6 @@ class PaneTabs<K extends Object> extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Puts [id] at the right end, as if it was opened now.
-  void moveToEnd(K id) {
-    if (_open.last == id || !_open.contains(id) || tabOf(id).pinned) return;
-    _open
-      ..remove(id)
-      ..add(id);
-    notifyListeners();
-  }
-
   /// Puts [id] in front of [before]. A pinned tab stays where it is, and
   /// nothing goes in front of it.
   void move(K id, {required K before}) {
@@ -186,6 +196,20 @@ class PaneTabs<K extends Object> extends ChangeNotifier {
     if (tabOf(id).pinned || tabOf(before).pinned) return;
     _open.remove(id);
     _open.insert(_open.indexOf(before), id);
+    notifyListeners();
+  }
+
+  /// Puts [id] in the place of [onto], which moves over for it: to its right
+  /// when [id] comes from there, else to its left. A pinned tab stays where
+  /// it is, and nothing goes in front of it.
+  void moveTo(K id, {required K onto}) {
+    final from = _open.indexOf(id);
+    final to = _open.indexOf(onto);
+    if (from == to || from < 0 || to < 0) return;
+    if (tabOf(id).pinned || tabOf(onto).pinned) return;
+    _open
+      ..removeAt(from)
+      ..insert(to, id);
     notifyListeners();
   }
 }
@@ -202,7 +226,7 @@ class PaneTabDrag<K extends Object> {
 /// other things it could show instead. Labels keep their natural width,
 /// with a visible close button and a quiet fill for the selected tab.
 /// A middle click closes a tab that can be closed, and a tab can be dragged
-/// in front of another. When the tabs are too many for the row, [fitTabs]
+/// to the place of another. When the tabs are too many for the row, [fitTabs]
 /// says which give way; the ones it leaves out are behind a button that says
 /// how many there are and lists them.
 ///
@@ -222,16 +246,15 @@ class PaneTabStrip<K extends Object> extends StatefulWidget {
     this.onDrop,
     this.closeButtons = true,
     this.leastWidth,
-    this.stands,
+    this.mostWidth = paneTabMaxWidth,
   });
 
   /// How narrow a tab may get before the row shows fewer of them; null never
   /// cuts one short.
   final double? leastWidth;
 
-  /// Whether a tab that is not up has its place in the row; null means every
-  /// one does.
-  final bool Function(K)? stands;
+  /// How wide a tab may get; a longer title ends in an ellipsis.
+  final double mostWidth;
 
   /// Whether each tab shows a close button. Without them a tab closes with
   /// the middle button or from the menu the owner puts on the right button,
@@ -267,23 +290,12 @@ class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
   @override
   void changed() => setState(() {});
 
-  /// How wide [tab] is with its whole title, or with the short one where the
-  /// whole is too long for any tab or the row is [tight].
-  double _natural(PaneTab<K> tab, {bool tight = false}) {
-    final whole = _width(tab, tab.title);
-    final short = tab.short;
-    final most = paneTabMaxWidth * textScaleOf(context);
-    return short == null || !tight && whole <= most
-        ? min(most, whole)
-        : min(most, _width(tab, short));
-  }
-
-  /// [tab]'s width around [title], at the weight it has when it is up, so
-  /// that picking it moves nothing.
-  double _width(PaneTab<K> tab, String title) {
+  /// How wide [tab] is with its whole title, at the weight it has when it is
+  /// up, so that picking it moves nothing.
+  double _natural(PaneTab<K> tab) {
     final text = TextPainter(
       text: TextSpan(
-        text: title,
+        text: tab.title,
         style: Theme.of(
           context,
         ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
@@ -295,12 +307,15 @@ class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
     // A whole pixel over the words, or rounding would cut the last one.
     final words = text.width.ceilToDouble() + 1;
     text.dispose();
-    return words +
-        _Tab.around(connected: widget.connected, closes: _closes(tab));
+    return min(
+      widget.mostWidth * textScaleOf(context),
+      words + _Tab.around(connected: widget.connected, closes: _closes(tab)),
+    );
   }
 
   bool _closes(PaneTab<K> tab) =>
       widget.closeButtons &&
+      tab.closes &&
       !tab.pinned &&
       (widget.tabs.open.length > 1 || widget.onClose != null);
 
@@ -308,10 +323,7 @@ class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
   Widget build(BuildContext context) {
     final tabs = widget.tabs;
     final scale = textScaleOf(context);
-    final shown = [
-      for (final id in tabs.open)
-        if (id == tabs.selected || (widget.stands?.call(id) ?? true)) id,
-    ];
+    final shown = tabs.open;
     return SizedBox(
       height: paneTabExtent(context),
       child: Row(
@@ -319,19 +331,8 @@ class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
           Flexible(
             child: LayoutBuilder(
               builder: (context, room) {
-                final whole = [
-                  for (final id in shown) _natural(tabs.tabOf(id)),
-                ];
-                final fits =
-                    whole.fold(0.0, (sum, width) => sum + width) <=
-                    room.maxWidth;
                 final fit = fitTabs(
-                  fits
-                      ? whole
-                      : [
-                          for (final id in shown)
-                            _natural(tabs.tabOf(id), tight: true),
-                        ],
+                  [for (final id in shown) _natural(tabs.tabOf(id))],
                   selected: shown.indexOf(tabs.selected),
                   room: room.maxWidth,
                   more: moreTabsWidth * scale,
@@ -433,7 +434,7 @@ class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
 }
 
 /// One tab in the row, a drop target for another tab and the source of its
-/// own drag. Dropping on it puts the dragged tab in front of it.
+/// own drag. Dropping on it gives the dragged tab its place.
 class _TabSlot<K extends Object> extends StatelessWidget {
   const _TabSlot({
     required this.tabs,
@@ -471,7 +472,7 @@ class _TabSlot<K extends Object> extends StatelessWidget {
               : onDrop != null),
       onAcceptWithDetails: (details) {
         if (identical(details.data.source, tabs)) {
-          tabs.move(details.data.id, before: tab.id);
+          tabs.moveTo(details.data.id, onto: tab.id);
         } else {
           onDrop?.call(details.data, tab.id);
         }
@@ -491,18 +492,23 @@ class _TabSlot<K extends Object> extends StatelessWidget {
         ),
         childWhenDragging: Opacity(opacity: 0.4, child: _tab()),
         child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(
-              left: BorderSide(
-                color: candidates.isEmpty ? Colors.transparent : scheme.outline,
-                width: paneTabUnderline,
-              ),
-            ),
-          ),
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(border: _landing(candidates, scheme)),
           child: _tab(),
         ),
       ),
     );
+  }
+
+  /// The line on the side where the tab held over this one would land.
+  Border? _landing(List<PaneTabDrag<K>?> held, ColorScheme scheme) {
+    final drag = held.firstOrNull;
+    if (drag == null) return null;
+    final line = BorderSide(color: scheme.outline, width: paneTabUnderline);
+    final after =
+        identical(drag.source, tabs) &&
+        tabs.open.indexOf(drag.id) < tabs.open.indexOf(tab.id);
+    return after ? Border(right: line) : Border(left: line);
   }
 
   Widget _tab() => Builder(
@@ -525,12 +531,15 @@ class _TabSlot<K extends Object> extends StatelessWidget {
             : (details) => onContextMenu!(tab.id, details.globalPosition),
         child: _Tab(
           title: tab.title,
-          short: tab.short,
+          hint: tab.hint,
           connected: connected,
           closeButton: closeButton,
           selected: tabs.selected == tab.id,
           onTap: () => (onSelect ?? tabs.show)(tab.id),
-          onClose: tab.pinned || (tabs.open.length == 1 && onClose == null)
+          onClose:
+              !tab.closes ||
+                  tab.pinned ||
+                  (tabs.open.length == 1 && onClose == null)
               ? null
               : () => (onClose ?? tabs.close)(tab.id),
         ),
@@ -543,7 +552,7 @@ class _TabSlot<K extends Object> extends StatelessWidget {
 class _Tab extends StatelessWidget {
   const _Tab({
     required this.title,
-    required this.short,
+    required this.hint,
     required this.connected,
     required this.closeButton,
     required this.selected,
@@ -559,7 +568,7 @@ class _Tab extends StatelessWidget {
       (closes ? paneTabCloseSize : Space.m);
 
   final String title;
-  final String? short;
+  final String? hint;
   final bool connected;
   final bool closeButton;
   final bool selected;
@@ -609,7 +618,7 @@ class _Tab extends StatelessWidget {
                     Expanded(
                       child: _Title(
                         title: title,
-                        short: short,
+                        hint: hint,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontWeight: selected ? FontWeight.w600 : null,
                           color: selected
@@ -651,13 +660,13 @@ class _Tab extends StatelessWidget {
   }
 }
 
-/// The whole title where it fits; else the short one, as far as it goes,
-/// with the whole one on hover.
+/// The title as far as it goes, with the [hint] on hover, or the whole title
+/// where it is cut short.
 class _Title extends StatelessWidget {
-  const _Title({required this.title, required this.short, required this.style});
+  const _Title({required this.title, required this.hint, required this.style});
 
   final String title;
-  final String? short;
+  final String? hint;
   final TextStyle? style;
 
   @override
@@ -672,14 +681,14 @@ class _Title extends StatelessWidget {
       final fits = whole.width <= room.maxWidth;
       whole.dispose();
       final words = Text(
-        fits ? title : short ?? title,
-        semanticsLabel: title,
+        title,
         maxLines: 1,
         softWrap: false,
         overflow: TextOverflow.ellipsis,
         style: style,
       );
-      return fits ? words : Tooltip(message: title, child: words);
+      final more = hint ?? (fits ? null : title);
+      return more == null ? words : Tooltip(message: more, child: words);
     },
   );
 }

@@ -4,14 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../ui/app_keys.dart';
-import '../ui/pane_tabs.dart';
 import '../ui/screen_keys.dart';
 import 'document/document_session.dart';
 
 /// The keys of the workspace, wherever the focus is under [child]: the line
 /// (← → Home End PgUp PgDn), the games of the file (↑ ↓), the board (F),
-/// the last edit (Ctrl+Z, Ctrl+Shift+Z), the card's tabs (Ctrl+Tab, Ctrl+Shift+Tab,
-/// Ctrl+W) and the variations (Enter into the one at the cursor, Esc back
+/// the last edit (Ctrl+Z, Ctrl+Shift+Z) and the variations (Enter into the one at the cursor, Esc back
 /// out), plus whatever the shell adds in [extra] and [leave] for the
 /// window itself.
 ///
@@ -24,7 +22,6 @@ class WorkspaceKeys extends StatefulWidget {
     super.key,
     required this.session,
     required this.editing,
-    required this.tabs,
     this.extra = const {},
     this.leave = _nothingToLeave,
     this.save,
@@ -34,7 +31,6 @@ class WorkspaceKeys extends StatefulWidget {
 
   final DocumentSession session;
   final ValueNotifier<bool> editing;
-  final PaneTabs<Object> tabs;
 
   /// The window's own keys, which the shell binds: the settings, opening a
   /// file, the clipboard.
@@ -99,24 +95,18 @@ class _WorkspaceKeysState extends State<WorkspaceKeys> {
     return widget.leave();
   }
 
-  Map<ShortcutActivator, VoidCallback> get _bindings {
-    final tabs = widget.tabs;
-    return {
-      ...AppKey.back.bind(_session.cursor.back),
-      ...AppKey.forward.bind(_session.cursor.forward),
-      ...AppKey.start.bind(_session.cursor.toStart),
-      ...AppKey.end.bind(_session.cursor.toEnd),
-      ...AppKey.previousGame.bind(_session.previousGame),
-      ...AppKey.nextGame.bind(_session.nextGame),
-      ...AppKey.flip.bind(_session.flip),
-      ...AppKey.undo.bind(_undo),
-      ...AppKey.redo.bind(_redo),
-      ...AppKey.nextTab.bind(tabs.next),
-      ...AppKey.previousTab.bind(tabs.previous),
-      ...AppKey.closeTab.bind(tabs.closeCurrent),
-      ...widget.extra,
-    };
-  }
+  Map<ShortcutActivator, VoidCallback> get _bindings => {
+    ...AppKey.back.bind(_session.cursor.back),
+    ...AppKey.forward.bind(_session.cursor.forward),
+    ...AppKey.start.bind(_session.cursor.toStart),
+    ...AppKey.end.bind(_session.cursor.toEnd),
+    ...AppKey.previousGame.bind(_session.previousGame),
+    ...AppKey.nextGame.bind(_session.nextGame),
+    ...AppKey.flip.bind(_session.flip),
+    ...AppKey.undo.bind(_undo),
+    ...AppKey.redo.bind(_redo),
+    ...widget.extra,
+  };
 
   /// A key the workspace answers to, unless the user is typing: in a text
   /// field the arrows move the caret and Ctrl+Z takes back a word, and those

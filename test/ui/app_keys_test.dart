@@ -94,7 +94,7 @@ void main() {
         'save': 'Ctrl+S / Cmd+S',
         'nextTab': 'Ctrl+Tab',
         'previousTab': 'Ctrl+Shift+Tab',
-        'closeTab': 'Ctrl+W / Cmd+W',
+        'closeTab': 'Ctrl+W once / Cmd+W once',
         'commitComment': 'Ctrl+Enter / Cmd+Enter',
         'clearMove': 'Esc',
         'nextStep': 'Space',

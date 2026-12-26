@@ -154,7 +154,6 @@ void main() {
           body: WorkspaceKeys(
             session: session,
             editing: editing,
-            tabs: tabs,
             child: WorkspaceView(
               workspace: workspace(),
               tabs: layout?.tabs ?? tabs,
@@ -679,8 +678,8 @@ void main() {
     expect(session.canRedo, isTrue);
   });
 
-  testWidgets('Ctrl+Tab walks the tabs, Ctrl+W closes the one that is up '
-      'and the strip goes with it', (tester) async {
+  testWidgets('the card shows the tab that is up, and closing it brings up '
+      'its neighbour', (tester) async {
     tabs = PaneTabs(
       tabs.tabs,
       open: const [
@@ -696,19 +695,18 @@ void main() {
     expect(find.text('Replies'), findsOneWidget);
     expect(find.byType(MoveTreeView), findsOneWidget);
     expect(find.byType(RepliesPane), findsNothing);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    tabs.next();
     await tester.pumpAndSettle();
     expect(tabs.selected, WorkspaceTab.notes);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
+    tabs.closeCurrent();
     await tester.pumpAndSettle();
     expect(tabs.selected, WorkspaceTab.moves);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    tabs.next();
     await tester.pumpAndSettle();
     expect(tabs.selected, WorkspaceTab.replies);
     expect(find.byType(RepliesPane), findsOneWidget);
     expect(find.text('Next gap'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
+    tabs.closeCurrent();
     await tester.pumpAndSettle();
     expect(tabs.open, [
       WorkspaceTab.moves,
@@ -718,13 +716,12 @@ void main() {
     expect(find.byType(MoveTreeView), findsOneWidget);
     expect(find.text('Next gap'), findsNothing);
     // The explorer is the third tab, its databases along its top.
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    tabs.next();
     await tester.pumpAndSettle();
     expect(tabs.selected, WorkspaceTab.explorer);
     expect(find.byType(ExplorerPane), findsOneWidget);
     expect(find.text('Masters'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    tabs.closeCurrent();
     await tester.pumpAndSettle();
     expect(tabs.open, [WorkspaceTab.moves, WorkspaceTab.search]);
     tabs.close(WorkspaceTab.search);
