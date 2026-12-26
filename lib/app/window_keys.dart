@@ -37,7 +37,7 @@ final class WindowKeys {
   final BoardDoors doors;
   final WindowActions actions;
 
-  /// Whether the window fills the screen: F11, Esc and the Actions menu.
+  /// Whether the window fills the screen: F11, Esc and the View menu.
   final FullScreen fullScreen;
 
   /// The mode on screen, and whether its Analysis tab inspects a board of

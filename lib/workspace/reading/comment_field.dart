@@ -290,6 +290,21 @@ class _CommentFieldState extends State<CommentField>
     return 'Note on ${displaySan(context, '$number ${node.san}')}';
   }
 
+  /// A waiting box has no words on screen to scroll.
+  static Widget _bars(
+    BuildContext context, {
+    required bool shown,
+    required Widget child,
+  }) {
+    final bars = ScrollbarTheme.of(context);
+    return ScrollbarTheme(
+      data: shown
+          ? bars
+          : bars.copyWith(thickness: const WidgetStatePropertyAll(0)),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -327,7 +342,6 @@ class _CommentFieldState extends State<CommentField>
         ),
       ),
     );
-    final bars = ScrollbarTheme.of(context);
     // One stack either way: taken apart, the field would lose the keys that
     // have just come to it.
     final box = Stack(
@@ -336,13 +350,7 @@ class _CommentFieldState extends State<CommentField>
       children: [
         SizedBox(
           height: open ? null : rowExtent(context, columnSearchHeight),
-          // A waiting box has no words on screen to scroll.
-          child: ScrollbarTheme(
-            data: open
-                ? bars
-                : bars.copyWith(thickness: const WidgetStatePropertyAll(0)),
-            child: field,
-          ),
+          child: _bars(context, shown: open, child: field),
         ),
         if (!open && label != null)
           IgnorePointer(

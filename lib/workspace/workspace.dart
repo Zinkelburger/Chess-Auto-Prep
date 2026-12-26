@@ -24,7 +24,7 @@ import 'search/finds.dart';
 /// saver, and what is worked out from where the cursor is.
 ///
 /// Handed as one value to what lays the workspace out — the window, the
-/// workspace view, the Actions menu — so a new owner is one field here, not
+/// workspace view, the menus — so a new owner is one field here, not
 /// one more parameter on each of them. A panel inside still takes only the
 /// one or two owners it reads. This holds them and does not own them:
 /// whoever built them disposes them.

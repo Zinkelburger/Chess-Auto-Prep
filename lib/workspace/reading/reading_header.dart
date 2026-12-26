@@ -23,7 +23,7 @@ import 'line_folds.dart' show foldSideLines, openSideLines;
 /// or the chapter a course's line is in, and its opening; for a merged
 /// chapter which side it is played from and how much of the file it holds.
 /// The side is written, not switched: it is asked once, when a file does not
-/// say, and changed from the Actions menu after that.
+/// say, and changed from the Repertoire menu after that.
 ///
 /// Players are named in full where that fits on the line, else by their
 /// surnames; all of it is on hover. The opening is the position's on the
