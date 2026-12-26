@@ -1,11 +1,14 @@
+import 'package:chess_auto_prep/chess/generation/expectimax_options.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/features/library/library_panel.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/ui/choice_field.dart';
 import 'package:chess_auto_prep/ui/search_field.dart';
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
 import 'package:chess_auto_prep/workspace/board/move_field.dart';
 import 'package:chess_auto_prep/workspace/document/session_results.dart';
 import 'package:chess_auto_prep/workspace/reading/comment_field.dart';
+import 'package:chess_auto_prep/workspace/search/search_settings.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -114,6 +117,48 @@ void main() {
   });
 
   group('on a chapter', () {
+    testWidgets('what is typed into the Expectimax sentence is no move', (
+      tester,
+    ) async {
+      await openKid(tester);
+      await tester.tap(find.text('Expectimax'));
+      await tester.pumpAndSettle();
+      final file = kidOnDisk();
+      final moves = tester.widget<MoveField>(find.byType(MoveField)).entry;
+      final boxes = {
+        for (final name in ['Moves compared', 'Opponent rating', 'Depth'])
+          find.byWidgetPredicate((w) => w is SearchNumberBox && w.name == name):
+              name == 'Opponent rating' ? '2000' : '8',
+        // The sentence is built anew at `tw`, under the box being typed in.
+        find.byType(ChoiceField): 'twic',
+      };
+      for (final MapEntry(key: box, value: text) in boxes.entries) {
+        final typed = find.descendant(
+          of: box,
+          matching: find.byType(TextField),
+        );
+        await tester.tap(typed);
+        await tester.pumpAndSettle();
+        for (var i = 1; i <= text.length; i++) {
+          await press(tester, text[i - 1]);
+          tester.testTextInput.enterText(text.substring(0, i));
+          await tester.pump();
+          final field = tester.widget<TextField>(typed);
+          expect(field.focusNode!.hasFocus, isTrue);
+          expect(field.controller!.text, text.substring(0, i));
+          expect(moves.open.value, isFalse);
+        }
+      }
+      await tester.pumpAndSettle();
+      final now = w.settings.value;
+      expect(now.expectimax.rootMoves, 8);
+      expect(now.opponentElo, 2000);
+      expect(now.expectimax.depth, 8);
+      expect(now.expectimax.replies, ReplySource.twic);
+      expect(w.session.cursor.value, const NodePath.root());
+      expect(kidOnDisk(), file);
+    });
+
     testWidgets('a move\'s first letter brings its box up, and the move is '
         'played into the chapter the moment it is named', (tester) async {
       await openKid(tester);
