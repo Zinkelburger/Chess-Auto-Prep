@@ -17,6 +17,7 @@ import 'fill_states.dart';
 import 'search_line.dart';
 import 'search_results.dart';
 import 'search_run_bar.dart';
+import 'search_sentence.dart';
 import 'search_settings.dart';
 import 'search_status.dart';
 
@@ -24,12 +25,16 @@ import 'search_status.dart';
 /// board and its values.
 ///
 /// One bar heads the panel and never moves: the button that starts,
-/// pauses and resumes the search, its depth, and the gear that swaps the
-/// results for the rest of the settings. Under it one line names the side
-/// the search prepares, on a button that turns the board to the other, and
-/// says what the search is doing.
+/// pauses and resumes the search, and the gear. Under it one line says what
+/// the search is doing, or what one would tell.
 ///
-/// Then, for the position on the board, the search's line from it, written
+/// Until there are results at the board, the rest is a sentence that says
+/// what the next search will do, its values typed where they stand
+/// ([SearchSentence]); the gear adds the settings that are rarely changed.
+/// While a search runs, and where it has results, the settings give their
+/// room to those and the gear brings them back.
+///
+/// The results are, for the position on the board, the search's line from it, written
 /// as an engine line is and played by a click, and every move the search
 /// looked at: what the side prepared scores after it in percent, its
 /// opponent replying as the model predicts, and what the engine alone says
@@ -95,7 +100,8 @@ class _SearchPaneState extends State<SearchPane>
     board: () => widget.session.cursor.boardFen,
   );
 
-  /// Whether the gear's settings are shown where the results are.
+  /// Whether the settings are shown whole, in the results' place if there
+  /// are any.
   bool _settingsOpen = false;
 
   /// What is typed in a box and cannot be taken; gone once it can.
@@ -165,7 +171,10 @@ class _SearchPaneState extends State<SearchPane>
 
   Future<void> _search() async {
     if (_invalid != null) return;
-    setState(() => _refusal = null);
+    setState(() {
+      _refusal = null;
+      _settingsOpen = false;
+    });
     final refusal = await widget.fill.resume(_request, orAfresh: true);
     if (!mounted || refusal == null) return;
     setState(() => _refusal = refusal);
@@ -214,67 +223,97 @@ class _SearchPaneState extends State<SearchPane>
     ),
   );
 
-  /// The bar, the status line, the results or the settings in their place,
+  /// The bar, the status line, the results or what the next search will be,
   /// and under them whatever a failed save or a finished run offers.
-  Widget _panel() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      SearchRunBar(
-        fill: widget.fill,
-        settings: widget.settings,
-        settingsOpen: _settingsOpen,
-        onToggleSettings: _toggleSettings,
-        onProblem: _problem,
-        onSearch: () => unawaited(_search()),
-        onDeeper: (depth) => unawaited(_deeper(depth)),
-        onShowPositions: widget.onTogglePositions ?? widget.onShowPositions,
-      ),
-      SearchStatusLine(
-        fill: widget.fill,
-        session: widget.session,
-        settings: widget.settings,
-        problem: _invalid ?? _refusal,
-        onShowPositions: widget.onShowPositions,
-        onOpenTrap: widget.onOpenTrap,
-      ),
-      const Divider(height: 1),
-      Expanded(
-        child: _settingsOpen
-            ? SearchSettingsView(
-                settings: widget.settings,
-                locked: widget.fill.running,
-                onProblem: _problem,
-              )
-            : SearchResults(
-                fill: widget.fill,
-                session: widget.session,
-                book: _book,
-                onHover: (steps, anchor) => _hover.rest(
-                  anchor,
-                  from: widget.session.cursor.fen,
-                  line: steps,
-                ),
-                onLeave: _hover.leave,
-                onPlay: _play,
-              ),
-      ),
-      if (widget.fill.treeSaveProblem case final problem?) _treeSave(problem),
-      if (widget.draftOffer?.call() case final offer?)
-        SearchLinesRow(fill: widget.fill, offer: offer)
-      else if (!widget.fill.isElsewhere &&
-          SearchLinesRow.shows(widget.fill, savesBoard: _saveBoard != null))
-        SearchLinesRow(
+  Widget _panel() {
+    final hasResults = SearchResults.shows(widget.fill, widget.session);
+    final results = hasResults && !_settingsOpen;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SearchRunBar(
           fill: widget.fill,
-          onOpenChapter: widget.onOpenChapter,
-          onSaveBoard: _saveBoard,
+          settings: widget.settings,
+          settingsOpen: _settingsOpen,
+          onToggleSettings: _toggleSettings,
+          hasResults: hasResults,
+          onSearch: () => unawaited(_search()),
+          onDeeper: (depth) => unawaited(_deeper(depth)),
+          onShowPositions: widget.onTogglePositions ?? widget.onShowPositions,
         ),
-      if (widget.fill.canDiscardDraft)
-        TextButton(
-          onPressed: widget.fill.discardDraftSave,
-          child: const Text('Discard draft save'),
+        SearchStatusLine(
+          fill: widget.fill,
+          session: widget.session,
+          settings: widget.settings,
+          problem: _invalid ?? _refusal,
+          namesSide: results,
+          onShowPositions: widget.onShowPositions,
+          onOpenTrap: widget.onOpenTrap,
         ),
+        if (results) const Divider(height: 1),
+        Expanded(child: results ? _results() : _settings()),
+        ..._foot(),
+      ],
+    );
+  }
+
+  Widget _results() => SearchResults(
+    fill: widget.fill,
+    session: widget.session,
+    book: _book,
+    onHover: (steps, anchor) =>
+        _hover.rest(anchor, from: widget.session.cursor.fen, line: steps),
+    onLeave: _hover.leave,
+    onPlay: _play,
+  );
+
+  /// What the next search will do, and with the gear the settings that are
+  /// rarely changed.
+  Widget _settings() => ListView(
+    padding: const EdgeInsets.symmetric(horizontal: Space.m),
+    children: [
+      if (widget.fill.running)
+        Text(
+          'Pause the search to change these.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      SearchSentence(
+        settings: widget.settings,
+        session: widget.session,
+        locked: widget.fill.running,
+        onProblem: _problem,
+      ),
+      if (_settingsOpen) ...[
+        const SizedBox(height: Space.s),
+        const Divider(height: 1),
+        const SizedBox(height: Space.s),
+        SearchSettingsRows(
+          settings: widget.settings,
+          locked: widget.fill.running,
+          onProblem: _problem,
+        ),
+        const SizedBox(height: Space.m),
+      ],
     ],
   );
+
+  List<Widget> _foot() => [
+    if (widget.fill.treeSaveProblem case final problem?) _treeSave(problem),
+    if (widget.draftOffer?.call() case final offer?)
+      SearchLinesRow(fill: widget.fill, offer: offer)
+    else if (!widget.fill.isElsewhere &&
+        SearchLinesRow.shows(widget.fill, savesBoard: _saveBoard != null))
+      SearchLinesRow(
+        fill: widget.fill,
+        onOpenChapter: widget.onOpenChapter,
+        onSaveBoard: _saveBoard,
+      ),
+    if (widget.fill.canDiscardDraft)
+      TextButton(
+        onPressed: widget.fill.discardDraftSave,
+        child: const Text('Discard draft save'),
+      ),
+  ];
 
   /// A search tree that could not be saved: why, and the two ways on.
   Widget _treeSave(String problem) => Padding(

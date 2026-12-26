@@ -97,8 +97,12 @@ the outline share one column as two pages, the today row over both.
   problem line with `Retry save`. With none: `An opening book is the
   repertoires and chapters you mean to play.` with `New opening book…`.
 - **Workspace** — board and the action panes; on Edit the strip under the
-  panes has the move's note, at the start the chapter introduction. Read and Edit open two panes:
-  `Moves` on the left, `Expectimax` on the right and selected; the book
+  panes has the move's note, at the start the chapter introduction. Read and Edit open one pane at
+  any width, with the tabs `Moves` (up) and `Expectimax`; a tool picked from
+  its `+` is one more tab, and a tab splits off to stand beside or under the
+  others (`Split right`). A layout saved while Moves and Expectimax stood side
+  by side by default, and not arranged further, opens as the tabs with its
+  board size and book kept; any other saved layout opens as it was left. The book
   button under the panes opens the Explorer under the moves, shut at first, and
   brings the moves up first where another tab has their place. Also
   available from a pane's `+`: `Notes`, `Replies`, `Audit`, `Analysis`, `Game

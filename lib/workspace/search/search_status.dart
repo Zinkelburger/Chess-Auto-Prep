@@ -1,28 +1,27 @@
 import 'dart:math' show max;
 
-import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
 import '../../chess/generation/evaluation_source.dart';
 import '../../chess/generation/expectimax_options.dart';
 import '../../chess/generation/finds.dart' show Find;
-import '../../chess/generation/mainline_book.dart' show MainlineConfig;
 import '../../chess/generation/search_node.dart' show OpponentNode;
 import '../../chess/generation/traps.dart' show trapRepliesAt;
 import '../../storage/finds_store.dart' show KeptFind;
 import '../../storage/settings_store.dart';
-import '../../ui/app_icons.dart';
-import '../../ui/app_keys.dart';
 import '../../ui/theme.dart';
 import '../document/document_session.dart';
 import 'fill_gaps.dart';
 import 'fill_states.dart';
 import 'finds.dart';
+import 'search_results.dart';
+import 'search_sentence.dart';
 
-/// The Expectimax panel's status: one line of fixed height with the side,
-/// then what will run, how far the search has got, what it did, or what
-/// went wrong. While a search with no depth runs, the way to let it finish
-/// the depth it is on sits at the line's end.
+/// The Expectimax panel's status: one line of fixed height with how far the
+/// search has got, what it did, what went wrong, or, where there are no
+/// results, what a search would tell here. Over results it starts with the
+/// side they are for. While a search with no depth runs, the way to let it
+/// finish the depth it is on sits at the line's end.
 class SearchStatusLine extends StatelessWidget {
   const SearchStatusLine({
     super.key,
@@ -30,6 +29,7 @@ class SearchStatusLine extends StatelessWidget {
     required this.session,
     required this.settings,
     this.problem,
+    this.namesSide = true,
     this.onShowPositions,
     this.onOpenTrap,
   });
@@ -42,6 +42,10 @@ class SearchStatusLine extends StatelessWidget {
   /// said instead of the search's own state.
   final String? problem;
 
+  /// Whether the line starts with the side, on the button that turns the
+  /// board: over results, but not where the settings under it have one.
+  final bool namesSide;
+
   final VoidCallback? onShowPositions;
 
   /// Puts a trap the search found on the board, with the opponent to move.
@@ -51,17 +55,18 @@ class SearchStatusLine extends StatelessWidget {
 
   static String _positions(int n) => n == 1 ? '1 position' : '$n positions';
 
+  /// Whether the pane has the last search's results for the board.
+  bool get _hasResults => SearchResults.shows(fill, session);
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final state = fill.state is FillDone && fill.isElsewhere
+    // What became of a search is said over its results; over another file, or
+    // a position it did not hold, a new one is what there is to speak of.
+    final state = fill.state is FillDone && (fill.isElsewhere || !_hasResults)
         ? const FillIdle()
         : fill.state;
-    final problem = this.problem;
-    // Beside the way into another board's results, what a new search would
-    // be says nothing about what is shown.
-    final silent = state is FillIdle && problem == null && _outcome != null;
-    final (words, brief, error) = silent ? ('', '', false) : _said(state);
+    final (words, brief, error) = _said(state);
     final style = theme.textTheme.bodySmall?.copyWith(
       color: error ? theme.colorScheme.error : null,
       // Figures of one width, so the count does not come and go as it ticks.
@@ -70,7 +75,10 @@ class SearchStatusLine extends StatelessWidget {
     return SizedBox(
       height: searchStatusHeight,
       child: Padding(
-        padding: const EdgeInsets.only(left: Space.xs, right: Space.xs),
+        padding: EdgeInsets.only(
+          left: namesSide ? Space.xs : Space.m,
+          right: Space.xs,
+        ),
         child: LayoutBuilder(
           builder: (context, line) {
             // With large text in a narrow pane the two buttons can want more
@@ -80,14 +88,20 @@ class SearchStatusLine extends StatelessWidget {
             );
             return Row(
               children: [
-                ConstrainedBox(constraints: half, child: _sideButton()),
-                const SizedBox(width: Space.s),
+                if (namesSide) ...[
+                  ConstrainedBox(
+                    constraints: half,
+                    child: SearchSideButton(
+                      session: session,
+                      enabled: !fill.running,
+                    ),
+                  ),
+                  const SizedBox(width: Space.s),
+                ],
                 // The line is one line; resting on it says the rest.
                 Expanded(
                   child: Tooltip(
-                    message: !silent && state is FillIdle && problem == null
-                        ? _plan
-                        : words,
+                    message: problem ?? _hover(state, words),
                     child: LayoutBuilder(
                       builder: (context, room) => Text(
                         _fits(context, words, style, room.maxWidth)
@@ -113,7 +127,7 @@ class SearchStatusLine extends StatelessWidget {
   /// problem. The short wording of a run cut short is the reason alone.
   (String, String, bool) _said(FillState state) => switch (state) {
     _ when problem != null => (problem!, problem!, true),
-    FillIdle() => (_summary(), _summary(brief: true), false),
+    FillIdle() => _idle(),
     FillRunning(:final lastPly?, :final nodes, stopping: false) => (
       'Pausing after depth $lastPly · ${_positions(nodes)}',
       'Pausing after depth $lastPly',
@@ -204,82 +218,68 @@ class SearchStatusLine extends StatelessWidget {
     return fits;
   }
 
-  /// What the next search will be, in the fewest words that say it: who
-  /// replies and how many of our moves it compares. [brief] is shorter
-  /// still, for a narrow pane; [_plan] says it in full on hover.
-  ///
-  /// Example: `Maia 2200 · best 4 moves`, or briefly `Maia 2200 · best 4`.
-  String _summary({bool brief = false}) {
-    if (_options.method == SearchMethod.mainline) {
-      return brief
-          ? 'ChessDB best, master replies'
-          : 'ChessDB\'s best moves, master replies';
+  /// What there is to say with no search to speak of: nothing over results
+  /// another board's search left, else why there are none here, or what one
+  /// would tell.
+  (String, String, bool) _idle() {
+    if (_hasResults) return ('', '', false);
+    if (fill.found == null) {
+      return _options.method == SearchMethod.mainline
+          ? (
+              'Writes down ChessDB\'s best play from here',
+              'ChessDB\'s best play from here',
+              false,
+            )
+          : (
+              'Shows what each move here should score in a game',
+              'What each move should score',
+              false,
+            );
     }
-    final e = _options;
-    final model = settings.value.opponentModel.at(settings.value.opponentElo);
-    final best = 'best ${e.rootMoves}';
-    return [
-      if (e.replies == ReplySource.maia)
-        model
-      else if (e.maiaFallback)
-        brief ? model : '$model under ${e.fallbackUnder} games',
-      if (brief)
-        best
-      else if (e.candidateMoves == 1)
-        '$best ${e.rootMoves == 1 ? 'move' : 'moves'}'
-      else
-        '$best ${e.rootMoves == 1 ? 'move' : 'moves'}, '
-            'then ${e.candidateMoves}',
-      if (e.bothSides) 'both sides',
-      if (e.source != EvaluationSource.stockfish) e.source.label,
-    ].join(' · ');
+    if (_otherSettings) {
+      return (
+        'This board was searched with other settings',
+        'Searched with other settings',
+        false,
+      );
+    }
+    return _back == null
+        ? ('No results open here', 'No results open here', false)
+        : (
+            'This position is outside the last search',
+            'Outside the last search',
+            false,
+          );
   }
 
-  /// [_summary] as a sentence, for the line's tooltip.
-  ///
-  /// Example: `Compares your best 4 moves here, then 1 at each later move,
-  /// against replies from Maia 2200.`
-  String get _plan {
-    if (_options.method == SearchMethod.mainline) {
-      return 'Plays the chapter\'s move, else ChessDB\'s best, against the replies '
-          'masters play for ${_options.depth ?? MainlineConfig.defaultBranchPlies} '
-          'half-moves.';
+  /// Whether a search made with other settings covers the board: its values
+  /// are not shown beside these settings'.
+  bool get _otherSettings => fill.nodeAtBoard() != null;
+
+  /// The way back to the last search, offered where the board has left it.
+  VoidCallback? get _back => _hasResults || _otherSettings
+      ? null
+      : SearchResults.wayBack(fill, session);
+
+  /// What resting on the line adds to its [words].
+  String _hover(FillState state, String words) {
+    final found = fill.found;
+    if (state is FillDone && found != null) {
+      return '$words\n${searchPlan(found.request)}';
     }
-    final e = _options;
-    final model = settings.value.opponentModel.at(settings.value.opponentElo);
-    final first = e.rootMoves == 1 ? 'move' : '${e.rootMoves} moves';
-    final from = e.replies == ReplySource.maia
-        ? model
-        : e.maiaFallback
-        ? '${e.replies.label}, or $model where those have under '
-              '${e.fallbackUnder}'
-        : e.replies.label;
-    return 'Compares your best $first here, then ${e.candidateMoves} at '
-        'each later move, against replies from $from'
-        '${e.bothSides ? '; the same for the other side' : ''}.'
-        '${e.source == EvaluationSource.stockfish ? '' : ' Positions are scored by ${e.source.label}.'}';
+    if (state is! FillIdle || words.isEmpty) return words;
+    if (found != null) {
+      return '$words. ${_ofMainline ? 'Build' : 'Expectimax'} goes on from '
+          'this board\'s last search with these settings, or starts one.';
+    }
+    return _ofMainline
+        ? 'Plays the chapter\'s move, else ChessDB\'s best, against the '
+              'replies masters play.'
+        : 'The share of the points each move brings when you play your best '
+              'moves and the opponent replies as players do.';
   }
 
-  /// The side the search prepares, which is the bottom of the board, as a
-  /// button that turns the board to the other. Held while a search runs,
-  /// as the rest of its settings are.
-  Widget _sideButton() {
-    final white = session.orientation == Side.white;
-    return Tooltip(
-      message: AppKey.flip.tip(
-        'Search for ${white ? 'Black' : 'White'} and turn the board',
-      ),
-      child: TextButton.icon(
-        style: TextButton.styleFrom(
-          visualDensity: VisualDensity.compact,
-          padding: const EdgeInsets.symmetric(horizontal: Space.s),
-        ),
-        onPressed: fill.running ? null : session.flip,
-        icon: const Icon(AppIcons.flip, size: IconSize.action),
-        label: _oneLine(white ? 'White' : 'Black'),
-      ),
-    );
-  }
+  bool get _ofMainline => _options.method == SearchMethod.mainline;
 
   static Widget _oneLine(String words) => Text(
     words,
@@ -333,6 +333,18 @@ class SearchStatusLine extends StatelessWidget {
         );
       }
     }
+    if (state is FillIdle && problem == null) {
+      if (_back case final back?) {
+        return Tooltip(
+          message: 'Go to where the last search started',
+          child: TextButton(
+            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+            onPressed: back,
+            child: _oneLine('Go back'),
+          ),
+        );
+      }
+    }
     return const SizedBox(width: Space.s);
   }
 
@@ -371,4 +383,25 @@ class SearchStatusLine extends StatelessWidget {
     // Every one of them taken off the list since: the list says so.
     trap == null ? onShowPositions?.call() : onOpenTrap?.call(trap);
   }
+}
+
+/// What a search was made with, for the hover over its outcome.
+///
+/// Example: `Compared the best 4 moves against Maia 2200.`
+String searchPlan(FillRequest request) {
+  if (request.method == SearchMethod.mainline) {
+    return 'Played ChessDB\'s best moves against the replies masters play.';
+  }
+  final model = request.model.at(request.elo);
+  final from = request.replies == ReplySource.maia
+      ? model
+      : request.fallbackUnder == null
+      ? request.replies.label
+      : '${request.replies.label}, or $model where those have under '
+            '${request.fallbackUnder}';
+  final best = request.rootMoves == 1
+      ? 'best move'
+      : 'best ${request.rootMoves} moves';
+  return 'Compared the $best against $from.'
+      '${request.source == EvaluationSource.stockfish ? '' : ' Positions are scored by ${request.source.label}.'}';
 }

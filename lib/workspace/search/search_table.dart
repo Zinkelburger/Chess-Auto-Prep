@@ -604,10 +604,9 @@ class _RowView extends StatelessWidget {
                 ),
                 // An unexpanded move is worth only what the engine says;
                 // the search's own value is not in yet.
-                (searched: false, score: _) => _Cell(
-                  '…',
-                  width: searchValueWidth,
-                  style: muted,
+                (searched: false, score: _) => Tooltip(
+                  message: 'The search has not looked past this move yet',
+                  child: _Cell('…', width: searchValueWidth, style: muted),
                 ),
                 (score: null, searched: true) => _unscored(muted),
                 (:final score?, searched: true) => _Cell(

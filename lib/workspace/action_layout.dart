@@ -47,9 +47,10 @@ final class ActionPaneSplit extends ActionPaneNode {
 /// when another pane is closed; the primary slot owns collection analysis.
 ///
 /// One pane is what a mode starts as. Where [opensBeside] is set, a tab
-/// picked from `+` while there is one goes under it in a pane of its own,
-/// so what was being read stays in view; with more panes it joins the one
-/// it was picked in. A pane can also be added empty, to be filled from its
+/// picked from `+` while there is one with a single tab, or with a lesson,
+/// goes under it in a pane of its own, so what was being read stays in view;
+/// a pane that already has tabs, and one of several panes, takes it as
+/// another tab. A pane can also be added empty, to be filled from its
 /// `+` or by a tab dragged onto it. A pane whose last tab leaves is closed
 /// and the others take its room.
 final class ActionLayout extends ChangeNotifier {
@@ -112,6 +113,7 @@ final class ActionLayout extends ChangeNotifier {
 
   String snapshot() => jsonEncode({
     'tree': _writeNode(_root),
+    if (_book != null) _tabbedKey: true,
     'active': _active,
     'board': _boardFraction,
     'book': _book?.value,
@@ -145,6 +147,11 @@ final class ActionLayout extends ChangeNotifier {
       }
       final panes = data['panes'] as Map;
       if (leaves.any((i) => panes['$i'] is! Map)) return false;
+      if (_book != null && data[_tabbedKey] != true && _oldStart(tree, panes)) {
+        tree = const ActionPaneLeaf(0);
+        data['active'] = 0;
+        data['panes'] = _tabbedStart;
+      }
     } on Object {
       return false;
     }
@@ -295,14 +302,16 @@ final class ActionLayout extends ChangeNotifier {
   }
 
   /// A tab picked from the `+` of pane [index]. Where [opensBeside] is set
-  /// and there is one pane, it goes under it in a pane of its own; a tab
-  /// that cannot have one, and any tab once there are several panes, joins
-  /// the pane it was picked in.
+  /// and there is one pane, with a single tab or a lesson, it goes under it
+  /// in a pane of its own; a tab that cannot have one, and any tab where the
+  /// panes or their tabs are several, joins the pane it was picked in.
   void open(int index, WorkspaceTab tab) {
     if (!canPlace(tab, index)) return;
     if (opensBeside &&
         count == 1 &&
         !pane(index).isOpen(tab) &&
+        (pane(index).open.length == 1 ||
+            pane(index).tabs.any((tab) => tab.pinned)) &&
         canSplit(tab)) {
       return split(
         index,
@@ -669,24 +678,17 @@ final class ActionLayout extends ChangeNotifier {
     if (!bookInSight) reveal(WorkspaceTab.moves);
   }
 
-  /// Repertoires' start: Moves on the left, Expectimax on the right, half
-  /// each. The book starts shut and opens under the moves from its button; it
+  /// Repertoires' start: one pane with Moves up and Expectimax a tab beside
+  /// it. The book starts shut and opens under the moves from its button; it
   /// is the main pane's Explorer, whose database and filters are the remembered
-  /// ones. The main pane keeps the other tabs to be shown by name.
+  /// ones. The other tabs are opened by name.
   void startBuilding() {
-    if (count > 1) return;
-    _book ??= ValueNotifier(false)..addListener(notifyListeners);
-    _ensure(1, WorkspaceTab.search);
-    pane(0)
-      ..show(WorkspaceTab.moves)
-      ..close(WorkspaceTab.search)
-      ..close(WorkspaceTab.explorer);
-    _root = const ActionPaneSplit(
-      PaneSplitDirection.right,
-      ActionPaneLeaf(0),
-      ActionPaneLeaf(1),
-    );
-    _active = 1;
+    if (_book != null) return;
+    _book = ValueNotifier(false)..addListener(notifyListeners);
+    pane(0).restore(const [
+      WorkspaceTab.moves,
+      WorkspaceTab.search,
+    ], WorkspaceTab.moves);
     notifyListeners();
   }
 
@@ -730,6 +732,36 @@ final class ActionLayout extends ChangeNotifier {
     _book?.dispose();
     super.dispose();
   }
+}
+
+/// Says that a layout was saved since Repertoires start as one pane with
+/// tabs: from then on Moves beside Expectimax is an arrangement of the
+/// user's own.
+const _tabbedKey = 'tabbed';
+
+final _tabbedStart = {
+  '0': {
+    'open': [WorkspaceTab.moves.name, WorkspaceTab.search.name],
+    'selected': WorkspaceTab.moves.name,
+  },
+};
+
+/// Whether [tree] and [panes] are Moves beside Expectimax, half each: what
+/// Repertoires started as before, saved along with a dragged board or an open
+/// book rather than arranged.
+bool _oldStart(ActionPaneNode tree, Map<Object?, Object?> panes) {
+  bool holds(int index, WorkspaceTab tab) {
+    final open = (panes['$index']! as Map)['open'];
+    return open is List && open.length == 1 && open.single == tab.name;
+  }
+
+  return tree is ActionPaneSplit &&
+      tree.direction == PaneSplitDirection.right &&
+      tree.share == 0.5 &&
+      tree.first is ActionPaneLeaf &&
+      tree.second is ActionPaneLeaf &&
+      holds(tree.first.indices.single, WorkspaceTab.moves) &&
+      holds(tree.second.indices.single, WorkspaceTab.search);
 }
 
 Object _writeNode(ActionPaneNode node) => switch (node) {

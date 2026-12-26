@@ -243,12 +243,14 @@ const searchRecoveryMinHeight = 440.0;
 const searchBarHeight = 56.0;
 const searchStatusHeight = 32.0;
 const searchRunWidth = 148.0;
-const searchDepthWidth = 84.0;
 
-/// The bar's `Replies from` field sits beside the depth when the pane has
-/// room for all controls at the current text size; otherwise it moves below.
-const searchRepliesWidth = 176.0;
-const searchRepliesRowHeight = 52.0;
+/// The boxes in the sentence over the button's row, each as wide as the
+/// longest value it holds: a count of moves, `until paused`, a model's name
+/// and a database's.
+const searchCountWidth = 48.0;
+const searchDepthWidth = 124.0;
+const searchModelWidth = 64.0;
+const searchDatabaseWidth = 128.0;
 
 const searchHeaderHeight = 24.0;
 const searchRowHeight = 32.0;

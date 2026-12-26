@@ -1,6 +1,7 @@
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/ui/choice_field.dart';
 import 'package:chess_auto_prep/workspace/reading/move_tree_view.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -187,7 +188,14 @@ void main() {
 
   testWidgets('the suggestions of a box', (tester) async {
     await inVariation(tester);
-    await tester.tap(find.widgetWithText(TextField, 'Replies from'));
+    await tester.tap(find.text('Expectimax'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ChoiceField),
+        matching: find.byType(TextField),
+      ),
+    );
     final options = find.byType(AutocompleteHighlightedOption);
     await tester.pumpAndSettle();
     final asked = w.fullScreenAsked.length;

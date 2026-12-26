@@ -48,8 +48,9 @@ List<PaneTab<WorkspaceTab>> get _documentTabs => [
       tab.tab,
 ];
 
-/// Repertoires on Read and Edit start with the building tools, which
-/// `ActionLayout.startBuilding` then sets side by side.
+/// Repertoires on Read and Edit start with the building tools;
+/// `ActionLayout.startBuilding` keeps Moves and Expectimax of them, a tab
+/// each.
 PaneTabs<WorkspaceTab> newWorkspaceTabs() => PaneTabs(
   _documentTabs,
   open: const [WorkspaceTab.moves, WorkspaceTab.explorer, WorkspaceTab.search],

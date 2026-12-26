@@ -53,7 +53,7 @@ repertoires-notes-replies
   tap text="3... d6"
   tap tooltip="Open tools and arrange panes"
   tap text=Notes
-  tap tooltip="Open tools and arrange panes" index=1
+  tap tooltip="Open tools and arrange panes"
   tap text=Replies
   pause 4
 repertoires-replies-explorer-below
@@ -61,7 +61,7 @@ repertoires-replies-explorer-below
   pause 2
   then tap tooltip="Hide the opening book"
 repertoires-explorer-masters-offline
-  tap tooltip="Open tools and arrange panes" index=1
+  tap tooltip="Open tools and arrange panes"
   tap text=Explorer
   pause 4
 repertoires-explorer-twic

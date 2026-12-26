@@ -148,6 +148,64 @@ void main() {
     expect(builder.snapshot(), untouched);
   });
 
+  group('Repertoires saved before it started as one pane with tabs', () {
+    late ActionLayout builder;
+    setUp(() async {
+      final fixture = await openSession('[Result "*"]\n\n1. e4 *');
+      addTearDown(fixture.dispose);
+      final settings = SettingsStore();
+      addTearDown(settings.dispose);
+      final explorer = explorerOver(fixture.session, settings: settings);
+      addTearDown(explorer.dispose);
+      builder = ActionLayout(newWorkspaceTabs(), explorer)..startBuilding();
+      addTearDown(builder.dispose);
+    });
+
+    /// What such a version wrote: Moves and Expectimax side by side.
+    String before({
+      double share = 0.5,
+      List<String> right = const ['search'],
+    }) => jsonEncode({
+      'tree': {'direction': 'right', 'share': share, 'first': 0, 'second': 1},
+      'active': 1,
+      'board': 0.6,
+      'book': true,
+      'panes': {
+        '0': {
+          'open': ['moves'],
+          'selected': 'moves',
+          'empty': false,
+        },
+        '1': {'open': right, 'selected': right.last, 'empty': false},
+      },
+    });
+
+    test('as it started comes up as tabs, its board and book kept', () {
+      expect(builder.restore(before()), isTrue);
+      expect(builder.count, 1);
+      expect(builder.openIn(0), [WorkspaceTab.moves, WorkspaceTab.search]);
+      expect(builder.pane(0).selected, WorkspaceTab.moves);
+      expect(builder.boardFraction, 0.6);
+      expect(builder.book!.value, isTrue);
+    });
+
+    test('arranged by the user stays as it was left', () {
+      expect(builder.restore(before(share: 0.35)), isTrue);
+      expect(builder.count, 2, reason: 'the divider was dragged');
+      expect(builder.restore(before(right: ['search', 'replies'])), isTrue);
+      expect(builder.count, 2, reason: 'a tool was opened');
+    });
+
+    test('and one split that way since stays split', () {
+      builder.split(0, WorkspaceTab.search, PaneSplitDirection.right, from: 0);
+      final saved = builder.snapshot();
+      builder.joinAll();
+      expect(builder.restore(saved), isTrue);
+      expect(builder.count, 2);
+      expect(builder.snapshot(), saved);
+    });
+  });
+
   group('only what the user changed is written', () {
     late SettingsStore settings;
     late PendingWrites pending;

@@ -31,8 +31,8 @@ import 'workspace_requests.dart';
 /// Repertoires, seen from one side of `Read | Edit | Train`: the same list
 /// on the left and the same documents, with a card of its own for reading
 /// and building and one for training. A file opened or pasted here becomes a
-/// repertoire. A tool picked while the card is one pane opens under it, so
-/// the moves or the lesson stay in view.
+/// repertoire. A tool picked over a lesson opens under it, so the lesson stays
+/// in view; on Read and Edit it is one more tab.
 abstract base class _RepertoireView extends DocumentModeView {
   _RepertoireView(
     super.workspace,
