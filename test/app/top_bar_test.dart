@@ -107,7 +107,10 @@ void main() {
       tester.getRect(find.byTooltip('Settings (Ctrl+,)')).right,
       lessThanOrEqualTo(1200),
     );
-    expect(tester.getRect(find.byTooltip('Hide the list')).left, Space.s);
+    expect(
+      tester.getRect(find.byTooltip('Hide the list')).right,
+      lessThanOrEqualTo(tester.getRect(find.byTooltip('Back (Alt+←)')).left),
+    );
   });
 
   testWidgets('Back and Forward say where they go, and are off with nowhere '
