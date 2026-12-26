@@ -23,8 +23,7 @@ running-task button while a tournament holds the engine job, and from an open
 request. Without tournament storage the screen reads `Tournament storage is
 unavailable.`
 
-- **Top row**: `New tournament…` (filled), `Engines…`, a
-  refresh icon (`Refresh tournaments`), and while a run plays `Stop` (`Stopping
+- **Top row**: `New tournament…` (filled), `Engines…`, and while a run plays `Stop` (`Stopping
   after this move…` once pressed). After a failed save, `Retry save`. The
   mode's name is the top bar's, so the row repeats no heading.
   `New tournament…` is disabled while a run plays or a save waits for retry.
@@ -34,40 +33,43 @@ unavailable.`
 - **History** (left, 280 px): a search box (`Name, engine or opening`) that
   matches name, opening label and engine names; no match reads `Nothing
   matches "<query>".`, and with none at all `No tournaments yet.` Rows are newest first under `Today`, `Yesterday`, a
-  month (`September 2026`) or `Unknown date`. Each row: name, `<status> ·
-  4/10 games`, then each engine's points (`Stockfish A 5.5 · Stockfish B
-  4.5`). Status is `running` (with a progress bar) while this app, another
+  month (`September 2026`) or `Unknown date`. Each row: the name over each
+  engine's points (`Stockfish A 5.5 · Stockfish B 4.5`) once it is completed,
+  over `<Status> · 4/10 games` otherwise; all of it on hover. Status is `running` (with a progress bar) while this app, another
   copy of it or the MCP runner plays the tournament, `completed` or `stopped`
   once it ended, and `unfinished` when it never ended and nothing is known to
-  play it, as after its app was killed. An unfinished run keeps its games;
+  play it, as after its app was killed. A file that says `cancelled` reads
+  `stopped`. An unfinished run keeps its games;
   `Run again…` starts a new one with its settings.
 - **Detail** (right): blank when nothing is selected. Otherwise the name with `Run again…` and a bin icon (`Delete tournament…`),
-  `<status> · 4/10 games`, the time label and format label (`Blitz · 60 s +
-  0.6 s`, `Round robin · 10 games per pairing`), and any stored error.
+  one muted line `<Status> · 4/10 games · Blitz · 60 s + 0.6 s · Round robin ·
+  10 games per pairing`, and any stored error.
 - **Live game** (selected tournament running): `Game 3 · 41 plies · Nf6` above
   a 280 px board. With several games at once it shows whichever moved last.
-- **Crosstable**: `Show rating statistics` checkbox; columns `#`, `Engine`,
-  `Score`, `W`, `D`, `L`, optionally `Draw %`, `Elo ±`, `LOS`, `SB` (each with
-  an explaining tooltip), then one `vs <name>` column per entrant showing the
-  score over `4 W · 4 D · 2 L`. Before any result: `No games finished
-  yet.` Only finished games count.
-- **Below the crosstable**: `Show final positions` (a saved setting), `Browse
-  games`, and the full `games.pgn` path in small type.
-- **Games list**: one row per saved game, `3. Stockfish A — Stockfish B`,
-  then `1-0 · Checkmate` (plus any detail). With final positions on, each row
+- **Crosstable**: columns `#`, `Engine`, `Score`, `W`, `D`, `L`, optionally
+  `Draw %`, `Elo ±`, `LOS`, `SB` (each with an explaining tooltip). With three
+  engines or more, one column per entrant follows, headed by its place in the
+  table (`Against <name>` on hover), with the score over `+4 =4 −2`. A table
+  wider than the page scrolls sideways, its scrollbar always shown. Before any
+  result: `No games finished yet.` Only finished games count.
+- **Below the crosstable**: `Browse games` (the `games.pgn` path on hover),
+  `Show rating statistics`, and `Show final positions` (a saved setting).
+- **Games list**: one row per saved game, `3. Stockfish A – Stockfish B`,
+  then `1-0 · Checkmate` (plus any detail), side by side in as many columns of
+  320 px as the page has room for. With final positions on, each game
   has a 92 px board of the game's last main-line position; a game whose PGN
   does not replay cleanly gets none.
 
 ## Actions
 
-The page's `New tournament…`, `Engines…` and `Refresh` are also in the Actions
-menu's `Tournaments` group.
+The page's `New tournament…` and `Engines…` are also in the File menu, with
+`Refresh`, which reads the list again.
 
 **Register an engine** — `Engines…` → `Tournament engines` dialog: a fixed
-`Bundled Stockfish` entry (`Always available; add named settings below.`), one
+`Bundled Stockfish` entry (`Always available`), one
 row per registered engine (`<cores> cores · <MB> MB · <path or Bundled
 Stockfish>`) with edit and remove icons, `Add UCI engine…`, `Close`. Add and
-edit open an editor: `Name`, `Executable path (empty = bundled Stockfish)` with
+edit open an editor: `Name`, `Executable (empty = bundled)` with
 `Choose file…`, `Cores` (1–1024), `Hash (MB)` (1–65536), `Arguments (one per
 line)`, `UCI options (name=value, one per line)`, then `Test and save`
 (`Testing…`). A new engine's name follows the picked file's name, then the

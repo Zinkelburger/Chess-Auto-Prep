@@ -3,6 +3,7 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/features/library/library_panel.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/ui/search_field.dart';
 import 'package:chess_auto_prep/workspace/board/game_counter.dart';
 import 'package:chess_auto_prep/workspace/reading/comment_field.dart';
@@ -11,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/listed_corpus.dart';
 import '../support/my_games_parts.dart';
 import '../support/scripted_store.dart';
 import '../support/viewer_fixture.dart';
@@ -147,7 +149,6 @@ void main() {
     tester,
   ) async {
     await openKid(tester);
-    await chooseAction(tester, 'Edit');
     expect(find.byType(CommentField), findsOneWidget);
     await key(tester, LogicalKeyboardKey.escape);
     expect(
@@ -172,7 +173,7 @@ void main() {
     await w.pumpShell(tester);
     w.requests.toPuzzles();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Play 4 puzzles'));
+    await tester.tap(find.byTooltip('Play 4 puzzles'));
     await tester.pumpAndSettle();
     expect(w.trainer.run, isNotNull);
     await key(tester, LogicalKeyboardKey.escape);
@@ -180,7 +181,7 @@ void main() {
     expect(w.trainer.recap, isNotNull);
   });
 
-  group('Actions ▸ Paste FEN', () {
+  group('Board ▸ Paste FEN', () {
     const fen = '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1';
 
     testWidgets('puts a FEN on a new analysis board, from a chapter', (
@@ -188,7 +189,7 @@ void main() {
     ) async {
       await openKid(tester);
       clipboardHolds(tester, fen);
-      await chooseAction(tester, 'Paste FEN');
+      await chooseAction(tester, TopMenu.board, 'Paste FEN');
       expect(w.session.isScratch, isTrue);
       expect(w.session.cursor.fen, const Fen(fen));
     });
@@ -198,7 +199,7 @@ void main() {
     ) async {
       await openKid(tester);
       clipboardHolds(tester, '1. e4 e5');
-      await chooseAction(tester, 'Paste FEN');
+      await chooseAction(tester, TopMenu.board, 'Paste FEN');
       expect(w.session.source, kidMain);
       expect(find.text('The clipboard holds no FEN.'), findsOneWidget);
     });
@@ -252,12 +253,42 @@ void main() {
     testWidgets('from a mode with no board, the board comes up in the '
         'builder', (tester) async {
       await w.pumpShell(tester);
-      w.requests.switchTo(Mode.databases);
+      w.requests.switchTo(Mode.players);
       await tester.pumpAndSettle();
       clipboardHolds(tester, fen);
       await ctrl(tester, LogicalKeyboardKey.keyV);
       expect(w.requests.mode, Mode.repertoires);
       expect(w.session.cursor.fen, const Fen(fen));
+    });
+
+    testWidgets('in Databases sets the position its own board searches for', (
+      tester,
+    ) async {
+      w.dispose();
+      w = WindowFixture(
+        masterGames: '/master_games.db',
+        masterCorpus: ListedCorpus(),
+      );
+      await w.pumpShell(tester);
+      w.requests.switchTo(Mode.databases);
+      await tester.pumpAndSettle();
+      clipboardHolds(tester, fen);
+      await ctrl(tester, LogicalKeyboardKey.keyV);
+      await tester.pumpAndSettle();
+      expect(w.requests.mode, Mode.databases);
+      expect(w.parts.databases.position, const Fen(fen));
+    });
+
+    testWidgets('in an empty Databases, which has no board, sets nothing', (
+      tester,
+    ) async {
+      await w.pumpShell(tester);
+      w.requests.switchTo(Mode.databases);
+      await tester.pumpAndSettle();
+      clipboardHolds(tester, fen);
+      await ctrl(tester, LogicalKeyboardKey.keyV);
+      expect(w.requests.mode, Mode.databases);
+      expect(w.parts.databases.position, Fen.initial);
     });
   });
 
@@ -270,7 +301,7 @@ void main() {
       w.session.cursor.forward();
       await tester.pumpAndSettle();
       final here = w.session.cursor.fen;
-      await chooseAction(tester, 'Edit position…');
+      await chooseAction(tester, TopMenu.board, 'Edit position…');
       expect(find.text('Edit position'), findsOneWidget);
       final field = find.widgetWithText(TextField, 'FEN');
       expect(tester.widget<TextField>(field).controller!.text, here.value);
@@ -286,7 +317,7 @@ void main() {
 
     testWidgets('Cancel leaves the board as it was', (tester) async {
       await openKid(tester);
-      await chooseAction(tester, 'Edit position…');
+      await chooseAction(tester, TopMenu.board, 'Edit position…');
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(w.session.source, kidMain);

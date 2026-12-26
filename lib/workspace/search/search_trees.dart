@@ -1,6 +1,7 @@
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart' show listEquals;
 
+import '../../chess/generation/mainline_book.dart' show withLinesReopened;
 import '../../chess/generation/search_node.dart';
 import '../../storage/generation_trees.dart';
 import '../document/document_session.dart';
@@ -73,19 +74,28 @@ final class SearchTrees {
   }
 
   /// [nodeAtBoard] as a search goes on from it, playing [pins]: a choice
-  /// its run made by a chapter move since dropped is made again.
+  /// its run made by a chapter move since dropped is made again, and a
+  /// mainline book entered part way runs its lines to full length from there
+  /// ([withLinesReopened]).
   SearchNode? seedAtBoard(
     FillRequest request,
     Side side,
     Map<String, Set<String>> pins,
-  ) => switch (_foundAtBoard(request: request, side: side)) {
-    (:final node, :final found) => forgetDroppedPins(
-      node,
+  ) {
+    final at = _foundAtBoard(request: request, side: side);
+    if (at == null) return null;
+    final (:node, :found) = at;
+    final into =
+        _session.tree!.lineTo(_session.cursor.value).length -
+        found.target.sans.length;
+    return forgetDroppedPins(
+      request.method == SearchMethod.mainline
+          ? withLinesReopened(node, plies: into)
+          : node,
       found.target.pins,
       pins,
-    ),
-    null => null,
-  };
+    );
+  }
 
   ({SearchNode node, FillFound found})? _foundAtBoard({
     FillRequest? request,

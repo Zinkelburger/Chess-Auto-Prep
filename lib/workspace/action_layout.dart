@@ -4,13 +4,12 @@ import 'package:flutter/foundation.dart';
 
 import '../ui/app_action.dart';
 import '../ui/pane_tabs.dart';
-import '../ui/theme.dart' show builderMovesShare;
+import '../ui/workspace_sizes.dart' show lessonOverToolShare, paneOverToolShare;
 import 'explorer/explorer.dart';
 import 'workspace_tabs.dart';
 
-/// The board's share until the player drags the divider, and again once they
-/// double-click it.
-const defaultBoardFraction = 0.4;
+/// The share layouts were saved with while the divider had not been dragged.
+const _undraggedBoardShare = 0.4;
 
 enum PaneSplitDirection { right, below }
 
@@ -48,9 +47,10 @@ final class ActionPaneSplit extends ActionPaneNode {
 /// when another pane is closed; the primary slot owns collection analysis.
 ///
 /// One pane is what a mode starts as. Where [opensBeside] is set, a tab
-/// picked from `+` while there is one goes under it in a pane of its own,
-/// so what was being read stays in view; with more panes it joins the one
-/// it was picked in. A pane can also be added empty, to be filled from its
+/// picked from `+` while there is one with a single tab, or with a lesson,
+/// goes under it in a pane of its own, so what was being read stays in view;
+/// a pane that already has tabs, and one of several panes, takes it as
+/// another tab. A pane can also be added empty, to be filled from its
 /// `+` or by a tab dragged onto it. A pane whose last tab leaves is closed
 /// and the others take its room.
 final class ActionLayout extends ChangeNotifier {
@@ -84,15 +84,15 @@ final class ActionLayout extends ChangeNotifier {
   int _active = 0;
 
   bool _restoring = false;
-  double _boardFraction = defaultBoardFraction;
+  double? _boardFraction;
 
   /// The board's share of the room it has with the card, as the divider was
-  /// dragged to; [defaultBoardFraction] until it is.
-  double get boardFraction => _boardFraction;
+  /// dragged to; null until it is.
+  double? get boardFraction => _boardFraction;
 
-  void resizeBoard(double share) {
-    if (!share.isFinite) return;
-    final next = share.clamp(0.2, 0.8);
+  void resizeBoard(double? share) {
+    if (share != null && !share.isFinite) return;
+    final next = share?.clamp(0.2, 0.8);
     if (next == _boardFraction) return;
     _boardFraction = next;
     notifyListeners();
@@ -113,6 +113,7 @@ final class ActionLayout extends ChangeNotifier {
 
   String snapshot() => jsonEncode({
     'tree': _writeNode(_root),
+    if (_book != null) _tabbedKey: true,
     'active': _active,
     'board': _boardFraction,
     'book': _book?.value,
@@ -146,6 +147,11 @@ final class ActionLayout extends ChangeNotifier {
       }
       final panes = data['panes'] as Map;
       if (leaves.any((i) => panes['$i'] is! Map)) return false;
+      if (_book != null && data[_tabbedKey] != true && _oldStart(tree, panes)) {
+        tree = const ActionPaneLeaf(0);
+        data['active'] = 0;
+        data['panes'] = _tabbedStart;
+      }
     } on Object {
       return false;
     }
@@ -193,9 +199,10 @@ final class ActionLayout extends ChangeNotifier {
           ? data['active'] as int
           : visible.first;
       final share = data['board'];
-      _boardFraction = share is num && share.isFinite
+      _boardFraction =
+          share is num && share.isFinite && share != _undraggedBoardShare
           ? share.toDouble().clamp(0.2, 0.8)
-          : defaultBoardFraction;
+          : null;
       if (_book != null) _book!.value = data['book'] == true;
     } finally {
       _restoring = false;
@@ -295,16 +302,28 @@ final class ActionLayout extends ChangeNotifier {
   }
 
   /// A tab picked from the `+` of pane [index]. Where [opensBeside] is set
-  /// and there is one pane, it goes under it in a pane of its own; a tab
-  /// that cannot have one, and any tab once there are several panes, joins
-  /// the pane it was picked in.
+  /// and there is one pane, with a single tab or a lesson, it goes under it
+  /// in a pane of its own; a tab that cannot have one, and any tab where the
+  /// panes or their tabs are several, joins the pane it was picked in.
   void open(int index, WorkspaceTab tab) {
     if (!canPlace(tab, index)) return;
     if (opensBeside &&
         count == 1 &&
         !pane(index).isOpen(tab) &&
+        (pane(index).open.length == 1 ||
+            pane(index).tabs.any((tab) => tab.pinned)) &&
         canSplit(tab)) {
-      return split(index, tab, PaneSplitDirection.below);
+      return split(
+        index,
+        tab,
+        PaneSplitDirection.below,
+        // The moves scroll; what else was alone, a lesson, has a button.
+        share:
+            tab != WorkspaceTab.moves &&
+                pane(index).selected == WorkspaceTab.moves
+            ? paneOverToolShare
+            : lessonOverToolShare,
+      );
     }
     show(index, tab);
   }
@@ -382,6 +401,7 @@ final class ActionLayout extends ChangeNotifier {
     WorkspaceTab tab,
     PaneSplitDirection direction, {
     int? from,
+    double share = 0.5,
   }) {
     if (!visible.contains(index) || !canSplit(tab)) return;
     final fresh = [0, 1, 2, 3].firstWhere((i) => !visible.contains(i));
@@ -394,7 +414,12 @@ final class ActionLayout extends ChangeNotifier {
     _root = _replace(
       _root,
       index,
-      ActionPaneSplit(direction, ActionPaneLeaf(index), ActionPaneLeaf(fresh)),
+      ActionPaneSplit(
+        direction,
+        ActionPaneLeaf(index),
+        ActionPaneLeaf(fresh),
+        share: share,
+      ),
     );
     if (from == 0 && index != 0 && pane(0).open.length == 1) {
       // The main pane cannot lose its last tab: it goes where the tab was
@@ -611,50 +636,41 @@ final class ActionLayout extends ChangeNotifier {
     ),
   ];
 
-  List<AppAction> get actions => [
-    AppAction(
-      'Split right',
-      canSplit(tabs.selected)
-          ? () => split(active, tabs.selected, PaneSplitDirection.right)
-          : null,
-      group: 'View',
-    ),
-    AppAction(
-      'Split below',
-      canSplit(tabs.selected)
-          ? () => split(active, tabs.selected, PaneSplitDirection.below)
-          : null,
-      group: 'View',
-    ),
-    AppAction('Join all panes', count > 1 ? joinAll : null, group: 'View'),
-  ];
-
   /// Whether the opening book shows under the moves, as Lichess's book
   /// button has it; null where the layout does not offer it.
   ValueNotifier<bool>? get book => _book;
   ValueNotifier<bool>? _book;
 
-  /// Repertoires' start: Moves on the left, Expectimax on the right, the
-  /// moves a little narrower ([builderMovesShare]) since they wrap and the
-  /// Expectimax table's columns do not. The
-  /// book starts shut and opens under the moves from its button; it is the
-  /// main pane's Explorer, whose database and filters are the remembered
-  /// ones. The main pane keeps the other tabs to be shown by name.
+  /// Whether the book is in sight: open, with the moves it is under up in a
+  /// pane.
+  bool get bookInSight =>
+      (_book?.value ?? false) &&
+      visible.any((i) => !isEmpty(i) && pane(i).selected == WorkspaceTab.moves);
+
+  /// The book button. A book behind another tab, open or not, comes up with
+  /// the moves it is under; one in sight shuts.
+  void turnBook() {
+    final book = _book;
+    if (book == null) return;
+    if (bookInSight) {
+      book.value = false;
+      return;
+    }
+    book.value = true;
+    if (!bookInSight) reveal(WorkspaceTab.moves);
+  }
+
+  /// Repertoires' start: one pane with Moves up and Expectimax a tab beside
+  /// it. The book starts shut and opens under the moves from its button; it
+  /// is the main pane's Explorer, whose database and filters are the remembered
+  /// ones. The other tabs are opened by name.
   void startBuilding() {
-    if (count > 1) return;
-    _book ??= ValueNotifier(false)..addListener(notifyListeners);
-    _ensure(1, WorkspaceTab.search);
-    pane(0)
-      ..show(WorkspaceTab.moves)
-      ..close(WorkspaceTab.search)
-      ..close(WorkspaceTab.explorer);
-    _root = const ActionPaneSplit(
-      PaneSplitDirection.right,
-      ActionPaneLeaf(0),
-      ActionPaneLeaf(1),
-      share: builderMovesShare,
-    );
-    _active = 1;
+    if (_book != null) return;
+    _book = ValueNotifier(false)..addListener(notifyListeners);
+    pane(0).restore(const [
+      WorkspaceTab.moves,
+      WorkspaceTab.search,
+    ], WorkspaceTab.moves);
     notifyListeners();
   }
 
@@ -698,6 +714,40 @@ final class ActionLayout extends ChangeNotifier {
     _book?.dispose();
     super.dispose();
   }
+}
+
+/// Says that a layout was saved since Repertoires start as one pane with
+/// tabs: from then on Moves beside Expectimax is an arrangement of the
+/// user's own.
+const _tabbedKey = 'tabbed';
+
+final _tabbedStart = {
+  '0': {
+    'open': [WorkspaceTab.moves.name, WorkspaceTab.search.name],
+    'selected': WorkspaceTab.moves.name,
+  },
+};
+
+/// The share Moves had where Repertoires started beside Expectimax: 0.45 up
+/// to 2.1.2, half after it.
+const _oldStartShares = [0.45, 0.5];
+
+/// Whether [tree] and [panes] are Moves beside Expectimax, the divider where
+/// it stood: what Repertoires started as before, saved along with a dragged
+/// board or an open book rather than arranged.
+bool _oldStart(ActionPaneNode tree, Map<Object?, Object?> panes) {
+  bool holds(int index, WorkspaceTab tab) {
+    final open = (panes['$index']! as Map)['open'];
+    return open is List && open.length == 1 && open.single == tab.name;
+  }
+
+  return tree is ActionPaneSplit &&
+      tree.direction == PaneSplitDirection.right &&
+      _oldStartShares.contains(tree.share) &&
+      tree.first is ActionPaneLeaf &&
+      tree.second is ActionPaneLeaf &&
+      holds(tree.first.indices.single, WorkspaceTab.moves) &&
+      holds(tree.second.indices.single, WorkspaceTab.search);
 }
 
 Object _writeNode(ActionPaneNode node) => switch (node) {

@@ -178,7 +178,7 @@ final class _Run {
     expectDocumentAgrees(session);
     expect(tabs.selected, session.source ?? session.analysisPage);
     if (session.source case final source?) {
-      expect(tabs.tabOf(source).title, endsWith('· ${source.name}'));
+      expect(tabs.tabOf(source).hint, endsWith('· ${source.name}'));
     }
     for (final at in [const NodePath.root(), ...nodePaths(session.tree!)]) {
       expect(

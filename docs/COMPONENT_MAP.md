@@ -22,7 +22,15 @@ and release builds. Use [the architecture contracts](ARCHITECTURE.md),
 - [`app/workspace_requests.dart`](../lib/app/workspace_requests.dart) coordinates
   opens, mode changes and dirty-draft decisions; its `analysis`
   ([`app/analysis_requests.dart`](../lib/app/analysis_requests.dart)) puts up
-  analysis boards. [`app/mode.dart`](../lib/app/mode.dart)
+  analysis boards, its `imports`
+  ([`app/import_requests.dart`](../lib/app/import_requests.dart)) makes
+  repertoires of files and the clipboard, and its `studies`
+  ([`app/study_requests.dart`](../lib/app/study_requests.dart)) adds chapters
+  to a study.
+  [`app/document_tabs.dart`](../lib/app/document_tabs.dart) keeps a tab with
+  its document through renames, moves and deletes; its parts close them
+  ([`app/tab_closing.dart`](../lib/app/tab_closing.dart)) and hold what is not
+  saved ([`app/tab_drafts.dart`](../lib/app/tab_drafts.dart)). [`app/mode.dart`](../lib/app/mode.dart)
   defines every top-level mode.
 - [`workspace/document/document_session.dart`](../lib/workspace/document/document_session.dart)
   owns the active parsed document, edits and save state; its
@@ -69,19 +77,23 @@ comes back to the level it was left on, and Back and Forward keep the id.
 - Train in Repertoires and in Study share one owner (`Trainer`) and one home
   (`TrainingHome`). `TrainingSelection` follows the chapter on the board and
   keeps the scope, picks and pauses; `TrainingOptions` persists the repertoire,
-  review choice and pauses. `DueToday` counts what is due for the list
-  (`TodayStrip`), reading only the files with a line due.
+  review choice and pauses. `TrainingQueues` is what of the scope is due, new,
+  paused or next, worked out from both. `DueToday` counts what is due for the
+  list (`TodayButton`, `TodayProblem`), reading only the files with a line due today or tomorrow.
+  The lesson puts its position, verdict, arrows and slide on the board through
+  one `BoardClaim` (`Trainer.board`, then `Trainer.recap` once it is over);
+  `BoardBadge` in `workspace/board/` is the mark on a square's corner.
   Analysis/Explorer help opens a scratch study detour at the lesson position;
   Resume restores the retained lesson. A mode, card, tab or file detour suspends the current
   lesson and its timers; Resume reclaims the board in the visible Train pane.
-  `Stop for now` ends it. Accepted ratings finish saving while paused; a changed
-  source invalidates the retained lesson. Training records remain under Documents.
+  `Stop for now` ends it. Accepted ratings finish saving while paused; the lesson
+  follows every change to its files. Training records remain under Documents.
 - The analysis board (`chess/pgn/analysis_board.dart`, `DocumentSession.showAnalysisBoard`)
   takes the clipboard and the board editor through `app/board_doors.dart`.
   Ctrl+V reads by content: a FEN (quoted, a `[FEN "…"]` tag, or cut short and
   filled in as `w - - 0 1`), a PGN or bare moves becomes an analysis board,
   except a PGN in Repertoires with a chapter up, which becomes a
-  repertoire; Actions ▸ `Paste FEN` takes a FEN only. A FEN faces the side to move. A
+  repertoire; Board ▸ `Paste FEN` takes a FEN only. A FEN faces the side to move. A
   blank board (nothing played or edited) is reused rather than opening another
   tab. The puzzles of My games and the modes without a board send it to
   Repertoires; Bughouse names its own paste. `Edit position…`
@@ -121,7 +133,7 @@ comes back to the level it was left on, and Back and Forward keep the id.
   [the viewer spec](features/pgn-viewer.md#actions).
 - Study uses the same document session for chapters, tags, starts, cleanup,
   quiz markers, import/export and retained retry commands. `studyTabs` and
-  `Train study` expose the shared trainer without leaving Study; Train opens
+  `Train` over the chapters expose the shared trainer without leaving Study; Train opens
   under the moves. The chapter
   list has search, drag ordering and move-to-position; the import preview joins
   PGN files, pasted PGN and Lichess URLs with new/current-study destinations.
@@ -145,13 +157,18 @@ comes back to the level it was left on, and Back and Forward keep the id.
   on the shared board and can inspect the source game. Text search and filters
   define both the visible puzzle list and Play's counted queue.
   `PuzzleTrainer.continueSession` restores a parked run as it was left, and
-  `startGame` plays one game's puzzles with the run under way set aside. Alternative answers use
-  a supervised finite engine job; unavailable checks do not invent grades.
+  `startGame` plays one game's puzzles with the run under way set aside. A puzzle's
+  right moves are found once by a supervised finite engine job and kept in it;
+  unavailable checks do not invent grades.
 - It reads saved games against the book in use, which is every
   repertoire (`Book.everything`) until a book is chosen. Its
   initial Game tab has Book and Game review beside it.
 - Players owns identities, groups, downloads, findings, prepared flags and
-  linked prep studies. An open person has My book beside Game, and Player
+  linked prep studies. `PlayerBook` is what the open person plays into the book
+  in use: it asks `BookMoves` for the book, `likelyLines` for the ways into it
+  and `linesToTrain` for the lines, which `TrainDoors.trainChosen` hands to
+  `Trainer.startChosen`. `PlayerReads` keeps the last few people's games and
+  reads the next one's ahead, two people at once at most. Player
   openings offers saving the current line to a prep study. Failed analysis offers Try again and diagnostic Details;
   an unsuccessful refresh retains the previous corpus and its source revisions.
   `PlayerPosition.addGame` owns result counting for both the corpus and filtered
@@ -159,10 +176,16 @@ comes back to the level it was left on, and Back and Forward keep the id.
   chooses the included games once per statistics calculation before aggregating
   their positions. Cross-mode wiring lives in `app/`, not panel imports.
 - Databases searches/imports/downloads master games and reports storage usage.
+  `DatabaseLibrary` owns the search (a position and rules), `PositionBoard`
+  the board that sets the position and steps through a game found; the table
+  is the explorer's (`explorerRows`, `workspace/explorer/explorer_rows.dart`).
   Its rules are the PGN Viewer's (`chess/game_filter.dart`, shown by
   `workspace/explorer/filter_rules.dart`); `storage/master_search.dart` turns
-  them into a query and `storage/master_shapes.dart` keeps the per-game
-  material and castling index they read. Cleanup is limited to explicitly
+  them into a query, `storage/master_shapes.dart` keeps the per-game
+  material and castling index they read, and `storage/master_lines.dart` the
+  packed moves (`chess/packed_line.dart`) a position is searched in, both
+  written by `storage/master_index.dart`. The explorer's TWIC source uses the
+  same search past its table (`workspace/explorer/whole_games.dart`). Cleanup is limited to explicitly
   selected derived data.
 - Generation owns search trees and draft publication; Replies/gaps and Audit
   use the current workspace and chapter revision. A practical search from the
@@ -191,32 +214,60 @@ comes back to the level it was left on, and Back and Forward keep the id.
   of a file too large to hold every game's tree of, for `IndexBuild` and `FileFilter`;
   both asking at once share one reading. `chess/pgn/game_listing.dart` is what the
   viewer's list says about a file's games.
+- `workspace/book/book_moves.dart` (`BookMoves`, one per workspace at
+  `RepertoireTree.moves`) says what the player's book plays at a position, for
+  any table of statistics. `watch()` while the table is up; `at(fen, side)` for
+  the board, with the `repertoire` on screen where there is one, whose chapters
+  then go by their own names; `leadingTo(after)` is a row's mark, and
+  `beside(afters)` the moves the table has no row for. `BookMark`
+  (`book_mark.dart`) draws the tick and its hover, and `ExplorerMoveRow(book:)`
+  has room for it. `side` is whose book the board on screen asks for, and
+  `walked()` the same chapters as `walkGaps` (`gap_walk.dart`) takes them: a
+  walk by position from one place, whose `GapWalk` says of any position after it
+  what is covered and which gaps are ahead. `linesFor(side)` is the chapters
+  without their model games. `WalkedBook.comingBack` is the one rule for a
+  position no line answers but a move of ours takes back into the book.
+- `workspace/board/move_hover.dart` (`MoveHover`) is what resting on a move
+  does in every pane: it writes the move to a `PointedMove`
+  (`session.cursor.pointed`, or a board's own), which that board draws, or
+  floats the board through `LinePreviewOverlay`. A pane gives it the anchor,
+  the position the line starts from and the line, and calls `leave()` when its
+  rows go.
 - `workspace/reading/move_tree_view.dart` draws a game or chapter as rows and notes:
   `move_blocks.dart` lays them out as values, `move_list.dart` builds the ones near
-  the screen and brings a move into view.
-- Repertoires starts with two panes on Read and Edit: Moves on the left, Expectimax
-  on the right (`ActionLayout.startBuilding`), the moves at 45% of the card
-  (`builderMovesShare`). Below 1480px (scaled with text size), library and
+  the screen, brings a move into view and holds the page as lines fold.
+  `line_folds.dart` (`session.cursor.folds`) owns which side lines are folded;
+  `line_frame.dart` draws the rule that folds one, and `move_mark.dart` marks where
+  each move is written, for the page to be held by it.
+- `workspace/board/board_room.dart` is the board's size: pure functions from the
+  room and the engine's lines, used by `BoardAndCard` for the column and `board_column.dart` for the board in
+  it. `ui/workspace_sizes.dart` holds the numbers, `ui/tab_fit.dart` which tabs a
+  full strip shows, `ui/shown_scrollbars.dart` the scrollbar kept in sight.
+- Repertoires starts with one pane on Read and Edit: Moves, and Expectimax a tab
+  beside it (`ActionLayout.startBuilding`; `restore` reads the two panes it
+  started as before as these tabs). Library and
   chapter navigation share one column with Repertoires/Chapters tabs
-  (`NavigationPages`); wider windows show both columns. Both pages retain their
-  search and selection while switching or resizing, and what is due stands over
-  both (`ModeView.pagedList`). Hiding the compact column
+  (`NavigationPages`) at every width. Both pages retain their
+  search and selection while switching or resizing, and what is due ends the
+  line of their tabs, or the column where that has no room
+  (`ModeView.pagedList`). Hiding the column
   hides both pages; Positions selects the list page. Full names remain available
   in tooltips, and outline rows grow with larger text.
   The gap between two panes is a divider: dragged, it sets
   `ActionPaneSplit.share`, which the mode's layout remembers. Rendering clamps
   allocations to the selected tools' widths, including nested splits, without
   overwriting saved proportions. Moves reserves 280px before text scaling when
-  space permits; insufficient space divides proportionally. A pane narrower than
-  its tab's least width scrolls
-  sideways: 320px for most tabs, 180px for Moves, 240px for Expectimax, whose
-  bar moves fields down when their text-scaled widths and the gear no longer fit. Repertoires and
-  the viewer open a tab picked from `+` under a lone pane
-  (`ActionLayout.opensBeside`); the lesson (`LessonView`) fits half
+  space permits; insufficient space divides proportionally. Panes side by side
+  without their tabs' least widths stand one above the other; a tab in a pane
+  still narrower than its least scrolls sideways, with its scrollbar in sight.
+  The least is 180px for Moves and 240px for the rest; Expectimax's sentence
+  breaks between its words and values. Repertoires and
+  the viewer open a tab picked from `+` under a lone pane with a single tab or a
+  lesson (`ActionLayout.opensBeside`), and as one more tab where it has several; the lesson (`LessonView`) fits half
   the card, its moves taking the height left and scrolling to the latest
   move. As on Lichess, a book button
   leading the nav row shows the main Explorer under the moves
-  (`ActionLayout.book`, shut until pressed). Requests for a tab
+  (`ActionLayout.turnBook`, shut until pressed; the moves come up with it). Requests for a tab
   (`ActionLayout.reveal`) bring it up in the pane that already has it. The
   Explorer's narrowing folds under a button always labelled Filters
   (`ui/fold_button.dart`); where the databases do not fit side by side they
@@ -234,7 +285,8 @@ comes back to the level it was left on, and Back and Forward keep the id.
   `showOptionsDialog` for a few answers (a side, a promotion piece);
   `showChoiceDialog` for a searchable list. `ui/theme.dart` gives them their
   graphite panel and the `dialogNarrow` / `dialogMedium` / `dialogWide`
-  widths. A dialog or field that does one slow thing at a time mixes in
+  widths, and `DialogContent` (`ui/dialog_content.dart`) grows them with the
+  text; `textScaleOf` (`ui/text_scale.dart`) is how far that is. A dialog or field that does one slow thing at a time mixes in
   `Attempting` (`ui/attempting.dart`): `busy`, the `problem` sentence, and
   `attempt()`, which refuses while busy and logs what threw; its `busy` and
   `problem` feed `FormDialog` directly. `DialogFocus` (`ui/dialog_focus.dart`),
@@ -253,11 +305,12 @@ comes back to the level it was left on, and Back and Forward keep the id.
   and the board under `Mode.boardName` (`playerAnalysis` for Players).
 - `LayoutMemory` stores deliberate tool/split/board-width choices in Settings,
   per mode and, for document views, per file. Auxiliary modes keep their layout
-  while browsing source games. Writes participate in exit settling. Actions ▸
-  View holds Reset workspace layout, the splits, the tabs, Positions and Full
-  screen; board width and pane sizes are dragged; tab context menus
+  while browsing source games. Writes participate in exit settling. View
+  holds Reset layout, Positions and Full screen; a pane's `+` and its tabs'
+  menus hold the tabs and the splits; board width and pane sizes are dragged; tab context menus
   also open with Shift+F10. Mode navigation is grouped and searchable through
-  Find a mode and the Actions menu. The reading surface names its Tools menu.
+  Find a mode. The top bar's menus (`TopMenu`, `ui/app_action.dart`) are named
+  by each `ModeView.menus` and filled when one opens. The reading surface names its Tools menu.
 - Engine jobs publish a named kind through `EngineJobs`; the top bar's running
   task button returns to the owning tool without starting a second job. Discard
   of held edits confirms the named document and refuses stale dialog callbacks.
@@ -285,7 +338,8 @@ comes back to the level it was left on, and Back and Forward keep the id.
   Stockfish. Stockfish install failures give the player one plain sentence;
   the file, checksum or `tools/fetch_assets.py` hint goes to the log. The
   Expectimax tab's gear does the
-  same for the search (`workspace/search/search_settings.dart`): its rows and
+  same for the search (`workspace/search/search_settings.dart`): its rows, the
+  sentence over them (`search_sentence.dart`) and
   Settings ▸ Expectimax write `Settings.expectimax`
   (`chess/generation/expectimax_options.dart`), and every way of starting a
   search reads `FillRequest.of(settings)`. `opponentFor` in

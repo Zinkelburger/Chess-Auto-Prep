@@ -78,7 +78,8 @@ final class PuzzleRun {
 
   /// The puzzle after [current]: the next one already shown when the user
   /// stepped back to [current], else the next that has not been on the
-  /// board, or null at the end: a run never wraps round.
+  /// board. Past the end of the queue come the ones passed over by going on
+  /// from further down; null once every one has been up.
   Fen? after(Fen? current) {
     final shown = current == null ? -1 : seen.indexOf(current);
     if (shown >= 0 && shown + 1 < seen.length) return seen[shown + 1];
@@ -86,7 +87,7 @@ final class PuzzleRun {
     // it (indexOf is -1), so what comes after it is the first the run has
     // not shown.
     final from = current == null ? 0 : queue.indexOf(current) + 1;
-    for (final fen in queue.skip(from)) {
+    for (final fen in queue.skip(from).followedBy(queue.take(from))) {
       if (!seen.contains(fen)) return fen;
     }
     return null;

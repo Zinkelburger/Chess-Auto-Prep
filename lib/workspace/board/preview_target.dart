@@ -3,14 +3,82 @@ import 'package:flutter/material.dart';
 import '../../ui/move_notation.dart';
 import '../../ui/theme.dart';
 
-/// Where a move's floating board hangs: under the middle of [context]'s box.
-Offset previewAnchor(BuildContext context) {
-  final box = context.findRenderObject() as RenderBox;
-  return box.localToGlobal(Offset(box.size.width / 2, box.size.height));
+/// A move that says when the pointer comes to rest on it, with its box on
+/// the screen, for the board floated beside it; and when the pointer leaves
+/// it, or it goes from under the pointer, which the framework does not say.
+///
+/// With [moved] only a pointer that moved counts: in a page that scrolls as
+/// the arrow keys walk it, the moves passing under a still one float nothing.
+class PreviewRegion extends StatefulWidget {
+  const PreviewRegion({
+    super.key,
+    required this.onHover,
+    required this.onLeave,
+    this.moved = false,
+    this.cursor = MouseCursor.defer,
+    required this.child,
+  });
+
+  final ValueChanged<Rect> onHover;
+
+  /// May come once the frame that took this away is done, when whoever is
+  /// told can be gone too.
+  final VoidCallback onLeave;
+  final bool moved;
+  final MouseCursor cursor;
+  final Widget child;
+
+  @override
+  State<PreviewRegion> createState() => _PreviewRegionState();
 }
 
-/// A row or a move that floats the board after it while the pointer rests
-/// on it, and goes there when clicked.
+class _PreviewRegionState extends State<PreviewRegion> {
+  bool _over = false;
+
+  void _hover() {
+    if (_over) return;
+    _over = true;
+    final box = context.findRenderObject()! as RenderBox;
+    // As it is drawn: a move in a line of text is enlarged with it.
+    widget.onHover(
+      MatrixUtils.transformRect(
+        box.getTransformTo(null),
+        Offset.zero & box.size,
+      ),
+    );
+  }
+
+  void _leave() {
+    if (!_over) return;
+    _over = false;
+    widget.onLeave();
+  }
+
+  /// Before the next frame's pointer is placed, so a move that comes up in
+  /// this one's stead floats its own board after.
+  @override
+  void dispose() {
+    if (_over) {
+      final gone = widget.onLeave;
+      WidgetsBinding.instance.addPostFrameCallback((_) => gone());
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    cursor: widget.cursor,
+    onEnter: widget.moved ? null : (_) => _hover(),
+    onHover: (_) => _hover(),
+    onExit: (_) => _leave(),
+    child: widget.child,
+  );
+}
+
+/// A row or a move that says when the pointer comes to rest on it, and goes
+/// there when clicked. A pointer left on the table points at nothing: the
+/// rows the arrow keys or a click bring up under it stay quiet until it
+/// moves.
 class PreviewTarget extends StatelessWidget {
   const PreviewTarget({
     super.key,
@@ -21,8 +89,8 @@ class PreviewTarget extends StatelessWidget {
     required this.child,
   });
 
-  /// Called with where the board hangs, under this target.
-  final ValueChanged<Offset> onHover;
+  /// Called with this target's box, for the board to sit level with.
+  final ValueChanged<Rect> onHover;
   final VoidCallback onLeave;
   final VoidCallback onTap;
 
@@ -32,9 +100,10 @@ class PreviewTarget extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => MouseRegion(
-    onEnter: (_) => onHover(previewAnchor(context)),
-    onExit: (_) => onLeave(),
+  Widget build(BuildContext context) => PreviewRegion(
+    onHover: onHover,
+    onLeave: onLeave,
+    moved: true,
     child: InkWell(
       onTap: onTap,
       borderRadius: token ? moveTokenRadius : null,
@@ -63,7 +132,7 @@ class LineMoveToken extends StatelessWidget {
   final String san;
   final double height;
   final bool strong;
-  final ValueChanged<Offset> onHover;
+  final ValueChanged<Rect> onHover;
   final VoidCallback onLeave;
   final VoidCallback? onTap;
 
@@ -81,7 +150,9 @@ class LineMoveToken extends StatelessWidget {
               if (label.isNotEmpty)
                 TextSpan(
                   text: '$label ',
-                  style: TextStyle(color: scheme.onSurfaceVariant),
+                  style: moveNumberGap(
+                    monoText,
+                  ).copyWith(color: scheme.onSurfaceVariant),
                 ),
               TextSpan(text: displaySan(context, san)),
             ],

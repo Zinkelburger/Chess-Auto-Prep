@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import 'chapter_files.dart';
 import 'document_ref.dart';
 import 'edit_scope.dart';
 import 'pending_writes.dart';
 import 'pgn_document_store.dart';
+import 'reference_change.dart';
 
 enum DocumentChangeKind { created, saved, moved, deleted }
 
@@ -18,6 +20,8 @@ final class DocumentChange {
     this.movedTo,
     this.folder = false,
     this.revision,
+    this.renamed = const [],
+    this.text,
   });
   final DocumentChangeKind kind;
   final String path;
@@ -27,6 +31,36 @@ final class DocumentChange {
   /// Native commit proof when this event has one. Owners may preserve live
   /// work only after adopting this exact receipt, not merely its path.
   final Revision? revision;
+
+  /// The chapters of a course file this save gave another name.
+  final List<SectionRename> renamed;
+
+  /// What this save wrote, for whoever has to know what the file still
+  /// holds; null when the event does not have it.
+  final String? text;
+
+  /// Where the file or folder at [path] is after this change.
+  String pathAfter(String path) {
+    final to = movedTo;
+    if (to == null) return path;
+    return p.equals(path, this.path)
+        ? to
+        : p.isWithin(this.path, path)
+        ? p.join(to, p.relative(path, from: this.path))
+        : path;
+  }
+
+  /// What [ref] is called after this change, and where it is.
+  ChapterRef chapterAfter(ChapterRef ref) {
+    final to = pathAfter(ref.path);
+    final moved = to == ref.path ? ref : ref.inFile(to);
+    return renamed.fold(
+      moved,
+      (ref, change) => change.path == ref.path && change.from == ref.section
+          ? ChapterRef.at(ref.path, heading: ref.heading, section: change.to)
+          : ref,
+    );
+  }
 
   bool touches(String root) =>
       path == root ||
@@ -88,6 +122,8 @@ final class DocumentRepository extends ChangeNotifier
           ref.path,
           kind: DocumentChangeKind.saved,
           revision: result.receipt.committed,
+          renamed: scope.references?.changes ?? const [],
+          text: text,
         ),
       );
       final secondary = result.receipt.secondaryRef;
@@ -122,6 +158,8 @@ final class DocumentRepository extends ChangeNotifier
             revision: identical(edit, primary)
                 ? result.receipt.committed
                 : null,
+            renamed: edit.scope.references?.changes ?? const [],
+            text: edit.text,
           ),
         );
       }

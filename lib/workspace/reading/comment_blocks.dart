@@ -7,6 +7,7 @@ import '../../chess/fen.dart';
 import '../../chess/pgn/comment_layout.dart';
 import '../../chess/pgn/game_tree.dart';
 import '../../chess/pv_text.dart';
+import '../../ui/listening_state.dart';
 import '../../ui/theme.dart';
 import '../board/line_preview.dart';
 import '../board/preview_target.dart';
@@ -15,7 +16,7 @@ import 'comment_line.dart';
 
 /// Asked when the pointer rests on a move written in a comment, with where
 /// on the screen it is; and when it leaves.
-typedef HoverMove = void Function(PvMove move, Offset anchor);
+typedef HoverMove = void Function(PvMove move, Rect anchor);
 
 /// Asked to show the line [moves], written from the position the comment
 /// belongs to, as far as its move at [at].
@@ -24,11 +25,15 @@ typedef ReadMoves = void Function(List<PvMove> moves, int at);
 /// What a view that shows comments does with the moves written in them: a
 /// board under the pointer once it rests on one, and a click puts the line
 /// on the board as far as that move, without writing it into the file. The
-/// view hands [preview] to a [LinePreviewOverlay].
-mixin CommentPreviews<T extends StatefulWidget> on State<T> {
+/// view hands [preview] to a [LinePreviewOverlay], and follows what changes
+/// the moves it shows: the board goes with them.
+mixin CommentPreviews<T extends StatefulWidget> on State<T>, ListeningState<T> {
   DocumentSession get session;
 
   final preview = HoverPreview<LinePreview>();
+
+  @override
+  void changed() => leaveMove();
 
   @override
   void dispose() {
@@ -36,16 +41,16 @@ mixin CommentPreviews<T extends StatefulWidget> on State<T> {
     super.dispose();
   }
 
-  /// The board appears once the pointer has rested on a move.
-  void hoverMove(PvMove move, Offset anchor) {
-    preview.rest(
-      () => LinePreview(fen: move.after, lastMove: move.uci, anchor: anchor),
-    );
-  }
+  /// The board appears once the pointer has rested on a move, level with
+  /// [anchor].
+  void hoverMove(PvMove move, Rect anchor) =>
+      floatBoard(move.after, move.uci, anchor);
 
-  void leaveMove() {
-    preview.leave();
-  }
+  void floatBoard(Fen fen, String lastMove, Rect anchor) => preview.rest(
+    () => LinePreview(fen: fen, lastMove: lastMove, anchor: anchor),
+  );
+
+  void leaveMove() => preview.leave();
 
   /// Shows [moves], written in the comment on the move at [from], as far
   /// as the one at [at].
@@ -54,6 +59,17 @@ mixin CommentPreviews<T extends StatefulWidget> on State<T> {
     session.cursor.showCommentLine(from, moves, at);
   }
 }
+
+/// [child] set in a line of text. The text enlarges what is in it as the
+/// reader's text size asks, so [child] is laid out at the plain size, or its
+/// own words would be enlarged twice.
+WidgetSpan spanOf(Widget child, {bool onBaseline = true}) => WidgetSpan(
+  alignment: onBaseline
+      ? PlaceholderAlignment.baseline
+      : PlaceholderAlignment.bottom,
+  baseline: TextBaseline.alphabetic,
+  child: MediaQuery.withNoTextScaling(child: child),
+);
 
 /// A comment as it reads: paragraphs at a book's measure, headings, quotes,
 /// diagrams, and lines of analysis whose moves float a board under the
@@ -70,7 +86,12 @@ class CommentBlocks extends StatelessWidget {
     required this.from,
     required this.shown,
     required this.onRead,
+    this.aside = false,
   });
+
+  /// Whether it is on a move of a side line, whose words are set quieter than
+  /// the main line's.
+  final bool aside;
 
   /// The comment as the file has it, tokens and all.
   final String comment;
@@ -114,10 +135,7 @@ class CommentBlocks extends StatelessWidget {
       Paragraph(:final spans) => _paragraph(context, spans),
       Heading(:final text) => Text(
         text,
-        style: readingProseText.copyWith(
-          color: scheme.onSurface,
-          fontWeight: FontWeight.w600,
-        ),
+        style: _prose(context).copyWith(fontWeight: FontWeight.w600),
       ),
       Quote(:final spans) => Container(
         padding: const EdgeInsets.only(left: Space.m),
@@ -135,44 +153,58 @@ class CommentBlocks extends StatelessWidget {
     };
   }
 
-  Widget _paragraph(BuildContext context, List<CommentSpan> spans) {
+  Widget _paragraph(BuildContext context, List<CommentSpan> spans) => Text.rich(
+    TextSpan(
+      style: _prose(context),
+      children: [for (final span in spans) _span(span)],
+    ),
+  );
+
+  TextStyle _prose(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Text.rich(
-      TextSpan(
-        style: readingProseText.copyWith(color: scheme.onSurface),
-        children: [
-          for (final span in spans)
-            switch (span) {
-              Words(:final text) => TextSpan(text: text),
-              MoveRun(:final moves, :final fromComment) => TextSpan(
-                children: [
-                  for (final (index, move) in moves.indexed) ...[
-                    if (index > 0) const TextSpan(text: ' '),
-                    WidgetSpan(
-                      alignment: PlaceholderAlignment.baseline,
-                      baseline: TextBaseline.alphabetic,
-                      child: _InlineMove(
-                        move: move,
-                        from: from,
-                        shown: shown,
-                        onHover: onHover,
-                        onLeave: onLeave,
-                        onTap: fromComment == null
-                            ? null
-                            : () => onRead(
-                                fromComment,
-                                fromComment.length - moves.length + index,
-                              ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            },
-        ],
-      ),
-    );
+    return aside
+        ? sideLineText.copyWith(color: scheme.onSurfaceVariant)
+        : readingProseText.copyWith(color: scheme.onSurface);
   }
+
+  /// The comment as part of another text: a note that runs on with the moves
+  /// around it ([runsOn]), as it reads there.
+  List<InlineSpan> inText(BuildContext context) => [
+    for (final (index, block) in layoutComment(comment, at: at).indexed) ...[
+      if (index > 0) const TextSpan(text: ' '),
+      if (block case Paragraph(:final spans))
+        for (final span in spans) _span(span)
+      else
+        spanOf(_block(context, block), onBaseline: false),
+    ],
+  ];
+
+  InlineSpan _span(CommentSpan span) => switch (span) {
+    Words(:final text) => TextSpan(text: text),
+    MoveRun(:final moves, :final fromComment) => TextSpan(
+      children: [
+        for (final (index, move) in moves.indexed) ...[
+          if (index > 0) const TextSpan(text: ' '),
+          spanOf(
+            _InlineMove(
+              move: move,
+              from: from,
+              shown: shown,
+              aside: aside,
+              onHover: onHover,
+              onLeave: onLeave,
+              onTap: fromComment == null
+                  ? null
+                  : () => onRead(
+                      fromComment,
+                      fromComment.length - moves.length + index,
+                    ),
+            ),
+          ),
+        ],
+      ],
+    ),
+  };
 }
 
 /// One move written in the prose: set in the move face, in the accent when
@@ -184,11 +216,13 @@ class _InlineMove extends StatelessWidget {
     required this.move,
     required this.from,
     required this.shown,
+    required this.aside,
     required this.onHover,
     required this.onLeave,
     required this.onTap,
   });
 
+  final bool aside;
   final PvMove move;
   final NodePath from;
   final ValueListenable<CommentLine?> shown;
@@ -199,9 +233,10 @@ class _InlineMove extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return MouseRegion(
-      onEnter: (_) => onHover(move, previewAnchor(context)),
-      onExit: (_) => onLeave(),
+    return PreviewRegion(
+      onHover: (anchor) => onHover(move, anchor),
+      onLeave: onLeave,
+      moved: true,
       child: InkWell(
         onTap: onTap,
         borderRadius: moveTokenRadius,
@@ -217,8 +252,12 @@ class _InlineMove extends StatelessWidget {
           ),
           child: Text(
             move.text,
-            style: readingMoveText.copyWith(
-              color: onTap == null ? scheme.onSurface : scheme.primary,
+            style: (aside ? sideLineText : readingProseText).copyWith(
+              color: onTap != null
+                  ? scheme.primary
+                  : aside
+                  ? scheme.onSurfaceVariant
+                  : scheme.onSurface,
             ),
           ),
         ),

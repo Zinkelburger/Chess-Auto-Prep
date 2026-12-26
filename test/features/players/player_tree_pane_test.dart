@@ -1,6 +1,7 @@
 // The Player openings tab: what the chosen player's games did from the
 // board's position, a row per move with its games and share, the move
-// played on the board when its row is pressed, the games listed under them,
+// played on the board when its row is pressed, the ones the book plays
+// marked and the replies it has no answer to called a gap, the games listed under them,
 // and what it says where the games never went. (A game opened from the tab
 // is in player_views_test.dart.)
 import 'package:chess_auto_prep/chess/players/player.dart';
@@ -9,6 +10,8 @@ import 'package:chess_auto_prep/features/players/player_tree_pane.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:chess_auto_prep/workspace/book/book_mark.dart';
+import 'package:chess_auto_prep/workspace/explorer/explorer_rows.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,7 +58,7 @@ void main() {
         theme: darkTheme(),
         home: Scaffold(
           body: PlayerTreePane(
-            analysis: analysis(),
+            book: w.parts.players.book,
             session: w.session,
             onOpen: opened.add,
             onStart: () => starts++,
@@ -103,7 +106,7 @@ void main() {
     // button keeps its room: the moves stay where they are once one is played.
     await tester.tap(find.text('Add line to prep study'));
     expect(saves, 0);
-    final header = tester.getTopLeft(find.text('White / Draw / Black'));
+    final header = tester.getTopLeft(find.text('W / D / B'));
     expect(find.text('Alex – Bob'), findsOneWidget);
     expect(find.text('Eve – Alex'), findsNothing);
     await tester.tap(find.text('Alex – Dee'));
@@ -113,7 +116,7 @@ void main() {
     expect(w.session.cursor.currentMove?.san, 'e4');
     expect(find.text('Alex as White · 2 games'), findsOneWidget);
     expect(find.text('1 · 50%'), findsNWidgets(2));
-    expect(tester.getTopLeft(find.text('White / Draw / Black')), header);
+    expect(tester.getTopLeft(find.text('W / D / B')), header);
     await tester.tap(find.text('Add line to prep study'));
     expect(saves, 1);
   });
@@ -153,5 +156,61 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Go to the first move'), findsNothing);
+  });
+
+  testWidgets('a move the book plays is marked, and a reply of theirs it has '
+      'no answer to is a gap', (tester) async {
+    const text =
+        '// Color: Black\n\n[Event "1"]\n\n1. e4 e5 2. Nf3 Nc6 *\n\n'
+        '[Event "About"]\n\n1. -- *\n';
+    w.store.documents[kidMain] = Opened(text, scriptedRevision(text));
+    await tester.runAsync(() async {
+      await w.parts.books.load();
+      await w.library.refresh();
+      await analysis().select(alex);
+    });
+    await board(tester, const []);
+    await show(tester);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+    Finder inRow(String san, Finder what) => find.descendant(
+      of: find.ancestor(
+        of: find.text(san),
+        matching: find.byType(ExplorerMoveRow),
+      ),
+      matching: what,
+    );
+    expect(inRow('e4', find.byType(BookMark)), findsOneWidget);
+    expect(inRow('e4', find.text('gap')), findsNothing);
+    expect(inRow('d4', find.byType(BookMark)), findsNothing);
+    expect(inRow('d4', find.text('gap')), findsOneWidget);
+    expect(find.text('--'), findsNothing, reason: 'nobody moves there');
+    // At the user's own turn nothing is a gap: 1...c5 is not their answer.
+    await tester.tap(find.text('e4'));
+    await tester.pump();
+    expect(inRow('e5', find.byType(BookMark)), findsOneWidget);
+    expect(inRow('c5', find.byType(BookMark)), findsNothing);
+    expect(find.text('gap'), findsNothing);
+  });
+
+  testWidgets('a reply the book writes and stops at is a gap, not a move it '
+      'answers', (tester) async {
+    const text = '// Color: Black\n\n[Event "1"]\n\n1. e4 *\n';
+    w.store.documents[kidMain] = Opened(text, scriptedRevision(text));
+    await tester.runAsync(() async {
+      await w.parts.books.load();
+      await w.library.refresh();
+      await analysis().select(alex);
+    });
+    await board(tester, const []);
+    await show(tester);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+    expect(find.byType(BookMark), findsNothing);
+    expect(find.text('gap'), findsNWidgets(2));
   });
 }

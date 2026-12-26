@@ -190,18 +190,17 @@ void main() {
       'list and that leads nowhere the repertoire answers is a strong '
       'reply', () {
     final afterE4 = at('e4');
-    final afterE6 = pvMoves(afterE4.fen, ['e7e6']).single.after;
+    String after(String uci) =>
+        pvMoves(afterE4.fen, [uci]).single.after.position;
     List<StrongReply> judged(
       List<ScoredMove> lines, {
       Map<String, double>? shares,
-      Set<String> answered = const {},
-      Set<String> gaps = const {},
+      Set<String> settled = const {},
     }) => strongReplies(
       afterE4,
       lines: lines,
       shares: shares,
-      answered: answered,
-      gaps: gaps,
+      settled: settled.contains,
       leadsInto: (uci) => pvMoves(afterE4.fen, [uci]).firstOrNull?.after,
       sanOf: (uci) => sanOf(afterE4.fen, uci),
       reach: 1,
@@ -217,14 +216,14 @@ void main() {
     final found = judged(
       lines,
       shares: {'e7e5': 0.5, 'e7e6': 0.05, 'c7c6': 0.2},
-      gaps: {'c7c6'},
+      settled: {after('c7c6')},
     );
     expect(found.map((r) => r.san), [
       'e6',
     ], reason: 'e5 is played, c6 is a gap on the Replies tab, d5 too weak');
     expect(found.single.behindCp, 10);
     expect(found.single.share, 0.05);
-    expect(judged(lines, answered: {afterE6.position}).map((r) => r.san), [
+    expect(judged(lines, settled: {after('e7e6')}).map((r) => r.san), [
       'c6',
     ], reason: 'a reply another chapter answers is answered');
     expect(
@@ -241,8 +240,7 @@ void main() {
       afterE4,
       lines: lines,
       shares: null,
-      answered: const {},
-      gaps: const {},
+      settled: (_) => false,
       leadsInto: (uci) => pvMoves(afterE4.fen, [uci]).firstOrNull?.after,
       sanOf: (uci) => sanOf(afterE4.fen, uci),
       reach: null,
@@ -269,8 +267,7 @@ void main() {
       position,
       lines: const [(uci: 'e7e6', cp: 0)],
       shares: null,
-      answered: const {},
-      gaps: const {},
+      settled: (_) => false,
       leadsInto: (uci) => pvMoves(position.fen, [uci]).firstOrNull?.after,
       sanOf: (uci) => uci,
       reach: 1,
@@ -341,8 +338,7 @@ void main() {
           position,
           lines: lines,
           shares: null,
-          answered: const {},
-          gaps: const {},
+          settled: (_) => false,
           leadsInto: (uci) => pvMoves(position.fen, [uci]).firstOrNull?.after,
           sanOf: (uci) => sanOf(position.fen, uci),
           reach: null,

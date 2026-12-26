@@ -18,7 +18,6 @@ import '../features/my_games/puzzle_pane.dart';
 import '../features/my_games/puzzle_trainer.dart';
 import '../features/my_games/source_game_pane.dart';
 import '../ui/app_action.dart';
-import '../ui/app_icons.dart';
 import '../workspace/book/book_chip.dart';
 import '../workspace/book/repertoire_shelf.dart' show BookFileRef;
 import '../workspace/document/session_results.dart';
@@ -223,15 +222,15 @@ final class MyGamesView extends ModeView {
   /// user picks.
   Future<void> _addGameToStudy(Puzzle puzzle) async {
     final game = await _training.sources.gameOf(puzzle);
-    await _requests.addToStudy([studyDraft(puzzle, game)]);
+    await _requests.studies.add([studyDraft(puzzle, game)]);
   }
 
   int _puzzlesOf(CheckedGame checked) =>
       _training.tactics.ofGame(checked.game.id).length;
 
   @override
-  Widget list(Widget toggle) => ListenableBuilder(
-    listenable: _requests,
+  Widget list() => ListenableBuilder(
+    listenable: Listenable.merge([_requests, workspace.books]),
     builder: (context, _) => MyGamesPanel(
       games: _training.myGames,
       set: _training.tactics,
@@ -239,7 +238,7 @@ final class MyGamesView extends ModeView {
       shown: _parts.part,
       onPart: _parts.turnTo,
       onPlay: _play,
-      trailing: toggle,
+      tools: bookActions(context, workspace.books, onEdit: _requests.editBooks),
       child: _parts.part == MyGamesPart.puzzles ? _puzzleList() : _gamesList(),
     ),
   );
@@ -258,7 +257,7 @@ final class MyGamesView extends ModeView {
     book: _book,
     session: workspace.session,
     byOpening: _parts.part == MyGamesPart.openings,
-    bookChip: BookChip(books: workspace.books, onEdit: _requests.editBooks),
+    games: _training.myGames,
     onOpen: _open,
     puzzlesOf: _puzzlesOf,
     onPuzzles: (checked) => _playGame(checked.game.id),
@@ -271,7 +270,7 @@ final class MyGamesView extends ModeView {
       builder: (context, _) => PuzzlePane(
         trainer: _puzzles,
         onAnalyze: _analyze,
-        available: _training.tactics.queue.length,
+        available: _training.tactics.toPlay.length,
       ),
     ),
     // The set's own moves are the answers: its game stands in for them.
@@ -297,60 +296,22 @@ final class MyGamesView extends ModeView {
     onOpen: (puzzle) => unawaited(_openSource(puzzle)),
   );
 
+  /// No menu of its own: playing the puzzles, a game's included, and what is
+  /// done with a puzzle's game are on the column and its rows, and solving has
+  /// its buttons beside the board.
   @override
-  List<AppAction> actions(ModeMenu menu) {
-    final ready = _training.tactics.queue.length;
-    final up = _puzzles.up;
-    return [
-      ...myGamesActions(_training.myGames, onAccounts: menu.dialogs.accounts),
-      if (_puzzles.run == null)
-        AppAction(
-          playLabel(_puzzles, ready: ready),
-          ready == 0 ? null : _play,
-          icon: AppIcons.run,
-          group: 'Puzzles',
-        ),
-      ...puzzleActions(_puzzles, onResume: _play),
-      if (up != null) ..._puzzleGame(up.puzzle, open: up.finished),
-      if (!_setUp) ?_gamePuzzles(),
-      if (_setUp)
-        ...puzzleBoardActions(
-          session: workspace.session,
-          analysis: workspace.analysis,
-        )
-      else
-        ...documentEntries(menu),
-      ...tabActions(tabs, layout: layout),
-    ];
-  }
+  List<TopMenu> get menus => const [TopMenu.file, TopMenu.board, TopMenu.view];
 
-  /// What is done with the game the puzzle up came from. It holds the
-  /// answer, so it does not [open] before that shows.
-  List<AppAction> _puzzleGame(Puzzle puzzle, {required bool open}) => [
-    AppAction(
-      openGameLabel(puzzle),
-      open ? () => unawaited(_openSource(puzzle)) : null,
-      icon: AppIcons.openElsewhere,
-      group: 'Puzzles',
+  @override
+  List<AppAction> actions(ModeMenu menu) => [
+    ...myGamesActions(
+      _training.myGames,
+      onAccounts: menu.dialogs.accounts,
+      onAddPgn: menu.dialogs.addPgn,
     ),
-    AppAction(
-      'Add game to study…',
-      () => unawaited(_addGameToStudy(puzzle)),
-      icon: AppIcons.add,
-      group: 'Puzzles',
-    ),
+    if (_setUp)
+      ...puzzleBoardActions(workspace.session)
+    else
+      ...documentEntries(menu, board: false),
   ];
-
-  /// The puzzles of the game on the board, when it has any.
-  AppAction? _gamePuzzles() {
-    final session = workspace.session;
-    final checked = _book.find(session.source, session.game);
-    if (checked == null || _puzzlesOf(checked) == 0) return null;
-    return AppAction(
-      'Play the puzzles of this game',
-      () => _playGame(checked.game.id),
-      icon: AppIcons.run,
-      group: 'Puzzles',
-    );
-  }
 }

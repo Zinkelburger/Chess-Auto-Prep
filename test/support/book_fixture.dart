@@ -1,6 +1,10 @@
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/chess/tactics/mistake_counts.dart';
+import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/features/my_games/game_book.dart';
+import 'package:chess_auto_prep/features/my_games/my_games.dart';
+import 'package:chess_auto_prep/features/my_games/set_additions.dart';
+import 'package:chess_auto_prep/features/my_games/tactics_set.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/my_accounts.dart';
@@ -8,6 +12,8 @@ import 'package:chess_auto_prep/storage/my_games_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/workspace/book/repertoire_shelf.dart';
+import 'package:chess_auto_prep/workspace/document/document_saver.dart';
+import 'package:chess_auto_prep/workspace/document/document_session.dart';
 import 'package:flutter/foundation.dart';
 
 import 'books_fixture.dart';
@@ -121,6 +127,31 @@ final class BookFixture {
     readMistakes: () async => countReads++,
   );
 
+  late final _saver = DocumentSaver(store, delay: Duration.zero);
+  late final _session = DocumentSession(store, _saver);
+  late final _set = TacticsSet(
+    documents: store,
+    session: _session,
+    settings: settings,
+    ref: ref('tactics', 'Default'),
+  );
+
+  /// Whose games they are and of which time controls, over the same accounts
+  /// and settings.
+  late final games = MyGames(
+    accounts: accounts,
+    sites: const [],
+    cache: cache,
+    set: SetAdditions(
+      documents: store,
+      session: _session,
+      saver: _saver,
+      set: _set,
+    ),
+    engine: () async => const StartFailed('unused'),
+    settings: settings,
+  );
+
   /// The Tactics review's counts, as the tactics set would hold them.
   final mistakes = ValueNotifier<Map<String, MistakeCounts>>(const {});
 
@@ -141,6 +172,10 @@ final class BookFixture {
 
   void dispose() {
     book.dispose();
+    games.dispose();
+    _set.dispose();
+    _session.dispose();
+    _saver.dispose();
     settings.dispose();
     mistakes.dispose();
   }

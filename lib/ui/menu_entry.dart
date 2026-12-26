@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 
 import 'action_context_menu.dart';
 import 'app_action.dart';
+import 'app_icons.dart';
 import 'theme.dart';
 
-/// One row of a menu: the top bar's Actions, a row's `⋯`, a pane's `+`.
+/// One row of a menu: the top bar's, a row's `⋯`, a pane's `+`.
 ///
 /// Every menu in the app is built from these so its rows look the same: the
 /// symbol in muted ink in a 16px slot before the label, the key at the end.
@@ -19,7 +20,8 @@ class MenuEntry extends StatelessWidget {
     this.shortcut,
     this.alternatives = const [],
     this.slot = false,
-  });
+    this.on,
+  }) : assert(on == null || icon == null);
 
   /// The row for [action], with its symbol, key and right-click places.
   MenuEntry.action(AppAction action, {super.key, this.slot = false})
@@ -27,7 +29,8 @@ class MenuEntry extends StatelessWidget {
       run = action.run,
       icon = action.icon,
       shortcut = action.shortcut,
-      alternatives = action.alternatives;
+      alternatives = action.alternatives,
+      on = null;
 
   final String label;
 
@@ -44,6 +47,12 @@ class MenuEntry extends StatelessWidget {
   /// Hold the symbol's place even without one, so labels line up.
   final bool slot;
 
+  /// Whether the setting the row turns on and off is on, which a tick in the
+  /// symbol's place says; null for a row that does something.
+  final bool? on;
+
+  IconData? get _symbol => on == true ? AppIcons.tick : icon;
+
   MenuEntry _slotted() => slot
       ? this
       : MenuEntry(
@@ -54,16 +63,17 @@ class MenuEntry extends StatelessWidget {
           shortcut: shortcut,
           alternatives: alternatives,
           slot: true,
+          on: on,
         );
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final entry = MenuItemButton(
+    final button = MenuItemButton(
       onPressed: run,
-      leadingIcon: icon != null
+      leadingIcon: _symbol != null
           ? Icon(
-              icon,
+              _symbol,
               size: IconSize.menu,
               color: run == null ? null : theme.colorScheme.onSurfaceVariant,
             )
@@ -75,6 +85,7 @@ class MenuEntry extends StatelessWidget {
           : Text(shortcut!, style: theme.textTheme.labelSmall),
       child: Text(label),
     );
+    final entry = on == null ? button : Semantics(checked: on, child: button);
     if (alternatives.isEmpty) return entry;
     return GestureDetector(
       // Else a screen reader finds a second, nameless button here.
@@ -92,7 +103,7 @@ class MenuEntry extends StatelessWidget {
 List<Widget> alignMenu(List<Widget> entries) {
   final iconed = entries.any(
     (entry) =>
-        (entry is MenuEntry && entry.icon != null) ||
+        (entry is MenuEntry && (entry.icon != null || entry.on != null)) ||
         (entry is SubmenuButton && entry.leadingIcon != null),
   );
   if (!iconed) return entries;

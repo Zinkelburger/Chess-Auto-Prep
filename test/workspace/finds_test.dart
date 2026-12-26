@@ -368,6 +368,33 @@ void main() {
       expect(finds.all, hasLength(2));
     });
 
+    test('the next trap is the most worth of those the search holds, round '
+        'and round', () {
+      store.keep(
+        [
+          find('small'),
+          find('big', worth: 9),
+          find('elsewhere', worth: 30),
+          find('only', worth: 20, kind: FindKind.onlyMove),
+        ],
+        side: Side.white,
+        rootFen: Fen.initial,
+        elo: 1800,
+        at: DateTime(2026, 9),
+      );
+      KeptFind? next() =>
+          finds.nextTrap((kept) => kept.find.fen != board('elsewhere'));
+
+      final first = next()!;
+      expect(first.find.worth, 9);
+      finds.select(first.id);
+      final second = next()!;
+      expect(second.find.worth, 1);
+      finds.select(second.id);
+      expect(next()!.id, first.id);
+      expect(finds.nextTrap((_) => false), isNull);
+    });
+
     test('orders, filters and steps through what it shows', () {
       store.keep(
         [

@@ -1,29 +1,33 @@
 import 'dart:async';
 
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart';
 
 import '../../chess/fen.dart';
+import '../../chess/pgn/game_text.dart' show PgnHeader, PgnTag;
 import '../../chess/pgn/pgn_reader.dart';
 import '../../chess/tactics/analyzed_games.dart' show isAnalyzed;
 import '../../chess/tactics/game_ids.dart';
+import '../../chess/tactics/game_ids.dart' as game_ids show namesIn;
 import '../../chess/tactics/mining.dart';
 import '../../chess/tactics/mistake_counts.dart';
+import '../../chess/tactics/puzzle.dart' show PuzzleNote;
 import '../../chess/tactics/reviewed_game.dart';
+import '../../chess/tactics/right_answers.dart';
 import '../../diagnostics/log.dart';
 import '../../engines/engine.dart';
 import '../../engines/engine_line.dart';
 import '../../engines/engine_supervisor.dart';
+import '../../engines/right_answers_check.dart';
 import '../../net/recent_games.dart';
 import '../../storage/my_accounts.dart';
 import '../../storage/my_games_files.dart';
 import '../../storage/pending_writes.dart';
 import '../../storage/settings_store.dart';
 import '../../workspace/analysis/engine_jobs.dart';
+import 'games_download.dart';
+import 'pgn_files.dart';
 import 'set_additions.dart';
-
-/// How many of each account's newest games a review looks at: the old
-/// app's `last 20 games`.
-const reviewWindow = 20;
 
 /// Where the review of the user's games stands. `my_games_words.dart` has
 /// the one line the screen shows for each.
@@ -36,22 +40,34 @@ final class MyGamesIdle extends MyGamesStatus {
 }
 
 final class MyGamesDownloading extends MyGamesStatus {
-  const MyGamesDownloading({this.pausing = false});
+  const MyGamesDownloading({this.pausing = false, this.progress = ''});
+
+  /// How far the site is, in its own words: `340 games downloaded`.
+  final String progress;
 
   /// Pause was pressed: the review stops once the games are in.
   final bool pausing;
 }
 
+/// What a download did not bring: the sites it did not happen for, so their
+/// saved games stood in, and what of a site's games could not be read. The
+/// next download asks for both again.
+final class GamesMissed {
+  const GamesMissed({this.notReached = const {}, this.unread = const {}});
+
+  final Set<GameSite> notReached;
+  final Map<GameSite, List<String>> unread;
+}
+
 /// [done] of [total] games are reviewed, and [added] puzzles are in the
-/// set. [notReached] are the sites whose download did not happen, so their
-/// saved games stood in.
+/// set.
 final class MyGamesReviewing extends MyGamesStatus {
   const MyGamesReviewing({
     required this.done,
     required this.total,
     this.added = 0,
     this.pausing = false,
-    this.notReached = const {},
+    this.missed = const GamesMissed(),
   });
 
   final int done;
@@ -60,31 +76,39 @@ final class MyGamesReviewing extends MyGamesStatus {
 
   /// Pause was pressed: the review stops after the game being looked at.
   final bool pausing;
-  final Set<GameSite> notReached;
+  final GamesMissed missed;
 }
 
 final class MyGamesPaused extends MyGamesStatus {
   const MyGamesPaused({
     required this.left,
     this.added = 0,
-    this.notReached = const {},
+    this.missed = const GamesMissed(),
   });
 
   final int left;
   final int added;
-  final Set<GameSite> notReached;
+  final GamesMissed missed;
 }
 
 final class MyGamesDone extends MyGamesStatus {
   const MyGamesDone({
     required this.reviewed,
     this.added = 0,
-    this.notReached = const {},
+    this.hidden = 0,
+    this.older = 0,
+    this.missed = const GamesMissed(),
   });
 
   final int reviewed;
   final int added;
-  final Set<GameSite> notReached;
+
+  /// How many of those puzzles the list's filters leave out.
+  final int hidden;
+
+  /// How many saved games of the chosen time controls no review has done.
+  final int older;
+  final GamesMissed missed;
 }
 
 /// No games came down and none are saved for the accounts that failed.
@@ -118,9 +142,6 @@ final class MyGamesFailed extends MyGamesStatus {
 /// Starts the engine a review runs on; the review quits it when it is over.
 typedef ReviewEngine = Future<EngineStart> Function();
 
-/// A game waiting to be reviewed.
-typedef _Queued = ({GameSite site, String username, String id, String text});
-
 /// The user's accounts and the review of their games: download the newest
 /// games of each account, let Stockfish judge every move the user made in
 /// them, and add their mistakes to the tactics set as puzzles.
@@ -142,26 +163,39 @@ final class MyGames extends ChangeNotifier {
     this._jobs,
     required this._settings,
     this._now = DateTime.now,
+    this.files,
   }) : pendingWrites = pendingWrites ?? set.pendingWrites,
        _store = accounts,
        _set = set;
 
   final PendingWrites pendingWrites;
 
+  /// The user's own PGN files, where they can be added.
+  final PgnFiles? files;
+
+  /// The side the user had in the game [tags] describe, by their usernames;
+  /// null when neither name is one of them, or both are.
+  Side? sideIn(List<PgnHeader> tags) => {
+    for (final account in _accounts.values) ?sideOf(tags, account.username),
+  }.singleOrNull;
+
   /// Puts the mistakes a review marked in [games] into the puzzles, one
-  /// write a game, as the review of the downloaded games does. Answers how
+  /// write a game, as the review of the downloaded games does. [others] are
+  /// the opponent's in a game of the user's: they become puzzles too, but
+  /// are not counted as what the user did there. Answers how
   /// many puzzles were new, how many of those the list's filters hide, and
   /// what went wrong when a game was not saved.
   Future<({int added, int hidden, String? problem})> addReviewed(
-    List<ReviewedMistakes> games,
-  ) async {
+    List<ReviewedMistakes> games, {
+    Set<ReviewedMistakes> others = const {},
+  }) async {
     var added = 0;
     final known = await _set.positions();
     for (final game in games) {
-      switch (await _set.add(game.id, game.puzzles, counts: game.counts)) {
+      switch (await _set.addAsked(game, counted: !others.contains(game))) {
         case Added(added: final more):
           added += more;
-          _set.acknowledge(game.id);
+          _set.acknowledge(SetAdditions.askedKey(game));
         case NotAdded(:final reason):
           return (added: added, hidden: 0, problem: reason);
       }
@@ -173,7 +207,9 @@ final class MyGames extends ChangeNotifier {
   final SettingsStore _settings;
   final AccountStore _store;
   final List<RecentGames> _sites;
+  List<RecentGames> get _sources => [..._sites, ?files];
   final GamesCache _cache;
+  late final _games = GamesDownload(_cache, _now);
   final SetAdditions _set;
   final ReviewEngine _engine;
 
@@ -186,7 +222,12 @@ final class MyGames extends ChangeNotifier {
 
   Map<GameSite, Account> _accounts = const {};
   MyGamesStatus _status = const MyGamesIdle();
-  List<_Queued> _queue = const [];
+  List<QueuedGame> _queue = const [];
+
+  /// The saved games left for another time when the queue was made, and the
+  /// puzzles there were then.
+  int _older = 0;
+  Set<Fen>? _puzzlesBefore;
 
   /// Quits the engine of the review under way; null between reviews.
   Future<void> Function()? _quit;
@@ -256,27 +297,97 @@ final class MyGames extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Keeps both usernames; a blank one forgets that account. Nothing is
-  /// downloaded, and games a paused review left queued are let go: they
-  /// may be another account's. Answers whether both were kept.
-  Future<bool> saveUsernames({String? lichess, String? chesscom}) {
+  /// The names the user goes by in PGN files, apart by `;`.
+  String get fileNames => _accounts[GameSite.pgn]?.username ?? '';
+
+  /// Which of [players] the user is by the names they are known by: those
+  /// names with the usernames among [players] beside them, or null when none
+  /// of the players is them.
+  String? namesIn(Iterable<String> players) {
+    bool known(String names) =>
+        players.any((name) => sideOf([PgnTag('White', name)], names) != null);
+    final usernames = [
+      for (final site in GameSite.online)
+        if (_accounts[site]?.username case final name? when known(name)) name,
+    ];
+    if (usernames.isEmpty) return known(fileNames) ? fileNames : null;
+    return usernames.fold<String>(fileNames, _with);
+  }
+
+  /// The names the user goes by in PGN files and [name].
+  String namesWith(String name) => _with(fileNames, name);
+
+  static String _with(String names, String name) {
+    final had = game_ids.namesIn(names);
+    return had.any((known) => known.toLowerCase() == name.toLowerCase())
+        ? names
+        : [...had, name].join('; ');
+  }
+
+  /// Adds the PGN file at [path], where the user goes by [names], and goes
+  /// through their games in it. False when it was not kept.
+  Future<bool> addFile(String path, {required String names}) async {
+    final files = this.files;
+    if (files == null || _disposed || running) return false;
+    if (names != fileNames &&
+        !await saveUsernames(
+          lichess: _accounts[GameSite.lichess]?.username,
+          chesscom: _accounts[GameSite.chesscom]?.username,
+          names: names,
+        )) {
+      return false;
+    }
+    if (!await files.add(path) || _disposed) return false;
+    _queue = const [];
+    await start(only: GameSite.pgn);
+    return true;
+  }
+
+  /// Takes the PGN files at [paths] off the list, and the games out of the
+  /// user's that came from no other.
+  Future<void> removeFiles(Set<String> paths) async {
+    if (files == null || paths.isEmpty || _disposed || running) return;
+    final gone = await files!.remove(paths);
+    if (gone.isEmpty) return;
+    await _cache.revise(GameSite.pgn, fileNames, gone: gone);
+    if (_disposed) return;
+    _queue = const [];
+    _accounts = {..._accounts};
+    notifyListeners();
+  }
+
+  /// Keeps both usernames; a blank one forgets that account. [names], when
+  /// given, are the user's in PGN files. Nothing is downloaded, and games a
+  /// paused review left queued are let go: they may be another account's.
+  /// Answers whether all were kept.
+  Future<bool> saveUsernames({
+    String? lichess,
+    String? chesscom,
+    String? names,
+  }) {
     if (_disposed || running) return Future.value(false);
     return pendingWrites.track(
       _store,
-      _saveUsernames(lichess?.trim(), chesscom?.trim()),
+      _saveUsernames({
+        GameSite.lichess: lichess?.trim() ?? '',
+        GameSite.chesscom: chesscom?.trim() ?? '',
+        GameSite.pgn: ?names?.trim(),
+      }),
       label: 'Accounts',
       problem: (kept) => kept ? null : 'Usernames were not saved.',
       obligation: _store,
     );
   }
 
-  Future<bool> _saveUsernames(String? lichess, String? chesscom) async {
+  Future<bool> _saveUsernames(Map<GameSite, String> names) async {
     _accountSaves++;
     if (!_disposed) notifyListeners();
     try {
-      final kept = await _writeUsernames(lichess, chesscom);
+      final settled = await _forgetWrongPlayer(names[GameSite.pgn]);
+      if (!settled) names.remove(GameSite.pgn);
+      final kept = await _writeUsernames(names) && settled;
       if (_disposed) return kept;
-      _showUsernames(lichess, chesscom);
+      _showUsernames(names);
       _accountProblem = kept ? null : 'Your account names could not be saved.';
       return kept;
     } finally {
@@ -285,24 +396,58 @@ final class MyGames extends ChangeNotifier {
     }
   }
 
-  Future<bool> _writeUsernames(String? lichess, String? chesscom) async {
+  /// Puts right what was found under another player's name before the user
+  /// goes by [names] in their files: a saved game where they have another
+  /// side now, or are neither player, has not been reviewed for them, and
+  /// its puzzles were somebody else's mistakes. [names] that nobody in the
+  /// files goes by are a slip, and take nothing away. False when the puzzles
+  /// could not be changed.
+  Future<bool> _forgetWrongPlayer(String? names) async {
+    final before = fileNames;
+    if (names == null || names.isEmpty || before.isEmpty || names == before) {
+      return true;
+    }
+    final wrong = <String, Side?>{};
+    var known = false;
+    for (final game
+        in await _cache.all(GameSite.pgn, names) ?? const <String>[]) {
+      final tags = readHeaders(game);
+      final now = sideOf(tags, names);
+      known |= now != null;
+      if (sideOf(tags, before) case final was? when was != now) {
+        wrong[gameIdIn(game)] = was;
+      }
+    }
+    if (wrong.isEmpty) return true;
+    known =
+        known ||
+        (await files?.players() ?? const {}).any(
+          (name) => sideOf([PgnTag('White', name)], names) != null,
+        );
+    if (!known) return true;
+    final problem = await _set.forget(wrong);
+    if (problem != null) log.w('take out another player’s puzzles', problem);
+    return problem == null;
+  }
+
+  Future<bool> _writeUsernames(Map<GameSite, String> names) async {
     try {
-      final first = await _store.setUsername(GameSite.lichess, lichess);
-      final second = await _store.setUsername(GameSite.chesscom, chesscom);
-      return first && second;
+      var kept = true;
+      for (final MapEntry(key: site, value: name) in names.entries) {
+        kept &= await _store.setUsername(site, name);
+      }
+      return kept;
     } on Object catch (error) {
       log.w('save the My games usernames', error);
       return false;
     }
   }
 
-  void _showUsernames(String? lichess, String? chesscom) {
+  void _showUsernames(Map<GameSite, String> names) {
     _accounts = {
-      for (final (site, name) in [
-        (GameSite.lichess, lichess),
-        (GameSite.chesscom, chesscom),
-      ])
-        if (name != null && name.isNotEmpty)
+      for (final site in GameSite.values)
+        if (names[site] ?? _accounts[site]?.username case final name?
+            when name.isNotEmpty)
           site: Account(
             name,
             downloaded: _accounts[site]?.username == name
@@ -317,18 +462,18 @@ final class MyGames extends ChangeNotifier {
   }
 
   /// Downloads and reviews, or carries on with the games a pause or a
-  /// failure left queued.
-  Future<void> start() {
+  /// failure left queued. [only] one place's games, when given.
+  Future<void> start({GameSite? only}) {
     if (_disposed || savingAccounts) return Future.value();
-    return pendingWrites.track(this, _start(), label: 'Game review');
+    return pendingWrites.track(this, _start(only), label: 'Game review');
   }
 
-  Future<void> _start() async {
+  Future<void> _start(GameSite? only) async {
     if (running) return;
-    var (added, notReached) = switch (_status) {
-      MyGamesPaused(:final added, :final notReached) => (added, notReached),
-      MyGamesFailed(:final added) => (added, const <GameSite>{}),
-      _ => (0, const <GameSite>{}),
+    var (added, missed) = switch (_status) {
+      MyGamesPaused(:final added, :final missed) => (added, missed),
+      MyGamesFailed(:final added) => (added, const GamesMissed()),
+      _ => (0, const GamesMissed()),
     };
     if (_queue.isNotEmpty) {
       _become(MyGamesReviewing(done: 0, total: _queue.length, added: added));
@@ -336,13 +481,22 @@ final class MyGames extends ChangeNotifier {
       if (retried == null || _disposed) return;
       added = retried;
       if (!await _dropDone()) return;
-      if (_queue.isEmpty) {
-        return _become(MyGamesDone(reviewed: 0, added: added));
-      }
-      return _review(notReached, added);
+      if (_queue.isEmpty) return _become(await _done(0, added, missed));
+      return _review(missed, added);
     }
-    final missed = await _download();
-    if (missed != null) await _review(missed, 0);
+    final fetched = await _download(only);
+    if (fetched != null) await _review(fetched, 0);
+  }
+
+  Future<MyGamesDone> _done(int reviewed, int added, GamesMissed missed) async {
+    final before = _puzzlesBefore;
+    return MyGamesDone(
+      reviewed: reviewed,
+      added: added,
+      hidden: added == 0 || before == null ? 0 : await _set.hidden(before),
+      older: _older,
+      missed: missed,
+    );
   }
 
   Future<int?> _retryCheckpoints(int added) async {
@@ -381,7 +535,7 @@ final class MyGames extends ChangeNotifier {
             total: r.total,
             added: r.added,
             pausing: true,
-            notReached: r.notReached,
+            missed: r.missed,
           ),
         );
       default:
@@ -398,155 +552,114 @@ final class MyGames extends ChangeNotifier {
   /// Fetches every account's games and queues the ones not reviewed yet.
   /// Answers the sites that were not reached when there is something to
   /// review now, or null when the job ends here.
-  Future<Set<GameSite>?> _download() async {
+  Future<GamesMissed?> _download(GameSite? only) async {
     await load();
     if (_accounts.isEmpty) {
       _become(const MyGamesFailed(MyGamesProblem.noAccounts));
       return null;
     }
     _become(const MyGamesDownloading());
-    final games = <_Queued>[];
+    final done = await _set.analyzed();
+    if (_disposed) return null;
+    if (done == null) {
+      _become(const MyGamesFailed(MyGamesProblem.setUnreadable));
+      return null;
+    }
+    _puzzlesBefore = await _set.positions();
+    _older = 0;
+    var saved = false, came = false;
+    final games = <QueuedGame>[];
+    final fresh = <String>{}, waiting = <String>{};
+    final replayed = <String, Side?>{};
+    final last = (await _cache.notes.read()).fresh;
+    final unread = <GameSite, List<String>>{};
     final problems = <GameSite, GamesNotFetched>{};
     final accounts = Map<GameSite, Account>.of(_accounts);
-    for (final source in _sites) {
-      final account = accounts[source.site];
-      if (account == null) continue;
-      games.addAll(await _gamesOf(source, account.username, problems));
+    for (final source in _sources) {
+      final site = source.site;
+      final account = accounts[site];
+      if (account == null || (only != null && site != only)) continue;
+      final found = await _games.from(
+        source,
+        account.username,
+        speeds: speeds,
+        done: done,
+        fresh: last,
+        progress: _progress,
+      );
+      if (found.began case final began?) {
+        await _date(site, account.username, began);
+      }
+      if (_disposed) return null;
+      games.addAll(found.games);
+      came |= found.came;
+      fresh.addAll(found.fresh);
+      waiting.addAll(found.waiting);
+      replayed.addAll({for (final id in found.replayed) id: null});
+      _older += found.older;
+      saved |= found.saved;
+      if (found.unread.isNotEmpty) unread[site] = found.unread;
+      if (found.failed case final failed?) problems[site] = failed;
+    }
+    // What came last stays marked until something else comes.
+    if (fresh.isNotEmpty) {
+      await _cache.notes.update((notes) => notes.copyWith(fresh: fresh));
       if (_disposed) return null;
     }
-    if (games.isEmpty && problems.isNotEmpty) {
+    // Who shows the games hears of them by the accounts.
+    if (came) _accounts = {..._accounts};
+    if (games.isEmpty && !saved && problems.isNotEmpty) {
       _become(MyGamesNotDownloaded(problems));
       return null;
     }
-    _queue = games;
+    if (await _set.forget(replayed) case final problem?) {
+      log.w('review changed games again', problem);
+    }
+    if (_disposed) return null;
+    _queue = _inOrder(games, waiting);
     if (!await _dropDone()) return null;
-    final missed = problems.keys.toSet();
+    final missed = GamesMissed(
+      notReached: problems.keys.toSet(),
+      unread: unread,
+    );
     if (_queue.isEmpty) {
-      _become(MyGamesDone(reviewed: 0, notReached: missed));
+      _become(await _done(0, 0, missed));
       return null;
     }
     if (_pausing) {
-      _become(MyGamesPaused(left: _queue.length, notReached: missed));
+      _become(MyGamesPaused(left: _queue.length, missed: missed));
       return null;
     }
     return missed;
   }
 
-  /// [username]'s newest games from [source], kept for the next time the
-  /// site cannot be reached; or the kept ones when it cannot be now.
-  Future<List<_Queued>> _gamesOf(
-    RecentGames source,
-    String username,
-    Map<GameSite, GamesNotFetched> problems,
-  ) async {
-    final site = source.site;
-    final max = await _toAskFor(site, username);
-    GamesFetch fetched;
-    try {
-      fetched = await source.recent(username, max: max);
-    } on Object {
-      fetched = const GamesNotFetched(GamesProblem.unreachable);
-    }
-    List<String>? fetchedGames;
-    var kept = false;
-    switch (fetched) {
-      case GamesFetched(:final games, :final unread, :final complete):
-        fetchedGames = games;
-        if (!complete) {
-          log.w('download ${site.label} games', 'not read: $unread');
-        }
-        kept = await _keep(site, username, games, _now(), complete: complete);
-      case final GamesNotFetched failed:
-        problems[site] = failed;
-    }
-    // The saved file is the review's source, as on an offline launch; games
-    // that came down but could not be saved are reviewed all the same.
-    final speeds = this.speeds;
-    final snapshot = await _cache.snapshotNewest(
-      site,
-      username,
-      max: reviewWindow,
-      speeds: speeds,
-    );
-    final List<String> texts;
-    if (fetchedGames != null && !kept) {
-      // The saved file lacks this download: its games come first, then the
-      // saved ones it did not bring again.
-      final seen = <String>{};
-      texts = [
-        for (final game in [
-          ...fetchedGames.where((game) => keepsSpeed(speeds, game)),
-          if (snapshot is CachedGamesSnapshot)
-            for (final saved in snapshot.games) saved.text,
-        ])
-          if (gameIdIn(game) case final id when id.isEmpty || seen.add(id))
-            game,
-      ].take(reviewWindow).toList();
-    } else if (snapshot is CachedGamesSnapshot &&
-        (snapshot.games.isNotEmpty || fetchedGames == null)) {
-      texts = [for (final game in snapshot.games) game.text];
-    } else {
-      if (snapshot case CachedGamesUnavailable(:final detail)) {
-        log.w('read the saved ${site.label} games', detail);
-      }
-      texts = [
-        for (final game in fetchedGames ?? const <String>[])
-          if (keepsSpeed(speeds, game)) game,
-      ].take(reviewWindow).toList();
-    }
-    return [
-      for (final text in texts)
-        (site: site, username: username, id: gameIdIn(text), text: text),
+  /// The games to review: the ones [waiting], which just came in, whatever
+  /// they came from, then the others, each newest first.
+  static List<QueuedGame> _inOrder(
+    List<QueuedGame> games,
+    Set<String> waiting,
+  ) {
+    final placed = [
+      for (final game in games)
+        (game, '${waiting.contains(game.id) ? 1 : 0} ${playedAt(game.text)}'),
     ];
+    mergeSort(placed, compare: (a, b) => b.$2.compareTo(a.$2));
+    return [for (final (game, _) in placed) game];
   }
 
-  /// Saves a download and dates the account by it. The file is a cache: a
-  /// save that fails is logged, and the next download simply tries again.
-  /// Whether the games were saved.
-  Future<bool> _keep(
-    GameSite site,
-    String username,
-    List<String> games,
-    DateTime when, {
-    required bool complete,
-  }) async {
-    try {
-      final kept = await _cache.keep(
-        site,
-        username,
-        games,
-        when,
-        complete: complete,
-      );
-      if (kept case GamesNotKept(:final detail)) {
-        log.w('save the ${site.label} download', detail);
-        return false;
-      }
-      // Part of a download is kept but not recorded as one.
-      if (!complete) return true;
-      if (await _store.setDownloaded(site, when, expectedUsername: username) &&
-          _accounts[site]?.username == username) {
-        _accounts = {..._accounts, site: Account(username, downloaded: when)};
-      }
-      return true;
-    } on Object catch (error) {
-      log.w('save the ${site.label} download', error);
-      return false;
+  /// Dates the account by the games that came in.
+  Future<void> _date(GameSite site, String username, DateTime when) async {
+    if (!await _store.setDownloaded(site, when, expectedUsername: username)) {
+      return;
     }
+    if (_accounts[site]?.username != username) return;
+    _accounts = {..._accounts, site: Account(username, downloaded: when)};
   }
 
-  /// The review looks at the newest [reviewWindow] games, and the book check
-  /// reads the newest [bookCheckWindow] saved ones: until that many are
-  /// saved, a download asks for that many, and after that only for what a
-  /// review needs.
-  Future<int> _toAskFor(GameSite site, String username) async {
-    final saved = await _cache.snapshotNewest(
-      site,
-      username,
-      max: bookCheckWindow,
-    );
-    final count = saved is CachedGamesSnapshot ? saved.games.length : 0;
-    return count < bookCheckWindow ? bookCheckWindow : reviewWindow;
+  void _progress(String words) {
+    if (_status case MyGamesDownloading(:final pausing)) {
+      _become(MyGamesDownloading(pausing: pausing, progress: words));
+    }
   }
 
   /// Takes the games reviewed since they were queued off the queue, and any
@@ -567,7 +680,7 @@ final class MyGames extends ChangeNotifier {
     return true;
   }
 
-  Future<void> _review(Set<GameSite> notReached, int added) async {
+  Future<void> _review(GamesMissed missed, int added) async {
     final total = _queue.length;
     _become(
       MyGamesReviewing(
@@ -575,7 +688,7 @@ final class MyGames extends ChangeNotifier {
         total: total,
         added: added,
         pausing: _pausing,
-        notReached: notReached,
+        missed: missed,
       ),
     );
     final jobs = _jobs;
@@ -594,17 +707,13 @@ final class MyGames extends ChangeNotifier {
       );
     }
     try {
-      await _reviewOnEngine(total, added, notReached);
+      await _reviewOnEngine(total, added, missed);
     } finally {
       jobs?.release(this);
     }
   }
 
-  Future<void> _reviewOnEngine(
-    int total,
-    int added,
-    Set<GameSite> notReached,
-  ) async {
+  Future<void> _reviewOnEngine(int total, int added, GamesMissed missed) async {
     final EngineStart start;
     try {
       start = await _engine();
@@ -629,7 +738,7 @@ final class MyGames extends ChangeNotifier {
         _quit = stop;
         MyGamesStatus ended;
         try {
-          ended = await _reviewQueue(engine, total, added, notReached);
+          ended = await _reviewQueue(engine, total, added, missed);
         } on Object catch (error) {
           ended = MyGamesFailed(
             MyGamesProblem.engine,
@@ -659,7 +768,7 @@ final class MyGames extends ChangeNotifier {
     Engine engine,
     int total,
     int added,
-    Set<GameSite> notReached,
+    GamesMissed missed,
   ) async {
     var done = 0;
     while (_queue.isNotEmpty && !_pausing) {
@@ -692,17 +801,13 @@ final class MyGames extends ChangeNotifier {
           total: total,
           added: added,
           pausing: _pausing,
-          notReached: notReached,
+          missed: missed,
         ),
       );
     }
     return _queue.isEmpty
-        ? MyGamesDone(reviewed: done, added: added, notReached: notReached)
-        : MyGamesPaused(
-            left: _queue.length,
-            added: added,
-            notReached: notReached,
-          );
+        ? await _done(done, added, missed)
+        : MyGamesPaused(left: _queue.length, added: added, missed: missed);
   }
 
   void _become(MyGamesStatus status) {
@@ -772,7 +877,21 @@ Future<GameReview?> reviewGame(
     if (kind == null) continue;
     counts = counts.plus(kind);
     final puzzle = minedFrom(move, before, after, game);
-    if (puzzle != null) found.add(puzzle);
+    if (puzzle == null) continue;
+    final right = await findRightAnswers(
+      engine,
+      puzzle.fen,
+      puzzle.answer,
+      mate: missedMate(PuzzleNote.parse(puzzle.note)),
+      upTo: mostAnswers,
+    );
+    if (right == null) return null;
+    // Where almost anything was better there is no move to find, and where
+    // the closer look says the move played was as good, nothing was missed.
+    final first = right.first;
+    if (first.length <= mostAnswers && !first.contains(puzzle.played)) {
+      found.add(puzzle.answeredBy(right));
+    }
   }
   return (puzzles: found, counts: counts);
 }

@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../ui/app_icons.dart';
-import '../../ui/pane_header.dart';
+import '../../ui/column_top.dart';
+import '../../ui/problem_line.dart';
 import '../../ui/segments.dart';
 import '../../ui/theme.dart';
 import 'my_games.dart';
@@ -12,9 +12,9 @@ import 'my_games_part.dart';
 import 'puzzle_trainer.dart';
 import 'tactics_set.dart';
 
-/// The My games column: whose games these are and the download, the one
-/// filled button — the puzzles that are ready — and under one switch what
-/// is listed: the games, the places they left the book, or the puzzles.
+/// The My games column: one line with its name, the download, its `⋯` and
+/// the puzzles as one button, and under one switch what is listed: the games,
+/// the places they left the book, or the puzzles.
 ///
 /// What stands over the switch stays put whichever part is up, so the way
 /// into the puzzles is there from the games too.
@@ -27,8 +27,8 @@ class MyGamesPanel extends StatefulWidget {
     required this.shown,
     required this.onPart,
     required this.onPlay,
+    this.tools = const [],
     required this.child,
-    this.trailing,
   });
 
   final MyGames games;
@@ -41,11 +41,11 @@ class MyGamesPanel extends StatefulWidget {
   /// on the board into view.
   final VoidCallback onPlay;
 
+  /// Menu rows for the book the games are read against: to switch or edit.
+  final List<Widget> tools;
+
   /// What [shown] lists.
   final Widget child;
-
-  /// What sits in the toolbar's corner: the host's toggle for the pane.
-  final Widget? trailing;
 
   @override
   State<MyGamesPanel> createState() => _MyGamesPanelState();
@@ -72,10 +72,24 @@ class _MyGamesPanelState extends State<MyGamesPanel> {
   bool get _toPlay =>
       widget.set.puzzles.isNotEmpty || widget.trainer.run != null;
 
-  /// Whether the card says what is next: a puzzle, or how a sitting went.
-  bool get _cardLeads =>
-      widget.trainer.up != null ||
-      widget.trainer.recap != null && widget.shown == MyGamesPart.puzzles;
+  /// The puzzles as one button: `Play 12`, or the way back to the sitting
+  /// under way. Not there with none to play: their own part says why.
+  Widget? _play() {
+    final trainer = widget.trainer;
+    final ready = widget.set.toPlay.length;
+    if (trainer.run == null && ready == 0) return null;
+    final (label, short) = trainer.up != null
+        ? ('Show', null)
+        : trainer.run != null
+        ? ('Resume', null)
+        : ('Play $ready', 'Play');
+    return ColumnAction(
+      label: label,
+      short: short,
+      tooltip: _playLabel(trainer, ready: ready),
+      onPressed: widget.onPlay,
+    );
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -83,22 +97,29 @@ class _MyGamesPanelState extends State<MyGamesPanel> {
     builder: (context, _) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PaneHeader('My games', trailing: widget.trailing),
-        // With puzzles to play, Play is the column's one filled button.
-        MyGamesBlock(games: widget.games, primary: !_toPlay),
-        if (_toPlay)
+        MyGamesBlock(
+          games: widget.games,
+          primary: !_toPlay,
+          tools: widget.tools,
+          action: _play(),
+        ),
+        // Their own part says it in place of the list.
+        if (widget.set.state is SetUnreadable &&
+            widget.shown != MyGamesPart.puzzles)
           Padding(
-            padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, 0),
-            child: _PlayButton(
-              ready: widget.set.queue.length,
-              filled: !_cardLeads,
-              trainer: widget.trainer,
-              onPlay: widget.onPlay,
+            padding: const EdgeInsets.symmetric(horizontal: Space.m),
+            child: ProblemLine(
+              'Could not read the puzzles',
+              action: OutlinedButton(
+                onPressed: () => unawaited(widget.set.load()),
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                child: const Text('Try again'),
+              ),
             ),
           ),
         if (!_bare)
           Padding(
-            padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, 0),
+            padding: const EdgeInsets.fromLTRB(Space.m, Space.xs, Space.m, 0),
             child: Segments<MyGamesPart>(
               segments: [
                 for (final part in MyGamesPart.values)
@@ -115,35 +136,8 @@ class _MyGamesPanelState extends State<MyGamesPanel> {
   );
 }
 
-/// The puzzles as one button: how many are ready, or the way back to the
-/// sitting under way.
-class _PlayButton extends StatelessWidget {
-  const _PlayButton({
-    required this.ready,
-    required this.filled,
-    required this.trainer,
-    required this.onPlay,
-  });
-
-  final int ready;
-  final bool filled;
-  final PuzzleTrainer trainer;
-  final VoidCallback onPlay;
-
-  @override
-  Widget build(BuildContext context) {
-    final onPressed = ready == 0 && trainer.run == null ? null : onPlay;
-    const icon = Icon(AppIcons.run, size: IconSize.action);
-    final label = Text(playLabel(trainer, ready: ready));
-    return filled
-        ? FilledButton.icon(onPressed: onPressed, icon: icon, label: label)
-        : OutlinedButton.icon(onPressed: onPressed, icon: icon, label: label);
-  }
-}
-
-/// What the button that plays the puzzles says, in the column and in the
-/// Actions menu.
-String playLabel(PuzzleTrainer trainer, {required int ready}) =>
+/// What playing the puzzles is called on hover over the column's button.
+String _playLabel(PuzzleTrainer trainer, {required int ready}) =>
     trainer.up != null
     ? 'Show puzzle'
     : trainer.run != null

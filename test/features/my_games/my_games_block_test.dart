@@ -14,6 +14,7 @@ import 'package:chess_auto_prep/storage/my_games_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/ui/app_action.dart';
+import 'package:chess_auto_prep/ui/app_icons.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/document/document_saver.dart';
 import 'package:chess_auto_prep/workspace/document/document_session.dart';
@@ -34,7 +35,13 @@ final class _HeldSite implements RecentGames {
   Completer<void> gate = Completer<void>();
 
   @override
-  Future<GamesFetch> recent(String username, {required int max}) async {
+  Future<GamesFetch> recent(
+    String username, {
+    int? max,
+    DateTime? since,
+    Set<GameSpeed>? speeds,
+    void Function(String)? progress,
+  }) async {
     await gate.future;
     return answer;
   }
@@ -113,7 +120,15 @@ void main() {
       MaterialApp(
         theme: darkTheme(),
         home: Scaffold(
-          body: MyGamesBlock(games: games, primary: primary),
+          body: Column(
+            children: [
+              MyGamesBlock(games: games, primary: primary),
+              ListenableBuilder(
+                listenable: games,
+                builder: (_, _) => TimeControls(games: games),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -135,6 +150,16 @@ void main() {
             .first,
       );
 
+  /// Opens the column's ⋯ and gives its accounts entry.
+  Future<Finder> accountsEntry(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pumpAndSettle();
+    return find.widgetWithText(MenuItemButton, 'My accounts…');
+  }
+
+  /// The button that gets the games, by what it says it does now.
+  Finder transport(String label) => find.byTooltip(RegExp('^$label\n'));
+
   bool chipOn(WidgetTester tester, String label) =>
       tester
           .widget<FilterChip>(find.widgetWithText(FilterChip, label))
@@ -146,8 +171,9 @@ void main() {
     await pumpBlock(tester);
     expect(
       find.text(
-        'Add your Lichess or Chess.com username to see where your games '
-        'left your book and to turn your mistakes into puzzles.',
+        'Add your Lichess or Chess.com username, or a PGN of your games, '
+        'to see where they left your book and to turn your mistakes into '
+        'puzzles.',
       ),
       findsOneWidget,
     );
@@ -160,9 +186,7 @@ void main() {
       'Enter saves them', (tester) async {
     await withAccount(tester);
     await pumpBlock(tester);
-    expect(find.text('Me'), findsOneWidget);
-    expect(find.byTooltip('Lichess username'), findsOneWidget);
-    await tester.tap(find.text('Change'));
+    await tester.tap(await accountsEntry(tester));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, 'Me'), findsOneWidget);
     await tester.enterText(
@@ -173,9 +197,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(accounts.accounts[GameSite.chesscom]?.username, 'Other');
     expect(accounts.accounts[GameSite.lichess]?.username, 'Me');
-    expect(find.text('Other'), findsOneWidget);
 
-    await tester.tap(find.text('Change'));
+    await tester.tap(await accountsEntry(tester));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -187,7 +210,7 @@ void main() {
   ) async {
     await withAccount(tester);
     await pumpBlock(tester);
-    await tester.tap(find.text('Change'));
+    await tester.tap(await accountsEntry(tester));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'Chess.com username'),
@@ -219,40 +242,60 @@ void main() {
       'change meanwhile, and Resume after', (tester) async {
     await withAccount(tester);
     await pumpBlock(tester);
-    expect(find.byTooltip(RegExp('^Download your new games')), findsOne);
-    await tester.tap(find.text('Get games'));
+    expect(
+      find.byTooltip(RegExp('^Get games\nGet the games you played since')),
+      findsOne,
+    );
+    await tester.tap(transport('Get games'));
     await settle(tester, () => games.running);
-    expect(find.text('Getting your recent games…'), findsOneWidget);
-    expect(button(tester, 'Change').onPressed, isNull);
+    expect(find.text('Getting your games…'), findsOneWidget);
     expect(chipOn(tester, 'Blitz'), isFalse);
     expect(
+      tester.widget<MenuItemButton>(await accountsEntry(tester)).onPressed,
+      isNull,
+    );
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pumpAndSettle();
+    expect(
       find.byTooltip(
-        'Stop after the game being looked at; press again to carry on',
+        'Pause\nStop after the game being looked at; press again to carry on',
       ),
       findsOne,
     );
 
-    await tester.tap(find.text('Pause'));
+    await tester.tap(transport('Pause'));
     await tester.pump();
     expect(find.text('Pausing…'), findsOneWidget);
-    expect(button(tester, 'Pause').onPressed, isNull);
+    expect(
+      tester
+          .widget<IconButton>(
+            find.ancestor(
+              of: find.byIcon(AppIcons.pause),
+              matching: find.byType(IconButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
 
     site.gate.complete();
     await settle(tester, () => games.status is MyGamesPaused);
     expect(find.text('Paused — 1 game left'), findsOneWidget);
-    expect(find.text('Resume'), findsOneWidget);
     expect(
-      find.byTooltip('Carry on with the 1 game still to look at'),
+      find.byTooltip('Resume\nCarry on with the 1 game still to look at'),
       findsOne,
     );
-    expect(button(tester, 'Change').onPressed, isNotNull);
+    expect(
+      tester.widget<MenuItemButton>(await accountsEntry(tester)).onPressed,
+      isNotNull,
+    );
   });
 
   testWidgets('a failed review says so in the error colour', (tester) async {
     await withAccount(tester);
     await pumpBlock(tester);
     site.gate.complete();
-    await tester.tap(find.text('Get games'));
+    await tester.tap(transport('Get games'));
     await settle(tester, () => games.status is MyGamesFailed);
     await tester.pump();
     final line = tester.widget<Text>(find.textContaining('Analysis failed'));
@@ -266,26 +309,31 @@ void main() {
   ) async {
     var asked = 0;
     List<String> labels() => [
-      for (final action in myGamesActions(games, onAccounts: () => asked++))
+      for (final action in myGamesActions(
+        games,
+        onAccounts: () => asked++,
+        onAddPgn: () {},
+      ))
         action.label,
     ];
     AppAction named(String label) => myGamesActions(
       games,
       onAccounts: () => asked++,
+      onAddPgn: () {},
     ).firstWhere((action) => action.label == label);
 
     await withAccount(tester);
     await pumpBlock(tester);
-    expect(labels(), ['Get games', 'My accounts…']);
+    expect(labels(), ['Get games', 'Add PGN…', 'My accounts…']);
     named('Get games').run!();
     await settle(tester, () => games.running);
-    expect(labels(), ['Pause', 'My accounts…']);
+    expect(labels(), ['Pause', 'Add PGN…', 'My accounts…']);
     expect(named('My accounts…').run, isNull);
     named('Pause').run!();
     site.gate.complete();
     await settle(tester, () => games.status is MyGamesPaused);
     expect(games.queued, 1);
-    expect(labels(), ['Resume', 'My accounts…']);
+    expect(labels(), ['Resume', 'Add PGN…', 'My accounts…']);
     named('My accounts…').run!();
     expect(asked, 1);
   });
@@ -295,9 +343,9 @@ void main() {
   ) async {
     await withAccount(tester);
     await pumpBlock(tester);
-    await tester.tap(find.text('Get games'));
+    await tester.tap(transport('Get games'));
     await settle(tester, () => games.running);
-    await tester.tap(find.text('Pause'));
+    await tester.tap(transport('Pause'));
     site.gate.complete();
     await settle(tester, () => games.status is MyGamesPaused);
     expect(games.queued, 1);
@@ -305,6 +353,6 @@ void main() {
     await tester.pump();
     expect(games.queued, 0, reason: 'they may be the other account\'s');
     expect(games.status, isA<MyGamesIdle>());
-    expect(find.text('Get games'), findsOneWidget);
+    expect(transport('Get games'), findsOneWidget);
   });
 }

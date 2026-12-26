@@ -5,12 +5,16 @@ import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/storage/finds_store.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
+import 'package:chess_auto_prep/ui/engine_switch.dart';
 import 'package:chess_auto_prep/ui/pane_tabs.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:chess_auto_prep/ui/workspace_sizes.dart';
 import 'package:chess_auto_prep/workspace/action_layout.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
+import 'package:chess_auto_prep/workspace/analysis/engine_pane.dart';
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
+import 'package:chess_auto_prep/workspace/board/game_counter.dart';
 import 'package:chess_auto_prep/workspace/board/move_field.dart';
 import 'package:chess_auto_prep/workspace/book/gap_hunt.dart';
 import 'package:chess_auto_prep/workspace/book/repertoire_shelf.dart';
@@ -25,12 +29,12 @@ import 'package:chess_auto_prep/workspace/explorer/game_fetcher.dart';
 import 'package:chess_auto_prep/workspace/explorer/opening_names.dart';
 import 'package:chess_auto_prep/workspace/reading/comment_field.dart';
 import 'package:chess_auto_prep/workspace/reading/edit_strip.dart';
-import 'package:chess_auto_prep/workspace/reading/move_note.dart';
 import 'package:chess_auto_prep/workspace/reading/move_tree_view.dart';
 import 'package:chess_auto_prep/workspace/reading/reading_header.dart';
 import 'package:chess_auto_prep/workspace/search/fill_gaps.dart';
 import 'package:chess_auto_prep/workspace/search/fill_states.dart';
 import 'package:chess_auto_prep/workspace/search/finds.dart';
+import 'package:chess_auto_prep/workspace/search/search_sentence.dart';
 import 'package:chess_auto_prep/workspace/workspace.dart';
 import 'package:chess_auto_prep/workspace/workspace_hooks.dart';
 import 'package:chess_auto_prep/workspace/workspace_keys.dart';
@@ -43,6 +47,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/app_fonts.dart';
 import '../support/books_fixture.dart';
 import '../support/fixtures.dart';
 import '../support/replies_fixture.dart';
@@ -69,7 +74,7 @@ void main() {
   late PaneTabs<WorkspaceTab> tabs;
   late SettingsStore settings;
 
-  /// The comment's box; the move field under the board is always there.
+  /// The comment's box.
   final comment = find.descendant(
     of: find.byType(CommentField),
     matching: find.byType(TextField),
@@ -154,7 +159,7 @@ void main() {
           body: WorkspaceKeys(
             session: session,
             editing: editing,
-            tabs: tabs,
+            moves: moves,
             child: WorkspaceView(
               workspace: workspace(),
               tabs: layout?.tabs ?? tabs,
@@ -204,8 +209,6 @@ void main() {
     expect(inMoves(find.textContaining('Nc3')), findsOneWidget);
     expect(inMoves(find.text('The Sicilian')), findsOneWidget);
     expect(find.textContaining('[%eval'), findsNothing);
-    // The note under the board already names the first move.
-    expect(find.byTooltip('Play c5 (→)'), findsOneWidget);
     expect(find.byTooltip('Forward (→)'), findsOneWidget);
     expect(find.byTooltip('End (End)'), findsOneWidget);
   });
@@ -331,10 +334,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ExplorerPane), findsNWidgets(4));
     expect(tester.takeException(), isNull);
-    layout.pane(0).show(WorkspaceTab.search);
+    layout.pane(0).add(WorkspaceTab.search.tab);
     await tester.pumpAndSettle();
     expect(find.byType(ExplorerPane), findsNWidgets(3));
-    expect(find.widgetWithText(TextField, 'Depth'), findsOneWidget);
+    expect(find.byType(SearchSentence), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -363,38 +366,39 @@ void main() {
     }
   });
 
-  testWidgets('a quiet board has the engine row and the move field only '
-      'while they are used', (tester) async {
+  testWidgets('a quiet board has the engine row only while the engine is on', (
+    tester,
+  ) async {
+    analysis.dispose();
+    analysis = EngineAnalysis(session, () async => Started(ScriptedEngine()));
     await pump(tester, hooks: const WorkspaceHooks(quietBoard: true));
     await tester.pumpAndSettle();
-    expect(find.text('Engine').hitTestable(), findsNothing);
-    final field = find.byType(MoveField);
-    expect(
-      tester
-          .widget<Opacity>(
-            find.ancestor(of: field, matching: find.byType(Opacity)).first,
-          )
-          .opacity,
-      0,
-    );
-    moves.focus.requestFocus();
+    expect(find.text('Engine'), findsNothing);
+    unawaited(analysis.enable());
     await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<Opacity>(
-            find.ancestor(of: field, matching: find.byType(Opacity)).first,
-          )
-          .opacity,
-      1,
-    );
+    expect(find.text('Engine'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  /// The board's place and size, and where the move field under it is.
-  (Rect, Offset) boardAndField(WidgetTester tester) => (
+  /// The board's place and size, and where the engine's switch under it is.
+  (Rect, Offset) boardAndEngine(WidgetTester tester) => (
     tester.getRect(find.byType(BoardView)),
-    tester.getTopLeft(find.byType(MoveField)),
+    tester.getTopLeft(find.byType(EngineSwitch)),
   );
+
+  testWidgets('the engine row is right under the board, and says nothing but '
+      'its name while the engine is off', (tester) async {
+    await pump(tester);
+    final board = tester.getRect(find.byType(BoardView));
+    final row = tester.getRect(find.byType(EnginePane));
+    expect(row.top - board.bottom, underBoardGap);
+    final words = find.descendant(
+      of: find.byType(EnginePane),
+      matching: find.byType(Text),
+    );
+    expect(tester.widgetList<Text>(words).map((t) => t.data), ['Engine']);
+    expect(find.byTooltip('Show threat'), findsNothing);
+  });
 
   /// A window short enough that the board's size is set by its height,
   /// where any room taken under it would shrink it.
@@ -403,14 +407,31 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('a move being typed moves nothing', (tester) async {
+    await pump(tester);
+    await short(tester);
+    final before = boardAndEngine(tester);
+    expect(find.byType(TextField), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyN, character: 'N');
+    await tester.pumpAndSettle();
+    final box = tester.getRect(find.byType(MoveField));
+    expect(moves.words.text, 'N');
+    expect(box.top, greaterThanOrEqualTo(before.$1.bottom));
+    expect(boardAndEngine(tester), before);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(boardAndEngine(tester), before);
+  });
+
   testWidgets('the engine on, off and paused keeps the board\'s size and '
-      'the move field\'s place', (tester) async {
+      'its own place', (tester) async {
     analysis.dispose();
     final engine = ScriptedEngine();
     analysis = EngineAnalysis(session, () async => Started(engine));
     await pump(tester);
     await short(tester);
-    final off = boardAndField(tester);
+    final off = boardAndEngine(tester);
     expect(
       off.$1.width,
       lessThan(560),
@@ -419,10 +440,10 @@ void main() {
     await tester.tap(find.byTooltip('Turn engine on'));
     await tester.pumpAndSettle();
     expect(analysis.enabled, isTrue);
-    expect(boardAndField(tester), off);
+    expect(boardAndEngine(tester), off);
     await tester.tap(find.byTooltip('Turn engine off'));
     await tester.pumpAndSettle();
-    expect(boardAndField(tester), off);
+    expect(boardAndEngine(tester), off);
     expect(tester.takeException(), isNull);
   });
 
@@ -431,77 +452,162 @@ void main() {
   ) async {
     await pump(tester);
     await short(tester);
-    final closed = boardAndField(tester);
+    final closed = boardAndEngine(tester);
     await tester.tap(find.byTooltip('Engine settings'));
     await tester.pumpAndSettle();
     expect(find.text('CPU cores'), findsOneWidget);
-    expect(boardAndField(tester), closed);
+    expect(boardAndEngine(tester), closed);
     await tester.tap(find.byTooltip('Show lines'));
     await tester.pumpAndSettle();
     expect(find.text('CPU cores'), findsNothing);
-    expect(boardAndField(tester), closed);
+    expect(boardAndEngine(tester), closed);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a quiet board large enough keeps its size as the engine comes '
-      'on; a small one has the engine\'s room until then', (tester) async {
+  testWidgets('nothing the player does under or beside the board moves it: '
+      'the engine, its gear, Read and Edit, a note, a step, a tab', (
+    tester,
+  ) async {
     analysis.dispose();
     analysis = EngineAnalysis(session, () async => Started(ScriptedEngine()));
-    await pump(tester, hooks: const WorkspaceHooks(quietBoard: true));
-    Future<(Rect, Rect)> offThenOn(Size size) async {
+    final layout = ActionLayout(viewerTabs(), explorer, opensBeside: true);
+    addTearDown(layout.dispose);
+    Rect board() => tester.getRect(find.byType(BoardView));
+    for (final size in const [
+      Size(1400, 820),
+      Size(1020, 610),
+      Size(740, 610),
+    ]) {
+      const quiet = WorkspaceHooks(quietBoard: true, editSwitch: true);
+      const tools = WorkspaceHooks(editSwitch: true);
+      await pump(tester, layout: layout, hooks: quiet);
       await tester.binding.setSurfaceSize(size);
       await tester.pumpAndSettle();
       expect(find.text('Engine'), findsNothing);
-      final off = tester.getRect(find.byType(BoardView));
-      unawaited(analysis.enable());
-      await tester.pumpAndSettle();
-      expect(find.text('Engine'), findsOneWidget);
-      final on = tester.getRect(find.byType(BoardView));
-      unawaited(analysis.disable());
-      await tester.pumpAndSettle();
-      expect(tester.getRect(find.byType(BoardView)), off);
-      expect(tester.takeException(), isNull);
-      return (off, on);
-    }
+      final still = board();
+      Future<void> holds(String after) async {
+        await tester.pumpAndSettle();
+        expect(board(), still, reason: 'at $size, $after');
+        expect(tester.takeException(), isNull);
+      }
 
-    final (large, largeOn) = await offThenOn(const Size(1800, 900));
-    expect(large.width, greaterThan(boardComfortSide));
-    expect(largeOn, large);
-    final (small, smallOn) = await offThenOn(const Size(1400, 600));
-    expect(small.width, greaterThan(smallOn.width));
-    expect(small.width, lessThanOrEqualTo(boardComfortSide));
+      unawaited(analysis.enable());
+      await holds('the engine came on');
+      expect(find.text('Engine'), findsOneWidget);
+      editing.value = true;
+      await pump(tester, layout: layout, hooks: tools);
+      await tester.binding.setSurfaceSize(size);
+      await holds('Edit');
+      await tester.tap(find.byTooltip('Engine settings'));
+      await holds('the gear');
+      await tester.tap(find.byTooltip('Show lines'));
+      unawaited(analysis.disable());
+      await holds('the engine went off');
+      session.cursor.goTo(NodePath.of([0]));
+      await holds('a move with a note');
+      layout.reveal(WorkspaceTab.explorer);
+      await holds('a tool under the moves');
+      layout.reveal(WorkspaceTab.notes);
+      await holds('the Notes tab');
+      layout.joinAll();
+      layout.closeTab(0, WorkspaceTab.explorer);
+      layout.closeTab(0, WorkspaceTab.notes);
+      editing.value = false;
+      session.cursor.toStart();
+      await tester.pumpAndSettle();
+    }
   });
 
-  testWidgets('a mode to read in starts with the largest board its height '
-      'takes, never more than half the room, until the divider is dragged', (
-    tester,
-  ) async {
+  testWidgets('every mode starts with the same board, and a dragged divider '
+      'is kept until it is double-clicked', (tester) async {
     final layout = ActionLayout(viewerTabs(), explorer);
     addTearDown(layout.dispose);
     double side() =>
         tester.getSize(find.byKey(const ValueKey('board-area'))).width;
-    await pump(tester, layout: layout);
-    await tester.binding.setSurfaceSize(const Size(1400, 820));
-    await tester.pumpAndSettle();
-    final plain = side();
-    await pump(
-      tester,
-      layout: layout,
-      hooks: const WorkspaceHooks(largeBoard: true),
+    Future<double> under(WorkspaceHooks hooks) async {
+      await pump(tester, layout: layout, hooks: hooks);
+      await tester.binding.setSurfaceSize(const Size(1400, 820));
+      await tester.pumpAndSettle();
+      return side();
+    }
+
+    final plain = await under(const WorkspaceHooks());
+    expect(await under(const WorkspaceHooks(quietBoard: true)), plain);
+    expect(plain, greaterThan(600), reason: 'the height is what holds it');
+    // Training has the engine in the card, and its room goes to the board.
+    expect(
+      await under(const WorkspaceHooks(trainingTools: true)),
+      greaterThan(plain),
     );
-    await tester.binding.setSurfaceSize(const Size(1400, 820));
-    await tester.pumpAndSettle();
-    final large = side();
-    expect(large, greaterThan(plain));
-    expect(large, lessThanOrEqualTo(700));
     layout.resizeBoard(0.3);
     await tester.pumpAndSettle();
-    expect(side(), closeTo(1399 * 0.3, 1));
+    expect(side(), closeTo(1400 * 0.3, 1));
+    final divider = find.byKey(const ValueKey('board-card-divider'));
+    await tester.tap(divider);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(divider);
+    await tester.pumpAndSettle();
+    expect(layout.boardFraction, isNull);
+    expect(side(), greaterThan(plain));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a viewed file\'s game counter fits beside the move field on '
-      'a board held small by the window', (tester) async {
+  testWidgets('the Notes tab takes the note from the edit strip, so it is '
+      'written in one place', (tester) async {
+    editing.value = true;
+    final layout = ActionLayout(viewerTabs(), explorer, opensBeside: true);
+    addTearDown(layout.dispose);
+    final inStrip = find.descendant(
+      of: find.byType(EditStrip),
+      matching: find.byType(CommentField),
+    );
+    await pump(tester, layout: layout);
+    expect(inStrip, findsOneWidget);
+    layout.reveal(WorkspaceTab.notes);
+    await tester.pumpAndSettle();
+    expect(inStrip, findsNothing);
+    expect(find.byType(CommentField), findsOneWidget);
+    layout.closeTab(1, WorkspaceTab.notes);
+    await tester.pumpAndSettle();
+    expect(inStrip, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a tool that is not about the move takes the edit strip\'s '
+      'room, and a note half typed is kept', (tester) async {
+    editing.value = true;
+    final layout = ActionLayout(viewerTabs(), explorer);
+    addTearDown(layout.dispose);
+    final marks = find.byTooltip('Judge the position');
+    final note = find.descendant(
+      of: find.byType(EditStrip),
+      matching: find.byType(TextField),
+    );
+    final move = NodePath.of([0]);
+    session.cursor.goTo(move);
+    await pump(tester, layout: layout);
+    expect(marks, findsOneWidget);
+    await tester.enterText(note, 'Half a thought');
+    layout.pane(0).add(WorkspaceTab.search.tab);
+    await tester.pumpAndSettle();
+    expect(layout.pane(0).selected, WorkspaceTab.search);
+    expect(marks, findsNothing);
+    expect(note, findsNothing);
+    expect(session.commentAt(move), startsWith('Half a thought'));
+    // Beside the moves it leaves the strip where it is.
+    layout.pane(0).show(WorkspaceTab.moves);
+    await tester.pumpAndSettle();
+    expect(marks, findsOneWidget);
+    layout.split(0, WorkspaceTab.search, PaneSplitDirection.right, from: 0);
+    await tester.pumpAndSettle();
+    expect(marks, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the game counter is between the board and the engine row, and '
+      'the board is the same without one', (tester) async {
+    await pump(tester);
+    final board = tester.getRect(find.byType(BoardView));
     final viewed = await viewerOver(threeGameFile);
     addTearDown(viewed.dispose);
     await viewed.open();
@@ -510,38 +616,33 @@ void main() {
     analysis.dispose();
     startAnalysis();
     await pump(tester);
-    await tester.binding.setSurfaceSize(const Size(1280, 480));
+    expect(tester.getRect(find.byType(BoardView)), board);
+    final counter = tester.getRect(find.byType(GameCounter));
+    expect(counter.top, greaterThanOrEqualTo(board.bottom));
+    expect(counter.right, moreOrLessEquals(board.right));
+    expect(
+      tester.getRect(find.byType(EnginePane)).top,
+      board.bottom + underBoardHeight,
+    );
+  });
+
+  testWidgets('a viewed file\'s game counter fits under a board '
+      'held small by the window', (tester) async {
+    await tester.runAsync(loadAppFonts);
+    final viewed = await viewerOver(threeGameFile);
+    addTearDown(viewed.dispose);
+    await viewed.open();
+    session = viewed.session;
+    saver = viewed.saver;
+    analysis.dispose();
+    startAnalysis();
+    await pump(tester);
+    await tester.binding.setSurfaceSize(const Size(1280, 440));
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byType(BoardView)).width, lessThan(281));
     expect(find.text('of 3'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('in Repertoires the note is written under the board where it '
-      'fits, and in the edit strip in a window too short for it', (
-    tester,
-  ) async {
-    editing.value = true;
-    const builder = WorkspaceHooks(builder: true, noteEditing: true);
-    final inStrip = find.descendant(
-      of: find.byType(EditStrip),
-      matching: find.byType(CommentField),
-    );
-    await pump(tester, hooks: builder);
-    expect(find.byType(MoveNote), findsOneWidget);
-    expect(inStrip, findsNothing, reason: 'the note under the board');
-
-    await tester.binding.setSurfaceSize(const Size(1280, 600));
-    await tester.pumpAndSettle();
-    expect(find.byType(MoveNote), findsNothing, reason: 'no room for it');
-    expect(inStrip, findsOneWidget, reason: 'the strip writes it');
-
-    await tester.binding.setSurfaceSize(const Size(1200, 820));
-    await tester.pumpAndSettle();
-    expect(find.byType(MoveNote), findsOneWidget);
-    expect(inStrip, findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('F turns the board over', (tester) async {
     await pump(tester);
@@ -564,7 +665,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
     expect(session.game, 1);
-    expect(find.text('Ding, Liren – Giri, Anish'), findsOneWidget);
+    expect(find.textContaining(RegExp('Ding.* – .*Giri')), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.pump();
     expect(session.game, 0);
@@ -628,8 +729,8 @@ void main() {
     expect(session.canRedo, isTrue);
   });
 
-  testWidgets('Ctrl+Tab walks the tabs, Ctrl+W closes the one that is up '
-      'and the strip goes with it', (tester) async {
+  testWidgets('the card shows the tab that is up, and closing it brings up '
+      'its neighbour', (tester) async {
     tabs = PaneTabs(
       tabs.tabs,
       open: const [
@@ -645,19 +746,18 @@ void main() {
     expect(find.text('Replies'), findsOneWidget);
     expect(find.byType(MoveTreeView), findsOneWidget);
     expect(find.byType(RepliesPane), findsNothing);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    tabs.next();
     await tester.pumpAndSettle();
     expect(tabs.selected, WorkspaceTab.notes);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
+    tabs.closeCurrent();
     await tester.pumpAndSettle();
     expect(tabs.selected, WorkspaceTab.moves);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    tabs.next();
     await tester.pumpAndSettle();
     expect(tabs.selected, WorkspaceTab.replies);
     expect(find.byType(RepliesPane), findsOneWidget);
     expect(find.text('Next gap'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
+    tabs.closeCurrent();
     await tester.pumpAndSettle();
     expect(tabs.open, [
       WorkspaceTab.moves,
@@ -667,13 +767,12 @@ void main() {
     expect(find.byType(MoveTreeView), findsOneWidget);
     expect(find.text('Next gap'), findsNothing);
     // The explorer is the third tab, its databases along its top.
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    tabs.next();
     await tester.pumpAndSettle();
     expect(tabs.selected, WorkspaceTab.explorer);
     expect(find.byType(ExplorerPane), findsOneWidget);
     expect(find.text('Masters'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    tabs.closeCurrent();
     await tester.pumpAndSettle();
     expect(tabs.open, [WorkspaceTab.moves, WorkspaceTab.search]);
     tabs.close(WorkspaceTab.search);

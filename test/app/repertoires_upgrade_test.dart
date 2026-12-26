@@ -109,7 +109,7 @@ void main() {
   ChapterRef chapter(String name) =>
       ChapterRef.at(disk.ref('repertoires/KID/$name.pgn').path);
 
-  double boardShare(WidgetTester tester) => tester
+  double? boardShare(WidgetTester tester) => tester
       .widget<BoardAndCard>(find.byType(BoardAndCard))
       .layout!
       .boardFraction;

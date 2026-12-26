@@ -98,7 +98,7 @@ class _PlayerLookupState extends State<PlayerLookup> {
   Widget _candidate(Map candidate, Map lookup) {
     final theme = Theme.of(context);
     final owner = widget.owner;
-    final site = GameSite.values
+    final site = GameSite.online
         .where((s) => s.name == candidate['site'])
         .firstOrNull;
     return Padding(

@@ -12,17 +12,19 @@ import '../features/settings/setting_rows.dart';
 import '../features/tournaments/tournament_run.dart';
 import '../features/trainer/train_pane.dart';
 import '../storage/finds_store.dart';
-import '../storage/master_corpus.dart' show CorpusFilter;
 import '../ui/confirm_dialog.dart';
 import '../ui/listening_state.dart';
 import '../ui/move_notation.dart';
 import '../ui/navigation_pages.dart';
 import '../ui/pane_tabs.dart';
+import '../ui/screen_keys.dart';
 import '../ui/status_bar.dart';
 import '../ui/theme.dart';
+import '../ui/workspace_sizes.dart';
 import '../workspace/board/board_claim.dart';
 import '../workspace/board/move_field.dart';
 import '../workspace/book/book_chip.dart';
+import '../workspace/book/repertoire_tree.dart' show TreePlace;
 import '../workspace/document/session_results.dart' show BoardHold;
 import '../workspace/reading/edit_switch.dart' show CardSide;
 import '../workspace/search/finds_panel.dart';
@@ -33,6 +35,7 @@ import '../workspace/workspace_keys.dart';
 import '../workspace/workspace_tabs.dart';
 import '../workspace/workspace_view.dart';
 import 'board_doors.dart';
+import 'database_view.dart';
 import 'draft_lines.dart';
 import 'full_screen.dart';
 import 'job_door.dart';
@@ -50,7 +53,7 @@ import 'window_columns.dart';
 import 'window_keys.dart';
 import 'workspace_requests.dart';
 
-/// The window: a top bar with the mode menu and the Actions menu, the
+/// The window: a top bar with the mode menu and the menus beside it, the
 /// mode's list on the left and the workspace filling the rest. What the
 /// lists, the explorer and the keys ask for across modes goes to
 /// [WorkspaceRequests]; this draws its mode and its status and wires the
@@ -82,7 +85,7 @@ class Shell extends StatefulWidget {
   final DatabaseLibrary databases;
   final TournamentRun? tournaments;
 
-  /// Whether the window fills the screen: F11, Esc and the Actions menu.
+  /// Whether the window fills the screen: F11, Esc and the View menu.
   final FullScreen fullScreen;
 
   /// The settings page's rows, as the app wires them, and the one owner
@@ -98,24 +101,25 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> with ListeningState<Shell> {
   /// Whether the edit strip is open: `Read | Edit` in Repertoires, the
-  /// viewer and Study, Actions ▸ Edit and the strip's own Done elsewhere.
+  /// viewer and Study, Board ▸ Edit moves and the strip's own Done elsewhere.
   /// Each mode keeps its own, in [_editingIn] while another is on screen.
   final _editing = ValueNotifier(false);
   final _editingIn = <ModeView, bool>{};
 
-  /// The words and the focus of the move field under the board, which a
-  /// lesson reaches as well as the field.
+  /// The move being typed: the workspace's keys and a lesson type it, the
+  /// board shows and plays it.
   final _moves = MoveEntry();
 
-  /// Who holds the board: a lesson first, then the explorer Book's free
-  /// board.
+  /// Who holds the board: a lesson first, then its recap, a puzzle, and the
+  /// explorer Book's free board.
   late final _claim = FirstClaim([
     _train.lines.board,
+    _train.lines.recap,
     _train.puzzles.board,
     _ws.tree.board,
   ]);
 
-  /// Each mode's list, tabs, Actions menu and what it adds to the
+  /// Each mode's list, tabs, menus and what it adds to the
   /// workspace; the window asks the one on screen.
   late final _views = modeViews(
     workspace: _ws,
@@ -321,7 +325,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   final _listContentKey = GlobalKey();
   final _outlineContentKey = GlobalKey();
 
-  /// What the Actions menu offers, and the dialogs it opens.
+  /// What the top bar's menus offer, and the dialogs they open.
   late final _actions = WindowActions(
     requests: _requests,
     workspace: _ws,
@@ -413,7 +417,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   ]);
 
   /// The open chapter decides what is trained, the layout remembered for it
-  /// and whether the outline column is there.
+  /// and whether its outline is there.
   @override
   void changed() {
     _aimTraining();
@@ -444,8 +448,12 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   }
 
   /// A clicked engine line goes to the Book's free board, follows stored
-  /// moves on a revealed puzzle, or plays into the document.
-  void _engineMove(String uci) => _suggestedMove(uci, book: _ws.tree.watching);
+  /// moves on a revealed puzzle, or plays into the document. The document is
+  /// not what a recap has on the board, so nothing is played there.
+  void _engineMove(String uci) {
+    if (_train.lines.recap.value != null) return;
+    _suggestedMove(uci, book: _ws.tree.watching);
+  }
 
   void _suggestedMove(String uci, {bool book = false}) {
     final puzzle = _train.puzzles.up;
@@ -506,6 +514,13 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     inspecting: () => mounted && _inspecting,
   );
 
+  /// A gap `Next gap` found in another chapter: that chapter at it, with the
+  /// replies beside it.
+  Future<void> _openGap(TreePlace place) async {
+    final opened = await _requests.readInRepertoires(place.ref, place.sans);
+    if (mounted && opened is RequestDone) _view.show(WorkspaceTab.replies);
+  }
+
   void _saveHeld() => _actions.saveHeld(context);
 
   /// A context under the window's status scope.
@@ -541,10 +556,27 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     );
   }
 
-  /// The window of the mode on screen: its own screen, keeping the
-  /// window's screen keys, or the workspace.
-  Widget _modeWindow() =>
-      _window(_doors.onScreen(_view.screen(_keys.screen(context))));
+  /// The window of the mode on screen: its own screen under the row of
+  /// tabs, keeping the window's screen keys, or the workspace under it.
+  Widget _modeWindow() {
+    final keys = _keys.screen(context);
+    final screen = _view.screen(keys);
+    return _window(
+      screen == null
+          ? null
+          : _doors.onScreen(
+              ScreenKeys(
+                bindings: keys,
+                child: Column(
+                  children: [
+                    _documentTabs(),
+                    Expanded(child: screen),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
 
   /// The top bar with the status sentence in it, and under it [screen] — a
   /// mode's own — or the columns over the workspace.
@@ -560,14 +592,14 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         onBack: _keys.back,
         onForward: _keys.forward,
         onSettings: () => unawaited(_actions.settings(context)),
+        listShown: _columns.listShown,
         // A mode with a screen of its own has no list to show or hide.
-        listShown: _columns.listShown || screen != null,
-        onToggleList: _columns.toggleList,
+        onToggleList: screen != null ? null : _columns.toggleList,
         // Under the status scope: a mode's own dialog run from the menu
         // says what became of it in the bar, as from its button.
         actions: () => _actions.entries(_statusContext.currentContext!),
-        // What the entries' enabled states read, heard only while the
-        // menu is open: the bar itself shows none of it.
+        menus: () => _actions.menus,
+        // What the menus there are and the entries' enabled states read.
         actionsChange: Listenable.merge([
           _view.changes,
           _boardEditing,
@@ -590,20 +622,14 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
             WorkspaceKeys(
               session: _boardWorkspace.session,
               editing: _boardEditing,
-              tabs: _tabs,
+              moves: _moves,
               extra: _keys.all(context),
               leave: _keys.leave,
               save: _inspecting ? null : _saveHeld,
               escapeEndsEditing: _inspecting || !_view.editSwitch,
               child: Column(
                 children: [
-                  PaneTabStrip(
-                    tabs: _requests.documents.tabs,
-                    onSelect: (id) => unawaited(_requests.documents.select(id)),
-                    onClose: (id) => unawaited(_requests.documents.close(id)),
-                    onAdd: () =>
-                        unawaited(_requests.analysis.newEmptyAnalysis()),
-                  ),
+                  _documentTabs(),
                   Expanded(child: _split()),
                 ],
               ),
@@ -612,15 +638,26 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     ],
   );
 
+  /// Keeps where the row is scrolled to between a page and the board.
+  final _tabRow = GlobalKey();
+
+  Widget _documentTabs() => PaneTabStrip(
+    key: _tabRow,
+    tabs: _requests.documents.tabs,
+    onSelect: (id) => unawaited(_requests.documents.select(id)),
+    onClose: (id) => unawaited(_requests.documents.close(id)),
+    onAdd: () => unawaited(_requests.documents.newBoard()),
+    leastWidth: documentTabMinWidth,
+    mostWidth: documentTabMaxWidth,
+  );
+
   /// The columns the mode puts side by side, under one set of keys: the
-  /// mode's own list, the outline when a repertoire chapter is open, and the
-  /// workspace filling the rest, with a divider to drag between each pair.
+  /// mode's own list, with the outline as its second page when a repertoire
+  /// chapter is open, and the workspace filling the rest, with a divider to
+  /// drag between them.
   Widget _split() => LayoutBuilder(
     builder: (context, room) {
-      _columns.fit(
-        room.maxWidth,
-        MediaQuery.textScalerOf(context).scale(14) / 14,
-      );
+      _columns.fit(room.maxWidth);
       return MultiSplitViewTheme(
         data: paneTheme(Theme.of(context).colorScheme),
         child: MultiSplitView(
@@ -632,7 +669,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     },
   );
 
-  Widget _navigationList(Widget trailing) => KeyedSubtree(
+  Widget _navigationList() => KeyedSubtree(
     key: _listContentKey,
     child: _columns.positionsShown
         ? ValueListenableBuilder(
@@ -643,33 +680,32 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
               onOpen: _doors.openFind,
               onTrain: _trainFind,
               onBack: _columns.togglePositions,
-              trailing: trailing,
               concealed: lesson != null || _ws.session.shownTo != null,
             ),
           )
-        : _view.list(trailing),
+        : _view.list(),
   );
 
   /// The list and the outline in one column, a page each.
   Widget _pages() {
-    final (:over, :list) = _view.pagedList;
+    final (:action, :over, :list) = _view.pagedList;
     final positions = _columns.positionsShown;
     return NavigationPages(
+      action: positions ? null : action,
       over: positions ? null : over,
       list: positions
-          ? _navigationList(const SizedBox.shrink())
+          ? _navigationList()
           : KeyedSubtree(key: _listContentKey, child: list),
       outline: _navigationOutline(),
-      trailing: ListToggle(shown: true, onPressed: _columns.toggleList),
       listLabel: positions ? 'Positions' : 'Repertoires',
       selected: _columns.page,
       onSelected: _columns.showPage,
     );
   }
 
-  Widget _navigationOutline() => ValueListenableBuilder(
-    valueListenable: _train.lines.board,
-    builder: (context, lesson, _) => OutlinePanel(
+  Widget _navigationOutline() => ListenableBuilder(
+    listenable: Listenable.merge([_train.lines.board, _train.due]),
+    builder: (context, _) => OutlinePanel(
       key: _outlineContentKey,
       outline: _docs.outline,
       library: _docs.library,
@@ -677,13 +713,15 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
       onOpen: (ref) => unawaited(_requests.open(ref)),
       onMade: (ref) => unawaited(_trainDoors.write(ref)),
       fixed: _requests.training,
-      asking: lesson != null,
+      asking: _train.lines.board.value != null,
+      dueIn: _train.due.inChapter,
     ),
   );
 
-  /// The Databases page on the master games [rules] keep.
+  /// The Databases page on the master games that reach the board's position,
+  /// of the ones [rules] keep.
   void _searchGames(GameFilter rules) {
-    unawaited(widget.databases.search(CorpusFilter(rules: rules)));
+    (_views[Mode.databases]! as DatabasesView).searchBoard(rules);
     _requests.switchTo(Mode.databases);
   }
 
@@ -699,23 +737,16 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         );
 
   Widget _pane(BuildContext context, Area area) => switch (area.data) {
-    // The mode's list or the Positions, with the `«` that hides the
-    // column in its top right corner.
-    WindowPane.list =>
-      _columns.paged
-          ? _pages()
-          : _navigationList(
-              ListToggle(shown: true, onPressed: _columns.toggleList),
-            ),
-    WindowPane.outline => _navigationOutline(),
+    // The mode's list or the Positions.
+    WindowPane.list => _columns.outlineShown ? _pages() : _navigationList(),
     _ => WorkspaceView(
       workspace: _boardWorkspace,
       tabs: _tabs,
       layout: _inspecting ? null : _view.layout,
+      boardLayout: _view.layout,
       editing: _boardEditing,
       moves: _moves,
       hooks: WorkspaceHooks(
-        builder: _view is RepertoiresView,
         onAnnotate: !_inspecting && _view.editSwitch
             ? _requests.training
                   ? () => unawaited(_trainDoors.turn(CardSide.edit))
@@ -726,12 +757,12 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
             ? (side) => unawaited(_trainDoors.turn(side))
             : null,
         studyTools: !_inspecting && _view.studyTools,
-        noteEditing: _view is RepertoiresView,
         header: _view.header,
         underHeading: _inspecting ? null : _view.underHeading,
-        quietBoard: _view.quietReading && !_boardEditing.value,
-        largeBoard: _view.quietReading,
-        paneActions: _inspecting ? null : () => _view.paneActions(_editing),
+        chapterHeading: () => !_inspecting && _view.chapterHeading,
+        // The Analysis tab is there to analyze: its engine is on hand.
+        quietBoard: !_inspecting && _view.quietReading && !_boardEditing.value,
+        paneActions: _inspecting ? null : () => _view.paneActions,
         explorerFileBar: _inspecting ? null : _view.explorerFileBar,
         gameCounter: !_inspecting && _view.gameCounter,
         gameOrdering: _view.gameOrdering,
@@ -753,7 +784,13 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         onExplorerGame: (game, source, ply) => unawaited(
           _requests.openExplorerGame(game, source: source, ply: ply),
         ),
-        onOpenChapter: (ref) => unawaited(_requests.readInRepertoires(ref, [])),
+        // The draft opens where the search started, its values beside it.
+        onOpenChapter: (ref) => unawaited(
+          _requests.readInRepertoires(
+            ref,
+            _ws.fill.found?.target.sans ?? const [],
+          ),
+        ),
         onSaveBoard: _inspecting || _requests.mode != Mode.repertoires
             ? null
             : () => unawaited(
@@ -761,11 +798,12 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
               ),
         draftOffer: _inspecting ? null : _draftOffer,
         onShowPositions: _columns.showPositions,
+        onOpenTrap: (trap) => _doors.openFind(trap, before: true),
         onTogglePositions: _columns.togglePositions,
-        // The chapter a book move was found in: in Repertoires, at the
-        // position the move leads to.
+        // In Repertoires, at the position the book's move leads to.
         onOpenPlace: (place) =>
             unawaited(_requests.readInRepertoires(place.ref, place.sans)),
+        onOpenGap: _openGap,
         onEditBooks: _requests.editBooks,
       ),
     ),

@@ -2,11 +2,13 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/chess/pgn/tree_edit.dart';
+import 'package:chess_auto_prep/chess/repertoire_index.dart';
 import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:chess_auto_prep/storage/settings.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/workspace/book/gap_walk.dart';
 import 'package:chess_auto_prep/workspace/book/replies.dart';
+import 'package:chess_auto_prep/workspace/book/walked_book.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -28,19 +30,28 @@ void main() {
       name: 'Answers',
       text: pgn('1. e4 c5 2. Nf3') + pgn('1. d4 Nf6 2. c4'),
     );
-    final elsewhere = {
-      for (final fen in answeredPositions(answers.tree, Side.white))
-        fen: 'Answers',
-    };
     Future<GapWalk> walk(String text) async => (await walkGaps(
-      tree: parseChapter(name: 'Probe', text: text).tree,
+      root: Fen.initial,
+      book: WalkedBook(
+        open: RepertoireIndex.of(
+          parseChapter(name: 'Probe', text: text).tree,
+          Side.white,
+        ),
+        others: [
+          (
+            chapterRef('KID', 'Answers'),
+            RepertoireIndex.of(answers.tree, Side.white),
+          ),
+        ],
+      ),
       side: Side.white,
       floor: .01,
-      shares: (fen) async => fen.value.contains('/4P3/')
+      shares: (fen) async => fen.fullMove > 1
+          ? const {}
+          : fen.value.contains('/4P3/')
           ? {'e7e5': .4, 'c7c5': .6}
           : {'d7d5': .4, 'g8f6': .6},
       overtaken: () => false,
-      elsewhere: elsewhere,
     ))!;
     expect((await walk(pgn('1. e4'))).covered, closeTo(.6, 1e-9));
     expect((await walk(pgn('1. d4'))).covered, closeTo(.6, 1e-9));
@@ -58,7 +69,8 @@ void main() {
     final mate = NodePath.of([0, 0, 0, 0]);
     expect(positionOf(tree.fenAt(mate))!.isCheckmate, isTrue);
     final walk = (await walkGaps(
-      tree: tree,
+      root: tree.rootFen,
+      book: WalkedBook(open: RepertoireIndex.of(tree, Side.white)),
       side: Side.white,
       floor: .01,
       shares: (fen) async =>

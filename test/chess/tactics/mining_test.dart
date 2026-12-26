@@ -21,11 +21,23 @@ import '../../support/tactics_fixture.dart';
 void main() {
   group('a move is judged by the winning chance it gave away', () {
     test('0.1, 0.2 and 0.3 are the lines between the three marks', () {
-      expect(mistakeFor(0.09), isNull);
-      expect(mistakeFor(0.1), MistakeKind.inaccuracy);
-      expect(mistakeFor(0.2), MistakeKind.mistake);
-      expect(mistakeFor(0.3), MistakeKind.blunder);
-      expect(mistakeFor(0.95), MistakeKind.blunder);
+      MistakeKind? from(int cp) => judge(const Verdict(), Verdict(cp: cp));
+      expect(from(54), isNull);
+      expect(from(55), MistakeKind.inaccuracy);
+      expect(from(110), MistakeKind.inaccuracy);
+      expect(from(111), MistakeKind.mistake);
+      expect(from(168), MistakeKind.mistake);
+      expect(from(169), MistakeKind.blunder);
+    });
+
+    test('a forced mate let go is a mistake however much is left, as the '
+        'review marks it', () {
+      MistakeKind? left(int cp) =>
+          judge(const Verdict(mate: 4), Verdict(cp: -cp));
+      expect(left(600), MistakeKind.blunder);
+      expect(left(750), MistakeKind.mistake);
+      expect(left(1200), MistakeKind.inaccuracy);
+      expect(judge(const Verdict(mate: 4), const Verdict(mate: -6)), isNull);
     });
 
     test('Lichess\'s curve, held within 1000 centipawns', () {
@@ -134,6 +146,22 @@ void main() {
         isNull,
       );
     });
+  });
+
+  test('a mistake that decided nothing makes no puzzle', () {
+    final read = readGame(scholarsMate);
+    final nf6 = movesBy(read.tree!, Side.black).last;
+    MinedPuzzle? mined(Verdict before, Verdict after) => minedFrom(
+      nf6,
+      Verdict(cp: before.cp, mate: before.mate, pv: const ['g7g6']),
+      after,
+      SourceGame.of(read.tags, read.tree!, 'x'),
+    );
+    const mated = Verdict(mate: 1), stillWon = Verdict(cp: -1200);
+    expect(mined(const Verdict(cp: -1200), mated), isNull);
+    expect(mined(const Verdict(mate: 9), stillWon), isNull);
+    expect(mined(const Verdict(cp: -200), mated), isNotNull);
+    expect(mined(const Verdict(mate: 9), const Verdict()), isNotNull);
   });
 
   group('game ids are the ones existing sets file games under', () {

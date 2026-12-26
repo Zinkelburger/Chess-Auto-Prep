@@ -6,6 +6,7 @@ import '../../chess/audit/chapter_audit.dart';
 import '../../chess/opponent_model.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/list_row.dart';
+import '../../ui/longest_fit.dart';
 import '../../ui/problem_line.dart';
 import '../../ui/theme.dart';
 import '../../ui/toggle_chip.dart';
@@ -123,40 +124,56 @@ class _AuditPaneState extends State<AuditPane> {
   Widget _status(BuildContext context, int shown) {
     final theme = Theme.of(context);
     final found = shown == 1 ? '1 finding' : '$shown findings';
-    final (words, error) = switch (widget.audit.state) {
-      _ when _problem != null => (_problem!, true),
-      AuditIdle() => ('', false),
+    // Each in fewer and fewer words, for the room there is.
+    final (said, error) = switch (widget.audit.state) {
+      _ when _problem != null => ([_problem!], true),
+      AuditIdle() => (const [''], false),
       AuditRunning(:final checked, :final of, :final stopping) => (
-        '${stopping ? 'Stopping' : 'Checking'} · $checked of $of positions'
-            ' · $found',
+        [
+          '${stopping ? 'Stopping' : 'Checking'} · $checked of $of positions'
+              ' · $found',
+          '$checked of $of · $found',
+        ],
         false,
       ),
       AuditDone(complete: true, :final of) => (
-        'Checked ${of == 1 ? '1 position' : '$of positions'} · $found',
+        [
+          'Checked ${of == 1 ? '1 position' : '$of positions'} · $found',
+          'Checked $of · $found',
+          found,
+        ],
         false,
       ),
       AuditDone(:final checked, :final of, :final chessDbDropped) => (
         [
-          checked < of
-              ? 'Stopped at $checked of $of positions'
-              : 'Checked ${of == 1 ? '1 position' : '$of positions'}',
+          [
+            checked < of
+                ? 'Stopped at $checked of $of positions'
+                : 'Checked ${of == 1 ? '1 position' : '$of positions'}',
+            found,
+            if (chessDbDropped) 'ChessDB stopped answering',
+            'Audit again to finish',
+          ].join(' · '),
+          if (chessDbDropped)
+            'ChessDB stopped · $found'
+          else
+            'Stopped at $checked of $of · $found',
           found,
-          if (chessDbDropped) 'ChessDB stopped answering',
-          'Audit again to finish',
-        ].join(' · '),
+        ],
         false,
       ),
-      AuditFailed(:final reason) => (reason, true),
+      AuditFailed(:final reason) => ([reason], true),
     };
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.m, 0, Space.m, Space.s),
-      child: Text(
-        words,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: error ? theme.colorScheme.error : null,
+      child: Tooltip(
+        message: said.first,
+        child: LongestFit(
+          choices: said,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: error ? theme.colorScheme.error : null,
+          ),
         ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
       ),
     );
   }
@@ -269,12 +286,7 @@ class _FindingRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  Text(
-                    auditNumbers(finding, model: model),
-                    style: theme.textTheme.labelSmall,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  _numbers(theme.textTheme.labelSmall),
                 ],
               ),
             ),
@@ -285,6 +297,20 @@ class _FindingRow extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// As many of the numbers as fit, whole; all of them on hover.
+  Widget _numbers(TextStyle? style) {
+    final facts = auditFacts(finding, model: model);
+    return Tooltip(
+      message: facts.join(' · '),
+      child: LongestFit(
+        choices: [
+          for (var n = facts.length; n > 0; n--) facts.take(n).join(' · '),
+        ],
+        style: style,
       ),
     );
   }
@@ -306,9 +332,10 @@ String auditMoveText(AuditFinding finding) {
   return '${fen.fullMove}${fen.whiteToMove ? '.' : '…'}${finding.san}$mark';
 }
 
-/// What is at stake and how often it comes up, a reply's share under the
-/// name of the [model] that gave it. A mate is said as one, never as pawns.
-String auditNumbers(
+/// What is at stake and how often it comes up, what matters most first: a
+/// reply's share is under the name of the [model] that gave it. A mate is said
+/// as one, never as pawns.
+List<String> auditFacts(
   AuditFinding finding, {
   OpponentModel model = OpponentModel.maia,
 }) {
@@ -324,18 +351,20 @@ String auditNumbers(
         'best ${finding.bestSan}',
       ],
       StrongReply(:final mates, :final behindCp, :final share) => [
-        finding.fromChessDb ? 'ChessDB' : 'Engine',
         mates
             ? 'mates'
             : behindCp == 0
             ? 'their best'
             : '${_pawns(behindCp!)} below their best',
         if (share != null) '${model.label} ${(share * 100).round()}%',
-        'no answer',
       ],
     },
     if (reach != null) _reach(reach),
-  ].join(' · ');
+    if (finding is StrongReply) ...[
+      'no answer',
+      if (finding.fromChessDb) 'ChessDB',
+    ],
+  ];
 }
 
 String _pawns(int cp) => (cp / 100).toStringAsFixed(1);

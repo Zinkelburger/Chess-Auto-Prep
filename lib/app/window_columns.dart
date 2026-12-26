@@ -9,22 +9,21 @@ import 'mode.dart';
 import 'workspace_requests.dart';
 
 /// The columns of the window, left to right.
-enum WindowPane { list, outline, workspace }
+enum WindowPane { list, workspace }
 
 /// Which columns the window puts side by side and how wide they are: the
-/// mode's list (or the Positions in its place), the outline while a
-/// repertoire chapter is open, and the workspace filling the rest.
+/// mode's list (or the Positions in its place) and the workspace filling the
+/// rest. While a repertoire chapter is open its outline is a second page of
+/// the list column, at every window width.
 ///
-/// The user drags the dividers; the list column goes when hidden and the
-/// outline column comes and goes with the chapter, and the widths of the
-/// others stay what the user made them. The areas are the same objects for
-/// the life of the window: the split view keys each pane by its area, and a
-/// pane rebuilt from a new area loses what it had open.
+/// The user drags the divider; the list column goes when hidden and comes
+/// back as wide as it was. The areas are the same objects for the life of the
+/// window: the split view keys each pane by its area, and a pane rebuilt from
+/// a new area loses what it had open.
 ///
 /// Notifies when the user shows or hides something — the list, the
-/// Positions, a page of the narrow column, a reset. The outline following
-/// the chapter and the window's width changing the arrangement only set the
-/// split view's areas, which redraws the columns itself.
+/// Positions, a page of the column, a reset. The outline following the
+/// chapter only sets the split view's areas, which redraws the columns itself.
 final class WindowColumns extends ChangeNotifier {
   WindowColumns({required this.requests, required this.workspace});
 
@@ -42,23 +41,16 @@ final class WindowColumns extends ChangeNotifier {
     size: playerColumnWidth,
     min: playerColumnWidth,
   );
-  final _outline = Area(
-    data: WindowPane.outline,
-    size: outlineColumnWidth,
-    min: paneMinWidth,
-  );
   final _workspace = Area(data: WindowPane.workspace, flex: 1);
 
   /// How wide all the columns are together, as last laid out.
   double _width = double.infinity;
 
-  /// Whether the window is too narrow for the list and the outline side by
-  /// side: they share one column, a page each.
-  bool compact = false;
-
-  /// The page of the shared column on screen: 0 the list, 1 the outline.
+  /// The page of the list column on screen while the outline shares it: 0 the
+  /// list, 1 the outline.
   int page = 1;
 
+  /// Whether the outline is there, as the second page of the list column.
   bool outlineShown = false;
   bool listShown = true;
 
@@ -73,11 +65,7 @@ final class WindowColumns extends ChangeNotifier {
   bool get positionsUp => listShown && positionsShown;
 
   /// The Positions are in front of the user, so ↓ and ↑ walk them.
-  bool get walksPositions =>
-      positionsUp && (!compact || !outlineShown || page == 0);
-
-  /// The list and the outline share one column, a page each.
-  bool get paged => compact && outlineShown;
+  bool get walksPositions => positionsUp && (!outlineShown || page == 0);
 
   /// The outline is a repertoire chapter's lines, so it is there only when
   /// a chapter that is a whole file is open. A study chapter is one game of
@@ -96,9 +84,9 @@ final class WindowColumns extends ChangeNotifier {
     arrange();
   }
 
-  /// Puts the outline column in or takes it out when the open chapter
-  /// changes what is wanted. The other two panes are left alone, so the
-  /// list keeps its width and whatever it has open.
+  /// Puts the outline's page in or takes it out when the open chapter
+  /// changes what is wanted. The list keeps its width and whatever it has
+  /// open.
   void followOutline() {
     if (wantsOutline == outlineShown) return;
     outlineShown = wantsOutline;
@@ -108,51 +96,29 @@ final class WindowColumns extends ChangeNotifier {
   void arrange() {
     controller.areas = [
       if (listShown) requests.mode == Mode.players ? _playerList : _list,
-      if (outlineShown && !compact) _outline,
       _workspace,
     ];
     keepWorkspaceRoom();
   }
 
-  /// Holds the list and the outline to what leaves the workspace its board
-  /// and the card beside it. The split view takes no least width for the
-  /// column that fills the rest, so the ones before it have a most: it is
-  /// worked out again when the window changes and as a divider is taken up.
+  /// Holds the list to what leaves the workspace its board and the card
+  /// beside it. The split view takes no least width for the column that fills
+  /// the rest, so the list has a most: it is worked out again when the window
+  /// changes and as the divider is taken up.
   void keepWorkspaceRoom() {
-    if (_disposed) return;
-    final sized = [
-      for (final area in controller.areas)
-        if (area != _workspace) area,
-    ];
-    if (sized.isEmpty || !_width.isFinite) return;
-    final spare = _width - workspaceMinWidth - sized.length * paneDividerWidth;
-    for (final area in sized.reversed) {
-      final others = sized.fold(-area.size!, (sum, area) => sum + area.size!);
-      final most = max(area.min!, spare - others);
-      if (area.size! > most) area.size = most;
-    }
-    // The list may push the outline down to its least.
-    final outline = sized.contains(_outline) ? _outline : null;
-    final list = sized.first == outline ? null : sized.first;
-    _hold(list, spare - (outline?.min ?? 0));
-    _hold(outline, spare - (list?.size ?? 0));
+    if (_disposed || !_width.isFinite) return;
+    final list = controller.areas.firstOrNull;
+    if (list == null || list == _workspace) return;
+    final most = max(list.min!, _width - workspaceMinWidth - paneDividerWidth);
+    if (list.size! > most) list.size = most;
+    if (list.max != most) list.max = most;
   }
 
-  static void _hold(Area? area, double most) {
-    if (area == null) return;
-    final next = max(area.min!, most);
-    if (area.max != next) area.max = next;
-  }
-
-  /// Folds the list and the outline into one column when [width] has no
-  /// room for both at the text's [scale].
-  void fit(double width, double scale) {
-    final narrow = width < navigationSideBySideMinWidth * scale;
-    if (narrow == compact && width == _width) return;
+  /// The columns together are [width] wide.
+  void fit(double width) {
+    if (width == _width) return;
     _width = width;
-    if (narrow == compact) return keepWorkspaceRoom();
-    compact = narrow;
-    arrange();
+    keepWorkspaceRoom();
   }
 
   void toggleList() {
@@ -199,7 +165,6 @@ final class WindowColumns extends ChangeNotifier {
     page = 1;
     _list.size = listColumnWidth;
     _playerList.size = playerColumnWidth;
-    _outline.size = outlineColumnWidth;
     listShown = true;
     arrange();
     notifyListeners();

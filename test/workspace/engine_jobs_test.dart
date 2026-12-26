@@ -6,15 +6,14 @@ import 'package:chess_auto_prep/storage/eval_cache.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
-import 'package:chess_auto_prep/workspace/book/gap_hunt.dart';
 import 'package:chess_auto_prep/workspace/book/replies.dart';
 import 'package:chess_auto_prep/workspace/review/chapter_audit.dart';
 import 'package:chess_auto_prep/workspace/review/game_review.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/audit_fixture.dart';
+import '../support/book_moves_fixture.dart';
 import '../support/scripted_engine.dart';
-import '../support/scripted_files.dart';
 import '../support/session_fixture.dart';
 
 /// The heavy engine jobs share one machine: a game review and a chapter
@@ -32,6 +31,7 @@ void main() {
   late ScriptedEngine reviewEngine;
   late int reviewLaunches;
   late ChapterAudit audit;
+  late BookOver book;
   late GameReview review;
 
   setUp(() async {
@@ -54,6 +54,7 @@ void main() {
     cache = EvalCache.inMemory();
     reviewEngine = ScriptedEngine();
     reviewLaunches = 0;
+    book = BookOver(chapter.session);
     audit = ChapterAudit(
       session: chapter.session,
       jobs: jobs,
@@ -65,10 +66,7 @@ void main() {
         settings: settings,
       ),
       settings: settings,
-      answers: RepertoireAnswers(
-        files: ScriptedFiles(),
-        documents: chapter.store,
-      ),
+      book: book.moves,
       lookups: RemoteQueue.none(),
     );
     review = GameReview(
@@ -84,6 +82,7 @@ void main() {
   tearDown(() {
     review.dispose();
     audit.dispose();
+    book.dispose();
     jobs.dispose();
     analysisTab.dispose();
     board.dispose();

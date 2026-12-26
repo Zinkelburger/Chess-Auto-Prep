@@ -79,4 +79,134 @@ void main() {
     expect(made.rows.map((r) => r.title), here.rows.map((r) => r.title));
     expect(made.searchTexts, here.searchTexts);
   });
+
+  String game(String white, String black, String rest) =>
+      '[White "$white"]\n[Black "$black"]\n[Result "1-0"]\n$rest\n1. e4 1-0\n\n';
+
+  test('a row says only what differs from game to game', () {
+    final one = GameListing.of(
+      _lines(
+        [
+          game(
+            'A, B',
+            'C, D',
+            '[Event "Cup 2026"]\n[Round "1"]\n[ECO "A00"]\n',
+          ),
+          game(
+            'A, B',
+            'E, F',
+            '[Event "Cup 2026"]\n[Round "2"]\n[ECO "B00"]\n',
+          ),
+        ].join(),
+      ),
+    );
+    expect(one.details, isEmpty, reason: 'the event is on every row');
+    final two = GameListing.of(
+      _lines(
+        [
+          game(
+            'A, B',
+            'C, D',
+            '[Event "Cup"]\n[Date "2026.01.01"]\n[Round "1"]\n',
+          ),
+          game(
+            'C, D',
+            'A, B',
+            '[Event "Cup"]\n[Date "2026.01.02"]\n[Round "2"]\n',
+          ),
+          game(
+            'A, B',
+            'E, F',
+            '[Event "Open - Boards 1-9"]\n[Date "2026.02.01"]\n[Round "1"]\n',
+          ),
+        ].join(),
+      ),
+    );
+    expect(two.details, [
+      (place: 'Cup', round: '1'),
+      (place: 'Cup', round: '2'),
+      (place: 'Open', round: ''),
+    ]);
+  });
+
+  test('a match in one event is told apart by its rounds', () {
+    final match = GameListing.of(
+      _lines(
+        [
+          for (final round in ['1', '2'])
+            game('A, B', 'C, D', '[Event "Wch"]\n[Round "$round"]\n'),
+        ].join(),
+      ),
+    );
+    expect(match.details, [(place: '', round: '1'), (place: '', round: '2')]);
+  });
+
+  test("a course's line is its title alone, without its chapter's name", () {
+    String line(String chapter, String title) =>
+        '[Event "$chapter"]\n[White "$title"]\n[Black "?"]\n[Result "*"]\n\n'
+        '1. d4 *\n\n';
+    final course = GameListing.of(
+      _lines(
+        [
+          line('Quickstarter', '5.Be2 6.Be3 #1'),
+          line('Quickstarter', '5.Be2 6.Be3 #2'),
+          line('Exchange', 'Exchange #1'),
+          line('Exchange', 'Exchanges'),
+        ].join(),
+      ),
+    );
+    expect(course.rows.map((row) => row.shortTitle), [
+      '5.Be2 6.Be3 #1',
+      '5.Be2 6.Be3 #2',
+      '#1',
+      'Exchanges',
+    ]);
+    expect(course.rows[2].title, 'Exchange #1');
+  });
+
+  test("a course's titles are not turned round as players' names are", () {
+    String line(String chapter, String title) =>
+        '[Event "Course"]\n[White "$chapter"]\n[Black "$title"]\n'
+        '[Result "*"]\n\n1. e4 *\n\n';
+    final course = GameListing.of(
+      _lines(
+        [
+          line('Sicilian, Najdorf', 'English Attack, Old'),
+          line('Sicilian, Najdorf', 'Adams Attack'),
+          line('Sicilian, Kan', '?'),
+        ].join(),
+      ),
+    );
+    expect(course.rows.map((row) => row.fullTitle), [
+      'English Attack, Old',
+      'Adams Attack',
+      'Sicilian, Kan',
+    ]);
+    expect(course.rows.first.shortTitle, 'English Attack, Old');
+  });
+
+  test('a broadcast split by its boards is one event on every row', () {
+    final said = GameListing.of(
+      _lines(
+        [
+          game('A, B', 'C, D', '[Event "Final - Boards 1-24"]\n'),
+          game('E, F', 'G, H', '[Event "Final - Boards 25-48"]\n'),
+        ].join(),
+      ),
+    );
+    expect(said.details, isEmpty);
+  });
+
+  test('a search finds a player as the row names them', () {
+    final said = GameListing.of(
+      _lines(
+        game('Ivanov, Boris', 'Ivanov, Igor', '[Event "Cup"]\n') +
+            game('Ivanov, Igor', 'Petrov, Ivan', '[Event "Cup"]\n'),
+      ),
+    );
+    expect(said.rows.last.shortTitle, 'Ivanov I – Petrov');
+    expect(said.searchTexts.last, contains('ivanov i – petrov'));
+    expect(said.searchTexts.last, contains('igor ivanov'));
+    expect(said.searchTexts.last, contains('ivanov, igor'));
+  });
 }

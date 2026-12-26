@@ -1,3 +1,4 @@
+import '../../chess/pgn/game_tree.dart' show MoveNode;
 import '../../chess/pgn/move_label.dart';
 import '../../chess/training/drill.dart';
 import '../../chess/training/line_order.dart';
@@ -5,17 +6,19 @@ import '../../chess/training/schedule.dart';
 import '../../chess/training/sitting.dart';
 import '../../storage/training_progress.dart';
 import 'lesson.dart';
+import 'recap.dart';
 import 'trainer_state.dart';
+import 'training_queues.dart';
 
 /// The trainer's typed states in the words the tab shows.
 
 String progressProblem(Object failure, {required String doing}) =>
     switch (failure) {
       ProgressConflict() =>
-        'Training progress changed in another session. Reload before saving.',
+        'Training progress was changed by another window or program.',
       ProgressUnreadable(:final file, :final line) =>
         'Could not $doing: line $line of $file is not a row the trainer can '
-            'read. Nothing was changed.',
+            'read, so it was left as it is.',
       ProgressFailed(:final detail) => 'Could not $doing: $detail',
       _ => 'Could not $doing.',
     };
@@ -42,22 +45,97 @@ bool lineNamed(Lesson lesson) =>
 String lessonTitle(Lesson lesson) =>
     lineNamed(lesson) ? lesson.line.name : lesson.line.chapter;
 
-/// The one line that says what the lesson wants now.
+/// What is being done with the line: a new one is asked from memory too, once
+/// each of its moves has been shown.
+String lessonStep(Lesson lesson) => !lesson.learning
+    ? 'Reviewing'
+    : lesson.drill.pass == Pass.walkthrough
+    ? 'Learning'
+    : 'From memory';
+
+/// The one line that says what the lesson wants now. It stays the same while
+/// a right answer is on the board, which says so itself.
 String prompt(Lesson lesson) {
   final drill = lesson.drill;
   return switch (drill.stage) {
     Showing() => 'Remember ${numbered(drill)}',
     Elsewhere() || Asking(elsewhere: _?) => 'Find another move',
     Passing() => 'Moves you already know',
-    Missed() || Corrected() => 'Play ${numbered(drill)}',
-    Asking() when drill.pass == Pass.replay =>
-      'Replay — ${drill.replaying.length} left',
-    Asking() => 'Your move',
-    Answered() => drill.line.isYours(drill.ply) ? 'Correct' : 'Their move',
-    Finished(:final clean) =>
-      clean ? 'Line complete!' : 'Line complete — with mistakes.',
+    Missed(:final MoveNode? tried) || Correcting(:final MoveNode? tried) => [
+      if (tried != null) 'You played ${numberedMoves([tried])}.',
+      'The line plays ${numbered(drill)}.',
+    ].join(' '),
+    Finished() => 'Line complete',
+    Answered() when !drill.line.isYours(drill.ply) => 'Their move',
+    Asking() || Answered() || Corrected() =>
+      drill.pass == Pass.replay
+          ? 'Missed moves again · ${drill.replaying.length} left'
+          : 'Your move',
   };
 }
+
+/// What a finished line came to: the moves missed in it and that it comes
+/// round again, or when it comes back.
+String? lineOutcome(Lesson lesson) {
+  final drill = lesson.drill;
+  if (drill.stage is! Finished) return null;
+  final missed = [
+    ...{...drill.missedBefore, ...drill.missed},
+  ]..sort();
+  if (missed.isNotEmpty) {
+    final what = missed.length > 2
+        ? '${missed.length} moves'
+        : [
+            for (final ply in missed) numberedMoves([drill.line.moves[ply]]),
+          ].join(' and ');
+    if (lesson.state is! Drilling) return 'Missed $what.';
+    return lesson.kind == SittingKind.line
+        ? 'Missed $what. This line is due again.'
+        : 'Missed $what. This line comes round again.';
+  }
+  final back = lesson.comesBack;
+  if (back == null) return null;
+  final days = calendarDays(lesson.now, back);
+  return days <= 1 ? 'Back tomorrow.' : 'Back in $days days.';
+}
+
+/// What a sitting came to: `12 lines, 9 without a mistake`.
+String recapWords(SittingRecap recap) {
+  final SittingRecap(:lines, :clean) = recap;
+  if (lines == 1) {
+    return clean == 1 ? '1 line, without a mistake' : '1 line, with a mistake';
+  }
+  if (lines == 0) return 'No line finished';
+  return clean == lines
+      ? '$lines lines, all without a mistake'
+      : '$lines lines, $clean without a mistake';
+}
+
+/// What is left of the day in [where] — `in this chapter`, or nothing when
+/// all there is to train is meant — and what comes next: `Nothing more due
+/// today. 12 tomorrow.`
+String dueNext({
+  required int due,
+  required ({int days, int lines})? next,
+  String? where,
+}) {
+  final at = where == null ? '' : ' $where';
+  if (due > 0) return '$due more due$at.';
+  return [
+    'Nothing more due$at today.',
+    if (next != null) '${comingWords(next)}.',
+  ].join(' ');
+}
+
+/// `12 tomorrow`, `3 in 5 days`.
+String comingWords(({int days, int lines}) next) => next.days <= 1
+    ? '${next.lines} tomorrow'
+    : '${next.lines} in ${next.days} days';
+
+/// `12 due tomorrow`, `3 due in 5 days`.
+String dueLater(({int days, int lines}) next) => next.days <= 1
+    ? '${next.lines} due tomorrow'
+    : '${next.lines} due in ${next.days} days';
 
 /// Why the last move tried is asked for again, when another line of the
 /// repertoire plays it: `3.Bc4 is also in your repertoire. This line plays
@@ -69,6 +147,12 @@ String? elsewhere(Drill drill) => switch (drill.stage) {
   _ => null,
 };
 
+/// What starts a review: `Review 3` for the lines due or ticked, `Review 12
+/// learned` when it takes every learned line.
+String reviewLabel(TrainingQueues queues) => queues.reviewsAll
+    ? 'Review ${queues.reviewCount} learned'
+    : 'Review ${queues.reviewCount}';
+
 String orderName(LineOrder order) => switch (order) {
   LineOrder.training => 'Training order',
   LineOrder.course => 'Course order',
@@ -77,9 +161,9 @@ String orderName(LineOrder order) => switch (order) {
 
 /// Why a sitting ended.
 String sittingOver(SittingKind kind) => switch (kind) {
-  SittingKind.learn => "That is this sitting's new lines — nicely done.",
-  SittingKind.review => 'Review session done.',
-  SittingKind.line => 'Line done.',
+  SittingKind.learn => 'New lines done',
+  SittingKind.review => 'Review done',
+  SittingKind.line => 'Line done',
 };
 
 String statusWord(LineStatus status, Review? review, DateTime now) =>

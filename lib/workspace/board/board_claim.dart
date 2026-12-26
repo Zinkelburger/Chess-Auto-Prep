@@ -2,7 +2,10 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart';
 
 import '../../chess/fen.dart';
+import '../../chess/pgn/board_shapes.dart';
 import '../../chess/repetition.dart';
+import 'board_badge.dart';
+import 'pointed_move.dart';
 
 /// A position another owner puts on the workspace's board in place of the
 /// document's, for as long as it holds the claim: a lesson drilling a line
@@ -15,6 +18,10 @@ final class BoardClaim {
     required this.onMove,
     this.lastMove,
     this.played,
+    this.badge,
+    this.shapes = const [],
+    this.slide,
+    this.pointed,
   });
 
   final Fen fen;
@@ -30,6 +37,20 @@ final class BoardClaim {
   /// How [fen] came about, for the engine to see a repetition; null when
   /// the board only sets a position up.
   final PlayedFrom? played;
+
+  /// The verdict on the move that reached [fen].
+  final BoardBadge? badge;
+
+  /// The arrows and circles that go with the position.
+  final List<BoardShape> shapes;
+
+  /// How long the move that reached [fen] takes to slide, when it is not as
+  /// long as on any other board.
+  final Duration? slide;
+
+  /// The move pointed at beside the board, for the board to draw. Null keeps
+  /// it off, as a lesson does, whose answer it could give away.
+  final PointedMove? pointed;
 }
 
 /// The first of several owners' claims that holds the board: a lesson

@@ -25,18 +25,22 @@ board, either of which may be to wait. How it works is in
 ## Screen
 
 `Bughouse` is in the mode menu under `Data & engines`. Entering the mode
-pauses the workspace's Stockfish (`Paused while Bughouse is open`). The boards are on the left and the
-panel on the right: 440–640 px beside board 1 alone, 440–480 px beside both.
+pauses the workspace's Stockfish (`Paused while Bughouse is open`). The row of
+tabs stays over it, with a `Bughouse` tab: another tab goes to its document and
+this one comes back to the boards, hands, line and engine switch as they were;
+closing it keeps them too ([Tabs](workspace.md#screen)). The boards are on the left and the
+panel on the right. The boards are as large as the window's height allows
+while the panel keeps 440 px, and never under 200 px; the panel takes the rest.
 
-- **Boards** — `1 board` (the default) shows board 1 alone, 200–720 px.
-  `2 boards` shows both boards side by side, each 200–480 px, sized to the
-  window. Board 1 has A (White) and C (Black); board 2 has D (White) and B
+- **Boards** — `1 board` (the default) shows board 1 alone, `2 boards` both
+  side by side. Board 1 has A (White) and C (Black); board 2 has D (White) and B
   (Black). The teams are A + B and C + D. With two boards, A + B's colour is
   at the bottom of both boards unless flipped, and each board has its name
   above it and its engine rows under it.
-- **Hands** — above and below each board, as lila's crazyhouse pocket: a turn
-  dot, the seat letter (two boards only), then five square-sized slots (P N
-  B R Q) with counts. While the pointer is over a slot, or one of its
+- **Hands** — above and below each board, from its left edge: five
+  square-sized slots (P N B R Q), dark with a faint piece while empty, grey
+  with the count while held, then a turn dot and the seat letter (two boards
+  only). While the pointer is over a slot, or one of its
   controls has the keyboard's focus, the slot shows a − in its upper left
   corner and a + in its upper right: `One knight fewer for Black`,
   `One more knight for Black`; a − with nothing to take and a + at 16 are
@@ -183,13 +187,13 @@ it can still be reached.
 **Point at a line** — draws its move on its board alone, in the best
 move's blue (an arrow, or a ringed piece for a drop), until the pointer
 leaves. Resting on one of its moves for
-80 ms floats a 200 px board under it: the board that move is on, after it,
+80 ms floats a 200 px board beside the pane, level with it: the board that move is on, after it,
 with the move highlighted and both hands. A new table takes the floated board
 away; the search's next report on the same table keeps it.
 **Play a line** — clicking a move plays its board's line up to and including
 it. All or nothing: `That line no longer fits the position.` Clicking the
 row outside its moves plays its move on that board; a `sit` row plays
-nothing. Actions ▸ `Play best move` plays the first row's move on the board
+nothing. Board ▸ `Play best move` plays the first row's move on the board
 last used. The right button
 on a row offers `Copy line PGN`: the moves on the boards now followed by the
 line, as far as it plays, in the same form as a move's.
@@ -209,7 +213,7 @@ hand edit a comment where it was made, `{ +P +B }`. Lichess imports it by
 crazyhouse rules, where a piece taken stays in the taker's hand and an edit is
 only a comment, so its import stops at a drop of a piece from a hand edit.
 With two boards it is BPGN moves without a game's tags or clocks.
-**Engine switch** (or Actions ▸ `Engine on`) — Hivemind runs only while the
+**Engine switch** — Hivemind runs only while the
 switch is on and the mode is on screen, as one process. It searches for a
 team, on both boards at once. Two boards: each team with a player on move
 is asked, one after the other. One board: the team of board 1's player on
@@ -234,9 +238,10 @@ for the session (by table, team, clocks and thinking time). Leaving the
 mode quits the engine; so does a change of `Run Hivemind on` or of the
 chosen executable in Settings, which starts the engine now named on the
 table on screen and forgets what the other found.
-**Actions menu** — `Engine on` / `Engine off`, `Play best move`, `New game` (start position),
-`Flip board(s)`, `Copy dual FEN`, `Paste FEN or dual FEN` (one board's FEN
-sets board 1 and starts board 2 afresh), `Copy moves`, `Paste moves`. A FEN
+**Menus** — File: `New game` (start position), `Open BPGN…`; Board: `Flip
+board(s)`, `Play best move`, `Paste FEN or dual FEN` (one board's FEN sets
+board 1 and starts board 2 afresh), `Paste moves`, `Copy dual FEN`, `Copy
+moves`. A FEN
 is copied and saved as Lichess writes one, the hand a ninth rank after the
 board (`…/RNB1K2R/PNpnb w KQkq - 0 10`, a bare `/` when both hands are
 empty), and a dual FEN is two of them joined by `|`. A paste, a set-up box
@@ -263,7 +268,7 @@ first move, to play through (`Not opened: <token> in <file> does not
 play.`, `<file> could not be read.`). Moves on board 2, pasted or opened,
 switch to `2 boards`. The window's
 paste commands are refused here with
-`Bughouse pastes from Actions: Paste FEN or dual FEN, or Paste moves.`
+`Bughouse pastes from Board: Paste FEN or dual FEN, or Paste moves.`
 
 ## Data
 

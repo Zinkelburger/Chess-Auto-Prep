@@ -48,9 +48,8 @@ void main() {
       expect(app.requests.mode, Mode.engineTournament);
       expect(app.parts.session.chapter, same(chapter));
       expect(app.parts.tournaments!.selected!.id, 'outside');
-      expect(find.text('vs Alpha'), findsOneWidget);
       expect(
-        find.text('2 s / move · Round robin · 10 games per pairing'),
+        find.textContaining('2 s / move · Round robin · 10 games per pairing'),
         findsOneWidget,
       );
       await tester.tap(find.text('Show final positions'));
@@ -111,4 +110,75 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('its tab closed and the page gone to again, it is on what it '
+      'was left on', (tester) async {
+    final app = WindowFixture(
+      tournaments: ScriptedTournaments(),
+      launchTournament: (_, _) async => const StartFailed('not launched'),
+    );
+    addTearDown(app.dispose);
+    await app.pumpShell(tester);
+    app.requests.switchTo(Mode.engineTournament);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Dragon');
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing matches "Dragon".'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close Engine tournament'));
+    await tester.pumpAndSettle();
+    expect(app.requests.mode, Mode.repertoires);
+    app.requests.switchTo(Mode.engineTournament);
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing matches "Dragon".'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Dragon'), findsOneWidget);
+  });
+
+  testWidgets('its list is where it was scrolled to when its tab is gone '
+      'back to', (tester) async {
+    final store = ScriptedTournaments();
+    addTearDown(store.dispose);
+    for (var i = 0; i < 40; i++) {
+      store.records['t$i'] = Tournament({
+        'id': 't$i',
+        'config': {
+          'name': 'Match $i',
+          'engines': [
+            {'name': 'Alpha'},
+            {'name': 'Beta'},
+          ],
+        },
+        'status': 'completed',
+        'games': const <Object?>[],
+      });
+    }
+    final app = WindowFixture(
+      tournaments: store,
+      launchTournament: (_, _) async => const StartFailed('not launched'),
+    );
+    addTearDown(app.dispose);
+    await app.pumpShell(tester);
+    app.requests.switchTo(Mode.engineTournament);
+    await app.parts.tournaments!.listen();
+    await tester.pumpAndSettle();
+    double scrolled() => tester
+        .state<ScrollableState>(
+          find.descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          ),
+        )
+        .position
+        .pixels;
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    final at = scrolled();
+    expect(at, greaterThan(0));
+    final documents = app.requests.documents;
+    await documents.select(documents.tabs.open.first);
+    await tester.pumpAndSettle();
+    expect(app.requests.mode, Mode.repertoires);
+    await documents.select(Mode.engineTournament);
+    await tester.pumpAndSettle();
+    expect(scrolled(), at);
+  });
 }

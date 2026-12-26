@@ -104,6 +104,7 @@ final class AppParts {
     filter: documents.filter,
     games: gamesCache,
     books: books,
+    masterGamesChanged: databases.edition,
   );
   Workspace get workspace => _workspace.workspace;
 
@@ -159,6 +160,7 @@ final class AppParts {
   late final WorkspaceRequests requests = WorkspaceRequests(
     puzzleSet: env.folders.tacticsSet,
     session: session,
+    store: env.store,
     library: documents.library,
     viewer: documents.viewer,
     games: workspace.games,
@@ -279,6 +281,7 @@ final class AppParts {
   void _bringTabsBack() {
     final files = settings.value.openTabs;
     requests.documents.bringBack(files);
+    players.nameTabs();
     for (final file in files) {
       final path = file.path;
       if (path == null) continue;
@@ -325,6 +328,7 @@ final class AppParts {
   void prepareToClose() {
     _place.flush();
     requests.cancelPending();
+    documents.autoplay.stop();
     players.stop();
     databases.download?.stop();
     tournaments?.stop();
@@ -388,7 +392,6 @@ final class AppParts {
     _disposed = true;
     tournaments?.dispose();
     updates?.dispose();
-    databases.dispose();
     players.dispose();
     labs.dispose();
     _training.dispose();
@@ -396,6 +399,8 @@ final class AppParts {
     _place.dispose();
     requests.dispose();
     _workspace.dispose();
+    // The explorer in the workspace listens to the databases.
+    databases.dispose();
     documents.dispose();
     account.dispose();
     books.dispose();

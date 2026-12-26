@@ -5,104 +5,68 @@ import 'package:flutter/services.dart';
 
 import '../../chess/pgn/chapter.dart';
 import '../../ui/app_action.dart';
-import '../../ui/app_icons.dart';
 import '../../ui/app_keys.dart';
 import '../../ui/confirm_dialog.dart';
-import '../analysis/engine_analysis.dart';
 import 'document_session.dart';
 
 /// What can be done to the document on the board, whatever mode opened it:
-/// the Actions menu's second half. Each entry is off when there is nothing
-/// open, rather than missing, so the menu keeps its shape.
+/// the copy in the File menu, and the Board menu with [board], the mode's
+/// ways to put another position up, after the turning of it.
+///
+/// Saving, undoing and the engine have their controls beside the moves and
+/// the board. Undo and Redo are here too, for the strip that has them is not
+/// always out, and Edit only where the card has no `Read | Edit` ([editSwitch]).
 List<AppAction> documentActions({
   required DocumentSession session,
-  required EngineAnalysis analysis,
   required ValueNotifier<bool> editing,
-  required VoidCallback onSaveCopy,
-  VoidCallback? onSaveHeld,
-  VoidCallback? onDiscardHeld,
+  required bool editSwitch,
+  VoidCallback? onSaveCopy,
+  List<AppAction> board = const [],
 }) {
   final open = session.chapter != null;
-  VoidCallback? when(bool on, VoidCallback run) => on ? run : null;
+  VoidCallback? whenOpen(VoidCallback run) => open ? run : null;
   return [
+    if (onSaveCopy != null && session.source != null)
+      AppAction('Save a copy…', onSaveCopy, menu: TopMenu.file),
     AppAction(
-      editing.value ? 'Done editing' : 'Edit',
-      when(
-        open && (editing.value || session.takesHandEdits),
-        () => editing.value = !editing.value,
-      ),
-      icon: editing.value ? AppIcons.done : AppIcons.edit,
-      group: 'Document',
-    ),
-    if (!session.holdsEdits ||
-        session.canUndo ||
-        session.canRedo ||
-        editing.value)
-      ..._steps(session),
-    if (session.hasHeldEdits) ...[
-      AppAction(
-        AppKey.save.action,
-        onSaveHeld ?? session.keepHeld,
-        shortcut: AppKey.save.label,
-        group: 'Document',
-        icon: AppIcons.save,
-      ),
-      AppAction('Discard changes', onDiscardHeld, group: 'Document'),
-    ],
-    AppAction(
-      'Save a copy…',
-      when(session.source != null, onSaveCopy),
-      group: 'Document',
-      icon: AppIcons.saveCopy,
-    ),
-    AppAction(
-      'Flip board',
-      when(open && !session.cursorStays, session.flip),
+      AppKey.flip.action,
+      open && !session.cursorStays ? session.flip : null,
       shortcut: AppKey.flip.label,
-      group: 'Board',
+      menu: TopMenu.board,
     ),
-    // Off at any time, on only while the whole game is on view: the engine
-    // would read a hidden puzzle answer out.
+    ...board,
     AppAction(
-      analysis.enabled ? 'Engine off' : 'Engine on',
-      when(
-        analysis.enabled || session.shownTo == null,
-        () => unawaited(analysis.turn(!analysis.enabled)),
-      ),
-      group: 'Board',
+      'Copy FEN',
+      whenOpen(() => _copy(session.cursor.fen.value)),
+      menu: TopMenu.board,
     ),
     AppAction(
       'Copy game PGN',
-      when(open, () => _copy(gameText(session))),
-      group: 'Copy',
-      icon: AppIcons.copy,
+      whenOpen(() => _copy(gameText(session))),
+      menu: TopMenu.board,
     ),
-    AppAction(
-      'Copy FEN',
-      when(open, () => _copy(session.cursor.fen.value)),
-      group: 'Copy',
-      icon: AppIcons.copy,
-    ),
+    if (!editing.value && !editSwitch && session.takesHandEdits)
+      AppAction(
+        'Edit moves',
+        whenOpen(() => editing.value = true),
+        menu: TopMenu.board,
+      ),
+    if (session.canUndo)
+      AppAction(
+        AppKey.undo.action,
+        () => unawaited(session.undo()),
+        shortcut: AppKey.undo.label,
+        menu: TopMenu.board,
+      ),
+    if (session.canRedo)
+      AppAction(
+        AppKey.redo.action,
+        () => unawaited(session.redo()),
+        shortcut: AppKey.redo.label,
+        menu: TopMenu.board,
+      ),
   ];
 }
-
-/// Undo and Redo, each off while it has nothing to step to.
-List<AppAction> _steps(DocumentSession session) => [
-  AppAction(
-    AppKey.undo.action,
-    session.canUndo ? () => unawaited(session.undo()) : null,
-    shortcut: AppKey.undo.label,
-    group: 'Document',
-    icon: AppIcons.undo,
-  ),
-  AppAction(
-    AppKey.redo.action,
-    session.canRedo ? () => unawaited(session.redo()) : null,
-    shortcut: AppKey.redo.label,
-    group: 'Document',
-    icon: AppIcons.redo,
-  ),
-];
 
 Future<void> confirmDiscardHeld(
   BuildContext context,

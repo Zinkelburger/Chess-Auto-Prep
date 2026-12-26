@@ -1,10 +1,12 @@
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/training/drill.dart';
 import 'package:chess_auto_prep/chess/training/line_order.dart';
 import 'package:chess_auto_prep/chess/training/records.dart';
 import 'package:chess_auto_prep/chess/training/schedule.dart';
 import 'package:chess_auto_prep/chess/training/sitting.dart';
 import 'package:chess_auto_prep/chess/training/training_options.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
+import 'package:chess_auto_prep/features/trainer/lesson.dart';
 import 'package:chess_auto_prep/features/trainer/lesson_view.dart';
 import 'package:chess_auto_prep/features/trainer/train_pane.dart';
 import 'package:chess_auto_prep/features/trainer/trainer.dart';
@@ -254,7 +256,7 @@ void main() {
 
   testWidgets('the lines, where they stand, and the ways in', (tester) async {
     await pump(tester);
-    expect(find.text('0 learned · 0 due · 2 untrained'), findsOneWidget);
+    expect(find.text('0 learned · 2 untrained'), findsOneWidget);
     expect(find.text('Nothing due'), findsNothing);
     expect(find.widgetWithText(FilledButton, 'Learn 2'), findsOneWidget);
     expect(find.text('Ruy'), findsOneWidget);
@@ -302,7 +304,7 @@ void main() {
     expect(find.text('Short · 1.d4 d5'), findsOneWidget);
   });
 
-  testWidgets('a line\'s box marks it learned and forgets it, and an excluded '
+  testWidgets('a line\'s menu marks it learned and forgets it, and an excluded '
       'line cannot be trained', (tester) async {
     await pump(tester);
     Future<void> tap(Finder finder) async {
@@ -310,11 +312,16 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tap(find.byType(Checkbox).first);
-    expect(find.text('1 learned · 0 due · 1 untrained'), findsOneWidget);
+    await tap(find.byTooltip('Actions').first);
+    await tap(find.text('Mark learned'));
+    expect(
+      find.text('1 learned · 1 due tomorrow · 1 untrained'),
+      findsOneWidget,
+    );
     // A learned line sorts after the untrained one.
-    await tap(find.byType(Checkbox).last);
-    expect(find.text('0 learned · 0 due · 2 untrained'), findsOneWidget);
+    await tap(find.byTooltip('Actions').last);
+    await tap(find.text('Mark untrained'));
+    expect(find.text('0 learned · 2 untrained'), findsOneWidget);
 
     await tap(find.byTooltip('Actions').first);
     expect(find.text('Train this line'), findsOneWidget);
@@ -329,33 +336,31 @@ void main() {
     await pump(tester);
     await tester.tap(find.byTooltip('Training actions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Mark every line learned'));
+    await tester.tap(find.text('Mark every line learned…'));
     await tester.pumpAndSettle();
-    expect(find.text('2 learned · 0 due · 0 untrained'), findsOneWidget);
+    expect(find.text('Mark 2 lines learned?'), findsOneWidget);
+    await tester.tap(find.text('Mark learned'));
+    await tester.pumpAndSettle();
     expect(
-      find.text('Nothing due. Choose a line below to practice.'),
+      find.text('2 learned · 1 due tomorrow · 0 untrained'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Nothing due. Click a line to practice it.'),
       findsOneWidget,
     );
 
     files.nextWrite = const ProgressFailed('disk full');
     await tester.tap(find.byTooltip('Training actions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Mark every line untrained'));
+    await tester.tap(find.text('Mark every line untrained…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mark untrained'));
     await tester.pumpAndSettle();
     expect(
       find.text('Could not save training progress: disk full'),
       findsOneWidget,
     );
-  });
-
-  testWidgets('searching the lines keeps the ones that play the move', (
-    tester,
-  ) async {
-    await pump(tester);
-    await tester.enterText(find.byType(TextField).first, 'bc4');
-    await tester.pumpAndSettle();
-    expect(find.text('Ruy'), findsNothing);
-    expect(find.text('Italian'), findsOneWidget);
   });
 
   testWidgets('learning shows a move, Space asks for it, Escape leaves', (
@@ -375,18 +380,19 @@ void main() {
     expect(find.text('Learn 2'), findsOneWidget);
   });
 
-  testWidgets('a removed lesson line has no place to be read at', (
+  testWidgets('a line removed under the lesson gives way to the next', (
     tester,
   ) async {
     await pump(tester);
     trainer.learn();
     await tester.pumpAndSettle();
-    final sitting = trainer.lesson;
-    expect(trainer.lessonToRead!.sans, ['e4']);
+    final sitting = trainer.lesson!;
+    final gone = sitting.line.key;
     deleteLine(fixture.session, 0);
     await tester.pumpAndSettle();
     expect(trainer.lesson, same(sitting));
-    expect(trainer.lessonToRead, isNull);
+    expect(sitting.line.key, isNot(gone));
+    expect(trainer.lessonToRead!.sans, ['e4']);
   });
 
   testWidgets('a sitting started over the one on screen takes the keys, '
@@ -396,7 +402,7 @@ void main() {
     await tester.pumpAndSettle();
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
-    // As the recap's Learn more does, with the lesson view still up.
+    // As the recap's Learn does, with the lesson view still up.
     trainer.learn();
     await tester.pumpAndSettle();
     expect(find.text('Remember 1.e4'), findsOneWidget);
@@ -411,10 +417,12 @@ void main() {
     await key(tester, LogicalKeyboardKey.space);
     trainer.lesson!.play('d2d4');
     await tester.pump();
-    expect(find.text('Play 1.e4'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pumpAndSettle();
-    expect(find.text('Your move'), findsOneWidget, reason: 'asked again');
+    const said = 'You played 1.d4. The line plays 1.e4.';
+    expect(find.text(said), findsOneWidget);
+    await tester.pump(const Duration(minutes: 5));
+    expect(find.text(said), findsOneWidget, reason: 'until it is played');
+    await play(tester, 'e2e4');
+    expect(find.text(said), findsNothing);
   });
 
   Review dueItalian(LineKey italian) => Review(
@@ -467,7 +475,7 @@ void main() {
     for (final uci in ['e2e4', 'g1f3', 'f1c4']) {
       await play(tester, uci);
     }
-    expect(find.text('Line complete!'), findsOneWidget);
+    expect(find.text('Line complete'), findsOneWidget);
     expect(find.text('The Italian.'), findsOneWidget, reason: 'the note');
     expect(
       find.widgetWithText(FilledButton, 'Good · 10d'),
@@ -477,8 +485,8 @@ void main() {
     expect(find.widgetWithText(OutlinedButton, 'Again · now'), findsOneWidget);
     await key(tester, LogicalKeyboardKey.digit3);
     expect(files.reviews[italian]!.intervalDays, 10);
-    expect(find.text('Review session done.'), findsOneWidget);
-    expect(find.text('1 line · 3 right · 0 wrong'), findsOneWidget);
+    expect(find.text('Review done'), findsOneWidget);
+    expect(find.text('1 line, without a mistake'), findsOneWidget);
     await tester.tap(find.text('Back to lines'));
     await tester.pumpAndSettle();
     expect(find.text('Learned · in 10d'), findsOneWidget);
@@ -506,13 +514,15 @@ void main() {
     await play(tester, 'e2e4');
     await play(tester, 'd2d4');
     await tester.pumpAndSettle();
+    await play(tester, 'g1f3');
     expect(named, findsNothing, reason: 'a miss is still being answered');
     await play(tester, 'g1f3');
     await play(tester, 'f1c4');
     // The missed move is asked again before the line is done.
     expect(find.text('Italian'), findsNothing);
     await play(tester, 'g1f3');
-    expect(find.text('Line complete — with mistakes.'), findsOneWidget);
+    expect(find.text('Line complete'), findsOneWidget);
+    expect(find.text('Missed 2.Nf3.'), findsOneWidget);
     expect(find.text('Italian'), findsOneWidget);
   });
 
@@ -537,7 +547,7 @@ void main() {
     }
     expect(find.textContaining('Good ·'), findsNothing);
     expect(files.reviews[italian]!.lastRating, 'good');
-    expect(find.text('Review session done.'), findsOneWidget);
+    expect(find.text('Review done'), findsOneWidget);
   });
 
   testWidgets('1 rates a reviewed line Again, and it comes round once more', (
@@ -574,9 +584,9 @@ void main() {
     }
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
-    expect(find.text('Review session done.'), findsOneWidget);
+    expect(find.text('Review done'), findsOneWidget);
     expect(find.textContaining('Review 0'), findsNothing);
-    await tester.tap(find.text('Learn more · 1 left'));
+    await tester.tap(find.text('Learn 1'));
     await tester.pumpAndSettle();
     expect(trainer.lesson!.line.name, 'Ruy');
     // The moves the learned Italian shares go by; only the new one is shown.
@@ -585,7 +595,38 @@ void main() {
     expect(find.text('Remember 3.Bb5'), findsOneWidget);
   });
 
-  testWidgets('a move\'s letters typed in a lesson go to the move field; a '
+  testWidgets('Enter on Hint, then on Show move, then again stays with the '
+      'move, whatever had the keys before', (tester) async {
+    await pump(tester);
+    trainer.trainLine((trainer.state as TrainerReady).lines.first);
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.space);
+    final lesson = trainer.lesson!;
+    final line = lesson.line;
+    void focus(String label) =>
+        Focus.of(tester.element(find.text(label))).requestFocus();
+    focus('Skip');
+    await tester.pump();
+    focus('Hint');
+    await tester.pump();
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(find.text('Show move'), findsOneWidget);
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(find.text('Next'), findsOneWidget);
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(trainer.lesson, same(lesson));
+    expect(lesson.line, same(line), reason: 'not skipped');
+    expect(lesson.state, isA<Drilling>());
+    expect(find.text('Next'), findsOneWidget);
+    // The keys are the lesson's: Space plays the move shown.
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(lesson.drill.stage, isA<Corrected>());
+    trainer.leave();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a move\'s letters typed in a lesson are the typed move\'s; a '
       'shortcut\'s do not', (tester) async {
     await pump(tester);
     await tester.tap(find.text('Learn 2'));
@@ -615,15 +656,15 @@ void main() {
     );
     files.reviews[italian] = dueItalian(italian);
     await pump(tester, reviewAll: true);
-    await tester.tap(find.text('Review 1'));
+    await tester.tap(find.text('Review 1 learned'));
     await tester.pumpAndSettle();
     for (final uci in ['e2e4', 'g1f3', 'f1c4']) {
       await play(tester, uci);
     }
-    expect(find.text('Review session done.'), findsOneWidget);
-    expect(trainer.dueCount, 0);
-    expect(trainer.reviewCount, 1);
-    await tester.tap(find.text('Review 1 more'));
+    expect(find.text('Review done'), findsOneWidget);
+    expect(trainer.queues.due.length, 0);
+    expect(trainer.queues.reviewCount, 1);
+    await tester.tap(find.text('Review 1 learned'));
     await tester.pumpAndSettle();
     expect(trainer.lesson, isNotNull);
   });
@@ -642,7 +683,8 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    expect(find.text('Training order'), findsOneWidget);
+    await tester.tap(find.byTooltip('Training actions'));
+    await tester.pumpAndSettle();
     expect(find.text('Most likely first'), findsNothing);
     await tester.tap(find.text('Course order'));
     await tester.pumpAndSettle();

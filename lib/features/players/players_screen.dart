@@ -415,7 +415,7 @@ class _Notices extends StatelessWidget {
 }
 
 /// The one thing that adds to whatever [players] lists, for its filled
-/// button and the Actions menu: a group among the groups, someone saved
+/// button and the File menu: a group among the groups, someone saved
 /// already in a group, and otherwise a new player, who is then opened
 /// ([onAdded]) since getting their games comes next.
 ({String label, VoidCallback run}) addToList(

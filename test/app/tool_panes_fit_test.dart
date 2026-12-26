@@ -4,21 +4,37 @@ import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/features/library/library_panel.dart';
 import 'package:chess_auto_prep/features/library/outline_panel.dart';
 import 'package:chess_auto_prep/features/trainer/lesson_view.dart';
+import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/ui/navigation_pages.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:chess_auto_prep/ui/workspace_sizes.dart';
 import 'package:chess_auto_prep/workspace/action_layout.dart';
 import 'package:chess_auto_prep/workspace/action_panes.dart';
+import 'package:chess_auto_prep/workspace/workspace_tabs.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/app_fonts.dart';
 import '../support/repertoire_sides.dart';
 import '../support/window_fixture.dart';
 
 Finder _pane(int index) => find.byKey(ValueKey('action-pane-$index'));
 
+ActionLayout _layoutOf(WidgetTester tester) =>
+    tester.widget<ActionPanes>(find.byType(ActionPanes)).layout;
+
+/// Expectimax split off to the right of Moves, as its tab's menu does it.
+Future<ActionLayout> _sideBySide(WidgetTester tester) async {
+  final layout = _layoutOf(tester)
+    ..split(0, WorkspaceTab.search, PaneSplitDirection.right, from: 0);
+  await tester.pumpAndSettle();
+  return layout;
+}
+
 void main() {
   late WindowFixture w;
+  setUpAll(loadAppFonts);
   setUp(() => w = WindowFixture());
   tearDown(() => w.dispose());
 
@@ -74,7 +90,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('compact navigation preserves searches and split preferences '
+  testWidgets('the one column keeps its page, searches and split preferences '
       'through wide windows, hiding, positions and reset', (tester) async {
     await open(tester, Mode.repertoires, const Size(1280, 720));
     final navigation = find.byType(NavigationPages);
@@ -86,12 +102,14 @@ void main() {
       matching: find.byType(TextField),
     );
     await tester.enterText(chapterSearch, 'Main');
-    final layout = tester.widget<ActionPanes>(find.byType(ActionPanes)).layout;
+    final layout = await _sideBySide(tester);
     layout.resize(layout.root as ActionPaneSplit, 0.6);
     final snapshot = layout.snapshot();
     await tester.binding.setSurfaceSize(const Size(1680, 1000));
     await tester.pumpAndSettle();
-    expect(navigation, findsNothing);
+    expect(navigation, findsOneWidget, reason: 'one column at every width');
+    expect(tester.getSize(navigation).width, listColumnWidth);
+    expect(find.text('Your repertoires'), findsNothing);
     expect(tester.widget<TextField>(chapterSearch).controller!.text, 'Main');
     expect(layout.snapshot(), snapshot);
     await tester.binding.setSurfaceSize(const Size(1280, 720));
@@ -125,33 +143,33 @@ void main() {
     await tester.tap(find.byTooltip('Show the list'));
     await tester.pumpAndSettle();
     expect(navigation, findsOneWidget);
-    await choosePanel(tester, 'Positions');
+    await chooseAction(tester, TopMenu.view, 'Positions');
     expect(tester.widget<NavigationPages>(navigation).selected, 0);
     expect(find.text('Positions'), findsWidgets);
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
-    final layoutMenu = find.widgetWithText(SubmenuButton, 'View');
-    await tester.ensureVisible(layoutMenu);
-    await tester.tap(layoutMenu);
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Reset workspace layout'));
-    await tester.tap(find.text('Reset workspace layout'));
-    await tester.pumpAndSettle();
+    await chooseAction(tester, TopMenu.view, 'Reset layout');
     expect(tester.widget<NavigationPages>(navigation).selected, 1);
-    expect(layout.boardFraction, 0.4);
-    expect((layout.root as ActionPaneSplit).share, builderMovesShare);
+    expect(layout.boardFraction, isNull);
+    expect(layout.count, 1, reason: 'one pane with tabs');
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('130% text retains both builder tools and usable navigation', (
     tester,
   ) async {
+    await tester.runAsync(loadAppFonts);
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await open(tester, Mode.repertoires, const Size(1280, 720));
     expect(find.byType(NavigationPages), findsOneWidget);
-    expect(tester.getRect(_pane(0)).width, greaterThan(300));
-    expect(tester.getRect(_pane(1)).width, greaterThan(240));
+    await _sideBySide(tester);
+    // There is no room for both side by side, so each has the whole width.
+    final (moves, search) = (
+      tester.getRect(_pane(0)),
+      tester.getRect(_pane(1)),
+    );
+    expect(moves.width, greaterThan(400));
+    expect(search.width, moves.width);
+    expect(search.top, greaterThan(moves.bottom));
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationPages),
@@ -163,21 +181,69 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // Side by side at 1280 a pane has its least width: every tool has to work
+  // in it, with no part cropped and no bar under the pane to look for.
+  for (final mode in [
+    Mode.repertoires,
+    Mode.pgnViewer,
+    Mode.study,
+    Mode.myGames,
+  ]) {
+    testWidgets('every tool of ${mode.label} fits the least width of a pane', (
+      tester,
+    ) async {
+      await tester.runAsync(loadAppFonts);
+      await open(tester, mode, const Size(1280, 720));
+      final layout = _layoutOf(tester)..joinAll();
+      for (final tab in layout.pane(0).tabs) {
+        if (tab.id == WorkspaceTab.moves || !layout.canSplit(tab.id)) continue;
+        layout.split(0, tab.id, PaneSplitDirection.right);
+        layout.resize(layout.root as ActionPaneSplit, 0.9);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: tab.title);
+        final fresh = layout.visible.last;
+        final pane = tester.getRect(_pane(fresh));
+        expect(pane.top, tester.getRect(_pane(0)).top, reason: 'side by side');
+        expect(pane.width, closeTo(toolPaneMinWidth, 1));
+        for (final button
+            in find
+                .descendant(
+                  of: _pane(fresh),
+                  matching: find.bySubtype<ButtonStyleButton>(),
+                )
+                .evaluate()) {
+          final box = button.renderObject! as RenderBox;
+          final right = box.localToGlobal(Offset(box.size.width, 0)).dx;
+          expect(right, lessThanOrEqualTo(pane.right), reason: '$button');
+        }
+        layout.joinAll();
+        layout.closeTab(0, tab.id);
+        await tester.pumpAndSettle();
+      }
+    });
+  }
+
   // The default window, and the height the release notes quote.
   for (final window in [const Size(1280, 720), const Size(1280, 800)]) {
     final name = '${window.width.round()}×${window.height.round()}';
 
-    testWidgets('at $name Repertoires with a chapter open gives Moves and '
-        'Expectimax readable room beside compact navigation', (tester) async {
+    testWidgets('at $name Repertoires with a chapter open has Moves and '
+        'Expectimax in one pane as wide as the card; split, each has '
+        'readable room', (tester) async {
       await open(tester, Mode.repertoires, window);
       expect(find.byType(OutlinePanel), findsOneWidget);
+      final layout = _layoutOf(tester);
+      expect(layout.count, 1);
+      expect(layout.openIn(0), [WorkspaceTab.moves, WorkspaceTab.search]);
+      expect(tester.getRect(_pane(0)).width, greaterThan(400));
+      await _sideBySide(tester);
       final moves = tester.getRect(_pane(0));
       final search = tester.getRect(_pane(1));
       expect(find.byType(NavigationPages), findsOneWidget);
-      expect(moves.width, greaterThanOrEqualTo(movesPaneComfortWidth));
+      expect(moves.width, greaterThanOrEqualTo(toolPaneMinWidth));
       expect(
         search.width,
-        greaterThanOrEqualTo(searchPaneMinWidth),
+        greaterThanOrEqualTo(toolPaneMinWidth),
         reason: 'narrower, the Expectimax pane would scroll sideways',
       );
       expect(search.right, lessThanOrEqualTo(window.width));

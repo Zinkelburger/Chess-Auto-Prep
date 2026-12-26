@@ -51,17 +51,24 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('a repertoire shows its chapter count and when it changed', (
+  Future<void> openDeleted(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deleted chapters'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a repertoire says how many chapters it has on hover', (
     tester,
   ) async {
     await show(tester, [kid]);
     expect(find.text('KID'), findsOneWidget);
-    expect(find.text('2 chapters · Modified 4h ago'), findsOneWidget);
+    expect(find.byTooltip('KID\n2 chapters'), findsOneWidget);
   });
 
   testWidgets('one chapter is not "1 chapters"', (tester) async {
     await show(tester, [benko]);
-    expect(find.textContaining('1 chapter · Modified'), findsOneWidget);
+    expect(find.byTooltip('benko\n1 chapter'), findsOneWidget);
   });
 
   testWidgets('a repertoire opens to its chapters, and one can be opened', (
@@ -88,8 +95,8 @@ void main() {
     ], width: listColumnWidth);
     await tester.longPress(find.text(repertoire));
     await tester.pumpAndSettle();
-    expect(find.text(repertoire), findsNWidgets(2));
-    await tester.tap(find.byTooltip(repertoire));
+    expect(find.text('$repertoire\n1 chapter'), findsOneWidget);
+    await tester.tap(find.byTooltip('$repertoire\n1 chapter'));
     await tester.pumpAndSettle();
     expect(find.byTooltip(chapter), findsOneWidget);
     await tester.longPress(find.text(chapter));
@@ -205,7 +212,7 @@ void main() {
 
   testWidgets('a chapter made from a repertoire row opens', (tester) async {
     await show(tester, [benko]);
-    await tester.tap(find.byIcon(Icons.more_horiz).first);
+    await tester.tap(find.byTooltip('Actions').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('New chapter…'));
     await tester.pumpAndSettle();
@@ -238,7 +245,7 @@ void main() {
     await show(tester, [benko]);
     await tester.tap(find.text('benko'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.more_horiz).last);
+    await tester.tap(find.byTooltip('Actions').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Rename…'));
     await tester.pumpAndSettle();
@@ -250,22 +257,19 @@ void main() {
 
   testWidgets('deleting a repertoire is confirmed first', (tester) async {
     await show(tester, [benko]);
-    await tester.tap(find.byIcon(Icons.more_horiz).first);
+    await tester.tap(find.byTooltip('Actions').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete…'));
     await tester.pumpAndSettle();
     expect(find.text('Delete repertoire “benko”?'), findsOneWidget);
     expect(
-      find.text(
-        'Its chapters can be restored from Deleted chapters under this '
-        'list.',
-      ),
+      find.text('Its chapters can be restored from Deleted chapters.'),
       findsOneWidget,
     );
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(fixture.store.documents, isNotEmpty);
-    await tester.tap(find.byIcon(Icons.more_horiz).first);
+    await tester.tap(find.byTooltip('Actions').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete…'));
     await tester.pumpAndSettle();
@@ -274,10 +278,14 @@ void main() {
     expect(fixture.store.documents, isEmpty);
   });
 
+  /// The dialog's row for [name], which the list behind it may show too.
+  Finder inDialog(String name) =>
+      find.descendant(of: find.byType(AlertDialog), matching: find.text(name));
+
   /// Opens the Move-to dialog on the chapter row at [row], counting the
   /// repertoire rows and chapter rows on screen from the top.
   Future<void> openMoveDialog(WidgetTester tester, int row) async {
-    await tester.tap(find.byIcon(Icons.more_horiz).at(row));
+    await tester.tap(find.byTooltip('Actions').at(row));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Move to…'));
     await tester.pumpAndSettle();
@@ -289,7 +297,7 @@ void main() {
     await tester.pumpAndSettle();
     // benko's row, then its one chapter, then KID's row.
     await openMoveDialog(tester, 1);
-    await tester.tap(find.widgetWithText(ListTile, 'KID'));
+    await tester.tap(inDialog('KID'));
     await tester.pumpAndSettle();
     expect(find.text('A chapter named "Main" already exists.'), findsOneWidget);
   });
@@ -302,7 +310,7 @@ void main() {
     await tester.pumpAndSettle();
     // KID's row, then Classical, then Main.
     await openMoveDialog(tester, 2);
-    await tester.tap(find.widgetWithText(ListTile, 'benko'));
+    await tester.tap(inDialog('benko'));
     await tester.pumpAndSettle();
     expect(fixture.textAt('/repertoires/benko/Classical.pgn'), isNotNull);
   });
@@ -328,13 +336,13 @@ void main() {
     // KID's row, then Classical, then Main; benko and Sidelines are above it.
     await openMoveDialog(tester, 2);
     expect(
-      find.widgetWithText(ListTile, 'KID'),
+      inDialog('KID'),
       findsNothing,
       reason: 'the chapter is already in KID',
     );
     await tester.enterText(find.byType(TextField).last, 'side');
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(ListTile, 'benko'), findsNothing);
+    expect(inDialog('benko'), findsNothing);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(fixture.textAt('/repertoires/Sidelines/Classical.pgn'), isNotNull);
@@ -355,12 +363,12 @@ void main() {
     await show(tester, [course]);
     await tester.tap(find.text('Course'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.more_horiz).at(1));
+    await tester.tap(find.byTooltip('Actions').at(1));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete…'));
     await tester.pumpAndSettle();
     expect(find.textContaining('course file they share'), findsOneWidget);
-    expect(find.textContaining('Deleted chapters under'), findsNothing);
+    expect(find.textContaining('from Deleted chapters'), findsNothing);
   });
 
   const trashed = '/repertoires/KID/.cap-pgn-history/1-a-Main.pgn';
@@ -380,8 +388,7 @@ void main() {
       '// Main\n',
       scriptedRevision('// Main\n'),
     );
-    await tester.tap(find.text('Deleted chapters'));
-    await tester.pumpAndSettle();
+    await openDeleted(tester);
   }
 
   testWidgets(
@@ -437,8 +444,7 @@ void main() {
 
   testWidgets('no deleted chapters says so', (tester) async {
     await show(tester, [kid]);
-    await tester.tap(find.text('Deleted chapters'));
-    await tester.pumpAndSettle();
+    await openDeleted(tester);
     expect(
       find.textContaining('Chapters you delete can be restored here.'),
       findsOneWidget,

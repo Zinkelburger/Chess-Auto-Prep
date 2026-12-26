@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
+import 'list_sizes.dart';
 import 'theme.dart';
 
-/// The top row of a list column or pane: its name in the label style, the
-/// few controls that act on the whole list, and the host's control (the
-/// `«` that hides the column) in the corner.
+/// The top row of a list column: what the list is, the menu of what can be
+/// done to the whole of it, and at the end of the line the one thing to do
+/// with all of it.
 ///
-/// One shape for every column, so a name and its controls are always in
-/// the same place whatever mode is open.
+/// One shape and one height for every column, so a name and its controls are
+/// always in the same place whatever mode is open. What narrows the list and
+/// what adds to it sit in the `SearchLine` under it.
 class PaneHeader extends StatelessWidget {
   const PaneHeader(
     this.title, {
@@ -22,42 +24,50 @@ class PaneHeader extends StatelessWidget {
   /// Before the name: the way back to the list this one was opened from.
   final Widget? leading;
 
-  /// Right after the name: what is done to the whole list (`+`, `⋯`).
+  /// Right after the name: what is done to the whole list (`⋯`).
   final List<Widget> actions;
 
-  /// In the corner, after [actions].
+  /// At the end of the line, after [actions].
   final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(
-      leading == null ? Space.m : 0,
-      Space.s,
-      Space.s,
-      0,
-    ),
-    child: Row(
-      children: [
-        ?leading,
-        // Room for the controls first: a narrow column cuts the name,
-        // which otherwise has all the row leaves it.
-        Expanded(
-          child: Row(
-            children: [
-              Flexible(
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.labelSmall,
-                  overflow: TextOverflow.ellipsis,
+  Widget build(BuildContext context) => SizedBox(
+    height: columnLineHeight,
+    child: Padding(
+      padding: EdgeInsets.only(
+        left: leading == null ? Space.m : 0,
+        right: Space.xs,
+      ),
+      child: Row(
+        children: [
+          ?leading,
+          // Room for the controls first: a narrow column cuts the name,
+          // which otherwise has all the row leaves it.
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Tooltip(
+                    message: title,
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleSmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ),
-              ),
-              if (actions.isNotEmpty) const SizedBox(width: Space.xs),
-              ...actions,
-            ],
+                if (actions.isNotEmpty) const SizedBox(width: Space.xs),
+                ...actions,
+              ],
+            ),
           ),
-        ),
-        ?trailing,
-      ],
+          if (trailing case final trailing?) ...[
+            const SizedBox(width: Space.xs),
+            trailing,
+          ],
+        ],
+      ),
     ),
   );
 }

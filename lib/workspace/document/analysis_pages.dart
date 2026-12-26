@@ -13,13 +13,15 @@ final class _AnalysisPages {
   var board = KeptBoard(analysisBoard(side: Side.white));
 
   /// See [DocumentSession.showAnalysisBoard].
-  Future<bool> show(Chapter? fresh, CopySaved? copy) {
+  Future<bool> show(Chapter? fresh, CopySaved? copy, {bool passing = false}) {
     if (fresh == null) return restore(board, copy);
     final leftAsIs = _leftAsIs;
     _session._editors.commit();
-    final blank = _session.isScratch && board.isBlank(_session._chapter);
+    final reused =
+        _session.isScratch && board.isBlank(_session._chapter) ||
+        passing && board.isPassedBy;
     return _select(
-      blank ? board : KeptBoard(fresh),
+      (reused ? board : KeptBoard(fresh))..passing = passing,
       fresh: fresh,
       copy: copy,
       leftAsIs: leftAsIs,
@@ -91,6 +93,13 @@ final class _AnalysisPages {
       .._saver.closed();
     session.cursor._place(board.cursor);
     session.notifyListeners();
+  }
+
+  /// An empty board in place of the file up: the one at hand when nothing
+  /// was done on it, else a new one.
+  void putUpEmpty() {
+    if (!board.isBlank()) board = KeptBoard(analysisBoard(side: Side.white));
+    putUp();
   }
 
   /// Takes [edited] in memory when the board is up, keeping the version it

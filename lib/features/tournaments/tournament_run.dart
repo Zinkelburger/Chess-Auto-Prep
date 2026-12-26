@@ -54,6 +54,11 @@ final class TournamentRun extends ChangeNotifier {
   bool running = false;
   bool stopping = false;
   bool registryBusy = false;
+
+  /// What the page was left on, for when it is come back to: the words its
+  /// list was searched for, and whether the table is the statistics.
+  String search = '';
+  bool statistics = false;
   bool _disposed = false;
   final _reads = Latest();
   String? _pgn;
@@ -75,11 +80,12 @@ final class TournamentRun extends ChangeNotifier {
 
   /// [t]'s status as a screen says it. A record that nobody plays and that
   /// never came to an end is `unfinished`; its games are kept as they are.
-  String statusOf(Tournament t) => t.isOver
-      ? t.status
-      : plays(t)
-      ? 'running'
-      : 'unfinished';
+  /// Older copies of the app wrote `cancelled` for a run somebody stopped.
+  String statusOf(Tournament t) => !t.isOver
+      ? (plays(t) ? 'running' : 'unfinished')
+      : t.status == 'cancelled'
+      ? 'stopped'
+      : t.status;
 
   StreamSubscription<void>? _watch;
   Timer? _reload;

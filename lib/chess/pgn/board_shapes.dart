@@ -1,6 +1,7 @@
-import 'package:dartchess/dartchess.dart' show Square;
+import 'package:dartchess/dartchess.dart' show Move, NormalMove, Square;
 
 import 'comment_text.dart';
+import 'game_tree.dart' show MoveNode;
 
 /// Arrows and circles on a board, carried in a PGN comment as Lichess's
 /// `[%cal …]` and `[%csl …]` tokens.
@@ -54,6 +55,18 @@ final class BoardShape {
 
   @override
   String toString() => '${colour.letter}${from.name}${isCircle ? '' : to.name}';
+}
+
+/// Where the piece of [move] leaves and where it comes to stand: a castled
+/// king on its own square, not the rook's its UCI names. Null for a move that
+/// is none, as a course's `--`.
+({Square from, Square to})? squaresOf(MoveNode move) {
+  final parsed = Move.parse(move.uci);
+  if (parsed is! NormalMove) return null;
+  final NormalMove(:from, :to) = parsed;
+  if (!move.san.startsWith('O-O')) return (from: from, to: to);
+  final file = move.san.startsWith('O-O-O') ? 2 : 6;
+  return (from: from, to: Square(from - from.file + file));
 }
 
 /// The shapes [comment] carries, circles first, in the order written.

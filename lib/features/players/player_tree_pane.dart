@@ -2,33 +2,41 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
 import '../../chess/explorer_answer.dart';
-import '../../chess/pv_text.dart';
+import '../../chess/fen.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/list_message.dart';
-import '../../ui/move_notation.dart';
 import '../../ui/pane_header.dart';
 import '../../ui/theme.dart';
+import '../../workspace/board/line_preview.dart';
+import '../../workspace/board/move_hover.dart';
+import '../../workspace/book/book_moves.dart';
 import '../../workspace/document/document_session.dart';
+import '../../workspace/explorer/explorer.dart' show ExplorerRow, explorerRows;
 import '../../workspace/explorer/explorer_rows.dart';
 import 'player_analysis.dart';
+import 'player_book.dart';
 
 /// The Player openings tab: what the chosen player's games did from the
 /// position on the board, as the Explorer tab draws a database — a row per
 /// move with its games and how they ended — then the games themselves.
 ///
-/// It follows the same board as the moves and the engine. A move clicked is
+/// The moves the user's own book plays are marked as in every table of moves,
+/// and `gap` stands by a reply this person often plays that it has no answer
+/// to. It follows the same board as the moves and the engine. A move clicked is
 /// played on it, in the workspace's held analysis edits; a game clicked
 /// opens at this position.
-class PlayerTreePane extends StatelessWidget {
+class PlayerTreePane extends StatefulWidget {
   const PlayerTreePane({
     super.key,
-    required this.analysis,
+    required this.book,
     required this.session,
     required this.onOpen,
     required this.onStart,
     this.onSave,
   });
-  final PlayerAnalysis analysis;
+
+  /// The player's games, and what the user's book plays against them.
+  final PlayerBook book;
   final DocumentSession session;
   final ValueChanged<int> onOpen;
   final VoidCallback? onSave;
@@ -38,8 +46,47 @@ class PlayerTreePane extends StatelessWidget {
   final VoidCallback onStart;
 
   @override
+  State<PlayerTreePane> createState() => _PlayerTreePaneState();
+}
+
+class _PlayerTreePaneState extends State<PlayerTreePane> {
+  late final _hover = MoveHover(
+    pointed: () => widget.session.cursor.pointed,
+    board: () => widget.session.cursor.boardFen,
+  );
+
+  PlayerAnalysis get analysis => widget.book.analysis;
+  DocumentSession get session => widget.session;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.book.watch();
+  }
+
+  @override
+  void didUpdateWidget(PlayerTreePane old) {
+    super.didUpdateWidget(old);
+    if (old.book == widget.book) return;
+    old.book.unwatch();
+    widget.book.watch();
+  }
+
+  @override
+  void dispose() {
+    widget.book.unwatch();
+    _hover.dispose();
+    super.dispose();
+  }
+
+  void _play(String uci) {
+    _hover.leave();
+    session.playMove(uci);
+  }
+
+  @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([analysis, session.anyChange]),
+    listenable: Listenable.merge([widget.book, session.anyChange]),
     builder: (context, _) {
       final corpus = analysis.corpus;
       if (corpus == null) {
@@ -50,60 +97,89 @@ class PlayerTreePane extends StatelessWidget {
       if (corpus.games.isEmpty) {
         return const ListMessage('This player has no games yet.');
       }
+      final fen = session.cursor.fen;
       final answer = corpus.openings.answer(
-        session.cursor.fen,
+        fen,
         keeps: (i) => analysis.includes(corpus.games[i]),
       );
       if (answer.moves.isEmpty) return _offBook();
-      final total = answer.moves.fold<int>(0, (n, m) => n + m.games);
       final side = analysis.side == Side.white ? 'White' : 'Black';
-      return ListView(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, 0),
-            child: Text(
-              '${analysis.player!.name} as $side · '
-              '$total ${total == 1 ? 'game' : 'games'}',
-              style: Theme.of(context).textTheme.bodySmall,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          // There at the first move too, with nothing to add yet, so the
-          // moves under it stay put when one is played.
-          if (onSave != null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: session.cursor.value.indexes.isEmpty ? null : onSave,
-                icon: const Icon(AppIcons.add, size: IconSize.action),
-                label: const Text('Add line to prep study'),
+      final total = answer.total;
+      final onSave = widget.onSave;
+      return LinePreviewOverlay(
+        preview: _hover.preview,
+        orientation: session.orientation,
+        child: ListView(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, 0),
+              child: Text(
+                '${analysis.player!.name} as $side · '
+                '$total ${total == 1 ? 'game' : 'games'}',
+                style: Theme.of(context).textTheme.bodySmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-          const _TableHeader(),
-          for (final move in answer.moves)
-            _MoveRow(
-              move: move,
-              // The index counts moves by their squares; the board names them.
-              san:
-                  pvMoves(session.cursor.fen, [move.uci]).firstOrNull?.san ??
-                  '',
-              total: total,
-              onTap: () => session.playMove(move.uci),
-            ),
-          const SectionLabel('Games'),
-          for (final game in answer.games)
-            ExplorerGameRow(
-              game: game,
-              onTap: () {
-                final index = int.tryParse(game.id);
-                if (index != null) onOpen(index);
-              },
-            ),
-        ],
+            // There at the first move too, with nothing to add yet, so the
+            // moves under it stay put when one is played.
+            if (onSave != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: session.cursor.value.indexes.isEmpty
+                      ? null
+                      : onSave,
+                  icon: const Icon(AppIcons.add, size: IconSize.action),
+                  label: const Text('Add line to prep study'),
+                ),
+              ),
+            const SizedBox(height: Space.s),
+            const ExplorerHeader(markGaps: true),
+            ..._moves(fen, answer),
+            const SectionLabel('Games'),
+            for (final game in answer.games)
+              ExplorerGameRow(
+                game: game,
+                names: corpus.names,
+                onTap: () {
+                  final index = int.tryParse(game.id);
+                  if (index != null) widget.onOpen(index);
+                },
+              ),
+          ],
+        ),
       );
     },
   );
+
+  /// Their moves, or at the user's turn the ones played against them: each
+  /// marked when the book plays it, then the book's own that none of these
+  /// games had. A reply of theirs that is a gap in My book is one here,
+  /// though the book may have written the move and stopped there.
+  Iterable<Widget> _moves(Fen fen, ExplorerAnswer answer) {
+    final rows = explorerRows(fen, answer);
+    final here = widget.book.moves.at(fen, analysis.side.opposite);
+    final gaps = widget.book.as(analysis.side).gapsAt(fen);
+    ExplorerMoveRow row(ExplorerRow row, BookMove? move) => ExplorerMoveRow(
+      key: ValueKey(row.uci),
+      row: row,
+      book: gaps.contains(row.uci) ? null : move,
+      gap: gaps.contains(row.uci),
+      onHover: (anchor) => _hover.rest(
+        anchor,
+        from: fen,
+        line: [(uci: row.uci, after: row.after)],
+      ),
+      onLeave: _hover.leave,
+      onTap: () => _play(row.uci),
+    );
+    return [
+      for (final move in rows) row(move, here.leadingTo(move.after)),
+      for (final move in here.beside([for (final row in rows) row.after]))
+        row(ExplorerRow.unlisted(move), move),
+    ];
+  }
 
   /// The board is somewhere the player's games never were, as it is when
   /// they are opened with another game up.
@@ -118,90 +194,17 @@ class PlayerTreePane extends StatelessWidget {
             runSpacing: Space.s,
             children: [
               OutlinedButton(
-                onPressed: onStart,
+                onPressed: widget.onStart,
                 child: const Text('Go to the first move'),
               ),
-              if (onSave != null && session.cursor.value.indexes.isNotEmpty)
+              if (widget.onSave != null &&
+                  session.cursor.value.indexes.isNotEmpty)
                 TextButton.icon(
-                  onPressed: onSave,
+                  onPressed: widget.onSave,
                   icon: const Icon(AppIcons.add, size: IconSize.action),
                   label: const Text('Add line to prep study'),
                 ),
             ],
           ),
   );
-}
-
-/// The column names over the rows, in the Explorer table's own widths.
-class _TableHeader extends StatelessWidget {
-  const _TableHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.labelSmall;
-    return SizedBox(
-      height: explorerHeaderHeight + Space.s,
-      child: Align(
-        alignment: Alignment.bottomCenter,
-        child: SizedBox(
-          height: explorerHeaderHeight,
-          child: ExplorerColumns(
-            move: Text('Move', style: style),
-            games: Text('Games', style: style, textAlign: TextAlign.right),
-            bar: Text(
-              'White / Draw / Black',
-              style: style,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// One move the player's games went on with: the move, in how many games
-/// and what share of them, and how those games ended.
-class _MoveRow extends StatelessWidget {
-  const _MoveRow({
-    required this.move,
-    required this.san,
-    required this.total,
-    required this.onTap,
-  });
-
-  final ExplorerMove move;
-  final String san;
-  final int total;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final share = total == 0 ? 0 : (100 * move.games / total).round();
-    return InkWell(
-      onTap: onTap,
-      child: SizedBox(
-        height: replyRowHeight,
-        child: ExplorerColumns(
-          move: Text(
-            displaySan(context, san),
-            style: monoText.copyWith(color: scheme.onSurface),
-            overflow: TextOverflow.ellipsis,
-          ),
-          games: Text(
-            '${move.games} · $share%',
-            textAlign: TextAlign.right,
-            style: monoText.copyWith(color: scheme.onSurfaceVariant),
-          ),
-          bar: ResultBar(
-            white: move.white,
-            draws: move.draws,
-            black: move.black,
-          ),
-        ),
-      ),
-    );
-  }
 }

@@ -138,6 +138,11 @@ final class TrainingSelection extends ChangeNotifier {
     _adoptOnly();
   }
 
+  /// Whether what is chosen is only being called what a rename or a move
+  /// calls it now: the same chapters as before, not another choice.
+  bool get following => _following;
+  bool _following = false;
+
   /// A repertoire or chapter renamed or moved takes the choice of it and its
   /// pauses along. Both are settings keyed by path, so without this a
   /// renamed repertoire is no longer chosen and a paused chapter's lines
@@ -147,66 +152,78 @@ final class TrainingSelection extends ChangeNotifier {
     if (catalog.inputsRevision == _seen) return;
     _seen = catalog.inputsRevision;
     final change = catalog.admittedChange;
-    final to = change?.movedTo;
-    if (change == null || change.kind != DocumentChangeKind.moved) return;
-    if (to == null) return;
-    String? moved(String path) => p.equals(path, change.path)
-        ? to
-        : p.isWithin(change.path, path)
-        ? p.join(to, p.relative(path, from: change.path))
-        : null;
-    LineKey followed(LineKey key) => switch (moved(key.source)) {
-      final source? => (source: source, id: key.id),
-      null => key,
-    };
+    if (change == null) return;
+    if (change.movedTo == null && change.renamed.isEmpty) return;
     final before = (root, chapter, {...picked});
-    root = moved(root) ?? root;
-    if (chapter case final ref?) {
-      chapter = ref.inFile(moved(ref.path) ?? ref.path);
-    }
-    if (_taken case final ref?) {
-      _taken = ref.inFile(moved(ref.path) ?? ref.path);
-    }
+    root = _rootAfter(root, change);
+    if (chapter case final ref?) chapter = change.chapterAfter(ref);
+    if (_taken case final ref?) _taken = change.chapterAfter(ref);
     picked
       ..clear()
-      ..addAll(before.$3.map(followed));
-    final scopes = {
-      for (final key in options.pausedScopes) _movedScope(key, moved) ?? key,
-    };
-    final path = moved(options.repertoirePath);
-    if (path == null && setEquals(scopes, options.pausedScopes)) {
-      if (before.$1 != root ||
-          before.$2?.path != chapter?.path ||
-          !setEquals(before.$3, picked)) {
-        notifyListeners();
-      }
-      return;
-    }
-    update(
-      options.copyWith(
-        repertoirePath: path,
-        pausedScopes: Set.unmodifiable(scopes),
-      ),
+      ..addAll([
+        for (final key in before.$3)
+          (source: change.pathAfter(key.source), id: key.id),
+      ]);
+    final next = options.copyWith(
+      repertoirePath: _rootAfter(options.repertoirePath, change),
+      pausedScopes: Set.unmodifiable({
+        for (final key in options.pausedScopes) ..._scopeAfter(key, change),
+      }),
     );
+    _following = true;
+    if (next != options) {
+      update(next);
+    } else if (before.$1 != root ||
+        before.$2 != chapter ||
+        !setEquals(before.$3, picked)) {
+      notifyListeners();
+    }
+    _following = false;
   }
 
-  /// [key] — a repertoire's folder, or a chapter's [chapterKey] — where
-  /// [moved] put it; null when it did not move.
-  static String? _movedScope(String key, String? Function(String) moved) {
-    if (!key.startsWith('[')) return moved(key);
+  /// Where the repertoire at [path] is after [change]. One that was a PGN of
+  /// its own is the folder the file is in now.
+  String _rootAfter(String path, DocumentChange change) {
+    final to = change.pathAfter(path);
+    return to == path || !_loose(path) || p.extension(path).isEmpty
+        ? to
+        : catalog!.repertoireOf(to) ?? to;
+  }
+
+  /// The pause [key] — a repertoire's path, or a chapter's [chapterKey] —
+  /// after [change]. A paused PGN of its own that went into another
+  /// repertoire pauses its chapters there and nothing else of it.
+  Set<String> _scopeAfter(String key, DocumentChange change) {
+    if (!key.startsWith('[')) {
+      final to = change.pathAfter(key);
+      final root = _rootAfter(key, change);
+      if (root == to || p.equals(p.basename(root), _nameOf(key))) return {root};
+      final chapters = [
+        for (final folder in repertoires)
+          for (final ref in folder.chapters)
+            if (p.equals(ref.path, key)) change.chapterAfter(ref),
+      ];
+      return {
+        for (final ref in chapters.isEmpty ? [ChapterRef.at(to)] : chapters)
+          chapterKey(ref),
+      };
+    }
     final Object? decoded;
     try {
       decoded = jsonDecode(key);
     } on FormatException catch (error) {
       log.w('follow the paused training scope $key', error);
-      return null;
+      return {key};
     }
     if (decoded case [final String path, final String? section]) {
-      final to = moved(path);
-      return to == null ? null : jsonEncode([to, section]);
+      return {
+        chapterKey(change.chapterAfter(ChapterRef.at(path, section: section))),
+      };
     }
-    return null;
+    return {key};
   }
+
+  static String _nameOf(String path) => p.basenameWithoutExtension(path);
 
   @override
   void dispose() {
@@ -219,6 +236,11 @@ final class TrainingSelection extends ChangeNotifier {
     if (!active && !choosing) return;
     active = false;
     _endChoosing();
+    notifyListeners();
+  }
+
+  void pickAll(Iterable<LineKey> keys) {
+    picked.addAll(keys);
     notifyListeners();
   }
 

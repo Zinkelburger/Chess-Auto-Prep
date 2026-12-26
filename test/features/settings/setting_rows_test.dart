@@ -56,7 +56,7 @@ void main() {
 
     // The Expectimax rows write what the tab's gear shows.
     number('Depth').onChanged(6);
-    number('Later moves').onChanged(3);
+    number('Moves compared later').onChanged(3);
     number('Search replies met once in').onChanged(0);
     expect(store.value.expectimax.depth, 6);
     expect(store.value.expectimax.candidateMoves, 3);
@@ -71,6 +71,43 @@ void main() {
     number('Depth').onChanged(0);
     expect(store.value.expectimax.depth, isNull, reason: '0 is no limit');
   });
+
+  test(
+    'every hint starts with a capital, and only sentences end in a stop',
+    () async {
+      final store = SettingsStore();
+      final account = LichessAccountState(
+        login: ScriptedLogin(),
+        read: () async => null,
+        write: (_) async => true,
+      );
+      addTearDown(store.dispose);
+      addTearDown(account.dispose);
+      for (final model in OpponentModel.values) {
+        await store.update(store.value.copyWith(opponentModel: model));
+        final hints = [
+          for (final group in settingGroups(
+            store: store,
+            coresAvailable: 8,
+            account: account,
+            openLogFolder: () {},
+            openLicences: () {},
+            copyDiagnostics: () {},
+          ))
+            for (final row in group.rows) ?row.hint,
+        ];
+        expect(hints, isNotEmpty);
+        for (final hint in hints) {
+          expect(hint, matches(RegExp(r'^[A-Z0-9]')));
+          expect(
+            hint.endsWith('.'),
+            hint.contains('. '),
+            reason: '$hint: a stop is for more than one sentence',
+          );
+        }
+      }
+    },
+  );
 
   test('Opponent model chooses the network, and the rows that name it '
       'follow', () {
@@ -120,7 +157,7 @@ void main() {
             as ChoiceSetting<SearchMethod>;
     expect(
       [for (final (_, name) in method.options) name],
-      ['DSC practical', 'ChessDB mainline'],
+      ['Against players', 'ChessDB mainline'],
     );
     final replies =
         rows().firstWhere((row) => row.label == 'Replies from').control

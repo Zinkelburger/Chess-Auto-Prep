@@ -48,9 +48,13 @@ final class StudyDone extends StudyResult {
 /// It did not happen. [sentence] is plain English for the screen; the owner
 /// has already put the same thing in the log with the action it belongs to.
 final class StudyProblem extends StudyResult {
-  const StudyProblem(this.sentence);
+  const StudyProblem(this.sentence, {this.retry});
 
   final String sentence;
+
+  /// The write that did not land, tried again: offered beside [sentence]
+  /// wherever that is shown. Null when there is nothing to try again.
+  final Future<StudyResult> Function()? retry;
 }
 
 /// A study of that name is already there. Making a study under a free name
@@ -63,3 +67,8 @@ final class StudyNameTaken extends StudyProblem {
 const studyChangedOnDisk = StudyProblem(
   'That study changed on disk. The list has been refreshed; try again.',
 );
+
+/// The sentence for a write the disk did not confirm, [what] with the
+/// store's own [detail], which may or may not end in a stop.
+String unconfirmed(String what, String detail) =>
+    '$what: ${detail.replaceFirst(RegExp(r'\.$'), '')}. Retry save to finish.';

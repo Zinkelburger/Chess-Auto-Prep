@@ -22,6 +22,7 @@ import '../../ui/theme.dart';
 import '../../ui/toggle_chip.dart';
 import '../../ui/tool_button.dart';
 import '../board/line_preview.dart';
+import '../board/preview_target.dart';
 import '../document/document_session.dart';
 import 'finds.dart';
 
@@ -35,6 +36,7 @@ import 'finds.dart';
 ///
 /// With a chapter open, `This chapter` narrows the list to the finds whose
 /// move is played from one of the chapter's positions: what comes up in it.
+/// It starts on where the chapter has any.
 /// An analysis board opened from a find keeps the chapter's list; any other
 /// board that is no chapter shows every find, with no `This chapter`.
 class FindsPanel extends StatefulWidget {
@@ -45,7 +47,6 @@ class FindsPanel extends StatefulWidget {
     this.session,
     this.onTrain,
     this.onBack,
-    this.trailing,
     this.concealed = false,
   });
 
@@ -63,9 +64,6 @@ class FindsPanel extends StatefulWidget {
   /// Puts the mode's own list back where the Positions are.
   final VoidCallback? onBack;
 
-  /// What sits in the toolbar's corner: the host's switch and toggle.
-  final Widget? trailing;
-
   /// Whether a lesson has the board: the rows are moves it may be asking.
   final bool concealed;
 
@@ -78,7 +76,12 @@ class _FindsPanelState extends State<FindsPanel>
   final _preview = HoverPreview<LinePreview>();
   Side _previewSide = Side.white;
 
-  /// Whether only the chapter's finds are listed, while one is open.
+  /// Whether only the chapter's finds are listed, while one is open, as the
+  /// user chose it; until then they are where it has any, so what a search
+  /// just found past the chapter's lines is never an empty list.
+  bool? _chosen;
+
+  /// What [_chosen] comes to for the chapter on the board.
   bool _thisChapter = true;
 
   /// The chapter last read for its positions, and what they were.
@@ -102,8 +105,8 @@ class _FindsPanelState extends State<FindsPanel>
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _narrow();
       widget.finds.load();
+      _narrow();
     });
   }
 
@@ -116,7 +119,9 @@ class _FindsPanelState extends State<FindsPanel>
       final gone = old.finds;
       WidgetsBinding.instance.addPostFrameCallback((_) => gone.within(null));
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) widget.finds.load();
+        if (!mounted) return;
+        widget.finds.load();
+        _narrow();
       });
     }
     // The list is built under this: telling its owner now would rebuild the
@@ -146,8 +151,18 @@ class _FindsPanelState extends State<FindsPanel>
       _chapterPositions = tree == null ? null : _positionsOf(tree);
     }
     final narrows = _narrows;
-    if (narrows != _narrowed && mounted) setState(() => _narrowed = narrows);
-    widget.finds.within(narrows && _thisChapter ? _chapterPositions : null);
+    final here =
+        _chosen ??
+        (!narrows ||
+            widget.finds.all.isEmpty ||
+            widget.finds.anyWithin(_chapterPositions!));
+    if ((narrows != _narrowed || here != _thisChapter) && mounted) {
+      setState(() {
+        _narrowed = narrows;
+        _thisChapter = here;
+      });
+    }
+    widget.finds.within(narrows && here ? _chapterPositions : null);
   }
 
   /// Whether `This chapter` applies to the board: a chapter was read, and
@@ -178,11 +193,11 @@ class _FindsPanelState extends State<FindsPanel>
   Set<String>? _boardPositions;
 
   void _showThisChapter(bool on) {
-    setState(() => _thisChapter = on);
+    _chosen = on;
     _narrow();
   }
 
-  void _hover(KeptFind kept, Offset anchor) {
+  void _hover(KeptFind kept, Rect anchor) {
     _preview.rest(() {
       final last = _lastMove(kept);
       if (last == null) return null;
@@ -233,7 +248,6 @@ class _FindsPanelState extends State<FindsPanel>
                     ),
                   ),
               ],
-              trailing: widget.trailing,
             ),
             _Order(finds: finds),
             _Kinds(finds: finds),
@@ -271,6 +285,8 @@ class _FindsPanelState extends State<FindsPanel>
             : 'None of these kinds.',
       );
     }
+    // Which side a find is for is news only where the list mixes them.
+    final mixed = shown.any((kept) => kept.side != shown.first.side);
     return ListView.builder(
       itemCount: shown.length,
       itemExtent: rowExtent(context, twoLineRowHeight),
@@ -279,6 +295,7 @@ class _FindsPanelState extends State<FindsPanel>
         return _FindRow(
           key: ValueKey(kept.id),
           kept: kept,
+          saysSide: mixed,
           open: finds.selected == kept.id,
           onOpen: () => _open(kept),
           onRemove: () => finds.remove(kept.id),
@@ -384,6 +401,7 @@ class _FindRow extends StatelessWidget {
   const _FindRow({
     super.key,
     required this.kept,
+    required this.saysSide,
     required this.open,
     required this.onOpen,
     required this.onRemove,
@@ -394,27 +412,25 @@ class _FindRow extends StatelessWidget {
 
   final KeptFind kept;
 
+  /// Whether the row says the side the find is for.
+  final bool saysSide;
+
   /// Whether its line is the one on the board.
   final bool open;
   final VoidCallback onOpen;
   final VoidCallback onRemove;
   final VoidCallback? onTrain;
-  final ValueChanged<Offset> onHover;
+  final ValueChanged<Rect> onHover;
   final VoidCallback onLeave;
-
-  Offset _anchor(BuildContext context) {
-    final box = context.findRenderObject() as RenderBox;
-    return box.localToGlobal(Offset(box.size.width, box.size.height / 2));
-  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final find = kept.find;
-    return MouseRegion(
-      onEnter: (_) => onHover(_anchor(context)),
-      onExit: (_) => onLeave(),
+    return PreviewRegion(
+      onHover: onHover,
+      onLeave: onLeave,
       child: ListRow(
         selected: open,
         onTap: onOpen,
@@ -434,7 +450,13 @@ class _FindRow extends StatelessWidget {
                     text: displaySan(context, keyMoveText(kept)),
                     style: monoText.copyWith(color: scheme.onSurface),
                   ),
-                  TextSpan(text: '  ${kindName(find.kind)}'),
+                  TextSpan(
+                    text: [
+                      '  ${kindName(find.kind)}',
+                      if (saysSide)
+                        kept.side == Side.white ? 'as White' : 'as Black',
+                    ].join(' '),
+                  ),
                 ],
               ),
               style: theme.textTheme.bodyMedium,
@@ -492,8 +514,7 @@ String findNumbers(KeptFind kept) {
     FindKind.theirOnlyMove => 'found $percent, the rest lose $pawns',
     FindKind.practical => 'gives up $pawns, scores more',
   };
-  final side = kept.side == Side.white ? 'White' : 'Black';
-  return '$stake · ${_reach(find.reach)} · as $side';
+  return '$stake · ${_reach(find.reach)}';
 }
 
 /// How often a game from where the search started gets there.

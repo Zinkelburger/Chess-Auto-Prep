@@ -52,13 +52,9 @@ void main() {
     );
   });
 
-  test('one-star puzzles are hidden until asked for, and reviewed ones on '
-      'request', () {
+  test('one-star puzzles are hidden until asked for', () {
     final rated = read(
-      tacticsSet.replaceFirst(
-        '[FlawTags',
-        '[ReviewCount "1"]\n[SuccessCount "1"]\n[StarRating "1"]\n[FlawTags',
-      ),
+      tacticsSet.replaceFirst('[FlawTags', '[StarRating "1"]\n[FlawTags'),
     );
     expect(queued(fortnight, rated), [1, 3]);
     expect(queued(const PuzzleFilter(days: 14, hideOneStar: false), rated), [
@@ -66,35 +62,55 @@ void main() {
       0,
       3,
     ]);
-    expect(
-      queued(
-        const PuzzleFilter(days: 14, hideOneStar: false, unreviewedOnly: true),
-        rated,
-      ),
-      [1, 3],
-    );
   });
 
-  test('least reviewed and worst success keep file order among equals', () {
+  test('new ones come first, then those failed the last time, then the '
+      'solved, whichever is the newest game', () {
+    String set(String second, String first) => tacticsSet
+        .replaceFirst('[OpponentBestResponse "d4"]', '[Tried "2"]\n$second')
+        .replaceFirst('[FlawTags', '$first\n[FlawTags');
+    String record(int tries, int solved, [String? last]) =>
+        '[ReviewCount "$tries"]\n[SuccessCount "$solved"]'
+        '${last == null ? '' : '\n[LastResult "$last"]'}';
+    // #1 is the newest game, #0 the next.
+    expect(
+      queued(
+        fortnight,
+        read(set(record(1, 1, 'solved'), record(3, 2, 'failed'))),
+      ),
+      [3, 0, 1],
+    );
+    expect(
+      queued(
+        fortnight,
+        read(set(record(3, 1, 'failed'), record(3, 1, 'solved'))),
+      ),
+      [3, 1, 0],
+    );
+    // A set from before the last result was written down says only how
+    // often it went well.
+    expect(queued(fortnight, read(set(record(2, 0), record(2, 1)))), [3, 1, 0]);
+  });
+
+  test('a puzzle keeps the place it is held at', () {
     final tried = read(
       tacticsSet.replaceFirst(
         '[OpponentBestResponse "d4"]',
-        '[OpponentBestResponse "d4"]\n[ReviewCount "2"]\n[SuccessCount "2"]',
+        '[ReviewCount "1"]\n[SuccessCount "1"]',
       ),
     );
+    expect(queued(fortnight, tried), [0, 3, 1]);
     expect(
-      queued(
-        const PuzzleFilter(days: 14, order: PuzzleOrder.leastReviewed),
-        tried,
-      ),
-      [0, 3, 1],
-    );
-    expect(
-      queued(
-        const PuzzleFilter(days: 14, order: PuzzleOrder.worstSuccess),
-        tried,
-      ),
-      [0, 3, 1],
+      [
+        for (final puzzle in queueOf(
+          tried,
+          fortnight,
+          today: tacticsToday,
+          held: {tried[1].fen: PuzzleStanding.unseen},
+        ))
+          puzzle.index,
+      ],
+      [1, 0, 3],
     );
   });
 
@@ -132,22 +148,18 @@ $move. e4 *
   });
 
   test('random order is a shuffle of the same puzzles, which one seed keeps '
-      'however the puzzles\' headers change', () {
-    const random = PuzzleFilter(
-      days: 14,
-      order: PuzzleOrder.random,
-      groupByGame: false,
-    );
+      'however the puzzles\' other headers change', () {
+    const random = PuzzleFilter(days: 14, random: true, groupByGame: false);
     List<int> shuffled(List<Puzzle> from) => [
       for (final p in queueOf(from, random, today: tacticsToday, seed: 7))
         p.index,
     ];
     expect(shuffled(puzzles).toSet(), {0, 1, 3});
-    // The set read again after an attempt was written into it.
+    // The set read again after a rating was written into it.
     final tried = read(
       tacticsSet.replaceFirst(
         '[OpponentBestResponse "d4"]',
-        '[OpponentBestResponse "d4"]\n[ReviewCount "1"]\n[SuccessCount "1"]',
+        '[OpponentBestResponse "d4"]\n[StarRating "4"]',
       ),
     );
     expect(shuffled(tried), shuffled(puzzles));
@@ -179,15 +191,22 @@ $move. e4 *
 
   test('the filter is kept as JSON, every date as a written null', () {
     const chosen = PuzzleFilter(
-      order: PuzzleOrder.worstSuccess,
+      random: true,
       groupByGame: false,
       kinds: {MistakeKind.inaccuracy},
-      unreviewedOnly: true,
       hideOneStar: false,
     );
     expect(PuzzleFilter.fromJson(chosen.toJson()), chosen);
     expect(PuzzleFilter.fromJson(const {'order': 'random'}).days, isNull);
     expect(PuzzleFilter.fromJson('nonsense'), PuzzleFilter.defaults);
+    // The orders and the tick there were before.
+    expect(
+      PuzzleFilter.fromJson(const {
+        'order': 'leastReviewed',
+        'unreviewedOnly': true,
+      }),
+      PuzzleFilter.defaults,
+    );
   });
 
   test('a window longer than any date still lists the puzzles', () {

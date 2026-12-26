@@ -20,41 +20,68 @@ move list, engine and explorer are described in [workspace](workspace.md).
 
 ## Screen
 
-- **List column** (left; the `«` in its corner hides it) — the open
-  file's name with a `+` (`Open PGN file…`, Ctrl+O), a `Search` box, a filter
-  button (`Filter games`) and, while a filter narrows, `n of N` (`Filtering…`
-  while it runs) with `Clear filters`; an `Order` field (`File order`, `Newest first`,
-  `Rating high`, `Rating low`, `Opening`, which goes by ECO code; typeable) and
-  `Follow a player`. While a player is followed, a line says how they did in
-  the games listed: `192 games`, `+80 =90 −22  65%`; it follows the search and
-  the filter. Then the games:
-  number, players, result (the `Result` tag, else the marker after the
-  moves; a draw is found by `½-½` or `1/2-1/2`); the game on the board is
-  marked. Where the file's games differ in when or where they were played, or
-  in ECO code, each row has a second line, `1985 · World Championship · round 1`
-  with the code under the result (a long event is cut before the round), and
-  first names are cut to a letter
-  (`Karpov, A – Kasparov, G`; all of it on hover). A course's lines and games
-  that all say the same keep one line. A finished game's players never title a chapter. A file with
-  chapters (Lichess `ChapterName`, a course's player-header titles; rule in
-  `chess/pgn/chapter_grouping.dart`) lists games under folding chapter
-  headings with `N games`; a one-game chapter is that game's row, called by
+- **List column** (left; the `«` in the top bar hides it) — two lines, then
+  the games. The first has the back arrow (`Back to recent files`, the file
+  still open and marked there), the open file's name with, small under it, how
+  many games are listed, and the `⋯` (`File actions`: `Open PGN file…`, `Order
+  games…` with `File order`, `Newest first`, `Rating high`, `Rating low` or
+  `Opening`, which goes by ECO code, `Follow a player…`, `Export games…`, `Add
+  games to study…`, `Close file`). The count is `827 games · newest first`;
+  while a search or a filter narrows them, `13 of 827` (`Filtering…` while it
+  runs), with an ✕ (`Clear filters`) for the filter; and while a player is
+  followed how they did in the games listed, `+80 =90 −22  65%`, with how many
+  are theirs when not all are (`65% in 192`), or only the percentage where there
+  is no room. The second is `Search games` with the filter button (`Filter
+  games`); a file of one game has neither count nor search. A new search or
+  filter shows from its first game; with it cleared, and on coming back from
+  `Recent files`, the list is at the game on the board.
+- **Games** — a row is the players' surnames and the result (the `Result` tag,
+  else the marker after the moves; a draw is found by `½-½` or `1/2-1/2`), or a
+  course line's title alone. The game on the board is marked, and however it was
+  come to (its number typed, an arrow key, a link) its chapter unfolds and the
+  list scrolls to it. Where the file's games differ in when or where they were
+  played, each row has a quiet second line of what differs, `1985 · World
+  Championship`, with the opening's code under the result where those differ.
+  The round follows, `(7)`, only for two players who met there more than once;
+  in a file of one match the second line is the round. What every row would
+  repeat is left out. The names in full, the event, round, code and the game's
+  number in the file are on hover. A finished game's players never title a
+  chapter. A file with chapters (Lichess `ChapterName`, a course's player-header
+  titles; rule in `chess/pgn/chapter_grouping.dart`) lists games under folding
+  chapter headings with how many games each has, a line without its chapter's
+  name where it starts with it; chapters that start alike are cut in the middle
+  (`Classical Vari… 9.Ne1`); a one-game chapter is that game's row, called by
   the chapter. In a followed player's collection a row shows a light or dark
-  disc for their colour and the opponent's name. Nothing open: `Recent files`
-  (name, folder from home down) or `No PGN open. Open a file to read its
-  games.` with `Open PGN file…`. Empty list messages: `No games in this
-  file.`, `Nothing matches "<query>".`, `No games match the filter.`,
-  `Filtering games…`.
+  disc for their colour and the opponent's name.
+- **Names** (`chess/pgn/shown_names.dart`) — one rule for what a file, a player
+  and an event are called here; nothing on disk is renamed. A file loses `.pgn`,
+  a copy's `(2)` or `- Copy`, a leading `LTR`, and `_` for spaces, unless
+  another listed file would then be called the same. What follows its last ` - `
+  (an author, the boards) is written small after it, in the heading only where
+  all of it fits; with a number in it (`- Part 2`, `- Nakamura 2024`) it stays in
+  the title. A player is the surname, with the first name's letter where the file
+  has two of that surname (`Marin A`, `Marin M`), or as much of the first name as
+  parts them where they share the letter (`Ivanov Alexey`, `Li Chao b`); the two
+  of one game are never called the same. A name not written `Surname, First`
+  stays as it is, and so does a course's title with a comma in it. An event loses
+  a broadcast's `- Boards 1-24`. The search finds a name as the row, the hover or
+  the file has it.
+- **Recent files** — nothing open, or the back arrow: `Open PGN file…`, then
+  each file (one that opens, by its tab too, lists its games again) by its name
+  (its folder after it only where two share a name, the path on hover), or `No
+  PGN open. Open a file to read its games.` with the button. Empty list
+  messages: `No games in this file.`, `Nothing matches "<query>".`, `No games
+  match the filter.`, `Filtering games…`.
 - **Board** with the game counter under it — `‹ [n] of N ›`, the number
-  typeable to jump. It starts as large as the window's height allows, in up to
-  half the width beside the list; dragging the divider sets another size, and
-  a double click on the divider brings this one back. Study's board is the same. On Read the board is quiet: the engine row appears only
-  while the engine is on, the move field while typed in, the
-  move-note card when the move has a note. On Edit the engine row and the move
-  field are always there.
+  typeable to jump, at the board's right edge. Its size is every mode's
+  ([workspace](workspace.md)). On Read the board is quiet, Study's too: the
+  engine row appears only while the engine is on. On Edit it is always there.
 - **Reading card** — opens on `Moves` alone: no tab strip, no frame, `+
-  Tools` in its corner. The game's heading (players, result · event · year, opening
-  name) is the top of the move text and scrolls with it. Where the game left
+  Tools` after the move arrows. The game's heading is the top of the move text
+  and scrolls with it: a line with the players (`Magnus Carlsen – R. Edvardsen`,
+  or their surnames where that does not fit; all of it on hover) or a course
+  line's title, and the result; under it one line with the event and year, or
+  the chapter, and the opening's name. Where the game left
   the user's book, one line under the heading says so, e.g. `You left book:
   3...Nf6 (book 3...cxd4) · Main`, with `Show my line`. Its foot is `Read |
   Edit`, then the four move arrows; the viewer opens on Read.
@@ -66,24 +93,25 @@ move list, engine and explorer are described in [workspace](workspace.md).
   `Black n`. `Filter`, `Analysis` (a scratch copy of the whole game at the
   cursor, engine on; Ctrl+N), `Game review`, `Solitaire`, `My books` (what the
   book in use says about the game, from the side the board is seen from).
-- **Edit strip** (under the moves on Edit, or while edits are held) — Undo
-  and Redo (on Edit), the save state (`Saved`, `Unsaved changes`, `Unsaved changes · this file is
-  read-only`, `Edits stay unsaved until you save them`), `Discard` and `Save`
-  while edits are held, then on Edit the glyphs and the comment field. `Read`
-  closes it; there is no `Done`.
-- **Actions menu** — Document: `Edit` / `Done editing`, `Undo`, `Redo`,
-  `Save` (Ctrl+S) and `Discard changes` while edits are held; Board: `Flip board`,
-  `Engine on`/`off`, `Paste PGN or FEN`, `Edit position…`, `Play through` /
-  `Stop playing`; Game: `Analyze game` / `Stop analysis`, `Analyze all games`
-  (the review's `Analyze all N games`), `Solitaire chess` / `Stop
-  solitaire`, `Add game to study…`; File: `Open PGN file…`, `Close file`,
-  `Open in Study` (on only for a study's file), `Filter games`, `Export
-  games…`, `Add games to study…`; then `View` and `Copy` (`Copy game PGN`,
-  `Copy FEN`).
+- **Edit strip** (under the moves on Edit, or while edits are held) — on Edit
+  two lines: Undo, Redo, the six marks, `±` for the position and `Saved`; then
+  the note, one line until it is typed in ([workspace](workspace.md)). While
+  edits are held a line over them says `Unsaved changes`, `Unsaved changes ·
+  this file is read-only` or `Edits stay unsaved until you save them`, with
+  `Discard` and `Save`. `Read`
+  closes it; there is no `Done`. The `Notes` tab takes the comment field from it.
+- **Menus** — File: `Open PGN file…` and, with a file open, `Export games…`,
+  `Add games to study…`, `Open in Study` (a study's file) and `Close file`;
+  Board: `Flip board`, `Edit position…`, `Paste PGN or FEN`, `Copy FEN`, `Copy
+  game PGN`; Game: `Analyze game` / `Stop analysis`, `Analyze all games` (where
+  some have no review), `Solitaire chess` / `Stop solitaire`, `Play through` /
+  `Stop playing`, `Add game to study…` and, once reviewed, `Add mistakes to
+  puzzles`. The `⋯` beside the file's name has what is done to its list too
+  (`Order games…`, `Follow a player…`).
 
 ## Actions
 
-**Open a file** — `+`, Ctrl+O, a recent entry, or a handoff (explorer game,
+**Open a file** — `Open PGN file…`, Ctrl+O, a recent entry, or a handoff (explorer game,
 Databases, Study, Engine tournament) → the file becomes the
 workspace document with its first (or the named) game on the board, and goes
 to the top of the recent list (10 kept). A file outside Documents is copied
@@ -140,18 +168,24 @@ starts with its own saved rules.
 
 **Follow a player** — a file where one player has at least four games in five
 follows them automatically; `Follow a player` suggests the file's names (most
-games first) and follows the one picked or entered, never one half typed;
-Enter on an empty box follows nobody. Each game turns to that player's side;
+games first), with the one followed now marked and `Nobody` first, and follows
+the one picked. Enter takes the first match for the letters typed, names with a
+word that starts with them first (`carlsen` is `Carlsen,M`), or the letters
+themselves when no name has them. `Polgar,J` and a bare `Polgar` are
+`Polgar, Judit`, and `Kasparov, Gary` is `Kasparov, Garry` while the file has
+no other given name with that surname; `Polgar, Susan` is somebody else, and
+where the file gives the player a FIDE ID that decides. Each game turns to that player's side;
 a manual flip stands until the next game.
 
 **Read and edit** — the viewer and Study share this card, and Repertoires its
 switch and rule.
-`Read | Edit` at the card's foot or Actions ▸ `Edit` turns it; each
+`Read | Edit` at the card's foot turns it; each
 mode keeps its own side (the viewer starts on Read, Study and Repertoires on
 Edit). On Read,
 moves played, review annotations and the like show at once but are held in
 memory (`HandEdits.held`): the strip says `Unsaved changes` with
-`Discard` (asks `Discard unsaved changes to “<chapter>”?`) and `Save` / Ctrl+S. On Edit every
+`Discard` (asks `Discard unsaved changes to “<chapter>”?`, and stays on the
+game that is up) and `Save` / Ctrl+S. On Edit every
 change is written as it is made, and turning to Edit writes
 what Read held first. While the file cannot take them (a rename still going,
 a conflict), Save and Edit leave the edits held and say so, and the switch
@@ -172,7 +206,7 @@ denied.`, `The disk is read-only.`, `The file or folder was not found.`); the
 error itself goes to the log, never on screen.
 
 **Open in Study** — a file from `Documents/studies` read here goes to Study
-on the same chapter; Study's `Read in PGN Viewer` comes back.
+on the same chapter; Study's `Open in PGN Viewer` comes back.
 
 **Unsaved edits after a crash** — held edits are checkpointed about a second
 after they settle (one write per burst, encoded off the UI isolate); leaving or
@@ -193,7 +227,7 @@ over it, and saving or discarding edits removes only its own checkpoint.
 `Unsaved edits to <file> were not kept.` (with what the disk says) when a
 checkpoint could not be written.
 
-**Game review** — `Analyze game` (Actions or the tab's button; `Stop` while
+**Game review** — `Analyze game` (Game or the tab's button; `Stop` while
 running) → a depth-14 Stockfish pass over the main line: an evaluation graph
 (White above, Black below; ?!/?/?? dots; hover reads, click or drag goes to a
 move), per-side mark counts and `ACPL` (each evaluation held within ±1000
@@ -220,16 +254,22 @@ ends it (even one left again at once), and a game whose main line changed
 meanwhile is left as it is. A file of more than 8 million characters, whose
 games are read only as they are shown, does not offer it.
 Read-only files get the graph only (`This file is read-only`). The graph also
-reads evaluations already in the PGN. One rule marks a move for the graph,
-the counts and the annotations; a review read back from the file shows the
-marks it wrote.
+reads evaluations already in the PGN. One rule (`judgeScores` in
+`lib/chess/pgn/game_review.dart`) marks a move for the graph, the counts, the
+annotations and every puzzle made of a mistake; a review read back from the
+file shows the marks it wrote, and on a move with the user's own glyph the one
+it would have written, where it put a better line beside it.
 
-`Add mistakes to puzzles` (Actions, on a reviewed game) puts the marked moves
+`Add mistakes to puzzles` (Game, on a reviewed game) puts the marked moves
 into the puzzles of [My games](my-games.md), with the review's better line as
 the answer and no engine run: those of the followed player in every reviewed
-game of the file, or with nobody followed those of the side at the bottom in
-the game on the board. The status line says how many were new and how many of
-those the puzzle filters hide, with `Show puzzles`; a position already in the puzzles is not added again.
+game of the file; with nobody followed, those in the game on the board of the
+user's own side (their My games username), else of the side at the bottom. The
+status line says whose they are, how many were new and how many of those the
+puzzle filters hide (`Added 3 of Black’s mistakes. Your filters hide 1 of
+them.`), with `Show puzzles`. Turning the board and asking again adds the other
+side's; a position already in the puzzles is not added again. The opponent's
+mistakes in a game of the user's leave it to be reviewed for their own.
 
 **Solitaire** — `Solitaire chess` → the Solitaire tab: `Guess for` White /
 Black (default: the side at the bottom), `Start at` `Beginning` / `Current
@@ -241,8 +281,10 @@ engine (`lib/engines/solitaire_evaluator.dart`) checks five candidates at depth
 guesser's side (mates by outcome and distance), and a better one earns
 `Better move!`. If the check cannot finish, the player retries, plays the game
 move or gives up; an unjudged move is never called a mistake. Future moves,
-notes and variations stay hidden (`DocumentSession.showOnlyTo`) and visible
-engine analysis is off. At the end the full game returns with attempts, hints
+notes and variations stay hidden (`DocumentSession.showOnlyTo`), and so does
+all that would tell of them: the result and the opening's name in the heading
+and the list, where the game left the book, the explorer and the review's
+graph. Visible engine analysis is off. At the end the full game returns with attempts, hints
 and evaluations annotated: `Copy session PGN`, `Play again`, `Next game`,
 `Add to study…`, `Done` (the filled one). Esc, another game or leaving the mode ends it.
 Solitaire never writes the source file.
@@ -257,14 +299,15 @@ study…` → one study picker (chapter name for a single chapter, `New study…
 typeable list). The mode stays; the status line names where the chapters went
 with `Open study`.
 
-**Export** — `Export games…` (Actions or the Filter tab) →
+**Export** — `Export games…` (File, the `⋯` or the Filter tab) →
 `Export games` asks a `PGN file name`, then `Choose folder` → the
 visible games in list order, with comments and variations, written to a new
 file; an existing file is never replaced; the source is untouched. Closing
 the app waits for an export in progress. Refused while filtering: `Wait for
 filtering to finish and select at least one game.`
 
-**Close file** — Actions ▸ `Close file` → back to the recent list.
+**Close file** — File ▸ `Close file` closes the file's tab: the viewer's next
+tab comes up, or the recent list.
 
 Keys: ←/→, Home/End, ↑/↓ (game), Enter/Esc (variation), F, Space, Ctrl+S,
 Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+N (Analysis tab), Ctrl+O, F11 — all from
@@ -293,7 +336,7 @@ Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+N (Analysis tab), Ctrl+O, F11 — all from
   removed when saved or discarded.
 - **Layout** — panes, open tabs and board size are remembered per mode and
   file in `settings.json` `workspaceLayouts` (`lib/app/layout_memory.dart`);
-  Actions ▸ `Reset workspace layout` restores the default.
+  View ▸ `Reset layout` restores the default.
 - Evaluations written by a review are read back by the graph;
   `My books` reads the book in use ([Repertoires](repertoires.md)); Add to study writes
   through the Study store.

@@ -1,6 +1,7 @@
 import 'chapter_line.dart';
 import 'game_order.dart' show ecoCode;
 import 'game_text.dart';
+import 'shown_names.dart';
 import 'study.dart' show ownEvent;
 
 /// What a game is, in the words a list or a heading has room for: who
@@ -14,19 +15,28 @@ final class GameSummary {
   const GameSummary({
     required this.title,
     required this.result,
+    this.players,
     String? shortTitle,
+    String? fullTitle,
     this.event = '',
     this.year = '',
     this.round = '',
     this.eco = '',
-  }) : shortTitle = shortTitle ?? title;
+  }) : shortTitle = shortTitle ?? title,
+       fullTitle = fullTitle ?? title;
 
   /// `White – Black`, else the event, else `Game N`.
   final String title;
 
-  /// [title] for a narrow row: `Karpov, A – Kasparov, G`, so that the second
-  /// player is not what is cut off.
+  /// Who played it, when the file says so.
+  final String? players;
+
+  /// [title] as a row has it: `Karpov – Kasparov` ([PlayerNames]).
   final String shortTitle;
+
+  /// [title] as a heading and the hover have it: `Anatoly Karpov – Garry
+  /// Kasparov`.
+  final String fullTitle;
 
   /// `1-0`, `0-1` or `½-½`; empty for a game with no result or an unfinished
   /// one, because `*` in a list is noise.
@@ -53,9 +63,16 @@ final class GameSummary {
   String get place => _joined([year, event]);
   String get roundName => round.isEmpty ? '' : 'round $round';
 
-  /// The same game called [title].
-  GameSummary called(String title) => GameSummary(
+  /// The event and the year as a heading has them: without a broadcast's
+  /// boards, and the year only once.
+  String get shownSetting => shownPlace(event: event, year: year);
+
+  /// The same game called [title], and [short] in a row.
+  GameSummary called(String title, {String? short}) => GameSummary(
     title: title,
+    shortTitle: short,
+    fullTitle: title == this.title ? fullTitle : null,
+    players: players,
     result: result,
     event: event,
     year: year,
@@ -64,11 +81,13 @@ final class GameSummary {
   );
 
   /// The words a search over the games looks through, lowercased: all a row
-  /// shows. A draw is found by the `1/2-1/2` a file writes as well as the
+  /// shows, and the names as the file has them. A draw is found by the `1/2-1/2` a file writes as well as the
   /// `½-½` shown.
   String get searchText {
     final words = [
       title,
+      if (fullTitle != title) fullTitle,
+      if (shortTitle != title) shortTitle,
       result,
       setting,
       roundName,
@@ -78,9 +97,27 @@ final class GameSummary {
   }
 }
 
+/// [event] and [year] on one line, the year left out where the event says it.
+String shownPlace({required String event, required String year}) {
+  final name = shownEvent(event);
+  return _joined([name, if (!name.contains(year)) year]);
+}
+
 /// The summary of the game at [index] of a file, counting from zero.
-GameSummary summarizeGame(ChapterLine line, {required int index}) =>
-    summarizeTags(line.tags, index: index, result: line.result);
+/// [names] are the file's players, for a row to tell two of one surname
+/// apart; a course's line is [titled], its player headers no names at all.
+GameSummary summarizeGame(
+  ChapterLine line, {
+  required int index,
+  PlayerNames? names,
+  bool titled = false,
+}) => summarizeTags(
+  line.tags,
+  index: index,
+  result: line.result,
+  names: names,
+  titled: titled,
+);
 
 /// The summary of a game whose headers are [tags], at [index] of its file.
 /// [result] is how it ended when known from more than its headers.
@@ -88,6 +125,8 @@ GameSummary summarizeTags(
   List<PgnHeader> tags, {
   required int index,
   String? result,
+  PlayerNames? names,
+  bool titled = false,
 }) {
   final white = _known(tagValue(tags, 'White'));
   final black = _known(tagValue(tags, 'Black'));
@@ -98,15 +137,18 @@ GameSummary summarizeTags(
   final played = study == null || event == null || ownEvent(event, study: study)
       ? event
       : null;
-  final players = white != null && black != null
-      ? '$white – $black'
-      : white ?? black;
+  final both = white != null && black != null ? [white, black] : null;
+  final players = both?.join(' – ') ?? white ?? black;
+  // `Sicilian, Najdorf` is no player called Najdorf.
+  final named = titled ? null : both;
+  final called = named == null ? null : names ?? PlayerNames(named);
+  final short = called?.pairing(named!.first, named.last);
   return GameSummary(
     title: players ?? event ?? 'Game ${index + 1}',
-    shortTitle: white != null && black != null
-        ? '${_shortName(white)} – ${_shortName(black)}'
-        : null,
-    result: _result(result ?? tagValue(tags, 'Result')),
+    players: players,
+    shortTitle: short == null ? null : '${short.$1} – ${short.$2}',
+    fullTitle: named?.map(called!.spoken).join(' – '),
+    result: shownResult(result ?? tagValue(tags, 'Result')),
     event: players == null ? '' : played ?? '',
     year: _year(tagValue(tags, 'Date')) ?? '',
     round: switch (_known(tagValue(tags, 'Round'))) {
@@ -117,24 +159,18 @@ GameSummary summarizeTags(
   );
 }
 
-/// `Karpov, Anatoly` as `Karpov, A`; a name written any other way as it is.
-String _shortName(String name) {
-  final match = _lastFirst.firstMatch(name);
-  return match == null ? name : '${match[1]}, ${match[2]}';
-}
-
-final _lastFirst = RegExp(r'^([^,]+),\s*(\p{L})[^,]*$', unicode: true);
-
 String _joined(List<String> parts) =>
     parts.where((part) => part.isNotEmpty).join(' · ');
 
-/// [value] trimmed, or null when the file wrote nothing or `?` there.
+/// [value] trimmed, or null when the file wrote nothing or only `?` there.
 String? _known(String? value) {
-  final trimmed = value?.trim();
-  return trimmed == null || trimmed.isEmpty || trimmed == '?' ? null : trimmed;
+  final trimmed = value?.trim() ?? '';
+  return trimmed.replaceAll('?', '').isEmpty ? null : trimmed;
 }
 
-String _result(String? value) => switch (value?.trim()) {
+/// How a finished game's result reads in a list: `1-0`, `0-1` or `½-½`; empty
+/// for an unfinished one, because `*` in a list is noise.
+String shownResult(String? value) => switch (value?.trim()) {
   '1-0' => '1-0',
   '0-1' => '0-1',
   '1/2-1/2' => '½-½',

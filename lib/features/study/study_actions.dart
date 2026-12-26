@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../../storage/chapter_files.dart';
 import '../../ui/confirm_dialog.dart';
 import '../../ui/name_dialog.dart';
+import '../../ui/status_bar.dart';
 import '../../workspace/document/document_session.dart';
 import 'new_chapter_dialog.dart';
 import 'studies.dart';
@@ -19,7 +20,18 @@ import 'study_send_dialog.dart';
 /// happen, the study it opened when it did.
 typedef StudyOutcome = void Function(StudyResult result);
 
-/// The study panel's main commands, which the Actions menu offers too: the
+/// The button beside [problem]'s sentence when its write can be tried
+/// again; [became] hears what that came to.
+StatusAction? retryAction(StudyProblem problem, StudyOutcome became) =>
+    switch (problem.retry) {
+      final retry? => (
+        label: 'Retry save',
+        onPressed: () => unawaited(retry().then(became)),
+      ),
+      null => null,
+    };
+
+/// The study panel's main commands, which the File menu offers too: the
 /// same dialogs whichever of the two they are asked from.
 Future<void> newStudy(
   BuildContext context,

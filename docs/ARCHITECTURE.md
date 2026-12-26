@@ -6,7 +6,7 @@ app; production code lives under `lib/`, tests under `test/`.
 write ownership, theme literals, symbols only from `ui/app_icons.dart`, raw
 Material dialogs, progress indicators, segmented buttons, checkbox tiles,
 chips and icon buttons only inside `ui/`, `Isolate.run` only outside instance
-members); `scripts/ci.sh lint` runs it. What each mode
+members, no Dart function given to SQLite); `scripts/ci.sh lint` runs it. What each mode
 does is in [the mode specs](features/README.md); where the code is, in
 [the component map](COMPONENT_MAP.md); stores and recovery files, in
 [DATA_INTEGRITY.md](DATA_INTEGRITY.md).
@@ -21,7 +21,7 @@ never has its own board or move tree.
 
 | Mode (`app/mode.dart`) | Shape |
 |---|---|
-| Repertoires | The list, the opening books and the chapter outline beside the workspace; its card reads, edits or trains the chapter |
+| Repertoires | The list, the opening books and the chapter outline in one column beside the workspace; its card reads, edits or trains the chapter |
 | PGN Viewer | Workspace plus a game list (collections, filters) |
 | Study | Workspace plus chapters, Lichess import/export and quiz markers |
 | My games | Your games against your book, and a sitting of the puzzles made of their mistakes, on the shared board |
@@ -44,7 +44,7 @@ lib/
   workspace/        the one workspace: its view, keys, tabs and pane layout, over
     document/       session, saver, drafts, undo and where board content lands
     board/          the board, its editor, typed moves, game counter, hover previews
-    reading/        move list, comments, move note and the edit strip
+    reading/        move list, comments, notes and the edit strip
     analysis/       engine lines, engine jobs and their settings
     review/         game review, chapter audit and solitaire
     explorer/       opening explorer, local games and the game filter
@@ -86,12 +86,13 @@ A widget file outside `app/` never imports `dart:io` or `net/`. From
   order and disposes it in reverse, calling `app/mode_wiring.dart` and
   `app/workspace_wiring.dart`. Window tests build a scripted environment and
   the same `AppParts` (`test/support/window_fixture.dart`), so they test the
-  real wiring. `test/app/window_monkey_test.dart` plays random sittings on
-  that window (`test/support/monkey/`): nothing may throw, overflow, stay busy
-  or lose words, no key may pass an open dialog or menu, and every control has
-  a name. A new owner goes in the wiring it belongs to.
+  real wiring. `test/app/window_monkey_test.dart` plays random sittings on that
+  window (`test/support/monkey/`): nothing may throw, overflow, stay busy or
+  lose words, no document tab may outlive its document, no key may pass an open
+  dialog or menu, and every control has a name. A new owner goes in the wiring
+  it belongs to.
 - A mode is a `ModeView` (`app/mode_view.dart`): it owns its card tabs and
-  answers for its list, Actions menu, tab bodies and flags. `Shell` asks the
+  answers for its list, menus, tab bodies and flags. `Shell` asks the
   mode on screen instead of switching on which mode it is; a new mode is a
   subclass in its own file (`document_views.dart` holds the
   viewer and Study, `repertoire_views.dart` Repertoires, which share a base) and one arm of
@@ -103,11 +104,15 @@ A widget file outside `app/` never imports `dart:io` or `net/`. From
   or takes it off (a list click, Open/Import/Paste, an explorer game, Close
   file), each answering a sealed `RequestResult`. Those that put up an
   analysis board or keep it as a chapter are its `analysis`
-  (`AnalysisRequests`, `analysis_requests.dart`). Questions to the user come
+  (`AnalysisRequests`, `analysis_requests.dart`), those that make a
+  repertoire of a file or the clipboard its `imports` (`ImportRequests`,
+  `import_requests.dart`), and those that add chapters to a study from any
+  mode its `studies` (`StudyRequests`, `study_requests.dart`). Questions to the user come
   through interfaces (`ExitGuard`'s `DraftQuestion`, `WindowInput`), so flows
   are tested without widgets. Request tickets cancel superseded opens, and
   a document still on its way to another mode is dropped once the user
-  chooses a mode, so it never pulls them back.
+  chooses a mode with a board, so it never pulls them back or comes up as
+  that mode's.
 - `AppExit` (`app/app.dart`) closes once however often it is asked: it
   disables input, pauses producers, flushes the document and waits for
   `PendingWrites`, then stops the engines, then closes the log.
@@ -116,16 +121,17 @@ A widget file outside `app/` never imports `dart:io` or `net/`. From
 
 The workspace is several small owners. `Workspace` (`workspace/workspace.dart`)
 only holds them for what lays panels out — the shell, `WorkspaceView`, the
-Actions menu; a panel takes the one or two owners it reads.
+top bar's menus; a panel takes the one or two owners it reads.
 
 | Owner | Holds | Never holds |
 |---|---|---|
 | `DocumentSession` | The parsed move tree as an immutable value, `shownTo` while a puzzle hides the rest, the store revision, dirty state, undo receipts | Engine output, explorer data, panel state |
-| `DocumentCursor` (`session.cursor`) | The move the cursor is on, the position there, and a comment's line on the board in its place | The document; it reads the session's tree and `shownTo` |
+| `DocumentCursor` (`session.cursor`) | The move the cursor is on, the position there, a comment's line on the board in its place, which side lines are folded (`folds`), and the move the pointer rests on in a pane (`pointed`) | The document; it reads the session's tree and `shownTo` |
 | `DocumentSaver` | The debounced save of the session's draft and its outcome | The tree or cursor |
 | `EngineAnalysis` | The engine job for the cursor position and its latest snapshot | Anything about the document |
 | `Explorer` | The explorer query for the cursor position and the session's answers (`ExplorerAnswers` via `ExplorerDatabases`) | The document; a listed game kept as a file (`GameFetcher`) |
-| `Replies` / `GapHunt` | The opponent model's table for the cursor / the walk over the open chapter and the gap `Next gap` marked; both ask one `ReplyModel` cache, which asks the model the settings choose and keeps each model's answers apart | A copy of the tree or cursor |
+| `BookMoves` (`RepertoireTree.moves`) | The open chapter's index by position and whose side the book is asked for; what the book in use plays anywhere, read from `RepertoireShelf` while a table shows it or gaps are looked for | The files' text, which chapters are in the book (`Books`) |
+| `Replies` / `GapHunt` | The opponent model's table for the cursor / the walk by position from where the open chapter starts through the chapters `BookMoves` has, and the round `Next gap` is on; both ask one `ReplyModel` cache, which asks the model the settings choose and keeps each model's answers apart | A copy of the tree or cursor |
 | `ActionLayout` | Which tool tabs sit in which pane and the split shares; `LayoutMemory` persists deliberate choices | Data |
 | `FileFilter` | The game filter's rules for the open file and which games pass; cleared when another file opens | The games |
 | `FileTree` / `MyGamesTree` | The explorer's `This file` and `My games` indexes (`IndexBuild`), kept with the game list they number | The document, the cursor |
@@ -150,9 +156,16 @@ listing that books, training and repertoire indexes consume. A change during
 a read invalidates that read. Explicit refresh handles changes made outside
 this process. `DocumentTabs` (`app/document_tabs.dart`) keeps file tabs,
 cursors, viewer drafts with their save revisions, and temporary analysis
-boards; an analysis board never writes its source. Each tab belongs to one
-mode: `WorkspaceRequests.switchTo` brings up that mode's own latest tab, while
-a handoff that opens a document for a mode changes mode without that restore.
+boards; an analysis board never writes its source. It is the one row of tabs of
+every mode: a mode's page has a tab too, under its `Mode`, which only leads to
+it, its state staying with the page's own owner. A tab stands for a document
+and not for a path: it follows the repository's events and the session's
+`generation`, so a rename, move or delete from any list re-keys or closes it,
+and takes its undo and the places Back and Forward hold along. Each tab belongs
+to the mode that asked for the document (`WorkspaceRequests.boardMode` while
+the read is under way): `WorkspaceRequests.switchTo` brings up that mode's own
+latest tab, while a handoff that opens a document for a mode changes mode
+without that restore.
 
 `PendingWrites` (`storage/pending_writes.dart`) belongs to the application.
 Accepted writes of user data (documents, ratings, books, settings, usernames)
@@ -524,7 +537,10 @@ Work goes to another isolate through a top-level or static function that
 takes only plain data. A closure shares its context with every closure in
 the same member, so one made inside an instance member sends `this` along
 whenever a neighbour uses it, and an owner holding a future, port or socket
-cannot be sent at all.
+cannot be sent at all. An isolate that may be killed must not be one native
+code calls into: a kill during such a call aborts the process, so SQLite is
+given no Dart functions. Its work goes in the message of `Isolate.spawn`, not
+in the entry point, whose closure is never freed.
 
 **Reading and writing a game.** `chess/pgn/` owns the PGN grammar; dartchess
 is used for legality and positions, never text. Reading a game yields its
@@ -634,7 +650,8 @@ only for an offline screenshot.
 ## Interface
 
 [DESIGN.md](../DESIGN.md) is the visual and copy specification;
-`lib/ui/theme.dart` owns every visual value. A widget file can be deleted and
+`lib/ui/theme.dart` owns every visual value, but for what is drawn over the
+pieces, in `lib/ui/board_marks.dart`. A widget file can be deleted and
 rewritten from its owner's public API and the theme alone:
 
 - Owners expose values, typed states and commands; they know nothing of

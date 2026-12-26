@@ -4,6 +4,7 @@ import 'package:chess_auto_prep/features/study/study_commands.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/study_files.dart';
+import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/workspace/reading/edit_switch.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -127,23 +128,17 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Read in PGN Viewer and Open in Study go between the modes on '
+  testWidgets('Open in PGN Viewer and Open in Study go between the modes on '
       'the same chapter', (tester) async {
     final (w, ref) = await openStudy(tester);
     w.session.showGame(1);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Read in PGN Viewer'));
-    await tester.pumpAndSettle();
+    await chooseAction(tester, TopMenu.file, 'Open in PGN Viewer');
     expect(w.requests.mode, Mode.pgnViewer);
     expect(w.session.source?.path, ref.path);
     expect(w.session.game, 1);
 
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Open in Study'));
-    await tester.pumpAndSettle();
+    await chooseAction(tester, TopMenu.file, 'Open in Study');
     expect(w.requests.mode, Mode.study);
     expect(w.session.game, 1);
     expect(tester.takeException(), isNull);

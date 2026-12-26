@@ -60,7 +60,11 @@ final class DocumentOpened extends OpenResult {
 }
 
 final class OpenFailed extends OpenResult {
-  const OpenFailed(this.reason);
+  const OpenFailed(this.reason, {this.gone = false});
+
+  /// Whether there is no such document any more, rather than one that could
+  /// not be read now.
+  final bool gone;
 
   /// A sentence for the screen.
   final String reason;

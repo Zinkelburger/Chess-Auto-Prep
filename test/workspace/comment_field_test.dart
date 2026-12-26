@@ -343,7 +343,8 @@ void main() {
       games.session.showGame(0);
       games.session.cursor.goTo(NodePath.of([0]));
       await tester.pumpAndSettle();
-      expect(field.controller.text, 'mine', reason: 'still the user’s');
+      final back = tester.widget<EditableText>(find.byType(EditableText));
+      expect(back.controller.text, 'mine', reason: 'still the user’s');
     });
   });
 
@@ -359,14 +360,22 @@ void main() {
     expect(find.text('About this chapter'), findsNothing);
   });
 
-  testWidgets('shows the note the file wrote before the move, read only', (
-    tester,
-  ) async {
+  testWidgets('as a page, shows the note the file wrote before the move, read '
+      'only; under the moves, which have it, not', (tester) async {
     fixture.dispose();
     fixture = await openSession(introducedChapter);
     // 1. d4, then its variation 1. c4, which the note introduces.
     fixture.session.cursor.goTo(NodePath.of([1]));
     await pump(tester);
+    expect(find.text('Before this move'), findsNothing);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Scaffold(
+          body: CommentField(session: fixture.session, fill: true),
+        ),
+      ),
+    );
     expect(find.text('Before this move'), findsOneWidget);
     expect(find.text('A sideline.'), findsOneWidget);
     expect(find.text('[%eval 0.05]'), findsNothing);
@@ -375,6 +384,151 @@ void main() {
       isEmpty,
       reason: 'the field still edits the comment after the move',
     );
+  });
+
+  testWidgets('a note asked for has the caret, whether its box is there yet '
+      'or not', (tester) async {
+    bool typing() => tester
+        .widget<TextField>(find.byType(TextField).first)
+        .focusNode!
+        .hasFocus;
+    final cursor = fixture.session.cursor
+      ..goTo(sicilian)
+      ..noteAsked.value = sicilian;
+    await pump(tester);
+    await tester.pump();
+    expect(typing(), isTrue);
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pump();
+    cursor.noteAsked.value = sicilian;
+    await tester.pumpAndSettle();
+    expect(typing(), isTrue);
+    expect(cursor.noteAsked.value, isNull);
+    // The board went elsewhere before the box took the keys.
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pump();
+    cursor
+      ..noteAsked.value = sicilian
+      ..goTo(const NodePath.root());
+    await tester.pumpAndSettle();
+    expect(typing(), isFalse);
+  });
+
+  group('the caret', () {
+    TextEditingController words(WidgetTester tester) =>
+        tester.widget<TextField>(find.byType(TextField).first).controller!;
+
+    testWidgets('is where it was when the window comes back', (tester) async {
+      fixture.session.cursor.goTo(sicilian);
+      await pump(tester);
+      await tester.tap(find.byType(TextField).first);
+      await tester.pumpAndSettle();
+      words(tester).selection = const TextSelection.collapsed(offset: 3);
+      await tester.pump();
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+        await tester.pumpAndSettle();
+      }
+      expect(words(tester).selection.baseOffset, 3);
+    }, variant: TargetPlatformVariant.desktop());
+
+    testWidgets('goes where refused words, which are on screen, are clicked', (
+      tester,
+    ) async {
+      fixture.session.cursor.goTo(sicilian);
+      await pump(tester);
+      await tester.enterText(find.byType(TextField).first, 'a } b and more');
+      await blur(tester);
+      await tester.pumpAndSettle();
+      await tester.tapAt(
+        tester.getTopLeft(find.byType(EditableText).first) + const Offset(1, 8),
+      );
+      await tester.pumpAndSettle();
+      expect(words(tester).selection.baseOffset, 0);
+    }, variant: TargetPlatformVariant.desktop());
+  });
+
+  group('undoing in the box', () {
+    final closed = NodePath.of([0, 1]);
+    const typed = Duration(seconds: 1); // what the box takes as one change
+    Future<void> undo(WidgetTester tester) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump(typed);
+    }
+
+    String shown(WidgetTester tester) => tester
+        .widget<EditableText>(find.byType(EditableText).first)
+        .controller
+        .text;
+
+    for (final (how, wait) in [
+      ('', typed),
+      (' left while typing', Duration.zero),
+    ]) {
+      testWidgets('never brings back the words of a move$how', (tester) async {
+        fixture.session.cursor.goTo(sicilian);
+        await pump(tester);
+        await tester.enterText(find.byType(TextField).first, 'Mine');
+        await tester.pump(wait);
+        // Clicked in the moves: the box keeps the keys.
+        fixture.session.cursor.goTo(closed);
+        await tester.pump();
+        await tester.pump(wait);
+        await undo(tester);
+        expect(shown(tester), 'Closed');
+        await blur(tester);
+        await tester.pumpAndSettle();
+        expect(fixture.session.commentAt(closed), 'Closed');
+        expect(fixture.session.commentAt(sicilian), 'Mine [%eval 0.30]');
+      }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+    }
+
+    testWidgets('goes back to the words the note had', (tester) async {
+      fixture.session.cursor.goTo(sicilian);
+      await pump(tester);
+      await tester.tap(find.byType(TextField).first);
+      await tester.pump(typed);
+      fixture.session.cursor.goTo(closed);
+      await tester.pump(typed);
+      await tester.pump(typed);
+      await tester.enterText(find.byType(TextField).first, 'Closed, slowly');
+      await tester.pump(typed);
+      await undo(tester);
+      expect(shown(tester), 'Closed');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+  });
+
+  testWidgets('a note asked for on a move since left is not asked for when it '
+      'is gone back to', (tester) async {
+    fixture.session.cursor
+      ..goTo(sicilian)
+      ..noteAsked.value = sicilian
+      ..goTo(const NodePath.root())
+      ..goTo(sicilian);
+    await pump(tester);
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(find.byType(TextField).first);
+    expect(field.focusNode!.hasFocus, isFalse);
+  });
+
+  testWidgets('a box that waits has no scrollbar for the words it hides', (
+    tester,
+  ) async {
+    fixture.session.cursor.goTo(sicilian);
+    fixture.session.setComment(sicilian, 'Words. ' * 60);
+    await pump(tester);
+    double? bar() => ScrollbarTheme.of(
+      tester.element(find.byType(TextField).first),
+    ).thickness?.resolve({});
+    expect(bar(), 0);
+    await tester.tap(find.byType(TextField).first);
+    await tester.pumpAndSettle();
+    expect(bar(), isNot(0));
   });
 
   testWidgets('has no such label for a move nothing introduces', (

@@ -20,8 +20,10 @@ import '../../storage/document_ref.dart';
 import '../../storage/operation_id.dart';
 import '../../storage/pgn_document_store.dart' as store;
 import '../../storage/reference_change.dart';
+import '../board/pointed_move.dart';
 import '../latest.dart';
 import '../reading/comment_line.dart';
+import '../reading/line_folds.dart';
 import 'document_access.dart';
 import 'document_history.dart';
 import 'document_projection.dart';
@@ -38,10 +40,9 @@ part 'document_steps.dart';
 part 'external_document_edits.dart';
 
 /// The active immutable chapter, file and edits. DocumentSaver owns
-/// persistence and [DocumentCursor] where the reader is in the document. The
-/// board, move list and panels derive their state from here. This notifies
-/// for document changes, the cursor for navigation, and anyChange for both.
-/// A new chapter is installed before its cursor.
+/// persistence and [DocumentCursor] where the reader is. The board, move list
+/// and panels derive from here. This notifies for document changes, the cursor
+/// for navigation, anyChange for both; a new chapter is in before its cursor.
 final class DocumentSession extends ChangeNotifier {
   DocumentSession(this._store, this._saver) {
     _shown = (chapter: _analysis.board.chapter, view: null);
@@ -90,11 +91,11 @@ final class DocumentSession extends ChangeNotifier {
   /// later save still checks that revision; external edits cannot be
   /// overwritten. The saves under them keep their undo while that revision
   /// is the file's. A chapter the changes left no line of gives way to one
-  /// they have.
-  void restoreDraft(RetainedDraft draft) {
+  /// they have. The board keeps its game, or with [goThere] takes the draft's.
+  void restoreDraft(RetainedDraft draft, {bool goThere = false}) {
     if (_source == null) return;
     final before = _chapter;
-    final shown = _shown = _partUp(draft.shown);
+    final shown = _shown = _partUp(draft.shown, stay: !goThere);
     _named(shown.view);
     _held = draft.held;
     _ended = null;
@@ -136,6 +137,7 @@ final class DocumentSession extends ChangeNotifier {
     () => tree,
     () => _shownTo,
     () => cursorStays,
+    this,
   );
 
   /// Why the last edit did not happen; the standing refusal of a document
@@ -345,6 +347,7 @@ final class DocumentSession extends ChangeNotifier {
   @override
   void notifyListeners() {
     cursor.closeCommentLine();
+    cursor.folds.follow();
     super.notifyListeners();
   }
 
@@ -458,6 +461,7 @@ final class DocumentSession extends ChangeNotifier {
         ? source.inFile(ref.path)
         : ref;
     _notes.moved(source, moved);
+    cursor.folds.renamed(source, moved);
     _file = (ref: moved, readOnly: _readOnly);
     _shown = renamedShown(_shown!, moved.fileName);
     _steps.renamed(moved.fileName);
@@ -465,21 +469,26 @@ final class DocumentSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The open document was deleted, so the analysis board comes up rather
-  /// than a chapter whose file is now in recovery.
+  /// The open document was deleted: an empty board comes up, not the analysis
+  /// last up, which is another tab's; a document being read still arrives.
   void closed() {
     if (_source == null) return;
+    _reads.drop(_source!.path);
     _editors.commit();
-    _reads.drop();
     _setAsideUndo = null;
-    _analysis.putUp();
+    _analysis.putUpEmpty();
   }
 
   /// The analysis board as it was left or, given [board], [board] on a new
   /// one, or on the one up when nothing was played or edited on it. False
   /// when another document was asked for meanwhile, or the session went.
-  Future<bool> showAnalysisBoard([Chapter? board, CopySaved? copy]) =>
-      _analysis.show(board, copy);
+  /// [passing] is one of many positions looked at in turn: the next takes
+  /// its place unless something was done on it.
+  Future<bool> showAnalysisBoard([
+    Chapter? board,
+    CopySaved? copy,
+    bool passing = false,
+  ]) => _analysis.show(board, copy, passing: passing);
 
   Future<bool> restoreAnalysisPage(KeptBoard page, [CopySaved? copy]) =>
       _analysis.restore(page, copy);
@@ -882,7 +891,10 @@ final class DocumentSession extends ChangeNotifier {
           section ?? view.section,
         );
         _land(withReferenceChanges(landed, references), writes: true);
-        if (section != null && from != null) _notes.moved(from, _source!);
+        if (section != null && from != null) {
+          _notes.moved(from, _source!);
+          cursor.folds.renamed(from, _source!);
+        }
         if (!games.keepsPlaces) _arrangement++;
         cursor._place(samePathIn(before, _chapter!.tree, cursor.value));
     }

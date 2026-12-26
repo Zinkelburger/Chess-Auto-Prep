@@ -4,8 +4,10 @@ import 'package:path/path.dart' as p;
 import '../../chess/players/player.dart';
 import '../../diagnostics/log.dart';
 import '../../ui/attempting.dart';
+import '../../ui/dialog_content.dart';
 import '../../ui/form_dialog.dart';
 import '../../ui/list_row.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import 'players.dart';
 import 'saved_games.dart';
@@ -27,8 +29,7 @@ Future<Removal?> removePlayer(
     context: context,
     builder: (context) => AlertDialog(
       title: Text('Remove “${player.name}”?'),
-      content: SizedBox(
-        width: dialogNarrow,
+      content: DialogContent(
         child: Text(
           deleted == 0
               ? [
@@ -230,7 +231,7 @@ class _PlayerDialogState extends State<_PlayerDialog>
     busy: busy,
     canFail: true,
     problem: problem,
-    body: SingleChildScrollView(
+    body: DialogFields(
       child: Form(
         key: _form,
         child: Column(
@@ -365,20 +366,28 @@ class _ImportDialogState extends State<_ImportDialog>
     canFail: true,
     problem: problem,
     body: SizedBox(
-      height: dialogListHeight,
+      height: dialogListHeight * textScaleOf(context),
       child: Column(
         children: [
-          TextField(
-            controller: _text,
-            minLines: 5,
-            maxLines: 8,
-            decoration: const InputDecoration(
-              labelText: 'Table or opponents JSON',
+          // All the room is for pasting into until there are players to
+          // show, so that the dialog keeps its size and none of it is empty.
+          Expanded(
+            child: TextField(
+              controller: _text,
+              autofocus: true,
+              expands: true,
+              maxLines: null,
+              textAlignVertical: TextAlignVertical.top,
+              decoration: const InputDecoration(
+                labelText:
+                    'Table with headings (Name, Rating, Chess.com, Lichess) '
+                    'or opponents JSON',
+              ),
+              onChanged: (_) => setState(() => _preview = null),
             ),
-            onChanged: (_) => setState(() => _preview = null),
           ),
-          const SizedBox(height: Space.m),
           if (_preview case final preview?) ...[
+            const SizedBox(height: Space.m),
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
@@ -389,6 +398,7 @@ class _ImportDialogState extends State<_ImportDialog>
             ),
             const SizedBox(height: Space.xs),
             Expanded(
+              flex: 2,
               child: ListView.builder(
                 itemCount: preview.length,
                 itemExtent: rowExtent(context, twoLineRowHeight),

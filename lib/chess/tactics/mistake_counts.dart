@@ -25,29 +25,22 @@ final class MistakeCounts {
     inaccuracies: inaccuracies + (kind == MistakeKind.inaccuracy ? 1 : 0),
   );
 
-  /// `1?? 2?`, as a game's row prints them: only the kinds the game has,
-  /// and `clean` for a game with none.
-  String get glyphs {
-    final marks = [
-      if (blunders > 0) '$blunders??',
-      if (mistakes > 0) '$mistakes?',
-      if (inaccuracies > 0) '$inaccuracies?!',
-    ];
-    return marks.isEmpty ? 'clean' : marks.join(' ');
-  }
+  /// `1 blunder`, as a game's row says it: the worst kind the game has, and
+  /// `clean` for a game with none. [words] has them all.
+  String get worst => _said.firstOrNull ?? 'clean';
 
   /// `1 blunder, 2 inaccuracies`, or `No mistakes`.
-  String get words {
-    final said = [
-      for (final (n, kind) in [
-        (blunders, MistakeKind.blunder),
-        (mistakes, MistakeKind.mistake),
-        (inaccuracies, MistakeKind.inaccuracy),
-      ])
-        if (n > 0) '$n ${n == 1 ? kind.word : kind.plural}',
-    ];
-    return said.isEmpty ? 'No mistakes' : said.join(', ');
-  }
+  String get words => _said.isEmpty ? 'No mistakes' : _said.join(', ');
+
+  /// Each kind the game has, the worst first.
+  List<String> get _said => [
+    for (final (n, kind) in [
+      (blunders, MistakeKind.blunder),
+      (mistakes, MistakeKind.mistake),
+      (inaccuracies, MistakeKind.inaccuracy),
+    ])
+      if (n > 0) '$n ${n == 1 ? kind.word : kind.plural}',
+  ];
 
   List<int> get _json => [blunders, mistakes, inaccuracies];
 
@@ -110,7 +103,20 @@ Map<String, MistakeCounts> mistakesIn(String preamble) {
 /// replaced where it is, or put right after the analysed-games line.
 String withMistakes(String preamble, Map<String, MistakeCounts> counts) {
   if (counts.isEmpty) return preamble;
-  final all = {...mistakesIn(preamble), ...counts};
+  return _holding(preamble, {...mistakesIn(preamble), ...counts});
+}
+
+/// [preamble] without the counts of [games].
+String withoutMistakes(String preamble, Set<String> games) {
+  final had = mistakesIn(preamble);
+  if (!had.keys.any(games.contains)) return preamble;
+  return _holding(preamble, {
+    for (final MapEntry(:key, :value) in had.entries)
+      if (!games.contains(key)) key: value,
+  });
+}
+
+String _holding(String preamble, Map<String, MistakeCounts> all) {
   final keys = all.keys.toList()..sort();
   final line =
       '$mistakeCountsPrefix'

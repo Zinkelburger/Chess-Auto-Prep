@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../ui/app_icons.dart';
 import '../../ui/app_keys.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
+import '../../ui/workspace_sizes.dart';
 import '../document/document_session.dart';
 
 /// The four buttons under the moves that walk the line: start, back,
@@ -14,9 +17,10 @@ class NavRow extends StatelessWidget {
     super.key,
     required this.session,
     this.book,
-    this.bookRoom = false,
+    this.onBook,
     this.leading,
     this.leadingWidth = navSwitchWidth,
+    this.tools,
   });
 
   final DocumentSession session;
@@ -28,40 +32,66 @@ class NavRow extends StatelessWidget {
   /// The room [leading] takes at the normal text size.
   final double leadingWidth;
 
-  /// Whether the opening book shows under the moves; its button leads the
-  /// row, as Lichess's does, where the layout offers it.
-  final ValueNotifier<bool>? book;
+  /// After the buttons, at the row's end: the way to the card's tools, their
+  /// symbol alone when told there is no room for the word. Its room is kept
+  /// whether or not it is there.
+  final Widget Function({required bool compact})? tools;
 
-  /// Whether the book button's place is kept without a [book], so the arrows
-  /// stay where they are when a layout that has one comes back.
-  final bool bookRoom;
+  /// Whether the opening book is in sight under the moves; its button leads
+  /// the row, as Lichess's does, where the layout offers it.
+  final ValueListenable<bool>? book;
+
+  /// Brings the book into sight, or shuts it.
+  final VoidCallback? onBook;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: session,
     builder: (context, _) {
-      final buttons = SizedBox(height: navRowHeight, child: _buttons());
-      final leading = this.leading;
-      if (leading == null) return buttons;
-      final before = Container(
-        height: navRowHeight,
-        alignment: Alignment.centerLeft,
-        padding: const EdgeInsets.only(left: Space.m),
-        child: leading,
-      );
       return LayoutBuilder(
         builder: (context, constraints) {
-          final needed =
-              MediaQuery.textScalerOf(context).scale(leadingWidth) +
-              navButtonWidth * (book == null && !bookRoom ? 4 : 5);
-          return constraints.maxWidth < needed
+          final scale = textScaleOf(context);
+          final leading = this.leading;
+          final tools = this.tools;
+          final arrows = navButtonWidth * (book == null ? 4 : 5);
+          final before = leading == null ? 0.0 : leadingWidth * scale;
+          final spare = constraints.maxWidth - arrows;
+          final toolsWidth = tools == null ? 0.0 : navToolsWidth * scale;
+          // The word goes before the switch does.
+          final compact = spare < before + toolsWidth;
+          final after = tools == null
+              ? 0.0
+              : compact
+              ? navButtonWidth
+              : toolsWidth;
+          final buttons = SizedBox(
+            height: navRowHeight,
+            child: Row(
+              children: [
+                Expanded(child: _buttons()),
+                if (tools != null)
+                  SizedBox(
+                    width: after,
+                    child: tools(compact: compact),
+                  ),
+              ],
+            ),
+          );
+          if (leading == null) return buttons;
+          final turn = Container(
+            height: navRowHeight,
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.only(left: Space.m),
+            child: leading,
+          );
+          return spare < before + after
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [before, buttons],
+                  children: [turn, buttons],
                 )
               : Row(
                   children: [
-                    before,
+                    turn,
                     Expanded(child: buttons),
                   ],
                 );
@@ -85,21 +115,7 @@ class NavRow extends StatelessWidget {
                     ? 'Hide the opening book'
                     : 'Show the opening book under the moves',
                 selected: open,
-                onPressed: () => book.value = !open,
-              ),
-            ),
-          ),
-        if (book == null && bookRoom)
-          const Flexible(
-            child: Visibility(
-              visible: false,
-              maintainState: true,
-              maintainAnimation: true,
-              maintainSize: true,
-              child: ToolButton(
-                icon: AppIcons.book,
-                tooltip: '',
-                onPressed: null,
+                onPressed: onBook,
               ),
             ),
           ),

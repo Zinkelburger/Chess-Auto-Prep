@@ -11,6 +11,7 @@ import '../../chess/repertoire_index.dart';
 import '../../storage/chapter_files.dart';
 import '../board/board_claim.dart';
 import '../document/document_session.dart';
+import 'book_moves.dart';
 import 'books.dart';
 import 'gap_walk.dart' show indexOfReply;
 import 'repertoire_shelf.dart';
@@ -108,10 +109,14 @@ final class RepertoireTree extends ChangeNotifier {
     required this._session,
     required this._shelf,
     required this._books,
-  }) {
+  }) : moves = BookMoves(session: _session, shelf: _shelf, books: _books) {
     _session.anyChange.addListener(_followTheBoard);
     _books.addListener(_refresh);
   }
+
+  /// What the active book plays, by position: where the rows come from, and
+  /// what marks its moves in every other table.
+  final BookMoves moves;
 
   /// Plies of a line's continuation a row shows.
   static const goesOnPlies = 8;
@@ -123,9 +128,6 @@ final class RepertoireTree extends ChangeNotifier {
 
   /// Which of the files count: the active book's.
   final Books _books;
-
-  /// The file on the board, indexed from the session's own tree.
-  ({GameTree tree, RepertoireIndex index})? _live;
 
   int _watching = 0;
   TreeState _state = const TreeReading();
@@ -194,6 +196,7 @@ final class RepertoireTree extends ChangeNotifier {
             onMove: play,
             lastMove: _off.last.uci,
             played: _session.cursor.playedOn(_off),
+            pointed: _session.cursor.pointed,
           );
     _refresh();
   }
@@ -202,18 +205,14 @@ final class RepertoireTree extends ChangeNotifier {
   Side get side => _session.orientation;
 
   /// How many files the repertoires of [side] are, once read.
-  int get fileCount => _inBook
-      .where((ref) => (_liveFor(ref) ?? _shelf.indexOf(ref))?.side == side)
-      .length;
+  int get fileCount => moves.chapters(side).length;
 
-  /// The chapters on the shelf that are in the active book.
-  Iterable<ChapterRef> get _inBook => _shelf.refs.where(_books.includes);
-
-  /// The files changed on disk: they are read again now if a pane is up,
+  /// The files changed on disk, or only the one at [path]: they are read
+  /// again now if a pane is up,
   /// else when one comes up, and only the ones whose bytes changed are
   /// parsed again. The board stays where it is, free board and all.
-  void forget() {
-    _shelf.forget();
+  void forget([String? path]) {
+    _shelf.forget(path);
     _refresh();
   }
 
@@ -279,43 +278,12 @@ final class RepertoireTree extends ChangeNotifier {
     _showHere();
   }
 
-  /// The file on the board when it is one of the repertoires, indexed from the
-  /// session's tree as it stands now.
-  RepertoireIndex? _liveFor(ChapterRef ref) {
-    final chapter = _session.chapter;
-    final tree = _session.tree;
-    if (_session.source != ref || chapter == null || tree == null) return null;
-    if (chapter.game != null) return null;
-    final live = _live;
-    // Playing the chapter from the other side keeps its tree.
-    if (live != null &&
-        identical(live.tree, tree) &&
-        live.index.side == chapter.side) {
-      return live.index;
-    }
-    final index = RepertoireIndex.of(tree, chapter.side);
-    _live = (tree: tree, index: index);
-    return index;
-  }
-
   void _showHere() {
     final fen = this.fen;
-    final key = fen.position;
     final side = this.side;
-    final merged = <String, List<(IndexedMove, ChapterRef)>>{};
-    var files = 0;
-    for (final ref in _inBook) {
-      final index = _liveFor(ref) ?? _shelf.indexOf(ref);
-      if (index == null || index.side != side) continue;
-      files++;
-      final moves = index.movesAt(key);
-      if (moves == null) continue;
-      for (final seen in moves.values) {
-        (merged[seen.node.uci] ??= []).add((seen, ref));
-      }
-    }
+    final merged = moves.seenAt(fen.position, side);
     final name = side == Side.white ? 'White' : 'Black';
-    if (files == 0) {
+    if (moves.chapters(side).isEmpty) {
       _show(TreeNothing('Your book has no $name chapters.'));
       return;
     }
@@ -370,6 +338,7 @@ final class RepertoireTree extends ChangeNotifier {
     _disposed = true;
     _session.anyChange.removeListener(_followTheBoard);
     _books.removeListener(_refresh);
+    moves.dispose();
     board.dispose();
     super.dispose();
   }

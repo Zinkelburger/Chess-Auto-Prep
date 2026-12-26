@@ -10,7 +10,7 @@ enum KeyPlace {
   squares('Chessboard square focus'),
   tabs('Focused tabs and list rows'),
   comment('Comment box'),
-  moveBox('Move box'),
+  moveBox('Typed move'),
   trainer('Training'),
   bughouse('Bughouse');
 
@@ -50,6 +50,22 @@ enum AppKey {
   ]),
   fullScreen('Full screen', KeyPlace.window, [
     SingleActivator(LogicalKeyboardKey.f11),
+  ]),
+
+  /// The row of tabs over every mode.
+  nextTab('Next tab', KeyPlace.window, [
+    SingleActivator(LogicalKeyboardKey.tab, control: true),
+  ]),
+  previousTab('Previous tab', KeyPlace.window, [
+    SingleActivator(LogicalKeyboardKey.tab, control: true, shift: true),
+  ]),
+  closeTab('Close tab', KeyPlace.window, [
+    SingleActivator(
+      LogicalKeyboardKey.keyW,
+      control: true,
+      includeRepeats: false,
+    ),
+    SingleActivator(LogicalKeyboardKey.keyW, meta: true, includeRepeats: false),
   ]),
   historyBack('Back to the last place', KeyPlace.window, [
     SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true),
@@ -122,6 +138,10 @@ enum AppKey {
   flip('Flip board', KeyPlace.board, [
     SingleActivator(LogicalKeyboardKey.keyF),
   ]),
+
+  /// Listed for the player to find. The letters are no keys of their own:
+  /// `MoveEntry` reads a move's first one, whatever the keyboard's layout.
+  typeMove('Play a move by typing it', KeyPlace.board, [], named: 'e4, Nf3'),
   undo('Undo', KeyPlace.board, [
     SingleActivator(LogicalKeyboardKey.keyZ, control: true),
     SingleActivator(LogicalKeyboardKey.keyZ, meta: true),
@@ -136,22 +156,15 @@ enum AppKey {
     SingleActivator(LogicalKeyboardKey.keyS, control: true),
     SingleActivator(LogicalKeyboardKey.keyS, meta: true),
   ]),
-  nextTab('Next tab', KeyPlace.board, [
-    SingleActivator(LogicalKeyboardKey.tab, control: true),
-  ]),
-  previousTab('Previous tab', KeyPlace.board, [
-    SingleActivator(LogicalKeyboardKey.tab, control: true, shift: true),
-  ]),
-  closeTab('Close tab', KeyPlace.board, [
-    SingleActivator(LogicalKeyboardKey.keyW, control: true),
-    SingleActivator(LogicalKeyboardKey.keyW, meta: true),
-  ]),
-
   commitComment('Finish the comment', KeyPlace.comment, [
     SingleActivator(LogicalKeyboardKey.enter, control: true),
     SingleActivator(LogicalKeyboardKey.enter, meta: true),
   ]),
-  clearMove('Clear the typed move', KeyPlace.moveBox, [
+  playMove('Play the typed move', KeyPlace.moveBox, [
+    SingleActivator(LogicalKeyboardKey.enter),
+    SingleActivator(LogicalKeyboardKey.numpadEnter),
+  ]),
+  clearMove('Put the typed move away', KeyPlace.moveBox, [
     SingleActivator(LogicalKeyboardKey.escape),
   ]),
 
@@ -204,6 +217,7 @@ enum AppKey {
     fullScreen,
     nextTab,
     previousTab,
+    closeTab,
   };
 
   /// Whether [event] is one of the window's keys that work while typing.

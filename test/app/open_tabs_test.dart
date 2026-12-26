@@ -53,16 +53,16 @@ void main() {
     final w = await launch(
       Settings(openTabs: [kidTab, benkoTab, threeTab], lastPlace: benkoTab),
     );
-    expect(titles(w), ['KID · Main', 'benko · Main', 'Viewer · three']);
+    expect(titles(w), ['KID', 'benko', 'three']);
     expect(w.session.source, benkoMain);
-    expect(w.store.opened, isNot(contains(kidMain)));
+    // KID is read all the same, as a chapter of the book in use.
     expect(w.store.opened, isNot(contains(three)));
 
     await w.requests.documents.select(three);
     expect(w.requests.mode, Mode.pgnViewer);
     expect(w.session.source, three);
     expect(w.session.game, 1);
-    expect(titles(w), ['KID · Main', 'benko · Main', 'Viewer · three']);
+    expect(titles(w), ['KID', 'benko', 'three']);
   });
 
   test('a chapter for Black comes up from the black side', () async {
@@ -81,7 +81,7 @@ void main() {
         ..remove(three)
         ..[kidMain] = const Unreadable('no permission'),
     );
-    expect(titles(w), ['benko · Main']);
+    expect(titles(w), ['benko']);
     expect(w.requests.status, isNull);
     expect(w.settings.value.openTabs, [benkoTab]);
   });
@@ -91,7 +91,7 @@ void main() {
       Settings(openTabs: [kidTab, benkoTab], lastPlace: benkoTab),
       disk: (w) => w.store.documents.remove(benkoMain),
     );
-    expect(titles(w), ['KID · Main', 'Repertoires · Analysis']);
+    expect(titles(w), ['KID', 'Analysis']);
     expect(w.session.isScratch, isTrue);
     expect(w.requests.status, isNull);
   });
@@ -105,7 +105,7 @@ void main() {
     );
     expect(w.requests.mode, Mode.pgnViewer);
     expect(w.session.isScratch, isTrue);
-    expect(titles(w), ['Viewer · three', 'Viewer · Analysis']);
+    expect(titles(w), ['three', 'Analysis']);
   });
 
   test('going to a mode brings up its tab of the last run', () async {

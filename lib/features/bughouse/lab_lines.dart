@@ -9,6 +9,8 @@ import '../../chess/bughouse/table.dart';
 import '../../ui/action_context_menu.dart';
 import '../../ui/app_action.dart';
 import '../../ui/app_icons.dart';
+import '../../ui/bughouse_sizes.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../../workspace/board/line_preview.dart';
 import '../../workspace/board/preview_target.dart';
@@ -22,7 +24,7 @@ typedef _Hovered = ({
   Crazyhouse board,
   String uci,
   Side orientation,
-  Offset anchor,
+  Rect anchor,
 });
 
 /// Moves of an engine line shown in a row.
@@ -99,7 +101,7 @@ class _BoardLineRowsState extends State<BoardLineRows> {
   }
 
   /// The board appears once the pointer has rested on a move.
-  void _hover(PvStep step, Offset anchor) {
+  void _hover(PvStep step, Rect anchor) {
     _hovered.rest(
       () => (
         board: step.after.board(step.board),
@@ -215,7 +217,7 @@ class _LineRow extends StatelessWidget {
   final VoidCallback onEnter;
   final VoidCallback onExit;
   final VoidCallback onTap;
-  final void Function(PvStep step, Offset anchor) onHover;
+  final void Function(PvStep step, Rect anchor) onHover;
   final VoidCallback onLeave;
   final ValueChanged<int> onPlay;
   final List<AppAction> Function() menu;
@@ -275,7 +277,7 @@ class _LineRow extends StatelessWidget {
                   message: scoreHint,
                   waitDuration: previewDelay,
                   child: SizedBox(
-                    width: labScoreWidth,
+                    width: labScoreWidth * textScaleOf(context),
                     child: Text(
                       score,
                       style: monoText.copyWith(

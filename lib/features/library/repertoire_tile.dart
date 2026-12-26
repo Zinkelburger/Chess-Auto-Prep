@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../storage/chapter_files.dart';
 import '../../ui/app_icons.dart';
-import '../../ui/choice_dialog.dart';
 import '../../ui/confirm_dialog.dart';
 import '../../ui/list_row.dart';
 import '../../ui/name_dialog.dart';
-import '../../ui/relative_time.dart';
 import '../../ui/row_actions.dart';
 import '../../ui/theme.dart';
+import 'chapter_actions.dart';
 import 'library.dart';
 import 'library_messages.dart';
 import 'library_state.dart';
@@ -25,6 +24,7 @@ class RepertoireTile extends StatelessWidget {
     required this.onOpen,
     required this.onMade,
     this.due = 0,
+    this.dueInChapter,
     this.onTrain,
   });
 
@@ -41,6 +41,9 @@ class RepertoireTile extends StatelessWidget {
   /// How many of its lines are due.
   final int due;
 
+  /// How many of one of its chapters are; null while that is not known.
+  final int? Function(ChapterRef chapter)? dueInChapter;
+
   /// Trains the repertoire whole; null where nothing is trained.
   final VoidCallback? onTrain;
 
@@ -53,6 +56,7 @@ class RepertoireTile extends StatelessWidget {
           library: library,
           folder: folder,
           expanded: expanded,
+          holdsOpen: folder.chapters.contains(selected),
           onToggle: onToggle,
           onMade: onMade,
           due: due,
@@ -64,7 +68,9 @@ class RepertoireTile extends StatelessWidget {
               library: library,
               chapter: chapter,
               open: chapter == selected,
+              due: dueInChapter?.call(chapter) ?? 0,
               onOpen: () => onOpen(chapter),
+              onRestored: onOpen,
             ),
       ],
     );
@@ -76,6 +82,7 @@ class _RepertoireRow extends StatelessWidget {
     required this.library,
     required this.folder,
     required this.expanded,
+    required this.holdsOpen,
     required this.onToggle,
     required this.onMade,
     required this.due,
@@ -85,20 +92,20 @@ class _RepertoireRow extends StatelessWidget {
   final Library library;
   final RepertoireFolder folder;
   final bool expanded;
+
+  /// The chapter the workspace has open is one of its chapters.
+  final bool holdsOpen;
   final VoidCallback onToggle;
 
   final ValueChanged<ChapterRef> onMade;
   final int due;
   final VoidCallback? onTrain;
 
-  String get _subtitle {
+  /// The whole name, with what the row has no room to say.
+  String get _more {
     final chapters = folder.chapters.length;
-    final counted = chapters == 1 ? '1 chapter' : '$chapters chapters';
-    return [
-      counted,
-      if (due > 0) '$due due',
-      'Modified ${relativeTime(folder.modified)}',
-    ].join(' · ');
+    return '${folder.name}\n'
+        '${chapters == 1 ? '1 chapter' : '$chapters chapters'}';
   }
 
   Future<void> _rename(BuildContext context) async {
@@ -141,9 +148,7 @@ class _RepertoireRow extends StatelessWidget {
     final yes = await confirmAction(
       context,
       title: 'Delete repertoire “${folder.name}”?',
-      message:
-          'Its chapters can be restored from Deleted chapters under this '
-          'list.',
+      message: 'Its chapters can be restored from Deleted chapters.',
       confirm: 'Delete',
     );
     if (!yes || !context.mounted) return;
@@ -182,10 +187,8 @@ class _RepertoireRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     return ListRow(
       onTap: onToggle,
-      height: twoLineRowHeight,
       padding: const EdgeInsets.fromLTRB(Space.s, 0, Space.xs, 0),
       menu: _actions(context),
       child: Row(
@@ -196,27 +199,23 @@ class _RepertoireRow extends StatelessWidget {
           ),
           const SizedBox(width: Space.xs),
           Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Tooltip(
-                  message: folder.name,
-                  child: Text(
-                    folder.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                Text(
-                  _subtitle,
-                  style: text.labelSmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+            child: Tooltip(
+              message: _more,
+              child: Text(
+                folder.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                // Folded, it still says that what is open is in it.
+                style: holdsOpen && !expanded
+                    ? TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.primary,
+                      )
+                    : null,
+              ),
             ),
           ),
+          if (due > 0) RowFact('$due due'),
         ],
       ),
     );
@@ -228,7 +227,9 @@ class _ChapterRow extends StatelessWidget {
     required this.library,
     required this.chapter,
     required this.open,
+    required this.due,
     required this.onOpen,
+    required this.onRestored,
   });
 
   final Library library;
@@ -237,98 +238,31 @@ class _ChapterRow extends StatelessWidget {
   /// This is the chapter the workspace has open.
   final bool open;
 
+  /// How many of its lines are due.
+  final int due;
+
   final VoidCallback onOpen;
 
-  Future<void> _rename(BuildContext context) async {
-    final name = await showNameDialog(
-      context,
-      title: 'Rename chapter',
-      label: 'Chapter name',
-      confirm: 'Rename',
-      initial: chapter.name,
-    );
-    if (name == null || name == chapter.name || !context.mounted) return;
-    await announce(
-      context,
-      library.renameChapter(chapter, name),
-      thing: 'chapter',
-      name: name,
-      failed: 'Could not rename the chapter.',
-      reload: library.reloadOpenChapter,
-    );
-  }
-
-  /// The repertoires this chapter is not already in, picked from a searchable
-  /// list rather than a menu of every one of them.
-  Future<void> _move(BuildContext context) async {
-    final to = await showChoiceDialog<RepertoireFolder>(
-      context,
-      title: 'Move "${chapter.name}" to',
-      options: [
-        for (final folder in library.repertoires)
-          if (folder.name != chapter.repertoire) folder,
-      ],
-      label: (folder) => folder.name,
-      hint: 'Search repertoires',
-      empty: 'There is no other repertoire to move it to.',
-    );
-    if (to == null || !context.mounted) return;
-    await announce(
-      context,
-      library.moveChapter(chapter, to),
-      thing: 'chapter',
-      name: chapter.name,
-      failed: 'Could not move the chapter.',
-      reload: library.reloadOpenChapter,
-    );
-  }
-
-  Future<void> _delete(BuildContext context) async {
-    final yes = await confirmAction(
-      context,
-      title: 'Delete chapter “${chapter.name}”?',
-      message: library.sharesFile(chapter)
-          ? 'Its games, including edits you have just made, will be taken '
-                'out of the course file they share.'
-          : 'The chapter, including edits you have just made, can be '
-                'restored from Deleted chapters under this list.',
-      confirm: 'Delete',
-    );
-    if (!yes || !context.mounted) return;
-    await announce(
-      context,
-      library.deleteChapter(chapter),
-      thing: 'chapter',
-      name: chapter.name,
-      failed: 'Could not delete the chapter.',
-      reload: library.reloadOpenChapter,
-    );
-  }
+  /// See [chapterActions].
+  final ValueChanged<ChapterRef> onRestored;
 
   @override
   Widget build(BuildContext context) {
     return ListRow(
       selected: open,
       onTap: onOpen,
-      padding: const EdgeInsets.fromLTRB(Space.l + Space.m, 0, Space.xs, 0),
-      menu: [
-        rowAction(
-          'Rename…',
-          () => _rename(context),
-          busy: library.busy,
-          icon: AppIcons.edit,
-        ),
-        rowAction('Move to…', () => _move(context), busy: library.busy),
-        rowAction(
-          'Delete…',
-          () => _delete(context),
-          busy: library.busy,
-          icon: AppIcons.delete,
-        ),
-      ],
-      child: Tooltip(
-        message: chapter.name,
-        child: Text(chapter.name, overflow: TextOverflow.ellipsis),
+      padding: const EdgeInsets.fromLTRB(Space.xl + Space.l, 0, Space.xs, 0),
+      menu: chapterActions(context, library, chapter, onRestored: onRestored),
+      child: Row(
+        children: [
+          Expanded(
+            child: Tooltip(
+              message: chapter.name,
+              child: Text(chapter.name, overflow: TextOverflow.ellipsis),
+            ),
+          ),
+          if (due > 0) RowFact('$due due'),
+        ],
       ),
     );
   }

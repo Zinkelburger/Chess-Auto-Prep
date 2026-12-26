@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../chess/pgn/analysis_board.dart';
 import '../../chess/pgn/comment_edits.dart' show isGlyph, isPositionGlyph;
 import '../../chess/pgn/comment_text.dart';
 import '../../chess/pgn/game_tree.dart';
@@ -7,7 +8,9 @@ import '../../chess/pgn/study.dart';
 import '../../storage/disk_problems.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/app_keys.dart';
+import '../../ui/app_menu.dart';
 import '../../ui/listening_state.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../../ui/toggle_chip.dart';
 import '../../ui/tool_button.dart';
@@ -18,8 +21,10 @@ import '../document/save_copy.dart';
 import '../document/session_results.dart';
 import 'comment_field.dart';
 
-/// Everything about changing the document, under the moves: Done, Undo, the
-/// save state, the six glyphs and the note on the move the board is on.
+/// Everything about changing the document, under the moves, in two lines:
+/// Undo, the marks and what became of the words; then the note on the move
+/// the board is on, one line until it is typed in. What there is to answer —
+/// edits to save, a save that failed — has a line of its own over them.
 /// Where the card has `Read | Edit` at its foot, that is what closes it,
 /// and the strip has no Done of its own.
 ///
@@ -39,13 +44,20 @@ class EditStrip extends StatefulWidget {
     required this.saver,
     required this.editing,
     this.onSave,
-    this.commentInNote = false,
+    this.note = true,
+    this.marks = true,
     this.studyTools = false,
     this.done = true,
   });
 
   final DocumentSession session;
-  final bool commentInNote;
+
+  /// Whether the note is written here; not while the Notes tab has it.
+  final bool note;
+
+  /// Whether the strip has its marks and note at all; not under a tool that
+  /// is not about the move on the board. What needs an answer still shows.
+  final bool marks;
   final bool studyTools;
 
   /// Whether the strip has its own Done to close it.
@@ -147,6 +159,7 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
         // so the strip keeps its room with nothing about the move in it.
         final waits = widget.session.handEditsWait;
         final editing =
+            widget.marks &&
             widget.editing.value &&
             widget.session.chapter != null &&
             widget.session.shownTo == null &&
@@ -179,7 +192,7 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _stateRow(editing, state),
+              if (!editing || _asks(state)) _stateRow(state),
               if (_waysOut(state) case final reload? when !holding)
                 _WaysOut(
                   reload: reload,
@@ -190,18 +203,17 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
                 ),
               if (refusal != null) _Notice(_refusalNotice(refusal)),
               if (_notice case final notice?) _Notice(notice),
-              if (editing)
-                Visibility(
-                  visible: !waits,
-                  maintainState: true,
-                  maintainAnimation: true,
-                  maintainSize: true,
-                  child: _MoveTools(
+              if (editing) ...[
+                _toolRow(state, waits: waits),
+                _UnlessWaiting(
+                  waits: waits,
+                  child: _MoveNote(
                     session: widget.session,
                     studyTools: widget.studyTools,
-                    note: !widget.commentInNote,
+                    note: widget.note,
                   ),
                 ),
+              ],
             ],
           ),
         );
@@ -212,19 +224,21 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
   /// Whether the strip offers Save: edits are held off the file.
   bool get _held => widget.session.hasHeldEdits || widget.session.holdsEdits;
 
-  /// Done, Undo and Redo, then what became of the words, then what can be
-  /// done about them: on one line, or under each other in a pane too narrow
-  /// for the words to be read between the buttons.
-  Widget _stateRow(bool editing, SaveState state) => LayoutBuilder(
+  /// Whether what became of the words needs an answer or a sentence, which
+  /// the end of the row of marks has no room for.
+  bool _asks(SaveState state) => _held || _trouble(state);
+
+  /// What became of the words, then what can be done about them: on one line,
+  /// or under each other in a pane too narrow for the words to be read beside
+  /// the buttons.
+  Widget _stateRow(SaveState state) => LayoutBuilder(
     builder: (context, box) {
-      final before = editing ? _editingButtons() : const <Widget>[];
       final after = _wayButtons(state);
-      final needed = after.isEmpty ? editStripBreak : editStripHeldBreak;
-      if (box.maxWidth >= MediaQuery.textScalerOf(context).scale(needed)) {
+      if (after.isEmpty) return _stateWords(state);
+      if (box.maxWidth >=
+          MediaQuery.textScalerOf(context).scale(editStripBreak)) {
         return Row(
           children: [
-            ...before,
-            if (before.isNotEmpty) const SizedBox(width: Space.s),
             Expanded(child: _stateWords(state)),
             for (final button in after) ...[
               const SizedBox(width: Space.s),
@@ -236,35 +250,67 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (before.isNotEmpty) Wrap(children: before),
           _stateWords(state),
-          if (after.isNotEmpty) Wrap(spacing: Space.s, children: after),
+          Wrap(spacing: Space.s, children: after),
         ],
       );
     },
   );
 
-  List<Widget> _editingButtons() => [
-    if (widget.done)
-      Padding(
-        padding: const EdgeInsets.only(right: Space.s),
-        // Save, while there is something to save, is the filled one.
-        child: _held
-            ? OutlinedButton(
-                onPressed: () => widget.editing.value = false,
-                style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                ),
-                child: const Text('Done'),
-              )
-            : FilledButton(
-                onPressed: () => widget.editing.value = false,
-                style: FilledButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                ),
-                child: const Text('Done'),
-              ),
-      ),
+  /// Undo and Redo, the marks, and at the end whether the words are saved;
+  /// in a pane too narrow for them all, under each other.
+  Widget _toolRow(SaveState state, {required bool waits}) {
+    final marks = _UnlessWaiting(
+      waits: waits,
+      child: _Marks(session: widget.session),
+    );
+    final said = _asks(state) ? null : _stateWords(state);
+    return LayoutBuilder(
+      builder: (context, box) =>
+          box.maxWidth >= MediaQuery.textScalerOf(context).scale(editToolsBreak)
+          ? Row(
+              children: [
+                if (widget.done) ...[
+                  _doneButton(),
+                  const SizedBox(width: Space.s),
+                ],
+                ..._stepButtons(),
+                const SizedBox(width: Space.s),
+                Expanded(child: marks),
+                ?said,
+              ],
+            )
+          : Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: Space.s,
+              children: [
+                if (widget.done) _doneButton(),
+                Row(mainAxisSize: MainAxisSize.min, children: _stepButtons()),
+                ?said,
+                marks,
+              ],
+            ),
+    );
+  }
+
+  /// Save, while there is something to save, is the filled one.
+  Widget _doneButton() {
+    void close() => widget.editing.value = false;
+    const compact = VisualDensity.compact;
+    return _held
+        ? OutlinedButton(
+            onPressed: close,
+            style: OutlinedButton.styleFrom(visualDensity: compact),
+            child: const Text('Done'),
+          )
+        : FilledButton(
+            onPressed: close,
+            style: FilledButton.styleFrom(visualDensity: compact),
+            child: const Text('Done'),
+          );
+  }
+
+  List<Widget> _stepButtons() => [
     ToolButton(
       icon: AppIcons.undo,
       tooltip: AppKey.undo.tip('Undo'),
@@ -278,6 +324,10 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
   ];
 
   Widget _stateWords(SaveState state) => switch (widget.session) {
+    // Nothing on it yet is nothing to save.
+    DocumentSession(isScratch: true, :final chapter?)
+        when isBlankBoard(chapter) =>
+      const SizedBox.shrink(),
     DocumentSession(isScratch: true) => const _Notice('Not saved'),
     DocumentSession(hasHeldEdits: true, readOnly: _?) => const _Notice(
       'Unsaved changes · this file is read-only',
@@ -325,9 +375,27 @@ bool _trouble(SaveState state) =>
     state is DocumentReadOnly ||
     state is DocumentFollowing;
 
-/// The glyphs, the quiz markers and the note of the move the board is on.
-class _MoveTools extends StatelessWidget {
-  const _MoveTools({
+/// [child], or its room kept empty while something else has the board: what
+/// it would say is about a move that is not the one on the board.
+class _UnlessWaiting extends StatelessWidget {
+  const _UnlessWaiting({required this.waits, required this.child});
+
+  final bool waits;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Visibility(
+    visible: !waits,
+    maintainState: true,
+    maintainAnimation: true,
+    maintainSize: true,
+    child: child,
+  );
+}
+
+/// The quiz markers and the note of the move the board is on.
+class _MoveNote extends StatelessWidget {
+  const _MoveNote({
     required this.session,
     required this.studyTools,
     required this.note,
@@ -341,19 +409,14 @@ class _MoveTools extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const SizedBox(height: Space.s),
-      Wrap(
-        spacing: Space.m,
-        runSpacing: Space.xs,
-        children: [
-          _Glyphs(session: session),
-          _Glyphs(session: session, position: true),
-        ],
-      ),
       if (studyTools && !session.cursor.value.isRoot)
         _QuizControls(session: session),
-      const SizedBox(height: Space.s),
-      if (note) CommentField(session: session),
+      if (note)
+        Padding(
+          // Room for the field's name on its border while it is typed in.
+          padding: const EdgeInsets.only(top: Space.s),
+          child: CommentField(session: session),
+        ),
     ],
   );
 }
@@ -470,87 +533,169 @@ class _Notice extends StatelessWidget {
       Text(text, style: Theme.of(context).textTheme.bodySmall);
 }
 
-/// The six marks a reader prints after a move, one at a time: pressing the
-/// one the move has takes it off. Off at the start position, which is not a
-/// move. It follows the cursor itself; the strip around it does not.
-class _Glyphs extends StatelessWidget {
-  const _Glyphs({required this.session, this.position = false});
-  final bool position;
+/// The marks a reader prints after a move, one at a time of each kind: the
+/// six on the move, each a button, then one for the position it leads to,
+/// whose menu says in words what each of its eight means. Pressing the one
+/// the move has takes it off. Off at the start position, which is not a move.
+class _Marks extends StatelessWidget {
+  const _Marks({required this.session});
 
   final DocumentSession session;
 
-  List<int> get _nags =>
-      position ? [10, 13, 14, 15, 16, 17, 18, 19] : [3, 1, 5, 6, 2, 4];
+  static const _onMove = [3, 1, 5, 6, 2, 4];
+  static const _onPosition = [10, 13, 14, 16, 18, 15, 17, 19];
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: session.cursor,
-    builder: (context, at, _) => _buttons(at),
+    builder: (context, at, _) {
+      final nags = session.cursor.currentMove?.nags;
+      // The file may write `=` another way than this strip does.
+      String? chosen(bool Function(int nag) kind) =>
+          switch (nags?.where(kind).firstOrNull) {
+            final nag? => nagGlyph(nag),
+            null => null,
+          };
+      final onMove = chosen(isGlyph);
+      final onPosition = chosen(isPositionGlyph);
+      return Wrap(
+        children: [
+          for (final nag in _onMove)
+            _GlyphButton(
+              glyph: nagGlyph(nag)!,
+              meaning: nagMeaning(nag)!,
+              selected: nagGlyph(nag) == onMove,
+              onPressed: nags == null
+                  ? null
+                  : () => _set(at, nag, taken: nagGlyph(nag) == onMove),
+            ),
+          AppMenu(
+            builder: (context, menu, _) => _GlyphButton(
+              glyph: onPosition ?? '±',
+              meaning: 'Judge the position',
+              opens: true,
+              selected: onPosition != null,
+              onPressed: nags == null
+                  ? null
+                  : () => menu.isOpen ? menu.close() : menu.open(),
+            ),
+            children: [
+              for (final nag in _onPosition)
+                _PositionEntry(
+                  nag: nag,
+                  selected: nagGlyph(nag) == onPosition,
+                  onPressed: () => _set(
+                    at,
+                    nag,
+                    taken: nagGlyph(nag) == onPosition,
+                    position: true,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      );
+    },
   );
 
-  Widget _buttons(NodePath at) {
-    final move = session.cursor.currentMove;
-    final current = move?.nags
-        .where(position ? isPositionGlyph : isGlyph)
-        .firstOrNull;
-    if (position) {
-      return Wrap(
-        spacing: Space.xs,
-        runSpacing: Space.xs,
-        children: [
-          for (final nag in _nags)
-            Tooltip(
-              message: nagMeaning(nag)!,
-              child: ToggleChip(
-                label: nagGlyph(nag)!,
-                // The file may write `=` another way than this strip does.
-                selected: current != null && nagGlyph(nag) == nagGlyph(current),
-                onSelected: move == null
-                    ? null
-                    : (on) =>
-                          session.setGlyph(at, on ? nag : null, position: true),
+  void _set(
+    NodePath at,
+    int nag, {
+    required bool taken,
+    bool position = false,
+  }) => session.setGlyph(at, taken ? null : nag, position: position);
+}
+
+/// A judgement of the position in the menu: its mark, then what it means,
+/// ticked at its end when it is the move's.
+class _PositionEntry extends StatelessWidget {
+  const _PositionEntry({
+    required this.nag,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  final int nag;
+  final bool selected;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => MenuItemButton(
+    onPressed: onPressed,
+    leadingIcon: SizedBox(
+      width: MediaQuery.textScalerOf(context).scale(IconSize.menu + Space.xs),
+      child: Text(nagGlyph(nag)!, style: monoText),
+    ),
+    trailingIcon: selected
+        ? const Icon(AppIcons.tick, size: IconSize.menu)
+        : null,
+    child: Text(nagMeaning(nag)!),
+  );
+}
+
+/// One mark, flat until it is the move's: then filled as every chosen thing.
+class _GlyphButton extends StatelessWidget {
+  const _GlyphButton({
+    required this.glyph,
+    required this.meaning,
+    required this.selected,
+    required this.onPressed,
+    this.opens = false,
+  });
+
+  final String glyph;
+
+  /// Whether it opens a menu of more.
+  final bool opens;
+  final String meaning;
+  final bool selected;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final ink = onPressed == null
+        ? Theme.of(context).disabledColor
+        : scheme.onSurface;
+    return Tooltip(
+      message: meaning,
+      child: Semantics(
+        button: true,
+        enabled: onPressed != null,
+        selected: selected,
+        child: Material(
+          color: selected ? scheme.surfaceContainerHigh : Colors.transparent,
+          borderRadius: BorderRadius.circular(paneTabRadius),
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: BorderRadius.circular(paneTabRadius),
+            hoverColor: hoverTint,
+            focusColor: hoverTint,
+            child: Container(
+              constraints: BoxConstraints(
+                minWidth:
+                    glyphButtonWidth +
+                    smallLineHeight * (textScaleOf(context) - 1),
+                minHeight:
+                    glyphButtonHeight +
+                    smallLineHeight * (textScaleOf(context) - 1),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(glyph, style: monoText.copyWith(color: ink)),
+                  if (opens)
+                    Icon(AppIcons.expanded, size: IconSize.menu, color: ink),
+                ],
               ),
             ),
-        ],
-      );
-    }
-    return LayoutBuilder(
-      builder: (context, box) => box.maxWidth >= glyphRowWidth
-          ? _joined(at, move, current, _nags)
-          // The narrowest pane has room for three: good marks over poor.
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              spacing: Space.xs,
-              children: [
-                _joined(at, move, current, _nags.sublist(0, 3)),
-                _joined(at, move, current, _nags.sublist(3)),
-              ],
-            ),
+          ),
+        ),
+      ),
     );
   }
-
-  Widget _joined(NodePath at, MoveNode? move, int? current, List<int> nags) =>
-      ToggleButtons(
-        isSelected: [for (final nag in nags) nag == current],
-        onPressed: move == null
-            ? null
-            : (index) => session.setGlyph(
-                at,
-                nags[index] == current ? null : nags[index],
-              ),
-        constraints: const BoxConstraints(
-          minWidth: glyphButtonWidth,
-          minHeight: glyphButtonHeight,
-        ),
-        children: [
-          for (final nag in nags)
-            Tooltip(
-              message: nagMeaning(nag)!,
-              child: Text(nagGlyph(nag)!, style: monoText),
-            ),
-        ],
-      );
 }
 
 class _QuizControls extends StatelessWidget {

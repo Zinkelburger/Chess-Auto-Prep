@@ -1,4 +1,7 @@
+import 'package:chess_auto_prep/chess/explorer_answer.dart';
+import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/storage/master_corpus.dart';
+import 'package:chess_auto_prep/storage/master_lines.dart';
 import 'package:chess_auto_prep/storage/master_players.dart';
 
 /// A master games database a test scripts: the parts it does not script
@@ -10,14 +13,35 @@ abstract class ScriptedCorpus implements MasterCorpus {
   /// Every filter counted, in order.
   final counts = <CorpusFilter>[];
 
+  /// What [reaching] answers for a position: a [Fen.position] and what the
+  /// games that get there played.
+  final positions = <String, CorpusPosition>{};
+
+  /// Every position looked for, in order.
+  final reached = <Fen>[];
+
   @override
-  Future<CorpusResult<int>> count(
+  Future<CorpusResult<CorpusPosition>> reaching(
+    String path,
+    Fen position, {
+    Future<void>? cancel,
+  }) async {
+    reached.add(position);
+    return CorpusRead(
+      positions[position.position] ??
+          (games: PositionGames.none, answer: ExplorerAnswer.empty),
+    );
+  }
+
+  @override
+  Future<CorpusResult<CorpusCount>> count(
     String path,
     CorpusFilter filter, {
+    PositionGames? among,
     Future<void>? cancel,
   }) async {
     counts.add(filter);
-    return CorpusRead(counted);
+    return CorpusRead((games: counted, answer: among?.answer()));
   }
 
   @override
@@ -34,7 +58,7 @@ abstract class ScriptedCorpus implements MasterCorpus {
   ) async => const CorpusRead([]);
 
   @override
-  Future<CorpusResult<({int indexed, int left})>> indexShapes(
+  Future<CorpusResult<({int indexed, int left})>> indexGames(
     String path,
   ) async => const CorpusRead((indexed: 0, left: 0));
 }

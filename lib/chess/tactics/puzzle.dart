@@ -3,11 +3,12 @@ import 'package:dartchess/dartchess.dart' show Side;
 import '../fen.dart';
 import '../pgn/chapter_line.dart';
 import '../pgn/comment_text.dart';
+import '../pgn/game_review.dart' show ReviewMark;
 import '../pgn/game_text.dart';
+import 'right_answers.dart';
 
-/// How bad the move a puzzle was mined from was. The review marks a move `?!`,
-/// `?` or `??` when it drops the mover's winning chance by 0.1, 0.2 or 0.3; a
-/// puzzle with no `MistakeType` header was written by hand or imported, and is
+/// How bad the move a puzzle was mined from was, as a review marks it `?!`,
+/// `?` or `??` ([ReviewMark]); a puzzle with no `MistakeType` header was written by hand or imported, and is
 /// custom.
 enum MistakeKind {
   blunder('??', 'blunder', 'blunders'),
@@ -24,12 +25,30 @@ enum MistakeKind {
   final String word;
   final String plural;
 
+  /// The kind of a move a review gave [mark].
+  static MistakeKind marked(ReviewMark mark) => switch (mark) {
+    ReviewMark.blunder => blunder,
+    ReviewMark.mistake => mistake,
+    ReviewMark.inaccuracy => inaccuracy,
+  };
+
   static MistakeKind of(String? glyph) => switch (glyph?.trim()) {
     '??' => blunder,
     '?' => mistake,
     '?!' => inaccuracy,
     _ => custom,
   };
+}
+
+/// Where a puzzle stands with the solver, in the order they are practised.
+enum PuzzleStanding {
+  unseen('Not tried'),
+  failed('Failed'),
+  solved('Solved');
+
+  const PuzzleStanding(this.label);
+
+  final String label;
 }
 
 /// How a puzzle has gone so far, from the headers written after each attempt; a
@@ -42,6 +61,7 @@ final class PuzzleStats {
     this.lastReviewed,
     this.seconds,
     this.stars = 0,
+    this.lastSolved,
   });
 
   final int reviews;
@@ -56,11 +76,17 @@ final class PuzzleStats {
   /// 1 to 5, or 0 when unrated. One star means "hide this puzzle".
   final int stars;
 
-  bool get isNew => reviews == 0;
+  /// Whether the last attempt found the answer; null when the file does not
+  /// say, as after attempts made before it was written down.
+  final bool? lastSolved;
 
-  /// The share of attempts solved; 0 for a puzzle never tried, so a new
-  /// puzzle sorts with the ones always failed.
-  double get successRate => reviews == 0 ? 0 : successes / reviews;
+  PuzzleStanding get standing => isNew
+      ? PuzzleStanding.unseen
+      : lastSolved ?? successes > 0
+      ? PuzzleStanding.solved
+      : PuzzleStanding.failed;
+
+  bool get isNew => reviews == 0;
 }
 
 /// The note a mined puzzle carries before its first move:
@@ -107,6 +133,7 @@ final class Puzzle {
     this.gameId = '',
     this.note,
     this.sourceMoves = '',
+    this.right,
   });
 
   /// Which game of the file it is, counting from zero.
@@ -116,6 +143,10 @@ final class Puzzle {
 
   /// The answer's moves as SAN, the solver's first.
   final List<String> answer;
+
+  /// Every move that answers at each of the solver's turns, from the
+  /// `Answers` header; null when nobody has looked yet.
+  final RightAnswers? right;
 
   final MistakeKind kind;
   final PuzzleStats stats;
@@ -216,12 +247,18 @@ Puzzle? puzzleOf(ChapterLine line, int index) {
     gameId: tag('GameId') ?? '',
     note: PuzzleNote.parse(tree.rootComment ?? tree.children[0].comment),
     sourceMoves: tag('SourceMovetext') ?? '',
+    right: readAnswers(tag('Answers'), answer),
     stats: PuzzleStats(
       reviews: count('ReviewCount'),
       successes: count('SuccessCount'),
       lastReviewed: DateTime.tryParse(tag('LastReviewed') ?? ''),
       seconds: double.tryParse(tag('TimeToSolve') ?? ''),
       stars: count('StarRating').clamp(0, 5),
+      lastSolved: switch (tag('LastResult')) {
+        'solved' => true,
+        'failed' => false,
+        _ => null,
+      },
     ),
   );
 }

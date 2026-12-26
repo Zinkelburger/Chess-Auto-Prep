@@ -8,6 +8,7 @@ import 'package:chess_auto_prep/workspace/document/session_results.dart'
 import 'package:chess_auto_prep/workspace/reading/edit_switch.dart';
 
 import 'monkey_acts.dart';
+import 'monkey_files.dart';
 import 'monkey_puzzles.dart';
 
 /// Goes where [act] says, as what the list, the mode menu or a row asks for.
@@ -28,6 +29,8 @@ void goWhere(AppParts parts, Act act) {
         ..myGames.turnTo(part);
     case Sit(:final what, :final n):
       unawaited(sit(parts, what, n));
+    case Files(:final what, :final n):
+      unawaited(withFiles(parts, what, n));
     case Mine(:final what):
       unawaited(withGames(parts, what));
     case _:

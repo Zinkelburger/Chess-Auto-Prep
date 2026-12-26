@@ -1,5 +1,6 @@
 import 'dart:ui' show Tristate;
 
+import 'package:chess_auto_prep/ui/column_top.dart';
 import 'package:chess_auto_prep/ui/navigation_pages.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
@@ -7,7 +8,11 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/app_fonts.dart';
+
 void main() {
+  setUpAll(loadAppFonts);
+
   testWidgets(
     'both navigation tabs fit at 130% and remain keyboard reachable',
     (tester) async {
@@ -21,7 +26,6 @@ void main() {
                 key: ValueKey('navigation-rail'),
                 width: 260,
                 child: NavigationPages(
-                  trailing: SizedBox(width: 34),
                   list: Text('List content'),
                   outline: Text('Chapter content'),
                 ),
@@ -37,7 +41,7 @@ void main() {
         final tab = find.widgetWithText(TextButton, label);
         final bounds = tester.getRect(tab);
         expect(bounds.left, greaterThanOrEqualTo(rail.left));
-        expect(bounds.right, lessThanOrEqualTo(rail.right - 34));
+        expect(bounds.right, lessThanOrEqualTo(rail.right));
         expect(tab.hitTestable(), findsOneWidget);
         await tester.tap(tab);
         await tester.pumpAndSettle();
@@ -60,6 +64,75 @@ void main() {
     },
   );
 
+  testWidgets('the action ends the tabs\' line, or the column where that has '
+      'no room, and moves no row as it comes, counts or goes', (tester) async {
+    Future<void> show(double width, double scale, String? label) =>
+        tester.pumpWidget(
+          MaterialApp(
+            theme: darkTheme(),
+            home: MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+              child: Scaffold(
+                body: Align(
+                  alignment: Alignment.topLeft,
+                  child: SizedBox(
+                    width: width,
+                    child: NavigationPages(
+                      action: label == null
+                          ? const SizedBox.shrink()
+                          : ColumnAction(
+                              label: label,
+                              short: 'Review',
+                              tooltip: 'Review the lines due',
+                              onPressed: () {},
+                            ),
+                      list: const Text('List content'),
+                      outline: const Text('Chapter content'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+    final button = find.byType(OutlinedButton);
+    for (final (width, scale, beside) in [
+      (listColumnWidth, 1.0, true),
+      (paneMinWidth, 1.0, false),
+      (listColumnWidth, 1.5, false),
+      (paneMinWidth, 1.5, false),
+    ]) {
+      await show(width, scale, null);
+      final list = tester.getTopLeft(find.text('Chapter content'));
+      final tab = tester.getRect(
+        find.widgetWithText(TextButton, 'Repertoires'),
+      );
+      for (final (label, said) in [
+        ('Review 2', 'Review 2'),
+        ('Review 128', 'Review 128'),
+        ('Review 12345', beside ? 'Review' : 'Review 12345'),
+      ]) {
+        await show(width, scale, label);
+        final reason = '$label in $width at $scale';
+        expect(find.text(said), findsOneWidget, reason: reason);
+        final place = tester.getRect(button);
+        if (beside) {
+          expect(place.right, width - Space.xs, reason: reason);
+          expect(place.center.dy, tab.center.dy, reason: reason);
+        } else {
+          expect(place.top, greaterThan(500), reason: reason);
+          expect(place.right, lessThan(width), reason: reason);
+        }
+        expect(
+          tester.getTopLeft(find.text('Chapter content')),
+          list,
+          reason: reason,
+        );
+        expect(tester.takeException(), isNull, reason: reason);
+      }
+    }
+  });
+
   testWidgets(
     'switching navigation preserves search and excludes hidden focus',
     (tester) async {
@@ -74,7 +147,6 @@ void main() {
             body: SizedBox(
               width: 260,
               child: NavigationPages(
-                trailing: const SizedBox.shrink(),
                 list: TextField(
                   key: const ValueKey('list-search'),
                   focusNode: listFocus,
@@ -131,7 +203,6 @@ void main() {
                   selected: selected,
                   onSelected: (next) => setState(() => selected = next),
                   listLabel: label,
-                  trailing: const SizedBox.shrink(),
                   list: const Text('List content'),
                   outline: const Text('Chapter content'),
                 ),
@@ -165,7 +236,7 @@ void main() {
           body: SizedBox(
             width: 260,
             child: NavigationPages(
-              trailing: SizedBox(width: 34),
+              action: SizedBox(width: 34),
               list: Text('List content'),
               outline: Text('Chapter content'),
             ),

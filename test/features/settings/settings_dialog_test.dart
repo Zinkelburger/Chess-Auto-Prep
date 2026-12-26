@@ -103,7 +103,6 @@ void main() {
     for (final place in [
       'Look',
       'Training',
-      'My games',
       'Engine',
       'Repertoire',
       'Expectimax',
@@ -130,18 +129,6 @@ void main() {
     expect(find.text('CPU cores'), findsNothing);
   });
 
-  testWidgets('alternative answers can be enabled from their settings row', (
-    tester,
-  ) async {
-    await pump(tester);
-    await selectPlace(tester, 'My games');
-    await tester.pumpAndSettle();
-    expect(find.text('Accept other winning moves'), findsOneWidget);
-    await tester.tap(find.byType(Switch));
-    await tester.pumpAndSettle();
-    expect(store.value.acceptAlternativeAnswers, isTrue);
-  });
-
   testWidgets('a place shows its rows; a number is stepped and typed', (
     tester,
   ) async {
@@ -149,7 +136,7 @@ void main() {
     await selectPlace(tester, 'Engine');
     await tester.pumpAndSettle();
     expect(find.text('CPU cores'), findsOneWidget);
-    expect(find.text('of 8 on this computer; half by default'), findsOneWidget);
+    expect(find.text('This computer has 8; half by default'), findsOneWidget);
     final plus = find.widgetWithIcon(IconButton, Icons.add).first;
     await tester.tap(plus);
     await tester.pumpAndSettle();
@@ -182,17 +169,7 @@ void main() {
     await tester.tap(find.text('Hide'));
     await tester.pumpAndSettle();
     expect(store.value.boardCoordinates, isFalse);
-    await tester.scrollUntilVisible(
-      find.text('Files'),
-      100,
-      scrollable: find
-          .descendant(
-            of: find.byType(ListView).first,
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    await tester.tap(find.text('Files'));
+    await selectPlace(tester, 'Files');
     await tester.pumpAndSettle();
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
@@ -204,7 +181,7 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'mem');
     await tester.pumpAndSettle();
     expect(find.text('Memory'), findsOneWidget);
-    expect(find.text('ENGINE'), findsOneWidget);
+    expect(find.text('Engine'), findsNWidgets(2), reason: 'place, heading');
     expect(find.text('Board coordinates'), findsNothing);
     await tester.enterText(find.byType(TextField).first, 'zzz');
     await tester.pumpAndSettle();
@@ -323,7 +300,7 @@ void main() {
     expect(find.text('Lichess'), findsOneWidget);
     expect(find.text('Log in'), findsOneWidget);
     expect(find.text('Personal access token'), findsOneWidget);
-    expect(find.textContaining('lifts the API limits'), findsOneWidget);
+    expect(find.textContaining('Lifts the API limits'), findsOneWidget);
   });
 
   testWidgets('Log in waits for the browser and Cancel ends the wait', (
@@ -432,17 +409,7 @@ void main() {
 
   testWidgets('the log folder opens from App', (tester) async {
     await pump(tester);
-    await tester.scrollUntilVisible(
-      find.text('App'),
-      100,
-      scrollable: find
-          .descendant(
-            of: find.byType(ListView).first,
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    await tester.tap(find.text('App'));
+    await selectPlace(tester, 'App');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Open'));
     expect(opened, 1);

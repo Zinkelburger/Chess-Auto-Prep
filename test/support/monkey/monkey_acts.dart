@@ -15,6 +15,7 @@ import 'package:chess_auto_prep/workspace/reading/edit_switch.dart'
     show CardSide;
 
 import '../props.dart';
+import 'monkey_files.dart' show FileAct;
 import 'monkey_puzzles.dart' show GamesAct, SitAct;
 import 'monkey_window.dart' show Profile;
 
@@ -174,7 +175,19 @@ final class Mine extends Act {
   String toString() => 'Mine($what)';
 }
 
-/// One of the keys bound to [key].
+/// A file or its tab changed from the lists: the [n]th there is.
+final class Files extends Act {
+  Files(this.what, [this.n = 0]);
+
+  final FileAct what;
+  final int n;
+
+  @override
+  String toString() => 'Files($what${n == 0 ? '' : ', $n'})';
+}
+
+/// One of the keys bound to [key]; for [AppKey.typeMove], which has none of its
+/// own, the letters of one of the board's moves.
 final class Press extends Act {
   Press(this.key, [this.which = 0]);
 
@@ -333,6 +346,7 @@ Act _mine(Rand r) => switch (r.nextInt(10)) {
 
 Act _act(Rand r, Profile profile) {
   if (r.chance(profile == Profile.mine ? 45 : 4)) return _mine(r);
+  if (r.chance(12)) return Files(r.pick(FileAct.values), r.nextInt(12));
   final n = r.nextInt(1 << 30);
   return switch (r.nextInt(100)) {
     < 33 => Any(Pick.tap, n),
@@ -368,8 +382,11 @@ Act _act(Rand r, Profile profile) {
 
 Press _press(Rand r) {
   final key = r.pick(AppKey.values);
-  return Press(key, r.nextInt(key.keys.length));
+  return Press(key, r.nextInt(waysToPress(key)));
 }
+
+/// How many acts [key] has: its keys, or as many moves as a board may have.
+int waysToPress(AppKey key) => key == AppKey.typeMove ? 40 : key.keys.length;
 
 /// Sittings of up to [most] acts.
 Generator<Sitting> sittings({int most = 24}) => Generator((r) {
@@ -461,5 +478,15 @@ bool mayWrite(Act act) => switch (act) {
   On(pick: Pick.hover) => false,
   On(:final label) => !_readingLabels.hasMatch(label),
   Happens(:final what) => what == Outside.fileEdited,
+  Files(:final what) => what.writes,
   Type() || Move() || Sit() || Mine() => true,
+};
+
+final _deleting = RegExp('delete|remove', caseSensitive: false);
+
+/// Whether what was used names a deletion.
+bool saysDelete(Act act) => switch (act) {
+  On(:final label) => _deleting.hasMatch(label),
+  Files(:final what) => what == FileAct.delete,
+  _ => false,
 };

@@ -19,7 +19,11 @@ void main() {
           child: SizedBox(
             // Inside the pane's own border and edges.
             width: paneMinWidth - 2 * Space.xs,
-            child: NavRow(session: fixture.session, book: book),
+            child: NavRow(
+              session: fixture.session,
+              book: book,
+              onBook: () => book.value = !book.value,
+            ),
           ),
         ),
       ),

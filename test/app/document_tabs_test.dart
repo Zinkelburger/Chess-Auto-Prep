@@ -192,18 +192,30 @@ void main() {
 
   test('file tabs show and restore the mode they were opened in', () async {
     await w.requests.open(kidMain);
-    expect(w.requests.documents.tabs.tabOf(kidMain).title, 'KID · Main');
+    expect(
+      w.requests.documents.tabs.tabOf(kidMain).hint,
+      'Repertoires · KID · Main',
+    );
     w.requests.switchTo(Mode.pgnViewer);
     await pumpEventQueue();
-    expect(w.requests.documents.tabs.tabOf(kidMain).title, 'KID · Main');
+    expect(
+      w.requests.documents.tabs.tabOf(kidMain).hint,
+      'Repertoires · KID · Main',
+    );
     await w.requests.open(benkoMain);
-    expect(w.requests.documents.tabs.tabOf(benkoMain).title, 'Viewer · Main');
+    expect(
+      w.requests.documents.tabs.tabOf(benkoMain).hint,
+      'PGN Viewer · Main',
+    );
     w.requests.switchTo(Mode.repertoires);
     await pumpEventQueue();
     expect(w.session.source, kidMain);
     await w.requests.documents.select(benkoMain);
     expect(w.requests.mode, Mode.pgnViewer);
-    expect(w.requests.documents.tabs.tabOf(benkoMain).title, 'Viewer · Main');
+    expect(
+      w.requests.documents.tabs.tabOf(benkoMain).hint,
+      'PGN Viewer · Main',
+    );
   });
 
   test('a viewer draft survives visiting an analysis tab', () async {
@@ -491,6 +503,23 @@ void main() {
     expect(UndoReach.hashes.intersection(reach.toSet()), isEmpty);
   });
 
+  test(
+    'an empty board asked for again is the last tab, and moves none',
+    () async {
+      await w.requests.open(kidMain);
+      await w.requests.open(benkoMain);
+      final documents = w.requests.documents;
+      await documents.newBoard();
+      final blank = documents.tabs.selected;
+      expect(documents.tabs.open, [kidMain, benkoMain, blank]);
+      // Played on, it keeps the place it has.
+      w.session.playMove('e2e4');
+      await documents.select(kidMain);
+      await documents.select(blank);
+      expect(documents.tabs.open, [kidMain, benkoMain, blank]);
+    },
+  );
+
   test('analysis tabs are numbered from the second', () async {
     // A blank board is reused; one with a move on it is not.
     w.session.playMove('e2e4');
@@ -498,9 +527,7 @@ void main() {
     final titles = [
       for (final tab in w.requests.documents.tabs.tabs) tab.title,
     ];
-    expect(titles, hasLength(2));
-    expect(titles.first, endsWith(' · Analysis'));
-    expect(titles.last, endsWith(' · Analysis 2'));
+    expect(titles, ['Analysis', 'Analysis 2']);
   });
 
   test('a tab comes back the way round its board was', () async {
@@ -515,13 +542,16 @@ void main() {
   test('a document handed to another mode is retitled for it', () async {
     await w.requests.open(kidMain);
     w.requests.documents.carry(Mode.study);
-    expect(w.requests.documents.tabs.tabOf(kidMain).title, 'Study · Main');
+    expect(w.requests.documents.tabs.tabOf(kidMain).hint, 'Study · Main');
   });
 
   test('taken down, it hands nothing on', () async {
     await w.requests.open(kidMain);
-    final tabs = DocumentTabs(session: w.session, requests: w.requests)
-      ..dispose();
+    final tabs = DocumentTabs(
+      session: w.session,
+      store: w.parts.env.store,
+      requests: w.requests,
+    )..dispose();
     tabs.carry(Mode.study);
   });
 }

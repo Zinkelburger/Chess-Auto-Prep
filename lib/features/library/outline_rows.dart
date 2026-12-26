@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../storage/chapter_files.dart';
+import '../../ui/cut_name.dart';
 import '../../ui/list_row.dart';
 import '../../ui/move_notation.dart';
 import '../../ui/theme.dart';
@@ -19,18 +20,26 @@ class ChapterRow extends StatelessWidget {
     required this.chapter,
     required this.onOpen,
     this.onDrop,
+    this.menu,
     this.asking = false,
+    this.due = 0,
   });
 
   final OutlineChapter chapter;
 
   /// Whether a lesson asks for moves, so the chapter's own are blank.
   final bool asking;
+
+  /// How many of its lines are due.
+  final int due;
   final ValueChanged<ChapterRef> onOpen;
 
   /// Lines dropped on this chapter become lines of it. Null for a chapter
   /// that cannot take them: the one they are being dragged out of.
   final ValueChanged<LineDrag>? onDrop;
+
+  /// What can be done to the chapter; null for nothing.
+  final List<Widget>? menu;
 
   @override
   Widget build(BuildContext context) {
@@ -44,39 +53,27 @@ class ChapterRow extends StatelessWidget {
     final theme = Theme.of(context);
     final heading = chapter.ref.heading;
     final rooted = !heading.startsAtTheStart;
-    return InkWell(
+    return ListRow(
       onTap: () => onOpen(chapter.ref),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: rooted
-              ? outlineRowHeight + outlineRootHeight
-              : outlineRowHeight,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: Space.m,
-            vertical: Space.xs,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _nameRow(theme),
-              if (rooted)
-                Tooltip(
-                  message: asking ? '' : heading.rootText,
-                  child: Text(
-                    asking ? '' : heading.rootText,
-                    overflow: TextOverflow.ellipsis,
-                    style: outlineRootText.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
+      menu: menu,
+      height: rooted ? outlineRowHeight + outlineRootHeight : outlineRowHeight,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _nameRow(theme),
+          if (rooted)
+            Tooltip(
+              message: asking ? '' : heading.rootText,
+              child: Text(
+                asking ? '' : heading.rootText,
+                overflow: TextOverflow.ellipsis,
+                style: outlineRootText.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
-            ],
-          ),
-        ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -87,7 +84,11 @@ class ChapterRow extends StatelessWidget {
       children: [
         Expanded(
           child: Tooltip(
-            message: chapter.name,
+            message: switch (chapter.lines) {
+              final lines? when !asking =>
+                '${chapter.name}\n${lines == 1 ? '1 line' : '$lines lines'}',
+              _ => chapter.name,
+            },
             child: Text(
               chapter.name,
               overflow: TextOverflow.ellipsis,
@@ -103,36 +104,28 @@ class ChapterRow extends StatelessWidget {
           ),
         ),
         if (draft)
-          Padding(
-            padding: const EdgeInsets.only(left: Space.s),
-            child: Text('Proposed', style: theme.textTheme.labelSmall),
-          ),
-        if (chapter.lines case final lines?)
-          Padding(
-            padding: const EdgeInsets.only(left: Space.s),
-            child: Text(
-              lines == 1 ? '1 line' : '$lines lines',
-              style: theme.textTheme.labelSmall,
-            ),
-          ),
+          const RowFact('Proposed')
+        else if (due > 0)
+          RowFact('$due due'),
       ],
     );
   }
 }
 
-/// One line of the open chapter: what it is called, where it starts, and the
-/// menu of what can be done to it. It can be picked up and dropped on a
+/// One line of the open chapter: its name, or its moves when it has none of
+/// its own, and the menu of what can be done to it. The moves of a named line
+/// are on hover: a few letters of both would tell neither. It can be picked up and dropped on a
 /// chapter or on another line, and other lines can be dropped on it.
 class LineRow extends StatelessWidget {
   const LineRow({
     super.key,
     required this.line,
-    required this.current,
-    required this.selected,
-    required this.drag,
+    this.current = false,
+    this.selected = false,
+    this.drag,
     required this.onTap,
-    required this.onDrop,
-    required this.actions,
+    this.onDrop,
+    this.actions,
   });
 
   final OutlineLine line;
@@ -150,7 +143,7 @@ class LineRow extends StatelessWidget {
   final VoidCallback onTap;
 
   /// Lines dropped on this one fold into it as variations.
-  final ValueChanged<LineDrag> onDrop;
+  final ValueChanged<LineDrag>? onDrop;
 
   /// What can be done to the line; null for nothing.
   final List<Widget>? actions;
@@ -158,7 +151,8 @@ class LineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final drag = this.drag;
-    if (drag == null) return _row(context);
+    final onDrop = this.onDrop;
+    if (drag == null || onDrop == null) return _row(context);
     return LineDropTarget(
       accepts: (dropped) => !dropped.games.contains(line.game),
       onDrop: onDrop,
@@ -172,38 +166,53 @@ class LineRow extends StatelessWidget {
   }
 
   Widget _row(BuildContext context) {
-    final theme = Theme.of(context);
+    final moves = displaySan(context, line.moves);
     return ListRow(
       selected: current,
       picked: selected,
       onTap: onTap,
       padding: const EdgeInsets.only(left: Space.m + outlineIndent),
       menu: actions,
-      child: Row(
-        children: [
-          if (!line.shared) ...[
-            Flexible(
-              child: Tooltip(
-                message: line.name,
-                child: Text(line.name, overflow: TextOverflow.ellipsis),
-              ),
-            ),
-            const SizedBox(width: Space.s),
-          ],
-          Expanded(
-            child: Tooltip(
-              message: displaySan(context, line.moves),
-              child: Text(
-                displaySan(context, line.moves),
+      child: Tooltip(
+        message: line.shared ? moves : '${line.name}\n$moves',
+        child: line.shared
+            ? Text(
+                moves,
                 overflow: TextOverflow.ellipsis,
                 style: monoText.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
-              ),
-            ),
-          ),
-        ],
+              )
+            : _LineName(line.name),
       ),
+    );
+  }
+}
+
+/// A line's name, cut before the ending that tells it from its neighbours:
+/// a course numbers its lines (`3.f4 d5 4.exd5 #7`), and one played from
+/// another line is called after it and its own first move
+/// (`Classical — 6...Be7`).
+class _LineName extends StatelessWidget {
+  const _LineName(this.name);
+
+  final String name;
+
+  static final _ending = RegExp(r' (#\d+|— \S{1,12})$');
+
+  @override
+  Widget build(BuildContext context) {
+    final ending = _ending.firstMatch(name)?.group(0);
+    if (ending == null || ending.length == name.length) {
+      return Text(
+        displaySan(context, name),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
+    return CutName(
+      displaySan(context, name.substring(0, name.length - ending.length)),
+      displaySan(context, ending),
     );
   }
 }

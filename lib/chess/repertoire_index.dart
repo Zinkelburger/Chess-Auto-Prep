@@ -2,6 +2,7 @@ import 'package:dartchess/dartchess.dart' show Side;
 
 import 'fen.dart';
 import 'pgn/game_tree.dart';
+import 'pgn/tree_edit.dart' show nullMoveSan;
 
 /// One move of a repertoire file at one position, where the file first
 /// plays it.
@@ -39,7 +40,7 @@ final class IndexedMove {
 /// place of the same move — a line that repeats the position and plays the
 /// move again — holds lines already counted there, and adds none.
 final class RepertoireIndex {
-  RepertoireIndex._(this.side, this._moves, this._into);
+  RepertoireIndex._(this.side, this.start, this._moves, this._into);
 
   factory RepertoireIndex.of(GameTree tree, Side side) {
     final moves = <String, Map<String, IndexedMove>>{};
@@ -71,11 +72,15 @@ final class RepertoireIndex {
     }
 
     visit(tree.rootFen, tree.children);
-    return RepertoireIndex._(side, moves, into);
+    return RepertoireIndex._(side, tree.rootFen, moves, into);
   }
 
   /// The side the file is a repertoire for.
   final Side side;
+
+  /// Where the file starts: a set-up position in a chapter that leaves out
+  /// the moves before its opening.
+  final Fen start;
 
   final Map<String, Map<String, IndexedMove>> _moves;
   final Map<String, IndexedMove> _into;
@@ -83,6 +88,18 @@ final class RepertoireIndex {
   /// The moves the file plays at [position] (a [Fen.position]) by UCI:
   /// empty where a line of it ends, null where it never goes.
   Map<String, IndexedMove>? movesAt(String position) => _moves[position];
+
+  /// [movesAt] without a pass (`--`), which a course writes to show a threat
+  /// and nobody can play.
+  Map<String, IndexedMove>? playedAt(String position) {
+    bool passes(IndexedMove move) => move.node.san == nullMoveSan;
+    final here = _moves[position];
+    if (here == null || !here.values.any(passes)) return here;
+    return {
+      for (final MapEntry(:key, :value) in here.entries)
+        if (!passes(value)) key: value,
+    };
+  }
 
   /// The move that first brings the file to [position]; null for the
   /// file's start and for a position it never reaches.

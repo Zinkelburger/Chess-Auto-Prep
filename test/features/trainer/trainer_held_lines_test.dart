@@ -51,10 +51,10 @@ void main() {
     fixture.session.playMove('d2d4');
     await pumpEventQueue();
     expect(trainer.state, same(before));
-    expect(trainer.untrainedCount, 2);
+    expect(trainer.queues.untrained.length, 2);
 
     fixture.session.keepHeld();
     await pumpEventQueue();
-    expect(trainer.untrainedCount, 3);
+    expect(trainer.queues.untrained.length, 3);
   });
 }

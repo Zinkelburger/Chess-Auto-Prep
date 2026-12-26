@@ -9,9 +9,36 @@ part of 'document_session.dart';
 /// file. Only the session puts the cursor on a path it has not checked: one
 /// it found in the document it just put up.
 final class DocumentCursor implements ValueListenable<NodePath> {
-  DocumentCursor._(this._tree, this._shownTo, this._stays) {
-    _path.addListener(closeCommentLine);
+  DocumentCursor._(this._tree, this._shownTo, this._stays, this._session) {
+    _path
+      ..addListener(closeCommentLine)
+      ..addListener(_forgetNoteAsked)
+      ..addListener(() => folds.openTo(value));
   }
+
+  final DocumentSession _session;
+
+  /// The move whose note was asked to be written, until the box for it, which
+  /// may not be on screen yet, has taken the keys.
+  final noteAsked = ValueNotifier<NodePath?>(null);
+
+  /// Gone from that move, nobody waits to write about it.
+  void _forgetNoteAsked() {
+    if (noteAsked.value != value) noteAsked.value = null;
+  }
+
+  /// The side lines the reader has folded; the cursor opens the ones it goes
+  /// into.
+  late final folds = LineFolds(
+    () => (
+      file: _session._source ?? _session.analysisPage,
+      game: _session.game,
+      games: _session._chapter?.lines ?? const [],
+      arrangement: _session._arrangement,
+    ),
+    _tree,
+    () => value,
+  );
 
   /// The move tree of the document on screen, read at every step.
   final GameTree? Function() _tree;
@@ -25,6 +52,9 @@ final class DocumentCursor implements ValueListenable<NodePath> {
 
   final _path = ValueNotifier<NodePath>(const NodePath.root());
   final _commentLine = ValueNotifier<CommentLine?>(null);
+
+  /// The move the pointer rests on beside the board, drawn there as an arrow.
+  final pointed = PointedMove();
 
   /// The move the cursor is on; the root before the first move.
   @override
@@ -164,6 +194,9 @@ final class DocumentCursor implements ValueListenable<NodePath> {
   }
 
   void _dispose() {
+    folds.dispose();
+    noteAsked.dispose();
+    pointed.dispose();
     _path.dispose();
     _commentLine.dispose();
   }

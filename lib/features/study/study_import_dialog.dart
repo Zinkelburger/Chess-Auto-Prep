@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../storage/chapter_files.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/attempting.dart';
+import '../../ui/dialog_content.dart';
 import '../../ui/form_dialog.dart';
 import '../../ui/segments.dart';
 import '../../ui/theme.dart';
@@ -46,6 +49,9 @@ class _ImportState extends State<_Import> with Attempting<_Import> {
   }
 
   StudyImportData? _data;
+
+  /// The write [problem] tells of, tried again.
+  Future<StudyResult> Function()? _retry;
   @override
   void dispose() {
     _input.dispose();
@@ -54,7 +60,10 @@ class _ImportState extends State<_Import> with Attempting<_Import> {
   }
 
   Future<void> _read() async {
-    setState(() => _data = null);
+    setState(() {
+      _data = null;
+      _retry = null;
+    });
     final source = widget.studies.imports;
     final result = await attempt(
       'read study import source',
@@ -72,20 +81,30 @@ class _ImportState extends State<_Import> with Attempting<_Import> {
     });
   }
 
-  Future<void> _import() async {
+  Future<void> _import() {
     final data = _data!;
-    final result = await attempt(
-      'import study chapters',
+    return _finish(
       () => widget.studies.importPreview(
         data,
         into: _append ? widget.into : null,
         name: _append || _name.text.trim().isEmpty ? null : _name.text.trim(),
       ),
+    );
+  }
+
+  Future<void> _finish(Future<StudyResult> Function() work) async {
+    _retry = null;
+    final result = await attempt(
+      'import study chapters',
+      work,
       failure: 'Could not finish importing. Your preview is still available.',
     );
     if (result == null || !mounted) return;
     if (result is StudyProblem) {
-      setState(() => problem = result.sentence);
+      setState(() {
+        problem = result.sentence;
+        _retry = result.retry;
+      });
     } else {
       Navigator.pop(context, result);
     }
@@ -111,7 +130,7 @@ class _ImportState extends State<_Import> with Attempting<_Import> {
             }),
     ),
     const SizedBox(height: Space.m),
-    if (_source != _Source.file)
+    if (_source != _Source.file) ...[
       TextField(
         controller: _input,
         enabled: !busy,
@@ -125,6 +144,8 @@ class _ImportState extends State<_Import> with Attempting<_Import> {
           problem = null;
         }),
       ),
+      const SizedBox(height: Space.m),
+    ],
     Align(
       alignment: Alignment.centerLeft,
       child: _source == _Source.file
@@ -150,8 +171,8 @@ class _ImportState extends State<_Import> with Attempting<_Import> {
       const Text(
         'Some games are incomplete. A new study preserves their original text.',
       ),
-    const SizedBox(height: Space.m),
-    if (widget.into != null)
+    if (widget.into != null) ...[
+      const SizedBox(height: Space.m),
       Segments<bool>(
         segments: const [
           ButtonSegment(value: false, label: Text('New study')),
@@ -160,6 +181,8 @@ class _ImportState extends State<_Import> with Attempting<_Import> {
         selected: _append,
         onChanged: busy ? null : (value) => setState(() => _append = value),
       ),
+    ],
+    const SizedBox(height: Space.m),
     if (_append)
       Text('Add to ${widget.into!.name}')
     else
@@ -177,9 +200,16 @@ class _ImportState extends State<_Import> with Attempting<_Import> {
     busy: busy,
     canFail: true,
     problem: problem,
+    problemAction: switch (_retry) {
+      final retry? when problem != null => TextButton(
+        onPressed: busy ? null : () => unawaited(_finish(retry)),
+        child: const Text('Retry save'),
+      ),
+      _ => null,
+    },
     confirm: _append ? 'Add chapters' : 'Import study',
     onConfirm: _data == null || (_append && !_data!.complete) ? null : _import,
-    body: SingleChildScrollView(
+    body: DialogFields(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -9,6 +9,7 @@ import 'package:chess_auto_prep/features/players/master_player_games.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/edit_scope.dart';
 import 'package:chess_auto_prep/storage/master_corpus.dart';
+import 'package:chess_auto_prep/storage/master_lines.dart';
 import 'package:chess_auto_prep/storage/master_players.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/player_files.dart';
@@ -55,6 +56,7 @@ class _Corpus extends ScriptedCorpus {
   Future<CorpusResult<CorpusSize>> size(String path) async => CorpusRead((
     games: games,
     unindexed: 0,
+    unplaced: 0,
     bytes: 1,
     firstDate: '',
     lastDate: '',
@@ -85,6 +87,7 @@ class _Corpus extends ScriptedCorpus {
   Future<CorpusResult<CorpusPage>> search(
     String path,
     CorpusFilter filter, {
+    PositionGames? among,
     Future<void>? cancel,
   }) async => const CorpusRead((games: [], more: false));
 

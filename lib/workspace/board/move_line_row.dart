@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../ui/app_icons.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import 'preview_target.dart';
 
@@ -36,7 +37,7 @@ class MoveLineRow extends StatefulWidget {
   /// What the score is, said when the pointer rests on it.
   final String? scoreTip;
   final List<LineMove> moves;
-  final void Function(int index, Offset anchor) onHover;
+  final void Function(int index, Rect anchor) onHover;
   final VoidCallback onLeave;
   final ValueChanged<int> onTap;
 
@@ -58,10 +59,14 @@ class _MoveLineRowState extends State<MoveLineRow> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    var line = '';
     final moves = Wrap(
       children: [
         for (final (index, move) in widget.moves.indexed)
           LineMoveToken(
+            // Another line under the pointer, as the engine thinks on, is not
+            // what it was pointed at.
+            key: ValueKey(line += ' ${move.san}'),
             label: move.label,
             san: move.san,
             height: widget.height,
@@ -87,7 +92,7 @@ class _MoveLineRowState extends State<MoveLineRow> {
         children: [
           SizedBox(width: widget.inset),
           SizedBox(
-            width: widget.scoreWidth,
+            width: widget.scoreWidth * textScaleOf(context),
             height: widget.height,
             child: Align(
               alignment: widget.scoreAlignment,

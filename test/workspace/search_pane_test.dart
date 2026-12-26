@@ -2,16 +2,21 @@ import 'dart:async';
 
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/generation/evaluation_source.dart';
+import 'package:chess_auto_prep/chess/generation/finds.dart';
 import 'package:chess_auto_prep/chess/opponent_model.dart';
 import 'package:chess_auto_prep/chess/pgn/analysis_board.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
+import 'package:chess_auto_prep/storage/finds_store.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
+import 'package:chess_auto_prep/ui/choice_field.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
 import 'package:chess_auto_prep/workspace/board/preview_target.dart';
 import 'package:chess_auto_prep/workspace/search/fill_gaps.dart';
 import 'package:chess_auto_prep/workspace/search/fill_states.dart';
+import 'package:chess_auto_prep/workspace/search/finds.dart';
+import 'package:chess_auto_prep/workspace/search/search_line.dart';
 import 'package:chess_auto_prep/workspace/search/search_pane.dart';
 import 'package:chess_auto_prep/workspace/search/search_results.dart';
 import 'package:chess_auto_prep/workspace/search/search_settings.dart';
@@ -28,6 +33,21 @@ import '../support/session_fixture.dart';
 
 /// White king and pawn against a bare king: few moves, so a run is small.
 const kingAndPawn = '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1';
+
+/// The number typed where the setting [name] stands.
+Finder typed(String name) => find.descendant(
+  of: find.byWidgetPredicate((w) => w is SearchNumberBox && w.name == name),
+  matching: find.byType(TextField),
+);
+
+/// The box that says where the replies come from.
+final typedReplies = find.descendant(
+  of: find.byType(ChoiceField),
+  matching: find.byType(TextField),
+);
+
+String valueIn(WidgetTester tester, Finder field) =>
+    tester.widget<TextField>(field).controller!.text;
 
 void main() {
   late SessionFixture fixture;
@@ -77,6 +97,7 @@ void main() {
   Future<void> pump(
     WidgetTester tester, {
     VoidCallback? onShowPositions,
+    ValueChanged<KeptFind>? onOpenTrap,
     VoidCallback? onSaveBoard,
     DraftOffer? Function()? draftOffer,
     double width = 560,
@@ -92,6 +113,7 @@ void main() {
             session: fixture.session,
             settings: settings,
             onShowPositions: onShowPositions,
+            onOpenTrap: onOpenTrap,
             onSaveBoard: onSaveBoard,
             draftOffer: draftOffer,
           ),
@@ -99,6 +121,28 @@ void main() {
       ),
     ),
   );
+
+  /// Presses the button and lets the search it starts end, on real time.
+  Future<void> run(WidgetTester tester) async {
+    await tester.runAsync(() async {
+      await tester.tap(find.widgetWithText(FilledButton, 'Expectimax'));
+      while (!fill.running) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      while (fill.running) {
+        await Future<void>.delayed(Duration.zero);
+      }
+    });
+    await tester.pumpAndSettle();
+  }
+
+  /// Runs a search two plies deep from the board.
+  Future<void> searched(WidgetTester tester) async {
+    await pump(tester);
+    await tester.enterText(typed('Depth'), '2');
+    await tester.pumpAndSettle();
+    await run(tester);
+  }
 
   /// A chapter of [side] that starts where the analysis board does.
   Future<void> openChapter(String side, {String fen = kingAndPawn}) async {
@@ -119,11 +163,15 @@ void main() {
     // Our best move, then the reply made most often, as an engine line is
     // written; the value before it is the position's.
     expect(find.text('1. e4', findRichText: true), findsOneWidget);
-    expect(find.text('Kd8', findRichText: true), findsOneWidget);
+    final reply = find.descendant(
+      of: find.byType(SearchLine),
+      matching: find.text('Kd8', findRichText: true),
+    );
+    expect(reply, findsOneWidget);
     expect(find.byTooltip('Show full line'), findsOneWidget);
     expect(find.text('Your move'), findsOneWidget);
     expect(find.text('Played'), findsNothing, reason: 'no row has a share');
-    await tester.tap(find.text('Kd8', findRichText: true));
+    await tester.tap(reply);
     await tester.pumpAndSettle();
     final session = fixture.session;
     expect(
@@ -162,7 +210,13 @@ void main() {
     expect(whole.data, matches(r'^Finished depth 2 · \d+ positions$'));
     await pump(tester, width: 250);
     expect(find.text('Finished depth 2'), findsOneWidget);
-    expect(find.byTooltip(whole.data!), findsOneWidget);
+    // Resting on it says all of it, and how it was searched.
+    expect(
+      find.byTooltip(
+        '${whole.data!}\nCompared the best 4 moves against Maia 2200.',
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -211,6 +265,106 @@ void main() {
     await tester.tap(find.byTooltip('Positions the searches found'));
     expect(shown, 1);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('after a run that found a trap, Next trap takes the board to '
+      'it with the opponent to move', (tester) async {
+    fill.dispose();
+    final store = FindsStore.inMemory();
+    final finds = Finds(store: () => store);
+    addTearDown(finds.dispose);
+    addTearDown(store.close);
+    final afterE4 = afterUci(positionOf(kingAndPawn), 'e2e4');
+    fill = FillGaps(
+      session: fixture.session,
+      jobs: EngineJobs(analysis),
+      documents: fixture.store,
+      finds: finds,
+      tools: (_) async => FillReady(
+        evaluator: ScriptedEvaluator(
+          scores: {afterE4.fen: -100, afterUci(afterE4, 'e8f7').fen: 200},
+        ),
+        policy: const ScriptedPolicy({'e8d8': 0.7, 'e8f7': 0.3}),
+        release: () async {},
+      ),
+    );
+    // Found by a deeper search, off this one's lines: worth more, and never
+    // walked to from here.
+    store.keep(
+      const [
+        Find(
+          kind: FindKind.trap,
+          sans: ['Kd2', 'Kd8', 'Kc3', 'Kc7'],
+          ply: 4,
+          keyPly: 3,
+          fen: Fen(kingAndPawn),
+          evalCp: 900,
+          lossCp: 900,
+          share: 1,
+          reach: 1,
+          worth: 1000,
+        ),
+      ],
+      side: Side.white,
+      rootFen: const Fen(kingAndPawn),
+      elo: 2200,
+      at: DateTime(2026),
+    );
+    KeptFind? opened;
+    await pump(tester, onOpenTrap: (trap) => opened = trap);
+    expect(find.text('Next trap'), findsNothing);
+    await tester.runAsync(() async {
+      await fill.start(const FillRequest(elo: 2200, depthPlies: 2));
+      while (finds.recorded is! FindsKept) {
+        await Future<void>.delayed(Duration.zero);
+      }
+    });
+    await tester.pump();
+    await tester.tap(find.text('Next trap'));
+    expect(opened!.find.sans.take(2), ['e4', 'Kf7']);
+    expect(opened!.find.keyPly, 1);
+    // On another board that plays the line, the way to the next trap stands
+    // alone: what a new search would be says nothing of these results.
+    final elsewhere = analysisBoard(
+      side: Side.white,
+      root: const Fen(kingAndPawn),
+      sans: const ['e4', 'Kf7'],
+    );
+    await tester.runAsync(
+      () => fixture.session.showAnalysisBoard(elsewhere, null, true),
+    );
+    fixture.session.cursor.back();
+    await tester.pump();
+    expect(find.text('Next trap'), findsOneWidget);
+    expect(find.textContaining('Maia 2200'), findsNothing);
+    // Searched on, the board is kept: the next line gets another.
+    final searched = fixture.session.analysisPage;
+    await tester.runAsync(
+      () => fill.start(const FillRequest(elo: 2200, depthPlies: 1)),
+    );
+    await tester.runAsync(
+      () => fixture.session.showAnalysisBoard(elsewhere, null, true),
+    );
+    expect(fixture.session.analysisPage, isNot(same(searched)));
+    // An empty board too, which anything put up takes over otherwise.
+    await tester.runAsync(
+      () => fixture.session.showAnalysisBoard(analysisBoard(side: Side.white)),
+    );
+    final empty = fixture.session.analysisPage;
+    await tester.runAsync(
+      () => fill.start(const FillRequest(elo: 2200, depthPlies: 1)),
+    );
+    await tester.runAsync(
+      () => fixture.session.showAnalysisBoard(elsewhere, null, true),
+    );
+    expect(fixture.session.analysisPage, isNot(same(empty)));
+    await tester.pump();
+    // Another board has nothing of the search to walk.
+    await tester.runAsync(
+      () => fixture.session.showAnalysisBoard(analysisBoard(side: Side.white)),
+    );
+    await tester.pump();
+    expect(find.text('Next trap'), findsNothing);
   });
 
   testWidgets('a failed tree save offers retry and explicit discard', (
@@ -280,7 +434,8 @@ void main() {
       find.byTooltip(
         RegExp(
           r'^Stopped at depth \d+ · \d+ positions? · '
-          r'the opponent model could not answer$',
+          r'the opponent model could not answer\n'
+          r'Compared the best 4 moves against Maia 2200\.$',
         ),
       ),
       findsOneWidget,
@@ -407,42 +562,74 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  /// The box at the end of the gear's row called [name].
-  Finder box(String name) => find.descendant(
-    of: find.widgetWithText(Row, name),
-    matching: find.byType(TextField),
-  );
-
-  testWidgets('only the button, the depth and the gear head the tab; the '
-      'gear swaps the results for the settings and writes them', (
-    tester,
-  ) async {
+  testWidgets('before a search the tab is one sentence whose values are '
+      'typed where they stand, and nothing is said twice', (tester) async {
     await pump(tester);
-    expect(
-      find.byType(TextField),
-      findsNWidgets(2),
-      reason: 'the depth and where the replies are from',
-    );
-    expect(find.text('Maia 2200 · best 4 moves'), findsOne);
-    expect(
-      find.byTooltip(
-        'Compares your best 4 moves here, then 1 at each later move, '
-        'against replies from Maia 2200.',
-      ),
-      findsOne,
-    );
+    for (final words in [
+      'For',
+      'compare the best',
+      'moves',
+      'against players rated',
+      'as',
+      'predicts them',
+      'looking ahead',
+    ]) {
+      expect(find.text(words), findsOneWidget);
+    }
+    expect(find.widgetWithText(TextButton, 'White'), findsOneWidget);
+    expect(find.byType(FilledButton), findsOneWidget);
+    expect(find.byType(TextField), findsNWidgets(4));
+    expect(valueIn(tester, typed('Moves compared')), '4');
+    expect(valueIn(tester, typed('Opponent rating')), '2200');
+    expect(valueIn(tester, typedReplies), 'Maia');
+    expect(valueIn(tester, typed('Depth')), 'until paused');
+    expect(find.textContaining('2200'), findsOneWidget);
+    expect(find.text('half-moves'), findsNothing, reason: 'no number yet');
+
+    await tester.enterText(typed('Moves compared'), '1');
+    await tester.enterText(typed('Opponent rating'), '1800');
+    await tester.enterText(typed('Depth'), '6');
+    await tester.pump();
+    expect(find.text('move'), findsOneWidget);
+    expect(find.text('half-moves'), findsOneWidget);
+    final now = settings.value;
+    expect(now.expectimax.rootMoves, 1);
+    expect(now.opponentElo, 1800, reason: 'the rating Settings shows');
+    expect(now.expectimax.depth, 6);
+    // Emptied, there is no depth, and the box says so once it is left.
+    await tester.enterText(typed('Depth'), '');
+    await tester.pump();
+    expect(settings.value.expectimax.depth, isNull);
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pump();
+    expect(valueIn(tester, typed('Depth')), 'until paused');
+    // What the model does not know is said, and no search starts on it.
+    await tester.enterText(typed('Opponent rating'), '3000');
+    await tester.pump();
+    expect(find.text('Opponent rating: 1100 to 2900'), findsOneWidget);
+    expect(settings.value.opponentElo, 1800);
+    await tester.tap(find.widgetWithText(FilledButton, 'Expectimax'));
+    await tester.pump();
+    expect(fill.running, isFalse);
+  });
+
+  testWidgets('the gear adds the settings rarely changed under the sentence '
+      'and writes them', (tester) async {
+    await pump(tester);
+    expect(find.text('Method'), findsNothing);
     await tester.tap(find.byTooltip('Expectimax settings'));
     await tester.pump();
+    expect(find.text('compare the best'), findsOneWidget);
+    expect(find.text('Maia rating'), findsNothing, reason: 'in the sentence');
     final rows = find
         .descendant(
-          of: find.byType(SearchSettingsView),
+          of: find.byType(SearchPane),
           matching: find.byType(Scrollable),
         )
-        .first;
+        .at(1);
     for (final name in [
-      'Maia rating',
-      'First move',
-      'Later moves',
+      'Method',
+      'Moves compared later',
       'Other side too',
       'Search replies met once in',
       'Engine depth',
@@ -451,53 +638,59 @@ void main() {
       await tester.scrollUntilVisible(find.text(name), 100, scrollable: rows);
       expect(find.text(name), findsOneWidget);
     }
+    await tester.ensureVisible(find.text('ChessDB'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ChessDB'));
     await tester.scrollUntilVisible(
-      find.text('Maia rating'),
+      find.text('Moves compared later'),
       -100,
       scrollable: rows,
     );
-    await tester.enterText(box('Maia rating'), '1800');
-    await tester.enterText(box('Later moves'), '2');
-    await tester.enterText(box('Search replies met once in'), '50');
-    await tester.scrollUntilVisible(
-      find.text('ChessDB'),
-      100,
-      scrollable: rows,
-    );
-    await tester.tap(find.text('ChessDB'));
+    await tester.enterText(typed('Moves compared later'), '2');
+    await tester.enterText(typed('Search replies met once in'), '50');
     await tester.pump();
-    expect(settings.value.opponentElo, 1800);
     expect(settings.value.expectimax.candidateMoves, 2);
     expect(FillRequest.of(settings.value).replyFloor, 0.02);
     expect(settings.value.expectimax.source, EvaluationSource.chessDb);
-    // Too long for the line in the test's wide letters: the short words
-    // show, and the sentence on hover says the rest.
-    expect(find.text('Maia 1800 · best 4 · ChessDB'), findsOne);
-    expect(
-      find.byTooltip(
-        'Compares your best 4 moves here, then 2 at each later move, '
-        'against replies from Maia 1800. Positions are scored by ChessDB.',
-      ),
-      findsOne,
-    );
     // A number out of range is said, not taken, and nothing starts on it.
-    await tester.scrollUntilVisible(
-      find.text('Later moves'),
-      -100,
-      scrollable: rows,
-    );
-    await tester.enterText(box('Later moves'), '0');
+    await tester.enterText(typed('Moves compared later'), '0');
     await tester.pump();
-    expect(find.text('Later moves: 1 to 218'), findsOneWidget);
+    expect(find.text('Moves compared later: 1 to 218'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Expectimax'));
     await tester.pump();
     expect(fill.running, isFalse);
     expect(settings.value.expectimax.candidateMoves, 2);
-    // Closing the gear puts the number back and gives the results back.
-    await tester.tap(find.byTooltip('Show results'));
+    // Closing the gear puts the number back and leaves the sentence.
+    await tester.tap(find.byTooltip('Fewer settings'));
     await tester.pump();
-    expect(find.text('Later moves'), findsNothing);
-    expect(find.text('Later moves: 1 to 218'), findsNothing);
+    expect(find.text('Moves compared later'), findsNothing);
+    expect(find.text('Moves compared later: 1 to 218'), findsNothing);
+    expect(find.text('compare the best'), findsOneWidget);
+  });
+
+  testWidgets('results take the settings\' room, the gear brings those back '
+      'in their place, and a search started there shows its results', (
+    tester,
+  ) async {
+    await searched(tester);
+    expect(find.text('Your move'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.widgetWithText(TextButton, 'White'), findsOneWidget);
+    await tester.tap(find.byTooltip('Expectimax settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your move'), findsNothing);
+    expect(
+      find.widgetWithText(TextButton, 'White'),
+      findsOneWidget,
+      reason: 'the side is in the sentence alone then',
+    );
+    expect(find.byTooltip('Show results'), findsOneWidget);
+    await tester.enterText(typed('Opponent rating'), '1500');
+    await tester.pumpAndSettle();
+    await run(tester);
+    expect(find.text('Your move'), findsOneWidget);
+    expect(fill.found!.request.elo, 1500);
+    expect(find.byTooltip('Expectimax settings'), findsOneWidget);
   });
 
   testWidgets('the ChessDB mainline keeps only its depth; a running search '
@@ -516,13 +709,18 @@ void main() {
     await tester.tap(find.text('ChessDB mainline'));
     await tester.pump();
     expect(settings.value.expectimax.method, SearchMethod.mainline);
-    expect(find.text('Maia rating'), findsNothing);
+    // The rating and the count of moves have no part in it.
+    expect(find.text('play ChessDB\'s best moves'), findsOneWidget);
+    expect(typed('Opponent rating'), findsNothing);
+    expect(typed('Moves compared'), findsNothing);
+    expect(valueIn(tester, typed('Half-moves')), '8');
     expect(find.widgetWithText(FilledButton, 'Build'), findsOneWidget);
-    await tester.tap(find.text('Maia practical'));
+    await tester.tap(find.text('Against players'));
     await tester.pump();
     final run = fill.start(FillRequest.of(settings.value));
     await tester.pump();
     expect(find.text('Pause the search to change these.'), findsOneWidget);
+    expect(tester.widget<TextField>(typed('Opponent rating')).enabled, isFalse);
     await tester.tap(find.text('ChessDB mainline'));
     await tester.pump();
     expect(settings.value.expectimax.method, SearchMethod.practical);
@@ -539,32 +737,27 @@ void main() {
     expect(find.text('Pause the search to change these.'), findsNothing);
   });
 
-  testWidgets('Replies from is typed on the bar; a database brings the Maia '
-      'fallback row, and Maia\'s rating goes when Maia is never asked', (
-    tester,
-  ) async {
+  testWidgets('where replies come from is typed in the sentence; a database '
+      'has no rating there, and the gear has its fallback', (tester) async {
     await pump(tester);
-    final replies = find.widgetWithText(TextField, 'Replies from');
-    expect(tester.widget<TextField>(replies).controller!.text, 'Maia');
-    await tester.enterText(replies, 'twic');
+    await tester.enterText(typedReplies, 'twic');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(settings.value.expectimax.replies, ReplySource.twic);
     expect(FillRequest.of(settings.value).replyKey, 'twic+maia<10');
-    expect(find.text('Maia 2200 · best 4'), findsOneWidget);
+    expect(find.text('against replies from'), findsOneWidget);
+    expect(valueIn(tester, typedReplies), 'TWIC games');
+    expect(typed('Opponent rating'), findsNothing);
     expect(
-      find.byTooltip(
-        'Compares your best 4 moves here, then 1 at each later move, '
-        'against replies from TWIC games, or Maia 2200 where those have '
-        'under 10.',
-      ),
-      findsOne,
+      searchPlan(FillRequest.of(settings.value)),
+      'Compared the best 4 moves against TWIC games, or Maia 2200 where '
+      'those have under 10.',
     );
     await tester.tap(find.byTooltip('Expectimax settings'));
     await tester.pump();
     expect(find.text('Fall back to Maia under'), findsOneWidget);
     expect(find.text('Maia rating'), findsOneWidget);
-    await tester.enterText(box('Fall back to Maia under'), '25');
+    await tester.enterText(typed('Fall back to Maia under'), '25');
     await tester.pump();
     expect(FillRequest.of(settings.value).fallbackUnder, 25);
     await tester.tap(
@@ -577,52 +770,42 @@ void main() {
     expect(FillRequest.of(settings.value).fallbackUnder, isNull);
     expect(FillRequest.of(settings.value).replyKey, 'twic');
     expect(find.text('Maia rating'), findsNothing);
-    expect(find.text('best 4 moves'), findsOneWidget);
   });
 
-  testWidgets('DSC is a choice of its own on the bar: picking it makes it '
-      'the opponent model, and the status and the gear name it', (
-    tester,
-  ) async {
+  testWidgets('DSC is a choice of its own in the sentence: picking it makes '
+      'it the opponent model, and the gear names it', (tester) async {
     await pump(tester);
-    final replies = find.widgetWithText(TextField, 'Replies from');
-    await tester.enterText(replies, 'dsc');
+    await tester.enterText(typedReplies, 'dsc');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(settings.value.opponentModel, OpponentModel.dsc);
     expect(settings.value.expectimax.replies, ReplySource.maia);
-    expect(tester.widget<TextField>(replies).controller!.text, 'DSC');
-    expect(FillRequest.of(settings.value).model, OpponentModel.dsc);
-    expect(FillRequest.of(settings.value).replyKey, 'dsc');
-    expect(find.text('DSC 2200 · best 4 moves'), findsOne);
-    expect(
-      find.byTooltip(
-        'Compares your best 4 moves here, then 1 at each later move, '
-        'against replies from DSC 2200.',
-      ),
-      findsOne,
-    );
+    expect(valueIn(tester, typedReplies), 'DSC');
+    expect(typed('Opponent rating'), findsOneWidget);
+    final request = FillRequest.of(settings.value);
+    expect(request.model, OpponentModel.dsc);
+    expect(request.replyKey, 'dsc');
+    expect(searchPlan(request), 'Compared the best 4 moves against DSC 2200.');
 
     await tester.tap(find.byTooltip('Expectimax settings'));
     await tester.pump();
-    expect(find.text('DSC practical'), findsOneWidget);
-    expect(find.text('DSC rating'), findsOneWidget);
-    expect(find.text('Maia rating'), findsNothing);
     expect(
       find.text('Opponent model'),
       findsNothing,
-      reason: 'the bar already chooses it',
+      reason: 'the sentence already chooses it',
     );
 
-    // Behind a database the model has no place on the bar, so the gear
+    // Behind a database the model has no place in the sentence, so the gear
     // chooses it.
-    await tester.enterText(replies, 'twic');
+    await tester.enterText(typedReplies, 'twic');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(settings.value.opponentModel, OpponentModel.dsc, reason: 'kept');
     expect(FillRequest.of(settings.value).replyKey, 'twic+dsc<10');
     expect(find.text('Fall back to DSC under'), findsOneWidget);
     expect(find.text('Opponent model'), findsOneWidget);
+    await tester.ensureVisible(find.text('Maia'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Maia'));
     await tester.pump();
     expect(settings.value.opponentModel, OpponentModel.maia);
@@ -632,24 +815,7 @@ void main() {
   });
 
   testWidgets('the bar fits a pane at its narrowest', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: darkTheme(),
-        home: Scaffold(
-          body: Center(
-            child: SizedBox(
-              width: 320,
-              height: 480,
-              child: SearchPane(
-                fill: fill,
-                session: fixture.session,
-                settings: settings,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+    await pump(tester, width: 240);
     expect(tester.takeException(), isNull);
     await tester.tap(find.byTooltip('Expectimax settings'));
     await tester.pump();
@@ -660,93 +826,53 @@ void main() {
     testWidgets('the bar fits ${width}px at 130% text', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 1.3;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: darkTheme(),
-          home: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: width,
-                height: 480,
-                child: SearchPane(
-                  fill: fill,
-                  session: fixture.session,
-                  settings: settings,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
+      await pump(tester, width: width);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await tester.enterText(find.widgetWithText(TextField, 'Depth'), '4');
+      await tester.enterText(typed('Depth'), '4');
       await tester.pumpAndSettle();
       expect(settings.value.expectimax.depth, 4);
       await tester.tap(find.byTooltip('Expectimax settings'));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Show results'), findsOneWidget);
+      expect(find.byTooltip('Fewer settings'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
 
-  /// Runs a search two plies deep from the board, on real time.
-  Future<void> searched(WidgetTester tester) async {
-    await pump(tester);
-    await tester.enterText(find.widgetWithText(TextField, 'Depth'), '2');
-    await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      await tester.tap(find.widgetWithText(FilledButton, 'Expectimax'));
-      while (!fill.running) {
-        await Future<void>.delayed(Duration.zero);
-      }
-      while (fill.running) {
-        await Future<void>.delayed(Duration.zero);
-      }
-    });
-    await tester.pumpAndSettle();
-  }
-
-  testWidgets('the board floated over a move goes when the board moves on '
+  testWidgets('the arrow of the move pointed at goes when the board moves on '
       'under the still pointer', (tester) async {
     await searched(tester);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer();
     addTearDown(mouse.removePointer);
     await mouse.moveTo(tester.getCenter(find.text('e4')));
+    expect(fixture.session.cursor.pointed.value?.uci, 'e2e4');
     await tester.pump(previewDelay);
-    expect(find.byType(StaticChessboard), findsOneWidget);
+    expect(find.byType(StaticChessboard), findsNothing, reason: 'a move away');
     fixture.session.playMove('e2e4');
     await tester.pump();
     expect(find.text('Their reply'), findsOneWidget, reason: 'other rows');
-    expect(find.byType(StaticChessboard), findsNothing);
+    expect(fixture.session.cursor.pointed.value, isNull);
   });
 
-  testWidgets('a clicked row floats no board over the rows that come up '
-      'under the still pointer; it floats once the pointer moves', (
-    tester,
-  ) async {
+  testWidgets('the rows a click brings up under the still pointer are not '
+      'pointed at until it moves', (tester) async {
     await searched(tester);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer();
     addTearDown(mouse.removePointer);
     final at = tester.getCenter(find.byType(PreviewTarget).first);
     await mouse.moveTo(at);
-    await tester.pump(previewDelay);
-    expect(find.byType(StaticChessboard), findsOneWidget);
+    final pointed = fixture.session.cursor.pointed;
+    expect(pointed.value, isNotNull);
     await mouse.down(at);
     await mouse.up();
     await tester.pump();
     expect(find.text('Their reply'), findsOneWidget, reason: 'the move played');
     await tester.pump(previewDelay);
-    expect(
-      find.byType(StaticChessboard),
-      findsNothing,
-      reason: 'the reply now under the pointer was not pointed at',
-    );
+    expect(pointed.value, isNull);
     await mouse.moveTo(at + const Offset(3, 0));
-    await tester.pump(previewDelay);
-    expect(find.byType(StaticChessboard), findsOneWidget);
+    expect(pointed.value?.from, fixture.session.cursor.fen);
   });
 
   testWidgets('a board another search covered with other settings says so '
@@ -755,25 +881,11 @@ void main() {
     await settings.update(settings.value.copyWith(opponentElo: 1500));
     fixture.session.playMove('e2e4');
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      await tester.tap(find.widgetWithText(FilledButton, 'Expectimax'));
-      while (!fill.running) {
-        await Future<void>.delayed(Duration.zero);
-      }
-      while (fill.running) {
-        await Future<void>.delayed(Duration.zero);
-      }
-    });
-    await tester.pumpAndSettle();
+    await run(tester);
     fixture.session.cursor.back();
     await tester.pumpAndSettle();
-    expect(
-      find.text(
-        'The results here are from a search with other settings. '
-        'Expectimax searches again with these.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.textContaining('earched with other settings'), findsOne);
+    expect(find.text('compare the best'), findsOneWidget);
   });
 
   testWidgets('the side\'s button turns the board, and the next search is '
@@ -814,32 +926,24 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    await tester.enterText(find.widgetWithText(TextField, 'Depth'), '2');
+    await tester.enterText(typed('Depth'), '2');
     await settings.update(
       settings.value.copyWith(
         expectimax: settings.value.expectimax.copyWith(rootMoves: 6),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      await tester.tap(find.widgetWithText(FilledButton, 'Expectimax'));
-      // Let the run finish on real time.
-      while (!fill.running) {
-        await Future<void>.delayed(Duration.zero);
-      }
-      while (fill.running) {
-        await Future<void>.delayed(Duration.zero);
-      }
-    });
-    await tester.pumpAndSettle();
+    await run(tester);
     expect(settings.value.expectimax.depth, 2);
     expect(find.text('Your move'), findsOneWidget);
     // Depth is on the Engine value's hover, not a column of its own.
-    expect(find.byTooltip('Depth 22'), findsWidgets);
+    expect(find.byTooltip(RegExp(r'Depth 22$')), findsWidgets);
     expect(find.text('22'), findsNothing);
-    // One side was searched, so one value column beside the engine's; the
+    // One side was searched, so one score column beside the engine's; the
     // side is named on its button alone.
-    expect(find.text('Value'), findsOneWidget);
+    expect(find.text('Score'), findsOneWidget);
+    expect(find.text('They play'), findsOneWidget);
+    expect(find.byTooltip('Kd8 70%'), findsNWidgets(6));
     expect(find.text('White'), findsOneWidget, reason: 'the side\'s button');
     expect(find.text('Black'), findsNothing);
     // The search covers the board to the depth asked for: going on would
@@ -865,7 +969,8 @@ void main() {
     // Off the search: another root.
     await fixture.session.showAnalysisBoard(analysisBoard(side: Side.white));
     await tester.pumpAndSettle();
-    expect(find.textContaining('No results open here.'), findsOneWidget);
+    expect(find.text('No results open here'), findsOneWidget);
+    expect(find.text('compare the best'), findsOneWidget);
     // Nothing to make lines of on the analysis board.
     expect(find.text('Make lines'), findsNothing);
   });

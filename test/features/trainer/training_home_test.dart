@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
+import 'package:chess_auto_prep/chess/training/line_order.dart';
 import 'package:chess_auto_prep/chess/training/records.dart';
 import 'package:chess_auto_prep/chess/training/schedule.dart';
 import 'package:chess_auto_prep/chess/training/training_line.dart';
@@ -15,12 +18,14 @@ import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/storage/training_progress.dart';
+import 'package:chess_auto_prep/ui/app_icons.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/ui/toggle_chip.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/board/move_field.dart';
 import 'package:chess_auto_prep/workspace/book/repertoire_catalog.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/books_fixture.dart';
@@ -65,7 +70,26 @@ const _other = '''
 1... c5 *
 ''';
 
+/// A chapter with more lines than are taken in at once.
+final _many = [
+  '// Color: White\n',
+  for (var line = 1; line <= 12; line++)
+    '[Event "Line $line"]\n\n1. e4 e5 2. Nf3 *\n',
+].join('\n');
+
 final _now = DateTime.utc(2026, 9, 22, 12);
+
+/// The Italian's last move missed.
+final _mistake = Attempt(
+  key: (source: ref('KID', 'Main').path, id: 'line_ZTQgZTUgTmYzIE5jNiBCYz'),
+  ply: 4,
+  fen: Fen.initial,
+  played: 'Bb5',
+  expected: 'Bc4',
+  correct: false,
+  phase: AttemptPhase.drilling,
+  at: _now,
+);
 
 void main() {
   late SessionFixture session;
@@ -177,12 +201,18 @@ void main() {
     await tap(tester, find.text(item));
   }
 
+  Future<void> markEvery(WidgetTester tester, String how) async {
+    await tap(tester, find.byTooltip('Training actions'));
+    await tap(tester, find.text('Mark every line $how…'));
+    await tap(tester, find.text('Mark $how'));
+  }
+
   testWidgets('the whole repertoire is counted and offered to learn', (
     tester,
   ) async {
     await pump(tester);
     expect(find.text('KID'), findsOneWidget);
-    expect(find.text('0 learned · 0 due · 3 untrained'), findsOneWidget);
+    expect(find.text('0 learned · 3 untrained'), findsOneWidget);
     expect(find.text('0 of 2 learned'), findsOneWidget);
     expect(find.text('0 of 1 learned'), findsOneWidget);
     expect(find.textContaining('Review '), findsNothing, reason: 'none due');
@@ -220,12 +250,12 @@ void main() {
     await tap(tester, find.text('Other'));
     expect(trainer.selection.scope, TrainScope.chapter);
     expect(trainer.selection.chapter, kidOther);
-    expect(find.text('0 learned · 0 due · 1 untrained'), findsOneWidget);
+    expect(find.text('0 learned · 1 untrained'), findsOneWidget);
     expect(find.text("Queen's Gambit"), findsOneWidget);
     expect(find.text('Chapters'), findsNothing, reason: 'its lines are shown');
 
     await tap(tester, find.text('Repertoire'));
-    expect(find.text('0 learned · 0 due · 3 untrained'), findsOneWidget);
+    expect(find.text('0 learned · 3 untrained'), findsOneWidget);
     expect(find.text('Main'), findsOneWidget);
   });
 
@@ -243,34 +273,119 @@ void main() {
     expect(trainer.lesson!.left, 0);
   });
 
-  testWidgets('a line ticked is learned; untick forgets it', (tester) async {
+  testWidgets('a line\'s menu marks it learned, and forgets it', (
+    tester,
+  ) async {
     await pump(tester);
     await tap(tester, find.text('Lines'));
+    expect(find.byType(Checkbox), findsNothing, reason: 'nothing to choose');
     final ruy = ready().lines.first;
-    final box = find.bySemanticsLabel('Learned: Ruy');
-    await tap(tester, box);
+    await menu(tester, 'Ruy', 'Mark learned');
     expect(ready().progress.reviewOf(ruy).untrained, isFalse);
-    expect(find.text('1 learned · 0 due · 2 untrained'), findsOneWidget);
-    await tap(tester, box);
+    expect(
+      find.text('1 learned · 1 due tomorrow · 2 untrained'),
+      findsOneWidget,
+    );
+    await menu(tester, 'Ruy', 'Mark untrained');
     expect(ready().progress.reviewOf(ruy).untrained, isTrue);
   });
 
   testWidgets('choosing lines trains only the ones picked', (tester) async {
     await pump(tester);
-    await tap(tester, find.text('Choose lines'));
+    await scopeMenu(tester, 'Choose lines');
     expect(trainer.selection.choosing, isTrue);
     expect(find.text('Tick the lines to train.'), findsOneWidget);
     expect(find.byType(TrainingLineRow), findsNWidgets(5));
+    expect(find.text('Chapters'), findsNothing, reason: 'lines are chosen');
+    final first = tester.getTopLeft(find.byType(TrainingLineRow).first);
+    // Nothing in the menu that says nothing about the lines ticked.
+    await tap(tester, find.byTooltip('Training actions'));
+    expect(find.text('Mark every line learned…'), findsOneWidget);
+    expect(find.text('Review all learned lines'), findsNothing);
+    expect(find.text('Pause repertoire training'), findsNothing);
+    await tap(tester, find.byTooltip('Training actions'));
     await tap(tester, find.text("Queen's Gambit"));
     expect(trainer.selection.picked, {
       ready().lines.firstWhere((l) => l.name == "Queen's Gambit").key,
     });
-    expect(find.text('1 chosen'), findsOneWidget);
+    expect(find.text('1 line chosen'), findsOneWidget);
+    expect(tester.getTopLeft(find.byType(TrainingLineRow).first), first);
     expect(trainer.lesson, isNull, reason: 'a pick starts nothing');
 
     await tap(tester, find.widgetWithText(FilledButton, 'Learn 1'));
     expect(trainer.lesson!.line.name, "Queen's Gambit");
     expect(trainer.lesson!.left, 0);
+  });
+
+  testWidgets('Cancel leaves choosing for the chapters and all their lines', (
+    tester,
+  ) async {
+    await pump(tester);
+    await scopeMenu(tester, 'Choose lines');
+    await tap(tester, find.text('Ruy'));
+    expect(trainer.queues.learnCount, 1);
+    await tap(tester, find.text('Cancel'));
+    expect(trainer.selection.choosing, isFalse);
+    expect(trainer.selection.picked, isEmpty);
+    expect(trainer.queues.learnCount, 3);
+    expect(find.text('Chapters'), findsOneWidget);
+    expect(find.byType(Checkbox), findsNothing);
+  });
+
+  testWidgets('only a line a sitting would take can be ticked', (tester) async {
+    await pump(tester);
+    await tap(tester, find.text('Lines'));
+    await menu(tester, 'Ruy', 'Exclude from training');
+    await menu(tester, 'Italian', 'Read moves and notes');
+    reads.clear();
+    trainer.selection.pauseScope(true, chapter: kidOther);
+    await tester.pumpAndSettle();
+    await scopeMenu(tester, 'Choose lines');
+    expect(find.byType(Checkbox), findsOneWidget, reason: 'the Italian');
+    for (final name in ['Ruy', "Queen's Gambit", 'Model']) {
+      await tap(tester, find.text(name));
+    }
+    expect(trainer.selection.picked, isEmpty);
+    expect(reads, isEmpty);
+    expect(
+      tester.getTopLeft(find.text('Ruy')).dx,
+      tester.getTopLeft(find.text('Italian')).dx,
+    );
+  });
+
+  testWidgets('a short chapter is its buttons and its lines, with no control '
+      'that has nothing to do', (tester) async {
+    await pump(tester);
+    await tap(tester, find.text('Other'));
+    expect(find.byType(SegmentedButton<TrainScope>), findsOneWidget);
+    for (final gone in ['Lines', 'Mistakes · 0', 'Due', 'Course order']) {
+      expect(find.text(gone), findsNothing, reason: gone);
+    }
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(Checkbox), findsNothing);
+    expect(find.byType(ToggleChip), findsNothing);
+  });
+
+  testWidgets('the head stands where it was while another scope is read', (
+    tester,
+  ) async {
+    await pump(tester);
+    List<Rect> head() => [
+      tester.getRect(find.byType(SegmentedButton<TrainScope>)),
+      tester.getRect(find.text('KID')),
+    ];
+    final before = head();
+    final counts = tester.getTopLeft(find.text('0 learned · 3 untrained'));
+    progress.readTakes = const Duration(seconds: 1);
+    unawaited(trainer.reload());
+    await tester.pump();
+    expect(trainer.state, isA<TrainerLoading>());
+    expect(head(), before);
+    expect(tester.getTopLeft(find.text('Reading training progress…')), counts);
+    await tester.pump(progress.readTakes);
+    await tester.pumpAndSettle();
+    expect(trainer.state, isA<TrainerReady>());
+    expect(head(), before);
   });
 
   testWidgets('a paused repertoire offers Resume and keeps its lines out', (
@@ -284,11 +399,11 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Paused'), findsNWidgets(2), reason: 'both chapters');
-    expect(trainer.learnCount, 0);
+    expect(trainer.queues.learnCount, 0);
 
     await tap(tester, find.widgetWithText(FilledButton, 'Resume'));
     expect(trainer.selection.scopePaused, isFalse);
-    expect(trainer.learnCount, 3);
+    expect(trainer.queues.learnCount, 3);
   });
 
   testWidgets('a paused chapter is said in the list and resumed from its own '
@@ -318,9 +433,9 @@ void main() {
     expect(find.text('1 of 2 learned · 1 due'), findsOneWidget);
     trainer.selection.pauseScope(true, chapter: kidMain);
     await tester.pumpAndSettle();
-    expect(find.text('1 learned · 0 due · 2 untrained'), findsOneWidget);
+    expect(find.text('0 learned · 1 untrained · 2 paused'), findsOneWidget);
     expect(find.text('1 of 2 learned'), findsOneWidget);
-    expect(trainer.reviewCount, 0);
+    expect(trainer.queues.reviewCount, 0);
   });
 
   testWidgets('a window left open overnight counts the new day\'s lines when '
@@ -333,7 +448,7 @@ void main() {
     );
     await trainer.reload();
     await tester.pumpAndSettle();
-    expect(find.textContaining('· 0 due ·'), findsOneWidget);
+    expect(find.textContaining('· 1 due tomorrow ·'), findsOneWidget);
     now = _now.add(const Duration(hours: 20));
     tester.binding
       ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
@@ -377,95 +492,95 @@ void main() {
     expect(ready().progress.reviewOf(ruy).excluded, isFalse);
   });
 
-  testWidgets('searching finds chapters by name, and lines by name, chapter '
-      'or move', (tester) async {
-    await pump(tester);
+  testWidgets('a long list is searched, by name, chapter or move; a short '
+      'one is shown whole', (tester) async {
+    await pump(tester, main: _many);
     Future<void> search(String text) async {
       await tester.enterText(find.byType(TextField), text);
       await tester.pumpAndSettle();
     }
 
-    await search('oth');
-    expect(find.text('Other'), findsOneWidget);
-    expect(find.text('Main'), findsNothing);
-    await search('zzz');
-    expect(find.text('Nothing matches "zzz".'), findsOneWidget);
-
-    await search('other');
+    expect(find.byType(TextField), findsNothing, reason: 'two chapters');
     await tap(tester, find.text('Lines'));
+    await search('other');
     expect(find.byType(TrainingLineRow), findsNWidgets(3));
-    await search('d4');
+    await search('c4');
     expect(find.text('Model'), findsOneWidget);
     expect(find.text('Stub'), findsNothing);
+    await search('zzz');
+    expect(find.text('Nothing matches "zzz".'), findsOneWidget);
+    // A list with no search of its own is all there.
+    await tap(tester, find.text('Chapters'));
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Main'), findsOneWidget);
+    expect(find.text('Other'), findsOneWidget);
   });
 
   testWidgets('the scope\'s mistakes are listed and put their position on the '
       'board', (tester) async {
-    final italian = (source: kidMain.path, id: 'line_ZTQgZTUgTmYzIE5jNiBCYz');
-    final mistake = Attempt(
-      key: italian,
-      ply: 4,
-      fen: Fen.initial,
-      played: 'Bb5',
-      expected: 'Bc4',
-      correct: false,
-      phase: AttemptPhase.drilling,
-      at: _now,
-    );
-    await pump(tester, attempts: [mistake]);
+    await pump(tester, attempts: [_mistake]);
     await tap(tester, find.text('Mistakes · 1'));
     await tap(tester, find.text('Book: 1.Bc4  ·  You: 1.Bb5'));
     expect(reads.last.place, ReadIn.board);
     expect(reads.last.sans, ['e4', 'e5', 'Nf3', 'Nc6']);
     await tap(tester, find.text('Chapters'));
     await tap(tester, find.text('Other'));
-    expect(find.text('Mistakes · 0'), findsOneWidget);
+    expect(find.textContaining('Mistakes'), findsNothing);
   });
 
   testWidgets('reviews take every learned line when told', (tester) async {
     await pump(tester);
-    await scopeMenu(tester, 'Mark every line learned');
-    expect(find.text('3 learned · 0 due · 0 untrained'), findsOneWidget);
-    expect(trainer.reviewCount, 0);
+    await markEvery(tester, 'learned');
+    expect(find.textContaining('3 learned · '), findsOneWidget);
+    expect(trainer.queues.reviewCount, 0);
+    expect(find.text('Nothing due.'), findsOneWidget);
+    await tap(tester, find.text('Lines'));
     expect(
-      find.text('Nothing due. Choose a line below to practice.'),
+      find.text('Nothing due. Click a line to practice it.'),
       findsOneWidget,
     );
 
-    await tap(tester, find.text('All learned'));
+    await scopeMenu(tester, 'Review all learned lines');
+    expect(
+      find.widgetWithText(FilledButton, 'Review 3 learned'),
+      findsOneWidget,
+    );
     expect(trainer.options.reviewAll, isTrue);
     expect(settings.value.training.reviewAll, isTrue);
-    expect(trainer.reviewCount, 3);
-    await tap(tester, find.text('Due'));
+    expect(trainer.queues.reviewCount, 3);
+    await scopeMenu(tester, 'Review all learned lines');
     expect(trainer.options.reviewAll, isFalse);
+    expect(find.textContaining('Review 3'), findsNothing);
 
-    await scopeMenu(tester, 'Mark every line untrained');
-    expect(find.text('0 learned · 0 due · 3 untrained'), findsOneWidget);
+    await markEvery(tester, 'untrained');
+    expect(find.text('0 learned · 3 untrained'), findsOneWidget);
   });
 
-  testWidgets('the review chips show which lines a review takes', (
-    tester,
-  ) async {
-    bool chip(String label) => tester
-        .widget<ToggleChip>(find.widgetWithText(ToggleChip, label))
-        .selected;
+  testWidgets('what is on in the menu is ticked there', (tester) async {
     await pump(tester);
-    expect(
-      (chip('Due'), chip('All learned'), chip('Choose lines')),
-      (true, false, false),
-    );
-    await tap(tester, find.text('All learned'));
-    expect((chip('Due'), chip('All learned')), (false, true));
-    await tap(tester, find.text('Choose lines'));
-    expect((chip('Due'), chip('All learned')), (false, false));
-    expect(chip('0 chosen'), isTrue);
+    await tap(tester, find.text('Lines'));
+    Future<bool> ticked(String item) async {
+      await tap(tester, find.byTooltip('Training actions'));
+      final on = find
+          .descendant(
+            of: find.widgetWithText(MenuItemButton, item),
+            matching: find.byIcon(AppIcons.tick),
+          )
+          .evaluate()
+          .isNotEmpty;
+      await tap(tester, find.byTooltip('Training actions'));
+      return on;
+    }
 
-    await tap(tester, find.text('Due'));
-    expect(trainer.selection.choosing, isFalse);
-    expect(
-      (chip('Due'), chip('All learned'), chip('Choose lines')),
-      (true, false, false),
-    );
+    for (final item in ['Review all learned lines', 'Course order']) {
+      expect(await ticked(item), isFalse, reason: item);
+      await scopeMenu(tester, item);
+      expect(await ticked(item), isTrue, reason: item);
+      await scopeMenu(tester, item);
+      expect(await ticked(item), isFalse, reason: item);
+    }
+    expect(trainer.order, LineOrder.training);
+    expect(trainer.options.reviewAll, isFalse);
   });
 
   testWidgets('a model game and a line with none of the user\'s moves have '
@@ -473,8 +588,11 @@ void main() {
     await pump(tester);
     await tap(tester, find.text('Other'));
     expect(find.byType(TrainingLineRow), findsNWidgets(3));
-    expect(find.byType(Checkbox), findsOneWidget, reason: "Queen's Gambit");
     expect(find.text('Game'), findsOneWidget);
+    await open(tester, 'Model');
+    expect(find.text('Mark learned'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
     await tap(tester, find.text('Model'));
     expect(trainer.lesson, isNull);
     expect(reads.single.place, ReadIn.moves);
@@ -483,7 +601,7 @@ void main() {
   testWidgets('a progress change that did not save is said', (tester) async {
     await pump(tester);
     progress.nextWrite = const ProgressFailed('disk full');
-    await scopeMenu(tester, 'Mark every line learned');
+    await markEvery(tester, 'learned');
     expect(
       find.text('Could not save training progress: disk full'),
       findsOneWidget,
@@ -511,12 +629,12 @@ void main() {
     ('at 200% text', const Size(420, 480), 2.0),
   ]) {
     testWidgets('the home fits $name on every list', (tester) async {
-      await pump(tester);
+      await pump(tester, attempts: [_mistake], main: _many);
       await tester.binding.setSurfaceSize(size);
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await tester.pumpAndSettle();
-      for (final list in ['Lines', 'Mistakes · 0', 'Chapters']) {
+      for (final list in ['Lines', 'Mistakes · 1', 'Chapters']) {
         await tester.ensureVisible(find.text(list));
         await tester.pumpAndSettle();
         await tap(tester, find.text(list));

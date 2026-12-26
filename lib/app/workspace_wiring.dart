@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show Listenable;
+
 import '../chess/generation/evaluation_source.dart';
 import '../engines/engine_supervisor.dart';
 import '../engines/fixed_depth.dart';
@@ -28,6 +30,7 @@ import '../workspace/explorer/file_filter.dart';
 import '../workspace/explorer/game_fetcher.dart';
 import '../workspace/explorer/local_games.dart';
 import '../workspace/explorer/opening_names.dart';
+import '../workspace/explorer/whole_games.dart';
 import '../workspace/review/chapter_audit.dart';
 import '../workspace/review/game_review.dart';
 import '../workspace/review/solitaire.dart';
@@ -50,6 +53,7 @@ final class WorkspaceWiring {
     required this._filter,
     required GamesCache games,
     required this._books,
+    required this._masterGamesChanged,
   }) : _gamesCache = games {
     _catalog.addListener(_filesChanged);
     _saver.addListener(_saveAnswered);
@@ -57,6 +61,7 @@ final class WorkspaceWiring {
   }
 
   final AppEnvironment _env;
+  final Listenable _masterGamesChanged;
   final DocumentSession _session;
   final DocumentSaver _saver;
   final RepertoireCatalog _catalog;
@@ -138,6 +143,8 @@ final class WorkspaceWiring {
     book: _env.masterBook,
     thisFile: _fileTree,
     myGames: _myGamesTree,
+    whole: WholeGames(corpus: _env.masterCorpus, path: _env.masterGames),
+    twicChanged: _masterGamesChanged,
   );
   late final _explorer = Explorer(
     session: _session,
@@ -151,10 +158,6 @@ final class WorkspaceWiring {
     collections: _env.folders.collections,
   );
 
-  late final _answers = RepertoireAnswers(
-    files: _env.chapterFiles,
-    documents: _env.store,
-  );
   late final _replyModel = ReplyModel(
     models: _env.models,
     settings: _env.settings,
@@ -163,7 +166,7 @@ final class WorkspaceWiring {
     session: _session,
     model: _replyModel,
     settings: _env.settings,
-    answers: _answers,
+    book: _tree.moves,
   );
   late final _replies = Replies(
     session: _session,
@@ -192,7 +195,7 @@ final class WorkspaceWiring {
     store: _env.audits,
     model: _replyModel,
     settings: _env.settings,
-    answers: _answers,
+    book: _tree.moves,
     lookups: _env.lookups,
   );
 
@@ -326,33 +329,26 @@ final class WorkspaceWiring {
     if (_catalogInputs == _catalog.inputsRevision) return;
     _catalogInputs = _catalog.inputsRevision;
     final change = _catalog.admittedChange;
-    final all = change == null;
-    final source = _session.source;
-    final repertoire = source == null
+    final inUse =
+        change == null || _books.inputs(_books.active).any(change.touches);
+    // The chapters of one saved file are read again, not the whole library.
+    final only = change == null || change.folder || change.movedTo != null
         ? null
-        : _catalog.repertoireOf(source.path);
-    if (!all && _mayBeOwnSave(change)) {
+        : change.path;
+    if (inUse) {
+      _tree.forget(only);
+    } else {
+      // The shelf holds every book, not only the one in use: a book taken
+      // up next, or a game checked against it, reads the change.
+      _shelf.forget(only);
+    }
+    if (change != null && _mayBeOwnSave(change)) {
       // One the saver never answered for cannot be proven its own.
       if (_landing != null) _gaps.refreshAnswers();
       _landing = change;
       _saveAnswered();
-    } else if (all || (repertoire != null && change.touches(repertoire))) {
+    } else if (inUse) {
       _gaps.refreshAnswers();
-    } else if (change.folder) {
-      _answers.forget();
-    } else {
-      // Another repertoire's chapter: read again when a chapter beside it
-      // is next walked.
-      _answers.forgetFile(change.path);
-      if (change.movedTo case final to?) _answers.forgetFile(to);
-    }
-    final inputs = _books.inputs(_books.active);
-    if (all || inputs.any(change.touches)) {
-      _tree.forget();
-    } else {
-      // The shelf holds every book, not only the one in use: a book taken
-      // up next, or a game checked against it, reads the change.
-      _shelf.forget();
     }
   }
 
@@ -369,15 +365,13 @@ final class WorkspaceWiring {
       change.path == _session.source?.path;
 
   /// Decides on [_landing] once the saver can say whose commit it was. Its
-  /// own receipt changed nothing the live tree does not already answer for,
-  /// so only that file's other chapters are read again; any other write to
-  /// the file reads the whole repertoire again.
+  /// own receipt changed nothing the live tree does not already answer for;
+  /// after any other write to the file it is read before the gaps are walked.
   void _saveAnswered() {
     final change = _landing;
     if (change == null) return;
     if (identical(_saver.lastReceipt?.committed, change.revision)) {
       _landing = null;
-      _answers.forgetFile(change.path);
     } else if (_saver.state is! Saving) {
       _landing = null;
       _gaps.refreshAnswers();

@@ -1,18 +1,15 @@
-import 'dart:async';
-
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/features/my_games/my_games_actions.dart';
 import 'package:chess_auto_prep/storage/my_accounts.dart';
 import 'package:chess_auto_prep/ui/app_action.dart';
-import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/window_fixture.dart';
 
-/// The Actions menu of My games over the app's own owners: what each entry
-/// says and whether it can be chosen follows the sitting, the answer and the
-/// usernames.
+/// The File and Board menus of My games over the app's own owners: what each
+/// entry says and whether it can be chosen follows the usernames and what is
+/// on the board.
 void main() {
   late WindowFixture w;
   setUp(() => w = WindowFixture());
@@ -20,42 +17,25 @@ void main() {
 
   var accountsAsked = 0;
   List<AppAction> actions() => [
-    ...myGamesActions(w.myGames, onAccounts: () => accountsAsked++),
-    ...puzzleActions(
-      w.trainer,
-      onResume: () => unawaited(w.trainer.continueSession()),
+    ...myGamesActions(
+      w.myGames,
+      onAccounts: () => accountsAsked++,
+      onAddPgn: () {},
     ),
-    ...puzzleBoardActions(session: w.session, analysis: w.analysis),
+    ...puzzleBoardActions(w.session),
   ];
   AppAction? named(String label) =>
       actions().where((action) => action.label == label).firstOrNull;
-  List<String> labels(String group) => [
+  List<String> labels(TopMenu menu) => [
     for (final action in actions())
-      if (action.group == group) action.label,
+      if (action.menu == menu) action.label,
   ];
 
-  test('with no sitting the puzzle has no entries, and Engine on starts '
-      'the engine', () async {
-    expect(labels('Puzzles'), isEmpty);
-    named('Engine on')!.run!();
-    await pumpEventQueue();
-    expect(w.analysis.state, isA<EngineFailed>(), reason: 'it was asked');
-  });
-
-  test('a puzzle up offers its four entries; the engine waits for the '
-      'answer, which Show solution brings', () async {
+  test('a puzzle on the board can be turned and its position copied', () async {
     await w.tactics.load();
     await w.trainer.start();
     expect(w.trainer.up, isNotNull);
-    expect(labels('Puzzles'), [
-      'Show solution',
-      'Skip puzzle',
-      'Previous puzzle',
-      'End session',
-    ]);
-    expect(named('Previous puzzle')!.run, isNull, reason: 'the first one');
-    expect(named('Engine on')!.run, isNull, reason: 'the answer is hidden');
-    expect(named('Flip board')!.run, isNotNull);
+    expect(labels(TopMenu.board), ['Flip board', 'Copy FEN']);
 
     final copied = <String>[];
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -77,52 +57,19 @@ void main() {
     final flipped = w.session.flipped;
     named('Flip board')!.run!();
     expect(w.session.flipped, isNot(flipped));
-
-    named('Show solution')!.run!();
-    expect(w.trainer.up!.finished, isTrue);
-    expect(named('Show solution')!.run, isNull, reason: 'it is shown');
-    expect(named('Next puzzle'), isNotNull, reason: 'Skip reads Next now');
-    expect(named('Engine on')!.run, isNotNull);
-
-    named('Next puzzle')!.run!();
-    await pumpEventQueue();
-    expect(named('Previous puzzle')!.run, isNotNull);
-    final second = w.trainer.up!.puzzle.fen;
-    named('Previous puzzle')!.run!();
-    await pumpEventQueue();
-    expect(w.trainer.up!.puzzle.fen, isNot(second));
-
-    named('End session')!.run!();
-    expect(w.trainer.run, isNull);
-    expect(labels('Puzzles'), isEmpty);
-  });
-
-  test('a sitting put down offers Resume and End session', () async {
-    await w.tactics.load();
-    await w.trainer.start();
-    final fen = w.trainer.up!.puzzle.fen;
-    w.trainer.putDown();
-    expect(labels('Puzzles'), ['Resume puzzles', 'End session']);
-    named('Resume puzzles')!.run!();
-    await pumpEventQueue();
-    expect(w.trainer.up?.puzzle.fen, fen);
-    w.trainer.putDown();
-    actions().lastWhere((a) => a.label == 'End session').run!();
-    expect(w.trainer.run, isNull);
   });
 
   test('with no username My games only adds accounts; with one it gets '
       'games, but not while the names are being saved', () async {
-    expect(labels('My games'), ['Get games', 'Add accounts…']);
-    expect(named('Get games')!.run, isNull);
+    expect(labels(TopMenu.file), ['Add PGN…', 'Add accounts…']);
     named('Add accounts…')!.run!();
     expect(accountsAsked, 1);
 
     final saving = w.myGames.saveUsernames(lichess: 'Me');
-    expect(named('Get games')!.run, isNull, reason: 'still saving');
+    expect(named('Get games')?.run, isNull, reason: 'still saving');
     await saving;
     expect(w.myGames.accounts[GameSite.lichess], isA<Account>());
-    expect(labels('My games'), ['Get games', 'My accounts…']);
+    expect(labels(TopMenu.file), ['Get games', 'Add PGN…', 'My accounts…']);
     expect(named('Get games')!.run, isNotNull);
     expect(named('My accounts…')!.run, isNotNull);
   });

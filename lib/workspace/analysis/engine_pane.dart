@@ -9,8 +9,10 @@ import '../../storage/settings_store.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/engine_switch.dart';
 import '../../ui/listening_state.dart';
+import '../../ui/longest_fit.dart';
 import '../../ui/theme.dart';
 import '../board/line_preview.dart';
+import '../board/move_hover.dart';
 import '../board/move_line_row.dart';
 import '../document/document_session.dart';
 import 'engine_analysis.dart';
@@ -18,15 +20,16 @@ import 'engine_settings.dart';
 import 'engine_status.dart';
 
 /// The engine's lines for the position on the board, laid out as the old
-/// app's engine bar: a labelled sliding switch and the engine's status —
-/// depth, speed, nodes and name — then one fixed-height row per MultiPV
+/// app's engine bar: a labelled sliding switch and, while it is on, the
+/// engine's status — depth, speed, nodes and name — then one fixed-height row per MultiPV
 /// line, each a score gutter and the line's moves. The score is read in the
 /// gutter and nowhere larger.
 ///
 /// A row keeps its height while it has no line yet, so the moves below never
-/// jump as lines arrive; switched off, only the switch and status remain.
-/// Resting the pointer on a move floats the position
-/// after it on a small board; clicking a move plays the line up to it.
+/// jump as lines arrive; switched off, only the switch and the gear remain.
+/// Resting the pointer on a move draws the line's first move on the board
+/// and floats the position further in ([MoveHover]); clicking a move plays
+/// the line up to it.
 /// A chevron opens a long line out to several rows. The crosshair at the
 /// status row's end shows what the side not to move threatens, as a red
 /// arrow on the board; the choice is the user's setting. The gear beside it
@@ -65,7 +68,10 @@ class EnginePane extends StatefulWidget {
 
 class _EnginePaneState extends State<EnginePane>
     with ListeningState<EnginePane> {
-  final _preview = HoverPreview<LinePreview>();
+  late final _hover = MoveHover(
+    pointed: () => widget.session.cursor.pointed,
+    board: () => widget.session.cursor.boardFen,
+  );
 
   /// The position the rows' lines are for; null while there are none.
   Fen? _linesFor;
@@ -87,30 +93,19 @@ class _EnginePaneState extends State<EnginePane>
     final linesFor = widget.analysis.snapshot?.fen;
     if (linesFor == _linesFor) return;
     _linesFor = linesFor;
-    _leave();
+    _hover.leave();
   }
 
   @override
   void dispose() {
-    _preview.dispose();
+    _hover.dispose();
     super.dispose();
-  }
-
-  /// The board appears once the pointer has rested on a move.
-  void _hover(PvMove move, Offset anchor) {
-    _preview.rest(
-      () => LinePreview(fen: move.after, lastMove: move.uci, anchor: anchor),
-    );
-  }
-
-  void _leave() {
-    _preview.leave();
   }
 
   /// Plays the line up to and including [index]. A move that does not
   /// land, because the document refused it, ends the walk there.
   void _play(List<PvMove> moves, int index) {
-    _leave();
+    _hover.leave();
     final play = widget.onMove ?? widget.session.playMove;
     for (final move in moves.take(index + 1)) {
       play(move.uci);
@@ -127,7 +122,7 @@ class _EnginePaneState extends State<EnginePane>
         widget.settingsOpen,
       ]),
       builder: (context, _) => LinePreviewOverlay(
-        preview: _preview,
+        preview: _hover.preview,
         orientation: widget.session.orientation,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -167,8 +162,15 @@ class _EnginePaneState extends State<EnginePane>
       key: ValueKey('${snapshot.fen.value}:$multiPv'),
       score: line.score.text,
       moves: [for (final move in moves) (label: move.label, san: move.san)],
-      onHover: (index, anchor) => _hover(moves[index], anchor),
-      onLeave: _leave,
+      onHover: (index, anchor) => _hover.rest(
+        anchor,
+        from: snapshot.fen,
+        line: [
+          for (final move in moves.take(index + 1))
+            (uci: move.uci, after: move.after),
+        ],
+      ),
+      onLeave: _hover.leave,
       onTap: (index) => _play(moves, index),
     );
   }
@@ -183,8 +185,8 @@ double enginePaneHeight(EngineAnalysis analysis) =>
     engineBarHeight +
     max(analysis.multiPv, engineSettingRows) * engineRowHeight;
 
-/// A sliding switch beside the engine's status, visible when off too, the
-/// threat's crosshair and the settings' gear.
+/// A sliding switch, the engine's status and the threat's crosshair while it
+/// is on, and the settings' gear.
 class _Header extends StatelessWidget {
   const _Header({
     required this.analysis,
@@ -201,8 +203,9 @@ class _Header extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final best = analysis.snapshot?.best;
+    // Off, the switch alone says it.
     final (List<String> status, Color? colour) = switch (analysis.state) {
-      EngineOff() => (const ['Off'], null),
+      EngineOff() => (const [], null),
       EngineStarting() => (const ['Starting…'], null),
       EngineFailed(:final reason) => ([reason], scheme.error),
       EnginePaused(:final reason) => ([reason], scheme.onSurfaceVariant),
@@ -227,36 +230,34 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(width: Space.xs),
           Text('Engine', style: text.labelSmall),
-          const SizedBox(width: Space.s),
-          const SizedBox(width: Space.xs),
+          const SizedBox(width: Space.m),
           Expanded(
-            child: Tooltip(
-              message: status.first,
-              child: _Status(
-                choices: status,
-                // Figures of one width, so the numbers ticking over do not
-                // shuffle the words after them.
-                style: text.labelSmall?.copyWith(
-                  color: colour,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+            child: status.isEmpty
+                ? const SizedBox.shrink()
+                : Tooltip(
+                    message: status.first,
+                    child: LongestFit(
+                      choices: status,
+                      // Figures of one width, so the numbers ticking over do
+                      // not shuffle the words after them.
+                      style: text.labelSmall?.copyWith(
+                        color: colour,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+          ),
+          if (analysis.enabled)
+            _HeaderToggle(
+              icon: AppIcons.threat,
+              tooltip: analysis.threatShown ? 'Hide threat' : 'Show threat',
+              selected: analysis.threatShown,
+              onPressed: () => unawaited(
+                settings.update(
+                  settings.value.copyWith(engineThreat: !analysis.threatShown),
                 ),
               ),
             ),
-          ),
-          _HeaderToggle(
-            icon: AppIcons.threat,
-            tooltip: analysis.threatShown ? 'Hide threat' : 'Show threat',
-            selected: analysis.threatShown,
-            onPressed: analysis.enabled
-                ? () => unawaited(
-                    settings.update(
-                      settings.value.copyWith(
-                        engineThreat: !analysis.threatShown,
-                      ),
-                    ),
-                  )
-                : null,
-          ),
           _HeaderToggle(
             icon: AppIcons.settings,
             tooltip: settingsOpen.value ? 'Show lines' : 'Engine settings',
@@ -267,41 +268,6 @@ class _Header extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The longest of [choices] that fits the room, the last one cut short
-/// when none does: a narrow board column says the depth and the speed
-/// rather than half of the engine's name. The tooltip says all of it.
-class _Status extends StatelessWidget {
-  const _Status({required this.choices, required this.style});
-
-  final List<String> choices;
-  final TextStyle? style;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final scaler = MediaQuery.textScalerOf(context);
-      final direction = Directionality.of(context);
-      final shown = choices.firstWhere((choice) {
-        final painter = TextPainter(
-          text: TextSpan(text: choice, style: style),
-          textDirection: direction,
-          textScaler: scaler,
-          maxLines: 1,
-        )..layout();
-        final fits = painter.width <= constraints.maxWidth;
-        painter.dispose();
-        return fits;
-      }, orElse: () => choices.last);
-      return Text(
-        shown,
-        style: style,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      );
-    },
-  );
 }
 
 /// A small icon at the header's end, muted, in the accent while it is on.
@@ -316,7 +282,7 @@ class _HeaderToggle extends StatelessWidget {
   final IconData icon;
   final String tooltip;
   final bool selected;
-  final VoidCallback? onPressed;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {

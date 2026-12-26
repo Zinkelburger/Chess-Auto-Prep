@@ -3,7 +3,6 @@ import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/book/repertoire_shelf.dart';
 import 'package:chess_auto_prep/workspace/book/repertoire_tree.dart';
 import 'package:chess_auto_prep/workspace/book/tree_pane.dart';
-import 'package:chessground/chessground.dart' show StaticChessboard;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -136,21 +135,20 @@ void main() {
     expect(find.text('the file'), findsOneWidget);
   });
 
-  testWidgets('the floated board goes when the rows change under the '
-      'pointer, and the row now there floats its own', (tester) async {
+  testWidgets('the arrow goes when the rows change under the pointer, and '
+      'the row now there draws its own once the pointer moves', (tester) async {
     await show(tester);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer();
     addTearDown(mouse.removePointer);
     await mouse.moveTo(tester.getCenter(find.text('e4')));
-    await tester.pump(previewDelay);
-    StaticChessboard board() =>
-        tester.widget<StaticChessboard>(find.byType(StaticChessboard));
-    expect(board().lastMove?.uci, 'e2e4');
+    final pointed = fixture.session.cursor.pointed;
+    expect(pointed.value?.uci, 'e2e4');
     fixture.session.cursor.forward();
     await tester.pump();
-    expect(find.byType(StaticChessboard), findsNothing);
     await tester.pump(previewDelay);
-    expect(board().lastMove?.uci, 'e7e5');
+    expect(pointed.value, isNull);
+    await mouse.moveBy(const Offset(2, 0));
+    expect(pointed.value, (from: fixture.session.cursor.fen, uci: 'e7e5'));
   });
 }

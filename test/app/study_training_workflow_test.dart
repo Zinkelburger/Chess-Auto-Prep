@@ -5,8 +5,8 @@ import 'package:chess_auto_prep/features/trainer/lesson_view.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/study_files.dart';
+import 'package:chess_auto_prep/ui/column_top.dart';
 import 'package:dartchess/dartchess.dart' show Side;
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/repertoire_sides.dart';
@@ -29,15 +29,10 @@ void main() {
       await w.pumpShell(tester);
       await w.requests.openStudy(ref, chapter: 1);
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Train study'));
+      await tester.tap(find.widgetWithText(ColumnAction, 'Train'));
       await tester.pumpAndSettle();
       expect(w.lineTrainer.state, isA<TrainerEmpty>());
-      expect(
-        find.text(
-          '3 chapters need a training side. Ready chapters can be practiced.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('3 chapters need a training side.'), findsOneWidget);
       await tester.tap(find.text('Training sides…'));
       await tester.pumpAndSettle();
       expect(find.text('Unreadable chapter'), findsNothing);
@@ -48,12 +43,7 @@ void main() {
       await tester.tap(find.text('Save sides'));
       await tester.pumpAndSettle();
       expect((w.lineTrainer.state as TrainerReady).lines, hasLength(2));
-      expect(
-        find.text(
-          '1 chapter needs a training side. Ready chapters can be practiced.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('1 chapter needs a training side.'), findsOneWidget);
       await tester.tap(find.text('Training sides…'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Set missing to White'));
@@ -63,10 +53,20 @@ void main() {
       expect((w.lineTrainer.state as TrainerReady).lines, hasLength(3));
       expect(find.textContaining('need a training side'), findsNothing);
       expect(find.textContaining('needs a training side'), findsNothing);
+      // With nothing missing it is in the menu.
+      expect(find.text('Training sides…'), findsNothing);
+      await tester.tap(find.byTooltip('Training actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Training sides…'));
+      await tester.pumpAndSettle();
+      expect(find.text('Choose training sides'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
       expect(
         w.lineTrainer.studyDocument!.lines.map(studyOrientation),
         everyElement(Side.white),
       );
+      await tester.ensureVisible(find.text('This chapter'));
       await tester.tap(find.text('This chapter'));
       await tester.pumpAndSettle();
       expect((w.lineTrainer.state as TrainerReady).lines.single.game, 1);
@@ -110,7 +110,10 @@ void main() {
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Good move'));
-    await tester.tap(find.byTooltip('White is better'));
+    await tester.tap(find.byTooltip('Judge the position'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('White is better'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Quiz starts here'));
     await tester.tap(find.text('Quiz ends here'));
     await tester.pumpAndSettle();
@@ -152,7 +155,7 @@ void main() {
       expect(w.lineTrainer.selection.active, isTrue);
       await w.requests.openStudy(ref);
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Train study'));
+      await tester.tap(find.widgetWithText(ColumnAction, 'Train'));
       await tester.pumpAndSettle();
       expect(w.requests.mode, Mode.study);
       expect(w.lineTrainer.selection.active, isFalse);

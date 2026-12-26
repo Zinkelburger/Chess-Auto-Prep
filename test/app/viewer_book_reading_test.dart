@@ -1,6 +1,7 @@
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/chess/explorer_choice.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/workspace/document/session_results.dart';
 import 'package:chess_auto_prep/workspace/explorer/explorer_pane.dart';
 import 'package:chess_auto_prep/workspace/reading/edit_switch.dart';
@@ -38,7 +39,8 @@ void main() {
     expect(_pane(0), findsOneWidget);
     expect(_pane(1), findsNothing);
     expect(find.byKey(const ValueKey('tab-row-0')), findsNothing);
-    expect(find.text('Carlsen, Magnus – Nakamura, Hikaru'), findsWidgets);
+    final heading = find.textContaining(RegExp('Carlsen – .*Nakamura'));
+    expect(find.descendant(of: _pane(0), matching: heading), findsOneWidget);
     expect(find.text('Analyze game'), findsNothing);
     expect(find.text('Solitaire'), findsNothing);
     expect(find.text('Notes'), findsNothing);
@@ -120,13 +122,10 @@ void main() {
     expect(saved.text, isNot(contains('First note')));
   });
 
-  testWidgets('Solitaire from the Actions opens beside the moves and takes '
+  testWidgets('Solitaire from the Game menu opens beside the moves and takes '
       'the board until Esc', (tester) async {
     final app = await openViewer(tester);
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Solitaire chess'));
-    await tester.pumpAndSettle();
+    await chooseAction(tester, TopMenu.game, 'Solitaire chess');
     expect(_pane(1), findsOneWidget);
     expect(find.text('Start solitaire'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('solitaire-begin')));

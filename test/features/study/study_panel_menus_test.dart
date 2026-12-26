@@ -147,21 +147,11 @@ void main() {
     await study.session.open(other, game: 0);
     await tester.pumpAndSettle();
     expect(study.studies.open, isNull);
-    await tester.tap(find.byTooltip('Study actions'));
+    // The studies are listed, and there is no menu of an open one's actions.
+    expect(find.text('Your studies'), findsOneWidget);
+    expect(find.byTooltip('Study actions'), findsNothing);
+    await tester.tap(find.byTooltip('More actions'));
     await tester.pumpAndSettle();
-    for (final label in [
-      'Rename study…',
-      'Export study PGN…',
-      'Copy study PGN',
-      'Delete study…',
-    ]) {
-      expect(
-        tester
-            .widget<MenuItemButton>(find.widgetWithText(MenuItemButton, label))
-            .onPressed,
-        isNull,
-        reason: label,
-      );
-    }
+    expect(find.text('Import chapters…'), findsOneWidget);
   });
 }

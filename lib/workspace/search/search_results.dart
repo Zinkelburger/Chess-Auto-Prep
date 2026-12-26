@@ -14,7 +14,8 @@ import 'search_table.dart';
 
 /// The Expectimax panel's results for the position on the board: the
 /// search's line from it, over the table of moves the search looked at, or
-/// one sentence saying why there is neither here.
+/// one sentence saying why there is neither here. Shown while a search runs
+/// and wherever its tree holds the board ([shows]).
 class SearchResults extends StatelessWidget {
   const SearchResults({
     super.key,
@@ -33,8 +34,9 @@ class SearchResults extends StatelessWidget {
   /// expectimax.
   final bool book;
 
-  /// The pointer rests on a move, of a row or of the line.
-  final void Function(SearchStep step, Offset anchor) onHover;
+  /// The pointer rests on a row's move, or on the last of these of the
+  /// line.
+  final void Function(List<SearchStep> steps, Rect anchor) onHover;
   final VoidCallback onLeave;
 
   /// Asked to play moves from the board in order: a row's one, or the line
@@ -43,17 +45,39 @@ class SearchResults extends StatelessWidget {
 
   String get _run => book ? 'Build' : 'Expectimax';
 
+  /// Whether the board has results to show, or a search is making them.
+  static bool shows(FillGaps fill, DocumentSession session) {
+    if (fill.running) return true;
+    final found = fill.found;
+    if (found == null) return false;
+    return fill.nodeAtBoard(request: found.request) != null ||
+        found.request.mirrored &&
+            fill.nodeAtBoard(
+                  request: found.request,
+                  side: session.orientation.opposite,
+                ) !=
+                null;
+  }
+
+  /// Puts the board back where the last search started; null where the
+  /// document on the board does not hold that line.
+  static VoidCallback? wayBack(FillGaps fill, DocumentSession session) {
+    final found = fill.found;
+    final tree = session.tree;
+    if (found == null || tree == null) return null;
+    final start = found.target.cursor;
+    return tree.rootFen == found.target.rootFen &&
+            _sameLine([
+              for (final move in tree.lineTo(start)) move.san,
+            ], found.target.sans)
+        ? () => session.cursor.goTo(start)
+        : null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final found = fill.found;
-    if (found == null) {
-      return _sentence(
-        context,
-        fill.running
-            ? 'Evaluating the first moves…'
-            : 'Press ▶ $_run to evaluate moves from this position.',
-      );
-    }
+    if (found == null) return _sentence(context, 'Evaluating the first moves…');
     final side = session.orientation;
     final both = found.request.mirrored;
     final mine = fill.nodeAtBoard(request: found.request);
@@ -81,10 +105,11 @@ class SearchResults extends StatelessWidget {
             child: SearchTable(
               rows: rows,
               ours: session.cursor.fen.whiteToMove == (side == Side.white),
+              side: side,
               sides: both ? const [Side.white, Side.black] : [side],
               valueTip: found.request.method == SearchMethod.mainline
-                  ? null
-                  : searchValueTip(side),
+                  ? bookScoreTip(side)
+                  : searchScoreTip(side),
               engineDepthAt: fill.engineDepthAt,
               scoredBy: found.request.method == SearchMethod.mainline
                   ? 'ChessDB'
@@ -98,7 +123,7 @@ class SearchResults extends StatelessWidget {
                 model: found.request.model,
               ),
               onHover: (row, anchor) =>
-                  onHover((uci: row.move.uci, after: row.after), anchor),
+                  onHover([(uci: row.move.uci, after: row.after)], anchor),
               onLeave: onLeave,
               onPlay: (row) => onPlay([(uci: row.move.uci, after: row.after)]),
             ),
@@ -107,7 +132,7 @@ class SearchResults extends StatelessWidget {
       );
     }
     return switch (mine ?? other) {
-      null => _offTree(context, found),
+      null => _offTree(context),
       TerminalNode() => _sentence(context, 'The game is over here.'),
       _ => _sentence(
         context,
@@ -119,18 +144,9 @@ class SearchResults extends StatelessWidget {
     };
   }
 
-  Widget _offTree(BuildContext context, FillFound found) {
-    final tree = session.tree;
-    // A search made with other settings covers the board: its values are
-    // not shown beside these settings', and the pane says why it is empty.
-    final otherSettings = fill.nodeAtBoard() != null;
-    final start = found.target.cursor;
-    final canGo =
-        tree != null &&
-        tree.rootFen == found.target.rootFen &&
-        _sameLine([
-          for (final move in tree.lineTo(start)) move.san,
-        ], found.target.sans);
+  /// The board has left the lines of the search that is running.
+  Widget _offTree(BuildContext context) {
+    final back = wayBack(fill, session);
     // Large text in a low pane is more than it has the height for.
     return SingleChildScrollView(
       padding: const EdgeInsets.all(Space.m),
@@ -138,19 +154,13 @@ class SearchResults extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            otherSettings
-                ? 'The results here are from a search with other settings. '
-                      '$_run searches again with these.'
-                : canGo
-                ? 'This position is outside the last search.'
-                : 'No results open here. $_run goes on from this board\'s last saved '
-                      'search, or starts one.',
+            'This position is outside the search.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
-          if (canGo) ...[
+          if (back != null) ...[
             const SizedBox(height: Space.s),
             OutlinedButton(
-              onPressed: () => session.cursor.goTo(start),
+              onPressed: back,
               child: const Text('Go to where it started'),
             ),
           ],

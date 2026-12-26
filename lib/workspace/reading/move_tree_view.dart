@@ -22,23 +22,30 @@ import '../../ui/move_notation.dart';
 import '../../ui/selection.dart';
 import '../../ui/theme.dart';
 import '../board/line_preview.dart';
+import '../board/preview_target.dart';
 import '../document/chapter_commands.dart';
 import '../document/document_session.dart';
 import '../review/game_review_pane.dart' show markColor;
 import 'comment_blocks.dart';
+import 'line_folds.dart';
 import 'move_blocks.dart';
 import 'move_list.dart';
+import 'move_mark.dart';
+import 'touched_moves.dart';
 
 /// The move list, read like a book: the main line as running text, each
-/// comment as a paragraph of its own under the move it is on, each
-/// variation as an indented block right after the move it replaces, the
-/// way Lichess lays out a study. Clicking a move puts the cursor on it.
-/// A move written inside a comment floats its position under the pointer,
-/// and plays into the document when it follows on from the move the
-/// comment is on.
+/// comment on it as a paragraph of its own under its move, each variation as
+/// an indented block right after the move it replaces, with its short notes
+/// among its moves. Clicking a move puts the cursor on it, and resting on
+/// one floats its position beside the pane. A move written inside a comment
+/// does the same, and goes on the board without being written into the file.
 ///
-/// The lines are laid out once for each tree and kept while the tree is the
-/// same value, and only the ones near the screen are built ([MoveList]):
+/// A variation folds away by its rule and is then only named beside the move
+/// it replaces, until that name is clicked or the cursor goes into it
+/// ([LineFolds]).
+///
+/// The lines are laid out once for each tree and what is folded in it, and
+/// only the ones near the screen are built ([MoveList]):
 /// moving the cursor rebuilds only the move it left and the move it reached,
 /// not a whole book of moves per arrow key.
 class MoveTreeView extends StatefulWidget {
@@ -71,15 +78,21 @@ class MoveTreeView extends StatefulWidget {
 }
 
 class _MoveTreeViewState extends State<MoveTreeView>
-    with CommentPreviews<MoveTreeView> {
+    with ListeningState<MoveTreeView>, CommentPreviews<MoveTreeView> {
   @override
   DocumentSession get session => widget.session;
 
+  @override
+  Listenable listenableOf(MoveTreeView widget) => widget.session.anyChange;
+
   final _selection = Selection<NodePath>();
   final _found = ScrolledMove();
+  final _touched = TouchedMoves();
 
-  /// The lines last built, and the tree and orientation they show.
-  ({GameTree tree, Side side, Widget lines})? _built;
+  /// The lines last built, and the tree, orientation and folds they show.
+  ({GameTree tree, Side side, int folds, Widget lines})? _built;
+
+  LineFolds get _folds => widget.session.cursor.folds;
 
   @override
   void initState() {
@@ -90,6 +103,11 @@ class _MoveTreeViewState extends State<MoveTreeView>
   @override
   void didUpdateWidget(MoveTreeView old) {
     super.didUpdateWidget(old);
+    // Once the frame is built: taking the board down hides its overlay,
+    // which may not happen during a build.
+    if (!identical(old.preview?.tree, widget.preview?.tree)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => leaveMove());
+    }
     if (old.session == widget.session) return;
     _selection.follow(widget.session.cursor);
     _built = null;
@@ -98,6 +116,7 @@ class _MoveTreeViewState extends State<MoveTreeView>
   @override
   void dispose() {
     _selection.dispose();
+    _touched.dispose();
     super.dispose();
   }
 
@@ -105,7 +124,12 @@ class _MoveTreeViewState extends State<MoveTreeView>
   /// the tree on screen, and Ctrl+Z puts them back.
   void _deleteFrom(NodePath path) => deleteFrom(widget.session, path);
 
-  Widget _comment(String comment, Fen at, NodePath from) => CommentBlocks(
+  CommentBlocks _comment(
+    String comment,
+    Fen at,
+    NodePath from, {
+    required bool aside,
+  }) => CommentBlocks(
     comment: comment,
     at: at,
     orientation: widget.session.orientation,
@@ -113,24 +137,51 @@ class _MoveTreeViewState extends State<MoveTreeView>
     onLeave: leaveMove,
     from: from,
     shown: session.cursor.commentLine,
+    aside: aside,
     onRead: (moves, at) => readFrom(from, moves, at),
   );
 
-  Widget _readComment(String comment, Fen at, NodePath from) =>
-      widget.preview == null
-      ? _comment(comment, at, from)
-      : Padding(
-          padding: const EdgeInsets.symmetric(vertical: Space.xs),
-          child: Text(
-            displaySan(context, displayComment(comment)),
+  Widget _readComment(
+    String comment,
+    Fen at,
+    NodePath from, {
+    required bool aside,
+  }) => Padding(
+    padding: const EdgeInsets.only(left: Space.xs),
+    child: widget.preview == null
+        ? _comment(comment, at, from, aside: aside)
+        : Padding(
+            padding: const EdgeInsets.symmetric(vertical: Space.xs),
+            child: Text(
+              displaySan(context, displayComment(comment)),
+              style: readingGlossText,
+            ),
+          ),
+  );
+
+  List<InlineSpan> _noteInText(
+    String comment,
+    Fen at,
+    NodePath from, {
+    required bool aside,
+  }) => widget.preview == null
+      ? _comment(comment, at, from, aside: aside).inText(context)
+      : [
+          TextSpan(
+            text: displaySan(context, displayComment(comment)),
             style: readingGlossText,
           ),
-        );
+        ];
+
+  void _fold(NodePath line) {
+    leaveMove();
+    _folds.turn(line);
+  }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.session,
+      listenable: Listenable.merge([widget.session, _folds]),
       builder: (context, _) {
         final tree = widget.preview?.tree ?? widget.session.tree;
         final shownTo = widget.preview == null ? widget.session.shownTo : null;
@@ -174,11 +225,12 @@ class _MoveTreeViewState extends State<MoveTreeView>
         final built = _built;
         if (built != null &&
             identical(built.tree, tree) &&
-            built.side == side) {
+            built.side == side &&
+            built.folds == _folds.revision) {
           return built.lines;
         }
         final lines = _lines(tree, side);
-        _built = (tree: tree, side: side, lines: lines);
+        _built = (tree: tree, side: side, folds: _folds.revision, lines: lines);
         return lines;
       },
     );
@@ -191,9 +243,14 @@ class _MoveTreeViewState extends State<MoveTreeView>
     final builder = _LineBuilder(
       widget.session,
       _selection,
-      (path) => const [],
-      _deleteFrom,
-      _readComment,
+      _touched,
+      moveMenu: (path) => const [],
+      onDeleteFrom: _deleteFrom,
+      onFold: _fold,
+      comment: _readComment,
+      noteInText: _noteInText,
+      onHover: floatBoard,
+      onLeave: leaveMove,
     );
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
@@ -204,20 +261,34 @@ class _MoveTreeViewState extends State<MoveTreeView>
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [?widget.heading, _Row(builder.found(tree, shownTo, _found))],
+        children: [
+          ?widget.heading,
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: builder.found(tree, shownTo, _found),
+          ),
+        ],
       ),
     );
   }
 
   Widget _lines(GameTree tree, Side side) {
     _selection.reset();
+    // The record of a sitting is short, and its owner moves about in it.
+    final folds = widget.preview == null ? _folds : null;
+    final blocks = MoveBlocks(tree, folded: folds?.isFolded);
     final builder = _LineBuilder(
       widget.session,
       _selection,
-      boldMain: tree.hasVariations,
-      (path) => widget.moveMenu?.call(path) ?? const [],
-      _deleteFrom,
-      _readComment,
+      _touched,
+      boldMain: blocks.length > 1,
+      moveMenu: (path) => widget.moveMenu?.call(path) ?? const [],
+      onDeleteFrom: _deleteFrom,
+      onFold: _fold,
+      comment: _readComment,
+      noteInText: _noteInText,
+      onHover: floatBoard,
+      onLeave: leaveMove,
       preview: widget.preview,
     );
     return LinePreviewOverlay(
@@ -227,10 +298,11 @@ class _MoveTreeViewState extends State<MoveTreeView>
         // Another game starts at the top: the scroll offset belongs to the
         // game it was scrolled in, and an edit keeps it.
         key: ValueKey((widget.session.source, widget.session.game)),
-        blocks: MoveBlocks(tree),
+        blocks: blocks,
         cursor: widget.session.cursor,
         heading: widget.heading,
         build: builder.block,
+        onFold: folds == null ? null : _fold,
       ),
     );
   }
@@ -240,27 +312,38 @@ class _MoveTreeViewState extends State<MoveTreeView>
 typedef MoveMenu = List<AppAction> Function(NodePath path);
 
 /// A comment laid out from the position [at], belonging to the move at
-/// [from] — the one a line of analysis in it is played from.
-typedef _CommentWidget = Widget Function(String comment, Fen at, NodePath from);
+/// [from] — the one a line of analysis in it is played from; [aside] in a
+/// variation.
+typedef _Comment<T> =
+    T Function(String comment, Fen at, NodePath from, {required bool aside});
 
 final class _LineBuilder {
   _LineBuilder(
     this.session,
     this.selection,
-    this.moveMenu,
-    this.onDeleteFrom,
-    this.comment, {
+    this.touched, {
+    required this.moveMenu,
+    required this.onDeleteFrom,
+    required this.onFold,
+    required this.comment,
+    required this.noteInText,
+    required this.onHover,
+    required this.onLeave,
     this.preview,
     this.boldMain = false,
   });
 
-  /// Whether there are variations for the main line to stand out from. A
-  /// game without any is one line, and bold throughout would say nothing.
+  /// Whether there is anything for the main line to stand out from. A game
+  /// without a comment or a variation is one line, and bold throughout would
+  /// say nothing.
   final bool boldMain;
 
   final DocumentSession session;
   final ({GameTree tree, ValueChanged<NodePath> onRead})? preview;
   final Selection<NodePath> selection;
+
+  /// What the entry pointed at in an open menu acts on.
+  final TouchedMoves touched;
 
   /// Asked when a move's menu opens, not when the lines are built, so the
   /// entries are the mode's as they are then.
@@ -270,38 +353,110 @@ final class _LineBuilder {
   /// what went and offer it back.
   final ValueChanged<NodePath> onDeleteFrom;
 
-  final _CommentWidget comment;
+  /// Folds the variation with this first move away, or opens it.
+  final ValueChanged<NodePath> onFold;
 
-  /// A comment, or a row of moves whose first shows its number, as in print.
+  /// A comment on its own, and one among the moves of a row.
+  final _Comment<Widget> comment;
+  final _Comment<List<InlineSpan>> noteInText;
+
+  /// Floats the position after a move, and takes the board down.
+  final void Function(Fen fen, String lastMove, Rect at) onHover;
+  final VoidCallback onLeave;
+
+  Fen _at(NodePath path) =>
+      (preview?.tree ?? session.tree)?.fenAt(path) ?? Fen.initial;
+
+  /// A comment, or a row of moves.
   Widget block(MoveBlock block, ShownMove shown) => switch (block) {
     CommentBlock(comment: final words, :final on) => comment(
       words,
-      (preview?.tree ?? session.tree)?.fenAt(on) ?? Fen.initial,
+      _at(on),
       on,
+      aside: !block.line.isRoot,
     ),
-    MoveRow(:final moves, :final main) => _Row([
-      for (final (index, node) in moves.indexed)
+    MoveRow() => _row(block, shown),
+  };
+
+  /// Moves that wrap as text does, the first and any after an aside with its
+  /// number, as in print. A row with notes in it is text, its moves set in
+  /// the lines the words make.
+  Widget _row(MoveRow row, ShownMove shown) {
+    final inText = row.asides.values.any(
+      (asides) => asides.any((aside) => aside is NoteAside),
+    );
+    final parts = <List<InlineSpan>>[];
+    final tokens = <Widget>[];
+    void add(Widget token) =>
+        inText ? parts.add([spanOf(token)]) : tokens.add(token);
+    void aside(Aside aside) => switch (aside) {
+      FoldAside(:final line, :final move) => add(_foldedLine(line, move)),
+      NoteAside(comment: final words, :final on) => parts.add(
+        noteInText(words, _at(on), on, aside: true),
+      ),
+    };
+    row.asides[-1]?.forEach(aside);
+    for (final (index, node) in row.moves.indexed) {
+      add(
         _token(
           node,
-          block.pathOf(index),
-          numbered: index == 0,
-          main: boldMain && main,
+          row.pathOf(index),
+          numbered: index == 0 || row.asides.containsKey(index - 1),
+          main: row.main,
+          strong: boldMain && row.main,
+          inText: inText,
           shown: shown,
         ),
-    ]),
-  };
+      );
+      row.asides[index]?.forEach(aside);
+    }
+    return inText
+        ? _text(parts)
+        : Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: tokens);
+  }
+
+  /// [parts] with a space between them, at the edge the rows of moves and the
+  /// notes of their own start at.
+  Widget _text(List<List<InlineSpan>> parts) => Padding(
+    padding: EdgeInsets.only(left: moveInTextPadding.left),
+    child: Text.rich(
+      TextSpan(
+        style: sideLineText.copyWith(color: readingNumberColor),
+        children: [
+          for (final (index, part) in parts.indexed) ...[
+            if (index > 0) const TextSpan(text: ' '),
+            ...part,
+          ],
+        ],
+      ),
+    ),
+  );
+
+  Widget _foldedLine(NodePath line, MoveNode move) => _FoldedLine(
+    line: line,
+    move: move,
+    cursor: session.cursor,
+    touched: touched,
+    onHover: (at) => onHover(move.fen, move.uci, at),
+    onLeave: onLeave,
+    onOpen: () => onFold(line),
+  );
 
   /// The moves from the start to [limit] as tokens that only move the
   /// cursor: nothing can be done to a move of a line still being found.
   List<Widget> found(GameTree tree, NodePath limit, ShownMove shown) => [
     for (final (depth, node) in tree.lineTo(limit).indexed)
       _MoveToken(
+        path: NodePath.of(limit.indexes.take(depth + 1)),
         shown: shown,
         label: moveNumberLabel(node, startsLine: depth == 0),
         san: node.san,
         selected: selection.of(NodePath.of(limit.indexes.take(depth + 1))),
+        touched: touched,
         quizStarts: false,
         quizEnds: false,
+        onHover: (at) => onHover(node.fen, node.uci, at),
+        onLeave: onLeave,
         onTap: () =>
             session.cursor.goTo(NodePath.of(limit.indexes.take(depth + 1))),
         actions: () => const [],
@@ -314,63 +469,101 @@ final class _LineBuilder {
     NodePath path, {
     required bool numbered,
     required bool main,
+    required bool strong,
+    required bool inText,
     required ShownMove shown,
   }) {
     return _MoveToken(
+      path: path,
       shown: shown,
+      inText: inText,
+      onHover: (at) => onHover(node.fen, node.uci, at),
+      onLeave: onLeave,
       label: moveNumberLabel(node, startsLine: numbered),
       san: node.san,
       nags: node.nags,
       main: main,
+      strong: strong,
       selected: selection.of(path),
+      touched: touched,
       quizStarts: hasToken(node.comment, quizStartMarker),
       quizEnds: hasToken(node.comment, quizEndMarker),
-      onTap: () =>
-          preview == null ? session.cursor.goTo(path) : preview!.onRead(path),
-      actions: () {
-        final tree = session.tree;
-        if (preview != null || tree == null) return const [];
-        final still = _stillAt(path);
-        // Off, not missing, where the file is only followed.
-        VoidCallback? edit(VoidCallback run) =>
-            session.takesHandEdits ? still(run) : null;
-        return [
-          AppAction(
-            'Promote variation',
-            edit(() => promoteVariation(session, path)),
-            icon: AppIcons.promote,
-          ),
-          AppAction(
-            'Make main line',
-            edit(() => makeMainLine(session, path)),
-            icon: AppIcons.mainLine,
-          ),
-          AppAction(
-            'Delete from here',
-            edit(() => onDeleteFrom(path)),
-            icon: AppIcons.delete,
-          ),
-          if (shapesIn(node.comment).isNotEmpty)
-            AppAction(
-              'Remove shapes',
-              edit(() => removeShapes(session, path)),
-              icon: AppIcons.remove,
-            ),
-          AppAction(
-            'Copy line PGN',
-            () => _copy(writeLineTo(tree, path)),
-            icon: AppIcons.copy,
-          ),
-          AppAction(
-            'Copy FEN',
-            () => _copy(node.fen.value),
-            icon: AppIcons.copy,
-          ),
-          for (final action in moveMenu(path))
-            AppAction(action.label, still(action.run), icon: action.icon),
-        ];
+      onTap: () {
+        shown.clicked = path;
+        preview == null ? session.cursor.goTo(path) : preview!.onRead(path);
       },
+      actions: () => _menu(node, path),
     );
+  }
+
+  /// What can be done to the move at [path], and the moves each would act on.
+  List<_MoveAction> _menu(MoveNode node, NodePath path) {
+    final tree = session.tree;
+    if (preview != null || tree == null) return const [];
+    final still = _stillAt(path);
+    final folds = session.cursor.folds;
+    // Off, not missing, where the file is only followed.
+    VoidCallback? edit(VoidCallback run) =>
+        session.takesHandEdits ? still(run) : null;
+    // The variations the move is in, by their first moves, outermost first.
+    final lines = linesTo(path);
+    final line = lines.lastOrNull;
+    _MoveAction entry(
+      String label,
+      IconData? icon,
+      VoidCallback? run, [
+      MoveSpan? acts,
+    ]) => (AppAction(label, run, icon: icon), acts);
+    return [
+      entry(
+        'Promote variation',
+        AppIcons.promote,
+        line == null ? null : edit(() => promoteVariation(session, line)),
+        line == null ? null : MoveSpan.from(line),
+      ),
+      entry(
+        'Make main line',
+        AppIcons.mainLine,
+        line == null ? null : edit(() => makeMainLine(session, path)),
+        // It takes the lines this one branches from up with it.
+        line == null ? null : MoveSpan.from(lines.first),
+      ),
+      entry(
+        'Delete from here',
+        AppIcons.delete,
+        edit(() => onDeleteFrom(path)),
+        MoveSpan.from(path),
+      ),
+      if (shapesIn(node.comment).isNotEmpty)
+        entry(
+          'Remove shapes',
+          AppIcons.remove,
+          edit(() => removeShapes(session, path)),
+        ),
+      if (line != null)
+        entry('Fold this line', AppIcons.foldAll, still(() => onFold(line))),
+      if (tree.hasVariations)
+        folds.allFolded
+            ? entry(
+                openSideLines,
+                AppIcons.unfoldAll,
+                () => folds.turnAll(folded: false),
+              )
+            : entry(
+                foldSideLines,
+                AppIcons.foldAll,
+                () => folds.turnAll(folded: true),
+              ),
+      entry(
+        'Copy line PGN',
+        AppIcons.copy,
+        () => _copy(writeLineTo(tree, path)),
+        MoveSpan.upTo(path),
+      ),
+      entry('Copy FEN', AppIcons.copy, () => _copy(node.fen.value)),
+      for (final action in moveMenu(path))
+        entry(action.label, action.icon, still(action.run)),
+    ];
   }
 
   /// The menu stays open while the board changes under it: another file
@@ -399,18 +592,94 @@ final class _LineBuilder {
   }
 }
 
+/// An entry of a move's menu, with the moves it acts on where that is more
+/// than the one clicked.
+typedef _MoveAction = (AppAction, MoveSpan?);
+
+/// The move at the cursor keeps its own tint among the ones a menu is about
+/// to act on.
+Color? _tint({required bool selected, required bool? touched}) => selected
+    ? cursorTint
+    : touched ?? false
+    ? selectedTint
+    : null;
+
 void _copy(String text) =>
     unawaited(Clipboard.setData(ClipboardData(text: text)));
 
-/// A row of moves that wrap as text does.
-class _Row extends StatelessWidget {
-  const _Row(this.tokens);
+/// A folded variation: the first move of it, muted, after the move it
+/// replaces. A click opens it; it has the cursor's tint when the reader
+/// folded the line the cursor is in.
+class _FoldedLine extends StatelessWidget {
+  const _FoldedLine({
+    required this.line,
+    required this.move,
+    required this.cursor,
+    required this.touched,
+    required this.onHover,
+    required this.onLeave,
+    required this.onOpen,
+  });
 
-  final List<Widget> tokens;
+  final NodePath line;
+  final MoveNode move;
+  final ValueListenable<NodePath> cursor;
+  final TouchedMoves touched;
+  final ValueChanged<Rect> onHover;
+  final VoidCallback onLeave;
+  final VoidCallback onOpen;
 
   @override
-  Widget build(BuildContext context) =>
-      Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: tokens);
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    final san = displaySan(context, move.san);
+    return Semantics(
+      button: true,
+      label: 'Open the line $san',
+      child: PreviewRegion(
+        onHover: onHover,
+        onLeave: onLeave,
+        moved: true,
+        child: InkWell(
+          onTap: onOpen,
+          borderRadius: moveTokenRadius,
+          hoverColor: hoverTint,
+          child: ListenableBuilder(
+            listenable: Listenable.merge([cursor, touched]),
+            builder: (context, child) => DecoratedBox(
+              decoration: BoxDecoration(
+                color: _tint(
+                  selected: cursor.value.startsWith(line),
+                  touched: touched.value?.holds(line),
+                ),
+                borderRadius: moveTokenRadius,
+              ),
+              child: child,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.only(right: Space.xs),
+              child: ExcludeSemantics(
+                child: MoveMark(move: line, child: _name(san, muted)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _name(String san, Color muted) => Row(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.baseline,
+    textBaseline: TextBaseline.alphabetic,
+    children: [
+      Icon(AppIcons.collapsed, size: variationIndent, color: muted),
+      Text(
+        '$san${move.nags.map(nagGlyph).nonNulls.join()}',
+        style: sideLineText.copyWith(color: muted),
+      ),
+    ],
+  );
 }
 
 /// One clickable move, with what can be done to it on the right button.
@@ -419,13 +688,19 @@ class _Row extends StatelessWidget {
 /// a thousand menus nobody opened.
 class _MoveToken extends StatefulWidget {
   const _MoveToken({
+    required this.path,
     required this.label,
     required this.san,
     this.nags = const [],
-    this.main = false,
+    this.main = true,
+    this.strong = false,
+    this.inText = false,
     required this.selected,
+    required this.touched,
     required this.quizStarts,
     required this.quizEnds,
+    required this.onHover,
+    required this.onLeave,
     required this.onTap,
     required this.actions,
     required this.shown,
@@ -434,16 +709,22 @@ class _MoveToken extends StatefulWidget {
   /// Told when this is the selected move.
   final ShownMove shown;
 
+  final NodePath path;
   final String label;
   final String san;
 
   /// The move's glyphs; the review's ?!, ? and ?? read in their colours.
   final List<int> nags;
 
-  /// On the main line, whose moves are set bolder than a variation's, as in
-  /// print. The face is monospaced, so a promoted move keeps its width.
+  /// On the main line, whose moves are set larger than a variation's, as in
+  /// print, and bolder where there is anything for them to stand out from.
   final bool main;
+  final bool strong;
+
+  /// Set in a line of prose, among the notes of a side line.
+  final bool inText;
   final ValueListenable<bool> selected;
+  final TouchedMoves touched;
 
   /// A quiz starts at this move, or ends after it. Shown as a small flag, so
   /// a marker that is only a token in the file is still something the reader
@@ -451,10 +732,12 @@ class _MoveToken extends StatefulWidget {
   final bool quizStarts;
   final bool quizEnds;
 
+  final ValueChanged<Rect> onHover;
+  final VoidCallback onLeave;
   final VoidCallback onTap;
 
   /// What the right button offers for this move, asked when it opens.
-  final List<AppAction> Function() actions;
+  final List<_MoveAction> Function() actions;
 
   @override
   State<_MoveToken> createState() => _MoveTokenState();
@@ -490,6 +773,7 @@ class _MoveTokenState extends State<_MoveToken>
   /// Opens the move's menu at [position], or just under the move when it
   /// was asked for from the keyboard or by a long press.
   void _openMenu([Offset? position]) {
+    widget.onLeave();
     final actions = widget.actions();
     final token = context.findRenderObject();
     if (actions.isEmpty || token is! RenderBox) return;
@@ -497,60 +781,75 @@ class _MoveTokenState extends State<_MoveToken>
       showActionContextMenu(
         context,
         position ?? token.localToGlobal(Offset(0, token.size.height)),
-        actions,
+        [for (final (action, _) in actions) action],
+        onPointed: (pointed) => widget.touched.value = [
+          for (final (action, moves) in actions)
+            if (identical(action, pointed)) moves,
+        ].firstOrNull,
       ),
     );
   }
 
   /// The move's number and SAN, with a flag on either side when a quiz
   /// starts at it or ends after it.
-  Widget _label(ColorScheme scheme) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      if (widget.quizStarts)
-        Icon(AppIcons.run, size: IconSize.menu, color: scheme.onSurfaceVariant),
-      // A pane dragged narrower than one move cuts the move rather than
-      // spilling past its edge.
-      Flexible(
-        child: Text.rich(
-          softWrap: false,
-          overflow: TextOverflow.clip,
-          TextSpan(
-            children: [
-              if (widget.label.isNotEmpty)
-                TextSpan(
-                  text: '${widget.label} ',
-                  style: TextStyle(color: scheme.onSurfaceVariant),
-                ),
-              TextSpan(
-                text: displaySan(context, widget.san),
-                style: widget.main ? mainLineWeight : null,
-              ),
-              for (final nag in widget.nags)
-                if (nagGlyph(nag) case final glyph?)
-                  TextSpan(
-                    text: glyph,
-                    style: switch (ReviewMark.ofNag(nag)) {
-                      final mark? => TextStyle(
-                        color: markColor(mark),
-                        fontWeight: FontWeight.w700,
-                      ),
-                      null => null,
-                    },
-                  ),
-            ],
+  Widget _label(ColorScheme scheme) {
+    final style = widget.main
+        ? readingMoveText.copyWith(color: scheme.onSurface)
+        : sideLineText.copyWith(color: sideLineInk);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.quizStarts)
+          Icon(
+            AppIcons.run,
+            size: IconSize.menu,
+            color: scheme.onSurfaceVariant,
           ),
-          style: readingMoveText.copyWith(color: scheme.onSurface),
+        // A pane dragged narrower than one move cuts the move rather than
+        // spilling past its edge.
+        Flexible(
+          child: Text.rich(
+            softWrap: false,
+            overflow: TextOverflow.clip,
+            TextSpan(
+              children: [
+                if (widget.label.isNotEmpty)
+                  TextSpan(
+                    text: '${widget.label} ',
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+                TextSpan(
+                  text: displaySan(context, widget.san),
+                  style: widget.strong ? mainLineWeight : null,
+                ),
+                for (final nag in widget.nags)
+                  if (nagGlyph(nag) case final glyph?)
+                    TextSpan(
+                      text: glyph,
+                      style: switch (ReviewMark.ofNag(nag)) {
+                        final mark? => TextStyle(
+                          color: markColor(mark),
+                          fontWeight: FontWeight.w700,
+                        ),
+                        null => null,
+                      },
+                    ),
+              ],
+            ),
+            style: style,
+            // A sign drawn from another face (`∓`) lifts no move off its line.
+            strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
+          ),
         ),
-      ),
-      if (widget.quizEnds)
-        Icon(
-          AppIcons.stop,
-          size: IconSize.menu,
-          color: scheme.onSurfaceVariant,
-        ),
-    ],
-  );
+        if (widget.quizEnds)
+          Icon(
+            AppIcons.stop,
+            size: IconSize.menu,
+            color: scheme.onSurfaceVariant,
+          ),
+      ],
+    );
+  }
 
   /// The right button, and a long press for a pointer that has no right
   /// button, open what can be done to this move.
@@ -561,18 +860,31 @@ class _MoveTokenState extends State<_MoveToken>
       bindings: AppKey.moveActions.bind(_openMenu),
       child: Semantics(
         selected: _selected,
-        child: InkWell(
-          onTap: widget.onTap,
-          onSecondaryTapUp: (details) => _openMenu(details.globalPosition),
-          onLongPress: _openMenu,
-          borderRadius: moveTokenRadius,
-          child: Container(
-            padding: moveTokenPadding,
-            decoration: BoxDecoration(
-              color: _selected ? cursorTint : null,
-              borderRadius: moveTokenRadius,
+        child: PreviewRegion(
+          // The move on the board is on the board.
+          onHover: (at) => _selected ? null : widget.onHover(at),
+          onLeave: widget.onLeave,
+          moved: true,
+          child: InkWell(
+            onTap: widget.onTap,
+            onSecondaryTapUp: (details) => _openMenu(details.globalPosition),
+            onLongPress: _openMenu,
+            borderRadius: moveTokenRadius,
+            child: ValueListenableBuilder(
+              valueListenable: widget.touched,
+              builder: (context, touched, child) => Container(
+                padding: widget.inText ? moveInTextPadding : moveTokenPadding,
+                decoration: BoxDecoration(
+                  color: _tint(
+                    selected: _selected,
+                    touched: touched?.holds(widget.path),
+                  ),
+                  borderRadius: moveTokenRadius,
+                ),
+                child: child,
+              ),
+              child: MoveMark(move: widget.path, child: _label(scheme)),
             ),
-            child: _label(scheme),
           ),
         ),
       ),

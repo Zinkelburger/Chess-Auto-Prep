@@ -12,6 +12,7 @@ import '../../ui/move_notation.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
 import '../board/line_preview.dart';
+import '../board/move_hover.dart';
 import '../board/preview_target.dart';
 import '../document/document_session.dart';
 import 'repertoire_tree.dart';
@@ -25,7 +26,7 @@ import 'repertoire_tree.dart';
 /// any move on the board, steps into the file when the file plays it and
 /// otherwise plays it past the file without writing it, and the tree
 /// follows. Clicking the file a move is found in opens that file there.
-/// Resting the pointer on a move floats the position after it.
+/// Resting the pointer on a move draws it on the board ([MoveHover]).
 class TreePane extends StatefulWidget {
   const TreePane({
     super.key,
@@ -47,15 +48,18 @@ class TreePane extends StatefulWidget {
 }
 
 class _TreePaneState extends State<TreePane> with ListeningState<TreePane> {
-  final _preview = HoverPreview<LinePreview>();
+  late final _hover = MoveHover(
+    pointed: () => widget.session.cursor.pointed,
+    board: () => widget.tree.board.value?.fen ?? widget.session.cursor.boardFen,
+  );
 
   @override
   Listenable listenableOf(TreePane widget) => widget.tree;
 
   /// A row rebuilt or gone from under the pointer never hears it leave, so
-  /// the floated board goes whenever the rows do.
+  /// what it showed goes whenever the rows do.
   @override
-  void changed() => _leave();
+  void changed() => _hover.leave();
 
   @override
   void initState() {
@@ -78,27 +82,17 @@ class _TreePaneState extends State<TreePane> with ListeningState<TreePane> {
     // marked dirty while the framework is unmounting this pane: the tab is
     // let go once the frame is done instead.
     scheduleMicrotask(widget.tree.unwatch);
-    _preview.dispose();
+    _hover.dispose();
     super.dispose();
   }
 
-  void _hover(TreeRow row, Offset anchor) {
-    _preview.rest(
-      () => LinePreview(fen: row.after, lastMove: row.uci, anchor: anchor),
-    );
-  }
-
-  void _leave() {
-    _preview.leave();
-  }
-
   void _play(TreeRow row) {
-    _leave();
+    _hover.leave();
     widget.tree.play(row.uci);
   }
 
   void _open(TreePlace place) {
-    _leave();
+    _hover.leave();
     widget.onOpen?.call(place);
   }
 
@@ -111,7 +105,7 @@ class _TreePaneState extends State<TreePane> with ListeningState<TreePane> {
         widget.session,
       ]),
       builder: (context, _) => LinePreviewOverlay(
-        preview: _preview,
+        preview: _hover.preview,
         orientation: widget.session.orientation,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -143,8 +137,14 @@ class _TreePaneState extends State<TreePane> with ListeningState<TreePane> {
                   key: ValueKey(rows[index - 1].uci),
                   row: rows[index - 1],
                   goesOn: goesOn,
-                  onHover: (anchor) => _hover(rows[index - 1], anchor),
-                  onLeave: _leave,
+                  onHover: (anchor) => _hover.rest(
+                    anchor,
+                    from: widget.tree.fen,
+                    line: [
+                      (uci: rows[index - 1].uci, after: rows[index - 1].after),
+                    ],
+                  ),
+                  onLeave: _hover.leave,
                   onTap: () => _play(rows[index - 1]),
                   onOpen: widget.onOpen == null
                       ? null
@@ -272,7 +272,7 @@ class _MoveRow extends StatelessWidget {
 
   final TreeRow row;
   final bool goesOn;
-  final ValueChanged<Offset> onHover;
+  final ValueChanged<Rect> onHover;
   final VoidCallback onLeave;
   final VoidCallback onTap;
 

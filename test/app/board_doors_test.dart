@@ -1,6 +1,6 @@
 // The ways a position comes onto a board from outside a file, on their
 // own: a find from the Positions, Ctrl+V on a mode's own screen, and the
-// board's entries in the Actions menu.
+// board's entries in the menus.
 import 'dart:async';
 
 import 'package:chess_auto_prep/app/board_doors.dart';
@@ -9,6 +9,7 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/generation/finds.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
+import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/finds_store.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/ui/app_action.dart';
@@ -20,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/repertoire_sides.dart';
 import '../support/scripted_files.dart';
+import '../support/scripted_store.dart';
 import '../support/window_fixture.dart';
 
 void main() {
@@ -37,13 +39,13 @@ void main() {
   });
   tearDown(() => w.dispose());
 
-  KeptFind kept(Fen root, List<String> sans) => KeptFind(
+  KeptFind kept(Fen root, List<String> sans, {int? keyPly}) => KeptFind(
     id: 1,
     find: Find(
       kind: FindKind.trap,
       sans: sans,
       ply: sans.length,
-      keyPly: 0,
+      keyPly: keyPly ?? 0,
       fen: root,
       evalCp: 0,
       lossCp: 0,
@@ -73,6 +75,12 @@ void main() {
       expect(w.session.cursor.value, NodePath.of(const [0, 0]));
     });
 
+    test('stops before the move it is about when asked to', () async {
+      doors.openFind(kept(root, line, keyPly: 1), before: true);
+      await pumpEventQueue();
+      expect(w.session.cursor.value, NodePath.of(const [0]));
+    });
+
     test('goes to an analysis board while the Analysis tab is up', () async {
       inspecting = true;
       doors.openFind(kept(root, line));
@@ -96,6 +104,32 @@ void main() {
     await pumpEventQueue();
     expect(w.session.isScratch, isTrue);
     expect(w.requests.documents.tabs.open, hasLength(2));
+  });
+
+  test('finds looked at one after another share a board, until something is '
+      'played on it', () async {
+    List<String> line() => [
+      for (final node in w.session.tree!.mainLine) node.san,
+    ];
+    await w.requests.open(kidMain);
+    doors.openFind(kept(Fen.initial, const ['a4']));
+    await pumpEventQueue();
+    final tabs = w.requests.documents.tabs.open.length;
+    doors.openFind(kept(Fen.initial, const ['b4']));
+    await pumpEventQueue();
+    expect(line(), ['b4']);
+    expect(w.requests.documents.tabs.open, hasLength(tabs));
+    // Back at the chapter, the next one takes that board again.
+    await w.requests.open(kidMain);
+    doors.openFind(kept(Fen.initial, const ['c4']));
+    await pumpEventQueue();
+    expect(line(), ['c4']);
+    expect(w.requests.documents.tabs.open, hasLength(tabs));
+    w.session.playMove('e7e5');
+    doors.openFind(kept(Fen.initial, const ['h4']));
+    await pumpEventQueue();
+    expect(line(), ['h4']);
+    expect(w.requests.documents.tabs.open, hasLength(tabs + 1));
   });
 
   test('a delayed paste preserves another scratch tab’s analysis', () async {
@@ -139,6 +173,58 @@ void main() {
     inspection.hide();
     expect(await inspection.show(), isTrue);
     expect(savedLine(), ['e4', 'c5']);
+  });
+
+  test('a Lichess link pasted in the Analysis tab stays in that tab', () async {
+    final messenger =
+        TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async => call.method == 'Clipboard.getData'
+          ? {'text': 'https://lichess.org/AbCd1234/black#1'}
+          : null,
+    );
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final inspection = w.parts.workspace.inspection!;
+    w.session.playMove('d2d4');
+    inspecting = await inspection.show();
+    await doors.paste();
+    expect(inspection.session.cursor.currentMove?.san, 'e4');
+    expect(inspection.session.orientation, Side.black);
+    expect(w.session.cursor.currentMove?.san, 'd4');
+  });
+
+  test('on the Analysis tab a link answered once another game is up leaves '
+      'both boards alone', () async {
+    const file = '[Event "a"]\n\n1. c4 *\n\n[Event "b"]\n\n1. b3 *\n';
+    final games = ChapterRef.at('/Documents/pgn_collections/two.pgn');
+    w.store.documents[games] = Opened(file, scriptedRevision(file));
+    await w.requests.openFile(games);
+    final messenger =
+        TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async => call.method == 'Clipboard.getData'
+          ? {'text': 'https://lichess.org/AbCd1234'}
+          : null,
+    );
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final inspection = w.parts.workspace.inspection!;
+    inspecting = await inspection.show();
+    final gate = Completer<void>();
+    w.lichess.holdGame = gate.future;
+    final pasting = doors.paste();
+    await pumpEventQueue();
+    expect(w.requests.status, startsWith('Getting that game'));
+    w.session.showGame(1);
+    gate.complete();
+    await pasting;
+    expect(inspection.session.cursor.currentMove?.san, isNot('e4'));
+    expect(w.requests.status, isNull);
   });
 
   group('Ctrl+V on a mode\'s own screen', () {
@@ -196,7 +282,7 @@ void main() {
     });
   });
 
-  group('the board\'s entries in the Actions menu', () {
+  group('the board\'s entries in the menus', () {
     Future<BuildContext> context(WidgetTester tester) async {
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));
       return tester.element(find.byType(SizedBox));
@@ -211,10 +297,10 @@ void main() {
     ) async {
       final at = await context(tester);
       expect(labels(doors.entries(at)), [
-        AppKey.paste.action,
         'Edit position…',
+        AppKey.paste.action,
       ]);
-      expect(labels(doors.entries(at, paste: false)).first, 'Paste FEN');
+      expect(labels(doors.entries(at, paste: false)).last, 'Paste FEN');
     });
 
     testWidgets('save only the scratch board chosen before a paste completes', (

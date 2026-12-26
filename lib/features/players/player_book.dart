@@ -1,142 +1,115 @@
-import 'dart:isolate';
-
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 
-import '../../chess/book/book_check.dart';
-import '../../chess/book/played_game.dart';
-import '../../diagnostics/log.dart';
+import '../../chess/training/training_line.dart';
+import '../../storage/chapter_files.dart';
+import '../../workspace/book/book_moves.dart';
 import '../../workspace/book/books.dart';
 import '../../workspace/book/repertoire_shelf.dart';
-import '../../workspace/latest.dart';
+import 'likely_lines.dart';
+import 'lines_to_train.dart';
 import 'player_analysis.dart';
-import 'player_games.dart';
+import 'their_games.dart';
 
-typedef PlayerBookGap = ({int game, LeftBook gap});
+/// Takes the lines to train out of all those of the book.
+typedef LinePick = List<TrainingLine> Function(List<TrainingLine> book);
 
+/// What the person open plays into the user's own book: the ways of theirs
+/// that are likely in the next game, for either colour, where the book has no
+/// answer to them, and the lines to train for it.
+///
+/// Worked out from the games already read and the book already indexed, when
+/// a pane asks: following the few hundred positions both have takes a few
+/// milliseconds, less than handing the two over to another isolate. The book
+/// is read while something showing this is up ([watch]).
 final class PlayerBook extends ChangeNotifier {
-  PlayerBook(this.analysis, this.shelf, this.books) {
-    analysis.addListener(_changed);
-    shelf.addListener(_changed);
-    books.addListener(_changed);
-  }
-  final PlayerAnalysis analysis;
-  final RepertoireShelf shelf;
-  final Books books;
-  List<PlayerBookGap> gaps = const [];
-  bool busy = false, _disposed = false;
-  String? status;
-  final _checks = Latest();
-  Object? _inputs;
-  Object get _key => (
-    analysis.corpus,
-    analysis.side,
-    analysis.query,
-    analysis.recentDays,
-    analysis.speeds.join(','),
-    shelf.version,
-    books.revision,
-  );
-  void _changed() {
-    if (_inputs == _key) return;
-    _inputs = _key;
-    _checks.cancel();
-    gaps = const [];
-    status = null;
-    busy = false;
-    if (!_disposed) notifyListeners();
+  PlayerBook(this.analysis, this.moves, this._shelf, this._books) {
+    analysis.addListener(notifyListeners);
+    moves.addListener(notifyListeners);
   }
 
-  Future<void> check() async {
-    if (busy || analysis.corpus == null) return;
-    await books.load();
-    await shelf.read(gone: () => _disposed);
-    if (_disposed) return;
-    final ticket = _checks.begin();
-    busy = true;
-    status = null;
-    notifyListeners();
-    try {
-      if (!books.current || shelf.problem != null) {
-        status = books.problem ?? shelf.problem ?? 'The book is not ready.';
-        return;
-      }
-      final side = analysis.side.opposite;
-      final files = <BookFile>[
-        for (final ref in shelf.refs)
-          if (books.includes(ref))
-            if (shelf.indexOf(ref) case final index? when index.side == side)
-              BookFile(
-                path: ref.path,
-                name: ref.name,
-                index: index,
-                section: ref.section,
-              ),
-      ];
-      if (files.isEmpty) {
-        status = 'Your book has no ${side.name} repertoire to check against.';
-        return;
-      }
-      final corpus = analysis.corpus!;
-      final indexes = analysis.gameIndexes;
-      final results = await _checkOffThread(corpus, indexes, files);
-      if (ticket.overtaken) return;
-      gaps = results;
-      status =
-          '${indexes.length == 1 ? '1 game' : '${indexes.length} games'} against your ${side.name} book · ${gaps.length == 1 ? '1 reaches' : '${gaps.length} reach'} a gap';
-    } on Object catch (e) {
-      log.w('check the player\'s games against the book', e);
-      if (ticket.current) {
-        status = 'Could not check the games against your book.';
-      }
-    } finally {
-      if (ticket.current) {
-        busy = false;
-        notifyListeners();
-      }
+  final PlayerAnalysis analysis;
+
+  /// What the book plays, for the marks beside their moves.
+  final BookMoves moves;
+  final RepertoireShelf _shelf;
+  final Books _books;
+
+  Object? _inputs;
+  final _found = <Side, LikelyLines>{};
+
+  void watch() => moves.watch();
+  void unwatch() => moves.unwatch();
+
+  /// Why the book could not be read, or null.
+  String? get problem =>
+      _books.problem ??
+      (_shelf.problem == null ? null : 'Could not read your book.');
+
+  /// Whether the book is being read for the first time; read again, what it
+  /// said before stays.
+  bool get reading => _shelf.version == 0 && problem == null;
+
+  Future<void> retry() async {
+    await _books.load();
+    _shelf.forget();
+  }
+
+  /// The chapters of the book in use for [side] with any moves in them, but
+  /// for those of model games.
+  List<BookChapter> _chapters(Side side) => [
+    for (final (ref, index) in moves.linesFor(side))
+      if (index.movesAt(index.start.position)?.isNotEmpty ?? false)
+        (ref: ref, index: index, repertoire: p.dirname(ref.path)),
+  ];
+
+  /// Whether the book in use has anything for [side].
+  bool has(Side side) => _chapters(side).isNotEmpty;
+
+  /// What to call [ref] of the chapters for [side]: by its name, with its
+  /// repertoire's where another has a chapter called the same.
+  String nameOf(ChapterRef ref, Side side) =>
+      _chapters(side).any(
+        (other) =>
+            other.ref.name == ref.name &&
+            other.ref.repertoire != ref.repertoire,
+      )
+      ? '${ref.repertoire} · ${ref.name}'
+      : ref.name;
+
+  /// The ways into the book in their games as [theirs].
+  LikelyLines as(Side theirs) {
+    final inputs = (analysis.filtered, _shelf.version, _books.revision);
+    if (inputs != _inputs) {
+      _inputs = inputs;
+      _found.clear();
     }
+    return _found[theirs] ??= likelyLines(
+      _games(theirs),
+      _chapters(theirs.opposite),
+    );
+  }
+
+  TheirGames _games(Side theirs) => switch (analysis.corpus) {
+    final corpus? => CorpusGames(corpus, theirs, analysis.gamesAs(theirs)),
+    null => const NoGames(),
+  };
+
+  /// What picks the lines to train for the colour looked at, as things stand
+  /// now; null when there are none.
+  LinePick? get pick {
+    final side = analysis.side;
+    final likely = as(side);
+    if (!anythingToTrain(likely)) return null;
+    final games = _games(side);
+    return (book) => linesToTrain(likely, games, book, side: side.opposite);
   }
 
   @override
   void dispose() {
-    _disposed = true;
-    _checks.close();
-    analysis.removeListener(_changed);
-    shelf.removeListener(_changed);
-    books.removeListener(_changed);
+    analysis.removeListener(notifyListeners);
+    moves.removeListener(notifyListeners);
     super.dispose();
   }
-}
-
-/// [_check] on another isolate. Top level, so the closure sent carries only
-/// these three values: one made inside [PlayerBook.check] would share its
-/// context with the closures there that hold `this`, and so try to send the
-/// whole app with it.
-Future<List<PlayerBookGap>> _checkOffThread(
-  PlayerCorpus corpus,
-  List<int> indexes,
-  List<BookFile> files,
-) => Isolate.run(() => _check(corpus, indexes, files));
-
-List<PlayerBookGap> _check(
-  PlayerCorpus corpus,
-  List<int> indexes,
-  List<BookFile> files,
-) {
-  final gaps = <PlayerBookGap>[];
-  for (final index in indexes) {
-    final game = corpus.games[index];
-    final opponent = game.tag(game.side == Side.white ? 'Black' : 'White');
-    final played = readPlayedGame(
-      game.source.text,
-      index: index,
-      username: opponent,
-    );
-    if (played == null) continue;
-    final result = checkGame(played, files);
-    if (result is LeftBook && result.kind != Deviation.mine) {
-      gaps.add((game: index, gap: result));
-    }
-  }
-  return gaps;
 }

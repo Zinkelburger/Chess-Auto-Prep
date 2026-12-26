@@ -79,7 +79,7 @@ List<SettingRow> bughouseRows(
         onChanged: (seconds) =>
             set((now) => now.copyWith(thinkSeconds: seconds)),
       ),
-      hint: 'per analysis; with both teams on move, their searches share it',
+      hint: 'Per analysis; with both teams on move, their searches share it',
     ),
   ];
 }
@@ -100,13 +100,13 @@ List<SettingRow> bughouseRows(
           false,
         ),
         null => (
-          'nvidia-smi did not answer: no NVIDIA GPU or driver was found, so '
+          'No NVIDIA GPU or driver was found (nvidia-smi did not answer), so '
               'this build will not run here.',
           true,
         ),
       },
       HivemindRunOn.custom => (
-        'a Hivemind 3 executable of your own, started as it is',
+        'A Hivemind 3 executable of your own, started as it is',
         false,
       ),
     };

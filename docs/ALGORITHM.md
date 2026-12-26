@@ -329,8 +329,8 @@ disposals must hand back their session options and weights.
 The app's Expectimax uses a bounded candidate policy rather than an exhaustive
 Pure tree, and no engine-loss window. From the root down, Stockfish at the
 configured Engine depth (default 14) supplies a MultiPV shortlist of our moves
-(`FixedDepthCandidates`): First move (default four) for our first move, at the
-root or under each first reply, and Later moves (default one) after it. Only
+(`FixedDepthCandidates`): Moves compared (default four) for our first move, at the
+root or under each first reply, and Moves compared later (default one) after it. Only
 those child positions get separate fixed-depth evaluations and recursive
 expansion. One later move is what lets a run go deep: with four, each pair of
 moves multiplied the tree about twentyfold and a run spent itself on the
@@ -340,8 +340,8 @@ ten or more half-moves down. The shortlist of a position is asked once a run
 (`CandidateAnswers`), so two move orders into one position get the same moves
 of ours. A failed or incomplete shortlist stops with a visible error.
 Callers without a ranking source score all candidates before retaining the best
-N. The Search tab's Expectimax bar and gear, mirrored in Settings ▸ Expectimax,
-set the model's rating, First move, Later moves, Depth in half-moves (blank for no
+N. The Expectimax tab's sentence and gear, mirrored in Settings ▸ Expectimax,
+set the model's rating, Moves compared, Moves compared later, Depth in half-moves (none for no
 limit), Engine depth, evaluation source and `Search replies met once in N`
 games (default 100; zero searches every reply). Settings apply to the next
 search and are shown but locked during a run.
@@ -368,13 +368,13 @@ moves the chapter already plays as pins (`chapterPins`,
 played, whatever the engine ranks them, so the search continues the chapter
 instead of choosing again. The first move of the search is the exception,
 because it is the position the user asked about: there the chapter's move is
-searched beside the engine's First move shortlist and is never cut from it.
+searched beside the engine's Moves compared shortlist and is never cut from it.
 The other side's tree has no pins. A saved tree records the pins it played
 (`v2_pins`), and a search going on from a tree makes the choices the chapter
 has since changed again: a position whose saved choice is not exactly the
 pinned moves is expanded afresh, and so is one that was pinned and no longer
 is (`forgetDroppedPins`). At the first move of the new search the chapter's
-moves and the engine's First move shortlist are both there, whichever the
+moves and the engine's Moves compared shortlist are both there, whichever the
 earlier search had played: a missing pin or shortlist is added beside the
 saved moves. Only there can a move the chapter has dropped stay, as one more
 candidate beside the engine's, valued as truly as they are.
@@ -454,11 +454,11 @@ reads Resume when a compatible search covers the board, and continues from the
 current board, not the old root, with its retained values. Otherwise it loads a
 saved tree starting at the board (after restarting the app), and when none fits
 it starts afresh there. Rating, evaluation source, reply source, engine depth,
-Later moves and reply floor must match to reuse an interactive tree. The status
+Moves compared later and reply floor must match to reuse an interactive tree. The status
 line says only how far it got: `Paused at depth N · X positions` after Pause,
 `Stopped at depth N · …` when something else ended it. Interactive
 trees saved before the root was shortlisted (no `v2_root_moves`) are refused;
-start a new search. Raising First move, or starting from a deeper node of an
+start a new search. Raising Moves compared, or starting from a deeper node of an
 earlier search, evaluates only the root moves that are missing and keeps the
 work below the others. Engine evaluations also use the persistent
 `eval_cache.db` (`lib/storage/eval_cache.dart`), independently of these

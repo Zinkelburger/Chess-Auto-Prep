@@ -1,6 +1,8 @@
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/ui/app_action.dart';
+import 'package:chess_auto_prep/ui/choice_field.dart';
 import 'package:chess_auto_prep/workspace/reading/move_tree_view.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -102,9 +104,9 @@ void main() {
     expect(w.session.cursor.value, isNot(before));
   }
 
-  testWidgets('the Actions menu', (tester) async {
+  testWidgets('a menu of the top bar', (tester) async {
     await inVariation(tester);
-    await tester.tap(find.widgetWithText(TextButton, 'Actions'));
+    await openMenu(tester, TopMenu.board);
     await holdsTheKeys(tester, find.byType(MenuItemButton));
     await thenTheBoardsAgain(tester);
   });
@@ -122,21 +124,12 @@ void main() {
     await thenTheBoardsAgain(tester);
   });
 
-  testWidgets('a submenu of the Actions menu', (tester) async {
+  testWidgets('a menu reached from the one beside it', (tester) async {
     await inVariation(tester);
-    await tester.tap(find.widgetWithText(TextButton, 'Actions'));
-    await tester.pumpAndSettle();
-    final view = find.widgetWithText(SubmenuButton, 'View');
-    await tester.ensureVisible(view);
-    await tester.tap(view);
-    await tester.pumpAndSettle();
-    final before = state();
-    await key(tester, LogicalKeyboardKey.keyF);
-    await key(tester, LogicalKeyboardKey.keyZ, control: true);
-    expect(state(), before);
-    await key(tester, LogicalKeyboardKey.escape);
-    expect(find.byType(MenuItemButton), findsNothing);
-    expect(state(), before);
+    await openMenu(tester, TopMenu.file);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(find.widgetWithText(MenuItemButton, 'Copy FEN'), findsOneWidget);
+    await holdsTheKeys(tester, find.byType(MenuItemButton));
     await thenTheBoardsAgain(tester);
   });
 
@@ -187,7 +180,14 @@ void main() {
 
   testWidgets('the suggestions of a box', (tester) async {
     await inVariation(tester);
-    await tester.tap(find.widgetWithText(TextField, 'Replies from'));
+    await tester.tap(find.text('Expectimax'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ChoiceField),
+        matching: find.byType(TextField),
+      ),
+    );
     final options = find.byType(AutocompleteHighlightedOption);
     await tester.pumpAndSettle();
     final asked = w.fullScreenAsked.length;

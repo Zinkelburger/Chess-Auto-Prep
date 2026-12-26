@@ -30,9 +30,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// `Edit opening books` in the Actions menu.
-  Future<void> editBooks(WidgetTester tester) =>
-      chooseAction(tester, 'Edit opening books');
+  /// `Edit opening books` in the menu of the list.
+  Future<void> editBooks(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit opening books'));
+    await tester.pumpAndSettle();
+  }
 
   testWidgets('the books take the list\'s place, a repertoire is ticked out, '
       'and the arrow brings the list back', (tester) async {
@@ -42,12 +46,12 @@ void main() {
     expect(find.byType(LibraryPanel), findsNothing);
     expect(find.byType(BooksPanel), findsOneWidget);
     expect(find.text('In use'), findsWidgets);
-    expect(find.text('benko'), findsOneWidget);
-    expect(find.text('KID'), findsOneWidget);
+    expect(underTabs('benko'), findsOneWidget);
+    expect(underTabs('KID'), findsOneWidget);
     expect(w.parts.books.includes(kidMain), isTrue);
     // The KID row's box takes the whole repertoire out.
     final kidRow = find.ancestor(
-      of: find.text('KID'),
+      of: underTabs('KID'),
       matching: find.byType(InkWell),
     );
     await tester.tap(
@@ -82,7 +86,7 @@ void main() {
       await editBooks(tester);
       expect(books.includes(nested), isTrue);
       final kidRow = find.ancestor(
-        of: find.text('KID'),
+        of: underTabs('KID'),
         matching: find.byType(InkWell),
       );
       await tester.tap(

@@ -65,7 +65,12 @@ final class PlayerModes {
       chosenModel: _chosenModel,
       reports: env.playerReports,
     );
-    book = PlayerBook(analysis, workspace.shelf, workspace.books);
+    book = PlayerBook(
+      analysis,
+      workspace.tree.moves,
+      workspace.shelf,
+      workspace.books,
+    );
     saved = SavedGames(
       directory,
       cache,
@@ -76,9 +81,11 @@ final class PlayerModes {
     requests
       ..openedName = _nameOf
       ..addListener(_followOpened);
+    analysis.addListener(_readNext);
     directory
       ..addListener(_followDirectory)
-      ..addListener(_followOpened);
+      ..addListener(_followOpened)
+      ..addListener(nameTabs);
     env.settings.addListener(_followSettings);
   }
 
@@ -108,9 +115,9 @@ final class PlayerModes {
   );
   bool _disposed = false;
 
-  /// The player under analysis as the directory has them now: accounts,
-  /// aliases and a download range edited since are what the next reload,
-  /// download or retry uses, not the record as it was opened.
+  /// The player under analysis as the directory has them now: what is
+  /// edited is what the next reload, download or retry uses, and a new
+  /// account, name, ID or file reads the open person's games again.
   void _followDirectory() {
     final chosen = analysis.player;
     if (_disposed || chosen == null) return;
@@ -118,14 +125,21 @@ final class PlayerModes {
         .where((p) => p.id == chosen.id)
         .firstOrNull;
     if (current == null || identical(current, chosen)) return;
-    analysis
-      ..player = current
-      ..changed();
+    analysis.follow(
+      current,
+      shown: requests.opened(Mode.players) == current.id,
+    );
   }
 
   String? _nameOf(Mode mode, String id) => mode == Mode.players
       ? directory.players.where((p) => p.id == id).firstOrNull?.name
       : null;
+
+  /// The tabs of what is up beside people go by those there are, once they
+  /// are read.
+  void nameTabs() {
+    if (!_disposed && directory.loaded) requests.documents.openedChanged();
+  }
 
   /// Reads the games of the person open in Players once they are on screen
   /// and the directory is read, not before. Someone removed since is let go,
@@ -141,6 +155,13 @@ final class PlayerModes {
     if (requests.mode != Mode.players || analysis.player?.id == id) return;
     hunt.stop();
     unawaited(analysis.select(player));
+  }
+
+  /// Once the person open in a group is read, so is the next in it.
+  void _readNext() {
+    if (_disposed || analysis.busy || analysis.corpus == null) return;
+    final next = directory.after(analysis.player?.id);
+    if (next != null) analysis.readAhead(next);
   }
 
   /// Opens [player]. Their games are read again when they are the person
@@ -641,9 +662,11 @@ final class PlayerModes {
   void dispose() {
     _disposed = true;
     requests.removeListener(_followOpened);
+    analysis.removeListener(_readNext);
     directory
       ..removeListener(_followDirectory)
-      ..removeListener(_followOpened);
+      ..removeListener(_followOpened)
+      ..removeListener(nameTabs);
     env.settings.removeListener(_followSettings);
     book.dispose();
     saved.dispose();

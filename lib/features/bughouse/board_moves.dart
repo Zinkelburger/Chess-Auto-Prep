@@ -10,6 +10,7 @@ import '../../ui/action_context_menu.dart';
 import '../../ui/app_action.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/app_keys.dart';
+import '../../ui/list_message.dart';
 import '../../ui/move_notation.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
@@ -35,12 +36,11 @@ class BoardMoves extends StatelessWidget {
     final focused = lab.focus == board && !lab.single;
     final list = Container(
       decoration: BoxDecoration(
-        border: Border.symmetric(
-          horizontal: BorderSide(
-            color: focused ? scheme.primary : scheme.outline,
-          ),
-        ),
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(readingCardRadius),
+        border: Border.all(color: focused ? activePaneBorder : scheme.outline),
       ),
+      clipBehavior: Clip.antiAlias,
       child: _MoveText(lab: lab, board: board),
     );
     return Column(
@@ -110,9 +110,9 @@ class _MoveText extends StatelessWidget {
   Widget build(BuildContext context) {
     final line = lab.line;
     final first = line.children(board, null);
-    if (first.isEmpty) return const SizedBox.expand();
+    if (first.isEmpty) return const ListMessage('No moves');
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(vertical: Space.s),
+      padding: const EdgeInsets.all(Space.m),
       child: SizedBox(
         width: double.infinity,
         child: Column(

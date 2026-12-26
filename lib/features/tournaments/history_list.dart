@@ -1,8 +1,12 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../chess/tournament/result.dart';
 import '../../ui/list_message.dart';
+import '../../ui/list_row.dart';
+import '../../ui/pane_header.dart';
 import '../../ui/progress_line.dart';
 import '../../ui/search_field.dart';
 import '../../ui/theme.dart';
@@ -16,8 +20,8 @@ class TournamentHistory extends StatefulWidget {
 }
 
 class _HistoryState extends State<TournamentHistory> {
-  final _search = TextEditingController();
-  String _query = '';
+  late final _search = TextEditingController(text: widget.run.search);
+  String get _query => widget.run.search;
   @override
   void dispose() {
     _search.dispose();
@@ -41,40 +45,35 @@ class _HistoryState extends State<TournamentHistory> {
           child: SearchField(
             controller: _search,
             hint: 'Name, engine or opening',
-            onChanged: (value) => setState(() => _query = value),
+            onChanged: (value) => setState(() => widget.run.search = value),
           ),
         ),
-        if (history.isEmpty)
-          ListMessage(
-            _query.isEmpty
-                ? 'No tournaments yet.'
-                : 'Nothing matches "$_query".',
-            inset: Space.m,
-          ),
         Expanded(
           child: ListView.builder(
-            itemCount: history.length,
+            key: const PageStorageKey('tournaments'),
+            // The message is the list's one row, so a long search scrolls.
+            itemCount: max(history.length, 1),
             itemBuilder: (context, i) {
+              if (history.isEmpty) {
+                return ListMessage(
+                  _query.isEmpty
+                      ? 'No tournaments yet.'
+                      : 'Nothing matches "$_query".',
+                  inset: Space.m,
+                );
+              }
               final t = history[i];
               final group = _dateGroup(t);
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (i == 0 || group != _dateGroup(history[i - 1]))
-                    Padding(
-                      padding: const EdgeInsets.all(Space.s),
-                      child: Text(
-                        group,
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                    ),
-                  ListTile(
+                    SectionLabel(group),
+                  ListRow(
                     selected: widget.run.selected?.id == t.id,
-                    title: Text(t.config.name),
-                    subtitle: Text(
-                      '${widget.run.statusOf(t)} · ${t.games.length}/${t.config.gameCount} games\n${_scores(t)}',
-                    ),
+                    height: twoLineRowHeight,
                     onTap: () => widget.run.select(t),
+                    child: _words(context, t),
                   ),
                   if (widget.run.plays(t) && t.config.gameCount > 0)
                     ProgressLine(value: t.games.length / t.config.gameCount),
@@ -86,6 +85,35 @@ class _HistoryState extends State<TournamentHistory> {
       ],
     );
   }
+
+  /// The run's name over what came of it: the scores once it is over, how
+  /// far it got when it did not play all its games.
+  Widget _words(BuildContext context, Tournament t) {
+    final progress = tournamentProgress(widget.run, t);
+    return Tooltip(
+      message: '${t.config.name}\n$progress\n${_scores(t)}',
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(t.config.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(
+            widget.run.statusOf(t) == 'completed' ? _scores(t) : progress,
+            style: Theme.of(context).textTheme.bodySmall,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// How far [t] got: `Stopped · 4/10 games`.
+String tournamentProgress(TournamentRun run, Tournament t) {
+  final status = run.statusOf(t);
+  return '${status[0].toUpperCase()}${status.substring(1)} · '
+      '${t.games.length}/${t.config.gameCount} games';
 }
 
 String _scores(Tournament t) => t.standings

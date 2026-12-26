@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
 import '../chess/explorer_choice.dart';
@@ -7,7 +8,9 @@ import '../chess/pgn/game_tree.dart' show NodePath;
 import '../chess/tactics/reviewed_game.dart';
 import '../features/my_games/my_games.dart';
 import '../features/my_games/my_games_part.dart';
+import '../features/pgn_viewer/export_dialog.dart';
 import '../features/pgn_viewer/filter_pane.dart';
+import '../features/pgn_viewer/list_choices.dart';
 import '../features/pgn_viewer/pgn_viewer_panel.dart';
 import '../features/pgn_viewer/player_side_choice.dart';
 import '../features/study/quiz_menu.dart';
@@ -22,7 +25,6 @@ import '../workspace/book/board_book.dart';
 import '../workspace/book/board_book_pane.dart';
 import '../workspace/book/book_chip.dart';
 import '../workspace/book/repertoire_shelf.dart' show BookFileRef;
-import '../workspace/document/document_actions.dart';
 import '../workspace/document/game_ordering.dart';
 import '../workspace/document/session_results.dart';
 import '../workspace/document/study_drafts.dart';
@@ -37,8 +39,8 @@ import 'read_edit.dart';
 import 'workspace_requests.dart';
 
 /// The three modes whose list opens a document: Repertoires, the viewer and
-/// Study. They share the Actions menu and differ in the list and in the one
-/// file entry.
+/// Study. They share the File and Board menus and differ in the list and in
+/// the one file entry.
 abstract base class DocumentModeView extends ModeView {
   DocumentModeView(
     super.workspace,
@@ -51,8 +53,9 @@ abstract base class DocumentModeView extends ModeView {
 
   final WorkspaceRequests requests;
 
-  /// Pasting a repertoire in Repertoires, closing the file elsewhere.
-  AppAction get fileEntry;
+  /// Pasting a repertoire in Repertoires, closing the file elsewhere; null
+  /// with none to close.
+  AppAction? get fileEntry;
 
   @override
   Listenable get changes => Listenable.merge([
@@ -64,7 +67,7 @@ abstract base class DocumentModeView extends ModeView {
   ]);
 
   /// What the mode's list makes or brings in, as its buttons do: first in
-  /// the File group.
+  /// the File menu.
   List<AppAction> makes(ModeMenu menu) => const [];
 
   /// What the mode does with the document, after the file entries.
@@ -76,16 +79,16 @@ abstract base class DocumentModeView extends ModeView {
     AppAction(
       AppKey.openFile.action,
       () => unawaited(requests.openPgnFile()),
-      icon: AppIcons.open,
       shortcut: AppKey.openFile.label,
-      group: 'File',
+      menu: TopMenu.file,
     ),
-    fileEntry,
+    ?fileEntry,
     ...works(menu),
-    ...documentEntries(menu),
-    ...menu.board(),
-    ...tabActions(tabs, layout: layout),
+    ...documentEntries(menu, copy: keepsCopies),
   ];
+
+  /// Whether the File menu keeps a copy of what is open.
+  bool get keepsCopies => true;
 }
 
 /// The PGN Viewer and Study: one card for reading a game and editing it.
@@ -186,17 +189,20 @@ abstract base class _ReadingView extends DocumentModeView {
   bool get quietReading => true;
 
   /// The engine, which a quiet board has no control on screen for: here,
-  /// so it can be found.
+  /// so it can be found. Off at any time, on only while the whole game is on
+  /// view: it would read a hidden answer out.
   @override
-  List<AppAction> paneActions(ValueNotifier<bool> editing) => [
-    for (final action in documentActions(
-      session: workspace.session,
-      analysis: workspace.analysis,
-      editing: editing,
-      onSaveCopy: () {},
-    ))
-      if (action.label case 'Engine on' || 'Engine off') action,
-  ];
+  List<AppAction> get paneActions {
+    final analysis = workspace.analysis;
+    return [
+      AppAction(
+        analysis.enabled ? 'Engine off' : 'Engine on',
+        analysis.enabled || workspace.session.shownTo == null
+            ? () => unawaited(analysis.turn(!analysis.enabled))
+            : null,
+      ),
+    ];
+  }
 
   /// After a solitaire game, the next one to play: the next game of the
   /// file, or null when there is none to go to.
@@ -209,7 +215,7 @@ abstract base class _ReadingView extends DocumentModeView {
       onNextGame: _nextGame,
       onAddToStudy: () {
         final draft = _solitaire!.reviewDraft;
-        if (draft != null) unawaited(requests.addToStudy([draft]));
+        if (draft != null) unawaited(requests.studies.add([draft]));
       },
     ),
     WorkspaceTab.book when workspace.boardBook != null => BoardBookPane(
@@ -235,64 +241,70 @@ abstract base class _ReadingView extends DocumentModeView {
   @override
   bool get offersNewAnalysis => false;
 
-  /// The same file in the other mode, on the same game.
-  AppAction get _otherMode;
+  /// The same file in the other mode, on the same game; null for one the
+  /// other mode does not read.
+  AppAction? get _otherMode;
+
+  /// Game only while there is a game to do something with.
+  @override
+  List<TopMenu> get menus => [
+    TopMenu.file,
+    TopMenu.board,
+    if (workspace.session.chapter != null) TopMenu.game,
+    TopMenu.view,
+  ];
 
   @override
-  List<AppAction> actions(ModeMenu menu) {
+  List<AppAction> actions(ModeMenu menu) => [
+    ...super.actions(menu),
+    ?_otherMode,
+    ?closeEntry,
+    if (workspace.session.chapter != null) ..._gameActions(),
+  ];
+
+  /// Last in the File menu, as Close is.
+  AppAction? get closeEntry;
+
+  @override
+  AppAction? get fileEntry => null;
+
+  List<AppAction> _gameActions() {
     final autoplay = _modes.autoplay;
-    final open = workspace.session.chapter != null;
+    final review = workspace.review;
+    final playing = _solitaire?.active == true;
     return [
-      ...super.actions(menu).where(_keeps),
       AppAction(
-        workspace.review?.running == true ? 'Stop analysis' : 'Analyze game',
-        !open || (_solitaire?.active == true && _solitaire?.finished == false)
-            ? null
-            : analyze,
-        icon: AppIcons.run,
-        group: 'Game',
+        review?.running == true ? 'Stop analysis' : 'Analyze game',
+        playing && _solitaire?.finished == false ? null : analyze,
+        menu: TopMenu.game,
       ),
+      if (review?.canReviewAll == true)
+        AppAction('Analyze all games', _analyzeAll, menu: TopMenu.game),
       AppAction(
-        'Analyze all games',
-        workspace.review?.canReviewAll == true ? _analyzeAll : null,
-        icon: AppIcons.run,
-        group: 'Game',
-      ),
-      AppAction(
-        _solitaire?.active == true ? 'Stop solitaire' : 'Solitaire chess',
-        !open || workspace.review?.running == true ? null : solitaire,
-        icon: AppIcons.solitaire,
-        group: 'Game',
+        playing ? 'Stop solitaire' : 'Solitaire chess',
+        review?.running == true ? null : solitaire,
+        menu: TopMenu.game,
       ),
       AppAction(
         autoplay.playing ? 'Stop playing' : 'Play through',
-        open ? autoplay.toggle : null,
+        autoplay.toggle,
         shortcut: AppKey.play.label,
-        group: 'Board',
+        menu: TopMenu.game,
       ),
-      AppAction(
-        'Add game to study…',
-        open ? _addGame : null,
-        icon: AppIcons.add,
-        group: 'Game',
-      ),
-      _otherMode,
+      AppAction('Add game to study…', _addGame, menu: TopMenu.game),
     ];
   }
 
-  /// Whether the menu keeps one of the document actions every mode with
-  /// a file offers.
-  bool _keeps(AppAction action) => true;
-
   void _addGame() =>
-      unawaited(requests.addToStudy([?gameDraft(workspace.session)]));
+      unawaited(requests.studies.add([?gameDraft(workspace.session)]));
 
   /// A move's menu adds the line through it to a study.
   List<AppAction> _addLine(NodePath path) => [
     AppAction(
       'Add line to study…',
-      () =>
-          unawaited(requests.addToStudy([?lineDraft(workspace.session, path)])),
+      () => unawaited(
+        requests.studies.add([?lineDraft(workspace.session, path)]),
+      ),
       icon: AppIcons.add,
     ),
   ];
@@ -354,41 +366,64 @@ final class ViewerView extends _ReadingView {
   }
 
   /// The mistakes a review marked, into the puzzles of My games: those of
-  /// the player followed, in every game of theirs in the file; with nobody
-  /// followed, those of the side at the bottom, in the game on the board.
+  /// the player followed, in every game of theirs in the file. With nobody
+  /// followed, or somebody who is not in this file, those of the user's own
+  /// side in the game on the board, or of the side at the bottom when the
+  /// game is not theirs.
   Future<void> _addMistakes() async {
     final session = workspace.session;
     session.snapshot();
     final lines = session.chapter?.lines ?? const [];
     final viewer = _modes.viewer;
-    final mine = [
-      if (viewer.followed == null)
-        if (session.game case final game? when game < lines.length)
-          ?mistakesOf(lines[game], session.orientation)
-        else if (lines.length == 1)
-          ?mistakesOf(lines.single, session.orientation),
-      if (viewer.followed != null)
-        for (final (index, line) in lines.indexed)
-          if (viewer.followedIn(index) case (:final side, opponent: _))
-            ?mistakesOf(line, side),
+    final theirs = [
+      for (final (index, line) in lines.indexed)
+        if (viewer.followedIn(index) case (:final side, opponent: _))
+          (line: line, side: side),
     ];
-    final found = mine.fold(0, (sum, game) => sum + game.puzzles.length);
-    if (found == 0) {
-      return requests.say('No mistakes to add.', problem: false);
+    final onBoard = session.game ?? (lines.length == 1 ? 0 : lines.length);
+    if (theirs.isEmpty && onBoard < lines.length) {
+      final line = lines[onBoard];
+      theirs.add((
+        line: line,
+        side: _myGames.sideIn(line.tags) ?? session.orientation,
+      ));
     }
-    final (:added, :hidden, :problem) = await _myGames.addReviewed(mine);
+    if (theirs.isEmpty) return;
+    final others = <ReviewedMistakes>{};
+    final found = <ReviewedMistakes>[];
+    for (final (:line, :side) in theirs) {
+      final game = mistakesOf(line, side);
+      if (game == null) continue;
+      found.add(game);
+      if (_myGames.sideIn(line.tags) == side.opposite) others.add(game);
+    }
+    final whose = theirs.length > 1
+        ? viewer.followed!
+        : theirs.single.side == Side.white
+        ? 'White'
+        : 'Black';
+    if (found.every((game) => game.puzzles.isEmpty)) {
+      return requests.say('No mistakes by $whose to add.', problem: false);
+    }
+    final (:added, :hidden, :problem) = await _myGames.addReviewed(
+      found,
+      others: others,
+    );
     if (problem != null) {
       return requests.say('The puzzles could not be saved: $problem.');
     }
     requests.say(
       switch (added) {
-        0 => 'These mistakes are already in your puzzles.',
-        1 when hidden > 0 => 'Added 1 puzzle. Your filters hide it.',
-        1 => 'Added 1 puzzle.',
-        _ when hidden == 0 => 'Added $added puzzles.',
+        0 => '$whose’s mistakes are already in your puzzles.',
+        1 when hidden > 0 =>
+          'Added 1 of $whose’s mistakes. Your filters hide it.',
+        1 => 'Added 1 of $whose’s mistakes.',
+        _ when hidden == 0 => 'Added $added of $whose’s mistakes.',
         _ when hidden >= added =>
-          'Added $added puzzles. Your filters hide them.',
-        _ => 'Added $added puzzles. Your filters hide $hidden of them.',
+          'Added $added of $whose’s mistakes. Your filters hide them.',
+        _ =>
+          'Added $added of $whose’s mistakes. Your filters hide $hidden '
+              'of them.',
       },
       action: (label: 'Show puzzles', onPressed: _showPuzzles),
       problem: false,
@@ -402,54 +437,78 @@ final class ViewerView extends _ReadingView {
 
   /// A study read here goes to Study on the same chapter.
   @override
-  AppAction get _otherMode =>
-      AppAction('Open in Study', switch (_modes.studies.open) {
-        final study? => () => unawaited(
-          requests.openStudy(study, chapter: workspace.session.game ?? 0),
-        ),
-        null => null,
-      }, group: 'File');
+  AppAction? get _otherMode => switch (_modes.studies.open) {
+    final study? => AppAction(
+      'Open in Study',
+      () => unawaited(
+        requests.openStudy(study, chapter: workspace.session.game ?? 0),
+      ),
+      menu: TopMenu.file,
+    ),
+    null => null,
+  };
 
-  /// A file is read here, not kept as a copy: its File actions are opening
-  /// and closing it, then the games list's own.
+  /// A file is read here, not kept as a copy.
   @override
-  bool _keeps(AppAction action) => action.label != 'Save a copy…';
+  bool get keepsCopies => false;
+
+  /// What goes out of the whole file. Filtering, ordering and following a
+  /// player are over the games themselves.
+  @override
+  List<AppAction> works(ModeMenu menu) => _outgoing(menu.context);
 
   @override
-  List<AppAction> actions(ModeMenu menu) => [
-    ...super.actions(menu),
-    AppAction(
-      'Add mistakes to puzzles',
-      workspace.review?.annotated == true && !workspace.review!.running
-          ? () => unawaited(_addMistakes())
-          : null,
-      icon: AppIcons.add,
-      group: 'Game',
-    ),
-    AppAction(
-      'Filter games',
-      _modes.viewer.file == null ? null : () => show(WorkspaceTab.filter),
-      icon: AppIcons.filter,
-      group: 'File',
-    ),
-    AppAction(
-      'Export games…',
-      _modes.viewer.file == null || _modes.filter.busy
-          ? null
-          : menu.dialogs.exportPgn,
-      icon: AppIcons.saveCopy,
-      group: 'File',
-    ),
-    AppAction(
-      'Add games to study…',
-      _modes.viewer.file == null || _modes.filter.busy ? null : _addSelection,
-      icon: AppIcons.add,
-      group: 'File',
-    ),
+  List<AppAction> _gameActions() => [
+    ...super._gameActions(),
+    if (workspace.review case final review? when review.annotated)
+      AppAction(
+        'Add mistakes to puzzles',
+        review.running ? null : () => unawaited(_addMistakes()),
+        menu: TopMenu.game,
+      ),
   ];
 
+  /// Behind the `⋯` beside the file's name: what is done to the games listed.
+  List<AppAction> _listActions(BuildContext context) {
+    final viewer = _modes.viewer;
+    final several = viewer.games.length > 1;
+    return [
+      AppAction(
+        'Order games…',
+        several ? () => unawaited(orderGamesOf(context, viewer)) : null,
+      ),
+      AppAction(
+        'Follow a player…',
+        several ? () => unawaited(followPlayerOf(context, viewer)) : null,
+      ),
+      ..._outgoing(context),
+    ];
+  }
+
+  List<AppAction> _outgoing(BuildContext context) {
+    final viewer = _modes.viewer;
+    if (viewer.file == null) return const [];
+    final busy = _modes.filter.busy;
+    return [
+      AppAction(
+        'Export games…',
+        busy
+            ? null
+            : () => unawaited(exportViewerPgn(context, viewer, requests.say)),
+        icon: AppIcons.saveCopy,
+        menu: TopMenu.file,
+      ),
+      AppAction(
+        'Add games to study…',
+        busy ? null : _addSelection,
+        icon: AppIcons.add,
+        menu: TopMenu.file,
+      ),
+    ];
+  }
+
   void _addSelection() =>
-      unawaited(requests.addToStudy(_modes.viewer.selectionDrafts()));
+      unawaited(requests.studies.add(_modes.viewer.selectionDrafts()));
 
   @override
   MoveMenu get moveMenu => _addLine;
@@ -463,21 +522,27 @@ final class ViewerView extends _ReadingView {
   );
 
   @override
-  Widget list(Widget toggle) => PgnViewerPanel(
+  Widget list() => PgnViewerPanel(
     viewer: _modes.viewer,
     filter: _modes.filter,
     onFilter: () => show(WorkspaceTab.filter),
     onOpen: (file) => unawaited(requests.openFile(file)),
     onBrowse: () => unawaited(requests.browse()),
-    trailing: toggle,
+    fileActions: (context) => [
+      AppAction(
+        AppKey.openFile.action,
+        () => unawaited(requests.openPgnFile()),
+        icon: AppIcons.open,
+        shortcut: AppKey.openFile.label,
+      ),
+      ..._listActions(context),
+      ?closeEntry,
+    ],
   );
 
   @override
-  AppAction get fileEntry => AppAction(
-    'Close file',
-    _modes.viewer.file == null ? null : () => unawaited(requests.closeFile()),
-    group: 'File',
-  );
+  AppAction? get closeEntry =>
+      _modes.viewer.file == null ? null : _closeFile(requests);
 }
 
 /// Study: the studies and their chapters, and the quiz markers a
@@ -502,6 +567,10 @@ final class StudyView extends _ReadingView {
 
   @override
   bool get studyTools => true;
+
+  /// A file that is no study has games, not chapters, wherever it is read.
+  @override
+  bool get chapterHeading => _modes.studies.open != null;
 
   void train() {
     _trainer.trainStudy();
@@ -528,13 +597,15 @@ final class StudyView extends _ReadingView {
 
   /// The chapter in the PGN Viewer, to read it with the file's games list.
   @override
-  AppAction get _otherMode =>
-      AppAction('Read in PGN Viewer', switch (workspace.session.source) {
-        final study? => () => unawaited(
-          requests.readInViewer(study, game: workspace.session.game),
-        ),
-        null => null,
-      }, group: 'File');
+  AppAction? get _otherMode => switch (workspace.session.source) {
+    final study? => AppAction(
+      'Open in PGN Viewer',
+      () =>
+          unawaited(requests.readInViewer(study, game: workspace.session.game)),
+      menu: TopMenu.file,
+    ),
+    null => null,
+  };
 
   @override
   MoveMenu get moveMenu =>
@@ -543,53 +614,49 @@ final class StudyView extends _ReadingView {
   @override
   Listenable get changes => Listenable.merge([super.changes, _modes.studies]);
 
-  /// The study panel's own buttons, from the menu.
+  /// The study panel's own `+` buttons, from the menu.
   @override
   List<AppAction> makes(ModeMenu menu) {
     final studies = _modes.studies;
     final busy = studies.busy;
-    final open = studies.open != null;
     final context = menu.context;
     return [
       AppAction(
         'New study…',
         busy ? null : () => unawaited(newStudy(context, studies, _became)),
-        icon: AppIcons.add,
-        group: 'File',
+        menu: TopMenu.file,
       ),
-      AppAction(
-        'New chapter…',
-        busy || !open
-            ? null
-            : () => unawaited(
-                newStudyChapter(context, workspace.session, requests.say),
-              ),
-        icon: AppIcons.add,
-        group: 'File',
-      ),
-      AppAction(
-        'Import chapters…',
-        busy
-            ? null
-            : () => unawaited(importChapters(context, studies, _became)),
-        icon: AppIcons.open,
-        group: 'File',
-      ),
-      if (studies.sender != null)
+      if (studies.open != null)
+        AppAction(
+          'New chapter…',
+          busy
+              ? null
+              : () => unawaited(
+                  newStudyChapter(context, workspace.session, requests.say),
+                ),
+          menu: TopMenu.file,
+        ),
+    ];
+  }
+
+  @override
+  List<AppAction> works(ModeMenu menu) {
+    final studies = _modes.studies;
+    return [
+      if (studies.sender != null && studies.open != null)
         AppAction(
           'Send to Lichess…',
-          busy || !open
+          studies.busy
               ? null
               : () => unawaited(
                   sendStudyToLichess(
-                    context,
+                    menu.context,
                     studies,
                     workspace.session,
                     onLogIn: lichessLogin,
                   ),
                 ),
-          icon: AppIcons.send,
-          group: 'File',
+          menu: TopMenu.file,
         ),
     ];
   }
@@ -597,7 +664,10 @@ final class StudyView extends _ReadingView {
   /// What a change from the menu became: the sentence when it did not
   /// happen, the study it made or filled opened when it did.
   void _became(StudyResult result) => switch (result) {
-    StudyProblem(:final sentence) => requests.say(sentence),
+    final StudyProblem problem => requests.say(
+      problem.sentence,
+      action: retryAction(problem, _became),
+    ),
     StudyDone(:final opened?, :final chapter) => unawaited(
       requests.open(opened, game: chapter ?? 0),
     ),
@@ -605,23 +675,23 @@ final class StudyView extends _ReadingView {
   };
 
   @override
-  Widget list(Widget toggle) => StudyPanel(
+  Widget list() => StudyPanel(
     studies: _modes.studies,
     onTrain: train,
     session: workspace.session,
     onOpen: (study, chapter) => unawaited(requests.open(study, game: chapter)),
     onLichessLogin: lichessLogin,
-    trailing: toggle,
   );
 
   /// A study opens from the list beside it, not the viewer's, so whatever
   /// is on the board is what there is to close.
   @override
-  AppAction get fileEntry => AppAction(
-    'Close file',
-    workspace.session.source == null
-        ? null
-        : () => unawaited(requests.closeFile()),
-    group: 'File',
-  );
+  AppAction? get closeEntry =>
+      workspace.session.source == null ? null : _closeFile(requests);
 }
+
+AppAction _closeFile(WorkspaceRequests requests) => AppAction(
+  'Close file',
+  () => unawaited(requests.closeFile()),
+  menu: TopMenu.file,
+);

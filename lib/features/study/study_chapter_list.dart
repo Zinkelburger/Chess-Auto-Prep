@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 
 import '../../chess/pgn/study.dart';
 import '../../ui/app_icons.dart';
+import '../../ui/column_top.dart';
 import '../../ui/list_message.dart';
 import '../../ui/list_row.dart';
 import '../../ui/row_actions.dart';
-import '../../ui/search_field.dart';
 import '../../ui/theme.dart';
 
 typedef ChapterActions = ({
@@ -33,6 +33,7 @@ class ChapterRow extends StatelessWidget {
     required this.onOpen,
     required this.actions,
     this.dragHandle,
+    this.ordinalWidth = Space.xl,
   });
 
   final StudyChapter chapter;
@@ -45,25 +46,25 @@ class ChapterRow extends StatelessWidget {
   final ChapterActions actions;
   final Widget? dragHandle;
 
+  /// The room of the number, the same on every row of the list.
+  final double ordinalWidth;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return ListRow(
       selected: open,
       onTap: onOpen,
-      padding: const EdgeInsets.fromLTRB(Space.l, 0, Space.xs, 0),
       menu: _menuItems,
       menuTooltip: 'Chapter actions',
       child: Row(
         children: [
-          dragHandle ??
-              SizedBox(
-                width: Space.l + Space.xs,
-                child: Text(
-                  '${chapter.ordinal}',
-                  style: theme.textTheme.labelSmall,
-                ),
-              ),
+          SizedBox(
+            width: ordinalWidth,
+            child:
+                dragHandle ??
+                Text('${chapter.ordinal}', style: theme.textTheme.labelSmall),
+          ),
           Expanded(
             child: Tooltip(
               message: chapter.name,
@@ -137,6 +138,7 @@ class StudyChapterList extends StatefulWidget {
     required this.onOpen,
     required this.actionsFor,
     required this.onReorder,
+    this.onNew,
   });
   final List<StudyChapter> chapters;
   final int? active;
@@ -144,6 +146,9 @@ class StudyChapterList extends StatefulWidget {
   final ValueChanged<int> onOpen;
   final ChapterActions Function(StudyChapter) actionsFor;
   final void Function(int from, int to) onReorder;
+
+  /// Adds a chapter at the end.
+  final VoidCallback? onNew;
   @override
   State<StudyChapterList> createState() => _StudyChapterListState();
 }
@@ -171,16 +176,20 @@ class _StudyChapterListState extends State<StudyChapterList> {
     super.dispose();
   }
 
+  /// What was found shows from its start.
+  void _toTop() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+  });
+
   void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (!mounted || !_scroll.hasClients || _query.isNotEmpty) return;
+    if (!mounted || _query.isNotEmpty) return;
     // The rows grow with the system's text size, as the list lays them out.
-    final extent = rowExtent(context, listRowHeight);
-    final offset = (widget.active ?? 0) * extent;
-    final position = _scroll.position;
-    if (offset < position.pixels ||
-        offset + extent > position.pixels + position.viewportDimension) {
-      _scroll.jumpTo(offset.clamp(0.0, position.maxScrollExtent));
-    }
+    revealRow(
+      _scroll,
+      widget.active ?? 0,
+      count: widget.chapters.length,
+      extent: rowExtent(context, listRowHeight),
+    );
   });
   @override
   Widget build(BuildContext context) {
@@ -188,6 +197,7 @@ class _StudyChapterListState extends State<StudyChapterList> {
         .where((c) => c.name.toLowerCase().contains(_query))
         .toList();
     final canDrag = _query.isEmpty && !widget.busy;
+    final ordinals = ordinalWidth(context, widget.chapters.length);
     Widget row(int index) {
       final chapter = chapters[index];
       return ChapterRow(
@@ -197,17 +207,15 @@ class _StudyChapterListState extends State<StudyChapterList> {
         busy: widget.busy,
         onOpen: () => widget.onOpen(chapter.index),
         actions: widget.actionsFor(chapter),
+        ordinalWidth: ordinals,
         dragHandle: canDrag
             ? ReorderableDragStartListener(
                 index: index,
                 child: Tooltip(
                   message: 'Drag to reorder',
-                  child: SizedBox(
-                    width: Space.l + Space.xs,
-                    child: Text(
-                      '${chapter.ordinal}',
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
+                  child: Text(
+                    '${chapter.ordinal}',
+                    style: Theme.of(context).textTheme.labelSmall,
                   ),
                 ),
               )
@@ -218,16 +226,21 @@ class _StudyChapterListState extends State<StudyChapterList> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Space.m, 0, Space.s, Space.s),
-          child: SearchField(
-            controller: _search,
-            hint: 'Search chapters',
-            onChanged: (value) {
-              setState(() => _query = value.trim().toLowerCase());
-              if (_query.isEmpty) _reveal();
-            },
-          ),
+        SearchLine(
+          controller: _search,
+          hint: 'Search chapters',
+          onChanged: (value) {
+            setState(() => _query = value.trim().toLowerCase());
+            _query.isEmpty ? _reveal() : _toTop();
+          },
+          actions: [
+            if (widget.onNew case final create?)
+              ColumnButton(
+                icon: AppIcons.add,
+                tooltip: 'New chapter…',
+                onPressed: widget.busy ? null : create,
+              ),
+          ],
         ),
         Expanded(
           child: chapters.isEmpty
@@ -235,21 +248,17 @@ class _StudyChapterListState extends State<StudyChapterList> {
                   _query.isEmpty
                       ? 'No chapters yet.'
                       : 'Nothing matches "${_search.text.trim()}".',
+                  inset: Space.m,
                 )
-              : canDrag
-              ? ReorderableListView.builder(
+              // Dragged by its number's handle, which is there only while
+              // every chapter is listed.
+              : ReorderableListView.builder(
                   scrollController: _scroll,
                   buildDefaultDragHandles: false,
                   itemCount: chapters.length,
                   itemExtent: rowExtent(context, listRowHeight),
                   itemBuilder: (_, index) => row(index),
                   onReorderItem: (from, to) => widget.onReorder(from, to),
-                )
-              : ListView.builder(
-                  controller: _scroll,
-                  itemExtent: rowExtent(context, listRowHeight),
-                  itemCount: chapters.length,
-                  itemBuilder: (_, index) => row(index),
                 ),
         ),
       ],

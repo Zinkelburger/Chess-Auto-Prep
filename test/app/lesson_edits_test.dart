@@ -4,6 +4,7 @@ import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart' show Opened;
 import 'package:chess_auto_prep/storage/study_files.dart';
+import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/ui/app_icons.dart';
 import 'package:chess_auto_prep/workspace/board/board_claim.dart';
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
@@ -160,22 +161,17 @@ void main() {
     await ctrl(tester, LogicalKeyboardKey.keyY);
   }
 
-  /// The Actions menu's edits are off.
+  /// No menu offers an edit.
   Future<void> menuIsOff(WidgetTester tester) async {
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
-    for (final label in ['Undo', 'Redo', 'Play as Black']) {
-      final entry = find.widgetWithText(MenuItemButton, label);
-      if (entry.evaluate().isEmpty) continue;
-      expect(
-        tester.widget<MenuItemButton>(entry).onPressed,
-        isNull,
-        reason: label,
-      );
+    for (final menu in TopMenu.values) {
+      if (find.byKey(ValueKey(menu)).evaluate().isEmpty) continue;
+      await openMenu(tester, menu);
+      for (final label in ['Undo', 'Redo', 'Play as Black']) {
+        expect(find.widgetWithText(MenuItemButton, label), findsNothing);
+      }
+      await press(tester, LogicalKeyboardKey.escape);
+      expect(find.byType(MenuItemButton), findsNothing);
     }
-    // The menu, taller than the room below, lies over its own button.
-    await press(tester, LogicalKeyboardKey.escape);
-    expect(find.byType(MenuItemButton), findsNothing);
   }
 
   group('a lesson in Study', () {

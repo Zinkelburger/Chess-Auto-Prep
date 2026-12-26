@@ -5,7 +5,7 @@ import '../workspace/search/fill_states.dart';
 import '../workspace/workspace_tabs.dart';
 import 'workspace_requests.dart';
 
-/// The way into a search from outside the Search tab — the Actions entry:
+/// The way into a search from outside the Search tab — the Repertoire menu's:
 /// the tab comes up and the search starts with the numbers it
 /// last had, the Replies tab's rating and the tab's depth.
 final class SearchDoor {

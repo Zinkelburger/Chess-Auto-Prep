@@ -242,25 +242,55 @@ void main() {
     expect(find.text('Scripted 1 · Komodo did not start'), findsOneWidget);
   });
 
-  testWidgets('resting the pointer on a move floats the position after it', (
-    tester,
-  ) async {
+  testWidgets(
+    'resting on a move draws the line\'s first move on the board, and '
+    'floats the position of one further in',
+    (tester) async {
+      await analyse(tester);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      addTearDown(mouse.removePointer);
+      final pointed = session.cursor.pointed;
+      final first = (from: session.cursor.fen, uci: 'c7c5');
+      await mouse.moveTo(tester.getCenter(find.text('1... c5')));
+      await tester.pump(previewDelay);
+      expect(pointed.value, first);
+      expect(
+        find.byType(StaticChessboard),
+        findsNothing,
+        reason: 'a move away',
+      );
+      await mouse.moveTo(tester.getCenter(find.text('2. Nf3')));
+      await tester.pump();
+      expect(pointed.value, first);
+      expect(find.byType(StaticChessboard), findsNothing, reason: 'not yet');
+      await tester.pump(previewDelay);
+      final board = tester.widget<StaticChessboard>(
+        find.byType(StaticChessboard),
+      );
+      expect(board.fen, startsWith('rnbqkbnr/pp1ppppp/8/2p5/4P3/5N2/'));
+      expect(board.lastMove?.uci, 'g1f3');
+      await mouse.moveTo(Offset.zero);
+      await tester.pump();
+      expect(find.byType(StaticChessboard), findsNothing);
+      expect(pointed.value, isNull);
+    },
+  );
+
+  testWidgets('another best move under the still pointer is not the one it '
+      'was pointed at', (tester) async {
     await analyse(tester);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer();
     addTearDown(mouse.removePointer);
-    await mouse.moveTo(tester.getCenter(find.text('2. Nf3')));
-    await tester.pump();
-    expect(find.byType(StaticChessboard), findsNothing, reason: 'not yet');
-    await tester.pump(previewDelay);
-    final board = tester.widget<StaticChessboard>(
-      find.byType(StaticChessboard),
+    await mouse.moveTo(tester.getCenter(find.text('1... c5')));
+    engine.current.emit(
+      line(score: const Centipawns(-30), depth: 19, pv: ['e7e5', 'g1f3']),
     );
-    expect(board.fen, startsWith('rnbqkbnr/pp1ppppp/8/2p5/4P3/5N2/'));
-    expect(board.lastMove?.uci, 'g1f3');
-    await mouse.moveTo(Offset.zero);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('1... e5'), findsOneWidget);
     await tester.pump();
-    expect(find.byType(StaticChessboard), findsNothing);
+    expect(session.cursor.pointed.value, isNull);
   });
 
   testWidgets('the floated board goes with its row: a deeper line keeps it, '
@@ -309,15 +339,14 @@ void main() {
   });
 
   testWidgets('the crosshair keeps the threat choice, which the analysis '
-      'follows; it waits for the engine', (tester) async {
+      'follows; it is there while the engine is on', (tester) async {
     // The window's wiring: the analysis follows the setting.
     settings.addListener(
       () => analysis.showThreat(settings.value.engineThreat),
     );
     await pump(tester);
     final crosshair = find.byTooltip('Show threat');
-    final button = find.widgetWithIcon(IconButton, Icons.gps_fixed);
-    expect(tester.widget<IconButton>(button).onPressed, isNull);
+    expect(crosshair, findsNothing);
     await analysis.enable();
     await tester.pump();
     await tester.tap(crosshair);

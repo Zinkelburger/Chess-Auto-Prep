@@ -189,7 +189,7 @@ void main() {
     await onRead(tester);
     w.lineTrainer.show();
     await tester.pumpAndSettle();
-    final lines = w.lineTrainer.availableLines.map((l) => l.key).toList();
+    final lines = w.lineTrainer.queues.available.map((l) => l.key).toList();
     expect(lines, isNotEmpty);
     w.session.cursor.toStart();
     w.session.playMove('g7g6');
@@ -197,19 +197,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(w.session.hasHeldEdits, isTrue);
     expect(w.lineTrainer.state, isA<TrainerReady>());
-    expect(w.lineTrainer.availableLines.map((l) => l.key), lines);
+    expect(w.lineTrainer.queues.available.map((l) => l.key), lines);
 
     // The trainer shares the document, held moves and all.
     w.requests.toTrain();
     await tester.pumpAndSettle();
     expect(w.session.hasHeldEdits, isTrue);
     expect(onDisk(), blackChapter);
-    expect(w.lineTrainer.availableLines.map((l) => l.key), containsAll(lines));
+    expect(
+      w.lineTrainer.queues.available.map((l) => l.key),
+      containsAll(lines),
+    );
 
     w.session.keepHeld();
     await tester.pumpAndSettle();
     expect(
-      w.lineTrainer.availableLines.map((l) => l.key).toSet(),
+      w.lineTrainer.queues.available.map((l) => l.key).toSet(),
       isNot(lines.toSet()),
     );
     expect(tester.takeException(), isNull);

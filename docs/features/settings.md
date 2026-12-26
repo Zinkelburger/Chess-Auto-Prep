@@ -22,14 +22,17 @@ gear opens the same dialog showing only the `Training` place. Engine rows are
 also behind the engine pane's gear (`EngineSettingsView`), and the Expectimax
 rows behind that tab's gear; all of them write the same `Settings` value.
 
-A fixed 760×440 dialog (`settingsDialogWidth`/`Height` in `ui/theme.dart`):
+A dialog 760 px wide and 600 px tall (`settingsDialogWidth`/`Height` in
+`ui/theme.dart`), both grown with the text and kept 24 px inside the window:
 title `Settings` with a close button (Esc), a `Search settings` field, a
-180 px list of places with icons on the left, the chosen place's rows on the
+180 px list of places on the left, the chosen place's rows on the
 right, and a footer `Changes save automatically`, replaced in the error colour
 by the store's problem when a write fails. Search matches place names, row
 labels and hints across every place; nothing found reads `Nothing matches
 "<query>".` Each row is a label, an optional hint and one control (choice,
-typeable number stepper, switch, secret field, button or shown text).
+typeable number stepper, switch, secret field, button or shown text). A hint
+starts with a capital and says what the setting does; it ends in a full stop
+only where it is a sentence about how things stand, or more than one.
 
 Places, in order:
 
@@ -41,23 +44,21 @@ Places, in order:
   step 100, default 700), `Replay missed moves` (on), `Rate difficulty
   myself` (off; `Off: graded from your mistakes. On: 1–4 after each line.`).
   See [training](training.md).
-- **My games** — `Accept other winning moves` (off; `Checks alternative answers
-  at depth 14`). See [My games](my-games.md).
 - **Engine** — `Analysis engine` (typeable choice: `Stockfish 19 (built in)`
   plus engines registered in Engine tournament that can analyse), `CPU cores`
-  (1 – this machine's cores; half of them until the user picks; hint `of N on
-  this computer; half by default`), `Memory` (16–4096 MB, step 64, default
+  (1 – this machine's cores; half of them until the user picks; hint `This computer
+  has N; half by default`), `Memory` (16–4096 MB, step 64, default
   256), `Lines shown` (1–8, default 3).
 - **Bughouse** — how the [Bughouse](bughouse.md) mode runs Hivemind 3. `Run
-  Hivemind on`, its choices under the label: `CPU (built in)` (the default; hint `ships with the app;
+  Hivemind on`, its choices under the label: `CPU (built in)` (the default; hint `Ships with the app;
   runs on the CPU`, on an Apple silicon Mac `…uses Core ML on this Mac`, or
   why it cannot run here as a problem), `NVIDIA GPU` (Linux and Windows) or
   `Other executable`; on a Mac the first reads `Built in` and
   there is no NVIDIA choice. With `NVIDIA GPU`, the hint names what
   `nvidia-smi` found (`GPU 0: NVIDIA GeForce RTX 4070. Needs a Turing or
   newer GPU and driver R580 or newer.`), `Looking for an NVIDIA GPU…` until
-  it has answered, or warns `nvidia-smi did not answer: no NVIDIA GPU or
-  driver was found, so this build will not run here.`, and an `NVIDIA
+  it has answered, or warns `No NVIDIA GPU or driver was found
+  (nvidia-smi did not answer), so this build will not run here.`, and an `NVIDIA
   build` row follows: `Download 2.0 GB` (`Hivemind with TensorRT, from its
   GitHub release; needs about 6 GB free. Its first start builds an engine
   for this GPU, which takes several minutes.`), then `Cancel` beside
@@ -68,9 +69,9 @@ Places, in order:
   downloaded`) and an `Unfinished download` row offers `Discard`. A failure
   is the hint, as a problem. With `Other executable`, a
   `Hivemind executable` row with `Choose…` shows the chosen path, or `None
-  chosen` as a problem. `Thinking time` (1–120 s, default 10; `per
+  chosen` as a problem. `Thinking time` (1–120 s, default 10; `Per
   analysis; with both teams on move, their searches share it`).
-- **Repertoire** — `Opponent model` (`Maia` | `DSC`, default Maia; `predicts
+- **Repertoire** — `Opponent model` (`Maia` | `DSC`, default Maia; `Predicts
   their replies: Maia for any rating, DSC for masters`; the one network the
   Replies table, the gaps, the audit, Expectimax and Players all ask),
   `Opponent rating` (1100–2900, step 100, default 2200; the
@@ -79,9 +80,9 @@ Places, in order:
 - **Expectimax** — the Expectimax tab's settings (`Method`, `Replies from`,
   `Fall back to Maia`, `Fall back to Maia under` (both name the chosen
   model), `Depth` (0 = no limit),
-  `First move`, `Later moves`, `Search replies met once in`, `Engine depth`,
+  `Moves compared`, `Moves compared later`, `Search replies met once in`, `Engine depth`,
   `Other side too`, `Evaluation`). See [generation](generation.md).
-- **Files** — `Copy files from outside Documents when opened` (on; `into
+- **Files** — `Copy files from outside Documents when opened` (on; `Into
   Documents/pgn_collections, so they can be edited`).
 - **Accounts** — `Lichess`: the hint says where the account stands and the
   control is the one button it needs now (see Actions). `Personal access
@@ -93,7 +94,7 @@ Places, in order:
   while there is a release, a `Chess Auto Prep X.Y.Z` row (see Actions);
   `Previous update did not finish` with `Show log` after a failed install;
   `Licences` ▸ `View`; `Diagnostics` ▸ `Copy diagnostics`; `Log folder` ▸
-  `Open` (`app.log, for a bug report`). Without an updater the first row is a
+  `Open` (`Holds app.log, for a bug report`). Without an updater the first row is a
   plain `Version`.
 - **Shortcuts** — every `AppKey` (`lib/ui/app_keys.dart`) as a row: the
   action, its keys, and where it works as the hint. Built from the same table
@@ -187,7 +188,7 @@ be read is logged and left out.
   `engineLines`, `engineThreat`, `copyFilesIntoDocuments`, `opponentModel`
   (`maia` or `dsc`), `opponentElo`,
   `coverOnceIn`, `expectimax`, `explorer`, `puzzles`, `autoAdvance`,
-  `acceptAlternativeAnswers`, `training`, `myGameSpeeds`, `updates` (switches,
+  `training`, `myGameSpeeds`, `updates` (switches,
   last check, skipped version), `workspaceLayouts`, `openTabs` (the files
   in tabs), `lastPlace` (where the
   window was, which the next launch opens on), `engineOn` (the board's

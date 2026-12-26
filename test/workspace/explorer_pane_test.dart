@@ -4,6 +4,7 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/game_filter.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/net/lichess_explorer.dart';
+import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/master_book.dart';
 import 'package:chess_auto_prep/storage/my_accounts.dart';
 import 'package:chess_auto_prep/storage/my_games_files.dart';
@@ -11,6 +12,7 @@ import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/ui/choice_field.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:chess_auto_prep/workspace/book/book_mark.dart';
 import 'package:chess_auto_prep/workspace/book/repertoire_shelf.dart';
 import 'package:chess_auto_prep/workspace/book/repertoire_tree.dart';
 import 'package:chess_auto_prep/workspace/explorer/explorer.dart';
@@ -64,7 +66,7 @@ void main() {
   });
 
   /// The owner is made inside the test body, so its futures run under the
-  /// test's clock.
+  /// test's clock. [beside] are other chapters of the book, by name.
   Future<void> show(
     WidgetTester tester, {
     LocalGames? thisFile,
@@ -74,6 +76,7 @@ void main() {
     ValueChanged<GameFilter>? onSearchGames,
     OpeningNames? openings,
     double width = 960,
+    Map<String, String> beside = const {},
   }) async {
     final names = openings ?? OpeningNames(() async => const []);
     addTearDown(names.dispose);
@@ -88,10 +91,23 @@ void main() {
     addTearDown(explorer.dispose);
     final games = gamesOver(fixture.store, lichess: lichess, book: book);
     addTearDown(games.dispose);
-    final books = booksWith();
+    final books = booksWith(beside.isEmpty ? null : {'KID'});
+    for (final MapEntry(key: name, value: text) in beside.entries) {
+      fixture.store.documents[chapterRef('KID', name)] = Opened(
+        text,
+        scriptedRevision(text),
+      );
+    }
     final tree = RepertoireTree(
       session: fixture.session,
-      shelf: RepertoireShelf(files: ScriptedFiles(), documents: fixture.store),
+      shelf: RepertoireShelf(
+        files: ScriptedFiles(
+          listing: Repertoires([
+            if (beside.isNotEmpty) folder('KID', ['Main', ...beside.keys]),
+          ]),
+        ),
+        documents: fixture.store,
+      ),
       books: books,
     );
     addTearDown(tree.dispose);
@@ -161,9 +177,76 @@ void main() {
     expect(find.text('300'), findsOneWidget);
     expect(find.byType(ResultBar), findsNWidgets(3));
     expect(find.text('56%'), findsOneWidget, reason: 'e4: 100 of 180 white');
-    expect(find.text('Carlsen, M (2830) – Nakamura, H (2780)'), findsOneWidget);
+    expect(find.text('Carlsen (2830) – Nakamura (2780)'), findsOneWidget);
+    expect(find.byTooltip('M. Carlsen – H. Nakamura'), findsOneWidget);
     expect(find.text('1-0'), findsOneWidget);
     expect(find.text('2024'), findsOneWidget);
+  });
+
+  testWidgets('a move another chapter of the book plays is marked too, and one '
+      'the database does not list has a row under the others', (tester) async {
+    await show(
+      tester,
+      beside: {
+        'Flank': '''
+// Color: White
+
+[Event "Flank"]
+[Result "*"]
+
+1. d4 {Now and then.} d5 *
+
+[Event "Flank"]
+[Result "*"]
+
+1. b3 *
+''',
+      },
+    );
+    String tipOn(String move) => tester
+        .widget<BookMark>(
+          find.descendant(
+            of: find.ancestor(
+              of: find.text(move),
+              matching: find.byType(ExplorerMoveRow),
+            ),
+            matching: find.byType(BookMark),
+          ),
+        )
+        .tip;
+    expect(tipOn('e4'), 'In Main');
+    expect(tipOn('d4'), 'In Flank: Now and then.');
+    expect(tipOn('b3'), 'In Flank');
+    expect(find.text('–'), findsOneWidget, reason: 'no games for b3');
+    expect(
+      tester.getTopLeft(find.text('b3')).dy,
+      greaterThan(tester.getTopLeft(find.text('d4')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('b3')).dy,
+      lessThan(tester.getTopLeft(find.text('Σ')).dy),
+    );
+    final marks = find.byType(BookMark);
+    expect(
+      {
+        for (var i = 0; i < marks.evaluate().length; i++)
+          tester.getTopLeft(marks.at(i)).dx,
+      },
+      hasLength(1),
+      reason: 'the ticks are one column, with a bar beside them or not',
+    );
+    await tester.tap(find.text('b3'));
+    await tester.pumpAndSettle();
+    expect(fixture.session.cursor.currentMove?.san, 'b3');
+  });
+
+  testWidgets('where the database has no games the book\'s moves are still '
+      'listed', (tester) async {
+    lichess.answer = (_) => const ExplorerFetched(ExplorerAnswer.empty);
+    await show(tester);
+    expect(find.text('No games found for this position.'), findsOneWidget);
+    expect(find.text('e4'), findsOneWidget);
+    expect(find.byType(BookMark), findsOneWidget);
   });
 
   testWidgets('the narrowest pane keeps the moves and their games, and leaves '
@@ -179,8 +262,8 @@ void main() {
     expect(tester.getSize(move).width, greaterThan(20));
   });
 
-  testWidgets('the board floated over a move goes when the board moves on '
-      'under the still pointer', (tester) async {
+  testWidgets('resting on a move draws it on the board, floating nothing, '
+      'until the board moves on under the still pointer', (tester) async {
     lichess.answer = (query) =>
         ExplorerFetched(query.fen == Fen.initial ? startAnswer : afterE4Answer);
     await show(tester);
@@ -188,12 +271,16 @@ void main() {
     await mouse.addPointer();
     addTearDown(mouse.removePointer);
     await mouse.moveTo(tester.getCenter(find.textContaining('d4')));
+    expect(fixture.session.cursor.pointed.value, (
+      from: Fen.initial,
+      uci: 'd2d4',
+    ));
     await tester.pump(previewDelay);
-    expect(find.byType(StaticChessboard), findsOneWidget);
+    expect(find.byType(StaticChessboard), findsNothing);
     fixture.session.cursor.forward();
     await tester.pumpAndSettle();
     expect(find.textContaining('d4'), findsNothing, reason: 'its row is gone');
-    expect(find.byType(StaticChessboard), findsNothing);
+    expect(fixture.session.cursor.pointed.value, isNull);
   });
 
   testWidgets('clicking a move plays it into the document', (tester) async {
@@ -256,9 +343,7 @@ void main() {
       tester.getTopLeft(find.text('Database')).dy,
       greaterThanOrEqualTo(tester.getTopLeft(find.byType(ExplorerPane)).dy),
     );
-    final header = tester.renderObject<RenderParagraph>(
-      find.text('White / Draw / Black'),
-    );
+    final header = tester.renderObject<RenderParagraph>(find.text('W / D / B'));
     expect(header.size.height, lessThan(explorerHeaderHeight));
     expect(
       find.descendant(of: box, matching: find.text('Masters')),
@@ -270,6 +355,77 @@ void main() {
     await tester.pumpAndSettle();
     expect(settings.value.explorer.source, ExplorerSource.twic);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('beside the moves in a small window the database and what goes '
+      'with it are one line, and the bars have the room of the shares', (
+    tester,
+  ) async {
+    await tester.runAsync(loadAppFonts);
+    final asked = <GameFilter>[];
+    var downloads = 0;
+    await show(
+      tester,
+      width: 246,
+      onSearchGames: asked.add,
+      onDownloadTwic: (_) async {
+        downloads++;
+        return false;
+      },
+    );
+    explorer.choose(explorer.choice.copyWith(source: ExplorerSource.twic));
+    await tester.pumpAndSettle();
+    final box = tester.getRect(find.byType(ChoiceField));
+    for (final tip in ['Download TWIC…', 'Filters']) {
+      final button = tester.getRect(find.byTooltip(tip));
+      expect(button.top, greaterThanOrEqualTo(box.top), reason: tip);
+      expect(button.bottom, lessThanOrEqualTo(box.bottom), reason: tip);
+      expect(button.right, lessThanOrEqualTo(246));
+    }
+    await tester.tap(find.byTooltip('Download TWIC…'));
+    expect(downloads, 1);
+    await tester.tap(find.byTooltip(RegExp('^Search in Databases')));
+    expect(asked, [GameFilter.none]);
+    await tester.tap(find.byTooltip('Filters'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Classical OTB only'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<IconButton>(
+            find.ancestor(
+              of: find.byTooltip('Filters'),
+              matching: find.byType(IconButton),
+            ),
+          )
+          .isSelected,
+      isTrue,
+      reason: 'the table is narrowed',
+    );
+
+    expect(find.text('W / D / B'), findsOneWidget);
+    expect(find.text('180'), findsOneWidget);
+    expect(find.byTooltip('180 · 60%'), findsOneWidget);
+    expect(find.text('56%'), findsOneWidget, reason: 'a bar worth reading');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('in a card of its own the six databases are one row of whole '
+      'words', (tester) async {
+    await tester.runAsync(loadAppFonts);
+    final files = ScriptedLocalGames();
+    final mine = ScriptedLocalGames();
+    addTearDown(files.dispose);
+    addTearDown(mine.dispose);
+    // The card in a window 1280 wide.
+    await show(tester, width: 502, thisFile: files, myGames: mine);
+    expect(find.byType(ChoiceField), findsNothing);
+    final heights = {
+      for (final source in ExplorerSource.values)
+        tester.getRect(find.text(source.title)).height.roundToDouble(),
+    };
+    expect(heights, hasLength(1), reason: 'all of one size');
+    expect(heights.single, inInclusiveRange(16, 24), reason: 'on one line');
   });
 
   testWidgets('This file is the open file\'s games and My games the '
@@ -308,7 +464,9 @@ void main() {
     await tester.tap(find.text('My games'));
     await tester.pumpAndSettle();
     expect(find.text('d4'), findsOneWidget);
-    expect(find.text('e4'), findsNothing);
+    expect(find.text('1 · 100%'), findsOneWidget);
+    expect(find.text('e4'), findsOneWidget, reason: 'the chapter plays it');
+    expect(find.text('–'), findsOneWidget, reason: 'and no game here did');
     expect(find.text('Me – Rival'), findsOneWidget);
     expect(find.text('0-1'), findsOneWidget);
     await tester.tap(find.text('Me – Rival'));
@@ -375,8 +533,8 @@ void main() {
     expect(explorer.state, isA<ExplorerShown>());
   });
 
-  testWidgets('where the TWIC table stops, one button searches the whole '
-      'games for the line, beside the moves a quicker order reached too', (
+  testWidgets('one button searches the master games for the position: where '
+      'the TWIC table stops, and under the moves a quicker order reached', (
     tester,
   ) async {
     fixture = await openSession(
@@ -391,7 +549,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('The TWIC table stops at move 15.'), findsOneWidget);
     await tester.tap(find.text('Search in Databases'));
-    expect(asked.single.rules.single.value, endsWith('16.Ng1 Ng8'));
+    expect(asked.single, GameFilter.none);
 
     book.answer = (_, _) => const BookFound(startAnswer);
     explorer.choose(explorer.choice.copyWith(classicalOnly: true));
@@ -401,8 +559,14 @@ void main() {
       find.text('Only games that got here by move 15 are counted.'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Search in Databases'));
-    expect(asked.last.rules, hasLength(2));
+    final search = find.text('Search in Databases').hitTestable();
+    expect(
+      search,
+      findsOneWidget,
+      reason: 'over the table, whatever its length',
+    );
+    await tester.tap(search);
+    expect(asked.last.rules.single.field, gameTypeField);
   });
 
   testWidgets('a failure is a sentence with Try again, and the table comes '
@@ -418,6 +582,9 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(CircularProgressIndicator), findsNothing);
+    // What the book plays needs no connection.
+    expect(find.text('e4'), findsOneWidget);
+    expect(find.byType(BookMark), findsOneWidget);
     lichess.answer = (_) => const ExplorerFetched(startAnswer);
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();

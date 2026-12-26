@@ -1,12 +1,18 @@
+import 'dart:math';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import 'app_icons.dart';
 import 'app_keys.dart';
 import 'app_menu.dart';
+import 'cut_name.dart';
 import 'listening_state.dart';
 import 'menu_entry.dart';
+import 'tab_fit.dart';
+import 'text_scale.dart';
 import 'theme.dart';
+import 'workspace_sizes.dart';
 
 /// One thing a pane can show, by an identity that never changes — an enum
 /// value, so the pane's body can switch over every tab — what the tab is
@@ -16,11 +22,35 @@ import 'theme.dart';
 /// row. The others open, close and change places like a browser's tabs.
 @immutable
 final class PaneTab<K extends Object> {
-  const PaneTab(this.id, this.title, {this.pinned = false});
+  const PaneTab(
+    this.id,
+    this.title, {
+    this.pinned = false,
+    this.closes = true,
+    this.hint,
+    this.start = 0,
+  });
 
   final K id;
   final String title;
+
+  /// How much of the start of [title] other tabs may have too: where it is
+  /// cut short, what comes after stays in sight.
+  final int start;
+
+  /// What the tab says on hover, when that is more than its [title].
+  final String? hint;
   final bool pinned;
+
+  /// Whether the user can close it; a [pinned] one never.
+  final bool closes;
+
+  bool _reads(PaneTab<K> other) =>
+      other.title == title &&
+      other.hint == hint &&
+      other.start == start &&
+      other.pinned == pinned &&
+      other.closes == closes;
 
   @override
   bool operator ==(Object other) => other is PaneTab<K> && other.id == id;
@@ -32,7 +62,7 @@ final class PaneTab<K extends Object> {
 /// Which of a pane's tabs are open, in what order, and which one is up:
 /// a browser's tab bar over a fixed set of identities, the way the old
 /// viewer's side panel worked. Pure state, so any pane with more than one
-/// thing to show can own one, and the keys and the Actions menu can drive
+/// thing to show can own one, and the keys and a pane's `+` can drive
 /// it without touching the strip that draws it.
 ///
 /// Closing the tab that is up brings its left neighbour forward, as the
@@ -115,22 +145,40 @@ class PaneTabs<K extends Object> extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Adds a document tab, or updates its title, and brings it forward.
+  /// Adds a tab, or updates its title, and brings it forward.
   void add(PaneTab<K> tab) {
+    put(tab);
+    show(tab.id);
+  }
+
+  /// Adds [tab] at the right end, or gives the one there already its words.
+  /// The one that is up stays up.
+  void put(PaneTab<K> tab) {
     final at = tabs.indexWhere((known) => known.id == tab.id);
-    if (at < 0) {
-      tabs.add(tab);
-    } else {
-      tabs[at] = tab;
-    }
-    if (!_open.contains(tab.id)) _open.add(tab.id);
-    _selected = tab.id;
+    final open = _open.contains(tab.id);
+    if (at >= 0 && open && tabs[at]._reads(tab)) return;
+    at < 0 ? tabs.add(tab) : tabs[at] = tab;
+    if (!open) _open.add(tab.id);
     notifyListeners();
   }
 
   void remove(K id) {
     close(id);
     if (!isOpen(id)) tabs.removeWhere((tab) => tab.id == id);
+  }
+
+  /// The tab [id] is now [tab], where it stood and up if it was: the same
+  /// thing under another identity. One that identity had already gives way.
+  void replace(K id, PaneTab<K> tab) {
+    if (!_known(id)) return;
+    if (tab.id != id) {
+      tabs.removeWhere((known) => known.id == tab.id);
+      _open.remove(tab.id);
+    }
+    tabs[tabs.indexWhere((known) => known.id == id)] = tab;
+    if (_open.indexOf(id) case final at when at >= 0) _open[at] = tab.id;
+    if (_selected == id || !_open.contains(_selected)) _selected = tab.id;
+    notifyListeners();
   }
 
   void closeCurrent() => close(_selected);
@@ -157,6 +205,20 @@ class PaneTabs<K extends Object> extends ChangeNotifier {
     _open.insert(_open.indexOf(before), id);
     notifyListeners();
   }
+
+  /// Puts [id] in the place of [onto], which moves over for it: to its right
+  /// when [id] comes from there, else to its left. A pinned tab stays where
+  /// it is, and nothing goes in front of it.
+  void moveTo(K id, {required K onto}) {
+    final from = _open.indexOf(id);
+    final to = _open.indexOf(onto);
+    if (from == to || from < 0 || to < 0) return;
+    if (tabOf(id).pinned || tabOf(onto).pinned) return;
+    _open
+      ..removeAt(from)
+      ..insert(to, id);
+    notifyListeners();
+  }
 }
 
 /// Source identity prevents equal tool IDs in different panes from being
@@ -171,9 +233,9 @@ class PaneTabDrag<K extends Object> {
 /// other things it could show instead. Labels keep their natural width,
 /// with a visible close button and a quiet fill for the selected tab.
 /// A middle click closes a tab that can be closed, and a tab can be dragged
-/// in front of another. When the tabs would be too narrow to read, the row
-/// scrolls instead — the wheel scrolls it, and the tab that comes up is
-/// brought into view.
+/// to the place of another. When the tabs are too many for the row, [fitTabs]
+/// says which give way; the ones it leaves out are behind a button that says
+/// how many there are and lists them.
 ///
 /// The strip stays visible with one tab so navigation has a stable place.
 class PaneTabStrip<K extends Object> extends StatefulWidget {
@@ -190,7 +252,16 @@ class PaneTabStrip<K extends Object> extends StatefulWidget {
     this.onDragEnd,
     this.onDrop,
     this.closeButtons = true,
+    this.leastWidth,
+    this.mostWidth = paneTabMaxWidth,
   });
+
+  /// How narrow a tab may get before the row shows fewer of them; null never
+  /// cuts one short. This and [mostWidth] grow with the text.
+  final double? leastWidth;
+
+  /// How wide a tab may get; a longer title ends in an ellipsis.
+  final double mostWidth;
 
   /// Whether each tab shows a close button. Without them a tab closes with
   /// the middle button or from the menu the owner puts on the right button,
@@ -217,9 +288,8 @@ class PaneTabStrip<K extends Object> extends StatefulWidget {
 
 class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
     with ListeningState<PaneTabStrip<K>> {
-  final _keys = <K, GlobalKey>{};
-  final _scroll = ScrollController();
-  K? _shown;
+  /// The first tab in the row when they do not all fit.
+  int _first = 0;
 
   @override
   Listenable listenableOf(PaneTabStrip<K> widget) => widget.tabs;
@@ -227,87 +297,78 @@ class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
   @override
   void changed() => setState(() {});
 
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  /// After the frame that drew the tab that came up, scroll it into view.
-  void _reveal(K id) {
-    if (_shown == id) return;
-    _shown = id;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || widget.tabs.selected != id) return;
-      final target = _keys[id]?.currentContext;
-      if (target == null) return;
-      Scrollable.ensureVisible(
-        target,
-        alignment: 0.5,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      );
-    });
-  }
-
-  /// An up-and-down wheel scrolls the row along. A sideways one the row's
-  /// own scroll view takes; taken here too, it went twice as far.
-  void _wheel(PointerSignalEvent event) {
-    if (event is! PointerScrollEvent || !_scroll.hasClients) return;
-    final delta = event.scrollDelta.dy;
-    if (delta == 0) return;
-    _scroll.jumpTo(
-      (_scroll.offset + delta).clamp(0.0, _scroll.position.maxScrollExtent),
+  /// How wide [tab] is with its whole title, at the weight it has when it is
+  /// up, so that picking it moves nothing.
+  double _natural(PaneTab<K> tab) {
+    final text = TextPainter(
+      text: TextSpan(
+        text: tab.title,
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    // A whole pixel over the words, or rounding would cut the last one.
+    final words = text.width.ceilToDouble() + 1;
+    text.dispose();
+    return min(
+      widget.mostWidth * textScaleOf(context),
+      words + _Tab.around(connected: widget.connected, closes: _closes(tab)),
     );
   }
+
+  bool _closes(PaneTab<K> tab) =>
+      widget.closeButtons &&
+      tab.closes &&
+      !tab.pinned &&
+      (widget.tabs.open.length > 1 || widget.onClose != null);
 
   @override
   Widget build(BuildContext context) {
     final tabs = widget.tabs;
-    _keys.removeWhere((id, _) => !tabs.isOpen(id));
-    _reveal(tabs.selected);
+    final scale = textScaleOf(context);
+    final shown = tabs.open;
     return SizedBox(
-      height: paneTabHeight,
+      height: paneTabExtent(context),
       child: Row(
         children: [
           Flexible(
             child: LayoutBuilder(
-              // No tab is wider than the strip: a long title in a narrow
-              // pane ends in an ellipsis rather than scrolling its start
-              // out of view.
-              builder: (context, room) => Listener(
-                onPointerSignal: _wheel,
-                child: SingleChildScrollView(
-                  controller: _scroll,
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final id in tabs.open)
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: room.maxWidth.isFinite
-                                ? room.maxWidth.clamp(0, paneTabMaxWidth)
-                                : paneTabMaxWidth,
-                            minHeight: paneTabHeight,
-                            maxHeight: paneTabHeight,
-                          ),
-                          child: _TabSlot<K>(
-                            key: _keys.putIfAbsent(id, GlobalKey.new),
-                            tabs: tabs,
-                            tab: tabs.tabOf(id),
-                            onSelect: widget.onSelect,
-                            onClose: widget.onClose,
-                            connected: widget.connected,
-                            closeButton: widget.closeButtons,
-                            onContextMenu: widget.onContextMenu,
-                            onDragStarted: widget.onDragStarted,
-                            onDragEnd: widget.onDragEnd,
-                            onDrop: widget.onDrop,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
+              builder: (context, room) {
+                final fit = fitTabs(
+                  [for (final id in shown) _natural(tabs.tabOf(id))],
+                  selected: shown.indexOf(tabs.selected),
+                  room: room.maxWidth,
+                  more: moreTabsWidth * scale,
+                  least: switch (widget.leastWidth) {
+                    final least? => least * scale,
+                    null => null,
+                  },
+                  from: _first,
+                );
+                _first = fit.first;
+                final end = fit.first + fit.widths.length;
+                final hidden = [
+                  ...shown.sublist(0, fit.first),
+                  ...shown.sublist(end),
+                ];
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final (i, id) in shown.sublist(fit.first, end).indexed)
+                      SizedBox(
+                        key: ValueKey(id),
+                        width: fit.widths[i],
+                        height: paneTabExtent(context),
+                        child: _slot(id),
+                      ),
+                    if (hidden.isNotEmpty) _more(hidden, scale),
+                  ],
+                );
+              },
             ),
           ),
           if (widget.showAdd &&
@@ -333,13 +394,59 @@ class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
       ),
     );
   }
+
+  Widget _slot(K id) => _TabSlot<K>(
+    tabs: widget.tabs,
+    tab: widget.tabs.tabOf(id),
+    onSelect: widget.onSelect,
+    onClose: widget.onClose,
+    connected: widget.connected,
+    closeButton: widget.closeButtons,
+    onContextMenu: widget.onContextMenu,
+    onDragStarted: widget.onDragStarted,
+    onDragEnd: widget.onDragEnd,
+    onDrop: widget.onDrop,
+  );
+
+  /// How many tabs the row has no room for, and the way to them.
+  Widget _more(List<K> hidden, double scale) => AppMenu(
+    children: [
+      for (final id in hidden)
+        MenuEntry(
+          widget.tabs.tabOf(id).title,
+          () => (widget.onSelect ?? widget.tabs.show)(id),
+        ),
+    ],
+    builder: (context, menu, _) => Tooltip(
+      message: hidden.length == 1 ? '1 more tab' : '${hidden.length} more tabs',
+      child: InkWell(
+        onTap: menu.isOpen ? menu.close : menu.open,
+        borderRadius: BorderRadius.circular(paneTabRadius),
+        child: SizedBox(
+          width: moreTabsWidth * scale,
+          height: paneTabExtent(context),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              ExcludeSemantics(
+                child: Text(
+                  '${hidden.length}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              const Icon(AppIcons.showMore, size: IconSize.menu),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// One tab in the row, a drop target for another tab and the source of its
-/// own drag. Dropping on it puts the dragged tab in front of it.
+/// own drag. Dropping on it gives the dragged tab its place.
 class _TabSlot<K extends Object> extends StatelessWidget {
   const _TabSlot({
-    super.key,
     required this.tabs,
     required this.tab,
     required this.connected,
@@ -375,7 +482,7 @@ class _TabSlot<K extends Object> extends StatelessWidget {
               : onDrop != null),
       onAcceptWithDetails: (details) {
         if (identical(details.data.source, tabs)) {
-          tabs.move(details.data.id, before: tab.id);
+          tabs.moveTo(details.data.id, onto: tab.id);
         } else {
           onDrop?.call(details.data, tab.id);
         }
@@ -395,18 +502,23 @@ class _TabSlot<K extends Object> extends StatelessWidget {
         ),
         childWhenDragging: Opacity(opacity: 0.4, child: _tab()),
         child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(
-              left: BorderSide(
-                color: candidates.isEmpty ? Colors.transparent : scheme.outline,
-                width: paneTabUnderline,
-              ),
-            ),
-          ),
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(border: _landing(candidates, scheme)),
           child: _tab(),
         ),
       ),
     );
+  }
+
+  /// The line on the side where the tab held over this one would land.
+  Border? _landing(List<PaneTabDrag<K>?> held, ColorScheme scheme) {
+    final drag = held.firstOrNull;
+    if (drag == null) return null;
+    final line = BorderSide(color: scheme.outline, width: paneTabUnderline);
+    final after =
+        identical(drag.source, tabs) &&
+        tabs.open.indexOf(drag.id) < tabs.open.indexOf(tab.id);
+    return after ? Border(right: line) : Border(left: line);
   }
 
   Widget _tab() => Builder(
@@ -429,11 +541,16 @@ class _TabSlot<K extends Object> extends StatelessWidget {
             : (details) => onContextMenu!(tab.id, details.globalPosition),
         child: _Tab(
           title: tab.title,
+          start: tab.start,
+          hint: tab.hint,
           connected: connected,
           closeButton: closeButton,
           selected: tabs.selected == tab.id,
           onTap: () => (onSelect ?? tabs.show)(tab.id),
-          onClose: tab.pinned || (tabs.open.length == 1 && onClose == null)
+          onClose:
+              !tab.closes ||
+                  tab.pinned ||
+                  (tabs.open.length == 1 && onClose == null)
               ? null
               : () => (onClose ?? tabs.close)(tab.id),
         ),
@@ -446,6 +563,8 @@ class _TabSlot<K extends Object> extends StatelessWidget {
 class _Tab extends StatelessWidget {
   const _Tab({
     required this.title,
+    required this.start,
+    required this.hint,
     required this.connected,
     required this.closeButton,
     required this.selected,
@@ -453,7 +572,16 @@ class _Tab extends StatelessWidget {
     required this.onClose,
   });
 
+  /// What of the tab's width is not its words.
+  static double around({required bool connected, required bool closes}) =>
+      (connected ? Space.xs : 2 * paneTabInset) +
+      Space.m +
+      Space.xs +
+      (closes ? paneTabCloseSize : Space.m);
+
   final String title;
+  final int start;
+  final String? hint;
   final bool connected;
   final bool closeButton;
   final bool selected;
@@ -500,12 +628,11 @@ class _Tab extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Flexible(
-                      child: Text(
-                        title,
-                        textAlign: TextAlign.left,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                    Expanded(
+                      child: _Title(
+                        title: title,
+                        start: start,
+                        hint: hint,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontWeight: selected ? FontWeight.w600 : null,
                           color: selected
@@ -545,4 +672,45 @@ class _Tab extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The title as far as it goes, cut before what tells it from the others when
+/// that would be cut off, with the [hint] on hover, or the whole title where
+/// it is cut short.
+class _Title extends StatelessWidget {
+  const _Title({
+    required this.title,
+    required this.start,
+    required this.hint,
+    required this.style,
+  });
+
+  final String title;
+  final int start;
+  final String? hint;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, room) {
+      final whole = TextPainter(
+        text: TextSpan(text: title, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final fits = whole.width <= room.maxWidth;
+      // About how many letters there is room for, and the ellipsis.
+      final letters = title.length * room.maxWidth ~/ whole.width - 3;
+      whole.dispose();
+      final words = alikeName(
+        title,
+        fits ? 0 : start,
+        fits: letters,
+        style: style,
+      );
+      final more = hint ?? (fits ? null : title);
+      return more == null ? words : Tooltip(message: more, child: words);
+    },
+  );
 }

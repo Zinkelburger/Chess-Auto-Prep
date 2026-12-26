@@ -38,12 +38,13 @@ and is quarantined if unreadable; *derived* may be discarded and rebuilt.
 | Training | Documents root | Three CSVs and one JSONL ([below](#training-files)) | Kept |
 | Player directory | Documents `opponents/` | JSON ([below](#player-directory)) | Kept |
 | Engine tournaments | Documents `engine_tournaments/` | Per run `tournament.json` + `games.pgn`; root `engines.json` | Kept |
-| Downloaded games | Documents `games_library/<site>_<user>.pgn` | PGN + `.fetched` note (ms since epoch) | Derived |
+| Downloaded games | Documents `games_library/<site>_<user>.pgn`; `pgn_games.pgn` from the user's own PGN files | PGN + `.fetched` note (ms since epoch) | Derived |
+| My games notes | Documents `games_library/my_games.json` | JSON (`chess-auto-prep/my-games@1`): up to when each download is complete, the user's PGN files, the games that came last | Kept |
 | Search trees | `.cap-generation/<chapter file>/v2-<run id>/tree.json` beside the chapter | JSON; newest 16 runs kept | Derived |
 | Books | Support `books.json` | JSON, written whole | Kept |
 | Settings | Support `settings.json` | JSON; unknown keys kept ([settings](ARCHITECTURE.md#settings-and-credentials)) | Defaults always valid |
 | Edits held on Read, unsaved | Support `viewer-drafts/<sha256 of path>.json` | JSON | Kept |
-| Master games | Support `master_games.db` | SQLite, written by `master_games_import.dart` (and its `shapes` index by `master_shapes.dart`), also read by the Python MCP tools | Derived (re-importable) |
+| Master games | Support `master_games.db` | SQLite, written by `master_games_import.dart` (and its `shapes`, `lines` and `left_out` index tables by `master_index.dart`), also read by the Python MCP tools | Derived (re-importable) |
 | Engine evaluations | Support `eval_cache.db` | SQLite `evals`; other tables in the file are ignored | Derived |
 | Search finds | Support `finds.db` | SQLite | Derived |
 | Chapter audits | Support `audit.db` | SQLite | Derived |
@@ -136,7 +137,8 @@ is not the studies folder. A path whose own file still exists is another folder'
 left alone, unless a link there leads to that same file. This covers the
 training files, the last place, the open tabs, the repertoire last trained, the pauses and the
 layouts in `settings.json`, recent files, viewer places, unsaved viewer edits,
-and the studies and PGN files linked to players and groups. Each store keeps
+and the studies and PGN files linked to players and groups, a player's master
+games file among them. Each store keeps
 the stored path until that record is next written; an unsaved viewer edit is
 renamed when its file opens.
 

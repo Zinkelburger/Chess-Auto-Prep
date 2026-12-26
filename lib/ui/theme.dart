@@ -20,18 +20,6 @@ const tightInset = 3.0;
 /// chapter's name on one row. The divider takes it down to [paneMinWidth].
 const listColumnWidth = 260.0;
 
-/// Below this width, library and chapters share a navigation column so the
-/// board and Repertoires' two reading/tool panes retain useful space.
-/// The breakpoint follows the text scale.
-const navigationSideBySideMinWidth = 1480.0;
-
-/// A reading pane needs room for a sentence, not only a legal move token.
-const movesPaneComfortWidth = 280.0;
-
-/// How wide the chapter outline between the list and the board starts out:
-/// 220 leaves Repertoires' two tool panes their room at 1280px.
-const outlineColumnWidth = 220.0;
-
 /// How tall one row of the outline is, and how far a line sits in under the
 /// chapter it belongs to.
 const outlineRowHeight = 30.0;
@@ -73,9 +61,6 @@ const choiceDialogHeight = 280.0;
 
 /// The widest a typeable choice field's suggestions grow.
 const choiceFieldMenuWidth = 280.0;
-
-/// The Explorer's database box, when the databases do not fit side by side.
-const explorerSourceFieldWidth = 160.0;
 
 /// How wide a filter rule's rule box is, beside a field box that takes the
 /// rest of the line.
@@ -124,29 +109,45 @@ const monoText = TextStyle(
   fontSize: 13,
 );
 
-/// The reading column's own two sizes: moves in mono at 16 with its line
-/// height, prose upright in the text face. A comment is read, so it gets a
-/// book's measure rather than the column's width.
+/// How wide one character of [monoText] is.
+const monoCharacterWidth = 7.8;
+
+/// The reading page, set as a chess book is: moves and words in one face, so
+/// that a line of analysis and what is said of it read on as one text. In
+/// tables and engine lines, where moves stand in columns, they are
+/// [monoText].
 const readingMoveText = TextStyle(
-  fontFamily: 'SourceCodePro',
+  fontFamily: 'Inter',
   fontFamilyFallback: figurineFont,
   fontSize: 16,
   height: 1.7,
 );
 
-/// The main line's moves among its variations': the same face, a step
-/// bolder.
+/// The main line's moves among its comments and variations: a step bolder.
 const mainLineWeight = TextStyle(fontWeight: FontWeight.w600);
 const readingProseText = TextStyle(fontSize: 16, height: 1.55);
+
+/// A side line, its moves and the notes among them: a step smaller than the
+/// main line, and [sideLineInk] for its moves, muted ink for its words.
+const sideLineText = TextStyle(
+  fontFamily: 'Inter',
+  fontFamilyFallback: figurineFont,
+  fontSize: 15,
+  height: 1.55,
+);
+final sideLineInk = Color.lerp(_text, _muted, 0.25)!;
 
 /// What a move's glyph means, beside the move under the board: the prose
 /// face a step down, so it reads as a gloss rather than a second move.
 const readingGlossText = TextStyle(fontSize: 14, height: 1.55);
-const proseMaxWidth = 640.0;
+const proseMaxWidth = 600.0;
 
 /// The room around one move in the moves: enough that the eye parts the
 /// tokens, little enough that a line still reads as a line.
 const moveTokenPadding = EdgeInsets.symmetric(horizontal: 4, vertical: 1);
+
+/// The same in a side line, set in one text with its notes.
+const moveInTextPadding = EdgeInsets.symmetric(horizontal: 2);
 
 /// The corners of a move's tint, under the pointer or for the move shown.
 const moveTokenRadius = BorderRadius.all(Radius.circular(3));
@@ -164,8 +165,7 @@ final cursorTint = _accent.withValues(alpha: 0.35);
 /// brighter grey than the others', not a colour.
 final activePaneBorder = _muted.withValues(alpha: 0.55);
 
-/// The reading column is a card: its corners, and the room between its
-/// edge and the words.
+/// The reading card's corners, and the room between its edge and the words.
 const readingCardRadius = 8.0;
 const readingCardInset = Space.xl;
 
@@ -173,31 +173,15 @@ const readingCardInset = Space.xl;
 /// looked at, so bigger than a hover board and smaller than the board.
 const diagramSize = 160.0;
 
-/// Below this side the board is too small to play on: in a window that
-/// short it takes the room kept for the note under it.
-const boardCrampedSide = 300.0;
-
-/// While the engine is off a quiet board smaller than this grows into the
-/// engine's room, no further: a larger one keeps its size either way.
-const boardComfortSide = 480.0;
-
-/// The narrowest the rows under the board get, however small it is: the
-/// move field, the game counter and the engine.
-const underBoardMinWidth = 280.0;
-
-/// The least room under the board worth showing the move's note in: its
-/// move row and two lines of prose.
-const moveNoteMinHeight = 120.0;
-
-/// How far a variation block sits in from the line it interrupts.
+/// How far a variation block sits in from the line it interrupts. In a line
+/// already [variationsWide] deep the next sits in by less, so that each of
+/// eleven has a rule of its own and the words still have their room.
 const variationIndent = 14.0;
+const deepVariationIndent = 8.0;
+const variationsWide = 3;
 
 /// The row of first / back / forward / end buttons under the moves.
 const navRowHeight = 36.0;
-
-/// The least height the card's panes keep over the edit strip: a pane's tabs
-/// and a few lines under them.
-const cardPanesMinHeight = 3 * paneTabHeight;
 
 /// What one of that row's buttons takes, and `Read | Edit` before them at
 /// the normal text size: with less room the buttons go on a row of their own.
@@ -223,29 +207,19 @@ const engineScoreWidth = 54.0;
 /// each one a target as big as a button, the chosen one filled. The line
 /// is what shows where a dragged tab will land.
 const paneTabHeight = 34.0;
+
+/// What a line of the small body text takes, in a row that grows with larger
+/// text by its words and not by the room around them.
+const smallLineHeight = 18.0;
 const paneTabInset = 4.0;
 const paneTabMaxWidth = 220.0;
 const paneTabCloseSize = 26.0;
 const paneTabRadius = 6.0;
 const paneTabUnderline = 2.0;
 
-/// The Search tab: its number fields, the table's header and rows, and
-/// the columns for how often a reply is played and for the two values.
-///
-/// A pane narrower than its tab's least width scrolls sideways rather than
-/// squeezing it: [actionPaneMinWidth] for most tabs, less for the two the
-/// builder shows side by side, which are laid out to fit narrower.
-const actionPaneMinWidth = 320.0;
-
 /// The Audit tab's controls, its status and a finding or two; in a lower
 /// pane they scroll as one.
 const auditPaneMinHeight = 200.0;
-const searchPaneMinWidth = 240.0;
-
-/// How much of Repertoires' card the moves start with, beside Expectimax:
-/// at the default 1280px window with the outline open that leaves the
-/// Expectimax table its three value columns.
-const builderMovesShare = 0.45;
 
 const reviewGraphHeight = 160.0;
 
@@ -262,7 +236,7 @@ abstract final class ReviewColors {
   static const line = Color(0xFFD08030);
   static const whiteArea = Color(0xFFD6D6D8);
   static const blackArea = Color(0xFF080808);
-  static const plot = Color(0xFF2E2E32);
+  static const plot = Color(0xFF363D45);
 }
 
 const searchPaneMinHeight = 360.0;
@@ -274,37 +248,42 @@ const searchRecoveryMinHeight = 440.0;
 const searchBarHeight = 56.0;
 const searchStatusHeight = 32.0;
 const searchRunWidth = 148.0;
-const searchDepthWidth = 84.0;
 
-/// The bar's `Replies from` field sits beside the depth when the pane has
-/// room for all controls at the current text size; otherwise it moves below.
-const searchRepliesWidth = 176.0;
-const searchRepliesRowHeight = 52.0;
+/// The boxes in the sentence that says what is searched, each as wide as the
+/// longest value it holds: a count of moves, `until paused`, a model's name
+/// and a database's.
+const searchCountWidth = 48.0;
+const searchDepthWidth = 124.0;
+const searchModelWidth = 64.0;
+const searchDatabaseWidth = 128.0;
 
 const searchHeaderHeight = 24.0;
 const searchRowHeight = 32.0;
 const searchShareWidth = 48.0;
-const searchValueWidth = 64.0;
+const searchValueWidth = 56.0;
 
-/// The least the move's own column keeps: a pane with less to spare than
-/// this leaves out Played.
+/// The likeliest reply, the least the move's column keeps before another is
+/// left out, the same with `2 traps`, and the score before the line.
+const searchReplyWidth = 80.0;
 const searchMoveWidth = 64.0;
-
-/// The value before the search's line over the table: room for `+12.34`.
+const searchMoveTrapsWidth = 80.0;
 const searchLineScoreWidth = 52.0;
 
 /// The Replies table: a row per move the model expects, as tall as an
 /// engine row, with its share in a gutter as wide as an engine score.
 const replyRowHeight = engineRowHeight;
 const repliesStatusHeight = 44.0;
+
+/// The narrowest Replies line with room for the symbol on `Next gap`.
+const repliesStatusBreak = 280.0;
 const replyShareWidth = engineScoreWidth;
+const replyCoveredWidth = 48.0;
 const repliesMaxWidth = 440.0;
 
 /// How many rows a line opens out to when its chevron is pressed.
 const engineExpandedRows = 6;
 
-/// How wide the board that floats under a hovered engine move is, and how
-/// far under the move it sits.
+/// The board floated beside a hovered move's pane, and its gap from it.
 const previewBoardSize = 200.0;
 const previewBoardGap = 6.0;
 
@@ -312,29 +291,7 @@ const previewBoardGap = 6.0;
 /// sweeping across a line does not flash every position in it.
 const previewDelay = Duration(milliseconds: 80);
 
-/// The colours arrows and circles are drawn in: Lichess's four, a little
-/// translucent. Green with no key held, red with Shift, blue with Alt, yellow
-/// with Ctrl; the engine's threat is red too.
-const shapeGreen = Color(0xCC15781B);
-const shapeRed = Color(0xCCCC2222);
-const shapeBlue = Color(0xCC003088);
-const shapeYellow = Color(0xCCE6A800);
-
-/// An engine's moves drawn on its board as lila draws them: its choice in
-/// lila's pale blue, the moves close behind it in pale grey, each arrow as
-/// wide as [engineArrowWidth] or thinner the further behind it is.
-const engineBestArrow = Color(0x66003088);
-const engineOtherArrow = Color(0x594A4A4A);
-
-/// lila's engine arrow widths in sixty-fourths of a square: its choice
-/// 15, another move 12 when level with it down to 2, and none drawn once
-/// a move is [engineArrowCutoff] behind (half the difference in winning
-/// chances).
-const engineArrowWidth = 15.0;
-const engineArrowCutoff = 0.2;
-
-/// The board editor: its board, the column of controls beside it, the
-/// and the width of a side's name before its castling boxes.
+/// The board editor's board, controls beside it and castling side names.
 const editorBoardSize = 320.0;
 const editorControlsWidth = 280.0;
 const editorSideLabelWidth = 48.0;
@@ -379,19 +336,22 @@ final class BoardTheme extends ThemeExtension<BoardTheme> {
   /// Everything the board is given: colours, pieces, and how it behaves
   /// under a mouse. Both sides may move, there are no premoves, and a
   /// dragged piece stays its own size under the pointer rather than
-  /// growing above a finger. [coordinates] is the user's setting.
-  ChessboardSettings settings({required bool coordinates}) =>
-      ChessboardSettings(
-        colorScheme: _colors,
-        animationDuration: animation,
-        // BoardView paints full-square hints behind the pieces.
-        showValidMoves: false,
-        dragTargetKind: DragTargetKind.none,
-        enableCoordinates: coordinates,
-        enablePremoves: false,
-        dragFeedbackScale: 1,
-        dragFeedbackOffset: Offset.zero,
-      );
+  /// growing above a finger. [coordinates] is the user's setting; [slide] is
+  /// how long a move takes when it is not [animation].
+  ChessboardSettings settings({
+    required bool coordinates,
+    Duration slide = animation,
+  }) => ChessboardSettings(
+    colorScheme: _colors,
+    animationDuration: slide,
+    // BoardView paints full-square hints behind the pieces.
+    showValidMoves: false,
+    dragTargetKind: DragTargetKind.none,
+    enableCoordinates: coordinates,
+    enablePremoves: false,
+    dragFeedbackScale: 1,
+    dragFeedbackOffset: Offset.zero,
+  );
 
   /// The small board that floats under a hovered engine move: the same
   /// colours and pieces, no animation because it shows one position.
@@ -468,25 +428,26 @@ const paneDividerGrab = 4.0;
 const paneMinWidth = 180.0;
 const boardPaneMinWidth = 320.0;
 
-const readingPaneMinWidth = 300.0;
+/// The card with one pane, the margin at its right included.
+const readingPaneMinWidth = 320.0 + Space.l;
 
 /// The board and the card beside it: the least the columns left of them
 /// leave.
 const workspaceMinWidth =
     boardPaneMinWidth + paneDividerWidth + readingPaneMinWidth;
 
-/// The room the edit strip needs to stay on one line: its own buttons and
-/// the save state, and those with Discard and Save after them. In less, they
-/// go under each other.
-const editStripBreak = 200.0;
-const editStripHeldBreak = 360.0;
+/// The room the edit strip needs for what became of the words and the
+/// buttons that answer it to be on one line. In less, they go under each
+/// other.
+const editStripBreak = 320.0;
 
-/// One of the six glyph buttons in the edit strip.
-const glyphButtonWidth = 36.0;
-const glyphButtonHeight = 30.0;
+/// The room its tools need on one line: undo and redo, the marks, and
+/// whether the words are saved.
+const editToolsBreak = 400.0;
 
-/// The six on one line, with the rules between and around them.
-const glyphRowWidth = 6 * glyphButtonWidth + 7;
+/// One of the glyph buttons in the edit strip.
+const glyphButtonWidth = 30.0;
+const glyphButtonHeight = 28.0;
 
 /// What the dividers between panes look like: the outline colour, the
 /// accent while one is being dragged.
@@ -500,30 +461,30 @@ MultiSplitViewThemeData paneTheme(ColorScheme scheme) =>
       ),
     );
 
-/// Charcoal surfaces with a bright cornflower blue accent, colour kept for meaning.
-const _surface = Color(0xFF1B1B1D);
-const _panel = Color(0xFF242427);
-const _selection = Color(0xFF38383D);
+/// Blue-grey surfaces, dark but not black, with colour kept for meaning.
+const _surface = Color(0xFF1D2024);
+const _panel = Color(0xFF2E333A);
+const _selection = Color(0xFF3B434D);
 
-/// The reading card, near black under the moves: what gives the reading
-/// pane its look.
-const _reading = Color(0xFF0C0C0E);
-const _outline = Color(0xFF3A3A3E);
-const _text = Color(0xFFE6E6E8);
-const _muted = Color(0xFF9A9AA0);
+/// The reading card, a step lighter than the window: a page lying on the
+/// desk, not a hole in it.
+const _reading = Color(0xFF252A2F);
+const _outline = Color(0xFF414953);
+const _text = Color(0xFFE8EAED);
+const _muted = Color(0xFFAAB1BB);
 
-/// Slate blue, not signal blue: it marks what can be clicked without
-/// pulling the eye to it (owner, 2026-09-28).
-const _accent = Color(0xFF8EAAD2);
+/// A clear, light blue: what can be clicked is seen at once, and stays
+/// under the words in weight.
+const _accent = Color(0xFF93BDEB);
 
-/// A muted deep blue under light words: the primary action still reads
-/// first, without shouting (5.8:1 for the label).
-const _accentFill = Color(0xFF3A5A85);
+/// The same blue under light words, for the one primary action (4.7:1 for
+/// the label).
+const _accentFill = Color(0xFF356A9F);
 
 /// A control that cannot be used now: legible at 4:1, plainly not on.
-const _disabledFill = Color(0xFF2C2C30);
-const _disabledText = Color(0xFF8A8A90);
-const _buttonOutline = Color(0xFF5A5A60);
+const _disabledFill = Color(0xFF2B3036);
+const _disabledText = Color(0xFF9199A2);
+const _buttonOutline = Color(0xFF6E7885);
 
 const _board = BoardTheme(
   lightSquare: Color(0xFFF0D9B5),
@@ -583,12 +544,7 @@ ThemeData darkTheme() {
         ),
       ),
     ),
-    // Every field is an outlined box with its name on the border: the
-    // search, choice and number controls and a dialog's text fields alike.
-    inputDecorationTheme: const InputDecorationTheme(
-      isDense: true,
-      border: OutlineInputBorder(),
-    ),
+    inputDecorationTheme: _field,
     popupMenuTheme: _popupMenu(_sized(base.textTheme)),
     dialogTheme: _dialog(_sized(base.textTheme)),
     // A selected tile is filled in Selection Grey, its words in ink: the
@@ -616,6 +572,16 @@ ThemeData darkTheme() {
   );
 }
 
+/// Every field is an outlined box with its name on the border: the search,
+/// choice and number controls and a dialog's text fields alike. A field of
+/// several lines has its name on the first, where the words will go, not in
+/// the middle of the box.
+const _field = InputDecorationTheme(
+  isDense: true,
+  border: OutlineInputBorder(),
+  alignLabelWithHint: true,
+);
+
 /// A slider sits in a row as tall as an engine line: a thin grey track,
 /// a light round thumb, no tick marks and no bubble, since the row writes
 /// its value beside it.
@@ -624,7 +590,7 @@ final _slider = SliderThemeData(
   activeTrackColor: _muted,
   inactiveTrackColor: _outline,
   thumbColor: _text,
-  overlayColor: const Color(0x14E6E6E8),
+  overlayColor: const Color(0x14E8EAED),
   thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
   overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
   tickMarkShape: SliderTickMarkShape.noTickMark,
@@ -695,9 +661,13 @@ TextStyle? bodySmallInk(ThemeData theme) =>
     theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurface);
 
 /// The settings dialog: full-width search above categories and a scrollable
-/// settings list. Rows stack their controls when text needs more room.
+/// settings list. Tall enough for every place and for most places' rows at
+/// once; it grows with the text as far as the window goes, and keeps
+/// [settingsWindowGap] around it. Rows stack their controls when text needs
+/// more room.
 const settingsDialogWidth = 760.0;
-const settingsDialogHeight = 440.0;
+const settingsDialogHeight = 600.0;
+const settingsWindowGap = Space.xl;
 const settingsListWidth = 180.0;
 const settingRowHeight = 52.0;
 const settingInlineWidth = 420.0;
@@ -722,16 +692,14 @@ const dayCountWidth = 44.0;
 const feedbackLineHeight = 40.0;
 const starRowHeight = 36.0;
 
-/// How wide the number in front of a game in a list is: room for four
-/// digits, which a downloaded collection needs.
-const gameOrdinalWidth = 40.0;
-
 /// How wide the typeable game number under the board is: four digits.
 const gameNumberWidth = 52.0;
 
-/// The typed-move field under the board: room for `exd8=Q+` and no more,
-/// so the game counter beside it fits on a board 280 pixels wide.
-const moveFieldWidth = 112.0;
+/// A digit of the small body text, for a longer number than that.
+const gameDigitWidth = 9.0;
+
+/// The words of a move being typed: room for `exd8=Q+!` and no more.
+const moveFieldWidth = 80.0;
 
 /// The Explorer tab's table: the move gutter, the games gutter, the header
 /// row over them, and the height of one filter chip. The result bar sits after the
@@ -739,6 +707,12 @@ const moveFieldWidth = 112.0;
 /// is a stripe the eye reads before the moves.
 const explorerMoveWidth = 64.0;
 const explorerGamesWidth = 96.0;
+
+/// The mark after a row where it may be the word `gap` rather than a tick.
+const explorerGapWidth = 28.0;
+
+/// How wide a tooltip with a player's own note in it gets.
+const tooltipMaxWidth = 320.0;
 
 /// The widest the end of the Explorer tab's source row grows — the
 /// filters' summary or what a source on this machine is over — so the
@@ -749,6 +723,11 @@ const explorerBarMaxWidth = 220.0;
 /// The narrowest table with room for a result bar; in less, the move takes
 /// the rest of the row.
 const explorerBarBreak = 240.0;
+
+/// The narrowest table with room for each move's share beside its count and
+/// the bar; in less, the count stands alone in [explorerCountWidth].
+const explorerShareBreak = 300.0;
+const explorerCountWidth = 44.0;
 const explorerBarHeight = 16.0;
 const explorerHeaderHeight = 22.0;
 const explorerChipHeight = 32.0;
@@ -759,148 +738,18 @@ const treeLinesWidth = 56.0;
 const treeFilesWidth = 140.0;
 
 /// The three parts of a result bar, kept dimmer than the moves beside them:
-/// White's wins a soft grey, draws a mid grey, Black's wins a step above
+/// White's wins a soft grey, draws a mid grey, Black's wins well under
 /// the reading card. Each part's number is in its own ink, quiet on all
 /// three.
-const resultBarWhite = Color(0xFFA4A4AA);
-const resultBarWhiteInk = Color(0xFF1B1B1D);
-const resultBarDraw = Color(0xFF55555B);
-const resultBarDrawInk = Color(0xFFC4C4C8);
-const resultBarBlack = Color(0xFF2A2A2E);
-const resultBarBlackInk = Color(0xFF9A9AA0);
+const resultBarWhite = Color(0xFFB4BAC2);
+const resultBarWhiteInk = Color(0xFF1D2024);
+const resultBarDraw = Color(0xFF5B636D);
+const resultBarDrawInk = Color(0xFFE8EAED);
+const resultBarBlack = Color(0xFF14171A);
+const resultBarBlackInk = Color(0xFFAAB1BB);
 
 /// The number in a bar part: mono at the small size.
 const resultBarText = TextStyle(fontFamily: 'SourceCodePro', fontSize: 12);
-
-/// The Bughouse mode's boards, as large as the window leaves room for
-/// between these: one board alone may grow larger than two side by side.
-const labBoardMin = 200.0;
-const labBoardMax = 480.0;
-const labOneBoardMax = 720.0;
-
-/// What the board column needs with both boards besides the boards and
-/// their hands: the board's name above and the engine's rows under it.
-const labBoardChrome = labBoardLabelHeight + 3 * engineRowHeight + 9;
-const labBoardLabelHeight = 22.0;
-
-/// The narrowest the right-hand panel may become before the boards shrink,
-/// and the widest it grows beside both boards and beside board 1 alone,
-/// where its engine lines can use the room.
-const labPanelMinWidth = 440.0;
-const labPanelMaxWidth = 480.0;
-const labOneBoardPanelMaxWidth = 640.0;
-
-/// The gap between the two boards, and between the boards and the panel.
-const labBoardGap = 20.0;
-const labColumnGap = 16.0;
-
-/// A hand beside a board: the turn dot, the seat's letter with both boards,
-/// then the pocket, its pieces as large as the board's squares, and the
-/// room around them.
-const labSeatPadding = 8.0;
-
-/// Half of [labSeatPadding]: a seat's hands take it above and below.
-const labSeatInset = labSeatPadding / 2;
-const labTurnDot = 11.0;
-
-/// A seat's clock, at the end of its hand's row under the player's name:
-/// mono at the reading size, as a clock is read at a glance. A hand shorter
-/// than [labSeatTwoLines] has the name beside the clock instead.
-const labClockText = TextStyle(
-  fontFamily: 'SourceCodePro',
-  fontSize: 16,
-  fontWeight: FontWeight.w600,
-  height: 1.2,
-);
-const labSeatTwoLines = 40.0;
-
-/// The row over the Bughouse moves that says which game they are, and the
-/// room its `‹ n of N ›` takes at the row's start.
-const labGameRowHeight = 36.0;
-const labGameStepperWidth = 168.0;
-
-/// The − and + in a pocket slot's upper corners while the pointer is over
-/// it: a dark chip with a white sign, about two fifths of the slot
-/// within these bounds.
-const labHandStepMin = 16.0;
-const labHandStepMax = 24.0;
-const labHandStep = Color(0xE01B1B1D);
-const labHandStepInk = Color(0xFFFFFFFF);
-
-/// A bughouse engine line's score gutter.
-const labScoreWidth = 60.0;
-
-/// The Bughouse table of what one more piece in hand is worth: a gap over
-/// it, its title, a header of piece images and a row each for White and
-/// Black, the side's name in a gutter before five value columns. It keeps
-/// its whole height while the engine is on, values or not.
-const labValuesTitleHeight = 20.0;
-const labValuesRowHeight = 24.0;
-const labValuesPiece = 20.0;
-const labValuesSideWidth = 44.0;
-
-/// Narrower than [labValuesWordsWidth] (two boards in the panel), the
-/// rows name their colour by its dot in [labValuesDotWidth], leaving the
-/// values room at [labValuesText], the label size in mono.
-const labValuesWordsWidth = 260.0;
-const labValuesDotWidth = 16.0;
-const labValuesText = TextStyle(
-  fontFamily: 'SourceCodePro',
-  fontFamilyFallback: figurineFont,
-  fontSize: 12,
-);
-
-/// The widest the table grows: compact beside the lines, as lila's own
-/// tables are, rather than spread across the panel.
-const labValuesMaxWidth = 300.0;
-const labValuesHeight = Space.s + labValuesTitleHeight + 3 * labValuesRowHeight;
-
-/// The engine's score beside its switch, in mono at the title size.
-const labPearlWidth = 72.0;
-const labPearlText = TextStyle(
-  fontFamily: 'SourceCodePro',
-  fontSize: 18,
-  fontWeight: FontWeight.w600,
-);
-
-/// The turn dot of the seat to move: White's plain white, Black's black in
-/// a grey ring so it shows on the dark panel. A fact, not decoration.
-const labWhiteDot = Color(0xFFFFFFFF);
-const labBlackDot = Color(0xFF000000);
-const labBlackDotRing = Color(0xFF5A5A60);
-
-/// A move pointed at in a table, or the squares a picked-up reserve piece
-/// can be dropped on: Lichess's pale blue.
-const labHintColor = Color(0x99003088);
-
-/// A player's reserve, drawn as lila's crazyhouse pocket: five piece slots
-/// in a mid-grey well, shaded along its top edge as lila's inset pocket is,
-/// a slot brighter under the pointer when its piece can be dropped. An
-/// empty slot keeps its place with a faint piece.
-const labPocketWell = LinearGradient(
-  begin: Alignment.topCenter,
-  end: Alignment.bottomCenter,
-  stops: [0, 0.14],
-  colors: [Color(0xFF5F5F5F), Color(0xFF888888)],
-);
-const labPocketHover = Color(0xFFAAAAAA);
-const labPocketEmptyOpacity = 0.1;
-
-/// A reserve piece's count: white bold on lila's orange accent, in the
-/// slot's lower right corner. It is the number the player reads while
-/// choosing a drop.
-const labPocketCount = Color(0xFFD64F00);
-const labPocketCountText = TextStyle(
-  color: Color(0xFFFFFFFF),
-  fontWeight: FontWeight.w700,
-  height: 1,
-  shadows: [Shadow(offset: Offset(0, 1), blurRadius: 1)],
-);
-
-/// The count's text for a slot [slot] pixels wide: about a quarter of the
-/// slot, never under the 12px floor.
-TextStyle labPocketCountStyle(double slot) =>
-    labPocketCountText.copyWith(fontSize: (slot * 0.28).clamp(12, 17));
 
 /// The opening books: a repertoire's or a chapter's row, and how far a
 /// chapter sits in from its repertoire.
@@ -919,6 +768,12 @@ const pinnedChoiceHeight = 40.0;
 const positionGamesWidth = 56.0;
 const positionScoreWidth = 52.0;
 
+/// The gutters of the likely lines table: how often they go into a line, how
+/// far the book goes there, and the row's `⋯`.
+const likelyChanceWidth = 56.0;
+const likelyBookWidth = 72.0;
+const likelyMenuWidth = 40.0;
+
 /// The Players page: how wide its list grows in a wide window, the
 /// search box at the head of its actions, the column a person's saved games
 /// are written in and their Prepared tick's, and the row width under which
@@ -932,15 +787,42 @@ const personRowBreak = 720.0;
 /// A named control on one line of a column or a dialog: the row, and the
 /// width a typeable choice takes at its end, which is a number stepper's.
 const fieldRowHeight = 36.0;
-
-/// The Databases page's rules column: a rule's field, rule and value on
-/// one line ([filterRowWidth]) with room to spare.
-const databaseFiltersWidth = 460.0;
-
-/// The narrowest Databases page that puts the rules beside the games;
-/// under it they stack.
-const databaseColumnsWidth = 900.0;
 const fieldControlWidth = 144.0;
+
+/// The tournament setup: how wide a choice's box is at the end of its row,
+/// and the least room its two columns of rows stand side by side in.
+const tournamentChoiceWidth = 160.0;
+const tournamentColumnsWidth = 560.0;
+
+/// A tournament's games: the board of a last position, and the least room a
+/// game stands beside another in.
+const tournamentBoardSize = 92.0;
+const tournamentGameWidth = 320.0;
+
+/// A tick and its words.
+const checkRowHeight = 32.0;
+
+/// The Databases page: the part of its width the board may take, and in what
+/// is left the table of moves beside the games. Where both do not fit side by
+/// side the table is over them, with that part of the height; a game looked
+/// at takes its own part of the table's column. Then the widest the player's
+/// box grows, the least room beside it for its button and what is being done,
+/// and how much of the rules shows before they scroll.
+const databaseBoardShare = 0.44;
+const databaseMovesShare = 0.44;
+const databasePanesWidth = 620.0;
+const databaseStackedShare = 0.42;
+const databaseGameShare = 0.48;
+const databasePlayerWidth = 360.0;
+const databaseStatusWidth = 240.0;
+const databaseRulesShare = 0.4;
+
+/// The least room a row of games says three moves of each side in; in less
+/// it says two.
+const databaseLongRowWidth = 480.0;
+
+/// The widest a page's sentence about what is not there yet runs.
+const emptyPageWidth = 440.0;
 
 /// The bar that says a download or an engine pass is running: a line, not
 /// a stripe.
@@ -965,8 +847,6 @@ const readingNumberColor = _muted;
 
 /// Keyboard cursor on a chessboard square.
 const boardFocusWidth = 3.0;
-
-const double moveFeedbackHeight = 36;
 
 /// A dialog is a raised panel like a menu: graphite, a 1px outline and the
 /// reading card's radius, with no shadow and no tint, titled in the 18px

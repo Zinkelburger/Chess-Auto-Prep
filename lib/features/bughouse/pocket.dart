@@ -1,14 +1,17 @@
+import 'dart:async';
+
 import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter/material.dart';
 
 import '../../chess/bughouse/table.dart';
 import '../../ui/app_icons.dart';
+import '../../ui/bughouse_sizes.dart';
 import '../../ui/theme.dart';
 
 /// A player's hand as lila's crazyhouse pocket: five slots, each [square]
-/// wide, in a grey well. Pieces held show in full with their count; empty
-/// slots stay in place, faint. While [live] — its player on move — a piece
+/// wide. Pieces held show in full on grey with their count; empty slots stay
+/// in place, dark and faint. While [live] — its player on move — a piece
 /// held can be clicked ([onPick]) or dragged onto the board.
 ///
 /// With [onStep], a − and a + appear in a slot's upper corners while the
@@ -109,7 +112,7 @@ class _PocketWellState extends State<PocketWell> {
       height: square,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: labPocketWell,
+        color: labPocketEmpty,
         borderRadius: BorderRadius.circular(Space.xs),
       ),
       child: Row(
@@ -315,6 +318,21 @@ class _ReservePiece extends StatefulWidget {
 class _ReservePieceState extends State<_ReservePiece> {
   bool _hovered = false;
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // [PieceWidget] shows only a picture that is loaded, which the app
+    // opened on Bughouse has none of, and draws nothing when it comes.
+    final picture = PieceSet.cburnettAssets[widget.piece.kind]!;
+    if (ChessgroundImages.instance.get(picture) != null) return;
+    unawaited(_show(picture, MediaQuery.devicePixelRatioOf(context)));
+  }
+
+  Future<void> _show(AssetImage picture, double pixels) async {
+    await ChessgroundImages.instance.load(picture, devicePixelRatio: pixels);
+    if (mounted) setState(() {});
+  }
+
   void _hover(bool on) {
     if (mounted && _hovered != on) setState(() => _hovered = on);
   }
@@ -336,6 +354,8 @@ class _ReservePieceState extends State<_ReservePiece> {
           ? BoardTheme.of(context).selected
           : widget.live && _hovered
           ? labPocketHover
+          : count > 0
+          ? labPocketHeld
           : null,
       child: Stack(
         children: [

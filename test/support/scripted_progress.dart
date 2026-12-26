@@ -28,8 +28,14 @@ final class ScriptedProgress implements ProgressFiles {
   /// What every log answers instead of logging, while set.
   ProgressWrite? logAs;
 
+  /// The lines whose row cannot be read, which refuses a write naming one.
+  final unreadable = <LineKey>{};
+
   /// How long each write and log takes; none answers at once.
   Duration takes = Duration.zero;
+
+  /// How long each read takes; none answers at once.
+  Duration readTakes = Duration.zero;
 
   var reads = 0;
 
@@ -94,13 +100,18 @@ final class ScriptedProgress implements ProgressFiles {
     Set<String> sources, {
     Map<String, Revision>? observed,
   }) async {
+    if (readTakes > Duration.zero) await Future<void>.delayed(readTakes);
     reads++;
-    return _rows(sources);
+    return _rows(sources, observed ?? const {});
   }
 
-  ProgressRead _rows(Set<String> sources) =>
+  ProgressRead _rows(
+    Set<String> sources, [
+    Map<String, Revision> observed = const {},
+  ]) =>
       readAs ??
       ProgressLoaded(
+        sources: {...observed},
         reviews: {
           for (final r in reviews.values)
             if (sources.contains(r.key.source)) r.key: r,
@@ -123,6 +134,13 @@ final class ScriptedProgress implements ProgressFiles {
     nextWrite = null;
     if (takes > Duration.zero) await Future<void>.delayed(takes);
     if (scripted != null) return scripted;
+    if (reviews.any((change) => unreadable.contains(change.after.key))) {
+      return const ProgressUnreadable(
+        'repertoire_reviews.csv',
+        3,
+        wholeFile: false,
+      );
+    }
     reviewChanges.addAll(reviews);
     for (final change in reviews) {
       this.reviews[change.after.key] = change.after;

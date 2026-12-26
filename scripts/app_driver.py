@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """Drive the running Chess Auto Prep desktop app from a shell.
 
-    driver.py start [--src DIR] [--worktree] [--visible] [--offline] [--profile] [--target FILE]   build + launch (queues on the
+    driver.py start [--src DIR] [--worktree] [--visible] [--offline] [--profile] [--target FILE]
+                    [--size 1440x900] [--text-scale 1.25]   build + launch (queues on the
                                                two-slot resource runner), daemonised
     driver.py dump [kinds=text,key,tooltip,field]
     driver.py tap text=Play | tooltip=… | key=… | x=10 y=20 [index=N] [count=2]
     driver.py type text="hello" [key=…|text_target=…] [submit=true] [append=true]
     driver.py scroll text=… [dy=300] [dx=0]
+    driver.py show text=…                       scroll until a target that is out of sight shows
     driver.py drag x=10 y=20 | text=… [dx=0] [dy=0]   press, move, release
+    driver.py press Escape                      one key, or one character, where the focus is
+    driver.py resize 1440x900                   the window, up to the display's 3840x2400
+    driver.py textscale 1.25                    the desktop's text size, while the app runs
     driver.py ss [name]                         screenshot → SHOTS/<name>.png
     driver.py wait text=… [gone=true]           ms from the last tap (settle=false) or typing to it showing
     driver.py stalls [over=50]                  worst main-thread pauses since the last call, and memory
@@ -51,6 +56,9 @@ APP_LOG = OUTPUT_DIR / "app.log"
 SHOTS = OUTPUT_DIR / "shots"
 DAEMON_LOG = OUTPUT_DIR / "daemon.out"
 START_LOCK = STATE_DIR / "start.lock"
+# Its own pointer rests in the middle, which has to be outside the window or it
+# hovers whatever is there. The window opens at its own size all the same.
+SCREEN = "3840x2400"
 BUILD_TIMEOUT = int(os.environ.get("CHESS_PREP_BUILD_TIMEOUT", "900"))
 
 
@@ -67,7 +75,7 @@ def flutter_bin() -> str:
 def resource_scoped_command(cmd: list[str], visible: bool = False, offline: bool = False) -> list[str]:
     runner = [sys.executable, str(REPO / "scripts/agent_job.py"), "run", "--wait-seconds", str(BUILD_TIMEOUT)]
     if not visible:
-        runner.append("--headless")
+        runner += ["--headless", "--screen", SCREEN]
     if offline:
         runner.append("--offline")
     return [*runner, "--", *cmd]
@@ -283,7 +291,10 @@ class Daemon:
                     resp = self.dispatch(req)
                 except Exception as e:  # noqa: BLE001 — report to the client
                     resp = {"error": f"{type(e).__name__}: {e}"}
-                conn.sendall((json.dumps(resp) + "\n").encode())
+                try:
+                    conn.sendall((json.dumps(resp) + "\n").encode())
+                except ConnectionError:
+                    pass  # The caller was interrupted; the app plays on.
                 if req.get("cmd") == "stop":
                     break
         srv.close()
@@ -324,7 +335,7 @@ class Daemon:
             path = SHOTS / (name if name.endswith(".png") else f"{name}.png")
             r = self.ext("screenshot", {"path": str(path)})
             return {"result": r}
-        if cmd in ("dump", "tap", "type", "scroll", "drag", "settle", "wait", "stalls", "ping"):
+        if cmd in ("dump", "tap", "type", "scroll", "show", "drag", "press", "resize", "settle", "wait", "stalls", "ping"):
             seconds = int(args.get("timeout", 30_000)) / 1000 + 10
             return {"result": self.ext(cmd, args, timeout=seconds)}
         return {"error": f"unknown command {cmd!r}"}
@@ -405,6 +416,37 @@ def tail(path: Path, n: int) -> str:
     return "\n".join(lines[-n:])
 
 
+def parse_size(text: str) -> dict[str, str]:
+    width, _, height = text.partition("x")
+    if not (width.isdecimal() and height.isdecimal()):
+        raise SystemExit(f"a size is WIDTHxHEIGHT, such as 1440x900, not {text!r}")
+    return {"width": width, "height": height}
+
+
+def set_text_scale(factor: str) -> None:
+    """Sets the text size the way a desktop does: GNOME's setting, which GTK
+    watches and Flutter's Linux embedder hands the app."""
+    if not 0.5 <= float(factor) <= 3:
+        raise SystemExit("a text scale is between 0.5 and 3")
+    profile = read_state().get("profile")
+    if not profile:
+        raise SystemExit("no profile yet; `driver.py start` first")
+    settings = Path(profile) / "config/glib-2.0/settings/keyfile"
+    settings.parent.mkdir(parents=True, exist_ok=True)
+    tmp = settings.with_suffix(".tmp")
+    tmp.write_text(f"[org/gnome/desktop/interface]\ntext-scaling-factor={float(factor)}\n")
+    tmp.replace(settings)
+
+
+def option(rest: list[str], name: str) -> str | None:
+    if name not in rest:
+        return None
+    index = rest.index(name)
+    if index + 1 >= len(rest):
+        raise SystemExit(f"{name} requires a value")
+    return rest[index + 1]
+
+
 def cmd_start(argv: list[str]) -> None:
     kv, rest = parse_args(argv)
     STATE_DIR.mkdir(parents=True, exist_ok=True)
@@ -418,6 +460,8 @@ def cmd_start(argv: list[str]) -> None:
                 "use it or `driver.py stop`"
             )
             return
+        size = option(rest, "--size")
+        window = parse_size(size) if size else None
         src = REPO
         if "--src" in rest:
             src = Path(rest[rest.index("--src") + 1]).resolve()
@@ -441,7 +485,9 @@ def cmd_start(argv: list[str]) -> None:
             except OSError:
                 pass
         APP_LOG.write_text("")
-        write_state(outputDir=str(OUTPUT_DIR))
+        write_state(outputDir=str(OUTPUT_DIR), profile=str(agent_job.profile_dir(src)))
+        # A profile keeps its settings, so an earlier run's text size goes.
+        set_text_scale(option(rest, "--text-scale") or "1")
         with DAEMON_LOG.open("w") as daemon_log:
             child = subprocess.Popen(
                 [sys.executable, str(Path(__file__).resolve()), "_serve", str(src), "--target", target,
@@ -466,6 +512,8 @@ def cmd_start(argv: list[str]) -> None:
                 print(f"  {status}")
                 last = status or ""
             if status == "running" and SOCK.exists():
+                if window:
+                    client("resize", window)
                 print(f"ready: appId={st.get('appId')} vm={st.get('vmService')}")
                 return
             if status in ("failed", "stopped") or child.poll() is not None:
@@ -535,6 +583,13 @@ def main(argv: list[str]) -> None:
     kv, positional = parse_args(rest)
     if cmd == "ss" and positional:
         kv["name"] = positional[0]
+    if cmd == "textscale":
+        set_text_scale(*positional[:1] or ["1"])
+        cmd, kv = "settle", {}
+    if cmd == "press" and positional:
+        kv["name"] = positional[0]
+    if cmd == "resize" and positional:
+        kv |= parse_size(positional[0])
     resp = client(cmd, kv)
     if "error" in resp:
         sys.exit(f"error: {resp['error']}")

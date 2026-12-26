@@ -8,7 +8,6 @@ import '../../chess/fen.dart';
 import '../../chess/game_filter.dart';
 import '../../chess/opening_index.dart' show indexedPlies;
 import '../../chess/pgn/game_tree.dart';
-import '../../chess/pgn/move_label.dart' show numberedMoves;
 import '../../chess/pgn/tree_edit.dart';
 import '../../chess/uci_move.dart';
 import '../../diagnostics/log.dart';
@@ -16,13 +15,14 @@ import '../../net/lichess_explorer.dart';
 import '../../storage/master_book.dart';
 import '../../storage/master_games_import.dart' show bookPlies;
 import '../../storage/settings_store.dart';
-import '../book/gap_walk.dart' show indexOfReply;
+import '../book/book_moves.dart' show BookMove;
 import '../document/document_session.dart';
 import '../latest.dart';
 import 'local_games.dart';
+import 'whole_games.dart';
 
 /// One move of the table: what the database counted, spelled for the
-/// position on the board, and whether the chapter plays it here.
+/// position on the board.
 final class ExplorerRow {
   const ExplorerRow({
     required this.uci,
@@ -33,12 +33,25 @@ final class ExplorerRow {
     required this.draws,
     required this.black,
     required this.after,
-    required this.inRepertoire,
   });
+
+  /// A move the player's book has here and the database does not list.
+  ExplorerRow.unlisted(BookMove move)
+    : this(
+        uci: move.uci,
+        san: move.san,
+        games: 0,
+        share: '',
+        white: 0,
+        draws: 0,
+        black: 0,
+        after: move.after,
+      );
 
   final String uci;
   final String san;
 
+  /// None for a move the database does not list ([ExplorerRow.unlisted]).
   final int games;
 
   /// `31%`, or `<1%`.
@@ -48,10 +61,35 @@ final class ExplorerRow {
   final int draws;
   final int black;
 
-  /// The position it leaves behind, for the small board under the pointer.
+  /// The position it leaves behind.
   final Fen after;
+}
 
-  final bool inRepertoire;
+/// [answer]'s moves as rows of the table, each spelled for [fen]; a move that
+/// cannot be played there is logged and left out.
+List<ExplorerRow> explorerRows(Fen fen, ExplorerAnswer answer) {
+  final rows = <ExplorerRow>[];
+  for (final move in answer.moves) {
+    final parsed = parseUci(move.uci);
+    final node = parsed == null ? null : moveNode(fen, parsed);
+    if (node == null) {
+      log.w('read the explorer move ${move.uci} at ${fen.value}');
+      continue;
+    }
+    rows.add(
+      ExplorerRow(
+        uci: move.uci,
+        san: node.san,
+        games: move.games,
+        share: formatShare(move.games, answer.total),
+        white: move.white,
+        draws: move.draws,
+        black: move.black,
+        after: node.fen,
+      ),
+    );
+  }
+  return List.unmodifiable(rows);
 }
 
 sealed class ExplorerState {
@@ -118,8 +156,9 @@ final class ExplorerFailed extends ExplorerState {
 /// send a request per ply. An online database is not asked past move 25, nor
 /// deeper on a line where three positions in a row had nothing. TWIC is on
 /// this machine and is asked everywhere; its table counts the games' first
-/// [bookPlies] plies only, so past them an empty answer says where the table
-/// stops and [deeperGames] is the way on to the games themselves. A fetch
+/// [bookPlies] plies only, so past them the games themselves are gone
+/// through ([WholeGames]), and until they are indexed an empty answer says
+/// where the table stops. [everyGame] is the way on to the games. A fetch
 /// that fails takes nothing away: what was cached stays cached, and a
 /// retry that fails leaves the rows it was refreshing on the screen with
 /// one line saying what went wrong.
@@ -143,6 +182,7 @@ final class Explorer extends ChangeNotifier {
     if (rememberChoice) _settings.addListener(_followTheSettings);
     _databases.thisFile.addListener(_followTheLocalGames);
     _databases.myGames.addListener(_followTheLocalGames);
+    _databases.twicChanged?.addListener(_followTheMasterGames);
     _followTheBoard();
   }
 
@@ -187,6 +227,9 @@ final class Explorer extends ChangeNotifier {
   Timer? _rest;
   final _asks = Latest();
   ({GameTree? tree, NodePath at})? _board;
+
+  /// Completed when what is being looked for is no longer wanted.
+  var _dropped = Completer<void>();
   bool _disposed = false;
 
   ExplorerState get state => _state;
@@ -233,35 +276,25 @@ final class Explorer extends ChangeNotifier {
   /// How many plies deep the position on the board is.
   int get ply => _session.cursor.fen.ply;
 
-  /// The board's line as rules for the Databases page, which reads whole
-  /// games: where TWIC's table is on show and the board is past what it
-  /// counts. Null where the table is the whole answer, and on a line from a
-  /// position of its own, which no master game starts from.
-  GameFilter? get deeperGames {
-    final tree = _session.tree;
-    if (_choiceNow.source != ExplorerSource.twic ||
-        _state is! ExplorerNothing && _state is! ExplorerShown ||
-        ply < bookPlies ||
-        tree == null ||
-        tree.rootFen != Fen.initial) {
-      return null;
-    }
-    return GameFilter(
-      rules: [
-        HeaderRule(
-          field: movesField,
-          rule: FilterRule.startsWith,
-          value: numberedMoves(tree.lineTo(_session.cursor.value)),
-        ),
-        if (_choiceNow.classicalOnly)
-          HeaderRule(
-            field: gameTypeField,
-            rule: FilterRule.equals,
-            value: gameTypes.first,
-          ),
-      ],
-    );
-  }
+  /// The rules for the Databases page to find every game that reached the
+  /// board's position, while TWIC is on show; null for the others.
+  GameFilter? get everyGame =>
+      _choiceNow.source != ExplorerSource.twic ||
+          _state is! ExplorerNothing && _state is! ExplorerShown
+      ? null
+      : _choiceNow.classicalOnly
+      ? classicalGames
+      : GameFilter.none;
+
+  /// Whether the rows on show are only of the games that got here by move
+  /// [countedMoves].
+  bool get countsFirstMoves => switch (_state) {
+    ExplorerShown(:final answer) =>
+      _choiceNow.source == ExplorerSource.twic &&
+          ply >= bookPlies &&
+          !answer.whole,
+    _ => false,
+  };
 
   /// Changes what is asked; the settings remember it.
   void choose(ExplorerChoice choice) {
@@ -308,8 +341,8 @@ final class Explorer extends ChangeNotifier {
     _followTheSession();
   }
 
-  /// Asks again when the board is somewhere else or the tree it marks the
-  /// rows against changed; a refusal, a flip or a save leaves the rows as
+  /// Asks again when the board is somewhere else or the document changed; a
+  /// refusal, a flip or a save leaves the rows as
   /// they are. A move just written tells this twice, cursor then chapter,
   /// and is asked about once.
   void _followTheBoard() {
@@ -324,9 +357,15 @@ final class Explorer extends ChangeNotifier {
     _followTheSession();
   }
 
+  void _drop() {
+    _rest?.cancel();
+    _dropped.complete();
+    _dropped = Completer();
+  }
+
   void _followTheSession() {
     if (_disposed) return;
-    _rest?.cancel();
+    _drop();
     // No pane shows the table: nothing is sent to a database or built for
     // it. The first pane to show it asks about the board then.
     if (!hasListeners) {
@@ -418,24 +457,38 @@ final class Explorer extends ChangeNotifier {
     if (_choiceNow.source.local) _followTheSession();
   }
 
+  /// The master games were added to, indexed or deleted: what TWIC said of
+  /// any position may be otherwise now.
+  void _followTheMasterGames() {
+    _answers.forgetAll(ExplorerSource.twic);
+    if (_choiceNow.source == ExplorerSource.twic) _followTheSession();
+  }
+
   /// Asks the chosen database about [fen], reached by [line]; the games on
   /// this machine are answered by [_showLocal] and never come here. [kept]
   /// is what stays on the screen if the answer does not come, with a line
   /// saying so.
   Future<void> _ask(Fen fen, ExplorerLine line, {ExplorerState? kept}) async {
     final ticket = _asks.begin();
+    final dropped = _dropped;
     final choice = _choiceNow;
     if (kept == null) _show(ExplorerAsking(choice.source));
     ExplorerAnswer? answer;
     String? problem;
     ExplorerRecovery? recovery;
     try {
-      (answer, problem, recovery) = await _databases.ask(fen, choice);
+      (answer, problem, recovery) = await _databases.ask(
+        fen,
+        choice,
+        cancel: dropped.future,
+      );
     } on Object catch (error) {
       log.e('ask ${choice.source.title} about ${fen.value}', error);
       problem = 'Could not ask ${choice.source.title}.';
     }
     if (ticket.overtaken) return;
+    // A lookup in the games stopped half way has nothing to remember.
+    if (choice.source == ExplorerSource.twic && dropped.isCompleted) return;
     if (answer != null) _answers.remember(fen, choice, answer, line);
     // The board has moved on, or another database was chosen: what is on
     // the screen now is about somewhere else, and a failure here is not.
@@ -454,51 +507,29 @@ final class Explorer extends ChangeNotifier {
   }
 
   ExplorerState _shown(Fen fen, ExplorerAnswer answer) {
-    if (answer.isEmpty) return ExplorerNothing(_nothingAt(fen));
-    final tree = _session.tree;
-    final siblings =
-        tree?.nodeAt(_session.cursor.value)?.children ?? tree?.children;
-    final rows = <ExplorerRow>[];
-    for (final move in answer.moves) {
-      final parsed = parseUci(move.uci);
-      final node = parsed == null ? null : moveNode(fen, parsed);
-      if (node == null) {
-        log.w('read the explorer move ${move.uci} at ${fen.value}');
-        continue;
-      }
-      rows.add(
-        ExplorerRow(
-          uci: move.uci,
-          san: node.san,
-          games: move.games,
-          share: formatShare(move.games, answer.total),
-          white: move.white,
-          draws: move.draws,
-          black: move.black,
-          after: node.fen,
-          inRepertoire:
-              siblings != null && indexOfReply(fen, siblings, move.uci) >= 0,
-        ),
-      );
+    // Every game may have ended here: there are no moves, but there are games.
+    if (answer.isEmpty && answer.games.isEmpty) {
+      return ExplorerNothing(_nothingAt(fen, whole: answer.whole));
     }
-    return ExplorerShown(List.unmodifiable(rows), answer);
+    return ExplorerShown(explorerRows(fen, answer), answer);
   }
 
   /// What an empty answer means: the tables of games on this machine know
   /// only the games' first moves, so past them they never say that there are
   /// no games.
-  String _nothingAt(Fen fen) {
+  String _nothingAt(Fen fen, {bool whole = false}) {
     if (_choiceNow.source != ExplorerSource.twic) {
       return _choiceNow.source.local && fen.ply >= indexedPlies
           ? 'Only the first ${indexedPlies ~/ 2} moves of each game are counted.'
           : 'No games found for this position.';
     }
-    if (fen.ply >= bookPlies) {
-      return 'The TWIC table stops at move $countedMoves.';
-    }
     final games = _choiceNow.classicalOnly
         ? 'classical TWIC games'
         : 'TWIC games';
+    if (whole) return 'No $games reached this position.';
+    if (fen.ply >= bookPlies) {
+      return 'The TWIC table stops at move $countedMoves.';
+    }
     return 'No $games reached this position by move $countedMoves.';
   }
 
@@ -528,7 +559,7 @@ final class Explorer extends ChangeNotifier {
   void removeListener(VoidCallback listener) {
     super.removeListener(listener);
     if (_disposed || hasListeners) return;
-    _rest?.cancel();
+    _drop();
     _board = null;
     _state = const ExplorerIdle();
     _notice = null;
@@ -539,11 +570,12 @@ final class Explorer extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _asks.close();
-    _rest?.cancel();
+    _drop();
     _session.anyChange.removeListener(_followTheBoard);
     _settings.removeListener(_followTheSettings);
     _databases.thisFile.removeListener(_followTheLocalGames);
     _databases.myGames.removeListener(_followTheLocalGames);
+    _databases.twicChanged?.removeListener(_followTheMasterGames);
     super.dispose();
   }
 }
@@ -619,6 +651,10 @@ final class ExplorerAnswers {
   void forget(Fen fen, ExplorerChoice choice) =>
       _cache.remove(_key(fen, choice));
 
+  /// Drops everything [source] has answered.
+  void forgetAll(ExplorerSource source) =>
+      _cache.removeWhere((key, _) => key.startsWith('${source.name}|'));
+
   /// The line's empty answers no longer stop anything: the user asked again
   /// or asked another database.
   void resetEmpties() => _emptyRun = 0;
@@ -649,10 +685,19 @@ final class ExplorerDatabases {
     required this._book,
     required this.thisFile,
     required this.myGames,
+    this._whole,
+    this.twicChanged,
   });
 
   final LichessExplorer _lichess;
   final MasterBook _book;
+
+  /// The master games read whole, where [_book] stops; null for none.
+  final WholeGames? _whole;
+
+  /// Notifies when the games on this machine that TWIC's answers are over
+  /// change; null when they never do.
+  final Listenable? twicChanged;
 
   /// `This file`: the open document's games ([FileTree]).
   final LocalGames thisFile;
@@ -670,16 +715,32 @@ final class ExplorerDatabases {
   /// What [choice] says about [fen], or the sentence saying why there is
   /// no answer: the online databases and TWIC, not the trees on this
   /// machine. A network failure names TWIC when the book is here.
+  ///
+  /// Past the first [bookPlies] plies, which are all TWIC's table counts,
+  /// and at a position none of its games had reached by then, the games
+  /// themselves are gone through when they are indexed; [cancel] stops that.
   Future<(ExplorerAnswer?, String?, ExplorerRecovery?)> ask(
     Fen fen,
-    ExplorerChoice choice,
-  ) async {
+    ExplorerChoice choice, {
+    Future<void>? cancel,
+  }) async {
     if (choice.source == ExplorerSource.twic) {
       return switch (await _book.lookup(
         fen,
         classicalOnly: choice.classicalOnly,
       )) {
-        BookFound(:final answer) => (answer, null, null),
+        BookFound(:final answer) => (
+          answer.isEmpty || fen.ply >= bookPlies
+              ? await _whole?.lookup(
+                      fen,
+                      classicalOnly: choice.classicalOnly,
+                      cancel: cancel,
+                    ) ??
+                    answer
+              : answer,
+          null,
+          null,
+        ),
         BookAbsent() => (
           null,
           'Download the TWIC database to explore master games offline.',

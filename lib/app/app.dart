@@ -177,8 +177,8 @@ class _ChessAutoPrepState extends State<ChessAutoPrep> {
 
   /// What the built-in build runs on: the CPU, or Core ML on Apple Silicon.
   static String get _builtInNote => Abi.current() == Abi.macosArm64
-      ? 'ships with the app; uses Core ML on this Mac'
-      : 'ships with the app; runs on the CPU';
+      ? 'Ships with the app; uses Core ML on this Mac'
+      : 'Ships with the app; runs on the CPU';
 
   /// The installed version, for Settings ▸ App and the licences; null
   /// until [AppUpdates.start] has read it, and when it cannot be.

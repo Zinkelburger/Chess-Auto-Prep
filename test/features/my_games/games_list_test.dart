@@ -1,3 +1,4 @@
+import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/features/my_games/game_book.dart';
 import 'package:chess_auto_prep/features/my_games/games_list.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
@@ -6,6 +7,7 @@ import 'package:chess_auto_prep/workspace/document/document_session.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/app_fonts.dart';
 import '../../support/book_fixture.dart';
 
 /// The Games and Openings lists over a real [GameBook] on scripted files: the games
@@ -15,8 +17,9 @@ void main() {
   late DocumentSaver saver;
   late DocumentSession session;
 
-  setUp(() {
+  setUp(() async {
     fixture = BookFixture();
+    await fixture.games.load();
     saver = DocumentSaver(fixture.store, delay: Duration.zero);
     session = DocumentSession(fixture.store, saver);
   });
@@ -49,7 +52,7 @@ void main() {
         book: fixture.book,
         session: session,
         byOpening: byOpening,
-        bookChip: const SizedBox.shrink(),
+        games: fixture.games,
         onOpen: opened.add,
       ),
     );
@@ -124,15 +127,65 @@ void main() {
     },
   );
 
+  testWidgets('the time controls are behind the filter, in the games and in '
+      'the openings, and are there still when they leave no game', (
+    tester,
+  ) async {
+    fixture.saveGames([
+      for (final game in savedGames)
+        game.replaceFirst('[UTCDate', '[TimeControl "180+0"]\n[UTCDate'),
+    ]);
+    await pumpPanel(tester);
+    expect(find.text('Bullet'), findsNothing);
+    await tester.tap(find.byTooltip('Time controls'));
+    await tester.pumpAndSettle();
+    await fixture.settings.update(
+      fixture.settings.value.copyWith(myGameSpeeds: {GameSpeed.blitz}),
+    );
+    await tester.pumpAndSettle();
+    FilterChip chip(String speed) =>
+        tester.widget(find.widgetWithText(FilterChip, speed));
+    expect(chip('Blitz').onSelected, isNull, reason: 'the only one on');
+    expect(chip('Bullet').selected, isFalse);
+    expect(find.text('5 games, newest first'), findsOneWidget);
+    // The saved games are all blitz.
+    await tester.tap(find.text('Bullet'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Blitz'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No games saved yet'), findsOneWidget);
+    expect(chip('Blitz').selected, isFalse);
+    await tester.tap(find.text('Blitz'));
+    await tester.pumpAndSettle();
+    expect(find.text('5 games, newest first'), findsOneWidget);
+    await pump(tester, const SizedBox.shrink());
+    await pumpPanel(tester, byOpening: true);
+    expect(find.text('5 games compared'), findsOneWidget);
+    expect(find.byTooltip('Time controls'), findsOneWidget);
+  });
+
+  testWidgets('the four time controls share a line of the list\'s column', (
+    tester,
+  ) async {
+    await tester.runAsync(loadAppFonts);
+    await pumpPanel(tester);
+    await tester.binding.setSurfaceSize(const Size(listColumnWidth, 600));
+    await tester.tap(find.byTooltip('Time controls'));
+    await tester.pumpAndSettle();
+    final tops = {
+      for (final speed in ['Bullet', 'Blitz', 'Rapid', 'Classical'])
+        tester.getTopLeft(find.widgetWithText(FilterChip, speed)).dy,
+    };
+    expect(tops, hasLength(1));
+  });
+
   testWidgets('says what is missing before there is anything to list', (
     tester,
   ) async {
     fixture.saveGames([]);
     await pumpPanel(tester);
-    expect(
-      find.text('No games saved yet. Get games above to download them.'),
-      findsOneWidget,
-    );
+    expect(find.text('No games saved yet.'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Get games'), findsOneWidget);
   });
 
   testWidgets('a later comparison that fails says so over the last one, '
@@ -151,6 +204,23 @@ void main() {
     expect(find.text('5 games, newest first'), findsOneWidget);
   });
 
+  testWidgets('the games that came last are first, in the list and in the '
+      'ways they left the book', (tester) async {
+    await fixture.cache.notes.update(
+      (notes) => notes.copyWith(
+        fresh: {'lichess_game0002', 'lichess_game0005', 'lichess_gone'},
+      ),
+    );
+    await pumpPanel(tester);
+    expect(find.text('New (2)'), findsOneWidget);
+    expect(find.text('Earlier (3)'), findsOneWidget);
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top('2026.09.18'), lessThan(top('Earlier (3)')));
+    expect(top('2026.09.20'), greaterThan(top('Earlier (3)')));
+    await pumpPanel(tester, byOpening: true);
+    expect(find.text('2 games, 1 new'), findsOneWidget);
+  });
+
   testWidgets('with larger text the two-line rows grow rather than cut '
       'their words', (tester) async {
     await tester.binding.setSurfaceSize(const Size(900, 700));
@@ -164,7 +234,7 @@ void main() {
             body: GamesList(
               book: fixture.book,
               session: session,
-              bookChip: const SizedBox.shrink(),
+              games: fixture.games,
               onOpen: (_) {},
             ),
           ),

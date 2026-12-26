@@ -99,21 +99,16 @@ final class FillLines {
         ? heading.rootMoves
         : const <String>[];
     final created = _clock();
-    final pins = chapterPins(chapter);
+    final known = chapterDecisions(chapter);
     final (plan, traps) = await foundIn(
       found.tree,
-      known: chapterDecisions(chapter),
-      pins: pins,
+      known: known,
+      pins: chapterPins(chapter),
     );
     if (plan.lines == 0) {
-      return (
-        const DraftNotWritten(
-          'The search found no line the chapter does not already have.',
-        ),
-        0,
-      );
+      return (const DraftNotWritten('The chapter already has these lines.'), 0);
     }
-    final lines = withTraps(plan, traps);
+    final lines = withTraps(plan, traps, known: known);
     await _scoreLineEnds(found.request, lineEnds(lines));
     final continued = withContinuations(lines, _bestLines);
     final names = await openings?.load() ?? Openings.none;
@@ -145,7 +140,7 @@ final class FillLines {
         openings: names,
       ),
     );
-    _draftLines = plan.lines;
+    _draftLines = lines.lines;
     final entry = _draftSave = _pending.accept<DraftPublication>(
       resource: draft,
       label: 'Generated draft',
@@ -154,7 +149,7 @@ final class FillLines {
     );
     final result = await entry.run();
     if (entry.committed) _draftSave = null;
-    return (result, plan.lines);
+    return (result, lines.lines);
   }
 
   /// Asks the engine for its best line at each of [ends] this session has

@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:math' as math;
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 
@@ -9,8 +9,11 @@ import '../ui/app_icons.dart';
 import '../ui/app_menu.dart';
 import '../ui/menu_entry.dart';
 import '../ui/pane_tabs.dart';
+import '../ui/shown_scrollbars.dart';
+import '../ui/text_scale.dart';
 import '../ui/theme.dart';
 import '../ui/tool_button.dart';
+import '../ui/workspace_sizes.dart';
 import 'action_layout.dart';
 import 'workspace_tabs.dart';
 
@@ -73,21 +76,20 @@ class _Panes {
   final ValueChanged<PaneTabDrag<WorkspaceTab>?> onDrag;
   final Widget Function(BuildContext, int, WorkspaceTab) body;
   final List<AppAction> Function()? actions;
-
-  /// Moves alone on the card is the page of a book: no strip and no frame,
-  /// the `+` in its corner.
-  bool get page =>
-      layout.count == 1 &&
-      layout.openIn(0).length == 1 &&
-      layout.openIn(0).single == WorkspaceTab.moves;
 }
 
-/// The width under which [tab] scrolls sideways: the moves wrap and
-/// the Expectimax pane folds its bar, so both go narrower than the rest.
+/// Moves alone on the card is the page of a book: no strip and no frame, and
+/// the `+` with the arrows under it ([PaneTools]).
+bool _isPage(ActionLayout layout) =>
+    layout.count == 1 &&
+    layout.openIn(0).length == 1 &&
+    layout.openIn(0).single == WorkspaceTab.moves;
+
+/// The width under which [tab] scrolls sideways, the last resort of a card
+/// too narrow and too low for its panes: the moves wrap at any width.
 double _leastWidth(WorkspaceTab tab) => switch (tab) {
   WorkspaceTab.moves || WorkspaceTab.analysis => paneMinWidth,
-  WorkspaceTab.search => searchPaneMinWidth,
-  _ => actionPaneMinWidth,
+  _ => toolPaneMinWidth,
 };
 
 class _Grid extends StatelessWidget {
@@ -104,7 +106,9 @@ class _Grid extends StatelessWidget {
 }
 
 /// Two panes at the split's share, with the gap between them as the
-/// divider: dragged, it moves the share, which the layout keeps.
+/// divider: dragged, it moves the share, which the layout keeps. Panes side
+/// by side with less than their least width stand one above the other for as
+/// long as the card is that narrow; the layout keeps how they were arranged.
 class _Split extends StatelessWidget {
   const _Split({required this.panes, required this.node});
 
@@ -113,13 +117,28 @@ class _Split extends StatelessWidget {
 
   ActionLayout get layout => panes.layout;
 
+  /// Whether the panes of [node] are side by side in [room]. A room too low
+  /// to stack them as well has them the way they are squeezed less.
+  bool _across(BoxConstraints room, double scale) {
+    if (node.direction != PaneSplitDirection.right) return false;
+    final wide = room.maxWidth / _minimum(node, true, scale);
+    final stacked =
+        _minimum(node.first, false, scale) +
+        _minimum(node.second, false, scale) +
+        paneGap;
+    return wide >= 1 || room.maxHeight / stacked < min(1, wide);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final across = node.direction == PaneSplitDirection.right;
-    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final scale = textScaleOf(context);
     return LayoutBuilder(
       builder: (context, room) {
-        final total = across ? room.maxWidth : room.maxHeight;
+        final across = _across(room, scale);
+        final total = max(
+          0.0,
+          (across ? room.maxWidth : room.maxHeight) - paneGap,
+        );
         final (minimum, maximum) = _bounds(node, total, across, scale);
         final first = (total * node.share).clamp(minimum, maximum);
         return Stack(
@@ -133,6 +152,7 @@ class _Split extends StatelessWidget {
                   height: across ? null : first,
                   child: _Grid(panes: panes, node: node.first),
                 ),
+                const SizedBox.square(dimension: paneGap),
                 Expanded(
                   child: _Grid(panes: panes, node: node.second),
                 ),
@@ -143,10 +163,10 @@ class _Split extends StatelessWidget {
                 'pane-divider-${node.first.indices.first}-'
                 '${node.second.indices.first}',
               ),
-              left: across ? first - paneDividerGrab : 0,
-              top: across ? 0 : first - paneDividerGrab,
-              width: across ? 2 * paneDividerGrab : room.maxWidth,
-              height: across ? room.maxHeight : 2 * paneDividerGrab,
+              left: across ? first : 0,
+              top: across ? 0 : first,
+              width: across ? paneGap : room.maxWidth,
+              height: across ? room.maxHeight : paneGap,
               child: MouseRegion(
                 cursor: across
                     ? SystemMouseCursors.resizeColumn
@@ -192,15 +212,10 @@ class _Split extends StatelessWidget {
       final first = _minimum(node.first, across, scale);
       final second = _minimum(node.second, across, scale);
       return (node.direction == PaneSplitDirection.right) == across
-          ? first + second
-          : math.max(first, second);
+          ? first + second + paneGap
+          : max(first, second);
     }
-    if (!across) return paneMinWidth;
-    final tab = layout.pane((node as ActionPaneLeaf).index).selected;
-    final width = tab == WorkspaceTab.moves
-        ? movesPaneComfortWidth
-        : _leastWidth(tab);
-    return width * scale + 2 * Space.xs;
+    return across ? toolPaneMinWidth * scale : paneMinHeight;
   }
 
   void _resize(double by, double total, bool across, double scale) {
@@ -240,23 +255,10 @@ class _Pane extends StatelessWidget {
     final tabs = layout.pane(index);
     final scheme = Theme.of(context).colorScheme;
     final drag = panes.drag;
-    if (panes.page) {
-      return Stack(
+    if (_isPage(layout)) {
+      return KeyedSubtree(
         key: ValueKey('action-pane-$index'),
-        fit: StackFit.expand,
-        children: [
-          _PaneBody(panes: panes, index: index, tab: tabs.selected),
-          Positioned(
-            top: Space.xs,
-            right: Space.xs,
-            // The card's own colour: moves scrolled under the button would
-            // be written through its words.
-            child: ColoredBox(
-              color: scheme.surfaceContainerLowest,
-              child: _PaneMenu(panes: panes, index: index, labeled: true),
-            ),
-          ),
-        ],
+        child: _PaneBody(panes: panes, index: index, tab: tabs.selected),
       );
     }
     return Listener(
@@ -268,41 +270,34 @@ class _Pane extends StatelessWidget {
         // A Material, not a decorated box: list rows in the tabs paint
         // their hover and ink on the nearest Material, which must be this
         // pane's surface rather than something beneath it.
-        child: Padding(
-          padding: const EdgeInsets.all(Space.xs),
-          child: Material(
-            key: ValueKey('action-pane-$index'),
-            color: scheme.surface,
-            shape: RoundedRectangleBorder(
-              side: BorderSide(
-                color: layout.active == index && layout.count > 1
-                    ? activePaneBorder
-                    : scheme.outlineVariant,
-              ),
-              borderRadius: BorderRadius.circular(paneTabRadius),
+        child: Material(
+          key: ValueKey('action-pane-$index'),
+          color: scheme.surfaceContainerLowest,
+          shape: RoundedRectangleBorder(
+            side: BorderSide(
+              color: layout.active == index && layout.count > 1
+                  ? activePaneBorder
+                  : scheme.outlineVariant,
             ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                _PaneHeader(panes: panes, index: index),
-                const Divider(height: 1),
-                Expanded(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (!layout.isEmpty(index))
-                        _PaneBody(
-                          panes: panes,
-                          index: index,
-                          tab: tabs.selected,
-                        ),
-                      if (drag != null && layout.sourceOf(drag.source) != null)
-                        _Docking(panes: panes, index: index, drag: drag),
-                    ],
-                  ),
+            borderRadius: BorderRadius.circular(readingCardRadius),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              _PaneHeader(panes: panes, index: index),
+              const Divider(height: 1),
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (!layout.isEmpty(index))
+                      _PaneBody(panes: panes, index: index, tab: tabs.selected),
+                    if (drag != null && layout.sourceOf(drag.source) != null)
+                      _Docking(panes: panes, index: index, drag: drag),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -310,7 +305,9 @@ class _Pane extends StatelessWidget {
   }
 }
 
-class _PaneBody extends StatelessWidget {
+/// A tab's body in its pane. What it holds more of than it shows has a
+/// scrollbar in sight, up and down or, at the last resort, sideways.
+class _PaneBody extends StatefulWidget {
   const _PaneBody({
     required this.panes,
     required this.index,
@@ -322,13 +319,35 @@ class _PaneBody extends StatelessWidget {
   final WorkspaceTab tab;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, size) => SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: SizedBox(
-        width: math.max(_leastWidth(tab), size.maxWidth),
-        height: size.maxHeight,
-        child: panes.body(context, index, tab),
+  State<_PaneBody> createState() => _PaneBodyState();
+}
+
+class _PaneBodyState extends State<_PaneBody> {
+  final _sideways = ScrollController();
+
+  @override
+  void dispose() {
+    _sideways.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ShownScrollbars(
+    child: LayoutBuilder(
+      builder: (context, size) => Scrollbar(
+        controller: _sideways,
+        // Not for what scrolls inside the body.
+        notificationPredicate: (scroll) =>
+            scroll.depth == 0 && scroll.metrics.axis == Axis.horizontal,
+        child: SingleChildScrollView(
+          controller: _sideways,
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: max(_leastWidth(widget.tab), size.maxWidth),
+            height: size.maxHeight,
+            child: widget.panes.body(context, widget.index, widget.tab),
+          ),
+        ),
       ),
     ),
   );
@@ -352,11 +371,11 @@ class _PaneHeader extends StatelessWidget {
               panes: panes,
               index: index,
               strip: panes.layout.isEmpty(index)
-                  ? const SizedBox(height: paneTabHeight)
+                  ? SizedBox(height: paneTabExtent(context))
                   : _Strip(panes: panes, index: index),
             ),
           ),
-          _PaneMenu(panes: panes, index: index),
+          _PaneMenu(layout: panes.layout, actions: panes.actions, index: index),
         ],
       ),
     );
@@ -454,24 +473,63 @@ class _Strip extends StatelessWidget {
   }
 }
 
+/// `+ Tools` for a page, which has no tab row to hold its `+`: at the end of
+/// the row with the arrows, where it covers none of the words. [compact], it
+/// is the symbol alone. Its room is kept while the card has panes instead, so
+/// the arrows stay where they are as a tool is opened.
+class PaneTools extends StatelessWidget {
+  const PaneTools({
+    super.key,
+    required this.layout,
+    this.actions,
+    this.compact = false,
+  });
+
+  final ActionLayout layout;
+  final List<AppAction> Function()? actions;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: layout,
+    builder: (context, _) => _isPage(layout)
+        ? _PaneMenu(
+            layout: layout,
+            actions: actions,
+            index: 0,
+            labeled: !compact,
+          )
+        : const SizedBox.shrink(),
+  );
+}
+
 /// The pane's `+`: every tab the mode has, opened as the layout opens a
 /// picked tab, then an empty pane and the ways to have fewer.
-class _PaneMenu extends StatelessWidget {
+class _PaneMenu extends StatefulWidget {
   const _PaneMenu({
-    required this.panes,
+    required this.layout,
+    required this.actions,
     required this.index,
     this.labeled = false,
   });
 
-  final _Panes panes;
+  final ActionLayout layout;
+  final List<AppAction> Function()? actions;
   final int index;
   final bool labeled;
 
   @override
+  State<_PaneMenu> createState() => _PaneMenuState();
+}
+
+class _PaneMenuState extends State<_PaneMenu> {
+  @override
   Widget build(BuildContext context) {
-    final layout = panes.layout;
+    final _PaneMenu(:layout, :actions, :index, :labeled) = widget;
     final tabs = layout.pane(index);
     return AppMenu(
+      // The mode's entries say how things stand now: `Engine on` or `off`.
+      onOpen: () => setState(() {}),
       children: alignMenu([
         for (final tab in tabs.tabs)
           MenuEntry(
@@ -479,8 +537,7 @@ class _PaneMenu extends StatelessWidget {
             () => layout.open(index, tab.id),
             alternatives: layout.destinations(tab.id),
           ),
-        if (panes.actions?.call() case final actions?
-            when actions.isNotEmpty) ...[
+        if (actions?.call() case final actions? when actions.isNotEmpty) ...[
           const Divider(height: 1),
           for (final action in actions) MenuEntry.action(action),
         ],
@@ -533,7 +590,7 @@ class _MenuButton extends StatelessWidget {
             message: tip,
             child: TextButton.icon(
               icon: const Icon(AppIcons.add, size: IconSize.menu),
-              label: const Text('Tools'),
+              label: const Text('Tools', maxLines: 1, softWrap: false),
               onPressed: toggle,
             ),
           )

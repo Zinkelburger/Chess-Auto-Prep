@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../chess/lichess_game_link.dart';
 import '../chess/pgn/analysis_board.dart' show analysisBoard;
 import '../chess/pgn/tree_edit.dart' show pathOfSans;
 import '../features/library/library.dart';
@@ -12,7 +13,6 @@ import '../ui/app_keys.dart';
 import '../ui/choice_dialog.dart';
 import '../ui/name_dialog.dart';
 import '../workspace/board/board_editor.dart';
-import '../workspace/document/study_drafts.dart';
 import '../workspace/workspace.dart';
 import 'mode.dart';
 import 'workspace_requests.dart';
@@ -36,7 +36,7 @@ final class BoardDoors {
   /// Whether the Analysis tab is the board on screen.
   final bool Function() inspecting;
 
-  /// Ctrl+V, or Actions ▸ Paste FEN for [positionOnly].
+  /// Ctrl+V, or Board ▸ Paste FEN for [positionOnly].
   Future<void> paste({bool positionOnly = false}) async {
     final inspection = workspace.inspection;
     if (inspection == null || !inspecting()) {
@@ -48,13 +48,20 @@ final class BoardDoors {
     final session = workspace.session;
     final source = session.source ?? session.analysisPage;
     final game = session.game;
-    final text = await requests.input.clipboard() ?? '';
-    if (!inspecting() ||
+    bool left() =>
+        !inspecting() ||
         source != (session.source ?? session.analysisPage) ||
-        game != session.game) {
+        game != session.game;
+    final text = await requests.input.clipboard() ?? '';
+    if (left()) return;
+    final link = positionOnly ? null : LichessGameLink.of(text);
+    if (link == null) {
+      requests.say(await inspection.paste(text, positionOnly: positionOnly));
       return;
     }
-    requests.say(await inspection.paste(text, positionOnly: positionOnly));
+    final linked = await requests.analysis.linkedGame(link);
+    if (linked == null || left()) return;
+    requests.say(await inspection.paste(linked, link: link));
   }
 
   /// [screen], a mode's own, with Ctrl+V answered there too — it says why
@@ -100,8 +107,10 @@ final class BoardDoors {
   }
 
   /// A find's position in the open chapter when the chapter plays its line
-  /// that far, else its line on an analysis board at its position.
-  void openFind(KeptFind kept) {
+  /// that far, else its line on an analysis board at its position. [before]
+  /// stops a move earlier, where the move the find is about is to be played.
+  void openFind(KeptFind kept, {bool before = false}) {
+    final ply = before ? kept.find.keyPly : kept.find.ply;
     workspace.finds.select(kept.id);
     final session = workspace.session;
     final tree = session.tree;
@@ -109,10 +118,7 @@ final class BoardDoors {
         session.source != null &&
         tree != null &&
         tree.rootFen.position == kept.rootFen.position) {
-      final path = pathOfSans(
-        tree,
-        kept.find.sans.take(kept.find.ply).toList(),
-      );
+      final path = pathOfSans(tree, kept.find.sans.take(ply).toList());
       if (path != null) {
         session.cursor.goTo(path);
         return;
@@ -122,39 +128,39 @@ final class BoardDoors {
       requests.analysis.openLine(
         root: kept.rootFen,
         sans: kept.find.sans,
-        ply: kept.find.ply,
+        ply: ply,
         side: kept.side,
       ),
     );
   }
 
-  /// Paste and Set up, for the Actions menu. [paste] is false where Ctrl+V
+  /// Set up and Paste, for the Board menu. [paste] is false where Ctrl+V
   /// makes a repertoire of a PGN: the entry is then the FEN-only paste.
   List<AppAction> entries(BuildContext context, {bool paste = true}) => [
+    AppAction(
+      'Edit position…',
+      () => unawaited(setUp(context)),
+      menu: TopMenu.board,
+    ),
     paste
         ? AppAction(
             AppKey.paste.action,
             () => unawaited(this.paste()),
             shortcut: AppKey.paste.label,
-            group: 'Board',
+            menu: TopMenu.board,
           )
         : AppAction(
             'Paste FEN',
             () => unawaited(this.paste(positionOnly: true)),
-            group: 'Board',
+            menu: TopMenu.board,
           ),
-    AppAction(
-      'Edit position…',
-      () => unawaited(setUp(context)),
-      group: 'Board',
-    ),
   ];
 }
 
-/// The analysis board's doors in the Actions menu: back to it, a new one
-/// from the position on the board, the clipboard and the board editor, and
-/// — while it is up — the two ways to keep it. Each way to keep it asks two
-/// questions, one dialog each: where, then what to call it.
+/// The analysis board's doors in the menus: a new one from the position on
+/// the board, the board editor and the clipboard, and — while it is up in
+/// Repertoires — the way to keep it, which asks two questions, one dialog
+/// each: where, then what to call it.
 List<AppAction> boardActions(
   BuildContext context, {
   required BoardDoors doors,
@@ -171,21 +177,15 @@ List<AppAction> boardActions(
         AppKey.analysisBoard.action,
         onAnalyze,
         shortcut: AppKey.analysisBoard.label,
-        group: 'Board',
+        menu: TopMenu.board,
       ),
     // In Repertoires Ctrl+V makes a repertoire of a PGN, which the file entry offers; the board takes a FEN.
     ...doors.entries(context, paste: scratch || !inLibrary),
-    if (scratch && requests.mode == Mode.repertoires)
+    if (scratch && inLibrary)
       AppAction(
         'Save to repertoire…',
         () => unawaited(saveBoardToRepertoire(context, doors, library)),
-        group: 'Document',
-      ),
-    if (scratch && requests.mode == Mode.study)
-      AppAction(
-        'Add game to study…',
-        () => unawaited(requests.addToStudy([?gameDraft(session)])),
-        group: 'Document',
+        menu: TopMenu.file,
       ),
   ];
 }

@@ -1,0 +1,513 @@
+# What `app_walkthrough.py` does, one picture per step.
+#
+# [Section]     may be run alone (--only), so it starts by going to its mode
+# step-name     the picture's name
+#   command     an app_driver.py command, or
+#               mode NAME, menu TARGET (a right click), pause SECONDS,
+#               move SAN (typed with the keys, no field clicked), or
+#               row NAME (in a list, not the tab over it that says the same)
+#   try ...     a command whose exact target is only there at some sizes
+#   when FILE   leave the step out when Documents has no such file
+#   then ...    done after the picture, to clear the way
+
+[Start]
+first-launch
+  wait text=Petroff
+mode-menu
+  tap x=150 y=20
+  then press Escape
+
+[Repertoires]
+repertoires-list
+  mode Repertoires
+  try tap tooltip=Repertoires
+  wait text=Petroff
+repertoires-row-menu
+  menu text=Petroff
+  then press Escape
+repertoires-chapter-start
+  tap text=Petroff
+  tap text=Main
+  pause 1
+repertoires-edit-mid-line
+  tap text=8...
+  pause 1
+repertoires-file-menu
+  tap text=File
+  then press Escape
+repertoires-board-menu
+  tap text=Board
+  then press Escape
+repertoires-repertoire-menu
+  tap text=Repertoire
+  then press Escape
+repertoires-edit-plus-menu
+  tap tooltip="Open tools and arrange panes"
+  then press Escape
+repertoires-move-menu
+  menu text="6. Bd3"
+  then press Escape
+repertoires-read
+  tap text=Read
+repertoires-read-unsaved
+  tap tooltip="Start (Home)"
+  move d4
+  pause 1
+repertoires-discard-dialog
+  tap text=Discard
+  then tap text="Discard changes"
+repertoires-notes-replies
+  tap text=Edit
+  tap text="3... d6"
+  tap tooltip="Open tools and arrange panes"
+  tap text=Notes
+  tap tooltip="Open tools and arrange panes"
+  tap text=Replies
+  pause 4
+repertoires-replies-explorer-below
+  tap tooltip="Show the opening book under the moves"
+  pause 2
+  then tap tooltip="Hide the opening book"
+repertoires-explorer-masters-offline
+  tap tooltip="Open tools and arrange panes"
+  tap text=Explorer
+  pause 4
+repertoires-explorer-twic
+  try tap text=TWIC
+  try type text=TWIC field=Masters submit=true
+  pause 3
+repertoires-audit-done
+  tap text=Repertoire
+  tap text="Audit this chapter"
+  wait text=Checked timeout=90000
+repertoires-expectimax-running
+  try tap tooltip="1 more tab"
+  try tap tooltip="2 more tabs"
+  tap text=Expectimax
+  tap tooltip="Start (Home)"
+  tap tooltip="Forward (→)"
+  type text=2 tooltip="Half-moves searched"
+  tap tooltip="Search from the board"
+  pause 2
+repertoires-expectimax-result
+  wait text=Finished timeout=120000
+repertoires-expectimax-settings
+  tap tooltip="Expectimax settings"
+  then tap tooltip="Show results"
+repertoires-positions-found
+  tap tooltip="Positions the searches found"
+  pause 1
+  then tap tooltip="Back to the list"
+repertoires-engine-on
+  tap tooltip="Turn engine on"
+  wait text="Depth 1" timeout=20000
+  pause 3
+  then tap tooltip="Turn engine off"
+repertoires-new-chapter-dialog
+  tap text=File
+  tap text="New chapter…"
+  then press Escape
+repertoires-edit-position-dialog
+  tap text=Board
+  tap text="Edit position…"
+  then press Escape
+repertoires-opening-books-empty
+  try tap tooltip=Repertoires
+  tap tooltip="More actions"
+  tap text="Edit opening books"
+  pause 1
+repertoires-opening-book
+  tap text="New opening book…"
+  type text="Club Open"
+  tap text=Create
+  pause 1
+  then tap tooltip="Book actions"
+  then tap text="Stop using"
+  then tap tooltip="Back to repertoires"
+repertoires-deleted-chapters-empty
+  try tap tooltip=Repertoires
+  tap tooltip="More actions"
+  tap text="Deleted chapters"
+  pause 1
+  then tap tooltip="Back to repertoires"
+repertoires-version-history
+  try tap tooltip=Chapters
+  menu text="First steps"
+  tap text="Version history…"
+  pause 1
+  then press Escape
+repertoires-course-chapter
+  when repertoires/King's Indian (ChessDB)
+  try tap tooltip=Repertoires
+  type text="King's Indian (ChessDB)" tooltip="Search repertoires"
+  pause 1
+  tap text="King's Indian (ChessDB)"
+  pause 1
+  tap text="Model games"
+  pause 2
+repertoires-course-outline
+  when repertoires/King's Indian (ChessDB)
+  try tap tooltip=Chapters
+  pause 1
+
+[Train]
+train-home
+  mode Repertoires
+  try tap tooltip=Repertoires
+  wait text=Petroff
+  type text=Petroff tooltip="Search repertoires"
+  pause 1
+  row Petroff
+  pause 1
+  tap text="First steps"
+  tap text=Train
+  wait text="Learn 1"
+train-lesson-shown
+  tap text="Learn 1"
+  pause 3
+train-lesson-line-menu
+  tap tooltip="Line actions"
+  then press Escape
+train-lesson-your-turn
+  tap text=Next
+  pause 2
+train-lesson-right-answer
+  move e4 settle=false
+  pause 0.3
+train-lesson-paused
+  pause 2
+  tap text=Read
+  pause 1
+train-lesson-wrong-answer
+  tap text=Train
+  tap text=Resume
+  tap text=Next
+  move Nf3
+  wait text="Remember 3.Bc4"
+  tap text=Next
+  move Bc4
+  pause 2
+  move d4 settle=false
+  pause 0.3
+train-sitting-over
+  # The move missed is shown until Next plays it.
+  tap text=Next
+  pause 2
+  move Nf3
+  pause 2
+  move Bc4
+  wait text="Missed moves again · 1 left"
+  move e4
+  # Missed once, the line comes round again, by its first move alone.
+  wait text="Reviewing"
+  move e4
+  wait text="Back to lines"
+train-settings
+  tap text="Back to lines"
+  tap tooltip="Training actions"
+  tap text="Training settings…"
+  then press Escape
+
+[PGN Viewer]
+viewer-recent-files
+  mode "PGN Viewer"
+  wait text="Annotated classics"
+viewer-annotated-game
+  tap text="Annotated classics"
+  pause 2
+viewer-annotated-mid-game
+  scroll text="Played in a box" dy=700
+  tap text="9. Bg5"
+  pause 1
+viewer-move-menu
+  menu text="9. Bg5"
+  then press Escape
+viewer-tools-menu
+  tap tooltip="Open tools and arrange panes"
+  then press Escape
+viewer-game-menu
+  tap text=Game
+  then press Escape
+viewer-review-graph
+  tap tooltip="Open tools and arrange panes"
+  tap text="Game review"
+  pause 1
+viewer-edit
+  tap text=Edit
+  pause 1
+viewer-solitaire-setup
+  tap tooltip="Open tools and arrange panes" index=1
+  tap text=Solitaire
+  pause 1
+viewer-solitaire-playing
+  tap text="Start solitaire"
+  pause 2
+viewer-solitaire-wrong-guess
+  move a3
+  pause 4
+  then press Escape
+  then pause 1
+  then try tap text=Read
+viewer-long-list
+  when pgn_collections/Fischer.pgn
+  tap text=File
+  tap text="Close file"
+  tap text=Fischer
+  pause 3
+viewer-file-menu
+  tap tooltip="File actions"
+  then press Escape
+viewer-search-list
+  when pgn_collections/Fischer.pgn
+  type text=Spassky tooltip="Search games"
+  pause 1
+  then type text="" tooltip="Search games"
+viewer-filter
+  when pgn_collections/Fischer.pgn
+  tap tooltip="Filter games"
+  pause 1
+  type text=Tal field="" index=1
+  pause 2
+viewer-course
+  when pgn_collections/LTR King's Indian Defense Part 2 - Gawain Jones.pgn
+  tap text=File
+  tap text="Close file"
+  tap tooltip="LTR King's Indian Defense Part 2 - Gawain Jones.pgn"
+  pause 4
+viewer-game-number
+  when pgn_collections/LTR King's Indian Defense Part 2 - Gawain Jones.pgn
+  type text=1813 tooltip="Game number" submit=true
+  pause 2
+
+[Study]
+study-list
+  mode Study
+  wait text="Rook endings"
+study-list-empty-search
+  type text=zzz tooltip="Search studies"
+  pause 1
+  then type text="" tooltip="Search studies"
+study-chapter
+  tap text="Rook endings"
+  pause 2
+study-chapter-menu
+  tap tooltip="Study actions"
+  then press Escape
+study-new-chapter-dialog
+  tap text=File
+  tap text="New chapter…"
+  then press Escape
+study-read
+  tap text=Read
+  tap text="2. Rd4"
+  pause 1
+study-explorer
+  tap tooltip="Open tools and arrange panes"
+  tap text=Explorer
+  pause 2
+study-train
+  tap tooltip="Open tools and arrange panes"
+  tap text=Train
+  pause 2
+
+[My games]
+my-games-list
+  mode "My games"
+  wait text="newest first" timeout=60000
+  pause 2
+my-games-game
+  tap text=" vs "
+  pause 2
+my-games-book
+  tap text=Book
+  pause 1
+my-games-review
+  tap text=Review
+  pause 1
+my-games-openings
+  tap text=Openings
+  pause 1
+my-games-puzzles
+  tap text=Puzzles
+  pause 1
+my-games-puzzle-filters
+  tap tooltip=Filters
+  pause 1
+  then tap tooltip=Filters
+my-games-puzzle-solving
+  tap text=Play
+  pause 2
+my-games-puzzle-wrong
+  move a6
+  move Kg7
+  pause 1
+my-games-puzzle-solution
+  tap text="Show solution"
+  pause 1
+my-games-puzzle-recap
+  tap text="End session"
+  pause 1
+  then try tap text=Done
+my-games-accounts-dialog
+  tap text=File
+  tap text="My accounts…"
+  then press Escape
+my-games-get-games-offline
+  tap text=Games
+  tap tooltip="Get the games you played"
+  pause 6
+
+[Players]
+players-list
+  mode Players
+  pause 2
+players-row-menu
+  tap tooltip="Player actions"
+  then press Escape
+players-add-dialog
+  tap text="Add player…"
+  then press Escape
+players-paste-dialog
+  tap text="Paste players…"
+  then press Escape
+players-groups
+  tap text=Groups
+  pause 1
+players-group
+  try tap text="Upcoming Open"
+  try tap text="Club Open"
+  pause 1
+players-group-menu
+  tap tooltip="More actions"
+  then press Escape
+players-person-no-games
+  tap text="Denys Shmelov"
+  pause 2
+  then tap tooltip="Back to"
+players-person
+  when games_library/chesscom_bigmanarkhangelsk.pgn
+  try tap tooltip="Back to groups"
+  tap text="All players"
+  tap text=BigManArkhangelsk
+  pause 5
+  tap text=e4
+  pause 1
+players-person-findings
+  when games_library/chesscom_bigmanarkhangelsk.pgn
+  tap text=Findings
+  pause 1
+players-person-games
+  when games_library/chesscom_bigmanarkhangelsk.pgn
+  tap text=Games index=2
+  pause 1
+players-person-my-book
+  when games_library/chesscom_bigmanarkhangelsk.pgn
+  tap text="My book"
+  pause 1
+players-get-games-dialog
+  when games_library/chesscom_bigmanarkhangelsk.pgn
+  tap tooltip="Player actions"
+  tap text="Get games…"
+  then press Escape
+
+[Databases]
+databases-games
+  mode Databases
+  pause 3
+databases-player-rule
+  type text=Carlsen field="" 
+  pause 6
+databases-rules
+  tap text=Filters
+  pause 1
+databases-no-match
+  type text=Zzyzx field=Carlsen
+  pause 6
+databases-storage-dialog
+  tap text=File
+  tap text=Storage…
+  pause 1
+  then press Escape
+databases-download-dialog
+  tap text=File
+  tap text="Download TWIC…"
+  pause 2
+  then press Escape
+
+[Engine tournament]
+tournament-finished
+  mode "Engine tournament"
+  pause 2
+tournament-rating-statistics
+  tap text="Show rating statistics"
+  pause 1
+tournament-new-dialog
+  tap text="New tournament…"
+  pause 1
+  then press Escape
+tournament-engines-dialog
+  tap text="Engines…"
+  pause 1
+tournament-engine-editor
+  tap text="Add UCI engine…"
+  pause 1
+  then press Escape
+  then press Escape
+tournament-delete-dialog
+  tap tooltip="Delete tournament…"
+  then press Escape
+tournament-no-match
+  type text=zzz tooltip="Name, engine or opening"
+  pause 1
+  then type text="" tooltip="Name, engine or opening"
+
+[Bughouse]
+bughouse-one-board
+  mode Bughouse
+  pause 2
+bughouse-engine-on
+  tap tooltip="Turn engine on"
+  pause 14
+bughouse-line-played
+  tap text="1. "
+  pause 14
+  then tap tooltip="Turn engine off"
+bughouse-two-boards
+  tap text="2 boards"
+  pause 1
+bughouse-board-menu
+  tap text=Board
+  then press Escape
+bughouse-edit-position
+  tap text="Edit position…"
+  pause 1
+  then press Escape
+
+[Settings]
+settings-look
+  # A page that says none of the places' names behind the dialog.
+  mode Databases
+  tap tooltip="Settings (Ctrl+,)"
+settings-training
+  tap text=Training
+settings-engine
+  tap text=Engine
+settings-bughouse
+  tap text=Bughouse
+settings-repertoire
+  tap text=Repertoire
+settings-expectimax
+  scroll text=Repertoire dy=500
+  tap text=Expectimax
+settings-files
+  tap text=Files
+settings-accounts
+  tap text=Accounts
+settings-app
+  tap text=App
+settings-shortcuts
+  tap text=Shortcuts
+settings-search-nothing
+  type text=zzz tooltip="Search settings"
+  pause 1
+  then press Escape

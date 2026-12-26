@@ -84,8 +84,13 @@ void main() {
     await pumpPane(tester);
     await show(tester, 0);
     expect(find.text('Me (2080) – Rival'), findsOneWidget);
-    expect(find.text('0-1 · 2026.09.20'), findsOneWidget);
-    expect(find.text('4.Qe2??', findRichText: true), findsOneWidget);
+    expect(find.text('2026.09.20'), findsOneWidget);
+    expect(
+      find.textContaining('0-1'),
+      findsNothing,
+      reason: 'how the game ended is part of the answer',
+    );
+    expect(find.text('4. Qe2??', findRichText: true), findsOneWidget);
     expect(find.text('e5', findRichText: true), findsOneWidget);
     expect(
       find.text('Nd4', findRichText: true),
@@ -93,18 +98,19 @@ void main() {
       reason: 'what came of the move is part of the answer',
     );
     expect(find.text('Open the game'), findsNothing);
-    await tester.tap(find.text('1.e4', findRichText: true));
+    await tester.tap(find.text('1. e4', findRichText: true));
     expect(opened, isEmpty, reason: 'the game waits for the answer');
 
     w.trainer.showSolution();
     await tester.pumpAndSettle();
+    expect(find.text('0-1 · 2026.09.20'), findsOneWidget);
     expect(find.text('Nd4', findRichText: true), findsOneWidget);
     await tester.tap(find.text('Open the game'));
     expect(opened.single.$1.index, 0);
     expect(opened.single.$2, isNull, reason: 'at the puzzle');
 
     // A move clicked opens the game just after it.
-    await tester.tap(find.text('1.e4', findRichText: true));
+    await tester.tap(find.text('1. e4', findRichText: true));
     expect(opened.last.$2, 1);
   });
 
@@ -146,10 +152,10 @@ void main() {
     saveGame(_savedGame.replaceFirst(RegExp(r'1\. e4.*'), '1. d4 d5 0-1'));
     await pumpPane(tester);
     await show(tester, 0);
-    expect(find.text('1.d4', findRichText: true), findsNothing);
+    expect(find.text('1. d4', findRichText: true), findsNothing);
     w.trainer.showSolution();
     await tester.pumpAndSettle();
-    expect(find.text('1.d4', findRichText: true), findsOneWidget);
+    expect(find.text('1. d4', findRichText: true), findsOneWidget);
     await tester.tap(find.text('Open the game'));
     expect(opened.single.$2, isNull);
   });
@@ -191,7 +197,7 @@ void main() {
 
     await show(tester, 0);
     await tester.pumpAndSettle();
-    final qe2 = find.text('64.Qe2??', findRichText: true);
+    final qe2 = find.text('64. Qe2??', findRichText: true);
     expect(qe2, findsOneWidget);
     expect(inView(qe2), isTrue, reason: 'scrolled down to it');
 

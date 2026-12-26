@@ -8,9 +8,13 @@ import 'package:chess_auto_prep/storage/settings.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/workspace/book/gap_hunt.dart';
 import 'package:chess_auto_prep/workspace/book/gap_walk.dart';
+import 'package:chess_auto_prep/workspace/book/repertoire_tree.dart'
+    show TreePlace;
 import 'package:chess_auto_prep/workspace/book/replies.dart';
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/book_moves_fixture.dart';
 import '../support/scripted_files.dart';
 import '../support/scripted_store.dart';
 import '../support/session_fixture.dart';
@@ -76,14 +80,18 @@ void main() {
   late SettingsStore settings;
   late TwoPositions policy;
   late ScriptedFiles files;
+  late BookOver book;
   late GapHunt gaps;
 
   GapHunt hunt() => GapHunt(
     session: fixture.session,
     model: ReplyModel(models: OpponentModels.same(policy), settings: settings),
     settings: settings,
-    answers: RepertoireAnswers(files: files, documents: fixture.store),
+    book: book.moves,
   );
+
+  BookOver over(ScriptedFiles files) =>
+      BookOver(fixture.session, files: files, store: fixture.store);
 
   setUp(() async {
     fixture = await openSession(chapter);
@@ -92,11 +100,13 @@ void main() {
     settings = SettingsStore(
       initial: const Settings(opponentElo: 2000, coverOnceIn: 5),
     );
+    book = over(files);
     gaps = hunt();
   });
 
   tearDown(() {
     gaps.dispose();
+    book.dispose();
     settings.dispose();
     fixture.dispose();
   });
@@ -107,7 +117,7 @@ void main() {
     expect(gaps.walking, isFalse);
     final walk = gaps.walk!;
     expect(walk.gaps.whereType<MissingReply>().single.san, 'c5');
-    expect(walk.elsewhere, isNotEmpty, reason: 'its own answered positions');
+    expect(walk.book.answersInOpen(Fen.initial.position), isTrue);
   });
 
   test('Next gap takes the board to the gap and marks it; moving on clears '
@@ -134,7 +144,7 @@ void main() {
         settings: settings,
       ),
       settings: settings,
-      answers: RepertoireAnswers(files: files, documents: fixture.store),
+      book: book.moves,
     );
     expect(gaps.walking, isTrue);
     expect(gaps.canNextGap, isFalse);
@@ -148,6 +158,91 @@ void main() {
     await settings.update(settings.value.copyWith(opponentElo: 1500));
     await pumpEventQueue();
     expect(next(), 'c5');
+  });
+
+  /// The hunt again, over [_ThreeGaps] at one game in ten.
+  Future<void> threeGaps() async {
+    gaps.dispose();
+    await settings.update(settings.value.copyWith(coverOnceIn: 10));
+    gaps = GapHunt(
+      session: fixture.session,
+      model: ReplyModel(
+        models: const OpponentModels.same(_ThreeGaps()),
+        settings: settings,
+      ),
+      settings: settings,
+      book: book.moves,
+    );
+    await pumpEventQueue();
+  }
+
+  test('the round of gaps goes on after one is answered, and another starts '
+      'where the user went on to', () async {
+    await threeGaps();
+    gaps.nextGap();
+    fixture.session.playMove('c7c5');
+    fixture.session.playMove('g1f3');
+    await pumpEventQueue();
+    expect(gaps.walk!.gapsFrom(fixture.session.cursor.fen.position), isEmpty);
+    expect(gaps.canNextGap, isTrue, reason: 'e6 and a6 are still to answer');
+    gaps.nextGap();
+    expect((gaps.highlighted as MissingReply).san, 'e6');
+    // After 1. e4 e5 2. Nf3, where the user went, nothing is open.
+    fixture.session.cursor.goTo(NodePath.of([0, 0, 0]));
+    expect(gaps.canNextGap, isFalse);
+  });
+
+  test('a gap in another chapter is opened there, and marked once the board '
+      'is at it', () async {
+    final ref = chapterRef('KID', 'Sicilian');
+    const text = '// Color: White\n\n[Event "x"]\n\n1. e4 c5 *\n';
+    fixture.store.documents[ref] = Opened(text, scriptedRevision(text));
+    files.listing = Repertoires([
+      folder('KID', ['Main', 'Sicilian']),
+    ]);
+    book.shelf.forget();
+    await pumpEventQueue();
+    TreePlace? place;
+    gaps.nextGap(open: (at) => place = at);
+    expect(place!.ref, ref);
+    expect(place!.sans, ['e4', 'c5']);
+    expect(gaps.highlighted, isNull);
+    await fixture.session.open(ref);
+    fixture.session.cursor.goTo(NodePath.of([0, 0]));
+    await pumpEventQueue();
+    expect(gaps.highlighted, isA<DeadEnd>());
+    fixture.session.cursor.back();
+    expect(gaps.highlighted, isNull);
+  });
+
+  test('turning the board of a chapter over walks nothing again', () async {
+    await pumpEventQueue();
+    final first = gaps.walk;
+    fixture.session.flip();
+    await pumpEventQueue();
+    expect(gaps.walk, same(first));
+    expect(gaps.side, Side.white);
+  });
+
+  test('another chapter that changes nothing it plays walks nothing again; '
+      'one that plays something else does', () async {
+    final ref = chapterRef('KID', 'Other');
+    void write(String text) =>
+        fixture.store.documents[ref] = Opened(text, scriptedRevision(text));
+    write(other);
+    files.listing = Repertoires([
+      folder('KID', ['Main', 'Other']),
+    ]);
+    book.shelf.forget();
+    await pumpEventQueue();
+    final first = gaps.walk;
+    book.shelf.forget(ref.path);
+    await pumpEventQueue();
+    expect(gaps.walk, same(first));
+    write('// Color: White\n\n[Event "x"]\n\n1. e4 c5 2. c3 *\n');
+    book.shelf.forget(ref.path);
+    await pumpEventQueue();
+    expect(gaps.walk!.gaps.whereType<MissingReply>(), isEmpty);
   });
 
   test('a cursor move with nothing marked tells no one', () async {
@@ -193,9 +288,11 @@ void main() {
 
   test('one game of a file is not walked', () async {
     gaps.dispose();
+    book.dispose();
     fixture.dispose();
     fixture = await openSession(twoGames);
     await fixture.session.open(fixture.ref, game: 0);
+    book = over(files);
     gaps = hunt();
     await pumpEventQueue();
     expect(gaps.walk, isNull);
@@ -208,8 +305,9 @@ void main() {
     expect(gaps.walk, isNotNull);
     final ref = chapterRef('KID', 'Other');
     fixture.store.documents[ref] = Opened(other, scriptedRevision(other));
-    // What the rest of the repertoire answers is still being read.
+    // What the rest of the book answers is still being read.
     files.hold = true;
+    book.shelf.forget();
     await fixture.session.open(ref);
     expect(gaps.walk, isNull);
     expect(gaps.walking, isTrue);
@@ -240,6 +338,9 @@ void main() {
     fixture.session.cursor.forward();
     fixture.session.playMove('c7c5');
     fixture.session.playMove('c2c3');
+    await pumpEventQueue();
+    // The library says so when the save lands.
+    book.shelf.forget(main.path);
     await fixture.session.open(ref);
     await pumpEventQueue();
     expect(gaps.walk!.gaps.whereType<MissingReply>(), isEmpty);
@@ -256,6 +357,7 @@ void main() {
     files.listing = Repertoires([
       folder('KID', ['Main', 'Other']),
     ]);
+    book.shelf.forget();
     gaps.refreshAnswers();
     await pumpEventQueue();
     expect(gaps.problem, contains('disk gone'));
@@ -278,7 +380,8 @@ void main() {
       await pumpEventQueue();
       expect(gaps.walk, isNotNull);
       files.hold = true;
-      await settings.update(settings.value.copyWith(opponentElo: 1500));
+      book.shelf.forget();
+      gaps.refreshAnswers();
       gaps.nextGap();
       expect(fixture.session.cursor.value, const NodePath.root());
       expect(gaps.highlighted, isNull);

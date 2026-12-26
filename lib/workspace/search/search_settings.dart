@@ -11,25 +11,33 @@ import '../../storage/settings.dart';
 import '../../storage/settings_store.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/segments.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 
 /// What each Expectimax setting is called and the one line under it, said
 /// the same way behind the tab's gear and in Settings ▸ Expectimax.
 abstract final class SearchSettingCopy {
-  static const depth = ('Depth', 'half-moves searched from the board');
+  static const depth = ('Depth', 'Half-moves searched from the board');
 
-  /// What the bar calls the depth where the mainline book is built.
-  static const branch = 'Branch to';
+  static const method = (
+    'Method',
+    'Score moves against players, or build ChessDB\'s best lines',
+  );
+
+  /// What the depth is called where the mainline book is built.
+  static const branch = 'Half-moves';
   static const replies = (
     'Replies from',
-    'where the opponent\'s replies and how often come from',
+    'Which replies the opponent has, and how often each is played',
   );
 
   /// The tick that lets [model] answer where a database has too few games.
   static String fallbackTick(OpponentModel model) =>
       'Fall back to ${model.label}';
-  static (String, String) fallback(OpponentModel model) =>
-      ('${fallbackTick(model)} under', 'games at a position');
+  static (String, String) fallback(OpponentModel model) => (
+    '${fallbackTick(model)} under',
+    'Where the database has fewer games than this at a position',
+  );
 
   /// The reply sources: [model] by its own name, the databases by the
   /// names the Explorer tab gives them.
@@ -43,7 +51,7 @@ abstract final class SearchSettingCopy {
   /// Which network predicts the opponent's replies.
   static const model = (
     'Opponent model',
-    'predicts their replies: Maia for any rating, DSC for masters',
+    'Predicts their replies: Maia for any rating, DSC for masters',
   );
 
   /// The models by name.
@@ -55,28 +63,34 @@ abstract final class SearchSettingCopy {
   static String lichessGames(ExplorerChoice choice) =>
       '${choice.speedsInOrder.map((s) => s.title).join(' ')} · '
       '${choice.ratingsInOrder.join(' ')}';
+
+  /// The one rating every prediction of the opponent's replies uses.
+  static const opponentRating = 'Opponent rating';
   static (String, String) rating(OpponentModel model) =>
-      ('${model.label} rating', 'opponent replies at this Elo');
+      ('${model.label} rating', 'Their replies are predicted for this Elo');
   static const rootMoves = (
-    'First move',
-    'our best engine moves compared at the start',
+    'Moves compared',
+    'Our best engine moves where the search starts',
   );
   static const candidateMoves = (
-    'Later moves',
-    'our moves searched after it; 1 goes deepest',
+    'Moves compared later',
+    'At each later move of ours; 1 looks deepest',
   );
   static const bothSides = (
     'Other side too',
-    'adds its column; about twice the time',
+    'Scores the other side as well; about twice the time',
   );
   static const rare = (
     'Search replies met once in',
-    'games; 0 searches every reply',
+    'This many games; rarer ones are left out, 0 leaves out none',
   );
-  static const evalDepth = ('Engine depth', 'each position scored this deep');
+  static const evalDepth = (
+    'Engine depth',
+    'Each position is scored this deep',
+  );
   static const source = (
     'Evaluation',
-    'a database answers first, the engine the rest',
+    'What scores a position; the engine where a database cannot',
   );
 
   /// The evaluation sources by the name of what answers first.
@@ -87,14 +101,14 @@ abstract final class SearchSettingCopy {
   ];
 }
 
-/// The Expectimax settings that are not changed from one search to the
-/// next, shown in the tab where its results are: the method, the opponent's
-/// rating, how many of our moves are searched, which replies are, and what
-/// scores a position. Written to the same settings Settings ▸ Expectimax
-/// shows. While a search runs they are shown, not changed: a search keeps
-/// the settings it started with.
-class SearchSettingsView extends StatelessWidget {
-  const SearchSettingsView({
+/// The Expectimax settings that are rarely changed, which the gear shows
+/// under the sentence that has the others (`SearchSentence`): the method,
+/// who fills in for a database, how wide the search goes on, and what scores
+/// a position. Written to the same settings Settings ▸ Expectimax shows.
+/// While a search runs they are shown, not changed: a search keeps the
+/// settings it started with.
+class SearchSettingsRows extends StatelessWidget {
+  const SearchSettingsRows({
     super.key,
     required this.settings,
     required this.locked,
@@ -187,10 +201,10 @@ class SearchSettingsView extends StatelessWidget {
     onChanged: (n) => _change((o) => o.copyWith(rareOnceIn: n)),
   );
 
-  /// Who answers for the opponent besides the bar's choice: which Lichess
-  /// games, whether the model fills in and which model that is, and its
-  /// rating where it is asked. The model itself is the bar's choice when it
-  /// alone replies, so it has no second control here then.
+  /// Who answers for the opponent where the sentence names a database:
+  /// which Lichess games, whether the model fills in, which model that is
+  /// and its rating. A model that alone replies is in the sentence with its
+  /// rating, so neither has a second control here then.
   List<Widget> _opponent(Settings s) {
     final e = s.expectimax;
     final model = s.opponentModel;
@@ -218,9 +232,6 @@ class SearchSettingsView extends StatelessWidget {
                   ),
                 ),
         ),
-      ],
-      // The model's rating means nothing where it is never asked.
-      if (e.replies == ReplySource.maia || e.maiaFallback)
         _number(
           SearchSettingCopy.rating(model),
           value: s.opponentElo,
@@ -230,6 +241,7 @@ class SearchSettingsView extends StatelessWidget {
             settings.update(settings.value.copyWith(opponentElo: n)),
           ),
         ),
+      ],
     ];
   }
 
@@ -237,40 +249,21 @@ class SearchSettingsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = settings.value;
     final e = s.expectimax;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(Space.m, 0, Space.m, Space.m),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: searchStatusHeight,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              locked ? 'Pause the search to change these.' : '',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-        ),
+        const _SettingLine(copy: SearchSettingCopy.method),
         _Segments<SearchMethod>(
-          name: 'Method',
-          options: [
-            for (final m in SearchMethod.values)
-              (m, m.labelWith(s.opponentModel)),
-          ],
+          name: SearchSettingCopy.method.$1,
+          options: [for (final m in SearchMethod.values) (m, m.label)],
           value: e.method,
           onChanged: locked
               ? null
               : (m) => _change((o) => o.copyWith(method: m)),
         ),
+        const SizedBox(height: Space.s),
         if (e.method == SearchMethod.practical) ...[
-          const SizedBox(height: Space.s),
           ..._opponent(s),
-          _number(
-            SearchSettingCopy.rootMoves,
-            value: e.rootMoves,
-            min: 1,
-            max: ExpectimaxOptions.maxMoves,
-            onChanged: (n) => _change((o) => o.copyWith(rootMoves: n)),
-          ),
           _number(
             SearchSettingCopy.candidateMoves,
             value: e.candidateMoves,
@@ -296,10 +289,8 @@ class SearchSettingsView extends StatelessWidget {
                 ? null
                 : (source) => _change((o) => o.copyWith(source: source)),
           ),
-        ] else ...[
-          const SizedBox(height: Space.s),
+        ] else
           _rare(e),
-        ],
       ],
     );
   }
@@ -383,10 +374,11 @@ class _Segments<T extends Object> extends StatelessWidget {
 
 /// A number typed into a box and taken as it is typed, so a search started
 /// straight after uses it. What cannot be taken is said through
-/// [onProblem] and leaves the setting as it was; leaving the box puts the
-/// setting's value back.
+/// [onProblem] and leaves the setting as it was before the typing (`100` is
+/// not taken as the 10 it starts with); leaving the box shows that again.
 ///
-/// With [empty], the words an empty box shows, no number is a value too.
+/// With [empty], no number is a value too, and the box says those words for
+/// it until it is typed in.
 class SearchNumberBox extends StatefulWidget {
   const SearchNumberBox({
     super.key,
@@ -398,7 +390,6 @@ class SearchNumberBox extends StatefulWidget {
     required this.onProblem,
     this.enabled = true,
     this.orZero = false,
-    this.label,
     this.empty,
     this.width = settingNumberWidth,
   });
@@ -413,9 +404,9 @@ class SearchNumberBox extends StatefulWidget {
   final bool orZero;
   final bool enabled;
 
-  /// The name written on the box's border, where no row names it.
-  final String? label;
   final String? empty;
+
+  /// At the normal text size; the box grows with the text.
   final double width;
   final ValueChanged<int?> onChanged;
   final ValueChanged<String?> onProblem;
@@ -429,7 +420,10 @@ class _SearchNumberBoxState extends State<SearchNumberBox>
   late final _box = TextEditingController(text: _shown);
   final _focus = FocusNode();
 
-  String get _shown => widget.value?.toString() ?? '';
+  /// The setting as it was when the typing began.
+  int? _before;
+
+  String get _shown => widget.value?.toString() ?? widget.empty ?? '';
 
   String get _range =>
       '${widget.name}: ${widget.min} to ${widget.max}'
@@ -440,9 +434,18 @@ class _SearchNumberBoxState extends State<SearchNumberBox>
   Listenable listenableOf(SearchNumberBox widget) => _focus;
 
   @override
+  void initState() {
+    super.initState();
+    _before = widget.value;
+  }
+
+  @override
   void didUpdateWidget(SearchNumberBox old) {
     super.didUpdateWidget(old);
-    if (old.value != widget.value && !_focus.hasFocus) _box.text = _shown;
+    if ((old.value != widget.value || old.empty != widget.empty) &&
+        !_focus.hasFocus) {
+      _box.text = _shown;
+    }
   }
 
   @override
@@ -455,7 +458,15 @@ class _SearchNumberBoxState extends State<SearchNumberBox>
 
   @override
   void changed() {
-    if (_focus.hasFocus) return;
+    if (_focus.hasFocus) {
+      _before = widget.value;
+      // What is typed takes the value's place.
+      _box.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _box.text.length,
+      );
+      return;
+    }
     if (_box.text != _shown) {
       _box.text = _shown;
       widget.onProblem(null);
@@ -472,16 +483,17 @@ class _SearchNumberBoxState extends State<SearchNumberBox>
               (typed >= widget.min && typed <= widget.max ||
                   widget.orZero && typed == 0);
     widget.onProblem(taken ? null : _range);
-    if (taken && typed != widget.value) widget.onChanged(typed);
+    final next = taken ? typed : _before;
+    if (next != widget.value) widget.onChanged(next);
   }
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return SizedBox(
-      width: widget.width,
+      width: widget.width * textScaleOf(context),
       child: Semantics(
-        label: widget.label == null ? widget.name : null,
+        label: widget.name,
         child: TextField(
           controller: _box,
           focusNode: _focus,
@@ -491,16 +503,13 @@ class _SearchNumberBoxState extends State<SearchNumberBox>
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           onChanged: _typed,
-          decoration: InputDecoration(
+          decoration: const InputDecoration(
             isDense: true,
-            labelText: widget.label,
-            floatingLabelBehavior: FloatingLabelBehavior.always,
-            // Room under a name on the border for the number to sit clear.
             contentPadding: EdgeInsets.symmetric(
               horizontal: Space.xs,
-              vertical: widget.label == null ? Space.s : Space.m,
+              vertical: Space.s,
             ),
-            border: const OutlineInputBorder(),
+            border: OutlineInputBorder(),
           ),
         ),
       ),

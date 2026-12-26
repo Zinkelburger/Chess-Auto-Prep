@@ -53,10 +53,68 @@ void main() {
     fixture.session.cursor.goTo(sicilian);
     await tester.pumpWidget(strip(fixture));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Black is winning'));
+    // Judging the position is one button, whose menu says what each means.
+    await tester.tap(find.byTooltip('Judge the position'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Black is winning'));
     await tester.pumpAndSettle();
     expect(fixture.session.cursor.currentMove!.nags, contains(19));
+    expect(
+      find.text('-+').evaluate().length + find.text('−+').evaluate().length,
+      1,
+    );
+    await tester.tap(find.byTooltip('Judge the position'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Black is winning'));
+    await tester.pumpAndSettle();
+    expect(fixture.session.cursor.currentMove!.nags, isEmpty);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the strip is two lines until a note is typed, and does not '
+      'repeat the note that is in the moves over it', (tester) async {
+    await tester.runAsync(loadAppFonts);
+    fixture.session.setComment(sicilian, List.filled(60, 'words').join(' '));
+    fixture.session.cursor.goTo(sicilian);
+    await tester.binding.setSurfaceSize(const Size(500, 600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Scaffold(
+          body: Column(
+            children: [
+              EditStrip(
+                session: fixture.session,
+                saver: fixture.saver,
+                editing: editing,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final field = find.byType(TextField);
+    Color? ink() => tester.widget<TextField>(field).style?.color;
+    double height() => tester.getSize(find.byType(EditStrip)).height;
+    final resting = height();
+    expect(resting, lessThan(110));
+    expect(find.text('Edit note on 1... c5'), findsOneWidget);
+    expect(ink(), Colors.transparent);
+
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    expect(height(), greaterThan(resting));
+    expect(ink(), isNot(Colors.transparent));
+    final typed = tester.widget<TextField>(field).controller!;
+    expect(typed.selection.baseOffset, typed.text.length);
+
+    fixture.session.cursor.goTo(NodePath.of([0, 0]));
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pumpAndSettle();
+    expect(height(), resting);
+    expect(find.textContaining(RegExp('^Note on 2')), findsOneWidget);
   });
 
   testWidgets('the narrowest pane has every mark in reach', (tester) async {
@@ -76,6 +134,35 @@ void main() {
     expect(fixture.session.cursor.currentMove!.nags, contains(4));
     expect(fixture.session.cursor.currentMove!.nags, isNot(contains(3)));
   });
+
+  testWidgets(
+    'in larger text the marks share the row they have and none is cut',
+    (tester) async {
+      await tester.runAsync(loadAppFonts);
+      await tester.binding.setSurfaceSize(const Size(490, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      fixture.session.cursor.goTo(sicilian);
+      await tester.pumpWidget(strip(fixture));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      Rect mark(String meaning) => tester.getRect(
+        find.descendant(
+          of: find.byTooltip(meaning),
+          matching: find.byType(InkWell),
+        ),
+      );
+      final (first, last) = (mark('Brilliant move'), mark('Blunder'));
+      final end = mark('Judge the position');
+      expect(first.width, greaterThan(glyphButtonWidth));
+      expect(first.top, end.top, reason: 'all in one row');
+      expect(end.right, lessThanOrEqualTo(490));
+      final words = tester.getRect(find.text('??'));
+      expect(last.deflate(1).contains(words.topLeft), isTrue);
+      expect(last.deflate(1).contains(words.bottomRight), isTrue);
+    },
+  );
 
   testWidgets('while reading, with nothing to report, there is no strip', (
     tester,

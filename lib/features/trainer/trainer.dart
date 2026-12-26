@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart';
-import 'package:path/path.dart' as p;
 
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/study.dart';
@@ -27,8 +26,10 @@ import '../../workspace/document/document_session.dart';
 import '../../workspace/latest.dart';
 import 'lesson.dart';
 import 'progress.dart';
+import 'scope_source.dart';
 import 'trainer_state.dart';
 import 'trainer_words.dart' as words;
+import 'training_queues.dart';
 import 'training_scope.dart';
 import 'training_selection.dart';
 
@@ -65,6 +66,13 @@ class Trainer extends ChangeNotifier {
   }) : selection = TrainingSelection(catalog, settings),
        pendingWrites = pendingWrites ?? PendingWrites(),
        _catalog = catalog {
+    _source = ScopeSource(
+      session: _session,
+      selection: selection,
+      books: _books,
+      catalog: catalog,
+      reader: _chapters,
+    );
     selection.addListener(_selectionChanged);
     settings?.addListener(_settingsChanged);
     _session.addListener(_follow);
@@ -106,7 +114,11 @@ class Trainer extends ChangeNotifier {
 
   void _selectionChanged() {
     final wanted = _wantedSelection;
-    if (wanted != _selected) {
+    if (_lesson != null && selection.following) {
+      // The same chapters under new names: [_catalogChanged] follows them.
+      _selected = wanted;
+      notifyListeners();
+    } else if (wanted != _selected) {
       _selected = wanted;
       unawaited(_load(force: true));
     } else {
@@ -114,46 +126,8 @@ class Trainer extends ChangeNotifier {
     }
   }
 
-  /// The lines a sitting may take: those of paused chapters never, and only
-  /// the picked ones while lines are being chosen.
-  List<TrainingLine> get availableLines {
-    final state = _state;
-    if (state is! TrainerReady) return const [];
-    final paused = _pausedLines(state);
-    return state.lines
-        .where(
-          (line) =>
-              !paused.contains(line.key) &&
-              (!selection.active ||
-                  !selection.choosing ||
-                  selection.picked.contains(line.key)),
-        )
-        .toList();
-  }
-
-  /// The lines of paused chapters, which no queue or due count takes.
-  Set<LineKey> _pausedLines(TrainerReady state) => {
-    if (selection.active)
-      for (final c in state.chapters)
-        if (selection.chapterPaused(c.ref))
-          for (final line in c.lines) line.key,
-  };
-
-  /// How many lines of the scope are due, whichever are picked.
-  int get scopeDueCount {
-    final state = _state;
-    if (state is! TrainerReady) return 0;
-    final paused = _pausedLines(state);
-    final progress = state.progress;
-    return dueNow(
-      [
-        for (final line in state.lines)
-          if (!paused.contains(line.key)) line,
-      ],
-      progress.reviews,
-      progress.now,
-    ).length;
-  }
+  /// What a sitting would take now.
+  TrainingQueues get queues => TrainingQueues(_state, selection);
 
   /// Counts the due lines again: the window came back, perhaps on another
   /// day than it was left on.
@@ -161,32 +135,9 @@ class Trainer extends ChangeNotifier {
     if (!_disposed && _state is TrainerReady) notifyListeners();
   }
 
-  List<TrainingLine> get reviewLines {
-    final state = _state;
-    if (state is! TrainerReady) return const [];
-    if (!options.reviewAll && selection.picked.isEmpty) {
-      return dueNow(availableLines, state.progress.reviews, state.progress.now);
-    }
-    // Soonest due first, so a limit does not take the same lines each time.
-    return soonestDue([
-      for (final line in availableLines)
-        if (line.yourMoves > 0 &&
-            {
-              LineStatus.learned,
-              LineStatus.due,
-            }.contains(state.progress.status(line)))
-          line,
-    ], state.progress.reviews);
-  }
-
   final SettingsStore? settings;
   TrainingOptions get options => selection.options;
   void _settingsChanged() => notifyListeners();
-
-  int sittingCount(int count, int limit) =>
-      limit == 0 || count < limit ? count : limit;
-  int get learnCount => sittingCount(untrainedCount, options.learnLimit);
-  int get reviewCount => sittingCount(reviewLines.length, options.reviewLimit);
 
   final RepertoireCatalog? _catalog;
   final PendingWrites pendingWrites;
@@ -210,26 +161,22 @@ class Trainer extends ChangeNotifier {
     _catalogInputs = catalog.inputsRevision;
     final change = catalog.admittedChange;
     if (change != null) {
-      if (!_inputs.any(change.touches)) return;
+      final inScope = switch (_state) {
+        TrainerReady(:final chapters) => chapters.any(
+          (chapter) => change.touches(chapter.ref.path),
+        ),
+        _ => false,
+      };
+      if (!inScope && !_inputs.any(change.touches)) return;
       if (_followedSave(change, catalog)) return;
     }
-    if (_lesson case final lesson?
-        when _state is TrainerReady &&
-            (selection.active || (change == null && _retained))) {
-      unawaited(_checkRetained(lesson, _state as TrainerReady));
-      return;
-    }
-    unawaited(_load(force: true));
+    unawaited(_readAgain(change));
   }
 
   /// The files and folders the lines in scope are read from.
-  Set<String> get _inputs => !selection.active
-      ? {?(_retained ? _read?.ref : _session.source)?.path}
-      : switch (selection.scope) {
-          TrainScope.book => _books.inputs(_books.active),
-          TrainScope.repertoire => {selection.root},
-          TrainScope.chapter => {?selection.chapter?.path},
-        };
+  Set<String> get _inputs => selection.active
+      ? _source.inputs
+      : {?(_retained ? _read?.ref : _session.source)?.path};
 
   /// Whether [change] is the workspace's save of the open chapter, which
   /// [_saved] and [_follow] take in without reading anything again. A file
@@ -253,12 +200,6 @@ class Trainer extends ChangeNotifier {
               .length;
     final game = _retained ? _read?.chapter?.game : _session.game;
     return game == null && chaptersAtPath <= 1;
-  }
-
-  Future<void> _checkRetained(Lesson lesson, TrainerReady state) async {
-    final unchanged = await _chapters.unchanged(state.chapters);
-    if (_disposed || !identical(_lesson, lesson) || unchanged) return;
-    await _load(force: true);
   }
 
   /// The book in use as the last load saw it.
@@ -325,13 +266,17 @@ class Trainer extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    if (_state is! TrainerIdle) unawaited(_load(force: true));
+    if (_state is! TrainerIdle) unawaited(_readAgain());
   }
 
   final ScopeReader _chapters;
+  late final ScopeSource _source;
   final ProgressFiles _files;
   final EngineAnalysis _analysis;
   final TrainerTime _time;
+
+  /// The schedules of the lines marked untrained since the app started.
+  final _setAside = <LineKey, Review>{};
   TrainerState _state = const TrainerIdle();
 
   /// Whether Study trains the whole study, or its open chapter alone.
@@ -359,28 +304,13 @@ class Trainer extends ChangeNotifier {
   /// The board while a sitting holds it; null otherwise.
   final board = ValueNotifier<BoardClaim?>(null);
 
+  /// The board once a sitting is over and its recap is up: the last line's end
+  /// or a missed move looked at. A step in the file gives the board back.
+  final recap = ValueNotifier<BoardClaim?>(null);
+
   static const _pauseReason = 'Hidden while training';
 
   TrainerState get state => _state;
-
-  /// How many lines of the scope a Review sitting takes now, and how many
-  /// Learn has left to take.
-  int get dueCount => _queue(dueNow).length;
-  int get untrainedCount => _queue(toLearn).length;
-
-  List<TrainingLine> _queue(
-    List<TrainingLine> Function(
-      List<TrainingLine>,
-      Map<LineKey, Review>,
-      DateTime,
-    )
-    queue,
-  ) {
-    final state = _state;
-    if (state is! TrainerReady) return const [];
-    final progress = state.progress;
-    return queue(availableLines, progress.reviews, progress.now);
-  }
 
   bool get wholeStudy => _wholeStudy;
 
@@ -451,53 +381,13 @@ class Trainer extends ChangeNotifier {
 
   /// A sitting of the lines never trained, up to the configured limit: of
   /// the scope, or of the chapter [only].
-  void learn({ChapterRef? only}) => _sit(SittingKind.learn, (_, progress) {
-    final lines = toLearn(availableLines, progress.reviews, progress.now);
-    return _limited(lines, only, options.learnLimit);
-  });
+  void learn({ChapterRef? only}) =>
+      _sit(SittingKind.learn, queues.toLearnNow(only: only));
 
   /// A sitting of the lines due now, up to the configured limit: of the
   /// scope, or of the chapter [only].
-  void review({ChapterRef? only}) => _sit(
-    SittingKind.review,
-    (_, _) => _limited(reviewLines, only, options.reviewLimit),
-  );
-
-  List<TrainingLine> _limited(
-    List<TrainingLine> lines,
-    ChapterRef? only,
-    int limit,
-  ) {
-    final state = _state;
-    if (only != null && state is TrainerReady) {
-      final own = {
-        for (final chapter in state.chapters)
-          if (chapter.ref == only)
-            for (final line in chapter.lines) line.key,
-      };
-      lines = [
-        for (final line in lines)
-          if (own.contains(line.key)) line,
-      ];
-    }
-    return lines.take(sittingCount(lines.length, limit)).toList();
-  }
-
-  /// Where the lines of [chapter] stand. Paused, it
-  /// has nothing due.
-  ({int learned, int due, int lines}) standing(ChapterLines chapter) {
-    final state = _state;
-    if (state is! TrainerReady) return (learned: 0, due: 0, lines: 0);
-    final progress = state.progress;
-    final counts = countsOf(chapter.lines, progress.reviews, progress.now);
-    final due = counts[LineStatus.due]!;
-    final learned = counts[LineStatus.learned]! + due;
-    return (
-      learned: learned,
-      due: selection.chapterPaused(chapter.ref) ? 0 : due,
-      lines: learned + counts[LineStatus.untrained]!,
-    );
-  }
+  void review({ChapterRef? only}) =>
+      _sit(SittingKind.review, queues.toReviewNow(only: only));
 
   /// The chapter of the scope whose file has not taken every change made to
   /// it, so the lines here are not all of them; null when there is none.
@@ -521,7 +411,38 @@ class Trainer extends ChangeNotifier {
   /// [due] false the ones never trained. False when there are none, or
   /// something else was asked for before they were read, or [wanted] no
   /// longer holds.
-  Future<bool> startBook({required bool due, bool Function()? wanted}) async {
+  Future<bool> startBook({required bool due, bool Function()? wanted}) =>
+      _overBook(wanted, (_) {
+        due
+            ? _sit(SittingKind.review, queues.toReviewNow(onlyDue: true))
+            : learn();
+        // What the caller counted is not there any more.
+        if (_lesson == null) trained.value++;
+      });
+
+  /// Starts a sitting over the lines [pick] takes out of those of the opening
+  /// book in use that can be trained, due or not, and leaves them chosen
+  /// ([TrainingSelection.picked]) for another. False as for [startBook].
+  Future<bool> startChosen(
+    List<TrainingLine> Function(List<TrainingLine> book) pick, {
+    bool Function()? wanted,
+  }) => _overBook(wanted, (ready) {
+    final lines = pick([
+      for (final line in queues.available)
+        if (_trainable(line, ready.progress)) line,
+    ]);
+    if (lines.isEmpty) return;
+    selection
+      ..chooseLines(true)
+      ..pickAll([for (final line in lines) line.key]);
+    _sit(SittingKind.review, byChapter(lines, scope: ready.lines));
+  });
+
+  /// Reads the opening book in use, then has [start] start a sitting over it.
+  Future<bool> _overBook(
+    bool Function()? wanted,
+    void Function(TrainerReady ready) start,
+  ) async {
     final request = _lineRequests.begin();
     selection.showBook();
     show();
@@ -533,15 +454,9 @@ class Trainer extends ChangeNotifier {
         wanted?.call() == false) {
       return false;
     }
-    if (!due) {
-      learn();
-    } else {
-      _sit(SittingKind.review, (_, progress) {
-        final lines = dueNow(availableLines, progress.reviews, progress.now);
-        return _limited(lines, null, options.reviewLimit);
-      });
-    }
-    return _lesson != null;
+    final before = _lesson;
+    start(state);
+    return _lesson != null && _lesson != before;
   }
 
   bool get _trainsBook =>
@@ -549,15 +464,13 @@ class Trainer extends ChangeNotifier {
 
   /// A retained row action selects its key in the current scope, never the
   /// old moves captured before a reload or document replacement.
-  void trainLine(TrainingLine line) =>
-      _sit(SittingKind.line, (lines, progress) {
-        final current = lines
-            .where((candidate) => candidate.key == line.key)
-            .firstOrNull;
-        return current == null || !_trainable(current, progress)
-            ? const []
-            : [current];
-      });
+  void trainLine(TrainingLine line) {
+    final state = _state;
+    if (state is! TrainerReady) return;
+    final current = state.lineOf(line.key);
+    if (current == null || !_trainable(current, state.progress)) return;
+    _sit(SittingKind.line, [current]);
+  }
 
   /// Whether a sitting can ask [line]: not a model game, not excluded, and
   /// with some of the user's moves in it.
@@ -631,18 +544,25 @@ class Trainer extends ChangeNotifier {
       (_session.generation, _session.source, _session.game);
 
   /// A navigation detour releases the board and pauses delays, not progress.
+  /// A sitting that is over has nothing to come back to and is left.
   void suspend() {
     final lesson = _lesson;
     if (lesson == null || lesson.suspended) return;
     _retained = true;
+    if (lesson.state is SittingOver) return leave();
     lesson.suspend();
     board.value = null;
     _analysis.resume(this);
   }
 
+  /// The sitting goes on, over the lines as their files have them now. The
+  /// chapter that came up on the board meanwhile was only looked at.
   void resume() {
     final lesson = _lesson;
     if (lesson == null || !lesson.suspended) return;
+    if (_state case final TrainerReady ready) lesson.follow(ready.lines);
+    if (lesson.state is SittingOver && lesson.recap.lines == 0) return leave();
+    if (selection.active) selection.looksAt(_session.source);
     _analysis.pause(this, _pauseReason);
     _over = _document;
     lesson.resume();
@@ -658,28 +578,22 @@ class Trainer extends ChangeNotifier {
     _lesson = null;
     final retained = _retained;
     _retained = false;
-    if (retained) {
+    if (retained || _outgrown) {
       scheduleMicrotask(() {
-        if (!_disposed && _lesson == null) _follow();
+        if (_disposed || _lesson != null) return;
+        _outgrown ? unawaited(_load(force: true)) : _follow();
       });
     }
     board.value = null;
+    _endRecap();
     _analysis.resume(this);
     trained.value++;
     notifyListeners();
   }
 
-  void _sit(
-    SittingKind kind,
-    List<TrainingLine> Function(List<TrainingLine>, TrainingProgress) pick,
-  ) {
+  void _sit(SittingKind kind, List<TrainingLine> lines) {
     final state = _state;
     if (_disposed || state is! TrainerReady || state.progress.stale) return;
-    // A line with none of the user's moves in it has nothing to ask.
-    final lines = [
-      for (final line in pick(state.lines, state.progress))
-        if (line.yourMoves > 0) line,
-    ];
     if (lines.isEmpty) return;
     leave();
     _lesson = Lesson(
@@ -697,13 +611,33 @@ class Trainer extends ChangeNotifier {
   void _lessonChanged() {
     final lesson = _lesson;
     final held = board.value != null;
-    board.value =
-        lesson == null || lesson.suspended || lesson.state is SittingOver
+    final over = lesson?.state is SittingOver;
+    if (over && (held || lesson!.looking != null)) _showRecap(lesson!.claim);
+    board.value = lesson == null || lesson.suspended || over
         ? null
         : lesson.claim;
     if (board.value == null) _analysis.resume(this);
-    if (held && lesson?.state is SittingOver) trained.value++;
+    if (held && over) trained.value++;
     notifyListeners();
+  }
+
+  void _showRecap(BoardClaim claim) {
+    if (recap.value == null) _session.cursor.addListener(_stepped);
+    recap.value = claim;
+    _analysis.show(claim);
+  }
+
+  /// The board goes back to the document; the recap itself stays up.
+  void _stepped() {
+    _endRecap();
+    _lesson?.look(null);
+  }
+
+  void _endRecap() {
+    if (recap.value == null) return;
+    _session.cursor.removeListener(_stepped);
+    recap.value = null;
+    _analysis.show(null);
   }
 
   /// Keeps up with the session: another chapter reads everything again,
@@ -762,9 +696,127 @@ class Trainer extends ChangeNotifier {
     final seen = (_books.revision, _books.current);
     if (seen == _bookSeen) return;
     _bookSeen = seen;
-    if (_trainsBook && _state is! TrainerIdle) {
-      unawaited(_load(force: true));
+    if (_trainsBook && _state is! TrainerIdle) unawaited(_readAgain());
+  }
+
+  /// Whether the scope as read holds chapters only the sitting is about.
+  bool _outgrown = false;
+
+  /// The files or the book of the scope changed, by [change] when it is one
+  /// the app made: they are read again. A sitting goes on over what they give
+  /// now, under the names they have now, and is never ended by it; between
+  /// sittings the scope is loaded afresh.
+  Future<void> _readAgain([DocumentChange? change]) async {
+    final lesson = _lesson;
+    final state = _state;
+    if (lesson == null || state is! TrainerReady) return _load(force: true);
+    final scope = change == null ? state : _relocated(state, lesson, change);
+    final load = _loads.begin();
+    // The chapter on the board as it stands, unless its file is ahead of it.
+    for (final board in [true, false, false]) {
+      final chapters = await _sittingChapters(scope, onBoard: board);
+      if (load.overtaken) return;
+      final observed = _versions(chapters);
+      if (chapters.isEmpty) break;
+      if (observed == null) continue;
+      final read = await scope.progress.readAgain(observed);
+      if (load.overtaken) return;
+      if (read is! ProgressLoaded) continue;
+      _state = TrainerReady(
+        chapters: chapters,
+        progress: scope.progress,
+        study: scope.study,
+      );
+      _tookUp();
+      return;
     }
+    await _load(force: true);
+  }
+
+  /// The lines just read are the sitting's: at once while it runs, and when it
+  /// goes on while it is paused, so an edit taken back meanwhile is as if it
+  /// had never been.
+  void _tookUp() {
+    final lesson = _lesson;
+    if (_state case final TrainerReady ready
+        when lesson != null && !lesson.suspended) {
+      lesson.follow(ready.lines);
+    }
+    notifyListeners();
+  }
+
+  /// [state] with its chapters called what [change] calls them, and the
+  /// sitting and the progress with it.
+  TrainerReady _relocated(
+    TrainerReady state,
+    Lesson lesson,
+    DocumentChange change,
+  ) {
+    final moved = change.movedTo != null;
+    if (!moved && change.renamed.isEmpty) return state;
+    if (moved) {
+      state.progress.relocated(change.pathAfter);
+      lesson.relocated(change.pathAfter);
+    }
+    final read = _read;
+    if (read?.ref case final ref?) {
+      _read = (
+        ref: change.chapterAfter(ref),
+        wholeStudy: read!.wholeStudy,
+        chapter: read.chapter,
+      );
+    }
+    final now = TrainerReady(
+      chapters: [
+        for (final c in state.chapters)
+          (
+            ref: change.chapterAfter(c.ref),
+            lines: [
+              for (final line in c.lines)
+                line.under(change.pathAfter(line.key.source)),
+            ],
+            revision: c.revision,
+          ),
+      ],
+      progress: state.progress,
+      study: state.study,
+    );
+    _state = now;
+    return now;
+  }
+
+  /// What the sitting's chapters give now, and the scope's.
+  Future<List<ChapterLines>> _sittingChapters(
+    TrainerReady scope, {
+    required bool onBoard,
+  }) async {
+    final read = _read;
+    final chapter = _session.savedChapter;
+    if (!selection.active) {
+      final ref = read?.ref;
+      if (ref == null) return const [];
+      final up = _session.source == ref;
+      final game = read!.chapter?.game;
+      if (up && chapter?.game == game) {
+        _read = (ref: ref, wholeStudy: read.wholeStudy, chapter: chapter);
+      }
+      return _source.study(
+        ref,
+        game: game,
+        whole: read.wholeStudy,
+        onBoard: onBoard,
+      );
+    }
+    _bookSeen = (_books.revision, _books.current);
+    if (onBoard && _session.source != null) {
+      _read = (ref: _session.source, wholeStudy: _wholeStudy, chapter: chapter);
+    }
+    final (:chapters, :more) = await _source.held(
+      scope.chapters,
+      onBoard: onBoard,
+    );
+    _outgrown = more;
+    return chapters;
   }
 
   /// The open chapter's lines again, after an edit: the progress stays.
@@ -774,31 +826,14 @@ class Trainer extends ChangeNotifier {
     final ref = _session.source;
     if (state is! TrainerReady || chapter == null || ref == null) return;
     _read = (ref: ref, wholeStudy: _wholeStudy, chapter: chapter);
-    final lines = _studyLines(chapter, ref);
+    final open = _source.board(whole: selection.active || _wholeStudy)!;
     _state = TrainerReady(
-      chapters: [
-        for (final c in state.chapters)
-          c.ref == ref
-              ? (
-                  ref: ref,
-                  lines: lines,
-                  revision: _session.trainingSourceRevision,
-                )
-              : c,
-      ],
+      chapters: [for (final c in state.chapters) c.ref == ref ? open : c],
       progress: state.progress,
       study: state.study,
     );
-    notifyListeners();
+    _tookUp();
   }
-
-  List<TrainingLine> _studyLines(Chapter chapter, ChapterRef ref) =>
-      trainingLines(chapter, source: ref.path)
-          .where(
-            (line) =>
-                selection.active || _wholeStudy || line.game == chapter.game,
-          )
-          .toList();
 
   Future<void> _load({bool force = false}) async {
     if (_disposed) return;
@@ -812,56 +847,35 @@ class Trainer extends ChangeNotifier {
     // The sitting was over the progress this replaces; it ends with it, so
     // nothing writes through a copy the files have moved past.
     final previous = _state;
+    _outgrown = false;
     leave();
     _become(const TrainerLoading());
     if (previous is TrainerReady) _written = previous.progress.settle();
     if (_written case final written?) await written;
     if (load.overtaken) return;
     _written = null;
-    if (selection.active) return _loadSelected(load, chapter, ref);
-    if (chapter == null || ref == null) {
+    if (selection.active) return _loadSelected(load);
+    final open = _source.board(whole: _wholeStudy);
+    if (chapter == null || open == null) {
       return _become(const TrainerEmpty(NothingToTrain.noChapter));
     }
     if (chapter.game != null &&
         !chapter.lines.any((line) => studyTrainingSide(line) != null)) {
       return _become(const TrainerEmpty(NothingToTrain.studyChapter));
     }
-    final open = (
-      ref: ref,
-      lines: _studyLines(chapter, ref),
-      revision: _session.trainingSourceRevision,
-    );
     await _loaded(load, [open], study: chapter.game != null);
   }
 
   /// The chapters the [selection] names, the one on the board as it stands
   /// when it is one of them.
-  Future<void> _loadSelected(
-    Ticket load,
-    Chapter? chapter,
-    ChapterRef? ref,
-  ) async {
+  Future<void> _loadSelected(Ticket load) async {
     _selected = _wantedSelection;
     _bookSeen = (_books.revision, _books.current);
-    final wanted = _wants();
+    final wanted = _source.wanted;
     if (wanted == null) {
       return _become(const TrainerEmpty(NothingToTrain.noChapter));
     }
-    final open = chapter != null && ref != null && chapter.game == null
-        ? (
-            ref: ref,
-            lines: trainingLines(chapter, source: ref.path),
-            revision: _session.trainingSourceRevision,
-          )
-        : null;
-    // The chapter on the board needs no list to be trained: one that cannot
-    // be read does not stand in its way.
-    if (open != null &&
-        selection.scope == TrainScope.chapter &&
-        open.ref == selection.chapter) {
-      return _loaded(load, [open]);
-    }
-    final (:chapters, :problem) = await _chapters.chaptersWhere(wanted, open);
+    final (:chapters, :problem) = await _source.selected(wanted);
     if (load.overtaken) return;
     if (problem != null) return _become(TrainerFailed.source(problem));
     if (chapters.isEmpty) {
@@ -874,56 +888,22 @@ class Trainer extends ChangeNotifier {
     await _loaded(load, chapters);
   }
 
-  /// Which chapters the [selection] takes in; null while it names none.
-  bool Function(ChapterRef ref)? _wants() {
-    switch (selection.scope) {
-      case TrainScope.book:
-        final book = _books.active;
-        return (ref) => _books.contains(book, ref);
-      case TrainScope.chapter:
-        final chapter = selection.chapter;
-        return chapter == null ? null : (ref) => ref == chapter;
-      case TrainScope.repertoire:
-        final root = selection.root;
-        if (root.isEmpty) return null;
-        // Older versions remembered the repertoires folder itself while a
-        // PGN directly under it was open: that still trains those PGNs.
-        final loose = root == _catalog?.root;
-        return (ref) =>
-            ref.path == root ||
-            _catalog?.repertoireOf(ref.path) == root ||
-            (loose && p.dirname(ref.path) == root);
-    }
-  }
-
   /// The progress of [chapters], read for the load [load] stands for.
   Future<void> _loaded(
     Ticket load,
     List<ChapterLines> chapters, {
     bool study = false,
   }) async {
-    final observed = <String, Revision>{};
-    for (final chapter in chapters) {
-      final revision = chapter.revision;
-      final previous = observed[chapter.ref.path];
-      // Several course chapters may share a file. Mixing an open draft's
-      // baseline with newer siblings cannot authorize either set of moves.
-      if (revision == null ||
-          (previous != null &&
-              (previous != revision ||
-                  previous.nativeIdentity != revision.nativeIdentity))) {
-        if (load.current) {
-          _become(
-            const TrainerFailed(
-              ProgressFailed(
-                'The training source changed. Reopen the document before training.',
-              ),
-            ),
-          );
-        }
-        return;
-      }
-      observed[chapter.ref.path] = revision;
+    final observed = _versions(chapters);
+    if (observed == null) {
+      if (load.overtaken) return;
+      return _become(
+        const TrainerFailed(
+          ProgressFailed(
+            'The training source changed. Reopen the document before training.',
+          ),
+        ),
+      );
     }
     final read = await _files.read({
       for (final c in chapters) c.ref.path,
@@ -938,12 +918,32 @@ class Trainer extends ChangeNotifier {
           loaded: read,
           time: _time,
           pendingWrites: pendingWrites,
+          setAside: _setAside,
         ),
       ),
       _ => TrainerFailed(read),
     });
     // An edit made while the files were read is in the lines too.
     _follow();
+  }
+
+  /// The version of each file [chapters] were read from, or null when they
+  /// are not of one: several course chapters may share a file, and mixing an
+  /// open draft's baseline with newer siblings cannot authorize either set of
+  /// moves.
+  static Map<String, Revision>? _versions(List<ChapterLines> chapters) {
+    final versions = <String, Revision>{};
+    for (final (:ref, lines: _, :revision) in chapters) {
+      final other = versions[ref.path];
+      if (revision == null ||
+          (other != null &&
+              (other != revision ||
+                  other.nativeIdentity != revision.nativeIdentity))) {
+        return null;
+      }
+      versions[ref.path] = revision;
+    }
+    return versions;
   }
 
   void _become(TrainerState state) {
@@ -971,6 +971,7 @@ class Trainer extends ChangeNotifier {
     final state = _state;
     if (state is TrainerReady) state.progress.dispose();
     board.dispose();
+    recap.dispose();
     trained.dispose();
     for (final waiting in _settling) {
       if (!waiting.isCompleted) waiting.complete();

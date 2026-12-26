@@ -158,6 +158,51 @@ void main() {
     expect(w.lineTrainer.selection.scope, TrainScope.repertoire);
   });
 
+  group('lines picked out of the book', () {
+    test('are trained over the book and stay ticked', () async {
+      await doors.trainChosen((book) => [book.last]);
+      final trainer = w.lineTrainer;
+      expect(trainer.selection.scope, TrainScope.book);
+      expect(trainer.selection.choosing, isTrue);
+      expect(trainer.selection.picked, {trainer.lesson!.line.key});
+      expect(w.requests.status, isNull);
+    });
+
+    test('while a sitting waits, that sitting comes up instead', () async {
+      await w.lineTrainer.reload();
+      w.lineTrainer.learn();
+      final lesson = w.lineTrainer.lesson;
+      w.requests.switchTo(Mode.players);
+      await doors.trainChosen((book) => [book.last]);
+      expect(w.requests.training, isTrue);
+      expect(w.lineTrainer.lesson, same(lesson));
+      expect(w.lineTrainer.selection.picked, isEmpty);
+    });
+
+    test('none of which can be trained, says so and starts nothing', () async {
+      var asked = 0;
+      await doors.trainChosen((book) {
+        asked++;
+        return const [];
+      });
+      expect(asked, 1);
+      expect(w.lineTrainer.lesson, isNull);
+      expect(
+        w.requests.status,
+        'Your book has only model games or paused lines there.',
+      );
+    });
+
+    test('left before the book is read, starts nothing and says '
+        'nothing', () async {
+      final training = doors.trainChosen((book) => const []);
+      w.requests.switchTo(Mode.study);
+      await training;
+      expect(w.lineTrainer.lesson, isNull);
+      expect(w.requests.status, isNull);
+    });
+  });
+
   group('a course', () {
     const course = '[Event "Italian"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 *\n';
 

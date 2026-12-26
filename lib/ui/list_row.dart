@@ -1,6 +1,9 @@
+import 'dart:math' show max;
+
 import 'package:flutter/material.dart';
 
 import 'app_keys.dart';
+import 'list_sizes.dart';
 import 'row_actions.dart';
 import 'theme.dart';
 
@@ -10,10 +13,50 @@ import 'theme.dart';
 double rowExtent(BuildContext context, double height) =>
     MediaQuery.textScalerOf(context).scale(height);
 
+/// The room for the numbers in front of [count] rows, as wide on each: their
+/// digits and the gap to the name.
+double ordinalWidth(BuildContext context, int count) =>
+    MediaQuery.textScalerOf(
+      context,
+    ).scale('$count'.length * ordinalDigitWidth) +
+    Space.m;
+
+/// Brings row [index] of [count] rows [extent] tall into view: as little as
+/// it takes for a neighbour of what is on screen, and a third of the way down
+/// for one from further away, so the rows before it show too.
+void revealRow(
+  ScrollController scroll,
+  int index, {
+  required int count,
+  required double extent,
+}) {
+  if (!scroll.hasClients) return;
+  final position = scroll.position;
+  final view = position.viewportDimension;
+  final top = index * extent;
+  final bottom = top + extent;
+  final from = position.pixels;
+  if (top >= from && bottom <= from + view) return;
+  final near = top > from - view && bottom < from + 2 * view;
+  final to = !near
+      ? top - view / 3
+      : top < from
+      ? top
+      : bottom - view;
+  // Not to the position's own end: a list that has just grown by rows it does
+  // not show yet still has the end it had before.
+  scroll.jumpTo(to.clamp(0.0, max(0.0, count * extent - view)));
+}
+
 /// One row of a list: a fixed height, the whole row a click target, the
 /// selected row filled in Selection Grey and lines picked among several
 /// tinted. With a [menu], the row ends in its `⋯` button, and a right click
 /// or Shift+F10 opens the same menu.
+///
+/// The `⋯` shows on the row the pointer or the keyboard is on and on the
+/// selected one, so a list is its names and not a column of buttons. Its
+/// room is kept on every row, so no words move as it comes, and a screen
+/// reader finds it on all of them.
 ///
 /// Every list in the app is built from these, so a selected row, a hovered
 /// one and a row's actions look and behave the same everywhere.
@@ -65,6 +108,22 @@ class _ListRowState extends State<ListRow> {
   final _menu = MenuController();
   final _button = GlobalKey();
 
+  /// What brings the `⋯` out, beside the row being the selected one.
+  bool _pointed = false;
+  bool _focused = false;
+  bool _menuOpen = false;
+
+  @override
+  void didUpdateWidget(ListRow old) {
+    super.didUpdateWidget(old);
+    // What would say that these are over goes with the menu.
+    if (widget.menu == null) _pointed = _focused = _menuOpen = false;
+  }
+
+  void _set(VoidCallback change) {
+    if (mounted) setState(change);
+  }
+
   /// The menu, opened where the pointer is when it has one.
   void _open([Offset? global]) {
     if (widget.menu == null) return;
@@ -93,11 +152,20 @@ class _ListRowState extends State<ListRow> {
           : Row(
               children: [
                 Expanded(child: widget.child),
-                RowActions(
-                  key: _button,
-                  controller: _menu,
-                  tooltip: widget.menuTooltip,
-                  children: menu,
+                Opacity(
+                  opacity: widget.selected || _pointed || _focused || _menuOpen
+                      ? 1
+                      : 0,
+                  alwaysIncludeSemantics: true,
+                  child: RowActions(
+                    key: _button,
+                    controller: _menu,
+                    tooltip: widget.menuTooltip,
+                    extent: const Size(rowMenuWidth, columnButtonSize),
+                    onOpen: () => _set(() => _menuOpen = true),
+                    onClose: () => _set(() => _menuOpen = false),
+                    children: menu,
+                  ),
                 ),
               ],
             ),
@@ -123,9 +191,33 @@ class _ListRowState extends State<ListRow> {
     if (menu != null) {
       row = CallbackShortcuts(
         bindings: AppKey.focusMenu.bind<VoidCallback>(_open),
-        child: row,
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          includeSemantics: false,
+          onFocusChange: (within) => _set(() => _focused = within),
+          child: MouseRegion(
+            onEnter: (_) => _set(() => _pointed = true),
+            onExit: (_) => _set(() => _pointed = false),
+            child: row,
+          ),
+        ),
       );
     }
     return Semantics(selected: widget.selected, child: row);
   }
+}
+
+/// The one fact a row says after its name (`2 due`, `98 lines`), in the small
+/// muted size at the row's end. It is never cut: the name gives way to it.
+class RowFact extends StatelessWidget {
+  const RowFact(this.words, {super.key});
+
+  final String words;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: Space.s),
+    child: Text(words, style: Theme.of(context).textTheme.labelSmall),
+  );
 }

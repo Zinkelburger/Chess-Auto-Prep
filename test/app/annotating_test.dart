@@ -8,6 +8,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/app_fonts.dart';
 import '../support/scripted_store.dart';
 import '../support/study_fixture.dart';
 import '../support/window_fixture.dart';
@@ -21,6 +22,7 @@ void main() {
 
   testWidgets('one click on another move while typing a note goes there and '
       'keeps the note on the move it was typed for', (tester) async {
+    await tester.runAsync(loadAppFonts);
     await w.pumpShell(tester);
     await tester.tap(
       find
@@ -33,7 +35,6 @@ void main() {
     await tester.pumpAndSettle();
     final nf3 = NodePath.of([0, 0]);
     w.session.cursor.goTo(nf3);
-    await chooseAction(tester, 'Edit');
     final field = find.descendant(
       of: find.byType(CommentField),
       matching: find.byType(TextField),
@@ -43,21 +44,21 @@ void main() {
     await tester.enterText(field, 'Develops and prepares d4.');
     await tester.pump();
 
-    final cxd4 = find.descendant(
+    final d4 = find.descendant(
       of: find.byType(MoveTreeView),
-      matching: find.textContaining('cxd4', findRichText: true),
+      matching: find.textContaining('3. d4', findRichText: true),
     );
     // A real click: the window draws frames between the press and the
     // release.
     final click = await tester.startGesture(
-      tester.getCenter(cxd4.first),
+      tester.getCenter(d4.first),
       kind: PointerDeviceKind.mouse,
     );
     await tester.pump(const Duration(milliseconds: 50));
     await click.up();
     await tester.pumpAndSettle();
 
-    expect(w.session.cursor.currentMove?.san, 'cxd4');
+    expect(w.session.cursor.currentMove?.san, 'd4');
     expect(w.session.commentAt(nf3), 'Develops and prepares d4.');
     expect(w.session.commentAt(w.session.cursor.value), isNull);
   });

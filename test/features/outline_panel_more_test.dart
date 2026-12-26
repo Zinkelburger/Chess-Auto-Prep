@@ -46,17 +46,13 @@ void main() {
   late LibraryFixture fixture;
   late ChapterOutline outline;
 
-  Future<void> show(
-    WidgetTester tester, {
-    BackupHistory? history,
-    bool chapterOpen = true,
-  }) async {
+  Future<void> show(WidgetTester tester, {BackupHistory? history}) async {
     fixture = await openLibrary(
       [
         folder('KID', ['Main', 'Sidelines']),
       ],
       text: _threeLines,
-      open: chapterOpen ? ref('KID', 'Main') : null,
+      open: ref('KID', 'Main'),
       backupHistory: history,
     );
     outline = ChapterOutline(
@@ -74,7 +70,7 @@ void main() {
         home: Scaffold(
           body: StatusHost(
             child: SizedBox(
-              width: outlineColumnWidth,
+              width: listColumnWidth,
               child: OutlinePanel(
                 outline: outline,
                 library: fixture.library,
@@ -94,11 +90,17 @@ void main() {
       if (row.selected) row.line.name,
   ];
 
+  /// The `⋯` of a line's row, the first or the last.
+  Finder lineMenu({bool first = false}) => find.descendant(
+    of: first ? find.byType(LineRow).first : find.byType(LineRow).last,
+    matching: find.byTooltip('Actions'),
+  );
+
   testWidgets('changing chapter during naming leaves both files alone', (
     tester,
   ) async {
     await show(tester);
-    await tester.tap(find.byTooltip('Actions').last);
+    await tester.tap(lineMenu());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Move to chapter…'));
     await tester.pumpAndSettle();
@@ -119,7 +121,7 @@ void main() {
     tester,
   ) async {
     await show(tester);
-    await tester.tap(find.byTooltip('Actions').last);
+    await tester.tap(lineMenu());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Move to chapter…'));
     await tester.pumpAndSettle();
@@ -159,7 +161,7 @@ void main() {
   testWidgets('a rename backed out of changes nothing', (tester) async {
     await show(tester);
     final before = fixture.session.chapter!.lines.first.tags.toString();
-    await tester.tap(find.byTooltip('Actions').first);
+    await tester.tap(lineMenu(first: true));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Rename line…'));
     await tester.pumpAndSettle();
@@ -171,7 +173,7 @@ void main() {
 
   testWidgets('a rename to the same name changes nothing', (tester) async {
     await show(tester);
-    await tester.tap(find.byTooltip('Actions').first);
+    await tester.tap(lineMenu(first: true));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Rename line…'));
     await tester.pumpAndSettle();
@@ -217,7 +219,7 @@ void main() {
   ) async {
     await show(tester);
     fixture.store.saves.add(const IoFailure('read-only disk'));
-    await tester.tap(find.byTooltip('Actions').last);
+    await tester.tap(lineMenu());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Move to chapter…'));
     await tester.pumpAndSettle();
@@ -243,18 +245,31 @@ void main() {
       ),
     );
 
-    testWidgets('is offered for an open file with a history', (tester) async {
+    Future<void> menuOf(WidgetTester tester, String chapter) async {
+      await tester.tap(
+        find.descendant(
+          of: find.widgetWithText(ChapterRow, chapter),
+          matching: find.byTooltip('Actions'),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is in the menu of every chapter, open or not', (tester) async {
       await show(tester, history: history());
-      expect(find.text('Version history…'), findsOneWidget);
+      for (final chapter in ['Main', 'Sidelines']) {
+        await menuOf(tester, chapter);
+        expect(find.text('Rename…'), findsOneWidget);
+        expect(find.text('Version history…'), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+      }
     });
 
     testWidgets('is not offered without a history', (tester) async {
       await show(tester);
-      expect(find.text('Version history…'), findsNothing);
-    });
-
-    testWidgets('is not offered with no file open', (tester) async {
-      await show(tester, history: history(), chapterOpen: false);
+      await menuOf(tester, 'Main');
+      expect(find.text('Rename…'), findsOneWidget);
       expect(find.text('Version history…'), findsNothing);
     });
   });

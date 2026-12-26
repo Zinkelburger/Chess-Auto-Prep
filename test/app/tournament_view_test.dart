@@ -45,14 +45,7 @@ void main() {
     final ModeMenu menu = (
       editing: editing,
       board: () => const [],
-      dialogs: (
-        saveCopy: none,
-        saveHeld: none,
-        exportPgn: none,
-        search: none,
-        accounts: none,
-        newBook: none,
-      ),
+      dialogs: (saveCopy: none, search: none, accounts: none, addPgn: none),
       context: tester.element(find.byType(SizedBox)),
     );
     return view().actions(menu);
@@ -65,8 +58,22 @@ void main() {
     tester,
   ) async {
     expect(newOn(await actions(tester)), isTrue);
+    expect(view().menus, [TopMenu.file, TopMenu.view]);
     run.running = true;
     expect(newOn(await actions(tester)), isFalse);
+  });
+
+  testWidgets('the list is read again from the File menu', (tester) async {
+    final refresh = (await actions(
+      tester,
+    )).singleWhere((action) => action.label == 'Refresh');
+    var told = 0;
+    run.addListener(() => told++);
+    await tester.runAsync(() async {
+      refresh.run!();
+      await Future<void>.delayed(Duration.zero);
+    });
+    expect(told, greaterThan(0));
   });
 
   testWidgets('the page takes the keys when it comes up', (tester) async {

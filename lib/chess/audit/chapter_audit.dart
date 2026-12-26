@@ -261,17 +261,15 @@ bool _isWeak(WeakMove move) {
 
 /// The strong replies at [position], theirs: as good as the best of
 /// [lines] (within [strongReplyCp], or another mate where the best mates),
-/// not played by the chapter, not a way into a position the repertoire
-/// answers ([answered], by [Fen.position]; [leadsInto] says where a move
-/// goes), and not one of [gaps] — the replies the gap walk already lists
-/// here, which are the Replies tab's. [shares] is the model's, shown with
+/// not played by the chapter, and not a way into a position that is
+/// [settled], by [Fen.position]: one the book answers, or a gap, which is the
+/// Replies tab's. [leadsInto] says where a move goes. [shares] is the model's, shown with
 /// the finding; null when it could not say.
 List<StrongReply> strongReplies(
   AuditPosition position, {
   required List<ScoredMove> lines,
   required Map<String, double>? shares,
-  required Set<String> answered,
-  required Set<String> gaps,
+  required bool Function(String position) settled,
   required Fen? Function(String uci) leadsInto,
   required String Function(String uci) sanOf,
   required double? reach,
@@ -287,9 +285,9 @@ List<StrongReply> strongReplies(
   for (final line in lines) {
     final score = Eval(line.cp);
     if (!_asGood(score, best)) continue;
-    if (played.contains(line.uci) || gaps.contains(line.uci)) continue;
+    if (played.contains(line.uci)) continue;
     final after = leadsInto(line.uci);
-    if (after == null || answered.contains(after.position)) continue;
+    if (after == null || settled(after.position)) continue;
     found.add(
       StrongReply(
         fen: position.fen,

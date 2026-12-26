@@ -57,9 +57,9 @@ DraftOffer? draftOffer({
 }
 
 /// Moves every line of the draft on the board into [into], opens that
-/// chapter, closes the draft's tab and puts the emptied draft with the
-/// deleted chapters. What could not be done is said in the bar and
-/// everything stays where it was.
+/// chapter where the draft was being read and puts the emptied draft, whose
+/// tab goes with it, with the deleted chapters. What could not be done is
+/// said in the bar and everything stays where it was.
 Future<void> _addAll({
   required ChapterRef draft,
   required ChapterRef into,
@@ -78,6 +78,9 @@ Future<void> _addAll({
     return;
   }
   final count = chapter.lines.length;
+  final at = [
+    for (final move in session.tree!.lineTo(session.cursor.value)) move.san,
+  ];
   final moved = await library.moveLines(
     games: {for (var game = 0; game < count; game++) game},
     to: into,
@@ -89,8 +92,7 @@ Future<void> _addAll({
   final lines = count == 1 ? '1 line' : '$count lines';
   // The draft is deleted only once another chapter is on the board, and
   // only when it could be: an empty draft left behind loses nothing.
-  if (await requests.readInRepertoires(into, const []) is RequestDone) {
-    await requests.documents.close(open);
+  if (await requests.readInRepertoires(into, at) is RequestDone) {
     if (await library.deleteChapter(draft) is LibraryDone) {
       fill.draftAdded(draft);
     }

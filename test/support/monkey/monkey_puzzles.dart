@@ -179,6 +179,8 @@ final class PuzzleLaws {
     final names = RegExp('(^|[^A-Za-z])$answer(?![a-z0-9])');
     for (final element in find.byType(RichText).hitTestable().evaluate()) {
       final said = (element.widget as RichText).text.toPlainText();
+      // The sample moves beside a setting are no puzzle's.
+      if (said.endsWith('files keep the letters')) continue;
       if (names.hasMatch(said)) return 'the answer $answer is read in “$said”';
     }
     for (final element in find.byType(Tooltip).hitTestable().evaluate()) {
@@ -235,7 +237,7 @@ final class PuzzleLaws {
 
   static final _reviewed = RegExp(
     r'^\[(ReviewCount|SuccessCount|LastReviewed|TimeToSolve|HintsUsed|'
-    r'StarRating) .*\n',
+    r'StarRating|LastResult|Answers) .*\n',
     multiLine: true,
   );
   static final _comment = RegExp(r'^;.*\n', multiLine: true);

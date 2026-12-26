@@ -5,22 +5,24 @@ import 'package:flutter/services.dart';
 
 import '../../chess/tactics/puzzle.dart';
 import '../../ui/app_icons.dart';
+import '../../ui/column_top.dart';
 import '../../ui/confirm_dialog.dart';
 import '../../ui/list_message.dart';
 import '../../ui/list_row.dart';
+import '../../ui/longest_fit.dart';
 import '../../ui/pane_header.dart';
 import '../../ui/row_actions.dart';
-import '../../ui/search_field.dart';
 import '../../ui/status_bar.dart';
 import '../../ui/theme.dart';
 import 'my_games.dart';
+import 'my_games_block.dart';
 import 'puzzle_filters.dart';
 import 'puzzle_trainer.dart';
 import 'source_games.dart';
 import 'tactics_set.dart';
 
-/// The puzzles of My games: how many the filters let through, the filters
-/// beside that count, and the puzzles themselves, which are exactly what
+/// The puzzles of My games: the search with the filters behind its button,
+/// how many they let through, and the puzzles themselves, which are exactly what
 /// Play plays, in its order. A puzzle clicked comes up on the board at once.
 ///
 /// The set owns the search shared by the list and Play. The panel keeps its
@@ -62,6 +64,7 @@ class PuzzleList extends StatefulWidget {
 
 class _PuzzleListState extends State<PuzzleList> {
   final _search = TextEditingController();
+  final _scroll = ScrollController();
   String get _query => widget.set.query;
   bool _filtersOpen = false;
 
@@ -80,6 +83,7 @@ class _PuzzleListState extends State<PuzzleList> {
   @override
   void dispose() {
     _search.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -90,6 +94,8 @@ class _PuzzleListState extends State<PuzzleList> {
   void _toggleFilters() {
     if (!mounted) return;
     setState(() => _filtersOpen = !_filtersOpen);
+    // Opened from down the list, they are over its first row.
+    if (_filtersOpen && _scroll.hasClients) _scroll.jumpTo(0);
     PageStorage.maybeOf(
       context,
     )?.writeState(context, _filtersOpen, identifier: _filtersKey);
@@ -116,8 +122,9 @@ class _PuzzleListState extends State<PuzzleList> {
         SetMissing() when widget.myGames.running => const ListMessage(
           'Your mistakes appear here as they are found.',
         ),
-        SetMissing() => const ListMessage(
+        SetMissing() => ListMessage(
           'Get games to turn your mistakes into puzzles.',
+          action: GetGamesButton(games: widget.myGames),
         ),
         SetUnreadable(:final detail) => ListMessage(
           'Could not read the puzzles: $detail',
@@ -131,74 +138,104 @@ class _PuzzleListState extends State<PuzzleList> {
     );
   }
 
-  /// The count, the filters when open, the search box and the rows scroll
-  /// as one, so opening the filters in a short window never squeezes the
-  /// list away.
-  Widget _list(List<Puzzle> queue, List<Puzzle> shown) => CustomScrollView(
-    // Where the list was, for when another part has been up meanwhile.
-    key: const PageStorageKey('puzzles'),
-    slivers: [
-      SliverToBoxAdapter(
-        child: _PuzzleCount(
-          queue: queue,
-          total: widget.set.puzzles.length,
-          filtersOpen: _filtersOpen,
-          onFilters: _toggleFilters,
+  /// The search stays; the filters when open, what they come to and the rows
+  /// scroll under it as one, so opening the filters in a short window never
+  /// squeezes the list away.
+  Widget _list(List<Puzzle> queue, List<Puzzle> shown) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SearchLine(
+        controller: _search,
+        hint: 'Search puzzles',
+        onChanged: _searched,
+        actions: [
+          ColumnButton(
+            icon: AppIcons.filter,
+            tooltip: 'Filters',
+            selected: widget.set.filter.narrowed,
+            onPressed: _toggleFilters,
+          ),
+        ],
+      ),
+      Expanded(
+        child: CustomScrollView(
+          // Where the list was, for when another part has been up meanwhile.
+          key: const PageStorageKey('puzzles'),
+          controller: _scroll,
+          slivers: [
+            if (_filtersOpen)
+              SliverToBoxAdapter(
+                child: PuzzleFilters(
+                  filter: widget.set.filter,
+                  onChanged: widget.set.setFilter,
+                ),
+              ),
+            SliverToBoxAdapter(
+              child: _PuzzleCount(
+                queue: queue,
+                total: widget.set.puzzles.length,
+              ),
+            ),
+            if (shown.isEmpty) _none(queue.isEmpty) else ..._rows(shown),
+          ],
         ),
       ),
-      if (_filtersOpen)
-        SliverToBoxAdapter(
-          child: PuzzleFilters(
-            filter: widget.set.filter,
-            onChanged: widget.set.setFilter,
-          ),
-        ),
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            Space.m,
-            Space.s,
-            Space.s,
-            Space.s,
-          ),
-          child: SearchField(
-            controller: _search,
-            hint: 'Search',
-            onChanged: _searched,
-          ),
-        ),
-      ),
-      _rows(shown, queue.isEmpty),
     ],
   );
 
-  Widget _rows(List<Puzzle> shown, bool noneQueued) {
-    if (shown.isEmpty) {
-      final filter = widget.set.filter;
-      final days = filter.days;
-      if (noneQueued && days != null) {
-        return SliverToBoxAdapter(
-          child: ListMessage(
-            days == 1
-                ? 'No puzzles from the last day.'
-                : 'No puzzles from the last $days days.',
-            action: TextButton(
-              onPressed: () =>
-                  widget.set.setFilter(filter.copyWith(days: () => null)),
-              child: const Text('Include older puzzles'),
-            ),
-          ),
-        );
-      }
+  Widget _none(bool noneQueued) {
+    final filter = widget.set.filter;
+    final days = filter.days;
+    if (noneQueued && days != null) {
       return SliverToBoxAdapter(
         child: ListMessage(
-          noneQueued
-              ? 'Your filters rule out every puzzle you have. Open Filters '
-                    'to loosen them.'
-              : 'Nothing matches "$_query".',
+          days == 1
+              ? 'No puzzles from the last day.'
+              : 'No puzzles from the last $days days.',
+          action: TextButton(
+            onPressed: () =>
+                widget.set.setFilter(filter.copyWith(days: () => null)),
+            child: const Text('Include older puzzles'),
+          ),
         ),
       );
     }
+    return SliverToBoxAdapter(
+      child: ListMessage(
+        noneQueued
+            ? 'Your filters rule out every puzzle you have. Open Filters '
+                  'to loosen them.'
+            : 'Nothing matches "$_query".',
+      ),
+    );
+  }
+
+  /// The puzzles under how they stand. With none tried yet they are all new,
+  /// and no heading says so.
+  List<Widget> _rows(List<Puzzle> shown) {
+    final parts = [
+      for (final standing in PuzzleStanding.values)
+        (
+          standing,
+          [
+            for (final puzzle in shown)
+              if (widget.set.standingOf(puzzle) == standing) puzzle,
+          ],
+        ),
+    ].where((part) => part.$2.isNotEmpty).toList();
+    final headed = parts.length > 1 || parts.first.$1 != PuzzleStanding.unseen;
+    return [
+      for (final (standing, puzzles) in parts) ...[
+        if (headed)
+          SliverToBoxAdapter(
+            child: SectionLabel('${standing.label} (${puzzles.length})'),
+          ),
+        _rowsOf(puzzles),
+      ],
+    ];
+  }
+
+  Widget _rowsOf(List<Puzzle> shown) {
     final current = widget.trainer.up?.puzzle.index;
     final outcomes = widget.trainer.run?.outcomes ?? const {};
     return SliverFixedExtentList(
@@ -226,7 +263,7 @@ extension on _PuzzleListState {
   List<Widget> _menu(Puzzle puzzle) => [
     // The game would show the answer of the puzzle being solved.
     rowAction(
-      openGameLabel(puzzle),
+      _openGameLabel(puzzle),
       _solving(puzzle) ? null : () => widget.onOpenGame(puzzle),
     ),
     rowAction(
@@ -280,63 +317,45 @@ extension on _PuzzleListState {
 
 /// What the way from [puzzle] to its game is called; one that came from no
 /// game goes on a board of its own.
-String openGameLabel(Puzzle puzzle) =>
+String _openGameLabel(Puzzle puzzle) =>
     puzzle.gameId.isEmpty && puzzle.sourceMoves.isEmpty
     ? 'Open on analysis board'
     : 'Open the game';
 
-/// How many puzzles the filters let through and what they are, with the
-/// way to the filters beside it.
+/// How many puzzles the filters let through and what they are: `231 of 519 ·
+/// 132 blunders, 99 mistakes`, the kinds only where there is room for them.
 class _PuzzleCount extends StatelessWidget {
-  const _PuzzleCount({
-    required this.queue,
-    required this.total,
-    required this.filtersOpen,
-    required this.onFilters,
-  });
+  const _PuzzleCount({required this.queue, required this.total});
 
   final List<Puzzle> queue;
   final int total;
-  final bool filtersOpen;
-  final VoidCallback onFilters;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        CountLine(
-          '${queue.length} of $total',
-          action: TextButton.icon(
-            onPressed: onFilters,
-            icon: Icon(
-              filtersOpen ? AppIcons.showLess : AppIcons.showMore,
-              size: IconSize.action,
-            ),
-            iconAlignment: IconAlignment.end,
-            label: const Text('Filters'),
-          ),
+    final count = '${queue.length} of $total';
+    final kinds = _kinds(queue);
+    final whole = kinds.isEmpty ? count : '$count · $kinds';
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.m,
+        vertical: Space.xs,
+      ),
+      child: Tooltip(
+        message: whole,
+        child: LongestFit(
+          choices: [whole, count],
+          style: Theme.of(context).textTheme.labelSmall,
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Space.m, 0, Space.m, 0),
-          child: Text(
-            _kinds(queue),
-            style: Theme.of(context).textTheme.labelSmall,
-          ),
-        ),
-      ],
+      ),
     );
   }
 
   /// `14 blunders, 12 mistakes`: each kind the queue holds, worst first.
-  static String _kinds(List<Puzzle> queue) {
-    final parts = [
-      for (final kind in MistakeKind.values)
-        if (queue.where((p) => p.kind == kind).length case final n when n > 0)
-          '$n ${n == 1 ? kind.word : kind.plural}',
-    ];
-    return parts.isEmpty ? 'none' : parts.join(', ');
-  }
+  static String _kinds(List<Puzzle> queue) => [
+    for (final kind in MistakeKind.values)
+      if (queue.where((p) => p.kind == kind).length case final n when n > 0)
+        '$n ${n == 1 ? kind.word : kind.plural}',
+  ].join(', ');
 }
 
 /// One puzzle: the move played and how it has gone on the first line, who

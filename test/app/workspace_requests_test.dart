@@ -210,14 +210,14 @@ void main() {
     test('the clipboard becomes a repertoire, opened in Repertoires', () async {
       w.requests.switchTo(Mode.study);
       input.clipboardText = pasted;
-      expect(await w.requests.pasteRepertoire(), isA<RequestDone>());
+      expect(await w.requests.imports.pasteRepertoire(), isA<RequestDone>());
       expect(w.requests.mode, Mode.repertoires);
       expect(w.session.source?.path, '/repertoires/Pasted repertoire/Main.pgn');
     });
 
     test('an empty clipboard is refused and writes nothing', () async {
       input.clipboardText = '  ';
-      final result = await w.requests.pasteRepertoire();
+      final result = await w.requests.imports.pasteRepertoire();
       expect(
         (result as RequestRefused).sentence,
         'Nothing to paste: copy a PGN first.',
@@ -228,7 +228,7 @@ void main() {
 
     test('a clipboard with no moves is refused in plain English', () async {
       input.clipboardText = 'just words';
-      final result = await w.requests.pasteRepertoire();
+      final result = await w.requests.imports.pasteRepertoire();
       expect(
         (result as RequestRefused).sentence,
         'That PGN has no moves to train.',
@@ -240,7 +240,7 @@ void main() {
     });
 
     test('a closed file dialog imports nothing', () async {
-      expect(await w.requests.importFile(), isA<RequestDropped>());
+      expect(await w.requests.imports.importFile(), isA<RequestDropped>());
       expect(w.requests.status, isNull);
     });
 
@@ -534,6 +534,31 @@ void main() {
       expect(w.store.creates, isEmpty);
     });
 
+    test('Ctrl+V takes the link of a Lichess game to that game', () async {
+      // With a chapter up, where a PGN would become a repertoire.
+      await w.requests.open(kid);
+      input.clipboardText = 'https://lichess.org/AbCd1234WXYZ/black#1';
+      expect(await w.requests.analysis.paste(), isA<RequestDone>());
+      expect(w.lichess.gamesAsked, [('AbCd1234', false)]);
+      expect(w.session.isScratch, isTrue);
+      expect(w.session.orientation, Side.black);
+      expect(w.session.cursor.currentMove?.san, 'e4');
+      expect(w.requests.status, isNull);
+      expect(w.store.creates, isEmpty);
+    });
+
+    test(
+      'a link Lichess does not answer says so and changes nothing',
+      () async {
+        w.lichess.pgn = null;
+        await w.requests.open(kid);
+        input.clipboardText = 'lichess.org/AbCd1234';
+        await w.requests.analysis.paste();
+        expect(w.requests.status, startsWith('Could not get that game'));
+        expect(w.session.source, kid);
+      },
+    );
+
     test('a paste from a mode without a board leaves the user in a mode '
         'they chose meanwhile', () async {
       w.requests.switchTo(Mode.databases);
@@ -716,7 +741,7 @@ void main() {
       w.requests.switchTo(Mode.pgnViewer);
       w.session.playMove('d2d4');
       expect(
-        await w.requests.addToStudy([gameDraft(w.session)!]),
+        await w.requests.studies.add([gameDraft(w.session)!]),
         isA<RequestDone>(),
       );
       expect(input.chaptersAsked, ['']);
@@ -736,7 +761,7 @@ void main() {
     test('a new study is made for what is added to it', () async {
       input.study = (into: const NewStudy('Openings'), name: '');
       await w.requests.open(kid);
-      final added = await w.requests.addToStudy([
+      final added = await w.requests.studies.add([
         gameDraft(w.session)!,
         gameDraft(w.session)!.named('Second'),
       ]);
@@ -748,10 +773,31 @@ void main() {
       expect(w.requests.status, 'Added 2 chapters to Openings.');
     });
 
+    test(
+      'a new study that was not saved is tried again from the bar',
+      () async {
+        input.study = (into: const NewStudy('Openings'), name: '');
+        await w.requests.open(kid);
+        w.store.creates.add(const IoFailure('disk full'));
+        expect(
+          await w.requests.studies.add([gameDraft(w.session)!]),
+          isA<RequestRefused>(),
+        );
+        expect(w.requests.status, contains('disk full'));
+        w.requests.statusAction!.onPressed();
+        await pumpEventQueue();
+        expect(w.requests.status, 'Added a chapter to Openings.');
+        expect(
+          w.store.documents,
+          contains(ChapterRef.at('$studiesRoot/Openings.pgn')),
+        );
+      },
+    );
+
     test('backing out of the picker adds nothing and says nothing', () async {
       w.session.playMove('d2d4');
       expect(
-        await w.requests.addToStudy([gameDraft(w.session)!]),
+        await w.requests.studies.add([gameDraft(w.session)!]),
         isA<RequestDropped>(),
       );
       expect(w.requests.status, isNull);

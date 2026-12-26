@@ -1,18 +1,19 @@
 import 'dart:async';
 
-import 'package:dartchess/dartchess.dart' show Move;
 import 'package:flutter/foundation.dart';
 
 import '../../chess/fen.dart';
 import '../../chess/pgn/chapter_edits.dart' show playedAlready;
+import '../../chess/pgn/game_text.dart' show tagValue;
 import '../../chess/pgn/game_tree.dart';
-import '../../chess/pgn/tree_edit.dart' show moveNode;
+import '../../chess/pgn/tree_edit.dart' show positionOf;
 import '../../chess/pv_text.dart';
 import '../../chess/tactics/puzzle.dart';
 import '../../chess/tactics/puzzle_edits.dart';
 import '../../chess/tactics/puzzle_run.dart';
-import '../../engines/alternative_answer.dart';
+import '../../chess/tactics/right_answers.dart';
 import '../../engines/engine_supervisor.dart';
+import '../../engines/right_answers_check.dart';
 import '../../storage/chapter_files.dart';
 import '../../storage/settings_store.dart';
 import '../../workspace/analysis/engine_analysis.dart';
@@ -32,14 +33,17 @@ const replyDelay = Duration(milliseconds: 600);
 /// How long a solved puzzle stays up before the next one, with auto-advance.
 const advanceDelay = Duration(seconds: 3);
 
+/// How long a puzzle is up before its right answers are looked for.
+const checkDelay = Duration(milliseconds: 400);
+
 /// A sitting of puzzles over the workspace: the run, the puzzle on the
 /// board, and what the user does to it.
 ///
 /// A puzzle is a game of the set with the workspace showing only the moves
 /// found so far ([DocumentSession.showOnlyTo]). The board's moves come here
-/// instead of into the document; a right one moves the cursor along the
-/// answer and the opponent's reply follows, a wrong one is said and left
-/// off the board. The first attempt at each puzzle is written back into
+/// instead of into the document; the stored one moves the cursor along the
+/// answer and the opponent's reply follows, another that is as good solves
+/// the puzzle too, and a wrong one is said and left off the board. The first attempt at each puzzle is written back into
 /// its game's headers, in the set format's order.
 ///
 /// Whatever game of the set comes onto the board while a run is going —
@@ -60,7 +64,7 @@ final class PuzzleTrainer extends ChangeNotifier {
     required this._analysis,
     required this._settings,
     required this._open,
-    this.alternativeEngine,
+    this.answersEngine,
     this._now = DateTime.now,
   }) : _session = session,
        _showing = (source: session.source, game: session.game) {
@@ -75,14 +79,26 @@ final class PuzzleTrainer extends ChangeNotifier {
   final SettingsStore _settings;
   final OpenPuzzle _open;
   final DateTime Function() _now;
-  final Future<EngineStart> Function()? alternativeEngine;
-  final board = ValueNotifier<BoardClaim?>(null);
-  AlternativeAnswer? _alternative;
 
-  /// Where the alternative answer is being checked: the set game and the
-  /// expected move's position. A save of the set that keeps both, as a My
-  /// games review adding puzzles does, does not cancel the check.
-  ({ChapterRef? source, int? game, Fen expected})? _checking;
+  /// Starts the small engine that finds every right answer of a puzzle
+  /// nobody has looked at yet: one made before the app kept them, or from a
+  /// review a file carries.
+  final Future<EngineStart> Function()? answersEngine;
+  final board = ValueNotifier<BoardClaim?>(null);
+
+  /// The search for the right answers of the puzzle up, begun a moment
+  /// after it comes up and kept in the puzzle, so it is made once in its
+  /// life and mostly before the solver has moved.
+  RightAnswersCheck? _check;
+  Timer? _checkTimer;
+
+  /// What the searches found, for a puzzle the file would not take it for.
+  final _found = <String, RightAnswers>{};
+
+  /// The move waiting for that search to say whether it is right.
+  PvMove? _tried;
+
+  /// A right answer other than the stored one, once accepted.
   PvMove? _alternativeMove;
 
   PuzzleRun? _run;
@@ -140,7 +156,8 @@ final class PuzzleTrainer extends ChangeNotifier {
     if (_disposed || _suspended) return;
     _suspended = true;
     _stopTimers();
-    _cancelAlternative();
+    _withdraw();
+    _stopChecking();
     notifyListeners();
   }
 
@@ -151,19 +168,22 @@ final class PuzzleTrainer extends ChangeNotifier {
     _suspended = false;
     _armReply();
     _armAdvance();
+    _lookForAnswers();
   }
 
-  /// Starts a run over the filtered queue, from [first] when given.
+  /// Starts a run over the puzzles not solved yet, or over the whole list
+  /// when [first] is one that is, from [first] when given: the ones above it
+  /// come after the last.
   Future<void> start({Puzzle? first}) async {
     if (_disposed || _suspended) return;
-    final queue = [for (final puzzle in _set.queue) puzzle.fen];
-    if (first != null) {
-      queue
-        ..remove(first.fen)
-        ..insert(0, first.fen);
-    }
+    final solved =
+        first != null && _set.standingOf(first) == PuzzleStanding.solved;
+    final queue = [
+      for (final puzzle in solved ? _set.queue : _set.toPlay) puzzle.fen,
+    ];
+    if (first != null && !queue.contains(first.fen)) queue.insert(0, first.fen);
     if (queue.isEmpty) return;
-    await _begin(PuzzleRun(queue: queue));
+    await _begin(PuzzleRun(queue: queue), first: first?.fen);
   }
 
   /// Starts a sitting of just the puzzles of the user's game [gameId], in
@@ -240,9 +260,11 @@ final class PuzzleTrainer extends ChangeNotifier {
     final run = _run;
     if (run == null) return;
     _cancelTimers();
+    _stopChecking();
     _finished = run.recap;
     final before = _aside.isEmpty ? null : _aside.removeLast();
     _run = before?.run;
+    if (_run == null) _set.hold(on: false);
     _left = before?.left;
     if (before != null) _parked = true;
     if (_up != null) {
@@ -271,8 +293,11 @@ final class PuzzleTrainer extends ChangeNotifier {
     final alternative = up.finished ? _alternativeMove : null;
     // First, so a check under way is noted as called off.
     _cancelTimers();
+    _stopChecking();
+    // Taking the move off the board tells the window, which may have put the
+    // puzzle down for that already.
     _left = (
-      up: _up!,
+      up: _up ?? _left?.up ?? up,
       cursor: _set.isOpen && _session.game == up.puzzle.index
           ? _session.cursor.value
           : up.frontier,
@@ -301,66 +326,151 @@ final class PuzzleTrainer extends ChangeNotifier {
       return;
     }
     if (_session.cursor.value != up.frontier) return;
-    if (reached == up.frontier.mainChild) return _found(up);
-    final candidate = pvMoves(_session.cursor.fen, [uci]).firstOrNull;
-    if (candidate == null) return;
-    if (_settings.value.acceptAlternativeAnswers) {
-      unawaited(_checkAlternative(up, candidate));
-      return;
-    }
-    _missed(up, uci);
+    if (reached == up.frontier.mainChild) return _advance(up);
+    final move = pvMoves(_session.cursor.fen, [uci]).firstOrNull;
+    if (move != null) _judge(up, move);
   }
 
-  Future<void> _checkAlternative(PuzzleUp up, PvMove move) async {
-    final expected = _session.tree?.nodeAt(up.frontier.mainChild);
-    final launch = alternativeEngine;
-    if (expected == null || launch == null) {
-      _up = up.copyWith(
-        feedback: const AnswerNotChecked('No engine available.'),
-      );
-      notifyListeners();
-      return;
+  /// Whether [move], which is not the stored answer, answers too. Mate always
+  /// does and the game's own move never does; for the rest the puzzle knows
+  /// every right move, or is being looked at now.
+  void _judge(PuzzleUp up, PvMove move) {
+    if (positionOf(move.after)?.isCheckmate ?? false) return _accept(up, move);
+    if (up.found == 0 && move.san == up.puzzle.played) return _missed(up, move);
+    final right = _rightAnswers(up.puzzle)?[up.found ~/ 2];
+    if (right != null) {
+      if (right.contains(move.san)) return _accept(up, move);
+      if (!right.contains(moreAnswers)) return _missed(up, move);
     }
-    final check = AlternativeAnswer(launch);
-    _alternative = check;
-    _checking = (
-      source: _session.source,
-      game: _session.game,
-      expected: expected.fen,
-    );
-    _alternativeMove = move;
+    _tried = move;
     _showAlternative(move);
-    final checking = up.copyWith(
-      feedback: const CheckingAnswer(),
-      waiting: true,
-    );
-    _up = checking;
+    _up = up.copyWith(feedback: const CheckingAnswer(), waiting: true);
     notifyListeners();
-    final verdict = await check.compare(
-      expected: expected.fen,
-      played: move.after,
+    if (right != null) {
+      unawaited(_judgeAlone(up, move));
+    } else if (_check == null) {
+      unawaited(_findAnswers());
+    }
+  }
+
+  void _accept(PuzzleUp up, PvMove move) {
+    _alternativeMove = move;
+    _solved(
+      up,
+      feedback: AlternativeSolved(
+        move.san,
+        best: up.puzzle.answer[up.found],
+        mateIn: up.found == 0 ? mateMissed(up.puzzle.note) : null,
+      ),
     );
-    if (_disposed ||
-        _suspended ||
-        !identical(_alternative, check) ||
-        !identical(_up, checking)) {
-      return;
+    _showAlternative(move);
+  }
+
+  static String _key(Puzzle puzzle) =>
+      '${puzzle.fen.value} ${puzzle.answer.join(' ')}';
+
+  /// Every right answer of [puzzle], or null when nobody has looked.
+  RightAnswers? _rightAnswers(Puzzle puzzle) =>
+      _found[_key(puzzle)] ?? puzzle.right;
+
+  /// Looks for the right answers of the puzzle up soon, unless they are
+  /// known: not at once, so stepping through puzzles starts no engines.
+  void _lookForAnswers() {
+    final up = _up;
+    if (up == null || up.finished || _check != null) return;
+    if (_rightAnswers(up.puzzle) != null || answersEngine == null) return;
+    _checkTimer?.cancel();
+    _checkTimer = Timer(checkDelay, () => unawaited(_findAnswers()));
+  }
+
+  Future<void> _findAnswers() async {
+    _checkTimer?.cancel();
+    _checkTimer = null;
+    final puzzle = _up?.puzzle;
+    if (puzzle == null) return;
+    final launch = answersEngine;
+    if (launch == null) return _notChecked('No engine available.');
+    final check = _check = RightAnswersCheck(launch);
+    final (:answers, :problem) = await check.find(
+      puzzle.fen,
+      puzzle.answer,
+      mate: missedMate(puzzle.note),
+    );
+    if (_disposed || !identical(_check, check)) return;
+    _check = null;
+    // Not one turn for each move to find: the answer cannot be played out.
+    if (answers == null || answers.length != puzzle.movesToFind) {
+      return _notChecked(
+        problem.isEmpty ? 'The answer could not be read.' : problem,
+      );
     }
-    _alternative = null;
-    _checking = null;
+    _keepAnswers(puzzle, answers);
+    final (tried, waiting) = (_tried, _up);
+    if (tried == null || waiting == null) return;
+    _tried = null;
     board.value = null;
-    switch (verdict) {
-      case AlternativeScored(accepted: true):
-        _solved(up, feedback: AlternativeSolved(move.san));
-        _showAlternative(move);
-      case AlternativeScored(accepted: false):
-        _alternativeMove = null;
-        _missed(up.copyWith(waiting: false), move.uci);
-      case AlternativeUnavailable(:final reason):
-        _alternativeMove = null;
-        _up = up.copyWith(feedback: AnswerNotChecked(reason), waiting: false);
-        notifyListeners();
+    _judge(waiting.copyWith(waiting: false), tried);
+  }
+
+  /// Compares [move] with the best one there: it is not among the answers
+  /// known, and there may be more. A right one is known from then on.
+  Future<void> _judgeAlone(PuzzleUp up, PvMove move) async {
+    final launch = answersEngine;
+    if (launch == null) return _notChecked('No engine available.');
+    final (puzzle, turn) = (up.puzzle, up.found ~/ 2);
+    _stopChecking();
+    final check = _check = RightAnswersCheck(launch);
+    final (:right, :problem) = await check.judge(
+      _session.cursor.fen,
+      move,
+      mate: turn == 0 && missedMate(puzzle.note),
+    );
+    if (_disposed || !identical(_check, check)) return;
+    _check = null;
+    if (right == null) return _notChecked(problem);
+    if (right) {
+      _keepAnswers(puzzle, [
+        for (final (at, moves) in _rightAnswers(puzzle)!.indexed)
+          at == turn
+              ? [
+                  ...moves.where((san) => san != moreAnswers),
+                  move.san,
+                  moreAnswers,
+                ]
+              : moves,
+      ]);
     }
+    final waiting = _up;
+    if (_tried == null || waiting == null) return;
+    _tried = null;
+    board.value = null;
+    final tried = waiting.copyWith(waiting: false);
+    right ? _accept(tried, move) : _missed(tried, move);
+  }
+
+  /// Keeps [answers] with [puzzle] and in its file.
+  void _keepAnswers(Puzzle puzzle, RightAnswers answers) {
+    _found[_key(puzzle)] = answers;
+    final up = _up;
+    if (up == null || !_set.isOpen) return;
+    _session.apply(
+      (set) => writeAnswers(
+        set,
+        index: up.puzzle.index,
+        fen: up.puzzle.fen,
+        right: answers,
+      ),
+    );
+  }
+
+  /// Nobody could say whether the move tried is right: it is not graded, and
+  /// trying again looks again.
+  void _notChecked(String reason) {
+    if (_tried == null) return;
+    _tried = null;
+    board.value = null;
+    _up = _up?.copyWith(feedback: AnswerNotChecked(reason), waiting: false);
+    notifyListeners();
   }
 
   void _showAlternative(PvMove move) {
@@ -382,47 +492,35 @@ final class PuzzleTrainer extends ChangeNotifier {
     _session.cursor.showCommentLine(up.frontier, [move], 0);
   }
 
-  // The E shortcut and Actions menu must inspect the same position as Analyze.
+  // The engine's switch must inspect the same position as Analyze.
   void _analysisChanged() {
     if (!_disposed && _analysis.enabled) inspectAlternative();
   }
 
   void _positionChanged() {
     if (_disposed || board.value == null) return;
-    final up = _up;
-    if (up == null ||
-        _session.cursor.value != up.frontier ||
-        (_alternative != null && !_stillChecking(up))) {
-      _cancelAlternative();
+    if (_session.cursor.value != _up?.frontier) {
+      _withdraw();
       notifyListeners();
     }
   }
 
-  bool _stillChecking(PuzzleUp up) {
-    final checking = _checking;
-    return checking != null &&
-        _session.source == checking.source &&
-        _session.game == checking.game &&
-        _session.tree?.nodeAt(up.frontier.mainChild)?.fen == checking.expected;
-  }
-
-  void _cancelAlternative() {
-    final check = _alternative;
-    _alternative = null;
-    _checking = null;
+  /// Takes back the move being checked, or the other answer on the board.
+  void _withdraw() {
     _alternativeMove = null;
     board.value = null;
-    if (check == null) return;
-    unawaited(check.cancel());
-    if (_up?.feedback is CheckingAnswer) {
-      _up = _up!.copyWith(
-        waiting: false,
-        feedback: const AnswerNotChecked('Check cancelled. Try again.'),
-      );
-    }
+    if (_tried != null) _notChecked('Check cancelled. Try again.');
   }
 
-  void _found(PuzzleUp up) {
+  void _stopChecking() {
+    _checkTimer?.cancel();
+    _checkTimer = null;
+    final check = _check;
+    _check = null;
+    if (check != null) unawaited(check.cancel());
+  }
+
+  void _advance(PuzzleUp up) {
     final path = up.frontier.mainChild;
     _session.showOnlyTo(path);
     _session.cursor.goTo(path);
@@ -462,12 +560,8 @@ final class PuzzleTrainer extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _missed(PuzzleUp up, String uci) {
-    final move = Move.parse(uci);
-    final san = move == null
-        ? uci
-        : moveNode(_session.cursor.fen, move)?.san ?? uci;
-    _up = up.copyWith(feedback: Incorrect(san));
+  void _missed(PuzzleUp up, PvMove move) {
+    _up = up.copyWith(feedback: Incorrect(move.san));
     _record(up, Outcome.failed);
     notifyListeners();
   }
@@ -582,12 +676,13 @@ final class PuzzleTrainer extends ChangeNotifier {
     return _begin(run);
   }
 
-  Future<void> _begin(PuzzleRun run) async {
+  Future<void> _begin(PuzzleRun run, {Fen? first}) async {
     _finished = null;
     _left = null;
     _run = run;
+    _set.hold(on: true);
     notifyListeners();
-    await _bringUp(run.queue.first);
+    await _bringUp(first ?? run.queue.first);
   }
 
   /// Puts the puzzle at [fen] on the board: another game of the set when
@@ -607,8 +702,8 @@ final class PuzzleTrainer extends ChangeNotifier {
 
   /// The session changed. A game of the set arriving while a run is going
   /// is the puzzle; any other document, or a game of the set that is no
-  /// puzzle, takes it away. So does another puzzle taking the place of the
-  /// one up, as when that one is deleted: what is written is for the board.
+  /// puzzle, takes it away. When the puzzle up is deleted the sitting goes
+  /// on with its next one, not with the game that took its place in the file.
   void _documentChanged() {
     final showing = (source: _session.source, game: _session.game);
     final puzzle = _puzzleShown(showing.game);
@@ -636,6 +731,10 @@ final class PuzzleTrainer extends ChangeNotifier {
         notifyListeners();
         return;
       }
+      if (up != null && sameSource && !_holds(up.puzzle)) {
+        unawaited(next());
+        return;
+      }
       return _putUp(puzzle);
     }
     if (_up == null) return;
@@ -643,6 +742,11 @@ final class PuzzleTrainer extends ChangeNotifier {
     _setDown();
     notifyListeners();
   }
+
+  /// Whether the set on the board still has [puzzle].
+  bool _holds(Puzzle puzzle) => (_session.chapter?.lines ?? const []).any(
+    (line) => tagValue(line.tags, 'FEN') == puzzle.fen.value,
+  );
 
   /// Whether [a] and [b] ask the same thing: another puzzle can be set at
   /// the same position, and the answer tells them apart.
@@ -658,6 +762,7 @@ final class PuzzleTrainer extends ChangeNotifier {
 
   void _putUp(Puzzle puzzle) {
     _cancelTimers();
+    _stopChecking();
     final left = switch (_left) {
       final left? when _same(left.up.puzzle, puzzle) => left,
       _ => null,
@@ -681,6 +786,7 @@ final class PuzzleTrainer extends ChangeNotifier {
     if (left != null) _putBack(up, left);
     // The engine would read the answer out; the user turns it back on.
     if (!up.finished && _analysis.enabled) unawaited(_analysis.disable());
+    _lookForAnswers();
     notifyListeners();
   }
 
@@ -760,7 +866,7 @@ final class PuzzleTrainer extends ChangeNotifier {
   }
 
   void _cancelTimers({bool keepAccepted = false}) {
-    if (!keepAccepted || _alternative != null) _cancelAlternative();
+    if (!keepAccepted || _tried != null) _withdraw();
     _stopTimers();
     _replyDue = null;
     _advanceDue = null;
@@ -777,6 +883,7 @@ final class PuzzleTrainer extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _cancelTimers();
+    _stopChecking();
     _session.removeListener(_documentChanged);
     _session.anyChange.removeListener(_positionChanged);
     _analysis.removeListener(_analysisChanged);

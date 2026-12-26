@@ -7,7 +7,6 @@ import '../features/tournaments/tournament_run.dart';
 import '../features/tournaments/tournaments_screen.dart';
 import '../storage/chapter_files.dart';
 import '../ui/app_action.dart';
-import '../ui/app_icons.dart';
 import '../ui/screen_keys.dart';
 import '../workspace/workspace.dart';
 import '../workspace/workspace_tabs.dart';
@@ -27,9 +26,15 @@ final class TournamentView extends ModeView {
   }
 
   @override
-  Widget list(Widget toggle) => const SizedBox.shrink();
+  Widget list() => const SizedBox.shrink();
 
-  /// The page's own buttons.
+  @override
+  bool get onPage => true;
+
+  @override
+  List<TopMenu> get menus => [if (run != null) TopMenu.file, TopMenu.view];
+
+  /// The page's own buttons, and what is wanted seldom.
   @override
   List<AppAction> actions(ModeMenu menu) => [
     if (run case final run?) ...[
@@ -40,20 +45,14 @@ final class TournamentView extends ModeView {
             : () => unawaited(
                 newTournament(menu.context, run, workspace.session.cursor.fen),
               ),
-        icon: AppIcons.add,
-        group: 'Tournaments',
+        menu: TopMenu.file,
       ),
       AppAction(
         'Engines…',
         () => unawaited(manageTournamentEngines(menu.context, run)),
-        group: 'Tournaments',
+        menu: TopMenu.file,
       ),
-      AppAction(
-        'Refresh',
-        () => unawaited(run.refresh()),
-        icon: AppIcons.refresh,
-        group: 'Tournaments',
-      ),
+      AppAction('Refresh', () => unawaited(run.refresh()), menu: TopMenu.file),
     ],
   ];
   @override

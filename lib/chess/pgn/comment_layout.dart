@@ -70,10 +70,10 @@ final class MoveRun extends CommentSpan {
 /// actually read here. Markup is `@@HeaderStart@@…@@HeaderEnd@@` and its
 /// siblings, though the fences arrive garbled as `îî` or `��` after a
 /// round trip through the wrong encoding, so any short run of symbols on
-/// each side of a marker name counts. Paragraphs break on a blank line, on
-/// a bullet, and on a double space when the comment is long enough that
-/// double spaces are not just spacing around moves. A diagram is a bare FEN
-/// in the prose or one inside FEN markers, possibly hard-wrapped.
+/// each side of a marker name counts. Paragraphs break on a `[--]`, on a
+/// blank line, on a bullet, and on a double space when the comment is long
+/// enough that double spaces are not just spacing around moves. A diagram is
+/// a bare FEN in the prose or one inside FEN markers, possibly hard-wrapped.
 ///
 /// A line of analysis such as `3.Nc3 Bg7 4.e4 d6` becomes a [MoveRun] when it
 /// plays legally from an anchor: the position before or after any move of an
@@ -85,13 +85,33 @@ final class MoveRun extends CommentSpan {
 /// position before each move of an earlier run is what lets `5.Bg5` after
 /// `4.e4 d6 5.Be2` read as an alternative fifth move rather than nothing.
 List<CommentBlock> layoutComment(String comment, {required Fen at}) {
-  var text = comment.replaceAll(_machineToken, ' ');
+  var text = comment
+      .replaceAll(_machineToken, ' ')
+      .replaceAll(_breakToken, '\n\n');
   for (final entry in _mojibake.entries) {
     text = text.replaceAll(entry.key, entry.value);
   }
   final layout = _Layout(at, long: text.length > _paragraphProseLength);
   layout.walk(text);
   return layout.blocks;
+}
+
+/// Whether [comment] is a remark short and plain enough to read on in the
+/// same lines as the moves around it, as books print the notes of a side
+/// line: one paragraph, with no heading, quote or diagram in it.
+bool runsOn(String comment) {
+  final text = comment.contains('[%')
+      ? comment.replaceAll(_machineToken, ' ').trim()
+      : comment.trim();
+  // Asked of every note of a book at once, so each search is only made where
+  // a plain look finds what it needs.
+  return text.length <= _paragraphProseLength &&
+      !text.contains(_breakToken) &&
+      !((text.contains('\n') || text.contains('•')) &&
+          text.contains(_shortBreak)) &&
+      !((text.contains('Start') || text.contains('End')) &&
+          text.contains(_marker)) &&
+      !(text.contains('/') && text.contains(_bareFen));
 }
 
 /// The state one pass over a comment carries: the blocks so far and the
@@ -412,6 +432,7 @@ String _collapse(String text) => text.replaceAll(_whitespace, ' ').trim();
 const _paragraphProseLength = 300;
 
 final _machineToken = RegExp(r'\[%[^\]]*\]');
+const _breakToken = '[--]';
 final _whitespace = RegExp(r'\s+');
 final _lineBreak = RegExp(r'\r?\n');
 

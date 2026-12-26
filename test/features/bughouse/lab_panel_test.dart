@@ -8,6 +8,7 @@ import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/app_fonts.dart';
 import '../../support/scripted_bughouse.dart';
 
 void main() {
@@ -59,6 +60,8 @@ void main() {
 
   testWidgets('a file whose first game has no tags still steps through its '
       'games', (tester) async {
+    // Whether the count fits in whole depends on the app's own letters.
+    await tester.runAsync(loadAppFonts);
     build();
     lab.pasteMoves(
       '1A. e4 1a. e5 *\n\n[Event "Club night"]\n\n1A. d4 1a. d5 *\n',
@@ -75,20 +78,17 @@ void main() {
   ) async {
     build();
     await pump(tester);
-    Text barScore() => tester.widget<Text>(
-      find
-          .descendant(
-            of: find.byTooltip(scoreHint(single: true)).first,
-            matching: find.byType(Text),
-          )
-          .first,
-    );
-    expect(barScore().data, isEmpty);
+    final bar = find.byTooltip(scoreHint(single: true));
+    expect(bar, findsNothing, reason: 'an engine that is off has no score');
     engine
       ..open()
       ..toggle();
     await tester.pumpAndSettle();
-    final score = barScore().data!;
+    final score = tester
+        .widget<Text>(
+          find.descendant(of: bar.first, matching: find.byType(Text)).first,
+        )
+        .data!;
     expect(score, isNotEmpty);
     // The same score heads the best line under it.
     expect(find.text(score), findsAtLeastNWidgets(2));

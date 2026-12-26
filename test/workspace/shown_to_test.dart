@@ -1,7 +1,6 @@
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/document/session_results.dart';
-import 'package:chess_auto_prep/workspace/reading/move_note.dart';
 import 'package:chess_auto_prep/workspace/reading/move_tree_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -105,27 +104,5 @@ void main() {
     await tester.pump();
     expect(find.textContaining('Best by test'), findsOneWidget);
     expect(find.textContaining('gambit'), findsOneWidget);
-  });
-
-  testWidgets('the note under the board says nothing while the line is '
-      'hidden', (tester) async {
-    final fixture = await openSession(game);
-    addTearDown(fixture.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: darkTheme(),
-        home: Scaffold(
-          body: SizedBox(
-            height: 300,
-            child: MoveNote(session: fixture.session),
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
-    expect(find.textContaining('answer'), findsOneWidget);
-    fixture.session.showOnlyTo(const NodePath.root());
-    await tester.pump();
-    expect(find.textContaining('answer'), findsNothing);
   });
 }

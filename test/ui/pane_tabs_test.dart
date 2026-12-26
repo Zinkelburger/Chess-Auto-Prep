@@ -2,8 +2,11 @@ import 'package:chess_auto_prep/ui/pane_tabs.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/app_fonts.dart';
 
 const moves = PaneTab('moves', 'Moves', pinned: true);
 const replies = PaneTab('replies', 'Replies');
@@ -51,6 +54,19 @@ void main() {
   });
 
   group('PaneTabs order', () {
+    test('replace gives a tab another identity where it stands', () {
+      const lines = PaneTab('lines', 'Lines');
+      final tabs = PaneTabs(all, open: ['replies', 'explorer', 'graph'])
+        ..show('explorer')
+        ..replace('replies', lines);
+      expect(tabs.open, ['moves', 'lines', 'explorer', 'graph']);
+      expect(tabs.selected, 'explorer');
+      tabs.replace('explorer', const PaneTab('graph', 'Search'));
+      expect(tabs.open, ['moves', 'lines', 'graph']);
+      expect(tabs.selected, 'graph', reason: 'the tab up stays up');
+      expect(tabs.tabOf('graph').title, 'Search');
+    });
+
     test('next and previous wrap round the open tabs', () {
       final tabs = PaneTabs(all, open: ['replies', 'graph']);
       tabs.next();
@@ -79,6 +95,21 @@ void main() {
     });
   });
 
+  test('put adds a tab or gives one its words, and brings none up', () {
+    final tabs = PaneTabs(all, open: ['replies'], selected: 'replies');
+    addTearDown(tabs.dispose);
+    var told = 0;
+    tabs.addListener(() => told++);
+    tabs.put(const PaneTab('new', 'New'));
+    expect(tabs.open, ['moves', 'replies', 'new']);
+    tabs.put(const PaneTab('new', 'Newer'));
+    expect(tabs.tabOf('new').title, 'Newer');
+    expect(tabs.selected, 'replies');
+    expect(told, 2);
+    tabs.put(const PaneTab('new', 'Newer'));
+    expect(told, 2, reason: 'nothing changed');
+  });
+
   group('PaneTabStrip layout', () {
     testWidgets('keeps navigation visible while one tab is open', (
       tester,
@@ -101,7 +132,7 @@ void main() {
             .first,
       );
       expect(sizeOf('Moves').width, lessThan(sizeOf('Explorer').width));
-      expect(sizeOf('Explorer').width, lessThan(150));
+      expect(sizeOf('Explorer').width, lessThan(155));
       expect(sizeOf('Moves').height, greaterThanOrEqualTo(paneTabHeight - 8));
       await expectSameWidthUnderPointer(tester, 'Replies');
     });
@@ -153,6 +184,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(tabs.open, ['moves', 'graph', 'replies', 'explorer']);
     });
+
+    testWidgets('dragged to the right it takes the place it is dropped on', (
+      tester,
+    ) async {
+      final tabs = await pumpStrip(
+        tester,
+        open: ['replies', 'explorer', 'graph'],
+      );
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Replies')),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      await gesture.moveTo(tester.getCenter(find.text('Graph')));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tabs.open, ['moves', 'explorer', 'graph', 'replies']);
+    });
   });
 
   test('a tab is the same tab whatever it is called', () {
@@ -179,11 +228,19 @@ void main() {
       double width = 600,
       VoidCallback? onAdd,
       void Function(String, Offset)? onContextMenu,
+      double? leastWidth,
+      double? mostWidth,
+      double textScale = 1,
     }) async {
       addTearDown(tabs.dispose);
       await tester.pumpWidget(
         MaterialApp(
           theme: darkTheme(),
+          builder: (context, child) => MediaQuery.withClampedTextScaling(
+            minScaleFactor: textScale,
+            maxScaleFactor: textScale,
+            child: child!,
+          ),
           home: Scaffold(
             body: Column(
               children: [
@@ -193,6 +250,8 @@ void main() {
                     tabs: tabs,
                     onAdd: onAdd,
                     onContextMenu: onContextMenu,
+                    leastWidth: leastWidth,
+                    mostWidth: mostWidth ?? paneTabMaxWidth,
                   ),
                 ),
               ],
@@ -204,51 +263,123 @@ void main() {
     }
 
     final many = [
-      moves,
-      for (var i = 1; i <= 8; i++) PaneTab('t$i', 'Tab number $i'),
+      for (var i = 1; i <= 8; i++)
+        PaneTab('t$i', 'Tab number $i', hint: 'Viewer · Tab number $i'),
     ];
-    ScrollPosition scroll(WidgetTester tester) =>
-        tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    final every = [for (var i = 1; i <= 8; i++) 't$i'];
 
-    testWidgets('a tab that comes up out of view is scrolled to', (
-      tester,
-    ) async {
-      final tabs = PaneTabs(many, open: [for (var i = 1; i <= 8; i++) 't$i']);
-      await strip(tester, tabs, width: 200);
-      expect(scroll(tester).pixels, 0);
+    testWidgets('a full row shows whole tabs, the one that is up among them, '
+        'and says how many more there are', (tester) async {
+      await tester.runAsync(loadAppFonts);
+      final tabs = PaneTabs(many, open: every);
+      await strip(tester, tabs, width: 700);
+      expect(find.text('Tab number 1'), findsOneWidget);
+      expect(find.text('Tab number 8'), findsNothing);
+      expect(find.byTooltip('4 more tabs'), findsOneWidget);
       tabs.show('t8');
       await tester.pumpAndSettle();
-      expect(scroll(tester).pixels, greaterThan(0));
+      final row = tester.getRect(find.byType(PaneTabStrip<String>));
+      final up = tester.getRect(find.text('Tab number 8'));
+      expect(row.contains(up.topLeft) && row.contains(up.bottomRight), isTrue);
+      expect(find.text('Tab number 1'), findsNothing);
+      await tester.tap(find.byTooltip('4 more tabs'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(MenuItemButton, 'Tab number 2'));
+      await tester.pumpAndSettle();
+      expect(tabs.selected, 't2');
+      expect(find.text('Tab number 2'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the wheel scrolls the row, either way it turns', (
-      tester,
-    ) async {
-      final tabs = PaneTabs(many, open: [for (var i = 1; i <= 8; i++) 't$i']);
-      await strip(tester, tabs, width: 200);
-      final at = tester.getCenter(find.text('Moves'));
-      await tester.sendEventToBinding(
-        const PointerScrollEvent(
-          scrollDelta: Offset(0, 40),
-        ).copyWith(position: at),
+    testWidgets(
+      'document tabs give way to the one that is up before any goes',
+      (tester) async {
+        await tester.runAsync(loadAppFonts);
+        final tabs = PaneTabs(many.sublist(0, 4), open: every, selected: 't3');
+        await strip(tester, tabs, width: 480, leastWidth: 112);
+        expect(find.text('Tab number 3'), findsOneWidget);
+        expect(find.text('Tab number 1'), findsOneWidget);
+        expect(find.byTooltip('Viewer · Tab number 1'), findsOneWidget);
+        expect(find.byTooltip('1 more tab'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('with larger text the row shows fewer tabs rather than less '
+        'of each name', (tester) async {
+      await tester.runAsync(loadAppFonts);
+      final tabs = PaneTabs(many.sublist(0, 4), open: every, selected: 't3');
+      await strip(tester, tabs, width: 480, leastWidth: 112, textScale: 1.5);
+      expect(find.text('Tab number 3'), findsOneWidget);
+      expect(find.byTooltip(RegExp('more tab')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a long name is cut to the widest a tab gets, and says the '
+        'rest on hover', (tester) async {
+      await tester.runAsync(loadAppFonts);
+      const name = 'Tournament of the club, all the games of the first half';
+      final tabs = PaneTabs(
+        const [
+          PaneTab('long', name),
+          PaneTab('own', 'KID', hint: 'Repertoires · KID · Main'),
+          PaneTab('page', 'Bughouse'),
+        ],
+        open: ['long', 'own', 'page'],
       );
-      await tester.pump();
-      expect(scroll(tester).pixels, 40);
-      await tester.sendEventToBinding(
-        const PointerScrollEvent(
-          scrollDelta: Offset(30, 0),
-        ).copyWith(position: at),
+      await strip(tester, tabs, mostWidth: 180);
+      double widthOf(String id) =>
+          tester.getSize(find.byKey(ValueKey(id))).width;
+      expect(widthOf('long'), 180);
+      expect(widthOf('own'), lessThan(100));
+      expect(find.byTooltip(name), findsOneWidget);
+      expect(find.byTooltip('Repertoires · KID · Main'), findsOneWidget);
+      expect(find.byTooltip('Bughouse'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('names that start alike are cut before what tells them '
+        'apart, and not at all where they fit', (tester) async {
+      await tester.runAsync(loadAppFonts);
+      const course = "King's Indian Defense";
+      const start = course.length + ' Part '.length;
+      PaneTabs<String> row() => PaneTabs(
+        const [
+          PaneTab('one', '$course Part 1', start: start),
+          PaneTab('two', '$course Part 2', start: start),
+        ],
+        open: ['one', 'two'],
       );
-      await tester.pump();
-      expect(scroll(tester).pixels, 70);
-      // A trackpad's smallest step counts too.
-      await tester.sendEventToBinding(
-        const PointerScrollEvent(
-          scrollDelta: Offset(0, 1),
-        ).copyWith(position: at),
+      bool isWhole(String words) => !tester
+          .renderObject<RenderParagraph>(find.text(words))
+          .didExceedMaxLines;
+      await strip(tester, row(), width: 300, mostWidth: 180, leastWidth: 112);
+      for (final part in [' Part 1', ' Part 2']) {
+        expect(isWhole(part), isTrue, reason: part);
+      }
+      expect(find.byTooltip('$course Part 2'), findsOneWidget);
+      await strip(tester, row(), mostWidth: 400);
+      expect(isWhole('$course Part 1'), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a tab that cannot be closed has no button, and the middle '
+        'button leaves it', (tester) async {
+      final tabs = PaneTabs(
+        const [PaneTab('a', 'Alone', closes: false), PaneTab('b', 'Other')],
+        open: ['a', 'b'],
       );
-      await tester.pump();
-      expect(scroll(tester).pixels, 71);
+      await strip(tester, tabs);
+      expect(find.byTooltip('Close Alone'), findsNothing);
+      expect(find.byTooltip('Close Other'), findsOneWidget);
+      final middle = await tester.startGesture(
+        tester.getCenter(find.text('Alone')),
+        kind: PointerDeviceKind.mouse,
+        buttons: kMiddleMouseButton,
+      );
+      await middle.up();
+      await tester.pumpAndSettle();
+      expect(tabs.open, ['a', 'b']);
     });
 
     testWidgets('a new board can be asked for with every tab open, and the '

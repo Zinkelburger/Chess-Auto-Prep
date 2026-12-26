@@ -71,7 +71,7 @@ final class ScriptedImport implements PgnFileImport {
   Future<PickedRead> read(String path) async {
     reads.add(path);
     if (throws[path] case final error?) throw error;
-    return picked[path] ?? const PickedUnread('no such file');
+    return picked[path] ?? const PickedUnread('no such file', missing: true);
   }
 
   @override

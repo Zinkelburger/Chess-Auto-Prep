@@ -14,7 +14,6 @@ abstract final class AppIcons {
 
   /// Open and Import: reads a file in.
   static const open = Icons.file_open_outlined;
-  static const save = Icons.save_outlined;
 
   /// Save a copy and Export: writes elsewhere, the original untouched.
   static const saveCopy = Icons.save_as_outlined;
@@ -60,29 +59,26 @@ abstract final class AppIcons {
   /// Closes a dialog, pane or tab, dismisses a line, clears a field.
   static const close = Icons.close;
 
-  /// Done editing.
-  static const done = Icons.check;
-
   /// The mark on the chosen entry of a menu or list.
   static const tick = Icons.check;
   static const modeMenu = Icons.menu;
-  static const dropDown = Icons.arrow_drop_down;
 
   /// A row's `⋯` menu.
   static const more = Icons.more_horiz;
   static const hideList = Icons.keyboard_double_arrow_left;
   static const showList = Icons.keyboard_double_arrow_right;
 
-  /// The Actions menu's submenus.
-  static const layout = Icons.grid_view_outlined;
   static const newPane = Icons.horizontal_split_outlined;
-  static const keyboard = Icons.keyboard_outlined;
 
   // Lists, folds and order.
 
   /// A tree row whose children show, and one whose children are hidden.
   static const expanded = Icons.expand_more;
   static const collapsed = Icons.chevron_right;
+
+  /// Every side line of a game folded at once, and opened again.
+  static const foldAll = Icons.unfold_less;
+  static const unfoldAll = Icons.unfold_more;
 
   /// A fold that opens downward, and the same fold open.
   static const showMore = Icons.expand_more;
@@ -141,18 +137,7 @@ abstract final class AppIcons {
 
   /// A finished puzzle's game with the engine on.
   static const analyze = Icons.insights;
-  static const solitaire = Icons.psychology_alt_outlined;
   static const won = Icons.emoji_events_outlined;
   static const rated = Icons.star;
   static const unrated = Icons.star_border;
-
-  // Settings sections.
-
-  static const look = Icons.palette_outlined;
-  static const engine = Icons.memory_outlined;
-  static const files = Icons.folder_outlined;
-  static const accounts = Icons.person_outline;
-  static const expectimax = Icons.account_tree_outlined;
-  static const puzzles = Icons.extension_outlined;
-  static const training = Icons.school_outlined;
 }

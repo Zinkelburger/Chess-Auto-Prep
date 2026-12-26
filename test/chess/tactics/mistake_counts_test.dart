@@ -13,7 +13,7 @@ void main() {
   test('one mistake is counted and written as one', () {
     final one = const MistakeCounts().plus(MistakeKind.mistake);
     expect(one.mistakes, 1);
-    expect(one.glyphs, '1?');
+    expect(one.worst, '1 mistake');
   });
 
   test('a stored entry of the wrong shape is passed over, the rest read', () {
@@ -93,8 +93,8 @@ void main() {
         .plus(MistakeKind.blunder)
         .plus(MistakeKind.inaccuracy)
         .plus(MistakeKind.inaccuracy);
-    expect(counts.glyphs, '1?? 2?!');
-    expect(const MistakeCounts().glyphs, 'clean');
+    expect(counts.worst, '1 blunder');
+    expect(const MistakeCounts().worst, 'clean');
     expect(counts.words, '1 blunder, 2 inaccuracies');
     expect(const MistakeCounts().words, 'No mistakes');
   });

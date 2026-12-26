@@ -536,22 +536,21 @@ void main() {
   );
   test(
     'the puzzle on the board deleted from the list gives the board to the '
-    'one in its place, and a rating goes to that one',
+    'next of the sitting, and a rating goes to that one',
     () => sitting((async) {
       begin(async);
       final doomed = w.trainer.up!.puzzle;
       expect(doomed.index, 1);
+      final next = w.tactics.at(0)!;
+      expect(w.trainer.run!.after(doomed.fen), next.fen);
       unawaited(w.tactics.delete(doomed));
       async.flushMicrotasks();
-      expect(w.session.game, 1);
-      final inPlace = w.tactics.at(1)!;
-      expect(inPlace.fen, isNot(doomed.fen));
-      expect(w.trainer.up?.puzzle.fen, inPlace.fen);
+      expect(w.trainer.up?.puzzle.fen, next.fen);
       w.trainer.rate(1);
       expect(w.trainer.up!.saveProblem, isNull);
       async.elapse(Duration.zero);
-      expect(gameOnDisk(1), contains('[FEN "${inPlace.fen.value}"]'));
-      expect(gameOnDisk(1), contains('[StarRating "1"]'));
+      expect(gameOnDisk(0), contains('[FEN "${next.fen.value}"]'));
+      expect(gameOnDisk(0), contains('[StarRating "1"]'));
       expect(RegExp('StarRating').allMatches(setText()), hasLength(1));
     }),
   );

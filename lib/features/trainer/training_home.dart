@@ -4,29 +4,25 @@ import 'package:flutter/material.dart';
 
 import '../../chess/training/line_order.dart';
 import '../../chess/training/schedule.dart';
-import '../../chess/training/sitting.dart';
 import '../../chess/training/training_line.dart';
 import '../../storage/chapter_files.dart';
 import '../../storage/training_progress.dart';
-import '../../ui/app_icons.dart';
 import '../../ui/problem_line.dart';
-import '../../ui/row_actions.dart';
 import '../../ui/search_field.dart';
 import '../../ui/segments.dart';
 import '../../ui/theme.dart';
-import '../../ui/toggle_chip.dart';
 import 'progress.dart';
-import 'study_training_controls.dart';
 import 'trainer.dart';
 import 'trainer_state.dart';
 import 'trainer_words.dart';
+import 'training_head.dart';
 import 'training_rows.dart';
 import 'training_selection.dart';
 
-/// Training between sittings: the scope, where its lines stand, Review and
-/// Learn, and what the scope holds — its chapters, its lines, the wrong
-/// answers given in them — searchable. The same in Repertoires and in
-/// Study, whose scope is its own.
+/// Training between sittings: what is trained and where it stands, Review and
+/// Learn, and its chapters or lines. The list's own controls come with a list
+/// they are for: a switch where there is more than one, a search over a long
+/// one. The same in Repertoires and in Study, whose scope is its own.
 class TrainingHome extends StatefulWidget {
   const TrainingHome({
     super.key,
@@ -71,16 +67,35 @@ class _TrainingHomeState extends State<TrainingHome> {
   Trainer get _trainer => widget.trainer;
   TrainerReady get _ready => widget.ready;
 
-  /// A repertoire or a book is chapters first; a chapter is lines, and so is
-  /// a scope whose lines are being chosen.
+  /// A repertoire or a book is chapters first; a chapter is lines.
   bool get _hasChapters =>
       _trainer.selection.active &&
       _trainer.selection.scope != TrainScope.chapter;
-  _Showing get _showing =>
-      _picked == _Showing.chapters &&
-          (!_hasChapters || _trainer.selection.choosing)
-      ? _Showing.lines
-      : _picked;
+
+  /// The lists there are: lines alone while some are being chosen, and the
+  /// mistakes once one was made.
+  List<_Showing> get _lists => _trainer.selection.choosing
+      ? const [_Showing.lines]
+      : [
+          if (_hasChapters) _Showing.chapters,
+          _Showing.lines,
+          if (_ready.progress.mistakes.isNotEmpty) _Showing.mistakes,
+        ];
+  _Showing get _showing => _lists.contains(_picked) ? _picked : _lists.first;
+
+  /// Whether the list on screen is long enough to be searched. A short one is
+  /// shown whole, whatever was looked for in another.
+  bool get _searchable =>
+      switch (_showing) {
+        _Showing.chapters => _ready.chapters.length,
+        _Showing.lines => _ready.lines.length,
+        _Showing.mistakes => _ready.progress.mistakes.length,
+      } >
+      _seenWhole;
+
+  /// How many rows are taken in without a search.
+  static const _seenWhole = 12;
+  String get _wanted => _searchable ? _query : '';
 
   @override
   Widget build(BuildContext context) {
@@ -100,20 +115,27 @@ class _TrainingHomeState extends State<TrainingHome> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _Header(
+              TrainingHead(
+                trainer: _trainer,
+                bookChip: widget.bookChip,
+                menu: TrainingMenu(
+                  trainer: _trainer,
+                  ready: _ready,
+                  listsLines: _showing == _Showing.lines,
+                  onSettings: widget.onSettings,
+                ),
+              ),
+              TrainingStart(
                 trainer: _trainer,
                 ready: _ready,
-                bookChip: widget.bookChip,
-                onSettings: widget.onSettings,
+                listsLines: _showing == _Showing.lines,
               ),
               ..._problems(progress),
               const SizedBox(height: Space.m),
-              _toolbar(progress),
-              if (_showing == _Showing.lines && _orders.length > 1) ...[
+              if (_lists.length > 1 || _searchable) ...[
+                _toolbar(progress),
                 const SizedBox(height: Space.s),
-                _orderPicker(),
               ],
-              const SizedBox(height: Space.s),
               Expanded(
                 child: switch (_showing) {
                   _Showing.chapters => _chapters(),
@@ -128,8 +150,8 @@ class _TrainingHomeState extends State<TrainingHome> {
     );
   }
 
-  /// The height the header, the toolbar and a few rows need.
-  static const _shortest = 440.0;
+  /// The height the head, the toolbar and a few rows need.
+  static const _shortest = 380.0;
 
   List<Widget> _problems(TrainingProgress progress) => [
     if (progress.stale)
@@ -156,9 +178,16 @@ class _TrainingHomeState extends State<TrainingHome> {
       ),
   ];
 
-  /// The search goes under the switch when the card is too narrow for both.
+  /// The switch between the lists and the search, each where it applies. The
+  /// search goes under the switch when the card is too narrow for both.
   Widget _toolbar(TrainingProgress progress) => LayoutBuilder(
     builder: (context, constraints) {
+      if (!_searchable) {
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: _switch(progress),
+        );
+      }
       final narrow =
           constraints.maxWidth <
           MediaQuery.textScalerOf(context).scale(_toolbarRowWidth);
@@ -174,15 +203,24 @@ class _TrainingHomeState extends State<TrainingHome> {
           setState(() => _query = text.trim().toLowerCase());
         },
       );
+      if (_lists.length == 1) return search;
       return Flex(
         direction: narrow ? Axis.vertical : Axis.horizontal,
         crossAxisAlignment: narrow
             ? CrossAxisAlignment.stretch
             : CrossAxisAlignment.center,
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: _switch(progress),
+          // The search keeps its room; a switch too wide beside it scrolls.
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: narrow
+                  ? constraints.maxWidth
+                  : constraints.maxWidth - Space.m - _searchLeast,
+            ),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: _switch(progress),
+            ),
           ),
           narrow
               ? const SizedBox(height: Space.s)
@@ -194,59 +232,35 @@ class _TrainingHomeState extends State<TrainingHome> {
   );
 
   static const _toolbarRowWidth = 460.0;
+  static const _searchLeast = 140.0;
 
   Widget _switch(TrainingProgress progress) => Segments<_Showing>(
     segments: [
-      if (_hasChapters)
-        const ButtonSegment(value: _Showing.chapters, label: Text('Chapters')),
-      const ButtonSegment(value: _Showing.lines, label: Text('Lines')),
-      ButtonSegment(
-        value: _Showing.mistakes,
-        label: Text('Mistakes · ${progress.mistakes.length}'),
-      ),
+      for (final list in _lists)
+        ButtonSegment(
+          value: list,
+          label: Text(switch (list) {
+            _Showing.chapters => 'Chapters',
+            _Showing.lines => 'Lines',
+            _Showing.mistakes => 'Mistakes · ${progress.mistakes.length}',
+          }),
+        ),
     ],
     selected: _showing,
     onChanged: (showing) {
       if (!mounted) return;
-      if (showing != _Showing.lines && _trainer.selection.choosing) {
-        _trainer.selection.chooseLines(false);
-      }
       setState(() => _picked = showing);
     },
   );
 
-  /// The orders the lines can be put in: the likeliest first only when the
-  /// file says how likely they are.
-  List<LineOrder> get _orders => [
-    for (final order in LineOrder.values)
-      if (canOrder(_ready.lines, order)) order,
-  ];
-
-  Widget _orderPicker() => Align(
-    alignment: Alignment.centerLeft,
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Segments<LineOrder>(
-        segments: [
-          for (final order in _orders)
-            ButtonSegment(value: order, label: Text(orderName(order))),
-        ],
-        selected: _orders.contains(_trainer.order)
-            ? _trainer.order
-            : LineOrder.training,
-        onChanged: (order) => _trainer.order = order,
-      ),
-    ),
-  );
-
   Widget _nothing(String empty) => _Muted(
-    _query.isEmpty ? empty : 'Nothing matches "${_search.text.trim()}".',
+    _wanted.isEmpty ? empty : 'Nothing matches "${_search.text.trim()}".',
   );
 
   Widget _chapters() {
     final chapters = [
       for (final chapter in _ready.chapters)
-        if (chapter.ref.name.toLowerCase().contains(_query)) chapter,
+        if (chapter.ref.name.toLowerCase().contains(_wanted)) chapter,
     ];
     if (chapters.isEmpty) return _nothing('No chapters here yet.');
     return ListView.builder(
@@ -272,7 +286,7 @@ class _TrainingHomeState extends State<TrainingHome> {
     );
     return [
       for (final line in all)
-        if (_query.isEmpty || _searchText(line).contains(_query)) line,
+        if (_wanted.isEmpty || _searchText(line).contains(_wanted)) line,
     ];
   }
 
@@ -304,10 +318,10 @@ class _TrainingHomeState extends State<TrainingHome> {
   Widget _mistakes(TrainingProgress progress) {
     final rows = [
       for (final m in progress.mistakes)
-        if (_query.isEmpty ||
+        if (_wanted.isEmpty ||
             '${_ready.lineOf(m.key)?.name ?? ''} ${m.played} ${m.expected}'
                 .toLowerCase()
-                .contains(_query))
+                .contains(_wanted))
           m,
     ];
     if (rows.isEmpty) return _nothing('No recorded mistakes.');
@@ -357,201 +371,6 @@ class _TrainingHomeState extends State<TrainingHome> {
           .toLowerCase();
 }
 
-/// The scope, the counts, and the ways into a sitting.
-class _Header extends StatelessWidget {
-  const _Header({
-    required this.trainer,
-    required this.ready,
-    required this.bookChip,
-    this.onSettings,
-  });
-
-  final Trainer trainer;
-  final VoidCallback? onSettings;
-  final Widget? bookChip;
-  final TrainerReady ready;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final selection = trainer.selection;
-    final progress = ready.progress;
-    final counts = countsOf(ready.lines, progress.reviews, progress.now);
-    final excluded = counts[LineStatus.excluded]!;
-    // A line due is one learned before.
-    final learned = counts[LineStatus.learned]! + counts[LineStatus.due]!;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            // A narrow card scrolls the scope rather than cut it off.
-            Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: TrainScopeButtons(trainer: trainer),
-              ),
-            ),
-            _actions(progress),
-          ],
-        ),
-        if (selection.active)
-          SizedBox(
-            height: MediaQuery.textScalerOf(context).scale(listRowHeight),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: selection.scope == TrainScope.book
-                  ? bookChip
-                  : Text(
-                      _name(selection),
-                      style: text.titleMedium,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-            ),
-          )
-        else
-          const SizedBox(height: Space.s),
-        Text(
-          '$learned learned · '
-          '${trainer.scopeDueCount} due · '
-          '${counts[LineStatus.untrained]} untrained'
-          '${excluded > 0 ? ' · $excluded excluded' : ''}',
-          style: text.bodySmall,
-        ),
-        const SizedBox(height: Space.s),
-        if (selection.active && selection.scopePaused)
-          _paused(selection, busy: progress.stale)
-        else
-          _starts(busy: progress.stale),
-        if (selection.active) ...[
-          const SizedBox(height: Space.s),
-          _reviewChoices(),
-        ],
-      ],
-    );
-  }
-
-  static String _name(TrainingSelection selection) =>
-      (selection.scope == TrainScope.chapter
-          ? selection.chapter?.name
-          : selection.repertoire?.name) ??
-      'Repertoire';
-
-  Widget _paused(TrainingSelection selection, {required bool busy}) => Wrap(
-    spacing: Space.m,
-    runSpacing: Space.s,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    children: [
-      FilledButton(
-        onPressed: busy ? null : () => selection.pause(false),
-        child: const Text('Resume'),
-      ),
-      const Text('Training is paused here. Your progress is kept.'),
-    ],
-  );
-
-  /// Review first while lines are due, else Learn: the filled one is what
-  /// there is to do.
-  Widget _starts({required bool busy}) {
-    final review = trainer.reviewCount;
-    final learn = trainer.learnCount;
-    final first = trainer.scopeDueCount > 0 || learn == 0;
-    Widget button(String label, VoidCallback start, {required bool filled}) {
-      final run = busy ? null : start;
-      return filled
-          ? FilledButton(onPressed: run, child: Text(label))
-          : OutlinedButton(onPressed: run, child: Text(label));
-    }
-
-    return Wrap(
-      spacing: Space.s,
-      runSpacing: Space.s,
-      children: [
-        if (review > 0) button('Review $review', trainer.review, filled: first),
-        if (learn > 0)
-          button('Learn $learn', trainer.learn, filled: !first || review == 0),
-        if (review == 0 && learn == 0)
-          Text(
-            trainer.selection.choosing
-                ? 'Tick the lines to train.'
-                : 'Nothing due. Choose a line below to practice.',
-          ),
-      ],
-    );
-  }
-
-  /// Which lines a review takes: those due, every learned one, or lines
-  /// ticked for this sitting.
-  Widget _reviewChoices() {
-    final selection = trainer.selection;
-    void take({required bool all}) {
-      selection.chooseLines(false);
-      selection.update(trainer.options.copyWith(reviewAll: all));
-    }
-
-    return Wrap(
-      spacing: Space.s,
-      runSpacing: Space.s,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        const Text('Review'),
-        ToggleChip(
-          label: 'Due',
-          selected: !trainer.options.reviewAll && !selection.choosing,
-          onSelected: (_) => take(all: false),
-        ),
-        ToggleChip(
-          label: 'All learned',
-          selected: trainer.options.reviewAll && !selection.choosing,
-          onSelected: (_) => take(all: true),
-        ),
-        ToggleChip(
-          label: selection.choosing
-              ? '${selection.picked.length} chosen'
-              : 'Choose lines',
-          selected: selection.choosing,
-          onSelected: selection.chooseLines,
-        ),
-      ],
-    );
-  }
-
-  Widget _actions(TrainingProgress progress) {
-    final selection = trainer.selection;
-    void mark({required bool known}) => unawaited(
-      trainer.changeProgress(progress.mark(ready.lines, known: known)),
-    );
-    return RowActions(
-      tooltip: 'Training actions',
-      children: [
-        if (onSettings != null)
-          rowAction('Training settings…', onSettings!, icon: AppIcons.settings),
-        rowAction(
-          'Mark every line learned',
-          () => mark(known: true),
-          busy: progress.stale,
-        ),
-        rowAction(
-          'Mark every line untrained',
-          () => mark(known: false),
-          busy: progress.stale,
-        ),
-        if (selection.active &&
-            selection.scope != TrainScope.book &&
-            !selection.scopePaused)
-          rowAction(
-            selection.scope == TrainScope.chapter
-                ? 'Pause chapter training'
-                : 'Pause repertoire training',
-            () => selection.pause(true),
-          ),
-        rowAction('Reload progress', () => unawaited(trainer.reload())),
-      ],
-    );
-  }
-}
-
 class _Muted extends StatelessWidget {
   const _Muted(this.words);
 
@@ -562,36 +381,6 @@ class _Muted extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: Space.m),
     child: Text(words, style: Theme.of(context).textTheme.bodySmall),
   );
-}
-
-/// What the trainer takes in: the chapter, its repertoire or the book; in
-/// Study the chapter or the whole study.
-class TrainScopeButtons extends StatelessWidget {
-  const TrainScopeButtons({super.key, required this.trainer});
-
-  final Trainer trainer;
-
-  @override
-  Widget build(BuildContext context) {
-    final selection = trainer.selection;
-    if (selection.active) {
-      return Segments<TrainScope>(
-        segments: const [
-          ButtonSegment(value: TrainScope.chapter, label: Text('Chapter')),
-          ButtonSegment(
-            value: TrainScope.repertoire,
-            label: Text('Repertoire'),
-          ),
-          ButtonSegment(value: TrainScope.book, label: Text('Book')),
-        ],
-        selected: selection.scope,
-        onChanged: selection.choose,
-      );
-    }
-    return trainer.studyDocument == null
-        ? const SizedBox.shrink()
-        : StudyTrainingControls(trainer: trainer);
-  }
 }
 
 /// [child] at the height it is given, or at [height] in a scroll view when

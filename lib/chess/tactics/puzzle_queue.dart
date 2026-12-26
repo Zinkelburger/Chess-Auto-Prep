@@ -1,43 +1,32 @@
 import 'dart:math';
 
+import '../fen.dart';
 import 'puzzle.dart';
-
-/// The order a session plays its puzzles in.
-enum PuzzleOrder {
-  newest('Newest first'),
-  leastReviewed('Least reviewed'),
-  worstSuccess('Worst success rate'),
-  random('Random');
-
-  const PuzzleOrder(this.label);
-
-  final String label;
-}
 
 /// Which puzzles a session plays and in what order: the practice queue, kept
 /// between launches. The defaults are blunders, mistakes and custom puzzles
-/// from the last fortnight of games, newest first, one-star puzzles hidden.
+/// of every date, one-star puzzles hidden.
 final class PuzzleFilter {
   const PuzzleFilter({
-    this.order = PuzzleOrder.newest,
+    this.random = false,
     this.groupByGame = true,
     this.kinds = const {
       MistakeKind.blunder,
       MistakeKind.mistake,
       MistakeKind.custom,
     },
-    this.unreviewedOnly = false,
     this.hideOneStar = true,
     this.days,
   });
 
-  final PuzzleOrder order;
+  /// Shuffled among the new, the failed and the solved, instead of the
+  /// newest game first.
+  final bool random;
 
   /// Puzzles from one game play one after another, in move order.
   final bool groupByGame;
 
   final Set<MistakeKind> kinds;
-  final bool unreviewedOnly;
   final bool hideOneStar;
 
   /// Only games played in the last this many days, today being the first;
@@ -48,25 +37,31 @@ final class PuzzleFilter {
   static const defaults = PuzzleFilter();
 
   PuzzleFilter copyWith({
-    PuzzleOrder? order,
+    bool? random,
     bool? groupByGame,
     Set<MistakeKind>? kinds,
-    bool? unreviewedOnly,
     bool? hideOneStar,
     int? Function()? days,
   }) => PuzzleFilter(
-    order: order ?? this.order,
+    random: random ?? this.random,
     groupByGame: groupByGame ?? this.groupByGame,
     kinds: kinds ?? this.kinds,
-    unreviewedOnly: unreviewedOnly ?? this.unreviewedOnly,
     hideOneStar: hideOneStar ?? this.hideOneStar,
     days: days == null ? this.days : days(),
   );
 
+  /// Whether it is other than it starts.
+  bool get narrowed =>
+      random != defaults.random ||
+      groupByGame != defaults.groupByGame ||
+      hideOneStar != defaults.hideOneStar ||
+      days != null ||
+      kinds.length != defaults.kinds.length ||
+      !kinds.containsAll(defaults.kinds);
+
   /// Whether [puzzle] is one a session plays, on [today].
   bool admits(Puzzle puzzle, DateTime today) {
     if (hideOneStar && puzzle.stats.stars == 1) return false;
-    if (unreviewedOnly && !puzzle.stats.isNew) return false;
     if (!kinds.contains(puzzle.kind)) return false;
     return _recent(puzzle, today);
   }
@@ -86,13 +81,12 @@ final class PuzzleFilter {
   }
 
   Map<String, Object?> toJson() => {
-    'order': order.name,
+    'order': random ? 'random' : 'newest',
     'groupByGame': groupByGame,
     'kinds': [
       for (final kind in MistakeKind.values)
         if (kinds.contains(kind)) kind.name,
     ],
-    'unreviewedOnly': unreviewedOnly,
     'hideOneStar': hideOneStar,
     'days': days,
   };
@@ -102,12 +96,11 @@ final class PuzzleFilter {
     if (json is! Map<String, Object?>) return defaults;
     final kinds = json['kinds'];
     return PuzzleFilter(
-      order: PuzzleOrder.values.asNameMap()[json['order']] ?? defaults.order,
+      random: json['order'] == 'random',
       groupByGame: _bool(json['groupByGame'], defaults.groupByGame),
       kinds: kinds is List
           ? {for (final name in kinds) ?MistakeKind.values.asNameMap()[name]}
           : defaults.kinds,
-      unreviewedOnly: _bool(json['unreviewedOnly'], defaults.unreviewedOnly),
       hideOneStar: _bool(json['hideOneStar'], defaults.hideOneStar),
       // A null that was written means every date; one that was not is a
       // file from before the window was kept, which gets the default.
@@ -122,20 +115,18 @@ final class PuzzleFilter {
   @override
   bool operator ==(Object other) =>
       other is PuzzleFilter &&
-      other.order == order &&
+      other.random == random &&
       other.groupByGame == groupByGame &&
       other.kinds.length == kinds.length &&
       other.kinds.containsAll(kinds) &&
-      other.unreviewedOnly == unreviewedOnly &&
       other.hideOneStar == hideOneStar &&
       other.days == days;
 
   @override
   int get hashCode => Object.hash(
-    order,
+    random,
     groupByGame,
     Object.hashAllUnordered(kinds),
-    unreviewedOnly,
     hideOneStar,
     days,
   );
@@ -148,16 +139,19 @@ const _mostDays = 36500;
 bool _bool(Object? value, bool fallback) => value is bool ? value : fallback;
 
 /// The puzzles [filter] admits on [today], in the order a session plays
-/// them.
+/// them: the ones never tried, the ones failed the last time, then the ones
+/// solved, so practice goes on where it is needed and not from the top again.
+/// [held] is where puzzles stood earlier, for a list that stays put while a
+/// sitting goes through it.
 ///
-/// Newest compares the games' PGN dates as text, which for `YYYY.MM.DD` is
-/// the same as comparing days, and keeps file order among one day's games.
-/// A part of the date the game does not know, `??`, counts as the lowest:
-/// `2026.09.??` comes after every known day of that month and `????.??.??`
-/// after every date.
+/// Within each of the three the newest game comes first. That compares the
+/// games' PGN dates as text, which for `YYYY.MM.DD` is the same as comparing
+/// days, and keeps file order among one day's games. A part of the date the
+/// game does not know, `??`, counts as the lowest: `2026.09.??` comes after
+/// every known day of that month and `????.??.??` after every date.
 ///
-/// Random ranks each puzzle by a hash of [seed] and its position, so one
-/// seed keeps one order however often the puzzles' headers are written;
+/// Random instead ranks each puzzle by a hash of [seed] and its position, so
+/// one seed keeps one order however often the puzzles' headers are written;
 /// another seed is another shuffle.
 ///
 /// Grouping by game then ranks each game by where its first puzzle came and
@@ -168,27 +162,27 @@ List<Puzzle> queueOf(
   PuzzleFilter filter, {
   required DateTime today,
   int seed = 0,
+  Map<Fen, PuzzleStanding> held = const {},
 }) {
-  final chosen = [
-    for (final puzzle in puzzles)
-      if (filter.admits(puzzle, today)) puzzle,
-  ];
-  switch (filter.order) {
-    case PuzzleOrder.newest:
-      _stableSort(chosen, (a, b) => _day(b).compareTo(_day(a)));
-    case PuzzleOrder.leastReviewed:
-      _stableSort(chosen, (a, b) => a.stats.reviews.compareTo(b.stats.reviews));
-    case PuzzleOrder.worstSuccess:
-      _stableSort(
-        chosen,
-        (a, b) => a.stats.successRate.compareTo(b.stats.successRate),
-      );
-    case PuzzleOrder.random:
-      _stableSort(
-        chosen,
-        (a, b) => Object.hash(seed, a.fen).compareTo(Object.hash(seed, b.fen)),
-      );
+  final byStanding = {
+    for (final standing in PuzzleStanding.values) standing: <Puzzle>[],
+  };
+  for (final puzzle in puzzles) {
+    if (!filter.admits(puzzle, today)) continue;
+    byStanding[held[puzzle.fen] ?? puzzle.stats.standing]!.add(puzzle);
   }
+  return [
+    for (final chosen in byStanding.values) ..._ordered(chosen, filter, seed),
+  ];
+}
+
+List<Puzzle> _ordered(List<Puzzle> chosen, PuzzleFilter filter, int seed) {
+  int rank(Puzzle puzzle) => Object.hash(seed, puzzle.fen);
+  _stableSort(
+    chosen,
+    (a, b) =>
+        filter.random ? rank(a).compareTo(rank(b)) : _day(b).compareTo(_day(a)),
+  );
   return filter.groupByGame ? _grouped(chosen) : chosen;
 }
 

@@ -17,6 +17,9 @@ class RowActions extends StatelessWidget {
     required this.children,
     this.tooltip = 'Actions',
     this.controller,
+    this.extent,
+    this.onOpen,
+    this.onClose,
   });
 
   /// The menu's items, usually [rowAction]s; their symbols line up.
@@ -29,14 +32,24 @@ class RowActions extends StatelessWidget {
   /// Opens the menu from elsewhere: a right click on the row it ends.
   final MenuController? controller;
 
+  /// See [ToolButton.extent].
+  final Size? extent;
+
+  /// Told as the menu opens and as it closes.
+  final VoidCallback? onOpen;
+  final VoidCallback? onClose;
+
   @override
   Widget build(BuildContext context) {
     return AppMenu(
       controller: controller,
+      onOpen: onOpen,
+      onClose: onClose,
       children: alignMenu(children),
       builder: (context, controller, _) => ToolButton(
         icon: AppIcons.more,
         tooltip: tooltip,
+        extent: extent,
         onPressed: controller.isOpen ? controller.close : controller.open,
       ),
     );
@@ -50,4 +63,5 @@ MenuEntry rowAction(
   VoidCallback? run, {
   bool busy = false,
   IconData? icon,
-}) => MenuEntry(label, busy ? null : run, icon: icon);
+  bool? on,
+}) => MenuEntry(label, busy ? null : run, icon: icon, on: on);

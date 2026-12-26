@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -10,11 +9,11 @@ import '../../chess/openings.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/list_message.dart';
 import '../../ui/listening_state.dart';
-import '../../ui/move_notation.dart';
 import '../../ui/theme.dart';
 import '../board/line_preview.dart';
-import '../board/preview_target.dart';
+import '../board/move_hover.dart';
 import '../book/book_chip.dart';
+import '../book/book_moves.dart';
 import '../book/books.dart';
 import '../book/repertoire_tree.dart';
 import '../book/tree_pane.dart';
@@ -31,11 +30,12 @@ import 'opening_names.dart';
 /// At the top the databases side by side, the chosen one pressed, and its
 /// filters folded behind `Filters`. Under them the table,
 /// one row per move, most played first: the move, how many games and what
-/// share, and how they ended as a bar; a tick when the chapter plays the
-/// move here; a totals row to close it. Then the games the database names,
-/// which open in the viewer. Clicking a move plays it, and on a repertoire
-/// chapter that writes it; resting the pointer on one floats the position
-/// after it.
+/// share, and how they ended as a bar; a tick when the player's book plays
+/// the move here ([BookMark]), and after them the book's moves the database
+/// does not list; a totals row to close it. Then the games the database
+/// names, which open in the viewer. Clicking a move plays it, and on a
+/// repertoire chapter that writes it; resting the pointer on one draws it on
+/// the board ([MoveHover]).
 ///
 /// `Book` is the user's own active book instead of a database: the moves
 /// its chapters play here ([TreePane]), with the book's name to switch it
@@ -101,36 +101,44 @@ class ExplorerPane extends StatefulWidget {
 
 class _ExplorerPaneState extends State<ExplorerPane>
     with ListeningState<ExplorerPane> {
-  final _preview = HoverPreview<LinePreview>();
+  late final _hover = MoveHover(
+    pointed: () => widget.session.cursor.pointed,
+    board: () => widget.session.cursor.boardFen,
+  );
 
   @override
   Listenable listenableOf(ExplorerPane widget) => widget.explorer;
 
-  /// A row that goes takes the pointer's exit with it, so the floated board
+  /// A row that goes takes the pointer's exit with it, so what it showed
   /// goes whenever the explorer has something new to show: other rows, a
   /// sentence in their place, or a line above them.
   @override
-  void changed() => _leave();
+  void changed() => _hover.leave();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.tree.moves.watch();
+  }
+
+  @override
+  void didUpdateWidget(ExplorerPane old) {
+    super.didUpdateWidget(old);
+    if (old.tree == widget.tree) return;
+    old.tree.moves.unwatch();
+    widget.tree.moves.watch();
+  }
 
   @override
   void dispose() {
-    _preview.dispose();
+    widget.tree.moves.unwatch();
+    _hover.dispose();
     super.dispose();
   }
 
-  void _hover(ExplorerRow row, Offset anchor) {
-    _preview.rest(
-      () => LinePreview(fen: row.after, lastMove: row.uci, anchor: anchor),
-    );
-  }
-
-  void _leave() {
-    _preview.leave();
-  }
-
   void _play(ExplorerRow row) {
-    _leave();
-    if (!widget.explorer.canPlay(row)) return;
+    _hover.leave();
+    if (row.games > 0 && !widget.explorer.canPlay(row)) return;
     (widget.onMove ?? widget.session.playMove)(row.uci);
   }
 
@@ -141,9 +149,10 @@ class _ExplorerPaneState extends State<ExplorerPane>
         widget.explorer,
         widget.games,
         widget.session,
+        widget.tree.moves,
       ]),
       builder: (context, _) => LinePreviewOverlay(
-        preview: _preview,
+        preview: _hover.preview,
         orientation: widget.session.orientation,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -155,6 +164,7 @@ class _ExplorerPaneState extends State<ExplorerPane>
                       widget.explorer.recovery != ExplorerRecovery.download
                   ? () => unawaited(_downloadTwic())
                   : null,
+              onSearchGames: widget.onSearchGames,
               thisFile: widget.fileBar,
               book: widget.onEditBooks == null
                   ? null
@@ -163,22 +173,10 @@ class _ExplorerPaneState extends State<ExplorerPane>
             _OpeningName(session: widget.session, openings: widget.openings),
             Expanded(
               child: widget.explorer.choice.source == ExplorerSource.book
-                  // The book's columns are fixed, and its file a link: a
-                  // pane narrower than they need, such as the moves' half
-                  // of Repertoires' card, scrolls them sideways.
-                  ? LayoutBuilder(
-                      builder: (context, room) => SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: SizedBox(
-                          width: math.max(actionPaneMinWidth, room.maxWidth),
-                          height: room.maxHeight,
-                          child: TreePane(
-                            session: widget.session,
-                            tree: widget.tree,
-                            onOpen: widget.onOpenPlace,
-                          ),
-                        ),
-                      ),
+                  ? TreePane(
+                      session: widget.session,
+                      tree: widget.tree,
+                      onOpen: widget.onOpenPlace,
                     )
                   : _body(context),
             ),
@@ -200,24 +198,23 @@ class _ExplorerPaneState extends State<ExplorerPane>
             ? 'Reading the games…'
             : 'Reading the games… $done of $total',
       ),
-      ExplorerNothing(:final sentence) => _Sentence(
-        sentence,
-        search: _search(),
-      ),
-      ExplorerFailed(:final sentence) => _Sentence(
-        sentence,
-        retry: explorer.retry,
-        logIn:
-            explorer.recovery == ExplorerRecovery.login &&
-                widget.onLogIn != null
-            ? _logIn
-            : null,
-        offline: _offline(),
-        download:
-            explorer.recovery == ExplorerRecovery.download &&
-                widget.onDownloadTwic != null
-            ? _downloadTwic
-            : null,
+      ExplorerNothing(:final sentence) => _withPrepared(_Sentence(sentence)),
+      ExplorerFailed(:final sentence) => _withPrepared(
+        _Sentence(
+          sentence,
+          retry: explorer.retry,
+          logIn:
+              explorer.recovery == ExplorerRecovery.login &&
+                  widget.onLogIn != null
+              ? _logIn
+              : null,
+          offline: _offline(),
+          download:
+              explorer.recovery == ExplorerRecovery.download &&
+                  widget.onDownloadTwic != null
+              ? _downloadTwic
+              : null,
+        ),
       ),
       ExplorerShown(:final rows, :final answer) => _table(rows, answer),
     };
@@ -241,22 +238,49 @@ class _ExplorerPaneState extends State<ExplorerPane>
         explorer.choose(explorer.choice.copyWith(source: ExplorerSource.twic));
   }
 
-  /// Past the moves TWIC's table counts: the games played down this line.
-  VoidCallback? _search() {
-    final rules = widget.explorer.deeperGames;
-    final search = widget.onSearchGames;
-    return rules == null || search == null ? null : () => search(rules);
-  }
-
   Future<void> _downloadTwic() async {
     final ready = await widget.onDownloadTwic!(context);
     if (!mounted || !ready) return;
     await widget.explorer.retry();
   }
 
+  BookHere get _book => widget.tree.moves.at(
+    widget.session.cursor.fen,
+    widget.tree.moves.side,
+    repertoire: widget.session.source?.repertoire,
+  );
+
+  Widget _row(ExplorerRow row, BookMove? book) => ExplorerMoveRow(
+    key: ValueKey(row.uci),
+    row: row,
+    book: book,
+    onHover: (anchor) => _hover.rest(
+      anchor,
+      from: widget.session.cursor.fen,
+      line: [(uci: row.uci, after: row.after)],
+    ),
+    onLeave: _hover.leave,
+    onTap: () => _play(row),
+  );
+
+  /// [words] where the database says nothing or cannot be asked, over what
+  /// the book plays there all the same.
+  Widget _withPrepared(Widget words) {
+    final prepared = _book.moves;
+    if (prepared.isEmpty) return words;
+    return ListView(
+      children: [
+        words,
+        for (final move in prepared) _row(ExplorerRow.unlisted(move), move),
+      ],
+    );
+  }
+
   Widget _table(List<ExplorerRow> rows, ExplorerAnswer answer) {
     final explorer = widget.explorer;
+    final book = _book;
     final fetching = widget.games.fetching;
+    final names = namesIn(answer.games);
     // Each row is made when it scrolls into view.
     final items = <WidgetBuilder>[
       if (explorer.notice case final notice?)
@@ -275,26 +299,21 @@ class _ExplorerPaneState extends State<ExplorerPane>
               ? _downloadTwic
               : null,
         ),
-      (_) => const _Header(),
-      for (final row in rows)
-        (_) => _MoveRow(
-          key: ValueKey(row.uci),
-          row: row,
-          onHover: (anchor) => _hover(row, anchor),
-          onLeave: _leave,
-          onTap: () => _play(row),
-        ),
-      (_) => _Totals(answer: answer),
-      if (explorer.deeperGames != null)
-        (_) => _Sentence(
+      (_) => const ExplorerHeader(),
+      for (final row in rows) (_) => _row(row, book.leadingTo(row.after)),
+      for (final move in book.beside([for (final row in rows) row.after]))
+        (_) => _row(ExplorerRow.unlisted(move), move),
+      (_) => ExplorerTotals(answer: answer),
+      if (explorer.countsFirstMoves)
+        (_) => const _Sentence(
           'Only games that got here by move ${Explorer.countedMoves} are counted.',
-          search: _search(),
         ),
       if (answer.games.isNotEmpty) (_) => const Divider(height: 1),
       for (final game in answer.games)
         (_) => ExplorerGameRow(
           key: ValueKey(game.id),
           game: game,
+          names: names,
           fetching: fetching == game.id,
           onTap: widget.onOpenGame == null || fetching != null
               ? null
@@ -317,7 +336,6 @@ class _Sentence extends StatelessWidget {
     this.logIn,
     this.offline,
     this.download,
-    this.search,
   });
 
   final String words;
@@ -325,7 +343,6 @@ class _Sentence extends StatelessWidget {
   final Future<void> Function()? logIn;
   final Future<void> Function()? offline;
   final Future<void> Function()? download;
-  final VoidCallback? search;
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -358,16 +375,6 @@ class _Sentence extends StatelessWidget {
         label: const Text('Download TWIC…'),
       );
     }
-    if (search case final find?) {
-      return Tooltip(
-        message: 'Search whole games for the moves on the board',
-        child: TextButton.icon(
-          onPressed: find,
-          icon: const Icon(AppIcons.search, size: IconSize.action),
-          label: const Text('Search in Databases'),
-        ),
-      );
-    }
     if (retry case final again?) {
       return OutlinedButton(
         onPressed: () => unawaited(again()),
@@ -375,124 +382,6 @@ class _Sentence extends StatelessWidget {
       );
     }
     return null;
-  }
-}
-
-/// The column names over the rows, in the rows' own widths.
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final style = theme.textTheme.labelSmall;
-    return SizedBox(
-      height: explorerHeaderHeight,
-      child: ExplorerColumns(
-        move: Text('Move', style: style),
-        games: Text('Games', style: style, textAlign: TextAlign.right),
-        bar: Text(
-          'White / Draw / Black',
-          style: style,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    );
-  }
-}
-
-class _MoveRow extends StatelessWidget {
-  const _MoveRow({
-    super.key,
-    required this.row,
-    required this.onHover,
-    required this.onLeave,
-    required this.onTap,
-  });
-
-  final ExplorerRow row;
-  final ValueChanged<Offset> onHover;
-  final VoidCallback onLeave;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: Colors.transparent,
-      child: PreviewTarget(
-        onHover: onHover,
-        onLeave: onLeave,
-        onTap: onTap,
-        child: SizedBox(
-          height: replyRowHeight,
-          child: ExplorerColumns(
-            move: _move(context, scheme),
-            games: Text(
-              '${formatGameCount(row.games)} · ${row.share}',
-              textAlign: TextAlign.right,
-              style: monoText.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            bar: ResultBar(
-              white: row.white,
-              draws: row.draws,
-              black: row.black,
-            ),
-            tick: _tick(scheme),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// The move alone: every row would carry the same number.
-  Widget _move(BuildContext context, ColorScheme scheme) => Text(
-    displaySan(context, row.san),
-    style: monoText.copyWith(color: scheme.onSurface),
-    overflow: TextOverflow.ellipsis,
-  );
-
-  /// A tick for a move the chapter plays here; the room for one otherwise,
-  /// so the bars line up.
-  Widget? _tick(ColorScheme scheme) => row.inRepertoire
-      ? Icon(AppIcons.tick, size: IconSize.menu, color: scheme.onSurfaceVariant)
-      : null;
-}
-
-/// The `Σ` row: every game at the position, however it went on.
-class _Totals extends StatelessWidget {
-  const _Totals({required this.answer});
-
-  final ExplorerAnswer answer;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final total =
-        answer.whiteTotal +
-        answer.drawTotal +
-        answer.blackTotal +
-        answer.undecidedTotal;
-    return SizedBox(
-      height: replyRowHeight,
-      child: ExplorerColumns(
-        move: Text(
-          'Σ',
-          style: monoText.copyWith(color: scheme.onSurfaceVariant),
-        ),
-        games: Text(
-          formatGameCount(total),
-          textAlign: TextAlign.right,
-          style: monoText.copyWith(color: scheme.onSurfaceVariant),
-        ),
-        bar: ResultBar(
-          white: answer.whiteTotal,
-          draws: answer.drawTotal,
-          black: answer.blackTotal,
-        ),
-      ),
-    );
   }
 }
 

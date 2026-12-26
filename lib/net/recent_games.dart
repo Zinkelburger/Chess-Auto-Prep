@@ -20,7 +20,11 @@ sealed class GamesFetch {
 }
 
 final class GamesFetched extends GamesFetch {
-  const GamesFetched(this.games, {this.unread = const []});
+  const GamesFetched(
+    this.games, {
+    this.unread = const [],
+    this.replayed = const {},
+  });
 
   /// One PGN text per game, newest first.
   final List<String> games;
@@ -30,6 +34,10 @@ final class GamesFetched extends GamesFetch {
   /// way. When any is listed, [games] are only part of what was asked for:
   /// they are kept, but the download is not recorded as done.
   final List<String> unread;
+
+  /// The ids of games got before whose moves are not what they were then, as
+  /// in a file somebody completed: what was found in them no longer holds.
+  final Set<String> replayed;
 
   bool get complete => unread.isEmpty;
 }
@@ -51,8 +59,17 @@ final class GamesNotFetched extends GamesFetch {
 abstract interface class RecentGames {
   GameSite get site;
 
-  /// The newest [max] games [username] played.
-  Future<GamesFetch> recent(String username, {required int max});
+  /// The newest [max] games [username] played, or with [since] every one
+  /// played from then on: no fewer without [GamesFetched.unread] saying what
+  /// is missing, though older ones may come with them. Only games of
+  /// [speeds], when given. [progress] says how far it is, in words.
+  Future<GamesFetch> recent(
+    String username, {
+    int? max,
+    DateTime? since,
+    Set<GameSpeed>? speeds,
+    void Function(String)? progress,
+  });
 }
 
 /// Optional richer export used by player preparation; ordinary recent-game
@@ -102,8 +119,51 @@ final class LichessGamesApi implements RangedGames {
   GameSite get site => GameSite.lichess;
 
   @override
-  Future<GamesFetch> recent(String username, {required int max}) =>
-      _fetch(username, max: max);
+  Future<GamesFetch> recent(
+    String username, {
+    int? max,
+    DateTime? since,
+    Set<GameSpeed>? speeds,
+    void Function(String)? progress,
+  }) async {
+    Future<GamesFetch> ask(Set<String> perfs, DateTime? since) => _fetch(
+      username,
+      max: max,
+      since: since,
+      speeds: perfs,
+      progress: progress ?? _noProgress,
+    );
+    final perfs = {
+      for (final speed in speeds ?? GameSpeed.values) ...?_perfsOf[speed],
+    };
+    if (since == null || !perfs.remove(_byPost)) return ask(perfs, since);
+    // Lichess goes by when a game began, and one played by post ends weeks
+    // later: those are asked for from further back.
+    final live = perfs.isEmpty
+        ? const GamesFetched([])
+        : await ask(perfs, since);
+    if (live is! GamesFetched) return live;
+    final slow = await ask({_byPost}, since.subtract(_longestByPost));
+    return switch (slow) {
+      GamesFetched(:final games, :final unread) => GamesFetched(
+        [...live.games, ...games],
+        unread: [...live.unread, ...unread],
+      ),
+      GamesNotFetched() => GamesFetched(
+        live.games,
+        unread: [...live.unread, 'correspondence games'],
+      ),
+    };
+  }
+
+  static const _byPost = 'correspondence';
+  static const _longestByPost = Duration(days: 180);
+  static const _perfsOf = {
+    GameSpeed.bullet: ['ultraBullet', 'bullet'],
+    GameSpeed.blitz: ['blitz'],
+    GameSpeed.rapid: ['rapid'],
+    GameSpeed.classical: ['classical', _byPost],
+  };
 
   @override
   Future<GamesFetch> range(
@@ -292,8 +352,19 @@ final class ChesscomGamesApi implements RangedGames {
   GameSite get site => GameSite.chesscom;
 
   @override
-  Future<GamesFetch> recent(String username, {required int max}) =>
-      _fetch(username, max: max);
+  Future<GamesFetch> recent(
+    String username, {
+    int? max,
+    DateTime? since,
+    Set<GameSpeed>? speeds,
+    void Function(String)? progress,
+  }) => _fetch(
+    username,
+    max: max,
+    since: since,
+    keeps: speeds == null ? null : (game) => keepsSpeed(speeds, game),
+    progress: progress ?? _noProgress,
+  );
 
   @override
   Future<GamesFetch> range(
@@ -304,7 +375,8 @@ final class ChesscomGamesApi implements RangedGames {
   }) => _fetch(
     username,
     max: range.months == null ? range.max : null,
-    range: range,
+    since: range.since(DateTime.now()),
+    keeps: (game) => range.keeps(game, DateTime.now()),
     cancelled: cancelled,
     progress: progress,
   );
@@ -312,7 +384,8 @@ final class ChesscomGamesApi implements RangedGames {
   Future<GamesFetch> _fetch(
     String username, {
     int? max,
-    PlayerDownloadRange? range,
+    DateTime? since,
+    bool Function(String game)? keeps,
     bool Function() cancelled = _neverCancel,
     void Function(String) progress = _noProgress,
   }) async {
@@ -334,13 +407,14 @@ final class ChesscomGamesApi implements RangedGames {
     }
     final found = <String>[], unread = <String>[];
     GamesNotFetched? firstFailure;
+    // A month's archive holds the games that ended in it.
+    final first = since == null ? null : DateTime(since.year, since.month);
     var read = 0;
     for (final month in months) {
       if (cancelled()) return const GamesFetched([]);
       if (max != null && found.length >= max) break;
-      final cutoff = range?.since(DateTime.now());
       final date = _archiveDate(month);
-      if (cutoff != null && date != null && date.isBefore(cutoff)) break;
+      if (first != null && date != null && date.isBefore(first)) break;
       progress(
         '${found.length == 1 ? '1 game' : '${found.length} games'} downloaded · ${date == null ? 'reading archive' : '${date.year}-${date.month}'}',
       );
@@ -352,9 +426,7 @@ final class ChesscomGamesApi implements RangedGames {
         case GamesFetched(:final games):
           read++;
           found.addAll(
-            games.reversed.where(
-              (g) => range?.keeps(g, DateTime.now()) ?? true,
-            ),
+            games.reversed.where((game) => keeps?.call(game) ?? true),
           );
       }
     }

@@ -52,6 +52,10 @@ final class Players extends ChangeNotifier {
     null => const [],
   };
 
+  /// The one after the member with [id], or null.
+  Player? after(String? id) =>
+      members.skipWhile((player) => player.id != id).skip(1).firstOrNull;
+
   List<Player> get _byName => [...players]
     ..sort((a, b) {
       final by = a.name.toLowerCase().compareTo(b.name.toLowerCase());
