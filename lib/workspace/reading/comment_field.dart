@@ -47,8 +47,12 @@ const _typedLines = 6;
 
 class _CommentFieldState extends State<CommentField>
     with ListeningState<CommentField> {
-  final _controller = TextEditingController();
+  _Words _controller = _Words('');
   final _focus = FocusNode();
+
+  /// Where the caret was when the box last lost the keys, for the window
+  /// coming back or a menu closing to give it back.
+  TextSelection? _caret;
 
   /// The node the field is editing, the document that node is in, and the
   /// text it was given for it.
@@ -122,13 +126,16 @@ class _CommentFieldState extends State<CommentField>
 
   void _onFocusChanged() {
     if (!_focus.hasFocus) {
+      _caret = _controller.selection;
       _commit();
-    } else if (!widget.fill) {
-      // The words were not on screen to be clicked in: typing goes on after
-      // them.
-      _controller.selection = TextSelection.collapsed(
-        offset: _controller.text.length,
-      );
+    } else if (!widget.fill && !_refused) {
+      // The words were not on screen to be clicked in: typing goes on where
+      // it was, or after them.
+      final end = _controller.text.length;
+      final caret = _caret;
+      _controller.selection = caret != null && caret.isValid && caret.end <= end
+          ? caret
+          : TextSelection.collapsed(offset: end);
     }
     if (mounted) setState(() {});
   }
@@ -153,17 +160,31 @@ class _CommentFieldState extends State<CommentField>
     if (at == _at && here == _in && _shows(text)) return;
     if (at != _at) _commit();
     final refused = at == null ? null : session.refusedNoteAt(at)?.text;
+    final shown = refused ?? text;
+    if (at != _at || here != _in) {
+      _takeUp(shown);
+    } else {
+      _controller.value = _Words.at(shown);
+    }
     setState(() {
       _at = at;
       _in = here;
       _given = text;
       _refused = refused != null;
-      final shown = refused ?? text;
-      // A note still being typed in goes on at its end.
-      _controller.value = TextEditingValue(
-        text: shown,
-        selection: TextSelection.collapsed(offset: shown.length),
-      );
+    });
+  }
+
+  /// Another note's words, in a controller of their own: an undo in the box
+  /// goes back over what was typed in this one, and never to words of the
+  /// one before it, which would then be written here.
+  void _takeUp(String words) {
+    final (before, now) = (_controller, _Words(words));
+    _controller = now;
+    _caret = null;
+    // Once the box is built with them: until then it has the ones before.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      before.dispose();
+      if (mounted && identical(_controller, now)) now.begin();
     });
   }
 
@@ -306,6 +327,7 @@ class _CommentFieldState extends State<CommentField>
         ),
       ),
     );
+    final bars = ScrollbarTheme.of(context);
     // One stack either way: taken apart, the field would lose the keys that
     // have just come to it.
     final box = Stack(
@@ -314,7 +336,13 @@ class _CommentFieldState extends State<CommentField>
       children: [
         SizedBox(
           height: open ? null : rowExtent(context, columnSearchHeight),
-          child: field,
+          // A waiting box has no words on screen to scroll.
+          child: ScrollbarTheme(
+            data: open
+                ? bars
+                : bars.copyWith(thickness: const WidgetStatePropertyAll(0)),
+            child: field,
+          ),
         ),
         if (!open && label != null)
           IgnorePointer(
@@ -346,6 +374,21 @@ class _CommentFieldState extends State<CommentField>
       ],
     );
   }
+}
+
+/// The words of one note as they are typed. A note still being typed in goes
+/// on at its end.
+final class _Words extends TextEditingController {
+  _Words(String words) : super.fromValue(at(words));
+
+  static TextEditingValue at(String words) => TextEditingValue(
+    text: words,
+    selection: TextSelection.collapsed(offset: words.length),
+  );
+
+  /// Tells the box its history starts with these words, which it otherwise
+  /// first notes when they change.
+  void begin() => notifyListeners();
 }
 
 /// The document a path of the session's is a path into: the file and, for

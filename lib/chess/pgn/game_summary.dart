@@ -81,12 +81,13 @@ final class GameSummary {
   );
 
   /// The words a search over the games looks through, lowercased: all a row
-  /// shows. A draw is found by the `1/2-1/2` a file writes as well as the
+  /// shows, and the names as the file has them. A draw is found by the `1/2-1/2` a file writes as well as the
   /// `½-½` shown.
   String get searchText {
     final words = [
       title,
       if (fullTitle != title) fullTitle,
+      if (shortTitle != title) shortTitle,
       result,
       setting,
       roundName,
@@ -104,12 +105,19 @@ String shownPlace({required String event, required String year}) {
 
 /// The summary of the game at [index] of a file, counting from zero.
 /// [names] are the file's players, for a row to tell two of one surname
-/// apart.
+/// apart; a course's line is [titled], its player headers no names at all.
 GameSummary summarizeGame(
   ChapterLine line, {
   required int index,
   PlayerNames? names,
-}) => summarizeTags(line.tags, index: index, result: line.result, names: names);
+  bool titled = false,
+}) => summarizeTags(
+  line.tags,
+  index: index,
+  result: line.result,
+  names: names,
+  titled: titled,
+);
 
 /// The summary of a game whose headers are [tags], at [index] of its file.
 /// [result] is how it ended when known from more than its headers.
@@ -118,6 +126,7 @@ GameSummary summarizeTags(
   required int index,
   String? result,
   PlayerNames? names,
+  bool titled = false,
 }) {
   final white = _known(tagValue(tags, 'White'));
   final black = _known(tagValue(tags, 'Black'));
@@ -130,11 +139,15 @@ GameSummary summarizeTags(
       : null;
   final both = white != null && black != null ? [white, black] : null;
   final players = both?.join(' – ') ?? white ?? black;
+  // `Sicilian, Najdorf` is no player called Najdorf.
+  final named = titled ? null : both;
+  final called = named == null ? null : names ?? PlayerNames(named);
+  final short = called?.pairing(named!.first, named.last);
   return GameSummary(
     title: players ?? event ?? 'Game ${index + 1}',
     players: players,
-    shortTitle: both?.map((names ?? PlayerNames(both)).short).join(' – '),
-    fullTitle: both?.map(spokenName).join(' – '),
+    shortTitle: short == null ? null : '${short.$1} – ${short.$2}',
+    fullTitle: named?.map(called!.spoken).join(' – '),
     result: _result(result ?? tagValue(tags, 'Result')),
     event: players == null ? '' : played ?? '',
     year: _year(tagValue(tags, 'Date')) ?? '',

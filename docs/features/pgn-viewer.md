@@ -55,13 +55,17 @@ move list, engine and explorer are described in [workspace](workspace.md).
   disc for their colour and the opponent's name.
 - **Names** (`chess/pgn/shown_names.dart`) — one rule for what a file, a player
   and an event are called here; nothing on disk is renamed. A file loses `.pgn`,
-  a copy's `(2)` or `- Copy` (unless another listed file has the name without
-  it), a leading `LTR`, and `_` for spaces; what follows its last ` - ` (an
-  author, the boards) is written small after it where there is room. A player
-  is the surname, with the first name's letter where the file has two of that
-  surname (`Marin A`, `Marin M`), or the first name where they share the letter;
-  a name not written `Surname, First` stays as it is. An event loses a
-  broadcast's `- Boards 1-24`.
+  a copy's `(2)` or `- Copy`, a leading `LTR`, and `_` for spaces, unless
+  another listed file would then be called the same. What follows its last ` - `
+  (an author, the boards) is written small after it, in the heading only where
+  all of it fits; with a number in it (`- Part 2`, `- Nakamura 2024`) it stays in
+  the title. A player is the surname, with the first name's letter where the file
+  has two of that surname (`Marin A`, `Marin M`), or as much of the first name as
+  parts them where they share the letter (`Ivanov Alexey`, `Li Chao b`); the two
+  of one game are never called the same. A name not written `Surname, First`
+  stays as it is, and so does a course's title with a comma in it. An event loses
+  a broadcast's `- Boards 1-24`. The search finds a name as the row, the hover or
+  the file has it.
 - **Recent files** — nothing open, or the back arrow: `Open PGN file…`, then
   each file (one that opens, by its tab too, lists its games again) by its name
   (its folder after it only where two share a name, the path on hover), or `No

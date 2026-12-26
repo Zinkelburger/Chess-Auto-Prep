@@ -7,6 +7,7 @@ import '../../chess/openings.dart';
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/game_listing.dart';
 import '../../chess/pgn/game_summary.dart';
+import '../../chess/pgn/game_text.dart' show isFinishedResult;
 import '../../chess/pgn/game_tree.dart' show GameTree;
 import '../../chess/pgn/study.dart';
 import '../../ui/app_icons.dart';
@@ -271,9 +272,11 @@ _Words _words(
   if (index >= chapter.lines.length) return named(chapter.name);
   final line = chapter.lines[index];
   // Only where the file is listed already: a heading does not read a whole
-  // collection.
+  // collection. Elsewhere a line without a result may be a course's.
   final listing = GameListing.madeFor(chapter.lines);
-  final game = listing?.rows[index] ?? summarizeGame(line, index: index);
+  final game =
+      listing?.rows[index] ??
+      summarizeGame(line, index: index, titled: !isFinishedResult(line.result));
   final result = answerHidden ? '' : game.result;
   final study = byChapter
       ? studyChapterName(line, index: index, study: studyNameIn(chapter.lines))

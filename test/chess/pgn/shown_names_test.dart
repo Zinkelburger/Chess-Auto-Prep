@@ -41,6 +41,23 @@ void main() {
       });
     });
 
+    test('keeps a part, a volume or a year after its dash in its title', () {
+      for (final name in [
+        "King's Gambit - Part 2",
+        'Carlsen - Nakamura 2024',
+        '2024-10-01 - Club night 3',
+      ]) {
+        expect(fileTitle('$name.pgn'), (title: name, rest: ''));
+      }
+    });
+
+    test('that another differs from only by its underscores keeps them', () {
+      expect(fileTitles(['My_games.pgn', 'My games.pgn']), [
+        (title: 'My_games', rest: ''),
+        (title: 'My games', rest: ''),
+      ]);
+    });
+
     test('is cut after the words others start with too', () {
       expect(
         sharedStarts([
@@ -51,6 +68,7 @@ void main() {
         ]),
         ['Defense Part '.length, 0, 'Defense Part '.length, 0],
       );
+      expect(sharedStarts(['Part 1', 'Part 1', 'Part 2']), [5, 5, 5]);
     });
   });
 
@@ -83,6 +101,44 @@ void main() {
       expect(names.short('Carlsen,M'), 'Carlsen');
     });
 
+    test('is told from another whose first name starts alike', () {
+      final names = PlayerNames([
+        'Ivanov, Alexander',
+        'Ivanov, Alexey',
+        'Ivanov, Alexei',
+        'Ivanov, A',
+        'Li, Chao a',
+        'Li, Chao b',
+        'Garcia, Luis Alberto',
+        'Garcia, L.A.',
+      ]);
+      expect(names.short('Ivanov, Alexander'), 'Ivanov Alexander');
+      expect(names.short('Ivanov, Alexei'), 'Ivanov Alexei');
+      expect(names.short('Ivanov, A'), 'Ivanov A', reason: 'either of them');
+      expect(names.short('Li, Chao a'), 'Li Chao a');
+      expect(names.short('Li, Chao b'), 'Li Chao b');
+      expect(names.short('Garcia, L.A.'), 'Garcia');
+    });
+
+    test('never has the name of who they played', () {
+      final names = PlayerNames(['Ivanova, Maria', 'Ivanova, Marina']);
+      expect(names.pairing('Ivanova, Maria', 'Ivanova, Marina'), (
+        'Ivanova Maria',
+        'Ivanova Marina',
+      ));
+      expect(names.pairing('Me', 'Me'), ('Me', 'Me'));
+    });
+
+    test('has Jr. or III after the name, not for a first one', () {
+      final names = PlayerNames(const []);
+      for (final name in ['Jones, Jr.', 'Byrne, III']) {
+        expect(names.short(name), name);
+        expect(spokenName(name), name);
+      }
+      expect(spokenName('Smith, John Jr.'), 'John Smith Jr.');
+      expect(spokenName('Smith, J. III'), 'J. Smith III');
+    });
+
     test('whose surname nothing tells is left as written, and so is a line '
         'that is no name', () {
       final names = PlayerNames(const []);
@@ -105,6 +161,7 @@ void main() {
 
   test('an event loses its boards', () {
     expect(shownEvent('Final 2026 - Boards 1-24'), 'Final 2026');
+    expect(shownEvent('Chessboards 2024'), 'Chessboards 2024');
     expect(shownEvent('Troll Masters'), 'Troll Masters');
   });
 }

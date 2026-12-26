@@ -96,7 +96,8 @@ void main() {
     expect(
       summarizeGame(lines[0], index: 0).searchText,
       'carlsen, magnus – nakamura, hikaru '
-      'magnus carlsen – hikaru nakamura 1-0 tata steel · 2024',
+      'magnus carlsen – hikaru nakamura carlsen – nakamura '
+      '1-0 tata steel · 2024',
     );
   });
 

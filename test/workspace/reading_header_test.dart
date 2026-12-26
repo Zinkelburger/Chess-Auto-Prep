@@ -165,6 +165,33 @@ void main() {
     expect(find.byTooltip('Fold all side lines'), findsNothing);
   });
 
+  testWidgets('a first variation moves nothing under the heading', (
+    tester,
+  ) async {
+    final heights = <double>{};
+    for (final moves in ['1. e4 e5', '1. e4 (1. d4 d5) e5']) {
+      final viewed = await viewerOver('[Event "E"]\n\n$moves *\n');
+      addTearDown(viewed.dispose);
+      await viewed.open();
+      await pump(tester, viewed.session);
+      heights.add(tester.getSize(find.byType(ReadingHeader)).height);
+    }
+    expect(heights, hasLength(1));
+  });
+
+  testWidgets("a course's title with a comma in it is no player's name", (
+    tester,
+  ) async {
+    final study = await openStudy(
+      '[Event "Endings: Najdorf"]\n[StudyName "Endings"]\n'
+      '[ChapterName "Najdorf"]\n[White "Sicilian, Najdorf"]\n[Black "Me"]\n'
+      '[Result "*"]\n\n1. e4 *\n',
+    );
+    addTearDown(study.dispose);
+    await pump(tester, study.session);
+    expect(find.text('Sicilian, Najdorf – Me'), findsOneWidget);
+  });
+
   testWidgets('a game being guessed does not say how it ended or what opening '
       'it is', (tester) async {
     final viewed = await viewerOver(threeGameFile);

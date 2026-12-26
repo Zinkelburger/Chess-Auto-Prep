@@ -137,7 +137,6 @@ class _MoveTreeViewState extends State<MoveTreeView>
     onLeave: leaveMove,
     from: from,
     shown: session.cursor.commentLine,
-    // A note the file wrote before a side line is on the move it leaves.
     aside: aside,
     onRead: (moves, at) => readFrom(from, moves, at),
   );
@@ -166,7 +165,7 @@ class _MoveTreeViewState extends State<MoveTreeView>
     NodePath from, {
     required bool aside,
   }) => widget.preview == null
-      ? _comment(comment, at, from, aside: true).inText(context)
+      ? _comment(comment, at, from, aside: aside).inText(context)
       : [
           TextSpan(
             text: displaySan(context, displayComment(comment)),

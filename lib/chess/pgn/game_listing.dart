@@ -115,15 +115,17 @@ final class GameListing {
     bool differ(String Function(GameSummary) said) =>
         rows.map(said).toSet().length > 1;
     final years = differ((game) => game.year);
-    final events = differ((game) => game.event);
+    final shown = <String, String>{};
+    String event(GameSummary game) =>
+        shown[game.event] ??= shownEvent(game.event);
+    final events = differ(event);
     final met = <(String, String, String), int>{};
-    (String, String, String) meeting(GameSummary game) {
-      final players = game.title.split(' – ')..sort();
-      return (players.join(' – '), game.event, game.year);
-    }
-
-    for (final game in rows) {
-      met.update(meeting(game), (times) => times + 1, ifAbsent: () => 1);
+    final meetings = [
+      for (final game in rows)
+        ((game.title.split(' – ')..sort()).join(' – '), game.event, game.year),
+    ];
+    for (final meeting in meetings) {
+      met.update(meeting, (times) => times + 1, ifAbsent: () => 1);
     }
     if (!years && !events) {
       final again = met.values.where((times) => times > 1);
@@ -136,13 +138,13 @@ final class GameListing {
           : const [];
     }
     return List.unmodifiable([
-      for (final game in rows)
+      for (final (index, game) in rows.indexed)
         (
           place: [
             if (years && game.year.isNotEmpty) game.year,
-            if (events && game.event.isNotEmpty) shownEvent(game.event),
+            if (events && game.event.isNotEmpty) event(game),
           ].join(' · '),
-          round: met[meeting(game)]! > 1 ? game.round : '',
+          round: met[meetings[index]]! > 1 ? game.round : '',
         ),
     ]);
   }
@@ -187,7 +189,12 @@ final class GameListing {
     ChapterGrouping grouping,
     PlayerNames names,
   ) {
-    final game = summarizeGame(line, index: index, names: names);
+    final game = summarizeGame(
+      line,
+      index: index,
+      names: names,
+      titled: grouping.hasChapters && !isFinishedResult(line.result),
+    );
     if (!grouping.hasChapters) return game;
     final chapter = grouping.titles[index];
     final title = tagValue(line.tags, grouping.titleKey)?.trim() ?? '';

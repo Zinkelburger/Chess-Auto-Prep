@@ -403,6 +403,25 @@ void main() {
     expect(tester.widget<Text>(score).data, '+0 =1 −1  25%');
   });
 
+  testWidgets('the heading has the end of a short name, and not the author of '
+      'a long one', (tester) async {
+    await tester.runAsync(loadAppFonts);
+    for (final (name, shown) in [
+      ('Smith - Jones', 'Smith  Jones'),
+      (
+        'A long course on one opening Part 1 - Somebody Longnamed',
+        'A long course on one opening Part 1',
+      ),
+    ]) {
+      fixture = await viewerOver(threeGameFile, name: name);
+      await fixture.open();
+      await pump(tester);
+      expect(find.text(shown), findsOneWidget);
+      expect(find.byTooltip('$name.pgn'), findsOneWidget);
+      if (name.startsWith('Smith')) fixture.dispose();
+    }
+  });
+
   testWidgets('the score says how many of the games listed are theirs', (
     tester,
   ) async {

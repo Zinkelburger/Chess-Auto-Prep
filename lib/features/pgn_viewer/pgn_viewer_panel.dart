@@ -501,8 +501,8 @@ const _shortEnd = 5;
 const _longStart = 16;
 
 /// A chapter of the open file, as Repertoires' outline shows one: its name,
-/// bold while the game on the board is in it, and how many games it holds. A chapter of several games folds; one of a single game
-/// opens it.
+/// bold while the game on the board is in it, and how many games it holds. A
+/// chapter of several games folds; one of a single game opens it.
 class _ChapterRow extends StatelessWidget {
   const _ChapterRow({
     required this.title,
@@ -742,8 +742,9 @@ extension on FileTitle {
 }
 
 /// What a file is called, and after it, muted, what its name says besides (an
-/// author, the boards) where there is room, and not when [alone]. Of files
-/// whose names start alike it is the end that stays in sight.
+/// author, the boards): in a row as far as there is room, and [alone] in the
+/// heading only whole. Of files whose names start alike it is the end that
+/// stays in sight.
 class _FileName extends StatelessWidget {
   const _FileName(this.file, {this.alone = false});
 
@@ -755,9 +756,26 @@ class _FileName extends StatelessWidget {
     final (:name, :start) = file;
     // Two parts of one thing: what parts them is after its title.
     if (start > name.title.length) return _alike(name.whole, start);
-    if (alone || name.rest.isEmpty || start >= _longStart) {
+    if (name.rest.isEmpty || start >= _longStart) {
       return _alike(name.title, start);
     }
+    if (!alone) return _both(context);
+    return LayoutBuilder(
+      builder: (context, room) {
+        final title = DefaultTextStyle.of(context).style;
+        final rest = Theme.of(context).textTheme.labelSmall;
+        final wide =
+            wordsWidth(context, name.title, title) +
+            wordsWidth(context, '  ${name.rest}', rest);
+        return wide <= room.maxWidth
+            ? _both(context)
+            : _alike(name.title, start);
+      },
+    );
+  }
+
+  Widget _both(BuildContext context) {
+    final name = file.name;
     return Text.rich(
       TextSpan(
         text: name.title,

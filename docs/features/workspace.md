@@ -312,7 +312,9 @@ words what each of its eight marks means; the button shows the one the move
 has) and the save state; then the note. The note's box is one line named for
 its move, `Note on 9... b5`, or `Edit note on 9... b5` where there is one: its
 words are in the moves right over it, and in the box from the click that starts
-typing, up to six lines of them. Edits to save or a save that failed have a line
+typing, up to six lines of them. The caret starts after them, or where it was
+when a menu or another window took the keys; an undo in the box goes back over
+this note alone. Edits to save or a save that failed have a line
 of their own over these. The `Notes` tab from a pane's `+` gives the note a
 whole pane. The comment field edits the prose only; machine
 tokens are re-attached after the prose on save, clearing the prose keeps them,
