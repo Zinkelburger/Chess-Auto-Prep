@@ -4,7 +4,10 @@ import '../../storage/chapter_files.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/column_top.dart';
 import '../../ui/list_message.dart';
+import '../../ui/list_sizes.dart';
+import '../../ui/menu_entry.dart';
 import '../../ui/pane_header.dart';
+import '../../ui/row_actions.dart';
 import '../../ui/searched_scroll.dart';
 import '../../ui/theme.dart';
 import 'deleted_chapters_view.dart';
@@ -23,11 +26,12 @@ class LibraryPanel extends StatefulWidget {
     required this.onOpen,
     ValueChanged<ChapterRef>? onMade,
     this.today,
+    this.problem,
+    this.tools = const [],
     this.dueIn,
     this.dueInChapter,
     this.onTrain,
     this.headed = true,
-    this.trailing,
   }) : onMade = onMade ?? onOpen;
 
   final Library library;
@@ -40,8 +44,15 @@ class LibraryPanel extends StatefulWidget {
   /// Opens a chapter just made, to be written in.
   final ValueChanged<ChapterRef> onMade;
 
-  /// What there is to train today, over the list once there is one.
+  /// What there is to train today, at the end of the header's line once
+  /// there is a list.
   final Widget? today;
+
+  /// What went wrong counting it, under that line.
+  final Widget? problem;
+
+  /// Menu rows for what is seldom done from the list, before its own.
+  final List<Widget> tools;
 
   /// How many lines of a repertoire are due; null while that is not known.
   final int? Function(RepertoireFolder repertoire)? dueIn;
@@ -55,9 +66,6 @@ class LibraryPanel extends StatefulWidget {
   /// Whether the list is named over its search; a column whose tab names it
   /// already does without.
   final bool headed;
-
-  /// What sits in the header's corner: the host's toggle for the pane.
-  final Widget? trailing;
 
   @override
   State<LibraryPanel> createState() => _LibraryPanelState();
@@ -93,6 +101,8 @@ class _LibraryPanelState extends State<LibraryPanel> {
     });
   }
 
+  static const _deleted = 'Deleted chapters';
+
   Future<void> _newRepertoire() =>
       newRepertoire(context, widget.library, widget.onMade);
 
@@ -102,7 +112,6 @@ class _LibraryPanelState extends State<LibraryPanel> {
       return DeletedChaptersView(
         library: widget.library,
         onBack: () => _showDeleted(false),
-        trailing: widget.trailing,
       );
     }
     return ListenableBuilder(
@@ -111,10 +120,15 @@ class _LibraryPanelState extends State<LibraryPanel> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (widget.headed)
-            PaneHeader('Your repertoires', trailing: widget.trailing),
+            PaneHeader(
+              'Your repertoires',
+              trailing: widget.library.repertoires.isEmpty
+                  ? null
+                  : widget.today,
+            ),
           // An empty list has its own button, and nothing to search.
           if (widget.library.repertoires.isNotEmpty) ...[
-            ?widget.today,
+            ?widget.problem,
             SearchLine(
               controller: _search,
               hint: 'Search repertoires',
@@ -128,15 +142,31 @@ class _LibraryPanelState extends State<LibraryPanel> {
                   tooltip: 'New repertoire…',
                   onPressed: widget.library.busy ? null : _newRepertoire,
                 ),
+                RowActions(
+                  tooltip: 'More actions',
+                  extent: const Size.square(columnButtonSize),
+                  children: [
+                    ...widget.tools,
+                    MenuEntry(
+                      _deleted,
+                      () => _showDeleted(true),
+                      icon: AppIcons.restore,
+                    ),
+                  ],
+                ),
               ],
             ),
           ],
           Expanded(child: _body(context)),
-          ColumnFoot(
-            icon: AppIcons.restore,
-            label: 'Deleted chapters',
-            onPressed: () => _showDeleted(true),
-          ),
+          // With no list there is no menu over it, and it may be the
+          // deleted ones that are wanted.
+          if (widget.library.repertoires.isEmpty &&
+              widget.library.state is! LibraryLoading)
+            ColumnFoot(
+              icon: AppIcons.restore,
+              label: _deleted,
+              onPressed: () => _showDeleted(true),
+            ),
         ],
       ),
     );

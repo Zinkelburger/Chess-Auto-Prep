@@ -26,14 +26,10 @@ class DeletedChaptersView extends StatefulWidget {
     super.key,
     required this.library,
     required this.onBack,
-    this.trailing,
   });
 
   final Library library;
   final VoidCallback onBack;
-
-  /// What sits in the toolbar's corner: the host's toggle for the pane.
-  final Widget? trailing;
 
   @override
   State<DeletedChaptersView> createState() => _DeletedChaptersViewState();
@@ -95,7 +91,6 @@ class _DeletedChaptersViewState extends State<DeletedChaptersView> {
             tooltip: 'Back to repertoires',
             onPressed: widget.onBack,
           ),
-          trailing: widget.trailing,
         ),
         Expanded(
           child: ListenableBuilder(

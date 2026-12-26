@@ -150,6 +150,8 @@ void main() {
     // The studies are listed, and there is no menu of an open one's actions.
     expect(find.text('Your studies'), findsOneWidget);
     expect(find.byTooltip('Study actions'), findsNothing);
-    expect(find.byTooltip('Import chapters…'), findsOneWidget);
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pumpAndSettle();
+    expect(find.text('Import chapters…'), findsOneWidget);
   });
 }

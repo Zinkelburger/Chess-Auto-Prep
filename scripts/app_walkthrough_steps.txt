@@ -21,7 +21,7 @@ repertoires-list
   try tap tooltip=Repertoires
   wait text=Petroff
 repertoires-row-menu
-  tap tooltip=Actions index=2
+  menu text=Petroff
   then press Escape
 repertoires-chapter-start
   tap text=Petroff
@@ -104,7 +104,9 @@ repertoires-edit-position-dialog
   tap text="Edit position…"
   then press Escape
 repertoires-opening-books-empty
-  tap tooltip="Edit opening books"
+  try tap tooltip=Repertoires
+  tap tooltip="More actions"
+  tap text="Edit opening books"
   pause 1
 repertoires-opening-book
   tap text="New opening book…"
@@ -116,11 +118,13 @@ repertoires-opening-book
   then tap tooltip="Back to repertoires"
 repertoires-deleted-chapters-empty
   try tap tooltip=Repertoires
+  tap tooltip="More actions"
   tap text="Deleted chapters"
   pause 1
   then tap tooltip="Back to repertoires"
 repertoires-version-history
   try tap tooltip=Chapters
+  menu tooltip="Main\n3 lines"
   tap text="Version history…"
   pause 1
   then press Escape

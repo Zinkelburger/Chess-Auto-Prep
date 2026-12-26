@@ -12,7 +12,7 @@ class NavigationPages extends StatefulWidget {
     super.key,
     required this.list,
     required this.outline,
-    required this.trailing,
+    this.action,
     this.over,
     this.listLabel = 'Repertoires',
     this.selected,
@@ -21,7 +21,10 @@ class NavigationPages extends StatefulWidget {
 
   final Widget list;
   final Widget outline;
-  final Widget trailing;
+
+  /// The one thing to do with all of it, at the end of the tabs' line; on a
+  /// line of its own where the column has no room beside them.
+  final Widget? action;
 
   /// What stands over both pages, under the tabs.
   final Widget? over;
@@ -61,7 +64,7 @@ class _NavigationPagesState extends State<NavigationPages> {
     final selected = _selected == index;
     final words = Theme.of(context).textTheme.bodySmall;
     final chosen = words?.copyWith(fontWeight: FontWeight.w600);
-    return Expanded(
+    return Flexible(
       // By the width of its word, so that large text cuts neither, and as the
       // chosen one, so that choosing moves neither.
       flex: wordsWidth(context, label, chosen).round(),
@@ -85,7 +88,7 @@ class _NavigationPagesState extends State<NavigationPages> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(paneTabRadius),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: columnTabInset),
+                padding: const EdgeInsets.symmetric(horizontal: Space.xs),
                 minimumSize: Size(0, paneTabExtent(context) - 2 * paneTabInset),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 textStyle: selected ? chosen : words,
@@ -103,15 +106,30 @@ class _NavigationPagesState extends State<NavigationPages> {
     children: [
       // The pane tabs' height and inset, so the column's tabs line up with
       // the document tabs beside them.
-      SizedBox(
-        height: paneTabExtent(context),
-        child: Row(
-          children: [
-            const SizedBox(width: columnTabInset),
-            _tab(context, 0, widget.listLabel),
-            _tab(context, 1, 'Chapters'),
-            widget.trailing,
-          ],
+      Padding(
+        padding: const EdgeInsets.only(
+          left: Space.xs + columnTabInset,
+          right: Space.xs,
+        ),
+        child: SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SizedBox(
+                height: paneTabExtent(context),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _tab(context, 0, widget.listLabel),
+                    _tab(context, 1, 'Chapters'),
+                  ],
+                ),
+              ),
+              ?widget.action,
+            ],
+          ),
         ),
       ),
       const Divider(height: 1),

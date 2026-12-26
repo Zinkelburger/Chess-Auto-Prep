@@ -14,10 +14,9 @@ import 'mode.dart';
 /// one menu of everything that can be done now, the same shape in every mode.
 /// Both sit at the left, where the pointer already is; the settings gear sits
 /// alone at the right end (owner, 2026-09-22), and the rest of the row is
-/// empty. While the list pane is hidden, the `»` that brings it back sits
-/// before the menus, where the pane would be; shown, the pane carries its own
-/// `«` in its top right corner, so the toggle is always at the pane's edge. The
-/// window's [status] sentence takes the empty middle, so it never pushes the
+/// empty. The button that hides the list pane and brings it back is the first
+/// in the row, over the pane: one place whether the pane is there or not, off
+/// in a mode without one, so nothing after it moves. The window's [status] sentence takes the empty middle, so it never pushes the
 /// page down.
 class TopBar extends StatelessWidget {
   const TopBar({
@@ -55,7 +54,9 @@ class TopBar extends StatelessWidget {
 
   final VoidCallback onSettings;
   final bool listShown;
-  final VoidCallback onToggleList;
+
+  /// Null in a mode with no list pane.
+  final VoidCallback? onToggleList;
 
   /// Everything the Actions menu offers, asked each time it opens rather
   /// than each time something it reads changes: the engine alone would ask
@@ -74,7 +75,7 @@ class TopBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          if (!listShown) ListToggle(shown: false, onPressed: onToggleList),
+          ListToggle(shown: listShown, onPressed: onToggleList),
           ToolButton(
             icon: AppIcons.back,
             tooltip: AppKey.historyBack.tip(
@@ -299,13 +300,12 @@ class _ActionsMenuState extends State<_ActionsMenu> {
   }
 }
 
-/// The button that hides or shows the list pane: `«` in the pane's corner
-/// while it is shown, `»` in the top bar while it is not.
+/// The button that hides the list pane (`«`) or shows it (`»`).
 class ListToggle extends StatelessWidget {
   const ListToggle({super.key, required this.shown, required this.onPressed});
 
   final bool shown;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => ToolButton(

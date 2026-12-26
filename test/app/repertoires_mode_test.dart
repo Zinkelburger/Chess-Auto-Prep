@@ -12,7 +12,7 @@ import 'package:chess_auto_prep/features/books/books_panel.dart';
 import 'package:chess_auto_prep/features/trainer/lesson.dart';
 import 'package:chess_auto_prep/features/trainer/lesson_view.dart';
 import 'package:chess_auto_prep/features/trainer/recap_view.dart';
-import 'package:chess_auto_prep/features/trainer/today_strip.dart';
+import 'package:chess_auto_prep/features/trainer/today_button.dart';
 import 'package:chess_auto_prep/features/trainer/training_selection.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
@@ -79,10 +79,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder inStrip(Finder what) =>
-      find.descendant(of: find.byType(TodayStrip), matching: what);
+  Finder today(Finder what) =>
+      find.descendant(of: find.byType(TodayButton), matching: what);
   Finder button(String label) =>
-      inStrip(find.widgetWithText(FilledButton, label));
+      today(find.widgetWithText(OutlinedButton, label));
 
   group('today', () {
     testWidgets('says how many lines are due, and Review starts them', (
@@ -91,15 +91,13 @@ void main() {
       due(0, now);
       due(1, now.add(const Duration(days: 9)));
       await show(tester);
-      expect(inStrip(find.text('1 line due')), findsOneWidget);
       expect(
-        find.textContaining('1 due · '),
+        find.byTooltip('Review the line due in Test book'),
         findsOneWidget,
-        reason: 'on its repertoire',
       );
-      expect(inStrip(find.byType(FilledButton)), findsOneWidget);
+      expect(find.text('1 due'), findsOneWidget, reason: 'on its repertoire');
 
-      await tester.tap(button('Review'));
+      await tester.tap(button('Review 1'));
       await tester.pumpAndSettle();
       expect(w.requests.training, isTrue);
       expect(w.lineTrainer.lesson?.line.key, lines[0].key);
@@ -109,7 +107,7 @@ void main() {
 
     testWidgets('with none due, Learn starts new ones', (tester) async {
       await show(tester);
-      expect(inStrip(find.text('No lines due')), findsOneWidget);
+      expect(find.byTooltip('Learn new lines of Test book'), findsOneWidget);
       await tester.tap(button('Learn'));
       await tester.pumpAndSettle();
       expect(w.lineTrainer.lesson?.kind, SittingKind.learn);
@@ -138,14 +136,13 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
-      expect(inStrip(find.text('No lines due')), findsOneWidget);
-      expect(tester.widget<FilledButton>(button('Learn')).onPressed, isNull);
+      expect(today(find.byType(OutlinedButton)), findsNothing);
 
       w.progress.reviews.remove(lines[0].key);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
-      expect(tester.widget<FilledButton>(button('Learn')).onPressed, isNotNull);
+      expect(button('Learn'), findsOneWidget);
     });
 
     testWidgets('counts the opening book in use, and no paused chapter', (
@@ -157,26 +154,27 @@ void main() {
       final kid = w.library.repertoires.firstWhere((r) => r.name == 'KID');
       books.setRepertoire(books.active, kid, false);
       await tester.pumpAndSettle();
-      expect(inStrip(find.text('No lines due')), findsOneWidget);
-      expect(
-        find.textContaining('1 due · '),
-        findsOneWidget,
-        reason: 'still due in KID',
-      );
+      expect(today(find.textContaining('Review')), findsNothing);
+      expect(find.text('1 due'), findsOneWidget, reason: 'still due in KID');
 
       books.activate(null);
       await tester.pumpAndSettle();
-      expect(inStrip(find.text('1 line due')), findsOneWidget);
+      expect(button('Review 1'), findsOneWidget);
       w.lineTrainer.selection.pauseScope(true, chapter: kidMain);
       await tester.pumpAndSettle();
-      expect(inStrip(find.text('No lines due')), findsOneWidget);
+      expect(today(find.textContaining('Review')), findsNothing);
     });
 
     testWidgets('is counted again when the window is returned to on another '
         'day, and when a sitting ends', (tester) async {
       due(0, now.add(const Duration(days: 1)));
       await show(tester);
-      expect(inStrip(find.text('1 due tomorrow')), findsOneWidget);
+      expect(
+        find.byTooltip(
+          'Learn new lines of Test book\nNone due today, 1 tomorrow',
+        ),
+        findsOneWidget,
+      );
       now = now.add(const Duration(days: 1));
       for (final state in [
         AppLifecycleState.inactive,
@@ -185,26 +183,26 @@ void main() {
         tester.binding.handleAppLifecycleStateChanged(state);
       }
       await tester.pumpAndSettle();
-      expect(inStrip(find.text('1 line due')), findsOneWidget);
+      expect(button('Review 1'), findsOneWidget);
 
-      await tester.tap(button('Review'));
+      await tester.tap(button('Review 1'));
       await tester.pumpAndSettle();
       due(0, now.add(const Duration(days: 3)));
       w.lineTrainer.leave();
       await tester.pumpAndSettle();
-      expect(inStrip(find.text('No lines due')), findsOneWidget);
+      expect(today(find.textContaining('Review')), findsNothing);
     });
 
     testWidgets('counts no line that was deleted since', (tester) async {
       due(0, now);
       await show(tester, open: kidMain);
-      expect(inStrip(find.text('1 line due')), findsOneWidget);
+      expect(button('Review 1'), findsOneWidget);
       expect(deleteLine(w.session, 0), isNull);
       await tester.runAsync(w.saver.flush);
       await tester.pumpAndSettle(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
-      expect(inStrip(find.text('No lines due')), findsOneWidget);
+      expect(today(find.textContaining('Review')), findsNothing);
     });
 
     testWidgets('says when the progress cannot be read', (tester) async {
@@ -214,10 +212,13 @@ void main() {
         wholeFile: true,
       );
       await show(tester);
-      expect(
-        inStrip(find.text('Training progress could not be read')),
-        findsOneWidget,
-      );
+      expect(find.text('Training progress could not be read'), findsOneWidget);
+      expect(today(find.byType(OutlinedButton)), findsNothing);
+      w.progress.readAs = null;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text('Training progress could not be read'), findsNothing);
+      expect(button('Learn'), findsOneWidget);
     });
 
     testWidgets('a repertoire with no chapters yet is not counted for ever', (
@@ -225,7 +226,7 @@ void main() {
     ) async {
       w.chapterFiles.listing = Repertoires([folder('New', const [])]);
       await show(tester);
-      expect(inStrip(find.text('No lines due')), findsOneWidget);
+      expect(today(find.textContaining('Review')), findsNothing);
     });
 
     testWidgets('a paused lesson is what there is to go on with', (
@@ -242,7 +243,6 @@ void main() {
       await tester.pumpAndSettle();
       w.requests.offTrain();
       await tester.pumpAndSettle();
-      expect(inStrip(find.text('Training is paused')), findsOneWidget);
       await tester.tap(button('Resume'));
       await tester.pumpAndSettle();
       expect(w.requests.training, isTrue);
@@ -321,7 +321,7 @@ void main() {
       'it is asked for', (tester) async {
     due(0, now);
     await show(tester, open: kidMain);
-    await tester.tap(button('Review'));
+    await tester.tap(button('Review 1'));
     await tester.pumpAndSettle();
     final lesson = w.lineTrainer.lesson!;
     Future<void> type(String san) async {
@@ -415,7 +415,7 @@ void main() {
         'file is stepped through', (tester) async {
       due(0, now);
       await show(tester, open: kidMain);
-      await tester.tap(button('Review'));
+      await tester.tap(button('Review 1'));
       await tester.pumpAndSettle();
       final lesson = w.lineTrainer.lesson!;
       final line = lesson.line;
@@ -453,7 +453,7 @@ void main() {
       await playOut(tester, lesson);
       expect(find.byType(LessonView), findsOneWidget);
       await turn(tester, 'Edit');
-      expect(inStrip(find.text('Training is paused')), findsNothing);
+      expect(today(find.text('Training is paused')), findsNothing);
       expect(w.lineTrainer.lesson, isNull);
       await turn(tester, 'Train');
       expect(find.textContaining('Paused'), findsNothing);
@@ -463,7 +463,7 @@ void main() {
         'its scope', (tester) async {
       due(0, now);
       await show(tester);
-      await tester.tap(button('Review'));
+      await tester.tap(button('Review 1'));
       await tester.pumpAndSettle();
       final lesson = w.lineTrainer.lesson!;
       await w.requests.open(benkoMain);
@@ -560,10 +560,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(w.requests.mode, Mode.repertoires);
     expect(find.byType(BooksPanel), findsOneWidget);
-    expect(find.byType(TodayStrip), findsNothing);
+    expect(find.byType(TodayButton), findsNothing);
     await tester.tap(find.byTooltip('Back to repertoires'));
     await tester.pumpAndSettle();
     expect(find.byType(BooksPanel), findsNothing);
-    expect(find.byType(TodayStrip), findsOneWidget);
+    expect(find.byType(TodayButton), findsOneWidget);
   });
 }

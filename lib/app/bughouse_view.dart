@@ -29,7 +29,7 @@ final class BughouseView extends ModeView {
   final WindowInput _input;
 
   @override
-  Widget list(Widget toggle) => const SizedBox.shrink();
+  Widget list() => const SizedBox.shrink();
 
   @override
   Widget screen(Map<ShortcutActivator, VoidCallback> windowKeys) =>

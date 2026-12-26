@@ -7,7 +7,11 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/app_fonts.dart';
+
 void main() {
+  setUpAll(loadAppFonts);
+
   testWidgets(
     'both navigation tabs fit at 130% and remain keyboard reachable',
     (tester) async {
@@ -21,7 +25,6 @@ void main() {
                 key: ValueKey('navigation-rail'),
                 width: 260,
                 child: NavigationPages(
-                  trailing: SizedBox(width: 34),
                   list: Text('List content'),
                   outline: Text('Chapter content'),
                 ),
@@ -37,7 +40,7 @@ void main() {
         final tab = find.widgetWithText(TextButton, label);
         final bounds = tester.getRect(tab);
         expect(bounds.left, greaterThanOrEqualTo(rail.left));
-        expect(bounds.right, lessThanOrEqualTo(rail.right - 34));
+        expect(bounds.right, lessThanOrEqualTo(rail.right));
         expect(tab.hitTestable(), findsOneWidget);
         await tester.tap(tab);
         await tester.pumpAndSettle();
@@ -60,6 +63,38 @@ void main() {
     },
   );
 
+  testWidgets('the action ends the tabs\' line, and has its own where the '
+      'column has no room beside them', (tester) async {
+    const action = ValueKey('action');
+    Future<void> show(double width) => tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              child: const NavigationPages(
+                action: SizedBox(key: action, width: 76, height: 24),
+                list: Text('List content'),
+                outline: Text('Chapter content'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    Rect tab() =>
+        tester.getRect(find.widgetWithText(TextButton, 'Repertoires'));
+    Rect button() => tester.getRect(find.byKey(action));
+    await show(260);
+    expect(button().right, 260 - Space.xs);
+    expect(button().center.dy, tab().center.dy);
+    await show(paneMinWidth);
+    expect(button().top, greaterThanOrEqualTo(tab().bottom));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'switching navigation preserves search and excludes hidden focus',
     (tester) async {
@@ -74,7 +109,6 @@ void main() {
             body: SizedBox(
               width: 260,
               child: NavigationPages(
-                trailing: const SizedBox.shrink(),
                 list: TextField(
                   key: const ValueKey('list-search'),
                   focusNode: listFocus,
@@ -131,7 +165,6 @@ void main() {
                   selected: selected,
                   onSelected: (next) => setState(() => selected = next),
                   listLabel: label,
-                  trailing: const SizedBox.shrink(),
                   list: const Text('List content'),
                   outline: const Text('Chapter content'),
                 ),
@@ -165,7 +198,7 @@ void main() {
           body: SizedBox(
             width: 260,
             child: NavigationPages(
-              trailing: SizedBox(width: 34),
+              action: SizedBox(width: 34),
               list: Text('List content'),
               outline: Text('Chapter content'),
             ),

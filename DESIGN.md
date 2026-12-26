@@ -188,7 +188,7 @@ Neutral charcoal with a single desaturated blue; all other colour is semantic.
 
 ## Layout
 
-The window is a top bar (mode name, Actions, Settings), a document tab strip,
+The window is a top bar (the `«` that hides the list column and brings it back, mode name, Actions, Settings), a document tab strip,
 an optional left list column, then the workspace: the board column beside the
 reading card's panes. The board and the card start on one line, with the same
 16px around and between them; that gutter is the divider, and no line is drawn
@@ -346,18 +346,18 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 
 ### Lists and tables
 - **Column top:** the list column of every mode with files starts the same way, each line of a fixed height, so a filter turned on or a count that comes late moves no row:
-  1. `pane_header`, 40px: the back arrow when there is a list to go back to, the name of what is listed in Ink (whole on hover), then what is done to the whole of it, a `⋯` (or the one button there is), and the `«` in the corner.
-  2. `SummaryLine`, 40px: what the list comes to (`2 lines due`, `827 games`, `13 of 827` with the ✕ that clears the filter), and at its end the one action for all of it (`Review`, `Train study`). Left out where there is nothing to sum up.
+  1. `pane_header`, 40px: the back arrow when there is a list to go back to, the name of what is listed in Ink (whole on hover), then what is done to the whole of it, a `⋯` (or the one button there is), and at the end of the line the one thing to do with all of it, a `ColumnAction` (`Review 2`, `Train`): small, outlined, its label the whole message and the rest on hover. It is left out, never shown off or replaced by a sentence, when there is nothing to do. Two pages in one column have their tabs in place of the name.
+  2. `SummaryLine`, 40px, only where a sum is worth a line of its own (`827 games`, `13 of 827` with the ✕ that clears the filter).
   A column that lists more than one thing (My games) has its segments here.
-  3. `SearchLine`: the search, the filter button (slate while on), and the `+` last. A `+` always makes a new one of what is listed, never a menu.
-  4. The rows. What is out of the way (`Deleted chapters`, `Version history…`) is a `ColumnFoot` with its symbol under them.
+  3. `SearchLine`: the search, the filter button (slate while on), then the `+`. A `+` always makes a new one of what is listed, never a menu. A column with tabs for a name has its `⋯` after it.
+  4. The rows, to the foot of the column. What is seldom wanted (`Deleted chapters`, the opening book in use) is in the column's `⋯`, and what belongs to one row (`Version history…`) in that row's. A `ColumnFoot` stands under the rows only while there is no list to have a menu, or something waits for the player (`restore pending`).
 
   What a search or a filter finds shows from its first row; with it cleared the list is back at the open row, or where it was.
 
   The buttons carry the same names as in Actions. Headings inside a list are `SectionLabel`s; the count over a list in a pane (`12 of 340`), with its `Filters` or `Clear filters` at the end, is a `CountLine`.
 - **Page and board:** a mode with a page and a board (Players) opens a row of the page on the board. The board's column starts with the back arrow and the name of the list left, which is found as it was: its group, search and place. In a group it ends that line with `‹ 3 of 18 ›`, so the next one needs no way back.
 - **Tables:** a table wider than its page scrolls sideways with its scrollbar always shown; a crosstable heads its opponents with their places, not their names, and has no such columns for two players. A cell with no value is a muted `–`.
-- **Rows:** `list_row`: fixed height, the whole row a click target, ink on charcoal, the selected row filled in Selection Grey. A row with actions ends in its `⋯` button, and a right click or Shift+F10 opens the same menu. A row says the name, as much of it as fits, and the one fact that helps to choose it (`2 due`, `12 lines`, the result), never when its file was last written; a name cut short is whole on hover, and where names differ only at their end (`2.Nc3 Nf6 3.f4 #7`) it is the middle that is cut. Numbers right-aligned in mono gutters (engine score 54px, explorer games 96px).
+- **Rows:** `list_row`: fixed height, the whole row a click target, ink on charcoal, the selected row filled in Selection Grey. A row with actions ends in its `⋯` button, which shows only on the row under the pointer, the one the keyboard is on and the selected one; its room is kept on the others, so no word moves. A right click or Shift+F10 opens the same menu on any row. A row says the name, as much of it as fits, and the one fact that helps to choose it (`2 due`, the result), on the same line; what every row would repeat (`12 lines`, `3 chapters`) is on hover, and when its file was last written is nowhere; a name cut short is whole on hover, and where names differ only at their end (`2.Nc3 Nf6 3.f4 #7`) it is the middle that is cut. Numbers right-aligned in mono gutters (engine score 54px, explorer games 96px).
 - **Empty, reading, failed:** `list_message`, one sentence at the list's top left where the first row would be, never centred. An empty list adds the one labelled button that fills it (`No repertoires yet.` + `New repertoire…`), and the column's `+` appears only once the list has something in it, so the two never show together. A list being read says `Reading repertoires…`, no spinner. A list that could not be read says `Could not read …` with `Try again`, without asking the player to try again. A search with no result: `Nothing matches "q".` The button is as wide as its words; the Moves pane with no moves says `No moves` at its top left the same way.
 - **Problem line:** `problem_line`, what could not be done in the error colour on a fixed-height line (all of it on hover), its one fix (`Try again`, `Retry save`) at its end; screen readers say it as it appears.
 - **Progress line:** `progress_line`, a 2px line while something runs, held empty when nothing does, so nothing under it moves.

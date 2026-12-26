@@ -169,7 +169,7 @@ final class PlayersView extends ModeView {
   }
 
   @override
-  Widget list(Widget toggle) => AnalysisPanel(
+  Widget list() => AnalysisPanel(
     players: players.directory,
     analysis: players.analysis,
     hunt: players.hunt,
@@ -180,7 +180,6 @@ final class PlayersView extends ModeView {
     onMasterGames: (context) => unawaited(_masterGames(context)),
     onDownload: (range) => unawaited(players.download(range)),
     onBack: players.showDirectory,
-    trailing: toggle,
   );
   @override
   Widget? tab(BuildContext context, WorkspaceTab tab) => switch (tab) {

@@ -32,7 +32,6 @@ class MyGamesPanel extends StatefulWidget {
     required this.onPlay,
     required this.bookChip,
     required this.child,
-    this.trailing,
   });
 
   final MyGames games;
@@ -50,9 +49,6 @@ class MyGamesPanel extends StatefulWidget {
 
   /// What [shown] lists.
   final Widget child;
-
-  /// What sits in the toolbar's corner: the host's toggle for the pane.
-  final Widget? trailing;
 
   @override
   State<MyGamesPanel> createState() => _MyGamesPanelState();
@@ -134,11 +130,7 @@ class _MyGamesPanelState extends State<MyGamesPanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // With puzzles to play, Play is the column's one filled button.
-        MyGamesBlock(
-          games: widget.games,
-          primary: !_toPlay,
-          trailing: widget.trailing,
-        ),
+        MyGamesBlock(games: widget.games, primary: !_toPlay),
         if (!_bare) _today(context),
         if (!_bare)
           Padding(

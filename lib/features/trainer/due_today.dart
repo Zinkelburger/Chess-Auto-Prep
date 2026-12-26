@@ -52,6 +52,9 @@ final class DueToday extends ChangeNotifier {
   bool get unreadable => _unreadable;
   bool _unreadable = false;
 
+  /// The opening book in use; null while it is every repertoire.
+  String? get bookName => _books.active.all ? null : _books.active.name;
+
   /// How many lines are due in the opening book in use, or null until that
   /// is known.
   int? get inUse => _sum(_books.includes, (days) => days.today);

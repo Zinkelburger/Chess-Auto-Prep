@@ -48,7 +48,6 @@ class StudyPanel extends StatefulWidget {
     required this.onOpen,
     this.onTrain,
     this.onLichessLogin,
-    this.trailing,
   });
 
   final Studies studies;
@@ -58,9 +57,6 @@ class StudyPanel extends StatefulWidget {
 
   /// The Lichess login, for a send that needs one; true once logged in.
   final Future<bool> Function(BuildContext)? onLichessLogin;
-
-  /// What sits in the toolbar's corner: the host's toggle for the pane.
-  final Widget? trailing;
 
   @override
   State<StudyPanel> createState() => _StudyPanelState();
@@ -317,25 +313,21 @@ class _StudyPanelState extends State<StudyPanel> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _header(context),
-          if (_shown != null && widget.onTrain != null)
-            _StudyLine(
-              chapters: _studies.chapters.length,
-              onTrain: _studies.busy ? null : widget.onTrain,
-            ),
           Expanded(child: _body(context)),
-          ColumnFoot(
-            icon: AppIcons.restore,
-            label: _studies.canRetryRestore
-                ? 'Deleted studies · restore pending'
-                : 'Deleted studies',
-            onPressed: _studies.busy
-                ? null
-                : () => showStudyRecovery(context, _studies),
-          ),
+          // In the menu of the list, but for a restore that waits for the
+          // player.
+          if (_studies.canRetryRestore)
+            ColumnFoot(
+              icon: AppIcons.restore,
+              label: 'Deleted studies · restore pending',
+              onPressed: _studies.busy ? null : _showDeleted,
+            ),
         ],
       ),
     );
   }
+
+  void _showDeleted() => showStudyRecovery(context, _studies);
 
   /// The study whose chapters are listed; null while the studies are.
   ChapterRef? get _shown => _choosingStudy ? null : _studies.open;
@@ -356,23 +348,40 @@ class _StudyPanelState extends State<StudyPanel> {
             children: _studyActions(context, commands),
           ),
         ],
-        trailing: widget.trailing,
+        trailing: widget.onTrain == null
+            ? null
+            : ColumnAction(
+                label: 'Train',
+                tooltip: 'Train every chapter of the study',
+                onPressed: _studies.busy ? null : widget.onTrain,
+              ),
       ),
       null => PaneHeader(
         'Your studies',
         actions: [
-          ToolButton(
-            icon: AppIcons.open,
-            tooltip: 'Import chapters…',
-            onPressed: commands.busy
-                ? null
-                : () => unawaited(commands.importInto(context)),
+          RowActions(
+            tooltip: 'More actions',
+            children: [
+              _import(commands),
+              rowAction(
+                'Deleted studies',
+                _showDeleted,
+                busy: _studies.busy,
+                icon: AppIcons.restore,
+              ),
+            ],
           ),
         ],
-        trailing: widget.trailing,
       ),
     };
   }
+
+  MenuEntry _import(StudyCommands commands) => rowAction(
+    'Import chapters…',
+    () => unawaited(commands.importInto(context)),
+    busy: commands.busy,
+    icon: AppIcons.open,
+  );
 
   /// What is done to the whole study: what comes in and goes out, then the
   /// file itself.
@@ -380,11 +389,7 @@ class _StudyPanelState extends State<StudyPanel> {
     MenuEntry entry(String label, IconData icon, VoidCallback run) =>
         rowAction(label, run, busy: commands.busy, icon: icon);
     return [
-      entry(
-        'Import chapters…',
-        AppIcons.open,
-        () => unawaited(commands.importInto(context)),
-      ),
+      _import(commands),
       if (commands.canSend)
         entry(
           'Send to Lichess…',
@@ -515,35 +520,6 @@ class _StudyPanelState extends State<StudyPanel> {
       },
     );
   }
-}
-
-/// Under the study's name: how many chapters it has, and the training of
-/// them all.
-class _StudyLine extends StatelessWidget {
-  const _StudyLine({required this.chapters, required this.onTrain});
-
-  final int chapters;
-  final VoidCallback? onTrain;
-
-  @override
-  Widget build(BuildContext context) => SummaryLine(
-    // Whole or not at all: the button is what the line is for.
-    summary: LayoutBuilder(
-      builder: (context, room) {
-        final words = chapters == 1 ? '1 chapter' : '$chapters chapters';
-        final ink = DefaultTextStyle.of(context).style;
-        return Text(
-          wordsWidth(context, words, ink) <= room.maxWidth ? words : '',
-          maxLines: 1,
-        );
-      },
-    ),
-    action: OutlinedButton(
-      onPressed: onTrain,
-      style: const ButtonStyle(visualDensity: VisualDensity.compact),
-      child: const Text('Train study'),
-    ),
-  );
 }
 
 /// One study in the list; the open one is highlighted.

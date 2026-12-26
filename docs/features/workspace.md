@@ -79,7 +79,8 @@ Top to bottom, left to right:
   user rather than multiplying. Picking another mode's tab goes to that mode, a
   viewer tab with the file's game list; closing a tab brings up the next one of
   the same mode. Modes with a screen of their own leave the board as it is.
-- **List column** (`«` in its corner hides it) — the mode's own list,
+- **List column** (the `«` at the start of the top bar hides it and brings it
+  back) — the mode's own list,
   or `Positions`, the searches' finds (Actions ▸ View ▸ `Positions`,
   or the list button on the Expectimax bar).
 - **Board** — Lichess's chessground board: click-click or drag; only legal

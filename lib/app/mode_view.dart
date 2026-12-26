@@ -88,13 +88,14 @@ abstract base class ModeView {
   /// picked tab.
   void show(WorkspaceTab tab) => layout.reveal(tab);
 
-  /// The left column, with [toggle] — the `«` that hides it — in its corner.
-  Widget list(Widget toggle);
+  /// The left column.
+  Widget list();
 
   /// The left column when the outline shares its room, a page each: the
-  /// list, and what stands over both pages.
-  ({Widget? over, Widget list}) get pagedList =>
-      (over: null, list: list(const SizedBox.shrink()));
+  /// list, the one button at the end of the pages' tabs, and what stands
+  /// over both pages.
+  ({Widget? action, Widget? over, Widget list}) get pagedList =>
+      (action: null, over: null, list: list());
 
   /// Everything the Actions menu offers in this mode now.
   List<AppAction> actions(ModeMenu menu);

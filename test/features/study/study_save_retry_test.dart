@@ -114,7 +114,9 @@ void main() {
     await pump(tester);
     await tester.tap(find.byTooltip('Back to studies'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Import chapters…'));
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import chapters…'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Paste PGN'));
     await tester.pumpAndSettle();

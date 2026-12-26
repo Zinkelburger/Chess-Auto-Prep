@@ -27,12 +27,7 @@ import 'my_games_words.dart';
 /// for a PGN; then, once there is something to say, where the fetching
 /// stands. With no username yet it is only the way to add one.
 class MyGamesBlock extends StatelessWidget {
-  const MyGamesBlock({
-    super.key,
-    required this.games,
-    this.primary = true,
-    this.trailing,
-  });
+  const MyGamesBlock({super.key, required this.games, this.primary = true});
 
   final MyGames games;
 
@@ -40,9 +35,6 @@ class MyGamesBlock extends StatelessWidget {
   /// there are puzzles to play it is not, and its button steps back so
   /// Play is the one filled button.
   final bool primary;
-
-  /// What sits in the header's corner: the host's toggle for the pane.
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -74,7 +66,6 @@ class MyGamesBlock extends StatelessWidget {
                   ),
                 ],
               ],
-              trailing: trailing,
             ),
           ),
           if (games.accountProblem case final problem?)

@@ -47,7 +47,7 @@ void main() {
   /// Picks [action] from the `⋯` menu of the row at [row], counting rows
   /// from the top: the repertoire, then its chapters when it is open.
   Future<void> menu(WidgetTester tester, int row, String action) async {
-    await tester.tap(find.byIcon(Icons.more_horiz).at(row));
+    await tester.tap(find.byTooltip('Actions').at(row));
     await tester.pumpAndSettle();
     await tester.tap(find.text(action));
     await tester.pumpAndSettle();
@@ -74,13 +74,13 @@ void main() {
     expect(marked(tester, 'Classical'), isFalse);
   });
 
-  testWidgets('what is due comes first on a repertoire, and on its chapters', (
+  testWidgets('what is due is on a repertoire, and on its chapters', (
     tester,
   ) async {
     await show(tester, due: (chapter) => chapter.name == 'Main' ? 2 : 0);
-    expect(find.text('2 due · 2 chapters'), findsOneWidget);
-    await expand(tester);
     expect(find.text('2 due'), findsOneWidget);
+    await expand(tester);
+    expect(find.text('2 due'), findsNWidgets(2));
     expect(
       find.ancestor(
         of: find.text('2 due'),

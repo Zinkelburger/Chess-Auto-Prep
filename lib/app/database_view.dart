@@ -50,7 +50,7 @@ final class DatabasesView extends ModeView {
   }
 
   @override
-  Widget list(Widget toggle) => const SizedBox.shrink();
+  Widget list() => const SizedBox.shrink();
 
   /// The page's own buttons, in the same order and on the same terms, and
   /// what its board does.

@@ -174,7 +174,7 @@ void main() {
       );
 
       final view = analysis()..entered();
-      await show(tester, view.list(const SizedBox()));
+      await show(tester, view.list());
       expect(find.text('Alex'), findsOneWidget);
       store.failNextRead = true;
       await tester.tap(find.widgetWithText(OutlinedButton, 'Retry save'));
@@ -224,7 +224,7 @@ void main() {
     testWidgets('a game opens at its start, without a word', (tester) async {
       final view = analysis();
       await choose(tester, player);
-      await show(tester, view.list(const SizedBox()));
+      await show(tester, view.list());
       tester.widget<AnalysisPanel>(find.byType(AnalysisPanel)).onOpen(1, null);
       await settle(tester);
       expect(w.session.source?.path, ref.path);
@@ -236,7 +236,7 @@ void main() {
     testWidgets('a game that is not there opens nothing', (tester) async {
       final view = analysis();
       await choose(tester, player);
-      await show(tester, view.list(const SizedBox()));
+      await show(tester, view.list());
       final panel = tester.widget<AnalysisPanel>(find.byType(AnalysisPanel));
       panel.onOpen(2, null);
       panel.onOpen(-1, null);
@@ -291,7 +291,7 @@ void main() {
         'and the board stays', (tester) async {
       final view = analysis();
       await choose(tester, player);
-      await show(tester, view.list(const SizedBox()));
+      await show(tester, view.list());
       tester.widget<AnalysisPanel>(find.byType(AnalysisPanel)).onOpen(0, null);
       await settle(tester);
       expect(w.session.cursor.value.isRoot, isTrue);

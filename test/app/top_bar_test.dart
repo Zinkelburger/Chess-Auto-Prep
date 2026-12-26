@@ -24,6 +24,7 @@ void main() {
   Future<void> bar(
     WidgetTester tester, {
     bool listShown = true,
+    bool hasList = true,
     String? backTo,
     String? forwardTo,
     String? activity,
@@ -44,7 +45,7 @@ void main() {
             onForward: () => did.add('forward'),
             onSettings: () {},
             listShown: listShown,
-            onToggleList: () {},
+            onToggleList: hasList ? () {} : null,
             actions: () {
               asked++;
               return actions;
@@ -67,13 +68,18 @@ void main() {
       )
       .onPressed;
 
-  testWidgets('the list toggle is in the bar only while the list is hidden', (
+  testWidgets('the list toggle is always first, and off with no list', (
     tester,
   ) async {
     await bar(tester);
-    expect(find.byTooltip('Show the list'), findsNothing);
+    final place = tester.getRect(find.byTooltip('Hide the list'));
+    final after = tester.getRect(find.byTooltip('Back (Alt+←)'));
+    expect(place.right, lessThanOrEqualTo(after.left));
     await bar(tester, listShown: false);
-    expect(find.byTooltip('Show the list'), findsOneWidget);
+    expect(tester.getRect(find.byTooltip('Show the list')), place);
+    await bar(tester, hasList: false);
+    expect(press(tester, 'Hide the list'), isNull);
+    expect(tester.getRect(find.byTooltip('Back (Alt+←)')), after);
   });
 
   testWidgets('Back and Forward say where they go, and are off with nowhere '

@@ -511,7 +511,7 @@ final class ViewerView extends _ReadingView {
   );
 
   @override
-  Widget list(Widget toggle) => PgnViewerPanel(
+  Widget list() => PgnViewerPanel(
     viewer: _modes.viewer,
     filter: _modes.filter,
     onFilter: () => show(WorkspaceTab.filter),
@@ -527,7 +527,6 @@ final class ViewerView extends _ReadingView {
       ..._listActions(context),
       fileEntry,
     ],
-    trailing: toggle,
   );
 
   @override
@@ -670,13 +669,12 @@ final class StudyView extends _ReadingView {
   };
 
   @override
-  Widget list(Widget toggle) => StudyPanel(
+  Widget list() => StudyPanel(
     studies: _modes.studies,
     onTrain: train,
     session: workspace.session,
     onOpen: (study, chapter) => unawaited(requests.open(study, game: chapter)),
     onLichessLogin: lichessLogin,
-    trailing: toggle,
   );
 
   /// A study opens from the list beside it, not the viewer's, so whatever

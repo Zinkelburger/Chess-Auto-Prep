@@ -111,7 +111,7 @@ def perform(line: str) -> bool:
         call("tap", x=150, y=20)
         # The menu's rows, not a tab or a heading that says the same.
         rows = [i["rect"] for i in call("dump")["items"]
-                if i["kind"] == "text" and i["value"] == " ".join(plain) and i["rect"][0] == 116]
+                if i["kind"] == "text" and i["value"] == " ".join(plain) and i["rect"][0] == 150]
         if not rows:
             raise Missed(f"no mode {plain}")
         call("tap", x=rows[-1][0], y=rows[-1][1] + rows[-1][3] / 2)

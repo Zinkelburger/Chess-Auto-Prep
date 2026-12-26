@@ -6,6 +6,7 @@ import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/study_files.dart';
 import 'package:dartchess/dartchess.dart' show Side;
+import 'package:chess_auto_prep/ui/column_top.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,7 +30,7 @@ void main() {
       await w.pumpShell(tester);
       await w.requests.openStudy(ref, chapter: 1);
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Train study'));
+      await tester.tap(find.widgetWithText(ColumnAction, 'Train'));
       await tester.pumpAndSettle();
       expect(w.lineTrainer.state, isA<TrainerEmpty>());
       expect(
@@ -152,7 +153,7 @@ void main() {
       expect(w.lineTrainer.selection.active, isTrue);
       await w.requests.openStudy(ref);
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Train study'));
+      await tester.tap(find.widgetWithText(ColumnAction, 'Train'));
       await tester.pumpAndSettle();
       expect(w.requests.mode, Mode.study);
       expect(w.lineTrainer.selection.active, isFalse);
