@@ -9,7 +9,6 @@ import '../../ui/choice_dialog.dart';
 import '../../ui/column_top.dart';
 import '../../ui/list_message.dart';
 import '../../ui/name_dialog.dart';
-import '../../ui/pane_header.dart';
 import '../../ui/progress_line.dart';
 import '../../ui/row_actions.dart';
 import '../../ui/searched_scroll.dart';
@@ -42,7 +41,6 @@ class OutlinePanel extends StatefulWidget {
     ValueChanged<ChapterRef>? onMade,
     this.fixed = false,
     this.asking = false,
-    this.headed = true,
     this.dueIn,
   }) : onMade = onMade ?? onOpen;
 
@@ -64,10 +62,6 @@ class OutlinePanel extends StatefulWidget {
   /// Whether a lesson is asking for the moves: the chapters are shown by
   /// name alone, for the lines would answer it.
   final bool asking;
-
-  /// Whether the column is named, after the repertoire, over its search; one
-  /// whose tab names it already does without.
-  final bool headed;
 
   /// How many of a chapter's lines are due; null while that is not known.
   final int? Function(ChapterRef chapter)? dueIn;
@@ -288,8 +282,6 @@ class _OutlinePanelState extends State<OutlinePanel> {
       builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (widget.headed)
-            PaneHeader(widget.outline.repertoire?.name ?? 'Chapters'),
           _searchLine(),
           if (widget.library.hasPendingLineMove)
             Row(

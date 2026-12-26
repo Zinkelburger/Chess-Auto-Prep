@@ -65,7 +65,7 @@ void main() {
         theme: darkTheme(),
         home: Scaffold(
           body: SizedBox(
-            width: outlineColumnWidth,
+            width: listColumnWidth,
             child: OutlinePanel(
               outline: outline,
               library: fixture.library,
@@ -125,7 +125,7 @@ void main() {
         theme: darkTheme(),
         home: Scaffold(
           body: SizedBox(
-            width: outlineColumnWidth,
+            width: listColumnWidth,
             child: OutlinePanel(
               outline: outline,
               library: fixture.library,
@@ -344,7 +344,6 @@ void main() {
   ) async {
     await show(tester);
 
-    expect(find.text('KID'), findsOneWidget);
     expect(find.text('Main'), findsOneWidget);
     expect(find.text('Sidelines'), findsOneWidget);
     expect(find.byTooltip('Main\n2 lines'), findsOneWidget);

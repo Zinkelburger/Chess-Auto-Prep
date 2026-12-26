@@ -43,6 +43,28 @@ void main() {
     );
   });
 
+  testWidgets('a setting that is on has a tick, and is said to be on', (
+    tester,
+  ) async {
+    await openMenu(tester, [
+      rowAction('On', () {}, on: true),
+      rowAction('Off', () {}, on: false),
+      rowAction('Do it', () {}),
+    ]);
+    expect(find.byIcon(AppIcons.tick), findsOneWidget);
+    final left = tester.getTopLeft(find.text('Do it')).dx;
+    for (final (label, on) in [('On', true), ('Off', false)]) {
+      expect(tester.getTopLeft(find.text(label)).dx, left);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.checked == on,
+        ),
+        findsOneWidget,
+        reason: label,
+      );
+    }
+  });
+
   testWidgets('a menu without symbols holds no slot', (tester) async {
     await openMenu(tester, [
       rowAction('Rename…', () {}),

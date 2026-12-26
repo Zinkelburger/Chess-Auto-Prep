@@ -34,6 +34,9 @@ final class ScriptedProgress implements ProgressFiles {
   /// How long each write and log takes; none answers at once.
   Duration takes = Duration.zero;
 
+  /// How long each read takes; none answers at once.
+  Duration readTakes = Duration.zero;
+
   var reads = 0;
 
   final _queued = <ProgressOperation, Future<ProgressWrite> Function()>{};
@@ -97,6 +100,7 @@ final class ScriptedProgress implements ProgressFiles {
     Set<String> sources, {
     Map<String, Revision>? observed,
   }) async {
+    if (readTakes > Duration.zero) await Future<void>.delayed(readTakes);
     reads++;
     return _rows(sources, observed ?? const {});
   }

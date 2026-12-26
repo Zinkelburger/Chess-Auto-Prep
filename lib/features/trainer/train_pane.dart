@@ -9,8 +9,8 @@ import 'lesson_view.dart';
 import 'trainer.dart';
 import 'trainer_state.dart';
 import 'trainer_words.dart';
+import 'training_head.dart';
 import 'training_home.dart';
-import 'training_selection.dart';
 
 /// Train on the reading card, in Repertoires and in Study: the lines in
 /// scope with where each stands and the two ways in — Review what is due,
@@ -113,9 +113,13 @@ class _TrainPaneState extends State<TrainPane> {
       );
     }
     return switch (trainer.state) {
-      TrainerIdle() || TrainerLoading() => const ListMessage.loading(
-        'Reading training progress…',
-        inset: Space.m,
+      // Said where the counts come, under a head that is there already.
+      TrainerIdle() || TrainerLoading() => _Headed(
+        trainer: trainer,
+        bookChip: widget.bookChip,
+        children: const [
+          ListMessage.loading('Reading training progress…', inset: 0),
+        ],
       ),
       // The scope stays in reach: a book trains with nothing open.
       TrainerEmpty(:final why) => _NothingHere(
@@ -133,26 +137,19 @@ class _TrainPaneState extends State<TrainPane> {
         ),
       ),
       // The scope stays in reach: the open chapter can still be trained.
-      TrainerFailed(:final sourceProblem) => Padding(
-        padding: const EdgeInsets.all(Space.m),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: TrainScopeButtons(trainer: trainer),
+      TrainerFailed(:final sourceProblem) => _Headed(
+        trainer: trainer,
+        bookChip: widget.bookChip,
+        children: [
+          ListMessage(
+            sourceProblem ?? '',
+            inset: 0,
+            action: OutlinedButton(
+              onPressed: trainer.reload,
+              child: const Text('Try again'),
             ),
-            const SizedBox(height: Space.s),
-            ListMessage(
-              sourceProblem ?? '',
-              inset: 0,
-              action: OutlinedButton(
-                onPressed: trainer.reload,
-                child: const Text('Try again'),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
       final TrainerReady ready => TrainingHome(
         trainer: trainer,
@@ -166,7 +163,37 @@ class _TrainPaneState extends State<TrainPane> {
   }
 }
 
-/// No lines in this scope: the scopes, the way to bring a course in, and why.
+/// What is trained, and [children] in place of its lines.
+class _Headed extends StatelessWidget {
+  const _Headed({
+    required this.trainer,
+    required this.bookChip,
+    required this.children,
+  });
+
+  final Trainer trainer;
+  final Widget? bookChip;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: const EdgeInsets.fromLTRB(
+      readingCardInset,
+      Space.s,
+      readingCardInset,
+      Space.s,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TrainingHead(trainer: trainer, bookChip: bookChip),
+        ...children,
+      ],
+    ),
+  );
+}
+
+/// No lines in this scope: why, and the way to bring a course in.
 class _NothingHere extends StatelessWidget {
   const _NothingHere({
     required this.trainer,
@@ -183,37 +210,29 @@ class _NothingHere extends StatelessWidget {
   /// Whether there is nothing in the list either.
   bool get _none => onImport != null && trainer.selection.repertoires.isEmpty;
 
-  bool get _book =>
-      trainer.selection.active && trainer.selection.scope == TrainScope.book;
-
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(Space.m),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: TrainScopeButtons(trainer: trainer),
-        ),
-        // With repertoires there the list is where to go.
-        if (_none) ...[
-          const SizedBox(height: Space.m),
-          FilledButton.icon(
+  Widget build(BuildContext context) => _Headed(
+    trainer: trainer,
+    bookChip: bookChip,
+    children: [
+      Text(
+        _none
+            ? 'Import a course, or make a repertoire in the list, to train it.'
+            : emptyReason(why),
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      // With repertoires there the list is where to go.
+      if (_none) ...[
+        const SizedBox(height: Space.s),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.icon(
             onPressed: onImport,
             icon: const Icon(AppIcons.open, size: IconSize.action),
             label: const Text('Import course PGN…'),
           ),
-        ],
-        if (_book) ?bookChip,
-        const SizedBox(height: Space.s),
-        Text(
-          _none
-              ? 'Import a course, or make a repertoire in the list, to train it.'
-              : emptyReason(why),
-          style: Theme.of(context).textTheme.bodySmall,
         ),
       ],
-    ),
+    ],
   );
 }

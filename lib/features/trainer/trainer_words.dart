@@ -8,6 +8,7 @@ import '../../storage/training_progress.dart';
 import 'lesson.dart';
 import 'recap.dart';
 import 'trainer_state.dart';
+import 'training_queues.dart';
 
 /// The trainer's typed states in the words the tab shows.
 
@@ -145,6 +146,12 @@ String? elsewhere(Drill drill) => switch (drill.stage) {
         'another move.',
   _ => null,
 };
+
+/// What starts a review: `Review 3` for the lines due or ticked, `Review 12
+/// learned` when it takes every learned line.
+String reviewLabel(TrainingQueues queues) => queues.reviewsAll
+    ? 'Review ${queues.reviewCount} learned'
+    : 'Review ${queues.reviewCount}';
 
 String orderName(LineOrder order) => switch (order) {
   LineOrder.training => 'Training order',
