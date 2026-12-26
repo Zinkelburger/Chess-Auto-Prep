@@ -193,7 +193,7 @@ class _PlayButton extends StatelessWidget {
   }
 }
 
-/// What playing the puzzles is called in the Actions menu, and on hover over
+/// What playing the puzzles is called in the Puzzles menu, and on hover over
 /// the column's button.
 String playLabel(PuzzleTrainer trainer, {required int ready}) =>
     trainer.up != null

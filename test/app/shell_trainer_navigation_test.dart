@@ -8,6 +8,7 @@ import 'package:chess_auto_prep/features/trainer/lesson_view.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/workspace/document/chapter_commands.dart';
 import 'package:chess_auto_prep/workspace/reading/edit_switch.dart';
 import 'package:chess_auto_prep/workspace/reading/move_tree_view.dart';
@@ -105,7 +106,7 @@ void main() {
       elo: 1800,
     );
     await start(tester);
-    await choosePanel(tester, 'Positions');
+    await chooseAction(tester, TopMenu.view, 'Positions');
     final row = find.textContaining('2.Nf3!', findRichText: true);
     expect(row, findsNothing);
     expect(

@@ -490,7 +490,7 @@ final class PuzzleTrainer extends ChangeNotifier {
     _session.cursor.showCommentLine(up.frontier, [move], 0);
   }
 
-  // The E shortcut and Actions menu must inspect the same position as Analyze.
+  // The engine's switch must inspect the same position as Analyze.
   void _analysisChanged() {
     if (!_disposed && _analysis.enabled) inspectAlternative();
   }

@@ -42,7 +42,6 @@ void main() {
       );
       final node = NodePath.of([0]);
       app.session.cursor.goTo(node);
-      await chooseAction(tester, 'Edit');
       final field = find.descendant(
         of: find.byType(CommentField),
         matching: find.byType(TextField),

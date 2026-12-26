@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-import '../features/books/books_panel.dart' show newBook;
 import '../features/my_games/add_pgn.dart';
 import '../features/my_games/my_games_block.dart';
 import '../features/settings/setting_rows.dart';
@@ -24,7 +23,7 @@ import 'search_door.dart';
 import 'window_columns.dart';
 import 'workspace_requests.dart';
 
-/// What the Actions menu offers in the mode on screen, and the dialogs they
+/// What the top bar's menus offer in the mode on screen, and the dialogs they
 /// open: the settings, a copy of the file, the held moves saved, the PGN
 /// exported.
 final class WindowActions {
@@ -68,26 +67,30 @@ final class WindowActions {
 
   ModeView get _view => view();
 
-  Workspace get _boardWorkspace =>
-      inspecting() ? workspace.inspecting : workspace;
+  /// The menus on screen now. While the Analysis tab holds its own board the
+  /// mode's own menu is away: its work is on the document's.
+  List<TopMenu> get menus => inspecting()
+      ? const [TopMenu.file, TopMenu.board, TopMenu.view]
+      : _view.menus;
 
-  /// Everything the Actions menu offers now, in the mode on screen.
+  /// Everything the menus offer now, in the mode on screen.
   List<AppAction> entries(BuildContext context) => [
-    ..._modeActions(context),
-    AppAction('Reset workspace layout', _resetLayout, group: 'View'),
-    if (_view is! ViewerView)
-      AppAction(
-        columns.positionsUp ? 'Back to the list' : 'Positions',
-        columns.togglePositions,
-        group: 'View',
-      ),
-    if (_view is! ViewerView)
-      AppAction(
-        fullScreen.on ? 'Leave full screen' : 'Full screen',
-        fullScreen.toggle,
-        shortcut: AppKey.fullScreen.label,
-        group: 'View',
-      ),
+    if (inspecting()) ..._inspected(context) else ..._modeActions(context),
+    if (!_view.onPage) ...[
+      if (_view is! ViewerView)
+        AppAction(
+          columns.positionsUp ? 'Back to the list' : 'Positions',
+          columns.togglePositions,
+          menu: TopMenu.view,
+        ),
+      AppAction('Reset layout', _resetLayout, menu: TopMenu.view),
+    ],
+    AppAction(
+      fullScreen.on ? 'Leave full screen' : 'Full screen',
+      fullScreen.toggle,
+      shortcut: AppKey.fullScreen.label,
+      menu: TopMenu.view,
+    ),
   ];
 
   void _resetLayout() {
@@ -95,46 +98,33 @@ final class WindowActions {
     columns.reset();
   }
 
-  List<AppAction> _modeActions(BuildContext context) => [
-    if (!inspecting()) ..._view.layout.actions,
-    ..._documentModeActions(context),
+  /// The files stay the mode's, and the board is the Analysis tab's.
+  List<AppAction> _inspected(BuildContext context) => [
+    ..._modeActions(context).where((action) => action.menu == TopMenu.file),
+    ...documentActions(
+      session: workspace.inspecting.session,
+      editing: workspace.inspection!.editing,
+      editSwitch: false,
+      board: doors.entries(context),
+    ),
   ];
 
-  List<AppAction> _documentModeActions(BuildContext context) => inspecting()
-      ? [
-          ...documentActions(
-            session: _boardWorkspace.session,
-            analysis: _boardWorkspace.analysis,
-            editing: workspace.inspection!.editing,
-            onSaveCopy: () {},
-            onDiscardHeld: () => unawaited(
-              confirmDiscardHeld(context, () => _boardWorkspace.session),
-            ),
-          ),
-          ...doors.entries(context),
-          ...tabActions(_view.tabs),
-        ]
-      : _view.actions((
-          editing: editing,
-          board: () => boardActions(
-            context,
-            doors: doors,
-            library: documents.library,
-            onAnalyze: _view.offersNewAnalysis
-                ? () => unawaited(analyze())
-                : null,
-          ),
-          dialogs: (
-            saveCopy: () => unawaited(_saveCopy(context)),
-            saveHeld: () => saveHeld(context),
-            search: () => unawaited(search.search(_view.layout)),
-            accounts: () => unawaited(editAccounts(context, training.myGames)),
-            addPgn: () => unawaited(addPgnGames(context, training.myGames)),
-            newBook: () =>
-                unawaited(newBook(context, workspace.books, say: requests.say)),
-          ),
-          context: context,
-        ));
+  List<AppAction> _modeActions(BuildContext context) => _view.actions((
+    editing: editing,
+    board: () => boardActions(
+      context,
+      doors: doors,
+      library: documents.library,
+      onAnalyze: _view.offersNewAnalysis ? () => unawaited(analyze()) : null,
+    ),
+    dialogs: (
+      saveCopy: () => unawaited(_saveCopy(context)),
+      search: () => unawaited(search.search(_view.layout)),
+      accounts: () => unawaited(editAccounts(context, training.myGames)),
+      addPgn: () => unawaited(addPgnGames(context, training.myGames)),
+    ),
+    context: context,
+  ));
 
   Future<void> settings(BuildContext context) => showSettingsDialog(
     context,

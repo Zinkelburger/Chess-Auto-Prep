@@ -152,8 +152,16 @@ puzzle up either: before a sitting and after its recap it stands where it was.
 
 ## Actions
 
+The menus: File — `Get games` (`Pause`, `Resume`; once there is an account),
+`Add PGN…`, `My accounts…` and, with a game open, `Save a copy…`; Board —
+`Flip board`, `Copy FEN`, `Copy game PGN`, `Edit moves` (the strip of marks and
+the note, which has its own `Done`), and for a puzzle the first two; Puzzles,
+once there are some — `Play 12 puzzles` or `Resume puzzles`, `Play the puzzles
+of this game`, and with a puzzle up `Open the game` and `Add game to study…`.
+Solving has its buttons and keys on the Puzzle tab.
+
 **Add / change accounts** — `Add accounts…`, or `My accounts…` in the `⋯` or
-Actions → dialog `My accounts` with `Lichess username`, `Chess.com
+File → dialog `My accounts` with `Lichess username`, `Chess.com
 username` and `Only your username: your games are public. Leave one blank if
 you do not play there.`, and with PGN files added `Names used in PGN files`
 (semicolon-separated) and each file as a removable chip → `Save` stores them
@@ -164,7 +172,7 @@ counts as not reviewed and the puzzles made for the wrong player go; a name
 nobody in the files has takes nothing away. Failure: `Your account
 names could not be saved.` (the names are still used).
 
-**Add PGN…** — the button, the `⋯` or Actions → a PGN file, over-the-board games above
+**Add PGN…** — the button, the `⋯` or File → a PGN file, over-the-board games above
 all → where a name or username of the user's is in it their games come in at
 once; otherwise `Which player are you?` asks for one of its players (`Add 24
 games`), filled in only where nobody else could be the user: the one in more
@@ -185,7 +193,7 @@ the games compared with the book and the ones reviewed. A game with no
 readable `TimeControl` always passes; daily/correspondence counts as
 `Classical`.
 
-**Get games** — the transport button or Actions `Get games` → one pausable job
+**Get games** — the transport button or File ▸ `Get games` → one pausable job
 per press. For each account it downloads every game of the chosen speeds played
 since the last download that left nothing out, however many there are; the
 first time, or for a speed chosen for the first time, the newest 200 and
@@ -256,7 +264,7 @@ the solved ones while others are left) starts. From a clicked row it starts
 there (a solved row plays the whole list), goes on to the end and then back to
 the rows passed over. Deleting the puzzle on the board goes on to the next.
 
-**Play a game's puzzles** — its counts in the Games list, or Actions `Play the
+**Play a game's puzzles** — its counts in the Games list, or Puzzles ▸ `Play the
 puzzles of this game` with it on the board → a sitting of just those, in the
 order they were played, of the kinds the filters let through whatever their
 date (one-star puzzles are left out while `Hide one-star` is on). A sitting
@@ -298,14 +306,14 @@ found, the words about the last one and the clock as they were. `Resume
 puzzles` and `Show puzzle` do the same from anywhere in the mode.
 
 **Open the game** — the Game, Book or Review tab of a finished puzzle,
-Actions, or any row's `⋯` menu but that of the puzzle being solved → its game
+the Puzzles menu, or any row's `⋯` menu but that of the puzzle being solved → its game
 on the Games side, at the move the puzzle is about, from the user's side, with
 the engine on, its verdict in Book and its review a tab away. Back (Alt+←)
 returns to the puzzle. A game no longer saved comes up from what the puzzle
 kept of it, and a puzzle of no game (`Open on analysis board`) alone, both on
 an analysis board.
 
-**Show solution** — the button, Space or Actions → `Solution: {moves}` and the
+**Show solution** — the button or Space → `Solution: {moves}` and the
 board steps to the next answer move. Nothing is written; the puzzle counts as
 skipped in the sitting.
 
@@ -322,7 +330,7 @@ still the puzzle's.
 
 **Row menu** — `Open the game`, `Copy FEN`, `Copy game PGN` (the saved game,
 else the puzzle's own text), `Add game to study…` (shared study picker; also
-in Actions for the puzzle up), `Delete puzzle…` → `Delete this puzzle?` /
+in the Puzzles menu for the puzzle up), `Delete puzzle…` → `Delete this puzzle?` /
 `{label} goes, with its review history.` The replaced file version is kept
 with the backups and the game stays reviewed. Failure: `Could not delete the
 puzzle: {reason}` (e.g. `The puzzles changed on disk. Try again.`).

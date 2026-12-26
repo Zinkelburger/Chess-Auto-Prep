@@ -12,6 +12,7 @@ import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
 import 'package:chess_auto_prep/features/trainer/training_selection.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -92,7 +93,7 @@ void main() {
       elo: 1800,
     );
     await w.pumpShell(tester);
-    await choosePanel(tester, 'Positions');
+    await chooseAction(tester, TopMenu.view, 'Positions');
   }
 
   Future<void> trainTheTrap(WidgetTester tester) async {
@@ -360,7 +361,7 @@ $moves *
       elo: 1800,
     );
     await w.pumpShell(tester);
-    await choosePanel(tester, 'Positions');
+    await chooseAction(tester, TopMenu.view, 'Positions');
     await trainTheTrap(tester);
 
     expect(find.text('Add this line to “Main (draft 2)”?'), findsOneWidget);

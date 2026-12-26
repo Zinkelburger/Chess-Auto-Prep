@@ -18,7 +18,6 @@ import '../features/my_games/puzzle_pane.dart';
 import '../features/my_games/puzzle_trainer.dart';
 import '../features/my_games/source_game_pane.dart';
 import '../ui/app_action.dart';
-import '../ui/app_icons.dart';
 import '../workspace/book/book_chip.dart';
 import '../workspace/book/repertoire_shelf.dart' show BookFileRef;
 import '../workspace/document/session_results.dart';
@@ -302,6 +301,21 @@ final class MyGamesView extends ModeView {
     onOpen: (puzzle) => unawaited(_openSource(puzzle)),
   );
 
+  /// Puzzles only once there are some.
+  @override
+  List<TopMenu> get menus => [
+    TopMenu.file,
+    TopMenu.board,
+    if (_hasPuzzles) TopMenu.puzzles,
+    TopMenu.view,
+  ];
+
+  bool get _hasPuzzles =>
+      _puzzles.run != null ||
+      _puzzles.up != null ||
+      _training.tactics.puzzles.isNotEmpty;
+
+  /// Solving has its buttons beside the board, with their keys.
   @override
   List<AppAction> actions(ModeMenu menu) {
     final ready = _training.tactics.toPlay.length;
@@ -312,24 +326,18 @@ final class MyGamesView extends ModeView {
         onAccounts: menu.dialogs.accounts,
         onAddPgn: menu.dialogs.addPgn,
       ),
-      if (_puzzles.run == null)
+      if (_hasPuzzles && up == null)
         AppAction(
           playLabel(_puzzles, ready: ready),
-          ready == 0 ? null : _play,
-          icon: AppIcons.run,
-          group: 'Puzzles',
+          ready == 0 && _puzzles.run == null ? null : _play,
+          menu: TopMenu.puzzles,
         ),
-      ...puzzleActions(_puzzles, onResume: _play),
       if (up != null) ..._puzzleGame(up.puzzle, open: up.finished),
       if (!_setUp) ?_gamePuzzles(),
       if (_setUp)
-        ...puzzleBoardActions(
-          session: workspace.session,
-          analysis: workspace.analysis,
-        )
+        ...puzzleBoardActions(workspace.session)
       else
-        ...documentEntries(menu),
-      ...tabActions(tabs, layout: layout),
+        ...documentEntries(menu, board: false),
     ];
   }
 
@@ -339,14 +347,12 @@ final class MyGamesView extends ModeView {
     AppAction(
       openGameLabel(puzzle),
       open ? () => unawaited(_openSource(puzzle)) : null,
-      icon: AppIcons.openElsewhere,
-      group: 'Puzzles',
+      menu: TopMenu.puzzles,
     ),
     AppAction(
       'Add game to study…',
       () => unawaited(_addGameToStudy(puzzle)),
-      icon: AppIcons.add,
-      group: 'Puzzles',
+      menu: TopMenu.puzzles,
     ),
   ];
 
@@ -358,8 +364,7 @@ final class MyGamesView extends ModeView {
     return AppAction(
       'Play the puzzles of this game',
       () => _playGame(checked.game.id),
-      icon: AppIcons.run,
-      group: 'Puzzles',
+      menu: TopMenu.puzzles,
     );
   }
 }

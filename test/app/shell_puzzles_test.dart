@@ -9,6 +9,7 @@ import 'package:chess_auto_prep/features/my_games/puzzle_list.dart';
 import 'package:chess_auto_prep/features/my_games/puzzle_pane.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/document/study_choice.dart';
 import 'package:chess_auto_prep/workspace/explorer/explorer_pane.dart';
@@ -310,7 +311,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Show solution'));
     await tester.pumpAndSettle();
-    await choosePanel(tester, 'Show Explorer');
+    await openTool(tester, 'Explorer');
     expect(w.session.cursor.currentMove!.san, 'd5');
     await tester.tap(find.byKey(const ValueKey('e2e4')));
     await w.saver.flush();
@@ -322,15 +323,7 @@ void main() {
     tester,
   ) async {
     await toTactics(tester);
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.widgetWithText(SubmenuButton, 'View'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(SubmenuButton, 'View'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Show Explorer'));
-    await tester.tap(find.text('Show Explorer'));
-    await tester.pumpAndSettle();
+    await openTool(tester, 'Explorer');
     expect(find.byType(ExplorerPane), findsOneWidget);
     await tester.tap(find.byTooltip('Play 4 puzzles'));
     await tester.pumpAndSettle();
@@ -427,10 +420,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(w.trainer.up?.puzzle.fen, puzzle.fen);
       input.study = (into: IntoStudy(study), name: 'Me – Rival');
-      await tester.tap(find.text('Actions'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Add game to study…'));
-      await tester.pumpAndSettle();
+      await chooseAction(tester, TopMenu.puzzles, 'Add game to study…');
       expect(input.chaptersAsked, ['Me – Rival', 'Me – Rival']);
       final twice = (w.store.documents[study]! as Opened).text;
       expect('4. Qe2 Nd4 5. Qd1'.allMatches(twice), hasLength(2));

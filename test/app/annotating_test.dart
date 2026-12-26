@@ -35,7 +35,6 @@ void main() {
     await tester.pumpAndSettle();
     final nf3 = NodePath.of([0, 0]);
     w.session.cursor.goTo(nf3);
-    await chooseAction(tester, 'Edit');
     final field = find.descendant(
       of: find.byType(CommentField),
       matching: find.byType(TextField),

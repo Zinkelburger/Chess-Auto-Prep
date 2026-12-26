@@ -91,7 +91,7 @@ comes back to the level it was left on, and Back and Forward keep the id.
   Ctrl+V reads by content: a FEN (quoted, a `[FEN "…"]` tag, or cut short and
   filled in as `w - - 0 1`), a PGN or bare moves becomes an analysis board,
   except a PGN in Repertoires with a chapter up, which becomes a
-  repertoire; Actions ▸ `Paste FEN` takes a FEN only. A FEN faces the side to move. A
+  repertoire; Board ▸ `Paste FEN` takes a FEN only. A FEN faces the side to move. A
   blank board (nothing played or edited) is reused rather than opening another
   tab. The puzzles of My games and the modes without a board send it to
   Repertoires; Bughouse names its own paste. `Edit position…`
@@ -301,11 +301,12 @@ comes back to the level it was left on, and Back and Forward keep the id.
   and the board under `Mode.boardName` (`playerAnalysis` for Players).
 - `LayoutMemory` stores deliberate tool/split/board-width choices in Settings,
   per mode and, for document views, per file. Auxiliary modes keep their layout
-  while browsing source games. Writes participate in exit settling. Actions ▸
-  View holds Reset workspace layout, the splits, the tabs, Positions and Full
-  screen; board width and pane sizes are dragged; tab context menus
+  while browsing source games. Writes participate in exit settling. View
+  holds Reset layout, Positions and Full screen; a pane's `+` and its tabs'
+  menus hold the tabs and the splits; board width and pane sizes are dragged; tab context menus
   also open with Shift+F10. Mode navigation is grouped and searchable through
-  Find a mode and the Actions menu. The reading surface names its Tools menu.
+  Find a mode. The top bar's menus (`TopMenu`, `ui/app_action.dart`) are named
+  by each `ModeView.menus` and filled when one opens. The reading surface names its Tools menu.
 - Engine jobs publish a named kind through `EngineJobs`; the top bar's running
   task button returns to the owning tool without starting a second job. Discard
   of held edits confirms the named document and refuses stale dialog callbacks.

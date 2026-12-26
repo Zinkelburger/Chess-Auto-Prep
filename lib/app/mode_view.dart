@@ -27,21 +27,19 @@ import 'train_doors.dart';
 import 'workspace_requests.dart';
 
 /// What the window's own dialogs do, which the shell runs: they need its
-/// context. The Actions menu only points at them.
+/// context. The menus only point at them.
 typedef ShellDialogs = ({
   VoidCallback saveCopy,
-  VoidCallback saveHeld,
   VoidCallback search,
   VoidCallback accounts,
   VoidCallback addPgn,
-  VoidCallback newBook,
 });
 
-/// What the Actions menu is built from besides the mode: whether the edit
+/// What the top bar's menus are built from besides the mode: whether the edit
 /// strip is open, the analysis board's entries (built only when a mode
 /// offers them, since they read the shell's context), the dialogs, and the
 /// window's context for the mode's own dialogs: the ones its screen opens
-/// from its buttons, which the menu offers too.
+/// from its buttons, which the menus offer too.
 typedef ModeMenu = ({
   ValueNotifier<bool> editing,
   List<AppAction> Function() board,
@@ -50,7 +48,7 @@ typedef ModeMenu = ({
 });
 
 /// One mode as the window shows it: its list on the left, the tabs of its
-/// reading card, its Actions menu, and what it adds to the workspace.
+/// reading card, its menus, and what it adds to the workspace.
 ///
 /// The shell asks the mode on screen rather than asking which mode is on
 /// screen, so a mode's behaviour is in one class and a new mode is a new
@@ -96,12 +94,21 @@ abstract base class ModeView {
   ({Widget? over, Widget list}) get pagedList =>
       (over: null, list: list(const SizedBox.shrink()));
 
-  /// Everything the Actions menu offers in this mode now.
+  /// The top bar's menus here, in [TopMenu]'s order: only ones with something
+  /// in them. Asked whenever [changes] says so, the engine's lines among it,
+  /// so it reads a flag or two and builds nothing.
+  List<TopMenu> get menus;
+
+  /// Everything the menus offer in this mode now but View's rows, which are
+  /// the window's. Asked when a menu opens.
   List<AppAction> actions(ModeMenu menu);
 
-  /// What the entries' enabled states read, heard only while the menu is
-  /// open.
+  /// What [menus] and the entries' enabled states read.
   Listenable get changes;
+
+  /// Whether the mode has a page of its own up in place of the workspace, so
+  /// there are no columns or panes to arrange.
+  bool get onPage => false;
 
   /// Whether the moves are headed with the game's players.
   bool get header => true;
@@ -110,7 +117,7 @@ abstract base class ModeView {
   bool get gameCounter => true;
   GameOrdering? get gameOrdering => null;
 
-  /// Whether the Actions menu offers the game on a new analysis tab. The
+  /// Whether the Board menu offers the game on a new analysis tab. The
   /// viewer and Study do not: moves played while reading already stay off
   /// the file.
   bool get offersNewAnalysis => true;
@@ -149,7 +156,7 @@ abstract base class ModeView {
 
   /// What every pane's `+` offers under its tabs: what the mode keeps out
   /// of sight until it is asked for.
-  List<AppAction> paneActions(ValueNotifier<bool> editing) => const [];
+  List<AppAction> get paneActions => const [];
 
   /// The body of a tab only this mode has, or null.
   Widget? tab(BuildContext context, WorkspaceTab tab) => null;
@@ -184,14 +191,18 @@ abstract base class ModeView {
 
   /// What can be done to the document on the board, in every mode that
   /// shows one as a document.
-  List<AppAction> documentEntries(ModeMenu menu) => documentActions(
+  /// [board] is false where another position on the board is no part of the
+  /// mode.
+  List<AppAction> documentEntries(
+    ModeMenu menu, {
+    bool copy = true,
+    bool board = true,
+  }) => documentActions(
     session: workspace.session,
-    analysis: workspace.analysis,
     editing: menu.editing,
-    onSaveCopy: menu.dialogs.saveCopy,
-    onSaveHeld: menu.dialogs.saveHeld,
-    onDiscardHeld: () =>
-        unawaited(confirmDiscardHeld(menu.context, () => workspace.session)),
+    editSwitch: editSwitch,
+    onSaveCopy: copy ? menu.dialogs.saveCopy : null,
+    board: board ? menu.board() : const [],
   );
 }
 

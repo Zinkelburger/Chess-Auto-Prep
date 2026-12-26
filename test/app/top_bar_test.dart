@@ -1,19 +1,23 @@
 // The row over the window, on its own: the list toggle, Back and Forward,
-// the mode menu, the Actions menu and what is running.
+// the mode menu, the menus beside it and what is running.
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/app/top_bar.dart';
 import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/ui/app_icons.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  late List<TopMenu> menus;
   late List<AppAction> actions;
   late int asked;
   late List<String> did;
   late ValueNotifier<int> changes;
   setUp(() {
+    menus = const [TopMenu.file, TopMenu.board, TopMenu.view];
     actions = [];
     asked = 0;
     did = [];
@@ -45,6 +49,7 @@ void main() {
             onSettings: () {},
             listShown: listShown,
             onToggleList: () {},
+            menus: () => menus,
             actions: () {
               asked++;
               return actions;
@@ -135,80 +140,133 @@ void main() {
     );
   });
 
-  group('the Actions menu', () {
-    Future<void> open(WidgetTester tester) async {
-      await tester.tap(find.text('Actions'));
+  group('the menus', () {
+    Finder button(TopMenu menu) => find.byKey(ValueKey(menu));
+    Future<void> open(WidgetTester tester, TopMenu menu) async {
+      await tester.tap(button(menu));
       await tester.pumpAndSettle();
     }
 
-    double top(WidgetTester tester, Finder finder) =>
-        tester.getTopLeft(finder).dy;
+    setUp(
+      () => actions = [
+        AppAction('Open', () => did.add('Open'), menu: TopMenu.file),
+        AppAction('Flip board', () {}, menu: TopMenu.board, shortcut: 'F'),
+        const AppAction('Copy FEN', null, menu: TopMenu.board),
+        AppAction('Full screen', () {}, menu: TopMenu.view),
+      ],
+    );
 
-    testWidgets('is not asked what it offers until it opens', (tester) async {
-      actions = [AppAction('Flip board', () {})];
+    testWidgets('are not asked what they offer until one opens', (
+      tester,
+    ) async {
       await bar(tester);
       changes.value++;
       await tester.pump();
       expect(asked, 0);
-      await open(tester);
+      await open(tester, TopMenu.board);
       expect(find.text('Flip board'), findsOneWidget);
     });
 
-    testWidgets('sections its work under headings, a rule between them, and '
-        'puts the secondary controls in submenus after a rule', (tester) async {
-      actions = [
-        AppAction('Flip board', () {}),
-        AppAction('Copy FEN', () {}, group: 'Copy'),
-        AppAction('Add comment', () {}, group: 'Moves'),
-        AppAction('Reset layout', () {}, group: 'View'),
-      ];
-      await bar(tester);
-      await open(tester);
-      expect(find.widgetWithText(SubmenuButton, 'Copy'), findsOneWidget);
-      expect(find.widgetWithText(SubmenuButton, 'View'), findsOneWidget);
-      expect(find.text('Copy FEN'), findsNothing);
-      final rules = find.byType(Divider);
-      expect(rules, findsNWidgets(2));
-      expect(
-        top(tester, find.text('Actions').last),
-        lessThan(top(tester, rules.first)),
-      );
-      expect(
-        top(tester, rules.first),
-        lessThan(top(tester, find.text('Moves'))),
-      );
-      expect(
-        top(tester, rules.last),
-        lessThan(top(tester, find.widgetWithText(SubmenuButton, 'Copy'))),
-      );
-    });
-
-    testWidgets('with only one kind of entry, has no rule', (tester) async {
-      actions = [AppAction('Flip board', () {})];
-      await bar(tester);
-      await open(tester);
-      expect(find.byType(Divider), findsNothing);
-      await tester.tapAt(const Offset(1100, 700));
-      await tester.pumpAndSettle();
-      actions = [AppAction('Copy FEN', () {}, group: 'Copy')];
-      await open(tester);
-      expect(find.byType(Divider), findsNothing);
-    });
-
-    testWidgets('keeps up while open, even when what it hears is replaced', (
+    testWidgets('each show their own rows, with the key and no symbol', (
       tester,
     ) async {
-      actions = [AppAction('Flip board', () {})];
       await bar(tester);
-      await open(tester);
-      actions = [AppAction('Save', () {})];
+      await open(tester, TopMenu.board);
+      expect(find.byType(MenuItemButton), findsNWidgets(2));
+      expect(find.text('F'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(MenuItemButton),
+          matching: find.byType(Icon),
+        ),
+        findsNothing,
+      );
+      await open(tester, TopMenu.board);
+      expect(find.byType(MenuItemButton), findsNothing);
+      await open(tester, TopMenu.file);
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(did, ['Open']);
+    });
+
+    testWidgets('one open, the pointer over the next turns to it, and a '
+        'click there leaves it open', (tester) async {
+      await bar(tester);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: tester.getCenter(button(TopMenu.board)));
+      await tester.pumpAndSettle();
+      expect(find.byType(MenuItemButton), findsNothing, reason: 'none open');
+
+      await mouse.moveTo(tester.getCenter(button(TopMenu.file)));
+      await mouse.down(tester.getCenter(button(TopMenu.file)));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(find.text('Open'), findsOneWidget);
+      await mouse.moveTo(tester.getCenter(button(TopMenu.board)));
+      await tester.pumpAndSettle();
+      expect(find.text('Open'), findsNothing);
+      expect(find.text('Flip board'), findsOneWidget);
+      for (final shown in [true, false]) {
+        await mouse.down(tester.getCenter(button(TopMenu.board)));
+        await mouse.up();
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Flip board'),
+          shown ? findsOneWidget : findsNothing,
+          reason: shown ? 'opened just now' : 'a second click',
+        );
+      }
+    });
+
+    testWidgets('→ and ← go to the menu beside, round the ends', (
+      tester,
+    ) async {
+      await bar(tester);
+      await open(tester, TopMenu.file);
+      for (final (key, label) in [
+        (LogicalKeyboardKey.arrowRight, 'Flip board'),
+        (LogicalKeyboardKey.arrowRight, 'Full screen'),
+        (LogicalKeyboardKey.arrowRight, 'Open'),
+        (LogicalKeyboardKey.arrowLeft, 'Full screen'),
+      ]) {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        expect(find.text(label), findsOneWidget);
+      }
+      expect(find.byType(MenuItemButton), findsOneWidget);
+    });
+
+    testWidgets('come and go with what there is, an open one too', (
+      tester,
+    ) async {
+      await bar(tester);
+      await open(tester, TopMenu.board);
+      menus = const [TopMenu.file, TopMenu.view];
+      changes.value++;
+      await tester.pumpAndSettle();
+      expect(button(TopMenu.board), findsNothing);
+      expect(find.byType(MenuItemButton), findsNothing);
+      menus = const [TopMenu.file, TopMenu.game, TopMenu.view];
+      changes.value++;
+      await tester.pumpAndSettle();
+      expect(button(TopMenu.game), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('keep up while open, even when what they hear is replaced', (
+      tester,
+    ) async {
+      await bar(tester);
+      await open(tester, TopMenu.file);
+      actions = [AppAction('Save', () {}, menu: TopMenu.file)];
       changes.value++;
       await tester.pump();
       expect(find.text('Save'), findsOneWidget);
       final other = ValueNotifier(0);
       addTearDown(other.dispose);
       await bar(tester, heard: other);
-      actions = [AppAction('Undo', () {})];
+      actions = [AppAction('Undo', () {}, menu: TopMenu.file)];
       other.value++;
       await tester.pump();
       expect(find.text('Undo'), findsOneWidget);
