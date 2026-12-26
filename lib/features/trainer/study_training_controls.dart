@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
@@ -8,57 +10,51 @@ import '../../ui/segments.dart';
 import '../../ui/status_bar.dart';
 import '../../ui/theme.dart';
 import 'trainer.dart';
+import 'trainer_state.dart';
 
-/// Study scope and practice identity remain available before training is ready.
-class StudyTrainingControls extends StatelessWidget {
-  const StudyTrainingControls({super.key, required this.trainer});
+/// Asks which side each chapter of the study on the board is trained from,
+/// and writes the answers into it.
+Future<void> chooseStudySides(BuildContext context, Trainer trainer) async {
+  final document = trainer.studyDocument;
+  if (document == null) return;
+  final say = StatusScope.of(context);
+  final sides = await showDialog<Map<int, Side>>(
+    context: context,
+    builder: (_) => _Sides(document: document),
+  );
+  if (sides == null || !context.mounted) return;
+  final problem = trainer.setStudySides(document, sides);
+  if (problem != null) say(problem);
+}
+
+/// How many chapters of the study are left out for want of a side, and the
+/// way to say it. With none it is not there, unless there is nothing to train.
+class MissingSides extends StatelessWidget {
+  const MissingSides({super.key, required this.trainer});
   final Trainer trainer;
-
-  Future<void> _sides(BuildContext context) async {
-    final document = trainer.studyDocument;
-    if (document == null) return;
-    final say = StatusScope.of(context);
-    final sides = await showDialog<Map<int, Side>>(
-      context: context,
-      builder: (_) => _Sides(document: document),
-    );
-    if (sides == null || !context.mounted) return;
-    final problem = trainer.setStudySides(document, sides);
-    if (problem != null) say(problem);
-  }
 
   @override
   Widget build(BuildContext context) {
-    final lines = trainer.studyDocument!.lines;
-    final missing = lines
+    final missing = trainer.studyDocument!.lines
         .where((line) => studyTrainingSide(line) == null)
         .length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    if (missing == 0 && trainer.state is! TrainerEmpty) {
+      return const SizedBox(height: Space.s);
+    }
+    return Wrap(
+      spacing: Space.s,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Segments<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('This chapter')),
-                ButtonSegment(value: true, label: Text('Whole study')),
-              ],
-              selected: trainer.wholeStudy,
-              onChanged: (whole) => trainer.trainStudy(whole: whole),
-            ),
-            const SizedBox(width: Space.s),
-            TextButton(
-              onPressed: () => _sides(context),
-              child: const Text('Training sides…'),
-            ),
-          ],
-        ),
         if (missing > 0)
           Text(
-            '$missing ${missing == 1 ? 'chapter needs' : 'chapters need'} a training side. Ready chapters can be practiced.',
+            '$missing ${missing == 1 ? 'chapter needs' : 'chapters need'} '
+            'a training side.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
+        TextButton(
+          onPressed: () => unawaited(chooseStudySides(context, trainer)),
+          child: const Text('Training sides…'),
+        ),
       ],
     );
   }

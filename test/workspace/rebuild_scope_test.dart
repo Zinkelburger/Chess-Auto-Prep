@@ -70,7 +70,7 @@ Future<void> pumpBoth(
         body: Row(
           children: [
             SizedBox(
-              width: outlineColumnWidth,
+              width: listColumnWidth,
               child: OutlinePanel(
                 outline: outline,
                 library: fixture.library,
