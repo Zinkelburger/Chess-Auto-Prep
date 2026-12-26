@@ -229,11 +229,17 @@ void main() {
       void Function(String, Offset)? onContextMenu,
       double? leastWidth,
       double? mostWidth,
+      double textScale = 1,
     }) async {
       addTearDown(tabs.dispose);
       await tester.pumpWidget(
         MaterialApp(
           theme: darkTheme(),
+          builder: (context, child) => MediaQuery.withClampedTextScaling(
+            minScaleFactor: textScale,
+            maxScaleFactor: textScale,
+            child: child!,
+          ),
           home: Scaffold(
             body: Column(
               children: [
@@ -297,6 +303,16 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets('with larger text the row shows fewer tabs rather than less '
+        'of each name', (tester) async {
+      await tester.runAsync(loadAppFonts);
+      final tabs = PaneTabs(many.sublist(0, 4), open: every, selected: 't3');
+      await strip(tester, tabs, width: 480, leastWidth: 112, textScale: 1.5);
+      expect(find.text('Tab number 3'), findsOneWidget);
+      expect(find.byTooltip(RegExp('more tab')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('a long name is cut to the widest a tab gets, and says the '
         'rest on hover', (tester) async {

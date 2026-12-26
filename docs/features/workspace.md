@@ -74,6 +74,7 @@ Top to bottom, left to right:
     it, stays its mode's.
   - Where the tabs do not fit they give way to the one that is up, down to
     112 px; then the rest go behind a button that says how many and lists them.
+    Larger text widens both limits.
   - Each tab belongs to the mode that asked for its document, however long the
     file took to read (going to that mode meanwhile waits for it), or the one a
     handoff (`Open in Repertoires`, a pasted board, `Open study`) sent it to.

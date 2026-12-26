@@ -250,7 +250,7 @@ class PaneTabStrip<K extends Object> extends StatefulWidget {
   });
 
   /// How narrow a tab may get before the row shows fewer of them; null never
-  /// cuts one short.
+  /// cuts one short. This and [mostWidth] grow with the text.
   final double? leastWidth;
 
   /// How wide a tab may get; a longer title ends in an ellipsis.
@@ -336,7 +336,10 @@ class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
                   selected: shown.indexOf(tabs.selected),
                   room: room.maxWidth,
                   more: moreTabsWidth * scale,
-                  least: widget.leastWidth,
+                  least: switch (widget.leastWidth) {
+                    final least? => least * scale,
+                    null => null,
+                  },
                   from: _first,
                 );
                 _first = fit.first;
