@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../chess/training/line_order.dart';
 import '../../chess/training/sitting.dart';
 import '../../ui/app_icons.dart';
+import '../../ui/list_sizes.dart';
 import '../../ui/row_actions.dart';
 import '../../ui/segments.dart';
 import '../../ui/theme.dart';
@@ -41,17 +42,21 @@ class TrainingHead extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            // A narrow card scrolls the scope rather than cut it off.
-            Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: TrainScopeButtons(trainer: trainer),
+        ConstrainedBox(
+          // As high without its menu.
+          constraints: const BoxConstraints(minHeight: columnLineHeight),
+          child: Row(
+            children: [
+              // A narrow card scrolls the scope rather than cut it off.
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: TrainScopeButtons(trainer: trainer),
+                ),
               ),
-            ),
-            ?menu,
-          ],
+              ?menu,
+            ],
+          ),
         ),
         if (trainer.studyDocument != null)
           MissingSides(trainer: trainer)
@@ -161,12 +166,14 @@ class TrainingMenu extends StatelessWidget {
       children: [
         if (open && !selection.choosing)
           rowAction('Choose lines', () => selection.chooseLines(true)),
-        rowAction(
-          'Review all learned lines',
-          () =>
-              selection.update(options.copyWith(reviewAll: !options.reviewAll)),
-          icon: options.reviewAll ? AppIcons.tick : null,
-        ),
+        if (!selection.choosing)
+          rowAction(
+            'Review all learned lines',
+            () => selection.update(
+              options.copyWith(reviewAll: !options.reviewAll),
+            ),
+            on: options.reviewAll,
+          ),
         if (listsLines && ready.lines.length > 1)
           for (final order in LineOrder.values)
             if (order != LineOrder.training && canOrder(ready.lines, order))
@@ -175,7 +182,7 @@ class TrainingMenu extends StatelessWidget {
                 () => trainer.order = trainer.order == order
                     ? LineOrder.training
                     : order,
-                icon: trainer.order == order ? AppIcons.tick : null,
+                on: trainer.order == order,
               ),
         if (trainer.studyDocument != null)
           rowAction(
@@ -184,7 +191,7 @@ class TrainingMenu extends StatelessWidget {
           ),
         ?mark(known: true),
         ?mark(known: false),
-        if (open && selection.scope != TrainScope.book)
+        if (open && !selection.choosing && selection.scope != TrainScope.book)
           rowAction(
             selection.scope == TrainScope.chapter
                 ? 'Pause chapter training'

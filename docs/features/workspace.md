@@ -482,8 +482,8 @@ document in `settings.json` `workspaceLayouts`; a chapter never arranged
 starts as its repertoire was last arranged. View ▸ `Reset layout`
 restores the mode's default. The board and the panes are
 resized by dragging their dividers (a pane also from its `+`: `More room` /
-`Less room`). The list and the outline go no wider than leaves the board and
-the panes beside it their least width, and give way when the window shrinks.
+`Less room`). The list column goes no wider than leaves the board and
+the panes beside it their least width, and gives way when the window shrinks.
 In a low window the board gets smaller; the rows under it keep their width.
 
 ### Keys

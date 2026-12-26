@@ -298,6 +298,12 @@ void main() {
     expect(find.byType(TrainingLineRow), findsNWidgets(5));
     expect(find.text('Chapters'), findsNothing, reason: 'lines are chosen');
     final first = tester.getTopLeft(find.byType(TrainingLineRow).first);
+    // Nothing in the menu that says nothing about the lines ticked.
+    await tap(tester, find.byTooltip('Training actions'));
+    expect(find.text('Mark every line learned…'), findsOneWidget);
+    expect(find.text('Review all learned lines'), findsNothing);
+    expect(find.text('Pause repertoire training'), findsNothing);
+    await tap(tester, find.byTooltip('Training actions'));
     await tap(tester, find.text("Queen's Gambit"));
     expect(trainer.selection.picked, {
       ready().lines.firstWhere((l) => l.name == "Queen's Gambit").key,
