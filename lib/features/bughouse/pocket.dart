@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter/material.dart';
@@ -315,6 +317,21 @@ class _ReservePiece extends StatefulWidget {
 
 class _ReservePieceState extends State<_ReservePiece> {
   bool _hovered = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // [PieceWidget] shows only a picture that is loaded, which the app
+    // opened on Bughouse has none of, and draws nothing when it comes.
+    final picture = PieceSet.cburnettAssets[widget.piece.kind]!;
+    if (ChessgroundImages.instance.get(picture) != null) return;
+    unawaited(_show(picture, MediaQuery.devicePixelRatioOf(context)));
+  }
+
+  Future<void> _show(AssetImage picture, double pixels) async {
+    await ChessgroundImages.instance.load(picture, devicePixelRatio: pixels);
+    if (mounted) setState(() {});
+  }
 
   void _hover(bool on) {
     if (mounted && _hovered != on) setState(() => _hovered = on);

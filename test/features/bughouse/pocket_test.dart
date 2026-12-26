@@ -3,6 +3,7 @@
 import 'package:chess_auto_prep/chess/bughouse/table.dart';
 import 'package:chess_auto_prep/features/bughouse/pocket.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -62,6 +63,19 @@ void main() {
   }
 
   Finder slot(Role role) => find.byKey(ValueKey(('reserve', Seat.a, role)));
+
+  testWidgets('the app opened on Bughouse shows the pieces as they load', (
+    tester,
+  ) async {
+    ChessgroundImages.instance.clear();
+    await pump(tester, hand());
+    expect(find.byType(RawImage), findsNothing);
+    await tester.runAsync(
+      () => ChessgroundImages.instance.loadAll(PieceSet.cburnettAssets),
+    );
+    await tester.pump();
+    expect(find.byType(RawImage), findsNWidgets(5));
+  });
 
   testWidgets('a held piece of the player on move can be picked up', (
     tester,
