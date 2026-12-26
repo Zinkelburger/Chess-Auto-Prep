@@ -7,7 +7,7 @@ import '../features/books/books_panel.dart';
 import '../features/library/library_actions.dart';
 import '../features/library/library_panel.dart';
 import '../features/trainer/due_today.dart';
-import '../features/trainer/today_strip.dart';
+import '../features/trainer/today_button.dart';
 import '../features/trainer/trainer.dart';
 import '../features/trainer/trainer_state.dart';
 import '../storage/chapter_files.dart';
@@ -103,66 +103,60 @@ abstract base class _RepertoireView extends DocumentModeView {
     ];
   }
 
-  /// The books take the list's place, which has their own `New opening book…`.
-  AppAction? get _books => requests.editingBooks
-      ? null
-      : AppAction(
-          'Edit opening books',
-          requests.editBooks,
-          menu: TopMenu.repertoire,
-        );
-
   @override
-  Widget list(Widget toggle) => _list(toggle, today: true);
+  Widget list() => _list(headed: true);
 
   /// What is due stays in sight over the outline's page too.
   @override
-  ({Widget? over, Widget list}) get pagedList => (
-    over: ListenableBuilder(
-      listenable: Listenable.merge([requests, _modes.library]),
-      builder: (context, _) =>
-          requests.editingBooks || _modes.library.repertoires.isEmpty
-          ? const SizedBox.shrink()
-          : _today(),
-    ),
-    list: _list(const SizedBox.shrink(), today: false),
+  ({Widget? action, Widget? over, Widget list}) get pagedList => (
+    action: _overPages(_today()),
+    over: _overPages(TodayProblem(due: _due)),
+    list: _list(headed: false),
   );
 
-  /// The list, with its name and what is due over it ([today]) where no page
-  /// tab names it already.
-  Widget _list(Widget toggle, {required bool today}) => ListenableBuilder(
-    listenable: Listenable.merge([workspace.session, _due]),
+  /// [child] while the repertoires are listed, and there are some.
+  Widget _overPages(Widget child) => ListenableBuilder(
+    listenable: Listenable.merge([requests, _modes.library]),
+    builder: (context, _) =>
+        requests.editingBooks || _modes.library.repertoires.isEmpty
+        ? const SizedBox.shrink()
+        : child,
+  );
+
+  /// The list, [headed] by its name and what is due where no page tab names
+  /// it already.
+  Widget _list({required bool headed}) => ListenableBuilder(
+    listenable: Listenable.merge([workspace.session, _due, workspace.books]),
     builder: (context, _) => requests.editingBooks
         ? BooksPanel(
             books: workspace.books,
             catalog: _modes.library.catalog,
             onOpenChapter: _open,
             onBack: requests.closeBooks,
-            trailing: toggle,
           )
         : LibraryPanel(
             library: _modes.library,
             selected: workspace.session.source,
             onOpen: _open,
             onMade: _doors().write,
-            today: today ? _today() : null,
+            today: headed ? _today() : null,
+            problem: headed ? TodayProblem(due: _due) : null,
+            tools: bookActions(
+              context,
+              workspace.books,
+              onEdit: requests.editBooks,
+            ),
             dueIn: _due.inRepertoire,
             dueInChapter: _due.inChapter,
             onTrain: _doors().trainRepertoire,
-            headed: today,
-            trailing: toggle,
+            headed: headed,
           ),
   );
 
-  Widget _today() => TodayStrip(
+  Widget _today() => TodayButton(
     due: _due,
     trainer: _trainer,
     training: requests.training,
-    bookChip: BookChip(
-      books: workspace.books,
-      onEdit: requests.editBooks,
-      small: true,
-    ),
     onReview: () => unawaited(_doors().startToday(due: true)),
     onLearn: () => unawaited(_doors().startToday(due: false)),
     onResume: _doors().resume,
@@ -267,7 +261,6 @@ final class RepertoiresView extends _RepertoireView {
             menu: TopMenu.repertoire,
           ),
       ],
-      ?_books,
     ];
   }
 }
@@ -326,7 +319,6 @@ final class TrainingView extends _RepertoireView {
             : null,
         menu: TopMenu.repertoire,
       ),
-      ?_books,
     ];
   }
 }

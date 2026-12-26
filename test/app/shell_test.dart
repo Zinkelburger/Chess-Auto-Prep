@@ -43,8 +43,6 @@ void main() {
   /// looked for in the column it belongs to.
   Finder inLibrary(Finder row) =>
       find.descendant(of: find.byType(LibraryPanel), matching: row);
-  Finder inOutline(Finder row) =>
-      find.descendant(of: find.byType(OutlinePanel), matching: row);
   late WindowFixture w;
   setUp(() => w = WindowFixture());
   tearDown(() => w.dispose());
@@ -490,7 +488,12 @@ void main() {
       reason: 'the focus is on a row of the outline column',
     );
 
-    await tester.tap(inOutline(find.byTooltip('Actions')).last);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(LineRow).last,
+        matching: find.byTooltip('Actions'),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Rename line…'));
     await tester.pumpAndSettle();
@@ -571,10 +574,7 @@ void main() {
       'Paste PGN as repertoire',
       'Save to repertoire…',
     ]);
-    expect(await offered(TopMenu.repertoire), [
-      'Expectimax from here',
-      'Edit opening books',
-    ]);
+    expect(await offered(TopMenu.repertoire), ['Expectimax from here']);
 
     await showLibrary(tester);
     await tester.tap(inLibrary(find.text('Main')).last);
@@ -591,7 +591,6 @@ void main() {
       'Next gap',
       'Audit this chapter',
       'Play as White',
-      'Edit opening books',
     ]);
   });
 
@@ -740,24 +739,19 @@ void main() {
     expect(find.text('Which side is Main for?'), findsNothing);
   });
 
-  testWidgets('the list toggle sits at the edge of the pane, shown or not', (
-    tester,
-  ) async {
+  testWidgets('the list toggle keeps its place, shown or not', (tester) async {
     await pump(tester);
-    // Shown: `«` in the pane's own top right corner, not the top bar.
     final hide = find.byTooltip('Hide the list');
     expect(hide, findsOneWidget);
     expect(find.byTooltip('Show the list'), findsNothing);
-    final corner = tester.getTopRight(hide);
-    expect(corner.dx, closeTo(listColumnWidth, Space.l));
-    expect(corner.dy, greaterThan(40));
+    final place = tester.getRect(hide);
+    expect(place.left, lessThan(Space.l));
     await tester.tap(hide);
     await tester.pumpAndSettle();
-    // Hidden: `»` at the top bar's left, where the pane would begin.
     final show = find.byTooltip('Show the list');
     expect(show, findsOneWidget);
     expect(hide, findsNothing);
-    expect(tester.getTopLeft(show).dx, lessThan(Space.l));
+    expect(tester.getRect(show), place);
     expect(find.text('Your repertoires'), findsNothing);
     await tester.tap(show);
     await tester.pumpAndSettle();

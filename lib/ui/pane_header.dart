@@ -4,8 +4,8 @@ import 'list_sizes.dart';
 import 'theme.dart';
 
 /// The top row of a list column: what the list is, the menu of what can be
-/// done to the whole of it, and the host's control (the `«` that hides the
-/// column) in the corner.
+/// done to the whole of it, and at the end of the line the one thing to do
+/// with all of it.
 ///
 /// One shape and one height for every column, so a name and its controls are
 /// always in the same place whatever mode is open. What narrows the list and
@@ -27,7 +27,7 @@ class PaneHeader extends StatelessWidget {
   /// Right after the name: what is done to the whole list (`⋯`).
   final List<Widget> actions;
 
-  /// In the corner, after [actions].
+  /// At the end of the line, after [actions].
   final Widget? trailing;
 
   @override
@@ -62,7 +62,10 @@ class PaneHeader extends StatelessWidget {
               ],
             ),
           ),
-          ?trailing,
+          if (trailing case final trailing?) ...[
+            const SizedBox(width: Space.xs),
+            trailing,
+          ],
         ],
       ),
     ),

@@ -10,6 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/app_fonts.dart';
+
 void main() {
   late List<TopMenu> menus;
   late List<AppAction> actions;
@@ -28,6 +30,7 @@ void main() {
   Future<void> bar(
     WidgetTester tester, {
     bool listShown = true,
+    bool hasList = true,
     String? backTo,
     String? forwardTo,
     String? activity,
@@ -48,7 +51,7 @@ void main() {
             onForward: () => did.add('forward'),
             onSettings: () {},
             listShown: listShown,
-            onToggleList: () {},
+            onToggleList: hasList ? () {} : null,
             menus: () => menus,
             actions: () {
               asked++;
@@ -72,13 +75,42 @@ void main() {
       )
       .onPressed;
 
-  testWidgets('the list toggle is in the bar only while the list is hidden', (
+  testWidgets('the list toggle is always first, and off with no list', (
     tester,
   ) async {
     await bar(tester);
-    expect(find.byTooltip('Show the list'), findsNothing);
+    final place = tester.getRect(find.byTooltip('Hide the list'));
+    final after = tester.getRect(find.byTooltip('Back (Alt+←)'));
+    expect(place.right, lessThanOrEqualTo(after.left));
     await bar(tester, listShown: false);
-    expect(find.byTooltip('Show the list'), findsOneWidget);
+    expect(tester.getRect(find.byTooltip('Show the list')), place);
+    await bar(tester, hasList: false);
+    expect(press(tester, 'Hide the list'), isNull);
+    expect(tester.getRect(find.byTooltip('Back (Alt+←)')), after);
+  });
+
+  testWidgets('everything has its room with large text in a small window', (
+    tester,
+  ) async {
+    await tester.runAsync(loadAppFonts);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    menus = const [
+      TopMenu.file,
+      TopMenu.board,
+      TopMenu.repertoire,
+      TopMenu.view,
+    ];
+    await bar(tester, activity: 'Review of your games');
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getRect(find.byTooltip('Settings (Ctrl+,)')).right,
+      lessThanOrEqualTo(1200),
+    );
+    expect(
+      tester.getRect(find.byTooltip('Hide the list')).right,
+      lessThanOrEqualTo(tester.getRect(find.byTooltip('Back (Alt+←)')).left),
+    );
   });
 
   testWidgets('Back and Forward say where they go, and are off with nowhere '

@@ -20,7 +20,7 @@ move list, engine and explorer are described in [workspace](workspace.md).
 
 ## Screen
 
-- **List column** (left; the `«` in its corner hides it) — two lines, then
+- **List column** (left; the `«` in the top bar hides it) — two lines, then
   the games. The first has the back arrow (`Back to recent files`, the file
   still open and marked there), the open file's name with, small under it, how
   many games are listed, and the `⋯` (`File actions`: `Open PGN file…`, `Order

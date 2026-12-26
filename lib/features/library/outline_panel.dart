@@ -8,7 +8,6 @@ import '../../ui/app_icons.dart';
 import '../../ui/choice_dialog.dart';
 import '../../ui/column_top.dart';
 import '../../ui/list_message.dart';
-import '../../ui/move_notation.dart';
 import '../../ui/name_dialog.dart';
 import '../../ui/pane_header.dart';
 import '../../ui/progress_line.dart';
@@ -18,12 +17,11 @@ import '../../ui/status_bar.dart';
 import '../../ui/theme.dart';
 import '../../workspace/document/chapter_commands.dart';
 import '../../workspace/document/document_session.dart';
-import 'backup_history_dialog.dart';
+import 'chapter_actions.dart';
 import 'chapter_outline.dart';
 import 'library.dart';
 import 'library_actions.dart';
 import 'library_messages.dart';
-import 'library_state.dart';
 import 'outline_rows.dart';
 
 /// The chapters of the open repertoire and, under the open one, its lines.
@@ -283,22 +281,6 @@ class _OutlinePanelState extends State<OutlinePanel> {
     );
   }
 
-  Future<void> _history() async {
-    final history = widget.library.backupHistory;
-    final source = widget.session.source;
-    if (history == null || source == null) return;
-    final text = await showBackupHistory(context, history, source);
-    if (text == null || !mounted) return;
-    final result = await announce(
-      context,
-      widget.library.importText(text, name: '${source.name} (restored)'),
-      thing: 'repertoire',
-      name: source.name,
-      failed: 'The archived version could not be restored.',
-    );
-    if (mounted && result is LibraryAdded) widget.onOpen(result.first);
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -339,13 +321,6 @@ class _OutlinePanelState extends State<OutlinePanel> {
               ],
             ),
           Expanded(child: _body(context)),
-          if (widget.library.backupHistory != null &&
-              widget.session.source != null)
-            ColumnFoot(
-              icon: AppIcons.history,
-              label: 'Version history…',
-              onPressed: widget.library.busy ? null : _history,
-            ),
         ],
       ),
     );
@@ -421,6 +396,27 @@ class _OutlinePanelState extends State<OutlinePanel> {
     );
   }
 
+  /// While training the file stays as it is, and while a lesson asks, what is
+  /// in it stays unseen.
+  List<Widget>? _chapterMenu(ChapterRef chapter) {
+    if (widget.asking) return null;
+    if (!widget.fixed) {
+      return chapterActions(
+        context,
+        widget.library,
+        chapter,
+        onRestored: widget.onOpen,
+      );
+    }
+    final history = chapterHistory(
+      context,
+      widget.library,
+      chapter,
+      onRestored: widget.onOpen,
+    );
+    return history == null ? null : [history];
+  }
+
   List<WidgetBuilder> _chapterRows(
     ChapterOutline outline,
     OutlineChapter chapter,
@@ -430,6 +426,7 @@ class _OutlinePanelState extends State<OutlinePanel> {
       asking: widget.asking,
       due: widget.dueIn?.call(chapter.ref) ?? 0,
       onOpen: widget.onOpen,
+      menu: _chapterMenu(chapter.ref),
       // Lines are dragged out of the open chapter, so every other chapter
       // can take them and the open one cannot.
       onDrop: chapter.open || widget.fixed
@@ -442,22 +439,7 @@ class _OutlinePanelState extends State<OutlinePanel> {
         row,
         if (outline.query.trim().isNotEmpty)
           for (final line in outline.matchesIn(chapter.ref))
-            (_) => ListTile(
-              dense: true,
-              title: Text(
-                displaySan(context, line.moves),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: line.shared
-                  ? null
-                  : Text(
-                      line.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-              onTap: () => widget.onOpen(chapter.ref),
-            ),
+            (_) => LineRow(line: line, onTap: () => widget.onOpen(chapter.ref)),
       ];
     }
     final lines = outline.lines;

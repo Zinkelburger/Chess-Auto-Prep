@@ -25,7 +25,6 @@ class PersonNavigation extends StatelessWidget {
     required this.openId,
     required this.onBack,
     required this.onStep,
-    required this.trailing,
   });
 
   final Players players;
@@ -34,9 +33,6 @@ class PersonNavigation extends StatelessWidget {
   final String? openId;
   final VoidCallback onBack;
   final ValueChanged<Player> onStep;
-
-  /// The host's control in the corner: the `«` that hides the column.
-  final Widget trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -61,21 +57,20 @@ class PersonNavigation extends StatelessWidget {
           onPressed: onBack,
         ),
       ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Someone opened and then taken out of the group is no place in it.
-          if (at >= 0) ...[
-            step(AppIcons.previous, 'Previous player', at - 1),
-            Text(
-              '${at + 1} of ${members.length}',
-              style: Theme.of(context).textTheme.labelSmall,
+      // Someone opened and then taken out of the group is no place in it.
+      trailing: at < 0
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                step(AppIcons.previous, 'Previous player', at - 1),
+                Text(
+                  '${at + 1} of ${members.length}',
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+                step(AppIcons.next, 'Next player', at + 1),
+              ],
             ),
-            step(AppIcons.next, 'Next player', at + 1),
-          ],
-          trailing,
-        ],
-      ),
     );
   }
 }

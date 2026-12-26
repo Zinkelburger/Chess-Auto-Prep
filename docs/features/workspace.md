@@ -39,7 +39,8 @@ repertoire), `lib/app/study_requests.dart` (`Add game to study…`), `lib/app/la
 
 Top to bottom, left to right:
 
-- **Top bar** — `»` (only while the list column is hidden), Back / Forward
+- **Top bar** — `«` (`»` while the list column is hidden; off in a mode
+  without one), Back / Forward
   (Alt+← / Alt+→; disabled when empty, the tooltip names the destination), the
   mode menu, then the menus of what can be done now: `File`, `Board`, in
   most modes one named for the mode's work (`Repertoire`, `Game`, `Player`) and `View`,
@@ -85,7 +86,8 @@ Top to bottom, left to right:
   user rather than multiplying. Picking another mode's tab goes to that mode, a
   viewer tab with the file's game list; closing a tab brings up the next one of
   the same mode. Modes with a screen of their own leave the board as it is.
-- **List column** (`«` in its corner hides it) — the mode's own list,
+- **List column** (the `«` at the start of the top bar hides it and brings it
+  back) — the mode's own list,
   or `Positions`, the searches' finds (View ▸ `Positions`,
   or the list button on the Expectimax bar).
 - **Board** — Lichess's chessground board: click-click or drag; only legal

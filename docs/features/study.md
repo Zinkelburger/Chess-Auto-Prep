@@ -16,13 +16,14 @@ the shared picker in `lib/workspace/document/study_picker.dart`.
 
 ## Navigate and organize
 
-The sidebar has two views. **Your studies**, with **Import chapters…** in its
-header: `Search studies` and a `+` (**New study…**), the studies, and
-**Deleted studies** under them; with none yet, `No studies yet.` and the
-filled **New study…**. A study: the back arrow (**Back to studies**), its name
-with the `⋯` **Study actions**, `3 chapters` with **Train study**, `Search
-chapters` and a `+` (**New chapter…**), then the chapters by ordinal, each
-with its `⋯` **Chapter actions**.
+The sidebar has two views. **Your studies**, with a `⋯` for **Import
+chapters…** and **Deleted studies**: `Search studies` and a `+` (**New
+study…**), then the studies; with none yet, `No studies yet.` and the filled
+**New study…**. A study: the back arrow (**Back to studies**), its name with
+the `⋯` **Study actions** and, at the end of the line, **Train** (every
+chapter), `Search chapters` and a `+` (**New chapter…**), then the chapters by
+ordinal, each with a `⋯` **Chapter actions** that shows on the open chapter
+and the row in hand.
 Chapter names have full-name tooltips, the active chapter is highlighted and
 revealed on selection, and filtering preserves the original chapter ordinals.
 Drag an ordinal to reorder when the search is empty; **Move to position…** in
@@ -48,9 +49,9 @@ PGN** and **Delete study…**, plus **Retry save** when a write failed.
 A new study, an import or a rename that was not saved also says so with **Retry
 save** beside the sentence, in the status bar or the dialog that asked, whatever
 the sidebar lists; asked for another study first, it saves both. The File
-menu has **New study…**, **Import chapters…**, **Open PGN file…** and, with a
-study open, **New chapter…**, **Send to Lichess…**, **Save a copy…**, **Open in
-PGN Viewer** and **Close file**.
+menu has **New study…**, **Open PGN file…** and, with a study open,
+**New chapter…**, **Send to Lichess…**, **Save a copy…**, **Open in PGN Viewer**
+and **Close file**.
 
 ## Import and export
 
@@ -139,7 +140,7 @@ visible **Quiz starts here** and **Quiz ends here** toggles control the same
 reviews every chapter without a review, one after another, while the user
 clicks through them.
 
-**Train study** opens the shared trainer inside Study. Choose **This chapter**
+**Train** opens the shared trainer inside Study. Choose **This chapter**
 or **Whole study**. **Training sides…** assigns each chapter's practice side,
 with **Set missing to White/Black** for bulk setup and individual overrides.
 These choices are one undoable document edit and do not flip the board.
@@ -160,8 +161,9 @@ messages expose live-region semantics. Chapter selection is exposed semantically
 as well as visually.
 
 Deleting a study moves its PGN into `.cap-pgn-history` below the studies folder.
-**Deleted studies** remains visible at the foot of the sidebar, including when
-the active list is empty. It lists recoverable files with **Restore** and
+**Deleted studies** is in the `⋯` of **Your studies**, also when there are none
+listed; while a restore is unconfirmed it stands at the foot of the sidebar as
+**Deleted studies · restore pending**. It lists recoverable files with **Restore** and
 **Restore as…**. Name collisions never overwrite a current study. Unconfirmed
 restores retain the original operation/revision and offer **Retry save**,
 even when the source recovery file has already moved. Restoring refreshes the

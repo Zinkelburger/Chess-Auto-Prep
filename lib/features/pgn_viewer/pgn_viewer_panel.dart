@@ -47,7 +47,6 @@ class PgnViewerPanel extends StatefulWidget {
     required this.onBrowse,
     this.onFilter,
     this.fileActions = _none,
-    this.trailing,
   });
 
   static List<AppAction> _none(BuildContext context) => const [];
@@ -69,9 +68,6 @@ class PgnViewerPanel extends StatefulWidget {
   /// The desktop's file dialog, which the host runs so its key and its menu
   /// entry go through the same door.
   final VoidCallback onBrowse;
-
-  /// What sits in the top right corner: the host's toggle for the pane.
-  final Widget? trailing;
 
   @override
   State<PgnViewerPanel> createState() => _PgnViewerPanelState();
@@ -232,7 +228,6 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
               tooltip: 'File actions',
               children: menuEntries(widget.fileActions(context)),
             ),
-            ?widget.trailing,
           ],
         ),
       ),
@@ -253,8 +248,7 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
     };
   }
 
-  Widget _recentHeader() =>
-      PaneHeader('Recent files', trailing: widget.trailing);
+  Widget _recentHeader() => const PaneHeader('Recent files');
 
   Widget _recent(ChapterRef? open) {
     final recent = _viewer.recent;

@@ -23,7 +23,8 @@ its controls, and `lib/app/mode_wiring.dart` wires it all. Pure parts are in
 `my_accounts.dart`; which moves solve a puzzle in
 `lib/chess/tactics/right_answers.dart` and
 `lib/engines/right_answers_check.dart`. The verdict panel, the repertoire
-index and the book chip are shared with other modes (`lib/workspace/book/`).
+index and the opening book's menu rows are shared with other modes
+(`lib/workspace/book/`).
 
 ## Screen
 
@@ -34,25 +35,26 @@ column, the board and the card stay where they are.
 
 ### Column
 
-- **Header** — `My games`, the transport button (`Get games` / `Pause` /
-  `Resume`, its symbol alone in a very narrow column) and a `⋯` with `Add
-  PGN…` and `My accounts…`. With no username instead: `Add your Lichess or
-  Chess.com username, or a PGN of your games, to see where they left your book
-  and to turn your mistakes into puzzles.` with `Add accounts…` and `Add
-  PGN…`, and nothing else while there are no puzzles either. Under it, only
-  once there is something to say, where the fetching stands: one line while it
-  runs, what it came to on two at most, all of either on hover, and a failure
-  whole.
-- **Puzzles to play** — `{n} puzzles to play` (`{n} to play` where that is
-  too long), the ones not solved yet of what
-  the filters and the search let through, or all of them once they are solved
-  (`Puzzles paused` while a sitting waits, `No puzzles yet`), over the opening
-  book in use ([Repertoires](repertoires.md)), to switch or edit it. Beside
-  them `Play`, `Resume` while a sitting waits or `Show` while a puzzle is up;
-  resting on it says which (`Play 228 puzzles`). The only filled button of the
-  column once there are puzzles, whichever part is up; until then `Get games`
-  or `Add accounts…` is. It is outlined while the card says what is next: a
-  puzzle is up, or a recap.
+- **Top line** — `My games`, the download button, a `⋯` and the puzzles as one
+  button, the same whichever part is up.
+  - The download is a symbol in one place: `Get games`, `Pause` while it runs,
+    `Resume` after a pause, each in full on hover.
+  - `⋯` (`More actions`): `Add PGN…`, `My accounts…`, `Opening book: <name>…`,
+    which opens a searchable list to use another (once there is a book), and
+    `Edit opening books` ([Repertoires](repertoires.md)).
+  - `Play 228` is how many puzzles are not solved yet of what the filters and
+    the search let through, or all of them once they are solved; `Play` alone
+    where the number has no room. `Resume` while a sitting waits, `Show` while
+    a puzzle is up. With none to play it is not there.
+- **Under it** — only once there is something to say, where the fetching
+  stands: one line while it runs, what it came to on two at most, all of
+  either on hover, and a failure whole. `Could not read the puzzles` with `Try
+  again` on the games and the openings; the puzzles say it in place of their
+  list.
+- **No username** — `Add your Lichess or Chess.com username, or a PGN of your
+  games, to see where they left your book and to turn your mistakes into
+  puzzles.` with `Add accounts…` and `Add PGN…`, and nothing else while there
+  are no puzzles either.
 - **Games | Openings | Puzzles** — what the rest of the column lists. Each
   part keeps its search, filters and place while another is up.
 - **Games** — `Search by opponent, date or move` with a filter button (`Time
@@ -89,13 +91,13 @@ column, the board and the card stay where they are.
   tried, Failed and Solved), `Hide one-star`; `Last [n] days` (tooltip `Counted
   from the date the game was played.`).
 - **Messages, games** — `Reading your games and repertoires…`; `No games saved
-  yet. Get games above to download them.`; `Nothing matches "{q}".`; `None of
+  yet.` with `Get games`; `Nothing matches "{q}".`; `None of
   these games left your book.`; `Could not compare your games.` with `Try
   again` (a problem line over the last comparison when an earlier one is
   shown; books that could not be read compare nothing until they can).
 - **Messages, puzzles** — `Reading puzzles…`; with an account and no puzzles,
-  `Get games to turn your mistakes into puzzles.`, or while they are gone
-  through `Your mistakes appear here as they are found.`; `Could not read the
+  `Get games to turn your mistakes into puzzles.` with `Get games`, or while
+  they are gone through `Your mistakes appear here as they are found.`; `Could not read the
   puzzles: {detail}` with `Try again`; `No puzzles from the last {n} days.`
   with `Include older puzzles`; `Your filters rule out every puzzle you have.
   Open Filters to loosen them.`; `Nothing matches "{q}".`
@@ -193,7 +195,7 @@ the games compared with the book and the ones reviewed. A game with no
 readable `TimeControl` always passes; daily/correspondence counts as
 `Classical`.
 
-**Get games** — the transport button or File ▸ `Get games` → one pausable job
+**Get games** — the download button or File ▸ `Get games` → one pausable job
 per press. For each account it downloads every game of the chosen speeds played
 since the last download that left nothing out, however many there are; the
 first time, or for a speed chosen for the first time, the newest 200 and
@@ -258,7 +260,7 @@ the search leaves it.
 in Repertoires at that position. Clicking a book move's file name (`Open
 {file} here`) opens it after that move.
 
-**Play** — `Play`, or a puzzle's row → the puzzles come up with the
+**Play** — `Play 228`, or a puzzle's row → the puzzles come up with the
 Puzzle tab, and the queue (the filtered, searched list in its order, without
 the solved ones while others are left) starts. From a clicked row it starts
 there (a solved row plays the whole list), goes on to the end and then back to

@@ -364,6 +364,10 @@ void main() {
     tester,
   ) async {
     await pump(tester);
+    await tester.tap(find.byTooltip('Back to studies'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Deleted studies'));
     await tester.pumpAndSettle();
     expect(find.text('No deleted studies.'), findsOneWidget);

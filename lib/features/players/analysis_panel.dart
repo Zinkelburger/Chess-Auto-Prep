@@ -51,7 +51,6 @@ class AnalysisPanel extends StatefulWidget {
     required this.onMasterGames,
     required this.onDownload,
     required this.onBack,
-    required this.trailing,
   });
   final Players players;
   final PlayerAnalysis analysis;
@@ -69,7 +68,6 @@ class AnalysisPanel extends StatefulWidget {
   /// Asks which of the master games are the player's and adds them.
   final ValueChanged<BuildContext> onMasterGames;
   final void Function(PlayerDownloadRange range) onDownload;
-  final Widget trailing;
   @override
   State<AnalysisPanel> createState() => _AnalysisPanelState();
 }
@@ -135,7 +133,6 @@ class _AnalysisPanelState extends State<AnalysisPanel>
             openId: player?.id,
             onBack: widget.onBack,
             onStep: widget.onStep,
-            trailing: widget.trailing,
           ),
           if (player != null) PersonTitle(player: player, menu: _menu(player)),
           if (widget.players.error != null)

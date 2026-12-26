@@ -31,7 +31,6 @@ class BooksPanel extends StatelessWidget {
     required this.catalog,
     required this.onOpenChapter,
     required this.onBack,
-    this.trailing,
   });
 
   final Books books;
@@ -42,9 +41,6 @@ class BooksPanel extends StatelessWidget {
 
   /// Shows the repertoires again.
   final VoidCallback onBack;
-
-  /// What sits in the header's corner: the host's toggle for the column.
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -70,7 +66,6 @@ class BooksPanel extends StatelessWidget {
                     : () => unawaited(newBook(context, books)),
               ),
           ],
-          trailing: trailing,
         ),
         if (books.changingReferences)
           Padding(

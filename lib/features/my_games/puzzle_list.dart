@@ -15,6 +15,7 @@ import '../../ui/row_actions.dart';
 import '../../ui/status_bar.dart';
 import '../../ui/theme.dart';
 import 'my_games.dart';
+import 'my_games_block.dart';
 import 'puzzle_filters.dart';
 import 'puzzle_trainer.dart';
 import 'source_games.dart';
@@ -121,8 +122,9 @@ class _PuzzleListState extends State<PuzzleList> {
         SetMissing() when widget.myGames.running => const ListMessage(
           'Your mistakes appear here as they are found.',
         ),
-        SetMissing() => const ListMessage(
+        SetMissing() => ListMessage(
           'Get games to turn your mistakes into puzzles.',
+          action: GetGamesButton(games: widget.myGames),
         ),
         SetUnreadable(:final detail) => ListMessage(
           'Could not read the puzzles: $detail',
