@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:chess_auto_prep/app/mode.dart';
+import 'package:chess_auto_prep/features/my_games/my_games_part.dart';
 import 'package:chess_auto_prep/ui/app_keys.dart';
 import 'package:chess_auto_prep/workspace/reading/edit_switch.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import '../support/app_fonts.dart';
 import '../support/monkey/monkey.dart';
 import '../support/monkey/monkey_acts.dart';
 import '../support/monkey/monkey_files.dart';
+import '../support/monkey/monkey_puzzles.dart';
 import '../support/monkey/monkey_window.dart' show Profile;
 import '../support/props.dart';
 
