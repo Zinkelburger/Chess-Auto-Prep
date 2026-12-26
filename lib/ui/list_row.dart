@@ -113,6 +113,13 @@ class _ListRowState extends State<ListRow> {
   bool _focused = false;
   bool _menuOpen = false;
 
+  @override
+  void didUpdateWidget(ListRow old) {
+    super.didUpdateWidget(old);
+    // What would say that these are over goes with the menu.
+    if (widget.menu == null) _pointed = _focused = _menuOpen = false;
+  }
+
   void _set(VoidCallback change) {
     if (mounted) setState(change);
   }

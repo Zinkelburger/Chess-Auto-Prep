@@ -68,6 +68,7 @@ class _TodayButtonState extends State<TodayButton> {
       if (now == null) return const SizedBox.shrink();
       return ColumnAction(
         label: now.label,
+        short: now.short,
         tooltip: now.more,
         onPressed: now.run,
       );
@@ -76,11 +77,12 @@ class _TodayButtonState extends State<TodayButton> {
 
   /// What there is to do now, or null; `more` is what the label has no room
   /// to say.
-  ({String label, String more, VoidCallback run})? _now() {
+  ({String label, String? short, String more, VoidCallback run})? _now() {
     if (trainer.lesson?.suspended ?? false) {
       if (widget.training && trainer.state is! TrainerEmpty) return null;
       return (
         label: 'Resume',
+        short: null,
         more: 'Go on with the paused lesson',
         run: widget.onResume,
       );
@@ -93,6 +95,7 @@ class _TodayButtonState extends State<TodayButton> {
       0 when due.anyNew != true => null,
       0 => (
         label: 'Learn',
+        short: null,
         more: [
           book == null ? 'Learn new lines' : 'Learn new lines of $book',
           if (due.tomorrow case final next? when next > 0)
@@ -102,6 +105,7 @@ class _TodayButtonState extends State<TodayButton> {
       ),
       final lines => (
         label: 'Review $lines',
+        short: 'Review',
         more: [
           'Review the ${lines == 1 ? 'line' : '$lines lines'} due',
           if (book != null) 'in $book',

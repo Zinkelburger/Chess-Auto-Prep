@@ -11,12 +11,16 @@ import 'package:chess_auto_prep/features/my_games/puzzle_list.dart';
 import 'package:chess_auto_prep/net/recent_games.dart';
 import 'package:chess_auto_prep/storage/my_accounts.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/ui/column_top.dart';
 import 'package:chess_auto_prep/ui/list_row.dart';
+import 'package:chess_auto_prep/ui/row_actions.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/app_fonts.dart';
 import '../../support/my_games_fixture.dart';
 import '../../support/scripted_store.dart';
 import '../../support/status_host.dart';
@@ -33,9 +37,16 @@ void main() {
 
   final played = <Puzzle?>[];
 
-  Future<void> pumpPanel(WidgetTester tester) async {
+  Future<void> pumpPanel(
+    WidgetTester tester, {
+    MyGamesPart part = MyGamesPart.puzzles,
+    double width = 500,
+    double scale = 1,
+  }) async {
     played.clear();
-    tester.view.physicalSize = const Size(500, 1400);
+    tester.view.physicalSize = Size(width, 1400);
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -47,10 +58,10 @@ void main() {
               games: w.myGames,
               set: w.tactics,
               trainer: w.trainer,
-              shown: MyGamesPart.puzzles,
+              shown: part,
               onPart: (_) {},
               onPlay: () => played.add(null),
-              bookChip: const SizedBox.shrink(),
+              tools: [rowAction('Edit opening books', () {})],
               child: PuzzleList(
                 set: w.tactics,
                 trainer: w.trainer,
@@ -70,10 +81,7 @@ void main() {
   Future<void> setFilter(PuzzleFilter filter) =>
       w.settings.update(w.settings.value.copyWith(puzzles: filter));
 
-  Finder playButton() => find.byWidgetPredicate(
-    (widget) => widget is FilledButton,
-    description: 'Play',
-  );
+  Finder playButton() => find.byType(ColumnAction);
 
   /// The words on the button, and what they stand for on hover.
   (String, String) playLabel(WidgetTester tester) => (
@@ -87,7 +95,7 @@ void main() {
     tester
         .widget<Tooltip>(
           find
-              .ancestor(of: playButton().first, matching: find.byType(Tooltip))
+              .descendant(of: playButton(), matching: find.byType(Tooltip))
               .first,
         )
         .message!,
@@ -97,37 +105,96 @@ void main() {
       'reads Show puzzle while one is up and Resume while one is put '
       'down', (tester) async {
     await pumpPanel(tester);
-    expect(find.text('Reading puzzles…'), findsNWidgets(2));
+    expect(find.text('Reading puzzles…'), findsOneWidget);
+    expect(playButton(), findsNothing);
     await tester.pump();
-    expect(playLabel(tester), ('Play', 'Play 4 puzzles'));
-    expect(find.text('4 puzzles to play'), findsOneWidget);
+    expect(playLabel(tester), ('Play 4', 'Play 4 puzzles'));
     await tester.tap(playButton().first);
     expect(played, [null]);
 
     await w.trainer.start();
     await tester.pump();
-    expect(find.widgetWithText(OutlinedButton, 'Show'), findsOneWidget);
-    expect(playButton(), findsNothing, reason: 'what is next is on the board');
+    expect(playLabel(tester), ('Show', 'Show puzzle'));
     w.trainer.putDown();
     await tester.pump();
     expect(playLabel(tester), ('Resume', 'Resume puzzles'));
-    expect(find.text('Puzzles paused'), findsOneWidget);
 
     // A search that finds nothing leaves a sitting to resume.
     await tester.enterText(find.byType(TextField), 'no such opponent');
     await tester.pump();
     expect(find.text('Nothing matches "no such opponent".'), findsOneWidget);
-    expect(
-      tester.widget<FilledButton>(playButton().first).onPressed,
-      isNotNull,
-    );
+    expect(playLabel(tester), ('Resume', 'Resume puzzles'));
     w.trainer
       ..end()
       ..closeRecap();
     await tester.pump();
-    expect(playLabel(tester), ('Play', 'Play 0 puzzles'));
-    expect(find.text('No puzzles to play'), findsOneWidget);
-    expect(tester.widget<FilledButton>(playButton().first).onPressed, isNull);
+    expect(playButton(), findsNothing, reason: 'none to play');
+  });
+
+  testWidgets('one line over the switch, which nothing in it moves or is cut '
+      'by in the narrowest column with large text', (tester) async {
+    await tester.runAsync(loadAppFonts);
+    w.accounts.accounts[GameSite.lichess] = const Account('Me');
+    await w.myGames.load();
+    Future<void> at(double width, double scale) =>
+        pumpPanel(tester, width: width, scale: scale);
+    for (final scale in [1.0, 1.5]) {
+      for (final width in [paneMinWidth, listColumnWidth]) {
+        await at(width, scale);
+        await tester.pump();
+        final reason = '$width at $scale';
+        final tabs = tester.getTopLeft(find.text('Openings'));
+        expect(find.text('Play 4'), findsOneWidget, reason: reason);
+        await w.trainer.start();
+        w.trainer.putDown();
+        await tester.pump();
+        final words = tester.renderObject<RenderParagraph>(find.text('Resume'));
+        expect(words.didExceedMaxLines, isFalse, reason: reason);
+        expect(tester.getTopLeft(find.text('Openings')), tabs, reason: reason);
+        w.trainer
+          ..end()
+          ..closeRecap();
+        await tester.pump();
+        expect(tester.takeException(), isNull, reason: reason);
+      }
+    }
+  });
+
+  testWidgets('its menu has whose games these are, a PGN and the opening '
+      'book, on every part', (tester) async {
+    w.accounts.accounts[GameSite.lichess] = const Account('Me');
+    await w.myGames.load();
+    for (final part in MyGamesPart.values) {
+      await pumpPanel(tester, part: part);
+      await tester.pump();
+      expect(playButton(), findsOneWidget, reason: part.label);
+      await tester.tap(find.byTooltip('More actions'));
+      await tester.pumpAndSettle();
+      expect(find.text('My accounts…'), findsOneWidget);
+      expect(find.text('Edit opening books'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('puzzles that could not be read are said so once on each part, '
+      'to be tried again', (tester) async {
+    final whole = w.store.documents[tacticsRef]!;
+    w.accounts.accounts[GameSite.lichess] = const Account('Me');
+    await w.myGames.load();
+    w.store.documents[tacticsRef] = const Unreadable('no access');
+    await pumpPanel(tester);
+    await tester.pump();
+    expect(find.textContaining('Could not read the puzzles'), findsOneWidget);
+    await pumpPanel(tester, part: MyGamesPart.games);
+    await tester.pump();
+    expect(playButton(), findsNothing);
+    w.store.documents[tacticsRef] = whole;
+    await tester.tap(find.text('Try again').first);
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('Could not read the puzzles'), findsNothing);
+    expect(playButton(), findsOneWidget);
   });
 
   testWidgets('a puzzle clicked in the list is played from, and the one up '
@@ -255,7 +322,7 @@ void main() {
         tester.getTopLeft(find.text(text)).dy,
     ];
     expect(tops, [...tops]..sort());
-    expect(find.text('3 puzzles to play'), findsOneWidget);
+    expect(playLabel(tester), ('Play 3', 'Play 3 puzzles'));
   });
 
   testWidgets('with no set yet it says how to get one, unless the block '
@@ -277,6 +344,7 @@ void main() {
     await w.myGames.load();
     await tester.pump();
     expect(find.text(words), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Get games'), findsOneWidget);
   });
 
   testWidgets('while the first games are gone through it says the puzzles are '

@@ -231,7 +231,7 @@ final class MyGamesView extends ModeView {
 
   @override
   Widget list() => ListenableBuilder(
-    listenable: _requests,
+    listenable: Listenable.merge([_requests, workspace.books]),
     builder: (context, _) => MyGamesPanel(
       games: _training.myGames,
       set: _training.tactics,
@@ -239,11 +239,7 @@ final class MyGamesView extends ModeView {
       shown: _parts.part,
       onPart: _parts.turnTo,
       onPlay: _play,
-      bookChip: BookChip(
-        books: workspace.books,
-        onEdit: _requests.editBooks,
-        small: true,
-      ),
+      tools: bookActions(context, workspace.books, onEdit: _requests.editBooks),
       child: _parts.part == MyGamesPart.puzzles ? _puzzleList() : _gamesList(),
     ),
   );

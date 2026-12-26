@@ -184,10 +184,8 @@ void main() {
   ) async {
     fixture.saveGames([]);
     await pumpPanel(tester);
-    expect(
-      find.text('No games saved yet. Get games above to download them.'),
-      findsOneWidget,
-    );
+    expect(find.text('No games saved yet.'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Get games'), findsOneWidget);
   });
 
   testWidgets('a later comparison that fails says so over the last one, '

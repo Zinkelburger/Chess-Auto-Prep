@@ -247,7 +247,9 @@ void main() {
     ) async {
       w.chapterFiles.listing = Repertoires([folder('New', const [])]);
       await show(tester);
-      expect(today(find.textContaining('Review')), findsNothing);
+      expect(today(find.byType(OutlinedButton)), findsNothing);
+      final button = tester.widget<TodayButton>(find.byType(TodayButton));
+      expect(button.due.inUse, 0, reason: 'counted');
     });
 
     testWidgets('a paused lesson is what there is to go on with', (
@@ -474,7 +476,7 @@ void main() {
       await playOut(tester, lesson);
       expect(find.byType(LessonView), findsOneWidget);
       await turn(tester, 'Edit');
-      expect(today(find.text('Training is paused')), findsNothing);
+      expect(button('Resume'), findsNothing);
       expect(w.lineTrainer.lesson, isNull);
       await turn(tester, 'Train');
       expect(find.textContaining('Paused'), findsNothing);

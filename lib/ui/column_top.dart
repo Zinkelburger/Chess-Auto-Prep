@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'list_sizes.dart';
+import 'longest_fit.dart';
 import 'search_field.dart';
 import 'theme.dart';
 import 'tool_button.dart';
@@ -128,22 +129,25 @@ class ColumnButton extends StatelessWidget {
 
 /// The one thing to do with all of a list, at the end of the line that names
 /// it: small, for the names are what the column is for. Left out, not shown
-/// off, where there is nothing to do.
+/// off, where there is nothing to do. With [short], that is what it says where
+/// the whole [label] has no room.
 class ColumnAction extends StatelessWidget {
   const ColumnAction({
     super.key,
     required this.label,
+    this.short,
     required this.tooltip,
     required this.onPressed,
   });
 
   final String label;
+  final String? short;
   final String tooltip;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(Space.xs),
+    padding: const EdgeInsets.symmetric(vertical: Space.xs),
     child: Tooltip(
       message: tooltip,
       child: OutlinedButton(
@@ -152,12 +156,12 @@ class ColumnAction extends StatelessWidget {
           textStyle: Theme.of(
             context,
           ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-          padding: const EdgeInsets.symmetric(horizontal: Space.s),
+          padding: const EdgeInsets.symmetric(horizontal: columnActionInset),
           minimumSize: const Size(0, Space.xl),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           visualDensity: VisualDensity.standard,
         ),
-        child: Text(label, maxLines: 1),
+        child: LongestFit(choices: [label, ?short], style: null),
       ),
     ),
   );

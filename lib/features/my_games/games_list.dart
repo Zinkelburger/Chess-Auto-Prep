@@ -153,8 +153,9 @@ class _GamesListState extends State<GamesList> {
       'Reading your games and repertoires…',
     ),
     BookNoAccounts() => const SizedBox.shrink(),
-    BookChecked(:final games) when games.isEmpty => const ListMessage(
-      'No games saved yet. Get games above to download them.',
+    BookChecked(:final games) when games.isEmpty => ListMessage(
+      'No games saved yet.',
+      action: GetGamesButton(games: widget.games),
     ),
     final BookChecked checked => _checked(checked),
   };

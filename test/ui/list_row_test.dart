@@ -200,6 +200,31 @@ void main() {
         expect(shown(tester, 'Najdorf'), isFalse);
       });
 
+      testWidgets('forgets the pointer and the menu when the row has none for '
+          'a while', (tester) async {
+        final mouse = await two(tester);
+        Future<void> row({required bool withMenu}) => _show(
+          tester,
+          ListRow(
+            onTap: () {},
+            menu: withMenu ? menu() : null,
+            child: const Text('Najdorf'),
+          ),
+        );
+        await row(withMenu: true);
+        await tester.tap(find.text('Najdorf'), buttons: kSecondaryButton);
+        await mouse.moveTo(tester.getCenter(find.text('Najdorf')));
+        await tester.pumpAndSettle();
+        expect(shown(tester, 'Najdorf'), isTrue);
+        await row(withMenu: false);
+        await tester.pumpAndSettle();
+        await mouse.moveTo(const Offset(700, 500));
+        await row(withMenu: true);
+        await tester.pumpAndSettle();
+        expect(find.text('Rename…'), findsNothing);
+        expect(shown(tester, 'Najdorf'), isFalse);
+      });
+
       testWidgets('is there for a screen reader on every row', (tester) async {
         final semantics = tester.ensureSemantics();
         await two(tester);

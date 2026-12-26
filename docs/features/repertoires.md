@@ -42,9 +42,9 @@ the outline share one column as two pages, `Repertoires` and `Chapters`.
   lines are counted there is no button. It starts a sitting over the opening
   book in use; resting on it says how many and of which book, and for `Learn`
   how many come due tomorrow. Paused chapters, excluded lines and model games
-  are not counted. A narrow column or large text puts it under the tabs.
-  `Training progress could not be read` with `Try again` stands under the line
-  while that is so.
+  are not counted. Where the tabs leave no room, in a narrow column or with
+  large text, it is at the foot of the column. `Training progress could not be
+  read` with `Try again` stands under the line while that is so.
 - **Search** — `Search repertoires` filters names as typed; at its end a `+`
   (`New repertoire…`) and a `⋯` (`More actions`): `Opening book: <name>…`,
   which opens a searchable list to use another (once there is a book), `Edit
@@ -302,8 +302,8 @@ A sitting that is not over comes back up instead of being replaced.
 opening book…` → a name → the book opens, empty; it becomes the one in use
 when none was → `A book named "X" already exists.`, `Could not make the book.`
 
-**Edit opening books** — the list's `⋯`, the pencil beside a book chip (Train,
-the explorer's `Book`, the viewer's `My books`, My games), Players'
+**Edit opening books** — the list's `⋯`, My games' `⋯`, the pencil beside a book chip
+(Train, the explorer's `Book`, the viewer's `My books`), Players'
 `Choose book`, or Actions → this mode with the books in the list column. A
 click on a book shows its boxes; its chapters open on the board from there.
 
@@ -315,7 +315,7 @@ included. A part-ticked box ticks the rest; a ticked one takes the folder out.
 their own). Unticking one chapter of a whole repertoire, or of a file ticked
 before it had chapter names, keeps the others ticked one by one.
 
-**Use / Stop using** — here, from the list's `⋯` or from a book chip; the book
+**Use / Stop using** — here, from the list's or My games' `⋯` or from a book chip; the book
 in use changes for every reader at once.
 
 **Rename / delete a book** — `Rename opening book`; `Delete opening book “X”?`

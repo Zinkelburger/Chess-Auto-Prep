@@ -16,8 +16,8 @@ import 'mode.dart';
 /// alone at the right end (owner, 2026-09-22), and the rest of the row is
 /// empty. The button that hides the list pane and brings it back is the first
 /// in the row, over the pane: one place whether the pane is there or not, off
-/// in a mode without one, so nothing after it moves. The window's [status] sentence takes the empty middle, so it never pushes the
-/// page down.
+/// in a mode without one, so nothing after it moves. The window's [status]
+/// sentence takes the empty middle, so it never pushes the page down.
 class TopBar extends StatelessWidget {
   const TopBar({
     super.key,

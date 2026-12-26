@@ -188,7 +188,8 @@ Dark blue-grey neutrals with a single clear blue; all other colour is semantic.
 
 ## Layout
 
-The window is a top bar (the `«` that hides the list column and brings it back, mode name, Actions, Settings), a document tab strip,
+The window is a top bar (the `«` that hides the list column and brings it back,
+mode name, Actions, Settings), a document tab strip,
 an optional left list column, then the workspace: the board column beside the
 reading card's panes. The board and the card start on one line, with the same
 16px around and between them; that gutter is the divider, and no line is drawn
@@ -346,7 +347,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 
 ### Lists and tables
 - **Column top:** the list column of every mode with files starts the same way, each line of a fixed height, so a filter turned on or a count that comes late moves no row:
-  1. `pane_header`, 40px: the back arrow when there is a list to go back to, the name of what is listed in Ink (whole on hover), then what is done to the whole of it, a `⋯` (or the one button there is), and at the end of the line the one thing to do with all of it, a `ColumnAction` (`Review 2`, `Train`): small, outlined, its label the whole message and the rest on hover. It is left out, never shown off or replaced by a sentence, when there is nothing to do. Two pages in one column have their tabs in place of the name.
+  1. `pane_header`, 40px: the back arrow when there is a list to go back to, the name of what is listed in Ink (whole on hover), then what is done to the whole of it, a `⋯` (or the one button there is), and at the end of the line the one thing to do with all of it, a `ColumnAction` (`Review 2`, `Play 12`, `Train`): small, outlined, its label the whole message and the rest on hover. It is left out, never shown off or replaced by a sentence, when there is nothing to do. Two pages in one column have their tabs in place of the name, and where those leave no room the button is at the foot of the column, so that no row moves as it comes and goes.
   2. `SummaryLine`, 40px, only where a sum is worth a line of its own (`827 games`, `13 of 827` with the ✕ that clears the filter).
   A column that lists more than one thing (My games) has its segments here.
   3. `SearchLine`: the search, the filter button (blue while on), then the `+`. A `+` always makes a new one of what is listed, never a menu. A column with tabs for a name has its `⋯` after it.

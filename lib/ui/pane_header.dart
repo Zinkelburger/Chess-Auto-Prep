@@ -62,7 +62,10 @@ class PaneHeader extends StatelessWidget {
               ],
             ),
           ),
-          ?trailing,
+          if (trailing case final trailing?) ...[
+            const SizedBox(width: Space.xs),
+            trailing,
+          ],
         ],
       ),
     ),

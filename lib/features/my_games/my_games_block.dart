@@ -14,7 +14,6 @@ import '../../ui/menu_entry.dart';
 import '../../ui/pane_header.dart';
 import '../../ui/problem_line.dart';
 import '../../ui/row_actions.dart';
-import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../../ui/toggle_chip.dart';
 import '../../ui/tool_button.dart';
@@ -22,19 +21,31 @@ import 'add_pgn.dart';
 import 'my_games.dart';
 import 'my_games_words.dart';
 
-/// The top of the My games column: its name with the one button that fetches
-/// and reviews the games, and in its `⋯` whose games these are and the way in
-/// for a PGN; then, once there is something to say, where the fetching
-/// stands. With no username yet it is only the way to add one.
+/// The top of the My games column: its name with the button that fetches and
+/// reviews the games, its `⋯` with whose games these are, the way in for a PGN
+/// and the opening book they are read against, and the [action] at the end;
+/// then, once there is something to say, where the fetching stands. With no
+/// username yet it is only the way to add one.
 class MyGamesBlock extends StatelessWidget {
-  const MyGamesBlock({super.key, required this.games, this.primary = true});
+  const MyGamesBlock({
+    super.key,
+    required this.games,
+    this.primary = true,
+    this.tools = const [],
+    this.action,
+  });
 
   final MyGames games;
 
-  /// Whether getting the games is the thing to do in the column. Where
-  /// there are puzzles to play it is not, and its button steps back so
-  /// Play is the one filled button.
+  /// Whether saying whose games these are is the thing to do in the column:
+  /// it is not where there are puzzles to play.
   final bool primary;
+
+  /// Rows for the end of the `⋯`: what to do with the opening book.
+  final List<Widget> tools;
+
+  /// The one thing to do with all of it, a [ColumnAction]; null for nothing.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -49,23 +60,31 @@ class MyGamesBlock extends StatelessWidget {
               'My games',
               actions: [
                 if (setUp) ...[
-                  _Transport(
-                    games: games,
-                    primary: primary,
-                    symbol:
-                        room.maxWidth <
-                        myGamesHeaderBreak * textScaleOf(context),
-                  ),
+                  _Transport(games: games),
                   RowActions(
-                    tooltip: 'Accounts and PGN files',
+                    tooltip: 'More actions',
                     extent: const Size(rowMenuWidth, columnButtonSize),
-                    children: menuEntries([
-                      if (games.files != null) _addPgn(context),
-                      _accounts(context),
-                    ]),
+                    children: [
+                      ...menuEntries([
+                        if (games.files != null) _addPgn(context),
+                        _accounts(context),
+                      ]),
+                      ...tools,
+                    ],
                   ),
                 ],
               ],
+              trailing: switch (action) {
+                // What the buttons before it leave, so that its label is the
+                // short one before anything is cut.
+                final action? => ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: room.maxWidth - (setUp ? _buttons : _edges),
+                  ),
+                  child: action,
+                ),
+                null => null,
+              },
             ),
           ),
           if (games.accountProblem case final problem?)
@@ -78,6 +97,10 @@ class MyGamesBlock extends StatelessWidget {
       );
     },
   );
+
+  /// The room around the name and the action, and the buttons between them.
+  static const _edges = Space.m + 2 * Space.xs;
+  static const _buttons = _edges + Space.xs + columnButtonSize + rowMenuWidth;
 
   AppAction _addPgn(BuildContext context) => AppAction(
     'Add PGN…',
@@ -202,76 +225,81 @@ class TimeControls extends StatelessWidget {
   }
 }
 
-/// Get games, Pause while it runs, Resume after a pause.
+/// Get games, Pause while it runs, Resume after a pause: one symbol in one
+/// place, so that nothing moves and the keyboard stays on it as it changes.
 class _Transport extends StatelessWidget {
-  const _Transport({
-    required this.games,
-    required this.primary,
-    required this.symbol,
-  });
+  const _Transport({required this.games});
 
   final MyGames games;
-  final bool primary;
-
-  /// Drawn as its symbol: a column too narrow for the word.
-  final bool symbol;
 
   @override
   Widget build(BuildContext context) {
-    final pausing = switch (games.status) {
-      MyGamesDownloading(:final pausing) => pausing,
-      MyGamesReviewing(:final pausing) => pausing,
-      _ => false,
-    };
-    final (label, tip, icon) = games.running
-        ? (
-            'Pause',
-            'Stop after the game being looked at; press again to carry on',
-            AppIcons.pause,
-          )
-        : games.queued > 0
-        ? (
-            'Resume',
-            games.queued == 1
-                ? 'Carry on with the 1 game still to look at'
-                : 'Carry on with the ${games.queued} games still to look at',
-            AppIcons.run,
-          )
-        : (
-            'Get games',
-            'Get the games you played since the last time and turn your '
-                'mistakes in them into puzzles',
-            AppIcons.download,
-          );
-    final onPressed = pausing
-        ? null
-        : games.running
-        ? games.pause
-        : games.savingAccounts
-        ? null
-        : () => unawaited(games.start());
-    if (symbol) {
-      return ToolButton(
-        icon: icon,
-        tooltip: '$label\n$tip',
-        extent: const Size.square(columnButtonSize),
-        onPressed: onPressed,
-      );
-    }
-    const style = ButtonStyle(
-      visualDensity: VisualDensity.compact,
-      padding: WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: Space.s),
-      ),
-    );
-    final words = Text(label);
-    return Tooltip(
-      message: tip,
-      child: primary
-          ? FilledButton(onPressed: onPressed, style: style, child: words)
-          : TextButton(onPressed: onPressed, style: style, child: words),
+    final (:label, :tip, :icon, :run) = _transport(games);
+    return ToolButton(
+      icon: icon,
+      tooltip: '$label\n$tip',
+      extent: const Size.square(columnButtonSize),
+      onPressed: run,
     );
   }
+}
+
+/// The same button in words, for a list with nothing in it; no room taken
+/// while the games are on their way.
+class GetGamesButton extends StatelessWidget {
+  const GetGamesButton({super.key, required this.games});
+
+  final MyGames games;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: games,
+    builder: (context, _) {
+      if (games.running) return const SizedBox.shrink();
+      final (:label, :tip, icon: _, :run) = _transport(games);
+      return Tooltip(
+        message: tip,
+        child: OutlinedButton(onPressed: run, child: Text(label)),
+      );
+    },
+  );
+}
+
+({String label, String tip, IconData icon, VoidCallback? run}) _transport(
+  MyGames games,
+) {
+  final pausing = switch (games.status) {
+    MyGamesDownloading(:final pausing) => pausing,
+    MyGamesReviewing(:final pausing) => pausing,
+    _ => false,
+  };
+  if (games.running) {
+    return (
+      label: 'Pause',
+      tip: 'Stop after the game being looked at; press again to carry on',
+      icon: AppIcons.pause,
+      run: pausing ? null : games.pause,
+    );
+  }
+  final start = games.savingAccounts ? null : () => unawaited(games.start());
+  if (games.queued > 0) {
+    return (
+      label: 'Resume',
+      tip: games.queued == 1
+          ? 'Carry on with the 1 game still to look at'
+          : 'Carry on with the ${games.queued} games still to look at',
+      icon: AppIcons.run,
+      run: start,
+    );
+  }
+  return (
+    label: 'Get games',
+    tip:
+        'Get the games you played since the last time and turn your '
+        'mistakes in them into puzzles',
+    icon: AppIcons.download,
+    run: start,
+  );
 }
 
 /// The way in for games no site has: over the board, above all.

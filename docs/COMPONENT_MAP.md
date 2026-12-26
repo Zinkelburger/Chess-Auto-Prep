@@ -246,7 +246,8 @@ comes back to the level it was left on, and Back and Forward keep the id.
   chapter navigation share one column with Repertoires/Chapters tabs
   (`NavigationPages`); wider windows show both columns. Both pages retain their
   search and selection while switching or resizing, and what is due ends the
-  line of their tabs (`ModeView.pagedList`). Hiding the compact column
+  line of their tabs, or the column where that has no room
+  (`ModeView.pagedList`). Hiding the compact column
   hides both pages; Positions selects the list page. Full names remain available
   in tooltips, and outline rows grow with larger text.
   The gap between two panes is a divider: dragged, it sets
