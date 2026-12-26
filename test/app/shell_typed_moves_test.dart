@@ -341,7 +341,7 @@ void main() {
       tester,
     ) async {
       await openKid(tester);
-      await tester.tap(find.text('Actions'));
+      await tester.tap(find.text('File'));
       await tester.pumpAndSettle();
       await type(tester, 'c5');
       expect(w.session.cursor.value, const NodePath.root());
