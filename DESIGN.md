@@ -218,8 +218,10 @@ the outline, which opens beside the list at 1480px).
 A divider that was dragged keeps the player's share; a double click gives it back.
 
 Panes split right or below from a tab's context menu, 8px apart; each has a
-browser-style tab strip (34px tabs, the chosen one filled). Repertoires starts
-split on Read and Edit: Moves on the left, Expectimax on the right; the book
+browser-style tab strip (34px tabs, the chosen one filled). A mode starts as one
+pane, its tools tabs in it, at every window width: two panes beside a board
+each come out too narrow to read. Side by side is the player's own choice.
+Repertoires starts with Moves up and Expectimax a tab beside it; the book
 opens under the moves from its button.
 
 Spacing is a five-step scale (4, 8, 12, 16, 24); every gap is one of them,
@@ -233,8 +235,9 @@ panes' least, including nested splits, while keeping the player's saved
 proportions for wider windows. Minimums keep content usable: 180px for a list,
 140px for a pane's height, 320px for the board column, 320px for the reading card,
 240px for a pane beside another, grown with the text. A
-tool picked while the card is one pane opens under it with the larger part of
-the height, and is laid out to work there. A pane shorter
+tool picked while a page or a lesson has the card alone opens under it with the
+larger part of the height, and is laid out to work there; where the pane has
+tabs already it is one more. A pane shorter
 than its content's minimum scrolls as a whole rather than squeezing a list to
 nothing, and whatever in the card holds more than it shows keeps a thin
 scrollbar in sight. Rows are fixed: 34px list rows, 28px engine and reply rows, 32px
@@ -369,11 +372,12 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Book mark** (`BookMark`): in any table of statistics, a small muted tick beside a move the player's own book plays from here; resting on it names the chapters and shows their notes, at most 320px wide. It has no colour of its own and its slot is kept in every row, so moves line up. A move the book plays and the table has no game of is a row of its own after the counted ones, with a muted `–` for its count. In a table of one opponent's games, `gap` in small ink stands in the next slot of a common reply the book does not answer.
 
 ### Tool panes (Expectimax is the pattern)
-- **Bar:** a fixed-height row that never reflows: the pane's one action (a button that keeps its place and width whatever it says: Expectimax, Pause, Resume, Deeper — Resume only where there is something left to go on with), the one or two values changed on every use, an icon for the list the pane's results feed (Positions) and a gear at the end.
-- **Status:** one fixed-height line under the bar: what will run, then progress, then the outcome or the problem, in as few words as fit (`Maia 2200 · best 4 moves`, `Depth 3 (40%) · 95 positions`, then `Finished depth 8 · 412 positions`); where the words are a shorthand, resting on the line says them as a sentence. A line of facts that is too long drops whole facts from its end (`longest_fit`), never cuts one short, and says all of them on hover. A secondary action for the running state, or the way into the outcome's results (`Next trap`), sits at its end. A fact that frames the whole pane sits at its start as a text button that names it and changes it (Expectimax: the side prepared, which turns the board).
+- **Bar:** a fixed-height row that never reflows: the pane's one action (a button that keeps its place and width whatever it says: Expectimax, Pause, Resume, Deeper — Resume only where there is something left to go on with), an icon for the list the pane's results feed (Positions) and a gear at the end.
+- **Sentence:** until there are results, the pane says what its action will do as one plain sentence, a clause to a line, whose values are typed where they stand (`For Black compare the best 4 moves / against players rated 2200 as Maia predicts them / looking ahead until paused`). Every value is named by the words around it, never by a label or an abbreviation; one that has no part in the run is not there; one with no number says in words what that means. Its boxes are as wide as their longest value and as tall as a line of the sentence. No value is on the screen a second time. Results take the sentence's room, and the gear brings it back.
+- **Status:** one fixed-height line under the bar: what the action tells, then progress, then the outcome or the problem, in as few words as fit (`Shows what each move here should score in a game`, `Depth 3 (40%) · 95 positions`, then `Finished depth 8 · 412 positions`); resting on an outcome says what was run. A line of facts that is too long drops whole facts from its end (`longest_fit`), never cuts one short, and says all of them on hover. A secondary action for the running state, or the way into the outcome's results (`Next trap`), sits at its end. A fact that frames the whole pane sits at its start as a text button that names it and changes it (Expectimax: the side its results are for, which turns the board).
 - **Line:** over the table, the result as one engine-style row (`move_line_row`, shared with the engine pane): the position's score in a left gutter, then the moves, each a click that plays the line that far; a chevron opens a long line out.
 - **Value table:** a fixed header and 32px rows; the move takes the room left by fixed mono gutters (48px share, 56px values). A score for the side being prepared is a percentage of the points (`47.7%`), that side's own; an engine's evaluation is in pawns from White's side, everywhere. A pane too narrow drops whole columns rather than squeezing any, first what another row or pane also says (the likeliest reply, then the engine), never the ones the pane is for, and a column with nothing in any row is left out rather than shown as dashes. A value the search does not hold reads a muted `–`, never a blank cell. A mark such as the trap's `?` says what it means on hover, and the column header explains it. What lies below a row is said in the label style beside the move (`2 traps`), with the rest on hover; it gives way first when the move's column is tight.
-- **Gear:** swaps the pane's content in place for the remaining settings, one named row each with a one-line explanation on screen, and back. The same rows appear as a Settings group and write the same saved values. While the action runs they are shown but locked, with one line saying why.
+- **Gear:** adds under the sentence the settings that are rarely changed, one named row each with a one-line explanation on screen; over results it puts both in their place, and back. The same rows appear as a Settings group and write the same saved values. While the action runs they are shown but locked, with one line saying why.
 
 ### Engine lines
 - **Style:** an inline bar, not a Lichess headline: a small switch and status, then 28px rows with a 54px score gutter and the moves after it. Resting on a move draws the line's first move on the board, and floats the board of a later one.

@@ -391,7 +391,7 @@ List<SettingRow> _repertoireRows(Settings s, _Change change) => [
     hint: SearchSettingCopy.model.$2,
   ),
   SettingRow(
-    'Opponent rating',
+    SearchSettingCopy.opponentRating,
     NumberSetting(
       value: s.opponentElo,
       min: Settings.minElo,
@@ -493,15 +493,13 @@ List<SettingRow> _expectimaxRows(Settings s, _Change change) {
       change((now) => now.copyWith(expectimax: edit(now.expectimax)));
   return [
     SettingRow(
-      'Method',
+      SearchSettingCopy.method.$1,
       ChoiceSetting(
-        options: [
-          for (final m in SearchMethod.values)
-            (m, m.labelWith(s.opponentModel)),
-        ],
+        options: [for (final m in SearchMethod.values) (m, m.label)],
         value: e.method,
         onChanged: (m) => set((now) => now.copyWith(method: m)),
       ),
+      hint: SearchSettingCopy.method.$2,
     ),
     SettingRow(
       SearchSettingCopy.replies.$1,

@@ -100,8 +100,12 @@ the outline share one column as two pages, `Repertoires` and `Chapters`.
   problem line with `Retry save`. With none: `An opening book is the
   repertoires and chapters you mean to play.` with `New opening book…`.
 - **Workspace** — board and the action panes; on Edit the strip under the
-  panes has the move's note, at the start the chapter introduction. Read and Edit open two panes:
-  `Moves` on the left, `Expectimax` on the right and selected; the book
+  panes has the move's note, at the start the chapter introduction. Read and Edit open one pane at
+  any width, with the tabs `Moves` (up) and `Expectimax`; a tool picked from
+  its `+` is one more tab, and a tab splits off to stand beside or under the
+  others (`Split right`). A layout saved while Moves and Expectimax stood side
+  by side by default (2.1.2 and before), its divider not moved and no tool opened, opens as the tabs with its
+  board size and book kept; any other saved layout opens as it was left. The book
   button under the panes opens the Explorer under the moves, shut at first, and
   brings the moves up first where another tab has their place. Also
   available from a pane's `+`: `Notes`, `Replies`, `Audit`, `Analysis`, `Game
@@ -148,9 +152,9 @@ open), `Open PGN file…` (Ctrl+O), `Paste PGN as repertoire` (Ctrl+V), `Save a
 copy…` (a copy beside the file, under a name asked for) or, on the analysis
 board, `Save to repertoire…`; Board — `Flip board`, `New analysis tab`, `Edit
 position…`, `Paste FEN`, `Copy FEN`, `Copy game PGN`; Repertoire —
-`Expectimax from here`, `Next gap`, `Audit this chapter`, `Play as Black` /
-`Play as White`, or on Train `Learn` and `Review`. On the analysis board
-Repertoire has the first.
+`Expectimax from here`, `Add to <chapter>` (on a draft), `Next gap`, `Audit
+this chapter`, `Play as Black` / `Play as White`, or on Train `Learn` and
+`Review`. On the analysis board Repertoire has the first.
 
 **New repertoire** — list `+` or `New repertoire…` → `Create repertoire` name
 dialog → `<name>/Main.pgn` with no side, opened at once (the side question

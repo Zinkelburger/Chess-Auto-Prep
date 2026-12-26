@@ -20,6 +20,7 @@ import '../workspace/document/session_results.dart';
 import '../workspace/workspace.dart';
 import '../workspace/workspace_tabs.dart';
 import 'document_views.dart';
+import 'draft_lines.dart';
 import 'mode.dart';
 import 'mode_view.dart';
 import 'read_edit.dart';
@@ -29,8 +30,8 @@ import 'workspace_requests.dart';
 /// Repertoires, seen from one side of `Read | Edit | Train`: the same list
 /// on the left and the same documents, with a card of its own for reading
 /// and building and one for training. A file opened or pasted here becomes a
-/// repertoire. A tool picked while the card is one pane opens under it, so
-/// the moves or the lesson stay in view.
+/// repertoire. A tool picked over a lesson opens under it, so the lesson stays
+/// in view; on Read and Edit it is one more tab.
 abstract base class _RepertoireView extends DocumentModeView {
   _RepertoireView(
     super.workspace,
@@ -232,6 +233,19 @@ final class RepertoiresView extends _RepertoireView {
         workspace.fill.canStart ? menu.dialogs.search : null,
         menu: TopMenu.repertoire,
       ),
+      // The Expectimax tab has the button; a draft may open on its moves.
+      if (draftOffer(
+            session: session,
+            library: _modes.library,
+            requests: requests,
+            fill: workspace.fill,
+          )
+          case final offer?)
+        AppAction(
+          'Add to ${offer.chapter}',
+          offer.add,
+          menu: TopMenu.repertoire,
+        ),
       // The analysis board is no repertoire: no gaps, no audit and no side.
       if (chapter != null) ...[
         AppAction(

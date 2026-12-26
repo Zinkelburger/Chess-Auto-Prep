@@ -4,15 +4,12 @@ import 'evaluation_source.dart';
 /// What a search builds: expectimax against the human model, or ChessDB's
 /// objectively best book (`mainline_book.dart`).
 enum SearchMethod {
-  practical,
-  mainline;
+  practical('Against players'),
+  mainline('ChessDB mainline');
 
-  /// What the method is called when [model] is the opponent model:
-  /// `Maia practical`, `DSC practical`, `ChessDB mainline`.
-  String labelWith(OpponentModel model) => switch (this) {
-    practical => '${model.label} practical',
-    mainline => 'ChessDB mainline',
-  };
+  const SearchMethod(this.label);
+
+  final String label;
 }
 
 /// Where the search learns which replies the opponent plays and how often:
@@ -95,7 +92,7 @@ final class ExpectimaxOptions {
 
   static const defaults = ExpectimaxOptions();
 
-  /// The Later moves count older settings saved when none was chosen.
+  /// The moves compared later older settings saved when none was chosen.
   static const _oldDefaultLater = 4;
 
   /// The range a search's depth may be set to, when it is set at all.
@@ -175,7 +172,7 @@ final class ExpectimaxOptions {
   };
 
   /// Reads [value]; a field that is missing, of the wrong type or out of
-  /// range keeps its default. Later moves are read from `laterMoves`; older
+  /// range keeps its default. Moves compared later are read from `laterMoves`; older
   /// settings wrote `candidateMoves`, saved whether or not it was chosen,
   /// so its old default of four is not taken as a choice, but any other
   /// count is the user's and is kept.

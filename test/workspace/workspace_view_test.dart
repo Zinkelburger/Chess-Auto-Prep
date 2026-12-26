@@ -34,6 +34,7 @@ import 'package:chess_auto_prep/workspace/reading/reading_header.dart';
 import 'package:chess_auto_prep/workspace/search/fill_gaps.dart';
 import 'package:chess_auto_prep/workspace/search/fill_states.dart';
 import 'package:chess_auto_prep/workspace/search/finds.dart';
+import 'package:chess_auto_prep/workspace/search/search_sentence.dart';
 import 'package:chess_auto_prep/workspace/workspace.dart';
 import 'package:chess_auto_prep/workspace/workspace_hooks.dart';
 import 'package:chess_auto_prep/workspace/workspace_keys.dart';
@@ -337,7 +338,7 @@ void main() {
     layout.pane(0).show(WorkspaceTab.search);
     await tester.pumpAndSettle();
     expect(find.byType(ExplorerPane), findsNWidgets(3));
-    expect(find.widgetWithText(TextField, 'Depth'), findsOneWidget);
+    expect(find.byType(SearchSentence), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

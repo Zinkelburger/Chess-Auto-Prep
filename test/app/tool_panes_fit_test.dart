@@ -21,6 +21,17 @@ import '../support/window_fixture.dart';
 
 Finder _pane(int index) => find.byKey(ValueKey('action-pane-$index'));
 
+ActionLayout _layoutOf(WidgetTester tester) =>
+    tester.widget<ActionPanes>(find.byType(ActionPanes)).layout;
+
+/// Expectimax split off to the right of Moves, as its tab's menu does it.
+Future<ActionLayout> _sideBySide(WidgetTester tester) async {
+  final layout = _layoutOf(tester)
+    ..split(0, WorkspaceTab.search, PaneSplitDirection.right, from: 0);
+  await tester.pumpAndSettle();
+  return layout;
+}
+
 void main() {
   late WindowFixture w;
   setUpAll(loadAppFonts);
@@ -91,7 +102,7 @@ void main() {
       matching: find.byType(TextField),
     );
     await tester.enterText(chapterSearch, 'Main');
-    final layout = tester.widget<ActionPanes>(find.byType(ActionPanes)).layout;
+    final layout = await _sideBySide(tester);
     layout.resize(layout.root as ActionPaneSplit, 0.6);
     final snapshot = layout.snapshot();
     await tester.binding.setSurfaceSize(const Size(1680, 1000));
@@ -136,7 +147,7 @@ void main() {
     await chooseAction(tester, TopMenu.view, 'Reset layout');
     expect(tester.widget<NavigationPages>(navigation).selected, 1);
     expect(layout.boardFraction, isNull);
-    expect((layout.root as ActionPaneSplit).share, 0.5);
+    expect(layout.count, 1, reason: 'one pane with tabs');
     expect(tester.takeException(), isNull);
   });
 
@@ -148,6 +159,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await open(tester, Mode.repertoires, const Size(1280, 720));
     expect(find.byType(NavigationPages), findsOneWidget);
+    await _sideBySide(tester);
     // There is no room for both side by side, so each has the whole width.
     final (moves, search) = (
       tester.getRect(_pane(0)),
@@ -180,10 +192,7 @@ void main() {
     ) async {
       await tester.runAsync(loadAppFonts);
       await open(tester, mode, const Size(1280, 720));
-      final layout = tester
-          .widget<ActionPanes>(find.byType(ActionPanes))
-          .layout;
-      layout.joinAll();
+      final layout = _layoutOf(tester)..joinAll();
       for (final tab in layout.pane(0).tabs) {
         if (tab.id == WorkspaceTab.moves || !layout.canSplit(tab.id)) continue;
         layout.split(0, tab.id, PaneSplitDirection.right);
@@ -216,10 +225,16 @@ void main() {
   for (final window in [const Size(1280, 720), const Size(1280, 800)]) {
     final name = '${window.width.round()}×${window.height.round()}';
 
-    testWidgets('at $name Repertoires with a chapter open gives Moves and '
-        'Expectimax readable room beside compact navigation', (tester) async {
+    testWidgets('at $name Repertoires with a chapter open has Moves and '
+        'Expectimax in one pane as wide as the card; split, each has '
+        'readable room', (tester) async {
       await open(tester, Mode.repertoires, window);
       expect(find.byType(OutlinePanel), findsOneWidget);
+      final layout = _layoutOf(tester);
+      expect(layout.count, 1);
+      expect(layout.openIn(0), [WorkspaceTab.moves, WorkspaceTab.search]);
+      expect(tester.getRect(_pane(0)).width, greaterThan(400));
+      await _sideBySide(tester);
       final moves = tester.getRect(_pane(0));
       final search = tester.getRect(_pane(1));
       expect(find.byType(NavigationPages), findsOneWidget);
