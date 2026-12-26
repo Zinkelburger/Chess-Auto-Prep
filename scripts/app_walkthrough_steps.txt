@@ -3,7 +3,8 @@
 # [Section]     may be run alone (--only), so it starts by going to its mode
 # step-name     the picture's name
 #   command     an app_driver.py command, or
-#               mode NAME, menu TARGET (a right click), pause SECONDS
+#               mode NAME, menu TARGET (a right click), pause SECONDS, or
+#               row NAME (in a list, not the tab over it that says the same)
 #   try ...     a command whose exact target is only there at some sizes
 #   when FILE   leave the step out when Documents has no such file
 #   then ...    done after the picture, to clear the way
@@ -145,7 +146,7 @@ train-home
   wait text=Petroff
   type text=Petroff tooltip="Search repertoires"
   pause 1
-  try tap text=Petroff
+  row Petroff
   pause 1
   tap text="First steps"
   tap text=Train

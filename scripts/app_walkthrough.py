@@ -115,6 +115,13 @@ def perform(line: str) -> bool:
         if not rows:
             raise Missed(f"no mode {plain}")
         call("tap", x=rows[-1][0], y=rows[-1][1] + rows[-1][3] / 2)
+    elif cmd == "row":
+        # What a list has, not the tab over it that says the same.
+        rows = [i["rect"] for i in call("dump")["items"]
+                if i["kind"] == "text" and i["value"] == " ".join(plain) and i["rect"][1] > 76]
+        if not rows:
+            raise Missed(f"no row {plain}")
+        call("tap", x=rows[0][0] + 4, y=rows[0][1] + rows[0][3] / 2)
     elif cmd == "menu":
         return reach("tap", {"button": "secondary", **args})
     elif cmd == "pause":
