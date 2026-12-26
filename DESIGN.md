@@ -192,9 +192,10 @@ The window is a top bar (mode name, Actions, Settings), one row of tabs in the
 same place in every mode, and under it the mode's page, or an optional left list
 column and the workspace: the board column beside the reading card's panes. The
 board and the card start on one line, with the same 16px around and between
-them; that gutter is the divider, and no line is drawn in it. The sentence about the last action sits
-in the top bar's empty middle on one line (all of it on hover), in the error
-colour only when the action could not be done; it never pushes the page down.
+them; that gutter is the divider, and no line is drawn in it. The sentence
+about the last action sits in the top bar's empty middle on one line (all of it
+on hover), in the error colour only when the action could not be done; it never
+pushes the page down.
 
 **The board's size** is one rule in every mode (`workspace/board/board_room.dart`):
 as large as the height leaves over what is under it, in what the card leaves of

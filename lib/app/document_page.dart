@@ -145,7 +145,7 @@ final class _TabWords {
   String boardName(Iterable<_DocumentPage> pages) {
     final taken = {
       for (final page in pages)
-        if (!page.closing) page.title,
+        if (!page.closing) _ownName(page),
     };
     var name = boards.analysisBoardName;
     for (var n = 2; taken.contains(name); n++) {
