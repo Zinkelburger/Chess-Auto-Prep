@@ -106,8 +106,8 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   final _editing = ValueNotifier(false);
   final _editingIn = <ModeView, bool>{};
 
-  /// The words and the focus of the move field under the board, which a
-  /// lesson reaches as well as the field.
+  /// The move being typed: the workspace's keys and a lesson type it, the
+  /// board shows and plays it.
   final _moves = MoveEntry();
 
   /// Who holds the board: a lesson first, then its recap, a puzzle, and the
@@ -606,6 +606,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
               session: _boardWorkspace.session,
               editing: _boardEditing,
               tabs: _tabs,
+              moves: _moves,
               extra: _keys.all(context),
               leave: _keys.leave,
               save: _inspecting ? null : _saveHeld,

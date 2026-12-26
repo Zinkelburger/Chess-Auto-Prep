@@ -339,15 +339,14 @@ void main() {
   });
 
   testWidgets('the crosshair keeps the threat choice, which the analysis '
-      'follows; it waits for the engine', (tester) async {
+      'follows; it is there while the engine is on', (tester) async {
     // The window's wiring: the analysis follows the setting.
     settings.addListener(
       () => analysis.showThreat(settings.value.engineThreat),
     );
     await pump(tester);
     final crosshair = find.byTooltip('Show threat');
-    final button = find.widgetWithIcon(IconButton, Icons.gps_fixed);
-    expect(tester.widget<IconButton>(button).onPressed, isNull);
+    expect(crosshair, findsNothing);
     await analysis.enable();
     await tester.pump();
     await tester.tap(crosshair);

@@ -121,6 +121,12 @@ def perform(line: str) -> bool:
         time.sleep(float(plain[0]))
     elif cmd == "press":
         call("press", name=plain[0])
+    elif cmd == "move":
+        # Typed as a player does, on whatever has the keys.
+        for letter in plain[0]:
+            call("press", name=letter, settle="false")
+        if args.get("settle") != "false":
+            call("settle")
     else:
         return reach(cmd, args)
     return False

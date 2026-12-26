@@ -10,7 +10,7 @@ enum KeyPlace {
   squares('Chessboard square focus'),
   tabs('Focused tabs and list rows'),
   comment('Comment box'),
-  moveBox('Move box'),
+  moveBox('Typed move'),
   trainer('Training'),
   bughouse('Bughouse');
 
@@ -122,6 +122,10 @@ enum AppKey {
   flip('Flip board', KeyPlace.board, [
     SingleActivator(LogicalKeyboardKey.keyF),
   ]),
+
+  /// Listed for the player to find. The letters are no keys of their own:
+  /// `MoveEntry` reads a move's first one, whatever the keyboard's layout.
+  typeMove('Play a move by typing it', KeyPlace.board, [], named: 'e4, Nf3'),
   undo('Undo', KeyPlace.board, [
     SingleActivator(LogicalKeyboardKey.keyZ, control: true),
     SingleActivator(LogicalKeyboardKey.keyZ, meta: true),
@@ -151,7 +155,11 @@ enum AppKey {
     SingleActivator(LogicalKeyboardKey.enter, control: true),
     SingleActivator(LogicalKeyboardKey.enter, meta: true),
   ]),
-  clearMove('Clear the typed move', KeyPlace.moveBox, [
+  playMove('Play the typed move', KeyPlace.moveBox, [
+    SingleActivator(LogicalKeyboardKey.enter),
+    SingleActivator(LogicalKeyboardKey.numpadEnter),
+  ]),
+  clearMove('Put the typed move away', KeyPlace.moveBox, [
     SingleActivator(LogicalKeyboardKey.escape),
   ]),
 

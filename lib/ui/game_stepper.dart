@@ -169,7 +169,7 @@ class _GameStepperState extends State<GameStepper>
   static const _stepWidth = IconSize.menu + 2 * Space.s;
 
   /// A step to the game before or after, at the small icon size the
-  /// engine's header uses, so the counter fits beside the move field.
+  /// engine's header uses.
   Widget _step(IconData icon, String tooltip, VoidCallback? onPressed) =>
       ToolButton(
         icon: icon,

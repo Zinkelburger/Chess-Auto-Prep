@@ -86,10 +86,10 @@ void main() {
     );
   });
 
-  testWidgets('fits whole beside the move field on a 280-pixel board, and '
+  testWidgets('fits whole in 168 pixels, and '
       'gives way rather than spilling on a narrower one', (tester) async {
     await tester.runAsync(loadAppFonts);
-    await pump(tester, width: 280 - moveFieldWidth);
+    await pump(tester, width: 168);
     expect(tester.takeException(), isNull);
     expect(find.text('of 3'), findsOneWidget);
     expect(find.byTooltip('Previous game (↑)'), findsOneWidget);
