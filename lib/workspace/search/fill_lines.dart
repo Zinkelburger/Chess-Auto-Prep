@@ -106,12 +106,7 @@ final class FillLines {
       pins: chapterPins(chapter),
     );
     if (plan.lines == 0) {
-      return (
-        const DraftNotWritten(
-          'The search found no line the chapter does not already have.',
-        ),
-        0,
-      );
+      return (const DraftNotWritten('The chapter already has these lines.'), 0);
     }
     final lines = withTraps(plan, traps, known: known);
     await _scoreLineEnds(found.request, lineEnds(lines));

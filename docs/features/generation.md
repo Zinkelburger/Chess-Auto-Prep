@@ -251,8 +251,7 @@ it. A position is answered with one move whatever the move order: the
 chapter's own where the search looked at it, else the move of the likeliest
 line through it. Each line is continued by up to 6 plies of Stockfish's best
 line, unvalued (in the mainline book only where the line ends on
-Stockfish's own answer). Refusals: `The search found no
-line the chapter does not already have.`, `The chapter was moved, renamed or
+Stockfish's own answer). Refusals: `The chapter already has these lines.`, `The chapter was moved, renamed or
 deleted since …`. A write with an uncertain outcome is retried with the same
 path and bytes, never written twice.
 
