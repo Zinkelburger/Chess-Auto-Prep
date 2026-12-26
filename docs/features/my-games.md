@@ -63,7 +63,7 @@ column, the board and the card stay where they are.
   newest first` (`{shown} of {n} games` while searching); then the games that
   came the last time any did under `New (24)` and the others under `Earlier
   (176)`, or with none of them new no heading; one row per game: `Won vs rival
-  (2105)` with the review's counts at the right (`1?? 2?`, `clean`; nothing
+  (2105)` with the review's counts at the right (the worst of them, `1 blunder`, all on hover; `clean`; nothing
   when the review has not seen the game), over the verdict tag with the date
   at its right, so a narrow column cuts only a long name: `6.f3 left book`,
   `7.Nf3 not in book`, `5.d3 book ended`, `in book to the end`, `another

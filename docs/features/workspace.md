@@ -207,7 +207,9 @@ Top to bottom, left to right:
   pane in the reading prose size, named `Note on 9... b5` or `Note before the
   first move`. It is the same note the moves show under the move and commits
   the same way (leaving the box, Ctrl+Enter, moving to another move). While it
-  is up the edit strip keeps no second box for it. Blank while part of the game is hidden.
+  is up the edit strip keeps no second box for it. Under a tool that is
+  not about the move, such as `Expectimax`, `Replies` or `Audit` alone, the strip
+  gives up its marks and note, and has only what needs an answer. Blank while part of the game is hidden.
 - **Explorer** — a source row `Book | Masters | Lichess | TWIC | This file |
   My games` (one typeable `Database` box when narrow), `Filters` at its end for
   the chosen source's chips (folded by default; Lichess `Speed` and `Rating`,

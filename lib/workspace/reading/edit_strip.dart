@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../chess/pgn/analysis_board.dart';
 import '../../chess/pgn/comment_edits.dart' show isGlyph, isPositionGlyph;
 import '../../chess/pgn/comment_text.dart';
 import '../../chess/pgn/game_tree.dart';
@@ -44,6 +45,7 @@ class EditStrip extends StatefulWidget {
     required this.editing,
     this.onSave,
     this.note = true,
+    this.marks = true,
     this.studyTools = false,
     this.done = true,
   });
@@ -52,6 +54,10 @@ class EditStrip extends StatefulWidget {
 
   /// Whether the note is written here; not while the Notes tab has it.
   final bool note;
+
+  /// Whether the strip has its marks and note at all; not under a tool that
+  /// is not about the move on the board. What needs an answer still shows.
+  final bool marks;
   final bool studyTools;
 
   /// Whether the strip has its own Done to close it.
@@ -153,6 +159,7 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
         // so the strip keeps its room with nothing about the move in it.
         final waits = widget.session.handEditsWait;
         final editing =
+            widget.marks &&
             widget.editing.value &&
             widget.session.chapter != null &&
             widget.session.shownTo == null &&
@@ -317,6 +324,10 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
   ];
 
   Widget _stateWords(SaveState state) => switch (widget.session) {
+    // Nothing on it yet is nothing to save.
+    DocumentSession(isScratch: true, :final chapter?)
+        when isBlankBoard(chapter) =>
+      const SizedBox.shrink(),
     DocumentSession(isScratch: true) => const _Notice('Not saved'),
     DocumentSession(hasHeldEdits: true, readOnly: _?) => const _Notice(
       'Unsaved changes · this file is read-only',
