@@ -200,7 +200,7 @@ Top to bottom, left to right:
   the chosen source's chips (folded by default; Lichess `Speed` and `Rating`,
   defaults Blitz/Rapid/Classical and 2000/2200/2500; TWIC `Classical OTB only`
   with `Download TWIC…` and `Search in Databases` beside it; none for Masters).
-  Beside the `Database` box these are symbols on its line, the filter's slate
+  Beside the `Database` box these are symbols on its line, the filter's blue
   while its chips are other than they start. One line names the board's opening
   (`C60 Ruy Lopez`, from the bundled lichess book by position; it keeps the
   last named one and is blank, same height, before the first). The table:

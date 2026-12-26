@@ -48,7 +48,7 @@ const labGameStepperWidth = 168.0;
 /// within these bounds.
 const labHandStepMin = 16.0;
 const labHandStepMax = 24.0;
-const labHandStep = Color(0xE01B1B1D);
+const labHandStep = Color(0xE01D2024);
 const labHandStepInk = Color(0xFFFFFFFF);
 
 /// A bughouse engine line's score gutter.
@@ -66,7 +66,7 @@ const labPearlText = TextStyle(
 /// a grey ring so it shows on the dark panel. A fact, not decoration.
 const labWhiteDot = Color(0xFFFFFFFF);
 const labBlackDot = Color(0xFF000000);
-const labBlackDotRing = Color(0xFF5A5A60);
+const labBlackDotRing = Color(0xFF6E7885);
 
 /// A move pointed at in a table, or the squares a picked-up reserve piece
 /// can be dropped on: Lichess's pale blue.
@@ -77,7 +77,7 @@ const labHintColor = Color(0x99003088);
 /// pointer when the piece can be dropped; one with none is no lighter than
 /// a panel and keeps its place with a faint piece, so what a player holds
 /// is what stands out.
-const labPocketEmpty = Color(0xFF242427);
+const labPocketEmpty = Color(0xFF2B3036);
 const labPocketHeld = Color(0xFF888888);
 const labPocketHover = Color(0xFFAAAAAA);
 const labPocketEmptyOpacity = 0.2;

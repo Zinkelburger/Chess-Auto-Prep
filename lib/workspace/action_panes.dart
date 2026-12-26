@@ -272,7 +272,7 @@ class _Pane extends StatelessWidget {
         // pane's surface rather than something beneath it.
         child: Material(
           key: ValueKey('action-pane-$index'),
-          color: scheme.surface,
+          color: scheme.surfaceContainerLowest,
           shape: RoundedRectangleBorder(
             side: BorderSide(
               color: layout.active == index && layout.count > 1
