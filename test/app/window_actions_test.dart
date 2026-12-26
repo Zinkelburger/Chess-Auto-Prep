@@ -286,7 +286,7 @@ void main() {
         Mode.pgnViewer: ['File', 'Board', 'Game', 'View'],
         Mode.study: ['File', 'Board', 'Game', 'View'],
         Mode.players: ['File', 'View'],
-        Mode.myGames: ['File', 'Board', 'Puzzles', 'View'],
+        Mode.myGames: ['File', 'Board', 'View'],
         Mode.databases: ['File', 'Board', 'View'],
         Mode.engineTournament: ['View'],
         Mode.bughouse: ['File', 'Board', 'View'],

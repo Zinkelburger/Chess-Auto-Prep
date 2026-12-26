@@ -301,70 +301,22 @@ final class MyGamesView extends ModeView {
     onOpen: (puzzle) => unawaited(_openSource(puzzle)),
   );
 
-  /// Puzzles only once there are some.
+  /// No menu of its own: playing the puzzles, a game's included, and what is
+  /// done with a puzzle's game are on the column and its rows, and solving has
+  /// its buttons beside the board.
   @override
-  List<TopMenu> get menus => [
-    TopMenu.file,
-    TopMenu.board,
-    if (_hasPuzzles) TopMenu.puzzles,
-    TopMenu.view,
-  ];
+  List<TopMenu> get menus => const [TopMenu.file, TopMenu.board, TopMenu.view];
 
-  bool get _hasPuzzles =>
-      _puzzles.run != null ||
-      _puzzles.up != null ||
-      _training.tactics.puzzles.isNotEmpty;
-
-  /// Solving has its buttons beside the board, with their keys.
   @override
-  List<AppAction> actions(ModeMenu menu) {
-    final ready = _training.tactics.toPlay.length;
-    final up = _puzzles.up;
-    return [
-      ...myGamesActions(
-        _training.myGames,
-        onAccounts: menu.dialogs.accounts,
-        onAddPgn: menu.dialogs.addPgn,
-      ),
-      if (_hasPuzzles && up == null)
-        AppAction(
-          playLabel(_puzzles, ready: ready),
-          ready == 0 && _puzzles.run == null ? null : _play,
-          menu: TopMenu.puzzles,
-        ),
-      if (up != null) ..._puzzleGame(up.puzzle, open: up.finished),
-      if (!_setUp) ?_gamePuzzles(),
-      if (_setUp)
-        ...puzzleBoardActions(workspace.session)
-      else
-        ...documentEntries(menu, board: false),
-    ];
-  }
-
-  /// What is done with the game the puzzle up came from. It holds the
-  /// answer, so it does not [open] before that shows.
-  List<AppAction> _puzzleGame(Puzzle puzzle, {required bool open}) => [
-    AppAction(
-      openGameLabel(puzzle),
-      open ? () => unawaited(_openSource(puzzle)) : null,
-      menu: TopMenu.puzzles,
+  List<AppAction> actions(ModeMenu menu) => [
+    ...myGamesActions(
+      _training.myGames,
+      onAccounts: menu.dialogs.accounts,
+      onAddPgn: menu.dialogs.addPgn,
     ),
-    AppAction(
-      'Add game to study…',
-      () => unawaited(_addGameToStudy(puzzle)),
-      menu: TopMenu.puzzles,
-    ),
+    if (_setUp)
+      ...puzzleBoardActions(workspace.session)
+    else
+      ...documentEntries(menu, board: false),
   ];
-
-  /// The puzzles of the game on the board, when it has any.
-  AppAction? _gamePuzzles() {
-    final session = workspace.session;
-    final checked = _book.find(session.source, session.game);
-    if (checked == null || _puzzlesOf(checked) == 0) return null;
-    return AppAction(
-      'Play the puzzles of this game',
-      () => _playGame(checked.game.id),
-      menu: TopMenu.puzzles,
-    );
-  }
 }

@@ -8,7 +8,6 @@ enum TopMenu {
   board('Board'),
   repertoire('Repertoire'),
   game('Game'),
-  puzzles('Puzzles'),
   player('Player'),
   view('View');
 

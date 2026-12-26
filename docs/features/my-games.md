@@ -155,10 +155,10 @@ puzzle up either: before a sitting and after its recap it stands where it was.
 The menus: File — `Get games` (`Pause`, `Resume`; once there is an account),
 `Add PGN…`, `My accounts…` and, with a game open, `Save a copy…`; Board —
 `Flip board`, `Copy FEN`, `Copy game PGN`, `Edit moves` (the strip of marks and
-the note, which has its own `Done`), and for a puzzle the first two; Puzzles,
-once there are some — `Play 12 puzzles` or `Resume puzzles`, `Play the puzzles
-of this game`, and with a puzzle up `Open the game` and `Add game to study…`.
-Solving has its buttons and keys on the Puzzle tab.
+the note, which has its own `Done`), and for a puzzle the first two. Playing
+the puzzles is on the column's button and the rows, solving has its buttons and
+keys on the Puzzle tab, and what is done with a puzzle's game is in its row's
+`⋯` menu.
 
 **Add / change accounts** — `Add accounts…`, or `My accounts…` in the `⋯` or
 File → dialog `My accounts` with `Lichess username`, `Chess.com
@@ -264,10 +264,9 @@ the solved ones while others are left) starts. From a clicked row it starts
 there (a solved row plays the whole list), goes on to the end and then back to
 the rows passed over. Deleting the puzzle on the board goes on to the next.
 
-**Play a game's puzzles** — its counts in the Games list, or Puzzles ▸ `Play the
-puzzles of this game` with it on the board → a sitting of just those, in the
-order they were played, of the kinds the filters let through whatever their
-date (one-star puzzles are left out while `Hide one-star` is on). A sitting
+**Play a game's puzzles** — its counts in the Games list → a sitting of just
+those, in the order they were played, of the kinds the filters let through
+whatever their date (one-star puzzles are left out while `Hide one-star` is on). A sitting
 under way waits with its results, and `Resume puzzles` goes on with it after
 the recap.
 
@@ -306,8 +305,8 @@ found, the words about the last one and the clock as they were. `Resume
 puzzles` and `Show puzzle` do the same from anywhere in the mode.
 
 **Open the game** — the Game, Book or Review tab of a finished puzzle,
-the Puzzles menu, or any row's `⋯` menu but that of the puzzle being solved → its game
-on the Games side, at the move the puzzle is about, from the user's side, with
+or any row's `⋯` menu but that of the puzzle being solved → its game on the
+Games side, at the move the puzzle is about, from the user's side, with
 the engine on, its verdict in Book and its review a tab away. Back (Alt+←)
 returns to the puzzle. A game no longer saved comes up from what the puzzle
 kept of it, and a puzzle of no game (`Open on analysis board`) alone, both on
@@ -329,8 +328,8 @@ one-star` on); the sitting under way is not changed.
 still the puzzle's.
 
 **Row menu** — `Open the game`, `Copy FEN`, `Copy game PGN` (the saved game,
-else the puzzle's own text), `Add game to study…` (shared study picker; also
-in the Puzzles menu for the puzzle up), `Delete puzzle…` → `Delete this puzzle?` /
+else the puzzle's own text), `Add game to study…` (shared study picker),
+`Delete puzzle…` → `Delete this puzzle?` /
 `{label} goes, with its review history.` The replaced file version is kept
 with the backups and the game stays reviewed. Failure: `Could not delete the
 puzzle: {reason}` (e.g. `The puzzles changed on disk. Try again.`).

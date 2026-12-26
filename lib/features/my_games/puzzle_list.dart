@@ -261,7 +261,7 @@ extension on _PuzzleListState {
   List<Widget> _menu(Puzzle puzzle) => [
     // The game would show the answer of the puzzle being solved.
     rowAction(
-      openGameLabel(puzzle),
+      _openGameLabel(puzzle),
       _solving(puzzle) ? null : () => widget.onOpenGame(puzzle),
     ),
     rowAction(
@@ -315,7 +315,7 @@ extension on _PuzzleListState {
 
 /// What the way from [puzzle] to its game is called; one that came from no
 /// game goes on a board of its own.
-String openGameLabel(Puzzle puzzle) =>
+String _openGameLabel(Puzzle puzzle) =>
     puzzle.gameId.isEmpty && puzzle.sourceMoves.isEmpty
     ? 'Open on analysis board'
     : 'Open the game';

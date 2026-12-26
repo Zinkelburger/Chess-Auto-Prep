@@ -41,8 +41,8 @@ Top to bottom, left to right:
 
 - **Top bar** — `»` (only while the list column is hidden), Back / Forward
   (Alt+← / Alt+→; disabled when empty, the tooltip names the destination), the
-  mode menu, then the menus of what can be done now: `File`, `Board`, one named
-  for the mode's work (`Repertoire`, `Game`, `Puzzles`, `Player`) and `View`,
+  mode menu, then the menus of what can be done now: `File`, `Board`, in
+  most modes one named for the mode's work (`Repertoire`, `Game`, `Player`) and `View`,
   eight rows at most each. A menu with nothing in it here is not there, and
   what cannot be done for long is left out rather than shown off; so are the
   commands that have their control on screen (`Read | Edit`, the engine's

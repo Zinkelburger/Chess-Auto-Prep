@@ -212,7 +212,7 @@ class _MenusState extends State<_Menus> with ListeningState<_Menus> {
   };
 
   /// The menus on the row, and the one that is open.
-  late List<TopMenu> _shown = widget.menus();
+  List<TopMenu> _shown = const [];
   TopMenu? _open;
 
   /// Opened by the pointer coming over it, whose click then leaves it open.
@@ -220,6 +220,12 @@ class _MenusState extends State<_Menus> with ListeningState<_Menus> {
 
   @override
   Listenable listenableOf(_Menus widget) => widget.changes;
+
+  @override
+  void initState() {
+    super.initState();
+    _shown = widget.menus();
+  }
 
   @override
   void didUpdateWidget(_Menus old) {

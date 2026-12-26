@@ -185,7 +185,7 @@ class _PlayButton extends StatelessWidget {
           : 'Play',
     );
     return Tooltip(
-      message: playLabel(trainer, ready: ready),
+      message: _playLabel(trainer, ready: ready),
       child: filled
           ? FilledButton(onPressed: onPressed, style: style, child: label)
           : OutlinedButton(onPressed: onPressed, style: style, child: label),
@@ -193,9 +193,8 @@ class _PlayButton extends StatelessWidget {
   }
 }
 
-/// What playing the puzzles is called in the Puzzles menu, and on hover over
-/// the column's button.
-String playLabel(PuzzleTrainer trainer, {required int ready}) =>
+/// What playing the puzzles is called on hover over the column's button.
+String _playLabel(PuzzleTrainer trainer, {required int ready}) =>
     trainer.up != null
     ? 'Show puzzle'
     : trainer.run != null
