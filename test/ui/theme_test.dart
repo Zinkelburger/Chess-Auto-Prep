@@ -79,8 +79,17 @@ void main() {
     }
 
     final colors = theme.colorScheme;
-    for (final surface in [colors.surface, colors.surfaceContainerHighest]) {
+    for (final surface in [
+      colors.surface,
+      colors.surfaceContainerLowest,
+      colors.surfaceContainerHighest,
+      colors.secondaryContainer,
+    ]) {
       expect(contrast(colors.primary, surface), greaterThanOrEqualTo(4.5));
+      expect(
+        contrast(colors.onSurfaceVariant, surface),
+        greaterThanOrEqualTo(4.5),
+      );
     }
     expect(
       contrast(colors.primary, colors.onPrimary),
@@ -95,6 +104,14 @@ void main() {
         greaterThanOrEqualTo(4.5),
       );
     }
+  });
+
+  test('the reading card is a page on the window, not a hole in it', () {
+    final colors = theme.colorScheme;
+    expect(
+      colors.surfaceContainerLowest.computeLuminance(),
+      greaterThan(colors.surface.computeLuminance()),
+    );
   });
 
   test('moves and evaluations stay monospaced', () {

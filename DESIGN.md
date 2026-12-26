@@ -2,26 +2,26 @@
 name: Chess Auto Prep
 description: A calm, dark desktop workspace for a tournament player's opening preparation.
 colors:
-  slate-accent: "#8EAAD2"
-  slate-fill: "#3A5A85"
-  charcoal-surface: "#1B1B1D"
-  graphite-panel: "#242427"
-  selection-grey: "#38383D"
-  reading-black: "#0C0C0E"
-  outline-grey: "#3A3A3E"
-  button-outline: "#5A5A60"
-  ink: "#E6E6E8"
-  muted-ink: "#9A9AA0"
-  disabled-fill: "#2C2C30"
-  disabled-ink: "#8A8A90"
+  blue-accent: "#93BDEB"
+  blue-fill: "#356A9F"
+  window-surface: "#1D2024"
+  raised-panel: "#2E333A"
+  selection-grey: "#3B434D"
+  reading-page: "#252A2F"
+  outline-grey: "#414953"
+  button-outline: "#6E7885"
+  ink: "#E8EAED"
+  muted-ink: "#AAB1BB"
+  disabled-fill: "#2B3036"
+  disabled-ink: "#9199A2"
   board-light: "#F0D9B5"
   board-dark: "#B58863"
   review-inaccuracy: "#56B4E9"
   review-mistake: "#E69F00"
   review-blunder: "#E5534B"
-  result-white: "#A4A4AA"
-  result-draw: "#55555B"
-  result-black: "#2A2A2E"
+  result-white: "#B4BAC2"
+  result-draw: "#5B636D"
+  result-black: "#14171A"
 typography:
   title:
     fontFamily: "Inter, Noto Sans Symbols 2"
@@ -68,7 +68,7 @@ spacing:
   xl: "24px"
 components:
   button-primary:
-    backgroundColor: "{colors.slate-fill}"
+    backgroundColor: "{colors.blue-fill}"
     textColor: "{colors.ink}"
     typography: "{typography.button}"
   button-primary-disabled:
@@ -78,7 +78,7 @@ components:
     textColor: "{colors.ink}"
     typography: "{typography.button}"
   button-text:
-    textColor: "{colors.slate-accent}"
+    textColor: "{colors.blue-accent}"
     typography: "{typography.button}"
   pane-tab:
     backgroundColor: "{colors.selection-grey}"
@@ -86,15 +86,15 @@ components:
     rounded: "{rounded.tab}"
     height: "34px"
   menu:
-    backgroundColor: "{colors.graphite-panel}"
+    backgroundColor: "{colors.raised-panel}"
     textColor: "{colors.ink}"
     rounded: "{rounded.card}"
   dialog:
-    backgroundColor: "{colors.graphite-panel}"
+    backgroundColor: "{colors.raised-panel}"
     textColor: "{colors.ink}"
     rounded: "{rounded.card}"
   reading-card:
-    backgroundColor: "{colors.reading-black}"
+    backgroundColor: "{colors.reading-page}"
     textColor: "{colors.ink}"
     rounded: "{rounded.card}"
     padding: "24px"
@@ -114,13 +114,13 @@ components:
 **Creative North Star: "The Quiet Analysis Room"**
 
 A club player's analysis room late in the evening: one lit board, the moves
-written out beside it, everything else in shadow. The interface is charcoal
-and grey so the board, the light-and-brown squares and the moves carry the
+written out beside it, everything else quiet. The interface is dark
+blue-grey so the board, the light-and-brown squares and the moves carry the
 screen. It is an Operate surface for long desk sessions with mouse and
 keyboard; density is high but calm, and nothing moves or changes size while
 the player is reading.
 
-Colour is information, never mood. The one accent is a slate blue that marks
+Colour is information, never mood. The one accent is a clear light blue that marks
 what can be clicked without pulling the eye; green, red, amber and blue appear only
 as marks on moves and Lichess-style board shapes. Conventions follow lila
 (Lichess): its board, its arrow colours and geometry, its explorer table, its
@@ -129,25 +129,25 @@ compact engine lines. When in doubt, do what Lichess does, quieter.
 The system is dark only. There is no light theme and no appearance setting.
 
 **Key Characteristics:**
-- Charcoal surfaces in three steps, with a near-black reading card under the moves.
-- One slate-blue accent; every other hue means a specific chess fact.
+- Blue-grey surfaces in three steps, the reading card a step lighter than the window, like a page on a desk. Nothing is near black.
+- One light blue accent; every other hue means a specific chess fact.
 - Inter for interface, Source Code Pro for moves and numbers, bundled figurines.
 - Flat: depth comes from tonal steps and 1px outlines, not shadows.
 - Fixed heights for rows, feedback lines and panes so reading never jumps.
 
 ## Colors
 
-Neutral charcoal with a single desaturated blue; all other colour is semantic.
+Dark blue-grey neutrals with a single clear blue; all other colour is semantic.
 
 ### Primary
-- **Slate Accent** (slate-accent): links, text buttons, focus and the dragged pane divider. It marks what is clickable without competing with the board.
-- **Slate Fill** (slate-fill): background of the one filled button on a surface, the action that applies or completes the task (5.8:1 with ink).
+- **Blue Accent** (blue-accent): links, text buttons, focus and the dragged pane divider. It marks what is clickable without competing with the board.
+- **Blue Fill** (blue-fill): background of the one filled button on a surface, the action that applies or completes the task (4.7:1 with ink).
 
 ### Neutral
-- **Charcoal Surface** (charcoal-surface): the window, scaffold and most panes.
-- **Graphite Panel** (graphite-panel): menus, popovers and raised containers.
-- **Selection Grey** (selection-grey): the chosen tab, the selected row in every list (list tiles too, with their words staying ink). Rows picked among several, the move at the cursor and what the pointer is over take the slate accent seen through instead (`selectedTint`, `cursorTint`, `hoverTint`).
-- **Reading Black** (reading-black): the reading card behind the moves.
+- **Window Surface** (window-surface): the window, scaffold and lists.
+- **Raised Panel** (raised-panel): menus, popovers and raised containers.
+- **Selection Grey** (selection-grey): the chosen tab, the selected row in every list (list tiles too, with their words staying ink). Rows picked among several, the move at the cursor and what the pointer is over take the blue accent seen through instead (`selectedTint`, `cursorTint`, `hoverTint`).
+- **Reading Page** (reading-page): the reading card and every pane in it.
 - **Outline Grey** (outline-grey): pane borders, dividers, menu edges.
 - **Button Outline** (button-outline): outlined buttons' stroke, a step brighter so it reads as on.
 - **Ink** (ink) and **Muted Ink** (muted-ink): primary text; secondary text, captions and column headers.
@@ -163,7 +163,7 @@ Neutral charcoal with a single desaturated blue; all other colour is semantic.
 ### Named Rules
 **The Colour-Is-A-Fact Rule.** A hue appears only when it tells the player something the text does not: solved or failed, a mistake mark, a state. No decorative colour, no tinted section backgrounds, no coloured icons for flavour.
 
-**The One Filled Button Rule.** A surface has at most one Slate Fill button, and it applies or completes the task. Everything else is outlined or text.
+**The One Filled Button Rule.** A surface has at most one Blue Fill button, and it applies or completes the task. Everything else is outlined or text.
 
 ## Typography
 
@@ -248,8 +248,8 @@ and symbols keep their size.
 
 ## Elevation & Depth
 
-Flat by default. Depth is tonal: reading black under charcoal under graphite,
-separated by 1px outline-grey lines. Menus and popovers are graphite with an
+Flat by default. Depth is tonal: the window, the reading page a step lighter, raised panels lighter
+again, separated by 1px outline-grey lines. Menus and popovers are raised panels with an
 outline and an 8px radius, not a shadow; so are dialogs. Ink splashes and highlight washes
 are off. Resting on a move that can be played from the board draws it there as
 a pale arrow (`engineBestArrow`) and floats nothing. The only floating surface
@@ -273,11 +273,11 @@ active pane's a brighter grey. Dividers between panes are 1px lines with a
 
 ### Buttons
 - **Shape:** Material 3 stadium; labels 14px at weight 600.
-- **Primary (filled):** ink on Slate Fill; one per surface, for applying or completing.
+- **Primary (filled):** ink on Blue Fill; one per surface, for applying or completing.
 - **Outlined:** ink in a Button Outline stroke; the default secondary action.
-- **Text:** slate accent, for light actions inside rows and bars.
+- **Text:** blue accent, for light actions inside rows and bars.
 - **Disabled:** Disabled Fill / Disabled Ink. Options that cannot apply are hidden with a one-line reason rather than shown greyed; a menu entry with nothing to act on now is shown off.
-- **Tool buttons:** `tool_button`, an icon-only button in a bar or list header: the symbol at 18px, a compact square, always a tooltip. As a toggle it is drawn in the slate accent while on. Inside a row (a stepper, a chip, a remove or open button beside the row's text) it takes the 16px symbol size; tab closers keep theirs.
+- **Tool buttons:** `tool_button`, an icon-only button in a bar or list header: the symbol at 18px, a compact square, always a tooltip. As a toggle it is drawn in the blue accent while on. Inside a row (a stepper, a chip, a remove or open button beside the row's text) it takes the 16px symbol size; tab closers keep theirs.
 - **Segments:** `segments`, a few answers side by side (`Read | Edit`, `White | Black`): compact, no tick on the chosen one, so a segment never grows when picked.
 - **Hover / Focus:** no splash and no highlight wash; Material's state layer only.
 
@@ -315,7 +315,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 7. The filled button completes the pane's task: never a retry, never a copy, never one per list row; one per pane.
 
 ### Dialogs
-- **Style:** Graphite Panel, 1px outline, 8px radius, no shadow; the title in the 18px title style. Three widths: narrow 360px (a name or a few values), medium 480px (a form of several fields, a confirm with a long reason), wide 640px (a list beside what it shows, a long form). A list inside a dialog is a fixed height so the dialog does not grow and shrink, and a dialog with nothing to list is a narrow one that says so. Widths and heights grow with the text (`dialog_content`) and stop 24px inside the window. Fields and groups are 12px apart, a group's caption 4px over it. Settings is the one larger dialog: 760×600px, or as much of it as the window has.
+- **Style:** Raised Panel, 1px outline, 8px radius, no shadow; the title in the 18px title style. Three widths: narrow 360px (a name or a few values), medium 480px (a form of several fields, a confirm with a long reason), wide 640px (a list beside what it shows, a long form). A list inside a dialog is a fixed height so the dialog does not grow and shrink, and a dialog with nothing to list is a narrow one that says so. Widths and heights grow with the text (`dialog_content`) and stop 24px inside the window. Fields and groups are 12px apart, a group's caption 4px over it. Settings is the one larger dialog: 760×600px, or as much of it as the window has.
 - **Form:** `form_dialog`: the fields, the held problem line under them, the progress line under the title while it works, then Cancel on the left and the one filled button on the right, on every platform. Enter presses the filled button whenever it is on, from a one-line field after the field has taken its value; a field of several lines keeps Enter for its new line, and a focused button keeps Enter for itself. Escape and a click outside are Cancel. While it saves or sends, Escape and the click outside do nothing and Cancel is off, or says `Stop` when the work can be stopped.
 - **Cancel or Close:** Cancel when the dialog holds something typed or chosen; Close when there is nothing to lose (a list of engines, storage, problem details).
 - **Confirm:** `confirm_dialog`. The title is the question, naming the thing in curly quotes: `Delete chapter “Najdorf”?`, `Remove “Alex” from “Club”?`. The message says what survives or what follows, without repeating the question. The confirming verb is the filled button; a destructive confirm (delete, remove, clear, replace, discard, or one that closes the app) starts with Cancel, or its safe stand-in (`Stay here`, `Later`), focused, so Enter and Escape both keep everything.
@@ -327,7 +327,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Page:** Moves alone has no strip and no frame; its `+ Tools` is at the end of the row with the arrows, as Lichess has its menu, and covers no words.
 
 ### Menus
-- **Style:** Graphite Panel, 1px outline, 8px radius, 32px rows with the body-small label. Every menu row is a `menu_entry` (the top bar's Actions and mode menus, a row's `⋯`, a pane's `+`) or a `showActionContextMenu` row (right-click menus), and they look the same.
+- **Style:** Raised Panel, 1px outline, 8px radius, 32px rows with the body-small label. Every menu row is a `menu_entry` (the top bar's Actions and mode menus, a row's `⋯`, a pane's `+`) or a `showActionContextMenu` row (right-click menus), and they look the same.
 - **Opening:** at once, with no fade, grow or slide; a right-click menu, a move's included, appears under the pointer on the release.
 - **Keys:** while a menu is open the keys are its own: the arrows walk its rows, Enter picks one, Esc closes it and nothing else. A button's menu is an `app_menu`.
 - **Symbols:** an entry's symbol sits in muted ink in a 16px slot before the label, the verb table's symbol where it has one: copy for Copy line PGN / Copy FEN, a bin for Delete from here, an up arrow for Promote variation, a tick for Make main line, a speech mark for Comment this move, the move list's play and stop marks for the quiz markers. In every menu, once one row has a symbol, rows without one keep the slot empty so the labels line up.
@@ -349,7 +349,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
   1. `pane_header`, 40px: the back arrow when there is a list to go back to, the name of what is listed in Ink (whole on hover), then what is done to the whole of it, a `⋯` (or the one button there is), and at the end of the line the one thing to do with all of it, a `ColumnAction` (`Review 2`, `Train`): small, outlined, its label the whole message and the rest on hover. It is left out, never shown off or replaced by a sentence, when there is nothing to do. Two pages in one column have their tabs in place of the name.
   2. `SummaryLine`, 40px, only where a sum is worth a line of its own (`827 games`, `13 of 827` with the ✕ that clears the filter).
   A column that lists more than one thing (My games) has its segments here.
-  3. `SearchLine`: the search, the filter button (slate while on), then the `+`. A `+` always makes a new one of what is listed, never a menu. A column with tabs for a name has its `⋯` after it.
+  3. `SearchLine`: the search, the filter button (blue while on), then the `+`. A `+` always makes a new one of what is listed, never a menu. A column with tabs for a name has its `⋯` after it.
   4. The rows, to the foot of the column. What is seldom wanted (`Deleted chapters`, the opening book in use) is in the column's `⋯`, and what belongs to one row (`Version history…`) in that row's. A `ColumnFoot` stands under the rows only while there is no list to have a menu, or something waits for the player (`restore pending`).
 
   What a search or a filter finds shows from its first row; with it cleared the list is back at the open row, or where it was.
@@ -357,7 +357,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
   The buttons carry the same names as in Actions. Headings inside a list are `SectionLabel`s; the count over a list in a pane (`12 of 340`), with its `Filters` or `Clear filters` at the end, is a `CountLine`.
 - **Page and board:** a mode with a page and a board (Players) opens a row of the page on the board. The board's column starts with the back arrow and the name of the list left, which is found as it was: its group, search and place. In a group it ends that line with `‹ 3 of 18 ›`, so the next one needs no way back.
 - **Tables:** a table wider than its page scrolls sideways with its scrollbar always shown; a crosstable heads its opponents with their places, not their names, and has no such columns for two players. A cell with no value is a muted `–`.
-- **Rows:** `list_row`: fixed height, the whole row a click target, ink on charcoal, the selected row filled in Selection Grey. A row with actions ends in its `⋯` button, which shows only on the row under the pointer, the one the keyboard is on and the selected one; its room is kept on the others, so no word moves. A right click or Shift+F10 opens the same menu on any row. A row says the name, as much of it as fits, and the one fact that helps to choose it (`2 due`, the result), on the same line; what every row would repeat (`12 lines`, `3 chapters`) is on hover, and when its file was last written is nowhere; a name cut short is whole on hover, and where names differ only at their end (`2.Nc3 Nf6 3.f4 #7`) it is the middle that is cut. Numbers right-aligned in mono gutters (engine score 54px, explorer games 96px).
+- **Rows:** `list_row`: fixed height, the whole row a click target, ink on the window, the selected row filled in Selection Grey. A row with actions ends in its `⋯` button, which shows only on the row under the pointer, the one the keyboard is on and the selected one; its room is kept on the others, so no word moves. A right click or Shift+F10 opens the same menu on any row. A row says the name, as much of it as fits, and the one fact that helps to choose it (`2 due`, the result), on the same line; what every row would repeat (`12 lines`, `3 chapters`) is on hover, and when its file was last written is nowhere; a name cut short is whole on hover, and where names differ only at their end (`2.Nc3 Nf6 3.f4 #7`) it is the middle that is cut. Numbers right-aligned in mono gutters (engine score 54px, explorer games 96px).
 - **Empty, reading, failed:** `list_message`, one sentence at the list's top left where the first row would be, never centred. An empty list adds the one labelled button that fills it (`No repertoires yet.` + `New repertoire…`), and the column's `+` appears only once the list has something in it, so the two never show together. A list being read says `Reading repertoires…`, no spinner. A list that could not be read says `Could not read …` with `Try again`, without asking the player to try again. A search with no result: `Nothing matches "q".` The button is as wide as its words; the Moves pane with no moves says `No moves` at its top left the same way.
 - **Problem line:** `problem_line`, what could not be done in the error colour on a fixed-height line (all of it on hover), its one fix (`Try again`, `Retry save`) at its end; screen readers say it as it appears.
 - **Progress line:** `progress_line`, a 2px line while something runs, held empty when nothing does, so nothing under it moves.
@@ -378,7 +378,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Bughouse:** one block of rows per board, each row one move for the player on move there, the move in bold, its score in pawns for A + B (a line without one reads a muted `—`, a choice to wait a muted `sit` that says why on hover); with two boards the rows sit under their board and both move lists stand side by side in the panel. The engine's moves are drawn on the board as lila draws them: its choice in pale blue (`engineBestArrow`), close alternatives in thinner pale grey (`engineOtherArrow`).
 
 ### Bughouse reserve (lila's pocket)
-- **Style:** lila's crazyhouse pocket on this app's surfaces: five square-sized slots (pawn to queen), 4px radius, flush with the board's left edge, then the turn dot and the seat's letter. What a player holds stands out: a held piece shows in full on lila's #888 grey with its count in white bold on lila's orange (#D64F00) in the slot's lower right; an empty slot is Graphite Panel with the piece at 20% opacity. On the player's turn a slot brightens to #AAA under the pointer, a picked piece takes the board's selection green, and its drop squares are ringed on the board.
+- **Style:** lila's crazyhouse pocket on this app's surfaces: five square-sized slots (pawn to queen), 4px radius, flush with the board's left edge, then the turn dot and the seat's letter. What a player holds stands out: a held piece shows in full on lila's #888 grey with its count in white bold on lila's orange (#D64F00) in the slot's lower right; an empty slot is Raised Panel with the piece at 20% opacity. On the player's turn a slot brightens to #AAA under the pointer, a picked piece takes the board's selection green, and its drop squares are ringed on the board.
 - **Add and take away:** while the pointer is over a slot (or one of its controls has focus), that slot shows a − in its upper left corner and a + in its upper right: a dark chip (`labHandStep`, 4px radius) with a white sign, two fifths of the slot within 16–24px. Hidden, they take no room, so the hands are only a square tall and the board gets the height; a − with nothing to take and a + at 16 are left out.
 - **Player and clock:** a game read from a file has, at the right end of each hand's row, the player's name (Body Small, full ink; rating muted) over the seat's clock in 16px mono, 600; the clock of the player on move in full ink, the other muted. Under 40px of height the name sits beside the clock. The name is cut short before the clock ever is.
 
@@ -390,7 +390,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **End:** what happened and what is next, in plain numbers. No praise, points or streaks.
 
 ### Reading card (signature)
-- **Style:** Reading Black card, 8px radius, 24px inset; movetext in 16px mono at 1.7, the main line's moves at weight 600 where there are variations, comments in 16px prose at a 640px measure, the column centred in a wider card; under 360px the inset is 12px. A main-line comment is a paragraph; a side line's short note runs on among its moves at the prose's 1.55. A move's number is muted and sits closer to its move than one move does to the next. Mistakes are marked and clickable; no per-move evaluations in the movetext.
+- **Style:** Reading Page card, 8px radius, 24px inset; movetext in 16px mono at 1.7, the main line's moves at weight 600 where there are variations, comments in 16px prose at a 640px measure, the column centred in a wider card; under 360px the inset is 12px. A main-line comment is a paragraph; a side line's short note runs on among its moves at the prose's 1.55. A move's number is muted and sits closer to its move than one move does to the next. Mistakes are marked and clickable; no per-move evaluations in the movetext.
 - **Side lines:** indented 14px behind a 1px rule that lights up under the pointer and folds the line, with a muted `⌄` at its head. A folded line is `›` and its first move, muted, in the running text of the line it left; it takes no row of its own.
 - **Still page:** folding keeps the lines on screen where they are, and the page turns only when the cursor leaves its upper two thirds.
 - **Read | Edit | Train:** in Repertoires the card's foot starts with a compact `Read | Edit | Train` segmented button, in the PGN Viewer and Study with `Read | Edit`, then the four move arrows. It is the only control that opens and closes editing there, and turning it moves neither the board nor itself, but for Train, whose board is larger; the edit strip opens directly above it, so the strip has no Done of its own. The strip is the same in every mode: undo, redo and what became of the words; one row of flat marks, the six on the move and the eight on the position; the note. While the Notes tab has the note, the strip has no second box for it. In the viewer and Study, Read keeps the board quiet, as a book, and Edit gives it the engine row and the move field; Repertoires keeps them on both, and Train has the lesson in the card and no editing.

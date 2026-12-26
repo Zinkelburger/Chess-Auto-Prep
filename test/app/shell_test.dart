@@ -42,8 +42,6 @@ void main() {
   /// looked for in the column it belongs to.
   Finder inLibrary(Finder row) =>
       find.descendant(of: find.byType(LibraryPanel), matching: row);
-  Finder inOutline(Finder row) =>
-      find.descendant(of: find.byType(OutlinePanel), matching: row);
   late WindowFixture w;
   setUp(() => w = WindowFixture());
   tearDown(() => w.dispose());

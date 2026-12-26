@@ -56,7 +56,7 @@ column, the board and the card stay where they are.
 - **Games | Openings | Puzzles** — what the rest of the column lists. Each
   part keeps its search, filters and place while another is up.
 - **Games** — `Search by opponent, date or move` with a filter button (`Time
-  controls`, with a site username; slate while one is off) that opens the
+  controls`, with a site username; blue while one is off) that opens the
   `Bullet` / `Blitz` / `Rapid` / `Classical` chips under it; `{n} games,
   newest first` (`{shown} of {n} games` while searching); then the games that
   came the last time any did under `New (24)` and the others under `Earlier
@@ -74,7 +74,7 @@ column, the board and the card stay where they are.
   (n)`, `Not in your book (n)` and `Book ended (n)`. A row reads `6.f3 · 3
   games, 1 new` over `Book 6.Be3 · {file}` (`after 5.d3` over the file for a
   book that ended).
-- **Puzzles** — the search with the `Filters` button, slate while they are
+- **Puzzles** — the search with the `Filters` button, blue while they are
   other than they start; `{queued} of {total}` with the kinds let through where
   they fit (`231 of 519 · 132 blunders, 99 mistakes`, else on hover); then the
   rows under `Not tried (9)`, `Failed (5)` (the last time)

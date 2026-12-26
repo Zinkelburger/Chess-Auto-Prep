@@ -5,9 +5,8 @@ import 'package:chess_auto_prep/features/trainer/lesson_view.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/study_files.dart';
-import 'package:dartchess/dartchess.dart' show Side;
 import 'package:chess_auto_prep/ui/column_top.dart';
-import 'package:flutter/material.dart';
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/repertoire_sides.dart';
