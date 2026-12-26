@@ -231,7 +231,7 @@ abstract final class ReviewColors {
   static const line = Color(0xFFD08030);
   static const whiteArea = Color(0xFFD6D6D8);
   static const blackArea = Color(0xFF080808);
-  static const plot = Color(0xFF2E2E32);
+  static const plot = Color(0xFF363D45);
 }
 
 const searchPaneMinHeight = 360.0;
@@ -451,30 +451,30 @@ MultiSplitViewThemeData paneTheme(ColorScheme scheme) =>
       ),
     );
 
-/// Charcoal surfaces with a bright cornflower blue accent, colour kept for meaning.
-const _surface = Color(0xFF1B1B1D);
-const _panel = Color(0xFF242427);
-const _selection = Color(0xFF38383D);
+/// Blue-grey surfaces, dark but not black, with colour kept for meaning.
+const _surface = Color(0xFF1D2024);
+const _panel = Color(0xFF2E333A);
+const _selection = Color(0xFF3B434D);
 
-/// The reading card, near black under the moves: what gives the reading
-/// pane its look.
-const _reading = Color(0xFF0C0C0E);
-const _outline = Color(0xFF3A3A3E);
-const _text = Color(0xFFE6E6E8);
-const _muted = Color(0xFF9A9AA0);
+/// The reading card, a step lighter than the window: a page lying on the
+/// desk, not a hole in it.
+const _reading = Color(0xFF252A2F);
+const _outline = Color(0xFF414953);
+const _text = Color(0xFFE8EAED);
+const _muted = Color(0xFFAAB1BB);
 
-/// Slate blue, not signal blue: it marks what can be clicked without
-/// pulling the eye to it (owner, 2026-09-28).
-const _accent = Color(0xFF8EAAD2);
+/// A clear, light blue: what can be clicked is seen at once, and stays
+/// under the words in weight.
+const _accent = Color(0xFF93BDEB);
 
-/// A muted deep blue under light words: the primary action still reads
-/// first, without shouting (5.8:1 for the label).
-const _accentFill = Color(0xFF3A5A85);
+/// The same blue under light words, for the one primary action (4.7:1 for
+/// the label).
+const _accentFill = Color(0xFF356A9F);
 
 /// A control that cannot be used now: legible at 4:1, plainly not on.
-const _disabledFill = Color(0xFF2C2C30);
-const _disabledText = Color(0xFF8A8A90);
-const _buttonOutline = Color(0xFF5A5A60);
+const _disabledFill = Color(0xFF2B3036);
+const _disabledText = Color(0xFF9199A2);
+const _buttonOutline = Color(0xFF6E7885);
 
 const _board = BoardTheme(
   lightSquare: Color(0xFFF0D9B5),
@@ -580,7 +580,7 @@ final _slider = SliderThemeData(
   activeTrackColor: _muted,
   inactiveTrackColor: _outline,
   thumbColor: _text,
-  overlayColor: const Color(0x14E6E6E8),
+  overlayColor: const Color(0x14E8EAED),
   thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
   overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
   tickMarkShape: SliderTickMarkShape.noTickMark,
@@ -728,15 +728,15 @@ const treeLinesWidth = 56.0;
 const treeFilesWidth = 140.0;
 
 /// The three parts of a result bar, kept dimmer than the moves beside them:
-/// White's wins a soft grey, draws a mid grey, Black's wins a step above
+/// White's wins a soft grey, draws a mid grey, Black's wins well under
 /// the reading card. Each part's number is in its own ink, quiet on all
 /// three.
-const resultBarWhite = Color(0xFFA4A4AA);
-const resultBarWhiteInk = Color(0xFF1B1B1D);
-const resultBarDraw = Color(0xFF55555B);
-const resultBarDrawInk = Color(0xFFC4C4C8);
-const resultBarBlack = Color(0xFF2A2A2E);
-const resultBarBlackInk = Color(0xFF9A9AA0);
+const resultBarWhite = Color(0xFFB4BAC2);
+const resultBarWhiteInk = Color(0xFF1D2024);
+const resultBarDraw = Color(0xFF5B636D);
+const resultBarDrawInk = Color(0xFFE8EAED);
+const resultBarBlack = Color(0xFF14171A);
+const resultBarBlackInk = Color(0xFFAAB1BB);
 
 /// The number in a bar part: mono at the small size.
 const resultBarText = TextStyle(fontFamily: 'SourceCodePro', fontSize: 12);
