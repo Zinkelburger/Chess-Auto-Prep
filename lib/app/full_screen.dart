@@ -1,6 +1,6 @@
 import '../diagnostics/log.dart';
 
-/// Whether the window fills the screen: F11 and the Actions menu turn it,
+/// Whether the window fills the screen: F11 and the View menu turn it,
 /// Esc leaves it.
 ///
 /// The desktop is asked through the environment's `setFullScreen`, one

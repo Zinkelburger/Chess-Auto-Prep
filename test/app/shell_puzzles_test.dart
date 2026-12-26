@@ -310,7 +310,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Show solution'));
     await tester.pumpAndSettle();
-    await choosePanel(tester, 'Show Explorer');
+    await openTool(tester, 'Explorer');
     expect(w.session.cursor.currentMove!.san, 'd5');
     await tester.tap(find.byKey(const ValueKey('e2e4')));
     await w.saver.flush();
@@ -322,15 +322,7 @@ void main() {
     tester,
   ) async {
     await toTactics(tester);
-    await tester.tap(find.text('Actions'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.widgetWithText(SubmenuButton, 'View'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(SubmenuButton, 'View'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Show Explorer'));
-    await tester.tap(find.text('Show Explorer'));
-    await tester.pumpAndSettle();
+    await openTool(tester, 'Explorer');
     expect(find.byType(ExplorerPane), findsOneWidget);
     await tester.tap(find.byTooltip('Play 4 puzzles'));
     await tester.pumpAndSettle();
@@ -397,7 +389,7 @@ void main() {
       expect(w.session.cursor.fen.position, puzzle.fen.position);
     });
 
-    testWidgets('the row menu and Actions add the puzzle\'s game, not the '
+    testWidgets('the row menu adds the puzzle\'s game, not the '
         'board, to a study, named by its players', (tester) async {
       final input = ScriptedInput()
         ..study = (into: const NewStudy('Puzzles'), name: 'Me – Rival');
@@ -412,12 +404,16 @@ void main() {
       final row = find
           .ancestor(of: find.text(puzzle.label), matching: find.byType(InkWell))
           .first;
-      await tester.tap(
-        find.descendant(of: row, matching: find.byTooltip('Puzzle actions')),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Add game to study…'));
-      await tester.pumpAndSettle();
+      Future<void> addGame() async {
+        await tester.tap(
+          find.descendant(of: row, matching: find.byTooltip('Puzzle actions')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Add game to study…'));
+        await tester.pumpAndSettle();
+      }
+
+      await addGame();
       final study = ChapterRef.at('$studiesRoot/Puzzles.pgn');
       final added = (w.store.documents[study]! as Opened).text;
       expect(input.chaptersAsked, ['Me – Rival']);
@@ -427,10 +423,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(w.trainer.up?.puzzle.fen, puzzle.fen);
       input.study = (into: IntoStudy(study), name: 'Me – Rival');
-      await tester.tap(find.text('Actions'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Add game to study…'));
-      await tester.pumpAndSettle();
+      await addGame();
       expect(input.chaptersAsked, ['Me – Rival', 'Me – Rival']);
       final twice = (w.store.documents[study]! as Opened).text;
       expect('4. Qe2 Nd4 5. Qd1'.allMatches(twice), hasLength(2));

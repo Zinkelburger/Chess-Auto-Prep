@@ -1,4 +1,4 @@
-// The Databases mode on its own: what its Actions menu offers while the
+// The Databases mode on its own: what its menus offer while the
 // database is busy, and a game opened from it, unless the user has moved
 // on by the time it is kept.
 import 'dart:async';
@@ -112,7 +112,7 @@ void main() {
     return view;
   }
 
-  group('its Actions menu', () {
+  group('its menus', () {
     Future<List<AppAction>> actions(
       WidgetTester tester,
       DatabasesView view,
@@ -124,14 +124,7 @@ void main() {
       final ModeMenu menu = (
         editing: editing,
         board: () => const [],
-        dialogs: (
-          saveCopy: none,
-          saveHeld: none,
-          search: none,
-          accounts: none,
-          addPgn: none,
-          newBook: none,
-        ),
+        dialogs: (saveCopy: none, search: none, accounts: none, addPgn: none),
         context: tester.element(find.byType(SizedBox)),
       );
       return view.actions(menu);

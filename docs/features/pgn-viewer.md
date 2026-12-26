@@ -80,15 +80,14 @@ move list, engine and explorer are described in [workspace](workspace.md).
   read-only`, `Edits stay unsaved until you save them`), `Discard` and `Save`
   while edits are held, then on Edit the glyphs and the comment field. `Read`
   closes it; there is no `Done`. The `Notes` tab takes the comment field from it.
-- **Actions menu** — Document: `Edit` / `Done editing`, `Undo`, `Redo`,
-  `Save` (Ctrl+S) and `Discard changes` while edits are held; Board: `Flip board`,
-  `Engine on`/`off`, `Paste PGN or FEN`, `Edit position…`, `Play through` /
-  `Stop playing`; Game: `Analyze game` / `Stop analysis`, `Analyze all games`
-  (the review's `Analyze all N games`), `Solitaire chess` / `Stop
-  solitaire`, `Add game to study…`; File: `Open PGN file…`, `Close file`,
-  `Open in Study` (on only for a study's file), `Filter games`, `Order
-  games…`, `Follow a player…`, `Export games…`, `Add games to study…`; then `View` and `Copy` (`Copy game PGN`,
-  `Copy FEN`).
+- **Menus** — File: `Open PGN file…` and, with a file open, `Export games…`,
+  `Add games to study…`, `Open in Study` (a study's file) and `Close file`;
+  Board: `Flip board`, `Edit position…`, `Paste PGN or FEN`, `Copy FEN`, `Copy
+  game PGN`; Game: `Analyze game` / `Stop analysis`, `Analyze all games` (where
+  some have no review), `Solitaire chess` / `Stop solitaire`, `Play through` /
+  `Stop playing`, `Add game to study…` and, once reviewed, `Add mistakes to
+  puzzles`. The `⋯` beside the file's name has what is done to its list too
+  (`Order games…`, `Follow a player…`).
 
 ## Actions
 
@@ -160,7 +159,7 @@ a manual flip stands until the next game.
 
 **Read and edit** — the viewer and Study share this card, and Repertoires its
 switch and rule.
-`Read | Edit` at the card's foot or Actions ▸ `Edit` turns it; each
+`Read | Edit` at the card's foot turns it; each
 mode keeps its own side (the viewer starts on Read, Study and Repertoires on
 Edit). On Read,
 moves played, review annotations and the like show at once but are held in
@@ -187,7 +186,7 @@ denied.`, `The disk is read-only.`, `The file or folder was not found.`); the
 error itself goes to the log, never on screen.
 
 **Open in Study** — a file from `Documents/studies` read here goes to Study
-on the same chapter; Study's `Read in PGN Viewer` comes back.
+on the same chapter; Study's `Open in PGN Viewer` comes back.
 
 **Unsaved edits after a crash** — held edits are checkpointed about a second
 after they settle (one write per burst, encoded off the UI isolate); leaving or
@@ -208,7 +207,7 @@ over it, and saving or discarding edits removes only its own checkpoint.
 `Unsaved edits to <file> were not kept.` (with what the disk says) when a
 checkpoint could not be written.
 
-**Game review** — `Analyze game` (Actions or the tab's button; `Stop` while
+**Game review** — `Analyze game` (Game or the tab's button; `Stop` while
 running) → a depth-14 Stockfish pass over the main line: an evaluation graph
 (White above, Black below; ?!/?/?? dots; hover reads, click or drag goes to a
 move), per-side mark counts and `ACPL` (each evaluation held within ±1000
@@ -241,7 +240,7 @@ annotations and every puzzle made of a mistake; a review read back from the
 file shows the marks it wrote, and on a move with the user's own glyph the one
 it would have written, where it put a better line beside it.
 
-`Add mistakes to puzzles` (Actions, on a reviewed game) puts the marked moves
+`Add mistakes to puzzles` (Game, on a reviewed game) puts the marked moves
 into the puzzles of [My games](my-games.md), with the review's better line as
 the answer and no engine run: those of the followed player in every reviewed
 game of the file; with nobody followed, those in the game on the board of the
@@ -280,14 +279,14 @@ study…` → one study picker (chapter name for a single chapter, `New study…
 typeable list). The mode stays; the status line names where the chapters went
 with `Open study`.
 
-**Export** — `Export games…` (Actions or the Filter tab) →
+**Export** — `Export games…` (File, the `⋯` or the Filter tab) →
 `Export games` asks a `PGN file name`, then `Choose folder` → the
 visible games in list order, with comments and variations, written to a new
 file; an existing file is never replaced; the source is untouched. Closing
 the app waits for an export in progress. Refused while filtering: `Wait for
 filtering to finish and select at least one game.`
 
-**Close file** — Actions ▸ `Close file` closes the file's tab: the viewer's next
+**Close file** — File ▸ `Close file` closes the file's tab: the viewer's next
 tab comes up, or the recent list.
 
 Keys: ←/→, Home/End, ↑/↓ (game), Enter/Esc (variation), F, Space, Ctrl+S,
@@ -317,7 +316,7 @@ Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+N (Analysis tab), Ctrl+O, F11 — all from
   removed when saved or discarded.
 - **Layout** — panes, open tabs and board size are remembered per mode and
   file in `settings.json` `workspaceLayouts` (`lib/app/layout_memory.dart`);
-  Actions ▸ `Reset workspace layout` restores the default.
+  View ▸ `Reset layout` restores the default.
 - Evaluations written by a review are read back by the graph;
   `My books` reads the book in use ([Repertoires](repertoires.md)); Add to study writes
   through the Study store.

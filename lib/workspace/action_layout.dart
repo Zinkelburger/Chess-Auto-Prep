@@ -636,24 +636,6 @@ final class ActionLayout extends ChangeNotifier {
     ),
   ];
 
-  List<AppAction> get actions => [
-    AppAction(
-      'Split right',
-      canSplit(tabs.selected)
-          ? () => split(active, tabs.selected, PaneSplitDirection.right)
-          : null,
-      group: 'View',
-    ),
-    AppAction(
-      'Split below',
-      canSplit(tabs.selected)
-          ? () => split(active, tabs.selected, PaneSplitDirection.below)
-          : null,
-      group: 'View',
-    ),
-    AppAction('Join all panes', count > 1 ? joinAll : null, group: 'View'),
-  ];
-
   /// Whether the opening book shows under the moves, as Lichess's book
   /// button has it; null where the layout does not offer it.
   ValueNotifier<bool>? get book => _book;

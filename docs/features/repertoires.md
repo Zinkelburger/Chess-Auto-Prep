@@ -144,23 +144,21 @@ the outline share one column as two pages, the today row over both.
 
 ## Actions
 
-The Actions menu: File — `New repertoire…`, `New chapter…` (off until a
-repertoire is open), `Edit opening books` (`New opening book…` while they are
-up), `Open PGN file…` (Ctrl+O), `Paste PGN as repertoire` (Ctrl+V);
-Repertoire — `Expectimax from here`, `Add to <chapter>` (on a draft chapter), `Train this chapter`, `Next gap`, `Audit
-this chapter`, `Play as Black` / `Play as White`, or on Train, Training —
-`Learn`, `Review`; Document — `Edit`, `Undo`, `Redo`, `Save a copy…` (a copy
-beside the file, under a name asked for); Board — `Flip board`, `Engine on`,
-`New analysis tab`, `Paste FEN`, `Edit position…`; then `View` and `Copy`. On
-the analysis board `Train this chapter`, `Next gap` and `Play as Black` are
-shown off.
+The menus: File — `New repertoire…`, `New chapter…` (once a repertoire is
+open), `Open PGN file…` (Ctrl+O), `Paste PGN as repertoire` (Ctrl+V), `Save a
+copy…` (a copy beside the file, under a name asked for) or, on the analysis
+board, `Save to repertoire…`; Board — `Flip board`, `New analysis tab`, `Edit
+position…`, `Paste FEN`, `Copy FEN`, `Copy game PGN`; Repertoire —
+`Expectimax from here`, `Add to <chapter>` (on a draft), `Next gap`, `Audit this chapter`, `Play as Black` /
+`Play as White`, `Edit opening books`, or on Train `Learn`, `Review` and `Edit
+opening books`. On the analysis board Repertoire has the first and the last.
 
 **New repertoire** — list `+` or `New repertoire…` → `Create repertoire` name
 dialog → `<name>/Main.pgn` with no side, opened at once (the side question
 follows) → `A repertoire named "X" already exists.` /
 `Could not create the repertoire.`
 
-**Import a PGN file** — Actions ▸ `Open PGN file…` (Ctrl+O) in this mode, or a
+**Import a PGN file** — File ▸ `Open PGN file…` (Ctrl+O) in this mode, or a
 `.pgn` dropped anywhere on the window → a new repertoire named after the file
 (illegal characters become `_`, trimmed, then ` (2)`, ` (3)`… until free;
 `Imported repertoire` when the name is unusable), opened on its first chapter.
@@ -176,7 +174,7 @@ other import leaves out. It is written in a hidden staging folder and moved into
 `That PGN has no moves to train.`, `Could not read that file.`,
 `Could not import the repertoire.`
 
-**Paste PGN as repertoire** — Actions or Ctrl+V (not on the analysis board,
+**Paste PGN as repertoire** — File or Ctrl+V (not on the analysis board,
 where Ctrl+V pastes onto the board) → the same import, named
 `Pasted repertoire` → `Nothing to paste: copy a PGN first.`
 
@@ -206,7 +204,7 @@ takes the side the study chapters' `Orientation` tags agree on; when they
 name different sides it writes no `// Color:` and each chapter trains from
 its own. With no such tags it infers the side: the branching side is the
 opponent (needs 8+ lines), else the side most lines end on (4+ lines).
-Actions ▸ `Play as Black` / `Play as White` changes it later.
+Repertoire ▸ `Play as Black` / `Play as White` changes it later.
 
 **New chapter** — outline `+`, a line's `⋯`, or a repertoire row's
 `New chapter…` → name, plus `Starts`: `From here` (the board's moves become
@@ -275,13 +273,13 @@ gone since the list was read says `That version has since thinned out.` and
 reads the list again. A file with none gets a small `No earlier versions.`
 
 **Replies and Next gap** — the Replies tab follows the board. `Next gap` (tab
-button or Actions) goes round the gaps on from the board's position,
+button or Repertoire) goes round the gaps on from the board's position,
 most-reached first: a missing reply lands on the position before it with its row
 tinted. One in another chapter opens that chapter there, on its Replies. The
 round goes on after an answer is written to the gap it came to; from anywhere
 else the next press starts a new one.
 
-**Audit this chapter** — Actions ▸ `Audit this chapter` shows the Audit tab
+**Audit this chapter** — Repertoire ▸ `Audit this chapter` shows the Audit tab
 and starts; the tab's `Audit` does the same. It walks every position the
 chapter plays, breadth first, each once, to 30 half-moves. At our moves
 Stockfish's three best at depth 14: a chapter move 100 cp or more behind the
@@ -299,13 +297,12 @@ at a time.
 repertoire row's `Train this repertoire`, which shows its training home whole.
 A sitting that is not over comes back up instead of being replaced.
 
-**New opening book** — the `+`, the empty panel's button or Actions ▸ `New
-opening book…` → a name → the book opens, empty; it becomes the one in use
+**New opening book** — the `+` or the empty panel's button → a name → the book opens, empty; it becomes the one in use
 when none was → `A book named "X" already exists.`, `Could not make the book.`
 
 **Edit opening books** — the pencil beside a book chip anywhere (Repertoires,
 Train, the explorer's `Book`, the viewer's `My books`, My games), Players'
-`Choose book`, or Actions → this mode with the books in the list column. A
+`Choose book`, or Repertoire ▸ `Edit opening books` → this mode with the books in the list column. A
 click on a book shows its boxes; its chapters open on the board from there.
 
 **Tick a repertoire** — the whole folder counts, chapters added to it later

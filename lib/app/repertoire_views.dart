@@ -12,13 +12,11 @@ import '../features/trainer/trainer.dart';
 import '../features/trainer/trainer_state.dart';
 import '../storage/chapter_files.dart';
 import '../ui/app_action.dart';
-import '../ui/app_icons.dart';
 import '../ui/app_keys.dart';
 import '../workspace/book/book_chip.dart';
 import '../workspace/book/repertoire_tree.dart' show TreePlace;
 import '../workspace/document/chapter_commands.dart';
 import '../workspace/document/session_results.dart';
-import '../workspace/reading/edit_switch.dart';
 import '../workspace/workspace.dart';
 import '../workspace/workspace_tabs.dart';
 import 'document_views.dart';
@@ -68,43 +66,52 @@ abstract base class _RepertoireView extends DocumentModeView {
   void _open(ChapterRef ref) => unawaited(requests.open(ref));
 
   @override
+  List<TopMenu> get menus => const [
+    TopMenu.file,
+    TopMenu.board,
+    TopMenu.repertoire,
+    TopMenu.view,
+  ];
+
+  @override
   List<AppAction> makes(ModeMenu menu) {
     final context = menu.context;
     final library = _modes.library;
-    final books = requests.editingBooks;
     return [
       AppAction(
         'New repertoire…',
         library.busy
             ? null
             : () => unawaited(newRepertoire(context, library, _doors().write)),
-        icon: AppIcons.add,
-        group: 'File',
+        menu: TopMenu.file,
       ),
-      AppAction(
-        'New chapter…',
-        library.busy || _modes.outline.repertoire == null
-            ? null
-            : () => unawaited(
-                newChapter(
-                  context,
-                  library,
-                  _modes.outline,
-                  workspace.session,
-                  _doors().write,
+      if (_modes.outline.repertoire != null)
+        AppAction(
+          'New chapter…',
+          library.busy
+              ? null
+              : () => unawaited(
+                  newChapter(
+                    context,
+                    library,
+                    _modes.outline,
+                    workspace.session,
+                    _doors().write,
+                  ),
                 ),
-              ),
-        icon: AppIcons.add,
-        group: 'File',
-      ),
-      AppAction(
-        books ? 'New opening book…' : 'Edit opening books',
-        books ? menu.dialogs.newBook : requests.editBooks,
-        icon: books ? AppIcons.add : AppIcons.edit,
-        group: 'File',
-      ),
+          menu: TopMenu.file,
+        ),
     ];
   }
+
+  /// The books take the list's place, which has their own `New opening book…`.
+  AppAction? get _books => requests.editingBooks
+      ? null
+      : AppAction(
+          'Edit opening books',
+          requests.editBooks,
+          menu: TopMenu.repertoire,
+        );
 
   @override
   Widget list(Widget toggle) => _list(toggle, today: true);
@@ -166,9 +173,13 @@ abstract base class _RepertoireView extends DocumentModeView {
   AppAction get fileEntry => AppAction(
     'Paste PGN as repertoire',
     () => unawaited(requests.imports.pasteRepertoire()),
-    // On the analysis board Ctrl+V pastes onto the board instead.
-    shortcut: workspace.session.isScratch ? null : AppKey.paste.label,
-    group: 'File',
+    // On an analysis board, the Analysis tab's too, Ctrl+V pastes onto the
+    // board instead.
+    shortcut:
+        workspace.session.isScratch || workspace.inspection?.active == true
+        ? null
+        : AppKey.paste.label,
+    menu: TopMenu.file,
   );
 }
 
@@ -217,15 +228,16 @@ final class RepertoiresView extends _RepertoireView {
   }
 
   /// The chapter as a repertoire — its gaps, its side and the fill — or, on
-  /// the analysis board, the search from it.
+  /// the analysis board, the search from it. Train is the card's own switch.
   @override
   List<AppAction> works(ModeMenu menu) {
     final session = workspace.session;
+    final chapter = session.isScratch ? null : session.chapter;
     return [
       AppAction(
         'Expectimax from here',
         workspace.fill.canStart ? menu.dialogs.search : null,
-        group: 'Repertoire',
+        menu: TopMenu.repertoire,
       ),
       // The Expectimax tab has the button; a draft may open on its moves.
       if (draftOffer(
@@ -235,43 +247,41 @@ final class RepertoiresView extends _RepertoireView {
             fill: workspace.fill,
           )
           case final offer?)
-        AppAction('Add to ${offer.chapter}', offer.add, group: 'Repertoire'),
-      // The analysis board is no repertoire: nothing to train, no gaps.
-      AppAction(
-        'Train this chapter',
-        session.chapter == null || session.isScratch
-            ? null
-            : () => unawaited(_doors().turn(CardSide.train)),
-        group: 'Repertoire',
-      ),
-      AppAction(
-        'Next gap',
-        workspace.gaps.canNextGap && !session.isScratch
-            ? () => workspace.gaps.nextGap(
-                open: (place) => unawaited(_openGap(place)),
-              )
-            : null,
-        group: 'Repertoire',
-      ),
-      if (workspace.audit case final audit?)
         AppAction(
-          'Audit this chapter',
-          audit.canStart
-              ? () {
-                  show(WorkspaceTab.audit);
-                  unawaited(audit.start());
-                }
+          'Add to ${offer.chapter}',
+          offer.add,
+          menu: TopMenu.repertoire,
+        ),
+      // The analysis board is no repertoire: no gaps, no audit and no side.
+      if (chapter != null) ...[
+        AppAction(
+          'Next gap',
+          workspace.gaps.canNextGap
+              ? () => workspace.gaps.nextGap(
+                  open: (place) => unawaited(_openGap(place)),
+                )
               : null,
-          group: 'Repertoire',
+          menu: TopMenu.repertoire,
         ),
-      if (session.chapter case final chapter? when chapter.game == null)
-        AppAction(
-          chapter.side == Side.white ? 'Play as Black' : 'Play as White',
-          session.isScratch || !session.takesHandEdits
-              ? null
-              : () => setSide(session, chapter.side.opposite),
-          group: 'Repertoire',
-        ),
+        if (workspace.audit case final audit?)
+          AppAction(
+            'Audit this chapter',
+            audit.canStart
+                ? () {
+                    show(WorkspaceTab.audit);
+                    unawaited(audit.start());
+                  }
+                : null,
+            menu: TopMenu.repertoire,
+          ),
+        if (chapter.game == null && session.takesHandEdits)
+          AppAction(
+            chapter.side == Side.white ? 'Play as Black' : 'Play as White',
+            () => setSide(session, chapter.side.opposite),
+            menu: TopMenu.repertoire,
+          ),
+      ],
+      ?_books,
     ];
   }
 }
@@ -321,30 +331,16 @@ final class TrainingView extends _RepertoireView {
         ready && _trainer.queues.learnCount > 0
             ? () => sit(_trainer.learn)
             : null,
-        group: 'Training',
+        menu: TopMenu.repertoire,
       ),
       AppAction(
         'Review',
         ready && _trainer.queues.reviewCount > 0
             ? () => sit(_trainer.review)
             : null,
-        group: 'Training',
+        menu: TopMenu.repertoire,
       ),
+      ?_books,
     ];
   }
-
-  /// Editing here is turning the card to Edit.
-  @override
-  List<AppAction> documentEntries(ModeMenu menu) => [
-    for (final action in super.documentEntries(menu))
-      if (action.label == 'Edit')
-        AppAction(
-          'Edit',
-          () => unawaited(_doors().turn(CardSide.edit)),
-          icon: action.icon,
-          group: action.group,
-        )
-      else
-        action,
-  ];
 }

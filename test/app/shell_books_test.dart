@@ -4,6 +4,7 @@ import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/features/books/books_panel.dart';
 import 'package:chess_auto_prep/features/library/library_panel.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
+import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/ui/choice_field.dart';
 import 'package:chess_auto_prep/workspace/explorer/explorer_pane.dart';
 import 'package:flutter/material.dart';
@@ -30,9 +31,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// `Edit opening books` in the Actions menu.
+  /// `Edit opening books` in the Repertoire menu.
   Future<void> editBooks(WidgetTester tester) =>
-      chooseAction(tester, 'Edit opening books');
+      chooseAction(tester, TopMenu.repertoire, 'Edit opening books');
 
   testWidgets('the books take the list\'s place, a repertoire is ticked out, '
       'and the arrow brings the list back', (tester) async {

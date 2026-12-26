@@ -146,10 +146,10 @@ gear.
   `Search replies met once in` alone. While running: `Pause
   the search to change these.` The same settings are in Settings ▸ Expectimax
   (`Settings.expectimax` in `settings.json`, later moves as `laterMoves`).
-- **Positions list** — replaces the left list column (Actions ▸ View ▸
+- **Positions list** — replaces the left list column (View ▸
   `Positions`, the bar's Positions button, or `N found`). The bar's button
   pressed again, the arrow before the list's name (`Back to the list`) or
-  Actions ▸ View ▸ `Back to the list` restores the list. `Top` |
+  View ▸ `Back to the list` restores the list. `Top` |
   `Often` | `New` ordering, a typeable `Kind` field (`Every kind`, `Trap`,
   `Only move`, `Their only move`, `Practical`), `This chapter` (shown while the
   board is a chapter, or the line of a find opened from the list; any other
@@ -161,7 +161,7 @@ gear.
 
 ## Actions
 
-**Search** — `Expectimax`, or Actions ▸ `Expectimax from here`
+**Search** — `Expectimax`, or Repertoire ▸ `Expectimax from here`
 (where the tab exists and a position is on the board and not hidden; nothing
 is written to the document) → searches the board for the side at the bottom:
 our best `Moves compared` engine moves at the start, then `Moves compared
@@ -256,7 +256,7 @@ deleted since …`. A write with an uncertain outcome is retried with the same
 path and bytes, never written twice.
 
 **Add a draft's lines** — `Add to <chapter>` on a draft, on the tab's foot or in
-Actions → every line of the
+the Repertoire menu → every line of the
 draft moves into the chapter it was made for (the one in its folder it is
 named after), that chapter opens at the move the draft was at, the draft's tab
 closes and the emptied
