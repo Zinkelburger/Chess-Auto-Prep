@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'app_icons.dart';
 import 'app_keys.dart';
 import 'app_menu.dart';
+import 'cut_name.dart';
 import 'listening_state.dart';
 import 'menu_entry.dart';
 import 'tab_fit.dart';
@@ -27,10 +28,15 @@ final class PaneTab<K extends Object> {
     this.pinned = false,
     this.closes = true,
     this.hint,
+    this.start = 0,
   });
 
   final K id;
   final String title;
+
+  /// How much of the start of [title] other tabs may have too: where it is
+  /// cut short, what comes after stays in sight.
+  final int start;
 
   /// What the tab says on hover, when that is more than its [title].
   final String? hint;
@@ -42,6 +48,7 @@ final class PaneTab<K extends Object> {
   bool _reads(PaneTab<K> other) =>
       other.title == title &&
       other.hint == hint &&
+      other.start == start &&
       other.pinned == pinned &&
       other.closes == closes;
 
@@ -534,6 +541,7 @@ class _TabSlot<K extends Object> extends StatelessWidget {
             : (details) => onContextMenu!(tab.id, details.globalPosition),
         child: _Tab(
           title: tab.title,
+          start: tab.start,
           hint: tab.hint,
           connected: connected,
           closeButton: closeButton,
@@ -555,6 +563,7 @@ class _TabSlot<K extends Object> extends StatelessWidget {
 class _Tab extends StatelessWidget {
   const _Tab({
     required this.title,
+    required this.start,
     required this.hint,
     required this.connected,
     required this.closeButton,
@@ -571,6 +580,7 @@ class _Tab extends StatelessWidget {
       (closes ? paneTabCloseSize : Space.m);
 
   final String title;
+  final int start;
   final String? hint;
   final bool connected;
   final bool closeButton;
@@ -621,6 +631,7 @@ class _Tab extends StatelessWidget {
                     Expanded(
                       child: _Title(
                         title: title,
+                        start: start,
                         hint: hint,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontWeight: selected ? FontWeight.w600 : null,
@@ -663,12 +674,19 @@ class _Tab extends StatelessWidget {
   }
 }
 
-/// The title as far as it goes, with the [hint] on hover, or the whole title
-/// where it is cut short.
+/// The title as far as it goes, cut before what tells it from the others when
+/// that would be cut off, with the [hint] on hover, or the whole title where
+/// it is cut short.
 class _Title extends StatelessWidget {
-  const _Title({required this.title, required this.hint, required this.style});
+  const _Title({
+    required this.title,
+    required this.start,
+    required this.hint,
+    required this.style,
+  });
 
   final String title;
+  final int start;
   final String? hint;
   final TextStyle? style;
 
@@ -682,12 +700,13 @@ class _Title extends StatelessWidget {
         maxLines: 1,
       )..layout();
       final fits = whole.width <= room.maxWidth;
+      // About how many letters there is room for, and the ellipsis.
+      final letters = title.length * room.maxWidth ~/ whole.width - 3;
       whole.dispose();
-      final words = Text(
+      final words = alikeName(
         title,
-        maxLines: 1,
-        softWrap: false,
-        overflow: TextOverflow.ellipsis,
+        fits ? 0 : start,
+        fits: letters,
         style: style,
       );
       final more = hint ?? (fits ? null : title);

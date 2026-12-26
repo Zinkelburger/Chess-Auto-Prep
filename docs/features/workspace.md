@@ -70,8 +70,12 @@ Top to bottom, left to right:
     and the board a person was opened on in Players by the person.
     Only tabs that would read alike say more: `KID · Najdorf`,
     `Viewer · Openings`, then the file or folder. On hover each says its mode
-    and whole name (`Repertoires · KID · Main`). Names are cut at 180 px
-    (`tabNames`, `lib/app/tab_names.dart`).
+    and whole name (`Repertoires · KID · Main`). A file of the viewer is called
+    what its list calls it (`King's Indian Defense Part 2`), and on hover what
+    the file is called. A tab is 180 px at most; a name too long for it is cut
+    in the middle where another starts alike or it ends in a number, so
+    `Part 1` and `Part 2` stay in sight (`tabNames` and `tellingParts`,
+    `lib/app/tab_names.dart`).
   - Closing the tab that is up brings back the one that was up before it, in
     its own mode. Closing the last leaves an empty analysis board, which has
     no close button while nothing is done on it. Closing a page loses nothing

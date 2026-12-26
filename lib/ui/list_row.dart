@@ -221,34 +221,3 @@ class RowFact extends StatelessWidget {
     child: Text(words, style: Theme.of(context).textTheme.labelSmall),
   );
 }
-
-/// A name that others near it start the same way, cut before its [end],
-/// which is what tells it from them: `LTR King's I… 2 - Gawain Jones`.
-class CutName extends StatelessWidget {
-  const CutName(this.start, this.end, {super.key});
-
-  final String start;
-  final String end;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: '$start$end',
-    excludeSemantics: true,
-    child: LayoutBuilder(
-      builder: (context, room) => Row(
-        children: [
-          Flexible(
-            child: Text(start, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-          // A long end leaves the start enough to be known by.
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: room.maxWidth * _endAtMost),
-            child: Text(end, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-        ],
-      ),
-    ),
-  );
-
-  static const _endAtMost = 0.7;
-}

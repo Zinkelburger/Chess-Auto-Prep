@@ -10,6 +10,10 @@ library;
 /// the last ` - ` (an author, the boards), which a row writes quieter.
 typedef FileTitle = ({String title, String rest});
 
+extension WholeFileTitle on FileTitle {
+  String get whole => rest.isEmpty ? title : '$title - $rest';
+}
+
 /// How the files called [names] are shown together. The marks a second
 /// download or a copy leaves (`(2)`, `- Copy`) go, unless another of the
 /// files would then be called the same; so do the underscores.

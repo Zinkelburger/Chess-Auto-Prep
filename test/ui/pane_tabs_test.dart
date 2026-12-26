@@ -2,6 +2,7 @@ import 'package:chess_auto_prep/ui/pane_tabs.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -334,6 +335,31 @@ void main() {
       expect(find.byTooltip(name), findsOneWidget);
       expect(find.byTooltip('Repertoires · KID · Main'), findsOneWidget);
       expect(find.byTooltip('Bughouse'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('names that start alike are cut before what tells them '
+        'apart, and not at all where they fit', (tester) async {
+      await tester.runAsync(loadAppFonts);
+      const course = "King's Indian Defense";
+      const start = course.length + ' Part '.length;
+      PaneTabs<String> row() => PaneTabs(
+        const [
+          PaneTab('one', '$course Part 1', start: start),
+          PaneTab('two', '$course Part 2', start: start),
+        ],
+        open: ['one', 'two'],
+      );
+      bool isWhole(String words) => !tester
+          .renderObject<RenderParagraph>(find.text(words))
+          .didExceedMaxLines;
+      await strip(tester, row(), width: 300, mostWidth: 180, leastWidth: 112);
+      for (final part in [' Part 1', ' Part 2']) {
+        expect(isWhole(part), isTrue, reason: part);
+      }
+      expect(find.byTooltip('$course Part 2'), findsOneWidget);
+      await strip(tester, row(), mostWidth: 400);
+      expect(isWhole('$course Part 1'), isTrue);
       expect(tester.takeException(), isNull);
     });
 

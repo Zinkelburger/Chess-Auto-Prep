@@ -107,6 +107,7 @@ final class WorkspaceRequests extends ChangeNotifier {
   final Studies _studies;
   final Library _library;
   final PgnViewer _viewer;
+  PgnViewer get viewer => _viewer;
   final GameFetcher _games;
 
   /// Asked before another document takes the screen, so words the file

@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import '../chess/pgn/analysis_board.dart' as boards;
 import '../chess/pgn/chapter_sections.dart';
 import '../chess/pgn/game_tree.dart';
+import '../chess/pgn/shown_names.dart';
 import '../features/library/library.dart' show Library;
 import '../features/my_games/my_games_part.dart';
 import '../storage/chapter_files.dart';
@@ -71,6 +72,7 @@ final class DocumentTabs {
     session.anyChange.addListener(_follow);
     store.addListener(_fileChanged);
     requests.addListener(_follow);
+    requests.viewer.addListener(_name);
     UndoReach.hold(this, () sync* {
       for (final page in _pages.values) {
         if (page.undo case SetAsideUndo(:final saves, :final undone)?) {
@@ -284,12 +286,14 @@ final class DocumentTabs {
     final names = tabNames([
       for (final id in open) _words.ways(id, _pages[id]),
     ]);
+    final parts = tellingParts(names);
     for (final (at, id) in open.indexed) {
       final page = _pages[id];
       tabs.put(
         PaneTab(
           id,
           names[at],
+          start: parts[at],
           hint: page == null ? null : _words.whole(page),
           closes: open.length > 1 || page == null || !_untouched(page),
         ),
@@ -981,6 +985,7 @@ final class DocumentTabs {
     session.anyChange.removeListener(_follow);
     store.removeListener(_fileChanged);
     requests.removeListener(_follow);
+    requests.viewer.removeListener(_name);
     tabs.dispose();
   }
 }

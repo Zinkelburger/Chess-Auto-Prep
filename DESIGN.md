@@ -330,7 +330,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 
 ### Pane tabs
 - **Style:** 34px tall, up to 220px wide and never wider than the strip (a long title ends in an ellipsis), 6px radius; the chosen tab filled in Selection Grey; a 2px line shows where a dragged tab will land. Tabs close from the right-click menu. The list column's Repertoires / Chapters / Positions tabs use the same height and inset.
-- **Full strip:** no tab is ever half in sight. Document tabs, 180px at most, say the document's short name and more only where two would read alike (mode and whole name on hover); they give way evenly to the chosen one, which stays whole, down to 112px; pane tabs, whose names are a word, are never cut. Past that the strip shows fewer, the chosen one always among them, and a button with the number of the rest lists them (`3 ⌄`). A tab that was seen goes only when it is closed or its document is deleted.
+- **Full strip:** no tab is ever half in sight. Document tabs, 180px at most, say the document's short name and more only where two would read alike (mode and whole name on hover), cut in the middle where only the end tells two apart (`King's Ind… Part 2`); they give way evenly to the chosen one, which stays whole, down to 112px; pane tabs, whose names are a word, are never cut. Past that the strip shows fewer, the chosen one always among them, and a button with the number of the rest lists them (`3 ⌄`). A tab that was seen goes only when it is closed or its document is deleted.
 - **Page:** Moves alone has no strip and no frame; its `+ Tools` is at the end of the row with the arrows, as Lichess has its menu, and covers no words.
 
 ### Menus
@@ -408,7 +408,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 
 ### Do:
 - **Do** keep every gap on the 4 / 8 / 12 / 16 / 24 scale and every size in `lib/ui/theme.dart` (Bughouse's in `ui/bughouse_sizes.dart`).
-- **Do** reuse the controls in `lib/ui/` (search_field, choice_field, number_field, field_row, check_row, toggle_chip, segments, tool_button, game_stepper, pane_header, list_row, list_message, problem_line, progress_line, form_dialog, name_dialog, confirm_dialog, options_dialog, choice_dialog, app_menu, menu_entry, row_actions, longest_fit, action_context_menu, pane_tabs, selection, app_action). A stepper or choice sits in a `field_row` that names it; a set of on/off choices is `toggle_chip`s, which never grow a tick.
+- **Do** reuse the controls in `lib/ui/` (search_field, choice_field, number_field, field_row, check_row, toggle_chip, segments, tool_button, game_stepper, pane_header, list_row, list_message, problem_line, progress_line, form_dialog, name_dialog, confirm_dialog, options_dialog, choice_dialog, cut_name, app_menu, menu_entry, row_actions, longest_fit, action_context_menu, pane_tabs, selection, app_action). A stepper or choice sits in a `field_row` that names it; a set of on/off choices is `toggle_chip`s, which never grow a tick.
 - **Do** write labels and tooltips behaviour-first: the first sentence says what the control does; the binding comes from `ui/app_keys.dart`.
 - **Do** follow Lichess conventions for the board, arrows, explorer and engine lines.
 - **Do** give feedback lines, rows and panes fixed heights so nothing jumps.

@@ -37,6 +37,17 @@ void main() {
     );
   });
 
+  test('what tells a name is after what others start with, or its number', () {
+    const names = ['Defense Part 1', 'Defense Part 2', 'Slav', 'London 2026'];
+    expect(
+      [
+        for (final (at, part) in tellingParts(names).indexed)
+          names[at].substring(part),
+      ],
+      ['1', '2', 'Slav', '2026'],
+    );
+  });
+
   final ways = Generator<List<List<String>>>(
     (r) => [
       for (var tab = r.between(1, 8); tab > 0; tab--)

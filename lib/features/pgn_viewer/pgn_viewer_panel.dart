@@ -15,6 +15,7 @@ import '../../ui/app_action.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/app_keys.dart';
 import '../../ui/column_top.dart';
+import '../../ui/cut_name.dart';
 import '../../ui/list_message.dart';
 import '../../ui/list_row.dart';
 import '../../ui/listening_state.dart';
@@ -473,27 +474,6 @@ typedef _ChapterItem = ({
   bool holds,
 });
 
-/// [name] on one line, cut before what parts it from the names that start as
-/// it does, when that is far enough along to be cut off.
-Widget _alike(String name, int start) {
-  if (start < _longStart) {
-    return Text(name, maxLines: 1, overflow: TextOverflow.ellipsis);
-  }
-  var end = name.lastIndexOf(' ', start);
-  // `2` alone says little: `Part 2`.
-  if (end > 0 && name.length - end <= _shortEnd) {
-    end = name.lastIndexOf(' ', end - 1);
-  }
-  return end <= 0
-      ? Text(name, maxLines: 1, overflow: TextOverflow.ellipsis)
-      : CutName(name.substring(0, end), name.substring(end));
-}
-
-const _shortEnd = 5;
-
-/// A start shorter than this is told from the next by what fits.
-const _longStart = 16;
-
 /// A chapter of the open file, as Repertoires' outline shows one: its name,
 /// bold while the game on the board is in it, and how many games it holds. A
 /// chapter of several games folds; one of a single game opens it.
@@ -548,7 +528,7 @@ class _ChapterRow extends StatelessWidget {
                 style: TextStyle(
                   fontWeight: holdsCurrent ? FontWeight.w600 : null,
                 ),
-                child: _alike(title, start),
+                child: alikeName(title, start),
               ),
             ),
           ),
@@ -731,10 +711,6 @@ class _SideMark extends StatelessWidget {
 /// starts with.
 typedef _ShownFile = ({FileTitle name, int start});
 
-extension on FileTitle {
-  String get whole => rest.isEmpty ? title : '$title - $rest';
-}
-
 /// What a file is called, and after it, muted, what its name says besides (an
 /// author, the boards): in a row as far as there is room, and [alone] in the
 /// heading only whole. Of files whose names start alike it is the end that
@@ -749,9 +725,9 @@ class _FileName extends StatelessWidget {
   Widget build(BuildContext context) {
     final (:name, :start) = file;
     // Two parts of one thing: what parts them is after its title.
-    if (start > name.title.length) return _alike(name.whole, start);
-    if (name.rest.isEmpty || start >= _longStart) {
-      return _alike(name.title, start);
+    if (start > name.title.length) return alikeName(name.whole, start);
+    if (name.rest.isEmpty || start >= longStart) {
+      return alikeName(name.title, start);
     }
     if (!alone) return _both(context);
     return LayoutBuilder(
@@ -763,7 +739,7 @@ class _FileName extends StatelessWidget {
             wordsWidth(context, '  ${name.rest}', rest);
         return wide <= room.maxWidth
             ? _both(context)
-            : _alike(name.title, start);
+            : alikeName(name.title, start);
       },
     );
   }

@@ -158,6 +158,7 @@ final class _TabWords {
   /// have a `Main`. Beside another chapter of the same one it says both.
   List<String> ways(Object id, _DocumentPage? page) {
     if (page == null) return [(id as Mode).label];
+    if (_isViewers(page)) return _fileWays(page);
     final name = _ownName(page);
     final source = page.source;
     final repertoire = page.mode == Mode.repertoires && source != null
@@ -174,6 +175,39 @@ final class _TabWords {
       else if (source != null && repertoire == null)
         '${p.basename(p.dirname(source.path))} · $name',
     ];
+  }
+
+  bool _isViewers(_DocumentPage page) =>
+      page.mode == Mode.pgnViewer &&
+      page.source != null &&
+      page.source!.section == null;
+
+  /// A file of the viewer is called what its list calls it, then with what
+  /// the list says after that, then with its folder.
+  List<String> _fileWays(_DocumentPage page) {
+    final name = _fileTitle(page.source!.path);
+    final folder = p.basename(p.dirname(page.source!.path));
+    return [
+      name.title,
+      if (name.rest.isNotEmpty) name.whole,
+      'Viewer · ${name.whole}',
+      '$folder · ${name.whole}',
+      '$folder · ${page.title}',
+    ];
+  }
+
+  /// A file the list no longer has is told from the others in the row.
+  FileTitle _fileTitle(String path) {
+    final listed = _requests.viewer.fileNames;
+    if (listed[path] case final name?) return name;
+    final paths = {
+      ...listed.keys,
+      for (final page in _pages.values)
+        if (_isViewers(page)) page.source!.path,
+      path,
+    }.toList();
+    return fileTitles([for (final path in paths) p.basename(path)])[paths
+        .indexOf(path)];
   }
 
   /// Whether another chapter of the repertoire of [chapter] has a tab.

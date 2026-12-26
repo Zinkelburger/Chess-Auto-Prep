@@ -340,6 +340,35 @@ void main() {
       expect(titles(), ['benko', 'KID']);
     });
 
+    test('of the viewer’s files are its list’s, the file’s own on '
+        'hover', () async {
+      const course = "LTR King's Indian Defense Part";
+      final parts = [
+        collectionRef('$course 1 - Gawain Jones'),
+        collectionRef('$course 2 - Gawain Jones (2)'),
+        collectionRef('Slav - Smith'),
+      ];
+      for (final ref in parts) {
+        w.store.documents[ref] = w.store.documents[kidMain]!;
+        await w.requests.openFile(ref);
+      }
+      expect(titles(), [
+        "King's Indian Defense Part 1",
+        "King's Indian Defense Part 2",
+        'Slav',
+      ]);
+      final listed = w.requests.viewer.fileNames;
+      expect(titles(), [for (final ref in parts) listed[ref.path]!.title]);
+      expect(
+        tabs().tabOf(parts[1]).hint,
+        'PGN Viewer · $course 2 - Gawain Jones (2)',
+      );
+      final slav = collectionRef('Slav - Jones');
+      w.store.documents[slav] = w.store.documents[kidMain]!;
+      await w.requests.openFile(slav);
+      expect(titles().skip(2), ['Slav - Smith', 'Slav - Jones']);
+    });
+
     test('of the board a person was opened on is theirs', () async {
       w.requests.openedName = (mode, id) => {'jane': 'Jane Doe'}[id];
       await go(Mode.players);
