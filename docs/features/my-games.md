@@ -65,7 +65,8 @@ column, the board and the card stay where they are.
   when the review has not seen the game), over the verdict tag with the date
   at its right, so a narrow column cuts only a long name: `6.f3 left book`,
   `7.Nf3 not in book`, `5.d3 book ended`, `in book to the end`, `another
-  opening`, `no Black in book`. Counts with puzzles behind them that the
+  opening`, and nothing when the book has no lines for that side (the Book tab
+  says so). Counts with puzzles behind them that the
   filters' kinds let through are in the accent and play those puzzles. The
   game on the board is highlighted.
 - **Openings** — `{n} games compared` with the same filter button, then the games that left the book grouped by
