@@ -123,7 +123,7 @@ final class BoardMemory {
     final work = _done(id, _tail, job);
     _tail = work;
     unawaited(
-      _pending.track(
+      _pending.track<String?>(
         this,
         work,
         label: 'Analysis board',
