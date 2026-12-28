@@ -13,7 +13,7 @@ const rowMenuWidth = 28.0;
 
 /// The `«` that ends a column's top line, and the rail that stands in for a
 /// hidden column.
-const listFoldWidth = 22.0;
+const listFoldWidth = 20.0;
 const listRailWidth = 28.0;
 
 /// Beside the words of a column's tabs and of the one button over a list: as

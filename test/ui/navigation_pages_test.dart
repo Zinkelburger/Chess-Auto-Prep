@@ -115,7 +115,7 @@ void main() {
       final list = tester.getTopLeft(find.text('Chapter content'));
       final tab = tester.getRect(find.widgetWithText(TabFace, 'Repertoires'));
       for (final (label, said) in [
-        ('Review 2', beside && fold ? 'Review' : 'Review 2'),
+        ('Review 2', 'Review 2'),
         ('Review 128', beside && fold ? 'Review' : 'Review 128'),
         ('Review 12345', beside ? 'Review' : 'Review 12345'),
       ]) {

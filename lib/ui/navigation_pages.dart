@@ -99,8 +99,8 @@ class _NavigationPagesState extends State<NavigationPages> {
   }
 
   /// Whether the action stands beside the tabs in a column [width] wide: by
-  /// the room its shortest words need and not by what it says now, so that it
-  /// does not change places as it counts.
+  /// the room its longest short word needs and not by what it says now, so
+  /// that it does not change places as it counts.
   bool _beside(BuildContext context, double width) {
     final words = Theme.of(
       context,
@@ -109,8 +109,8 @@ class _NavigationPagesState extends State<NavigationPages> {
         wordsWidth(context, label, words) + 2 * columnActionInset;
     return wide(widget.listLabel) +
             wide('Chapters') +
-            Space.s +
-            wide('Review') +
+            Space.xs +
+            wide('Resume') +
             ListFold.widthOf(context) +
             Space.xs <=
         width;
@@ -147,7 +147,7 @@ class _NavigationPagesState extends State<NavigationPages> {
                           Expanded(
                             child: Container(
                               alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.only(left: Space.s),
+                              padding: const EdgeInsets.only(left: Space.xs),
                               child: action,
                             ),
                           ),
