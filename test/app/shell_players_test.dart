@@ -481,6 +481,9 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
     await tester.pumpAndSettle();
+    // Wide enough that no tab is behind the strip's end.
+    await tester.binding.setSurfaceSize(const Size(2200, 800));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('About'));
     await tester.pumpAndSettle();
     expect(find.text('najdorf'), findsOneWidget);
