@@ -21,6 +21,8 @@ Shared: `lib/chess/players/` (`Player`, `PlayerGroup`, `readPlayerList`,
 `lib/storage/player_reports.dart`, `lib/storage/saved_players.dart`,
 `lib/storage/master_players.dart` and `lib/chess/players/master_names.dart`
 (a player's games in the master database),
+`lib/chess/players/found_player.dart` and `lib/net/player_search.dart` (who US
+Chess and FIDE have for a name; `NameSearch` asks for the dialog),
 `lib/storage/my_games_files.dart` (download cache), `lib/net/recent_games.dart`,
 `lib/net/player_ratings.dart`, and the Study owner
 (`lib/features/study/studies.dart`) for prep studies.
@@ -34,18 +36,27 @@ Jane Doe`).
 
 ### The list
 
-A full page (no board), capped at `playersPageWidth`.
+A full page (no board), capped at `playersPageWidth`: one table in an outline,
+a line to a person, hairlines between.
 
-- **`All players` / `Groups`** switch; inside a group, a back arrow (`Back to
-  groups`), the group name with its `⋯` right after it, and `2026-10-10 · 5
-  rounds · 18 players · 5 prepared` instead.
-- **Toolbar** — search (`Search name, ID or account` / `Search groups`), the one
-  filled button (`Add player`, `Add players` in a group, `New group` over
-  the groups), `Paste players`, and in a group `Open group study` and
-  `Train group study`. The `⋯` (`More actions`) ends the toolbar, or follows
-  the group's name inside a group; it holds, in a group, `Edit group`,
-  `Copy prep sheet`, `Export prep sheet`, `Unlink group study`; always
-  `Update US Chess ratings`, `Refresh`.
+- **Over it** — `All players` / `Groups`, the search (`Search name, ID or account`
+  / `Search groups` on hover) and, at the right, the one filled button (`Add
+  player`, `New group` over the groups). Inside a group a line above says where
+  one is: a back arrow (`Back to groups`), the group's name and `2026-10-10 · 5
+  rounds · 18 players · 5 prepared`; its study is `Prep study` and `Train` beside
+  the filled button.
+- **People** — `Player`, `Rating`, `Accounts`, `Games`, and `Prepared` ticks in a
+  group. What is not known is an empty cell. Accounts are the usernames, one
+  that is the same on both sites once, then `1 suggested` where research found
+  more; `Games` is how many are saved. On hover: the US Chess and FIDE IDs on the
+  name, the sites on the accounts, `Downloaded 3d ago · 2 PGN files` on the games.
+  In a narrow window the accounts go under the name. A click opens the person;
+  the person opened last has the selected row. The row's menu (a right click, or
+  the `⋯` under the pointer) holds `New prep study` / `Open prep study`, `Edit
+  player`, `Link study`, `Unlink prep study`, `Delete saved games` (only when some
+  download can go) and `Remove player`, or in a group `Remove from group`.
+- **Groups** — `Group`, `Date`, `Players`, `Prepared`. A click opens one; its menu
+  holds `Edit group` and `Remove group`.
 - **Notices** — a fixed-height progress line, the rating lookup status with
   `Stop`, unreadable player rows and group files, `Could not count the saved
   games.` with `Try again` (the counts from before stay), and a failed save
@@ -53,17 +64,6 @@ A full page (no board), capped at `playersPageWidth`.
   with `Retry save` / `Discard failed edit and reload` (or `Try again` for a
   failed load). A failed save stays on screen, through reloads, until one of
   those settles it. The open person's column says it too.
-- **Person row** — a click opens the person. Name and rating; accounts by site
-  and `US Chess <id>` (or `No online accounts`), with how many accounts are
-  suggested; the first line of the notes; the saved-games line (`412 saved
-  games · 2 PGN files · downloaded 3d ago`, `No saved games`) over `Prep study ·
-  2 linked studies`, in its own column when wide, under the name when narrow;
-  in a group a `Prepared` tick. The row's `⋯` holds `New prep study` / `Open
-  prep study`, `Edit player`, `Link study`, `Unlink prep study`, `Delete
-  saved games…` (only when some download can go) and `Remove player`, or in a
-  group `Remove from group`. The person opened last has the selected row.
-- **Group row** — name over the event line; `⋯` with `Edit group`,
-  `Remove group`. A click opens the group.
 
 ### A person
 
@@ -147,21 +147,36 @@ Tabs:
 
 ## Actions
 
-On the list, its add button, `Paste players` and `Refresh` are also in the
-File menu. With a person open File has `Get games` (where they have an
+On the list, File has its add button, `Paste players`, `Update US Chess ratings`
+and `Refresh`, and in a group there is a `Group` menu: `Edit group`, `Copy prep
+sheet`, `Export prep sheet`, `Unlink prep study` and `Remove group`. With a person open File has `Get games` (where they have an
 account), `Add PGN`, `Add master games` and `Save a copy`, and the Player
 menu `Analyze with engine`, `Train these lines`, `New prep study` / `Open prep
 study` and `Add line to prep study`.
 
 **Add or edit a player** — `Add player` / `Edit player` → dialog with `Name`,
-`Chess.com usernames`, `Lichess usernames` (comma-separated), `Names used in PGN
-files` (semicolon-separated), `US Chess ID`, `FIDE ID`, `Rating`, `Prep notes`,
-and linked `PGN files` as removable chips → `Save player`. Refusals:
-`Enter a player name.`, `Use digits only.`, `Use 10 digits at most.` (FIDE ID and
-rating), `Enter usernames, not profile URLs.`
-Nothing saves per keystroke. Changing the open player's names, accounts, FIDE
-ID or files reads their games again at once. A player added is opened, since getting their games
-comes next.
+`Chess.com`, `Lichess` and, on one line, `US Chess ID`, `FIDE ID`, `Rating`, and
+linked PGN files as removable chips where there are some → `Add` / `Save`.
+
+- **Search** — as a name is typed, the people US Chess and FIDE have for it are
+  listed under the box, over the rest of the dialog: `Hikaru Nakamura GM 2846` over
+  `US Chess 12641216 · FIDE 2016192 · NY`. A click, or the arrows and Enter, fills
+  the name, both IDs and the rating (regular US Chess, else standard FIDE) and
+  leaves the accounts alone; Enter with no row walked to saves the name as
+  typed. A US Chess ID of eight digits or a FIDE ID typed there finds its owner.
+  `Nobody found at US Chess or FIDE.` and `US Chess could not be reached.` are one
+  line in the list's place.
+- **Usernames** — one is only typed. A comma or a space after it makes it a
+  removable chip and the box takes another; Backspace takes the last one back. A
+  profile's address counts as its username.
+- Refusals: `Enter a name.`, `Use digits only.`, `Use 10 digits at most.` (FIDE ID
+  and rating), `Not a Lichess username.`
+
+Nothing saves per keystroke, and what the dialog does not show (notes, names used
+in PGN files) stays as it was. Changing the open player's names, accounts, FIDE ID
+or files reads their games again at once. Somebody added on `All players` is
+opened, and where they have an account their games are fetched at once, as far
+back as `Get games` starts with; `Cancel` stops it.
 
 **Paste players** — `Table with headings (Name, Rating, Chess.com, Lichess) or
 opponents JSON` → `Preview players` → `Add players`
@@ -178,8 +193,9 @@ Chess.com and Lichess.`, `Include a Name column.`, `Every player needs a name.`,
 quotes.`, `A quote on line 3 is never closed.`, `Entry 3 is not a player.`
 
 **Groups** — `New group` / `Edit group` → `Group name`, `Event date (YYYY-MM-DD,
-optional)`, `Rounds` (default 5) → `Save group`. `Add players` picks from the
-directory. `Remove group` moves the group file to `opponents/.removed/`;
+optional)`, `Rounds` (default 5) → `Save group`. `Add player` in a group picks from
+the directory, or takes a name nobody has as `New player “Bea Lu”`, which opens the
+dialog above and adds them to the group. `Remove group` moves the group file to `opponents/.removed/`;
 players, games and studies stay.
 
 **Update US Chess ratings** — for the visible people with a US Chess ID, one
@@ -202,7 +218,7 @@ opens there at that move. From one of their games only the line to the move is
 taken, with what goes on from it when it is a side line; a board that holds no
 game is taken whole.
 
-**Group study** — `Open group study` / `Train group study` → created once as
+**Group study** — `Prep study` / `Train` in a group → created once as
 `Prep – <group>.pgn` from members' non-empty prep chapters
 (`Jane Doe · As White`, keeping orientation; a `Preparation` chapter when none),
 linked as the group's `study`. Members whose prep study is missing or unreadable
@@ -359,6 +375,12 @@ instead. When the book has only model games or paused lines there, it says so.
   is written by the chess-prep MCP tools; the row shows the candidates and
   `Use account` adds one to the person and marks it `confirmed_by: user`.
   See [OPPONENT_PREP.md](../OPPONENT_PREP.md) for the MCP side.
+- Who a name is: `ratings-api.uschess.org/api/v1/members` (`Fuzzy`, the ten highest
+  rated) and `lichess.org/api/fide/player`, asked together 400 ms after the last
+  letter, from three letters or six digits, each for 15 s at most. They are sent
+  what is typed in `Name` and nothing about the user. Rows with one FIDE ID are one
+  person, under FIDE's name, which is the one game files write. One that fails or
+  is slow does not hide the other. Nothing is kept but what is picked.
 - Downloads: `Documents/games_library/<site>_<user>.pgn` — the same cache My
   games uses. Older archive copies: `games_library/player_archives/`.
 - Master games: `Documents/pgn_collections/master games/<name>.pgn`, written
