@@ -7,16 +7,17 @@ training it. They leave with a chapter that answers more of what opponents
 actually play, and with the lines due today reviewed.
 
 Code: `lib/features/library/` (the `Library` owner, `LibraryPanel`,
-`OutlinePanel`, `ChapterOutline`, line transfers, deleted chapters, version
-history, PGN drop), `lib/features/books/books_panel.dart`, and
+`OutlinePanel`, `ChapterOutline`, the menus' rows in `repertoire_menu.dart`,
+line transfers, deleted chapters, version history, PGN drop),
+`lib/features/books/books_panel.dart`, and
 `lib/features/trainer/today_button.dart` with `due_today.dart`; wired by
 `RepertoiresView` and `TrainingView` in `lib/app/repertoire_views.dart`,
 `TrainDoors` in `lib/app/train_doors.dart` and the columns in
 `lib/app/shell.dart` and `lib/app/window_columns.dart`. Shared owners:
 `DocumentSession` and `DocumentSaver` (`lib/workspace/`), `Books` and the chip
-in `lib/workspace/book/`, the Replies tab (`replies.dart`,
-`replies_pane.dart`, `gap_hunt.dart`, `gap_tour.dart`, `gap_walk.dart`), the
-Audit tab (`chapter_audit.dart`, `audit_pane.dart`, `lib/chess/audit/`),
+in `lib/workspace/book/`, the Replies tab (`replies.dart`, `replies_pane.dart`,
+`gap_hunt.dart`, `gap_tour.dart`, `gap_walk.dart`), the Audit tab
+(`chapter_audit.dart`, `audit_pane.dart`, `lib/chess/audit/`),
 `lib/storage/chapter_files.dart` (with `chapter_directory.dart` and
 `deleted_chapters.dart`), `pgn_document_store.dart`, `training_records.dart`,
 `book_list.dart`, `book_file.dart`, `book_references.dart`, and

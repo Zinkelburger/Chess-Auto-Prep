@@ -37,100 +37,112 @@ class TrainingChoices extends StatelessWidget {
   final VoidCallback? onSettings;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListView(
+    children: [
+      ..._settings(context),
+      const SizedBox(height: Space.s),
+      ..._acts(context),
+    ],
+  );
+
+  /// How the lines are taken and listed: each stays up to be changed again.
+  List<Widget> _settings(BuildContext context) {
     final selection = trainer.selection;
-    final progress = ready.progress;
     final options = trainer.options;
-    // Paused, there is no sitting to choose for.
-    final open =
-        selection.active && !selection.scopePaused && !selection.choosing;
     final orders = [
       for (final order in LineOrder.values)
         if (canOrder(ready.lines, order)) order,
     ];
+    return [
+      if (!selection.choosing)
+        CheckRow(
+          label: 'Review all learned lines',
+          tooltip: 'Review takes every learned line, due or not',
+          value: options.reviewAll,
+          onChanged: (on) => selection.update(options.copyWith(reviewAll: on)),
+        ),
+      if (ready.lines.length > 1)
+        FieldRow(
+          label: 'List lines in',
+          child: SizedBox(
+            width: MediaQuery.textScalerOf(context).scale(_orderWidth),
+            child: ChoiceField(
+              text: orderName(trainer.order),
+              options: [for (final order in orders) orderName(order)],
+              hint: 'Order',
+              onChanged: (typed) {
+                for (final order in orders) {
+                  if (orderName(order) == typed) trainer.order = order;
+                }
+              },
+            ),
+          ),
+        ),
+    ];
+  }
+
+  /// What is done to the lines at once; each but the settings brings them
+  /// back.
+  List<Widget> _acts(BuildContext context) {
+    final selection = trainer.selection;
+    final progress = ready.progress;
+    // Paused, there is no sitting to choose for.
+    final open =
+        selection.active && !selection.scopePaused && !selection.choosing;
     final excluded = [
       for (final line in ready.lines)
         if (progress.status(line) == LineStatus.excluded) line,
     ];
-    Widget act(String label, VoidCallback run) => ListRow(
-      padding: EdgeInsets.zero,
-      onTap: progress.stale
-          ? null
-          : () {
-              onDone();
-              run();
-            },
-      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-    );
     Widget? mark({required bool known}) =>
         progress.markable(ready.lines, known: known).isEmpty
         ? null
-        : act(
+        : _act(
             'Mark every line ${known ? 'learned' : 'untrained'}',
             () => unawaited(markLines(context, trainer, known: known)),
           );
-    return ListView(
-      children: [
-        if (!selection.choosing)
-          CheckRow(
-            label: 'Review all learned lines',
-            tooltip: 'Review takes every learned line, due or not',
-            value: options.reviewAll,
-            onChanged: (on) =>
-                selection.update(options.copyWith(reviewAll: on)),
-          ),
-        if (ready.lines.length > 1)
-          FieldRow(
-            label: 'List lines in',
-            child: SizedBox(
-              width: MediaQuery.textScalerOf(context).scale(_orderWidth),
-              child: ChoiceField(
-                text: orderName(trainer.order),
-                options: [for (final order in orders) orderName(order)],
-                hint: 'Order',
-                onChanged: (typed) {
-                  for (final order in orders) {
-                    if (orderName(order) == typed) trainer.order = order;
-                  }
-                },
-              ),
-            ),
-          ),
-        const SizedBox(height: Space.s),
-        if (open) act('Choose lines', () => selection.chooseLines(true)),
-        if (trainer.studyDocument != null)
-          act(
-            'Training sides',
-            () => unawaited(chooseStudySides(context, trainer)),
-          ),
-        ?mark(known: true),
-        ?mark(known: false),
-        if (excluded.isNotEmpty)
-          act('Include excluded lines', () => unawaited(_include(excluded))),
-        if (open && selection.scope != TrainScope.book)
-          act(
-            selection.scope == TrainScope.chapter
-                ? 'Pause chapter training'
-                : 'Pause repertoire training',
-            () => selection.pause(true),
-          ),
-        ListRow(
-          padding: EdgeInsets.zero,
-          onTap: () {
-            onDone();
-            unawaited(trainer.reload());
-          },
-          child: const Text('Reload progress'),
+    return [
+      if (open) _act('Choose lines', () => selection.chooseLines(true)),
+      if (trainer.studyDocument != null)
+        _act(
+          'Training sides',
+          () => unawaited(chooseStudySides(context, trainer)),
         ),
-        if (onSettings case final settings?)
-          ListRow(
-            padding: EdgeInsets.zero,
-            onTap: settings,
-            child: const Text('Training settings'),
-          ),
-      ],
-    );
+      ?mark(known: true),
+      ?mark(known: false),
+      if (excluded.isNotEmpty)
+        _act('Include excluded lines', () => unawaited(_include(excluded))),
+      if (open && selection.scope != TrainScope.book)
+        _act(
+          selection.scope == TrainScope.chapter
+              ? 'Pause chapter training'
+              : 'Pause repertoire training',
+          () => selection.pause(true),
+        ),
+      // What puts right a record that has gone stale.
+      _row('Reload progress', () {
+        onDone();
+        unawaited(trainer.reload());
+      }),
+      if (onSettings case final settings?) _row('Training settings', settings),
+    ];
   }
+
+  /// Off while the record on disk is newer than the one shown.
+  Widget _act(String label, VoidCallback run) => _row(
+    label,
+    ready.progress.stale
+        ? null
+        : () {
+            onDone();
+            run();
+          },
+  );
+
+  Widget _row(String label, VoidCallback? onTap) => ListRow(
+    padding: EdgeInsets.zero,
+    onTap: onTap,
+    child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+  );
 
   /// One at a time, stopping at the first that is not saved: its problem is
   /// over the lines.

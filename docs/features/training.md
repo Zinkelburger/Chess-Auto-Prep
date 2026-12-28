@@ -6,15 +6,16 @@ the card in [Repertoires](repertoires.md), and the `Train` tab in
 line, and with no word or move of the file changed.
 
 Code: `lib/features/trainer/` (`Trainer` scope and loading in `trainer.dart`,
-`TrainingSelection` what Repertoires trains, `TrainingHead`, `TrainingHome`
-and its rows between sittings, `TrainingQueues` what is due and new, `TrainingProgress` in
-`progress.dart`, `Lesson` the sitting in `lesson.dart`, `LessonView`,
-`SittingRecap` and `RecapView` its end, `DueToday` the counts over the list),
-pure rules in `lib/chess/training/` (`schedule.dart` SM-2, `drill.dart` one
-line, `sitting_moves.dart` what a sitting has covered, `sitting.dart`,
-`line_order.dart`), files in `lib/storage/training_store.dart`,
-`training_progress.dart` and `training_rows.dart`; the card on Train is
-`TrainingView` in `lib/app/repertoire_views.dart`, the ways in and out
+`TrainingSelection` what Repertoires trains, `TrainingHead`, `TrainingHome` and
+its rows between sittings, `TrainingChoices` behind the gear, `TrainingQueues`
+what is due and new, `TrainingProgress` in `progress.dart`, `Lesson` the
+sitting in `lesson.dart`, `LessonView`, `SittingRecap` and `RecapView` its end,
+`DueToday` the counts over the list), pure rules in `lib/chess/training/`
+(`schedule.dart` SM-2, `drill.dart` one line, `sitting_moves.dart` what a
+sitting has covered, `sitting.dart`, `line_order.dart`), files in
+`lib/storage/training_store.dart`, `training_progress.dart` and
+`training_rows.dart`; the card on Train is `TrainingView` in
+`lib/app/repertoire_views.dart`, the ways in and out
 `lib/app/train_doors.dart`.
 
 ## Screen

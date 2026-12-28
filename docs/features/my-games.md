@@ -8,7 +8,8 @@ their own blunders, one click from the game it happened in. With no book
 chosen the games are read against every repertoire.
 
 Code: `lib/features/my_games/`: the column (`MyGamesPanel`, `MyGamesBlock`,
-`addPgnGames`, `GamesList`, `PuzzleList`, `PuzzleFilters`), the card
+`addPgnGames`, `GamesList`, `PuzzleList`, `PuzzleActions`, `PuzzleFilters`), the
+card
 (`PuzzlePane`, `SourceGamePane`, `BookPane`), the owners (`GameBook`,
 `TacticsSet`, `PuzzleTrainer`, `SourceGames`, `MyGames`, `GamesDownload`,
 `PgnFiles`, `SetAdditions`) and the copy (`book_words.dart`,
