@@ -449,7 +449,7 @@ moves of each game are counted.`
 
 **Analysis board** — a document no file holds (`DocumentSession.isScratch`,
 `lib/chess/pgn/analysis_board.dart`): moves, variations, comments, glyphs, undo
-and redo work as on a chapter; the strip says `Not in a file`. Each board in a tab
+and redo work as on a chapter; the strip says nothing of saving. Each board in a tab
 is kept by the app a second after it changes (`BoardMemory`,
 `lib/app/board_memory.dart`) and is there at the next launch, in its place
 among the tabs, at its move and the same way up; its undo is not. Closing its
