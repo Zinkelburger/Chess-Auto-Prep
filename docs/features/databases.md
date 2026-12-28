@@ -208,7 +208,7 @@ moves still counts them. New imports and downloads are indexed as they are
 written.
 
 **Storage** — `Storage` in the File menu opens a dialog `Storage · <total>`
-(`Storage · measuring` before the first measurement) with one
+(`Storage · measuring…` before the first measurement) with one
 row per store that has bytes, its measured size and its path as a tooltip.
 The total is measured on entering the mode, on `Refresh`, and after a
 download, an import or a delete; a measurement that fails says `Could not
