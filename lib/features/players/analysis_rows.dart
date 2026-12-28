@@ -18,7 +18,9 @@ import 'player_hunt.dart';
 /// hover there.
 bool _scored(double width, double scale, {required bool evals}) =>
     !evals ||
-    width - (positionGamesWidth + 2 * positionScoreWidth) * scale >=
+    width -
+            (positionGamesWidth + positionScoreWidth + positionEvalWidth) *
+                scale >=
         positionMovesLeast * scale;
 
 /// The names over the positions table, which are also how it is sorted:
@@ -76,7 +78,7 @@ class PositionsHeader extends StatelessWidget {
               ),
             if (evals)
               SizedBox(
-                width: positionScoreWidth * scale,
+                width: positionEvalWidth * scale,
                 child: _Sorter(
                   label: 'Eval',
                   tooltip: 'Worst engine evaluation first',
@@ -143,9 +145,10 @@ class _Sorter extends StatelessWidget {
   }
 }
 
-/// One position the player reached: the last moves to it that fit, how many
-/// games had it and how they scored from it, and the engine's score once a
-/// pass gave any. All the moves, and the wins, draws and losses, are on hover.
+/// One position the player reached: the moves to it, on a second line when
+/// the column needs one, how many games had it and how they scored from it,
+/// and the engine's score once a pass gave any. The wins, draws and losses,
+/// and all of a longer line, are on hover.
 class PositionRow extends StatelessWidget {
   const PositionRow({
     super.key,
@@ -185,38 +188,50 @@ class PositionRow extends StatelessWidget {
     final percent = score == null ? '–' : '${(score * 100).round()}%';
     return ListRow(
       onTap: onOpen,
+      // As tall as the moves.
+      height: null,
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.m,
+        vertical: Space.xs,
+      ),
       child: LayoutBuilder(
         builder: (context, box) {
           final scored = _scored(box.maxWidth, scale, evals: evals.isNotEmpty);
-          return Row(
-            children: [
-              Expanded(
-                child: Tooltip(
-                  message: [
-                    moves.first,
-                    [
-                      '+${at.wins} =${at.draws} −${at.losses}',
-                      if (!scored) percent,
-                      if (at.unknown > 0) '${at.unknown} unfinished',
-                    ].join(' · '),
-                  ].join('\n'),
-                  child: LongestFit(
-                    choices: moves,
-                    style: monoText.copyWith(color: scheme.onSurface),
+          return ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: rowExtent(context, listRowHeight) - 2 * Space.xs,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Tooltip(
+                    message: [
+                      moves.first,
+                      [
+                        '+${at.wins} =${at.draws} −${at.losses}',
+                        if (!scored) percent,
+                        if (at.unknown > 0) '${at.unknown} unfinished',
+                      ].join(' · '),
+                    ].join('\n'),
+                    child: LongestFit(
+                      lines: 2,
+                      choices: [for (final line in moves) unbrokenMoves(line)],
+                      style: monoText.copyWith(color: scheme.onSurface),
+                    ),
                   ),
                 ),
-              ),
-              number(positionGamesWidth, '${at.count}', muted: true),
-              if (scored) number(positionScoreWidth, percent),
-              if (evals.isNotEmpty)
-                switch (evals[at.key]) {
-                  final eval? => number(
-                    positionScoreWidth,
-                    scoreFromPacked(eval).text,
-                  ),
-                  null => number(positionScoreWidth, '–', muted: true),
-                },
-            ],
+                number(positionGamesWidth, '${at.count}', muted: true),
+                if (scored) number(positionScoreWidth, percent),
+                if (evals.isNotEmpty)
+                  switch (evals[at.key]) {
+                    final eval? => number(
+                      positionEvalWidth,
+                      scoreFromPacked(eval).text,
+                    ),
+                    null => number(positionEvalWidth, '–', muted: true),
+                  },
+              ],
+            ),
           );
         },
       ),

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../../chess/players/player.dart';
 import '../../storage/master_players.dart';
 import '../../ui/check_row.dart';
-import '../../ui/dialog_content.dart';
 import '../../ui/form_dialog.dart';
 import '../../ui/list_message.dart';
 import '../../ui/theme.dart';
@@ -95,23 +94,15 @@ class _MasterGamesDialogState extends State<_MasterGamesDialog> {
   };
 
   /// Nobody to choose: what is missing, and the way to it.
-  Widget _nothing(String sentence, bool noDatabase) => AlertDialog(
-    title: const Text('Add master games'),
-    content: DialogContent(child: Text(sentence)),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Close'),
-      ),
-      if (noDatabase)
-        FilledButton(
-          onPressed: () {
-            Navigator.pop(context);
-            widget.onDatabases();
-          },
-          child: const Text('Open Databases'),
-        ),
-    ],
+  Widget _nothing(String sentence, bool noDatabase) => FormDialog(
+    title: 'Add master games',
+    body: Text(sentence),
+    cancel: noDatabase ? 'Close' : null,
+    confirm: noDatabase ? 'Open Databases' : 'Close',
+    onConfirm: () {
+      Navigator.pop(context);
+      if (noDatabase) widget.onDatabases();
+    },
   );
 
   Widget _form(BuildContext context) => FormDialog(

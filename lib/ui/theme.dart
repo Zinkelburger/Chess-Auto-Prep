@@ -761,9 +761,10 @@ const double playerColumnWidth = 300;
 const pinnedChoiceHeight = 40.0;
 
 /// The gutters of the positions table: how many games reached a position,
-/// and how the player scored from it.
+/// how the player scored from it, and what the engine gives it.
 const positionGamesWidth = 56.0;
 const positionScoreWidth = 48.0;
+const positionEvalWidth = 60.0;
 
 /// The least room for a position's moves beside its numbers.
 const positionMovesLeast = 72.0;

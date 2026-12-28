@@ -238,8 +238,8 @@ class _EngineFields extends StatelessWidget {
   );
 }
 
-/// One finding: the last moves to the position that fit and the engine's
-/// score from the player's side, over how many games reached it and how it
+/// One finding: the moves to the position, on a second line when the column
+/// needs one, and the engine's score from the player's side, over how many games reached it and how it
 /// goes on, or the reply nobody has tried on them. All of it on hover.
 class FindingRow extends StatelessWidget {
   const FindingRow({
@@ -272,8 +272,13 @@ class FindingRow extends StatelessWidget {
     ];
     return ListRow(
       onTap: onOpen,
-      height: twoLineRowHeight,
-      padding: const EdgeInsets.only(left: Space.m),
+      // As tall as the moves.
+      height: null,
+      padding: const EdgeInsets.only(
+        left: Space.m,
+        top: Space.xs,
+        bottom: Space.xs,
+      ),
       child: Row(
         children: [
           Expanded(
@@ -288,7 +293,10 @@ class FindingRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   LongestFit(
-                    choices: moves.isEmpty ? const ['Start'] : moves,
+                    lines: 2,
+                    choices: moves.isEmpty
+                        ? const ['Start']
+                        : [for (final line in moves) unbrokenMoves(line)],
                     style: ink,
                   ),
                   Text(

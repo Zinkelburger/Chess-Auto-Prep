@@ -62,8 +62,8 @@ final class PlayerRatings {
 /// it has none.
 String memberName(Map row) => [
   for (final key in ['firstName', 'lastName'])
-    if (row[key] case final String part when part.trim().isNotEmpty)
-      part.trim(),
+    if (row[key] case final String name when name.trim().isNotEmpty)
+      name.trim(),
 ].join(' ');
 
 /// The regular rating in a US Chess member's [row]; null for somebody

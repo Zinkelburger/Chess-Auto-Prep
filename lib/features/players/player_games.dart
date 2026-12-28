@@ -119,19 +119,28 @@ final class PlayerPosition {
   int get _firstPly => (start.fullMove - 1) * 2 + (start.whiteToMove ? 0 : 1);
 
   /// The moves here as the lists write them, `1.e4 c5 2.Nf3`, then the same
-  /// with fewer and fewer of the first ones, for a column with less room.
-  List<String> get shortLabels => [
-    for (var from = 0; from < line.length; from++)
-      [
-        if (from > 0) '…',
-        for (final (i, move) in line.indexed.skip(from))
-          switch (_firstPly + i) {
-            final ply when ply.isEven => '${ply ~/ 2 + 1}.$move',
-            final ply when i == from => '${ply ~/ 2 + 1}...$move',
-            _ => move,
-          },
-      ].join(' '),
-  ];
+  /// with fewer and fewer in the middle, for a column with less room: the
+  /// first ones say which opening it is, the last ones where in it.
+  List<String> get shortLabels {
+    String moves(int from, int to) => [
+      for (final (i, move) in line.indexed.take(to).skip(from))
+        switch (_firstPly + i) {
+          final ply when ply.isEven => '${ply ~/ 2 + 1}.$move',
+          final ply when i == from => '${ply ~/ 2 + 1}...$move',
+          _ => move,
+        },
+    ].join(' ');
+    if (line.isEmpty) return const [];
+    return [
+      moves(0, line.length),
+      for (final head in [_openingPlies, 1])
+        for (var from = head + 1; from < line.length; from++)
+          '${moves(0, head)} … ${moves(from, line.length)}',
+    ];
+  }
+
+  /// How many of the first moves say which opening it is.
+  static const _openingPlies = 3;
 
   String get label {
     if (line.isEmpty) return 'Starting position';
@@ -255,12 +264,9 @@ PlayerCorpus buildPlayerCorpus(
     }
     others.theirs.add(source.file.path);
     if (!seen.add(_identity(source, game.tags, tree))) continue;
-    final result = tagValue(game.tags, 'Result') ?? game.terminator ?? '*';
-    read.add((
-      AnalyzedGame(source, game.tags, side, result),
-      tree,
-      game.terminator,
-    ));
+    final end = game.terminator;
+    final result = tagValue(game.tags, 'Result') ?? end ?? '*';
+    read.add((AnalyzedGame(source, game.tags, side, result), tree, end));
   }
   // The newest first, as what they play now is what to prepare for; games
   // of one day, or of none, stay as their files have them.

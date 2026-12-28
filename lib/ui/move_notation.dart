@@ -29,6 +29,10 @@ String displaySan(BuildContext context, String text) {
   return notation?.figurines ?? false ? figurineSan(text) : text;
 }
 
+/// [text] for lines that wrap: castling stays whole, where a line may
+/// otherwise end after its hyphen.
+String unbrokenMoves(String text) => text.replaceAll('-', '\u2060-\u2060');
+
 /// A move's number, drawn in towards the move so that the two read as one:
 /// a whole monospaced space, after a full stop with most of its width empty,
 /// parts them further than one move is from the next.

@@ -132,6 +132,7 @@ final class ActionLayout extends ChangeNotifier {
   });
 
   bool get _hasAbout => pane(0).tabs.any((tab) => tab.id == WorkspaceTab.about);
+  bool _gainsAbout(Map data) => _hasAbout && data[_aboutKey] != true;
 
   /// Invalid saved layouts leave the current arrangement intact.
   bool restore(String saved) {
@@ -182,8 +183,7 @@ final class ActionLayout extends ChangeNotifier {
           ...{
             for (final name in open)
               if (analysisInPanes || name != 'analysis') ?known[name],
-            if (i == 0 && _hasAbout && data[_aboutKey] != true)
-              WorkspaceTab.about,
+            if (i == 0 && _gainsAbout(data)) WorkspaceTab.about,
           },
         ];
         pane(i).restore(

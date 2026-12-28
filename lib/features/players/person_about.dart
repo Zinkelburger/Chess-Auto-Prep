@@ -78,47 +78,51 @@ class PersonAbout extends StatelessWidget {
             _studies(player),
             action: (label: 'Link study', run: () => person.onLink(player)),
           ),
-          _Section(
-            'PGN files',
-            [
-              for (final file in player.files)
-                _Row(
-                  p.basename(file),
-                  tooltip: file,
-                  remove: 'Unlink ${p.basename(file)}',
-                  onRemove: _save(
-                    player,
-                    () => player.withoutStrings('pgn_files', [file]),
-                  ),
-                ),
-            ],
-            action: (label: 'Add PGN', run: analysis.busy ? null : onImport),
-          ),
-          if (player.files.isNotEmpty || player.strings('aliases').isNotEmpty)
-            _Section(
-              'Names in PGN files',
-              [
-                for (final name in player.strings('aliases'))
-                  _Row(
-                    name,
-                    remove: 'Remove $name',
-                    onRemove: _save(
-                      player,
-                      () => player.withoutStrings('aliases', [name]),
-                    ),
-                  ),
-              ],
-              action: (
-                label: 'Add name',
-                run: _players.busy
-                    ? null
-                    : () => unawaited(_addName(context, player)),
-              ),
-            ),
+          ..._files(context, player),
         ],
       );
     },
   );
+
+  /// Their PGN files, and the other names they have in them.
+  List<Widget> _files(BuildContext context, Player player) {
+    VoidCallback? without(String key, String entry) =>
+        _save(player, () => player.withoutStrings(key, [entry]));
+    final names = player.strings('aliases');
+    return [
+      _Section(
+        'PGN files',
+        [
+          for (final file in player.files)
+            _Row(
+              p.basename(file),
+              tooltip: file,
+              remove: 'Unlink ${p.basename(file)}',
+              onRemove: without('pgn_files', file),
+            ),
+        ],
+        action: (label: 'Add PGN', run: analysis.busy ? null : onImport),
+      ),
+      if (player.files.isNotEmpty || names.isNotEmpty)
+        _Section(
+          'Names in PGN files',
+          [
+            for (final name in names)
+              _Row(
+                name,
+                remove: 'Remove $name',
+                onRemove: without('aliases', name),
+              ),
+          ],
+          action: (
+            label: 'Add name',
+            run: _players.busy
+                ? null
+                : () => unawaited(_addName(context, player)),
+          ),
+        ),
+    ];
+  }
 
   /// What saves [player] as [edited]; off while another save is going.
   VoidCallback? _save(Player player, Player Function() edited) => _players.busy

@@ -138,12 +138,13 @@ class _PlayerTreePaneState extends State<PlayerTreePane> {
       Expanded(child: body),
       if (widget.onSave case final onSave?)
         SizedBox(
-          height: rowExtent(context, columnLineHeight),
+          height: rowExtent(context, columnLineHeight) + 2 * Space.s,
           child: _hasLine
-              ? DecoratedBox(
+              ? Container(
                   decoration: BoxDecoration(
                     border: Border(top: Divider.createBorderSide(context)),
                   ),
+                  padding: const EdgeInsets.all(Space.s),
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
