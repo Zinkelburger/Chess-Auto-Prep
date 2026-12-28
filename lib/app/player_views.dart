@@ -144,11 +144,11 @@ final class PlayersView extends ModeView {
     if (player == null || players.analysis.busy) return null;
     return player.accounts.isEmpty
         ? (
-            label: 'Add master games…',
+            label: 'Add master games',
             run: () => unawaited(_masterGames(context)),
           )
         : (
-            label: 'Get games…',
+            label: 'Get games',
             run: () => unawaited(_getGames(context, player)),
           );
   }
@@ -237,19 +237,19 @@ final class PlayersView extends ModeView {
     return [
       if (player != null && player.accounts.isNotEmpty)
         AppAction(
-          'Get games…',
+          'Get games',
           idle && !analysis.deletingPlayer
               ? () => unawaited(_getGames(menu.context, player))
               : null,
           menu: TopMenu.file,
         ),
       AppAction(
-        'Add PGN…',
+        'Add PGN',
         idle ? () => unawaited(players.importPgn()) : null,
         menu: TopMenu.file,
       ),
       AppAction(
-        'Add master games…',
+        'Add master games',
         idle ? () => unawaited(_masterGames(menu.context)) : null,
         menu: TopMenu.file,
       ),
@@ -293,7 +293,7 @@ final class PlayersView extends ModeView {
       AppAction(adds.label, blocked ? null : adds.run, menu: TopMenu.file),
       if (!owner.showsGroups)
         AppAction(
-          'Paste players…',
+          'Paste players',
           blocked ? null : () => unawaited(importPlayers(menu.context, owner)),
           menu: TopMenu.file,
         ),

@@ -31,7 +31,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Chapter actions').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Move to position…'));
+    await tester.tap(find.text('Move to position'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '1');
     await tester.testTextInput.receiveAction(TextInputAction.done);

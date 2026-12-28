@@ -33,7 +33,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Chapter actions').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('PGN tags…'));
+    await tester.tap(find.text('PGN tags'));
     await tester.pumpAndSettle();
   }
 

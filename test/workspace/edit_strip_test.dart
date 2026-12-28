@@ -240,7 +240,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Save a copy…'), findsOneWidget);
+    expect(find.text('Save a copy'), findsOneWidget);
   });
 
   testWidgets('a save in flight says so, and then that it is done', (
@@ -331,7 +331,7 @@ void main() {
   testWidgets('says so and offers the two ways out', (tester) async {
     await conflict(tester);
     expect(find.text('Reload and lose the words on screen'), findsOneWidget);
-    expect(find.text('Save a copy…'), findsOneWidget);
+    expect(find.text('Save a copy'), findsOneWidget);
   });
 
   testWidgets('a save the store stopped says so in words and offers the '
@@ -351,7 +351,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Reload and lose the words on screen'), findsOneWidget);
-    expect(find.text('Save a copy…'), findsOneWidget);
+    expect(find.text('Save a copy'), findsOneWidget);
     // Nothing is taken away: the words are on screen for Save a copy, and
     // the file never took them.
     expect(fixture.session.commentAt(sicilian), contains('mine'));
@@ -398,7 +398,7 @@ void main() {
 
   testWidgets('Save a copy asks for a name and writes one', (tester) async {
     await conflict(tester);
-    await tester.tap(find.text('Save a copy…'));
+    await tester.tap(find.text('Save a copy'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.descendant(
@@ -420,7 +420,7 @@ void main() {
     tester,
   ) async {
     await conflict(tester);
-    await tester.tap(find.text('Save a copy…'));
+    await tester.tap(find.text('Save a copy'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.descendant(
@@ -441,7 +441,7 @@ void main() {
   ) async {
     await conflict(tester);
     fixture.store.creates.add(const Collision());
-    await tester.tap(find.text('Save a copy…'));
+    await tester.tap(find.text('Save a copy'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'File name'),
@@ -457,7 +457,7 @@ void main() {
 
   testWidgets('a notice is not carried to the next chapter', (tester) async {
     await conflict(tester);
-    await tester.tap(find.text('Save a copy…'));
+    await tester.tap(find.text('Save a copy'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.descendant(

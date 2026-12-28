@@ -68,7 +68,7 @@ Places, in order:
   cut short keeps what it has: the button reads `Resume` (`512 MB of 2.0 GB
   downloaded`) and an `Unfinished download` row offers `Discard`. A failure
   is the hint, as a problem. With `Other executable`, a
-  `Hivemind executable` row with `Choose…` shows the chosen path, or `None
+  `Hivemind executable` row with `Choose` shows the chosen path, or `None
   chosen` as a problem. `Thinking time` (1–120 s, default 10; `Per
   analysis; with both teams on move, their searches share it`).
 - **Repertoire** — `Opponent model` (`Maia` | `DSC`, default Maia; `Predicts

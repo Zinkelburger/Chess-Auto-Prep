@@ -186,7 +186,7 @@ class TrainingMenu extends StatelessWidget {
               ),
         if (trainer.studyDocument != null)
           rowAction(
-            'Training sides…',
+            'Training sides',
             () => unawaited(chooseStudySides(context, trainer)),
           ),
         ?mark(known: true),
@@ -200,7 +200,7 @@ class TrainingMenu extends StatelessWidget {
           ),
         rowAction('Reload progress', () => unawaited(trainer.reload())),
         if (onSettings case final settings?)
-          rowAction('Training settings…', settings, icon: AppIcons.settings),
+          rowAction('Training settings', settings, icon: AppIcons.settings),
       ],
     );
   }

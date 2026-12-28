@@ -25,19 +25,17 @@ void main() {
 
   testWidgets('labels line up once any entry has a symbol', (tester) async {
     await openMenu(tester, [
-      rowAction('Rename…', () {}, icon: AppIcons.edit),
-      rowAction('Move to…', () {}),
-      rowAction('Delete…', () {}, busy: true, icon: AppIcons.delete),
+      rowAction('Rename', () {}, icon: AppIcons.edit),
+      rowAction('Move to', () {}),
+      rowAction('Delete', () {}, busy: true, icon: AppIcons.delete),
     ]);
-    final rename = tester.getTopLeft(find.text('Rename…')).dx;
-    expect(tester.getTopLeft(find.text('Move to…')).dx, rename);
-    expect(tester.getTopLeft(find.text('Delete…')).dx, rename);
+    final rename = tester.getTopLeft(find.text('Rename')).dx;
+    expect(tester.getTopLeft(find.text('Move to')).dx, rename);
+    expect(tester.getTopLeft(find.text('Delete')).dx, rename);
     // A busy entry is shown but off.
     expect(
       tester
-          .widget<MenuItemButton>(
-            find.widgetWithText(MenuItemButton, 'Delete…'),
-          )
+          .widget<MenuItemButton>(find.widgetWithText(MenuItemButton, 'Delete'))
           .onPressed,
       isNull,
     );
@@ -67,14 +65,14 @@ void main() {
 
   testWidgets('a menu without symbols holds no slot', (tester) async {
     await openMenu(tester, [
-      rowAction('Rename…', () {}),
-      rowAction('Move to…', () {}),
+      rowAction('Rename', () {}),
+      rowAction('Move to', () {}),
     ]);
     final item = tester.getTopLeft(
-      find.widgetWithText(MenuItemButton, 'Rename…'),
+      find.widgetWithText(MenuItemButton, 'Rename'),
     );
     expect(
-      tester.getTopLeft(find.text('Rename…')).dx - item.dx,
+      tester.getTopLeft(find.text('Rename')).dx - item.dx,
       lessThan(Space.l + IconSize.menu),
     );
   });
@@ -84,12 +82,10 @@ void main() {
       tester.getTopLeft(find.widgetWithText(MenuItemButton, label)).dx;
 
   testWidgets('an entry is on unless busy', (tester) async {
-    await openMenu(tester, [rowAction('Rename…', () {})]);
+    await openMenu(tester, [rowAction('Rename', () {})]);
     expect(
       tester
-          .widget<MenuItemButton>(
-            find.widgetWithText(MenuItemButton, 'Rename…'),
-          )
+          .widget<MenuItemButton>(find.widgetWithText(MenuItemButton, 'Rename'))
           .onPressed,
       isNotNull,
     );
@@ -98,8 +94,8 @@ void main() {
   testWidgets('an action without a symbol, alone, holds no slot', (
     tester,
   ) async {
-    await openMenu(tester, [MenuEntry.action(AppAction('Rename…', () {}))]);
-    expect(inset(tester, 'Rename…'), lessThan(Space.l + IconSize.menu));
+    await openMenu(tester, [MenuEntry.action(AppAction('Rename', () {}))]);
+    expect(inset(tester, 'Rename'), lessThan(Space.l + IconSize.menu));
   });
 
   testWidgets('a submenu with a symbol gives the other rows a slot', (

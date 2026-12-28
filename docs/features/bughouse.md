@@ -68,7 +68,7 @@ while the panel keeps 440 px, and never under 200 px; the panel takes the rest.
   right-drag draws an arrow and a right-click a circle, green, or red with
   Shift, blue with Alt, yellow with Ctrl; a left click or a new position
   takes them away.
-- **Panel** — `1 board` | `2 boards`, and `Edit position…` at the right of that
+- **Panel** — `1 board` | `2 boards`, and `Edit position` at the right of that
   row.
 - **Engine bar** — a switch (`Turn engine on`), the score in 18 px mono,
   then `Hivemind 3 · CPU · 1,240 nodes`: the engine, what it runs on (`CPU`,
@@ -238,7 +238,7 @@ for the session (by table, team, clocks and thinking time). Leaving the
 mode quits the engine; so does a change of `Run Hivemind on` or of the
 chosen executable in Settings, which starts the engine now named on the
 table on screen and forgets what the other found.
-**Menus** — File: `New game` (start position), `Open BPGN…`; Board: `Flip
+**Menus** — File: `New game` (start position), `Open BPGN`; Board: `Flip
 board(s)`, `Play best move`, `Paste FEN or dual FEN` (one board's FEN sets
 board 1 and starts board 2 afresh), `Paste moves`, `Copy dual FEN`, `Copy
 moves`. A FEN
@@ -260,7 +260,7 @@ a tag-shaped note in a comment is the comment's. Pasted moves are shown at
 their end, to go on from; several games pasted at once are a file, shown at
 the first game's start, and refused, the boards kept, when that first game
 does not play.
-`Open BPGN…` asks for a `.bpgn`, `.pgn` or `.txt` file and reads it as a
+`Open BPGN` asks for a `.bpgn`, `.pgn` or `.txt` file and reads it as a
 paste, where it is, without keeping it (a large file's games are found off
 the UI thread, and each game's text is taken only when it is shown), and
 shows its first game at its

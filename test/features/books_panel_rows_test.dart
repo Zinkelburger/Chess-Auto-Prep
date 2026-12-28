@@ -297,7 +297,7 @@ void main() {
   testWidgets('a new book is made without a word', (tester) async {
     start();
     await show(tester);
-    await tester.tap(find.byTooltip('New opening book…'));
+    await tester.tap(find.byTooltip('New opening book'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Next event');
     await tester.tap(find.text('Create'));

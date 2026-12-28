@@ -167,7 +167,7 @@ void main() {
   testWidgets('a player added is opened, since getting their games comes '
       'next', (tester) async {
     await show(tester);
-    await tester.tap(find.text('Add player…'));
+    await tester.tap(find.text('Add player'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextFormField, 'Name'), 'Alex');
     await tester.tap(find.text('Save player'));
@@ -179,7 +179,7 @@ void main() {
     await show(tester);
     await tester.tap(find.text('Groups'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New group…'));
+    await tester.tap(find.text('New group'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Group name'),
@@ -201,13 +201,13 @@ void main() {
     });
     directory().showGroup(group.id);
     await show(tester);
-    await choose(tester, 'Player actions', 'Remove from group…');
+    await choose(tester, 'Player actions', 'Remove from group');
     expect(find.text('Remove “Alex” from “Club”?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await settle(tester);
     expect(directory().group!.contains(alex.id), isTrue);
 
-    await choose(tester, 'Player actions', 'Remove from group…');
+    await choose(tester, 'Player actions', 'Remove from group');
     await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
     await settle(tester);
     expect(directory().group!.contains(alex.id), isFalse);
@@ -220,13 +220,13 @@ void main() {
     await run(tester, () => directory().saveGroup(PlayerGroup.create('Club')));
     directory().showGroups(true);
     await show(tester);
-    await choose(tester, 'Group actions', 'Remove group…');
+    await choose(tester, 'Group actions', 'Remove group');
     expect(find.text('Remove group “Club”?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await settle(tester);
     expect(directory().groups, hasLength(1));
 
-    await choose(tester, 'Group actions', 'Remove group…');
+    await choose(tester, 'Group actions', 'Remove group');
     await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
     await settle(tester);
     expect(directory().groups, isEmpty);
@@ -244,7 +244,7 @@ void main() {
     });
     directory().showGroup(group.id);
     await show(tester);
-    await tester.tap(find.text('Add players…'));
+    await tester.tap(find.text('Add players'));
     await tester.pumpAndSettle();
     expect(find.text('Add to Club'), findsOneWidget);
     final dialog = find.byType(Dialog);
@@ -269,7 +269,7 @@ void main() {
     expect(directory().needsRetry, isTrue);
     expect(directory().busy, isFalse);
     await show(tester);
-    for (final label in ['Add player…', 'Paste players…']) {
+    for (final label in ['Add player', 'Paste players']) {
       final button = find.ancestor(
         of: find.text(label),
         matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
@@ -301,7 +301,7 @@ void main() {
     );
     await show(tester);
     await settle(tester);
-    await choose(tester, 'Player actions', 'Delete saved games…');
+    await choose(tester, 'Player actions', 'Delete saved games');
     await settle(tester);
     expect(
       find.text(

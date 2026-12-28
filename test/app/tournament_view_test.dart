@@ -52,7 +52,7 @@ void main() {
   }
 
   bool newOn(List<AppAction> actions) =>
-      actions.singleWhere((a) => a.label == 'New tournament…').run != null;
+      actions.singleWhere((a) => a.label == 'New tournament').run != null;
 
   testWidgets('a new tournament is offered only while none runs', (
     tester,

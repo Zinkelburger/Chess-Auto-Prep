@@ -174,7 +174,7 @@ class _PlayersScreenState extends State<PlayersScreen> {
           OutlinedButton.icon(
             onPressed: blocked ? null : () => importPlayers(context, owner),
             icon: const Icon(AppIcons.paste, size: IconSize.action),
-            label: const Text('Paste players…'),
+            label: const Text('Paste players'),
           ),
         if (group != null) ...[
           TextButton(
@@ -198,7 +198,7 @@ class _PlayersScreenState extends State<PlayersScreen> {
     children: [
       if (group != null) ...[
         rowAction(
-          'Edit group…',
+          'Edit group',
           () => _group(old: group),
           busy: owner.busy,
           icon: AppIcons.edit,
@@ -209,7 +209,7 @@ class _PlayersScreenState extends State<PlayersScreen> {
           icon: AppIcons.copy,
         ),
         rowAction(
-          'Export prep sheet…',
+          'Export prep sheet',
           () => widget.onExport(group),
           icon: AppIcons.saveCopy,
         ),
@@ -342,8 +342,8 @@ class _GroupRow extends StatelessWidget {
       padding: const EdgeInsets.only(left: Space.m, right: Space.s),
       menuTooltip: 'Group actions',
       menu: [
-        rowAction('Edit group…', onEdit, busy: busy, icon: AppIcons.edit),
-        rowAction('Remove group…', onRemove, busy: busy, icon: AppIcons.remove),
+        rowAction('Edit group', onEdit, busy: busy, icon: AppIcons.edit),
+        rowAction('Remove group', onRemove, busy: busy, icon: AppIcons.remove),
       ],
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -425,18 +425,18 @@ class _Notices extends StatelessWidget {
 }) {
   if (players.showsGroups) {
     return (
-      label: 'New group…',
+      label: 'New group',
       run: () => unawaited(saveGroupFrom(context, players)),
     );
   }
   if (players.group case final group?) {
     return (
-      label: 'Add players…',
+      label: 'Add players',
       run: () => unawaited(addToGroup(context, players, group)),
     );
   }
   return (
-    label: 'Add player…',
+    label: 'Add player',
     run: () async {
       final added = await editPlayer(context, players);
       if (added != null) onAdded(added);

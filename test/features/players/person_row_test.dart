@@ -164,7 +164,7 @@ void main() {
     final entries = await menu(tester);
     expect(entries['Open prep study'], isNotNull);
     expect(entries['Unlink prep study'], isNotNull);
-    expect(entries['Remove player…'], isNotNull);
+    expect(entries['Remove player'], isNotNull);
   });
 
   testWidgets('one downloaded game can be deleted, but not while a delete of '
@@ -180,14 +180,14 @@ void main() {
     expect(saved_.of(alex)!.deletable, 1);
     await show(tester, alex);
     expect(find.text('1 saved game'), findsOneWidget);
-    expect((await menu(tester))['Delete saved games…'], isNotNull);
+    expect((await menu(tester))['Delete saved games'], isNotNull);
 
     saved_.deleting.add(alex.id);
     addTearDown(() => saved_.deleting.remove(alex.id));
     await show(tester, alex);
     final entries = await menu(tester);
-    expect(entries.containsKey('Delete saved games…'), isTrue);
-    expect(entries['Delete saved games…'], isNull);
+    expect(entries.containsKey('Delete saved games'), isTrue);
+    expect(entries['Delete saved games'], isNull);
   });
 
   testWidgets('before the games are counted, offers no delete and no count', (
@@ -195,7 +195,7 @@ void main() {
   ) async {
     await show(tester, Player.create('Zed').edited({'lichess': 'zed'}));
     expect(find.textContaining('saved game'), findsNothing);
-    expect((await menu(tester)).keys, isNot(contains('Delete saved games…')));
+    expect((await menu(tester)).keys, isNot(contains('Delete saved games')));
   });
 
   testWidgets('with nothing downloaded, offers no delete', (tester) async {
@@ -203,7 +203,7 @@ void main() {
     await tester.runAsync(w.parts.players.saved.refresh);
     await show(tester, alex);
     expect(find.text('No saved games'), findsOneWidget);
-    expect((await menu(tester)).keys, isNot(contains('Delete saved games…')));
+    expect((await menu(tester)).keys, isNot(contains('Delete saved games')));
   });
 
   test('the saved games line counts games and files, in the singular for '

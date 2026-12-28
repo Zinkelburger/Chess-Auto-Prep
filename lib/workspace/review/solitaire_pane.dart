@@ -331,7 +331,7 @@ class _Done extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: onAddToStudy,
           icon: const Icon(AppIcons.add, size: IconSize.action),
-          label: const Text('Add game to study…'),
+          label: const Text('Add game to study'),
         ),
       // Done ends the session: the one filled button, never the copy.
       FilledButton(onPressed: solitaire.stop, child: const Text('Done')),

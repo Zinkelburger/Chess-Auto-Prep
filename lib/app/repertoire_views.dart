@@ -79,7 +79,7 @@ abstract base class _RepertoireView extends DocumentModeView {
     final library = _modes.library;
     return [
       AppAction(
-        'New repertoire…',
+        'New repertoire',
         library.busy
             ? null
             : () => unawaited(newRepertoire(context, library, _doors().write)),
@@ -87,7 +87,7 @@ abstract base class _RepertoireView extends DocumentModeView {
       ),
       if (_modes.outline.repertoire != null)
         AppAction(
-          'New chapter…',
+          'New chapter',
           library.busy
               ? null
               : () => unawaited(

@@ -109,13 +109,13 @@ class ViewerFilterPane extends StatelessWidget {
               ? () => exportViewerPgn(context, viewer, say ?? (_) {})
               : null,
           icon: const Icon(AppIcons.saveCopy, size: IconSize.action),
-          label: const Text('Export games…'),
+          label: const Text('Export games'),
         ),
         if (onSaveToStudy case final save?)
           TextButton.icon(
             onPressed: ready ? save : null,
             icon: const Icon(AppIcons.add, size: IconSize.action),
-            label: const Text('Add games to study…'),
+            label: const Text('Add games to study'),
           ),
       ],
     );

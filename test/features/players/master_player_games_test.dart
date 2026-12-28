@@ -349,7 +349,7 @@ void main() {
       await w.pumpShell(tester, openFolders: false);
       w.parts.players.choose(stored());
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Add master games…'));
+      await tester.tap(find.text('Add master games'));
       await tester.pumpAndSettle();
     }
 

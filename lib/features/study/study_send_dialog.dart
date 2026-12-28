@@ -161,7 +161,7 @@ class _SendState extends State<_Send> with ListeningState<_Send> {
       problemAction: switch (state) {
         SendFailed(login: true) when widget.onLogIn != null => TextButton(
           onPressed: _logIn,
-          child: const Text('Log in to Lichess…'),
+          child: const Text('Log in to Lichess'),
         ),
         _ => null,
       },

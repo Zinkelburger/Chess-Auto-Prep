@@ -57,7 +57,7 @@ void main() {
       await _show(
         tester,
         ListRow(
-          menu: [rowAction('Rename…', () {})],
+          menu: [rowAction('Rename', () {})],
           child: const SizedBox.expand(),
         ),
       );
@@ -73,16 +73,16 @@ void main() {
       await _show(
         tester,
         ListRow(
-          menu: [rowAction('Rename…', () {})],
+          menu: [rowAction('Rename', () {})],
           child: const Text('Najdorf'),
         ),
       );
       final at = tester.getCenter(find.text('Najdorf'));
       await tester.tapAt(at, buttons: kSecondaryButton);
       await tester.pumpAndSettle();
-      expect(find.text('Rename…'), findsOneWidget);
+      expect(find.text('Rename'), findsOneWidget);
       expect(
-        (tester.getTopLeft(find.text('Rename…')) - at).distance,
+        (tester.getTopLeft(find.text('Rename')) - at).distance,
         lessThan(60),
       );
     });
@@ -100,7 +100,7 @@ void main() {
     });
 
     group('its ⋯', () {
-      List<Widget> menu() => [rowAction('Rename…', () {})];
+      List<Widget> menu() => [rowAction('Rename', () {})];
       bool shown(WidgetTester tester, String name) =>
           tester
               .widget<Opacity>(
@@ -193,7 +193,7 @@ void main() {
         await tester.tap(find.text('Najdorf'), buttons: kSecondaryButton);
         await mouse.moveTo(const Offset(700, 500));
         await tester.pumpAndSettle();
-        expect(find.text('Rename…'), findsOneWidget);
+        expect(find.text('Rename'), findsOneWidget);
         expect(shown(tester, 'Najdorf'), isTrue);
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
@@ -221,7 +221,7 @@ void main() {
         await mouse.moveTo(const Offset(700, 500));
         await row(withMenu: true);
         await tester.pumpAndSettle();
-        expect(find.text('Rename…'), findsNothing);
+        expect(find.text('Rename'), findsNothing);
         expect(shown(tester, 'Najdorf'), isFalse);
       });
 
@@ -241,7 +241,7 @@ void main() {
         tester,
         ListRow(
           onTap: () {},
-          menu: [rowAction('Rename…', () {})],
+          menu: [rowAction('Rename', () {})],
           child: const Text('Najdorf'),
         ),
       );
@@ -251,7 +251,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.f10);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
       await tester.pumpAndSettle();
-      expect(find.text('Rename…'), findsOneWidget);
+      expect(find.text('Rename'), findsOneWidget);
     });
   });
 

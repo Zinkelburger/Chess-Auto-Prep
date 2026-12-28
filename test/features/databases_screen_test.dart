@@ -882,10 +882,10 @@ void main() {
       );
       await show(tester, databases);
       expect(
-        find.widgetWithText(FilledButton, 'Download TWIC…'),
+        find.widgetWithText(FilledButton, 'Download TWIC'),
         findsOneWidget,
       );
-      expect(enabled(tester, 'Import PGN…'), isTrue);
+      expect(enabled(tester, 'Import PGN'), isTrue);
       for (final dead in [BoardView, SearchField, FoundMoves, FoundGames]) {
         expect(find.byType(dead), findsNothing);
       }
@@ -894,17 +894,17 @@ void main() {
     testWidgets('without TWIC', (tester) async {
       final databases = library(ListedCorpus(total: 0, answer: emptyCorpus));
       await show(tester, databases);
-      expect(find.widgetWithText(FilledButton, 'Import PGN…'), findsOneWidget);
-      expect(find.text('Download TWIC…'), findsNothing);
+      expect(find.widgetWithText(FilledButton, 'Import PGN'), findsOneWidget);
+      expect(find.text('Download TWIC'), findsNothing);
     });
 
     testWidgets('and an import says that it runs', (tester) async {
       final databases = library(ListedCorpus(total: 0, answer: emptyCorpus));
       await show(tester, databases);
-      await tester.tap(find.text('Import PGN…'));
+      await tester.tap(find.text('Import PGN'));
       await tester.pump();
       expect(find.text('Importing games…'), findsOneWidget);
-      expect(enabled(tester, 'Import PGN…'), isFalse);
+      expect(enabled(tester, 'Import PGN'), isFalse);
     });
 
     testWidgets('once it has games the page is up', (tester) async {
@@ -962,6 +962,6 @@ void main() {
   ) async {
     final databases = library(ListedCorpus(), path: null);
     await show(tester, databases);
-    expect(enabled(tester, 'Import PGN…'), isFalse);
+    expect(enabled(tester, 'Import PGN'), isFalse);
   });
 }

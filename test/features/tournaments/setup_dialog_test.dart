@@ -40,7 +40,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Use a legal starting FEN.'), findsOneWidget);
 
-    await tester.tap(find.text('Edit position…'));
+    await tester.tap(find.text('Edit position'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Black to play'));
     await tester.pump();

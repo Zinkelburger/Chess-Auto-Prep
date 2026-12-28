@@ -24,19 +24,19 @@ List<Widget> chapterActions(
   required ValueChanged<ChapterRef> onRestored,
 }) => [
   rowAction(
-    'Rename…',
+    'Rename',
     () => _rename(context, library, chapter),
     busy: library.busy,
     icon: AppIcons.edit,
   ),
   rowAction(
-    'Move to…',
+    'Move to',
     () => _move(context, library, chapter),
     busy: library.busy,
   ),
   ?chapterHistory(context, library, chapter, onRestored: onRestored),
   rowAction(
-    'Delete…',
+    'Delete',
     () => _delete(context, library, chapter),
     busy: library.busy,
     icon: AppIcons.delete,
@@ -53,7 +53,7 @@ Widget? chapterHistory(
 }) => library.backupHistory == null
     ? null
     : rowAction(
-        'Version history…',
+        'Version history',
         () => _history(context, library, chapter, onRestored),
         busy: library.busy,
         icon: AppIcons.history,

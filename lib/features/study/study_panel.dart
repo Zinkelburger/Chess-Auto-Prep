@@ -377,7 +377,7 @@ class _StudyPanelState extends State<StudyPanel> {
   }
 
   MenuEntry _import(StudyCommands commands) => rowAction(
-    'Import chapters…',
+    'Import chapters',
     () => unawaited(commands.importInto(context)),
     busy: commands.busy,
     icon: AppIcons.open,
@@ -392,17 +392,17 @@ class _StudyPanelState extends State<StudyPanel> {
       _import(commands),
       if (commands.canSend)
         entry(
-          'Send to Lichess…',
+          'Send to Lichess',
           AppIcons.send,
           () => unawaited(commands.send(context)),
         ),
       entry(
-        'Rename study…',
+        'Rename study',
         AppIcons.edit,
         () => unawaited(commands.rename(context)),
       ),
       entry(
-        'Export study PGN…',
+        'Export study PGN',
         AppIcons.saveCopy,
         () => unawaited(commands.exportPgn(context)),
       ),
@@ -415,7 +415,7 @@ class _StudyPanelState extends State<StudyPanel> {
       if (commands.retry case final retry?)
         rowAction('Retry save', retry, busy: commands.busy),
       entry(
-        'Delete study…',
+        'Delete study',
         AppIcons.delete,
         () => unawaited(commands.deleteOpen(context)),
       ),
@@ -463,7 +463,7 @@ class _StudyPanelState extends State<StudyPanel> {
               ? null
               : () => unawaited(commands.create(context)),
           icon: const Icon(AppIcons.add, size: IconSize.action),
-          label: const Text('New study…'),
+          label: const Text('New study'),
         ),
       );
     }
@@ -480,7 +480,7 @@ class _StudyPanelState extends State<StudyPanel> {
           actions: [
             ColumnButton(
               icon: AppIcons.add,
-              tooltip: 'New study…',
+              tooltip: 'New study',
               onPressed: _studies.busy
                   ? null
                   : () => unawaited(commands.create(context)),
@@ -557,7 +557,7 @@ class StudyRow extends StatelessWidget {
         busy: busy || !open,
         icon: AppIcons.copy,
       ),
-      rowAction('Delete study…', onDelete, busy: busy, icon: AppIcons.delete),
+      rowAction('Delete study', onDelete, busy: busy, icon: AppIcons.delete),
     ],
     child: Tooltip(
       message: study.name,

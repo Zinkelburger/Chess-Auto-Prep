@@ -24,7 +24,7 @@ The `Train` tab between sittings, top to bottom:
 - **Scope** — `Chapter | Repertoire | Book`, the last being the opening book
   in use, and under it the name of what is trained (for the book its chip); in
   Study `This chapter | Whole study`, and `3 chapters need a training side.`
-  with `Training sides…` while some have none. A chapter that comes up on the
+  with `Training sides` while some have none. A chapter that comes up on the
   board is what is trained; the wider scopes last while the same chapter stays
   up. With no chapter up, the repertoire last trained is offered whole. The
   scope and the name stand in the same place while the lines are read.
@@ -58,12 +58,12 @@ The `Train` tab between sittings, top to bottom:
   - `Course order`, and `Most likely first` when a generated chapter says how
     likely its lines are; with neither ticked the lines are in the order they
     come up in training.
-  - `Training sides…` in Study; `Mark every line learned…` and `Mark every line
+  - `Training sides` in Study; `Mark every line learned` and `Mark every line
     untrained…`, which say how many lines that is and ask first; `Pause chapter
     training` or `Pause repertoire training`; `Reload progress`; `Training
     settings…`.
 - **Empty and failed states** — `Open a chapter from the list to train it.`;
-  with no repertoires at all, `Import course PGN…`; a list of repertoires that
+  with no repertoires at all, `Import course PGN`; a list of repertoires that
   cannot be read says so with `Try again`, and the open chapter can still be
   trained.
 

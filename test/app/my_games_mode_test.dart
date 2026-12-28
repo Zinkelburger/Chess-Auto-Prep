@@ -113,11 +113,11 @@ void main() {
       'the menu of the column, or edited', (tester) async {
     await toMyGames(tester);
     await tapTip(tester, 'More actions');
-    await tap(tester, 'Opening book: Test book…');
+    await tap(tester, 'Opening book: Test book');
     await tap(tester, 'All repertoires');
     expect(w.parts.books.active.all, isTrue);
     await tapTip(tester, 'More actions');
-    expect(find.text('Opening book: All repertoires…'), findsOneWidget);
+    expect(find.text('Opening book: All repertoires'), findsOneWidget);
     await tap(tester, 'Edit opening books');
     expect(find.byType(BooksPanel), findsOneWidget);
   });

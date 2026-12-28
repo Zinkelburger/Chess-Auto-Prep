@@ -168,13 +168,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Storage · 7.9 KB'), findsOneWidget);
-    expect(find.byTooltip('Delete Repertoires…'), findsNothing);
-    await tester.tap(find.byTooltip('Delete Master games…'));
+    expect(find.byTooltip('Delete Repertoires'), findsNothing);
+    await tester.tap(find.byTooltip('Delete Master games'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(File(master).existsSync(), isTrue);
-    await tester.tap(find.byTooltip('Delete Master games…'));
+    await tester.tap(find.byTooltip('Delete Master games'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     // The delete, the measure and the recount are real disk work: let them
@@ -267,7 +267,7 @@ void main() {
     await openStorage(tester, databases);
     expect(find.text('Storage · 3.0 KB'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Delete Leftover master_games.db.bak…'));
+    await tester.tap(find.byTooltip('Delete Leftover master_games.db.bak'));
     await tester.pumpAndSettle();
     expect(
       find.text(
@@ -279,7 +279,7 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Delete Master games…'));
+    await tester.tap(find.byTooltip('Delete Master games'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Frees 2.0 KB. Download TWIC'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
@@ -305,14 +305,14 @@ void main() {
         tester
             .widget<IconButton>(
               find.ancestor(
-                of: find.byTooltip('Delete $name…'),
+                of: find.byTooltip('Delete $name'),
                 matching: find.byType(IconButton),
               ),
             )
             .onPressed !=
         null;
     expect(deletable('Master games'), isTrue);
-    await tester.tap(find.byTooltip('Delete Explorer…'));
+    await tester.tap(find.byTooltip('Delete Explorer'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pump();

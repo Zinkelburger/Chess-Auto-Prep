@@ -171,7 +171,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Book in use'), findsNothing, reason: 'not the book');
-    await tester.tap(find.text('Import course PGN…'));
+    await tester.tap(find.text('Import course PGN'));
     expect(imports, 1);
   });
 
@@ -206,7 +206,7 @@ void main() {
       find.text('Open a chapter from the list to train it.'),
       findsOneWidget,
     );
-    expect(find.text('Import course PGN…'), findsNothing);
+    expect(find.text('Import course PGN'), findsNothing);
   });
 
   testWidgets('a rating that did not save does not stop the next sitting', (
@@ -336,7 +336,7 @@ void main() {
     await pump(tester);
     await tester.tap(find.byTooltip('Training actions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Mark every line learned…'));
+    await tester.tap(find.text('Mark every line learned'));
     await tester.pumpAndSettle();
     expect(find.text('Mark 2 lines learned?'), findsOneWidget);
     await tester.tap(find.text('Mark learned'));
@@ -353,7 +353,7 @@ void main() {
     files.nextWrite = const ProgressFailed('disk full');
     await tester.tap(find.byTooltip('Training actions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Mark every line untrained…'));
+    await tester.tap(find.text('Mark every line untrained'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mark untrained'));
     await tester.pumpAndSettle();

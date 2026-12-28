@@ -94,7 +94,7 @@ void main() {
     await pump(tester);
     await tester.tap(find.byTooltip('Chapter actions').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('PGN tags…'));
+    await tester.tap(find.text('PGN tags'));
     await tester.pumpAndSettle();
     // White, Black, then Result: the game's own tags come first.
     final result = find.widgetWithText(TextField, 'Value').at(2);
@@ -126,7 +126,7 @@ void main() {
     await pump(tester);
     await tester.tap(find.byTooltip('Chapter actions').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('PGN tags…'));
+    await tester.tap(find.text('PGN tags'));
     await tester.pumpAndSettle();
     final keys = find.widgetWithText(TextField, 'Tag');
     for (final (i, key) in [
@@ -165,7 +165,7 @@ void main() {
     await pump(tester);
     await tester.tap(find.byTooltip('Chapter actions').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Rename…'));
+    await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Rooks');
     await tester.tap(find.text('Rename'));
@@ -179,7 +179,7 @@ void main() {
     await pump(tester);
     await tester.tap(find.byTooltip('Chapter actions').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Rename…'));
+    await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
     const name = 'Sicilian Defense: Najdorf 6.Bg5, why not 12...Nxe4? Ch 3.';
     await tester.enterText(find.byType(TextField).last, name);
@@ -193,7 +193,7 @@ void main() {
     await pump(tester);
     await tester.tap(find.byTooltip('Study actions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Import chapters…'));
+    await tester.tap(find.text('Import chapters'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lichess URL'));
     await tester.pumpAndSettle();
@@ -210,7 +210,7 @@ void main() {
     await pump(tester);
     await tester.tap(find.byTooltip('Study actions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Import chapters…'));
+    await tester.tap(find.text('Import chapters'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lichess URL'));
     await tester.pumpAndSettle();
@@ -257,16 +257,16 @@ void main() {
     expect(find.text('Endgames'), findsOneWidget);
     final filled = find.byWidgetPredicate((w) => w is FilledButton);
     expect(filled, findsNothing);
-    expect(find.byTooltip('New study…'), findsOneWidget);
-    expect(find.text('New study…'), findsNothing);
+    expect(find.byTooltip('New study'), findsOneWidget);
+    expect(find.text('New study'), findsNothing);
 
     study.files.listing = const StudiesListed([]);
     await study.studies.refresh();
     await tester.pumpAndSettle();
     expect(find.text('No studies yet.'), findsOneWidget);
-    expect(find.byTooltip('New study…'), findsNothing);
+    expect(find.byTooltip('New study'), findsNothing);
     expect(
-      find.ancestor(of: find.text('New study…'), matching: filled),
+      find.ancestor(of: find.text('New study'), matching: filled),
       findsOneWidget,
     );
   });
@@ -277,7 +277,7 @@ void main() {
     await pump(tester);
     await tester.tap(find.byTooltip('Chapter actions').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Move to position…'));
+    await tester.tap(find.text('Move to position'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '2');
     await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -303,9 +303,9 @@ void main() {
     await pump(tester);
     await tester.tap(find.byTooltip('Study actions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Import chapters…'));
+    await tester.tap(find.text('Import chapters'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Choose PGN file…'));
+    await tester.tap(find.text('Choose PGN file'));
     await tester.pumpAndSettle();
     expect(
       tester
@@ -316,7 +316,7 @@ void main() {
       isNotNull,
     );
     picker.answer = '/missing.pgn';
-    await tester.tap(find.text('Choose PGN file…'));
+    await tester.tap(find.text('Choose PGN file'));
     await tester.pumpAndSettle();
     expect(find.textContaining('That PGN could not be read'), findsOneWidget);
     expect(
@@ -335,7 +335,7 @@ void main() {
     await pump(tester);
     await tester.tap(find.byTooltip('Study actions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Import chapters…'));
+    await tester.tap(find.text('Import chapters'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Paste PGN'));
     await tester.pumpAndSettle();

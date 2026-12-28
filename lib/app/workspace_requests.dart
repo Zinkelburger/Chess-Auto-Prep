@@ -768,7 +768,7 @@ final class WorkspaceRequests extends ChangeNotifier {
     (ticket) => _inViewer(ticket, study, game: game),
   );
 
-  /// Ctrl+O and `Open PGN file…` are one door whose other side depends on
+  /// Ctrl+O and `Open PGN file` are one door whose other side depends on
   /// the mode: in Repertoires a file becomes a repertoire, everywhere else
   /// it is read in the viewer.
   Future<RequestResult> openPgnFile() =>

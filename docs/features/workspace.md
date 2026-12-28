@@ -32,7 +32,7 @@ settings), `lib/app/top_bar.dart`, `lib/app/mode_view.dart`
 `lib/app/document_tabs.dart`,
 `lib/app/workspace_requests.dart`, `lib/app/analysis_requests.dart` (analysis
 boards, Paste), `lib/app/import_requests.dart` (a file or the clipboard as a
-repertoire), `lib/app/study_requests.dart` (`Add game to study…`), `lib/app/layout_memory.dart`. Keys:
+repertoire), `lib/app/study_requests.dart` (`Add game to study`), `lib/app/layout_memory.dart`. Keys:
 `lib/ui/app_keys.dart`. Architecture: [ARCHITECTURE](../ARCHITECTURE.md).
 
 ## Screen
@@ -242,7 +242,7 @@ Top to bottom, left to right:
   My games` (one typeable `Database` box when narrow), `Filters` at its end for
   the chosen source's chips (folded by default; Lichess `Speed` and `Rating`,
   defaults Blitz/Rapid/Classical and 2000/2200/2500; TWIC `Classical OTB only`
-  with `Download TWIC…` and `Search in Databases` beside it; none for Masters).
+  with `Download TWIC` and `Search in Databases` beside it; none for Masters).
   Beside the `Database` box these are symbols on its line, the filter's blue
   while its chips are other than they start. One line names the board's opening
   (`C60 Ruy Lopez`, from the bundled lichess book by position; it keeps the
@@ -418,9 +418,9 @@ opened in the PGN Viewer at the ply on the board; a `This file` game is put on
 the board in place. Problems, each with one way out: `Could not reach the
 Lichess database — it needs a connection.` (`… TWIC works offline.` when it is
 there) with `Try again`; `Lichess is rate-limiting requests.`; `Log in to
-Lichess to use the opening explorer. …` with `Log in to Lichess…` and `Use
+Lichess to use the opening explorer. …` with `Log in to Lichess` and `Use
 TWIC`; `Download the TWIC database to explore master games offline.` with
-`Download TWIC…` (see [databases](databases.md)); `The classical
+`Download TWIC` (see [databases](databases.md)); `The classical
 index for this database is not built. Turn off Classical OTB only to see all
 games.`
 
@@ -432,7 +432,7 @@ listed. That needs every game indexed; until then an empty answer reads `No
 TWIC games reached this position by move 15.` (`No classical TWIC games …`)
 or, past it, `The TWIC table stops at move 15.`, and rows a quicker order
 reached carry `Only games that got here by move 15 are counted.` `Search in
-Databases`, beside `Download TWIC…` over the table, opens Databases on the
+Databases`, beside `Download TWIC` over the table, opens Databases on the
 board's position, with the moves that led there and `Game type is Classical`
 with the filter on.
 
@@ -467,14 +467,14 @@ writes the source. Its Read or Edit is its own, starting as the source's, so
 turning on Edit there leaves the source's held edits held. A move or an undo
 made while the copy is still on its way is not taken, so it never lands on
 the source. While that tab is up, paste and set-up fill it instead. In
-Repertoires `Save to repertoire…` and in Study `Add game to study…` ask where,
-then a chapter name; `Save to repertoire…` also offers `New repertoire…`,
+Repertoires `Save to repertoire` and in Study `Add game to study` ask where,
+then a chapter name; `Save to repertoire` also offers `New repertoire`,
 which asks its name and makes the board's lines its first chapter, and a name
 typed into its list that no repertoire has is offered as `New repertoire
 “<name>”`, made at once; the chapter
 opens at the move the board was on. Closing the window forgets analysis boards.
 
-**Edit position** — Board ▸ `Edit position…` → the
+**Edit position** — Board ▸ `Edit position` → the
 board editor (`Edit position`) on the board's position, same way up:
 spare strips `[pointer] K Q R B N P [bin]` above and below (swap with the
 flip); a spare dragged lands, clicked becomes a brush that paints every square

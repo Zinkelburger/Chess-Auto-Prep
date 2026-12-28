@@ -61,7 +61,7 @@ class _StorageDialog extends StatelessWidget {
                         if (store.removable)
                           ToolButton(
                             icon: AppIcons.delete,
-                            tooltip: 'Delete ${store.name}…',
+                            tooltip: 'Delete ${store.name}',
                             onPressed: library.removing != null
                                 ? null
                                 : () => unawaited(_remove(context, store)),

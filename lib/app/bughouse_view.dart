@@ -69,7 +69,7 @@ final class BughouseView extends ModeView {
     final lab = _labs.lab;
     return [
       AppAction('New game', lab.newGame, menu: TopMenu.file),
-      AppAction('Open BPGN…', () => unawaited(_open()), menu: TopMenu.file),
+      AppAction('Open BPGN', () => unawaited(_open()), menu: TopMenu.file),
       AppAction(
         lab.single ? 'Flip board' : 'Flip boards',
         lab.flip,

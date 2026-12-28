@@ -152,7 +152,7 @@ class _ImportState extends State<_Import> with Attempting<_Import> {
           ? OutlinedButton.icon(
               onPressed: busy ? null : _read,
               icon: const Icon(AppIcons.open, size: IconSize.action),
-              label: const Text('Choose PGN file…'),
+              label: const Text('Choose PGN file'),
             )
           : OutlinedButton(
               onPressed: busy ? null : _read,

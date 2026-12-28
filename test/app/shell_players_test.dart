@@ -64,7 +64,7 @@ Future<void> openPlayerMenu(WidgetTester tester) async {
 /// shut again.
 Future<bool> offersDeleteGames(WidgetTester tester) async {
   await openPlayerMenu(tester);
-  final offered = find.text('Delete saved games…').evaluate().isNotEmpty;
+  final offered = find.text('Delete saved games').evaluate().isNotEmpty;
   await tester.tap(find.byTooltip('Player actions'));
   await tester.pumpAndSettle();
   return offered;
@@ -162,7 +162,7 @@ void main() {
     directory.search('Bob');
     await tester.pumpAndSettle();
     await openPlayerMenu(tester);
-    await tester.tap(find.text('Edit player…'));
+    await tester.tap(find.text('Edit player'));
     await tester.pumpAndSettle();
     final notes = find.widgetWithText(TextFormField, 'Prep notes');
     await tester.ensureVisible(notes);
@@ -192,7 +192,7 @@ void main() {
     );
     for (final replace in [false, true]) {
       await openPlayerMenu(tester);
-      await tester.tap(find.text('Edit player…'));
+      await tester.tap(find.text('Edit player'));
       await tester.pumpAndSettle();
       expect(tester.widget<TextFormField>(aliases).controller!.text, 'Robin');
       final field = replace
@@ -214,7 +214,7 @@ void main() {
     await w.pumpShell(tester);
     w.requests.switchTo(Mode.players);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Paste players…'));
+    await tester.tap(find.text('Paste players'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Jane Doe 1800');
     await tester.tap(find.text('Preview players'));
@@ -399,13 +399,13 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(FilledButton), findsOneWidget);
-    expect(find.text('Add players…'), findsOneWidget);
+    expect(find.text('Add players'), findsOneWidget);
     expect(find.text('Copy prep sheet'), findsNothing);
     await tester.tap(find.byTooltip('More actions'));
     await tester.pumpAndSettle();
-    expect(find.text('Edit group…'), findsOneWidget);
+    expect(find.text('Edit group'), findsOneWidget);
     expect(find.text('Copy prep sheet'), findsOneWidget);
-    expect(find.text('Export prep sheet…'), findsOneWidget);
+    expect(find.text('Export prep sheet'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   testWidgets('a hand-edited group with a date and rounds of the wrong type '
@@ -423,7 +423,7 @@ void main() {
     expect(find.text('1 player · 0 prepared'), findsOneWidget);
     await tester.tap(find.byTooltip('More actions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Edit group…'));
+    await tester.tap(find.text('Edit group'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Edit group'), findsOneWidget);
@@ -441,7 +441,7 @@ void main() {
     // A field the player does change is written.
     await tester.tap(find.byTooltip('More actions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Edit group…'));
+    await tester.tap(find.text('Edit group'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'Event date (YYYY-MM-DD, optional)'),
@@ -717,7 +717,7 @@ void main() {
     expect(find.text('4 saved games · 1 PGN file'), findsOneWidget);
 
     await openPlayerMenu(tester);
-    await tester.tap(find.text('Delete saved games…'));
+    await tester.tap(find.text('Delete saved games'));
     await tester.pumpAndSettle();
     expect(find.text('Delete the saved games of “Alex”?'), findsOneWidget);
     await tester.tap(find.text('Delete games'));
@@ -730,7 +730,7 @@ void main() {
     unawaited(w.parts.players.saved.refresh());
     await settle();
     await openPlayerMenu(tester);
-    await tester.tap(find.text('Remove player…'));
+    await tester.tap(find.text('Remove player'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove and delete games'));
     await settle();
@@ -765,7 +765,7 @@ void main() {
     w.requests.switchTo(Mode.players);
     await settle();
     await openPlayerMenu(tester);
-    await tester.tap(find.text('Delete saved games…'));
+    await tester.tap(find.text('Delete saved games'));
     await tester.pumpAndSettle();
     expect(
       find.text(
@@ -862,7 +862,7 @@ void main() {
       expect(await offersDeleteGames(tester), isFalse);
 
       await openPlayerMenu(tester);
-      await tester.tap(find.text('Remove player…'));
+      await tester.tap(find.text('Remove player'));
       await settle(tester);
       expect(find.text('Remove and delete games'), findsNothing);
       expect(
@@ -886,7 +886,7 @@ void main() {
       await w.accounts.setUsername(GameSite.lichess, 'alex');
 
       await openPlayerMenu(tester);
-      await tester.tap(find.text('Remove player…'));
+      await tester.tap(find.text('Remove player'));
       await settle(tester);
       expect(find.text('Remove and delete games'), findsNothing);
       await tester.tap(find.text('Cancel'));
@@ -900,7 +900,7 @@ void main() {
       await showPlayers(tester);
       w.store.deletes.add(const IoFailure('disk gone'));
       await openPlayerMenu(tester);
-      await tester.tap(find.text('Remove player…'));
+      await tester.tap(find.text('Remove player'));
       await settle(tester);
       await tester.tap(find.text('Remove and delete games'));
       await settle(tester);

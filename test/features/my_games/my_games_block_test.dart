@@ -154,7 +154,7 @@ void main() {
   Future<Finder> accountsEntry(WidgetTester tester) async {
     await tester.tap(find.byTooltip('More actions'));
     await tester.pumpAndSettle();
-    return find.widgetWithText(MenuItemButton, 'My accounts…');
+    return find.widgetWithText(MenuItemButton, 'My accounts');
   }
 
   /// The button that gets the games, by what it says it does now.
@@ -177,9 +177,9 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(button(tester, 'Add accounts…'), isA<FilledButton>());
+    expect(button(tester, 'Add accounts'), isA<FilledButton>());
     await pumpBlock(tester, primary: false);
-    expect(button(tester, 'Add accounts…'), isA<OutlinedButton>());
+    expect(button(tester, 'Add accounts'), isA<OutlinedButton>());
   });
 
   testWidgets('the accounts dialog keeps the names typed, trimmed, and '
@@ -324,17 +324,17 @@ void main() {
 
     await withAccount(tester);
     await pumpBlock(tester);
-    expect(labels(), ['Get games', 'Add PGN…', 'My accounts…']);
+    expect(labels(), ['Get games', 'Add PGN', 'My accounts']);
     named('Get games').run!();
     await settle(tester, () => games.running);
-    expect(labels(), ['Pause', 'Add PGN…', 'My accounts…']);
-    expect(named('My accounts…').run, isNull);
+    expect(labels(), ['Pause', 'Add PGN', 'My accounts']);
+    expect(named('My accounts').run, isNull);
     named('Pause').run!();
     site.gate.complete();
     await settle(tester, () => games.status is MyGamesPaused);
     expect(games.queued, 1);
-    expect(labels(), ['Resume', 'Add PGN…', 'My accounts…']);
-    named('My accounts…').run!();
+    expect(labels(), ['Resume', 'Add PGN', 'My accounts']);
+    named('My accounts').run!();
     expect(asked, 1);
   });
 

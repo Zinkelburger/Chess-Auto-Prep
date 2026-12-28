@@ -292,15 +292,15 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 
 | Verb | Symbol | Wording |
 |---|---|---|
-| New / Add | add | `New repertoire…` makes one; `Add player…` puts one in a set |
-| Open / Import | file_open_outlined | `Open PGN file…` reads into a tab; `Import course PGN…` copies into the library |
+| New / Add | add | `New repertoire` makes one; `Add player` puts one in a set |
+| Open / Import | file_open_outlined | `Open PGN file` reads into a tab; `Import course PGN` copies into the library |
 | Save | none | `Save` |
-| Save a copy / Export | save_as_outlined | `Save a copy…`, `Export games…` |
-| Send | cloud_upload_outlined | `Send to Lichess…` |
-| Download | download | `Get games`, `Download TWIC…` |
+| Save a copy / Export | save_as_outlined | `Save a copy`, `Export games` |
+| Send | cloud_upload_outlined | `Send to Lichess` |
+| Download | download | `Get games`, `Download TWIC` |
 | Copy / Paste | content_copy / content_paste | `Copy FEN`, `Copy line PGN`, `Paste PGN or FEN` |
-| Edit / Rename | edit_outlined | `Rename…`, `Edit player…`; the board editor is always `Edit position…` |
-| Delete | delete_outline | `Delete <thing>…`, also for things that can be restored |
+| Edit / Rename | edit_outlined | `Rename`, `Edit player`; the board editor is always `Edit position` |
+| Delete | delete_outline | `Delete <thing>`, also for things that can be restored |
 | Remove | close | takes a thing off a list; the thing survives |
 | Run / Resume | play_arrow | the action's name; `Resume` when going on |
 | Pause / Stop | pause / stop | Pause keeps the progress, Stop ends |
@@ -315,7 +315,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 1. Only `ui/app_icons.dart` names a Material icon (`scripts/check_architecture.py` rejects `Icons.` elsewhere); board, pane and fold symbols get a semantic name there too.
 2. A labelled button carries a symbol only for a verb in the table, at `IconSize.action`; Cancel, Close, Done and Try again never do.
 3. Icon-only buttons live in bars and list headers and always have a tooltip. Where a key does the same, the tooltip comes from `AppKey.tip`, and the label is the AppKey's own wording, so one key has one name.
-4. `…` exactly when the command asks something (a name, a file, a confirmation) before acting; the same label in button and menu form.
+4. No label ends in `…`: a button or a menu row says what it does and nothing else. `…` is only for work going on (`Reading games…`) and for words cut short.
 5. A button and a menu row that do the same carry the same label. A row whose control is always on the same screen is left out of the top bar's menus; its key stays, and Settings lists it.
 6. Every menu keeps a 16px symbol slot on every row once any row has a symbol (`menu_entry` does it).
 7. The filled button completes the pane's task: never a retry, never a copy, never one per list row; one per pane.
@@ -356,7 +356,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
   2. `SummaryLine`, 40px, only where a sum is worth a line of its own. The PGN Viewer writes its own, `827 games` or `13 of 827` with the ✕ that clears the filter, small under the file's name, in a 48px header.
   A column that lists more than one thing (My games) has its segments here.
   3. `SearchLine`: the search, the filter button (blue while on), then the `+`. A `+` always makes a new one of what is listed, never a menu. A column with tabs for a name has its `⋯` after it.
-  4. The rows, to the foot of the column. What is seldom wanted (`Deleted chapters`, the opening book in use) is in the column's `⋯`, and what belongs to one row (`Version history…`) in that row's. A `ColumnFoot` stands under the rows only while there is no list to have a menu, or something waits for the player (`restore pending`).
+  4. The rows, to the foot of the column. What is seldom wanted (`Deleted chapters`, the opening book in use) is in the column's `⋯`, and what belongs to one row (`Version history`) in that row's. A `ColumnFoot` stands under the rows only while there is no list to have a menu, or something waits for the player (`restore pending`).
 
   What a search or a filter finds shows from its first row; with it cleared the list is back at the open row, or where it was.
 
@@ -364,7 +364,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Page and board:** a mode with a page and a board (Players) opens a row of the page on the board. The board's column starts with the back arrow and the name of the list left, which is found as it was: its group, search and place. In a group it ends that line with `‹ 3 of 18 ›`, so the next one needs no way back.
 - **Tables:** a table wider than its page scrolls sideways with its scrollbar always shown; a crosstable heads its opponents with their places, not their names, and has no such columns for two players. A cell with no value is a muted `–`.
 - **Rows:** `list_row`: fixed height, the whole row a click target, ink on the window, the selected row filled in Selection Grey. A row with actions ends in its `⋯` button, which shows only on the row under the pointer, the one the keyboard is on and the selected one; its room is kept on the others, so no word moves. A right click or Shift+F10 opens the same menu on any row. A row says the name, as much of it as fits, and the one fact that helps to choose it (`2 due`, the result), on the same line; what every row would repeat (`12 lines`, `3 chapters`) is on hover, and when its file was last written is nowhere; a name cut short is whole on hover, and where names differ only at their end (`2.Nc3 Nf6 3.f4 #7`) it is the middle that is cut. Numbers right-aligned in mono gutters (engine score 54px, explorer games 96px).
-- **Empty, reading, failed:** `list_message`, one sentence at the list's top left where the first row would be, never centred. An empty list adds the one labelled button that fills it (`No repertoires yet.` + `New repertoire…`), and the column's `+` appears only once the list has something in it, so the two never show together. A list being read says `Reading repertoires…`, no spinner. A list that could not be read says `Could not read …` with `Try again`, without asking the player to try again. A search with no result: `Nothing matches "q".` The button is as wide as its words; the Moves pane with no moves says `No moves` at its top left the same way.
+- **Empty, reading, failed:** `list_message`, one sentence at the list's top left where the first row would be, never centred. An empty list adds the one labelled button that fills it (`No repertoires yet.` + `New repertoire`), and the column's `+` appears only once the list has something in it, so the two never show together. A list being read says `Reading repertoires…`, no spinner. A list that could not be read says `Could not read …` with `Try again`, without asking the player to try again. A search with no result: `Nothing matches "q".` The button is as wide as its words; the Moves pane with no moves says `No moves` at its top left the same way.
 - **Problem line:** `problem_line`, what could not be done in the error colour on a fixed-height line (all of it on hover), its one fix (`Try again`, `Retry save`) at its end; screen readers say it as it appears.
 - **Progress line:** `progress_line`, a 2px line while something runs, held empty when nothing does, so nothing under it moves.
 - **Result bar:** three grey parts with their own quiet ink, at most 220px wide.

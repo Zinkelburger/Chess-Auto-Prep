@@ -43,14 +43,14 @@ Future<void> manageTournamentEngines(
                   actions: [
                     ToolButton(
                       icon: AppIcons.edit,
-                      tooltip: 'Edit ${engine.name}…',
+                      tooltip: 'Edit ${engine.name}',
                       onPressed: run.registryBusy || run.running
                           ? null
                           : () => unawaited(_edit(context, run, engine)),
                     ),
                     ToolButton(
                       icon: AppIcons.remove,
-                      tooltip: 'Remove ${engine.name}…',
+                      tooltip: 'Remove ${engine.name}',
                       onPressed: run.registryBusy || run.running
                           ? null
                           : () => unawaited(_remove(context, run, engine)),
@@ -76,7 +76,7 @@ Future<void> manageTournamentEngines(
               ? null
               : () => unawaited(_edit(context, run, null)),
           icon: const Icon(AppIcons.add, size: IconSize.action),
-          label: const Text('Add UCI engine…'),
+          label: const Text('Add UCI engine'),
         ),
       ],
     ),
@@ -223,7 +223,7 @@ class _EditorState extends State<_Editor> with Attempting<_Editor> {
               TextButton.icon(
                 onPressed: busy ? null : () => unawaited(_pick()),
                 icon: const Icon(AppIcons.open, size: IconSize.action),
-                label: const Text('Choose file…'),
+                label: const Text('Choose file'),
               ),
             ],
           ),

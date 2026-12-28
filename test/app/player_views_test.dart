@@ -137,7 +137,7 @@ void main() {
 
   group('someone open', () {
     const forAPlayer = [
-      'Add PGN…',
+      'Add PGN',
       'Analyze with engine',
       'Train these lines',
       'Add line to prep study',
@@ -148,10 +148,10 @@ void main() {
       final view = analysis();
       w.parts.players.analysis.player = null;
       final actions = view.actions(await menu(tester));
-      for (final label in ['Add PGN…', 'Add master games…']) {
+      for (final label in ['Add PGN', 'Add master games']) {
         expect(on(actions, label), isFalse, reason: label);
       }
-      expect(entry(actions, 'Get games…'), isNull);
+      expect(entry(actions, 'Get games'), isNull);
       expect(entry(actions, 'Add line to prep study'), isNull);
     });
 
@@ -191,7 +191,7 @@ void main() {
       for (final label in forAPlayer) {
         expect(on(actions, label), isTrue, reason: label);
       }
-      expect(entry(actions, 'Get games…'), isNull);
+      expect(entry(actions, 'Get games'), isNull);
       final now = w.parts.players.directory.players.single;
       final online = now.edited({'lichess': 'alex'});
       await tester.runAsync(
@@ -201,8 +201,8 @@ void main() {
       expect(w.parts.players.analysis.player?.accounts, isNotEmpty);
       await settle(tester);
       actions = view.actions(await menu(tester));
-      expect(on(actions, 'Get games…'), isTrue);
-      entry(actions, 'Get games…')!.run!();
+      expect(on(actions, 'Get games'), isTrue);
+      entry(actions, 'Get games')!.run!();
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Get games'));
       await tester.pump();
@@ -347,12 +347,12 @@ void main() {
     ) async {
       final view = playersView();
       var actions = view.actions(await menu(tester));
-      expect(on(actions, 'Add player…'), isTrue);
-      expect(on(actions, 'Paste players…'), isTrue);
+      expect(on(actions, 'Add player'), isTrue);
+      expect(on(actions, 'Paste players'), isTrue);
       w.parts.players.directory.busy = true;
       actions = view.actions(await menu(tester));
-      expect(on(actions, 'Add player…'), isFalse);
-      expect(on(actions, 'Paste players…'), isFalse);
+      expect(on(actions, 'Add player'), isFalse);
+      expect(on(actions, 'Paste players'), isFalse);
       w.parts.players.directory.busy = false;
     });
 
@@ -364,11 +364,11 @@ void main() {
       await tester.runAsync(() => directory.saveGroup(group));
       directory.showGroup(group.id);
       var actions = view.actions(await menu(tester));
-      expect(entry(actions, 'Add players…'), isNotNull);
+      expect(entry(actions, 'Add players'), isNotNull);
       directory.showGroups(true);
       actions = view.actions(await menu(tester));
-      expect(entry(actions, 'New group…'), isNotNull);
-      expect(entry(actions, 'Paste players…'), isNull);
+      expect(entry(actions, 'New group'), isNotNull);
+      expect(entry(actions, 'Paste players'), isNull);
     });
 
     testWidgets("a group's prep sheet is copied", (tester) async {

@@ -63,7 +63,7 @@ void main() {
           // A move played while the lines' new chapter was being made.
           Sitting(Profile.repertoire, [
             On(Pick.rightTap, 'Actions', 2),
-            On(Pick.tap, 'Move to chapter…'),
+            On(Pick.tap, 'Move to chapter'),
             Type('Elsewhere', 0, true),
             Move('f7f6'),
           ], hurried: true),

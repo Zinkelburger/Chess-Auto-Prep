@@ -166,19 +166,19 @@ class _RepertoireRow extends StatelessWidget {
   List<Widget> _actions(BuildContext context) => [
     if (onTrain != null) rowAction('Train this repertoire', onTrain),
     rowAction(
-      'Rename…',
+      'Rename',
       () => _rename(context),
       busy: library.busy,
       icon: AppIcons.edit,
     ),
     rowAction(
-      'New chapter…',
+      'New chapter',
       () => _newChapter(context),
       busy: library.busy,
       icon: AppIcons.add,
     ),
     rowAction(
-      'Delete…',
+      'Delete',
       () => _delete(context),
       busy: library.busy,
       icon: AppIcons.delete,

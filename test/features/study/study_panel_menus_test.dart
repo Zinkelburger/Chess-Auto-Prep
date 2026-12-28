@@ -62,11 +62,11 @@ void main() {
     tester,
   ) async {
     await show(tester, _oneChapter);
-    await chapterAction(tester, 'Clear comments, glyphs and shapes…');
+    await chapterAction(tester, 'Clear comments, glyphs and shapes');
     expect(find.text('Clear annotations?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    await chapterAction(tester, 'Clear variations…');
+    await chapterAction(tester, 'Clear variations');
     expect(find.text('Clear variations?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -77,7 +77,7 @@ void main() {
 
   testWidgets('a clear confirmed clears', (tester) async {
     await show(tester, _oneChapter);
-    await chapterAction(tester, 'Clear comments, glyphs and shapes…');
+    await chapterAction(tester, 'Clear comments, glyphs and shapes');
     await tester.tap(find.text('Clear'));
     await tester.pumpAndSettle();
     await study.saver.flush();
@@ -103,13 +103,13 @@ void main() {
 
   testWidgets('a study keeps its last chapter, and says so', (tester) async {
     await show(tester, _oneChapter);
-    await chapterAction(tester, 'Delete chapter…');
+    await chapterAction(tester, 'Delete chapter');
     expect(find.text('A study needs at least one chapter.'), findsOneWidget);
   });
 
   testWidgets('of two chapters, one can go; No keeps it', (tester) async {
     await show(tester, twoChapterStudy);
-    await chapterAction(tester, 'Delete chapter…');
+    await chapterAction(tester, 'Delete chapter');
     expect(find.text('Delete chapter “Rook endings”?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -120,7 +120,7 @@ void main() {
     tester,
   ) async {
     await show(tester, twoChapterStudy);
-    await chapterAction(tester, 'PGN tags…');
+    await chapterAction(tester, 'PGN tags');
     await tester.enterText(
       find.widgetWithText(TextField, 'Value').at(0),
       'Ann',
@@ -152,6 +152,6 @@ void main() {
     expect(find.byTooltip('Study actions'), findsNothing);
     await tester.tap(find.byTooltip('More actions'));
     await tester.pumpAndSettle();
-    expect(find.text('Import chapters…'), findsOneWidget);
+    expect(find.text('Import chapters'), findsOneWidget);
   });
 }

@@ -145,12 +145,12 @@ void main() {
             .widget<TextButton>(find.widgetWithText(TextButton, label))
             .onPressed !=
         null;
-    expect(on('Export games…'), isTrue);
-    expect(on('Add games to study…'), isTrue);
+    expect(on('Export games'), isTrue);
+    expect(on('Add games to study'), isTrue);
     await type(tester, 'Ann', 'Nobody');
     expect(fixture.viewer.visible, isEmpty);
-    expect(on('Export games…'), isFalse);
-    expect(on('Add games to study…'), isFalse);
+    expect(on('Export games'), isFalse);
+    expect(on('Add games to study'), isFalse);
   });
 
   testWidgets('one game is counted as one', (tester) async {

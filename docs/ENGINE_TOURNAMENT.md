@@ -23,7 +23,7 @@ game**; the tournament carries on.
 
 Engines enter the registry only after a real check: the process must start,
 complete the UCI handshake, and play a **legal** move from the start position.
-The app's check lives in `Engines` → `Add UCI engine…`. The headless one is
+The app's check lives in `Engines` → `Add UCI engine`. The headless one is
 `--verify`. A failure is reported as a sentence plus the engine's own first
 output lines. A registered engine with its own binary can also be chosen as
 the analysis engine in Settings.

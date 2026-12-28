@@ -181,7 +181,7 @@ void main() {
       expect(find.text('Plays the French'), findsOneWidget);
       expect(find.text('FIDE 1503014'), findsOneWidget);
       expect(find.text('Main line'), findsOneWidget);
-      expect(find.text('Link study…'), findsOneWidget);
+      expect(find.text('Link study'), findsOneWidget);
 
       // Its group, clicked, is the one stepped through from here.
       await tester.tap(find.text('Club Open'));
@@ -189,7 +189,7 @@ void main() {
       expect(directory.groupId, club.id);
       expect(find.byTooltip('Back to Club Open'), findsOneWidget);
 
-      await tester.tap(find.text('Add to group…'));
+      await tester.tap(find.text('Add to group'));
       await tester.pumpAndSettle();
       final dialog = find.byType(Dialog);
       expect(
@@ -201,9 +201,9 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(directory.groups.where((g) => g.contains(alex.id)), hasLength(2));
-      expect(find.text('Add to group…'), findsNothing);
+      expect(find.text('Add to group'), findsNothing);
 
-      await tester.tap(find.byTooltip('Remove from Spring…'));
+      await tester.tap(find.byTooltip('Remove from Spring'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
       await tester.pumpAndSettle();
@@ -386,9 +386,9 @@ void main() {
       await save(tester, player);
       await choose(tester, player);
       await show(tester);
-      await tester.tap(find.text('Add PGN…'));
+      await tester.tap(find.text('Add PGN'));
       expect(imports, 1);
-      await tester.tap(find.widgetWithText(FilledButton, 'Get games…'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Get games'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Get games'));
       await tester.pumpAndSettle();
@@ -404,10 +404,10 @@ void main() {
       await save(tester, player);
       await choose(tester, player);
       await show(tester);
-      expect(find.text('Get games…'), findsNothing);
-      await tester.tap(find.widgetWithText(FilledButton, 'Add PGN…'));
+      expect(find.text('Get games'), findsNothing);
+      await tester.tap(find.widgetWithText(FilledButton, 'Add PGN'));
       expect(imports, 1);
-      await tester.tap(find.text('Add master games…'));
+      await tester.tap(find.text('Add master games'));
       expect(masterGames, 1);
     });
   });

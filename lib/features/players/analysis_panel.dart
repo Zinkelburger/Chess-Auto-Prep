@@ -166,19 +166,19 @@ class _AnalysisPanelState extends State<AnalysisPanel>
         // Only a player with an account has games to download.
         if (player.accounts.isNotEmpty)
           rowAction(
-            'Get games…',
+            'Get games',
             () => unawaited(_getGames(player)),
             busy: owner.busy || owner.deletingPlayer,
             icon: AppIcons.download,
           ),
         rowAction(
-          'Add PGN…',
+          'Add PGN',
           widget.onImport,
           busy: owner.busy,
           icon: AppIcons.open,
         ),
         rowAction(
-          'Add master games…',
+          'Add master games',
           () => widget.onMasterGames(context),
           busy: owner.busy,
           icon: AppIcons.add,
@@ -491,24 +491,24 @@ class _NoGames extends StatelessWidget {
           FilledButton.icon(
             onPressed: onDownload,
             icon: const Icon(AppIcons.download, size: IconSize.action),
-            label: const Text('Get games…'),
+            label: const Text('Get games'),
           ),
         if (canDownload)
           OutlinedButton.icon(
             onPressed: onImport,
             icon: const Icon(AppIcons.open, size: IconSize.action),
-            label: const Text('Add PGN…'),
+            label: const Text('Add PGN'),
           )
         else
           FilledButton.icon(
             onPressed: onImport,
             icon: const Icon(AppIcons.open, size: IconSize.action),
-            label: const Text('Add PGN…'),
+            label: const Text('Add PGN'),
           ),
         OutlinedButton.icon(
           onPressed: onMasterGames,
           icon: const Icon(AppIcons.add, size: IconSize.action),
-          label: const Text('Add master games…'),
+          label: const Text('Add master games'),
         ),
       ],
     ),

@@ -267,8 +267,8 @@ void main() {
     });
     await tester.pump();
     expect(find.text('Game 1 · 1 ply · e4'), findsOneWidget);
-    expect(enabled(tester, 'New tournament…'), isFalse);
-    expect(enabled(tester, 'Run again…'), isFalse);
+    expect(enabled(tester, 'New tournament'), isFalse);
+    expect(enabled(tester, 'Run again'), isFalse);
 
     await tester.tap(find.text('Stop'));
     await tester.pump();
@@ -290,7 +290,7 @@ void main() {
     tester,
   ) async {
     await show(tester);
-    await tester.tap(find.text('New tournament…'));
+    await tester.tap(find.text('New tournament'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Club');
     await tester.tap(find.text('Start new run'));
@@ -311,12 +311,12 @@ void main() {
     await tester.runAsync(() => run.start(_config()));
     await tester.pump();
     expect(find.text('Disk full.'), findsOneWidget);
-    expect(enabled(tester, 'New tournament…'), isFalse);
+    expect(enabled(tester, 'New tournament'), isFalse);
     expect(
       tester
           .widget<IconButton>(
             find.ancestor(
-              of: find.byTooltip('Delete tournament…'),
+              of: find.byTooltip('Delete tournament'),
               matching: find.byType(IconButton),
             ),
           )
@@ -345,13 +345,13 @@ void main() {
     store.base.records[t.id] = t;
     await tester.runAsync(run.refresh);
     await show(tester);
-    await tester.tap(find.byTooltip('Delete tournament…'));
+    await tester.tap(find.byTooltip('Delete tournament'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(store.base.records, contains('club'));
 
-    await tester.tap(find.byTooltip('Delete tournament…'));
+    await tester.tap(find.byTooltip('Delete tournament'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();

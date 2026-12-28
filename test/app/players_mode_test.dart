@@ -210,7 +210,7 @@ void main() {
     await open(tester, 6);
     await tester.tap(find.byTooltip('Player actions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Remove player…'));
+    await tester.tap(find.text('Remove player'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
     await settle(tester);

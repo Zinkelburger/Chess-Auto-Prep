@@ -342,7 +342,7 @@ void main() {
     await toTactics(tester);
     final getGames = find.byTooltip(RegExp('^Get games'));
     expect(getGames, findsNothing);
-    await tester.tap(find.text('Add accounts…'));
+    await tester.tap(find.text('Add accounts'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'Lichess username'),
@@ -413,7 +413,7 @@ void main() {
           find.descendant(of: row, matching: find.byTooltip('Puzzle actions')),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Add game to study…'));
+        await tester.tap(find.text('Add game to study'));
         await tester.pumpAndSettle();
       }
 
@@ -462,7 +462,7 @@ void main() {
       final doomed = w.tactics.queue.first;
       await tester.tap(find.byTooltip('Puzzle actions').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Delete puzzle…'));
+      await tester.tap(find.text('Delete puzzle'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
       await tester.pumpAndSettle();
