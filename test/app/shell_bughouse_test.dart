@@ -255,7 +255,7 @@ void main() {
     await tester.tap(await handStep(tester, 'One more queen for White'));
     w.lab.play(BoardNumber.one, 'e2e4');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Edit position…'));
+    await tester.tap(find.text('Edit position'));
     await tester.pumpAndSettle();
     expect(find.text('Edit the board'), findsOneWidget);
     await tester.tap(find.text('Use this position'));
@@ -299,7 +299,7 @@ void main() {
 
     Future<void> open(WidgetTester tester, String path) async {
       picker().answer = path;
-      await chooseAction(tester, TopMenu.file, 'Open BPGN…');
+      await chooseAction(tester, TopMenu.file, 'Open BPGN');
     }
 
     testWidgets('puts a file\'s moves on the boards', (tester) async {

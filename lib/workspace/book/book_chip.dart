@@ -37,7 +37,7 @@ List<Widget> bookActions(
 }) => [
   if (books.books.isNotEmpty)
     MenuEntry(
-      'Opening book: ${books.active.name}…',
+      'Opening book: ${books.active.name}',
       () => unawaited(_choose(context, books)),
       icon: AppIcons.book,
     ),

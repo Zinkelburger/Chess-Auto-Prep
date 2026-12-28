@@ -200,7 +200,7 @@ class _OutlinePanelState extends State<OutlinePanel> {
           if (ref != open) _Existing(ref),
       ],
       label: (to) => switch (to) {
-        _NewChapter(name: null) => 'New chapter…',
+        _NewChapter(name: null) => 'New chapter',
         _NewChapter(:final name?) => 'New chapter “$name”',
         _Existing(:final ref) => ref.name,
       },
@@ -344,7 +344,7 @@ class _OutlinePanelState extends State<OutlinePanel> {
         if (!empty)
           ColumnButton(
             icon: AppIcons.add,
-            tooltip: 'New chapter…',
+            tooltip: 'New chapter',
             onPressed: _newChapter,
           ),
       ],
@@ -369,7 +369,7 @@ class _OutlinePanelState extends State<OutlinePanel> {
             : OutlinedButton.icon(
                 onPressed: _newChapter,
                 icon: const Icon(AppIcons.add, size: IconSize.action),
-                label: const Text('New chapter…'),
+                label: const Text('New chapter'),
               ),
       );
     }
@@ -474,9 +474,9 @@ class _OutlinePanelState extends State<OutlinePanel> {
       actions: widget.fixed
           ? null
           : [
-              rowAction('Move to chapter…', () => _moveTo(line)),
+              rowAction('Move to chapter', () => _moveTo(line)),
               rowAction(
-                'Rename line…',
+                'Rename line',
                 () => _rename(line),
                 icon: AppIcons.edit,
               ),
@@ -485,7 +485,7 @@ class _OutlinePanelState extends State<OutlinePanel> {
                 () => _delete(line),
                 icon: AppIcons.delete,
               ),
-              rowAction('New chapter…', _newChapter),
+              rowAction('New chapter', _newChapter),
             ],
     );
   }

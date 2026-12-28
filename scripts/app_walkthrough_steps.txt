@@ -105,11 +105,11 @@ repertoires-engine-on
   then tap tooltip="Turn engine off"
 repertoires-new-chapter-dialog
   tap text=File
-  tap text="New chapter…"
+  tap text="New chapter"
   then press Escape
 repertoires-edit-position-dialog
   tap text=Board
-  tap text="Edit position…"
+  tap text="Edit position"
   then press Escape
 repertoires-opening-books-empty
   try tap tooltip=Repertoires
@@ -117,7 +117,7 @@ repertoires-opening-books-empty
   tap text="Edit opening books"
   pause 1
 repertoires-opening-book
-  tap text="New opening book…"
+  tap text="New opening book"
   type text="Club Open"
   tap text=Create
   pause 1
@@ -133,7 +133,7 @@ repertoires-deleted-chapters-empty
 repertoires-version-history
   try tap tooltip=Chapters
   menu text="First steps"
-  tap text="Version history…"
+  tap text="Version history"
   pause 1
   then press Escape
 repertoires-course-chapter
@@ -205,7 +205,7 @@ train-sitting-over
 train-settings
   tap text="Back to lines"
   tap tooltip="Training actions"
-  tap text="Training settings…"
+  tap text="Training settings"
   then press Escape
 
 [PGN Viewer]
@@ -295,7 +295,7 @@ study-chapter-menu
   then press Escape
 study-new-chapter-dialog
   tap text=File
-  tap text="New chapter…"
+  tap text="New chapter"
   then press Escape
 study-read
   tap text=Read
@@ -350,7 +350,7 @@ my-games-puzzle-recap
   then try tap text=Done
 my-games-accounts-dialog
   tap text=File
-  tap text="My accounts…"
+  tap text="My accounts"
   then press Escape
 my-games-get-games-offline
   tap text=Games
@@ -365,10 +365,10 @@ players-row-menu
   tap tooltip="Player actions"
   then press Escape
 players-add-dialog
-  tap text="Add player…"
+  tap text="Add player"
   then press Escape
 players-paste-dialog
-  tap text="Paste players…"
+  tap text="Paste players"
   then press Escape
 players-groups
   tap text=Groups
@@ -407,7 +407,7 @@ players-person-my-book
 players-get-games-dialog
   when games_library/chesscom_bigmanarkhangelsk.pgn
   tap tooltip="Player actions"
-  tap text="Get games…"
+  tap text="Get games"
   then press Escape
 
 [Databases]
@@ -430,7 +430,7 @@ databases-storage-dialog
   then press Escape
 databases-download-dialog
   tap text=File
-  tap text="Download TWIC…"
+  tap text="Download TWIC"
   pause 2
   then press Escape
 
@@ -442,19 +442,19 @@ tournament-rating-statistics
   tap text="Show rating statistics"
   pause 1
 tournament-new-dialog
-  tap text="New tournament…"
+  tap text="New tournament"
   pause 1
   then press Escape
 tournament-engines-dialog
-  tap text="Engines…"
+  tap text="Engines"
   pause 1
 tournament-engine-editor
-  tap text="Add UCI engine…"
+  tap text="Add UCI engine"
   pause 1
   then press Escape
   then press Escape
 tournament-delete-dialog
-  tap tooltip="Delete tournament…"
+  tap tooltip="Delete tournament"
   then press Escape
 tournament-no-match
   type text=zzz tooltip="Name, engine or opening"
@@ -479,7 +479,7 @@ bughouse-board-menu
   tap text=Board
   then press Escape
 bughouse-edit-position
-  tap text="Edit position…"
+  tap text="Edit position"
   pause 1
   then press Escape
 

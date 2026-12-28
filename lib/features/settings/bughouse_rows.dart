@@ -62,7 +62,7 @@ List<SettingRow> bughouseRows(
     if (runOn == HivemindRunOn.custom)
       SettingRow(
         'Hivemind executable',
-        ActionSetting('Choose…', () async {
+        ActionSetting('Choose', () async {
           final path = await facts.pickExecutable();
           if (path != null) set((now) => now.copyWith(executable: path));
         }),

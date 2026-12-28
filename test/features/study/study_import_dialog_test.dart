@@ -34,7 +34,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Study actions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Import chapters…'));
+    await tester.tap(find.text('Import chapters'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Paste PGN'));
     await tester.pumpAndSettle();

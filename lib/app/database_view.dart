@@ -71,14 +71,14 @@ final class DatabasesView extends ModeView {
   List<AppAction> actions(ModeMenu menu) => [
     if (library.offersDownload)
       AppAction(
-        'Download TWIC…',
+        'Download TWIC',
         library.canDownload
             ? () => unawaited(showTwicDownload(menu.context, library))
             : null,
         menu: TopMenu.file,
       ),
     AppAction(
-      'Import PGN…',
+      'Import PGN',
       library.canImport ? () => unawaited(library.importFile()) : null,
       menu: TopMenu.file,
     ),
@@ -90,7 +90,7 @@ final class DatabasesView extends ModeView {
       ),
     if (library.places != null)
       AppAction(
-        'Storage…',
+        'Storage',
         () => unawaited(showStorage(menu.context, library)),
         menu: TopMenu.file,
       ),
@@ -106,7 +106,7 @@ final class DatabasesView extends ModeView {
       menu: TopMenu.board,
     ),
     AppAction(
-      'Edit position…',
+      'Edit position',
       () => unawaited(_edit(menu.context)),
       menu: TopMenu.board,
     ),

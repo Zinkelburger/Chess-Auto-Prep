@@ -20,7 +20,7 @@ void main() {
     await tester.tap(find.text('Repertoires').first);
     await tester.pumpAndSettle();
     expect(find.text('Preparation'), findsOneWidget);
-    await tester.tap(find.text('Find a mode…'));
+    await tester.tap(find.text('Find a mode'));
     await tester.pumpAndSettle();
     final field = find.descendant(
       of: find.byType(AlertDialog),

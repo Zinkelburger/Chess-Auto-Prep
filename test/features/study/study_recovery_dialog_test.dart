@@ -88,7 +88,7 @@ void main() {
     tester,
   ) async {
     await openRecovery(tester);
-    await tester.tap(find.text('Restore as…'));
+    await tester.tap(find.text('Restore as'));
     await tester.pumpAndSettle();
     expect(find.text('Restore study as'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, 'Old openings');
@@ -101,7 +101,7 @@ void main() {
 
   testWidgets('backing out of Restore as restores nothing', (tester) async {
     await openRecovery(tester);
-    await tester.tap(find.text('Restore as…'));
+    await tester.tap(find.text('Restore as'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -158,7 +158,7 @@ void main() {
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(find.text('Could not read the deleted studies.'), findsNothing);
-    expect(find.text('Restore as…'), findsOneWidget);
+    expect(find.text('Restore as'), findsOneWidget);
   });
 
   testWidgets('while a restore is on its way the dialog claims nothing and '

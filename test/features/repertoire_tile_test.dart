@@ -93,7 +93,7 @@ void main() {
       ),
     );
     await expand(tester);
-    await menu(tester, 1, 'Version history…');
+    await menu(tester, 1, 'Version history');
     // The versions are looked for on disk before the dialog is there.
     for (var i = 0; i < 100 && find.byType(Dialog).evaluate().isEmpty; i++) {
       await tester.runAsync(
@@ -133,7 +133,7 @@ void main() {
 
   testWidgets('a repertoire is renamed from its row', (tester) async {
     await show(tester);
-    await menu(tester, 0, 'Rename…');
+    await menu(tester, 0, 'Rename');
     await tester.enterText(find.byType(TextField).last, "King's Indian");
     await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
@@ -147,7 +147,7 @@ void main() {
     tester,
   ) async {
     await show(tester);
-    await menu(tester, 0, 'Rename…');
+    await menu(tester, 0, 'Rename');
     await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
 
@@ -160,7 +160,7 @@ void main() {
   ) async {
     await show(tester);
     await expand(tester);
-    await menu(tester, 2, 'Rename…');
+    await menu(tester, 2, 'Rename');
     await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
 
@@ -171,13 +171,13 @@ void main() {
   testWidgets('deleting a chapter is confirmed first', (tester) async {
     await show(tester);
     await expand(tester);
-    await menu(tester, 2, 'Delete…');
+    await menu(tester, 2, 'Delete');
     expect(find.text('Delete chapter “Main”?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(fixture.textAt('/repertoires/KID/Main.pgn'), isNotNull);
 
-    await menu(tester, 2, 'Delete…');
+    await menu(tester, 2, 'Delete');
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(fixture.textAt('/repertoires/KID/Main.pgn'), isNull);

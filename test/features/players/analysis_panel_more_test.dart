@@ -92,18 +92,18 @@ void main() {
     await choose(tester, Player.create('Alex').edited(files));
     await show(tester);
     expect(await menu(tester), [
-      'Edit player…',
-      'Add PGN…',
-      'Add master games…',
+      'Edit player',
+      'Add PGN',
+      'Add master games',
       'Refresh',
-      'Remove player…',
+      'Remove player',
     ]);
     await choose(
       tester,
       Player.create('Alex').edited({...files, 'lichess': 'alexk'}),
     );
     await show(tester);
-    expect(await menu(tester), contains('Get games…'));
+    expect(await menu(tester), contains('Get games'));
   });
 
   testWidgets('the search box keeps what is typed', (tester) async {

@@ -513,7 +513,7 @@ class _WaysOut extends StatelessWidget {
       children: [
         TextButton(onPressed: onReload, child: Text(reload)),
         if (onSaveCopy case final copy?)
-          TextButton(onPressed: copy, child: const Text('Save a copy…')),
+          TextButton(onPressed: copy, child: const Text('Save a copy')),
       ],
     );
   }

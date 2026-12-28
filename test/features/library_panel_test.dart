@@ -198,7 +198,7 @@ void main() {
     tester,
   ) async {
     await show(tester, []);
-    await tester.tap(find.text('New repertoire…'));
+    await tester.tap(find.text('New repertoire'));
     await tester.pumpAndSettle();
     expect(find.text('Playing side'), findsNothing);
     await tester.enterText(find.byType(TextField).last, 'Benoni');
@@ -214,7 +214,7 @@ void main() {
     await show(tester, [benko]);
     await tester.tap(find.byTooltip('Actions').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New chapter…'));
+    await tester.tap(find.text('New chapter'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Volga');
     await tester.tap(find.text('Create'));
@@ -227,7 +227,7 @@ void main() {
     tester,
   ) async {
     await show(tester, []);
-    await tester.tap(find.text('New repertoire…'));
+    await tester.tap(find.text('New repertoire'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'a/b');
     await tester.tap(find.text('Create'));
@@ -247,7 +247,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Actions').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Rename…'));
+    await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Mainline');
     await tester.tap(find.text('Rename'));
@@ -259,7 +259,7 @@ void main() {
     await show(tester, [benko]);
     await tester.tap(find.byTooltip('Actions').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete…'));
+    await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(find.text('Delete repertoire “benko”?'), findsOneWidget);
     expect(
@@ -271,7 +271,7 @@ void main() {
     expect(fixture.store.documents, isNotEmpty);
     await tester.tap(find.byTooltip('Actions').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete…'));
+    await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
@@ -287,7 +287,7 @@ void main() {
   Future<void> openMoveDialog(WidgetTester tester, int row) async {
     await tester.tap(find.byTooltip('Actions').at(row));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Move to…'));
+    await tester.tap(find.text('Move to'));
     await tester.pumpAndSettle();
   }
 
@@ -365,7 +365,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Actions').at(1));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete…'));
+    await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(find.textContaining('course file they share'), findsOneWidget);
     expect(find.textContaining('from Deleted chapters'), findsNothing);

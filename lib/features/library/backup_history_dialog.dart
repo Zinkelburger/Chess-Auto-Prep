@@ -187,7 +187,11 @@ class _HistoryState extends State<_History> with Attempting<_History> {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(_when(versions, index)),
+            Text(
+              _when(versions, index),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             Text(
               formatBytes(version.size),
               style: Theme.of(context).textTheme.bodySmall,

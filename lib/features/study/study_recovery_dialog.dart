@@ -132,7 +132,7 @@ class _RecoveryState extends State<_Recovery> with Attempting<_Recovery> {
           ),
           TextButton(
             onPressed: busy ? null : () => _restore(chapter, rename: true),
-            child: const Text('Restore as…'),
+            child: const Text('Restore as'),
           ),
         ],
       ),

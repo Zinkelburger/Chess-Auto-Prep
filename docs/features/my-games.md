@@ -39,7 +39,7 @@ column, the board and the card stay where they are.
   button, the same whichever part is up.
   - The download is a symbol in one place: `Get games`, `Pause` while it runs,
     `Resume` after a pause, each in full on hover.
-  - `⋯` (`More actions`): `Add PGN…`, `My accounts…`, `Opening book: <name>…`,
+  - `⋯` (`More actions`): `Add PGN`, `My accounts`, `Opening book: <name>`,
     which opens a searchable list to use another (once there is a book), and
     `Edit opening books` ([Repertoires](repertoires.md)).
   - `Play 228` is how many puzzles are not solved yet of what the filters and
@@ -53,7 +53,7 @@ column, the board and the card stay where they are.
   list.
 - **No username** — `Add your Lichess or Chess.com username, or a PGN of your
   games, to see where they left your book and to turn your mistakes into
-  puzzles.` with `Add accounts…` and `Add PGN…`, and nothing else while there
+  puzzles.` with `Add accounts` and `Add PGN`, and nothing else while there
   are no puzzles either.
 - **Games | Openings | Puzzles** — what the rest of the column lists. Each
   part keeps its search, filters and place while another is up.
@@ -155,14 +155,14 @@ puzzle up either: before a sitting and after its recap it stands where it was.
 ## Actions
 
 The menus: File — `Get games` (`Pause`, `Resume`; once there is an account),
-`Add PGN…`, `My accounts…` and, with a game open, `Save a copy…`; Board —
+`Add PGN`, `My accounts` and, with a game open, `Save a copy`; Board —
 `Flip board`, `Copy FEN`, `Copy game PGN`, `Edit moves` (the strip of marks and
 the note, which has its own `Done`), and for a puzzle the first two. Playing
 the puzzles is on the column's button and the rows, solving has its buttons and
 keys on the Puzzle tab, and what is done with a puzzle's game is in its row's
 `⋯` menu.
 
-**Add / change accounts** — `Add accounts…`, or `My accounts…` in the `⋯` or
+**Add / change accounts** — `Add accounts`, or `My accounts` in the `⋯` or
 File → dialog `My accounts` with `Lichess username`, `Chess.com
 username` and `Only your username: your games are public. Leave one blank if
 you do not play there.`, and with PGN files added `Names used in PGN files`
@@ -330,8 +330,8 @@ one-star` on); the sitting under way is not changed.
 still the puzzle's.
 
 **Row menu** — `Open the game`, `Copy FEN`, `Copy game PGN` (the saved game,
-else the puzzle's own text), `Add game to study…` (shared study picker),
-`Delete puzzle…` → `Delete this puzzle?` /
+else the puzzle's own text), `Add game to study` (shared study picker),
+`Delete puzzle` → `Delete this puzzle?` /
 `{label} goes, with its review history.` The replaced file version is kept
 with the backups and the game stays reviewed. Failure: `Could not delete the
 puzzle: {reason}` (e.g. `The puzzles changed on disk. Try again.`).

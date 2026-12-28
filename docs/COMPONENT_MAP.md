@@ -96,7 +96,7 @@ comes back to the level it was left on, and Back and Forward keep the id.
   repertoire; Board ▸ `Paste FEN` takes a FEN only. A FEN faces the side to move. A
   blank board (nothing played or edited) is reused rather than opening another
   tab. The puzzles of My games and the modes without a board send it to
-  Repertoires; Bughouse names its own paste. `Edit position…`
+  Repertoires; Bughouse names its own paste. `Edit position`
   opens the shared `workspace/board/board_editor.dart` on the board's
   position and returns an analysis board the same way up. While the Analysis
   tab is up, both fill that tab's scratch game instead.
@@ -113,7 +113,7 @@ comes back to the level it was left on, and Back and Forward keep the id.
 - The viewer and Study share `_ReadingView` (`app/document_views.dart`). `DocumentSession.apply(writes:
   true)` is for Study's own commands, written even while edits are held. Both
   views supply Solitaire, My books, the book deviation line, `Analyze game` /
-  `Analyze all`, Play through, `Comment this move` and `Add line to study…`,
+  `Analyze all`, Play through, `Comment this move` and `Add line to study`,
   and open tools under the moves (`opensBeside`).
 - Viewer owns collections, selection/filter/sort and held edits; analysis tabs
   preserve their source draft. Export uses the exclusive PGN exporter. It opens

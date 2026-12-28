@@ -40,11 +40,11 @@ A full page (no board), capped at `playersPageWidth`.
   groups`), the group name with its `⋯` right after it, and `2026-10-10 · 5
   rounds · 18 players · 5 prepared` instead.
 - **Toolbar** — search (`Search name, ID or account` / `Search groups`), the one
-  filled button (`Add player…`, `Add players…` in a group, `New group…` over
-  the groups), `Paste players…`, and in a group `Open group study` and
+  filled button (`Add player`, `Add players` in a group, `New group` over
+  the groups), `Paste players`, and in a group `Open group study` and
   `Train group study`. The `⋯` (`More actions`) ends the toolbar, or follows
-  the group's name inside a group; it holds, in a group, `Edit group…`,
-  `Copy prep sheet`, `Export prep sheet…`, `Unlink group study`; always
+  the group's name inside a group; it holds, in a group, `Edit group`,
+  `Copy prep sheet`, `Export prep sheet`, `Unlink group study`; always
   `Update US Chess ratings`, `Refresh`.
 - **Notices** — a fixed-height progress line, the rating lookup status with
   `Stop`, unreadable player rows and group files, `Could not count the saved
@@ -59,11 +59,11 @@ A full page (no board), capped at `playersPageWidth`.
   games · 2 PGN files · downloaded 3d ago`, `No saved games`) over `Prep study ·
   2 linked studies`, in its own column when wide, under the name when narrow;
   in a group a `Prepared` tick. The row's `⋯` holds `New prep study` / `Open
-  prep study`, `Edit player…`, `Link study…`, `Unlink prep study`, `Delete
-  saved games…` (only when some download can go) and `Remove player…`, or in a
-  group `Remove from group…`. The person opened last has the selected row.
-- **Group row** — name over the event line; `⋯` with `Edit group…`,
-  `Remove group…`. A click opens the group.
+  prep study`, `Edit player`, `Link study`, `Unlink prep study`, `Delete
+  saved games…` (only when some download can go) and `Remove player`, or in a
+  group `Remove from group`. The person opened last has the selected row.
+- **Group row** — name over the event line; `⋯` with `Edit group`,
+  `Remove group`. A click opens the group.
 
 ### A person
 
@@ -79,16 +79,16 @@ from the pane's `+`.
   in the list's order, whatever the search shows of it. The next one's games
   are read ahead, and those of the last few people are kept while their files
   stay as they were, so a step waits only for someone not read yet.
-- **Name and rating**, with one `⋯` (`Player actions`): `Edit player…`, `Get
-  games…` when they have an account, `Add PGN…`, `Add master games…`,
-  `Refresh`, `Unlink prep study`, `Delete saved games…`, `Remove player…`.
+- **Name and rating**, with one `⋯` (`Player actions`): `Edit player`, `Get
+  games…` when they have an account, `Add PGN`, `Add master games`,
+  `Refresh`, `Unlink prep study`, `Delete saved games`, `Remove player`.
 - **`New prep study` / `Open prep study`**, and in a group the `Prepared` tick.
 - **About** — one line of the notes, the suggested accounts and the accounts.
   It unfolds, and stays unfolded from person to person: accounts and IDs,
   saved-research suggestions (`PlayerLookup`, see Data), the whole notes, the
   groups they are in (a click steps through that group from here, × removes
-  them from it, `Add to group…`), and the linked studies (a click opens one, ×
-  unlinks it, `Link study…`).
+  them from it, `Add to group`), and the linked studies (a click opens one, ×
+  unlinks it, `Link study`).
 - **Status** — `412 games · Chess.com (jdoe) · downloaded 3d ago`, plus
   `n unmatched` / `n unreadable or nonstandard`; while busy, the step with
   `Cancel` and a bar; errors with `Try again` and `Details`.
@@ -98,7 +98,7 @@ from the pane's `+`.
   from person to person; one who has no games of it is shown with the other.
 - **`Positions` / `Games` / `Findings`** switch. It and the colour stay in sight
   while the rest scrolls.
-- No game yet: `Get games…` (with an account), `Add PGN…` and `Add master
+- No game yet: `Get games` (with an account), `Add PGN` and `Add master
   games…`.
 
 Lists:
@@ -139,7 +139,7 @@ Tabs:
   is missing from. The row's `⋯`: `Open in Repertoires`, `Add line to prep
   study`. Under the rows the other colour is one button (`As Black: 5 lines, 2
   gaps`).
-  With fewer than ten games every reply counts, and `Get games…` (or `Add
+  With fewer than ten games every reply counts, and `Get games` (or `Add
   master games…`) is beside the count. Otherwise one line says what is missing
   with the one thing that helps: `No games as White, 31 as Black.` (`As Black`),
   `Your book has no Black repertoire.` (`Choose book`), `None of them go into
@@ -147,13 +147,13 @@ Tabs:
 
 ## Actions
 
-On the list, its add button, `Paste players…` and `Refresh` are also in the
-File menu. With a person open File has `Get games…` (where they have an
-account), `Add PGN…`, `Add master games…` and `Save a copy…`, and the Player
+On the list, its add button, `Paste players` and `Refresh` are also in the
+File menu. With a person open File has `Get games` (where they have an
+account), `Add PGN`, `Add master games` and `Save a copy`, and the Player
 menu `Analyze with engine`, `Train these lines`, `New prep study` / `Open prep
 study` and `Add line to prep study`.
 
-**Add or edit a player** — `Add player…` / `Edit player…` → dialog with `Name`,
+**Add or edit a player** — `Add player` / `Edit player` → dialog with `Name`,
 `Chess.com usernames`, `Lichess usernames` (comma-separated), `Names used in PGN
 files` (semicolon-separated), `US Chess ID`, `FIDE ID`, `Rating`, `Prep notes`,
 and linked `PGN files` as removable chips → `Save player`. Refusals:
@@ -177,9 +177,9 @@ Chess.com and Lichess.`, `Include a Name column.`, `Every player needs a name.`,
 `Line 3 has more cells than there are headings. Put a name with a comma in it in
 quotes.`, `A quote on line 3 is never closed.`, `Entry 3 is not a player.`
 
-**Groups** — `New group…` / `Edit group…` → `Group name`, `Event date (YYYY-MM-DD,
+**Groups** — `New group` / `Edit group` → `Group name`, `Event date (YYYY-MM-DD,
 optional)`, `Rounds` (default 5) → `Save group`. `Add players` picks from the
-directory. `Remove group…` moves the group file to `opponents/.removed/`;
+directory. `Remove group` moves the group file to `opponents/.removed/`;
 players, games and studies stay.
 
 **Update US Chess ratings** — for the visible people with a US Chess ID, one
@@ -192,7 +192,7 @@ with `As White` and `As Black` chapters (each its own orientation), links it as
 `prep_file`, and opens it in Study; `Open prep study` opens the link. A linked
 file that is gone is made again; a file already under that name that nobody
 links is adopted; an unreadable one is reported, never replaced.
-`Link study…` picks a PGN and adds it to `studies`; a chip opens it (at its
+`Link study` picks a PGN and adds it to `studies`; a chip opens it (at its
 chapter when the link names one).
 
 **Add line to prep study** — Player openings button or Player menu → the moves to
@@ -209,7 +209,7 @@ linked as the group's `study`. Members whose prep study is missing or unreadable
 are left out and named. Train opens it in Study's Train pane on Whole study,
 each chapter from its own side.
 
-**Prep sheet** — `Copy prep sheet` / `Export prep sheet…` (native Save dialog,
+**Prep sheet** — `Copy prep sheet` / `Export prep sheet` (native Save dialog,
 `<group>.md`) → Markdown: group name, event line, a `Player | Rating | US Chess |
 Accounts | Prepared` table, then per person the notes and each prep chapter's
 movetext (`(no moves yet)`; a missing study is noted, not fatal).
@@ -219,7 +219,7 @@ downloads move to the recovery folder and their engine reports are deleted.
 Linked PGN files stay, as does a download another reader shares (one of the
 user's own accounts, or an account another person holds or links as a PGN
 file); the confirm names
-each one kept. `Remove player…` offers `Remove and delete games` /
+each one kept. `Remove player` offers `Remove and delete games` /
 `Remove, keep games`, and removes them from every group.
 
 **Their games** — opening a person reads each account's download and their

@@ -36,7 +36,7 @@ enum AppKey {
     SingleActivator(LogicalKeyboardKey.comma, control: true),
     SingleActivator(LogicalKeyboardKey.comma, meta: true),
   ]),
-  openFile('Open PGN file…', KeyPlace.window, [
+  openFile('Open PGN file', KeyPlace.window, [
     SingleActivator(LogicalKeyboardKey.keyO, control: true),
     SingleActivator(LogicalKeyboardKey.keyO, meta: true),
   ]),

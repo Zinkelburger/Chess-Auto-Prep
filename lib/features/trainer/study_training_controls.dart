@@ -53,7 +53,7 @@ class MissingSides extends StatelessWidget {
           ),
         TextButton(
           onPressed: () => unawaited(chooseStudySides(context, trainer)),
-          child: const Text('Training sides…'),
+          child: const Text('Training sides'),
         ),
       ],
     );

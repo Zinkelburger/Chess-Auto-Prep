@@ -103,14 +103,14 @@ class MyGamesBlock extends StatelessWidget {
   static const _buttons = _edges + Space.xs + columnButtonSize + rowMenuWidth;
 
   AppAction _addPgn(BuildContext context) => AppAction(
-    'Add PGN…',
+    'Add PGN',
     games.running || games.savingAccounts
         ? null
         : () => unawaited(addPgnGames(context, games)),
   );
 
   AppAction _accounts(BuildContext context) => AppAction(
-    'My accounts…',
+    'My accounts',
     games.running || games.savingAccounts
         ? null
         : () => unawaited(editAccounts(context, games)),
@@ -138,7 +138,7 @@ class MyGamesBlock extends StatelessWidget {
               onPressed: games.savingAccounts
                   ? null
                   : () => unawaited(editAccounts(context, games)),
-              label: 'Add accounts…',
+              label: 'Add accounts',
             ),
             if (games.files != null) _AddPgn(games: games),
           ],
@@ -316,7 +316,7 @@ class _AddPgn extends StatelessWidget {
       onPressed: games.running || games.savingAccounts
           ? null
           : () => unawaited(addPgnGames(context, games)),
-      label: 'Add PGN…',
+      label: 'Add PGN',
     ),
   );
 }

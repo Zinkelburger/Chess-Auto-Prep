@@ -61,16 +61,16 @@ void main() {
 
   test('with no username My games only adds accounts; with one it gets '
       'games, but not while the names are being saved', () async {
-    expect(labels(TopMenu.file), ['Add PGN…', 'Add accounts…']);
-    named('Add accounts…')!.run!();
+    expect(labels(TopMenu.file), ['Add PGN', 'Add accounts']);
+    named('Add accounts')!.run!();
     expect(accountsAsked, 1);
 
     final saving = w.myGames.saveUsernames(lichess: 'Me');
     expect(named('Get games')?.run, isNull, reason: 'still saving');
     await saving;
     expect(w.myGames.accounts[GameSite.lichess], isA<Account>());
-    expect(labels(TopMenu.file), ['Get games', 'Add PGN…', 'My accounts…']);
+    expect(labels(TopMenu.file), ['Get games', 'Add PGN', 'My accounts']);
     expect(named('Get games')!.run, isNotNull);
-    expect(named('My accounts…')!.run, isNotNull);
+    expect(named('My accounts')!.run, isNotNull);
   });
 }

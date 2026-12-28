@@ -33,7 +33,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(w.lineTrainer.state, isA<TrainerEmpty>());
       expect(find.text('3 chapters need a training side.'), findsOneWidget);
-      await tester.tap(find.text('Training sides…'));
+      await tester.tap(find.text('Training sides'));
       await tester.pumpAndSettle();
       expect(find.text('Unreadable chapter'), findsNothing);
       await tester.tap(find.text('White').at(0));
@@ -44,7 +44,7 @@ void main() {
       await tester.pumpAndSettle();
       expect((w.lineTrainer.state as TrainerReady).lines, hasLength(2));
       expect(find.text('1 chapter needs a training side.'), findsOneWidget);
-      await tester.tap(find.text('Training sides…'));
+      await tester.tap(find.text('Training sides'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Set missing to White'));
       await tester.pump();
@@ -54,10 +54,10 @@ void main() {
       expect(find.textContaining('need a training side'), findsNothing);
       expect(find.textContaining('needs a training side'), findsNothing);
       // With nothing missing it is in the menu.
-      expect(find.text('Training sides…'), findsNothing);
+      expect(find.text('Training sides'), findsNothing);
       await tester.tap(find.byTooltip('Training actions'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Training sides…'));
+      await tester.tap(find.text('Training sides'));
       await tester.pumpAndSettle();
       expect(find.text('Choose training sides'), findsOneWidget);
       await tester.tap(find.text('Cancel'));

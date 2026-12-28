@@ -253,7 +253,7 @@ counts are never visible logged out; followers are not friends.
 ### Master games (TWIC)
 
 The app downloads The Week in Chess into `master_games.db` (Databases ▸
-`Download TWIC…`). The `master_*` tools read that file directly — no app
+`Download TWIC`). The `master_*` tools read that file directly — no app
 running, no PGN parsing — from the app's support directory
 (`~/.local/share/com.example.chess_auto_prep/`; override with
 `CHESS_PREP_MASTER_DB`). Positions are keyed the same way as the PGN tree

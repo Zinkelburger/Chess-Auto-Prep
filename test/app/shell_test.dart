@@ -502,7 +502,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Rename line…'));
+    await tester.tap(find.text('Rename line'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Closed');
     await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
@@ -576,10 +576,10 @@ void main() {
 
     expect(w.session.isScratch, isTrue);
     expect(await offered(TopMenu.file), [
-      'New repertoire…',
-      'Open PGN file…',
+      'New repertoire',
+      'Open PGN file',
       'Paste PGN as repertoire',
-      'Save to repertoire…',
+      'Save to repertoire',
     ]);
     expect(await offered(TopMenu.repertoire), ['Expectimax from here']);
 
@@ -587,11 +587,11 @@ void main() {
     await tester.tap(inLibrary(find.text('Main')).last);
     await tester.pumpAndSettle();
     expect(await offered(TopMenu.file), [
-      'New repertoire…',
-      'New chapter…',
-      'Open PGN file…',
+      'New repertoire',
+      'New chapter',
+      'Open PGN file',
       'Paste PGN as repertoire',
-      'Save a copy…',
+      'Save a copy',
     ]);
     expect(await offered(TopMenu.repertoire), [
       'Expectimax from here',

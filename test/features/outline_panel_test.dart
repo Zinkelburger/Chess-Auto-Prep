@@ -221,7 +221,7 @@ void main() {
     await show(tester);
     await tester.tap(lineMenu());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Move to chapter…'));
+    await tester.tap(find.text('Move to chapter'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sidelines').last);
     await tester.pumpAndSettle();
@@ -243,7 +243,7 @@ void main() {
     fixture.store.saves.add(const IoFailure('read-only disk'));
     await tester.tap(lineMenu());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Move to chapter…'));
+    await tester.tap(find.text('Move to chapter'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sidelines').last);
     await tester.pumpAndSettle();
@@ -261,9 +261,9 @@ void main() {
     await show(tester);
     await tester.tap(lineMenu());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Move to chapter…'));
+    await tester.tap(find.text('Move to chapter'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New chapter…'));
+    await tester.tap(find.text('New chapter'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Indian');
     await tester.tap(find.text('Move'));
@@ -404,7 +404,7 @@ void main() {
 
     await tester.tap(lineMenu(first: true));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Rename line…'));
+    await tester.tap(find.text('Rename line'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Exchange');
     await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
@@ -598,7 +598,7 @@ void main() {
   testWidgets('a new chapter can be made from the column', (tester) async {
     await show(tester);
 
-    await tester.tap(find.byTooltip('New chapter…'));
+    await tester.tap(find.byTooltip('New chapter'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Advance');
     await tester.tap(find.widgetWithText(FilledButton, 'Create'));

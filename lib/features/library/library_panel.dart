@@ -139,7 +139,7 @@ class _LibraryPanelState extends State<LibraryPanel> {
               actions: [
                 ColumnButton(
                   icon: AppIcons.add,
-                  tooltip: 'New repertoire…',
+                  tooltip: 'New repertoire',
                   onPressed: widget.library.busy ? null : _newRepertoire,
                 ),
                 RowActions(
@@ -210,7 +210,7 @@ class _LibraryPanelState extends State<LibraryPanel> {
         action: FilledButton.icon(
           onPressed: library.busy ? null : _newRepertoire,
           icon: const Icon(AppIcons.add, size: IconSize.action),
-          label: const Text('New repertoire…'),
+          label: const Text('New repertoire'),
         ),
       );
     }

@@ -291,7 +291,7 @@ abstract base class _ReadingView extends DocumentModeView {
         shortcut: AppKey.play.label,
         menu: TopMenu.game,
       ),
-      AppAction('Add game to study…', _addGame, menu: TopMenu.game),
+      AppAction('Add game to study', _addGame, menu: TopMenu.game),
     ];
   }
 
@@ -301,7 +301,7 @@ abstract base class _ReadingView extends DocumentModeView {
   /// A move's menu adds the line through it to a study.
   List<AppAction> _addLine(NodePath path) => [
     AppAction(
-      'Add line to study…',
+      'Add line to study',
       () => unawaited(
         requests.studies.add([?lineDraft(workspace.session, path)]),
       ),
@@ -474,11 +474,11 @@ final class ViewerView extends _ReadingView {
     final several = viewer.games.length > 1;
     return [
       AppAction(
-        'Order games…',
+        'Order games',
         several ? () => unawaited(orderGamesOf(context, viewer)) : null,
       ),
       AppAction(
-        'Follow a player…',
+        'Follow a player',
         several ? () => unawaited(followPlayerOf(context, viewer)) : null,
       ),
       ..._outgoing(context),
@@ -491,7 +491,7 @@ final class ViewerView extends _ReadingView {
     final busy = _modes.filter.busy;
     return [
       AppAction(
-        'Export games…',
+        'Export games',
         busy
             ? null
             : () => unawaited(exportViewerPgn(context, viewer, requests.say)),
@@ -499,7 +499,7 @@ final class ViewerView extends _ReadingView {
         menu: TopMenu.file,
       ),
       AppAction(
-        'Add games to study…',
+        'Add games to study',
         busy ? null : _addSelection,
         icon: AppIcons.add,
         menu: TopMenu.file,
@@ -622,13 +622,13 @@ final class StudyView extends _ReadingView {
     final context = menu.context;
     return [
       AppAction(
-        'New study…',
+        'New study',
         busy ? null : () => unawaited(newStudy(context, studies, _became)),
         menu: TopMenu.file,
       ),
       if (studies.open != null)
         AppAction(
-          'New chapter…',
+          'New chapter',
           busy
               ? null
               : () => unawaited(
@@ -645,7 +645,7 @@ final class StudyView extends _ReadingView {
     return [
       if (studies.sender != null && studies.open != null)
         AppAction(
-          'Send to Lichess…',
+          'Send to Lichess',
           studies.busy
               ? null
               : () => unawaited(

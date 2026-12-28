@@ -38,12 +38,12 @@ void main() {
     tester,
   ) async {
     await show(tester, []);
-    expect(find.byTooltip('New repertoire…'), findsNothing);
+    expect(find.byTooltip('New repertoire'), findsNothing);
     fixture.dispose();
     await show(tester, [
       folder('benko', ['Main']),
     ]);
-    expect(find.byTooltip('New repertoire…'), findsOneWidget);
+    expect(find.byTooltip('New repertoire'), findsOneWidget);
   });
 
   testWidgets(

@@ -114,7 +114,7 @@ class _ExplorerSourceBarState extends State<ExplorerSourceBar> {
         TextButton.icon(
           onPressed: widget.onDownload,
           icon: const Icon(AppIcons.download, size: IconSize.action),
-          label: const Text('Download TWIC…'),
+          label: const Text('Download TWIC'),
         ),
       if (_twic && widget.onSearchGames != null)
         Tooltip(
@@ -149,7 +149,7 @@ class _ExplorerSourceBarState extends State<ExplorerSourceBar> {
           if (_twic && widget.onDownload != null)
             ToolButton(
               icon: AppIcons.download,
-              tooltip: 'Download TWIC…',
+              tooltip: 'Download TWIC',
               onPressed: widget.onDownload,
               extent: _symbol,
             ),

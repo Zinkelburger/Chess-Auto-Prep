@@ -305,7 +305,7 @@ class SearchLinesRow extends StatelessWidget {
           'search are made there',
       child: OutlinedButton(
         onPressed: onSaveBoard,
-        child: const Text('Save to repertoire…'),
+        child: const Text('Save to repertoire'),
       ),
     ),
   );

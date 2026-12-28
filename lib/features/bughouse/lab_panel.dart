@@ -104,7 +104,7 @@ class _BoardsSwitch extends StatelessWidget {
             : 'Place, move or remove pieces on ${lab.focus.label.toLowerCase()}',
         child: OutlinedButton(
           onPressed: () => _edit(context),
-          child: const Text('Edit position…'),
+          child: const Text('Edit position'),
         ),
       ),
     ],

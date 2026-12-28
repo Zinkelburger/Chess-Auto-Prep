@@ -153,7 +153,7 @@ void main() {
         onAddLine: (_) {},
         onTrain: (_) {},
         onBooks: () {},
-        onGames: (_) => (label: 'Get games…', run: () {}),
+        onGames: (_) => (label: 'Get games', run: () {}),
       ),
     );
     await tester.runAsync(

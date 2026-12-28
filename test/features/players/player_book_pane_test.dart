@@ -84,7 +84,7 @@ void main() {
             onAddLine: added.add,
             onTrain: picks.add,
             onBooks: () => books++,
-            onGames: (_) => (label: 'Get games…', run: () => more++),
+            onGames: (_) => (label: 'Get games', run: () => more++),
           ),
         ),
       ),
@@ -119,7 +119,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Get games…'), findsNothing);
+    expect(find.text('Get games'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -184,7 +184,7 @@ void main() {
     await show(tester, white: [(3, _spanish)]);
     expect(find.text('3 games as White'), findsOneWidget);
     expect(find.text('No games as Black'), findsOneWidget);
-    await tester.tap(find.text('Get games…'));
+    await tester.tap(find.text('Get games'));
     expect(more, 1);
   });
 

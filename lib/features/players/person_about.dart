@@ -126,14 +126,14 @@ class PersonAbout extends StatelessWidget {
               onPressed: person.players.busy
                   ? null
                   : () => person.addToGroup(context, player),
-              child: const Text('Add to group…'),
+              child: const Text('Add to group'),
             ),
         ]),
         ..._named(theme, 'Studies', [
           for (final link in player.studies) _study(theme, link),
           TextButton(
             onPressed: () => person.onLink(player),
-            child: const Text('Link study…'),
+            child: const Text('Link study'),
           ),
         ]),
       ],
@@ -161,7 +161,7 @@ class PersonAbout extends StatelessWidget {
     group.name,
     tooltip: 'Step through ${group.name}',
     onPressed: () => person.players.showGroup(group.id),
-    remove: 'Remove from ${group.name}…',
+    remove: 'Remove from ${group.name}',
     onRemove: () => person.removeFromGroup(context, player, group),
   );
 

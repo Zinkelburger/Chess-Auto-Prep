@@ -178,7 +178,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('More actions'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Opening book: Test book…'));
+      await tester.tap(find.text('Opening book: Test book'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('All repertoires'));
       await tester.pumpAndSettle();

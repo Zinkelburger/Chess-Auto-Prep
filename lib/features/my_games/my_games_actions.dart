@@ -49,12 +49,12 @@ List<AppAction> myGamesActions(
       menu: TopMenu.file,
     ),
   AppAction(
-    'Add PGN…',
+    'Add PGN',
     games.running || games.savingAccounts ? null : onAddPgn,
     menu: TopMenu.file,
   ),
   AppAction(
-    games.accounts.isEmpty ? 'Add accounts…' : 'My accounts…',
+    games.accounts.isEmpty ? 'Add accounts' : 'My accounts',
     games.running ? null : onAccounts,
     menu: TopMenu.file,
   ),

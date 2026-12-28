@@ -170,7 +170,7 @@ void main() {
       expect(playButton(), findsOneWidget, reason: part.label);
       await tester.tap(find.byTooltip('More actions'));
       await tester.pumpAndSettle();
-      expect(find.text('My accounts…'), findsOneWidget);
+      expect(find.text('My accounts'), findsOneWidget);
       expect(find.text('Edit opening books'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
@@ -423,7 +423,7 @@ void main() {
     expect(copied.single, w.tactics.textOf(first));
     expect(copied.single, contains(first.fen.value));
 
-    await menu('Delete puzzle…');
+    await menu('Delete puzzle');
     expect(find.text('Delete this puzzle?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -431,7 +431,7 @@ void main() {
     expect(w.store.requestedSaves, isEmpty);
 
     w.store.saves.add(const Conflict(null));
-    await menu('Delete puzzle…');
+    await menu('Delete puzzle');
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
     expect(

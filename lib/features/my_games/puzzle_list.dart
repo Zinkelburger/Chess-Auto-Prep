@@ -277,12 +277,12 @@ extension on _PuzzleListState {
       icon: AppIcons.copy,
     ),
     rowAction(
-      'Add game to study…',
+      'Add game to study',
       () => widget.onAddToStudy(puzzle),
       icon: AppIcons.add,
     ),
     rowAction(
-      'Delete puzzle…',
+      'Delete puzzle',
       () => unawaited(_delete(puzzle)),
       icon: AppIcons.delete,
     ),

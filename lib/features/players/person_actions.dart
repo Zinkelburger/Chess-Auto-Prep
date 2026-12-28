@@ -52,13 +52,13 @@ final class PersonActions {
   ) => [
     rowAction(studyLabel(player), () => onStudy(player)),
     _edit(context, player),
-    rowAction('Link study…', () => onLink(player)),
+    rowAction('Link study', () => onLink(player)),
     ..._seldom(context, player),
     if (group == null)
       _remove(context, player)
     else
       rowAction(
-        'Remove from group…',
+        'Remove from group',
         () => removeFromGroup(context, player, group),
         busy: players.busy,
         icon: AppIcons.remove,
@@ -80,14 +80,14 @@ final class PersonActions {
   ];
 
   Widget _edit(BuildContext context, Player player) => rowAction(
-    'Edit player…',
+    'Edit player',
     () => editPlayer(context, players, player: player),
     busy: players.busy,
     icon: AppIcons.edit,
   );
 
   Widget _remove(BuildContext context, Player player) => rowAction(
-    'Remove player…',
+    'Remove player',
     () => remove(context, player),
     busy: players.busy,
     icon: AppIcons.remove,
@@ -103,7 +103,7 @@ final class PersonActions {
       ),
     if ((saved.of(player)?.deletable ?? 0) > 0)
       rowAction(
-        'Delete saved games…',
+        'Delete saved games',
         () => deleteGames(context, player),
         busy: players.busy || saved.deleting.contains(player.id),
         icon: AppIcons.delete,

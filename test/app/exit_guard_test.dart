@@ -373,7 +373,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('has not finished'), findsOneWidget);
     expect(find.text('Stay here'), findsOneWidget);
-    expect(find.text('Save a copy…'), findsOneWidget);
+    expect(find.text('Save a copy'), findsOneWidget);
 
     await tester.tap(find.text('Close and lose the words'));
     await tester.pumpAndSettle();

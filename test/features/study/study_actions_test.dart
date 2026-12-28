@@ -70,7 +70,7 @@ void main() {
     await pump(tester);
     await tester.tap(find.byTooltip('Back to studies'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('New study…'));
+    await tester.tap(find.byTooltip('New study'));
     await tester.pumpAndSettle();
     await answerName(tester, 'Openings', 'Create');
     expect(study.store.documents.containsKey(studyRef('Openings')), isTrue);
@@ -78,7 +78,7 @@ void main() {
 
   testWidgets('Rename study renames the open study', (tester) async {
     await pump(tester);
-    await studyAction(tester, 'Rename study…');
+    await studyAction(tester, 'Rename study');
     await answerName(tester, 'Rook and pawn', 'Rename');
     expect(
       study.store.documents.containsKey(studyRef('Rook and pawn')),
@@ -92,7 +92,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    await studyAction(tester, 'Export study PGN…');
+    await studyAction(tester, 'Export study PGN');
     await answerName(tester, 'Endgames copy', 'Choose folder');
     expect(foldersAsked, 1);
     expect(find.text('The open study changed. Export it again.'), findsNothing);
@@ -102,7 +102,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    await studyAction(tester, 'Delete study…');
+    await studyAction(tester, 'Delete study');
     expect(find.text('Delete study “Endgames”?'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
@@ -112,7 +112,7 @@ void main() {
 
   testWidgets('a cancelled Delete study keeps the study', (tester) async {
     await pump(tester);
-    await studyAction(tester, 'Delete study…');
+    await studyAction(tester, 'Delete study');
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(study.store.documents[study.ref], isA<Opened>());
@@ -121,7 +121,7 @@ void main() {
 
   testWidgets('New chapter adds the named chapter at the end', (tester) async {
     await pump(tester);
-    await tester.tap(find.byTooltip('New chapter…'));
+    await tester.tap(find.byTooltip('New chapter'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'Chapter name'),

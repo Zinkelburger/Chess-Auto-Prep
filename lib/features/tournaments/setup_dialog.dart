@@ -212,7 +212,7 @@ class _SetupState extends State<_Setup> {
                   ),
                   TextButton(
                     onPressed: () => unawaited(_editPosition()),
-                    child: const Text('Edit position…'),
+                    child: const Text('Edit position'),
                   ),
                 ],
               ),

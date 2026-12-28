@@ -34,7 +34,7 @@ void main() {
 
   /// File ▸ Save a copy…, named [name].
   Future<void> saveCopy(WidgetTester tester, String name) async {
-    await chooseAction(tester, TopMenu.file, 'Save a copy…');
+    await chooseAction(tester, TopMenu.file, 'Save a copy');
     await tester.enterText(
       find.descendant(
         of: find.byType(Dialog),
@@ -84,7 +84,7 @@ void main() {
     await w.pumpShell(tester);
     await w.requests.open(kidMain);
     await tester.pumpAndSettle();
-    await chooseAction(tester, TopMenu.file, 'Save a copy…');
+    await chooseAction(tester, TopMenu.file, 'Save a copy');
     await tester.enterText(
       find.descendant(
         of: find.byType(Dialog),
@@ -117,7 +117,7 @@ void main() {
     await w.pumpShell(tester);
     await w.requests.open(kidMain);
     await tester.pumpAndSettle();
-    await chooseAction(tester, TopMenu.file, 'Save a copy…');
+    await chooseAction(tester, TopMenu.file, 'Save a copy');
     await tester.enterText(
       find.descendant(
         of: find.byType(Dialog),
@@ -190,7 +190,7 @@ void main() {
     }
     await tester.tap(find.byTooltip('Training actions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Training settings…'));
+    await tester.tap(find.text('Training settings'));
     await tester.pumpAndSettle();
     expect(find.text('Training'), findsWidgets);
     expect(find.text('Look'), findsNothing);
@@ -302,19 +302,19 @@ void main() {
       await w.requests.openStudy(study);
       await tester.pumpAndSettle();
       expect((await menus(tester))['File'], [
-        'New study…',
-        'New chapter…',
-        'Open PGN file…',
-        'Save a copy…',
+        'New study',
+        'New chapter',
+        'Open PGN file',
+        'Save a copy',
         'Open in PGN Viewer',
         'Close file',
       ]);
       await w.requests.readInViewer(study, game: 0);
       await tester.pumpAndSettle();
       expect((await menus(tester))['File'], [
-        'Open PGN file…',
-        'Export games…',
-        'Add games to study…',
+        'Open PGN file',
+        'Export games',
+        'Add games to study',
         'Open in Study',
         'Close file',
       ]);
@@ -343,7 +343,7 @@ void main() {
   ) async {
     await w.pumpShell(tester);
     expect(w.session.isScratch, isTrue);
-    expect((await menus(tester))['File'], contains('Save to repertoire…'));
+    expect((await menus(tester))['File'], contains('Save to repertoire'));
     for (final chapter in [false, true]) {
       if (chapter) await w.requests.open(kidMain);
       await tester.pumpAndSettle();
@@ -355,7 +355,7 @@ void main() {
       expect(w.parts.workspace.inspection!.active, isTrue);
       expect(
         (await menus(tester))['File'],
-        isNot(contains('Save to repertoire…')),
+        isNot(contains('Save to repertoire')),
       );
       await openMenu(tester, TopMenu.file);
       expect(find.text('Paste PGN as repertoire'), findsOneWidget);

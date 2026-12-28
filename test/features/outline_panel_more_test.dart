@@ -102,9 +102,9 @@ void main() {
     await show(tester);
     await tester.tap(lineMenu());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Move to chapter…'));
+    await tester.tap(find.text('Move to chapter'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New chapter…'));
+    await tester.tap(find.text('New chapter'));
     await tester.pumpAndSettle();
     await fixture.session.open(ref('KID', 'Sidelines'));
     await tester.pumpAndSettle();
@@ -123,7 +123,7 @@ void main() {
     await show(tester);
     await tester.tap(lineMenu());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Move to chapter…'));
+    await tester.tap(find.text('Move to chapter'));
     await tester.pumpAndSettle();
     expect(renameLine(fixture.session, 0, 'Edited sibling'), isNull);
     await tester.pumpAndSettle();
@@ -163,7 +163,7 @@ void main() {
     final before = fixture.session.chapter!.lines.first.tags.toString();
     await tester.tap(lineMenu(first: true));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Rename line…'));
+    await tester.tap(find.text('Rename line'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -175,7 +175,7 @@ void main() {
     await show(tester);
     await tester.tap(lineMenu(first: true));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Rename line…'));
+    await tester.tap(find.text('Rename line'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
@@ -211,7 +211,7 @@ void main() {
     outline.search('zzz');
     await tester.pumpAndSettle();
     expect(outline.chapters, isEmpty);
-    expect(find.byTooltip('New chapter…'), findsOneWidget);
+    expect(find.byTooltip('New chapter'), findsOneWidget);
   });
 
   testWidgets('Retry save says when the line move still needs retrying', (
@@ -221,7 +221,7 @@ void main() {
     fixture.store.saves.add(const IoFailure('read-only disk'));
     await tester.tap(lineMenu());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Move to chapter…'));
+    await tester.tap(find.text('Move to chapter'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sidelines').last);
     await tester.pumpAndSettle();
@@ -259,8 +259,8 @@ void main() {
       await show(tester, history: history());
       for (final chapter in ['Main', 'Sidelines']) {
         await menuOf(tester, chapter);
-        expect(find.text('Rename…'), findsOneWidget);
-        expect(find.text('Version history…'), findsOneWidget);
+        expect(find.text('Rename'), findsOneWidget);
+        expect(find.text('Version history'), findsOneWidget);
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
       }
@@ -269,8 +269,8 @@ void main() {
     testWidgets('is not offered without a history', (tester) async {
       await show(tester);
       await menuOf(tester, 'Main');
-      expect(find.text('Rename…'), findsOneWidget);
-      expect(find.text('Version history…'), findsNothing);
+      expect(find.text('Rename'), findsOneWidget);
+      expect(find.text('Version history'), findsNothing);
     });
   });
 }

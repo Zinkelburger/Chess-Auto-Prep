@@ -70,7 +70,7 @@ void main() {
     final answer = await open(tester, chapter: null, count: 3);
     expect(find.text('Add 3 chapters to a study'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Chapter name'), findsNothing);
-    await tester.tap(find.text('New study…'));
+    await tester.tap(find.text('New study'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'Study name'),

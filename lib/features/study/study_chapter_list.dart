@@ -77,9 +77,9 @@ class ChapterRow extends StatelessWidget {
   }
 
   List<Widget> get _menuItems => [
-    rowAction('Rename…', actions.rename, busy: busy, icon: AppIcons.edit),
-    rowAction('PGN tags…', actions.tags, busy: busy),
-    rowAction('Set starting position…', actions.root, busy: busy),
+    rowAction('Rename', actions.rename, busy: busy, icon: AppIcons.edit),
+    rowAction('PGN tags', actions.tags, busy: busy),
+    rowAction('Set starting position', actions.root, busy: busy),
     const Divider(),
     rowAction(
       'Face White',
@@ -92,7 +92,7 @@ class ChapterRow extends StatelessWidget {
       busy: busy || chapter.orientation == Side.black,
     ),
     const Divider(),
-    rowAction('Move to position…', actions.moveTo, busy: busy),
+    rowAction('Move to position', actions.moveTo, busy: busy),
     rowAction(
       'Move up',
       () => actions.move(-1),
@@ -114,13 +114,13 @@ class ChapterRow extends StatelessWidget {
     ),
     const Divider(),
     rowAction(
-      'Clear comments, glyphs and shapes…',
+      'Clear comments, glyphs and shapes',
       actions.clearAnnotations,
       busy: busy,
     ),
-    rowAction('Clear variations…', actions.clearVariations, busy: busy),
+    rowAction('Clear variations', actions.clearVariations, busy: busy),
     rowAction(
-      'Delete chapter…',
+      'Delete chapter',
       actions.remove,
       busy: busy,
       icon: AppIcons.delete,
@@ -237,7 +237,7 @@ class _StudyChapterListState extends State<StudyChapterList> {
             if (widget.onNew case final create?)
               ColumnButton(
                 icon: AppIcons.add,
-                tooltip: 'New chapter…',
+                tooltip: 'New chapter',
                 onPressed: widget.busy ? null : create,
               ),
           ],

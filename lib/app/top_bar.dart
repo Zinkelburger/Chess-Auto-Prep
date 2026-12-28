@@ -163,7 +163,7 @@ class _ModeMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppMenu(
       children: [
-        MenuEntry('Find a mode…', () => _find(context), icon: AppIcons.search),
+        MenuEntry('Find a mode', () => _find(context), icon: AppIcons.search),
         for (final group in modeGroups.entries) ...[
           const Divider(height: 1),
           Padding(

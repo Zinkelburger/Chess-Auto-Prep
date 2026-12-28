@@ -43,7 +43,7 @@ void main() {
   }
 
   Future<void> create(WidgetTester tester, String name) async {
-    await tester.tap(find.text('New study…'));
+    await tester.tap(find.text('New study'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, name);
     await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -116,7 +116,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('More actions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Import chapters…'));
+    await tester.tap(find.text('Import chapters'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Paste PGN'));
     await tester.pumpAndSettle();

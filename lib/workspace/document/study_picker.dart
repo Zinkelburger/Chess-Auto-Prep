@@ -16,7 +16,7 @@ typedef StudyPick = ({StudyChoice into, String name});
 
 /// The one picker every "Add to study" opens: the chapter's name when one
 /// chapter is going in ([chapter]; null for several, [count] of them),
-/// `New study…`, and the studies, searchable as they are typed. A study is
+/// `New study`, and the studies, searchable as they are typed. A study is
 /// picked with a click, or with Enter when the search leaves one.
 Future<StudyPick?> showStudyPicker(
   BuildContext context, {
@@ -121,7 +121,7 @@ class _StudyPickerState extends State<_StudyPicker> {
                 children: [
                   Icon(AppIcons.add, size: IconSize.action),
                   SizedBox(width: Space.s),
-                  Text('New study…'),
+                  Text('New study'),
                 ],
               ),
             ),

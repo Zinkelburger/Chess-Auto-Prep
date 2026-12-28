@@ -60,7 +60,7 @@ class BooksPanel extends StatelessWidget {
             if (books.books.isNotEmpty)
               ToolButton(
                 icon: AppIcons.add,
-                tooltip: 'New opening book…',
+                tooltip: 'New opening book',
                 onPressed: books.changingReferences
                     ? null
                     : () => unawaited(newBook(context, books)),
@@ -112,7 +112,7 @@ class BooksPanel extends StatelessWidget {
               ? null
               : () => unawaited(newBook(context, books)),
           icon: const Icon(AppIcons.add, size: IconSize.action),
-          label: const Text('New opening book…'),
+          label: const Text('New opening book'),
         ),
       );
     }
@@ -384,7 +384,7 @@ class _BookEditorState extends State<_BookEditor> {
             tooltip: 'Book actions',
             children: [
               rowAction(
-                'Rename…',
+                'Rename',
                 () => unawaited(_rename(context, books, book)),
                 busy: books.changingReferences,
                 icon: AppIcons.edit,
@@ -396,7 +396,7 @@ class _BookEditorState extends State<_BookEditor> {
                   busy: books.changingReferences,
                 ),
               rowAction(
-                'Delete…',
+                'Delete',
                 () => unawaited(_delete(context, books, book)),
                 busy: books.changingReferences,
                 icon: AppIcons.delete,

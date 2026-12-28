@@ -296,10 +296,7 @@ void main() {
       tester,
     ) async {
       final at = await context(tester);
-      expect(labels(doors.entries(at)), [
-        'Edit position…',
-        AppKey.paste.action,
-      ]);
+      expect(labels(doors.entries(at)), ['Edit position', AppKey.paste.action]);
       expect(labels(doors.entries(at, paste: false)).last, 'Paste FEN');
     });
 
@@ -330,10 +327,10 @@ void main() {
         onAnalyze: null,
       );
       actions
-          .singleWhere((action) => action.label == 'Save to repertoire…')
+          .singleWhere((action) => action.label == 'Save to repertoire')
           .run!();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('New repertoire…'));
+      await tester.tap(find.text('New repertoire'));
       await tester.pumpAndSettle();
 
       clipboard.complete('1. d4 *');
@@ -371,13 +368,13 @@ void main() {
         boardActions(at, doors: doors, library: library, onAnalyze: onAnalyze),
       );
       w.requests.switchTo(Mode.repertoires);
-      expect(board(), contains('Save to repertoire…'));
+      expect(board(), contains('Save to repertoire'));
       expect(board(), contains(AppKey.paste.action));
       expect(board(), isNot(contains(AppKey.analysisBoard.action)));
       expect(board(onAnalyze: () {}).first, AppKey.analysisBoard.action);
       await tester.runAsync(() => w.requests.open(kidMain));
       expect(board(), contains('Paste FEN'));
-      expect(board(), isNot(contains('Save to repertoire…')));
+      expect(board(), isNot(contains('Save to repertoire')));
       w.requests.toTrain();
       expect(board(), contains('Paste FEN'));
       w.requests.switchTo(Mode.pgnViewer);
