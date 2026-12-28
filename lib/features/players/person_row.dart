@@ -41,7 +41,7 @@ class PersonRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final wide = PersonCells.wide(context, box);
+      final wide = PersonCells.fits(context, box);
       final name = HoverFacts(idsLine(player), child: _name(context));
       final games = person.saved.of(player);
       final accounts = _accounts(context);
@@ -141,7 +141,7 @@ class PersonCells extends StatelessWidget {
   /// The columns' names; with Prepared in a [group].
   static Widget header({required bool group}) => LayoutBuilder(
     builder: (context, box) => PersonCells(
-      wide: wide(context, box),
+      wide: fits(context, box),
       name: const PlayersHeading('Player'),
       rating: const PlayersHeading('Rating'),
       accounts: const PlayersHeading('Accounts'),
@@ -152,7 +152,7 @@ class PersonCells extends StatelessWidget {
 
   /// Whether the accounts have a column. Larger text needs the room of a
   /// wider window.
-  static bool wide(BuildContext context, BoxConstraints box) =>
+  static bool fits(BuildContext context, BoxConstraints box) =>
       box.maxWidth >= MediaQuery.textScalerOf(context).scale(personRowBreak);
 
   final bool wide;

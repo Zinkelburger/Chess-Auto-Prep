@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
 import '../chess/bughouse/hivemind_options.dart';
+import '../chess/players/found_player.dart';
 import '../chess/tournament/config.dart';
 import '../diagnostics/log.dart';
 import '../engines/analysis_launch.dart';

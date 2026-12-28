@@ -130,7 +130,7 @@ final _numeral = RegExp(r'^(?:II|III|IV)$');
 
 /// A letter that starts a word or follows a hyphen, an apostrophe or a
 /// bracket: `O'Brien`, `Nakamura-Dangerfield`, `(Jack)`.
-final _wordStart = RegExp(r"(?<![\p{L}\p{M}])\p{L}", unicode: true);
+final _wordStart = RegExp(r'(?<![\p{L}\p{M}])\p{L}', unicode: true);
 final _mc = RegExp(r'^Mc(\p{L})', unicode: true);
 
 /// The FIDE title US Chess writes as `G` or `WF`; null for none and for a

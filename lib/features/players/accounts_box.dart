@@ -12,8 +12,9 @@ import '../../ui/theme.dart';
 final class SiteAccounts extends ChangeNotifier {
   SiteAccounts(this.site, Player? player)
     : _before = [
-        for (final account in player?.accounts ?? const [])
-          if (account.site == site) account.username as String,
+        if (player != null)
+          for (final account in player.accounts)
+            if (account.site == site) account.username,
       ] {
     if (_before.length == 1) {
       box.text = _before.single;

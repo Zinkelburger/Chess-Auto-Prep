@@ -8,7 +8,6 @@ import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/features/players/players.dart';
 import 'package:chess_auto_prep/features/players/players_screen.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
-import 'package:chess_auto_prep/storage/pending_writes.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/player_files.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
