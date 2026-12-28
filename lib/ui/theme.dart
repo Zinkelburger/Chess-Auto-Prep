@@ -765,6 +765,9 @@ const pinnedChoiceHeight = 40.0;
 const positionGamesWidth = 56.0;
 const positionScoreWidth = 48.0;
 
+/// The least room for a position's moves beside its numbers.
+const positionMovesLeast = 72.0;
+
 /// The gutters of the likely lines table: how often they go into a line, how
 /// far the book goes there, and the row's `⋯`.
 const likelyChanceWidth = 56.0;

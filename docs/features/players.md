@@ -112,7 +112,8 @@ Lists, a line to a row:
 - **Positions** — up to 100, with the columns `Moves`, `Games`, `Score`, and
   `Eval` once a pass has run; the headers sort (Games most first, Score worst
   then best, Eval worst first). Moves too long for the column lose the first
-  ones; all of them and `+4 =2 −3` are on hover. The starting position is not
+  ones; all of them and `+4 =2 −3` are on hover. With larger text in a narrow
+  column `Eval` takes the place of `Score`, which is then on hover too. The starting position is not
   listed.
 - **Games** — the opponent by surname, the opening's ECO code and the result;
   the whole name, the date and the event are on hover.

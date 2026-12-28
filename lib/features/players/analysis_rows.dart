@@ -13,6 +13,14 @@ import 'player_analysis.dart';
 import 'player_games.dart';
 import 'player_hunt.dart';
 
+/// Whether [width] has a column for the score beside the evaluations: larger
+/// text in a narrow list needs the room for the moves, and the score is on
+/// hover there.
+bool _scored(double width, double scale, {required bool evals}) =>
+    !evals ||
+    width - (positionGamesWidth + 2 * positionScoreWidth) * scale >=
+        positionMovesLeast * scale;
+
 /// The names over the positions table, which are also how it is sorted:
 /// Games puts the most played first, Score the worst score and then, pressed
 /// again, the best. Eval is there once an engine pass has scored positions.
@@ -27,51 +35,57 @@ class PositionsHeader extends StatelessWidget {
     final byScore =
         order == PositionOrder.lowScore || order == PositionOrder.highScore;
     final scale = textScaleOf(context);
-    return SizedBox(
+    final evals = analysis.evals.isNotEmpty;
+    return Container(
       height: searchHeaderHeight * scale,
-      child: Row(
-        children: [
-          const SizedBox(width: Space.m),
-          Expanded(
-            child: Text('Moves', style: Theme.of(context).textTheme.labelSmall),
-          ),
-          SizedBox(
-            width: positionGamesWidth * scale,
-            child: _Sorter(
-              label: 'Games',
-              tooltip: 'Most played first',
-              active: order == PositionOrder.frequent,
-              onTap: () => analysis.configure(order: PositionOrder.frequent),
-            ),
-          ),
-          SizedBox(
-            width: positionScoreWidth * scale,
-            child: _Sorter(
-              label: 'Score',
-              tooltip: order == PositionOrder.lowScore
-                  ? 'Best score first'
-                  : 'Worst score first',
-              active: byScore,
-              ascending: order == PositionOrder.lowScore,
-              onTap: () => analysis.configure(
-                order: order == PositionOrder.lowScore
-                    ? PositionOrder.highScore
-                    : PositionOrder.lowScore,
+      padding: const EdgeInsets.symmetric(horizontal: Space.m),
+      child: LayoutBuilder(
+        builder: (context, box) => Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Moves',
+                style: Theme.of(context).textTheme.labelSmall,
               ),
             ),
-          ),
-          if (analysis.evals.isNotEmpty)
             SizedBox(
-              width: positionScoreWidth * scale,
+              width: positionGamesWidth * scale,
               child: _Sorter(
-                label: 'Eval',
-                tooltip: 'Worst engine evaluation first',
-                active: order == PositionOrder.badEval,
-                onTap: () => analysis.configure(order: PositionOrder.badEval),
+                label: 'Games',
+                tooltip: 'Most played first',
+                active: order == PositionOrder.frequent,
+                onTap: () => analysis.configure(order: PositionOrder.frequent),
               ),
             ),
-          const SizedBox(width: Space.m),
-        ],
+            if (_scored(box.maxWidth, scale, evals: evals))
+              SizedBox(
+                width: positionScoreWidth * scale,
+                child: _Sorter(
+                  label: 'Score',
+                  tooltip: order == PositionOrder.lowScore
+                      ? 'Best score first'
+                      : 'Worst score first',
+                  active: byScore,
+                  ascending: order == PositionOrder.lowScore,
+                  onTap: () => analysis.configure(
+                    order: order == PositionOrder.lowScore
+                        ? PositionOrder.highScore
+                        : PositionOrder.lowScore,
+                  ),
+                ),
+              ),
+            if (evals)
+              SizedBox(
+                width: positionScoreWidth * scale,
+                child: _Sorter(
+                  label: 'Eval',
+                  tooltip: 'Worst engine evaluation first',
+                  active: order == PositionOrder.badEval,
+                  onTap: () => analysis.configure(order: PositionOrder.badEval),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -168,39 +182,43 @@ class PositionRow extends StatelessWidget {
         softWrap: false,
       ),
     );
+    final percent = score == null ? '–' : '${(score * 100).round()}%';
     return ListRow(
       onTap: onOpen,
-      child: Row(
-        children: [
-          Expanded(
-            child: Tooltip(
-              message: [
-                moves.first,
-                [
-                  '+${at.wins} =${at.draws} −${at.losses}',
-                  if (at.unknown > 0) '${at.unknown} unfinished',
-                ].join(' · '),
-              ].join('\n'),
-              child: LongestFit(
-                choices: moves,
-                style: monoText.copyWith(color: scheme.onSurface),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final scored = _scored(box.maxWidth, scale, evals: evals.isNotEmpty);
+          return Row(
+            children: [
+              Expanded(
+                child: Tooltip(
+                  message: [
+                    moves.first,
+                    [
+                      '+${at.wins} =${at.draws} −${at.losses}',
+                      if (!scored) percent,
+                      if (at.unknown > 0) '${at.unknown} unfinished',
+                    ].join(' · '),
+                  ].join('\n'),
+                  child: LongestFit(
+                    choices: moves,
+                    style: monoText.copyWith(color: scheme.onSurface),
+                  ),
+                ),
               ),
-            ),
-          ),
-          number(positionGamesWidth, '${at.count}', muted: true),
-          number(
-            positionScoreWidth,
-            score == null ? '–' : '${(score * 100).round()}%',
-          ),
-          if (evals.isNotEmpty)
-            switch (evals[at.key]) {
-              final eval? => number(
-                positionScoreWidth,
-                scoreFromPacked(eval).text,
-              ),
-              null => number(positionScoreWidth, '–', muted: true),
-            },
-        ],
+              number(positionGamesWidth, '${at.count}', muted: true),
+              if (scored) number(positionScoreWidth, percent),
+              if (evals.isNotEmpty)
+                switch (evals[at.key]) {
+                  final eval? => number(
+                    positionScoreWidth,
+                    scoreFromPacked(eval).text,
+                  ),
+                  null => number(positionScoreWidth, '–', muted: true),
+                },
+            ],
+          );
+        },
       ),
     );
   }
