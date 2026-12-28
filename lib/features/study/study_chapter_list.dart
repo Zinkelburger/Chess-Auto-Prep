@@ -1,26 +1,13 @@
-import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
 import '../../chess/pgn/study.dart';
+import '../../ui/app_action.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/column_top.dart';
 import '../../ui/list_message.dart';
 import '../../ui/list_row.dart';
-import '../../ui/row_actions.dart';
+import '../../ui/menu_entry.dart';
 import '../../ui/theme.dart';
-
-typedef ChapterActions = ({
-  VoidCallback rename,
-  VoidCallback tags,
-  VoidCallback root,
-  VoidCallback clearAnnotations,
-  VoidCallback clearVariations,
-  void Function(Side orientation) face,
-  void Function(int by) move,
-  VoidCallback copyPgn,
-  VoidCallback remove,
-  VoidCallback moveTo,
-});
 
 /// One chapter of the open study: its place in the file, its name, and the
 /// operations that change it.
@@ -29,9 +16,8 @@ class ChapterRow extends StatelessWidget {
     super.key,
     required this.chapter,
     required this.open,
-    required this.busy,
     required this.onOpen,
-    required this.actions,
+    required this.menu,
     this.dragHandle,
     this.ordinalWidth = Space.xl,
   });
@@ -41,9 +27,8 @@ class ChapterRow extends StatelessWidget {
   /// This is the chapter on the board.
   final bool open;
 
-  final bool busy;
   final VoidCallback onOpen;
-  final ChapterActions actions;
+  final List<AppAction> menu;
   final Widget? dragHandle;
 
   /// The room of the number, the same on every row of the list.
@@ -55,7 +40,7 @@ class ChapterRow extends StatelessWidget {
     return ListRow(
       selected: open,
       onTap: onOpen,
-      menu: _menuItems,
+      menu: menuEntries(menu),
       menuTooltip: 'Chapter actions',
       child: Row(
         children: [
@@ -75,57 +60,6 @@ class ChapterRow extends StatelessWidget {
       ),
     );
   }
-
-  List<Widget> get _menuItems => [
-    rowAction('Rename', actions.rename, busy: busy, icon: AppIcons.edit),
-    rowAction('PGN tags', actions.tags, busy: busy),
-    rowAction('Set starting position', actions.root, busy: busy),
-    const Divider(),
-    rowAction(
-      'Face White',
-      () => actions.face(Side.white),
-      busy: busy || chapter.orientation == Side.white,
-    ),
-    rowAction(
-      'Face Black',
-      () => actions.face(Side.black),
-      busy: busy || chapter.orientation == Side.black,
-    ),
-    const Divider(),
-    rowAction('Move to position', actions.moveTo, busy: busy),
-    rowAction(
-      'Move up',
-      () => actions.move(-1),
-      busy: busy,
-      icon: AppIcons.moveUp,
-    ),
-    rowAction(
-      'Move down',
-      () => actions.move(1),
-      busy: busy,
-      icon: AppIcons.moveDown,
-    ),
-    const Divider(),
-    rowAction(
-      'Copy chapter PGN',
-      actions.copyPgn,
-      busy: busy,
-      icon: AppIcons.copy,
-    ),
-    const Divider(),
-    rowAction(
-      'Clear comments, glyphs and shapes',
-      actions.clearAnnotations,
-      busy: busy,
-    ),
-    rowAction('Clear variations', actions.clearVariations, busy: busy),
-    rowAction(
-      'Delete chapter',
-      actions.remove,
-      busy: busy,
-      icon: AppIcons.delete,
-    ),
-  ];
 }
 
 /// Chapter search never hides the current study or changes its chapter numbers.
@@ -136,7 +70,7 @@ class StudyChapterList extends StatefulWidget {
     required this.active,
     required this.busy,
     required this.onOpen,
-    required this.actionsFor,
+    required this.menuFor,
     required this.onReorder,
     this.onNew,
   });
@@ -144,7 +78,9 @@ class StudyChapterList extends StatefulWidget {
   final int? active;
   final bool busy;
   final ValueChanged<int> onOpen;
-  final ChapterActions Function(StudyChapter) actionsFor;
+
+  /// What can be done to a chapter, on a right click.
+  final List<AppAction> Function(StudyChapter) menuFor;
   final void Function(int from, int to) onReorder;
 
   /// Adds a chapter at the end.
@@ -204,9 +140,8 @@ class _StudyChapterListState extends State<StudyChapterList> {
         key: ValueKey(chapter.index),
         chapter: chapter,
         open: widget.active == chapter.index,
-        busy: widget.busy,
         onOpen: () => widget.onOpen(chapter.index),
-        actions: widget.actionsFor(chapter),
+        menu: widget.menuFor(chapter),
         ordinalWidth: ordinals,
         dragHandle: canDrag
             ? ReorderableDragStartListener(

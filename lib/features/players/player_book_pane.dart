@@ -292,7 +292,7 @@ class _Header extends StatelessWidget {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.only(left: Space.m, right: Space.xs),
+      padding: const EdgeInsets.symmetric(horizontal: Space.m),
       child: SizedBox(
         height: searchHeaderHeight,
         child: Row(
@@ -309,7 +309,6 @@ class _Header extends StatelessWidget {
               'The move your longest line here goes to, or that it has no '
                   'answer',
             ),
-            const SizedBox(width: likelyMenuWidth),
           ],
         ),
       ),

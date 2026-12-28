@@ -772,11 +772,10 @@ const pinnedChoiceHeight = 40.0;
 const positionGamesWidth = 56.0;
 const positionScoreWidth = 52.0;
 
-/// The gutters of the likely lines table: how often they go into a line, how
-/// far the book goes there, and the row's `⋯`.
+/// The gutters of the likely lines table: how often they go into a line and
+/// how far the book goes there.
 const likelyChanceWidth = 56.0;
 const likelyBookWidth = 72.0;
-const likelyMenuWidth = 40.0;
 
 /// The Players page: how wide its list grows in a wide window, the
 /// search box at the head of its actions, the column a person's saved games

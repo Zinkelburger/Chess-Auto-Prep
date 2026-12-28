@@ -1,4 +1,5 @@
 import 'package:chess_auto_prep/chess/players/player.dart';
+import 'package:chess_auto_prep/features/my_games/puzzle_actions.dart';
 import 'package:chess_auto_prep/features/my_games/puzzle_list.dart';
 import 'package:chess_auto_prep/features/players/analysis_panel.dart';
 import 'package:chess_auto_prep/features/players/player_analysis.dart';
@@ -68,10 +69,14 @@ void main() {
         set: w.tactics,
         trainer: w.trainer,
         myGames: w.myGames,
-        sources: w.parts.training.sources,
+        actions: PuzzleActions(
+          set: w.tactics,
+          trainer: w.trainer,
+          sources: w.parts.training.sources,
+          onOpenGame: (_) {},
+          onAddToStudy: (_) {},
+        ),
         onPlay: (_) {},
-        onOpenGame: (_) {},
-        onAddToStudy: (_) {},
       ),
     );
     expect(find.text('1... f6?'), findsOneWidget);

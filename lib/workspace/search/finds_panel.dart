@@ -10,8 +10,10 @@ import '../../chess/pgn/tree_edit.dart' show positionOf;
 import '../../storage/finds_store.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/choice_field.dart';
+import '../../ui/column_top.dart';
 import '../../ui/list_message.dart';
 import '../../ui/list_row.dart';
+import '../../ui/list_sizes.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/move_notation.dart';
 import '../../ui/pane_header.dart';
@@ -251,7 +253,15 @@ class _FindsPanelState extends State<FindsPanel>
             ),
             _Order(finds: finds),
             _Kinds(finds: finds),
-            _CountLine(finds: finds),
+            _CountLine(
+              finds: finds,
+              onTrain: widget.onTrain,
+              open: widget.concealed
+                  ? null
+                  : finds.shown
+                        .where((kept) => kept.id == finds.selected)
+                        .firstOrNull,
+            ),
             if (finds.canRetry)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Space.m),
@@ -371,10 +381,14 @@ class _Kinds extends StatelessWidget {
   );
 }
 
+/// How many are listed, and at the line's end what is done to the one that is
+/// [open]. As high without one, so opening the first moves no row.
 class _CountLine extends StatelessWidget {
-  const _CountLine({required this.finds});
+  const _CountLine({required this.finds, this.open, this.onTrain});
 
   final Finds finds;
+  final KeptFind? open;
+  final ValueChanged<KeptFind>? onTrain;
 
   @override
   Widget build(BuildContext context) {
@@ -389,8 +403,32 @@ class _CountLine extends StatelessWidget {
       FindsUnsaved() => ' · search positions not saved',
       null => '',
     };
-    return CountLine('$count$last');
+    final open = this.open;
+    return CountLine(
+      '$count$last',
+      action: SizedBox(
+        height: columnButtonSize,
+        child: open == null ? null : _done(open),
+      ),
+    );
   }
+
+  Widget _done(KeptFind open) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (onTrain case final train? when open.find.kind == FindKind.trap)
+        ColumnAction(
+          label: 'Train',
+          tooltip: 'Train this line',
+          onPressed: () => train(open),
+        ),
+      ColumnButton(
+        icon: AppIcons.delete,
+        tooltip: 'Remove this position',
+        onPressed: () => finds.remove(open.id),
+      ),
+    ],
+  );
 
   static String _positions(int n) => n == 1 ? '1 position' : '$n positions';
 }

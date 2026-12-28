@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../storage/chapter_files.dart';
+import '../../ui/confirm_dialog.dart';
 import '../../ui/name_dialog.dart';
 import '../../workspace/document/document_session.dart';
 import 'chapter_outline.dart';
@@ -66,4 +67,47 @@ Future<void> newChapter(
   );
   if (!context.mounted || result is! LibraryAdded) return;
   onOpen(result.first);
+}
+
+Future<void> renameRepertoire(
+  BuildContext context,
+  Library library,
+  RepertoireFolder folder,
+) async {
+  final name = await showNameDialog(
+    context,
+    title: 'Rename repertoire',
+    label: 'Repertoire name',
+    confirm: 'Rename',
+    initial: folder.name,
+  );
+  if (name == null || name == folder.name || !context.mounted) return;
+  await announce(
+    context,
+    library.renameRepertoire(folder, name),
+    thing: 'repertoire',
+    name: name,
+    failed: 'Could not rename the repertoire.',
+  );
+}
+
+Future<void> deleteRepertoire(
+  BuildContext context,
+  Library library,
+  RepertoireFolder folder,
+) async {
+  final yes = await confirmAction(
+    context,
+    title: 'Delete repertoire “${folder.name}”?',
+    message: 'Its chapters can be restored from Deleted chapters.',
+    confirm: 'Delete',
+  );
+  if (!yes || !context.mounted) return;
+  await announce(
+    context,
+    library.deleteRepertoire(folder),
+    thing: 'repertoire',
+    name: folder.name,
+    failed: 'Could not delete the repertoire.',
+  );
 }

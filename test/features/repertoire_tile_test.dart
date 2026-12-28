@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/library_fixture.dart';
+import '../support/menus.dart';
 import '../support/scripted_files.dart';
 import '../support/status_host.dart';
 
@@ -51,14 +52,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Picks [action] from the `⋯` menu of the row at [row], counting rows
-  /// from the top: the repertoire, then its chapters when it is open.
-  Future<void> menu(WidgetTester tester, int row, String action) async {
-    await tester.tap(find.byTooltip('Actions').at(row));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(action));
-    await tester.pumpAndSettle();
-  }
+  /// Picks [action] from the menu of the row at [row], counting rows from
+  /// the top: the repertoire, then its chapters when it is open.
+  Future<void> menu(WidgetTester tester, int row, String action) =>
+      chooseFromRow(tester, find.byType(ListRow).at(row), action);
 
   Future<void> expand(WidgetTester tester) async {
     await tester.tap(find.text('KID'));

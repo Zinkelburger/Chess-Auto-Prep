@@ -9,8 +9,10 @@ import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/menus.dart';
 import '../../support/status_host.dart';
 import '../../support/study_fixture.dart';
+import '../../support/study_menu.dart';
 
 void main() {
   late StudyFixture study;
@@ -30,10 +32,14 @@ void main() {
           body: StatusHost(
             child: !shown
                 ? const SizedBox()
-                : StudyPanel(
-                    studies: study.studies,
-                    session: study.session,
+                : StudyUnderMenu(
+                    study: study,
                     onOpen: (ref, _) => opened.add(ref),
+                    child: StudyPanel(
+                      studies: study.studies,
+                      session: study.session,
+                      onOpen: (ref, _) => opened.add(ref),
+                    ),
                   ),
           ),
         ),
@@ -114,8 +120,7 @@ void main() {
     await pump(tester);
     await tester.tap(find.byTooltip('Back to studies'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('More actions'));
-    await tester.pumpAndSettle();
+    await openMenuOver(tester);
     await tester.tap(find.text('Import chapters'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Paste PGN'));

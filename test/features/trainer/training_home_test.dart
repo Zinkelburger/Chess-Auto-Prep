@@ -18,7 +18,7 @@ import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/storage/training_progress.dart';
-import 'package:chess_auto_prep/ui/app_icons.dart';
+import 'package:chess_auto_prep/ui/choice_field.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/ui/toggle_chip.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
@@ -29,6 +29,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/books_fixture.dart';
+import '../../support/menus.dart';
 import '../../support/scripted_files.dart';
 import '../../support/scripted_progress.dart';
 import '../../support/scripted_store.dart';
@@ -183,26 +184,22 @@ void main() {
   }
 
   /// The menu of the row called [title].
-  Future<void> open(WidgetTester tester, String title) => tap(
-    tester,
-    find.descendant(
-      of: find.ancestor(of: find.text(title), matching: find.byType(InkWell)),
-      matching: find.byTooltip('Actions'),
-    ),
-  );
+  Future<void> open(WidgetTester tester, String title) =>
+      openRowMenu(tester, find.text(title));
 
   Future<void> menu(WidgetTester tester, String title, String item) async {
     await open(tester, title);
     await tap(tester, find.text(item));
   }
 
-  Future<void> scopeMenu(WidgetTester tester, String item) async {
-    await tap(tester, find.byTooltip('Training actions'));
+  /// Turns the gear and takes [item] from what it shows.
+  Future<void> option(WidgetTester tester, String item) async {
+    await tap(tester, find.byTooltip('Training options'));
     await tap(tester, find.text(item));
   }
 
   Future<void> markEvery(WidgetTester tester, String how) async {
-    await tap(tester, find.byTooltip('Training actions'));
+    await tap(tester, find.byTooltip('Training options'));
     await tap(tester, find.text('Mark every line $how'));
     await tap(tester, find.text('Mark $how'));
   }
@@ -292,18 +289,18 @@ void main() {
 
   testWidgets('choosing lines trains only the ones picked', (tester) async {
     await pump(tester);
-    await scopeMenu(tester, 'Choose lines');
+    await option(tester, 'Choose lines');
     expect(trainer.selection.choosing, isTrue);
     expect(find.text('Tick the lines to train.'), findsOneWidget);
     expect(find.byType(TrainingLineRow), findsNWidgets(5));
     expect(find.text('Chapters'), findsNothing, reason: 'lines are chosen');
     final first = tester.getTopLeft(find.byType(TrainingLineRow).first);
-    // Nothing in the menu that says nothing about the lines ticked.
-    await tap(tester, find.byTooltip('Training actions'));
+    // No option that says nothing about the lines ticked.
+    await tap(tester, find.byTooltip('Training options'));
     expect(find.text('Mark every line learned'), findsOneWidget);
     expect(find.text('Review all learned lines'), findsNothing);
     expect(find.text('Pause repertoire training'), findsNothing);
-    await tap(tester, find.byTooltip('Training actions'));
+    await tap(tester, find.byTooltip('Show the lines'));
     await tap(tester, find.text("Queen's Gambit"));
     expect(trainer.selection.picked, {
       ready().lines.firstWhere((l) => l.name == "Queen's Gambit").key,
@@ -321,7 +318,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    await scopeMenu(tester, 'Choose lines');
+    await option(tester, 'Choose lines');
     await tap(tester, find.text('Ruy'));
     expect(trainer.queues.learnCount, 1);
     await tap(tester, find.text('Cancel'));
@@ -340,7 +337,7 @@ void main() {
     reads.clear();
     trainer.selection.pauseScope(true, chapter: kidOther);
     await tester.pumpAndSettle();
-    await scopeMenu(tester, 'Choose lines');
+    await option(tester, 'Choose lines');
     expect(find.byType(Checkbox), findsOneWidget, reason: 'the Italian');
     for (final name in ['Ruy', "Queen's Gambit", 'Model']) {
       await tap(tester, find.text(name));
@@ -392,7 +389,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    await scopeMenu(tester, 'Pause repertoire training');
+    await option(tester, 'Pause repertoire training');
     expect(trainer.selection.scopePaused, isTrue);
     expect(
       find.text('Training is paused here. Your progress is kept.'),
@@ -410,7 +407,7 @@ void main() {
       'page', (tester) async {
     await pump(tester);
     await tap(tester, find.text('Other'));
-    await scopeMenu(tester, 'Pause chapter training');
+    await option(tester, 'Pause chapter training');
     expect(trainer.selection.chapterPaused(kidOther), isTrue);
     expect(find.widgetWithText(FilledButton, 'Resume'), findsOneWidget);
     await tap(tester, find.text('Repertoire'));
@@ -540,7 +537,7 @@ void main() {
       findsOneWidget,
     );
 
-    await scopeMenu(tester, 'Review all learned lines');
+    await option(tester, 'Review all learned lines');
     expect(
       find.widgetWithText(FilledButton, 'Review 3 learned'),
       findsOneWidget,
@@ -548,7 +545,7 @@ void main() {
     expect(trainer.options.reviewAll, isTrue);
     expect(settings.value.training.reviewAll, isTrue);
     expect(trainer.queues.reviewCount, 3);
-    await scopeMenu(tester, 'Review all learned lines');
+    await option(tester, 'Review all learned lines');
     expect(trainer.options.reviewAll, isFalse);
     expect(find.textContaining('Review 3'), findsNothing);
 
@@ -556,31 +553,38 @@ void main() {
     expect(find.text('0 learned · 3 untrained'), findsOneWidget);
   });
 
-  testWidgets('what is on in the menu is ticked there', (tester) async {
+  testWidgets('the options take the place of the lines, say what is on, and '
+      'give the lines back', (tester) async {
     await pump(tester);
     await tap(tester, find.text('Lines'));
-    Future<bool> ticked(String item) async {
-      await tap(tester, find.byTooltip('Training actions'));
-      final on = find
-          .descendant(
-            of: find.widgetWithText(MenuItemButton, item),
-            matching: find.byIcon(AppIcons.tick),
-          )
-          .evaluate()
-          .isNotEmpty;
-      await tap(tester, find.byTooltip('Training actions'));
-      return on;
-    }
+    expect(find.byType(TrainingLineRow), findsWidgets);
+    await tap(tester, find.byTooltip('Training options'));
+    expect(find.byType(TrainingLineRow), findsNothing);
+    bool ticked() => tester.widget<Checkbox>(find.byType(Checkbox)).value!;
+    expect(ticked(), isFalse);
+    await tap(tester, find.text('Review all learned lines'));
+    expect(ticked(), isTrue);
+    await tap(tester, find.text('Review all learned lines'));
+    expect(ticked(), isFalse);
 
-    for (final item in ['Review all learned lines', 'Course order']) {
-      expect(await ticked(item), isFalse, reason: item);
-      await scopeMenu(tester, item);
-      expect(await ticked(item), isTrue, reason: item);
-      await scopeMenu(tester, item);
-      expect(await ticked(item), isFalse, reason: item);
-    }
-    expect(trainer.order, LineOrder.training);
-    expect(trainer.options.reviewAll, isFalse);
+    expect(find.text('Training order'), findsOneWidget);
+    await tester.enterText(find.byType(ChoiceField), 'Course order');
+    await tester.pumpAndSettle();
+    expect(trainer.order, LineOrder.course);
+    await tap(tester, find.byTooltip('Show the lines'));
+    expect(find.byType(TrainingLineRow), findsWidgets);
+  });
+
+  testWidgets('lines left out are taken back in at once', (tester) async {
+    await pump(tester);
+    await tap(tester, find.text('Lines'));
+    await tap(tester, find.byTooltip('Training options'));
+    expect(find.text('Include excluded lines'), findsNothing);
+    await tap(tester, find.byTooltip('Show the lines'));
+    await menu(tester, "Queen's Gambit", 'Exclude from training');
+    expect(find.textContaining('1 excluded'), findsOneWidget);
+    await option(tester, 'Include excluded lines');
+    expect(find.textContaining('excluded'), findsNothing);
   });
 
   testWidgets('a model game and a line with none of the user\'s moves have '

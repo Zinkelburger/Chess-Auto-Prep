@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import '../features/books/books_panel.dart';
 import '../features/library/library_actions.dart';
 import '../features/library/library_panel.dart';
+import '../features/library/line_actions.dart';
+import '../features/library/repertoire_menu.dart';
 import '../features/trainer/due_today.dart';
 import '../features/trainer/today_button.dart';
 import '../features/trainer/trainer.dart';
@@ -13,7 +15,6 @@ import '../features/trainer/trainer_state.dart';
 import '../storage/chapter_files.dart';
 import '../ui/app_action.dart';
 import '../ui/app_keys.dart';
-import '../workspace/book/book_chip.dart';
 import '../workspace/book/repertoire_tree.dart' show TreePlace;
 import '../workspace/document/chapter_commands.dart';
 import '../workspace/document/session_results.dart';
@@ -107,6 +108,27 @@ abstract base class _RepertoireView extends DocumentModeView {
   @override
   Widget list() => _list(headed: true);
 
+  /// The files' own rows come last, the everyday ones first.
+  @override
+  List<AppAction> actions(ModeMenu menu) => [
+    ...super.actions(menu),
+    ...repertoireFileActions(
+      menu.context,
+      _modes.library,
+      _modes.outline.repertoire == null ? null : workspace.session.source,
+      onRestored: _open,
+      onDeleted: () {
+        _modes.library.listDeleted(true);
+        requests.closeBooks();
+      },
+    ),
+    if (!requests.editingBooks)
+      AppAction('Edit opening books', requests.editBooks, menu: TopMenu.file),
+  ];
+
+  @override
+  void left() => _modes.library.listDeleted(false);
+
   /// What is due stays in sight over the outline's page too.
   @override
   ({Widget? action, Widget? over, Widget list}) get pagedList => (
@@ -142,11 +164,6 @@ abstract base class _RepertoireView extends DocumentModeView {
             onMade: _doors().write,
             today: headed ? _today() : null,
             problem: headed ? TodayProblem(due: _due) : null,
-            tools: bookActions(
-              context,
-              workspace.books,
-              onEdit: requests.editBooks,
-            ),
             dueIn: _due.inRepertoire,
             dueInChapter: _due.inChapter,
             onTrain: _doors().trainRepertoire,
@@ -213,7 +230,10 @@ final class RepertoiresView extends _RepertoireView {
   void entered() => _readEdit.enter();
 
   @override
-  void left() => _readEdit.leave();
+  void left() {
+    super.left();
+    _readEdit.leave();
+  }
 
   /// A gap in another chapter: that chapter, with the replies beside it.
   Future<void> _openGap(TreePlace place) async {
@@ -221,8 +241,8 @@ final class RepertoiresView extends _RepertoireView {
     if (opened is RequestDone) show(WorkspaceTab.replies);
   }
 
-  /// The chapter as a repertoire — its gaps, its side and the fill — or, on
-  /// the analysis board, the search from it. Train is the card's own switch.
+  /// The chapter as a repertoire — its gaps, its side, the fill, and the file
+  /// itself — or, on the analysis board, the search from it. Train is the card's own switch.
   @override
   List<AppAction> works(ModeMenu menu) {
     final session = workspace.session;
@@ -274,6 +294,16 @@ final class RepertoiresView extends _RepertoireView {
             () => setSide(session, chapter.side.opposite),
             menu: TopMenu.repertoire,
           ),
+        ...repertoireMenuActions(
+          menu.context,
+          _modes.library,
+          _modes.outline,
+          LineActions(
+            library: _modes.library,
+            outline: _modes.outline,
+            session: session,
+          ),
+        ),
       ],
     ];
   }

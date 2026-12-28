@@ -1,5 +1,6 @@
 import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/ui/app_icons.dart';
+import 'package:chess_auto_prep/ui/list_row.dart';
 import 'package:chess_auto_prep/ui/menu_entry.dart';
 import 'package:chess_auto_prep/ui/row_actions.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
@@ -7,7 +8,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// A row's `⋯` menu: once one entry has a symbol, every label starts in the
+import '../support/menus.dart';
+
+/// A menu's rows: once one entry has a symbol, every label starts in the
 /// same place; with none, no slot is held.
 void main() {
   Future<void> openMenu(WidgetTester tester, List<Widget> entries) async {
@@ -15,12 +18,13 @@ void main() {
       MaterialApp(
         theme: darkTheme(),
         home: Scaffold(
-          body: Center(child: RowActions(children: entries)),
+          body: Center(
+            child: ListRow(menu: entries, child: const Text('Najdorf')),
+          ),
         ),
       ),
     );
-    await tester.tap(find.byIcon(AppIcons.more));
-    await tester.pumpAndSettle();
+    await openRowMenu(tester, find.text('Najdorf'));
   }
 
   testWidgets('labels line up once any entry has a symbol', (tester) async {
@@ -39,28 +43,6 @@ void main() {
           .onPressed,
       isNull,
     );
-  });
-
-  testWidgets('a setting that is on has a tick, and is said to be on', (
-    tester,
-  ) async {
-    await openMenu(tester, [
-      rowAction('On', () {}, on: true),
-      rowAction('Off', () {}, on: false),
-      rowAction('Do it', () {}),
-    ]);
-    expect(find.byIcon(AppIcons.tick), findsOneWidget);
-    final left = tester.getTopLeft(find.text('Do it')).dx;
-    for (final (label, on) in [('On', true), ('Off', false)]) {
-      expect(tester.getTopLeft(find.text(label)).dx, left);
-      expect(
-        find.byWidgetPredicate(
-          (w) => w is Semantics && w.properties.checked == on,
-        ),
-        findsOneWidget,
-        reason: label,
-      );
-    }
   });
 
   testWidgets('a menu without symbols holds no slot', (tester) async {

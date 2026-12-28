@@ -31,8 +31,8 @@ StatusAction? retryAction(StudyProblem problem, StudyOutcome became) =>
       null => null,
     };
 
-/// The study panel's main commands, which the File menu offers too: the
-/// same dialogs whichever of the two they are asked from.
+/// The study panel's main commands, which the menus offer too: the same
+/// dialogs whichever of the two they are asked from.
 Future<void> newStudy(
   BuildContext context,
   Studies studies,
@@ -102,7 +102,7 @@ Future<void> newStudyChapter(
   if (refusal != null) refused(refusal);
 }
 
-/// The whole-study commands of the study panel's toolbar and rows, over
+/// The whole-study commands of the menus and the studies' rows, over
 /// [studies] and the open [session]: each opens what it asks with, then
 /// hands what became of it to [became], or says to [say] why nothing
 /// happened.
@@ -153,9 +153,12 @@ final class StudyCommands {
   Future<void> addChapter(BuildContext context) =>
       newStudyChapter(context, session, say);
 
+  /// The open study, when there is one.
   Future<void> rename(BuildContext context) async {
-    final study = studies.open;
-    if (study == null) return;
+    if (studies.open case final open?) await renameStudy(context, open);
+  }
+
+  Future<void> renameStudy(BuildContext context, ChapterRef study) async {
     final name = await showNameDialog(
       context,
       title: 'Rename study',

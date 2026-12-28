@@ -14,7 +14,7 @@ import '../../ui/app_keys.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/move_notation.dart';
 import '../../ui/problem_line.dart';
-import '../../ui/row_actions.dart';
+import '../../ui/status_bar.dart';
 import '../../ui/theme.dart';
 import '../../workspace/board/move_field.dart';
 import 'lesson.dart';
@@ -677,6 +677,28 @@ class _Footer extends StatelessWidget {
   /// Shows the whole line and its notes; null while they show.
   final VoidCallback? onPeek;
 
+  /// One click takes the line out, so the bar says which it was and puts it
+  /// back.
+  Future<void> _exclude(Say say) async {
+    final line = lesson.line;
+    final progress = switch (trainer.state) {
+      TrainerReady(:final progress) => progress,
+      _ => null,
+    };
+    await lesson.exclude();
+    if (lesson.notExcluded != null || progress == null) return;
+    say(
+      'Excluded “${line.name}” from training.',
+      action: (
+        label: 'Undo',
+        onPressed: () => unawaited(
+          trainer.changeProgress(progress.setExcluded(line, excluded: false)),
+        ),
+      ),
+      problem: false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Row(
     children: [
@@ -696,15 +718,19 @@ class _Footer extends StatelessWidget {
               onPressed: lesson.restart,
               child: const Text('Restart line'),
             ),
-            RowActions(
-              tooltip: 'Line actions',
-              children: [
-                rowAction('View moves and notes', onPeek),
-                rowAction(
-                  'Exclude from training',
-                  () => unawaited(lesson.exclude()),
-                ),
-              ],
+            Tooltip(
+              message: 'The whole line with its notes',
+              child: TextButton(
+                onPressed: onPeek,
+                child: const Text('Show line'),
+              ),
+            ),
+            Tooltip(
+              message: 'Leave this line out of training',
+              child: TextButton(
+                onPressed: () => unawaited(_exclude(StatusScope.of(context))),
+                child: const Text('Exclude'),
+              ),
             ),
           ],
         ),

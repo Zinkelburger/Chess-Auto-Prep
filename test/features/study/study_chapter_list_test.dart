@@ -10,7 +10,6 @@ void main() {
       'size larger', (tester) async {
     await tester.binding.setSurfaceSize(const Size(480, 500));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    void nothing() {}
     final chapters = [
       for (var i = 0; i < 64; i++)
         StudyChapter(index: i, name: 'Chapter $i', orientation: Side.white),
@@ -30,18 +29,7 @@ void main() {
             active: 60,
             busy: false,
             onOpen: (_) {},
-            actionsFor: (_) => (
-              rename: nothing,
-              tags: nothing,
-              root: nothing,
-              clearAnnotations: nothing,
-              clearVariations: nothing,
-              face: (_) {},
-              move: (_) {},
-              copyPgn: nothing,
-              remove: nothing,
-              moveTo: nothing,
-            ),
+            menuFor: (_) => const [],
             onReorder: (_, _) {},
           ),
         ),

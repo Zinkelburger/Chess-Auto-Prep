@@ -19,6 +19,8 @@ import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/settings.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/storage/training_progress.dart';
+import 'package:chess_auto_prep/ui/choice_field.dart';
+import 'package:chess_auto_prep/ui/list_row.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/board/move_field.dart';
@@ -29,10 +31,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/books_fixture.dart';
+import '../../support/menus.dart';
 import '../../support/scripted_files.dart';
 import '../../support/scripted_progress.dart';
 import '../../support/scripted_store.dart';
 import '../../support/session_fixture.dart';
+import '../../support/status_host.dart';
 
 const _chapter = '''
 // Color: White
@@ -116,12 +120,14 @@ void main() {
       MaterialApp(
         theme: darkTheme(),
         home: Scaffold(
-          body: TrainPane(
-            trainer: trainer,
-            moves: moves,
-            onRead: reads.add,
-            onImport: onImport,
-            bookChip: bookChip,
+          body: StatusHost(
+            child: TrainPane(
+              trainer: trainer,
+              moves: moves,
+              onRead: reads.add,
+              onImport: onImport,
+              bookChip: bookChip,
+            ),
           ),
         ),
       ),
@@ -312,21 +318,21 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tap(find.byTooltip('Actions').first);
+    await openRowMenu(tester, find.byType(ListRow).first);
     await tap(find.text('Mark learned'));
     expect(
       find.text('1 learned · 1 due tomorrow · 1 untrained'),
       findsOneWidget,
     );
     // A learned line sorts after the untrained one.
-    await tap(find.byTooltip('Actions').last);
+    await openRowMenu(tester, find.byType(ListRow).last);
     await tap(find.text('Mark untrained'));
     expect(find.text('0 learned · 2 untrained'), findsOneWidget);
 
-    await tap(find.byTooltip('Actions').first);
+    await openRowMenu(tester, find.byType(ListRow).first);
     expect(find.text('Train this line'), findsOneWidget);
     await tap(find.text('Exclude from training'));
-    await tap(find.byTooltip('Actions').last);
+    await openRowMenu(tester, find.byType(ListRow).last);
     expect(find.text('Train this line'), findsNothing);
     expect(find.text('Include in training'), findsOneWidget);
   });
@@ -334,7 +340,7 @@ void main() {
   testWidgets('every line marked learned leaves nothing due; a mark that did '
       'not save is said', (tester) async {
     await pump(tester);
-    await tester.tap(find.byTooltip('Training actions'));
+    await tester.tap(find.byTooltip('Training options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mark every line learned'));
     await tester.pumpAndSettle();
@@ -351,7 +357,7 @@ void main() {
     );
 
     files.nextWrite = const ProgressFailed('disk full');
-    await tester.tap(find.byTooltip('Training actions'));
+    await tester.tap(find.byTooltip('Training options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mark every line untrained'));
     await tester.pumpAndSettle();
@@ -671,8 +677,7 @@ void main() {
 
   testWidgets('a line is left out of training from its menu', (tester) async {
     await pump(tester);
-    await tester.tap(find.byTooltip('Actions').first);
-    await tester.pumpAndSettle();
+    await openRowMenu(tester, find.byType(ListRow).first);
     await tester.tap(find.text('Exclude from training'));
     await tester.pumpAndSettle();
     expect(find.text('Excluded'), findsOneWidget);
@@ -683,7 +688,9 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    await tester.tap(find.byTooltip('Training actions'));
+    await tester.tap(find.byTooltip('Training options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(ChoiceField));
     await tester.pumpAndSettle();
     expect(find.text('Most likely first'), findsNothing);
     await tester.tap(find.text('Course order'));
@@ -693,8 +700,7 @@ void main() {
 
   testWidgets('a line is read from its menu', (tester) async {
     await pump(tester);
-    await tester.tap(find.byTooltip('Actions').last);
-    await tester.pumpAndSettle();
+    await openRowMenu(tester, find.byType(ListRow).last);
     await tester.tap(find.text('Read moves and notes'));
     await tester.pumpAndSettle();
     expect(reads.single.place, ReadIn.moves);
@@ -727,17 +733,13 @@ void main() {
     expect(find.text('Book: 3.Bc4  ·  You: 3.d4'), findsOneWidget);
   });
 
-  group('the lesson line menu', () {
-    testWidgets('View moves and notes shows the whole line until hidden', (
-      tester,
-    ) async {
+  group('under a lesson', () {
+    testWidgets('Show line shows the whole line until hidden', (tester) async {
       await pump(tester);
       trainer.trainLine((trainer.state as TrainerReady).lines.last);
       await tester.pumpAndSettle();
       expect(find.textContaining('The Italian.'), findsNothing);
-      await tester.tap(find.byTooltip('Line actions'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('View moves and notes'));
+      await tester.tap(find.text('Show line'));
       await tester.pumpAndSettle();
       expect(
         find.textContaining('3.Bc4 The Italian.', findRichText: true),
@@ -751,22 +753,26 @@ void main() {
       );
     });
 
-    testWidgets('Exclude from training goes on and keeps the line out', (
-      tester,
-    ) async {
+    testWidgets('Exclude goes on without the line, says which, and Undo '
+        'takes it back', (tester) async {
       await pump(tester);
       trainer.learn();
       await tester.pumpAndSettle();
       final first = trainer.lesson!.line;
-      await tester.tap(find.byTooltip('Line actions'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Exclude from training'));
+      await tester.tap(find.text('Exclude'));
       await tester.pumpAndSettle();
       expect(trainer.lesson!.line.key, isNot(first.key));
       expect(trainer.lesson!.left, 0);
       final progress = (trainer.state as TrainerReady).progress;
       expect(progress.status(first), LineStatus.excluded);
       expect(find.textContaining('Could not exclude'), findsNothing);
+      expect(
+        find.text('Excluded “${first.name}” from training.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(progress.status(first), isNot(LineStatus.excluded));
     });
   });
 

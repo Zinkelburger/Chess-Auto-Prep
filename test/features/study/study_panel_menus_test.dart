@@ -2,6 +2,7 @@
 // and a No changes nothing; a study keeps its last chapter, and says so;
 // a chapter that is not "Chapter N" keeps its name when its players are
 // tagged; and the study menu offers nothing for a study not open.
+import 'package:chess_auto_prep/features/study/study_chapter_list.dart';
 import 'package:chess_auto_prep/features/study/study_panel.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
@@ -9,9 +10,11 @@ import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/menus.dart';
 import '../../support/scripted_store.dart';
 import '../../support/status_host.dart';
 import '../../support/study_fixture.dart';
+import '../../support/study_menu.dart';
 
 const _oneChapter = '''
 [Event "Endgames: Rook endings"]
@@ -37,10 +40,14 @@ void main() {
               alignment: Alignment.topLeft,
               child: SizedBox(
                 width: 300,
-                child: StudyPanel(
-                  studies: study.studies,
-                  session: study.session,
+                child: StudyUnderMenu(
+                  study: study,
                   onOpen: (_, _) {},
+                  child: StudyPanel(
+                    studies: study.studies,
+                    session: study.session,
+                    onOpen: (_, _) {},
+                  ),
                 ),
               ),
             ),
@@ -52,8 +59,7 @@ void main() {
   }
 
   Future<void> chapterAction(WidgetTester tester, String label) async {
-    await tester.tap(find.byTooltip('Chapter actions').first);
-    await tester.pumpAndSettle();
+    await openRowMenu(tester, find.byType(ChapterRow).first);
     await tester.tap(find.text(label));
     await tester.pumpAndSettle();
   }
@@ -150,8 +156,7 @@ void main() {
     // The studies are listed, and there is no menu of an open one's actions.
     expect(find.text('Your studies'), findsOneWidget);
     expect(find.byTooltip('Study actions'), findsNothing);
-    await tester.tap(find.byTooltip('More actions'));
-    await tester.pumpAndSettle();
+    await openMenuOver(tester);
     expect(find.text('Import chapters'), findsOneWidget);
   });
 }

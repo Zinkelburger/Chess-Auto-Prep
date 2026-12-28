@@ -7,14 +7,17 @@ import '../../chess/training/schedule.dart';
 import '../../chess/training/training_line.dart';
 import '../../storage/chapter_files.dart';
 import '../../storage/training_progress.dart';
+import '../../ui/app_icons.dart';
 import '../../ui/problem_line.dart';
 import '../../ui/search_field.dart';
 import '../../ui/segments.dart';
 import '../../ui/theme.dart';
+import '../../ui/tool_button.dart';
 import 'progress.dart';
 import 'trainer.dart';
 import 'trainer_state.dart';
 import 'trainer_words.dart';
+import 'training_choices.dart';
 import 'training_head.dart';
 import 'training_rows.dart';
 import 'training_selection.dart';
@@ -57,6 +60,14 @@ class _TrainingHomeState extends State<TrainingHome> {
   final _search = TextEditingController();
   var _query = '';
   var _picked = _Showing.chapters;
+
+  /// Whether the gear has its options up in place of the list.
+  var _optionsUp = false;
+
+  void _showOptions(bool on) {
+    if (!mounted) return;
+    setState(() => _optionsUp = on);
+  }
 
   @override
   void dispose() {
@@ -118,11 +129,11 @@ class _TrainingHomeState extends State<TrainingHome> {
               TrainingHead(
                 trainer: _trainer,
                 bookChip: widget.bookChip,
-                menu: TrainingMenu(
-                  trainer: _trainer,
-                  ready: _ready,
-                  listsLines: _showing == _Showing.lines,
-                  onSettings: widget.onSettings,
+                gear: ToolButton(
+                  icon: AppIcons.settings,
+                  tooltip: _optionsUp ? 'Show the lines' : 'Training options',
+                  selected: _optionsUp,
+                  onPressed: () => _showOptions(!_optionsUp),
                 ),
               ),
               TrainingStart(
@@ -132,17 +143,28 @@ class _TrainingHomeState extends State<TrainingHome> {
               ),
               ..._problems(progress),
               const SizedBox(height: Space.m),
-              if (_lists.length > 1 || _searchable) ...[
-                _toolbar(progress),
-                const SizedBox(height: Space.s),
+              if (_optionsUp)
+                Expanded(
+                  child: TrainingChoices(
+                    trainer: _trainer,
+                    ready: _ready,
+                    onDone: () => _showOptions(false),
+                    onSettings: widget.onSettings,
+                  ),
+                )
+              else ...[
+                if (_lists.length > 1 || _searchable) ...[
+                  _toolbar(progress),
+                  const SizedBox(height: Space.s),
+                ],
+                Expanded(
+                  child: switch (_showing) {
+                    _Showing.chapters => _chapters(),
+                    _Showing.lines => _lines(progress),
+                    _Showing.mistakes => _mistakes(progress),
+                  },
+                ),
               ],
-              Expanded(
-                child: switch (_showing) {
-                  _Showing.chapters => _chapters(),
-                  _Showing.lines => _lines(progress),
-                  _Showing.mistakes => _mistakes(progress),
-                },
-              ),
             ],
           ),
         ),

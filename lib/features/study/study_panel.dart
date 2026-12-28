@@ -2,31 +2,22 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../chess/pgn/chapter_line.dart';
-import '../../chess/pgn/study.dart';
-import '../../chess/pgn/study_cleanup.dart';
 import '../../storage/chapter_files.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/column_top.dart';
-import '../../ui/confirm_dialog.dart';
-import '../../ui/file_names.dart';
 import '../../ui/list_message.dart';
 import '../../ui/list_row.dart';
-import '../../ui/menu_entry.dart';
-import '../../ui/name_dialog.dart';
 import '../../ui/pane_header.dart';
 import '../../ui/row_actions.dart';
 import '../../ui/searched_scroll.dart';
 import '../../ui/status_bar.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
-import '../../workspace/board/board_editor.dart';
 import '../../workspace/document/document_session.dart';
-import 'chapter_dialogs.dart';
-import 'chapter_position_dialog.dart';
 import 'studies.dart';
 import 'studies_state.dart';
 import 'study_actions.dart';
+import 'study_chapter_edits.dart';
 import 'study_chapter_list.dart';
 import 'study_commands.dart';
 import 'study_recovery_dialog.dart';
@@ -47,6 +38,7 @@ class StudyPanel extends StatefulWidget {
     required this.session,
     required this.onOpen,
     this.onTrain,
+    this.onAddToStudy,
     this.onLichessLogin,
   });
 
@@ -54,6 +46,9 @@ class StudyPanel extends StatefulWidget {
   final DocumentSession session;
   final OpenChapter onOpen;
   final VoidCallback? onTrain;
+
+  /// See [StudyChapterEdits.onAddToStudy].
+  final VoidCallback? onAddToStudy;
 
   /// The Lichess login, for a send that needs one; true once logged in.
   final Future<bool> Function(BuildContext)? onLichessLogin;
@@ -148,162 +143,8 @@ class _StudyPanelState extends State<StudyPanel> {
     }
   }
 
-  ChapterLine? _line(StudyChapter chapter) =>
-      widget.session.chapter?.lines.elementAtOrNull(chapter.index);
-  bool _same(StudyChapter chapter, ChapterLine line) =>
-      mounted && identical(_line(chapter), line);
-  Future<void> _tags(StudyChapter chapter) async {
-    final line = _line(chapter);
-    if (line == null) return;
-    final study = widget.session.chapter;
-    final values = await showStudyTags(
-      context,
-      line.tags,
-      study: study == null ? '' : studyNameOf(study),
-    );
-    if (values == null || !_same(chapter, line)) return;
-    _edited(setStudyTags(widget.session, chapter.index, values));
-    // A chapter still called `Chapter N` takes its players' names, as
-    // Lichess names a game it imports.
-    final white = values['White']?.trim() ?? '';
-    final black = values['Black']?.trim() ?? '';
-    if (_numbered.hasMatch(chapter.name) &&
-        white.isNotEmpty &&
-        black.isNotEmpty) {
-      _edited(
-        renameStudyChapter(
-          widget.session,
-          index: chapter.index,
-          name: '$white - $black',
-        ),
-      );
-    }
-  }
-
-  static final _numbered = RegExp(r'^Chapter \d+$');
-
-  Future<void> _root(StudyChapter chapter) async {
-    final line = _line(chapter);
-    final tree = line?.tree;
-    if (tree == null) return;
-    final root = await showBoardEditor(
-      context,
-      initial: tree.rootFen,
-      title: 'Set starting position',
-    );
-    if (root == null || !mounted || !_same(chapter, line!)) return;
-    final count = studyContentCount(tree);
-    if (count.moves > 0) {
-      final yes = await confirmAction(
-        context,
-        title: 'Replace starting position?',
-        message:
-            'Replace the starting position of "${chapter.name}" and remove its ${count.moves == 1 ? '1 move' : '${count.moves} moves'}? This edit can be undone.',
-        confirm: 'Replace position',
-      );
-      if (!yes || !_same(chapter, line)) return;
-    }
-    _edited(setStudyRoot(widget.session, chapter.index, root));
-  }
-
-  Future<void> _clean(StudyChapter chapter, {required bool annotations}) async {
-    final line = _line(chapter);
-    final tree = line?.tree;
-    if (tree == null) return;
-    final count = studyContentCount(tree);
-    final yes = await confirmAction(
-      context,
-      title: annotations ? 'Clear annotations?' : 'Clear variations?',
-      message: annotations
-          ? 'Remove ${count.comments == 1 ? '1 comment' : '${count.comments} comments'} and all glyphs and shapes from "${chapter.name}"? The moves stay.'
-          : 'Remove ${count.sidelines == 1 ? '1 sideline move and its' : '${count.sidelines} sideline moves and their'} annotations from "${chapter.name}"? The main line and its notes stay.',
-      confirm: 'Clear',
-    );
-    if (!yes || !_same(chapter, line!)) return;
-    _edited(
-      clearStudyContent(
-        widget.session,
-        chapter.index,
-        annotations: annotations,
-      ),
-    );
-  }
-
-  Future<void> _renameChapter(StudyChapter chapter) async {
-    final name = await showNameDialog(
-      context,
-      title: 'Rename chapter',
-      label: 'Chapter name',
-      confirm: 'Rename',
-      initial: chapter.name,
-      validator: chapterNameProblem,
-    );
-    if (name == null || name == chapter.name || !mounted) return;
-    _edited(
-      renameStudyChapter(widget.session, index: chapter.index, name: name),
-    );
-  }
-
-  Future<void> _deleteChapter(StudyChapter chapter) async {
-    if (_studies.chapters.length <= 1) {
-      _say('A study needs at least one chapter.');
-      return;
-    }
-    final yes = await confirmAction(
-      context,
-      title: 'Delete chapter “${chapter.name}”?',
-      message:
-          'Its moves and comments go with it. The rest of the study is '
-          'untouched.',
-      confirm: 'Delete',
-    );
-    if (!yes || !mounted) return;
-    _edited(deleteStudyChapter(widget.session, index: chapter.index));
-  }
-
-  /// A chapter edit says nothing when it happened, and one sentence when it
-  /// did not.
-  void _edited(String? refusal) {
-    if (refusal != null) _say(refusal);
-  }
-
-  Future<void> _moveTo(StudyChapter chapter) async {
-    final line = _line(chapter);
-    if (line == null) return;
-    final to = await showChapterPosition(
-      context,
-      chapter.ordinal,
-      _studies.chapters.length,
-    );
-    if (to == null || !_same(chapter, line)) return;
-    _edited(
-      moveStudyChapter(
-        widget.session,
-        index: chapter.index,
-        by: to - chapter.ordinal,
-      ),
-    );
-  }
-
-  ChapterActions _actionsFor(StudyChapter chapter) => (
-    rename: () => _renameChapter(chapter),
-    tags: () => unawaited(_tags(chapter)),
-    root: () => unawaited(_root(chapter)),
-    clearAnnotations: () => unawaited(_clean(chapter, annotations: true)),
-    clearVariations: () => unawaited(_clean(chapter, annotations: false)),
-    face: (side) => _edited(
-      setStudyChapterOrientation(
-        widget.session,
-        index: chapter.index,
-        orientation: side,
-      ),
-    ),
-    move: (by) =>
-        _edited(moveStudyChapter(widget.session, index: chapter.index, by: by)),
-    copyPgn: () => _commands.copy(_studies.pgnOfChapter(chapter.index)),
-    remove: () => _deleteChapter(chapter),
-    moveTo: () => _moveTo(chapter),
-  );
+  StudyChapterEdits get _edits =>
+      StudyChapterEdits(_commands, onAddToStudy: widget.onAddToStudy);
 
   @override
   Widget build(BuildContext context) {
@@ -312,115 +153,43 @@ class _StudyPanelState extends State<StudyPanel> {
       builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _header(context),
+          _header(),
           Expanded(child: _body(context)),
-          // In the menu of the list, but for a restore that waits for the
-          // player.
+          // In the File menu, but for a restore that waits for the player.
           if (_studies.canRetryRestore)
             ColumnFoot(
               icon: AppIcons.restore,
               label: 'Deleted studies · restore pending',
-              onPressed: _studies.busy ? null : _showDeleted,
+              onPressed: _studies.busy
+                  ? null
+                  : () => showStudyRecovery(context, _studies),
             ),
         ],
       ),
     );
   }
 
-  void _showDeleted() => showStudyRecovery(context, _studies);
-
   /// The study whose chapters are listed; null while the studies are.
   ChapterRef? get _shown => _choosingStudy ? null : _studies.open;
 
-  Widget _header(BuildContext context) {
-    final commands = _commands;
-    return switch (_shown) {
-      final study? => PaneHeader(
-        study.name,
-        leading: ToolButton(
-          icon: AppIcons.back,
-          tooltip: 'Back to studies',
-          onPressed: () => setState(() => _choosingFrom = study.path),
-        ),
-        actions: [
-          RowActions(
-            tooltip: 'Study actions',
-            children: _studyActions(context, commands),
-          ),
-        ],
-        trailing: widget.onTrain == null
-            ? null
-            : ColumnAction(
-                label: 'Train',
-                tooltip: 'Train every chapter of the study',
-                onPressed: _studies.busy ? null : widget.onTrain,
-              ),
+  Widget _header() => switch (_shown) {
+    final study? => PaneHeader(
+      study.name,
+      leading: ToolButton(
+        icon: AppIcons.back,
+        tooltip: 'Back to studies',
+        onPressed: () => setState(() => _choosingFrom = study.path),
       ),
-      null => PaneHeader(
-        'Your studies',
-        actions: [
-          RowActions(
-            tooltip: 'More actions',
-            children: [
-              _import(commands),
-              rowAction(
-                'Deleted studies',
-                _showDeleted,
-                busy: _studies.busy,
-                icon: AppIcons.restore,
-              ),
-            ],
-          ),
-        ],
-      ),
-    };
-  }
-
-  MenuEntry _import(StudyCommands commands) => rowAction(
-    'Import chapters',
-    () => unawaited(commands.importInto(context)),
-    busy: commands.busy,
-    icon: AppIcons.open,
-  );
-
-  /// What is done to the whole study: what comes in and goes out, then the
-  /// file itself.
-  List<Widget> _studyActions(BuildContext context, StudyCommands commands) {
-    MenuEntry entry(String label, IconData icon, VoidCallback run) =>
-        rowAction(label, run, busy: commands.busy, icon: icon);
-    return [
-      _import(commands),
-      if (commands.canSend)
-        entry(
-          'Send to Lichess',
-          AppIcons.send,
-          () => unawaited(commands.send(context)),
-        ),
-      entry(
-        'Rename study',
-        AppIcons.edit,
-        () => unawaited(commands.rename(context)),
-      ),
-      entry(
-        'Export study PGN',
-        AppIcons.saveCopy,
-        () => unawaited(commands.exportPgn(context)),
-      ),
-      entry(
-        'Copy study PGN',
-        AppIcons.copy,
-        () => unawaited(commands.copyOpen()),
-      ),
-      // A study has one write pending at a time: its save or its rename.
-      if (commands.retry case final retry?)
-        rowAction('Retry save', retry, busy: commands.busy),
-      entry(
-        'Delete study',
-        AppIcons.delete,
-        () => unawaited(commands.deleteOpen(context)),
-      ),
-    ];
-  }
+      trailing: widget.onTrain == null
+          ? null
+          : ColumnAction(
+              label: 'Train',
+              tooltip: 'Train every chapter of the study',
+              onPressed: _studies.busy ? null : widget.onTrain,
+            ),
+    ),
+    null => const PaneHeader('Your studies'),
+  };
 
   Widget _body(BuildContext context) => switch (_studies.state) {
     StudiesLoading() => const ListMessage.loading(
@@ -447,10 +216,15 @@ class _StudyPanelState extends State<StudyPanel> {
         active: _studies.openChapter,
         busy: _studies.busy,
         onOpen: (index) => widget.onOpen(study, index),
-        actionsFor: _actionsFor,
-        onReorder: (from, to) => _edited(
-          moveStudyChapter(widget.session, index: from, by: to - from),
-        ),
+        menuFor: (chapter) => _edits.rows(context, chapter),
+        onReorder: (from, to) {
+          final refused = moveStudyChapter(
+            widget.session,
+            index: from,
+            by: to - from,
+          );
+          if (refused != null) _say(refused);
+        },
         onNew: () => unawaited(commands.addChapter(context)),
       );
     }
@@ -515,6 +289,7 @@ class _StudyPanelState extends State<StudyPanel> {
             widget.onOpen(study, 0);
           },
           onCopyPgn: () => unawaited(commands.copyOpen()),
+          onRename: () => unawaited(commands.renameStudy(context, study)),
           onDelete: () => unawaited(commands.delete(context, study)),
         );
       },
@@ -531,6 +306,7 @@ class StudyRow extends StatelessWidget {
     required this.busy,
     required this.onOpen,
     required this.onCopyPgn,
+    required this.onRename,
     required this.onDelete,
   });
 
@@ -542,6 +318,7 @@ class StudyRow extends StatelessWidget {
   final bool busy;
   final VoidCallback onOpen;
   final VoidCallback onCopyPgn;
+  final VoidCallback onRename;
   final VoidCallback onDelete;
 
   @override
@@ -549,14 +326,11 @@ class StudyRow extends StatelessWidget {
     selected: open,
     onTap: onOpen,
     menu: [
+      rowAction('Rename study', onRename, busy: busy, icon: AppIcons.edit),
       // Only the open study's text is in hand; another one would have to be
       // read from disk first.
-      rowAction(
-        'Copy study PGN',
-        onCopyPgn,
-        busy: busy || !open,
-        icon: AppIcons.copy,
-      ),
+      if (open)
+        rowAction('Copy study PGN', onCopyPgn, busy: busy, icon: AppIcons.copy),
       rowAction('Delete study', onDelete, busy: busy, icon: AppIcons.delete),
     ],
     child: Tooltip(

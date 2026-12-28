@@ -1,3 +1,4 @@
+import 'package:chess_auto_prep/features/study/study_chapter_list.dart';
 import 'package:chess_auto_prep/features/study/study_panel.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_file_import.dart';
@@ -6,8 +7,10 @@ import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/menus.dart';
 import '../../support/status_host.dart';
 import '../../support/study_fixture.dart';
+import '../../support/study_menu.dart';
 import '../../support/viewer_fixture.dart';
 
 /// About as wide as the list pane opens.
@@ -34,10 +37,14 @@ void main() {
               alignment: Alignment.topLeft,
               child: SizedBox(
                 width: _panelWidth,
-                child: StudyPanel(
-                  studies: study.studies,
-                  session: study.session,
+                child: StudyUnderMenu(
+                  study: study,
                   onOpen: (ref, chapter) => opened.add((ref, chapter)),
+                  child: StudyPanel(
+                    studies: study.studies,
+                    session: study.session,
+                    onOpen: (ref, chapter) => opened.add((ref, chapter)),
+                  ),
                 ),
               ),
             ),
@@ -92,8 +99,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    await tester.tap(find.byTooltip('Chapter actions').first);
-    await tester.pumpAndSettle();
+    await openRowMenu(tester, find.byType(ChapterRow).first);
     await tester.tap(find.text('PGN tags'));
     await tester.pumpAndSettle();
     // White, Black, then Result: the game's own tags come first.
@@ -124,8 +130,7 @@ void main() {
     study.dispose();
     study = await openStudy(typed, name: 'Plane games');
     await pump(tester);
-    await tester.tap(find.byTooltip('Chapter actions').first);
-    await tester.pumpAndSettle();
+    await openRowMenu(tester, find.byType(ChapterRow).first);
     await tester.tap(find.text('PGN tags'));
     await tester.pumpAndSettle();
     final keys = find.widgetWithText(TextField, 'Tag');
@@ -163,8 +168,7 @@ void main() {
 
   testWidgets('the row menu renames a chapter', (tester) async {
     await pump(tester);
-    await tester.tap(find.byTooltip('Chapter actions').first);
-    await tester.pumpAndSettle();
+    await openRowMenu(tester, find.byType(ChapterRow).first);
     await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Rooks');
@@ -177,8 +181,7 @@ void main() {
   testWidgets('a chapter name is no file name: a colon, a question mark and '
       'a trailing dot are kept', (tester) async {
     await pump(tester);
-    await tester.tap(find.byTooltip('Chapter actions').first);
-    await tester.pumpAndSettle();
+    await openRowMenu(tester, find.byType(ChapterRow).first);
     await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
     const name = 'Sicilian Defense: Najdorf 6.Bg5, why not 12...Nxe4? Ch 3.';
@@ -191,8 +194,7 @@ void main() {
 
   testWidgets('invalid Lichess links explain how to recover', (tester) async {
     await pump(tester);
-    await tester.tap(find.byTooltip('Study actions'));
-    await tester.pumpAndSettle();
+    await openMenuOver(tester);
     await tester.tap(find.text('Import chapters'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lichess URL'));
@@ -208,8 +210,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    await tester.tap(find.byTooltip('Study actions'));
-    await tester.pumpAndSettle();
+    await openMenuOver(tester);
     await tester.tap(find.text('Import chapters'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lichess URL'));
@@ -275,8 +276,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    await tester.tap(find.byTooltip('Chapter actions').first);
-    await tester.pumpAndSettle();
+    await openRowMenu(tester, find.byType(ChapterRow).first);
     await tester.tap(find.text('Move to position'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '2');
@@ -301,8 +301,7 @@ void main() {
       importer: importer,
     );
     await pump(tester);
-    await tester.tap(find.byTooltip('Study actions'));
-    await tester.pumpAndSettle();
+    await openMenuOver(tester);
     await tester.tap(find.text('Import chapters'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Choose PGN file'));
@@ -333,8 +332,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    await tester.tap(find.byTooltip('Study actions'));
-    await tester.pumpAndSettle();
+    await openMenuOver(tester);
     await tester.tap(find.text('Import chapters'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Paste PGN'));
@@ -366,8 +364,7 @@ void main() {
     await pump(tester);
     await tester.tap(find.byTooltip('Back to studies'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('More actions'));
-    await tester.pumpAndSettle();
+    await openMenuOver(tester);
     await tester.tap(find.text('Deleted studies'));
     await tester.pumpAndSettle();
     expect(find.text('No deleted studies.'), findsOneWidget);

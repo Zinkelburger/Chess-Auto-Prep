@@ -6,10 +6,9 @@ const columnLineHeight = 40.0;
 /// A search field in a list column, as tall as a button in its line.
 const columnSearchHeight = 36.0;
 
-/// The buttons at the end of the search line, and the `⋯` that ends a row:
-/// narrower than a button in a bar, for the name beside them has the room.
+/// The buttons at the end of the search line: narrower than a button in a bar,
+/// for the field beside them has the room.
 const columnButtonSize = 32.0;
-const rowMenuWidth = 28.0;
 
 /// The `«` that ends a column's top line, and the rail that stands in for a
 /// hidden column.

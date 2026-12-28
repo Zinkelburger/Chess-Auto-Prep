@@ -70,7 +70,7 @@ class SearchLine extends StatelessWidget {
   final String hint;
   final ValueChanged<String> onChanged;
 
-  /// [ColumnButton]s: the filter, the `+`, then a `⋯` if there is one.
+  /// [ColumnButton]s: the filter, then the `+`.
   final List<Widget> actions;
 
   @override

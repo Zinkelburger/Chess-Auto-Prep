@@ -119,10 +119,8 @@ void main() {
           reason: 'a short pane rates without the question',
         );
         // Too short for its wrapped buttons, the narrow pane scrolls whole.
-        await tester.ensureVisible(find.byTooltip('Line actions'));
-        await tester.tap(find.byTooltip('Line actions'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('View moves and notes'));
+        await tester.ensureVisible(find.text('Show line'));
+        await tester.tap(find.text('Show line'));
         await tester.pumpAndSettle();
         expect(find.text('Hide'), findsOneWidget);
         expect(tester.takeException(), isNull);

@@ -19,6 +19,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/library_fixture.dart';
+import '../support/menus.dart';
 import '../support/scripted_files.dart';
 import '../support/status_host.dart';
 
@@ -90,18 +91,15 @@ void main() {
       if (row.selected) row.line.name,
   ];
 
-  /// The `⋯` of a line's row, the first or the last.
-  Finder lineMenu({bool first = false}) => find.descendant(
-    of: first ? find.byType(LineRow).first : find.byType(LineRow).last,
-    matching: find.byTooltip('Actions'),
-  );
+  /// A line's row, the first or the last.
+  Finder lineRow({bool first = false}) =>
+      first ? find.byType(LineRow).first : find.byType(LineRow).last;
 
   testWidgets('changing chapter during naming leaves both files alone', (
     tester,
   ) async {
     await show(tester);
-    await tester.tap(lineMenu());
-    await tester.pumpAndSettle();
+    await openRowMenu(tester, lineRow());
     await tester.tap(find.text('Move to chapter'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('New chapter'));
@@ -121,8 +119,7 @@ void main() {
     tester,
   ) async {
     await show(tester);
-    await tester.tap(lineMenu());
-    await tester.pumpAndSettle();
+    await openRowMenu(tester, lineRow());
     await tester.tap(find.text('Move to chapter'));
     await tester.pumpAndSettle();
     expect(renameLine(fixture.session, 0, 'Edited sibling'), isNull);
@@ -161,8 +158,7 @@ void main() {
   testWidgets('a rename backed out of changes nothing', (tester) async {
     await show(tester);
     final before = fixture.session.chapter!.lines.first.tags.toString();
-    await tester.tap(lineMenu(first: true));
-    await tester.pumpAndSettle();
+    await openRowMenu(tester, lineRow(first: true));
     await tester.tap(find.text('Rename line'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
@@ -173,8 +169,7 @@ void main() {
 
   testWidgets('a rename to the same name changes nothing', (tester) async {
     await show(tester);
-    await tester.tap(lineMenu(first: true));
-    await tester.pumpAndSettle();
+    await openRowMenu(tester, lineRow(first: true));
     await tester.tap(find.text('Rename line'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Rename'));
@@ -219,8 +214,7 @@ void main() {
   ) async {
     await show(tester);
     fixture.store.saves.add(const IoFailure('read-only disk'));
-    await tester.tap(lineMenu());
-    await tester.pumpAndSettle();
+    await openRowMenu(tester, lineRow());
     await tester.tap(find.text('Move to chapter'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sidelines').last);
@@ -246,13 +240,7 @@ void main() {
     );
 
     Future<void> menuOf(WidgetTester tester, String chapter) async {
-      await tester.tap(
-        find.descendant(
-          of: find.widgetWithText(ChapterRow, chapter),
-          matching: find.byTooltip('Actions'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await openRowMenu(tester, find.widgetWithText(ChapterRow, chapter));
     }
 
     testWidgets('is in the menu of every chapter, open or not', (tester) async {

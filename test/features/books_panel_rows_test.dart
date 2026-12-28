@@ -317,8 +317,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(books.chosen?.name, 'Club');
     expect(find.text('Use'), findsNothing, reason: 'it is in use');
-    await tester.tap(find.byTooltip('Book actions'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Stop using'));
     await tester.pumpAndSettle();
     expect(books.chosen, isNull);

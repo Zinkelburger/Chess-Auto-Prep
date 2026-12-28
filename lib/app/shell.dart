@@ -179,13 +179,13 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   /// two modes, and so are Repertoires on Train and off it.
   (ModeView, bool)? _shown;
 
-  /// The last [WorkspaceRequests.booksAsked] the list column answered.
-  int _booksShown = 0;
+  /// The last [WorkspaceRequests.listAsked] the list column answered.
+  int _listAnswered = 0;
 
   void _requestsChanged() {
     _modeMayHaveChanged();
-    if (_booksShown == _requests.booksAsked) return;
-    _booksShown = _requests.booksAsked;
+    if (_listAnswered == _requests.listAsked) return;
+    _listAnswered = _requests.listAsked;
     _columns.showList();
   }
 
@@ -372,7 +372,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     _sitting.check();
     _puzzle.check();
     _shown = (_view, _requests.onPage);
-    _booksShown = _requests.booksAsked;
+    _listAnswered = _requests.listAsked;
     _aimTraining();
     // The mode the window opens on is entered as one switched to is: its
     // side of `Read | Edit` decides what a move on the board does, and its

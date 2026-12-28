@@ -33,7 +33,7 @@ Future<T?> showOptionsDialog<T extends Object>(
             ListRow(
               selected: value == current,
               onTap: () => Navigator.of(context).pop(value),
-              child: Align(alignment: Alignment.centerLeft, child: Text(label)),
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
         ],
       ),
@@ -46,3 +46,21 @@ Future<T?> showOptionsDialog<T extends Object>(
     ],
   ),
 );
+
+/// Does the one of [ways] the user picks from a dialog called [title], each
+/// under the name of what it is done to (`Chapter: Main`); with one way there
+/// is nothing to ask. One row of a menu is then enough for renaming, moving or
+/// deleting whichever of the open things is meant.
+Future<void> chooseWhich(
+  BuildContext context, {
+  required String title,
+  required List<(VoidCallback, String)> ways,
+}) async {
+  if (ways.length == 1) return ways.single.$1();
+  final run = await showOptionsDialog<VoidCallback>(
+    context,
+    title: title,
+    options: ways,
+  );
+  run?.call();
+}

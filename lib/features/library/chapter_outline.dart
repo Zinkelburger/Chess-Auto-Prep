@@ -293,6 +293,15 @@ final class ChapterOutline extends ChangeNotifier {
   /// row. A step forward usually costs one: see [_followTheCursor].
   ValueListenable<bool> isCurrent(int game) => _currentRows.of(game);
 
+  /// The line the cursor is inside, whatever the search is showing; the first
+  /// of them where several play the moves to it, as [isCurrent] says.
+  OutlineLine? get current {
+    for (final line in _lines) {
+      if (line.game == _current.value) return line;
+    }
+    return null;
+  }
+
   /// What the line at [game] is called now, whatever the search is showing,
   /// or null when the chapter has no such line any more.
   String? nameOf(int game) {

@@ -19,8 +19,10 @@ import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/document/document_saver.dart';
 import 'package:chess_auto_prep/workspace/document/document_session.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/menus.dart';
 import '../../support/my_games_fixture.dart';
 import '../../support/scripted_store.dart';
 import '../../support/tactics_fixture.dart';
@@ -120,14 +122,21 @@ void main() {
       MaterialApp(
         theme: darkTheme(),
         home: Scaffold(
-          body: Column(
-            children: [
-              MyGamesBlock(games: games, primary: primary),
-              ListenableBuilder(
-                listenable: games,
-                builder: (_, _) => TimeControls(games: games),
-              ),
-            ],
+          body: UnderMenu(
+            actions: (context) => myGamesActions(
+              games,
+              onAccounts: () => unawaited(editAccounts(context, games)),
+              onAddPgn: () {},
+            ),
+            child: Column(
+              children: [
+                MyGamesBlock(games: games, primary: primary),
+                ListenableBuilder(
+                  listenable: games,
+                  builder: (_, _) => TimeControls(games: games),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -150,10 +159,9 @@ void main() {
             .first,
       );
 
-  /// Opens the column's ⋯ and gives its accounts entry.
+  /// Opens the File menu's rows and gives its accounts entry.
   Future<Finder> accountsEntry(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('More actions'));
-    await tester.pumpAndSettle();
+    await openMenuOver(tester);
     return find.widgetWithText(MenuItemButton, 'My accounts');
   }
 
@@ -254,7 +262,7 @@ void main() {
       tester.widget<MenuItemButton>(await accountsEntry(tester)).onPressed,
       isNull,
     );
-    await tester.tap(find.byTooltip('More actions'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(
       find.byTooltip(

@@ -25,19 +25,19 @@ List<Widget> chapterActions(
 }) => [
   rowAction(
     'Rename',
-    () => _rename(context, library, chapter),
+    () => renameChapterFile(context, library, chapter),
     busy: library.busy,
     icon: AppIcons.edit,
   ),
   rowAction(
     'Move to',
-    () => _move(context, library, chapter),
+    () => moveChapterFile(context, library, chapter),
     busy: library.busy,
   ),
   ?chapterHistory(context, library, chapter, onRestored: onRestored),
   rowAction(
     'Delete',
-    () => _delete(context, library, chapter),
+    () => deleteChapterFile(context, library, chapter),
     busy: library.busy,
     icon: AppIcons.delete,
   ),
@@ -54,12 +54,12 @@ Widget? chapterHistory(
     ? null
     : rowAction(
         'Version history',
-        () => _history(context, library, chapter, onRestored),
+        () => showChapterHistory(context, library, chapter, onRestored),
         busy: library.busy,
         icon: AppIcons.history,
       );
 
-Future<void> _rename(
+Future<void> renameChapterFile(
   BuildContext context,
   Library library,
   ChapterRef chapter,
@@ -84,7 +84,7 @@ Future<void> _rename(
 
 /// The repertoires this chapter is not already in, picked from a searchable
 /// list rather than a menu of every one of them.
-Future<void> _move(
+Future<void> moveChapterFile(
   BuildContext context,
   Library library,
   ChapterRef chapter,
@@ -111,7 +111,7 @@ Future<void> _move(
   );
 }
 
-Future<void> _delete(
+Future<void> deleteChapterFile(
   BuildContext context,
   Library library,
   ChapterRef chapter,
@@ -137,7 +137,7 @@ Future<void> _delete(
   );
 }
 
-Future<void> _history(
+Future<void> showChapterHistory(
   BuildContext context,
   Library library,
   ChapterRef chapter,

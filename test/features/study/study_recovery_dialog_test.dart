@@ -10,9 +10,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/menus.dart';
 import '../../support/scripted_store.dart';
 import '../../support/status_host.dart';
 import '../../support/study_fixture.dart';
+import '../../support/study_menu.dart';
 
 const _deletedText = '''
 [Event "Openings: Alpha"]
@@ -49,10 +51,14 @@ void main() {
         theme: darkTheme(),
         home: Scaffold(
           body: StatusHost(
-            child: StudyPanel(
-              studies: study.studies,
-              session: study.session,
+            child: StudyUnderMenu(
+              study: study,
               onOpen: (_, _) {},
+              child: StudyPanel(
+                studies: study.studies,
+                session: study.session,
+                onOpen: (_, _) {},
+              ),
             ),
           ),
         ),
@@ -61,8 +67,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Back to studies'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('More actions'));
-    await tester.pumpAndSettle();
+    await openMenuOver(tester);
     await tester.tap(find.text('Deleted studies'));
     await tester.pumpAndSettle();
   }

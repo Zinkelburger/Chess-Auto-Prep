@@ -1,10 +1,12 @@
 import 'dart:math' show max;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import 'app_keys.dart';
+import 'app_menu.dart';
 import 'list_sizes.dart';
-import 'row_actions.dart';
+import 'menu_entry.dart';
 import 'theme.dart';
 
 /// The extent a list gives each row [height] tall at the normal text size.
@@ -69,13 +71,9 @@ class RowLine extends StatelessWidget {
 
 /// One row of a list: a fixed height, the whole row a click target, the
 /// selected row filled in Selection Grey and lines picked among several
-/// tinted, a hairline between it and the next. With a [menu], the row ends in
-/// its `⋯` button, and a right click or Shift+F10 opens the same menu.
-///
-/// The `⋯` shows on the row the pointer or the keyboard is on and on the
-/// selected one, so a list is its names and not a column of buttons. Its
-/// room is kept on every row, so no words move as it comes, and a screen
-/// reader finds it on all of them.
+/// tinted, a hairline between it and the next. A right click, Shift+F10 or the
+/// Menu key opens its [menu], if it has one, and nothing on the row says so:
+/// what is in it is in the top bar too, for the thing that is open.
 ///
 /// Every list in the app is built from these, so a selected row, a hovered
 /// one and a row's actions look and behave the same everywhere.
@@ -89,12 +87,11 @@ class ListRow extends StatefulWidget {
     this.menu,
     this.menuTooltip = 'Actions',
     this.height = listRowHeight,
-    this.padding,
+    this.padding = const EdgeInsets.symmetric(horizontal: Space.m),
     this.line = true,
   });
 
-  /// What the row says, usually a [Row]; it takes the width the menu
-  /// button leaves.
+  /// What the row says, usually a [Row], as wide as the row.
   final Widget child;
 
   /// This is the thing open, on the board or in the pane beside the list.
@@ -105,20 +102,19 @@ class ListRow extends StatefulWidget {
 
   final VoidCallback? onTap;
 
-  /// The row's actions, usually from `rowAction`; null for a row without
-  /// any.
+  /// The row's actions, usually from `rowAction` or `menuEntries`; null for a
+  /// row without any.
   final List<Widget>? menu;
 
-  /// What the `⋯` button says it opens.
+  /// What a screen reader calls the way to the menu.
   final String menuTooltip;
 
   /// The row's fixed height at the normal text size; null for a row inside
   /// a list that sets the extent itself, or one as tall as its words.
   final double? height;
 
-  /// The room around the words; by default a small inset on the left and,
-  /// with a menu, a smaller one on the right.
-  final EdgeInsetsGeometry? padding;
+  /// The room around the words.
+  final EdgeInsetsGeometry padding;
 
   /// Whether a hairline ends it: not where rows stand in columns.
   final bool line;
@@ -129,73 +125,29 @@ class ListRow extends StatefulWidget {
 
 class _ListRowState extends State<ListRow> {
   final _menu = MenuController();
-  final _button = GlobalKey();
 
-  /// What brings the `⋯` out, beside the row being the selected one.
-  bool _pointed = false;
-  bool _focused = false;
-  bool _menuOpen = false;
-
-  @override
-  void didUpdateWidget(ListRow old) {
-    super.didUpdateWidget(old);
-    // What would say that these are over goes with the menu.
-    if (widget.menu == null) _pointed = _focused = _menuOpen = false;
-  }
-
-  void _set(VoidCallback change) {
-    if (mounted) setState(change);
-  }
-
-  /// The menu, opened where the pointer is when it has one.
+  /// The menu, opened where the pointer is when it has one, else under the
+  /// row.
   void _open([Offset? global]) {
     if (widget.menu == null) return;
-    final box = _button.currentContext?.findRenderObject();
-    if (global == null || box is! RenderBox) {
-      _menu.open();
-      return;
-    }
-    _menu.open(position: box.globalToLocal(global));
+    final box = context.findRenderObject();
+    _menu.open(
+      position: global != null && box is RenderBox
+          ? box.globalToLocal(global)
+          : null,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final menu = widget.menu;
-    final padding =
-        widget.padding ??
-        EdgeInsets.only(
-          left: Space.m,
-          right: menu == null ? Space.m : Space.xs,
-        );
     Widget content = Padding(
-      padding: padding,
-      // A row of a fixed height stands its words in the middle of it, with a
-      // menu or without.
-      child: menu == null && widget.height == null
+      padding: widget.padding,
+      // A row of a fixed height stands its words in the middle of it.
+      child: widget.height == null
           ? widget.child
-          : Row(
-              children: [
-                Expanded(child: widget.child),
-                if (menu != null)
-                  Opacity(
-                    opacity:
-                        widget.selected || _pointed || _focused || _menuOpen
-                        ? 1
-                        : 0,
-                    alwaysIncludeSemantics: true,
-                    child: RowActions(
-                      key: _button,
-                      controller: _menu,
-                      tooltip: widget.menuTooltip,
-                      extent: const Size(rowMenuWidth, columnButtonSize),
-                      onOpen: () => _set(() => _menuOpen = true),
-                      onClose: () => _set(() => _menuOpen = false),
-                      children: menu,
-                    ),
-                  ),
-              ],
-            ),
+          : Row(children: [Expanded(child: widget.child)]),
     );
     // Taller with larger text, so a two-line row never cuts its words.
     if (widget.height case final height?) {
@@ -216,23 +168,21 @@ class _ListRowState extends State<ListRow> {
       ),
     );
     if (menu != null) {
+      final button = row;
       row = CallbackShortcuts(
         bindings: AppKey.focusMenu.bind<VoidCallback>(_open),
-        child: Focus(
-          canRequestFocus: false,
-          skipTraversal: true,
-          includeSemantics: false,
-          onFocusChange: (within) => _set(() => _focused = within),
-          child: MouseRegion(
-            onEnter: (_) => _set(() => _pointed = true),
-            onExit: (_) => _set(() => _pointed = false),
-            child: row,
-          ),
+        child: AppMenu(
+          controller: _menu,
+          children: alignMenu(menu),
+          builder: (_, _, _) => button,
         ),
       );
     }
     return Semantics(
       selected: widget.selected,
+      customSemanticsActions: menu == null
+          ? null
+          : {CustomSemanticsAction(label: widget.menuTooltip): _open},
       child: widget.line ? RowLine(child: row) : row,
     );
   }

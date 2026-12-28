@@ -13,6 +13,7 @@ import '../features/my_games/games_list.dart';
 import '../features/my_games/my_games_actions.dart';
 import '../features/my_games/my_games_panel.dart';
 import '../features/my_games/my_games_part.dart';
+import '../features/my_games/puzzle_actions.dart';
 import '../features/my_games/puzzle_list.dart';
 import '../features/my_games/puzzle_pane.dart';
 import '../features/my_games/puzzle_trainer.dart';
@@ -230,7 +231,7 @@ final class MyGamesView extends ModeView {
 
   @override
   Widget list() => ListenableBuilder(
-    listenable: Listenable.merge([_requests, workspace.books]),
+    listenable: _requests,
     builder: (context, _) => MyGamesPanel(
       games: _training.myGames,
       set: _training.tactics,
@@ -238,7 +239,6 @@ final class MyGamesView extends ModeView {
       shown: _parts.part,
       onPart: _parts.turnTo,
       onPlay: _play,
-      tools: bookActions(context, workspace.books, onEdit: _requests.editBooks),
       child: _parts.part == MyGamesPart.puzzles ? _puzzleList() : _gamesList(),
     ),
   );
@@ -247,8 +247,14 @@ final class MyGamesView extends ModeView {
     set: _training.tactics,
     trainer: _puzzles,
     myGames: _training.myGames,
-    sources: _training.sources,
+    actions: _puzzleActions,
     onPlay: (puzzle) => _play(first: puzzle),
+  );
+
+  PuzzleActions get _puzzleActions => PuzzleActions(
+    set: _training.tactics,
+    trainer: _puzzles,
+    sources: _training.sources,
     onOpenGame: (puzzle) => unawaited(_openSource(puzzle)),
     onAddToStudy: (puzzle) => unawaited(_addGameToStudy(puzzle)),
   );
@@ -293,11 +299,15 @@ final class MyGamesView extends ModeView {
     onOpen: (puzzle) => unawaited(_openSource(puzzle)),
   );
 
-  /// No menu of its own: playing the puzzles, a game's included, and what is
-  /// done with a puzzle's game are on the column and its rows, and solving has
-  /// its buttons beside the board.
+  /// A menu of its own only for the puzzle on the board: solving it has its
+  /// buttons beside the board, and playing them is on the column.
   @override
-  List<TopMenu> get menus => const [TopMenu.file, TopMenu.board, TopMenu.view];
+  List<TopMenu> get menus => [
+    TopMenu.file,
+    TopMenu.board,
+    if (_setUp && _puzzles.up != null) TopMenu.puzzle,
+    TopMenu.view,
+  ];
 
   @override
   List<AppAction> actions(ModeMenu menu) => [
@@ -306,9 +316,12 @@ final class MyGamesView extends ModeView {
       onAccounts: menu.dialogs.accounts,
       onAddPgn: menu.dialogs.addPgn,
     ),
-    if (_setUp)
-      ...puzzleBoardActions(workspace.session)
-    else
+    // The book the games are read against.
+    ...bookActions(menu.context, workspace.books, onEdit: _requests.editBooks),
+    if (_setUp) ...[
+      ...puzzleBoardActions(workspace.session),
+      ..._puzzleActions.menu(menu.context),
+    ] else
       ...documentEntries(menu, board: false),
   ];
 }

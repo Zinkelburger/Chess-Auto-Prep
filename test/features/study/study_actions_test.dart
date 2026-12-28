@@ -9,8 +9,10 @@ import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/menus.dart';
 import '../../support/status_host.dart';
 import '../../support/study_fixture.dart';
+import '../../support/study_menu.dart';
 
 void main() {
   late StudyFixture study;
@@ -37,10 +39,14 @@ void main() {
         theme: darkTheme(),
         home: Scaffold(
           body: StatusHost(
-            child: StudyPanel(
-              studies: study.studies,
-              session: study.session,
+            child: StudyUnderMenu(
+              study: study,
               onOpen: (_, _) {},
+              child: StudyPanel(
+                studies: study.studies,
+                session: study.session,
+                onOpen: (_, _) {},
+              ),
             ),
           ),
         ),
@@ -50,8 +56,7 @@ void main() {
   }
 
   Future<void> studyAction(WidgetTester tester, String label) async {
-    await tester.tap(find.byTooltip('Study actions'));
-    await tester.pumpAndSettle();
+    await openMenuOver(tester);
     await tester.tap(find.text(label));
     await tester.pumpAndSettle();
   }

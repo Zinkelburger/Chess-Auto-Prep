@@ -12,8 +12,8 @@ import 'my_games_part.dart';
 import 'puzzle_trainer.dart';
 import 'tactics_set.dart';
 
-/// The My games column: one line with its name, the download, its `⋯` and
-/// the puzzles as one button, and under one switch what is listed: the games,
+/// The My games column: one line with its name, the download and the
+/// puzzles as one button, and under one switch what is listed: the games,
 /// the places they left the book, or the puzzles.
 ///
 /// What stands over the switch stays put whichever part is up, so the way
@@ -27,7 +27,6 @@ class MyGamesPanel extends StatefulWidget {
     required this.shown,
     required this.onPart,
     required this.onPlay,
-    this.tools = const [],
     required this.child,
   });
 
@@ -40,9 +39,6 @@ class MyGamesPanel extends StatefulWidget {
   /// Starts a sitting, goes on with the one waiting, or brings the puzzle
   /// on the board into view.
   final VoidCallback onPlay;
-
-  /// Menu rows for the book the games are read against: to switch or edit.
-  final List<Widget> tools;
 
   /// What [shown] lists.
   final Widget child;
@@ -97,12 +93,7 @@ class _MyGamesPanelState extends State<MyGamesPanel> {
     builder: (context, _) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MyGamesBlock(
-          games: widget.games,
-          primary: !_toPlay,
-          tools: widget.tools,
-          action: _play(),
-        ),
+        MyGamesBlock(games: widget.games, primary: !_toPlay, action: _play()),
         // Their own part says it in place of the list.
         if (widget.set.state is SetUnreadable &&
             widget.shown != MyGamesPart.puzzles)

@@ -50,7 +50,6 @@ void main() {
     'with every repertoire deleted, Deleted chapters is at the foot',
     (tester) async {
       await show(tester, []);
-      expect(find.byTooltip('More actions'), findsNothing);
       await tester.tap(find.text('Deleted chapters'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Back to repertoires'), findsOneWidget);
@@ -61,9 +60,8 @@ void main() {
     await show(tester, [
       folder('benko', ['Main']),
     ]);
-    await tester.tap(find.byTooltip('More actions'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Deleted chapters'));
+    expect(find.text('Deleted chapters'), findsNothing, reason: 'in File');
+    fixture.library.listDeleted(true);
     await tester.pumpAndSettle();
     expect(find.text('benko'), findsNothing);
     await tester.tap(find.byTooltip('Back to repertoires'));

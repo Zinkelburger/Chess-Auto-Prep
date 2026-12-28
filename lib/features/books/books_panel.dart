@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../storage/book_list.dart';
 import '../../storage/chapter_files.dart';
 import '../../ui/app_icons.dart';
+import '../../ui/column_top.dart';
 import '../../ui/confirm_dialog.dart';
 import '../../ui/list_message.dart';
 import '../../ui/list_row.dart';
@@ -346,6 +347,25 @@ class _BookEditorState extends State<_BookEditor> {
     key: ValueKey(book.id),
     selected: book.id == widget.book.id,
     onTap: () => widget.books.edit(book),
+    menu: [
+      rowAction(
+        _useLabel(book),
+        () => _use(book),
+        busy: widget.books.changingReferences,
+      ),
+      rowAction(
+        'Rename',
+        () => unawaited(_rename(context, widget.books, book)),
+        busy: widget.books.changingReferences,
+        icon: AppIcons.edit,
+      ),
+      rowAction(
+        'Delete',
+        () => unawaited(_delete(context, widget.books, book)),
+        busy: widget.books.changingReferences,
+        icon: AppIcons.delete,
+      ),
+    ],
     child: Row(
       children: [
         Expanded(child: Text(book.name, overflow: TextOverflow.ellipsis)),
@@ -355,53 +375,52 @@ class _BookEditorState extends State<_BookEditor> {
     ),
   );
 
+  bool _inUse(Book book) => widget.books.chosen?.id == book.id;
+  String _useLabel(Book book) => _inUse(book) ? 'Stop using' : 'Use';
+  void _use(Book book) => widget.books.activate(_inUse(book) ? null : book);
+
+  /// The book picked and what is done to it, all in sight: there is room.
   Widget _heading(BuildContext context) {
     final books = widget.books;
     final book = widget.book;
     final theme = Theme.of(context);
-    final inUse = books.chosen?.id == book.id;
+    final busy = books.changingReferences;
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.m, 0, Space.xs, 0),
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              book.name,
-              style: theme.textTheme.titleSmall,
-              overflow: TextOverflow.ellipsis,
+            child: Tooltip(
+              message: book.name,
+              child: Text(
+                book.name,
+                style: theme.textTheme.titleSmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
-          if (!inUse)
-            Flexible(
-              child: OutlinedButton(
-                onPressed: books.changingReferences
-                    ? null
-                    : () => books.activate(book),
-                child: const Text('Use', overflow: TextOverflow.ellipsis),
-              ),
-            ),
-          RowActions(
-            tooltip: 'Book actions',
-            children: [
-              rowAction(
-                'Rename',
-                () => unawaited(_rename(context, books, book)),
-                busy: books.changingReferences,
-                icon: AppIcons.edit,
-              ),
-              if (inUse)
-                rowAction(
-                  'Stop using',
-                  () => books.activate(null),
-                  busy: books.changingReferences,
-                ),
-              rowAction(
-                'Delete',
-                () => unawaited(_delete(context, books, book)),
-                busy: books.changingReferences,
-                icon: AppIcons.delete,
-              ),
-            ],
+          const SizedBox(width: Space.xs),
+          ColumnAction(
+            label: _useLabel(book),
+            tooltip: _inUse(book)
+                ? 'Read every repertoire again'
+                : 'The explorer’s Book, My games and training read this book',
+            onPressed: busy ? null : () => _use(book),
+          ),
+          ColumnButton(
+            icon: AppIcons.edit,
+            tooltip: 'Rename opening book',
+            onPressed: busy
+                ? null
+                : () => unawaited(_rename(context, books, book)),
+          ),
+          ColumnButton(
+            icon: AppIcons.delete,
+            tooltip: 'Delete opening book',
+            onPressed: busy
+                ? null
+                : () => unawaited(_delete(context, books, book)),
           ),
         ],
       ),

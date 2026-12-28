@@ -63,5 +63,4 @@ MenuEntry rowAction(
   VoidCallback? run, {
   bool busy = false,
   IconData? icon,
-  bool? on,
-}) => MenuEntry(label, busy ? null : run, icon: icon, on: on);
+}) => MenuEntry(label, busy ? null : run, icon: icon);

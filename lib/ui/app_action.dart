@@ -7,7 +7,9 @@ enum TopMenu {
   file('File'),
   board('Board'),
   repertoire('Repertoire'),
+  study('Study'),
   game('Game'),
+  puzzle('Puzzle'),
   player('Player'),
   view('View');
 
@@ -46,7 +48,7 @@ final class AppAction {
   final String? shortcut;
 
   /// The top bar's menu it is in; null for one offered elsewhere, as in a
-  /// row's `⋯`.
+  /// row's right-click menu.
   final TopMenu? menu;
 }
 
