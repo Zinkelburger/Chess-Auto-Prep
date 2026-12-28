@@ -369,7 +369,7 @@ players-add-dialog
   then press Escape
 players-add-dialog-found
   tap text="Add player"
-  type text=Carlsen field=Name
+  type text=Carlsen field="" index=1
   pause 3
   then press Escape
   then press Escape

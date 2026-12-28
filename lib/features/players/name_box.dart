@@ -165,11 +165,18 @@ class _NameBoxState extends State<NameBox> with ListeningState<NameBox> {
       ),
       clipBehavior: Clip.antiAlias,
       child: _found.isEmpty
-          ? Padding(
-              padding: const EdgeInsets.all(Space.m),
-              child: Text(
-                widget.search.message ?? '',
-                style: theme.textTheme.bodySmall,
+          ? SizedBox(
+              // As tall as a row, which covers the box under it whole.
+              height: extent,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.l),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    widget.search.message ?? '',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
               ),
             )
           : ConstrainedBox(
@@ -220,7 +227,7 @@ class _FoundRow extends StatelessWidget {
       child: InkWell(
         onTap: onPick,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: Space.m),
+          padding: const EdgeInsets.symmetric(horizontal: Space.l),
           decoration: BoxDecoration(
             color: walkedTo ? theme.colorScheme.secondaryContainer : null,
             border: last

@@ -43,8 +43,12 @@ void main() {
     return w.parts.players.directory.players.single;
   }
 
-  Future<void> show(WidgetTester tester, Player player) async {
-    await tester.binding.setSurfaceSize(const Size(1200, 600));
+  Future<void> show(
+    WidgetTester tester,
+    Player player, {
+    double width = 1200,
+  }) async {
+    await tester.binding.setSurfaceSize(Size(width, 600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
@@ -132,7 +136,11 @@ void main() {
   ) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await show(tester, Player.create('Alex Kim').edited({'lichess': 'akim'}));
+    await show(
+      tester,
+      Player.create('Alex Kim').edited({'lichess': 'akim'}),
+      width: 1000,
+    );
     expect(tester.takeException(), isNull);
     expect(
       tester.getTopLeft(find.text('akim')).dy,

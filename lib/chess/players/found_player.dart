@@ -102,20 +102,28 @@ List<FoundPlayer> joinFound(
 }
 
 /// A name out of a register as it is written elsewhere: `NAKAMURA, HIKARU`
-/// and `Nakamura, Hikaru` are `Hikaru Nakamura`. Words in both cases are
-/// left as they are.
+/// and `Nakamura, Hikaru` are `Hikaru Nakamura`. A word in both cases
+/// is left as it is.
 String registerName(String written) {
   final comma = written.indexOf(',');
   final turned = comma < 0
       ? written
       : '${written.substring(comma + 1)} ${written.substring(0, comma)}';
+  final words = turned.trim().split(RegExp(r'\s+'));
   return [
-    for (final word in turned.trim().split(RegExp(r'\s+'))) _cased(word),
+    for (final (at, word) in words.indexed)
+      // A small word between the others is a part of the name, `van` or `de`.
+      at == 0 || at == words.length - 1 || word != word.toLowerCase()
+          ? _cased(word)
+          : word,
   ].join(' ');
 }
 
 String _cased(String word) {
-  if (word != word.toUpperCase() || _numeral.hasMatch(word)) return word;
+  if (_numeral.hasMatch(word) ||
+      word != word.toUpperCase() && word != word.toLowerCase()) {
+    return word;
+  }
   final small = word.toLowerCase().replaceAllMapped(
     _wordStart,
     (start) => start[0]!.toUpperCase(),

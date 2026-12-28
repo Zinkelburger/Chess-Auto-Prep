@@ -180,6 +180,7 @@ class _PlayerDialogState extends State<_PlayerDialog>
       body: DialogFields(
         child: Form(
           key: _form,
+          autovalidateMode: AutovalidateMode.onUserInteractionIfError,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

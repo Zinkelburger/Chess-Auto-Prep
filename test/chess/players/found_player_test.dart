@@ -15,6 +15,8 @@ void main() {
       'IAN MCDONALD III': 'Ian McDonald III',
       'JOHN (JACK) ÖSTLUND': 'John (Jack) Östlund',
       'Carissa Yip': 'Carissa Yip',
+      'magnus Paul carlsen': 'Magnus Paul Carlsen',
+      'Jorden van Foreest': 'Jorden van Foreest',
     };
     for (final MapEntry(:key, :value) in names.entries) {
       expect(registerName(key), value);
@@ -57,8 +59,16 @@ void main() {
 
   test('those the words fit come first, the strongest first, and the rest '
       'only where nobody fits', () {
-    const nakamura = FoundPlayer(name: 'Hikaru Nakamura', fideRating: 2792);
-    const oka = FoundPlayer(name: 'Hikaru Oka', fideRating: 2421);
+    const nakamura = FoundPlayer(
+      name: 'Hikaru Nakamura',
+      fideRating: 2792,
+      fideId: 2016192,
+    );
+    const oka = FoundPlayer(
+      name: 'Hikaru Oka',
+      fideRating: 2421,
+      fideId: 3227367,
+    );
     const asuka = FoundPlayer(name: 'Asuka Nakamura', usChessRating: 2151);
     const nakam = FoundPlayer(name: 'Jo Nakam', usChessRating: 900);
     List<String> names(String typed) => [

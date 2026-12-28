@@ -83,7 +83,7 @@ class _PlayersScreenState extends State<PlayersScreen> {
               children: [
                 if (group != null) ...[
                   _groupHeading(group),
-                  const SizedBox(height: Space.m),
+                  const SizedBox(height: Space.l),
                 ],
                 _toolbar(group),
                 _Notices(players: owner, saved: widget.person.saved),

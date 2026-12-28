@@ -8,6 +8,7 @@ import 'package:chess_auto_prep/chess/pgn/game_text.dart' show tagValue;
 import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
+import 'package:chess_auto_prep/features/players/person_row.dart';
 import 'package:chess_auto_prep/features/players/player_analysis.dart';
 import 'package:chess_auto_prep/features/players/player_hunt.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
@@ -707,7 +708,7 @@ void main() {
     await w.pumpShell(tester);
     w.requests.switchTo(Mode.players);
     await settle();
-    expect(find.text('4 saved games · 1 PGN file'), findsOneWidget);
+    expect(find.widgetWithText(PersonRow, '4'), findsOneWidget);
 
     await openPlayerMenu(tester);
     await tester.tap(find.text('Delete saved games'));
@@ -716,7 +717,7 @@ void main() {
     await tester.tap(find.text('Delete games'));
     await settle();
     expect(w.store.deleted.keys, [download]);
-    expect(find.text('2 saved games · 1 PGN file'), findsOneWidget);
+    expect(find.widgetWithText(PersonRow, '2'), findsOneWidget);
     expect(await offersDeleteGames(tester), isFalse);
 
     w.store.documents[download] = Opened(_games, scriptedRevision(_games));

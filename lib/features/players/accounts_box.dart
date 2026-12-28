@@ -144,6 +144,8 @@ class AccountsBox extends StatelessWidget {
           labelText: accounts.site.label,
           errorText: accounts.problem,
         ),
+        // As a text field has it, so that the names stand on one line.
+        baseStyle: Theme.of(context).textTheme.bodyLarge,
         isFocused: accounts.focus.hasFocus,
         isEmpty: chips.isEmpty && accounts.box.text.isEmpty,
         child: chips.isEmpty
@@ -174,7 +176,7 @@ class AccountsBox extends StatelessWidget {
         controller: accounts.box,
         focusNode: accounts.focus,
         onChanged: accounts.typed,
-        decoration: const InputDecoration.collapsed(hintText: ''),
+        decoration: const InputDecoration.collapsed(hintText: null),
       ),
     ),
   );
@@ -182,7 +184,8 @@ class AccountsBox extends StatelessWidget {
   Widget _chip(BuildContext context, String name) => InputChip(
     label: Text(name),
     labelStyle: bodySmallInk(Theme.of(context)),
-    visualDensity: VisualDensity.compact,
+    // As low as a line of the box, which then does not grow for a chip.
+    visualDensity: const VisualDensity(horizontal: -2, vertical: -4),
     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     padding: EdgeInsets.zero,
     labelPadding: const EdgeInsets.only(left: Space.s),

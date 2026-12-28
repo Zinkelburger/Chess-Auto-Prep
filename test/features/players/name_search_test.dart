@@ -65,6 +65,8 @@ void main() {
     // Those that still fit stay while the longer name is asked for.
     search.typed('Beat');
     expect(names(), ['Beatrix Kim']);
+    search.clear();
+    expect(names(), isEmpty);
   });
 
   testWidgets('says why there is nobody', (tester) async {
