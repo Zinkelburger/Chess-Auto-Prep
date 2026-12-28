@@ -156,7 +156,7 @@ class TrainingMenu extends StatelessWidget {
         progress.markable(ready.lines, known: known).isEmpty
         ? null
         : rowAction(
-            'Mark every line ${known ? 'learned' : 'untrained'}…',
+            'Mark every line ${known ? 'learned' : 'untrained'}',
             () => unawaited(markLines(context, trainer, known: known)),
             busy: stale,
           );

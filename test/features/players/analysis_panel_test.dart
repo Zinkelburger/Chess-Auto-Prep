@@ -390,7 +390,7 @@ void main() {
       expect(imports, 1);
       await tester.tap(find.widgetWithText(FilledButton, 'Get games'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Get games'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Get games').last);
       await tester.pumpAndSettle();
       expect(downloaded, isNotNull);
     });
