@@ -86,11 +86,7 @@ void main() {
       ..addGame(2, '*');
     await show(
       tester,
-      PositionRow(
-        position: position,
-        evals: {position.key: 35},
-        onOpen: () {},
-      ),
+      PositionRow(position: position, evals: {position.key: 35}, onOpen: () {}),
     );
     expect(find.byTooltip('1.e4\n+1 =0 −0 · 2 unfinished'), findsOneWidget);
     expect(find.text('+0.35'), findsOneWidget);

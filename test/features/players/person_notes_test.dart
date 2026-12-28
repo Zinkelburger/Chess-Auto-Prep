@@ -110,6 +110,24 @@ void main() {
     expect(kept(), 'One two');
   });
 
+  test(
+    'typed back to what is being written leave nothing to wait for',
+    () async {
+      final gate = store.held = Completer<void>();
+      notes().type(alex, 'One');
+      final first = notes().save();
+      await pumpEventQueue();
+      notes().type(alex, 'One two');
+      notes().type(alex, 'One');
+      store.held = null;
+      gate.complete();
+      await first;
+      await notes().save();
+      expect(kept(), 'One');
+      expect(await pending.settle(), isNull);
+    },
+  );
+
   test('that could not be saved stay, are said, and are saved again', () async {
     store.fails = StateError('disk full');
     notes().type(alex, 'Plays e4');

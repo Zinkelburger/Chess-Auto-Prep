@@ -137,9 +137,7 @@ void main() {
     ]);
   });
 
-  testWidgets('Use adds a first confirmed account to none', (
-    tester,
-  ) async {
+  testWidgets('Use adds a first confirmed account to none', (tester) async {
     final person = await saved(
       tester,
       Player.create('Alex').edited({'lookup': research}),

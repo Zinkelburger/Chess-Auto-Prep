@@ -8,6 +8,7 @@ import 'package:chess_auto_prep/chess/pgn/game_text.dart' show tagValue;
 import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
+import 'package:chess_auto_prep/features/players/analysis_rows.dart';
 import 'package:chess_auto_prep/features/players/player_analysis.dart';
 import 'package:chess_auto_prep/features/players/player_hunt.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
@@ -254,7 +255,7 @@ void main() {
     await tester.pumpAndSettle();
     w.parts.players.analysis.configure(list: PlayerList.games);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Bob'));
+    await tester.tap(find.widgetWithText(PlayerGameRow, 'Bob'));
     await tester.pumpAndSettle();
     expect(w.session.game, 1);
     expect(w.session.orientation, Side.black);

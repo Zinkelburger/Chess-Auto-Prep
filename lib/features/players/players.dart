@@ -78,13 +78,18 @@ final class Players extends ChangeNotifier {
 
   Player? withId(String? id) => players.where((p) => p.id == id).firstOrNull;
 
-  /// The last write asked for: one at a time, as each expects the rows the
+  /// The last write still going: one at a time, as each expects the rows the
   /// one before it left.
-  Future<void> _last = Future.value();
+  Future<void>? _last;
 
   Future<T> inTurn<T>(Future<T> Function() work) {
-    final run = _last.then((_) => work());
-    _last = run.then<void>((_) {}, onError: (Object _) {});
+    final before = _last;
+    final run = before == null ? work() : before.then((_) => work());
+    late final Future<void> ended;
+    ended = run.then<void>((_) {}, onError: (Object _) {}).whenComplete(() {
+      if (identical(_last, ended)) _last = null;
+    });
+    _last = ended;
     return run;
   }
 

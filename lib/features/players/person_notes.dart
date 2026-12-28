@@ -30,7 +30,7 @@ final class PersonNotes {
 
   /// What closing waits for while the typing rests.
   Completer<void>? _owed;
-  Future<void> _writing = Future.value();
+  Future<void>? _writing;
   bool _disposed = false;
 
   /// What could not be saved, or null.
@@ -55,12 +55,20 @@ final class PersonNotes {
   Future<void> save() {
     _timer?.cancel();
     _timer = null;
-    return _writing = _writing.then((_) => _save());
+    final before = _writing;
+    final run = before == null ? _save() : before.then((_) => _save());
+    late final Future<void> ended;
+    ended = run.whenComplete(() {
+      if (identical(_writing, ended)) _writing = null;
+    });
+    return _writing = ended;
   }
 
   Future<void> _save() async {
     final owed = _owed;
     _owed = null;
+    // Nothing to write is nothing to tell: a box going away asks for this.
+    if (_typed.isEmpty) return owed?.complete();
     for (final id in _typed.keys.toList()) {
       await _keep(id);
     }
