@@ -20,7 +20,7 @@ move list, engine and explorer are described in [workspace](workspace.md).
 
 ## Screen
 
-- **List column** (left; the `«` in the top bar hides it) — two lines, then
+- **List column** (left; the `«` at the end of its first line hides it) — two lines, then
   the games. The first has the back arrow (`Back to recent files`, the file
   still open and marked there), the open file's name with, small under it, how
   many games are listed, and the `⋯` (`File actions`: `Open PGN file`, `Order
@@ -76,7 +76,7 @@ move list, engine and explorer are described in [workspace](workspace.md).
   typeable to jump, at the board's right edge. Its size is every mode's
   ([workspace](workspace.md)). On Read the board is quiet, Study's too: the
   engine row appears only while the engine is on. On Edit it is always there.
-- **Reading card** — opens on `Moves` alone: no tab strip, no frame, `+
+- **Reading card** — opens on `Moves` alone: no tab strip, `+
   Tools` after the move arrows. The game's heading is the top of the move text
   and scrolls with it: a line with the players (`Magnus Carlsen – R. Edvardsen`,
   or their surnames where that does not fit; all of it on hover) or a course
@@ -86,8 +86,7 @@ move list, engine and explorer are described in [workspace](workspace.md).
   3...Nf6 (book 3...cxd4) · Main`, with `Show my line`. Its foot is `Read |
   Edit`, then the four move arrows; the viewer opens on Read.
 - **`+` menu** — the viewer's tabs (`Moves`, `Notes`, `Explorer`, `Filter`, `Analysis`,
-  `Game review`, `Solitaire`, `My books`), then `Engine on` / `Engine off`,
-  then `New pane`. A tab picked while Moves is alone opens under it.
+  `Game review`, `Solitaire`, `My books`), then `Engine on` / `Engine off`. A tab picked while Moves is alone opens under it.
 - **Tabs** — `Explorer` starts on `This file` here (other modes keep their
   remembered source); for a followed player it offers `All n` / `White n` /
   `Black n`. `Filter`, `Analysis` (a scratch copy of the whole game at the

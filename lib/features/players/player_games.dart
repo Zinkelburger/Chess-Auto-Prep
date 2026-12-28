@@ -13,6 +13,7 @@ import '../../chess/pgn/collection_player.dart'
     show collectionPlayer, playerCounts;
 import '../../chess/pgn/game_text.dart';
 import '../../chess/pgn/game_tree.dart';
+import '../../chess/pgn/move_label.dart' show everShorter;
 import '../../chess/pgn/pgn_reader.dart';
 import '../../chess/pgn/shown_names.dart';
 import '../../chess/players/master_names.dart';
@@ -118,29 +119,19 @@ final class PlayerPosition {
   /// set up with Black to move reads `1... e5 2. Nf3`.
   int get _firstPly => (start.fullMove - 1) * 2 + (start.whiteToMove ? 0 : 1);
 
-  /// The moves here as the lists write them, `1.e4 c5 2.Nf3`, then the same
-  /// with fewer and fewer in the middle, for a column with less room: the
-  /// first ones say which opening it is, the last ones where in it.
-  List<String> get shortLabels {
-    String moves(int from, int to) => [
+  /// The moves here as the lists write them, `1.e4 c5 2.Nf3`, then shorter
+  /// ways to, for a column with less room.
+  List<String> get shortLabels => everShorter(
+    line.length,
+    (from, to) => [
       for (final (i, move) in line.indexed.take(to).skip(from))
         switch (_firstPly + i) {
           final ply when ply.isEven => '${ply ~/ 2 + 1}.$move',
           final ply when i == from => '${ply ~/ 2 + 1}...$move',
           _ => move,
         },
-    ].join(' ');
-    if (line.isEmpty) return const [];
-    return [
-      moves(0, line.length),
-      for (final head in [_openingPlies, 1])
-        for (var from = head + 1; from < line.length; from++)
-          '${moves(0, head)} … ${moves(from, line.length)}',
-    ];
-  }
-
-  /// How many of the first moves say which opening it is.
-  static const _openingPlies = 3;
+    ].join(' '),
+  );
 
   String get label {
     if (line.isEmpty) return 'Starting position';

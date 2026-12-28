@@ -50,11 +50,10 @@ class PlayersTable extends StatelessWidget {
           ),
           const Divider(height: 1),
           Flexible(
-            child: ListView.separated(
+            child: ListView.builder(
               key: PageStorageKey(name),
               shrinkWrap: true,
               itemCount: count,
-              separatorBuilder: (context, _) => const Divider(height: 1),
               itemBuilder: row,
             ),
           ),

@@ -18,6 +18,7 @@ import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/training_progress.dart';
 import 'package:chess_auto_prep/ui/app_keys.dart';
+import 'package:chess_auto_prep/ui/pane_tabs.dart';
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
 import 'package:chess_auto_prep/workspace/board/nav_row.dart';
 import 'package:chess_auto_prep/workspace/document/chapter_commands.dart';
@@ -174,7 +175,7 @@ void main() {
         findsOneWidget,
         reason: 'over the chapters',
       );
-      await tester.tap(find.widgetWithText(TextButton, 'Repertoires').last);
+      await tester.tap(find.widgetWithText(TabFace, 'Repertoires'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('More actions'));
       await tester.pumpAndSettle();

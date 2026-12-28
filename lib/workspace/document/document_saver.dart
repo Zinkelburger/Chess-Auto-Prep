@@ -957,6 +957,11 @@ extension WordsIn on SaveState {
       this is! DocumentReadOnly &&
       this is! DocumentFollowing;
 
+  /// Whether a save could not put the words in the file, and they wait for
+  /// the user to do something about it.
+  bool get refused =>
+      this is SaveFailed || this is SaveStopped || this is SaveConflict;
+
   /// Whether a write may go out now: a failed file is written again with the
   /// next edit or the next flush, and [takesWords] covers the rest.
   bool get writable => takesWords && this is! SaveFailed;

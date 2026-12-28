@@ -295,8 +295,8 @@ class WhoIsIt extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ListMessage('Who is ${player.name} in these games?', inset: Space.m),
-        for (final (name, games) in strangers.names.take(_shown)) ...[
-          const Divider(height: 1),
+        const Divider(height: 1),
+        for (final (name, games) in strangers.names.take(_shown))
           ListRow(
             onTap: free ? () => _choose(name) : null,
             child: Row(
@@ -313,8 +313,6 @@ class WhoIsIt extends StatelessWidget {
               ],
             ),
           ),
-        ],
-        const Divider(height: 1),
         Padding(
           padding: const EdgeInsets.fromLTRB(Space.m, Space.m, Space.m, 0),
           child: ChoiceField(

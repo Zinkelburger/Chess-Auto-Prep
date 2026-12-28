@@ -52,8 +52,7 @@ a line to a person, hairlines between.
   more; `Games` is how many are saved. On hover: the US Chess and FIDE IDs on the
   name, the sites on the accounts, `Downloaded 3d ago · 2 PGN files` on the games.
   In a narrow window the accounts go under the name. A click opens the person;
-  the person opened last has the selected row. The row's menu (a right click, or
-  the `⋯` under the pointer) holds `Prep study`, `Edit player`, `Link study`,
+  the person opened last has the selected row. The row's menu (a right click) holds `Prep study`, `Edit player`, `Link study`,
   `Delete saved games` (only when some
   download can go) and `Remove player`, or in a group `Remove from group`.
 - **Groups** — `Group`, `Date`, `Players`, `Prepared`. A click opens one; its menu
@@ -147,7 +146,8 @@ Tabs:
   when it has no answer to a common reply there or further on, which the
   tooltip names. Resting on a row shows the position, a click puts it on the
   board in their newest game that had it, and `gap` opens the book at the
-  position the answer is missing from. The row's `⋯`: `Open in Repertoires`,
+  position the answer is missing from. The row's menu (a right
+  click): `Open in Repertoires`,
   `Add to prep study`. Under the rows the other colour is one button (`Black: 5
   lines, 2 gaps`).
   With fewer than ten games every reply counts, and the count is said with `Get
@@ -233,7 +233,7 @@ request at a time (700 ms apart, 20 s timeout) to
 `Looking up Jane Doe · 3 / 18`, `Stop`, then `7 ratings updated · 2 unavailable`.
 
 **Prep study** — one button, by the name, in About, in the Player menu and in
-the list's `⋯`. The first press makes `Documents/studies/Prep – <name>.pgn` with
+a row's menu in the list. The first press makes `Documents/studies/Prep – <name>.pgn` with
 `As White` and `As Black` chapters (each its own orientation) and links it as
 `prep_file`; every press opens it in Study. A linked file that is gone is made
 again; a file already under that name that nobody links is adopted; an

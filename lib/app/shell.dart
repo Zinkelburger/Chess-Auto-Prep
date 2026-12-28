@@ -13,6 +13,7 @@ import '../features/tournaments/tournament_run.dart';
 import '../features/trainer/train_pane.dart';
 import '../storage/finds_store.dart';
 import '../ui/confirm_dialog.dart';
+import '../ui/list_fold.dart';
 import '../ui/listening_state.dart';
 import '../ui/move_notation.dart';
 import '../ui/navigation_pages.dart';
@@ -309,9 +310,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     trainer: _train.lines,
     requests: _requests,
     trainTabOpen: () => _view.layout.visible.any(
-      (i) =>
-          !_view.layout.isEmpty(i) &&
-          _view.layout.pane(i).selected == WorkspaceTab.train,
+      (i) => _view.layout.pane(i).selected == WorkspaceTab.train,
     ),
   );
   late final _puzzle = PuzzleInView(
@@ -592,9 +591,6 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         onBack: _keys.back,
         onForward: _keys.forward,
         onSettings: () => unawaited(_actions.settings(context)),
-        listShown: _columns.listShown,
-        // A mode with a screen of its own has no list to show or hide.
-        onToggleList: screen != null ? null : _columns.toggleList,
         // Under the status scope: a mode's own dialog run from the menu
         // says what became of it in the bar, as from its button.
         actions: () => _actions.entries(_statusContext.currentContext!),
@@ -655,18 +651,28 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   /// mode's own list, with the outline as its second page when a repertoire
   /// chapter is open, and the workspace filling the rest, with a divider to
   /// drag between them.
-  Widget _split() => LayoutBuilder(
-    builder: (context, room) {
-      _columns.fit(room.maxWidth);
-      return MultiSplitViewTheme(
-        data: paneTheme(Theme.of(context).colorScheme),
-        child: MultiSplitView(
-          controller: _columns.controller,
-          onDividerDragStart: (_) => _columns.keepWorkspaceRoom(),
-          builder: _pane,
+  /// A hidden list leaves a rail at the window's edge.
+  Widget _split() => Row(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (!_columns.listShown) ListRail(onShow: _columns.toggleList),
+      Expanded(
+        key: const ValueKey('columns'),
+        child: LayoutBuilder(
+          builder: (context, room) {
+            _columns.fit(room.maxWidth);
+            return MultiSplitViewTheme(
+              data: paneTheme(Theme.of(context).colorScheme),
+              child: MultiSplitView(
+                controller: _columns.controller,
+                onDividerDragStart: (_) => _columns.keepWorkspaceRoom(),
+                builder: _pane,
+              ),
+            );
+          },
         ),
-      );
-    },
+      ),
+    ],
   );
 
   Widget _navigationList() => KeyedSubtree(
@@ -738,7 +744,10 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
 
   Widget _pane(BuildContext context, Area area) => switch (area.data) {
     // The mode's list or the Positions.
-    WindowPane.list => _columns.outlineShown ? _pages() : _navigationList(),
+    WindowPane.list => ListFold(
+      hide: _columns.toggleList,
+      child: _columns.outlineShown ? _pages() : _navigationList(),
+    ),
     _ => WorkspaceView(
       workspace: _boardWorkspace,
       tabs: _tabs,

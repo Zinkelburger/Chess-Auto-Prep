@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/workspace/action_layout.dart';
 import 'package:chess_auto_prep/workspace/explorer/explorer.dart';
@@ -50,6 +52,45 @@ void main() {
     expect(layout.count, 1);
   });
 
+  test(
+    'a saved pane without a tab, or whose every tab has gone, is closed',
+    () {
+      String saved(Map<String, Object?> main, Map<String, Object?> other) =>
+          jsonEncode({
+            'tree': {
+              'direction': 'below',
+              'share': 0.5,
+              'first': 0,
+              'second': 1,
+            },
+            'active': 1,
+            'panes': {'0': main, '1': other},
+          });
+      const filled = {
+        'open': ['moves', 'explorer'],
+        'selected': 'explorer',
+      };
+      for (final bare in <Map<String, Object?>>[
+        // As `New pane` was saved up to 2.1.2.
+        {'open': <String>[], 'selected': 'moves', 'empty': true},
+        {'open': <String>[], 'selected': 'moves'},
+        {
+          'open': ['long gone'],
+          'selected': 'long gone',
+        },
+      ]) {
+        for (final layouts in [saved(filled, bare), saved(bare, filled)]) {
+          final layout = viewer();
+          expect(layout.restore(layouts), isTrue);
+          expect(layout.visible, [0]);
+          expect(layout.active, 0);
+          expect(layout.openIn(0), [WorkspaceTab.moves, WorkspaceTab.explorer]);
+          expect(layout.pane(0).selected, WorkspaceTab.explorer);
+        }
+      }
+    },
+  );
+
   test('the card holds one to four panes, and no more is offered at four', () {
     final layout = viewer()..arrange(2);
     expect(layout.count, 2);
@@ -58,10 +99,10 @@ void main() {
     expect(layout.count, 2, reason: 'five is refused');
     layout.arrange(4);
     expect(layout.count, 4);
-    expect(layout.canAddPane, isFalse);
+    expect(layout.canSplit(WorkspaceTab.explorer), isFalse);
     layout.arrange(1);
     expect(layout.count, 1);
-    expect(layout.canAddPane, isTrue);
+    expect(layout.canSplit(WorkspaceTab.explorer), isTrue);
   });
 
   test('a tab is moved only from a pane that is there', () {

@@ -278,8 +278,6 @@ class _AnalysisPanelState extends State<AnalysisPanel>
   );
 }
 
-Widget _hairline(BuildContext context, int index) => const Divider(height: 1);
-
 extension on _AnalysisPanelState {
   List<Widget> _positions() {
     // Where every game starts says nothing of them.
@@ -309,8 +307,7 @@ extension on _AnalysisPanelState {
           ),
         )
       else
-        SliverList.separated(
-          separatorBuilder: _hairline,
+        SliverList.builder(
           itemCount: positions.length,
           itemBuilder: (context, i) => PositionRow(
             position: positions[i],
@@ -329,8 +326,7 @@ extension on _AnalysisPanelState {
         ),
       )
     else
-      SliverList.separated(
-        separatorBuilder: _hairline,
+      SliverList.builder(
         itemCount: indexes.length,
         itemBuilder: (context, i) => PlayerGameRow(
           game: owner.corpus!.games[indexes[i]],
@@ -357,8 +353,7 @@ extension on _AnalysisPanelState {
           onShowDismissed: _dismissedShown,
         ),
       ),
-      SliverList.separated(
-        separatorBuilder: _hairline,
+      SliverList.builder(
         itemCount: shown.length,
         itemBuilder: (context, i) => FindingRow(
           finding: shown[i],

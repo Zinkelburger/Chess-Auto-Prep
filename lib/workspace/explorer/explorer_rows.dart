@@ -167,20 +167,22 @@ class ExplorerHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final style = theme.textTheme.labelSmall;
-    return SizedBox(
-      height: explorerHeaderHeight,
-      child: ExplorerColumns(
-        move: Text('Move', style: style),
-        games: Text('Games', style: style, textAlign: TextAlign.right),
-        count: Text('Games', style: style, textAlign: TextAlign.right),
-        bar: Tooltip(
-          message: 'How the games ended: White won, drawn, Black won',
-          child: LongestFit(
-            choices: const ['White / Draw / Black', 'W / D / B'],
-            style: style,
+    return RowLine(
+      child: SizedBox(
+        height: explorerHeaderHeight,
+        child: ExplorerColumns(
+          move: Text('Move', style: style),
+          games: Text('Games', style: style, textAlign: TextAlign.right),
+          count: Text('Games', style: style, textAlign: TextAlign.right),
+          bar: Tooltip(
+            message: 'How the games ended: White won, drawn, Black won',
+            child: LongestFit(
+              choices: const ['White / Draw / Black', 'W / D / B'],
+              style: style,
+            ),
           ),
+          tickWidth: markGaps ? explorerGapWidth : IconSize.menu,
         ),
-        tickWidth: markGaps ? explorerGapWidth : IconSize.menu,
       ),
     );
   }
@@ -222,23 +224,25 @@ class ExplorerMoveRow extends StatelessWidget {
         onHover: onHover,
         onLeave: onLeave,
         onTap: onTap,
-        child: SizedBox(
-          height: replyRowHeight,
-          child: ExplorerColumns(
-            move: _move(context, scheme),
-            games: _games(scheme, share: true),
-            count: _games(scheme, share: false),
-            bar: ResultBar(
-              white: row.white,
-              draws: row.draws,
-              black: row.black,
+        child: RowLine(
+          child: SizedBox(
+            height: replyRowHeight,
+            child: ExplorerColumns(
+              move: _move(context, scheme),
+              games: _games(scheme, share: true),
+              count: _games(scheme, share: false),
+              bar: ResultBar(
+                white: row.white,
+                draws: row.draws,
+                black: row.black,
+              ),
+              tick: switch (book) {
+                final book? => BookMark(book),
+                null when gap ?? false => const _GapMark(),
+                null => null,
+              },
+              tickWidth: gap == null ? IconSize.menu : explorerGapWidth,
             ),
-            tick: switch (book) {
-              final book? => BookMark(book),
-              null when gap ?? false => const _GapMark(),
-              null => null,
-            },
-            tickWidth: gap == null ? IconSize.menu : explorerGapWidth,
           ),
         ),
       ),
@@ -293,19 +297,21 @@ class ExplorerTotals extends StatelessWidget {
       textAlign: TextAlign.right,
       style: monoText.copyWith(color: scheme.onSurfaceVariant),
     );
-    return SizedBox(
-      height: replyRowHeight,
-      child: ExplorerColumns(
-        move: Text(
-          'Σ',
-          style: monoText.copyWith(color: scheme.onSurfaceVariant),
-        ),
-        games: games,
-        count: games,
-        bar: ResultBar(
-          white: answer.whiteTotal,
-          draws: answer.drawTotal,
-          black: answer.blackTotal,
+    return RowLine(
+      child: SizedBox(
+        height: replyRowHeight,
+        child: ExplorerColumns(
+          move: Text(
+            'Σ',
+            style: monoText.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          games: games,
+          count: games,
+          bar: ResultBar(
+            white: answer.whiteTotal,
+            draws: answer.drawTotal,
+            black: answer.blackTotal,
+          ),
         ),
       ),
     );

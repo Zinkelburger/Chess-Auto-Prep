@@ -1,7 +1,7 @@
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
-import '../../chess/pgn/move_label.dart' show sansFrom;
+import '../../chess/pgn/move_label.dart' show everShorter, sansFrom;
 import '../../ui/app_icons.dart';
 import '../../ui/list_message.dart';
 import '../../ui/list_row.dart';
@@ -213,8 +213,8 @@ class _PlayerBookPaneState extends State<PlayerBookPane> {
           )
         else
           _Header(counted: counted),
-        for (final line in found.lines) ...[
-          const Divider(height: 1),
+        if (found.lines.isNotEmpty) const Divider(height: 1),
+        for (final line in found.lines)
           _LineRow(
             line: line,
             counted: counted,
@@ -228,8 +228,6 @@ class _PlayerBookPaneState extends State<PlayerBookPane> {
             onBook: widget.onBook,
             onAddLine: () => widget.onAddLine(line),
           ),
-        ],
-        if (found.lines.isNotEmpty) const Divider(height: 1),
         ?_otherColour(ours),
       ],
     );
@@ -453,14 +451,13 @@ class _LineRow extends StatelessWidget {
     );
   }
 
-  /// All the moves, or as many of the last ones as there is room for.
+  /// All the moves, or as many as there is room for.
   List<String> _moves(BuildContext context) => [
-    for (var from = 0; from == 0 || from < line.sans.length; from++)
-      displaySan(
-        context,
-        '${from == 0 ? '' : '… '}'
-        '${sansFrom(line.sans, from, plies: line.sans.length)}',
-      ),
+    for (final moves in everShorter(
+      line.sans.length,
+      (from, to) => sansFrom(line.sans.sublist(0, to), from, plies: to),
+    ))
+      displaySan(context, moves),
   ];
 
   Widget _book(BuildContext context) {

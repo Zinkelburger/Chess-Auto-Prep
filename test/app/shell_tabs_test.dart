@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/chess/bughouse/table.dart';
+import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/ui/app_icons.dart';
 import 'package:chess_auto_prep/ui/pane_tabs.dart';
@@ -236,7 +239,57 @@ void main() {
     );
   });
 
-  testWidgets('many tabs leave the one that is up whole, on a page and on '
+  testWidgets('a tab says it holds unsaved changes, up or not, until they are '
+      'kept', (tester) async {
+    await w.pumpShell(tester);
+    final file = collectionRef('Games');
+    w.store.documents[file] = Opened(
+      threeGameFile,
+      scriptedRevision(threeGameFile),
+    );
+    await w.requests.openFile(file);
+    await tester.pumpAndSettle();
+    bool said() => tabs().tabOf(file).unsaved;
+    expect(said(), isFalse);
+    w.session.setComment(const NodePath.root(), 'Mine');
+    await tester.pumpAndSettle();
+    expect(said(), isTrue);
+    expect(find.byTooltip(RegExp('Unsaved changes')), findsOneWidget);
+    await w.requests.documents.newBoard();
+    await tester.pumpAndSettle();
+    expect(tabs().selected, isNot(file));
+    expect(said(), isTrue);
+    w.session.setComment(const NodePath.root(), 'On a board of no file');
+    await tester.pumpAndSettle();
+    expect(tabs().tabOf(tabs().selected).unsaved, isFalse);
+    await w.requests.documents.select(file);
+    await tester.pumpAndSettle();
+    expect(said(), isTrue);
+    w.session.discardHeld();
+    await tester.pumpAndSettle();
+    expect(said(), isFalse);
+    expect(find.byTooltip(RegExp('Unsaved changes')), findsNothing);
+  });
+
+  testWidgets('words a save could not put in the file are unsaved too', (
+    tester,
+  ) async {
+    await w.requests.open(kidMain);
+    await w.pumpShell(tester);
+    expect(tabs().tabOf(kidMain).unsaved, isFalse);
+    w.store.saves.add(const IoFailure('disk full'));
+    w.session.setComment(const NodePath.root(), 'A note');
+    await w.saver.flush();
+    await tester.pumpAndSettle();
+    expect(tabs().tabOf(kidMain).unsaved, isTrue);
+    unawaited(w.session.retrySave());
+    await tester.pumpAndSettle();
+    await w.saver.flush();
+    await tester.pumpAndSettle();
+    expect(tabs().tabOf(kidMain).unsaved, isFalse);
+  });
+
+  testWidgets('many tabs scroll, the one that is up in sight, on a page and on '
       'the board', (tester) async {
     await w.pumpShell(tester);
     for (var i = 0; i < 14; i++) {
@@ -244,15 +297,16 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(tabs().open, hasLength(15));
-    expect(find.byTooltip(RegExp('more tabs')), findsOneWidget);
-    expect(tab('Analysis 15'), findsOneWidget);
+    expect(tab('Analysis 15').hitTestable(), findsOneWidget);
+    expect(tab('Analysis 2').hitTestable(), findsNothing);
     await go(tester, Mode.bughouse);
-    expect(tab('Bughouse'), findsOneWidget);
-    await tester.tap(find.byTooltip(RegExp('more tabs')));
+    expect(tab('Bughouse').hitTestable(), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byTooltip('Tabs to the left'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(tab('Analysis 2').hitTestable());
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(MenuItemButton, 'Analysis 2').first);
-    await tester.pumpAndSettle();
-    expect(tab('Analysis 2'), findsOneWidget);
     expect(w.requests.mode, Mode.repertoires);
     expect(tester.takeException(), isNull);
   });

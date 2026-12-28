@@ -55,7 +55,7 @@ class PersonAbout extends StatelessWidget {
               player: player,
               players: _players,
             ),
-          ]),
+          ], lined: false),
           _Section('Accounts', _accounts(player)),
           if (_players.groups.isNotEmpty)
             _Section(
@@ -153,7 +153,8 @@ class PersonAbout extends StatelessWidget {
         _Fact(account.site.label, account.username),
       if (known('uscf_id').isNotEmpty) _Fact('US Chess', known('uscf_id')),
       if (known('fide_id').isNotEmpty) _Fact('FIDE', known('fide_id')),
-      PlayerLookup(player: player, owner: _players),
+      if (suggestedCount(player) > 0)
+        PlayerLookup(player: player, owner: _players),
     ];
   }
 
@@ -257,14 +258,15 @@ class _NotesBoxState extends State<NotesBox> with ListeningState<NotesBox> {
   );
 }
 
-/// [rows] with a hairline over each, under their [name] and the way to one
-/// more at the end of its line.
+/// [rows], each between hairlines, under their [name] and the way to one more
+/// at the end of its line.
 class _Section extends StatelessWidget {
-  const _Section(this.name, this.rows, {this.action});
+  const _Section(this.name, this.rows, {this.action, this.lined = true});
 
   final String name;
   final List<Widget> rows;
   final ({String label, VoidCallback? run})? action;
+  final bool lined;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -289,6 +291,7 @@ class _Section extends StatelessWidget {
             ],
           ),
         ),
+        if (lined && rows.isNotEmpty) const Divider(height: 1),
         ...rows,
       ],
     ),
@@ -323,35 +326,30 @@ class _Row extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
-    return Column(
-      children: [
-        const Divider(height: 1),
-        ListRow(
-          onTap: onTap,
-          padding: EdgeInsets.zero,
-          child: Row(
-            children: [
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: switch (tooltip) {
-                    final tip? => Tooltip(message: tip, child: words),
-                    null => words,
-                  },
-                ),
-              ),
-              ?trailing,
-              if (remove case final remove?)
-                ToolButton(
-                  icon: AppIcons.remove,
-                  tooltip: remove,
-                  size: IconSize.menu,
-                  onPressed: onRemove,
-                ),
-            ],
+    return ListRow(
+      onTap: onTap,
+      padding: EdgeInsets.zero,
+      child: Row(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: switch (tooltip) {
+                final tip? => Tooltip(message: tip, child: words),
+                null => words,
+              },
+            ),
           ),
-        ),
-      ],
+          ?trailing,
+          if (remove case final remove?)
+            ToolButton(
+              icon: AppIcons.remove,
+              tooltip: remove,
+              size: IconSize.menu,
+              onPressed: onRemove,
+            ),
+        ],
+      ),
     );
   }
 }
@@ -364,29 +362,24 @@ class _Fact extends StatelessWidget {
   final String value;
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      const Divider(height: 1),
-      ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: rowExtent(context, listRowHeight),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(name, style: Theme.of(context).textTheme.bodySmall),
+  Widget build(BuildContext context) => RowLine(
+    child: ConstrainedBox(
+      constraints: BoxConstraints(minHeight: rowExtent(context, listRowHeight)),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(name, style: Theme.of(context).textTheme.bodySmall),
+          ),
+          Expanded(
+            flex: 3,
+            child: SelectableText(
+              value,
+              maxLines: 1,
+              style: bodySmallInk(Theme.of(context)),
             ),
-            Expanded(
-              flex: 3,
-              child: SelectableText(
-                value,
-                maxLines: 1,
-                style: bodySmallInk(Theme.of(context)),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
-    ],
+    ),
   );
 }

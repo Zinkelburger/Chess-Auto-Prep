@@ -1,5 +1,3 @@
-import 'theme.dart';
-
 /// The lines at the top of a list column, one height each in every mode, so
 /// the first row of a list is where the last one's was: the name, what the
 /// list comes to, and the search.
@@ -13,13 +11,15 @@ const columnSearchHeight = 36.0;
 const columnButtonSize = 32.0;
 const rowMenuWidth = 28.0;
 
-/// Beside each of a column's tabs, half of what is above and below, so that
-/// large text cuts neither word.
-const columnTabInset = paneTabInset / 2;
+/// The `«` that ends a column's top line, and the rail that stands in for a
+/// hidden column.
+const listFoldWidth = 20.0;
+const listRailWidth = 28.0;
 
-/// Beside the words of the one button over a list: as little as lets
-/// `Review 128` stand beside both tabs of a column as wide as it starts out.
-const columnActionInset = Space.xs + columnTabInset;
+/// Beside the words of a column's tabs and of the one button over a list: as
+/// little as lets `Review 128` stand beside both tabs of a column as wide as
+/// it starts out.
+const columnActionInset = 6.0;
 
 /// The digits of a game's or a chapter's number in front of its name, each at
 /// the small size.

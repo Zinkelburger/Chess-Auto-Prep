@@ -48,10 +48,29 @@ void revealRow(
   scroll.jumpTo(to.clamp(0.0, max(0.0, count * extent - view)));
 }
 
+/// The hairline that ends a row of a list, drawn over the row's last pixel so
+/// that it takes no room.
+class RowLine extends StatelessWidget {
+  const RowLine({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    position: DecorationPosition.foreground,
+    decoration: BoxDecoration(
+      border: Border(
+        bottom: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
+    ),
+    child: child,
+  );
+}
+
 /// One row of a list: a fixed height, the whole row a click target, the
 /// selected row filled in Selection Grey and lines picked among several
-/// tinted. With a [menu], the row ends in its `⋯` button, and a right click
-/// or Shift+F10 opens the same menu.
+/// tinted, a hairline between it and the next. With a [menu], the row ends in
+/// its `⋯` button, and a right click or Shift+F10 opens the same menu.
 ///
 /// The `⋯` shows on the row the pointer or the keyboard is on and on the
 /// selected one, so a list is its names and not a column of buttons. Its
@@ -71,6 +90,7 @@ class ListRow extends StatefulWidget {
     this.menuTooltip = 'Actions',
     this.height = listRowHeight,
     this.padding,
+    this.line = true,
   });
 
   /// What the row says, usually a [Row]; it takes the width the menu
@@ -99,6 +119,9 @@ class ListRow extends StatefulWidget {
   /// The room around the words; by default a small inset on the left and,
   /// with a menu, a smaller one on the right.
   final EdgeInsetsGeometry? padding;
+
+  /// Whether a hairline ends it: not where rows stand in columns.
+  final bool line;
 
   @override
   State<ListRow> createState() => _ListRowState();
@@ -147,26 +170,30 @@ class _ListRowState extends State<ListRow> {
         );
     Widget content = Padding(
       padding: padding,
-      child: menu == null
+      // A row of a fixed height stands its words in the middle of it, with a
+      // menu or without.
+      child: menu == null && widget.height == null
           ? widget.child
           : Row(
               children: [
                 Expanded(child: widget.child),
-                Opacity(
-                  opacity: widget.selected || _pointed || _focused || _menuOpen
-                      ? 1
-                      : 0,
-                  alwaysIncludeSemantics: true,
-                  child: RowActions(
-                    key: _button,
-                    controller: _menu,
-                    tooltip: widget.menuTooltip,
-                    extent: const Size(rowMenuWidth, columnButtonSize),
-                    onOpen: () => _set(() => _menuOpen = true),
-                    onClose: () => _set(() => _menuOpen = false),
-                    children: menu,
+                if (menu != null)
+                  Opacity(
+                    opacity:
+                        widget.selected || _pointed || _focused || _menuOpen
+                        ? 1
+                        : 0,
+                    alwaysIncludeSemantics: true,
+                    child: RowActions(
+                      key: _button,
+                      controller: _menu,
+                      tooltip: widget.menuTooltip,
+                      extent: const Size(rowMenuWidth, columnButtonSize),
+                      onOpen: () => _set(() => _menuOpen = true),
+                      onClose: () => _set(() => _menuOpen = false),
+                      children: menu,
+                    ),
                   ),
-                ),
               ],
             ),
     );
@@ -204,7 +231,10 @@ class _ListRowState extends State<ListRow> {
         ),
       );
     }
-    return Semantics(selected: widget.selected, child: row);
+    return Semantics(
+      selected: widget.selected,
+      child: widget.line ? RowLine(child: row) : row,
+    );
   }
 }
 

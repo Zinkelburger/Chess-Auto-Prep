@@ -81,7 +81,7 @@ components:
     textColor: "{colors.blue-accent}"
     typography: "{typography.button}"
   pane-tab:
-    backgroundColor: "{colors.selection-grey}"
+    backgroundColor: "{colors.reading-page}"
     textColor: "{colors.ink}"
     rounded: "{rounded.tab}"
     height: "34px"
@@ -146,7 +146,7 @@ Dark blue-grey neutrals with a single clear blue; all other colour is semantic.
 ### Neutral
 - **Window Surface** (window-surface): the window, scaffold and lists.
 - **Raised Panel** (raised-panel): menus, popovers and raised containers.
-- **Selection Grey** (selection-grey): the chosen tab, the selected row in every list (list tiles too, with their words staying ink). Rows picked among several, the move at the cursor and what the pointer is over take the blue accent seen through instead (`selectedTint`, `cursorTint`, `hoverTint`).
+- **Selection Grey** (selection-grey): the chosen segment, the selected row in every list (list tiles too, with their words staying ink). Rows picked among several, the move at the cursor and what the pointer is over take the blue accent seen through instead (`selectedTint`, `cursorTint`, `hoverTint`).
 - **Reading Page** (reading-page): the reading card and every pane in it.
 - **Outline Grey** (outline-grey): pane borders, dividers, menu edges.
 - **Button Outline** (button-outline): outlined buttons' stroke, a step brighter so it reads as on.
@@ -188,9 +188,11 @@ Dark blue-grey neutrals with a single clear blue; all other colour is semantic.
 
 ## Layout
 
-The window is a top bar (the `«` that hides the list column and brings it back,
-mode name, menus, Settings), one row of tabs in the same place in every mode,
+The window is a top bar (mode name, menus, Settings), one row of tabs in the same place in every mode,
 and under it the mode's page, or an optional left list column and the workspace: the board column beside the reading card's panes. The
+list column hides from itself: the `«` at the far end of its top line, in every
+mode and on every page of it (`ListFold`). Hidden, it leaves a 28px rail at the window's
+edge, all of it the way back, with the `»` at that height. The
 board and the card start on one line, with the same 16px around and between
 them; that gutter is the divider, and no line is drawn in it. The sentence
 about the last action sits in the top bar's empty middle on one line (all of it
@@ -216,8 +218,10 @@ panes side by side in both. Its size follows the window and the number of engine
 lines, never what is on, and a wider or higher window never shrinks it.
 A divider that was dragged keeps the player's share; a double click gives it back.
 
-Panes split right or below from a tab's context menu, 8px apart; each has a
-browser-style tab strip (34px tabs, the chosen one filled). A mode starts as one
+The reading card is one box in one outline: its tabs, the page, the edit strip
+and the foot with `Read | Edit` and the arrows, told apart by hairlines inside
+it. Panes split right or below from a tab's context menu, a hairline between
+them and no box of their own; each has a tab strip. A mode starts as one
 pane, its tools tabs in it, at every window width: two panes beside a board
 each come out too narrow to read. Side by side is the player's own choice.
 Repertoires starts with Moves up and Expectimax a tab beside it; the book
@@ -271,9 +275,10 @@ by an outline.
 ## Shapes
 
 Gently rounded containers (8px) for the reading card, menus and dialogs;
-tabs at 6px; buttons use Material's stadium shape. Pane borders are 1px, the
-active pane's a brighter grey. Dividers between panes are 1px lines with a
-4px grab area each side. The board is square-cornered, as on Lichess.
+the chosen tab's upper corners at 6px; buttons use Material's stadium shape. What is
+one thing has one 1px outline: the reading card with its foot, a Bughouse move
+list with its arrows, the engine's block under the board. Dividers between panes are 1px lines with a
+4px grab area each side; of several panes, the one the keys go to has its chosen tab's words in full ink. The board is square-cornered, as on Lichess.
 
 ## Components
 
@@ -328,9 +333,10 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Options:** `options_dialog`: a few answers as rows that act on a click (`White` / `Black`, `Queen` / `Rook` / `Bishop` / `Knight`), with Cancel under them. A long or growing list is `choice_dialog`, which can be searched; where the list may take a new thing, a name typed that it does not hold is offered as a row (`New repertoire “Najdorf”`), never answered with `Nothing matches`.
 
 ### Pane tabs
-- **Style:** 34px tall, up to 220px wide and never wider than the strip (a long title ends in an ellipsis), 6px radius; the chosen tab filled in Selection Grey; a 2px line shows where a dragged tab will land. Tabs close from the right-click menu. The list column's Repertoires / Chapters / Positions tabs use the same height and inset.
-- **Full strip:** no tab is ever half in sight. Document tabs, 180px at most, say the document's short name and more only where two would read alike (mode and whole name on hover), cut in the middle where only the end tells two apart (`King's Ind… Part 2`); they give way evenly to the chosen one, which stays whole, down to 112px; pane tabs, whose names are a word, are never cut. Past that the strip shows fewer, the chosen one always among them, and a button with the number of the rest lists them (`3 ⌄`). A tab that was seen goes only when it is closed or its document is deleted.
-- **Page:** Moves alone has no strip and no frame; its `+ Tools` is at the end of the row with the arrows, as Lichess has its menu, and covers no words.
+- **Style:** one connected strip, as in a browser, the same for the window's document tabs, a pane's tools and the list column's Repertoires / Chapters / Positions: 34px tall, no gap between tabs, a hairline between neighbours and a 1px line under the whole width. The chosen tab is part of what is under it: outlined at its left, top and right, filled as the page below, no line under it, its words in ink at 600. The `+` is right after the last tab. A 2px line shows where a dragged tab will land. Document tabs have a close button, pane tabs close from the right-click menu; a middle click closes either.
+- **Full strip:** document tabs, 180px at most, say the document's short name and more only where two would read alike (mode and whole name on hover), cut in the middle where only the end tells two apart (`King's Ind… Part 2`). Too many for the row, they all give way evenly, down to 120px, so that picking one moves none; pane tabs, whose names are a word, are never cut. Past that the strip scrolls: by the wheel or the trackpad over it, up and down or sideways, and by the `‹` and `›` that then stand at its ends, each off, in its place, where there is no more that way. A click on one turns nearly a whole strip. A tab cut by the edge says there is more, and the chosen tab is brought into sight when it is chosen. A tab that was seen goes only when it is closed or its document is deleted.
+- **Unsaved:** a tab whose document has edits not in its file has a small dot where its close button is, until the pointer is on the tab; on hover it says `Unsaved changes`. A save on its way shows nothing, nor does an analysis board, which has no file.
+- **Page:** Moves alone has no strip; its `+ Tools` is at the end of the row with the arrows, as Lichess has its menu, and covers no words.
 
 ### Menus
 - **Style:** Raised Panel, 1px outline, 8px radius, 32px rows with the body-small label. Every menu row is a `menu_entry` (the top bar's menus, a row's `⋯`, a pane's `+`) or a `showActionContextMenu` row (right-click menus), and they look the same.
@@ -354,7 +360,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 
 ### Lists and tables
 - **Column top:** the list column of every mode with files starts the same way, each line of a fixed height, so a filter turned on or a count that comes late moves no row:
-  1. `pane_header`, 40px: the back arrow when there is a list to go back to, the name of what is listed in Ink (whole on hover), then what is done to the whole of it, a `⋯` (or the one button there is), and at the end of the line the one thing to do with all of it, a `ColumnAction` (`Review 2`, `Play 12`, `Train`): small, outlined, its label the whole message and the rest on hover. It is left out, never shown off or replaced by a sentence, when there is nothing to do. Two pages in one column have their tabs in place of the name, and where those leave no room the button is at the foot of the column, so that no row moves as it comes and goes.
+  1. `pane_header`, 40px: the back arrow when there is a list to go back to, the name of what is listed in Ink (whole on hover), then what is done to the whole of it, a `⋯` (or the one button there is), and towards the end of the line, before the `«` that hides the column, the one thing to do with all of it, a `ColumnAction` (`Review 2`, `Play 12`, `Train`): small, outlined, its label the whole message and the rest on hover. It is left out, never shown off or replaced by a sentence, when there is nothing to do. Two pages in one column have their tabs in place of the name, and where those leave no room the button is at the foot of the column, so that no row moves as it comes and goes.
   2. `SummaryLine`, 40px, only where a sum is worth a line of its own. The PGN Viewer writes its own, `827 games` or `13 of 827` with the ✕ that clears the filter, small under the file's name, in a 48px header.
   A column that lists more than one thing (My games) has its segments here.
   3. `SearchLine`: the search, the filter button (blue while on), then the `+`. A `+` always makes a new one of what is listed, never a menu. A column with tabs for a name has its `⋯` after it.
@@ -367,7 +373,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Things kept about one person:** small headings with hairlined rows under them and the way to one more (`Link study`) at the heading's end; × at a row's end takes that one off. No cards, no fields until something is edited. Notes are a plain box that saves itself; only a failure is said.
 - **Tables:** a table wider than its page scrolls sideways with its scrollbar always shown; a crosstable heads its opponents with their places, not their names, and has no such columns for two players. A cell with no value is a muted `–`.
 - **Page table** (`PlayersTable`): the list of a page is one table in a 1px outline with 8px corners, its columns named in the label style over it and a hairline between 34px rows. It is as tall as its rows. A row says each fact once and in its own column; where most people have none, the cell is empty, never `No accounts` on row after row, and what is seldom needed (IDs, dates, which site) is on hover. Over it stand what is listed, the search and the one filled button; what is done with the whole list is in the top bar's menus.
-- **Rows:** `list_row`: fixed height, the whole row a click target, ink on the window, the selected row filled in Selection Grey. A row with actions ends in its `⋯` button, which shows only on the row under the pointer, the one the keyboard is on and the selected one; its room is kept on the others, so no word moves. A right click or Shift+F10 opens the same menu on any row. A row says the name, as much of it as fits, and the one fact that helps to choose it (`2 due`, the result), on the same line; what every row would repeat (`12 lines`, `3 chapters`) is on hover, and when its file was last written is nowhere; a name cut short is whole on hover, and where names differ only at their end (`2.Nc3 Nf6 3.f4 #7`) it is the middle that is cut. Numbers right-aligned in mono gutters (engine score 54px, explorer games 96px).
+- **Rows:** `list_row`: fixed height, the whole row a click target, ink on the window, a hairline at its foot so that each reads as one thing (`RowLine`, drawn inside the row's height; the rows of a table of moves have it too), the selected row filled in Selection Grey. A row with actions ends in its `⋯` button, which shows only on the row under the pointer, the one the keyboard is on and the selected one; its room is kept on the others, so no word moves. A right click or Shift+F10 opens the same menu on any row. A row says the name, as much of it as fits, and the one fact that helps to choose it (`2 due`, the result), on the same line; what every row would repeat (`12 lines`, `3 chapters`) is on hover, and when its file was last written is nowhere; a name cut short is whole on hover, and where names differ only at their end (`2.Nc3 Nf6 3.f4 #7`) it is the middle that is cut. Numbers right-aligned in mono gutters (engine score 54px, explorer games 96px).
 - **Empty, reading, failed:** `list_message`, one sentence at the list's top left where the first row would be, never centred. An empty list adds the one labelled button that fills it (`No repertoires yet.` + `New repertoire`), and the column's `+` appears only once the list has something in it, so the two never show together. A list being read says `Reading repertoires…`, no spinner. A list that could not be read says `Could not read …` with `Try again`, without asking the player to try again. A search with no result: `Nothing matches "q".` The button is as wide as its words; the Moves pane with no moves says `No moves` at its top left the same way.
 - **Problem line:** `problem_line`, what could not be done in the error colour on a fixed-height line (all of it on hover), its one fix (`Try again`, `Retry save`) at its end; screen readers say it as it appears.
 - **Progress line:** `progress_line`, a 2px line while something runs, held empty when nothing does, so nothing under it moves.
@@ -383,7 +389,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 - **Gear:** adds under the sentence the settings that are rarely changed, one named row each with a one-line explanation on screen; over results it puts both in their place, and back. The same rows appear as a Settings group and write the same saved values. While the action runs they are shown but locked, with one line saying why.
 
 ### Engine lines
-- **Style:** an inline bar, not a Lichess headline: a small switch and status, then 28px rows with a 54px score gutter and the moves after it. Resting on a move draws the line's first move on the board, and floats the board of a later one.
+- **Style:** a block in one quiet outline, as tall as what it shows, with an inline bar at its top, not a Lichess headline: a small switch and status, then 28px rows with a 54px score gutter and the moves after it. Resting on a move draws the line's first move on the board, and floats the board of a later one.
 - **Status:** depth, speed and nodes, then the engine's own name (`Depth 24 · 12 MN/s · 345M nodes · Stockfish 19`), in tabular figures; the rows carry no depth. The gear's rows are typeable steppers, as in Settings ▸ Engine.
 - **Room:** the switch's row and the rows below keep their height whether the engine is on, off, paused or showing its settings; empty rows are blank space, never a placeholder. The board above does not change size when the engine is switched. A low window shows two of the rows at a time, and scrolls to the rest.
 - **Bughouse:** one block of rows per board, each row one move for the player on move there, the move in bold, its score in pawns for A + B (a line without one reads a muted `—`, a choice to wait a muted `sit` that says why on hover); with two boards the rows sit under their board and both move lists stand side by side in the panel. The engine's moves are drawn on the board as lila draws them: its choice in pale blue (`engineBestArrow`), close alternatives in thinner pale grey (`engineOtherArrow`).
@@ -412,7 +418,7 @@ One name and one symbol per action, everywhere it appears. `lib/ui/app_icons.dar
 
 ### Do:
 - **Do** keep every gap on the 4 / 8 / 12 / 16 / 24 scale and every size in `lib/ui/theme.dart` (Bughouse's in `ui/bughouse_sizes.dart`).
-- **Do** reuse the controls in `lib/ui/` (search_field, choice_field, number_field, field_row, check_row, toggle_chip, segments, tool_button, game_stepper, pane_header, list_row, list_message, problem_line, progress_line, form_dialog, name_dialog, confirm_dialog, options_dialog, choice_dialog, cut_name, app_menu, menu_entry, row_actions, longest_fit, action_context_menu, pane_tabs, selection, app_action). A stepper or choice sits in a `field_row` that names it; a set of on/off choices is `toggle_chip`s, which never grow a tick.
+- **Do** reuse the controls in `lib/ui/` (search_field, choice_field, number_field, field_row, check_row, toggle_chip, segments, tool_button, game_stepper, pane_header, list_fold, list_row, list_message, problem_line, progress_line, form_dialog, name_dialog, confirm_dialog, options_dialog, choice_dialog, cut_name, app_menu, menu_entry, row_actions, longest_fit, action_context_menu, pane_tabs, selection, app_action). A stepper or choice sits in a `field_row` that names it; a set of on/off choices is `toggle_chip`s, which never grow a tick.
 - **Do** write labels and tooltips behaviour-first: the first sentence says what the control does; the binding comes from `ui/app_keys.dart`.
 - **Do** follow Lichess conventions for the board, arrows, explorer and engine lines.
 - **Do** give feedback lines, rows and panes fixed heights so nothing jumps.

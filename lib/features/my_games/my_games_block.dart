@@ -8,6 +8,7 @@ import '../../storage/my_accounts.dart';
 import '../../ui/app_action.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/form_dialog.dart';
+import '../../ui/list_fold.dart';
 import '../../ui/list_sizes.dart';
 import '../../ui/longest_fit.dart';
 import '../../ui/menu_entry.dart';
@@ -79,7 +80,10 @@ class MyGamesBlock extends StatelessWidget {
                 // short one before anything is cut.
                 final action? => ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxWidth: room.maxWidth - (setUp ? _buttons : _edges),
+                    maxWidth:
+                        room.maxWidth -
+                        (setUp ? _buttons : _edges) -
+                        ListFold.widthOf(context),
                   ),
                   child: action,
                 ),

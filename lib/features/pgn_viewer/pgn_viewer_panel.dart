@@ -16,8 +16,10 @@ import '../../ui/app_icons.dart';
 import '../../ui/app_keys.dart';
 import '../../ui/column_top.dart';
 import '../../ui/cut_name.dart';
+import '../../ui/list_fold.dart';
 import '../../ui/list_message.dart';
 import '../../ui/list_row.dart';
+import '../../ui/list_sizes.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/menu_entry.dart';
 import '../../ui/pane_header.dart';
@@ -228,6 +230,14 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
             RowActions(
               tooltip: 'File actions',
               children: menuEntries(widget.fileActions(context)),
+            ),
+            // On the line the other columns have it on.
+            const Align(
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                height: columnLineHeight,
+                child: Center(child: ListFoldButton()),
+              ),
             ),
           ],
         ),

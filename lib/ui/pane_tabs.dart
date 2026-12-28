@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/gestures.dart';
@@ -12,7 +13,7 @@ import 'menu_entry.dart';
 import 'tab_fit.dart';
 import 'text_scale.dart';
 import 'theme.dart';
-import 'workspace_sizes.dart';
+import 'tool_button.dart';
 
 /// One thing a pane can show, by an identity that never changes — an enum
 /// value, so the pane's body can switch over every tab — what the tab is
@@ -29,6 +30,7 @@ final class PaneTab<K extends Object> {
     this.closes = true,
     this.hint,
     this.start = 0,
+    this.unsaved = false,
   });
 
   final K id;
@@ -45,12 +47,17 @@ final class PaneTab<K extends Object> {
   /// Whether the user can close it; a [pinned] one never.
   final bool closes;
 
+  /// Whether it holds changes its file does not have: a dot says so where
+  /// its close button is.
+  final bool unsaved;
+
   bool _reads(PaneTab<K> other) =>
       other.title == title &&
       other.hint == hint &&
       other.start == start &&
       other.pinned == pinned &&
-      other.closes == closes;
+      other.closes == closes &&
+      other.unsaved == unsaved;
 
   @override
   bool operator ==(Object other) => other is PaneTab<K> && other.id == id;
@@ -229,24 +236,46 @@ class PaneTabDrag<K extends Object> {
   final K id;
 }
 
-/// The row of tabs at the top of a pane: what the pane is showing, and the
-/// other things it could show instead. Labels keep their natural width,
-/// with a visible close button and a quiet fill for the selected tab.
-/// A middle click closes a tab that can be closed, and a tab can be dragged
-/// to the place of another. When the tabs are too many for the row, [fitTabs]
-/// says which give way; the ones it leaves out are behind a button that says
-/// how many there are and lists them.
+/// The band a row of tabs stands on: its height, and the line under it that
+/// runs its whole width and that only the chosen tab interrupts.
+class TabBand extends StatelessWidget {
+  const TabBand({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      border: Border(
+        bottom: BorderSide(color: Theme.of(context).colorScheme.outline),
+      ),
+    ),
+    child: SizedBox(height: paneTabExtent(context), child: child),
+  );
+}
+
+/// The row of tabs at the top of a pane or the window: what is shown under
+/// it, and the other things that could be instead. One connected strip, as a
+/// browser has it: a hairline between neighbours, a line under them all, and
+/// the chosen tab outlined and open to the [page] below it. A middle click
+/// closes a tab that can be closed, and a tab can be dragged to the place of
+/// another.
+///
+/// Tabs too many for the row give way down to [leastWidth]; past that the
+/// row scrolls, by the wheel or by the arrows that then stand at its ends,
+/// and the tab that is picked is brought into sight.
 ///
 /// The strip stays visible with one tab so navigation has a stable place.
 class PaneTabStrip<K extends Object> extends StatefulWidget {
   const PaneTabStrip({
     super.key,
     required this.tabs,
+    this.page,
+    this.active = true,
     this.onSelect,
     this.onClose,
     this.onAdd,
-    this.connected = false,
-    this.showAdd = true,
+    this.add,
     this.onContextMenu,
     this.onDragStarted,
     this.onDragEnd,
@@ -256,8 +285,8 @@ class PaneTabStrip<K extends Object> extends StatefulWidget {
     this.mostWidth = paneTabMaxWidth,
   });
 
-  /// How narrow a tab may get before the row shows fewer of them; null never
-  /// cuts one short. This and [mostWidth] grow with the text.
+  /// How narrow a tab may get before the row scrolls; null never cuts one
+  /// short. This and [mostWidth] grow with the text.
   final double? leastWidth;
 
   /// How wide a tab may get; a longer title ends in an ellipsis.
@@ -270,15 +299,23 @@ class PaneTabStrip<K extends Object> extends StatefulWidget {
 
   final ValueChanged<K>? onSelect;
   final ValueChanged<K>? onClose;
+
+  /// What stands right after the last tab: a `+` that does [onAdd], or the
+  /// owner's own [add], or one that offers the tabs that are closed.
   final VoidCallback? onAdd;
-  final bool showAdd;
+  final Widget? add;
   final void Function(K, Offset)? onContextMenu;
   final ValueChanged<PaneTabDrag<K>>? onDragStarted;
   final VoidCallback? onDragEnd;
   final void Function(PaneTabDrag<K>, K)? onDrop;
 
-  /// Inner tools join the reading surface; document tabs retain their style.
-  final bool connected;
+  /// The colour of what is under the strip, which the chosen tab is part of;
+  /// the window's when null.
+  final Color? page;
+
+  /// Whether the keys go to what is under this strip rather than to another
+  /// pane: the chosen tab's words are quieter where they do not.
+  final bool active;
 
   final PaneTabs<K> tabs;
 
@@ -288,14 +325,22 @@ class PaneTabStrip<K extends Object> extends StatefulWidget {
 
 class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
     with ListeningState<PaneTabStrip<K>> {
-  /// The first tab in the row when they do not all fit.
-  int _first = 0;
+  final _scroll = ScrollController();
+
+  /// The tab last brought into sight, and in how much room.
+  (K, double)? _seen;
 
   @override
   Listenable listenableOf(PaneTabStrip<K> widget) => widget.tabs;
 
   @override
   void changed() => setState(() {});
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   /// How wide [tab] is with its whole title, at the weight it has when it is
   /// up, so that picking it moves nothing.
@@ -315,8 +360,8 @@ class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
     final words = text.width.ceilToDouble() + 1;
     text.dispose();
     return min(
-      widget.mostWidth * textScaleOf(context),
-      words + _Tab.around(connected: widget.connected, closes: _closes(tab)),
+      (widget.mostWidth * textScaleOf(context)).floorToDouble(),
+      words + _Tab.around(ends: _closes(tab) || tab.unsaved),
     );
   }
 
@@ -327,119 +372,186 @@ class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
       (widget.tabs.open.length > 1 || widget.onClose != null);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => TabBand(
+    child: Row(
+      children: [
+        Flexible(
+          child: LayoutBuilder(
+            builder: (context, room) => _row(context, room.maxWidth),
+          ),
+        ),
+        ?_add(),
+      ],
+    ),
+  );
+
+  Widget _row(BuildContext context, double room) {
     final tabs = widget.tabs;
-    final scale = textScaleOf(context);
-    final shown = tabs.open;
-    return SizedBox(
-      height: paneTabExtent(context),
+    final open = tabs.open;
+    final widths = fitTabs(
+      [for (final id in open) _natural(tabs.tabOf(id))],
+      room: room,
+      least: switch (widget.leastWidth) {
+        final least? => (least * textScaleOf(context)).floorToDouble(),
+        null => null,
+      },
+    );
+    final total = widths.fold(0.0, (sum, width) => sum + width);
+    final scrolls = total > room;
+    final view = scrolls ? max(0.0, room - 2 * tabArrowWidth) : total;
+    final up = open.indexOf(tabs.selected);
+    _keepInSight(
+      view,
+      widths.take(up).fold(0, (sum, width) => sum + width),
+      widths[up],
+    );
+    final row = SingleChildScrollView(
+      controller: _scroll,
+      scrollDirection: Axis.horizontal,
+      // The wheel and the trackpad come through the listener below: up and
+      // down turn the row as well as sideways.
+      physics: const NeverScrollableScrollPhysics(),
       child: Row(
         children: [
-          Flexible(
-            child: LayoutBuilder(
-              builder: (context, room) {
-                final fit = fitTabs(
-                  [for (final id in shown) _natural(tabs.tabOf(id))],
-                  selected: shown.indexOf(tabs.selected),
-                  room: room.maxWidth,
-                  more: moreTabsWidth * scale,
-                  least: switch (widget.leastWidth) {
-                    final least? => least * scale,
-                    null => null,
-                  },
-                  from: _first,
-                );
-                _first = fit.first;
-                final end = fit.first + fit.widths.length;
-                final hidden = [
-                  ...shown.sublist(0, fit.first),
-                  ...shown.sublist(end),
-                ];
-                return Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final (i, id) in shown.sublist(fit.first, end).indexed)
-                      SizedBox(
-                        key: ValueKey(id),
-                        width: fit.widths[i],
-                        height: paneTabExtent(context),
-                        child: _slot(id),
-                      ),
-                    if (hidden.isNotEmpty) _more(hidden, scale),
-                  ],
-                );
-              },
+          for (final (at, id) in open.indexed)
+            SizedBox(
+              key: ValueKey(id),
+              width: widths[at],
+              height: paneTabExtent(context),
+              child: _slot(id, line: at != up && at + 1 != up),
+            ),
+        ],
+      ),
+    );
+    return Listener(
+      onPointerSignal: (event) {
+        if (event is! PointerScrollEvent || !scrolls) return;
+        GestureBinding.instance.pointerSignalResolver.register(
+          event,
+          (_) => _scrollBy(_along(event.scrollDelta)),
+        );
+      },
+      onPointerPanZoomUpdate: (event) => _scrollBy(-_along(event.panDelta)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (scrolls) _arrow(-1, view, total),
+          SizedBox(
+            key: const ValueKey('tabs in sight'),
+            width: view,
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(
+                context,
+              ).copyWith(scrollbars: false),
+              child: row,
             ),
           ),
-          if (widget.showAdd &&
-              (widget.onAdd != null ||
-                  tabs.tabs.any((tab) => !tabs.isOpen(tab.id))))
-            AppMenu(
-              children: [
-                for (final tab in tabs.tabs)
-                  if (!tabs.isOpen(tab.id))
-                    MenuEntry(tab.title, () => tabs.show(tab.id)),
-              ],
-              builder: (context, menu, _) => IconButton(
-                tooltip: widget.onAdd == null
-                    ? 'Open tab'
-                    : 'New analysis board',
-                onPressed:
-                    widget.onAdd ?? (menu.isOpen ? menu.close : menu.open),
-                icon: const Icon(AppIcons.add, size: IconSize.menu),
-                visualDensity: VisualDensity.compact,
-              ),
-            ),
+          if (scrolls) _arrow(1, view, total),
         ],
       ),
     );
   }
 
-  Widget _slot(K id) => _TabSlot<K>(
+  static double _along(Offset by) => by.dx.abs() > by.dy.abs() ? by.dx : by.dy;
+
+  void _scrollBy(double by, {bool slide = false}) {
+    if (!mounted || !_scroll.hasClients) return;
+    final position = _scroll.position;
+    final to = (position.pixels + by).clamp(0.0, position.maxScrollExtent);
+    if (to == position.pixels) return;
+    slide && !MediaQuery.disableAnimationsOf(context)
+        ? unawaited(
+            _scroll.animateTo(to, duration: tabSlide, curve: Curves.easeOut),
+          )
+        : _scroll.jumpTo(to);
+  }
+
+  /// Brings the tab that is up, [width] wide from [start] on, into the
+  /// [view] once the row is laid out: when it has just been picked or the row
+  /// has another width, and not again over a row the user has scrolled.
+  void _keepInSight(double view, double start, double width) {
+    final seen = (widget.tabs.selected, view);
+    if (seen == _seen) return;
+    _seen = seen;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final from = _scroll.offset;
+      final end = start + width;
+      if (start < from) {
+        _scrollBy(start - from);
+      } else if (end > from + view) {
+        _scrollBy(end - view - from);
+      }
+    });
+  }
+
+  /// The way to the tabs out of sight at the left (-1) or right (1) end: off
+  /// where there are none that way, and nearly a view further on a click, or
+  /// as a dragged tab comes over it.
+  Widget _arrow(int way, double view, double total) => ListenableBuilder(
+    listenable: _scroll,
+    builder: (context, _) {
+      final at = _scroll.hasClients ? _scroll.offset : 0.0;
+      final more = way < 0 ? at > 0 : at < total - view;
+      void go() => _scrollBy(way * view * 0.8, slide: true);
+      return DragTarget<PaneTabDrag<K>>(
+        onWillAcceptWithDetails: (_) {
+          go();
+          return false;
+        },
+        builder: (context, _, _) => ToolButton(
+          icon: way < 0 ? AppIcons.previous : AppIcons.next,
+          tooltip: way < 0 ? 'Tabs to the left' : 'Tabs to the right',
+          onPressed: more ? go : null,
+          extent: Size(tabArrowWidth, paneTabExtent(context)),
+        ),
+      );
+    },
+  );
+
+  Widget? _add() {
+    if (widget.add case final add?) return add;
+    final tabs = widget.tabs;
+    final onAdd = widget.onAdd;
+    if (onAdd != null) {
+      return ToolButton(
+        icon: AppIcons.add,
+        tooltip: 'New analysis board',
+        size: IconSize.menu,
+        onPressed: onAdd,
+      );
+    }
+    final closed = [
+      for (final tab in tabs.tabs)
+        if (!tabs.isOpen(tab.id)) tab,
+    ];
+    if (closed.isEmpty) return null;
+    return AppMenu(
+      children: [
+        for (final tab in closed) MenuEntry(tab.title, () => tabs.show(tab.id)),
+      ],
+      builder: (context, menu, _) => ToolButton(
+        icon: AppIcons.add,
+        tooltip: 'Open tab',
+        size: IconSize.menu,
+        onPressed: menu.isOpen ? menu.close : menu.open,
+      ),
+    );
+  }
+
+  Widget _slot(K id, {required bool line}) => _TabSlot<K>(
     tabs: widget.tabs,
     tab: widget.tabs.tabOf(id),
+    line: line,
+    page: widget.page,
+    active: widget.active,
     onSelect: widget.onSelect,
     onClose: widget.onClose,
-    connected: widget.connected,
     closeButton: widget.closeButtons,
     onContextMenu: widget.onContextMenu,
     onDragStarted: widget.onDragStarted,
     onDragEnd: widget.onDragEnd,
     onDrop: widget.onDrop,
-  );
-
-  /// How many tabs the row has no room for, and the way to them.
-  Widget _more(List<K> hidden, double scale) => AppMenu(
-    children: [
-      for (final id in hidden)
-        MenuEntry(
-          widget.tabs.tabOf(id).title,
-          () => (widget.onSelect ?? widget.tabs.show)(id),
-        ),
-    ],
-    builder: (context, menu, _) => Tooltip(
-      message: hidden.length == 1 ? '1 more tab' : '${hidden.length} more tabs',
-      child: InkWell(
-        onTap: menu.isOpen ? menu.close : menu.open,
-        borderRadius: BorderRadius.circular(paneTabRadius),
-        child: SizedBox(
-          width: moreTabsWidth * scale,
-          height: paneTabExtent(context),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              ExcludeSemantics(
-                child: Text(
-                  '${hidden.length}',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-              const Icon(AppIcons.showMore, size: IconSize.menu),
-            ],
-          ),
-        ),
-      ),
-    ),
   );
 }
 
@@ -449,7 +561,9 @@ class _TabSlot<K extends Object> extends StatelessWidget {
   const _TabSlot({
     required this.tabs,
     required this.tab,
-    required this.connected,
+    required this.line,
+    required this.page,
+    required this.active,
     required this.closeButton,
     this.onSelect,
     this.onClose,
@@ -468,7 +582,11 @@ class _TabSlot<K extends Object> extends StatelessWidget {
 
   final PaneTabs<K> tabs;
   final PaneTab<K> tab;
-  final bool connected;
+
+  /// Whether a hairline ends it: the chosen tab has its own outline.
+  final bool line;
+  final Color? page;
+  final bool active;
   final bool closeButton;
 
   @override
@@ -494,7 +612,10 @@ class _TabSlot<K extends Object> extends StatelessWidget {
         maxSimultaneousDrags: tab.pinned ? 0 : 1,
         feedback: Material(
           color: scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(paneTabRadius),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(paneTabRadius),
+            side: BorderSide(color: scheme.outline),
+          ),
           child: Padding(
             padding: const EdgeInsets.all(Space.s),
             child: Text(tab.title),
@@ -514,7 +635,10 @@ class _TabSlot<K extends Object> extends StatelessWidget {
   Border? _landing(List<PaneTabDrag<K>?> held, ColorScheme scheme) {
     final drag = held.firstOrNull;
     if (drag == null) return null;
-    final line = BorderSide(color: scheme.outline, width: paneTabUnderline);
+    final line = BorderSide(
+      color: scheme.onSurfaceVariant,
+      width: paneTabUnderline,
+    );
     final after =
         identical(drag.source, tabs) &&
         tabs.open.indexOf(drag.id) < tabs.open.indexOf(tab.id);
@@ -540,10 +664,10 @@ class _TabSlot<K extends Object> extends StatelessWidget {
             ? null
             : (details) => onContextMenu!(tab.id, details.globalPosition),
         child: _Tab(
-          title: tab.title,
-          start: tab.start,
-          hint: tab.hint,
-          connected: connected,
+          tab: tab,
+          line: line,
+          page: page,
+          active: active,
           closeButton: closeButton,
           selected: tabs.selected == tab.id,
           onTap: () => (onSelect ?? tabs.show)(tab.id),
@@ -559,114 +683,57 @@ class _TabSlot<K extends Object> extends StatelessWidget {
   );
 }
 
-/// A left-aligned label and close button, without a click splash.
-class _Tab extends StatelessWidget {
-  const _Tab({
-    required this.title,
-    required this.start,
-    required this.hint,
-    required this.connected,
-    required this.closeButton,
+/// The face of one tab, for every row of them: the chosen one outlined at its
+/// left, top and right, filled as the [page] under it and open to it, any
+/// other ended by a hairline when it has a [line].
+class TabFace extends StatelessWidget {
+  const TabFace({
+    super.key,
     required this.selected,
     required this.onTap,
-    required this.onClose,
+    required this.child,
+    this.line = false,
+    this.page,
   });
 
-  /// What of the tab's width is not its words.
-  static double around({required bool connected, required bool closes}) =>
-      (connected ? Space.xs : 2 * paneTabInset) +
-      Space.m +
-      Space.xs +
-      (closes ? paneTabCloseSize : Space.m);
-
-  final String title;
-  final int start;
-  final String? hint;
-  final bool connected;
-  final bool closeButton;
   final bool selected;
-  final VoidCallback onTap;
-  final VoidCallback? onClose;
+  final bool line;
 
-  void _pointerDown(PointerDownEvent event) {
-    if (event.buttons == kMiddleMouseButton) onClose?.call();
-  }
+  /// The window's colour when null.
+  final Color? page;
+  final VoidCallback onTap;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final shape = connected
-        ? const BorderRadius.vertical(top: Radius.circular(paneTabRadius))
-        : BorderRadius.circular(paneTabRadius);
-    return Semantics(
-      selected: selected,
-      child: Listener(
-        onPointerDown: onClose == null ? null : _pointerDown,
-        child: Padding(
-          padding: connected
-              ? const EdgeInsets.only(top: paneTabInset, right: Space.xs)
-              : const EdgeInsets.all(paneTabInset),
-          child: Material(
-            color: selected
-                ? scheme.surfaceContainerHigh
-                : scheme.surfaceContainerLow,
-            shape: RoundedRectangleBorder(
-              borderRadius: shape,
-              side: BorderSide(
-                color: selected ? scheme.outline : Colors.transparent,
-              ),
-            ),
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: shape,
-              splashFactory: NoSplash.splashFactory,
-              highlightColor: Colors.transparent,
-              hoverColor: hoverTint,
-              focusColor: hoverTint,
-              child: Padding(
-                padding: const EdgeInsets.only(left: Space.m, right: Space.xs),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Expanded(
-                      child: _Title(
-                        title: title,
-                        start: start,
-                        hint: hint,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          fontWeight: selected ? FontWeight.w600 : null,
-                          color: selected
-                              ? scheme.onSurface
-                              : scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    if (onClose != null && closeButton)
-                      IconButton(
-                        tooltip: 'Close $title',
-                        onPressed: onClose,
-                        style: ButtonStyle(
-                          overlayColor: WidgetStateProperty.resolveWith(
-                            (states) => states.contains(WidgetState.focused)
-                                ? selectedTint
-                                : Colors.transparent,
-                          ),
-                          minimumSize: const WidgetStatePropertyAll(
-                            Size(paneTabCloseSize, paneTabCloseSize),
-                          ),
-                          padding: const WidgetStatePropertyAll(
-                            EdgeInsets.zero,
-                          ),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        icon: const Icon(AppIcons.close, size: IconSize.menu),
-                      )
-                    else
-                      const SizedBox(width: Space.m),
-                  ],
-                ),
-              ),
-            ),
+    final side = BorderSide(color: scheme.outline);
+    const corners = BorderRadius.vertical(top: Radius.circular(paneTabRadius));
+    return Padding(
+      // Down to the row's foot: the line there shows under any tab but the
+      // chosen one, which is filled.
+      padding: const EdgeInsets.only(top: paneTabInset),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: selected
+              ? Border(left: side, top: side, right: side)
+              : line
+              ? Border(right: side)
+              : null,
+          borderRadius: selected ? corners : null,
+        ),
+        child: Material(
+          color: selected ? page ?? scheme.surface : Colors.transparent,
+          borderRadius: selected ? corners : null,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: selected ? corners : null,
+            splashFactory: NoSplash.splashFactory,
+            highlightColor: Colors.transparent,
+            hoverColor: hoverTint,
+            focusColor: hoverTint,
+            child: child,
           ),
         ),
       ),
@@ -674,20 +741,162 @@ class _Tab extends StatelessWidget {
   }
 }
 
+/// A left-aligned title and close button, without a click splash. Unsaved
+/// changes are a dot in the button's place, until the pointer or the
+/// keyboard is on the tab.
+class _Tab extends StatefulWidget {
+  const _Tab({
+    required this.tab,
+    required this.line,
+    required this.page,
+    required this.active,
+    required this.closeButton,
+    required this.selected,
+    required this.onTap,
+    required this.onClose,
+  });
+
+  /// What of the tab's width is not its words; [ends] in a button or a dot.
+  static double around({required bool ends}) =>
+      Space.m + (ends ? paneTabCloseSize + Space.xs : Space.m);
+
+  final PaneTab<Object> tab;
+  final bool line;
+  final Color? page;
+  final bool active;
+  final bool closeButton;
+  final bool selected;
+  final VoidCallback onTap;
+  final VoidCallback? onClose;
+
+  @override
+  State<_Tab> createState() => _TabState();
+}
+
+class _TabState extends State<_Tab> {
+  static const _unsaved = 'Unsaved changes';
+
+  bool _pointed = false;
+  bool _focused = false;
+
+  void _pointerDown(PointerDownEvent event) {
+    if (event.buttons == kMiddleMouseButton) widget.onClose?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final tab = widget.tab;
+    final close = widget.closeButton ? widget.onClose : null;
+    final dot = tab.unsaved && !(close != null && (_pointed || _focused));
+    return Semantics(
+      selected: widget.selected,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _pointed = true),
+        onExit: (_) => setState(() => _pointed = false),
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          includeSemantics: false,
+          onFocusChange: (within) => setState(() => _focused = within),
+          child: Listener(
+            onPointerDown: widget.onClose == null ? null : _pointerDown,
+            child: TabFace(
+              selected: widget.selected,
+              line: widget.line,
+              page: widget.page,
+              onTap: widget.onTap,
+              child: Row(
+                children: [
+                  const SizedBox(width: Space.m),
+                  Expanded(
+                    child: _Title(
+                      title: tab.title,
+                      start: tab.start,
+                      hint: tab.hint,
+                      also: tab.unsaved ? _unsaved : null,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontWeight: widget.selected ? FontWeight.w600 : null,
+                        color: widget.selected && widget.active
+                            ? scheme.onSurface
+                            : scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  if (close != null) ...[
+                    _closeButton(close, dot: dot),
+                    const SizedBox(width: Space.xs),
+                  ] else if (dot)
+                    const SizedBox(
+                      width: paneTabCloseSize + Space.xs,
+                      child: _UnsavedDot(),
+                    )
+                  else
+                    const SizedBox(width: Space.m),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _closeButton(VoidCallback close, {required bool dot}) => IconButton(
+    tooltip: 'Close ${widget.tab.title}',
+    onPressed: close,
+    style: ButtonStyle(
+      overlayColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.focused)
+            ? selectedTint
+            : Colors.transparent,
+      ),
+      minimumSize: const WidgetStatePropertyAll(
+        Size(paneTabCloseSize, paneTabCloseSize),
+      ),
+      padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+    icon: dot
+        ? const _UnsavedDot()
+        : const Icon(AppIcons.close, size: IconSize.menu),
+  );
+}
+
+class _UnsavedDot extends StatelessWidget {
+  const _UnsavedDot();
+
+  @override
+  Widget build(BuildContext context) => Center(
+    widthFactor: 1,
+    heightFactor: 1,
+    child: Container(
+      width: unsavedDotSize,
+      height: unsavedDotSize,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Theme.of(context).colorScheme.onSurface,
+      ),
+    ),
+  );
+}
+
 /// The title as far as it goes, cut before what tells it from the others when
 /// that would be cut off, with the [hint] on hover, or the whole title where
-/// it is cut short.
+/// it is cut short, and under that what there is [also] to say.
 class _Title extends StatelessWidget {
   const _Title({
     required this.title,
     required this.start,
     required this.hint,
+    required this.also,
     required this.style,
   });
 
   final String title;
   final int start;
   final String? hint;
+  final String? also;
   final TextStyle? style;
 
   @override
@@ -709,8 +918,8 @@ class _Title extends StatelessWidget {
         fits: letters,
         style: style,
       );
-      final more = hint ?? (fits ? null : title);
-      return more == null ? words : Tooltip(message: more, child: words);
+      final more = [?hint ?? (fits ? null : title), ?also].join('\n');
+      return more.isEmpty ? words : Tooltip(message: more, child: words);
     },
   );
 }

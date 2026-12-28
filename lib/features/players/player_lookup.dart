@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../chess/players/player.dart';
 import '../../chess/tactics/game_ids.dart';
+import '../../ui/list_row.dart';
 import '../../ui/theme.dart';
 import 'players.dart';
 
@@ -39,24 +40,22 @@ class PlayerLookup extends StatelessWidget {
         ? (lookup['candidates'] as List).whereType<Map>()
         : const <Map>[];
     final small = Theme.of(context).textTheme.labelSmall;
-    Widget line(Widget child) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Divider(height: 1),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: Space.s),
-          child: child,
-        ),
-      ],
+    Widget line(Widget child) => RowLine(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: Space.s),
+        child: child,
+      ),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (candidates.isNotEmpty)
+        if (candidates.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.only(top: Space.m, bottom: Space.xs),
             child: Text('Suggested', style: small),
           ),
+          const Divider(height: 1),
+        ],
         for (final candidate in candidates)
           line(_candidate(context, candidate, lookup)),
       ],

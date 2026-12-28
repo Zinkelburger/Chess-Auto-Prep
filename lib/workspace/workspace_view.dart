@@ -117,15 +117,14 @@ class WorkspaceView extends StatelessWidget {
     WorkspaceTab.about,
   };
 
-  /// The tabs in sight, one for each pane that has any.
+  /// The tabs in sight, one for each pane.
   List<WorkspaceTab> get _up {
     final layout = this.layout;
     return [
       if (layout == null)
         tabs.selected
       else
-        for (final i in layout.visible)
-          if (!layout.isEmpty(i)) layout.pane(i).selected,
+        for (final i in layout.visible) layout.pane(i).selected,
     ];
   }
 }
@@ -204,7 +203,10 @@ class _ReadingCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(0, Space.l, Space.l, Space.l),
       child: Material(
         color: Theme.of(context).colorScheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(readingCardRadius),
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: Theme.of(context).colorScheme.outline),
+          borderRadius: BorderRadius.circular(readingCardRadius),
+        ),
         clipBehavior: Clip.antiAlias,
         child: LayoutBuilder(
           builder: (context, card) => Column(
@@ -355,8 +357,10 @@ class _Tabbed extends StatelessWidget {
             listenable: tabs,
             builder: (context, _) => Column(
               children: [
-                PaneTabStrip(tabs: tabs, connected: true),
-                const Divider(height: 1),
+                PaneTabStrip(
+                  tabs: tabs,
+                  page: Theme.of(context).colorScheme.surfaceContainerLowest,
+                ),
                 Expanded(
                   child: _VisibleBody(
                     workspace: workspace,
