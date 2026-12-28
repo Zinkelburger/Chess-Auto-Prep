@@ -9,6 +9,7 @@ enum TopMenu {
   repertoire('Repertoire'),
   game('Game'),
   player('Player'),
+  group('Group'),
   view('View');
 
   const TopMenu(this.label);

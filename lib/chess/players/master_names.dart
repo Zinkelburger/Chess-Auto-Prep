@@ -54,6 +54,20 @@ NameMatch matchName(String asked, String written) {
   return (sameSurname: sameSurname, close: close);
 }
 
+/// How well [name] answers [typed], words in any order as they are typed
+/// into a search: 2 where each is a word of the name, 1 where each at least
+/// starts one, 0 where one is not in it at all.
+int typedIn(String typed, String name) {
+  final words = _words(name);
+  var best = 2;
+  for (final asked in _words(typed)) {
+    if (words.any((word) => _same(word, asked))) continue;
+    if (!words.any((word) => _begins(word, asked))) return 0;
+    best = 1;
+  }
+  return best;
+}
+
 /// Whether [a] and [b], of four letters or more, differ by one letter
 /// changed, added or left out.
 bool _oneLetterApart(String a, String b) {

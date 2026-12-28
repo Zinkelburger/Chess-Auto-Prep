@@ -123,8 +123,11 @@ final class MasterPlayerGames {
         return MasterNotFound(detail);
       case CorpusRead(value: []):
         return MasterNotFound(
-          'No master games by ${names.join(' or ')}. With their FIDE ID in '
-          'Edit player they are found under any name.',
+          [
+            'No master games by ${names.join(' or ')}.',
+            if (fideIdOf(player.fields['fide_id']) == null)
+              'A FIDE ID is searched for too; add it in Edit player.',
+          ].join(' '),
         );
       case CorpusRead(value: final people):
         return MasterFound(people, _chosenOf(player, people));

@@ -7,6 +7,7 @@ import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/players_fixture.dart';
@@ -73,6 +74,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(now(alex).text('notes'), 'Plays the French');
     expect(find.text('Plays the French'), findsOneWidget);
+  });
+
+  testWidgets('Tab typed in the notes is one more character, and the keys '
+      'stay there', (tester) async {
+    final alex = Player.create('Alex');
+    await show(tester, alex);
+    await tester.enterText(find.byType(TextField), 'French');
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(now(alex).text('notes'), 'French\t');
+    final box = tester.widget<EditableText>(find.byType(EditableText).first);
+    expect(box.focusNode.hasFocus, isTrue);
   });
 
   testWidgets('notes are kept at once when the tab goes, and another '

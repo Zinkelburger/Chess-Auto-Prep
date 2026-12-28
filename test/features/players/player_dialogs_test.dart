@@ -1,6 +1,5 @@
-// The Players dialogs: removing a person (and what goes with them), adding
-// or editing one, and pasting several. (Imported metadata and a legacy
-// alias kept through an edit are in shell_players_test.dart.)
+// The Players dialogs: removing a person (and what goes with them), and
+// pasting several. (Adding or editing one is in edit_player_test.dart.)
 import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/features/players/player_dialogs.dart';
@@ -208,126 +207,6 @@ void main() {
     );
   });
 
-  group('Add or edit player', () {
-    Finder box(String label) => find.widgetWithText(TextFormField, label);
-
-    testWidgets('a new player is saved with every field read as its kind', (
-      tester,
-    ) async {
-      await show(tester, (c) => editPlayer(c, owner));
-      expect(find.text('Add player'), findsOneWidget);
-      await tester.enterText(box('Name'), 'Alex Kim');
-      await tester.enterText(box('Lichess usernames'), 'alexk, alex2');
-      await tester.enterText(box('Names used in PGN files'), ' Kim, A ; ;A.K.');
-      await tester.enterText(box('US Chess ID'), '12345678');
-      await tester.enterText(box('Rating'), '1850');
-      await tester.enterText(box('Prep notes'), '  Plays the French  ');
-      await commit(tester, 'Save player');
-      expect(answered, isTrue);
-      final saved = store.inner.players.values.single;
-      expect(answer, isA<Player>());
-      expect((answer! as Player).id, saved.id);
-      expect(saved.name, 'Alex Kim');
-      expect(saved.fields['pgn_files'], isEmpty);
-      expect(saved.fields['aliases'], ['Kim, A', 'A.K.']);
-      expect(saved.fields['uscf_id'], '12345678');
-      expect(saved.fields['rating'], 1850);
-      expect(saved.fields['fide_id'], isNull);
-      expect(saved.fields['notes'], 'Plays the French');
-      expect(saved.accounts.map((a) => a.username), ['alexk', 'alex2']);
-    });
-
-    testWidgets('a player needs a name, numbers in digits and usernames not '
-        'links', (tester) async {
-      await show(tester, (c) => editPlayer(c, owner));
-      await press(tester, 'Save player');
-      expect(find.text('Enter a player name.'), findsOneWidget);
-      await tester.enterText(box('Name'), 'Alex');
-      for (final label in ['US Chess ID', 'FIDE ID', 'Rating']) {
-        await tester.enterText(box(label), '12a');
-        await press(tester, 'Save player');
-        expect(find.text('Use digits only.'), findsOneWidget, reason: label);
-        await tester.enterText(box(label), '');
-      }
-      for (final label in ['FIDE ID', 'Rating']) {
-        await tester.enterText(box(label), '9' * 20);
-        await press(tester, 'Save player');
-        expect(find.text('Use 10 digits at most.'), findsOneWidget);
-        await tester.enterText(box(label), '');
-      }
-      for (final label in ['Chess.com usernames', 'Lichess usernames']) {
-        await tester.enterText(box(label), 'https://lichess.org/@/alex');
-        await press(tester, 'Save player');
-        expect(
-          find.text('Enter usernames, not profile URLs.'),
-          findsOneWidget,
-          reason: label,
-        );
-        await tester.enterText(box(label), 'alex_k-1, bob');
-      }
-      await tester.enterText(box('Names used in PGN files'), 'https://x');
-      await commit(tester, 'Save player');
-      expect(answered, isTrue);
-      expect(store.inner.players, hasLength(1));
-    });
-
-    testWidgets('an edit writes the fields changed and drops a PGN file '
-        'taken off, keeping links it cannot read', (tester) async {
-      final alex = Player.create('Alex').edited({
-        'uscf_id': 12345678,
-        'notes': 'old',
-        'pgn_files': ['/games/a.pgn', '/games/b.pgn', 7],
-        'aliases': ['A.', 3],
-      });
-      await tester.runAsync(() => owner.save(alex));
-      final held = owner.players.single;
-      await show(tester, (c) => editPlayer(c, owner, player: held));
-      expect(find.text('Edit Alex'), findsOneWidget);
-      expect(find.text('a.pgn'), findsOneWidget);
-      tester
-          .widget<InputChip>(find.widgetWithText(InputChip, 'b.pgn'))
-          .onDeleted!();
-      await tester.pump();
-      expect(find.text('b.pgn'), findsNothing);
-      await tester.enterText(box('Names used in PGN files'), 'A.; Al');
-      await commit(tester, 'Save player');
-      final saved = store.inner.players.values.single;
-      expect(saved.fields['pgn_files'], ['/games/a.pgn', 7]);
-      expect(saved.fields['aliases'], ['A.', 'Al', 3]);
-      expect(saved.fields['uscf_id'], 12345678);
-      expect(saved.fields['notes'], 'old');
-    });
-
-    testWidgets('an edit leaving the files as they were writes them as they '
-        'were', (tester) async {
-      final alex = Player.create('Alex').edited({
-        'pgn_files': ['/games/a.pgn', 7],
-        'aliases': {'odd': true},
-      });
-      await tester.runAsync(() => owner.save(alex));
-      final held = owner.players.single;
-      await show(tester, (c) => editPlayer(c, owner, player: held));
-      await tester.enterText(box('Names used in PGN files'), 'Al');
-      await commit(tester, 'Save player');
-      final saved = store.inner.players.values.single;
-      expect(saved.fields['pgn_files'], ['/games/a.pgn', 7]);
-      expect(saved.fields['aliases'], [
-        'Al',
-        {'odd': true},
-      ]);
-    });
-
-    testWidgets('a save that fails stays open and says why', (tester) async {
-      store.failSaves = StateError('disk');
-      await show(tester, (c) => editPlayer(c, owner));
-      await tester.enterText(box('Name'), 'Alex');
-      await commit(tester, 'Save player');
-      expect(answered, isFalse);
-      expect(find.text('Could not save.'), findsOneWidget);
-      expect(find.text('Add player'), findsOneWidget);
-    });
-  });
-
   group('Paste players', () {
     const table = 'Name,Lichess\nAlex Kim,alexk\nBea Lu,';
 
@@ -350,7 +229,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Lichess alexk'), findsOneWidget);
-      expect(find.text('No online accounts'), findsOneWidget);
+      expect(find.text('Bea Lu'), findsOneWidget);
       await commit(tester, 'Add players');
       expect(answered, isTrue);
       expect(store.inner.players.values.map((p) => p.name).toSet(), {

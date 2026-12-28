@@ -85,10 +85,9 @@ void main() {
         players: w.parts.players.directory,
         person: personActions(w),
         onOpen: (_) {},
+        onAdded: (_) {},
         onGroupStudy: (_) {},
         onTrainGroup: (_) {},
-        onExport: (_) {},
-        onCopy: (_) {},
       ),
     );
     expect(find.text('Alex'), findsOneWidget);

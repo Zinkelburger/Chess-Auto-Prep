@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../../chess/players/player.dart';
-import '../../chess/tactics/game_ids.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/list_message.dart';
 import '../../ui/list_row.dart';
@@ -17,22 +17,6 @@ import 'person_row.dart' show PreparedTick;
 import 'player_analysis.dart';
 import 'player_lookup.dart';
 import 'players.dart';
-
-/// `Lichess alexk, alex2 · Chess.com akim · US Chess 12345678`: where a
-/// person plays, a site once with every username there.
-String accountsLine(Player player) {
-  String names(GameSite site) => player.accounts
-      .where((a) => a.site == site)
-      .map((a) => a.username)
-      .join(', ');
-  return [
-    if (player.accounts.isEmpty) 'No online accounts',
-    for (final site in GameSite.online)
-      if (names(site) case final names when names.isNotEmpty)
-        '${site.label} $names',
-    if (player.text('uscf_id').isNotEmpty) 'US Chess ${player.text('uscf_id')}',
-  ].join(' · ');
-}
 
 /// The About tab: the notes on the person open, which save themselves, then
 /// their accounts and the ones suggested for them, the groups they are in,
@@ -238,16 +222,33 @@ class _NotesBoxState extends State<NotesBox> with ListeningState<NotesBox> {
     super.dispose();
   }
 
+  void _typed(String words) => widget.players.notes.type(widget.player, words);
+
+  /// Tab is one more character: were it to leave the box, what is typed on
+  /// would be moves on the board.
+  void _tab() {
+    final at = _text.selection;
+    if (!at.isValid) return;
+    _text.value = TextEditingValue(
+      text: _text.text.replaceRange(at.start, at.end, '\t'),
+      selection: TextSelection.collapsed(offset: at.start + 1),
+    );
+    _typed(_text.text);
+  }
+
   @override
   Widget build(BuildContext context) => Semantics(
     label: 'Notes',
-    child: TextField(
-      controller: _text,
-      minLines: 6,
-      maxLines: null,
-      keyboardType: TextInputType.multiline,
-      style: Theme.of(context).textTheme.bodyMedium,
-      onChanged: (words) => widget.players.notes.type(widget.player, words),
+    child: CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.tab): _tab},
+      child: TextField(
+        controller: _text,
+        minLines: 6,
+        maxLines: null,
+        keyboardType: TextInputType.multiline,
+        style: Theme.of(context).textTheme.bodyMedium,
+        onChanged: _typed,
+      ),
     ),
   );
 }

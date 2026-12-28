@@ -50,6 +50,7 @@ final class PlayerModes {
       env.players,
       env.pendingWrites,
       lookupRating: env.playerRating,
+      findPlayers: env.findPlayers,
     );
     analysis = PlayerAnalysis(
       documents: env.store,
@@ -115,6 +116,10 @@ final class PlayerModes {
   );
   bool _disposed = false;
 
+  /// The id of somebody added just now, whose games are fetched as they are
+  /// opened.
+  String? _added;
+
   /// The player under analysis as the directory has them now: what is
   /// edited is what the next reload, download or retry uses, and a new
   /// account, name, ID or file reads the open person's games again.
@@ -154,7 +159,12 @@ final class PlayerModes {
     }
     if (requests.mode != Mode.players || analysis.player?.id == id) return;
     hunt.stop();
-    unawaited(analysis.select(player));
+    unawaited(
+      analysis.select(
+        player,
+        download: id == _added && player.accounts.isNotEmpty,
+      ),
+    );
   }
 
   /// Once the person open in a group is read, so is the next in it.
@@ -172,6 +182,14 @@ final class PlayerModes {
         analysis.player?.id == player.id && !analysis.busy && !hunt.running;
     requests.openFromPage(Mode.players, player.id);
     if (again) unawaited(analysis.select(player));
+  }
+
+  /// Opens [player], added just now, and gets their games from the accounts
+  /// they were given, as far back as Get games starts with.
+  void openAdded(Player player) {
+    _added = player.id;
+    choose(player);
+    _added = null;
   }
 
   /// Back to the list, as it was left.

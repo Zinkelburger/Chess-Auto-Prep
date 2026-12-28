@@ -9,6 +9,7 @@ import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
 import 'package:chess_auto_prep/features/players/analysis_rows.dart';
+import 'package:chess_auto_prep/features/players/person_row.dart';
 import 'package:chess_auto_prep/features/players/player_analysis.dart';
 import 'package:chess_auto_prep/features/players/player_hunt.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
@@ -70,6 +71,14 @@ Future<bool> offersDeleteGames(WidgetTester tester) async {
   await tester.tap(find.byTooltip('Player actions'));
   await tester.pumpAndSettle();
   return offered;
+}
+
+/// Picks [entry] in the top bar's [menu].
+Future<void> chooseIn(WidgetTester tester, String menu, String entry) async {
+  await tester.tap(find.text(menu));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(entry));
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -150,7 +159,7 @@ void main() {
     expect(w.requests.opened(Mode.players), player.id);
   });
 
-  testWidgets('editing prep notes preserves imported file and alias metadata', (
+  testWidgets('editing a rating preserves imported file and alias metadata', (
     tester,
   ) async {
     final directory = w.parts.players.directory;
@@ -166,48 +175,44 @@ void main() {
     await openPlayerMenu(tester);
     await tester.tap(find.text('Edit player'));
     await tester.pumpAndSettle();
-    final notes = find.widgetWithText(TextFormField, 'Prep notes');
-    await tester.ensureVisible(notes);
-    await tester.enterText(notes, 'Plays the French');
-    await tester.tap(find.text('Save player'));
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Rating'),
+      '1950',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
     final row = (await players.read()).players.singleWhere(
       (p) => p.id == imported.id,
     );
-    expect(row.text('notes'), 'Plays the French');
+    expect(row.fields['rating'], 1950);
     for (final key in ['pgn_files', 'aliases']) {
       expect(row.fields[key], imported.fields[key], reason: key);
     }
   });
 
-  testWidgets('a legacy alias stays scalar until the player replaces it', (
-    tester,
-  ) async {
+  testWidgets('a legacy alias and the notes stay as they are through an edit '
+      'that does not show them', (tester) async {
     final directory = w.parts.players.directory;
-    await directory.save(player.edited({'aliases': 'Robin'}), expected: player);
+    await directory.save(
+      player.edited({'aliases': 'Robin', 'notes': 'Plays the French'}),
+      expected: player,
+    );
     await w.pumpShell(tester);
     w.requests.switchTo(Mode.players);
     await tester.pumpAndSettle();
-    final aliases = find.widgetWithText(
-      TextFormField,
-      'Names used in PGN files',
+    await openPlayerMenu(tester);
+    await tester.tap(find.text('Edit player'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Rating'),
+      '1950',
     );
-    for (final replace in [false, true]) {
-      await openPlayerMenu(tester);
-      await tester.tap(find.text('Edit player'));
-      await tester.pumpAndSettle();
-      expect(tester.widget<TextFormField>(aliases).controller!.text, 'Robin');
-      final field = replace
-          ? aliases
-          : find.widgetWithText(TextFormField, 'Prep notes');
-      await tester.ensureVisible(field);
-      await tester.enterText(field, replace ? 'Beth' : 'Checked');
-      await tester.tap(find.text('Save player'));
-      await tester.pumpAndSettle();
-      final saved = (await players.read()).players.single;
-      expect(saved.fields['aliases'], replace ? ['Beth'] : 'Robin');
-      expect(saved.names, isNot(contains('Robin')));
-    }
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    final saved = (await players.read()).players.single;
+    expect(saved.fields['rating'], 1950);
+    expect(saved.fields['aliases'], 'Robin');
+    expect(saved.fields['notes'], 'Plays the French');
   });
 
   testWidgets('a pasted table it cannot read says why in plain words', (
@@ -216,8 +221,7 @@ void main() {
     await w.pumpShell(tester);
     w.requests.switchTo(Mode.players);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Paste players'));
-    await tester.pumpAndSettle();
+    await chooseIn(tester, 'File', 'Paste players');
     await tester.enterText(find.byType(TextField).last, 'Jane Doe 1800');
     await tester.tap(find.text('Preview players'));
     await tester.pumpAndSettle();
@@ -388,7 +392,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
   testWidgets('a group is headed by what is known of the event, and what is '
-      'seldom done to it is in the toolbar menu', (tester) async {
+      'seldom done to it is in a menu of the top bar', (tester) async {
     final group = PlayerGroup.create(
       'Club Open',
     ).edited({'date': '2026-10-10', 'rounds': 5}).member(player.id);
@@ -397,14 +401,11 @@ void main() {
     w.requests.switchTo(Mode.players);
     w.parts.players.directory.showGroup(group.id);
     await tester.pumpAndSettle();
-    expect(
-      find.text('2026-10-10 · 5 rounds · 1 player · 0 prepared'),
-      findsOneWidget,
-    );
+    expect(find.text('2026-10-10 · 5 rounds · 1 player'), findsOneWidget);
     expect(find.byType(FilledButton), findsOneWidget);
-    expect(find.text('Add players'), findsOneWidget);
+    expect(find.text('Add player'), findsOneWidget);
     expect(find.text('Copy prep sheet'), findsNothing);
-    await tester.tap(find.byTooltip('More actions'));
+    await tester.tap(find.widgetWithText(TextButton, 'Group'));
     await tester.pumpAndSettle();
     expect(find.text('Edit group'), findsOneWidget);
     expect(find.text('Copy prep sheet'), findsOneWidget);
@@ -423,11 +424,8 @@ void main() {
     w.requests.switchTo(Mode.players);
     w.parts.players.directory.showGroup(group.id);
     await tester.pumpAndSettle();
-    expect(find.text('1 player · 0 prepared'), findsOneWidget);
-    await tester.tap(find.byTooltip('More actions'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Edit group'));
-    await tester.pumpAndSettle();
+    expect(find.text('1 player'), findsOneWidget);
+    await chooseIn(tester, 'Group', 'Edit group');
     expect(tester.takeException(), isNull);
     expect(find.text('Edit group'), findsOneWidget);
     await tester.enterText(
@@ -442,10 +440,7 @@ void main() {
     expect(saved.fields['rounds'], '5');
 
     // A field the player does change is written.
-    await tester.tap(find.byTooltip('More actions'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Edit group'));
-    await tester.pumpAndSettle();
+    await chooseIn(tester, 'Group', 'Edit group');
     await tester.enterText(
       find.widgetWithText(TextField, 'Event date (YYYY-MM-DD, optional)'),
       '2026-10-10',
@@ -475,7 +470,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Bea'), findsOneWidget);
-    expect(find.text('2 linked studies'), findsOneWidget);
     await tester.tap(find.text('Alex'));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
@@ -512,7 +506,7 @@ void main() {
     w.requests.switchTo(Mode.players);
     w.parts.players.directory.showGroup(group.id);
     await tester.pumpAndSettle();
-    expect(find.text('Prepared'), findsOneWidget);
+    expect(find.text('Prepared'), findsOneWidget, reason: 'the column');
     expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
     await tester.tap(find.byType(Checkbox));
     await tester.pumpAndSettle();
@@ -728,7 +722,7 @@ void main() {
     await w.pumpShell(tester);
     w.requests.switchTo(Mode.players);
     await settle();
-    expect(find.text('4 saved games · 1 PGN file'), findsOneWidget);
+    expect(find.widgetWithText(PersonRow, '4'), findsOneWidget);
 
     await openPlayerMenu(tester);
     await tester.tap(find.text('Delete saved games'));
@@ -737,7 +731,7 @@ void main() {
     await tester.tap(find.text('Delete games'));
     await settle();
     expect(w.store.deleted.keys, [download]);
-    expect(find.text('2 saved games · 1 PGN file'), findsOneWidget);
+    expect(find.widgetWithText(PersonRow, '2'), findsOneWidget);
     expect(await offersDeleteGames(tester), isFalse);
 
     w.store.documents[download] = Opened(_games, scriptedRevision(_games));
@@ -966,8 +960,8 @@ void main() {
     );
   });
 
-  testWidgets('Train group study opens the study training pane without asking '
-      'for a side', (tester) async {
+  testWidgets('Train opens a group’s study in the training pane without '
+      'asking for a side', (tester) async {
     await w.pumpShell(tester);
     await w.parts.players.openStudy(player);
     final prep = w.session.source!;
@@ -983,7 +977,7 @@ void main() {
     w.requests.switchTo(Mode.players);
     w.parts.players.directory.showGroup(group.id);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Train group study'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Train'));
     await tester.pumpAndSettle();
     expect(w.requests.mode, Mode.study);
     expect(w.session.source?.path, contains('Prep – Club Open'));

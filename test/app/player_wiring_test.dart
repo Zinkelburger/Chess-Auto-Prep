@@ -6,6 +6,7 @@
 // it was not is said.
 import 'dart:async';
 
+import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/chess/players/download_range.dart';
 import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
@@ -104,6 +105,41 @@ void main() {
       await players.download(const PlayerDownloadRange(months: 3));
       expect(stored().fields['download'], isNotNull);
       expect(said, contains(startsWith('Downloading')));
+    });
+
+    test('starts by itself for somebody added with an account, as far back as '
+        'Get games starts with, and can be cancelled', () async {
+      final players = w.parts.players;
+      final said = statuses();
+      w.requests.switchTo(Mode.players);
+      final bea = Player.create('Bea').edited({'lichess': 'bea'});
+      await players.directory.save(bea);
+      players.openAdded(bea);
+      expect(w.requests.opened(Mode.players), bea.id);
+      expect(players.analysis.player?.id, bea.id);
+      expect(players.analysis.busy, isTrue);
+      expect(said, contains(startsWith('Downloading')));
+      players.analysis.cancel();
+      expect(players.analysis.busy, isFalse);
+      await pumpEventQueue();
+      expect(players.analysis.busy, isFalse);
+    });
+
+    test('does not start for somebody added without an account, or opened '
+        'again', () async {
+      final players = w.parts.players;
+      final said = statuses();
+      w.requests.switchTo(Mode.players);
+      final bea = Player.create('Bea');
+      await players.directory.save(bea);
+      players.openAdded(bea);
+      await pumpEventQueue();
+      players.choose(
+        players.directory.players.singleWhere((p) => p.name == 'Alex'),
+      );
+      await pumpEventQueue();
+      expect(players.analysis.player?.name, 'Alex');
+      expect(said, isNot(contains(startsWith('Downloading'))));
     });
 
     test('whose range was not kept does not run', () async {
