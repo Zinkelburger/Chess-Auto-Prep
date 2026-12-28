@@ -9,6 +9,7 @@ import '../../ui/column_top.dart';
 import '../../ui/confirm_dialog.dart';
 import '../../ui/list_message.dart';
 import '../../ui/list_row.dart';
+import '../../ui/list_sizes.dart';
 import '../../ui/menu_entry.dart';
 import '../../ui/name_dialog.dart';
 import '../../ui/pane_header.dart';
@@ -383,31 +384,12 @@ class _BookEditorState extends State<_BookEditor> {
   Widget _heading(BuildContext context) {
     final books = widget.books;
     final book = widget.book;
-    final theme = Theme.of(context);
     final busy = books.changingReferences;
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.m, 0, Space.xs, 0),
       child: Row(
         children: [
-          Expanded(
-            child: Tooltip(
-              message: book.name,
-              child: Text(
-                book.name,
-                style: theme.textTheme.titleSmall,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ),
-          const SizedBox(width: Space.xs),
-          ColumnAction(
-            label: _useLabel(book),
-            tooltip: _inUse(book)
-                ? 'Read every repertoire again'
-                : 'The explorer’s Book, My games and training read this book',
-            onPressed: busy ? null : () => _use(book),
-          ),
+          Expanded(child: _nameAndUse(context, book, busy: busy)),
           ColumnButton(
             icon: AppIcons.edit,
             tooltip: 'Rename opening book',
@@ -426,6 +408,42 @@ class _BookEditorState extends State<_BookEditor> {
       ),
     );
   }
+
+  /// The whole of the button first, then as much of the name as fits; in the
+  /// narrowest column the button gives way too.
+  Widget _nameAndUse(BuildContext context, Book book, {required bool busy}) =>
+      LayoutBuilder(
+        builder: (context, room) => Row(
+          children: [
+            Expanded(
+              child: Tooltip(
+                message: book.name,
+                child: Text(
+                  book.name,
+                  style: Theme.of(context).textTheme.titleSmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+            const SizedBox(width: Space.xs),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: room.maxWidth - columnButtonSize,
+              ),
+              child: ColumnAction(
+                label: _useLabel(book),
+                short: _inUse(book) ? 'Stop' : null,
+                tooltip: _inUse(book)
+                    ? 'Stop using this book: read every repertoire again'
+                    : 'The explorer’s Book, My games and training read this '
+                          'book',
+                onPressed: busy ? null : () => _use(book),
+              ),
+            ),
+          ],
+        ),
+      );
 }
 
 class _FolderRow extends StatelessWidget {
@@ -477,9 +495,29 @@ class _FolderRow extends StatelessWidget {
             size: IconSize.menu,
           ),
           const SizedBox(width: Space.xs),
-          Expanded(child: Text(folder.name, overflow: TextOverflow.ellipsis)),
-          const SizedBox(width: Space.xs),
-          Text('$chapters of $of', style: theme.textTheme.bodySmall),
+          // The count ends the row; large text leaves the name its half.
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, room) => Row(
+                children: [
+                  Expanded(
+                    child: Text(folder.name, overflow: TextOverflow.ellipsis),
+                  ),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: room.maxWidth / 2),
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: Space.xs),
+                      child: Text(
+                        '$chapters of $of',
+                        style: theme.textTheme.bodySmall,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );

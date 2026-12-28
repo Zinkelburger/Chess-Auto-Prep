@@ -17,6 +17,7 @@ import 'package:chess_auto_prep/features/trainer/training_selection.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/training_progress.dart';
+import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/ui/app_keys.dart';
 import 'package:chess_auto_prep/ui/pane_tabs.dart';
 import 'package:chess_auto_prep/workspace/board/board_view.dart';
@@ -166,8 +167,8 @@ void main() {
       expect(today(find.textContaining('Review')), findsNothing);
     });
 
-    testWidgets('the book it counts is changed from the menu of the list, '
-        'on either page', (tester) async {
+    testWidgets('the book it counts is changed among the opening books, and '
+        'stays so back in the list', (tester) async {
       due(0, now);
       await show(tester, open: kidMain, size: const Size(1280, 720));
       expect(
@@ -177,11 +178,10 @@ void main() {
       );
       await tester.tap(find.widgetWithText(TabFace, 'Repertoires'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('More actions'));
+      await chooseAction(tester, TopMenu.file, 'Edit opening books');
+      await tester.tap(find.text('Stop using'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Opening book: Test book'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('All repertoires'));
+      await tester.tap(find.byTooltip('Back to repertoires'));
       await tester.pumpAndSettle();
       expect(w.parts.books.active.all, isTrue);
       expect(find.byTooltip('Review the line due'), findsOneWidget);
