@@ -648,6 +648,8 @@ void main() {
     await pump(tester);
     expect(session.orientation.name, 'black');
     await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    // It may have been the first letter of a move.
+    await tester.pump(const Duration(milliseconds: 500));
     expect(session.orientation.name, 'white');
   });
 
