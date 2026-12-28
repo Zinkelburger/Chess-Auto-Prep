@@ -310,9 +310,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     trainer: _train.lines,
     requests: _requests,
     trainTabOpen: () => _view.layout.visible.any(
-      (i) =>
-          !_view.layout.isEmpty(i) &&
-          _view.layout.pane(i).selected == WorkspaceTab.train,
+      (i) => _view.layout.pane(i).selected == WorkspaceTab.train,
     ),
   );
   late final _puzzle = PuzzleInView(

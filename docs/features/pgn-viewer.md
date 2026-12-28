@@ -86,8 +86,7 @@ move list, engine and explorer are described in [workspace](workspace.md).
   3...Nf6 (book 3...cxd4) · Main`, with `Show my line`. Its foot is `Read |
   Edit`, then the four move arrows; the viewer opens on Read.
 - **`+` menu** — the viewer's tabs (`Moves`, `Notes`, `Explorer`, `Filter`, `Analysis`,
-  `Game review`, `Solitaire`, `My books`), then `Engine on` / `Engine off`,
-  then `New pane`. A tab picked while Moves is alone opens under it.
+  `Game review`, `Solitaire`, `My books`), then `Engine on` / `Engine off`. A tab picked while Moves is alone opens under it.
 - **Tabs** — `Explorer` starts on `This file` here (other modes keep their
   remembered source); for a followed player it offers `All n` / `White n` /
   `Black n`. `Filter`, `Analysis` (a scratch copy of the whole game at the

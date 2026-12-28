@@ -284,8 +284,7 @@ class _Pane extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (!layout.isEmpty(index))
-                      _PaneBody(panes: panes, index: index, tab: tabs.selected),
+                    _PaneBody(panes: panes, index: index, tab: tabs.selected),
                     if (drag != null && layout.sourceOf(drag.source) != null)
                       _Docking(panes: panes, index: index, drag: drag),
                   ],
@@ -365,11 +364,7 @@ class _PaneHeader extends StatelessWidget {
       child: _StripTarget(
         panes: panes,
         index: index,
-        strip: panes.layout.isEmpty(index)
-            ? TabBand(
-                child: Align(alignment: Alignment.centerLeft, child: menu),
-              )
-            : _Strip(panes: panes, index: index, menu: menu),
+        strip: _Strip(panes: panes, index: index, menu: menu),
       ),
     );
   }
@@ -499,7 +494,7 @@ class PaneTools extends StatelessWidget {
 }
 
 /// The pane's `+`: every tab the mode has, opened as the layout opens a
-/// picked tab, then an empty pane and the ways to have fewer.
+/// picked tab, then the size of a pane and the ways to have fewer.
 class _PaneMenu extends StatefulWidget {
   const _PaneMenu({
     required this.layout,
@@ -536,18 +531,14 @@ class _PaneMenuState extends State<_PaneMenu> {
           const Divider(height: 1),
           for (final action in actions) MenuEntry.action(action),
         ],
-        const Divider(height: 1),
         if (layout.count > 1) ...[
+          const Divider(height: 1),
           MenuEntry('More room', () => layout.resizeActive(0.05)),
           MenuEntry('Less room', () => layout.resizeActive(-0.05)),
+          if (index != 0)
+            MenuEntry('Close pane', () => layout.closePane(index)),
+          MenuEntry('Join all panes', layout.joinAll),
         ],
-        MenuEntry(
-          'New pane',
-          layout.canAddPane ? () => layout.addPane(index) : null,
-          icon: AppIcons.newPane,
-        ),
-        if (index != 0) MenuEntry('Close pane', () => layout.closePane(index)),
-        if (layout.count > 1) MenuEntry('Join all panes', layout.joinAll),
       ]),
       builder: (context, menu, _) => _MenuButton(
         layout: layout,

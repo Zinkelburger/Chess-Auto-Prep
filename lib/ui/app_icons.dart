@@ -68,8 +68,6 @@ abstract final class AppIcons {
   static const hideList = Icons.keyboard_double_arrow_left;
   static const showList = Icons.keyboard_double_arrow_right;
 
-  static const newPane = Icons.horizontal_split_outlined;
-
   // Lists, folds and order.
 
   /// A tree row whose children show, and one whose children are hidden.

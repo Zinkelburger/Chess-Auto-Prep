@@ -116,15 +116,14 @@ class WorkspaceView extends StatelessWidget {
     WorkspaceTab.playerBook,
   };
 
-  /// The tabs in sight, one for each pane that has any.
+  /// The tabs in sight, one for each pane.
   List<WorkspaceTab> get _up {
     final layout = this.layout;
     return [
       if (layout == null)
         tabs.selected
       else
-        for (final i in layout.visible)
-          if (!layout.isEmpty(i)) layout.pane(i).selected,
+        for (final i in layout.visible) layout.pane(i).selected,
     ];
   }
 }

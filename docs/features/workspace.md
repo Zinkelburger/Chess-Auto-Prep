@@ -287,9 +287,10 @@ Top to bottom, left to right:
   position (they read `DocumentCursor.fen`, not `RepertoireTree.fen`).
 - **Panes** — the pane's `+` (`Open tools and arrange panes`) lists the
   mode's tabs, then in the viewer and Study `Engine on` / `Engine off` with
-  its key, then `More room` / `Less room` (with several panes), `New pane`,
-  `Close pane` (any pane but the first) and `Join all panes` (with several).
-  Up to four panes. Dragging a tab shows `Move
+  its key, then with several panes `More room` / `Less room`, `Close pane`
+  (any pane but the first) and `Join all panes`. A right click on a
+  tab's name there opens it in a pane of its own (`Split right`, `Split below`).
+  Up to four panes, none ever without a tab. Dragging a tab shows `Move
   here` / `Split right` / `Split below` targets; releasing elsewhere cancels.
   Right-click a tab (or Shift+F10) to close it (`Close tab`, also
   middle-click), move it to a named pane, split or join. A secondary pane's
