@@ -545,8 +545,10 @@ void main() {
     expect(trainer.options.reviewAll, isTrue);
     expect(settings.value.training.reviewAll, isTrue);
     expect(trainer.queues.reviewCount, 3);
-    await option(tester, 'Review all learned lines');
+    // A setting leaves the options up; an act puts the lines back.
+    await tap(tester, find.text('Review all learned lines'));
     expect(trainer.options.reviewAll, isFalse);
+    await tap(tester, find.byTooltip('Show the lines'));
     expect(find.textContaining('Review 3'), findsNothing);
 
     await markEvery(tester, 'untrained');

@@ -8,6 +8,7 @@ import 'package:chess_auto_prep/chess/pgn/game_text.dart' show tagValue;
 import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
+import 'package:chess_auto_prep/features/players/person_row.dart';
 import 'package:chess_auto_prep/features/players/player_analysis.dart';
 import 'package:chess_auto_prep/features/players/player_hunt.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
@@ -23,6 +24,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import '../support/menus.dart';
 import '../support/scripted_store.dart';
 import '../support/study_fixture.dart' show studiesRoot;
 import '../support/window_fixture.dart';
@@ -54,10 +56,9 @@ final class _FlakyPlayers implements PlayerStore {
   Future<void> removeGroup(PlayerGroup group) => _inner.removeGroup(group);
 }
 
-/// Opens the `⋯` menu of the one person listed.
+/// Opens the menu of the one person listed.
 Future<void> openPlayerMenu(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Player actions'));
-  await tester.pumpAndSettle();
+  await openRowMenu(tester, find.byType(PersonRow));
 }
 
 /// Whether that menu offers to delete the person's saved games; the menu is
@@ -65,7 +66,7 @@ Future<void> openPlayerMenu(WidgetTester tester) async {
 Future<bool> offersDeleteGames(WidgetTester tester) async {
   await openPlayerMenu(tester);
   final offered = find.text('Delete saved games').evaluate().isNotEmpty;
-  await tester.tap(find.byTooltip('Player actions'));
+  await tester.sendKeyEvent(LogicalKeyboardKey.escape);
   await tester.pumpAndSettle();
   return offered;
 }

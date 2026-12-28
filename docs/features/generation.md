@@ -150,18 +150,20 @@ gear.
   `Search replies met once in` alone. While running: `Pause
   the search to change these.` The same settings are in Settings ▸ Expectimax
   (`Settings.expectimax` in `settings.json`, later moves as `laterMoves`).
-- **Positions list** — replaces the left list column (View ▸
-  `Positions`, the bar's Positions button, or `N found`). The bar's button
-  pressed again, the arrow before the list's name (`Back to the list`) or
-  View ▸ `Back to the list` restores the list. `Top` |
-  `Often` | `New` ordering, a typeable `Kind` field (`Every kind`, `Trap`,
-  `Only move`, `Their only move`, `Practical`), `This chapter` (shown while the
-  board is a chapter, or the line of a find opened from the list; any other
-  board lists every find; on from the start where the chapter plays to any of
-  the finds, off where it plays to none, as after a first search from its last
-  move). A row reads `4.d4 Bc5?  Trap` (`Trap as White` where the list holds
-  finds for both sides) over `played 29%, loses 1.7 · 1 in 3`; `⋯` offers `Train this line` (traps) and `Remove`.
-  Empty: `What a search from the Expectimax tab finds is listed here.`
+- **Positions list** — replaces the left list column (View ▸ `Positions`, the
+  bar's Positions button, or `N found`). The bar's button pressed again, the
+  arrow before the list's name (`Back to the list`) or View ▸ `Back to the
+  list` restores the list. `Top` | `Often` | `New` ordering, a typeable `Kind`
+  field (`Every kind`, `Trap`, `Only move`, `Their only move`, `Practical`),
+  `This chapter` (shown while the board is a chapter, or the line of a find
+  opened from the list; any other board lists every find; on from the start
+  where the chapter plays to any of the finds, off where it plays to none, as
+  after a first search from its last move). A row reads `4.d4 Bc5?  Trap`
+  (`Trap as White` where the list holds finds for both sides) over `played 29%,
+  loses 1.7 · 1 in 3`. For the find that is open, the line of the count ends
+  with `Train` (traps) and a bin (`Remove this position`); a right click has
+  both on any row. Empty: `What a search from the Expectimax tab finds is
+  listed here.`
 
 ## Actions
 
@@ -281,9 +283,9 @@ whole line on an analysis board from the searched side. That board, and `Next
 trap`'s, is used again for the next line until something is played or edited
 on it or a search is started from it, so walking a list leaves one tab.
 
-**Train this line** — a trap's `⋯` → the line is found in the open chapter or
-a sibling and trained in the Train tab; otherwise, asked once, it is added to
-the chapter's draft and trained there.
+**Train this line** — `Train` over the list, or a trap's right click → the line
+is found in the open chapter or a sibling and trained in the Train tab;
+otherwise, asked once, it is added to the chapter's draft and trained there.
 
 ## Data
 

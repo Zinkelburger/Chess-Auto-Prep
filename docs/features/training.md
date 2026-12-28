@@ -39,15 +39,16 @@ The `Train` tab between sittings, top to bottom:
   Its controls come only with a list they are for: `Chapters | Lines` in the
   wider scopes, `Mistakes · n` once there are some, and a search over a list
   of more than 12 rows. A chapter's row says `12 of 40 learned · 3 due`; a
-  click trains it alone, its menu has `Review this chapter`, `Learn this
+  click trains it alone, a right click has `Review this chapter`, `Learn this
   chapter` and its pause. A line's row has its name, the moves from where it
   leaves the line above and when it is due; a click trains it whether or not
-  it is due, its menu has `Train this line`, `Read moves and notes`, `Mark
+  it is due, a right click has `Train this line`, `Read moves and notes`, `Mark
   learned` / `Mark untrained` (marked untrained and learned again, it has the
   schedule it had, until the app is closed) and `Exclude from training` /
   `Include in training`. A mistake's row says `Book: 3...a6 · You: 3...Nf6`; a
   click puts the position it was made in on the board and leaves the list up.
-- **Training actions** (`⋯`) — what is seldom wanted:
+- **Training options** (the gear after the counts) — what is seldom wanted, in
+  the place of the list until the gear is pressed again or a choice is made:
   - `Choose lines` ticks lines for this sitting: the rows get boxes, the counts
     say `2 lines chosen`, `Review` and `Learn` take those among them, and
     `Cancel` goes back. An excluded or paused line and a model game have no
@@ -55,13 +56,12 @@ The `Train` tab between sittings, top to bottom:
     those lines ticked, due or not, and they stay ticked after it.
   - `Review all learned lines`, ticked while it is on: the button is then
     `Review 12 learned`.
-  - `Course order`, and `Most likely first` when a generated chapter says how
-    likely its lines are; with neither ticked the lines are in the order they
-    come up in training.
+  - `List lines in`: the order they come up in training, `Course order`, or
+    `Most likely first` when a generated chapter says how likely its lines are.
   - `Training sides` in Study; `Mark every line learned` and `Mark every line
-    untrained…`, which say how many lines that is and ask first; `Pause chapter
-    training` or `Pause repertoire training`; `Reload progress`; `Training
-    settings…`.
+    untrained`, which say how many lines that is and ask first; `Include
+    excluded lines`; `Pause chapter training` or `Pause repertoire training`;
+    `Reload progress`; `Training settings`.
 - **Empty and failed states** — `Open a chapter from the list to train it.`;
   with no repertoires at all, `Import course PGN`; a list of repertoires that
   cannot be read says so with `Try again`, and the open chapter can still be
@@ -173,7 +173,7 @@ line starts again after an app restart.
 
 A line is graded and saved as soon as its last answer is given. The moves that
 still play and the finished line on the board are only shown, so skipping them,
-pausing or leaving there loses nothing. **Restart line** does not wipe a miss:
+pausing or leaving there loses nothing. **Restart** does not wipe a miss:
 the line stays graded Again however well the next run goes.
 
 **The end of a sitting** says how it went (`12 lines, 9 without a mistake`) and
@@ -194,22 +194,24 @@ over the four buttons. A pane too short for even that scrolls whole.
 **Space** goes on from whatever is being shown, however long it would stay by
 itself: a move to learn, a correction, moves playing themselves, a finished
 line; or it takes the offered grade. **1–4** rate, **↓** skips, **Escape**
-leaves the lesson. Skip and Restart line are available during the lesson, and
-its **Line actions** menu (`⋯`) offers **View moves and notes** — the whole
-line with its comments, read-only, until Hide — and **Exclude from training**,
-which takes the line out through the normal training records and goes on to
-the next. Leaving before a line's last answer, or before rating it yourself,
-leaves its schedule unchanged; accepted writes remain owned by the app.
+leaves the lesson. Its foot has `Skip`, `Restart`, `Show line` and `Stop for
+now`. `Show line` puts the whole line with its comments, read-only, over the
+moves so far, with `Hide` and `Exclude`, which takes the line out through the
+normal training records and goes on to the next (`Excluded “X” from training.`
+with `Undo`). Leaving before a line's last answer, or before rating it
+yourself, leaves its schedule unchanged; accepted writes remain owned by the
+app.
 
 ## Settings and progress
 
-**Training actions → Training settings…** opens the **Training** group of
+**Training options → Training settings** opens the **Training** group of
 Settings. **New lines per sitting** (default 10) and **Reviews per sitting**
 (default 0) accept 0–1000, 0 meaning all lines; **Move delay**, how long your
-move stands before the reply, is 200–2000 ms (default 300). Replay missed
-moves and Rate difficulty myself are optional. They are captured for a
-sitting, so changing them does not alter an active lesson. The repertoire last trained, `Review all learned lines` and the pauses are kept in the settings too;
-ticked lines are not.
+move stands before the reply, is 200–2000 ms (default 300). Replay missed moves
+and Rate difficulty myself are optional. They are captured for a sitting, so
+changing them does not alter an active lesson. The repertoire last trained,
+`Review all learned lines` and the pauses are kept in the settings too; ticked
+lines are not.
 
 The progress is four files in Documents: `repertoire_reviews.csv`,
 `repertoire_review_history.csv`, `repertoire_move_progress.csv`,

@@ -759,9 +759,12 @@ void main() {
       trainer.learn();
       await tester.pumpAndSettle();
       final first = trainer.lesson!.line;
+      await tester.tap(find.text('Show line'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Exclude'));
       await tester.pumpAndSettle();
       expect(trainer.lesson!.line.key, isNot(first.key));
+      expect(find.text('Hide'), findsNothing, reason: 'the next is unseen');
       expect(trainer.lesson!.left, 0);
       final progress = (trainer.state as TrainerReady).progress;
       expect(progress.status(first), LineStatus.excluded);

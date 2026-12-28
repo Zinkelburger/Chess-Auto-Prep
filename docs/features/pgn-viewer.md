@@ -20,18 +20,15 @@ move list, engine and explorer are described in [workspace](workspace.md).
 
 ## Screen
 
-- **List column** (left; the `«` at the end of its first line hides it) — two lines, then
-  the games. The first has the back arrow (`Back to recent files`, the file
-  still open and marked there), the open file's name with, small under it, how
-  many games are listed, and the `⋯` (`File actions`: `Open PGN file`, `Order
-  games…` with `File order`, `Newest first`, `Rating high`, `Rating low` or
-  `Opening`, which goes by ECO code, `Follow a player`, `Export games`, `Add
-  games to study…`, `Close file`). The count is `827 games · newest first`;
-  while a search or a filter narrows them, `13 of 827` (`Filtering…` while it
-  runs), with an ✕ (`Clear filters`) for the filter; and while a player is
-  followed how they did in the games listed, `+80 =90 −22  65%`, with how many
-  are theirs when not all are (`65% in 192`), or only the percentage where there
-  is no room. The second is `Search games` with the filter button (`Filter
+- **List column** (left; the `«` at the end of its first line hides it) — two
+  lines, then the games. The first has the back arrow (`Back to recent files`,
+  the file still open and marked there), the open file's name with, small under
+  it, how many games are listed. The count is `827 games · newest first`; while
+  a search or a filter narrows them, `13 of 827` (`Filtering…` while it runs),
+  with an ✕ (`Clear filters`) for the filter; and while a player is followed
+  how they did in the games listed, `+80 =90 −22  65%`, with how many are
+  theirs when not all are (`65% in 192`), or only the percentage where there is
+  no room. The second is `Search games` with the filter button (`Filter
   games`); a file of one game has neither count nor search. A new search or
   filter shows from its first game; with it cleared, and on coming back from
   `Recent files`, the list is at the game on the board.
@@ -98,14 +95,15 @@ move list, engine and explorer are described in [workspace](workspace.md).
   that saves itself says nothing. While there are held edits a line over them
   says `Unsaved changes` (`· this file is read-only` where it is), with
   `Discard` and `Save`. `Read` closes it; there is no `Done`. The `Notes` tab takes the comment field from it.
-- **Menus** — File: `Open PGN file` and, with a file open, `Export games`,
-  `Add games to study`, `Open in Study` (a study's file) and `Close file`;
-  Board: `Flip board`, `Edit position`, `Paste PGN or FEN`, `Copy FEN`, `Copy
-  game PGN`; Game: `Analyze game` / `Stop analysis`, `Analyze all games` (where
-  some have no review), `Solitaire chess` / `Stop solitaire`, `Play through` /
-  `Stop playing`, `Add game to study` and, once reviewed, `Add mistakes to
-  puzzles`. The `⋯` beside the file's name has what is done to its list too
-  (`Order games`, `Follow a player`).
+- **Menus** — File: `Open PGN file` and, with a file open, `Export games`, `Add
+  games to study`, `Open in Study` (a study's file) and `Close file`; Board:
+  `Flip board`, `Edit position`, `Paste PGN or FEN`, `Copy FEN`, `Copy game
+  PGN`, `Play through` / `Stop playing`; Game: `Analyze game` / `Stop
+  analysis`, `Analyze all games` (where some have no review), `Solitaire chess`
+  / `Stop solitaire`, `Add game to study`, once reviewed `Add mistakes to
+  puzzles`, and for a file of several games `Order games` (`File order`,
+  `Newest first`, `Rating high`, `Rating low` or `Opening`, which goes by ECO
+  code) and `Follow a player`.
 
 ## Actions
 
@@ -298,7 +296,7 @@ study…` → one study picker (chapter name for a single chapter, `New study`,
 typeable list). The mode stays; the status line names where the chapters went
 with `Open study`.
 
-**Export** — `Export games` (File, the `⋯` or the Filter tab) →
+**Export** — `Export games` (File or the Filter tab) →
 `Export games` asks a `PGN file name`, then `Choose folder` → the
 visible games in list order, with comments and variations, written to a new
 file; an existing file is never replaced; the source is untouched. Closing

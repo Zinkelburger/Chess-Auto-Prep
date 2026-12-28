@@ -5,12 +5,7 @@ import 'app_menu.dart';
 import 'menu_entry.dart';
 import 'tool_button.dart';
 
-/// The `⋯` menu on a row of a list: everything that can be done to that one
-/// thing, out of the way until it is wanted.
-///
-/// One shape for every list in the app — the repertoire list, the chapter
-/// outline, the study list — so a row's actions are always in the same place
-/// and look the same.
+/// A `⋯` button over the Players' columns, the last of its kind.
 class RowActions extends StatelessWidget {
   const RowActions({
     super.key,

@@ -252,7 +252,11 @@ class _OnLine extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final drill = lesson.drill;
     final moves = peeking
-        ? _LinePeek(drill: drill, onClose: () => onPeek(false))
+        ? _LinePeek(
+            drill: drill,
+            onExclude: () => unawaited(_exclude(StatusScope.of(context))),
+            onClose: () => onPeek(false),
+          )
         : _MovesSoFar(lesson: lesson);
     // One layout at every size: the heading, the prompt, the control and
     // the way out keep their places and the moves take the height left.
@@ -315,6 +319,28 @@ class _OnLine extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  /// One click takes the line out, so the bar says which it was and puts it
+  /// back.
+  Future<void> _exclude(Say say) async {
+    final line = lesson.line;
+    final progress = switch (trainer.state) {
+      TrainerReady(:final progress) => progress,
+      _ => null,
+    };
+    await lesson.exclude();
+    if (lesson.notExcluded != null || progress == null) return;
+    say(
+      'Excluded “${line.name}” from training.',
+      action: (
+        label: 'Undo',
+        onPressed: () => unawaited(
+          trainer.changeProgress(progress.setExcluded(line, excluded: false)),
+        ),
+      ),
+      problem: false,
     );
   }
 
@@ -470,9 +496,14 @@ class _MovesSoFar extends StatelessWidget {
 /// away, so it is only there when asked for, and the move on the board is
 /// marked so the reader can find the place again.
 class _LinePeek extends StatelessWidget {
-  const _LinePeek({required this.drill, required this.onClose});
+  const _LinePeek({
+    required this.drill,
+    required this.onExclude,
+    required this.onClose,
+  });
 
   final Drill drill;
+  final VoidCallback onExclude;
   final VoidCallback onClose;
 
   @override
@@ -507,6 +538,16 @@ class _LinePeek extends StatelessWidget {
           Row(
             children: [
               Expanded(child: Text('Moves and notes', style: text.labelSmall)),
+              Tooltip(
+                message: 'Leave this line out of training',
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  onPressed: onExclude,
+                  child: const Text('Exclude'),
+                ),
+              ),
               TextButton(
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
@@ -677,63 +718,35 @@ class _Footer extends StatelessWidget {
   /// Shows the whole line and its notes; null while they show.
   final VoidCallback? onPeek;
 
-  /// One click takes the line out, so the bar says which it was and puts it
-  /// back.
-  Future<void> _exclude(Say say) async {
-    final line = lesson.line;
-    final progress = switch (trainer.state) {
-      TrainerReady(:final progress) => progress,
-      _ => null,
-    };
-    await lesson.exclude();
-    if (lesson.notExcluded != null || progress == null) return;
-    say(
-      'Excluded “${line.name}” from training.',
-      action: (
-        label: 'Undo',
-        onPressed: () => unawaited(
-          trainer.changeProgress(progress.setExcluded(line, excluded: false)),
-        ),
-      ),
-      problem: false,
-    );
-  }
-
   @override
-  Widget build(BuildContext context) => Row(
+  Widget build(BuildContext context) => Wrap(
+    // A narrow pane has the way out on a line of its own.
+    alignment: WrapAlignment.spaceBetween,
     children: [
-      // A narrow pane wraps these rather than cutting them off.
-      Expanded(
-        child: Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Tooltip(
-              message: AppKey.skipLine.tip('Skip this line'),
-              child: TextButton(
-                onPressed: lesson.skip,
-                child: const Text('Skip'),
-              ),
+      Wrap(
+        children: [
+          Tooltip(
+            message: AppKey.skipLine.tip('Skip this line'),
+            child: TextButton(
+              onPressed: lesson.skip,
+              child: const Text('Skip'),
             ),
-            TextButton(
+          ),
+          Tooltip(
+            message: 'Start this line again',
+            child: TextButton(
               onPressed: lesson.restart,
-              child: const Text('Restart line'),
+              child: const Text('Restart'),
             ),
-            Tooltip(
-              message: 'The whole line with its notes',
-              child: TextButton(
-                onPressed: onPeek,
-                child: const Text('Show line'),
-              ),
+          ),
+          Tooltip(
+            message: 'The whole line with its notes',
+            child: TextButton(
+              onPressed: onPeek,
+              child: const Text('Show line'),
             ),
-            Tooltip(
-              message: 'Leave this line out of training',
-              child: TextButton(
-                onPressed: () => unawaited(_exclude(StatusScope.of(context))),
-                child: const Text('Exclude'),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
       Tooltip(
         message: AppKey.leaveLesson.tip('Back to lines'),

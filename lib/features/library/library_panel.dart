@@ -128,14 +128,6 @@ class _LibraryPanelState extends State<LibraryPanel> {
         ),
       ],
       Expanded(child: _body(context)),
-      // It may be the deleted ones that are wanted.
-      if (widget.library.repertoires.isEmpty &&
-          widget.library.state is! LibraryLoading)
-        ColumnFoot(
-          icon: AppIcons.restore,
-          label: 'Deleted chapters',
-          onPressed: () => widget.library.listDeleted(true),
-        ),
     ],
   );
 

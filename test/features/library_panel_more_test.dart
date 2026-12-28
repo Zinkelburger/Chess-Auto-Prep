@@ -46,15 +46,13 @@ void main() {
     expect(find.byTooltip('New repertoire'), findsOneWidget);
   });
 
-  testWidgets(
-    'with every repertoire deleted, Deleted chapters is at the foot',
-    (tester) async {
-      await show(tester, []);
-      await tester.tap(find.text('Deleted chapters'));
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('Back to repertoires'), findsOneWidget);
-    },
-  );
+  testWidgets('with every repertoire deleted, the deleted chapters are listed '
+      'all the same', (tester) async {
+    await show(tester, []);
+    fixture.library.listDeleted(true);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Back to repertoires'), findsOneWidget);
+  });
 
   testWidgets('Deleted chapters has a way back to the list', (tester) async {
     await show(tester, [

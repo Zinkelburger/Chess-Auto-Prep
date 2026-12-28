@@ -10,8 +10,10 @@ import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/ui/menu_entry.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/menus.dart';
 import '../../support/players_fixture.dart';
 import '../../support/scripted_store.dart';
 import '../../support/window_fixture.dart';
@@ -61,15 +63,14 @@ void main() {
     );
   }
 
-  /// The entries of the row's `⋯` menu, which is opened and shut again.
+  /// The entries of the row's menu, which is opened and shut again.
   Future<Map<String, VoidCallback?>> menu(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Player actions'));
-    await tester.pumpAndSettle();
+    await openRowMenu(tester, find.byType(PersonRow));
     final entries = {
       for (final entry in tester.widgetList<MenuEntry>(find.byType(MenuEntry)))
         entry.label: entry.run,
     };
-    await tester.tap(find.byTooltip('Player actions'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     return entries;
   }

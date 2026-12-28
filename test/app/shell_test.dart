@@ -32,6 +32,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/menus.dart';
 import '../support/my_games_parts.dart';
 import '../support/repertoire_sides.dart';
 import '../support/scripted_store.dart';
@@ -498,15 +499,7 @@ void main() {
       reason: 'the focus is on a row of the outline column',
     );
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(LineRow).last,
-        matching: find.byTooltip('Actions'),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Rename line'));
-    await tester.pumpAndSettle();
+    await chooseFromRow(tester, find.byType(LineRow).last, 'Rename line');
     await tester.enterText(find.byType(TextField).last, 'Closed');
     await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
     await tester.pumpAndSettle();
@@ -583,6 +576,8 @@ void main() {
       'Open PGN file',
       'Paste PGN as repertoire',
       'Save to repertoire',
+      'Deleted chapters',
+      'Edit opening books',
     ]);
     expect(await offered(TopMenu.repertoire), ['Expectimax from here']);
 
@@ -595,12 +590,17 @@ void main() {
       'Open PGN file',
       'Paste PGN as repertoire',
       'Save a copy',
+      'Deleted chapters',
+      'Edit opening books',
     ]);
     expect(await offered(TopMenu.repertoire), [
       'Expectimax from here',
       'Next gap',
       'Audit this chapter',
       'Play as White',
+      'Rename',
+      'Move',
+      'Delete',
     ]);
   });
 
@@ -672,7 +672,7 @@ void main() {
     expect(find.byType(TrainingHome), findsOneWidget);
   });
 
-  testWidgets('Close file in Study takes off the chapter its own list '
+  testWidgets('Ctrl+W in Study takes off the chapter its own list '
       'opened', (tester) async {
     final study = studyRef('Endgames');
     w.store.documents[study] = Opened(
@@ -684,7 +684,10 @@ void main() {
     await tester.pumpAndSettle();
     await w.requests.open(study, game: 0);
     await tester.pumpAndSettle();
-    await chooseAction(tester, TopMenu.file, 'Close file');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
     expect(w.session.source, isNull);
   });
 

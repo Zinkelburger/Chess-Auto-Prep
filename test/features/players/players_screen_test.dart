@@ -11,11 +11,13 @@ import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/pending_writes.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/player_files.dart';
+import 'package:chess_auto_prep/ui/list_row.dart';
 import 'package:chess_auto_prep/ui/menu_entry.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/menus.dart';
 import '../../support/players_fixture.dart';
 import '../../support/scripted_store.dart';
 import '../../support/window_fixture.dart';
@@ -119,7 +121,14 @@ void main() {
     return entries;
   }
 
+  /// [entry] of the menu named [tooltip]: a row's opens with a right click.
   Future<void> choose(WidgetTester tester, String tooltip, String entry) async {
+    final row = find.byWidgetPredicate(
+      (w) => w is ListRow && w.menuTooltip == tooltip,
+    );
+    if (row.evaluate().isNotEmpty) {
+      return chooseFromRow(tester, row, entry);
+    }
     await tester.tap(find.byTooltip(tooltip));
     await tester.pumpAndSettle();
     await tester.tap(find.text(entry));

@@ -111,7 +111,7 @@ repertoires-edit-position-dialog
   then press Escape
 repertoires-opening-books-empty
   try tap tooltip=Repertoires
-  tap tooltip="More actions"
+  tap text=File
   tap text="Edit opening books"
   pause 1
 repertoires-opening-book
@@ -119,12 +119,11 @@ repertoires-opening-book
   type text="Club Open"
   tap text=Create
   pause 1
-  then tap tooltip="Book actions"
   then tap text="Stop using"
   then tap tooltip="Back to repertoires"
 repertoires-deleted-chapters-empty
   try tap tooltip=Repertoires
-  tap tooltip="More actions"
+  tap text=File
   tap text="Deleted chapters"
   pause 1
   then tap tooltip="Back to repertoires"
@@ -163,9 +162,9 @@ train-home
 train-lesson-shown
   tap text="Learn 1"
   pause 3
-train-lesson-line-menu
-  tap tooltip="Line actions"
-  then press Escape
+train-lesson-show-line
+  tap text="Show line"
+  then tap text=Hide
 train-lesson-your-turn
   tap text=Next
   pause 2
@@ -202,7 +201,7 @@ train-sitting-over
   wait text="Back to lines"
 train-settings
   tap text="Back to lines"
-  tap tooltip="Training actions"
+  tap tooltip="Training options"
   tap text="Training settings"
   then press Escape
 
@@ -252,8 +251,8 @@ viewer-long-list
   tap text="Close file"
   tap text=Fischer
   pause 3
-viewer-file-menu
-  tap tooltip="File actions"
+viewer-game-menu
+  tap text=Game
   then press Escape
 viewer-search-list
   when pgn_collections/Fischer.pgn
@@ -289,11 +288,13 @@ study-chapter
   tap text="Rook endings"
   pause 2
 study-chapter-menu
-  tap tooltip="Study actions"
+  menu text="Rook endings"
+  then press Escape
+study-menu
+  tap text=Study index=1
   then press Escape
 study-new-chapter-dialog
-  tap text=File
-  tap text="New chapter"
+  tap tooltip="New chapter"
   then press Escape
 study-read
   tap text=Read

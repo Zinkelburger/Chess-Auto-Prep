@@ -35,13 +35,10 @@ column, the board and the card stay where they are.
 
 ### Column
 
-- **Top line** — `My games`, the download button, a `⋯` and the puzzles as one
-  button, the same whichever part is up.
+- **Top line** — `My games`, the download button and the puzzles as one button,
+  the same whichever part is up.
   - The download is a symbol in one place: `Get games`, `Pause` while it runs,
     `Resume` after a pause, each in full on hover.
-  - `⋯` (`More actions`): `Add PGN`, `My accounts`, `Opening book: <name>`,
-    which opens a searchable list to use another (once there is a book), and
-    `Edit opening books` ([Repertoires](repertoires.md)).
   - `Play 228` is how many puzzles are not solved yet of what the filters and
     the search let through, or all of them once they are solved; `Play` alone
     where the number has no room. `Resume` while a sitting waits, `Show` while
@@ -84,7 +81,7 @@ column, the board and the card stay where they are.
   while none has been tried; during a sitting they stay where they were): the
   move (`23... Nxe5??`) with the record (`2/3`, tooltip `Solved 2 of 3 tries`;
   blank for one not tried, or `solved` / `failed` in the current sitting) over
-  `date · vs opponent`, and a `⋯` menu (`Puzzle actions`). The puzzle on the
+  `date · vs opponent`. The puzzle on the
   board is highlighted.
 - **Filters** (under the search, saved at once) — kind chips `Blunders ??`, `Mistakes ?`,
   `Inaccuracies ?!`, `Custom`; `Group by game`, `Random order` (within Not
@@ -155,26 +152,28 @@ puzzle up either: before a sitting and after its recap it stands where it was.
 ## Actions
 
 The menus: File — `Get games` (`Pause`, `Resume`; once there is an account),
-`Add PGN`, `My accounts` and, with a game open, `Save a copy`; Board —
-`Flip board`, `Copy FEN`, `Copy game PGN`, `Edit moves` (the strip of marks and
-the note, which has its own `Done`), and for a puzzle the first two. Playing
-the puzzles is on the column's button and the rows, solving has its buttons and
-keys on the Puzzle tab, and what is done with a puzzle's game is in its row's
-`⋯` menu.
+`Add PGN`, `My accounts`, with a game open `Save a copy`, `Opening book:
+<name>`, which opens a searchable list to use another (once there is a book),
+and `Edit opening books` ([Repertoires](repertoires.md)); Board — `Flip board`,
+`Copy FEN`, `Copy game PGN`, `Edit moves` (the strip of marks and the note,
+which has its own `Done`), and for a puzzle the first two; Puzzle, while one is
+up — what a puzzle's row has on a right click (`Row menu` below). Playing the
+puzzles is on the column's button and the rows, and solving has its buttons and
+keys on the Puzzle tab.
 
-**Add / change accounts** — `Add accounts`, or `My accounts` in the `⋯` or
-File → dialog `My accounts` with `Lichess username`, `Chess.com
-username` and `Only your username: your games are public. Leave one blank if
-you do not play there.`, and with PGN files added `Names used in PGN files`
-(semicolon-separated) and each file as a removable chip → `Save` stores them
-(a profile address as the username in it); nothing downloads. A changed or
-cleared name drops games a paused review left queued. Where a new name in PGN
-files makes the user the other player of a saved game, or neither, that game
-counts as not reviewed and the puzzles made for the wrong player go; a name
-nobody in the files has takes nothing away. Failure: `Your account
-names could not be saved.` (the names are still used).
+**Add / change accounts** — `Add accounts`, or File ▸ `My accounts` → dialog
+`My accounts` with `Lichess username`, `Chess.com username` and `Only your
+username: your games are public. Leave one blank if you do not play there.`,
+and with PGN files added `Names used in PGN files` (semicolon-separated) and
+each file as a removable chip → `Save` stores them (a profile address as the
+username in it); nothing downloads. A changed or cleared name drops games a
+paused review left queued. Where a new name in PGN files makes the user the
+other player of a saved game, or neither, that game counts as not reviewed and
+the puzzles made for the wrong player go; a name nobody in the files has takes
+nothing away. Failure: `Your account names could not be saved.` (the names are
+still used).
 
-**Add PGN…** — the button, the `⋯` or File → a PGN file, over-the-board games above
+**Add PGN** — the button or File → a PGN file, over-the-board games above
 all → where a name or username of the user's is in it their games come in at
 once; otherwise `Which player are you?` asks for one of its players (`Add 24
 games`), filled in only where nobody else could be the user: the one in more
@@ -307,7 +306,7 @@ found, the words about the last one and the clock as they were. `Resume
 puzzles` and `Show puzzle` do the same from anywhere in the mode.
 
 **Open the game** — the Game, Book or Review tab of a finished puzzle,
-or any row's `⋯` menu but that of the puzzle being solved → its game on the
+or the menu of any row but that of the puzzle being solved → its game on the
 Games side, at the move the puzzle is about, from the user's side, with
 the engine on, its verdict in Book and its review a tab away. Back (Alt+←)
 returns to the puzzle. A game no longer saved comes up from what the puzzle
@@ -329,7 +328,8 @@ one-star` on); the sitting under way is not changed.
 **Analyze** — after finishing, the Game tab with the engine on, the board
 still the puzzle's.
 
-**Row menu** — `Open the game`, `Copy FEN`, `Copy game PGN` (the saved game,
+**Row menu** — a right click on a puzzle, or the Puzzle menu for the one on the
+board: `Open the game`, `Copy FEN`, `Copy game PGN` (the saved game,
 else the puzzle's own text), `Add game to study` (shared study picker),
 `Delete puzzle` → `Delete this puzzle?` /
 `{label} goes, with its review history.` The replaced file version is kept

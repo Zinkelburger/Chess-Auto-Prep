@@ -17,6 +17,7 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/menus.dart';
 import '../support/scripted_files.dart';
 import '../support/scripted_store.dart';
 import '../support/window_fixture.dart';
@@ -101,12 +102,7 @@ void main() {
       of: find.textContaining('f6?', findRichText: true),
       matching: find.byType(InkWell),
     );
-    await tester.tap(
-      find.descendant(of: row.first, matching: find.byTooltip('Actions')),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Train this line'));
-    await tester.pumpAndSettle();
+    await chooseFromRow(tester, row.first, 'Train this line');
   }
 
   testWidgets('a chapter none of the finds comes up in lists them all, until '
@@ -148,6 +144,21 @@ void main() {
     expect(find.text('Add and train'), findsNothing);
     expect(w.requests.mode, Mode.repertoires);
     expect(w.session.source, main);
+    expect(w.lineTrainer.lesson, isNotNull);
+  });
+
+  testWidgets('the find that is open is trained or removed from the line over '
+      'the list', (tester) async {
+    await openWith(tester, chapterWith('1. e4 f6 2. d4'));
+    expect(find.byTooltip('Train this line'), findsNothing);
+    final row = find.textContaining('f6?', findRichText: true).first;
+    final before = tester.getRect(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(row), before, reason: 'no row moves');
+    expect(find.byTooltip('Remove this position'), findsOneWidget);
+    await tester.tap(find.byTooltip('Train this line'));
+    await tester.pumpAndSettle();
     expect(w.lineTrainer.lesson, isNotNull);
   });
 

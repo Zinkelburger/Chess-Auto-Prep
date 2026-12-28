@@ -56,8 +56,13 @@ void main() {
   }
 
   Future<void> studyAction(WidgetTester tester, String label) async {
-    await openMenuOver(tester);
-    await tester.tap(find.text(label));
+    await chooseOver(tester, label);
+  }
+
+  /// [label] of the Study menu, which asks what it is done to: the study.
+  Future<void> toStudy(WidgetTester tester, String label) async {
+    await chooseOver(tester, label);
+    await tester.tap(find.text('Study: Endgames'));
     await tester.pumpAndSettle();
   }
 
@@ -81,9 +86,9 @@ void main() {
     expect(study.store.documents.containsKey(studyRef('Openings')), isTrue);
   });
 
-  testWidgets('Rename study renames the open study', (tester) async {
+  testWidgets('Rename of the study renames the open study', (tester) async {
     await pump(tester);
-    await studyAction(tester, 'Rename study');
+    await toStudy(tester, 'Rename');
     await answerName(tester, 'Rook and pawn', 'Rename');
     expect(
       study.store.documents.containsKey(studyRef('Rook and pawn')),
@@ -103,11 +108,11 @@ void main() {
     expect(find.text('The open study changed. Export it again.'), findsNothing);
   });
 
-  testWidgets('Delete study moves the file away once confirmed', (
+  testWidgets('Delete of the study moves the file away once confirmed', (
     tester,
   ) async {
     await pump(tester);
-    await studyAction(tester, 'Delete study');
+    await toStudy(tester, 'Delete');
     expect(find.text('Delete study “Endgames”?'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
@@ -117,7 +122,7 @@ void main() {
 
   testWidgets('a cancelled Delete study keeps the study', (tester) async {
     await pump(tester);
-    await studyAction(tester, 'Delete study');
+    await toStudy(tester, 'Delete');
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(study.store.documents[study.ref], isA<Opened>());

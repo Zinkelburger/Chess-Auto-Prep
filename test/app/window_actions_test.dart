@@ -184,11 +184,11 @@ void main() {
     await w.requests.open(kidMain);
     w.requests.toTrain();
     await tester.pumpAndSettle();
-    if (find.byTooltip('Training actions').evaluate().isEmpty) {
+    if (find.byTooltip('Training options').evaluate().isEmpty) {
       await tester.tap(find.text('Train'));
       await tester.pumpAndSettle();
     }
-    await tester.tap(find.byTooltip('Training actions'));
+    await tester.tap(find.byTooltip('Training options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Training settings'));
     await tester.pumpAndSettle();
@@ -286,7 +286,7 @@ void main() {
       expect(names, {
         Mode.repertoires: ['File', 'Board', 'Repertoire', 'View'],
         Mode.pgnViewer: ['File', 'Board', 'Game', 'View'],
-        Mode.study: ['File', 'Board', 'Game', 'View'],
+        Mode.study: ['File', 'Board', 'Study', 'View'],
         Mode.players: ['File', 'View'],
         Mode.myGames: ['File', 'Board', 'View'],
         // Empty here, so there is no board on it.
@@ -301,13 +301,25 @@ void main() {
       await menus(tester);
       await w.requests.openStudy(study);
       await tester.pumpAndSettle();
-      expect((await menus(tester))['File'], [
+      final ofStudy = await menus(tester);
+      expect(ofStudy['File'], [
         'New study',
-        'New chapter',
         'Open PGN file',
-        'Save a copy',
+        'Import chapters',
+        'Export study PGN',
+        'Copy study PGN',
+        'Deleted studies',
         'Open in PGN Viewer',
-        'Close file',
+      ]);
+      expect(ofStudy['Study'], [
+        'Analyze game',
+        'Rename',
+        'PGN tags',
+        'Set starting position',
+        'Face Black',
+        'Move chapter',
+        'Clear chapter',
+        'Delete',
       ]);
       await w.requests.readInViewer(study, game: 0);
       await tester.pumpAndSettle();

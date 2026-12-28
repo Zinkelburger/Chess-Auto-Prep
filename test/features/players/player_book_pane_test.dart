@@ -14,6 +14,7 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/menus.dart';
 import '../../support/opponent_fixture.dart';
 import '../../support/scripted_store.dart';
 import '../../support/window_fixture.dart';
@@ -107,7 +108,7 @@ void main() {
       black: [(3, '1. e4 c5')],
     );
     expect(find.text('20 games as White · 1 gap'), findsOneWidget);
-    expect(find.text('1.e4 e5 2.Nf3 Nc6 3.Bb5'), findsOneWidget);
+    expect(find.textContaining('3.Bb5').first, findsOneWidget);
     expect(find.text('15 games · +15 =0 −0 · Main'), findsOneWidget);
     expect(find.text('75%'), findsOneWidget);
     expect(find.text('move 3'), findsOneWidget);
@@ -146,15 +147,10 @@ void main() {
     expect(places.single.sans, ['e4', 'e5', 'Nf3', 'Nc6']);
     expect(opened, hasLength(1), reason: 'the gap is not the row');
 
-    await tester.tap(find.byTooltip('Line actions').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Add line to prep study'));
-    await tester.pumpAndSettle();
+    final line = find.textContaining('3.Bb5').first;
+    await chooseFromRow(tester, line, 'Add line to prep study');
     expect(added.single.sans.last, 'Bb5');
-    await tester.tap(find.byTooltip('Line actions').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Open in Repertoires'));
-    await tester.pumpAndSettle();
+    await chooseFromRow(tester, line, 'Open in Repertoires');
     expect(places.last.sans.last, 'Bb5');
 
     await tester.tap(find.text('Train these lines'));

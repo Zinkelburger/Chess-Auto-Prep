@@ -39,18 +39,18 @@ repertoire), `lib/app/study_requests.dart` (`Add game to study`), `lib/app/layou
 
 Top to bottom, left to right:
 
-- **Top bar** — Back / Forward
-  (Alt+← / Alt+→; disabled when empty, the tooltip names the destination), the
-  mode menu, then the menus of what can be done now: `File`, `Board`, in
-  most modes one named for the mode's work (`Repertoire`, `Game`, `Player`) and `View`,
-  eight rows at most each. A menu with nothing in it here is not there, and
-  what cannot be done for long is left out rather than shown off; so are the
-  commands that have their control on screen (`Read | Edit`, the engine's
-  switch, undo and redo on the strip, a pane's tabs). While one menu is open,
-  resting on another or ← and → turns to it. The window's
-  status sentence in the middle; while a heavy engine job runs, its name with
-  `· running` (`Expectimax search · running`), which goes back to the mode and
-  tab it runs in; the settings gear alone at the right end.
+- **Top bar** — Back / Forward (Alt+← / Alt+→; disabled when empty, the tooltip
+  names the destination), the mode menu, then the menus of what can be done
+  now: `File`, `Board`, in most modes one named for the mode's work
+  (`Repertoire`, `Study`, `Game`, `Puzzle`, `Player`) and `View`, eight rows at
+  most each. A menu with nothing in it here is not there, and what cannot be
+  done for long is left out rather than shown off; so are the commands that
+  have their control on screen (`Read | Edit`, the engine's switch, undo and
+  redo on the strip, a pane's tabs). While one menu is open, resting on another
+  or ← and → turns to it. The window's status sentence in the middle; while a
+  heavy engine job runs, its name with `· running` (`Expectimax search ·
+  running`), which goes back to the mode and tab it runs in; the settings gear
+  alone at the right end.
 - **Tabs** — one row under the top bar, in the same place in every mode: a tab
   for each open file and analysis board, and one for each page visited
   (`Bughouse`, `Databases`, `Engine tournament`, `Players`). A tab that was

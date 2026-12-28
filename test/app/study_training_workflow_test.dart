@@ -55,9 +55,9 @@ void main() {
       expect((w.lineTrainer.state as TrainerReady).lines, hasLength(3));
       expect(find.textContaining('need a training side'), findsNothing);
       expect(find.textContaining('needs a training side'), findsNothing);
-      // With nothing missing it is in the menu.
+      // With nothing missing it is among the training options.
       expect(find.text('Training sides'), findsNothing);
-      await tester.tap(find.byTooltip('Training actions'));
+      await tester.tap(find.byTooltip('Training options'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Training sides'));
       await tester.pumpAndSettle();

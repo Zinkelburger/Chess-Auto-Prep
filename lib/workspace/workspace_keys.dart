@@ -17,7 +17,7 @@ import 'reading/comment_field.dart';
 /// [moves], which plays it on the board; Tab goes to its box.
 ///
 /// It encloses every column that works on the document, not the board
-/// alone: a click on a row's `⋯` menu leaves the focus on that button, and
+/// alone: a click on a button of another column leaves the focus there, and
 /// a binding that lived inside the board's column would then never see
 /// Ctrl+Z — the one way back from an edit made in another column.
 class WorkspaceKeys extends StatefulWidget {

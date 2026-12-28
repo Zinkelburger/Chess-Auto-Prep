@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/menus.dart';
 import '../support/my_games_parts.dart';
 import '../support/scripted_engine.dart';
 import '../support/scripted_input.dart';
@@ -409,12 +410,7 @@ void main() {
           .ancestor(of: find.text(puzzle.label), matching: find.byType(InkWell))
           .first;
       Future<void> addGame() async {
-        await tester.tap(
-          find.descendant(of: row, matching: find.byTooltip('Puzzle actions')),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Add game to study'));
-        await tester.pumpAndSettle();
+        await chooseFromRow(tester, row, 'Add game to study');
       }
 
       await addGame();
@@ -454,16 +450,11 @@ void main() {
         ),
       );
       await toTactics(tester);
-      await tester.tap(find.byTooltip('Puzzle actions').first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Copy FEN'));
-      await tester.pumpAndSettle();
+      Finder first() => find.text(w.tactics.queue.first.label).first;
+      await chooseFromRow(tester, first(), 'Copy FEN');
       expect(copied.single, w.tactics.queue.first.fen.value);
       final doomed = w.tactics.queue.first;
-      await tester.tap(find.byTooltip('Puzzle actions').first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Delete puzzle'));
-      await tester.pumpAndSettle();
+      await chooseFromRow(tester, first(), 'Delete puzzle');
       await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Play 3 puzzles'), findsOneWidget);
