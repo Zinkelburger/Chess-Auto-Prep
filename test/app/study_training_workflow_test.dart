@@ -5,8 +5,10 @@ import 'package:chess_auto_prep/features/trainer/lesson_view.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/study_files.dart';
+import 'package:chess_auto_prep/ui/app_icons.dart';
 import 'package:chess_auto_prep/ui/column_top.dart';
 import 'package:dartchess/dartchess.dart' show Side;
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/repertoire_sides.dart';
@@ -145,6 +147,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Quiz ends here'), findsNothing);
       expect(w.session.cursor.currentMove!.comment, contains('[%tend]'));
+      // Its flag is on the move, whose menu only takes the marker off.
+      expect(find.byIcon(AppIcons.stop), findsWidgets);
+      await tester.tap(
+        find.textContaining('e4', findRichText: true).first,
+        buttons: kSecondaryButton,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Remove quiz start'), findsOneWidget);
+      expect(find.text('Start quiz from this move'), findsNothing);
+      await tester.tap(find.text('Remove quiz end'));
+      await tester.pumpAndSettle();
+      expect(w.session.commentAt(NodePath.of([0])), isNot(contains('[%tend]')));
 
       expect(tester.takeException(), isNull);
     },

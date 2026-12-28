@@ -225,7 +225,8 @@ Top to bottom, left to right:
   file is kept and not drawn. The editing strip opens under it from Board ▸
   `Edit moves`, or with `Edit` at the card's foot in Repertoires, the viewer
   and Study (see [pgn-viewer](pgn-viewer.md) for `Read | Edit` and held edits).
-- **Fork line** (`reading/fork_line.dart`) — over the arrows, where the file
+- **Fork line** (`reading/fork_line.dart`) — under the moves, over the arrows or
+  the edit strip, where the file
   goes on in more than one way from the board: `3... Nf6 a6`, the main move
   bold and first. A click goes to a move, and Enter takes the second. A game without variations has no such line but on
   Edit; there, and in a game with any, it keeps its height, blank between the
@@ -310,9 +311,10 @@ move menu's changes, the side, undo and redo follow one rule per mode
 | Any of these while the board shows something else (`BoardHold`), or a game is being guessed | none taken | stay on the board |
 
 Edit chosen means that edits are written. A document that comes up with held
-edits, from its tab or the list, is therefore on Read. The one exception is a
-file this app may not write: on Edit its marks and notes are held, the switch
-says so on hover, and `Save` asks where they go.
+edits, from its tab or the list, is therefore on Read, and so is a file this
+app may not write (one outside Documents); the next one it can write is on Edit
+again. Turned to Edit by hand, a read-only file takes marks and notes, held:
+the switch says so on hover, and `Save` asks where they go.
 
 An edit made by hand only ever changes the move the board shows. A lesson, the
 explorer Book's free board, another answer to a puzzle and the Analysis tab's

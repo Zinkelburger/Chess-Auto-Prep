@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../chess/pgn/analysis_board.dart';
 import '../../chess/pgn/comment_edits.dart' show isGlyph, isPositionGlyph;
 import '../../chess/pgn/comment_text.dart';
 import '../../chess/pgn/game_tree.dart';
@@ -192,25 +191,7 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (_problem(state) case final problem?)
-                _Answer(
-                  words: _Problem(problem, lost: state is! DocumentFollowing),
-                  buttons: [
-                    if (state is SaveFailed)
-                      OutlinedButton(
-                        onPressed: widget.session.retrySave,
-                        child: const Text('Retry save'),
-                      ),
-                  ],
-                ),
-              if (_waysOut(state) case final reload?)
-                _WaysOut(
-                  reload: reload,
-                  onReload: _reload,
-                  // The chapter on screen predates its file; a copy of it
-                  // could hold lines the file no longer has.
-                  onSaveCopy: state is DocumentFollowing ? null : _saveCopy,
-                ),
+              ..._saveTrouble(state),
               if (refusal != null) _Notice(_refusalNotice(refusal)),
               if (_notice case final notice?) _Notice(notice),
               if (held) _heldRow(),
@@ -232,6 +213,29 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
       },
     );
   }
+
+  /// What went wrong with the save, and the ways out of it.
+  List<Widget> _saveTrouble(SaveState state) => [
+    if (_problem(state) case final problem?)
+      _Answer(
+        words: _Problem(problem, lost: state is! DocumentFollowing),
+        buttons: [
+          if (state is SaveFailed)
+            OutlinedButton(
+              onPressed: widget.session.retrySave,
+              child: const Text('Retry save'),
+            ),
+        ],
+      ),
+    if (_waysOut(state) case final reload?)
+      _WaysOut(
+        reload: reload,
+        onReload: _reload,
+        // The chapter on screen predates its file; a copy of it
+        // could hold lines the file no longer has.
+        onSaveCopy: state is DocumentFollowing ? null : _saveCopy,
+      ),
+  ];
 
   /// The edits that are not in the file, and the two things to do with them.
   Widget _heldRow() {
@@ -383,7 +387,10 @@ class _MoveNote extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       if (quizMarkers && !session.cursor.value.isRoot)
-        _QuizControls(session: session),
+        Padding(
+          padding: const EdgeInsets.only(top: Space.s),
+          child: _QuizControls(session: session),
+        ),
       if (note)
         Padding(
           // Room for the field's name on its border while it is typed in.

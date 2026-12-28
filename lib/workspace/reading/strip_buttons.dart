@@ -92,7 +92,13 @@ class StripButton extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (glyph case final glyph?)
-                      Text(glyph, style: monoText.copyWith(color: ink)),
+                      Text(
+                        glyph,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: ink,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     if (icon case final icon?)
                       Icon(icon, size: IconSize.menu, color: ink),
                     if (opens)

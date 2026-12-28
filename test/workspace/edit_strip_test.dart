@@ -297,7 +297,8 @@ void main() {
     expect(good().onPressed, isNull);
     fixture.session.cursor.goTo(sicilian);
     await tester.pump();
-    expect((good().selected, good().onPressed), (false, isNotNull));
+    expect(good().selected, isFalse);
+    expect(good().onPressed, isNotNull);
     await tester.tap(find.text('!'));
     await tester.pumpAndSettle();
     expect(good().selected, isTrue);

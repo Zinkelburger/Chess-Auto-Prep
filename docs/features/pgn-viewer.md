@@ -194,8 +194,7 @@ until an undo of the file lands, except a note handed over by Save, which is
 written at once and, as on Edit, wins over the undo. Coming to the
 mode, or to a document tab that held edits, never writes them: such a document
 comes up on Read, and the next one without any is on Edit again if the mode
-was. A read-only
-file holds edits on Read and Edit alike, and Save asks `Save your moves` →
+was. A read-only file does too; it holds edits on Read and Edit alike, and Save asks `Save your moves` →
 `Copy into Documents` (a file name, checked as every name is, then a copy in
 `pgn_collections` that opens) or `Add to a study`. Document tabs keep each file's held edits and their undo
 while another is up; coming back reads the file again at the tab's game and

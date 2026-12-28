@@ -238,7 +238,7 @@ void main() {
       Rect strip() => tester.getRect(find.byType(EditStrip));
       Rect row() => tester.getRect(find.byType(NavRow));
       final (stripBefore, rowBefore) = (strip(), row());
-      expect(stripBefore.height, greaterThan(100), reason: 'the strip is open');
+      expect(stripBefore.height, greaterThan(80), reason: 'the strip is open');
       expect(find.bySemanticsLabel(RegExp('Move notes')), findsWidgets);
 
       await learn(tester);

@@ -64,7 +64,6 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final scale = textScaleOf(context);
     // The shape and the panel colour come from the theme's dialogs; the
     // window limits the size.
