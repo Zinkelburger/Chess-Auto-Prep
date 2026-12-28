@@ -1,9 +1,9 @@
 // The column of the person open in Players: the way back to the list they
-// came from and the steps through a group, what is known of them, then their
-// games as positions, games and findings, with the filters over them, and
-// the ways to get games for a player who has none. A row opens its game. (The
-// column inside the window, and the findings put aside, are in
-// shell_players_test.dart.)
+// came from and the steps through a group, who they are, where their games
+// stand, then the games as positions, games and findings, with the filters
+// over them, and the ways to get games for a player who has none. A row opens
+// its game. (What is known of them is in person_about_test.dart; the column
+// inside the window, and the findings put aside, in shell_players_test.dart.)
 import 'package:chess_auto_prep/chess/players/download_range.dart';
 import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
@@ -39,14 +39,14 @@ void main() {
   final opened = <(int, PlayerPosition?)>[];
   final steps = <Player>[], studies = <Player>[];
   PlayerDownloadRange? downloaded;
-  var imports = 0, backs = 0, masterGames = 0;
+  var imports = 0, backs = 0, masterGames = 0, abouts = 0;
 
   setUp(() async {
     opened.clear();
     steps.clear();
     studies.clear();
     downloaded = null;
-    imports = backs = masterGames = 0;
+    imports = backs = masterGames = abouts = 0;
     w = WindowFixture();
     w.store.documents[ref] = Opened(_games, scriptedRevision(_games));
     alex = Player.create('Alex').edited({
@@ -84,6 +84,7 @@ void main() {
             onMasterGames: (_) => masterGames++,
             onDownload: (range) => downloaded = range,
             onBack: () => backs++,
+            onAbout: () => abouts++,
           ),
         ),
       ),
@@ -120,7 +121,7 @@ void main() {
     });
 
     testWidgets('steps through the group in its list’s order, stopping at '
-        'its ends, and ticks each as prepared', (tester) async {
+        'its ends', (tester) async {
       final bob = Player.create('bob'), cy = Player.create('Cy');
       for (final player in [cy, alex, bob]) {
         await save(tester, player);
@@ -142,83 +143,39 @@ void main() {
       await tester.tap(find.byTooltip('Next player: bob'));
       expect(steps.single.name, 'bob');
 
-      await tester.tap(find.byType(Checkbox));
-      await tester.pumpAndSettle();
-      expect(directory.group!.prepared(alex.id), isTrue);
-      expect(directory.group!.prepared(bob.id), isFalse);
-
       await choose(tester, cy);
       expect(find.text('3 of 3'), findsOneWidget);
       expect(find.byTooltip('Previous player: bob'), findsOneWidget);
     });
 
-    testWidgets('says what is known of them on one line, and opens to their '
-        'groups and studies', (tester) async {
-      final known = alex.edited({
-        'notes': 'Plays the French',
-        'rating': 1850,
-        'fide_id': 1503014,
-        'studies': [
-          {'path': '/studies/najdorf.pgn', 'chapter': 'Main line'},
-        ],
-      });
-      await save(tester, known);
-      final directory = w.parts.players.directory;
-      final club = PlayerGroup.create('Club Open').member(alex.id);
-      final spring = PlayerGroup.create('Spring');
-      await tester.runAsync(() async {
-        await directory.saveGroup(club);
-        await directory.saveGroup(spring);
-      });
-      await choose(tester, known);
+    testWidgets('is their name and rating, with the way to edit them', (
+      tester,
+    ) async {
+      final rated = alex.edited({'rating': 1850});
+      await save(tester, rated);
+      await choose(tester, rated);
       await show(tester);
+      expect(find.text('Alex'), findsOneWidget);
       expect(find.text('1850'), findsOneWidget);
-      final line = find.text('Plays the French · Lichess alexk');
-      expect(find.text('Club Open'), findsNothing);
-      await tester.tap(line);
+      await tester.tap(find.byTooltip('Edit player'));
       await tester.pumpAndSettle();
-      expect(line, findsNothing);
-      expect(find.text('Plays the French'), findsOneWidget);
-      expect(find.text('FIDE 1503014'), findsOneWidget);
-      expect(find.text('Main line'), findsOneWidget);
-      expect(find.text('Link study'), findsOneWidget);
-
-      // Its group, clicked, is the one stepped through from here.
-      await tester.tap(find.text('Club Open'));
-      await tester.pumpAndSettle();
-      expect(directory.groupId, club.id);
-      expect(find.byTooltip('Back to Club Open'), findsOneWidget);
-
-      await tester.tap(find.text('Add to group'));
-      await tester.pumpAndSettle();
-      final dialog = find.byType(Dialog);
-      expect(
-        find.descendant(of: dialog, matching: find.text('Club Open')),
-        findsNothing,
-      );
-      await tester.tap(
-        find.descendant(of: dialog, matching: find.text('Spring')),
-      );
-      await tester.pumpAndSettle();
-      expect(directory.groups.where((g) => g.contains(alex.id)), hasLength(2));
-      expect(find.text('Add to group'), findsNothing);
-
-      await tester.tap(find.byTooltip('Remove from Spring'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
-      await tester.pumpAndSettle();
-      expect(
-        directory.groups.where((g) => g.contains(alex.id)).single.name,
-        'Club Open',
-      );
+      expect(find.byType(Dialog), findsOneWidget);
     });
 
-    testWidgets('their prep study is one click away', (tester) async {
+    testWidgets('their prep study is one click away, in the same words with '
+        'a study and without', (tester) async {
       await save(tester, alex);
       await choose(tester, alex);
       await show(tester);
-      await tester.tap(find.text('New prep study'));
+      await tester.tap(find.text('Prep study'));
       expect(studies.single.id, alex.id);
+
+      final prepared = alex.edited({'prep_file': '/studies/Prep – Alex.pgn'});
+      await save(tester, prepared);
+      await choose(tester, prepared);
+      await tester.tap(find.text('Prep study'));
+      expect(studies, hasLength(2));
+      expect(find.textContaining('Unlink'), findsNothing);
     });
 
     testWidgets('a problem with the directory is said here', (tester) async {
@@ -234,21 +191,23 @@ void main() {
   });
 
   group('a player chosen', () {
-    testWidgets('counts the games of the colour, and a position or game '
-        'row opens its game', (tester) async {
+    testWidgets('counts their games once, and a position or game row of the '
+        'colour opens its game', (tester) async {
       await save(tester, alex);
       await choose(tester, alex);
       await show(tester);
       expect(find.text('Alex'), findsOneWidget);
-      expect(find.text('2 games'), findsOneWidget);
-      await tester.tap(find.text('1.\u00A0e4 c5'));
+      expect(find.text('3 games'), findsOneWidget);
+      expect(find.text('Starting position'), findsNothing);
+      await tester.tap(find.text('1.e4 c5'));
       expect(opened.single.$1, 1);
       expect(opened.single.$2!.label, '1. e4 c5');
 
-      await tester.tap(find.text('As Black'));
+      await tester.tap(find.text('Black'));
       await tester.pump();
       expect(analysis().side, Side.black);
-      expect(find.text('1 game'), findsOneWidget);
+      expect(find.text('3 games'), findsOneWidget, reason: 'nothing hides');
+      expect(find.byTooltip('1 game'), findsOneWidget);
 
       await tester.tap(
         find.descendant(
@@ -259,21 +218,22 @@ void main() {
       await tester.pump();
       expect(find.text('Dee'), findsOneWidget);
       expect(find.text('0-1'), findsOneWidget);
-      expect(find.text('2026.09.22 · Club'), findsOneWidget);
+      expect(find.byTooltip('Dee\n2026.09.22 · Club'), findsOneWidget);
       opened.clear();
       await tester.tap(find.text('Dee'));
       expect(opened.single, (0, null), reason: 'the newest game is first');
     });
 
-    testWidgets('a game row names the opponent of either colour, and when, '
-        'in which opening and where', (tester) async {
+    testWidgets('a game row names the opponent and the opening, with when and '
+        'where on hover', (tester) async {
       await save(tester, alex);
       await choose(tester, alex);
       analysis().configure(list: PlayerList.games);
       await show(tester);
       expect(find.text('Bob'), findsOneWidget);
       expect(find.text('1-0'), findsOneWidget);
-      expect(find.text('2026.09.20 · C44 · Club'), findsOneWidget);
+      expect(find.text('C44'), findsOneWidget);
+      expect(find.byTooltip('Bob\n2026.09.20 · Club'), findsOneWidget);
       expect(find.text('Cy'), findsOneWidget);
       expect(find.text('Alex'), findsOneWidget);
     });
@@ -286,7 +246,7 @@ void main() {
       await show(tester);
       await tester.enterText(find.byType(TextField), 'nobody');
       await tester.pump();
-      expect(find.text('0 games'), findsOneWidget);
+      expect(find.text('0 of 2 games'), findsOneWidget);
       expect(
         find.text(
           'No games match. Try the other colour or loosen the filters.',
@@ -314,7 +274,7 @@ void main() {
         find.text('No position has an engine evaluation yet.'),
         findsOneWidget,
       );
-      await tester.tap(find.text('Run engine analysis to rank evaluations'));
+      await tester.tap(find.text('Analyze with engine'));
       await tester.pump();
       expect(analysis().list, PlayerList.weaknesses);
     });
@@ -337,8 +297,7 @@ void main() {
       await save(tester, alex);
       await choose(tester, alex);
       await show(tester);
-      expect(find.text('Filters'), findsOneWidget);
-      await tester.tap(find.text('Filters'));
+      await tester.tap(find.byTooltip('Filters'));
       await tester.pump();
       tester.widget<ChoiceField>(find.byType(ChoiceField)).onSubmitted!(
         'Last 90 days',
@@ -352,7 +311,7 @@ void main() {
       await tester.tap(find.text(TimeClass.blitz.label));
       await tester.pump();
       expect(analysis().speeds, {TimeClass.blitz});
-      expect(find.text('Filters (2)'), findsOneWidget);
+      expect(find.byTooltip('Filters (2)'), findsOneWidget);
       await tester.tap(find.text(TimeClass.blitz.label));
       await tester.pump();
       expect(analysis().speeds, isEmpty);
@@ -361,8 +320,69 @@ void main() {
       );
       await tester.pump();
       expect(analysis().recentDays, isNull);
-      expect(find.text('Filters'), findsOneWidget);
+      expect(find.byTooltip('Filters'), findsOneWidget);
     });
+  });
+
+  testWidgets('Clear filters undoes them all at once, and is off with none', (
+    tester,
+  ) async {
+    await save(tester, alex);
+    await choose(tester, alex);
+    analysis().speeds = {TimeClass.blitz};
+    analysis().configure(minGames: 2);
+    await show(tester);
+    await tester.tap(find.byTooltip('Filters (2)'));
+    await tester.pump();
+    final clear = find.widgetWithText(TextButton, 'Clear filters');
+    await tester.tap(clear);
+    await tester.pump();
+    expect(AnalysisFilters.active(analysis()), 0);
+    expect(tester.widget<TextButton>(clear).onPressed, isNull);
+  });
+
+  testWidgets('games that name nobody of that name ask who they are, and '
+      'the answer is kept and the games read again', (tester) async {
+    final kim = Player.create('Alexandra').edited({
+      'pgn_files': [ref.path],
+    });
+    await save(tester, kim);
+    await choose(tester, kim);
+    await show(tester);
+    expect(find.text('0 of 3 games'), findsOneWidget);
+    expect(find.text('Who is Alexandra in these games?'), findsOneWidget);
+    // In every game, so first.
+    expect(
+      tester.getTopLeft(find.text('Alex')).dy,
+      lessThan(tester.getTopLeft(find.text('Bob')).dy),
+    );
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Alex'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    final kept = w.parts.players.directory.withId(kim.id)!;
+    expect(kept.strings('aliases'), ['Alex']);
+    await choose(tester, kept);
+    expect(find.text('3 games'), findsOneWidget);
+    expect(find.textContaining('Who is'), findsNothing);
+  });
+
+  testWidgets('None of them unlinks the file that is not of them', (
+    tester,
+  ) async {
+    final kim = Player.create('Alexandra').edited({
+      'pgn_files': [ref.path],
+    });
+    await save(tester, kim);
+    await choose(tester, kim);
+    await show(tester);
+    await tester.runAsync(() async {
+      await tester.tap(find.text('None of them'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    final kept = w.parts.players.directory.withId(kim.id)!;
+    expect(kept.files, isEmpty);
+    expect(w.store.documents[ref], isNotNull, reason: 'the file stays');
   });
 
   test('each filter that narrows is counted once', () {
@@ -386,6 +406,7 @@ void main() {
       await save(tester, player);
       await choose(tester, player);
       await show(tester);
+      expect(find.text('No games yet'), findsOneWidget);
       await tester.tap(find.text('Add PGN'));
       expect(imports, 1);
       await tester.tap(find.widgetWithText(FilledButton, 'Get games'));
@@ -395,19 +416,50 @@ void main() {
       expect(downloaded, isNotNull);
     });
 
-    testWidgets('without one, adds a PGN or master games', (tester) async {
+    /// Zed as [fields] know them, with nothing in the one file linked.
+    Future<void> zed(WidgetTester tester, Map<String, Object?> fields) async {
       const empty = DocumentRef('/collections/none.pgn');
       w.store.documents[empty] = Opened('', scriptedRevision(''));
       final player = Player.create('Zed').edited({
         'pgn_files': [empty.path],
+        ...fields,
       });
       await save(tester, player);
       await choose(tester, player);
       await show(tester);
       expect(find.text('Get games'), findsNothing);
-      await tester.tap(find.widgetWithText(FilledButton, 'Add PGN'));
+      expect(find.byType(FilledButton), findsOneWidget);
+    }
+
+    testWidgets('without one, adds it, a PGN or master games', (tester) async {
+      await zed(tester, {});
+      await tester.tap(find.text('Add PGN'));
       expect(imports, 1);
       await tester.tap(find.text('Add master games'));
+      expect(masterGames, 1);
+      await tester.tap(find.widgetWithText(FilledButton, 'Add account'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
+    });
+
+    testWidgets('with accounts found for them, looks at those first', (
+      tester,
+    ) async {
+      await zed(tester, {
+        'lookup': {
+          'candidates': [
+            {'site': 'lichess', 'username': 'zed64'},
+          ],
+        },
+      });
+      await tester.tap(find.widgetWithText(FilledButton, 'Suggested accounts'));
+      expect(abouts, 1);
+    });
+
+    testWidgets('with a FIDE ID and no account, looks in the master games '
+        'first', (tester) async {
+      await zed(tester, {'fide_id': 1503014});
+      await tester.tap(find.widgetWithText(FilledButton, 'Add master games'));
       expect(masterGames, 1);
     });
   });

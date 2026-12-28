@@ -90,10 +90,9 @@ void main() {
         players: w.parts.players.directory,
         person: personActions(w),
         onOpen: (_) {},
+        onAdded: (_) {},
         onGroupStudy: (_) {},
         onTrainGroup: (_) {},
-        onExport: (_) {},
-        onCopy: (_) {},
       ),
     );
     expect(find.text('Alex'), findsOneWidget);
@@ -138,6 +137,7 @@ void main() {
         onMasterGames: (_) {},
         onDownload: (_) {},
         onBack: () {},
+        onAbout: () {},
       ),
     );
     expect(find.text('Bob'), findsOneWidget);
@@ -165,7 +165,7 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
     await tester.pumpAndSettle();
-    expect(find.text('2 games as White · 1 gap'), findsOneWidget);
+    expect(find.text('2 games · 1 gap'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

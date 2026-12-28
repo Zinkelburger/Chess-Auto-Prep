@@ -3,8 +3,8 @@
 import 'package:chess_auto_prep/ui/choice_dialog.dart';
 import 'package:chess_auto_prep/ui/list_row.dart';
 import 'package:chess_auto_prep/ui/list_sizes.dart';
+import 'package:chess_auto_prep/ui/menu_entry.dart';
 import 'package:chess_auto_prep/ui/pane_header.dart';
-import 'package:chess_auto_prep/ui/row_actions.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';

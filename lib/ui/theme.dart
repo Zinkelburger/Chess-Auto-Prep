@@ -768,24 +768,39 @@ const double playerColumnWidth = 300;
 const pinnedChoiceHeight = 40.0;
 
 /// The gutters of the positions table: how many games reached a position,
-/// and how the player scored from it.
+/// how the player scored from it, and what the engine gives it.
 const positionGamesWidth = 56.0;
-const positionScoreWidth = 52.0;
+const positionScoreWidth = 48.0;
+const positionEvalWidth = 60.0;
+
+/// The least room for a position's moves beside its numbers.
+const positionMovesLeast = 72.0;
 
 /// The gutters of the likely lines table: how often they go into a line and
 /// how far the book goes there.
 const likelyChanceWidth = 56.0;
 const likelyBookWidth = 72.0;
 
-/// The Players page: how wide its list grows in a wide window, the
-/// search box at the head of its actions, the column a person's saved games
-/// are written in and their Prepared tick's, and the row width under which
-/// the games go below the name instead of beside it.
+/// The narrowest pane with a column for the games of each likely line.
+const likelyCountBreak = 360.0;
+
+/// The Players page: how wide its table grows in a wide window, the search
+/// box over it, the columns of its numbers, its dates and its Prepared
+/// ticks, its header, and the row width under which a person's accounts go
+/// below the name instead of beside it.
 const playersPageWidth = 1040.0;
-const playersSearchWidth = 320.0;
-const personGamesWidth = 280.0;
-const personPreparedWidth = 104.0;
-const personRowBreak = 720.0;
+const playersSearchWidth = 280.0;
+const playersNumberWidth = 64.0;
+const playersDateWidth = 96.0;
+const playersTickWidth = 72.0;
+const playersHeaderHeight = 32.0;
+const personRowBreak = 560.0;
+
+/// The people found for a name being typed: one of them, how many are in
+/// sight at once, and the room to type another username beside the first.
+const foundRowHeight = 48.0;
+const foundRowsShown = 5;
+const accountTypedWidth = 140.0;
 
 /// A named control on one line of a column or a dialog: the row, and the
 /// width a typeable choice takes at its end, which is a number stepper's.

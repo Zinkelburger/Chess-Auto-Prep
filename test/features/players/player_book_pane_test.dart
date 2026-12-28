@@ -107,9 +107,11 @@ void main() {
       white: [(15, _spanish), (5, _scotch)],
       black: [(3, '1. e4 c5')],
     );
-    expect(find.text('20 games as White · 1 gap'), findsOneWidget);
-    expect(find.textContaining('3.Bb5').first, findsOneWidget);
-    expect(find.text('15 games · +15 =0 −0 · Main'), findsOneWidget);
+    expect(find.text('1 gap'), findsOneWidget);
+    expect(find.text('1.e4 e5 2.Nf3 Nc6 3.Bb5'), findsOneWidget);
+    expect(find.text('Main'), findsWidgets);
+    expect(find.text('15'), findsOneWidget);
+    expect(find.byTooltip('+15 =0 −0'), findsOneWidget);
     expect(find.text('75%'), findsOneWidget);
     expect(find.text('move 3'), findsOneWidget);
     expect(find.text('1.e4 e5 2.Nf3 Nc6 3.d4'), findsOneWidget);
@@ -127,7 +129,7 @@ void main() {
   testWidgets('the columns grow with the text', (tester) async {
     double width(String words) => tester.getSize(find.text(words)).width;
     await show(tester, white: [(15, _spanish)]);
-    const names = ['Likely', 'Your book', 'move 3'];
+    const names = ['Likely', 'Book to', 'move 3'];
     final normal = [for (final name in names) width(name)];
     await show(tester, textScale: 1.5);
     expect(
@@ -148,7 +150,7 @@ void main() {
     expect(opened, hasLength(1), reason: 'the gap is not the row');
 
     final line = find.textContaining('3.Bb5').first;
-    await chooseFromRow(tester, line, 'Add line to prep study');
+    await chooseFromRow(tester, line, 'Add to prep study');
     expect(added.single.sans.last, 'Bb5');
     await chooseFromRow(tester, line, 'Open in Repertoires');
     expect(places.last.sans.last, 'Bb5');
@@ -164,7 +166,7 @@ void main() {
     tester,
   ) async {
     await show(tester, white: [(3, '1. d4 d5')], black: [(12, '1. e4 c5')]);
-    await tester.tap(find.text('As Black: your book has no White repertoire'));
+    await tester.tap(find.text('Black: your book has no White repertoire'));
     await tester.pump();
     expect(analysis().side, Side.black);
     expect(find.text('Your book has no White repertoire.'), findsOneWidget);
@@ -173,12 +175,12 @@ void main() {
     expect(books, 1);
     analysis().setSide(Side.white);
     await tester.pump();
-    expect(find.text('3 games as White · 1 gap'), findsOneWidget);
+    expect(find.text('3 games · 1 gap'), findsOneWidget);
   });
 
   testWidgets('with a handful of games, offers to get more', (tester) async {
     await show(tester, white: [(3, _spanish)]);
-    expect(find.text('3 games as White'), findsOneWidget);
+    expect(find.text('3 games'), findsOneWidget);
     expect(find.text('No games as Black'), findsOneWidget);
     await tester.tap(find.text('Get games'));
     expect(more, 1);
@@ -191,7 +193,7 @@ void main() {
     analysis().setSide(Side.white);
     await tester.pump();
     expect(find.text('No games as White, 4 as Black.'), findsOneWidget);
-    await tester.tap(find.text('As Black'));
+    await tester.tap(find.text('Show Black'));
     expect(analysis().side, Side.black);
   });
 

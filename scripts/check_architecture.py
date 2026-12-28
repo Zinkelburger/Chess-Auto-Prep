@@ -87,7 +87,7 @@ RAW_CONTROL_ALLOWED = {
     "app/exit_guard.dart": "AlertDialog(",
     # A list or a report with Close, not a form.
     "features/databases/storage_list.dart": "AlertDialog(",
-    "features/players/analysis_panel.dart": "AlertDialog(",
+    "features/players/person_games.dart": "AlertDialog(",
     "features/study/study_recovery_dialog.dart": "AlertDialog(",
     "features/tournaments/engine_manager.dart": "AlertDialog(",
     "workspace/document/study_picker.dart": "AlertDialog(",

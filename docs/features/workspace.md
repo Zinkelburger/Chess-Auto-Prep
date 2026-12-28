@@ -16,7 +16,7 @@ navigation row in `nav_row.dart`), `BoardView` (`board_view.dart`), `MoveTreeVie
 `EngineAnalysis` / engine pane
 (`engine_analysis.dart`, `engine_pane.dart`, `engine_settings.dart`),
 `Explorer` (`explorer.dart`, `explorer_pane.dart`, `explorer_filters.dart`,
-and `explorer_rows.dart` for the game row and result bar Player openings
+and `explorer_rows.dart` for the game row and result bar Openings in Players
 shares),
 the explorer's Book source (`repertoire_tree.dart`, `tree_pane.dart`), pane
 tabs and layout (`workspace_tabs.dart`, `action_layout.dart`,
@@ -66,7 +66,8 @@ Top to bottom, left to right:
     to the document opened on it; one opened from elsewhere leaves it alone.
   - A tab says its document's short name; a repertoire's `Main` goes by the
     repertoire (`KID`; `KID · Main` while another of its chapters has a tab),
-    and the board a person was opened on in Players by the person.
+    and in Players the board a person was opened on and any file of their games
+    by the person, the file on hover.
     Only tabs that would read alike say more: `KID · Najdorf`,
     `Viewer · Openings`, then the file or folder. On hover each says its mode
     and whole name (`Repertoires · KID · Main`). A file of the viewer is called
@@ -166,7 +167,7 @@ Top to bottom, left to right:
   puzzle answer keeps it blank too.
 - **Reading card** — the pane tabs (`WorkspaceTab`: `Moves`, `Notes`, `Analysis`, `Game
   review`, `Solitaire`, `Train`, `Replies`, `Explorer`, `Expectimax`, `Audit`,
-  `Puzzle`, `Game`, `Book`, `Filter`, `Player openings`, `My book`; each mode
+  `Puzzle`, `Game`, `Book`, `Filter`, `Openings`, `My book`, `About`; each mode
   lists its own). The card is one box, its foot with the arrows
   included; panes in it have a line between them. Moves alone has no tab strip,
   and its `+ Tools` is after the move arrows; the game or

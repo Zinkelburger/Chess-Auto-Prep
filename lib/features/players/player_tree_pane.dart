@@ -1,10 +1,11 @@
-import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
 import '../../chess/explorer_answer.dart';
 import '../../chess/fen.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/list_message.dart';
+import '../../ui/list_row.dart';
+import '../../ui/list_sizes.dart';
 import '../../ui/pane_header.dart';
 import '../../ui/theme.dart';
 import '../../workspace/board/line_preview.dart';
@@ -16,7 +17,7 @@ import '../../workspace/explorer/explorer_rows.dart';
 import 'player_analysis.dart';
 import 'player_book.dart';
 
-/// The Player openings tab: what the chosen player's games did from the
+/// The Openings tab: what the chosen player's games did from the
 /// position on the board, as the Explorer tab draws a database — a row per
 /// move with its games and how they ended — then the games themselves.
 ///
@@ -102,56 +103,66 @@ class _PlayerTreePaneState extends State<PlayerTreePane> {
         fen,
         keeps: (i) => analysis.includes(corpus.games[i]),
       );
-      if (answer.moves.isEmpty) return _offBook();
-      final side = analysis.side == Side.white ? 'White' : 'Black';
-      final total = answer.total;
-      final onSave = widget.onSave;
-      return LinePreviewOverlay(
-        preview: _hover.preview,
-        orientation: session.orientation,
-        child: ListView(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, 0),
-              child: Text(
-                '${analysis.player!.name} as $side · '
-                '$total ${total == 1 ? 'game' : 'games'}',
-                style: Theme.of(context).textTheme.bodySmall,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            // There at the first move too, with nothing to add yet, so the
-            // moves under it stay put when one is played.
-            if (onSave != null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: session.cursor.value.indexes.isEmpty
-                      ? null
-                      : onSave,
-                  icon: const Icon(AppIcons.add, size: IconSize.action),
-                  label: const Text('Add line to prep study'),
+      if (answer.moves.isEmpty) return _withFoot(_offBook());
+      return _withFoot(
+        LinePreviewOverlay(
+          preview: _hover.preview,
+          orientation: session.orientation,
+          child: ListView(
+            children: [
+              const ExplorerHeader(markGaps: true),
+              ..._moves(fen, answer),
+              const SectionLabel('Games'),
+              for (final game in answer.games)
+                ExplorerGameRow(
+                  game: game,
+                  names: corpus.names,
+                  against: analysis.side.opposite,
+                  onTap: () {
+                    final index = int.tryParse(game.id);
+                    if (index != null) widget.onOpen(index);
+                  },
                 ),
-              ),
-            const SizedBox(height: Space.s),
-            const ExplorerHeader(markGaps: true),
-            ..._moves(fen, answer),
-            const SectionLabel('Games'),
-            for (final game in answer.games)
-              ExplorerGameRow(
-                game: game,
-                names: corpus.names,
-                onTap: () {
-                  final index = int.tryParse(game.id);
-                  if (index != null) widget.onOpen(index);
-                },
-              ),
-          ],
+            ],
+          ),
         ),
       );
     },
   );
+
+  /// [body] over the way to keep the line on the board, there only while there
+  /// is a line: under the rows, so none of them moves as it comes.
+  Widget _withFoot(Widget body) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Expanded(child: body),
+      if (widget.onSave case final onSave? when _hasLine)
+        Container(
+          height: rowExtent(context, columnLineHeight) + 2 * Space.s,
+          decoration: BoxDecoration(
+            border: Border(top: Divider.createBorderSide(context)),
+          ),
+          // The button's own words stand where the rows' do.
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.xs,
+            vertical: Space.s,
+          ),
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: Space.s),
+            ),
+            onPressed: onSave,
+            icon: const Icon(AppIcons.add, size: IconSize.action),
+            label: const Text('Add to prep study'),
+          ),
+        ),
+    ],
+  );
+
+  bool get _hasLine =>
+      session.cursor.value.indexes.isNotEmpty ||
+      session.cursor.commentLine.value != null;
 
   /// Their moves, or at the user's turn the ones played against them: each
   /// marked when the book plays it, then the book's own that none of these
@@ -189,22 +200,9 @@ class _PlayerTreePaneState extends State<PlayerTreePane> {
         : 'None of these games reached the position on the board.',
     action: analysis.gameIndexes.isEmpty
         ? null
-        : Wrap(
-            spacing: Space.s,
-            runSpacing: Space.s,
-            children: [
-              OutlinedButton(
-                onPressed: widget.onStart,
-                child: const Text('Go to the first move'),
-              ),
-              if (widget.onSave != null &&
-                  session.cursor.value.indexes.isNotEmpty)
-                TextButton.icon(
-                  onPressed: widget.onSave,
-                  icon: const Icon(AppIcons.add, size: IconSize.action),
-                  label: const Text('Add line to prep study'),
-                ),
-            ],
+        : OutlinedButton(
+            onPressed: widget.onStart,
+            child: const Text('Go to the first move'),
           ),
   );
 }

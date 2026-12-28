@@ -22,12 +22,15 @@ void main() {
   setUp(() => w = WindowFixture());
   tearDown(() => w.dispose());
 
-  Future<void> show(WidgetTester tester, Widget child) => tester.pumpWidget(
-    MaterialApp(
-      theme: darkTheme(),
-      home: Scaffold(body: SizedBox(width: 400, child: child)),
-    ),
-  );
+  Future<void> show(WidgetTester tester, Widget child, {double width = 400}) =>
+      tester.pumpWidget(
+        MaterialApp(
+          theme: darkTheme(),
+          home: Scaffold(
+            body: SizedBox(width: width, child: child),
+          ),
+        ),
+      );
 
   /// The column whose name carries the arrow, and which way it points.
   (String, IconData)? sorted(WidgetTester tester) {
@@ -77,20 +80,63 @@ void main() {
     )..addGame(0, '*');
     await show(
       tester,
-      PositionRow(position: position, eval: null, onOpen: () {}),
+      PositionRow(position: position, evals: const {}, onOpen: () {}),
     );
-    expect(find.text('+0 =0 −0 · 1 unfinished'), findsOneWidget);
+    expect(find.byTooltip('1.e4\n+0 =0 −0 · 1 unfinished'), findsOneWidget);
     expect(find.text('–'), findsOneWidget);
     position
       ..addGame(1, '1-0')
       ..addGame(2, '*');
     await show(
       tester,
-      PositionRow(position: position, eval: 35, onOpen: () {}),
+      PositionRow(position: position, evals: {position.key: 35}, onOpen: () {}),
     );
-    expect(find.textContaining('+1 =0 −0 · 2 unfinished · '), findsOneWidget);
+    expect(find.byTooltip('1.e4\n+1 =0 −0 · 2 unfinished'), findsOneWidget);
+    expect(find.text('+0.35'), findsOneWidget);
     expect(find.text('100%'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
+  });
+
+  testWidgets('with larger text in a narrow column the evaluation takes the '
+      'place of the score, so the moves can be read', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final position = PlayerPosition(
+      fen: Fen.initial,
+      side: Side.white,
+      line: const ['e4'],
+      ply: 1,
+    )..addGame(0, '1-0');
+    final analysis = w.parts.players.analysis..evals[position.key] = 35;
+    for (final (width, scored) in [(300.0, false), (500.0, true)]) {
+      await show(
+        tester,
+        Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: width,
+            child: Column(
+              children: [
+                PositionsHeader(analysis: analysis),
+                PositionRow(
+                  position: position,
+                  evals: analysis.evals,
+                  onOpen: () {},
+                ),
+              ],
+            ),
+          ),
+        ),
+        width: width,
+      );
+      final there = scored ? findsOneWidget : findsNothing;
+      expect(find.text('Score'), there, reason: '$width');
+      expect(find.text('100%'), there, reason: '$width');
+      expect(find.text('+0.35'), findsOneWidget);
+      if (!scored) {
+        expect(find.byTooltip('1.e4\n+1 =0 −0 · 100%'), findsOneWidget);
+      }
+    }
   });
 
   testWidgets('a game names the opponent by surname, with the whole name on '

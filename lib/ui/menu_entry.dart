@@ -106,3 +106,12 @@ List<Widget> alignMenu(List<Widget> entries) {
 /// The rows for [actions], aligned.
 List<Widget> menuEntries(Iterable<AppAction> actions) =>
     alignMenu([for (final action in actions) MenuEntry.action(action)]);
+
+/// A menu entry, off while a change to the catalog is in flight: two catalog
+/// writes at once is how a half-applied change happens.
+MenuEntry rowAction(
+  String label,
+  VoidCallback? run, {
+  bool busy = false,
+  IconData? icon,
+}) => MenuEntry(label, busy ? null : run, icon: icon);

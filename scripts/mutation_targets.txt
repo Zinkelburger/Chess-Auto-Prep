@@ -930,7 +930,6 @@ lib/ui/pane_tabs.dart|test/ui/pane_tabs_test.dart|test/app/shell_doors_test.dart
 lib/ui/problem_line.dart|test/ui/small_controls_test.dart|test/app/navigation_discovery_test.dart
 lib/ui/progress_line.dart|test/features/database_storage_test.dart test/ui/form_dialog_test.dart|
 lib/ui/relative_time.dart|test/ui/relative_time_test.dart|
-lib/ui/row_actions.dart|test/ui/menu_entry_test.dart|
 lib/ui/screen_keys.dart|test/workspace/workspace_view_test.dart test/features/bughouse/bughouse_screen_test.dart|
 lib/ui/search_field.dart|test/features/pgn_viewer/pgn_viewer_panel_test.dart|
 lib/ui/segments.dart|test/ui/small_controls_test.dart|test/features/study/new_chapter_dialog_test.dart

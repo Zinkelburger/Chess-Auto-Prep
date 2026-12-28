@@ -11,6 +11,7 @@ enum TopMenu {
   game('Game'),
   puzzle('Puzzle'),
   player('Player'),
+  group('Group'),
   view('View');
 
   const TopMenu(this.label);

@@ -161,6 +161,14 @@ final class _TabWords {
     if (_isViewers(page)) return _fileWays(page);
     final name = _ownName(page);
     final source = page.source;
+    // A person's games go by the person, whichever file they are in.
+    if (source != null && page.mode == Mode.players && name != page.title) {
+      return [
+        name,
+        '$name · ${page.title}',
+        '$name · ${p.basename(p.dirname(source.path))} · ${page.title}',
+      ];
+    }
     final repertoire = page.mode == Mode.repertoires && source != null
         ? p.basename(p.dirname(source.path))
         : null;
@@ -228,15 +236,22 @@ final class _TabWords {
       if (_person(page) case final person? when person != _ownName(page))
         person,
     _ownName(page),
+    if (_isPersons(page) && page.source != null && _ownName(page) != page.title)
+      page.title,
   ].join(' · ');
 
   String _ownName(_DocumentPage page) {
     if (isPuzzles(page)) return MyGamesPart.puzzles.label;
-    return _isTheirs(page) ? _person(page) ?? page.title : page.title;
+    return _isPersons(page) ? _person(page) ?? page.title : page.title;
   }
 
-  /// Whether [page] is the board a person was opened on, which goes by them:
-  /// not one made since beside it.
+  /// Whether [page] goes by the person open in Players: any file of their
+  /// games, and the board they were opened on.
+  bool _isPersons(_DocumentPage page) =>
+      page.mode == Mode.players && page.source != null || _isTheirs(page);
+
+  /// Whether [page] is the board a person was opened on: not one made since
+  /// beside it.
   bool _isTheirs(_DocumentPage page) {
     bool isBoard(_DocumentPage page) =>
         page.mode == Mode.players && page.board != null && !page.asked;

@@ -386,6 +386,24 @@ void main() {
       expect(w.requests.opened(Mode.players), 'jane');
       expect(up(), board);
     });
+
+    test('of a person’s games is the person’s, the file on hover, and '
+        'both where two are open', () async {
+      w.requests.openedName = (mode, id) => {'jane': 'Jane Doe'}[id];
+      putGames();
+      await go(Mode.players);
+      w.requests.openFromPage(Mode.players, 'jane');
+      await w.requests.open(games, game: 0);
+      await pumpEventQueue();
+      expect(tabs().tabOf(games).title, 'Jane Doe');
+      expect(tabs().tabOf(games).hint, 'Players · Jane Doe · ${games.name}');
+      final others = collectionRef('club');
+      w.store.documents[others] = w.store.documents[games]!;
+      await w.requests.open(others, game: 0);
+      await pumpEventQueue();
+      expect(tabs().tabOf(games).title, 'Jane Doe · ${games.name}');
+      expect(tabs().tabOf(others).title, 'Jane Doe · ${others.name}');
+    });
   });
 
   test('the next and previous tab go round the row, pages and all', () async {

@@ -1,3 +1,4 @@
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
 import '../../chess/explorer_answer.dart';
@@ -326,6 +327,7 @@ class ExplorerGameRow extends StatelessWidget {
     required this.game,
     required this.names,
     this.fetching = false,
+    this.against,
     required this.onTap,
   });
 
@@ -333,6 +335,10 @@ class ExplorerGameRow extends StatelessWidget {
 
   /// What the players of the list this is in are called there.
   final PlayerNames names;
+
+  /// In a list of one player's games, the side of who they played, which is
+  /// all the row then names.
+  final Side? against;
 
   /// The game is being fetched to open; said where its year is.
   final bool fetching;
@@ -355,8 +361,13 @@ class ExplorerGameRow extends StatelessWidget {
               message:
                   '${names.spoken(game.white)} – ${names.spoken(game.black)}',
               child: Text(
-                '${_player(white, game.whiteElo)} – '
-                '${_player(black, game.blackElo)}',
+                switch (against) {
+                  Side.white => _player(white, game.whiteElo),
+                  Side.black => _player(black, game.blackElo),
+                  null =>
+                    '${_player(white, game.whiteElo)} – '
+                        '${_player(black, game.blackElo)}',
+                },
                 style: muted,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

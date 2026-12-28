@@ -6,6 +6,7 @@
 // it was not is said.
 import 'dart:async';
 
+import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/chess/players/download_range.dart';
 import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
@@ -106,6 +107,41 @@ void main() {
       expect(said, contains(startsWith('Downloading')));
     });
 
+    test('starts by itself for somebody added with an account, as far back as '
+        'Get games starts with, and can be cancelled', () async {
+      final players = w.parts.players;
+      final said = statuses();
+      w.requests.switchTo(Mode.players);
+      final bea = Player.create('Bea').edited({'lichess': 'bea'});
+      await players.directory.save(bea);
+      players.openAdded(bea);
+      expect(w.requests.opened(Mode.players), bea.id);
+      expect(players.analysis.player?.id, bea.id);
+      expect(players.analysis.busy, isTrue);
+      expect(said, contains(startsWith('Downloading')));
+      players.analysis.cancel();
+      expect(players.analysis.busy, isFalse);
+      await pumpEventQueue();
+      expect(players.analysis.busy, isFalse);
+    });
+
+    test('does not start for somebody added without an account, or opened '
+        'again', () async {
+      final players = w.parts.players;
+      final said = statuses();
+      w.requests.switchTo(Mode.players);
+      final bea = Player.create('Bea');
+      await players.directory.save(bea);
+      players.openAdded(bea);
+      await pumpEventQueue();
+      players.choose(
+        players.directory.players.singleWhere((p) => p.name == 'Alex'),
+      );
+      await pumpEventQueue();
+      expect(players.analysis.player?.name, 'Alex');
+      expect(said, isNot(contains(startsWith('Downloading'))));
+    });
+
     test('whose range was not kept does not run', () async {
       final players = w.parts.players;
       await players.analysis.select(stored());
@@ -168,7 +204,8 @@ void main() {
     expect(w.requests.status, contains('already exist'));
   });
 
-  test('a player can append a line to their own linked prep study', () async {
+  test('a line is added to the prep study already linked, and the player '
+      'stays up, with the study one click away', () async {
     final players = w.parts.players;
     final ref = studyRef('Prep – Alex');
     w.store.documents[ref] = Opened(
@@ -187,6 +224,11 @@ void main() {
 
     expect(stored().text('prep_file'), ref.path);
     expect(stored().studies.single.path, ref.path);
+    expect(w.session.source?.path, isNot(ref.path));
+    expect(w.requests.status, 'Added to the prep study.');
+    expect(w.requests.statusIsProblem, isFalse);
+    w.requests.statusAction!.onPressed();
+    await pumpEventQueue();
     expect(w.session.source?.path, ref.path);
     expect(w.session.chapter!.lines, hasLength(3));
     expect(w.session.tree!.children.first.children.first.san, 'c5');

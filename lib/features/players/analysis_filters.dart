@@ -8,7 +8,7 @@ import '../../ui/theme.dart';
 import '../../ui/toggle_chip.dart';
 import 'player_analysis.dart';
 
-/// Which of the player's games count, under the count they change: how
+/// Which of the player's games count, under the search: how
 /// often and how deep a position must be to be listed, how far back the
 /// games go, and at which time controls. Every change is kept at once.
 class AnalysisFilters extends StatelessWidget {
@@ -31,6 +31,13 @@ class AnalysisFilters extends StatelessWidget {
     analysis.recentDays != null,
     analysis.speeds.isNotEmpty,
   ].where((on) => on).length;
+
+  void _clear() {
+    analysis
+      ..recentDays = null
+      ..speeds = {}
+      ..configure(minGames: 1, fromMove: 1);
+  }
 
   void _range(String words) {
     if (!_ranges.containsKey(words)) return;
@@ -88,6 +95,13 @@ class AnalysisFilters extends StatelessWidget {
                   onSelected: (on) => _speed(speed, on),
                 ),
             ],
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: active(analysis) == 0 ? null : _clear,
+              child: const Text('Clear filters'),
+            ),
           ),
         ],
       ),

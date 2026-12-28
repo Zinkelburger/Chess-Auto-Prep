@@ -77,6 +77,15 @@ final class Player {
     ],
   });
 
+  /// This person without [gone] in the list field [key]; every other entry is
+  /// kept as it was.
+  Player withoutStrings(String key, Iterable<String> gone) => edited({
+    key: [
+      for (final entry in _kept(fields[key]))
+        if (!gone.contains(entry)) entry,
+    ],
+  });
+
   /// The fields that hold a value of a type this app does not read them as,
   /// so read as absent.
   List<String> get unreadFields => [

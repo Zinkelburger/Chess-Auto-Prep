@@ -80,6 +80,25 @@ void main() {
       expect(changes, [false]);
     });
 
+    testWidgets('a long name gives way to what is said at its end', (
+      tester,
+    ) async {
+      await _show(
+        tester,
+        SizedBox(
+          width: 200,
+          child: CheckRow(
+            label: 'A name ' * 20,
+            detail: '12 games',
+            value: true,
+            onChanged: (_) {},
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('12 games'), findsOneWidget);
+    });
+
     testWidgets('without a callback, it cannot change', (tester) async {
       await _show(
         tester,

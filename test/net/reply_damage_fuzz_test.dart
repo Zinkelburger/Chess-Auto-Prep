@@ -11,6 +11,7 @@ import 'package:chess_auto_prep/chess/generation/eval.dart';
 import 'package:chess_auto_prep/chess/generation/evaluation_source.dart';
 import 'package:chess_auto_prep/chess/generation/sources.dart';
 import 'package:chess_auto_prep/chess/players/download_range.dart';
+import 'package:chess_auto_prep/chess/players/found_player.dart';
 import 'package:chess_auto_prep/diagnostics/log.dart';
 import 'package:chess_auto_prep/net/chessdb_moves.dart';
 import 'package:chess_auto_prep/net/github_releases.dart';
@@ -19,6 +20,7 @@ import 'package:chess_auto_prep/net/lichess_login.dart';
 import 'package:chess_auto_prep/net/lichess_studies.dart';
 import 'package:chess_auto_prep/net/lichess_study_writes.dart';
 import 'package:chess_auto_prep/net/player_ratings.dart';
+import 'package:chess_auto_prep/net/player_search.dart';
 import 'package:chess_auto_prep/net/recent_games.dart';
 import 'package:chess_auto_prep/net/remote_queue.dart';
 import 'package:chess_auto_prep/net/search_evaluator.dart';
@@ -716,6 +718,49 @@ void main() {
         expect(read, isNotNull);
         if (read!.rating case final rating?) {
           expect(rating, inInclusiveRange(100, 3500));
+        }
+      },
+    );
+  });
+  group('looking a player up', () {
+    Future<PlayersFound> ask(Reply reply) => PlayerSearch(
+      replying((_) => reply),
+      grace: Duration.zero,
+    ).find(_name).last;
+
+    forAllAsync(
+      'no data is a failure of both, and the name asked for is not logged',
+      _failing(
+        jsonEncode({
+          'items': [_member],
+        }),
+      ),
+      (c) async {
+        final found = await ask(c.reply);
+        expect(found.players, isEmpty);
+        expect(found.unreached, unorderedEquals(['US Chess', 'FIDE']));
+        _expectQuiet();
+      },
+    );
+
+    forAllAsync(
+      'a damaged member costs only itself',
+      Generator<_Row>((r) {
+        final row = r.nextInt(2);
+        final rows = {
+          'items': [
+            {..._member, 'id': '10000000', 'firstName': 'First'},
+            {..._member, 'id': '10000001', 'firstName': 'Second'},
+          ],
+        };
+        return (json: _damagedRow(rows, 'items', row, r), row: row, seed: 0);
+      }),
+      (c) async {
+        final found = await ask(Reply.text('members', jsonEncode(c.json)));
+        final kept = '1000000${1 - c.row}';
+        expect(found.players.map((p) => p.usChessId), contains(kept));
+        for (final player in found.players) {
+          expect(player.rating ?? 100, inInclusiveRange(100, 3500));
         }
       },
     );

@@ -70,17 +70,11 @@ void main() {
             .first,
       );
 
-  testWidgets('before a run, says what the button looks for, and is off '
-      'while the games are read', (tester) async {
+  testWidgets('before a run there is only the button, off while the games '
+      'are read', (tester) async {
     await show(tester);
     expect(button(tester, 'Analyze with engine').onPressed, isNotNull);
-    expect(
-      find.text(
-        'Finds positions this player handles badly, and strong replies '
-        'their opponents never tried.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.byType(Text), findsOneWidget);
     w.parts.players.analysis.busy = true;
     await show(tester);
     expect(button(tester, 'Analyze with engine').onPressed, isNull);
@@ -112,7 +106,7 @@ void main() {
       ..done = 25
       ..total = 25;
     await show(tester);
-    expect(find.text('25 positions checked · no findings'), findsOneWidget);
+    expect(find.text('No findings · 25 checked'), findsOneWidget);
     hunt.findings = [_finding()];
     await show(tester);
     expect(find.text('1 finding · 25 checked'), findsOneWidget);
@@ -128,7 +122,7 @@ void main() {
       ..done = 1
       ..total = 1;
     await show(tester);
-    expect(find.text('1 position checked · no findings'), findsOneWidget);
+    expect(find.text('No findings · 1 checked'), findsOneWidget);
     hunt.findings = [_finding()];
     await show(tester);
     expect(find.text('1 finding · 1 checked'), findsOneWidget);
@@ -141,7 +135,7 @@ void main() {
       ..total = 5
       ..findings = [_finding()];
     await show(tester);
-    expect(button(tester, 'Dismissed (0)').onPressed, isNull);
+    expect(find.textContaining('Dismissed'), findsNothing);
     await show(tester, dismissed: 2);
     await tester.tap(find.text('Dismissed (2)'));
     expect(shown, [true]);

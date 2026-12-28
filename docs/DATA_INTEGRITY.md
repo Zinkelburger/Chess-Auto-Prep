@@ -113,7 +113,8 @@ than mining every game again.
 `people` list) and `opponents/tournaments/<id>.json`
 (`chess-auto-prep/tournament@1`), written by `storage/player_files.dart` under
 the folder lock. A row changed since it was read is refused; unknown fields
-survive. A row that cannot be read (not an object, no ID, a name that is not
+survive. Notes, which save themselves, are put on the row as it is then instead,
+under any that were written there meanwhile. A row that cannot be read (not an object, no ID, a name that is not
 text, or a second row under one ID) is left out with one warning and a log line,
 and every save writes it back where it was. A field of the wrong type in a
 readable row or group reads as absent, is named in the log and is kept as it

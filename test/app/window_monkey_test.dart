@@ -44,7 +44,7 @@ void main() {
           // The window closed between the study being made and its link.
           Sitting(Profile.games, [
             Open(Mode.players, 'p3'),
-            On(Pick.tap, 'New prep study'),
+            On(Pick.tap, 'Prep study'),
           ], hurried: true),
           // A menu opened as the Explorer comes up in its tab.
           Sitting(Profile.players, [

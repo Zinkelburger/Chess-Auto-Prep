@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../chess/players/player.dart';
@@ -8,13 +9,18 @@ import '../../net/player_ratings.dart';
 import '../../storage/disk_problems.dart';
 import '../../storage/pending_writes.dart';
 import '../../storage/player_files.dart';
+import 'name_search.dart';
+import 'person_notes.dart';
 
 /// Owns the saved directory and group selection. Failed writes remain explicit
 /// retryable obligations; refresh never pretends that a save succeeded. An
 /// edit of a row that changed meanwhile is refused and not kept to retry.
 final class Players extends ChangeNotifier {
-  Players(this.store, this.pending, {this.lookupRating});
+  Players(this.store, this.pending, {this.lookupRating, this.findPlayers});
   final Future<PlayerRating> Function(String id)? lookupRating;
+
+  /// Who a typed name could be; null where there is nowhere to ask.
+  final FindPlayers? findPlayers;
   bool lookingUp = false;
   String? lookupStatus;
   bool _stopLookup = false;
@@ -28,6 +34,9 @@ final class Players extends ChangeNotifier {
   String? error;
   List<String> warnings = const [];
   bool _disposed = false;
+
+  /// What is typed about people, saved by itself.
+  late final notes = PersonNotes(this);
   PendingObligation<void>? _failed;
 
   /// What [error] said when [_failed] failed, kept while it waits.
@@ -66,8 +75,34 @@ final class Players extends ChangeNotifier {
     for (final player in group == null ? _byName : members)
       if (player.search.contains(query.toLowerCase())) player,
   ];
+
   void changed() {
     if (!_disposed) notifyListeners();
+  }
+
+  Player? withId(String? id) => players.where((p) => p.id == id).firstOrNull;
+
+  /// The last write still going: one at a time, as each expects the rows the
+  /// one before it left.
+  Future<void>? _last;
+
+  Future<T> inTurn<T>(Future<T> Function() work) {
+    final before = _last;
+    final run = before == null ? work() : before.then((_) => work());
+    late final Future<void> ended;
+    ended = run.then<void>((_) {}, onError: (Object _) {}).whenComplete(() {
+      if (identical(_last, ended)) _last = null;
+    });
+    _last = ended;
+    return run;
+  }
+
+  /// Shows [saved], as it was just written, in place of the row it changed.
+  void replace(Player saved) {
+    players = [
+      for (final player in players) player.id == saved.id ? saved : player,
+    ];
+    changed();
   }
 
   void search(String value) {
@@ -132,7 +167,7 @@ final class Players extends ChangeNotifier {
     final obligation = pending.accept<void>(
       resource: this,
       label: label,
-      work: work,
+      work: () => inTurn(work),
       problem: (_) => null,
     );
     try {
@@ -207,10 +242,31 @@ final class Players extends ChangeNotifier {
     await load();
   }
 
-  Future<bool> save(Player player, {Player? expected}) => _write(
-    'Save ${player.name}',
-    () => store.savePlayer(player, expected: expected),
-  );
+  Future<bool> save(Player player, {Player? expected}) =>
+      _write('Save ${player.name}', () {
+        final (next, from) = _withNotes(player, expected);
+        return store.savePlayer(next, expected: from);
+      });
+
+  /// [player] edited from [expected], over the notes that saved themselves
+  /// since; an edit of the notes stands as it is.
+  (Player, Player?) _withNotes(Player player, Player? expected) {
+    final now = withId(player.id);
+    if (expected == null || now == null || identical(now, expected)) {
+      return (player, expected);
+    }
+    Map<String, Object?> rest(Player of) => {...of.fields}
+      ..remove('notes')
+      ..remove('updated_at');
+    if (now.text('notes') == expected.text('notes') ||
+        !const DeepCollectionEquality().equals(rest(now), rest(expected))) {
+      return (player, expected);
+    }
+    return player.text('notes') == expected.text('notes')
+        ? (player.edited({'notes': now.text('notes')}), now)
+        : (player, now);
+  }
+
   Future<bool> saveGroup(PlayerGroup next, {PlayerGroup? expected}) => _write(
     'Save ${next.name}',
     () => store.saveGroup(next, expected: expected),
@@ -364,6 +420,7 @@ final class Players extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    notes.dispose();
     super.dispose();
   }
 }

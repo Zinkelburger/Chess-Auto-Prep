@@ -109,6 +109,7 @@ final class ActionLayout extends ChangeNotifier {
   String snapshot() => jsonEncode({
     'tree': _writeNode(_root),
     if (_book != null) _tabbedKey: true,
+    if (_hasAbout) _aboutKey: true,
     'active': _active,
     'board': _boardFraction,
     'book': _book?.value,
@@ -123,6 +124,9 @@ final class ActionLayout extends ChangeNotifier {
         },
     },
   });
+
+  bool get _hasAbout => pane(0).tabs.any((tab) => tab.id == WorkspaceTab.about);
+  bool _gainsAbout(Map data) => _hasAbout && data[_aboutKey] != true;
 
   /// Invalid saved layouts leave the current arrangement intact.
   bool restore(String saved) {
@@ -172,6 +176,7 @@ final class ActionLayout extends ChangeNotifier {
           ...{
             for (final name in open)
               if (analysisInPanes || name != 'analysis') ?known[name],
+            if (i == 0 && _gainsAbout(data)) WorkspaceTab.about,
           },
         ];
         pane(i).restore(
@@ -661,6 +666,10 @@ final class ActionLayout extends ChangeNotifier {
 /// tabs: from then on Moves beside Expectimax is an arrangement of the
 /// user's own.
 const _tabbedKey = 'tabbed';
+
+/// In a layout of Players kept since About was a tab: one from before has it
+/// as its last, as a new one does.
+const _aboutKey = 'about';
 
 final _tabbedStart = {
   '0': {

@@ -25,4 +25,27 @@ void main() {
     );
     expect(find.text('bcdef'), findsOneWidget);
   });
+
+  testWidgets('on two lines, what needs a third gives way to the next', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: DefaultTextStyle(
+          style: TextStyle(fontSize: 10),
+          child: Center(
+            child: SizedBox(
+              width: 42,
+              child: LongestFit(
+                lines: 2,
+                choices: ['abcd efgh ijkl', 'abcd ijkl', 'l'],
+                style: null,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('abcd ijkl'), findsOneWidget);
+  });
 }

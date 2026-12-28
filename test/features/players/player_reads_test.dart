@@ -187,7 +187,7 @@ void main() {
       analysis.addListener(heard);
       addTearDown(() => analysis.removeListener(heard));
       await analysis.select(field[1]);
-      expect(read, isNot(contains(startsWith('Building openings'))));
+      expect(read, isNot(contains(startsWith('Reading 2'))));
       expect(analysis.corpus!.games, hasLength(2));
     });
   });

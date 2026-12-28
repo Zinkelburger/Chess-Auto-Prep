@@ -28,21 +28,34 @@ ChapterDraft? gameDraft(DocumentSession session) {
 
 /// The moves to the one under the cursor, with their notes and drawings and
 /// whatever goes on from it in a side line: what was found in somebody's
-/// game, without the rest of that game. A board that holds no game, or is at
-/// its start, is taken whole.
+/// game, without the rest of that game. A line shown from a comment goes on
+/// from the comment's move, as far as the board has it. A board that holds no
+/// game, or is at its start, is taken whole.
 ChapterDraft? foundLineDraft(DocumentSession session) {
   final whole = gameDraft(session);
   final tree = session.tree;
   final path = session.cursor.value;
-  if (whole == null || tree == null || path.isRoot) return whole;
-  final last = tree.nodeAt(path);
-  if (last == null) return whole;
-  final move = numberedMoves([last]);
-  if (_lineOnBoard(session) == null) return whole.named(move);
+  if (whole == null || tree == null) return whole;
+  final shown = session.cursor.commentLine.value;
+  final said = shown == null
+      ? const <MoveNode>[]
+      : lineTree(tree.fenAt(path), [
+          for (final move in shown.moves.take(shown.at + 1)) move.san,
+        ]).children;
+  final last = path.isRoot ? null : tree.nodeAt(path);
+  if (last == null && said.isEmpty) return whole;
+  final move = numberedMoves([said.isEmpty ? last! : _lastOf(said.single)]);
+  if (said.isEmpty && _lineOnBoard(session) == null) return whole.named(move);
   final aside = path.indexes.any((index) => index != 0);
-  var line = aside ? last : last.copyWith(children: const []);
-  for (final node in tree.lineTo(path.parent).toList().reversed) {
-    line = node.copyWith(children: [line]);
+  var line = said.isNotEmpty
+      ? (last?.copyWith(children: said) ?? said.single)
+      : aside
+      ? last!
+      : last!.copyWith(children: const []);
+  if (last != null) {
+    for (final node in tree.lineTo(path.parent).toList().reversed) {
+      line = node.copyWith(children: [line]);
+    }
   }
   return ChapterDraft(
     name: move,
@@ -54,6 +67,9 @@ ChapterDraft? foundLineDraft(DocumentSession session) {
     ),
   );
 }
+
+MoveNode _lastOf(MoveNode line) =>
+    line.children.isEmpty ? line : _lastOf(line.children.first);
 
 /// The line through the move at [path] — from the start, through it, and
 /// on along its main continuation — as a chapter of its own: the moves
