@@ -101,8 +101,8 @@ void main() {
     await show(tester, canSave: true);
     expect(find.text('2 · 67%'), findsOneWidget);
     expect(find.text('1 · 33%'), findsOneWidget);
-    // Nothing is on the board yet, so there is no line to add; what is under
-    // the button stays where it is once there is.
+    // Nothing is on the board yet, so there is no line to add and the rows
+    // have the whole pane; none of them moves once there is.
     expect(find.text('Add to prep study'), findsNothing);
     final room = tester.getSize(find.byType(ListView));
     final header = tester.getTopLeft(find.text('W / D / B'));
@@ -117,7 +117,7 @@ void main() {
     expect(w.session.cursor.currentMove?.san, 'e4');
     expect(find.text('1 · 50%'), findsNWidgets(2));
     expect(tester.getTopLeft(find.text('W / D / B')), header);
-    expect(tester.getSize(find.byType(ListView)), room);
+    expect(tester.getSize(find.byType(ListView)).height, lessThan(room.height));
     await tester.tap(find.text('Add to prep study'));
     expect(saves, 1);
   });

@@ -130,40 +130,32 @@ class _PlayerTreePaneState extends State<PlayerTreePane> {
     },
   );
 
-  /// [body] over the way to keep the line on the board. Its line is there at
-  /// the first move too, with nothing in it, so nothing moves as it comes.
+  /// [body] over the way to keep the line on the board, there only while there
+  /// is a line: under the rows, so none of them moves as it comes.
   Widget _withFoot(Widget body) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Expanded(child: body),
-      if (widget.onSave case final onSave?)
-        SizedBox(
+      if (widget.onSave case final onSave? when _hasLine)
+        Container(
           height: rowExtent(context, columnLineHeight) + 2 * Space.s,
-          child: _hasLine
-              ? Container(
-                  decoration: BoxDecoration(
-                    border: Border(top: Divider.createBorderSide(context)),
-                  ),
-                  // The button's own words stand where the rows' do.
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: Space.xs,
-                    vertical: Space.s,
-                  ),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: Space.s,
-                        ),
-                      ),
-                      onPressed: onSave,
-                      icon: const Icon(AppIcons.add, size: IconSize.action),
-                      label: const Text('Add to prep study'),
-                    ),
-                  ),
-                )
-              : null,
+          decoration: BoxDecoration(
+            border: Border(top: Divider.createBorderSide(context)),
+          ),
+          // The button's own words stand where the rows' do.
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.xs,
+            vertical: Space.s,
+          ),
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: Space.s),
+            ),
+            onPressed: onSave,
+            icon: const Icon(AppIcons.add, size: IconSize.action),
+            label: const Text('Add to prep study'),
+          ),
         ),
     ],
   );
