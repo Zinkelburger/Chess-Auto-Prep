@@ -45,8 +45,8 @@ position**, **Face White/Black**, **Move to position**, **Move up/down**,
 its row has no **Delete chapter** and nothing to move. Changing a starting
 position or clearing asks for confirmation; **Clear chapter** first asks
 whether it is `Comments, glyphs and shapes` or `Variations` that go. A study's
-menu in the list has **Rename**, **Delete** and, for the open one, **Copy study
-PGN**.
+menu in the list has **Rename study**, **Delete study** and, for the open one,
+**Copy study PGN**.
 
 The **Study** menu does the same to what is open: **Analyze game**, **Rename**
 and **Delete** (each asks which: `Chapter: Rook endings` or `Study: Endgames`),

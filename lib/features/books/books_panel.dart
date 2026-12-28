@@ -477,19 +477,9 @@ class _FolderRow extends StatelessWidget {
             size: IconSize.menu,
           ),
           const SizedBox(width: Space.xs),
-          Expanded(
-            flex: 3,
-            child: Text(folder.name, overflow: TextOverflow.ellipsis),
-          ),
+          Expanded(child: Text(folder.name, overflow: TextOverflow.ellipsis)),
           const SizedBox(width: Space.xs),
-          Flexible(
-            flex: 2,
-            child: Text(
-              '$chapters of $of',
-              style: theme.textTheme.bodySmall,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
+          Text('$chapters of $of', style: theme.textTheme.bodySmall),
         ],
       ),
     );

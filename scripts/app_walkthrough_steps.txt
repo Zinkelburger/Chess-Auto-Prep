@@ -291,7 +291,7 @@ study-chapter-menu
   menu text="Rook endings"
   then press Escape
 study-menu
-  tap text=Study index=1
+  tap text=Study
   then press Escape
 study-new-chapter-dialog
   tap tooltip="New chapter"

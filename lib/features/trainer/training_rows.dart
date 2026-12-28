@@ -251,7 +251,9 @@ class _Row extends StatelessWidget {
     return ListRow(
       onTap: onTap,
       height: twoLineRowHeight,
-      padding: EdgeInsets.zero,
+      // Clear of the scrollbar, which the pane's own margin holds away from
+      // its edge.
+      padding: const EdgeInsets.only(right: Space.s),
       menu: menu.isEmpty ? null : menu,
       child: Row(
         children: [
