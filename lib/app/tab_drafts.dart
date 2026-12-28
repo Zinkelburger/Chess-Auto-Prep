@@ -65,7 +65,9 @@ final class _TabDrafts {
   /// ones that could not be. An analysis board has no file to have them.
   bool unsaved(_DocumentPage page) =>
       page.source != null &&
-      (page.id == _row._shown ? session.hasUnsavedEdits : page.draft != null);
+      (page.id == _row._shown
+          ? session.hasHeldEdits || session.saveState.refused
+          : page.draft != null);
 
   /// The saves [left], whose document was just put aside, can still take
   /// back go with its tab, to be given back when it comes up again.
