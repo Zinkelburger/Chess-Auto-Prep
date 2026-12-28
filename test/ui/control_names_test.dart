@@ -47,10 +47,7 @@ void main() {
     );
     addTearDown(tabs.dispose);
     expect(
-      await names(
-        tester,
-        PaneTabStrip(tabs: tabs, onContextMenu: (_, _) {}),
-      ),
+      await names(tester, PaneTabStrip(tabs: tabs, onContextMenu: (_, _) {})),
       ['Moves', 'Close Moves', 'Graph', 'Close Graph'],
     );
   });
