@@ -122,15 +122,7 @@ class _RepliesPaneState extends State<RepliesPane>
               session: widget.session,
               onOpenGap: widget.onOpenGap,
             ),
-            Expanded(
-              child: Align(
-                alignment: Alignment.topLeft,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: repliesMaxWidth),
-                  child: _body(context),
-                ),
-              ),
-            ),
+            Expanded(child: _body(context)),
           ],
         ),
       ),

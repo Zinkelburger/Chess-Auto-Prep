@@ -14,7 +14,7 @@
 first-launch
   wait text=Petroff
 mode-menu
-  tap x=150 y=20
+  tap x=110 y=20
   then press Escape
 
 [Repertoires]
@@ -288,7 +288,7 @@ study-chapter
   tap text="Rook endings"
   pause 2
 study-chapter-menu
-  menu text="Rook endings"
+  menu text=Vancura
   then press Escape
 study-menu
   tap text=Study
@@ -361,7 +361,7 @@ players-list
   mode Players
   pause 2
 players-row-menu
-  menu text="Denys Shmelov"
+  menu text="Bea Example"
   then press Escape
 players-add-dialog
   tap text="Add player"
@@ -387,7 +387,7 @@ players-group-menu
   tap text=Group
   then press Escape
 players-person-no-games
-  tap text="Denys Shmelov"
+  row "Bea Example"
   pause 2
   then tap tooltip="Back to"
 players-person
@@ -424,17 +424,17 @@ databases-games
   mode Databases
   pause 3
 databases-player-rule
-  type text=Carlsen field="" 
+  try type text=Carlsen field=""
   pause 6
 databases-rules
-  tap text=Filters
+  try tap text=Filters
   pause 1
 databases-no-match
-  type text=Zzyzx field=Carlsen
+  try type text=Zzyzx field=Carlsen
   pause 6
 databases-storage-dialog
   tap text=File
-  tap text=Storage…
+  tap text=Storage
   pause 1
   then press Escape
 databases-download-dialog
@@ -502,9 +502,9 @@ settings-training
 settings-engine
   tap text=Engine
 settings-bughouse
-  tap text=Bughouse
+  row Bughouse
 settings-repertoire
-  tap text=Repertoire
+  row Repertoire
 settings-expectimax
   scroll text=Repertoire dy=500
   tap text=Expectimax

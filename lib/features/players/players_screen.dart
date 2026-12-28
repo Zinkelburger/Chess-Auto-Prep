@@ -172,7 +172,6 @@ class _PlayersScreenState extends State<PlayersScreen> {
               width: playersSearchWidth * textScaleOf(context),
               child: SearchField(
                 controller: _search,
-                label: 'Search',
                 hint: owner.showsGroups
                     ? 'Search groups'
                     : 'Search name, ID or account',

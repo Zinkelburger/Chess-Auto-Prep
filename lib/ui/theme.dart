@@ -285,7 +285,6 @@ const repliesStatusHeight = 44.0;
 const repliesStatusBreak = 280.0;
 const replyShareWidth = engineScoreWidth;
 const replyCoveredWidth = 48.0;
-const repliesMaxWidth = 440.0;
 
 /// How many rows a line opens out to when its chevron is pressed.
 const engineExpandedRows = 6;
