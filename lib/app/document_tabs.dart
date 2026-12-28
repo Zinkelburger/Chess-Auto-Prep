@@ -18,6 +18,7 @@ import '../storage/undo_reach.dart';
 import '../ui/pane_tabs.dart';
 import '../workspace/document/document_history.dart';
 import '../workspace/document/document_projection.dart' show fileOf;
+import '../workspace/document/document_saver.dart' show WordsIn;
 import '../workspace/document/document_session.dart';
 import '../workspace/document/draft_keeper.dart';
 import '../workspace/document/undo_history.dart';
