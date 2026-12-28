@@ -16,7 +16,7 @@ navigation row in `nav_row.dart`), `BoardView` (`board_view.dart`), `MoveTreeVie
 `EngineAnalysis` / engine pane
 (`engine_analysis.dart`, `engine_pane.dart`, `engine_settings.dart`),
 `Explorer` (`explorer.dart`, `explorer_pane.dart`, `explorer_filters.dart`,
-and `explorer_rows.dart` for the game row and result bar Player openings
+and `explorer_rows.dart` for the game row and result bar Openings in Players
 shares),
 the explorer's Book source (`repertoire_tree.dart`, `tree_pane.dart`), pane
 tabs and layout (`workspace_tabs.dart`, `action_layout.dart`,
@@ -160,7 +160,7 @@ Top to bottom, left to right:
   puzzle answer keeps it blank too.
 - **Reading card** — the pane tabs (`WorkspaceTab`: `Moves`, `Notes`, `Analysis`, `Game
   review`, `Solitaire`, `Train`, `Replies`, `Explorer`, `Expectimax`, `Audit`,
-  `Puzzle`, `Game`, `Book`, `Filter`, `Player openings`, `My book`; each mode
+  `Puzzle`, `Game`, `Book`, `Filter`, `Openings`, `My book`, `About`; each mode
   lists its own). Moves alone has no tab strip and no frame, and its `+ Tools`
   after the move arrows; the game or
   chapter heading is the top of the move text and scrolls with it.

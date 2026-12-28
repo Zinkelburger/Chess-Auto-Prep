@@ -168,8 +168,9 @@ comes back to the level it was left on, and Back and Forward keep the id.
   in use: it asks `BookMoves` for the book, `likelyLines` for the ways into it
   and `linesToTrain` for the lines, which `TrainDoors.trainChosen` hands to
   `Trainer.startChosen`. `PlayerReads` keeps the last few people's games and
-  reads the next one's ahead, two people at once at most. Player
-  openings offers saving the current line to a prep study. Failed analysis offers Try again and diagnostic Details;
+  reads the next one's ahead, two people at once at most. `PersonNotes` writes
+  notes as they are typed, on the row as it is then; a `PlayerCorpus` names who
+  is in the files that do not name the player (`strangers`). Failed analysis offers Try again and diagnostic Details;
   an unsuccessful refresh retains the previous corpus and its source revisions.
   `PlayerPosition.addGame` owns result counting for both the corpus and filtered
   statistics; its game and move collections are read-only to consumers. Filtering

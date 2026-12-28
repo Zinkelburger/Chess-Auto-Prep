@@ -278,7 +278,12 @@ class WhoIsIt extends StatelessWidget {
 
   void _none() {
     final now = players.withId(player.id) ?? player;
-    unawaited(players.save(now.withoutFiles(strangers.files), expected: now));
+    unawaited(
+      players.save(
+        now.withoutStrings('pgn_files', strangers.files),
+        expected: now,
+      ),
+    );
   }
 
   @override

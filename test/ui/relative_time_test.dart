@@ -42,6 +42,13 @@ void main() {
     expect(at(DateTime(2026, 9, 19, 9, 5, 7), seconds: true), 'Today 9:05:07');
   });
 
+  test('a day is said without the time', () {
+    expect(dayOf(DateTime(2026, 9, 19, 9, 5), now: now), 'Today');
+    expect(dayOf(DateTime(2026, 9, 18, 23, 59), now: now), 'Yesterday');
+    expect(dayOf(DateTime(2026, 3, 2), now: now), 'Mar 2');
+    expect(dayOf(DateTime(2025, 12, 31), now: now), 'Dec 31, 2025');
+  });
+
   test('a clock that is a little fast does not count backwards', () {
     expect(
       relativeTime(now.add(const Duration(seconds: 30)), now: now),

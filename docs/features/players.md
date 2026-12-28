@@ -10,8 +10,9 @@ the weak spots found, and their answer saved in a prep study or a prep sheet.
 Code: `lib/features/players/` (owners `Players`, `PlayerAnalysis`,
 `PlayerHunt`, `PlayerBook`, `SavedGames`; `PlayersScreen` is the list,
 `AnalysisPanel` the open person's column with `person_header.dart` and
-`PersonAbout`; `PersonActions` is what both do with a person; tabs
-`PlayerTreePane` and `PlayerBookPane`; `PlayerReads` reads their games,
+`person_games.dart`; `PersonActions` is what both do with a person; tabs
+`PlayerTreePane`, `PlayerBookPane` and `PersonAbout`; `PersonNotes` saves the
+notes as they are typed; `PlayerReads` reads their games,
 `likely_lines.dart` finds the ways into the book and `lines_to_train.dart` the
 lines to train for them), composed in
 `lib/app/player_wiring.dart` (`PlayerModes`) and `lib/app/player_views.dart`.
@@ -68,90 +69,114 @@ A full page (no board), capped at `playersPageWidth`.
 ### A person
 
 Each person has a tab of their own over the window, with their own board and
-games ([Tabs](workspace.md#screen)). The column (`AnalysisPanel`) beside the
-shared board; pane tabs
-`Player openings` (pinned), `Game`, `My book` and `Explorer` open, `Expectimax`
-from the pane's `+`.
+games ([Tabs](workspace.md#screen)). The column (`AnalysisPanel`) is beside the
+shared board; the pane's tabs are `Openings` (pinned), `Game`, `My book`,
+`Explorer` and `About`, with `Expectimax` from its `+`.
 
-- **Top** — the back arrow (`Back to all players`, `Back to Club Open`) and the
-  name of the list, which is found as it was left: the same group, search and
-  place in it. In a group, `‹ 3 of 18 ›` steps to the player before and after
-  in the list's order, whatever the search shows of it. The next one's games
-  are read ahead, and those of the last few people are kept while their files
-  stay as they were, so a step waits only for someone not read yet.
-- **Name and rating**, with one `⋯` (`Player actions`): `Edit player`, `Get
-  games…` when they have an account, `Add PGN`, `Add master games`,
-  `Refresh`, `Unlink prep study`, `Delete saved games`, `Remove player`.
-- **`New prep study` / `Open prep study`**, and in a group the `Prepared` tick.
-- **About** — one line of the notes, the suggested accounts and the accounts.
-  It unfolds, and stays unfolded from person to person: accounts and IDs,
-  saved-research suggestions (`PlayerLookup`, see Data), the whole notes, the
-  groups they are in (a click steps through that group from here, × removes
-  them from it, `Add to group`), and the linked studies (a click opens one, ×
-  unlinks it, `Link study`).
-- **Status** — `412 games · Chess.com (jdoe) · downloaded 3d ago`, plus
-  `n unmatched` / `n unreadable or nonstandard`; while busy, the step with
-  `Cancel` and a bar; errors with `Try again` and `Details`.
-- **`As White` / `As Black`**, `Search games`, the game count beside a
-  `Filters` fold (`Filters (n)` when some are on). They are there while the
-  games are read, so nothing moves when they come. The colour chosen is kept
-  from person to person; one who has no games of it is shown with the other.
-- **`Positions` / `Games` / `Findings`** switch. It and the colour stay in sight
-  while the rest scrolls.
-- No game yet: `Get games` (with an account), `Add PGN` and `Add master
-  games…`.
+The column, from the top:
 
-Lists:
+- **The way back** — the back arrow and the name of the list (`All players`,
+  `Club Open`), which is found as it was left: the same group, search and place
+  in it. In a group, `‹ 3 of 18 ›` steps to the player before and after in the
+  list's order, whatever the search shows of it. The next one's games are read
+  ahead, and those of the last few people are kept while their files stay as
+  they were, so a step waits only for someone not read yet.
+- **Name and rating**, with a pencil (`Edit player`).
+- **Their games** — `203 games · Sep 23`, or `12 of 103 games` of the colour
+  looked at while the search or a filter keeps some of them; `Get games` as a
+  download arrow for someone with an account; and `Prep study`. The accounts,
+  when the games came down, and how many were left out as other people's or
+  could not be read are on hover. While something is read or downloaded the
+  line says that instead, with `Cancel` in the arrow's place. An error under it
+  has `Try again` and `Details`.
+- **`White` / `Black`**, then **`Positions` / `Games` / `Findings`**, which stay
+  in sight while the rest scrolls. How many games of a colour there are is on
+  hover. The colour chosen is kept from person to person; one who has no games
+  of it is shown with the other.
+- **`Search games`** with the filters' button, lit while one is on. It opens the
+  filters under it. All of this is there while the games are read, so nothing
+  moves when they come.
+- **Who they are, when nothing names them** — a linked file that is about
+  somebody by another name asks `Who is Jane Doe in these games?` with five
+  names out of it, those that could be theirs first, then the most frequent,
+  and `Another name` to type one. The name chosen is kept with the person and
+  the games are read again. `None of them` unlinks the file, which stays on
+  disk.
+- **No games yet** — the ways to get some, the likeliest one filled: `Get games`
+  with an account, else `Suggested accounts` (About) where some were found,
+  else `Add master games` with a FIDE ID, else `Add account`; and `Add PGN` and
+  `Add master games` beside it.
 
-- **Positions** — up to 100 rows; header `Position`, `Games`, `Score`, and
+Lists, a line to a row:
+
+- **Positions** — up to 100, with the columns `Moves`, `Games`, `Score`, and
   `Eval` once a pass has run; the headers sort (Games most first, Score worst
-  then best, Eval worst first). A row shows the moves over `+4 =2 −3`.
-- **Games** — a row per game naming the opponent by surname (the whole name on
-  hover), with ECO and event.
+  then best, Eval worst first). Moves too long for the column lose the first
+  ones; all of them and `+4 =2 −3` are on hover. The starting position is not
+  listed.
+- **Games** — the opponent by surname, the opening's ECO code and the result;
+  the whole name, the date and the event are on hover.
 - **Findings** — `Analyze with engine` (`Stop · done / total` while running),
-  `Analysis settings` fold, progress words, `Dismissed (n)` / `Back to findings`,
-  then the finding rows: the kind in full (`Strong reply absent from these
-  games` or `Unfavourable position`, wrapping in a narrow column) with the
-  score at its end, the moves to the position and `n games · <engine line>`,
-  each on up to two lines; the whole engine line on hover.
+  `Analysis settings`, then `3 findings · 100 checked` and, once some were put
+  aside, `Dismissed (n)` / `Back to findings`. A finding is the moves to the
+  position with the score at the end, over `34 games · never met 12.Nxd5 exd5`;
+  what kind it is (`Strong reply absent from these games` or `Unfavourable
+  position`) and the whole engine line are on hover.
 
 Tabs:
 
-- **Player openings** — `<name> as White · n games`, then `Add line to prep
-  study` (off until the board is past the start), a move table (`Move`, `Games`,
-  `White / Draw / Black` bar) for the board position, then the games reaching
-  it, newest first, as everywhere their games are listed. A move the book in
-  use plays has the tick of the other tables, and the book's moves these games
-  never had follow the rest. A common reply of theirs that is a gap (see
-  below) says `gap` instead. Off their games: `None of
-  these games reached the position on the board.` with `Go to the first move`.
+- **Openings** — a move table (`Move`, `Games`, `White / Draw / Black` bar) for
+  the board position, then the games of the colour looked at that reach it,
+  newest first, by opponent. A move the book in use plays has the tick of the
+  other tables, and the book's moves these games never had follow the rest. A
+  common reply of theirs that is a gap (see below) says `gap` instead. Off
+  their games: `None of these games reached the position on the board.` with
+  `Go to the first move`. Past the start, `Add to prep study` stands at the
+  foot of the pane.
 - **My book** — the ways this person goes into the book in use, for the colour
-  looked at. `Train these lines`, the book's chip, `136 games as White · 1 gap`,
-  then up to eight rows the book answers and eight gaps, most likely first
-  (`Line`, `Likely`, `Your book`): the moves up to the one of theirs to be
-  answered, over `20 games · +19 =0 −1 · <chapter>` (from their side; with the
-  repertoire's name when several play that colour); how often they go there
-  when the moves of the line are played against them; and
-  `move 20`, how far its longest line there goes, or `gap` when it has no
-  answer to a common reply there or further on, which the tooltip names.
-  Resting on a row shows the position, a click puts it on the board in their
-  newest game that had it, and `gap` opens the book at the position the answer
-  is missing from. The row's `⋯`: `Open in Repertoires`, `Add line to prep
-  study`. Under the rows the other colour is one button (`As Black: 5 lines, 2
-  gaps`).
-  With fewer than ten games every reply counts, and `Get games` (or `Add
-  master games…`) is beside the count. Otherwise one line says what is missing
-  with the one thing that helps: `No games as White, 31 as Black.` (`As Black`),
-  `Your book has no Black repertoire.` (`Choose book`), `None of them go into
-  your Black book.`, `No games match. Loosen the filters.`
+  looked at. `Train these lines`, the book's chip, `1 gap`, then up to eight
+  rows the book answers and eight gaps, most likely first (`Line`, `Games` in a
+  pane wide enough, `Likely`, `Book to`): the moves up to the one of theirs to
+  be answered, over the chapter (with the repertoire's name when several play
+  that colour); how many of their games had it, whose score from their side is
+  on hover; how often they go there when the moves of the line are played
+  against them; and `move 20`, how far its longest line there goes, or `gap`
+  when it has no answer to a common reply there or further on, which the
+  tooltip names. Resting on a row shows the position, a click puts it on the
+  board in their newest game that had it, and `gap` opens the book at the
+  position the answer is missing from. The row's `⋯`: `Open in Repertoires`,
+  `Add to prep study`. Under the rows the other colour is one button (`Black: 5
+  lines, 2 gaps`).
+  With fewer than ten games every reply counts, and the count is said with `Get
+  games` (or `Add master games`) beside it. Otherwise one line says what is
+  missing with the one thing that helps: `No games as White, 31 as Black.`
+  (`Show Black`), `Your book has no Black repertoire.` (`Choose book`), `None of
+  them go into your Black book.`, `No games match. Loosen the filters.`
+- **About** — everything kept on them that is not a game. `Notes`, a box that
+  saves itself. `Accounts`: accounts and IDs, which can be copied, and the ones
+  research found, each with its evidence and `Use`. `Groups`: a click steps
+  through that group from here, with its `Prepared` tick and × to leave it;
+  `Add to group`. `Studies`: `Prep study` and the linked ones; a click opens
+  one, × unlinks it; `Link study`. `PGN files`: × unlinks one; `Add PGN`. `Names in
+  PGN files`, where there are files: the other names their games are under
+  (`aliases`), × removes one; `Add name`.
 
 ## Actions
 
 On the list, its add button, `Paste players` and `Refresh` are also in the
 File menu. With a person open File has `Get games` (where they have an
-account), `Add PGN`, `Add master games` and `Save a copy`, and the Player
-menu `Analyze with engine`, `Train these lines`, `New prep study` / `Open prep
-study` and `Add line to prep study`.
+account), `Add PGN`, `Add master games`, `Refresh`, `Delete saved games` and
+`Save a copy`, and the Player menu `Analyze with engine`, `Train these lines`,
+`Prep study`, `Add to prep study`, `Link study`, `Edit player` and `Remove
+player`.
+
+**Notes** — what is typed in About is kept from the first letter and written to
+`people.json` once the typing rests (0.6 s), at once when the tab, the person or
+the app goes. It is written on the row as it is then, so an edit made meanwhile
+elsewhere stays; notes somebody else wrote there meanwhile stay over the typed
+ones. Notes that could not be saved stay in the box and hold nothing else back:
+the column says `The notes on Jane Doe are not saved.` with `Retry save`, the
+next letter typed tries again, and closing the app asks.
 
 **Add or edit a player** — `Add player` / `Edit player` → dialog with `Name`,
 `Chess.com usernames`, `Lichess usernames` (comma-separated), `Names used in PGN
@@ -187,20 +212,24 @@ request at a time (700 ms apart, 20 s timeout) to
 `ratings-api.uschess.org/api/v1/members/<id>`; status
 `Looking up Jane Doe · 3 / 18`, `Stop`, then `7 ratings updated · 2 unavailable`.
 
-**Prep study** — `New prep study` creates `Documents/studies/Prep – <name>.pgn`
-with `As White` and `As Black` chapters (each its own orientation), links it as
-`prep_file`, and opens it in Study; `Open prep study` opens the link. A linked
-file that is gone is made again; a file already under that name that nobody
-links is adopted; an unreadable one is reported, never replaced.
-`Link study` picks a PGN and adds it to `studies`; a chip opens it (at its
-chapter when the link names one).
+**Prep study** — one button, by the name, in About, in the Player menu and in
+the list's `⋯`. The first press makes `Documents/studies/Prep – <name>.pgn` with
+`As White` and `As Black` chapters (each its own orientation) and links it as
+`prep_file`; every press opens it in Study. A linked file that is gone is made
+again; a file already under that name that nobody links is adopted; an
+unreadable one is reported, never replaced. `Unlink prep study` is × on its row
+in About.
+`Link study` picks a PGN and adds it to `studies`; its row in About opens it (at
+its chapter when the link names one).
 
-**Add line to prep study** — Player openings button or Player menu → the moves to
+**Add to prep study** — Openings, a My book row or the Player menu → the moves to
 the one on the board, with their notes, arrows and circles, become a new
-chapter `As <our side>, 9. b4` in the prep study, turned to our side; the study
-opens there at that move. From one of their games only the line to the move is
-taken, with what goes on from it when it is a side line; a board that holds no
-game is taken whole.
+chapter `As <our side>, 9. b4` in the prep study, turned to our side, which is
+made first when there is none. The player stays up and the status line says
+`Added to the prep study.`, whose `Open` goes to that move there. From one of
+their games only the line to the move is taken, with what goes on from it when
+it is a side line, and a line shown from a comment is taken as far as the board
+has it; a board that holds no game is taken whole.
 
 **Group study** — `Open group study` / `Train group study` → created once as
 `Prep – <group>.pgn` from members' non-empty prep chapters
@@ -228,17 +257,16 @@ comes from their name, an alias or a handle: `Oskar Lindqvist` and `Lindqvist,
 Oskar` are one name, without regard to case or accents. In a file of five games
 or more, a name that only could be theirs (`Lindqvist,O`) is, when four games in
 five name them so; and a file that never names them, but is all one player's
-games, is theirs under that name. Other games are excluded and counted; when
-none are theirs, the column says that the games read do not name them and where
-the name they use goes. Where a game carries FIDE IDs and the person's is known, from their
+games, is theirs under that name. Other games are excluded and counted; a
+linked file with none of theirs asks who they are in it (above). Where a game carries FIDE IDs and the person's is known, from their
 record or from the master games chosen for them, the ID decides: the side with
 it is theirs, and a side of their name with another ID is not. A game giving
 both sides to them goes to the one spelled most like their name.
 
-**Get games** — `Get <name>'s games` dialog: `Last games` (`Games per account`,
+**Get games** — a dialog: `Last games` (`Games per account`,
 1–10000, default 500) or `Recent months` (1–120), and time controls (Bullet …
-Correspondence; default all but bullet) → `New games are added to the ones
-already saved.` The choice is stored on the person (`download`). Per-site
+Correspondence; default all but bullet). New games are added to the ones
+already saved. The choice is stored on the person (`download`). Per-site
 failures (`Lichess: username not found`, `download limit reached; try again
 later`, otherwise `could not download; showing saved games`) show under `Some
 games could not be updated. Showing saved games.` A Chess.com month that
@@ -247,12 +275,12 @@ rest: the games that came down are saved and the line names what was not
 (`Chess.com: could not read 2026-08; the other games were saved.`). It does not
 change when the games last came down; the next download reads the gap again.
 
-**Add master games** — from the `⋯`, the empty state or File: the
+**Add master games** — from the empty state or File: the
 player's games out of the [master games database](databases.md), with no
-network. `Add <name>’s master games` lists every person there who could be
-them, found by their name, their `Names used in PGN files` and their FIDE ID,
-the certain ones first: `Carlsen, M / Carlsen, Magnus · 2310 games · 1999–2026 ·
-up to 2882 · FIDE 1503014`. `Carlsen,M` and `Carlsen, Magnus` are one person
+network. The dialog lists every person there who could be
+them, found by their name, their aliases and their FIDE ID, the certain ones
+first: `Carlsen, M / Carlsen, Magnus` with `2310 games · 1999–2026 · up to 2882 ·
+FIDE 1503014` at the end of the row. `Carlsen,M` and `Carlsen, Magnus` are one person
 when one FIDE ID joins them; the same name under two IDs is two rows, and with
 the player's own FIDE ID known, games under any other ID are left out. One
 certain match, or the only one, starts ticked; otherwise nothing is, since
@@ -261,7 +289,7 @@ writes them to a PGN file of the player's own, `<name>.pgn` or the next free
 `<name> (2).pgn`: a file no player's record names, such as one kept when its
 player was removed, is left as it is. The games are read like any linked PGN
 file; the ticked names and IDs say which side is the player's in it and in no
-other file, so `Names used in PGN files` stays what the user typed. Run again, it starts from the names chosen last time and brings the same file
+other file, so the person's aliases stay as they were. Run again, it starts from the names chosen last time and brings the same file
 up to date: games already there stay as they are, notes included, new ones go
 before them, newest first, and those of a name no longer ticked go. Names are
 matched without regard to case, accents, apostrophes or `ü`/`ue` spellings, and
@@ -272,10 +300,10 @@ Databases`; `No master games by <names>. …` when none match.
 **Filters** — `Dates` (`All dates`, last 30/90/180/365 days), `Time controls`
 (none chosen = all; `Other` for an unreadable time control), `Minimum games`
 (default 1), `From move` (default 1; move N lists both sides' positions at
-move N and later). They narrow Positions, Games, Findings and
-both tabs.
+move N and later). They narrow Positions, Games, Findings,
+Openings and My book. `Clear filters` undoes them all.
 
-**Analyze with engine** — Findings button or Player menu → a finite, cancellable
+**Analyze with engine** — Findings or the Player menu → a finite, cancellable
 Stockfish pass over the most played positions: `Depth` (8–30, default 14),
 `Positions to check` (1–1000, default 100). A finding is a position at or below
 −50 cp for the player, or a strong reply (≤ +30 cp) their games never met, by
@@ -315,7 +343,7 @@ line of it is an answer, as in `Replies` ([Repertoires](repertoires.md)).
   does not keep the others from being followed.
 - **Gap** — a common reply without an answer, also where a line of the book
   ends before it or on it. `n gaps` counts each once, listed or not,
-  however many ways lead to it. `Player openings` marks the same ones, in place of the tick.
+  however many ways lead to it. Openings marks the same ones, in place of the tick.
 - **A chapter that starts from a set-up position** is come to by the user's
   moves most of the games that came to it had, and by replies played more than
   once. A move on the way there is no gap; a common one that goes elsewhere in
@@ -356,8 +384,8 @@ instead. When the book has only model games or paused lines there, it says so.
   `studies` that is not a list, a `chapter` that is not text) reads as absent,
   is named in the log, and stays in the file: edits write only what they change.
 - `lookup` (`status`, `confirmed`, `candidates` with `evidence`, `next_steps`)
-  is written by the chess-prep MCP tools; the row shows the candidates and
-  `Use account` adds one to the person and marks it `confirmed_by: user`.
+  is written by the chess-prep MCP tools; About shows the candidates and `Use`
+  adds one to the person and marks it `confirmed_by: user`.
   See [OPPONENT_PREP.md](../OPPONENT_PREP.md) for the MCP side.
 - Downloads: `Documents/games_library/<site>_<user>.pgn` — the same cache My
   games uses. Older archive copies: `games_library/player_archives/`.

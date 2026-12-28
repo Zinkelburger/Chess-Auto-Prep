@@ -168,7 +168,8 @@ void main() {
     expect(w.requests.status, contains('already exist'));
   });
 
-  test('a player can append a line to their own linked prep study', () async {
+  test('a line is added to the prep study already linked, and the player '
+      'stays up, with the study one click away', () async {
     final players = w.parts.players;
     final ref = studyRef('Prep – Alex');
     w.store.documents[ref] = Opened(
@@ -187,6 +188,11 @@ void main() {
 
     expect(stored().text('prep_file'), ref.path);
     expect(stored().studies.single.path, ref.path);
+    expect(w.session.source?.path, isNot(ref.path));
+    expect(w.requests.status, 'Added to the prep study.');
+    expect(w.requests.statusIsProblem, isFalse);
+    w.requests.statusAction!.onPressed();
+    await pumpEventQueue();
     expect(w.session.source?.path, ref.path);
     expect(w.session.chapter!.lines, hasLength(3));
     expect(w.session.tree!.children.first.children.first.san, 'c5');

@@ -77,12 +77,12 @@ final class Player {
     ],
   });
 
-  /// This person without the linked PGN files [paths]; every other entry is
+  /// This person without [gone] in the list field [key]; every other entry is
   /// kept as it was.
-  Player withoutFiles(Iterable<String> paths) => edited({
-    'pgn_files': [
-      for (final file in _kept(fields['pgn_files']))
-        if (!paths.contains(file)) file,
+  Player withoutStrings(String key, Iterable<String> gone) => edited({
+    key: [
+      for (final entry in _kept(fields[key]))
+        if (!gone.contains(entry)) entry,
     ],
   });
 

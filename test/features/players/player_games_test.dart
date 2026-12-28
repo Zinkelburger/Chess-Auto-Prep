@@ -172,6 +172,47 @@ void main() {
     });
   });
 
+  group('games that name nobody of theirs', () {
+    const club = DocumentRef('/club.pgn');
+    PlayerCorpus read(String name, List<PlayerGame> games) =>
+        buildPlayerCorpus({name.toLowerCase()}, games);
+
+    test('name who is in them, whoever could be the player first, then the '
+        'most frequent', () {
+      final corpus = read('Jane Doe', [
+        for (var i = 0; i < 3; i++)
+          _numbered(i, ('Eve', null), ('Cy $i', null), file: club),
+        _numbered(3, ('Doe, Janie', null), ('Bob', null), file: club),
+      ]);
+      expect(corpus.games, isEmpty);
+      expect(corpus.strangers.files, [club.path]);
+      expect(corpus.strangers.names.take(2), [('Doe, Janie', 1), ('Eve', 3)]);
+    });
+
+    test('ask nothing of a file that names them once', () {
+      final corpus = read('Jane Doe', [
+        _numbered(0, ('Eve', null), ('Bob', null), file: club),
+        _numbered(1, ('Jane Doe', null), ('Bob', null), file: club),
+        _numbered(2, ('Kim', null), ('Lee', null)),
+      ]);
+      expect(corpus.unmatched, 2);
+      expect(corpus.strangers.files, [_file.path]);
+      expect(corpus.strangers.names.map((n) => n.$1), ['Kim', 'Lee']);
+    });
+
+    test('leave out a side whose FIDE ID is another’s', () {
+      final corpus = buildPlayerCorpus(
+        {'jane doe'},
+        [
+          for (var i = 0; i < 2; i++)
+            _numbered(i, ('Eve', 1503014), ('Bob', null), file: club),
+        ],
+        ids: PlayerIds.of(Player.create('Jane Doe').edited({'fide_id': 77})),
+      );
+      expect(corpus.strangers.names.map((n) => n.$1), ['Bob']);
+    });
+  });
+
   test('the newest games come first, and those of one day stay in order', () {
     PlayerGame on(int index, String date) => _game(
       index,

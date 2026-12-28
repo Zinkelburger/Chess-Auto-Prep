@@ -17,6 +17,7 @@ import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/my_accounts.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/player_files.dart';
+import 'package:chess_auto_prep/ui/list_row.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -111,7 +112,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('My book'));
     await tester.pumpAndSettle();
-    expect(find.text('1 game as White'), findsOneWidget);
+    expect(find.text('2 games'), findsOneWidget);
     await tester.tap(find.text('Train these lines'));
     await tester.pumpAndSettle();
     expect(w.requests.training, isTrue);
@@ -247,13 +248,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(w.requests.mode, Mode.players);
     expect(w.requests.opened(Mode.players), player.id);
-    expect(find.text('Player openings'), findsOneWidget);
+    expect(find.text('Openings'), findsOneWidget);
     expect(find.text('2 games'), findsOneWidget);
-    await tester.tap(find.text('As Black'));
+    await tester.tap(find.text('Black'));
     await tester.pumpAndSettle();
     w.parts.players.analysis.configure(list: PlayerList.games);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Bob – Alex').first);
+    await tester.tap(find.text('Bob'));
     await tester.pumpAndSettle();
     expect(w.session.game, 1);
     expect(w.session.orientation, Side.black);
@@ -295,6 +296,7 @@ void main() {
     w.requests.openFromPage(Mode.players, bob.id);
     await tester.pumpAndSettle();
     expect(analysis.corpus!.games, isEmpty);
+    expect(find.text('Who is Jane Doe in these games?'), findsOneWidget);
     Player now() => directory.players.singleWhere((p) => p.id == bob.id);
     final before = analysis.corpus;
     await tester.runAsync(
@@ -315,7 +317,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(analysis.corpus!.games, isNotEmpty);
-    expect(find.textContaining('do not name'), findsNothing);
+    expect(find.textContaining('Who is'), findsNothing);
   });
 
   testWidgets('filters open in the column, named, and scroll with the list '
@@ -324,8 +326,8 @@ void main() {
     await tester.runAsync(() => w.parts.players.analysis.select(player));
     w.requests.openFromPage(Mode.players, player.id);
     await tester.pumpAndSettle();
-    expect(find.text('1 game'), findsOneWidget);
-    await tester.tap(find.text('Filters'));
+    expect(find.text('2 games'), findsOneWidget);
+    await tester.tap(find.byTooltip('Filters'));
     await tester.pumpAndSettle();
     expect(find.text('Minimum games'), findsOneWidget);
     expect(find.text('From move'), findsOneWidget);
@@ -334,7 +336,7 @@ void main() {
     await tester.tap(find.byTooltip('Increase Minimum games'));
     await tester.pumpAndSettle();
     expect(w.parts.players.analysis.minGames, 2);
-    expect(find.text('Filters (1)'), findsOneWidget);
+    expect(find.byTooltip('Filters (1)'), findsOneWidget);
     // The two that say which positions are listed go with the games list.
     w.parts.players.analysis.configure(list: PlayerList.games);
     await tester.pumpAndSettle();
@@ -361,7 +363,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(analysis.order, PositionOrder.frequent);
     // Wins, draws and losses as a crosstable writes them.
-    expect(find.text('+1 =0 −0'), findsWidgets);
+    expect(find.byTooltip('1.e4\n+1 =0 −0'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   testWidgets('a board the games never reached offers their first move', (
@@ -478,16 +480,16 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('No online accounts'));
+    await tester.tap(find.text('About'));
     await tester.pumpAndSettle();
     expect(find.text('najdorf'), findsOneWidget);
-    expect(find.text('Main line'), findsOneWidget);
-    await tester.tap(
-      find.descendant(
-        of: find.widgetWithText(InputChip, 'Main line'),
-        matching: find.byTooltip('Unlink study'),
-      ),
+    final dragon = find.widgetWithText(ListRow, 'dragon · Main line');
+    final unlink = find.descendant(
+      of: dragon,
+      matching: find.byTooltip('Unlink study'),
     );
+    await tester.ensureVisible(unlink);
+    await tester.tap(unlink);
     await tester.pumpAndSettle();
     final saved = w.parts.players.directory.players.firstWhere(
       (p) => p.id == player.id,
@@ -516,7 +518,8 @@ void main() {
     expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
   });
   testWidgets(
-    'prep study has both colours and the saved board line opens in Study',
+    'prep study has both colours, and a line added to it from the board '
+    'stays in Players with the study one click away',
     (tester) async {
       await w.pumpShell(tester);
       await w.parts.players.analysis.select(player);
@@ -530,6 +533,10 @@ void main() {
       w.session.playMove('e2e4');
       w.session.playMove('c7c5');
       await w.parts.players.saveLine();
+      expect(w.requests.mode, Mode.players);
+      expect(w.requests.status, 'Added to the prep study.');
+      w.requests.statusAction!.onPressed();
+      await tester.pumpAndSettle();
       expect(w.requests.mode, Mode.study);
       expect(w.session.chapter!.lines, hasLength(3));
       // Named like the study's own chapters, `As White` / `As Black`, after
@@ -684,6 +691,9 @@ void main() {
     expect(w.session.tree!.children.first.children.first.san, 'e5');
     gate.complete();
     await saving;
+    expect(w.session.source?.path, '/collections/player.pgn');
+    w.requests.statusAction!.onPressed();
+    await tester.pumpAndSettle();
     expect(w.requests.mode, Mode.study);
     expect(w.session.chapter!.lines, hasLength(3));
     expect(w.session.tree!.children.first.san, 'e4');
@@ -928,12 +938,12 @@ void main() {
     ];
     analysis.changed();
     await tester.pumpAndSettle();
-    expect(find.text('Unfavourable position'), findsOneWidget);
+    expect(find.byTooltip(RegExp('Unfavourable position')), findsOneWidget);
     expect(find.text('-0.90'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Dismiss finding'));
     await tester.pumpAndSettle();
-    expect(find.text('Unfavourable position'), findsNothing);
+    expect(find.byTooltip(RegExp('Unfavourable position')), findsNothing);
     expect(
       w.parts.players.directory.players.single.strings('dismissed_findings'),
       [hunt.findings.single.key],
@@ -945,7 +955,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Back to findings'));
     await tester.pumpAndSettle();
-    expect(find.text('Unfavourable position'), findsOneWidget);
+    expect(find.byTooltip(RegExp('Unfavourable position')), findsOneWidget);
     expect(
       w.parts.players.directory.players.single.strings('dismissed_findings'),
       isEmpty,

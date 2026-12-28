@@ -1,6 +1,7 @@
 import 'package:chess_auto_prep/chess/pgn/analysis_board.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/chess/pgn/study.dart';
+import 'package:chess_auto_prep/chess/pv_text.dart';
 import 'package:chess_auto_prep/workspace/document/study_drafts.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
@@ -86,6 +87,24 @@ void main() {
         movesOf(foundLineDraft(fixture.session)),
         '1. e4 {Best by test} e5 2. f4 exf4 (2... d5) 3. Nf3 *',
       );
+    });
+
+    test('shown from a comment, goes on from the comment’s move as far as '
+        'the board has it', () {
+      final cursor = fixture.session.cursor;
+      final from = NodePath.of(const [0]);
+      cursor.showCommentLine(
+        from,
+        pvMoves(fixture.session.tree!.fenAt(from), const [
+          'c7c5',
+          'g1f3',
+          'd7d6',
+        ]),
+        1,
+      );
+      final draft = foundLineDraft(fixture.session);
+      expect(draft?.name, '2.Nf3');
+      expect(movesOf(draft), '1. e4 {Best by test} c5 2. Nf3 *');
     });
 
     test('from the first position it is the game', () {

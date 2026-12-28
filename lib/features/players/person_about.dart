@@ -9,6 +9,7 @@ import '../../ui/app_icons.dart';
 import '../../ui/list_message.dart';
 import '../../ui/list_row.dart';
 import '../../ui/listening_state.dart';
+import '../../ui/name_dialog.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
 import 'person_actions.dart';
@@ -35,7 +36,7 @@ String accountsLine(Player player) {
 
 /// The About tab: the notes on the person open, which save themselves, then
 /// their accounts and the ones suggested for them, the groups they are in,
-/// and the studies and PGN files linked to them.
+/// the studies and PGN files linked to them, and the names they have there.
 class PersonAbout extends StatelessWidget {
   const PersonAbout({
     super.key,
@@ -101,11 +102,35 @@ class PersonAbout extends StatelessWidget {
                   p.basename(file),
                   tooltip: file,
                   remove: 'Unlink ${p.basename(file)}',
-                  onRemove: _save(player, () => player.withoutFiles([file])),
+                  onRemove: _save(
+                    player,
+                    () => player.withoutStrings('pgn_files', [file]),
+                  ),
                 ),
             ],
             action: (label: 'Add PGN', run: analysis.busy ? null : onImport),
           ),
+          if (player.files.isNotEmpty || player.strings('aliases').isNotEmpty)
+            _Section(
+              'Names in PGN files',
+              [
+                for (final name in player.strings('aliases'))
+                  _Row(
+                    name,
+                    remove: 'Remove $name',
+                    onRemove: _save(
+                      player,
+                      () => player.withoutStrings('aliases', [name]),
+                    ),
+                  ),
+              ],
+              action: (
+                label: 'Add name',
+                run: _players.busy
+                    ? null
+                    : () => unawaited(_addName(context, player)),
+              ),
+            ),
         ],
       );
     },
@@ -115,6 +140,23 @@ class PersonAbout extends StatelessWidget {
   VoidCallback? _save(Player player, Player Function() edited) => _players.busy
       ? null
       : () => unawaited(_players.save(edited(), expected: player));
+
+  /// Another name the games in their files are under.
+  Future<void> _addName(BuildContext context, Player player) async {
+    final name = await showNameDialog(
+      context,
+      title: 'Add name',
+      label: 'Name in PGN files',
+      confirm: 'Add name',
+      validator: (name) => name.trim().isEmpty ? 'Enter a name.' : null,
+    );
+    final now = _players.withId(player.id);
+    if (name == null || now == null) return;
+    await _players.save(
+      now.withStrings('aliases', [name.trim()]),
+      expected: now,
+    );
+  }
 
   List<Widget> _accounts(Player player) {
     String known(String key) => player.text(key);

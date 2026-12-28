@@ -2,6 +2,7 @@
 // player or list in hand; a game opened from the analysis at its start, at
 // the board's position or where it goes into the book, and nothing for a game
 // that is not there; and a group's prep sheet copied.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:chess_auto_prep/app/mode.dart';
@@ -104,6 +105,26 @@ void main() {
     );
     return menu;
   }
+
+  test('panes arranged before there was an About tab gain it once, and it '
+      'stays closed once the user closes it', () {
+    final layout = playersView().layout;
+    expect(layout.openIn(0), contains(WorkspaceTab.about));
+    final data = jsonDecode(layout.snapshot()) as Map<String, Object?>
+      ..remove('about');
+    final pane = (data['panes']! as Map)['0'] as Map;
+    pane['open'] = [
+      for (final name in pane['open'] as List)
+        if (name != WorkspaceTab.about.name) name,
+    ];
+    expect(layout.restore(jsonEncode(data)), isTrue);
+    expect(layout.openIn(0), contains(WorkspaceTab.about));
+
+    layout.pane(0).close(WorkspaceTab.about);
+    final closed = layout.snapshot();
+    expect(layout.restore(closed), isTrue);
+    expect(layout.openIn(0), isNot(contains(WorkspaceTab.about)));
+  });
 
   AppAction? entry(List<AppAction> actions, String label) =>
       actions.where((action) => action.label == label).firstOrNull;
@@ -296,10 +317,7 @@ void main() {
       const changed = '$_games\n';
       w.store.documents[ref] = Opened(changed, scriptedRevision(changed));
       await openLine(tester, view);
-      expect(
-        w.requests.status,
-        'These games changed on disk.',
-      );
+      expect(w.requests.status, 'These games changed on disk.');
       expect(w.session.cursor.value.isRoot, isTrue);
     });
   });

@@ -148,13 +148,13 @@ void main() {
     expect(find.textContaining('US Chess'), findsNothing);
   });
 
-  testWidgets('with a prep study, opens it and offers to unlink it; without, '
-      'makes one', (tester) async {
+  testWidgets('offers the prep study in the same words with one and without', (
+    tester,
+  ) async {
     final alex = await saved(tester, Player.create('Alex'));
     await show(tester, alex);
     final before = await menu(tester);
-    expect(before.keys, contains('New prep study'));
-    expect(before.keys, isNot(contains('Unlink prep study')));
+    expect(before['Prep study'], isNotNull);
 
     final prepared = await saved(
       tester,
@@ -162,8 +162,8 @@ void main() {
     );
     await show(tester, prepared);
     final entries = await menu(tester);
-    expect(entries['Open prep study'], isNotNull);
-    expect(entries['Unlink prep study'], isNotNull);
+    expect(entries['Prep study'], isNotNull);
+    expect(entries.keys, before.keys);
     expect(entries['Remove player'], isNotNull);
   });
 
