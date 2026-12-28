@@ -149,10 +149,11 @@ Tabs:
 
 On the list, File has its add button, `Paste players`, `Update US Chess ratings`
 and `Refresh`, and in a group there is a `Group` menu: `Edit group`, `Copy prep
-sheet`, `Export prep sheet`, `Unlink prep study` and `Remove group`. With a person open File has `Get games` (where they have an
-account), `Add PGN`, `Add master games` and `Save a copy`, and the Player
-menu `Analyze with engine`, `Train these lines`, `New prep study` / `Open prep
-study` and `Add line to prep study`.
+sheet`, `Export prep sheet`, `Unlink prep study` and `Remove group`. With a
+person open File has `Get games` (where they have an account), `Add PGN`, `Add
+master games` and `Save a copy`, and the Player menu `Analyze with engine`,
+`Train these lines`, `New prep study` / `Open prep study` and `Add line to prep
+study`.
 
 **Add or edit a player** — `Add player` / `Edit player` → dialog with `Name`,
 `Chess.com`, `Lichess` and, on one line, `US Chess ID`, `FIDE ID`, `Rating`, and
@@ -193,10 +194,10 @@ Chess.com and Lichess.`, `Include a Name column.`, `Every player needs a name.`,
 quotes.`, `A quote on line 3 is never closed.`, `Entry 3 is not a player.`
 
 **Groups** — `New group` / `Edit group` → `Group name`, `Event date (YYYY-MM-DD,
-optional)`, `Rounds` (default 5) → `Save group`. `Add player` in a group picks from
-the directory, or takes a name nobody has as `New player “Bea Lu”`, which opens the
-dialog above and adds them to the group. `Remove group` moves the group file to `opponents/.removed/`;
-players, games and studies stay.
+optional)`, `Rounds` (default 5) → `Save group`. `Add player` in a group picks
+from the directory, or takes a name nobody has as `New player “Bea Lu”`, which
+opens the dialog above and adds them to the group. `Remove group` moves the
+group file to `opponents/.removed/`; players, games and studies stay.
 
 **Update US Chess ratings** — for the visible people with a US Chess ID, one
 request at a time (700 ms apart, 20 s timeout) to
