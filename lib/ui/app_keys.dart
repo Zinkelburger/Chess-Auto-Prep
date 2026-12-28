@@ -142,6 +142,12 @@ enum AppKey {
   /// Listed for the player to find. The letters are no keys of their own:
   /// `MoveEntry` reads a move's first one, whatever the keyboard's layout.
   typeMove('Play a move by typing it', KeyPlace.board, [], named: 'e4, Nf3'),
+
+  /// The box a move is typed in, before its first letter: F is a letter
+  /// there from the start.
+  moveBox('Go to the move box', KeyPlace.board, [
+    SingleActivator(LogicalKeyboardKey.tab),
+  ]),
   undo('Undo', KeyPlace.board, [
     SingleActivator(LogicalKeyboardKey.keyZ, control: true),
     SingleActivator(LogicalKeyboardKey.keyZ, meta: true),

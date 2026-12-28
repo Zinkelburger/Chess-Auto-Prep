@@ -7,13 +7,14 @@ import '../ui/app_keys.dart';
 import '../ui/screen_keys.dart';
 import 'board/move_field.dart';
 import 'document/document_session.dart';
+import 'reading/comment_field.dart';
 
 /// The keys of the workspace, wherever the focus is under [child]: the line
 /// (← → Home End PgUp PgDn), the games of the file (↑ ↓), the board (F),
 /// the last edit (Ctrl+Z, Ctrl+Shift+Z) and the variations (Enter into the one
 /// at the cursor, Esc back out), plus whatever the shell adds in [extra] and
-/// [leave] for the window itself. A letter that starts a move is typed into [moves], which
-/// plays it on the board.
+/// [leave] for the window itself. A letter that starts a move is typed into
+/// [moves], which plays it on the board; Tab goes to its box.
 ///
 /// It encloses every column that works on the document, not the board
 /// alone: a click on a row's `⋯` menu leaves the focus on that button, and
@@ -78,16 +79,50 @@ class _WorkspaceKeysState extends State<WorkspaceKeys> {
 
   @override
   void dispose() {
+    _flipping?.cancel();
     _scope.dispose();
     super.dispose();
   }
 
-  /// When F last flipped the board, until the next key: F is the first
-  /// letter of the f pawn's moves too.
-  Duration? _flippedAt;
+  /// When F was last pressed, until the next key: it flips the board, and is
+  /// the first letter of the f pawn's moves too.
+  Duration? _fAt;
 
-  /// How long after F the rest of a move still makes it one of its letters.
+  /// The flip of an F that may still turn out to be a letter.
+  Timer? _flipping;
+
+  /// How long the flip waits for the next letter, where a move may start with
+  /// f: longer than from one letter to the next as people type, so the board
+  /// is not turned and turned back under a move.
+  static const _nextLetter = Duration(milliseconds: 350);
+
+  /// How long after F the rest of a move still makes it one of its letters,
+  /// typed slowly after the board has flipped.
   static const _oneMove = Duration(seconds: 2);
+
+  void _pressF(KeyEvent event) {
+    _fAt = event.timeStamp;
+    if (!widget.moves.mayStartWithF) return _session.flip();
+    // Another document clicked on meanwhile is not the one to turn.
+    final document = _session.generation;
+    _flipping = Timer(_nextLetter, () {
+      if (_session.generation == document) _session.flip();
+    });
+  }
+
+  /// The F was a letter: the board stays, or goes back, the way it was.
+  void _turnBack() {
+    if (_flipping?.isActive ?? false) return _flipping!.cancel();
+    _session.flip();
+  }
+
+  /// The F was the board's, and what was pressed after it comes after it.
+  void _flipFirst() {
+    _fAt = null;
+    if (!(_flipping?.isActive ?? false)) return;
+    _flipping!.cancel();
+    _session.flip();
+  }
 
   static final _modifiers = {
     LogicalKeyboardKey.shiftLeft,
@@ -95,21 +130,36 @@ class _WorkspaceKeysState extends State<WorkspaceKeys> {
     LogicalKeyboardKey.capsLock,
   };
 
-  /// Whether [event] types a move, or ends the one just typed. F flips the
-  /// board at once, as its tooltip says; when what follows makes an f pawn's
-  /// move of it (`f4`, `fxe5`) the board is turned back and the move is typed
-  /// whole.
+  /// Whether [event] types a move, or ends the one just typed. When it makes
+  /// an f pawn's move of the F before it (`f4`, `fxe5`) the move is typed
+  /// whole and the board is not flipped.
   bool _typesMove(KeyEvent event) {
-    final flipped = _flippedAt;
-    if (event is! KeyUpEvent && !_modifiers.contains(event.logicalKey)) {
-      _flippedAt = null;
-    }
-    if (flipped != null &&
-        event.timeStamp - flipped < _oneMove &&
-        widget.moves.takesAfterF(event, turnBack: _session.flip)) {
-      return true;
+    final pressed = _fAt;
+    // Not an F held down, either.
+    if (event is KeyDownEvent && !_modifiers.contains(event.logicalKey)) {
+      if (pressed != null &&
+          event.timeStamp - pressed < _oneMove &&
+          widget.moves.takesAfterF(event, turnBack: _turnBack)) {
+        _fAt = null;
+        return true;
+      }
+      _flipFirst();
     }
     return widget.moves.ends(event) || widget.moves.takes(event);
+  }
+
+  /// Tab goes to the move box from wherever the workspace has the keys, a
+  /// note being written too, which keeps its words. In any other field, and
+  /// while the board takes no move, it goes on to the next control as usual;
+  /// Shift+Tab always goes back through them.
+  bool _toMoveBox(KeyEvent event) {
+    if (!AppKey.moveBox.accepts(event)) return false;
+    final field = FocusManager.instance.primaryFocus?.context;
+    final here =
+        !typingInText() ||
+        widget.moves.focus.hasFocus ||
+        field?.findAncestorWidgetOfExactType<CommentField>() != null;
+    return here && widget.moves.ask();
   }
 
   void _undo() => unawaited(_session.undo());
@@ -155,13 +205,17 @@ class _WorkspaceKeysState extends State<WorkspaceKeys> {
       (widget.save ?? _session.keepHeld)();
       return KeyEventResult.handled;
     }
-    if (typingInText() && !AppKey.worksWhileTyping(event)) {
+    if (event is KeyDownEvent && AppKey.moveBox.accepts(event)) _flipFirst();
+    if (_toMoveBox(event)) return KeyEventResult.handled;
+    if (typingInText() &&
+        !widget.moves.waits &&
+        !AppKey.worksWhileTyping(event)) {
       return KeyEventResult.ignored;
     }
     if (_typesMove(event)) return KeyEventResult.handled;
     if (AppKey.flip.accepts(event)) {
-      _session.flip();
-      if (event is KeyDownEvent) _flippedAt = event.timeStamp;
+      // Held down, it is one press.
+      if (event is KeyDownEvent) _pressF(event);
       return KeyEventResult.handled;
     }
     // Enter is the variation's only while the workspace itself has the
