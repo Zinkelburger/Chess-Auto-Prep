@@ -107,12 +107,14 @@ The column, from the top:
   else `Add master games` with a FIDE ID, else `Add account`; and `Add PGN` and
   `Add master games` beside it.
 
-Lists, a line to a row:
+Lists:
 
 - **Positions** — up to 100, with the columns `Moves`, `Games`, `Score`, and
   `Eval` once a pass has run; the headers sort (Games most first, Score worst
-  then best, Eval worst first). Moves too long for the column lose the first
-  ones; all of them and `+4 =2 −3` are on hover. With larger text in a narrow
+  then best, Eval worst first). The moves go on to a second
+  line where the column needs one; past that some in the middle give way (`1.e4
+  c5 2.Nf3 … 7.Be2`), as the first ones say which opening it is. All of them and
+  `+4 =2 −3` are on hover. With larger text in a narrow
   column `Eval` takes the place of `Score`, which is then on hover too. The starting position is not
   listed.
 - **Games** — the opponent by surname, the opening's ECO code and the result;
@@ -120,7 +122,7 @@ Lists, a line to a row:
 - **Findings** — `Analyze with engine` (`Stop · done / total` while running),
   `Analysis settings`, then `3 findings · 100 checked` and, once some were put
   aside, `Dismissed (n)` / `Back to findings`. A finding is the moves to the
-  position with the score at the end, over `34 games · never met 12.Nxd5 exd5`;
+  position, written as in Positions, with the score at the end, over `34 games · never met 12.Nxd5 exd5`;
   what kind it is (`Strong reply absent from these games` or `Unfavourable
   position`) and the whole engine line are on hover.
 

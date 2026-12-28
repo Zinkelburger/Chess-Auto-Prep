@@ -2,6 +2,7 @@
 // scores, how often each move was played from it, how deep positions are
 // listed, and which games are not read at all. (Identity, duplicates,
 // repetition and set-up positions are in player_analysis_test.dart.)
+import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/features/players/player_games.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
@@ -211,6 +212,26 @@ void main() {
       );
       expect(corpus.strangers.names.map((n) => n.$1), ['Bob']);
     });
+  });
+
+  test('a line in less room keeps its opening and its end', () {
+    final at = PlayerPosition(
+      fen: Fen.initial,
+      side: Side.white,
+      line: const ['e4', 'c5', 'Nf3', 'd6', 'd4', 'cxd4', 'Nxd4'],
+      ply: 7,
+    );
+    expect(at.shortLabels, [
+      '1.e4 c5 2.Nf3 d6 3.d4 cxd4 4.Nxd4',
+      '1.e4 c5 2.Nf3 … 3.d4 cxd4 4.Nxd4',
+      '1.e4 c5 2.Nf3 … 3...cxd4 4.Nxd4',
+      '1.e4 c5 2.Nf3 … 4.Nxd4',
+      '1.e4 … 2.Nf3 d6 3.d4 cxd4 4.Nxd4',
+      '1.e4 … 2...d6 3.d4 cxd4 4.Nxd4',
+      '1.e4 … 3.d4 cxd4 4.Nxd4',
+      '1.e4 … 3...cxd4 4.Nxd4',
+      '1.e4 … 4.Nxd4',
+    ]);
   });
 
   test('the newest games come first, and those of one day stay in order', () {

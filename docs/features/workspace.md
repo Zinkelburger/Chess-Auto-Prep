@@ -67,7 +67,8 @@ Top to bottom, left to right:
     to the document opened on it; one opened from elsewhere leaves it alone.
   - A tab says its document's short name; a repertoire's `Main` goes by the
     repertoire (`KID`; `KID · Main` while another of its chapters has a tab),
-    and the board a person was opened on in Players by the person.
+    and in Players the board a person was opened on and any file of their games
+    by the person, the file on hover.
     Only tabs that would read alike say more: `KID · Najdorf`,
     `Viewer · Openings`, then the file or folder. On hover each says its mode
     and whole name (`Repertoires · KID · Main`). A file of the viewer is called

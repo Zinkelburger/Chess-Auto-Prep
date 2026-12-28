@@ -144,10 +144,19 @@ class _PlayerTreePaneState extends State<PlayerTreePane> {
                   decoration: BoxDecoration(
                     border: Border(top: Divider.createBorderSide(context)),
                   ),
-                  padding: const EdgeInsets.all(Space.s),
+                  // The button's own words stand where the rows' do.
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Space.xs,
+                    vertical: Space.s,
+                  ),
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.s,
+                        ),
+                      ),
                       onPressed: onSave,
                       icon: const Icon(AppIcons.add, size: IconSize.action),
                       label: const Text('Add to prep study'),
