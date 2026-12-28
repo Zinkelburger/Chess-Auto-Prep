@@ -39,8 +39,7 @@ repertoire), `lib/app/study_requests.dart` (`Add game to study`), `lib/app/layou
 
 Top to bottom, left to right:
 
-- **Top bar** — `«` (`»` while the list column is hidden; off in a mode
-  without one), Back / Forward
+- **Top bar** — Back / Forward
   (Alt+← / Alt+→; disabled when empty, the tooltip names the destination), the
   mode menu, then the menus of what can be done now: `File`, `Board`, in
   most modes one named for the mode's work (`Repertoire`, `Game`, `Player`) and `View`,
@@ -92,9 +91,15 @@ Top to bottom, left to right:
     their own; stepping from one to the next takes a board along while nothing
     is done on it. Someone removed takes such a board with them, and the rest
     of their tabs stay, as analysis boards and files of the PGN Viewer.
-  - Where the tabs do not fit they give way to the one that is up, down to
-    112 px; then the rest go behind a button that says how many and lists them.
-    Larger text widens both limits.
+  - Where the tabs do not fit they all get narrower, down to 120 px; then the
+    row scrolls, with the mouse wheel or the trackpad over it, or the `‹` and
+    `›` that stand at its ends (`Tabs to the left`, `Tabs to the right`; one is
+    off where there are no more). A tab that comes up is brought into sight.
+    Larger text widens both limits. A pane's tabs scroll the same way
+    (`PaneTabStrip`, `lib/ui/pane_tabs.dart`).
+  - A tab whose document has changes its file does not, held or refused by a
+    failed save, has a dot in place of its close button, which comes back under
+    the pointer; on hover it says `Unsaved changes`. An analysis board has none.
   - Each tab belongs to the mode that asked for its document, however long the
     file took to read (going to that mode meanwhile waits for it), or the one a
     handoff (`Open in Repertoires`, a pasted board, `Open study`) sent it to.
@@ -114,8 +119,9 @@ Top to bottom, left to right:
     the tab of the file on the board. A tab whose file is missing for another
     reason is passed over when its mode comes up, and the status bar says so;
     it closes only when it is picked, unless it holds unsaved edits.
-- **List column** (the `«` at the start of the top bar hides it and brings it
-  back) — the mode's own list,
+- **List column** (the `«` at the end of its top line hides it; the slim rail
+  with the `»` it leaves at the window's edge brings it back, clicked anywhere) —
+  the mode's own list,
   or `Positions`, the searches' finds (View ▸ `Positions`,
   or the list button on the Expectimax bar).
 - **Board** — Lichess's chessground board: click-click or drag; only legal
@@ -143,7 +149,7 @@ Top to bottom, left to right:
   right under the board. A move being typed has its box here, over what is
   there ([below](#actions)). The move's glyph and note are in the move list, and written in the edit
   strip or the `Notes` tab.
-- **Engine pane** — a labelled sliding switch (`Engine`), nothing beside it
+- **Engine pane** — in an outline as tall as what it shows: a labelled sliding switch (`Engine`), nothing beside it
   while it is off; while it is on the status
   (`Starting…`, `Depth 24 · 12 MN/s · 345M nodes · Stockfish 19`,
   shortened to fit; no depth shown past 100), the threat crosshair (`Show
@@ -161,8 +167,9 @@ Top to bottom, left to right:
 - **Reading card** — the pane tabs (`WorkspaceTab`: `Moves`, `Notes`, `Analysis`, `Game
   review`, `Solitaire`, `Train`, `Replies`, `Explorer`, `Expectimax`, `Audit`,
   `Puzzle`, `Game`, `Book`, `Filter`, `Player openings`, `My book`; each mode
-  lists its own). Moves alone has no tab strip and no frame, and its `+ Tools`
-  after the move arrows; the game or
+  lists its own). The card is one box, its foot with the arrows
+  included; panes in it have a line between them. Moves alone has no tab strip,
+  and its `+ Tools` is after the move arrows; the game or
   chapter heading is the top of the move text and scrolls with it.
 - **Resting on a move** (`board/move_hover.dart`) — one rule for the explorer
   and its `Book`, Replies, Expectimax, engine lines, the fork line and the

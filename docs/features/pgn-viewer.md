@@ -20,7 +20,7 @@ move list, engine and explorer are described in [workspace](workspace.md).
 
 ## Screen
 
-- **List column** (left; the `«` in the top bar hides it) — two lines, then
+- **List column** (left; the `«` at the end of its first line hides it) — two lines, then
   the games. The first has the back arrow (`Back to recent files`, the file
   still open and marked there), the open file's name with, small under it, how
   many games are listed, and the `⋯` (`File actions`: `Open PGN file`, `Order
@@ -76,7 +76,7 @@ move list, engine and explorer are described in [workspace](workspace.md).
   typeable to jump, at the board's right edge. Its size is every mode's
   ([workspace](workspace.md)). On Read the board is quiet, Study's too: the
   engine row appears only while the engine is on. On Edit it is always there.
-- **Reading card** — opens on `Moves` alone: no tab strip, no frame, `+
+- **Reading card** — opens on `Moves` alone: no tab strip, `+
   Tools` after the move arrows. The game's heading is the top of the move text
   and scrolls with it: a line with the players (`Magnus Carlsen – R. Edvardsen`,
   or their surnames where that does not fit; all of it on hover) or a course
