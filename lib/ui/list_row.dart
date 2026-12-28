@@ -69,8 +69,8 @@ class RowLine extends StatelessWidget {
 
 /// One row of a list: a fixed height, the whole row a click target, the
 /// selected row filled in Selection Grey and lines picked among several
-/// tinted, a hairline between it and the next. With a [menu], the row ends in its `⋯` button, and a right click
-/// or Shift+F10 opens the same menu.
+/// tinted, a hairline between it and the next. With a [menu], the row ends in
+/// its `⋯` button, and a right click or Shift+F10 opens the same menu.
 ///
 /// The `⋯` shows on the row the pointer or the keyboard is on and on the
 /// selected one, so a list is its names and not a column of buttons. Its
@@ -170,26 +170,30 @@ class _ListRowState extends State<ListRow> {
         );
     Widget content = Padding(
       padding: padding,
-      child: menu == null
+      // A row of a fixed height stands its words in the middle of it, with a
+      // menu or without.
+      child: menu == null && widget.height == null
           ? widget.child
           : Row(
               children: [
                 Expanded(child: widget.child),
-                Opacity(
-                  opacity: widget.selected || _pointed || _focused || _menuOpen
-                      ? 1
-                      : 0,
-                  alwaysIncludeSemantics: true,
-                  child: RowActions(
-                    key: _button,
-                    controller: _menu,
-                    tooltip: widget.menuTooltip,
-                    extent: const Size(rowMenuWidth, columnButtonSize),
-                    onOpen: () => _set(() => _menuOpen = true),
-                    onClose: () => _set(() => _menuOpen = false),
-                    children: menu,
+                if (menu != null)
+                  Opacity(
+                    opacity:
+                        widget.selected || _pointed || _focused || _menuOpen
+                        ? 1
+                        : 0,
+                    alwaysIncludeSemantics: true,
+                    child: RowActions(
+                      key: _button,
+                      controller: _menu,
+                      tooltip: widget.menuTooltip,
+                      extent: const Size(rowMenuWidth, columnButtonSize),
+                      onOpen: () => _set(() => _menuOpen = true),
+                      onClose: () => _set(() => _menuOpen = false),
+                      children: menu,
+                    ),
                   ),
-                ),
               ],
             ),
     );

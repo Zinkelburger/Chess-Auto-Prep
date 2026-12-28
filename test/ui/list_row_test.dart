@@ -67,6 +67,23 @@ void main() {
       );
     });
 
+    testWidgets('its words stand in the middle of it, with a menu or '
+        'without', (tester) async {
+      for (final menu in [
+        null,
+        [rowAction('Rename', () {})],
+      ]) {
+        await _show(tester, ListRow(menu: menu, child: const Text('Najdorf')));
+        expect(
+          tester.getCenter(find.text('Najdorf')).dy,
+          moreOrLessEquals(
+            tester.getCenter(find.byType(ListRow)).dy,
+            epsilon: 0.5,
+          ),
+        );
+      }
+    });
+
     testWidgets('a right click opens its menu where the pointer is', (
       tester,
     ) async {
