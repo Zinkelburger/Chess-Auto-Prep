@@ -90,6 +90,7 @@ class ListRow extends StatefulWidget {
     this.menuTooltip = 'Actions',
     this.height = listRowHeight,
     this.padding,
+    this.line = true,
   });
 
   /// What the row says, usually a [Row]; it takes the width the menu
@@ -118,6 +119,9 @@ class ListRow extends StatefulWidget {
   /// The room around the words; by default a small inset on the left and,
   /// with a menu, a smaller one on the right.
   final EdgeInsetsGeometry? padding;
+
+  /// Whether a hairline ends it: not where rows stand in columns.
+  final bool line;
 
   @override
   State<ListRow> createState() => _ListRowState();
@@ -225,7 +229,7 @@ class _ListRowState extends State<ListRow> {
     }
     return Semantics(
       selected: widget.selected,
-      child: RowLine(child: row),
+      child: widget.line ? RowLine(child: row) : row,
     );
   }
 }

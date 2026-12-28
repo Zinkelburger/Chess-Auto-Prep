@@ -710,8 +710,9 @@ class TabFace extends StatelessWidget {
     final side = BorderSide(color: scheme.outline);
     const corners = BorderRadius.vertical(top: Radius.circular(paneTabRadius));
     return Padding(
-      // The line under the row shows under any tab but the chosen one.
-      padding: EdgeInsets.only(top: paneTabInset, bottom: selected ? 0 : 1),
+      // Down to the row's foot: the line there shows under any tab but the
+      // chosen one, which is filled.
+      padding: const EdgeInsets.only(top: paneTabInset),
       child: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(

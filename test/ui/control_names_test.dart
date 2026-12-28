@@ -49,7 +49,7 @@ void main() {
     expect(
       await names(
         tester,
-        PaneTabStrip(tabs: tabs, showAdd: false, onContextMenu: (_, _) {}),
+        PaneTabStrip(tabs: tabs, onContextMenu: (_, _) {}),
       ),
       ['Moves', 'Close Moves', 'Graph', 'Close Graph'],
     );

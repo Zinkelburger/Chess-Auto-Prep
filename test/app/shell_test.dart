@@ -10,7 +10,10 @@ import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/recent_pgn_files.dart';
 import 'package:chess_auto_prep/ui/app_action.dart';
+import 'package:chess_auto_prep/ui/app_icons.dart';
 import 'package:chess_auto_prep/ui/app_keys.dart';
+import 'package:chess_auto_prep/ui/list_fold.dart';
+import 'package:chess_auto_prep/ui/list_sizes.dart';
 import 'package:chess_auto_prep/ui/navigation_pages.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/action_panes.dart';
@@ -745,23 +748,54 @@ void main() {
     expect(find.text('Which side is Main for?'), findsNothing);
   });
 
-  testWidgets('the list toggle keeps its place, shown or not', (tester) async {
+  testWidgets('the list is hidden from the end of its own top line, and the '
+      'whole rail it leaves brings it back', (tester) async {
     await pump(tester);
     final hide = find.byTooltip('Hide the list');
-    expect(hide, findsOneWidget);
-    expect(find.byTooltip('Show the list'), findsNothing);
-    final place = tester.getRect(hide);
-    expect(place.left, lessThan(Space.l));
+    final show = find.byTooltip('Show the list');
+    final list = tester.getRect(find.byType(LibraryPanel));
+    final button = tester.getRect(hide);
+    expect(button.right, closeTo(list.right, Space.xs));
+    expect(show, findsNothing);
     await tester.tap(hide);
     await tester.pumpAndSettle();
-    final show = find.byTooltip('Show the list');
-    expect(show, findsOneWidget);
     expect(hide, findsNothing);
-    expect(tester.getRect(show), place);
     expect(find.text('Your repertoires'), findsNothing);
-    await tester.tap(show);
+    final rail = tester.getRect(find.byType(ListRail));
+    expect(rail.left, 0);
+    expect(rail.width, listRailWidth);
+    expect(rail.bottom, list.bottom);
+    expect(
+      tester.getCenter(find.byIcon(AppIcons.showList)).dy,
+      button.center.dy,
+    );
+    // Far from the symbol, near the foot of the window.
+    await tester.tapAt(rail.bottomCenter - const Offset(0, Space.l));
     await tester.pumpAndSettle();
+    expect(show, findsNothing);
     expect(find.text('Your repertoires'), findsOneWidget);
+  });
+
+  testWidgets('every mode with a list hides it from there, once, and a page '
+      'of its own has nothing to hide', (tester) async {
+    await pump(tester);
+    for (final mode in [
+      Mode.repertoires,
+      Mode.pgnViewer,
+      Mode.study,
+      Mode.myGames,
+    ]) {
+      w.requests.switchTo(mode);
+      await tester.pumpAndSettle();
+      expect(
+        find.byTooltip('Hide the list'),
+        findsOneWidget,
+        reason: mode.label,
+      );
+    }
+    w.requests.switchTo(Mode.bughouse);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Hide the list'), findsNothing);
   });
 }
 

@@ -52,7 +52,7 @@ const paneMinHeight = 140.0;
 const documentTabMaxWidth = 180.0;
 
 /// The narrowest a document's tab gets before the row scrolls.
-const documentTabMinWidth = 112.0;
+const documentTabMinWidth = 120.0;
 
 /// The scrollbar kept in sight where a pane holds more than it shows: a thin
 /// grey bar just inside the edge.

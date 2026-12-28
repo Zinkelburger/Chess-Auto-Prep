@@ -275,6 +275,7 @@ class _ScreenState extends State<TournamentsScreen> {
   /// One game, opened by a click anywhere on it, its last position included.
   Widget _game(Tournament t, TournamentGame g, String? fen) => ListRow(
     height: null,
+    line: fen == null,
     padding: const EdgeInsets.symmetric(horizontal: Space.l),
     onTap: () => widget.open(t, g.index),
     child: Row(

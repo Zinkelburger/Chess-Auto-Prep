@@ -288,12 +288,12 @@ void main() {
       final inner = tester.widget<PaneTabStrip<WorkspaceTab>>(
         find.byType(PaneTabStrip<WorkspaceTab>),
       );
-      expect(inner.connected, isTrue);
+      expect(inner.page, isNotNull);
       expect(inner.tabs.selected, WorkspaceTab.analysis);
       final outer = tester.widget<PaneTabStrip<Object>>(
         find.byType(PaneTabStrip<Object>),
       );
-      expect(outer.connected, isFalse);
+      expect(outer.page, isNull);
       await pressCtrl(tester, LogicalKeyboardKey.keyS);
       expect(
         w.session.hasHeldEdits,
