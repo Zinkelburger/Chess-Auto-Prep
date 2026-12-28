@@ -23,6 +23,7 @@ import '../net/lichess_login.dart';
 import '../net/lichess_studies.dart';
 import '../net/lichess_study_writes.dart';
 import '../net/player_ratings.dart';
+import '../net/player_search.dart';
 import '../net/recent_games.dart';
 import '../net/remote_queue.dart';
 import '../storage/audit_store.dart';
@@ -152,6 +153,7 @@ final class AppEnvironment {
     PlayerReports? playerReports,
     this.openingBook = _noOpeningBook,
     this.playerRating,
+    this.findPlayers,
     this.exportText,
     this.exportPgn,
     this.viewerPlaces,
@@ -315,6 +317,7 @@ final class AppEnvironment {
         Directory(p.join(support.path, 'player-reports')),
       ),
       playerRating: PlayerRatings(client).lookup,
+      findPlayers: PlayerSearch(client).find,
       exportText: saveTextExport,
       exportPgn: const PgnExport(),
       viewerPlaces: PreferencesViewerPlaces(documents: documents),
@@ -453,6 +456,10 @@ final class AppEnvironment {
   /// The text of each volume of the bundled opening book; none in a test.
   final Future<List<String>> Function() openingBook;
   final Future<PlayerRating> Function(String id)? playerRating;
+
+  /// Who a typed name could be at US Chess and FIDE; null in a test that
+  /// asks nobody.
+  final Stream<PlayersFound> Function(String typed)? findPlayers;
 
   /// Keeps a fill's search tree beside its chapter.
   final TreeKeeper keepTree;

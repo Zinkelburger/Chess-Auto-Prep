@@ -367,7 +367,14 @@ players-row-menu
 players-add-dialog
   tap text="Add player"
   then press Escape
+players-add-dialog-found
+  tap text="Add player"
+  type text=Carlsen field=Name
+  pause 3
+  then press Escape
+  then press Escape
 players-paste-dialog
+  tap text=File
   tap text="Paste players"
   then press Escape
 players-groups
@@ -378,7 +385,7 @@ players-group
   try tap text="Club Open"
   pause 1
 players-group-menu
-  tap tooltip="More actions"
+  tap text=Group
   then press Escape
 players-person-no-games
   tap text="Denys Shmelov"

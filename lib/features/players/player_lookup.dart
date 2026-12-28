@@ -8,12 +8,16 @@ import '../../ui/app_icons.dart';
 import '../../ui/theme.dart';
 import 'players.dart';
 
-/// `2 suggested accounts` where research found accounts nobody has linked
-/// yet, or null.
-String? suggestedAccounts(Player player) {
+/// How many accounts research found that nobody has linked yet.
+int suggestedCount(Player player) {
   final lookup = player.fields['lookup'];
   final candidates = lookup is Map ? lookup['candidates'] : null;
-  final count = candidates is List ? candidates.whereType<Map>().length : 0;
+  return candidates is List ? candidates.whereType<Map>().length : 0;
+}
+
+/// `2 suggested accounts` where there are some, or null.
+String? suggestedAccounts(Player player) {
+  final count = suggestedCount(player);
   return count == 0
       ? null
       : '$count suggested ${count == 1 ? 'account' : 'accounts'}';

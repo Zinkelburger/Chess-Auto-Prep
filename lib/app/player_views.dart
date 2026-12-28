@@ -226,6 +226,7 @@ final class PlayersView extends ModeView {
   List<TopMenu> get menus => [
     TopMenu.file,
     if (!onPage) ...[TopMenu.board, TopMenu.player],
+    if (onPage && players.directory.group != null) TopMenu.group,
     TopMenu.view,
   ];
 
@@ -283,12 +284,12 @@ final class PlayersView extends ModeView {
     ];
   }
 
-  /// The page's own buttons: adding to whatever is listed, pasting a list
-  /// of people, and reading it all again.
+  /// Adding to whatever is listed, by hand or pasted, what is done with
+  /// all of it, and what is done with the group shown.
   List<AppAction> _listActions(ModeMenu menu) {
     final owner = players.directory;
     final blocked = owner.busy || owner.needsRetry;
-    final adds = addToList(menu.context, owner, onAdded: players.choose);
+    final adds = addToList(menu.context, owner, onAdded: players.openAdded);
     return [
       AppAction(adds.label, blocked ? null : adds.run, menu: TopMenu.file),
       if (!owner.showsGroups)
@@ -297,7 +298,50 @@ final class PlayersView extends ModeView {
           blocked ? null : () => unawaited(importPlayers(menu.context, owner)),
           menu: TopMenu.file,
         ),
-      AppAction('Refresh', () => unawaited(owner.load()), menu: TopMenu.file),
+      // Only where there is a rating service to ask.
+      if (!owner.showsGroups && owner.lookupRating != null)
+        AppAction(
+          'Update US Chess ratings',
+          owner.lookingUp ? null : () => unawaited(owner.updateRatings()),
+          menu: TopMenu.file,
+        ),
+      AppAction(
+        'Refresh',
+        owner.busy ? null : () => unawaited(owner.load()),
+        menu: TopMenu.file,
+      ),
+      if (owner.group case final group?) ..._groupActions(menu, group),
+    ];
+  }
+
+  /// What is done with [group] seldom; its study and adding to it are on
+  /// the page.
+  List<AppAction> _groupActions(ModeMenu menu, PlayerGroup group) {
+    final owner = players.directory;
+    AppAction entry(String label, VoidCallback run, {bool saves = false}) =>
+        AppAction(label, saves && owner.busy ? null : run, menu: TopMenu.group);
+    return [
+      entry(
+        'Edit group',
+        () => unawaited(saveGroupFrom(menu.context, owner, old: group)),
+        saves: true,
+      ),
+      entry(
+        'Copy prep sheet',
+        () => unawaited(players.exportGroup(group, copy: true)),
+      ),
+      entry('Export prep sheet', () => unawaited(players.exportGroup(group))),
+      if (group.study.isNotEmpty)
+        entry(
+          'Unlink prep study',
+          () => unawaited(owner.unlinkGroupStudy(group)),
+          saves: true,
+        ),
+      entry(
+        'Remove group',
+        () => unawaited(removeGroupFrom(menu.context, owner, group)),
+        saves: true,
+      ),
     ];
   }
 
@@ -315,10 +359,9 @@ final class PlayersView extends ModeView {
     person: _person,
     lastOpen: players.analysis.player?.id,
     onOpen: players.choose,
+    onAdded: players.openAdded,
     onGroupStudy: (g) => unawaited(players.openGroupStudy(g)),
     onTrainGroup: (g) =>
         unawaited(players.trainGroupStudy(g, onOpened: onTrainStudy)),
-    onCopy: (g) => unawaited(players.exportGroup(g, copy: true)),
-    onExport: (g) => unawaited(players.exportGroup(g)),
   );
 }

@@ -8,13 +8,17 @@ import '../../net/player_ratings.dart';
 import '../../storage/disk_problems.dart';
 import '../../storage/pending_writes.dart';
 import '../../storage/player_files.dart';
+import 'name_search.dart';
 
 /// Owns the saved directory and group selection. Failed writes remain explicit
 /// retryable obligations; refresh never pretends that a save succeeded. An
 /// edit of a row that changed meanwhile is refused and not kept to retry.
 final class Players extends ChangeNotifier {
-  Players(this.store, this.pending, {this.lookupRating});
+  Players(this.store, this.pending, {this.lookupRating, this.findPlayers});
   final Future<PlayerRating> Function(String id)? lookupRating;
+
+  /// Who a typed name could be; null where there is nowhere to ask.
+  final FindPlayers? findPlayers;
   bool lookingUp = false;
   String? lookupStatus;
   bool _stopLookup = false;

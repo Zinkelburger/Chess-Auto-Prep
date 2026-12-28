@@ -5,6 +5,7 @@ import '../../ui/app_icons.dart';
 import '../../ui/choice_dialog.dart';
 import '../../ui/confirm_dialog.dart';
 import '../../ui/row_actions.dart';
+import 'edit_player.dart';
 import 'player_dialogs.dart';
 import 'players.dart';
 import 'saved_games.dart';

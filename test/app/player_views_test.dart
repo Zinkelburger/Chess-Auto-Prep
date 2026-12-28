@@ -10,7 +10,6 @@ import 'package:chess_auto_prep/app/player_views.dart';
 import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/features/players/analysis_panel.dart';
 import 'package:chess_auto_prep/features/players/player_tree_pane.dart';
-import 'package:chess_auto_prep/features/players/players_screen.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/player_files.dart';
@@ -364,22 +363,52 @@ void main() {
       await tester.runAsync(() => directory.saveGroup(group));
       directory.showGroup(group.id);
       var actions = view.actions(await menu(tester));
-      expect(entry(actions, 'Add players'), isNotNull);
+      expect(entry(actions, 'Add player'), isNotNull);
       directory.showGroups(true);
       actions = view.actions(await menu(tester));
       expect(entry(actions, 'New group'), isNotNull);
       expect(entry(actions, 'Paste players'), isNull);
     });
 
-    testWidgets("a group's prep sheet is copied", (tester) async {
+    testWidgets('what is done seldom to a group is in a menu of its own, and '
+        'its study is unlinked there only when it has one', (tester) async {
+      final directory = w.parts.players.directory;
       final group = PlayerGroup.create('Club');
-      // Room for a person's row as the app lays it out at full width.
-      tester.view
-        ..physicalSize = const Size(1400, 900)
-        ..devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await show(tester, playersView().screen(const {})!);
-      tester.widget<PlayersScreen>(find.byType(PlayersScreen)).onCopy(group);
+      await tester.runAsync(() => directory.saveGroup(group));
+      directory.showGroup(group.id);
+      final view = playersView();
+      Future<List<String>> labels() async => [
+        for (final action in view.actions(await menu(tester)))
+          if (action.menu == TopMenu.group) action.label,
+      ];
+      expect(await labels(), [
+        'Edit group',
+        'Copy prep sheet',
+        'Export prep sheet',
+        'Remove group',
+      ]);
+      await tester.runAsync(
+        () => directory.saveGroup(
+          group.edited({'study': '/studies/Club.pgn'}),
+          expected: directory.group,
+        ),
+      );
+      expect(await labels(), contains('Unlink prep study'));
+      entry(view.actions(await menu(tester)), 'Unlink prep study')!.run!();
+      await settle(tester);
+      expect(directory.group!.study, isEmpty);
+      expect(directory.group!.name, 'Club');
+    });
+
+    testWidgets("a group's prep sheet is copied", (tester) async {
+      final directory = w.parts.players.directory;
+      final group = PlayerGroup.create('Club');
+      await tester.runAsync(() => directory.saveGroup(group));
+      final view = playersView();
+      expect(view.menus, isNot(contains(TopMenu.group)));
+      directory.showGroup(group.id);
+      expect(view.menus, contains(TopMenu.group));
+      entry(view.actions(await menu(tester)), 'Copy prep sheet')!.run!();
       await settle(tester);
       expect(w.requests.status, 'Prep sheet copied, including saved lines.');
     });
