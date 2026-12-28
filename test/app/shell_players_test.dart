@@ -266,7 +266,7 @@ void main() {
     await tester.tap(find.byTooltip('Back to all players'));
     await tester.pumpAndSettle();
     expect(w.requests.onPage, isTrue);
-    await tester.tap(find.text('Alex'));
+    await tester.tap(find.widgetWithText(PersonRow, 'Alex'));
     await tester.pumpAndSettle();
     expect(w.parts.players.analysis.player!.id, player.id);
     expect(w.parts.players.analysis.side, Side.black);
