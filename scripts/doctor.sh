@@ -198,8 +198,8 @@ if [[ "$branch" != "HEAD" && "$branch" != "?" && "$checkout" == /tmp/* ]]; then
 fi
 if [[ "$branch" != "HEAD" && "$branch" != "?" ]]; then
   upstream=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || true)
-  if [[ "$branch" == main ]]; then
-    bad "main is only the published version; the working branch is dev — run: git branch -m main dev && git fetch && git branch -u origin/dev && git pull"
+  if [[ "$branch" == dev ]]; then
+    bad "there is no dev any more; all work is on main — run: git fetch && git switch main && git pull"
   elif [[ -z "$upstream" ]]; then
     bad "$branch has no remote upstream — run: git push -u origin HEAD"
   else

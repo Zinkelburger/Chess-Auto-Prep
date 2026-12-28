@@ -45,14 +45,17 @@ root-policy growth. Check links and representative path scopes when changing
 the layout. This validates repository configuration, not a live client session.
 Keep the guidance files in `scripts/agent_worktree.py`'s `WORKFLOW_FILES` so
 preparing older worktrees carries the complete policy, not broken references.
-Starting, landing and publishing are defined in [git.md](git.md);
-`scripts/agent_integrate.py` alone moves `dev`, `scripts/agent_publish.py`
-alone moves `main`.
+Starting, landing and releasing are defined in [git.md](git.md);
+`scripts/agent_integrate.py` alone moves `main`.
 
 Do not copy canonical policy into commands or skills. Keep their trigger
 metadata and task steps; link to shared requirements. Add mechanical checks
 when a recurring failure can be detected reliably, rather than adding another
-paragraph for every incident. Edit skills in `.claude/skills/`; the generator
+paragraph for every incident. Leave out what an agent finds by reading the
+code: every line costs attention on every task, and studies of such files find
+that long ones add cost without better results
+([arXiv 2602.11988](https://arxiv.org/abs/2602.11988),
+[Claude Code best practices](https://code.claude.com/docs/en/best-practices)). Edit skills in `.claude/skills/`; the generator
 mirrors them to `.agents/skills/` for Codex, and `--check` rejects drift.
 
 ## Sources

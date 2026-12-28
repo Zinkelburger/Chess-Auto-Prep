@@ -22,7 +22,7 @@ esac
 flutter_heavy='(^|[;&|[:space:]])([^[:space:];&|]*/)?flutter[[:space:]]+(test|analyze|run|build|drive|pub[[:space:]]+run[[:space:]]+build_runner)([[:space:]]|$)'
 dart_heavy='(^|[;&|[:space:]])([^[:space:];&|]*/)?dart[[:space:]]+(test|run[[:space:]]+build_runner|pub[[:space:]]+run[[:space:]]+build_runner)([[:space:]]|$)'
 if [[ "$cmd" =~ $flutter_heavy ]] || [[ "$cmd" =~ $dart_heavy ]] || [[ "$cmd" =~ (^|[;&|[:space:]])xvfb-run([[:space:]]|$) ]]; then
-  reason="Use scripts/ci.sh for focused tests/builds or scripts/app_driver.py for headless app checks. These enforce two job slots and CPU/memory caps; raw heavy commands bypass containment."
+  reason="Use scripts/ci.sh for focused tests/builds or scripts/app_driver.py for headless app checks. These enforce three job slots and CPU/memory caps; raw heavy commands bypass containment."
   python3 - "$reason" <<'EOF'
 import json, sys
 print(json.dumps({

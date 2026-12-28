@@ -403,7 +403,7 @@ def worker(args) -> int:
                 print('agent-job: queued for ' + leases[0].path.name, file=sys.stderr, flush=True)
                 announced = True
             if time.monotonic() >= deadline:
-                raise RuntimeError('Queue timeout; use scripts/ci.sh status and do other work before retrying')
+                raise RuntimeError('Queue timeout: every slot is busy (scripts/ci.sh status). Run it in the background with CHESS_PREP_JOB_WAIT=1800, and do other work')
             time.sleep(0.2)
     with contextlib.ExitStack() as stack:
         # Old checkouts still take an exclusive legacy lock. New checkouts
@@ -513,7 +513,9 @@ def main() -> int:
                         help='run the job with no network but its own loopback')
     parser.add_argument('--screen', default=SCREEN, metavar='WIDTHxHEIGHT',
                         help='size of the headless display')
-    parser.add_argument('--wait-seconds', type=float, default=120)
+    # Two minutes suits a shell call; a background one can wait out the queue.
+    parser.add_argument('--wait-seconds', type=float,
+                        default=float(os.environ.get('CHESS_PREP_JOB_WAIT', '120')))
     parser.add_argument('--owner', type=int, default=0)
     parser.add_argument('--token', default='')
     parser.add_argument('--ready', default='')

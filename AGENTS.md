@@ -21,70 +21,62 @@ under `test/`. What each mode does is in
   data aside and log it; never delete it and never lock the app or other work.
 - Never compute expectimax or similar search values while the player browses.
   Show stored values; a missing one says so and offers a run on request.
-- Debug from evidence: reproduce the failure and find its cause before
-  changing code. A change that only hides the symptom is not a fix.
 
-## Branches: dev is the work, main is what is published
+## Work well
 
-Two names, meaning the same on every machine and on GitHub:
+- Find the cause before changing anything: reproduce the failure, read the code
+  and tests around it. A change that only hides the symptom is not a fix. When
+  one approach has failed twice, stop and find out why.
+- Do all of what was asked and nothing beside it; report what else you notice.
+- Decide what would prove the change before making it: a failing test for a bug,
+  a screenshot for something visible. Run the cheap check first (`analyze`
+  finds in seconds what a test run finds in minutes).
+- Read a check's own result, not a wrapper's exit code. Say "passes" only of the
+  code as it now is. Run a failure you think is not yours on plain `main`.
+- A rule that must always hold becomes a check in `scripts/`, not a paragraph.
+- Use one agent, one task at a time, unless the owner asks for more.
 
-- `dev`: all finished work. The owner's own checkout is on it.
-- `main`: the published version. It moves only when the owner asks to publish.
+## One branch: main
+
+`main` is all finished work, here and on GitHub, one commit a task. What people
+download is a `v*` tag, made only when the owner asks for a release.
 
 1. **Start**: `python3 scripts/agent_worktree.py <task-name>` gives the task its
-   own worktree and `codex/*` branch from the newest `dev`.
-2. **Land**: `python3 scripts/agent_integrate.py` from that worktree puts tested,
-   pushed work on `dev` here and on GitHub, then deletes the worktree and branch
-   (`--keep` when more work there is planned). No PR or approval is needed. Work
-   on a task branch alone is not finished: report when it is on `dev`.
-3. **Publish**, only when asked: `python3 scripts/agent_publish.py`.
+   own worktree and `codex/*` branch from the newest `main`. Commit and push
+   there as often as you like; none of it shows on `main`.
+2. **Land**: `python3 scripts/agent_integrate.py --message FILE` from there runs
+   analyze and lint, puts the task on `main` as one commit, pushes, and deletes
+   the worktree and branch. No PR or approval is needed. A task is finished when
+   it is on `main`, not before.
 
-Read [Start, land, publish](docs/agents/git.md) before landing or publishing.
+The title in FILE says what changed for the person using the app: `F-pawn moves
+can be typed`, not `Fix key handling`. Land one coherent change at a time, the
+same day when you can. Read [Start and land](docs/agents/git.md) first.
 
 ## Work safely
 
-- Use one worktree per editing task:
-  `python3 scripts/agent_worktree.py <task-name>`.
-  It pushes the task branch before work.
-- Prepare an existing agent-created worktree with
-  `python3 scripts/agent_worktree.py --prepare . --assets-from /path/to/main-checkout`.
-- Keep all worktrees and detached snapshots on disk, including tests, previews
-  and bisects. Never build in `/tmp` or another RAM-backed filesystem; the
-  bounded runner rejects RAM-backed checkouts and temporary build storage.
-- Never reset another checkout, change another agent's unfinished edits, or
-  kill its jobs. If the environment is unfamiliar or a command fails, run
-  `scripts/doctor.sh --quiet` and address findings relevant to your task.
+- Keep worktrees on disk: never build in `/tmp` or another RAM-backed filesystem.
+- Never commit on `main` directly, rewrite it or force-push. Never reset, stash
+  or change another checkout's unfinished edits, or kill another agent's jobs.
 - Run heavy commands through `scripts/ci.sh` or `scripts/ci.sh with -- COMMAND`.
-  If queued, do independent work; use `scripts/ci.sh status` to inspect jobs.
-  Do not bypass failed containment or submit duplicate jobs.
-- App checks use `python3 scripts/app_driver.py start` with headless display
-  and disposable data. Keep fixtures in the profile reported by the driver;
-  never use the user's real databases for automatic checks.
-  Use `--visible` only for an explicit demo or necessary native desktop check.
-  Missing Xvfb: run `scripts/setup_agent_display.sh`, never fall back to visible.
+  All agents share three job slots (`scripts/ci.sh status`): run long checks in
+  the background with `CHESS_PREP_JOB_WAIT=1800` and do other work meanwhile.
+  Do not bypass containment. If a command fails oddly, `scripts/doctor.sh --quiet`.
+- App checks use `python3 scripts/app_driver.py start`: headless, with disposable
+  data. Never use the user's real databases. `--visible` is only for a demo the
+  owner asked for or a necessary native desktop check.
 
 ## Verify and hand off
 
-- Choose checks that exercise the change. For code changes, run
-  `scripts/ci.sh analyze lint` and relevant tests before committing;
-  e.g. `scripts/ci.sh test test/path_test.dart`. Format only changed Dart files.
-  For instructions/docs-only changes, run `scripts/ci.sh lint` and check links.
-- For visible changes, use the `run-chess-auto-prep` skill and inspect a
-  screenshot from the headless app. Stop your preview before testing its tree.
-- GitHub CI runs only for `v*` release tags; see [git.md](docs/agents/git.md).
-  Use focused local checks; a full local suite before each commit is not required.
-- Before stopping, waiting for later or reporting completion, commit all
-  intended files and push. Push checkpoint commits during long tasks.
-- Keep useful commits; never rewrite `dev` or `main`, and never commit on
-  either directly. A version change is a commit of its own on `dev`.
-- Before handing off, run `python3 scripts/agent_worktree.py --verify .`.
-  It must confirm a clean tree and the exact HEAD on the remote. Report the
-  branch, commit SHA, checks (including failures/skips) and branch dependencies.
-- When `dev` moved, merge it into the task branch, resolve there and retest.
-  Never stash or reset someone else's edits, and never force-push. Check with
-  `python3 scripts/agent_integrate.py --verify` that `dev` is the same here and
-  on GitHub. If unfinished edits in the owner's checkout block landing, name the
-  paths, keep the task pushed and say it is not on `dev` yet.
+- For code, run `scripts/ci.sh analyze lint` and the tests that exercise the
+  change, e.g. `scripts/ci.sh test test/path_test.dart`; a full suite is not
+  required. Format only changed Dart files. For docs only, run `scripts/ci.sh lint`.
+- For visible changes, use the `run-chess-auto-prep` skill and look at a
+  screenshot. Stop your preview before testing its tree.
+- Before stopping, commit and push everything. If it did not land, say so and
+  why; if the owner's unfinished edits block it, name the paths.
+- Report what changed for the player, the commit on `main`, the checks run with
+  any failure or skip, and what is left undone. Short, in plain words.
 
 ## Load only guidance relevant to the task
 
