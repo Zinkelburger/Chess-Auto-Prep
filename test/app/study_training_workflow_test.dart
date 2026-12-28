@@ -5,8 +5,10 @@ import 'package:chess_auto_prep/features/trainer/lesson_view.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/study_files.dart';
+import 'package:chess_auto_prep/ui/app_icons.dart';
 import 'package:chess_auto_prep/ui/column_top.dart';
 import 'package:dartchess/dartchess.dart' show Side;
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/repertoire_sides.dart';
@@ -87,54 +89,80 @@ void main() {
     },
   );
 
-  testWidgets('Edit exposes position glyphs and quiz markers', (tester) async {
-    final w = WindowFixture();
-    addTearDown(w.dispose);
-    final ref = studyRef('Endgames');
-    w.store.documents[ref] = Opened(
-      twoChapterStudy,
-      scriptedRevision(twoChapterStudy),
-    );
-    w.studyFiles.listing = StudiesListed([ref]);
-    await w.pumpShell(tester);
-    await w.requests.openStudy(ref);
-    await tester.pumpAndSettle();
-    w.session.cursor.goTo(NodePath.of([0]));
-    await tester.pumpAndSettle();
-    // Study opens on Edit; Read puts the tools away.
-    expect(find.byTooltip('Good move'), findsOneWidget);
-    await tester.tap(find.text('Read'));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Good move'), findsNothing);
-    expect(find.text('Quiz starts here'), findsNothing);
-    await tester.tap(find.text('Edit'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Good move'));
-    await tester.tap(find.byTooltip('Judge the position'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('White is better'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Quiz starts here'));
-    await tester.tap(find.text('Quiz ends here'));
-    await tester.pumpAndSettle();
-    expect(w.session.cursor.currentMove!.nags, containsAll([1, 16]));
-    expect(w.session.cursor.currentMove!.comment, contains('[%tstart]'));
-    expect(w.session.cursor.currentMove!.comment, contains('[%tend]'));
-    w.session.cursor.goTo(NodePath.of([0, 0]));
-    await tester.pump();
-    await tester.tap(find.text('Quiz ends here'));
-    await tester.pumpAndSettle();
-    expect(w.session.cursor.currentMove!.comment, contains('[%tend]'));
-    expect(w.session.cursor.currentMove!.comment, isNot(contains('[%tstart]')));
-    w.session.cursor.goTo(const NodePath.root());
-    await tester.pump();
-    expect(find.text('Quiz ends here'), findsNothing);
-    w.session.cursor.goTo(NodePath.of([0]));
-    await tester.pump();
-    expect(find.text('Quiz ends here'), findsOneWidget);
+  testWidgets(
+    'Edit exposes position glyphs, and quiz markers once they are asked '
+    'for',
+    (tester) async {
+      final w = WindowFixture();
+      addTearDown(w.dispose);
+      final ref = studyRef('Endgames');
+      w.store.documents[ref] = Opened(
+        twoChapterStudy,
+        scriptedRevision(twoChapterStudy),
+      );
+      w.studyFiles.listing = StudiesListed([ref]);
+      await w.pumpShell(tester);
+      await w.requests.openStudy(ref);
+      await tester.pumpAndSettle();
+      w.session.cursor.goTo(NodePath.of([0]));
+      await tester.pumpAndSettle();
+      // Study opens on Edit; Read puts the tools away.
+      expect(find.byTooltip('Good move'), findsOneWidget);
+      await tester.tap(find.text('Read'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Good move'), findsNothing);
+      expect(find.text('Quiz starts here'), findsNothing);
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Good move'));
+      await tester.tap(find.byTooltip('Judge the position'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('White is better'));
+      await tester.pumpAndSettle();
+      expect(find.text('Quiz starts here'), findsNothing);
+      await w.settings.update(w.settings.value.copyWith(quizMarkers: true));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Quiz starts here'));
+      await tester.tap(find.text('Quiz ends here'));
+      await tester.pumpAndSettle();
+      expect(w.session.cursor.currentMove!.nags, containsAll([1, 16]));
+      expect(w.session.cursor.currentMove!.comment, contains('[%tstart]'));
+      expect(w.session.cursor.currentMove!.comment, contains('[%tend]'));
+      w.session.cursor.goTo(NodePath.of([0, 0]));
+      await tester.pump();
+      await tester.tap(find.text('Quiz ends here'));
+      await tester.pumpAndSettle();
+      expect(w.session.cursor.currentMove!.comment, contains('[%tend]'));
+      expect(
+        w.session.cursor.currentMove!.comment,
+        isNot(contains('[%tstart]')),
+      );
+      w.session.cursor.goTo(const NodePath.root());
+      await tester.pump();
+      expect(find.text('Quiz ends here'), findsNothing);
+      w.session.cursor.goTo(NodePath.of([0]));
+      await tester.pump();
+      expect(find.text('Quiz ends here'), findsOneWidget);
+      await w.settings.update(w.settings.value.copyWith(quizMarkers: false));
+      await tester.pumpAndSettle();
+      expect(find.text('Quiz ends here'), findsNothing);
+      expect(w.session.cursor.currentMove!.comment, contains('[%tend]'));
+      // Its flag is on the move, whose menu only takes the marker off.
+      expect(find.byIcon(AppIcons.stop), findsWidgets);
+      await tester.tap(
+        find.textContaining('e4', findRichText: true).first,
+        buttons: kSecondaryButton,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Remove quiz start'), findsOneWidget);
+      expect(find.text('Start quiz from this move'), findsNothing);
+      await tester.tap(find.text('Remove quiz end'));
+      await tester.pumpAndSettle();
+      expect(w.session.commentAt(NodePath.of([0])), isNot(contains('[%tend]')));
 
-    expect(tester.takeException(), isNull);
-  });
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'Study starts marked quizzes after visiting Repertoires on Train',

@@ -4,7 +4,8 @@ import 'dart:math' show max;
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:path/path.dart' as p;
 
-import '../chess/pgn/analysis_board.dart' as boards;
+import '../chess/pgn/analysis_board.dart' as board_texts;
+import '../chess/pgn/chapter.dart' show Chapter;
 import '../chess/pgn/chapter_sections.dart';
 import '../chess/pgn/game_tree.dart';
 import '../chess/pgn/shown_names.dart';
@@ -28,6 +29,18 @@ import 'workspace_requests.dart';
 part 'document_page.dart';
 part 'tab_closing.dart';
 part 'tab_drafts.dart';
+part 'tab_restore.dart';
+
+/// An analysis board in a tab, as it stands: what the next launch needs to
+/// put it up again.
+typedef TabBoard = ({
+  String id,
+  String name,
+  Chapter chapter,
+  NodePath cursor,
+  Side side,
+  bool asked,
+});
 
 /// The row of tabs over every mode: open files, analysis boards, and the
 /// pages of the modes that have one, each under its [Mode]. The session
@@ -90,6 +103,7 @@ final class DocumentTabs {
   final _pages = <Object, _DocumentPage>{};
   late final _words = _TabWords(requests, _pages);
   late final _closing = _TabClosing(this);
+  late final _restore = _TabRestore(this);
   late final _TabDrafts _drafts;
   DraftKeeper? get drafts => _drafts.drafts;
 
@@ -126,55 +140,25 @@ final class DocumentTabs {
       if (_pages[id] case final page?) (id, page.mode),
   ];
 
-  /// The files and pages in the tabs, left to right, for the next launch. An
-  /// analysis board is in no file, and the puzzles come back with their
-  /// sitting.
-  List<SavedPlace> get files => [
-    for (final id in tabs.open)
-      if (id is Mode)
-        SavedPlace(mode: id.name)
-      else if (_pages[id] case final page? when !_words.isPuzzles(page))
-        if (page.source case final source?)
-          SavedPlace(
-            mode: page.mode.boardName,
-            path: source.path,
-            section: source.section,
-            game: page.game,
-            player: page.opened,
-          ),
-  ];
+  /// The files, pages and analysis boards in the tabs, left to right, for the
+  /// next launch. An empty board is not kept, and the puzzles come back with
+  /// their sitting.
+  List<SavedPlace> get files => _restore.places;
 
-  /// The tabs of the last run, left of the board the window starts on. Each
-  /// file is read when its tab is picked. One kept under a mode that shows
-  /// no file is read in the viewer.
-  void bringBack(List<SavedPlace> files) {
-    if (_disposed) return;
-    final back = <Object>[];
-    for (final file in files) {
-      final kept = Mode.kept(file.mode);
-      final path = file.path;
-      if (kept == null || path == null && !kept.page) continue;
-      final id = path == null
-          ? kept.mode
-          : ChapterRef.at(path, section: file.section);
-      if (tabs.isOpen(id) || back.contains(id)) continue;
-      if (id is ChapterRef) {
-        final shows = kept.mode.shape != ModeShape.page;
-        final mode = shows ? kept.mode : Mode.pgnViewer;
-        _pages[id] = _DocumentPage.ofLastRun(id, file, mode);
-      }
-      tabs.tabs.add(PaneTab(id, _words.ways(id, _pages[id]).first));
-      back.add(id);
-    }
-    _recent.insertAll(0, back);
-    final open = tabs.open;
-    final board = max(0, open.indexOf(_shown));
-    tabs.restore([
-      ...open.take(board),
-      ...back,
-      ...open.skip(board),
-    ], tabs.selected);
-    _name();
+  /// The one on the board, or null for an empty one or a file.
+  String? get boardUp =>
+      session.isScratch && !board_texts.isBlankBoard(session.chapter!)
+      ? session.analysisPage.id
+      : null;
+
+  /// What is on those boards, which no file holds.
+  List<TabBoard> get boards => _restore.boards;
+
+  /// The tabs of the last run, left of the board the window starts on, with
+  /// the analysis [boards] kept of them. Each file is read when its tab is
+  /// picked. One kept under a mode that shows no file is read in the viewer.
+  void bringBack(List<SavedPlace> files, {List<TabBoard> boards = const []}) {
+    if (!_disposed) _restore.bringBack(files, boards);
   }
 
   /// Takes away the tab of [file], whose file cannot be read, unless its
@@ -599,6 +583,10 @@ final class DocumentTabs {
     carry(mode);
     if (!already) _puzzlesGoOn();
   }
+
+  /// [mode] comes on screen at launch on the analysis board [id], which was
+  /// up in it when the last run ended.
+  Future<void> startOn(String id, Mode mode) => _restore.startOn(id, mode);
 
   /// The window opens on a page: the empty board it was made with, which
   /// nobody has seen, waits behind it out of sight.

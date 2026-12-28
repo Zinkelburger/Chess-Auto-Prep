@@ -580,6 +580,7 @@ const _keys = {
   'Escape': (PhysicalKeyboardKey.escape, LogicalKeyboardKey.escape),
   'Enter': (PhysicalKeyboardKey.enter, LogicalKeyboardKey.enter),
   'Space': (PhysicalKeyboardKey.space, LogicalKeyboardKey.space),
+  'Tab': (PhysicalKeyboardKey.tab, LogicalKeyboardKey.tab),
   'Up': (PhysicalKeyboardKey.arrowUp, LogicalKeyboardKey.arrowUp),
   'Down': (PhysicalKeyboardKey.arrowDown, LogicalKeyboardKey.arrowDown),
   'Left': (PhysicalKeyboardKey.arrowLeft, LogicalKeyboardKey.arrowLeft),

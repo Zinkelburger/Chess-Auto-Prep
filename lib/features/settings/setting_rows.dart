@@ -326,6 +326,14 @@ List<SettingRow> _trainingRows(Settings s, _Change change) => [
     ),
     hint: 'Off: graded from your mistakes. On: 1–4 after each line.',
   ),
+  SettingRow(
+    'Quiz markers',
+    ToggleSetting(
+      value: s.quizMarkers,
+      onChanged: (on) => change((now) => now.copyWith(quizMarkers: on)),
+    ),
+    hint: 'Mark the moves where a study’s training starts and stops',
+  ),
 ];
 
 List<SettingRow> _engineRows(

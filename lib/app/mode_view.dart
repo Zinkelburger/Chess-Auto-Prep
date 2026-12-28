@@ -135,7 +135,8 @@ abstract base class ModeView {
   /// after that it keeps the side the user left it on.
   bool get startsEditing => false;
 
-  /// Whether editing offers the quiz markers a study's training reads.
+  /// Whether editing offers the quiz markers a study's training reads, once
+  /// they are asked for in the settings.
   bool get studyTools => false;
 
   /// Whether the game on the board is headed by its chapter's name, as the

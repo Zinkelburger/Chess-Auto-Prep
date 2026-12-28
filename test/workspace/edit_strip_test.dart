@@ -1,3 +1,4 @@
+import 'package:chess_auto_prep/chess/pgn/analysis_board.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/chess/pgn/line_moves.dart';
 import 'package:chess_auto_prep/storage/disk_problems.dart';
@@ -7,6 +8,8 @@ import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/document/document_saver.dart';
 import 'package:chess_auto_prep/workspace/document/document_session.dart';
 import 'package:chess_auto_prep/workspace/reading/edit_strip.dart';
+import 'package:chess_auto_prep/workspace/reading/strip_buttons.dart';
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -155,7 +158,7 @@ void main() {
       );
       final (first, last) = (mark('Brilliant move'), mark('Blunder'));
       final end = mark('Judge the position');
-      expect(first.width, greaterThan(glyphButtonWidth));
+      expect(first.width, greaterThan(glyphButtonExtent));
       expect(first.top, end.top, reason: 'all in one row');
       expect(end.right, lessThanOrEqualTo(490));
       final words = tester.getRect(find.text('??'));
@@ -169,7 +172,6 @@ void main() {
   ) async {
     editing.value = false;
     await pump(tester);
-    expect(find.text('Saved'), findsNothing);
     expect(find.byType(TextField), findsNothing);
     expect(find.byTooltip('Undo (Ctrl+Z)'), findsNothing);
   });
@@ -178,7 +180,6 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    expect(find.text('Saved'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text('!?'), findsOneWidget);
     await tester.tap(find.text('Done'));
@@ -232,7 +233,6 @@ void main() {
     addTearDown(other.dispose);
     await tester.pumpWidget(strip(other));
     await tester.pump();
-    expect(find.text('Read only'), findsOneWidget);
     expect(
       find.text(
         'This file opened to read: it is Latin-1. Save a copy to edit it '
@@ -243,17 +243,65 @@ void main() {
     expect(find.text('Save a copy'), findsOneWidget);
   });
 
-  testWidgets('a save in flight says so, and then that it is done', (
+  testWidgets('a change that saves says nothing, and moves nothing', (
     tester,
   ) async {
     await pump(tester);
+    String words() => [
+      for (final text in tester.widgetList<Text>(find.byType(Text))) text.data,
+    ].join('|');
+    double height() => tester.getSize(find.byType(EditStrip)).height;
+    final (said, high) = (words(), height());
     fixture.store.hold = true;
     edit('one');
     await tester.pump();
-    expect(find.text('Saving…'), findsOneWidget);
+    expect(fixture.saver.settled, isFalse);
+    expect((words(), height()), (said, high));
     fixture.store.releaseAll();
     await tester.pumpAndSettle();
-    expect(find.text('Saved'), findsOneWidget);
+    expect(fixture.saver.settled, isTrue);
+    expect(fixture.onDisk, contains('one'));
+    expect((words(), height()), (said, high));
+  });
+
+  testWidgets('a screen reader hears of a save that failed', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester);
+    fixture.store.saves.add(IoFailure(DiskProblem.full.sentence));
+    edit('one');
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.text('Could not save. The disk is full.')),
+      isSemantics(isLiveRegion: true),
+    );
+    expect(find.text('Retry save'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('an analysis board has nothing to say about saving', (
+    tester,
+  ) async {
+    await fixture.session.showAnalysisBoard(analysisBoard(side: Side.white));
+    fixture.session.playMove('e2e4');
+    await pump(tester);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.textContaining(RegExp('[Ss]ave')), findsNothing);
+  });
+
+  testWidgets('a mark is pressed while the move has it, and off where there '
+      'is no move', (tester) async {
+    await pump(tester);
+    StripButton good() => tester.widget(
+      find.ancestor(of: find.text('!'), matching: find.byType(StripButton)),
+    );
+    expect(good().onPressed, isNull);
+    fixture.session.cursor.goTo(sicilian);
+    await tester.pump();
+    expect(good().selected, isFalse);
+    expect(good().onPressed, isNotNull);
+    await tester.tap(find.text('!'));
+    await tester.pumpAndSettle();
+    expect(good().selected, isTrue);
   });
 
   testWidgets('a save that failed says what the user can act on, never the '
@@ -278,15 +326,14 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    final undo = find.widgetWithIcon(IconButton, Icons.undo);
+    final undo = find.widgetWithIcon(StripButton, Icons.undo);
     expect(find.byTooltip('Undo (Ctrl+Z)'), findsOneWidget);
-    expect(tester.widget<IconButton>(undo).onPressed, isNull);
+    expect(tester.widget<StripButton>(undo).onPressed, isNull);
     edit('one');
     await tester.pumpAndSettle();
     await tester.tap(undo);
     await tester.pumpAndSettle();
     expect(fixture.session.commentAt(sicilian), 'The Sicilian [%eval 0.30]');
-    expect(find.text('Saved'), findsOneWidget);
   });
 
   testWidgets('an undo that could not happen says so', (tester) async {
@@ -296,10 +343,10 @@ void main() {
     // The store refuses and names the revision the document already has: the
     // entry is out of date and there is nothing to take back through it.
     fixture.store.saves.add(Conflict(scriptedRevision(fixture.onDisk)));
-    await tester.tap(find.widgetWithIcon(IconButton, Icons.undo));
+    await tester.tap(find.widgetWithIcon(StripButton, Icons.undo));
     await tester.pumpAndSettle();
     expect(find.text('Nothing to undo right now'), findsOneWidget);
-    expect(find.text('Saved'), findsOneWidget);
+    expect(fixture.saver.settled, isTrue);
   });
 
   testWidgets('the answer to an undo goes with the next edit, and the strip '
@@ -308,7 +355,7 @@ void main() {
     edit('one');
     await tester.pumpAndSettle();
     fixture.store.saves.add(Conflict(scriptedRevision(fixture.onDisk)));
-    await tester.tap(find.widgetWithIcon(IconButton, Icons.undo));
+    await tester.tap(find.widgetWithIcon(StripButton, Icons.undo));
     await tester.pumpAndSettle();
     expect(find.text('Nothing to undo right now'), findsOneWidget);
     edit('two');
@@ -316,7 +363,7 @@ void main() {
     expect(find.text('Nothing to undo right now'), findsNothing);
     editing.value = false;
     await tester.pumpAndSettle();
-    expect(find.text('Saved'), findsNothing);
+    expect(tester.getSize(find.byType(EditStrip)).height, 0);
   });
 
   /// Somebody else writes the file, then this window saves over it.
@@ -393,7 +440,7 @@ void main() {
     await tester.tap(find.text('Reload and lose the words on screen'));
     await tester.pumpAndSettle();
     expect(fixture.session.chapter?.tree.children.first.san, 'e4');
-    expect(find.text('Saved'), findsOneWidget);
+    expect(find.text('The file changed on disk'), findsNothing);
   });
 
   testWidgets('Save a copy asks for a name and writes one', (tester) async {

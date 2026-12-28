@@ -25,9 +25,9 @@ rows behind that tab's gear; all of them write the same `Settings` value.
 A dialog 760 px wide and 600 px tall (`settingsDialogWidth`/`Height` in
 `ui/theme.dart`), both grown with the text and kept 24 px inside the window:
 title `Settings` with a close button (Esc), a `Search settings` field, a
-180 px list of places on the left, the chosen place's rows on the
-right, and a footer `Changes save automatically`, replaced in the error colour
-by the store's problem when a write fails. Search matches place names, row
+180 px list of places on the left and the chosen place's rows on the
+right. That a change is saved is not said; when a write fails, the store's
+problem is at the foot in the error colour. Search matches place names, row
 labels and hints across every place; nothing found reads `Nothing matches
 "<query>".` Each row is a label, an optional hint and one control (choice,
 typeable number stepper, switch, secret field, button or shown text). A hint
@@ -42,7 +42,9 @@ Places, in order:
 - **Training** — `New lines per sitting` (0–1000, default 10), `Reviews per
   sitting` (0–1000, default 0; `0 = all lines`), `Move delay` (200–2000 ms,
   step 100, default 700), `Replay missed moves` (on), `Rate difficulty
-  myself` (off; `Off: graded from your mistakes. On: 1–4 after each line.`).
+  myself` (off; `Off: graded from your mistakes. On: 1–4 after each line.`),
+  `Quiz markers` (off; `Mark the moves where a study’s training starts and
+  stops`; what it adds is in [study](study.md)).
   See [training](training.md).
 - **Engine** — `Analysis engine` (typeable choice: `Stockfish 19 (built in)`
   plus engines registered in Engine tournament that can analyse), `CPU cores`
@@ -188,7 +190,7 @@ be read is logged and left out.
   `engineLines`, `engineThreat`, `copyFilesIntoDocuments`, `opponentModel`
   (`maia` or `dsc`), `opponentElo`,
   `coverOnceIn`, `expectimax`, `explorer`, `puzzles`, `autoAdvance`,
-  `training`, `myGameSpeeds`, `updates` (switches,
+  `training`, `quizMarkers`, `myGameSpeeds`, `updates` (switches,
   last check, skipped version), `workspaceLayouts`, `openTabs` (the files
   in tabs), `lastPlace` (where the
   window was, which the next launch opens on), `engineOn` (the board's

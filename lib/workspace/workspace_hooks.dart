@@ -69,7 +69,8 @@ final class WorkspaceHooks {
   /// Turns the card of a mode whose switch has `Train` too; null elsewhere.
   final ValueChanged<CardSide>? onTurn;
 
-  /// Whether editing offers the quiz markers a study's training reads.
+  /// Whether editing offers the quiz markers a study's training reads, once
+  /// they are asked for in the settings.
   final bool studyTools;
 
   /// Whether Repertoires is on Train: the Analysis tab has the engine, and

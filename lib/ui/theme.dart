@@ -441,13 +441,10 @@ const workspaceMinWidth =
 /// other.
 const editStripBreak = 320.0;
 
-/// The room its tools need on one line: undo and redo, the marks, and
-/// whether the words are saved.
-const editToolsBreak = 400.0;
-
-/// One of the glyph buttons in the edit strip.
-const glyphButtonWidth = 30.0;
-const glyphButtonHeight = 28.0;
+/// One of the buttons in the edit strip, a square, and the corner of the
+/// outline they share, which is that of the note's box under them.
+const glyphButtonExtent = 28.0;
+const glyphButtonRadius = 4.0;
 
 /// What the dividers between panes look like: the outline colour, the
 /// accent while one is being dragged.
