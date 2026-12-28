@@ -20,7 +20,7 @@ import 'bughouse_lab.dart';
 /// running text, each variation an indented block right after the move it
 /// replaces, hand edits in muted ink where they were made. Clicking a move
 /// puts the board there and the other board where it was then; the four
-/// step buttons are under it. The list takes the height its parent leaves.
+/// step buttons are under it, in the same box. The list takes the height its parent leaves.
 class BoardMoves extends StatelessWidget {
   const BoardMoves({super.key, required this.lab, required this.board});
 
@@ -34,53 +34,58 @@ class BoardMoves extends StatelessWidget {
     final ahead = line.mainChild(board, at) != null;
     final scheme = Theme.of(context).colorScheme;
     final focused = lab.focus == board && !lab.single;
-    final list = Container(
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLowest,
+    return Material(
+      color: scheme.surfaceContainerLowest,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: focused ? activePaneBorder : scheme.outline),
         borderRadius: BorderRadius.circular(readingCardRadius),
-        border: Border.all(color: focused ? activePaneBorder : scheme.outline),
       ),
       clipBehavior: Clip.antiAlias,
-      child: _MoveText(lab: lab, board: board),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(child: list),
-        const SizedBox(height: Space.xs),
-        Row(
-          children: [
-            _step(
-              AppIcons.first,
-              AppKey.firstMove,
-              'First move',
-              at != null,
-              () => lab.goTo(board, null),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _MoveText(lab: lab, board: board),
+          ),
+          const Divider(height: 1),
+          SizedBox(
+            height: navRowHeight,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                _step(
+                  AppIcons.first,
+                  AppKey.firstMove,
+                  'First move',
+                  at != null,
+                  () => lab.goTo(board, null),
+                ),
+                _step(
+                  AppIcons.previous,
+                  AppKey.stepBack,
+                  'Back',
+                  at != null,
+                  () => lab.stepOn(board, -1),
+                ),
+                _step(
+                  AppIcons.next,
+                  AppKey.stepForward,
+                  'Forward',
+                  ahead,
+                  () => lab.stepOn(board, 1),
+                ),
+                _step(
+                  AppIcons.last,
+                  AppKey.lastMove,
+                  'Last move',
+                  ahead,
+                  () => lab.goTo(board, line.lineOf(board).last),
+                ),
+              ],
             ),
-            _step(
-              AppIcons.previous,
-              AppKey.stepBack,
-              'Back',
-              at != null,
-              () => lab.stepOn(board, -1),
-            ),
-            _step(
-              AppIcons.next,
-              AppKey.stepForward,
-              'Forward',
-              ahead,
-              () => lab.stepOn(board, 1),
-            ),
-            _step(
-              AppIcons.last,
-              AppKey.lastMove,
-              'Last move',
-              ahead,
-              () => lab.goTo(board, line.lineOf(board).last),
-            ),
-          ],
-        ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 

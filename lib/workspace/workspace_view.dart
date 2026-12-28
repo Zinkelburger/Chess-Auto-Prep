@@ -203,7 +203,10 @@ class _ReadingCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(0, Space.l, Space.l, Space.l),
       child: Material(
         color: Theme.of(context).colorScheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(readingCardRadius),
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: Theme.of(context).colorScheme.outline),
+          borderRadius: BorderRadius.circular(readingCardRadius),
+        ),
         clipBehavior: Clip.antiAlias,
         child: LayoutBuilder(
           builder: (context, card) => Column(
@@ -343,8 +346,10 @@ class _Tabbed extends StatelessWidget {
             listenable: tabs,
             builder: (context, _) => Column(
               children: [
-                PaneTabStrip(tabs: tabs, connected: true),
-                const Divider(height: 1),
+                PaneTabStrip(
+                  tabs: tabs,
+                  page: Theme.of(context).colorScheme.surfaceContainerLowest,
+                ),
                 Expanded(
                   child: _VisibleBody(
                     workspace: workspace,

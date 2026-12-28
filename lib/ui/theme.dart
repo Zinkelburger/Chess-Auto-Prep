@@ -202,10 +202,9 @@ const engineSwitchHeight = 18.0;
 const engineRowHeight = 28.0;
 const engineScoreWidth = 54.0;
 
-/// The tab strip at the top of a pane whose content the user can switch —
-/// Moves, Replies, Search in the reading card: the tabs share its width,
-/// each one a target as big as a button, the chosen one filled. The line
-/// is what shows where a dragged tab will land.
+/// The strip of tabs over the window and at the top of a pane: how far a tab
+/// is from its top, the corners of the chosen one, and the line that shows
+/// where a dragged tab will land.
 const paneTabHeight = 34.0;
 
 /// What a line of the small body text takes, in a row that grows with larger
@@ -216,6 +215,14 @@ const paneTabMaxWidth = 220.0;
 const paneTabCloseSize = 26.0;
 const paneTabRadius = 6.0;
 const paneTabUnderline = 2.0;
+
+/// The dot of a tab with unsaved changes, in the place of its close button.
+const unsavedDotSize = 8.0;
+
+/// The arrows at the ends of a strip that scrolls, and how long one of them
+/// takes to turn it.
+const tabArrowWidth = 28.0;
+const tabSlide = Duration(milliseconds: 120);
 
 /// The Audit tab's controls, its status and a finding or two; in a lower
 /// pane they scroll as one.

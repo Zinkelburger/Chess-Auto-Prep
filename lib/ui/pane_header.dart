@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'list_fold.dart';
 import 'list_sizes.dart';
 import 'theme.dart';
 
@@ -27,7 +28,8 @@ class PaneHeader extends StatelessWidget {
   /// Right after the name: what is done to the whole list (`⋯`).
   final List<Widget> actions;
 
-  /// At the end of the line, after [actions].
+  /// At the end of the line, after [actions]; only the `«` that hides the
+  /// column ([ListFold]) comes after it.
   final Widget? trailing;
 
   @override
@@ -66,6 +68,7 @@ class PaneHeader extends StatelessWidget {
             const SizedBox(width: Space.xs),
             trailing,
           ],
+          const ListFoldButton(),
         ],
       ),
     ),

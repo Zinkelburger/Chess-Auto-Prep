@@ -70,6 +70,7 @@ final class DocumentTabs {
       ..unsavedIn = _drafts.unsavedIn
       ..parkedIn = (path) => _drafts.parked(path)?.draft;
     session.anyChange.addListener(_follow);
+    session.persistedChanges.addListener(_listed);
     store.addListener(_fileChanged);
     requests.addListener(_follow);
     requests.viewer.addListener(_listed);
@@ -296,13 +297,14 @@ final class DocumentTabs {
           start: parts[at],
           hint: page == null ? null : _words.whole(page),
           closes: open.length > 1 || page == null || !_untouched(page),
+          unsaved: page != null && _drafts.unsaved(page),
         ),
       );
     }
   }
 
-  /// The viewer's list may call its files something else now. When it heard
-  /// of a new document first, [_follow] names the row.
+  /// The viewer's list may call its files something else now, or a save has
+  /// ended. Heard of before a new document, [_follow] names the row.
   void _listed() {
     if ((session.source ?? session.analysisPage) == _shown) _name();
   }
@@ -352,7 +354,10 @@ final class DocumentTabs {
       _left = false;
     }
     _sync();
-    if (page.source case final source?) _drafts.oneDraft(page, source, arrived);
+    if (page.source case final source?) {
+      _drafts.oneDraft(page, source, arrived);
+      _name();
+    }
     if (arrived && left != null && left.gone) {
       unawaited(_afterDeleted(left, emptyIsNew: isNew));
     }
@@ -989,6 +994,7 @@ final class DocumentTabs {
     _disposed = true;
     UndoReach.release(this);
     session.anyChange.removeListener(_follow);
+    session.persistedChanges.removeListener(_listed);
     store.removeListener(_fileChanged);
     requests.removeListener(_follow);
     requests.viewer.removeListener(_listed);

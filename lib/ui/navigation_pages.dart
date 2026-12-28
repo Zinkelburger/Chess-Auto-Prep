@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'column_top.dart';
+import 'list_fold.dart';
 import 'list_sizes.dart';
-import 'text_scale.dart';
+import 'pane_tabs.dart';
 import 'theme.dart';
 
 /// The repertoires and the chapters of the open one, two pages of one column.
@@ -69,32 +70,27 @@ class _NavigationPagesState extends State<NavigationPages> {
       // By the width of its word, so that large text cuts neither, and as the
       // chosen one, so that choosing moves neither.
       flex: wordsWidth(context, label, chosen).round(),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          vertical: paneTabInset,
-          horizontal: columnTabInset,
-        ),
-        child: Semantics(
+      child: Semantics(
+        selected: selected,
+        button: true,
+        child: TabFace(
           selected: selected,
-          child: Tooltip(
-            message: label,
-            excludeFromSemantics: true,
-            child: TextButton(
-              onPressed: () => _select(index),
-              style: TextButton.styleFrom(
-                foregroundColor: selected
-                    ? scheme.onSurface
-                    : scheme.onSurfaceVariant,
-                backgroundColor: selected ? scheme.surfaceContainerHigh : null,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(paneTabRadius),
+          onTap: () => _select(index),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: columnActionInset),
+            child: Center(
+              child: Tooltip(
+                message: label,
+                excludeFromSemantics: true,
+                child: Text(
+                  label,
+                  style: (selected ? chosen : words)?.copyWith(
+                    color: selected ? scheme.onSurface : null,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: Space.xs),
-                minimumSize: Size(0, paneTabExtent(context) - 2 * paneTabInset),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                textStyle: selected ? chosen : words,
               ),
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
           ),
         ),
@@ -103,23 +99,22 @@ class _NavigationPagesState extends State<NavigationPages> {
   }
 
   /// Whether the action stands beside the tabs in a column [width] wide: by
-  /// the room its longest usual words need and not by what it says now, so
-  /// that it does not change places as it counts.
+  /// the room its shortest words need and not by what it says now, so that it
+  /// does not change places as it counts.
   bool _beside(BuildContext context, double width) {
     final words = Theme.of(
       context,
     ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600);
-    double wide(String label, double around) =>
-        wordsWidth(context, label, words) + 2 * around;
-    return _start +
-            wide(widget.listLabel, Space.xs + columnTabInset) +
-            wide('Chapters', Space.xs + columnTabInset) +
-            wide('Review 10', columnActionInset) +
+    double wide(String label) =>
+        wordsWidth(context, label, words) + 2 * columnActionInset;
+    return wide(widget.listLabel) +
+            wide('Chapters') +
+            Space.s +
+            wide('Review') +
+            ListFold.widthOf(context) +
             Space.xs <=
         width;
   }
-
-  static const _start = Space.xs + columnTabInset;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -138,37 +133,45 @@ class _NavigationPagesState extends State<NavigationPages> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // The pane tabs' height and inset, so the column's tabs line up with
-        // the document tabs beside them.
-        Padding(
-          padding: const EdgeInsets.only(left: _start, right: Space.xs),
-          child: SizedBox(
-            height: paneTabExtent(context),
+        TabBand(
+          child: Padding(
+            padding: const EdgeInsets.only(right: Space.xs),
             child: Row(
               children: [
-                if (beside) tabs else Flexible(child: tabs),
-                if (beside)
-                  if (widget.action case final action?)
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: action,
-                      ),
-                    ),
+                Expanded(
+                  child: Row(
+                    children: [
+                      if (beside) tabs else Flexible(child: tabs),
+                      if (beside)
+                        if (widget.action case final action?)
+                          Expanded(
+                            child: Container(
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.only(left: Space.s),
+                              child: action,
+                            ),
+                          ),
+                    ],
+                  ),
+                ),
+                const ListFoldButton(),
               ],
             ),
           ),
         ),
-        const Divider(height: 1),
         ?widget.over,
         Expanded(
-          child: IndexedStack(
-            index: _selected,
-            sizing: StackFit.expand,
-            children: [
-              ExcludeFocus(excluding: _selected != 0, child: widget.list),
-              ExcludeFocus(excluding: _selected != 1, child: widget.outline),
-            ],
+          // The tabs' line has the way to hide them both.
+          child: ListFold(
+            hide: null,
+            child: IndexedStack(
+              index: _selected,
+              sizing: StackFit.expand,
+              children: [
+                ExcludeFocus(excluding: _selected != 0, child: widget.list),
+                ExcludeFocus(excluding: _selected != 1, child: widget.outline),
+              ],
+            ),
           ),
         ),
         if (!beside)

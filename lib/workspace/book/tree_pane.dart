@@ -7,6 +7,7 @@ import '../../chess/pgn/move_label.dart' show numberedMoves;
 import '../../ui/app_icons.dart';
 import '../../ui/app_keys.dart';
 import '../../ui/list_message.dart';
+import '../../ui/list_row.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/move_notation.dart';
 import '../../ui/theme.dart';
@@ -289,33 +290,38 @@ class _MoveRow extends StatelessWidget {
         onHover: onHover,
         onLeave: onLeave,
         onTap: onTap,
-        child: SizedBox(
-          height: replyRowHeight,
-          child: Row(
-            children: [
-              const SizedBox(width: Space.m),
-              SizedBox(width: explorerMoveWidth, child: _move(context, scheme)),
-              SizedBox(
-                width: treeLinesWidth,
-                child: Text(
-                  '${row.lines}',
-                  textAlign: TextAlign.right,
-                  style: muted,
+        child: RowLine(
+          child: SizedBox(
+            height: replyRowHeight,
+            child: Row(
+              children: [
+                const SizedBox(width: Space.m),
+                SizedBox(
+                  width: explorerMoveWidth,
+                  child: _move(context, scheme),
                 ),
-              ),
-              const SizedBox(width: Space.m),
-              ..._lastColumns(
-                goesOn,
-                Text(
-                  row.goesOn,
-                  style: muted,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                SizedBox(
+                  width: treeLinesWidth,
+                  child: Text(
+                    '${row.lines}',
+                    textAlign: TextAlign.right,
+                    style: muted,
+                  ),
                 ),
-                _files(context),
-              ),
-              const SizedBox(width: Space.m),
-            ],
+                const SizedBox(width: Space.m),
+                ..._lastColumns(
+                  goesOn,
+                  Text(
+                    row.goesOn,
+                    style: muted,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  _files(context),
+                ),
+                const SizedBox(width: Space.m),
+              ],
+            ),
           ),
         ),
       ),

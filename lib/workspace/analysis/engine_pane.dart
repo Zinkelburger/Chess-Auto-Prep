@@ -218,6 +218,7 @@ class _Header extends StatelessWidget {
       height: engineBarHeight,
       child: Row(
         children: [
+          const SizedBox(width: Space.s),
           Tooltip(
             message: analysis.enabled ? 'Turn engine off' : 'Turn engine on',
             child: Semantics(

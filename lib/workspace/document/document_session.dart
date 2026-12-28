@@ -237,6 +237,17 @@ final class DocumentSession extends ChangeNotifier {
   /// Whether the file on the board has edits that are not on disk.
   bool get hasHeldEdits => _held != null;
 
+  /// Whether it has edits the user still has to do something about: held
+  /// ones, and ones a save could not put in the file. Not the moment a save
+  /// that goes well takes.
+  bool get hasUnsavedEdits =>
+      hasHeldEdits ||
+      _source != null &&
+          switch (_saver.state) {
+            SaveFailed() || SaveStopped() || SaveConflict() => true,
+            _ => false,
+          };
+
   /// How the last held edits ended; null when the document on screen was
   /// put up with none to drop.
   HeldEditsEnded? get heldEditsEnded => _ended;

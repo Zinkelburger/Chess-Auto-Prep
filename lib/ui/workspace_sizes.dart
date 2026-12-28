@@ -32,10 +32,10 @@ const engineLeastRows = 2;
 const navToolsWidth = 104.0;
 
 /// Every tab is laid out to fit [toolPaneMinWidth]; panes side by side stand
-/// one above the other in a card without that width for each. The gap between
+/// one above the other in a card without that width for each. The line between
 /// two is their divider.
 const toolPaneMinWidth = 240.0;
-const paneGap = Space.s;
+const paneGap = paneDividerWidth;
 
 /// A tool opened under a pane takes the larger part of the height: it has a
 /// bar and a button to show before its list, and the moves scroll anyway.
@@ -51,10 +51,8 @@ const paneMinHeight = 140.0;
 /// its start, and the whole of it is a hover away.
 const documentTabMaxWidth = 180.0;
 
-/// The narrowest a document's tab gets before the row shows fewer of them,
-/// and the button that lists the rest.
+/// The narrowest a document's tab gets before the row scrolls.
 const documentTabMinWidth = 112.0;
-const moreTabsWidth = 44.0;
 
 /// The scrollbar kept in sight where a pane holds more than it shows: a thin
 /// grey bar just inside the edge.

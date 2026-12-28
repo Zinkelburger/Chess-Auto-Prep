@@ -48,9 +48,28 @@ void revealRow(
   scroll.jumpTo(to.clamp(0.0, max(0.0, count * extent - view)));
 }
 
+/// The hairline that ends a row of a list, drawn over the row's last pixel so
+/// that it takes no room.
+class RowLine extends StatelessWidget {
+  const RowLine({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    position: DecorationPosition.foreground,
+    decoration: BoxDecoration(
+      border: Border(
+        bottom: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
+    ),
+    child: child,
+  );
+}
+
 /// One row of a list: a fixed height, the whole row a click target, the
 /// selected row filled in Selection Grey and lines picked among several
-/// tinted. With a [menu], the row ends in its `⋯` button, and a right click
+/// tinted, a hairline between it and the next. With a [menu], the row ends in its `⋯` button, and a right click
 /// or Shift+F10 opens the same menu.
 ///
 /// The `⋯` shows on the row the pointer or the keyboard is on and on the
@@ -204,7 +223,10 @@ class _ListRowState extends State<ListRow> {
         ),
       );
     }
-    return Semantics(selected: widget.selected, child: row);
+    return Semantics(
+      selected: widget.selected,
+      child: RowLine(child: row),
+    );
   }
 }
 

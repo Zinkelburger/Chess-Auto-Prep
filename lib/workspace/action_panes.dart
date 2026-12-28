@@ -105,7 +105,7 @@ class _Grid extends StatelessWidget {
   };
 }
 
-/// Two panes at the split's share, with the gap between them as the
+/// Two panes at the split's share, with the line between them as the
 /// divider: dragged, it moves the share, which the layout keeps. Panes side
 /// by side with less than their least width stand one above the other for as
 /// long as the card is that narrow; the layout keeps how they were arranged.
@@ -152,7 +152,12 @@ class _Split extends StatelessWidget {
                   height: across ? null : first,
                   child: _Grid(panes: panes, node: node.first),
                 ),
-                const SizedBox.square(dimension: paneGap),
+                SizedBox.square(
+                  dimension: paneGap,
+                  child: ColoredBox(
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
+                ),
                 Expanded(
                   child: _Grid(panes: panes, node: node.second),
                 ),
@@ -163,10 +168,10 @@ class _Split extends StatelessWidget {
                 'pane-divider-${node.first.indices.first}-'
                 '${node.second.indices.first}',
               ),
-              left: across ? first : 0,
-              top: across ? 0 : first,
-              width: across ? paneGap : room.maxWidth,
-              height: across ? room.maxHeight : paneGap,
+              left: across ? first - paneDividerGrab : 0,
+              top: across ? 0 : first - paneDividerGrab,
+              width: across ? paneGap + 2 * paneDividerGrab : room.maxWidth,
+              height: across ? room.maxHeight : paneGap + 2 * paneDividerGrab,
               child: MouseRegion(
                 cursor: across
                     ? SystemMouseCursors.resizeColumn
@@ -253,7 +258,6 @@ class _Pane extends StatelessWidget {
   Widget build(BuildContext context) {
     final layout = panes.layout;
     final tabs = layout.pane(index);
-    final scheme = Theme.of(context).colorScheme;
     final drag = panes.drag;
     if (_isPage(layout)) {
       return KeyedSubtree(
@@ -272,20 +276,10 @@ class _Pane extends StatelessWidget {
         // pane's surface rather than something beneath it.
         child: Material(
           key: ValueKey('action-pane-$index'),
-          color: scheme.surfaceContainerLowest,
-          shape: RoundedRectangleBorder(
-            side: BorderSide(
-              color: layout.active == index && layout.count > 1
-                  ? activePaneBorder
-                  : scheme.outlineVariant,
-            ),
-            borderRadius: BorderRadius.circular(readingCardRadius),
-          ),
-          clipBehavior: Clip.antiAlias,
+          color: Theme.of(context).colorScheme.surfaceContainerLowest,
           child: Column(
             children: [
               _PaneHeader(panes: panes, index: index),
-              const Divider(height: 1),
               Expanded(
                 child: Stack(
                   fit: StackFit.expand,
@@ -361,22 +355,21 @@ class _PaneHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final menu = _PaneMenu(
+      layout: panes.layout,
+      actions: panes.actions,
+      index: index,
+    );
     return ColoredBox(
-      color: scheme.surfaceContainerLow,
-      child: Row(
-        children: [
-          Expanded(
-            child: _StripTarget(
-              panes: panes,
-              index: index,
-              strip: panes.layout.isEmpty(index)
-                  ? SizedBox(height: paneTabExtent(context))
-                  : _Strip(panes: panes, index: index),
-            ),
-          ),
-          _PaneMenu(layout: panes.layout, actions: panes.actions, index: index),
-        ],
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      child: _StripTarget(
+        panes: panes,
+        index: index,
+        strip: panes.layout.isEmpty(index)
+            ? TabBand(
+                child: Align(alignment: Alignment.centerLeft, child: menu),
+              )
+            : _Strip(panes: panes, index: index, menu: menu),
       ),
     );
   }
@@ -424,10 +417,11 @@ class _StripTarget extends StatelessWidget {
 }
 
 class _Strip extends StatelessWidget {
-  const _Strip({required this.panes, required this.index});
+  const _Strip({required this.panes, required this.index, required this.menu});
 
   final _Panes panes;
   final int index;
+  final Widget menu;
 
   List<AppAction> _tabActions(WorkspaceTab tab) {
     final layout = panes.layout;
@@ -449,8 +443,9 @@ class _Strip extends StatelessWidget {
     final layout = panes.layout;
     return PaneTabStrip(
       tabs: layout.pane(index),
-      connected: true,
-      showAdd: false,
+      active: layout.active == index,
+      page: Theme.of(context).colorScheme.surfaceContainerLowest,
+      add: menu,
       closeButtons: false,
       onClose: (tab) => layout.closeTab(index, tab),
       onSelect: (tab) => layout.show(index, tab),

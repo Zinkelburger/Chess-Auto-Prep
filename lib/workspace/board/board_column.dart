@@ -77,8 +77,15 @@ class _BoardAndCounterState extends State<BoardAndCounter> {
     listenable: widget.analysis,
     builder: (context, _) => widget.quiet && !widget.analysis.enabled
         ? const SizedBox.shrink()
-        : ShownScrollbars(
-            child: SingleChildScrollView(child: widget.engine(_engineSettings)),
+        : Align(
+            alignment: Alignment.topCenter,
+            child: _EngineBox(
+              child: ShownScrollbars(
+                child: SingleChildScrollView(
+                  child: widget.engine(_engineSettings),
+                ),
+              ),
+            ),
           ),
   );
 
@@ -110,6 +117,27 @@ class _BoardAndCounterState extends State<BoardAndCounter> {
       engine: engine,
     ),
     child: widget.engineAsks == 0 ? null : _engine(),
+  );
+}
+
+/// The engine's outline, around as much of its room as it takes: drawn over
+/// its last pixels, so that its rows are where they were.
+class _EngineBox extends StatelessWidget {
+  const _EngineBox({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    position: DecorationPosition.foreground,
+    decoration: BoxDecoration(
+      border: Border.all(color: Theme.of(context).colorScheme.outline),
+      borderRadius: BorderRadius.circular(readingCardRadius),
+    ),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(readingCardRadius),
+      child: child,
+    ),
   );
 }
 
