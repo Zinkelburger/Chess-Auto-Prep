@@ -73,7 +73,7 @@ final class _DocumentPage {
   bool get isBlank => board?.isBlank() ?? false;
 
   static KeptBoard emptyBoard() =>
-      KeptBoard(boards.analysisBoard(side: Side.white));
+      KeptBoard(board_texts.analysisBoard(side: Side.white));
 
   /// Whether this, an empty board, may be taken into any mode: not one the
   /// user asked for, nor a person's.
@@ -145,9 +145,9 @@ final class _TabWords {
   /// `Analysis`, or the first `Analysis 2` none of [pages] has.
   String boardName(Iterable<_DocumentPage> pages) {
     final taken = {for (final page in pages) _ownName(page)};
-    var name = boards.analysisBoardName;
+    var name = board_texts.analysisBoardName;
     for (var n = 2; taken.contains(name); n++) {
-      name = '${boards.analysisBoardName} $n';
+      name = '${board_texts.analysisBoardName} $n';
     }
     return name;
   }

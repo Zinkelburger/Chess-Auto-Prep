@@ -5,6 +5,7 @@ import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/game_tree.dart';
 import '../../storage/document_ref.dart';
 import '../../storage/edit_scope.dart';
+import '../../storage/operation_id.dart';
 import 'document_projection.dart';
 
 /// One held edit: what was shown before it and after it, and what it alone
@@ -141,14 +142,17 @@ final class HeldEdits {
 }
 
 /// The analysis board as the session keeps it: its moves, where
-/// the user was on it, and its earlier versions for undo. No file holds any
-/// of this, so it lives as long as the window, and a file opened in its
-/// place leaves it here to go back to.
+/// the user was on it, and its earlier versions for undo. No file of the
+/// user's holds any of this; a file opened in its place leaves it here to go
+/// back to. The app keeps what is on it by [id] for the next launch.
 ///
 /// Only the session touches it; it is a part of the session's state, kept
 /// apart so the session's own fields stay about the document that is up.
 final class KeptBoard {
-  KeptBoard(this.chapter);
+  KeptBoard(this.chapter, {String? id}) : id = id ?? newOperationId();
+
+  /// What it is kept under from one launch to the next.
+  final String id;
 
   /// How many edits undo can take back.
   static const undoDepth = 200;

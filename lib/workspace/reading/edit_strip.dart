@@ -328,7 +328,7 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
     DocumentSession(isScratch: true, :final chapter?)
         when isBlankBoard(chapter) =>
       const SizedBox.shrink(),
-    DocumentSession(isScratch: true) => const _Notice('Not saved'),
+    DocumentSession(isScratch: true) => const _Notice('Not in a file'),
     DocumentSession(hasHeldEdits: true, readOnly: _?) => const _Notice(
       'Unsaved changes · this file is read-only',
     ),

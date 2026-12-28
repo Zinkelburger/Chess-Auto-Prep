@@ -17,6 +17,7 @@ import '../workspace/document/save_copy.dart';
 import '../workspace/document/session_results.dart';
 import '../workspace/search/fill_states.dart';
 import '../workspace/workspace.dart';
+import 'board_memory.dart';
 import 'environment.dart';
 import 'exit_guard.dart';
 import 'full_screen.dart';
@@ -125,6 +126,7 @@ final class AppParts {
     session.snapshot();
     final drafts = _started ? _drafts : null;
     await drafts?.settle();
+    if (_started) _boards?.flush();
     final pending = await env.pendingWrites.settle();
     // A producer can leave a fresh checkpoint while its write is settling.
     final kept = await drafts?.settle();
@@ -264,7 +266,8 @@ final class AppParts {
     unawaited(_startUpdates());
     await _workspace.start();
     if (_disposed) return;
-    _bringTabsBack();
+    await _bringTabsBack();
+    if (_disposed) return;
     // The mode is put up at once; its file is read behind the window, so a
     // large or unreachable file never holds the window back. The
     // person open in Players has their games read once it is on screen.
@@ -277,10 +280,14 @@ final class AppParts {
   }
 
   /// The tabs of the last run, unread. One whose file is gone or cannot be
-  /// read is taken away again once the disk has said so.
-  void _bringTabsBack() {
+  /// read is taken away again once the disk has said so. The analysis boards
+  /// are read first: they are the app's own, and small.
+  Future<void> _bringTabsBack() async {
+    final boards = await _boards?.load();
+    if (_disposed) return;
     final files = settings.value.openTabs;
-    requests.documents.bringBack(files);
+    requests.documents.bringBack(files, boards: boards ?? const []);
+    _boards?.start();
     players.nameTabs();
     for (final file in files) {
       final path = file.path;
@@ -306,6 +313,17 @@ final class AppParts {
     session: session,
   );
 
+  /// The analysis boards in the tabs, kept for the next launch.
+  late final _boards = switch (env.analysisBoards) {
+    final store? => BoardMemory(
+      store: store,
+      documents: requests.documents,
+      session: session,
+      pending: env.pendingWrites,
+    ),
+    null => null,
+  };
+
   /// Starts the update checks and says once when the last install failed.
   Future<void> _startUpdates() async {
     final updates = this.updates;
@@ -320,7 +338,9 @@ final class AppParts {
   void windowLeft() {
     unawaited(saver.flush());
     _place.flush();
-    if (_started) unawaited(_drafts?.settle());
+    if (!_started) return;
+    _boards?.flush();
+    unawaited(_drafts?.settle());
   }
 
   /// Stops producers before the exit guard drains accepted durable work.
@@ -397,6 +417,7 @@ final class AppParts {
     _training.dispose();
     if (_started) _drafts?.dispose();
     _place.dispose();
+    if (_started) _boards?.dispose();
     requests.dispose();
     _workspace.dispose();
     // The explorer in the workspace listens to the databases.
