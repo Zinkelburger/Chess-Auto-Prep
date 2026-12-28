@@ -205,7 +205,7 @@ void main() {
     expect(run.registryBusy, isFalse);
     store.failSaveEngines = null;
     await run.keepEngines([engine]);
-    expect(run.engineReport, 'Engine settings saved.');
+    expect(run.engineReport, isNull);
     expect(run.engines.single.name, 'Club engine');
   });
 

@@ -23,15 +23,9 @@ import 'puzzle_trainer.dart';
 /// Nothing on it moves when the feedback changes: each line keeps its
 /// height whether it has words in it or not.
 class PuzzlePane extends StatelessWidget {
-  const PuzzlePane({
-    super.key,
-    required this.trainer,
-    this.onAnalyze,
-    this.available = 0,
-  });
+  const PuzzlePane({super.key, required this.trainer, this.onAnalyze});
 
   final PuzzleTrainer trainer;
-  final int available;
 
   /// Opens the puzzle's game with the engine on, once the answer is on
   /// view: the host owns the tabs and the engine.
@@ -52,7 +46,7 @@ class PuzzlePane extends StatelessWidget {
             trainer: trainer,
             recap: recap,
           ),
-          (null, null) => _Idle(trainer: trainer, available: available),
+          (null, null) => _Idle(trainer: trainer),
         };
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
@@ -69,17 +63,16 @@ class PuzzlePane extends StatelessWidget {
 }
 
 class _Idle extends StatelessWidget {
-  const _Idle({required this.trainer, required this.available});
+  const _Idle({required this.trainer});
   final PuzzleTrainer trainer;
-  final int available;
 
-  /// One quiet line, no heading: the list column already says how to get
-  /// puzzles, so with none to play there is nothing to add here.
+  /// Nothing but the way out of a sitting that is waiting: the list column
+  /// has the button that plays, and says how to get puzzles.
   @override
   Widget build(BuildContext context) {
     if (trainer.run != null) {
       return ListMessage(
-        'Session paused; your results are kept.',
+        'Session paused.',
         inset: 0,
         action: TextButton(
           onPressed: trainer.end,
@@ -87,13 +80,7 @@ class _Idle extends StatelessWidget {
         ),
       );
     }
-    if (available == 0) return const SizedBox.shrink();
-    return ListMessage(
-      available == 1
-          ? '1 puzzle ready to play.'
-          : '$available puzzles ready to play.',
-      inset: 0,
-    );
+    return const SizedBox.shrink();
   }
 }
 

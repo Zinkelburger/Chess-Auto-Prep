@@ -140,7 +140,8 @@ A study's quiz markers narrow a line: the moves before the one marked
 **Start quiz from this move** (`[%tstart]`) play themselves, and the drill
 stops after the one marked **End quiz after this move** (`[%tend]`). A
 line without markers is drilled whole; an end marked before the start is
-ignored.
+ignored. Markers are put on with Settings ▸ Training ▸ `Quiz markers` on (see
+[Study](study.md)); those a file has count either way.
 
 Sittings fix their set when started; a line paused meanwhile is passed over.
 What each line asks is what its file gives: a move corrected on Edit, in the

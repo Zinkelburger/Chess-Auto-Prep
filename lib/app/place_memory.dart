@@ -52,6 +52,7 @@ final class PlaceMemory {
       _kept = SavedPlace(
         mode: onList && requests.onPage ? requests.place.mode : kept.mode,
         path: kept.path,
+        board: kept.board,
         section: kept.section,
         game: kept.game,
         player: player,
@@ -75,6 +76,7 @@ final class PlaceMemory {
         kept != null &&
         place.mode == kept.mode &&
         place.path == kept.path &&
+        place.board == kept.board &&
         place.section == kept.section &&
         place.player == kept.player &&
         listEquals(_files(tabs), _files(_tabs));
@@ -82,8 +84,8 @@ final class PlaceMemory {
     if (!sameFile) flush();
   }
 
-  static List<(String?, String?, String)> _files(List<SavedPlace> tabs) => [
-    for (final tab in tabs) (tab.path, tab.section, tab.mode),
+  static List<Object> _files(List<SavedPlace> tabs) => [
+    for (final tab in tabs) (tab.path, tab.board, tab.section, tab.mode),
   ];
 
   /// Writes the place now, rather than when the stepping stops: the window

@@ -22,8 +22,9 @@ final class MoveEntry {
   final words = TextEditingController();
   final focus = FocusNode(debugLabel: 'typed move');
 
-  /// Whether the box is up: from a move's first letter until the move is
-  /// played, its words are gone, or the keys go elsewhere.
+  /// Whether the box is up: from a move's first letter, or the key that asks
+  /// for it ([ask]), until the move is played, its words are gone, or the keys
+  /// go elsewhere.
   final open = ValueNotifier(false);
   late final Listenable _changes = Listenable.merge([words, open]);
 
@@ -115,6 +116,28 @@ final class MoveEntry {
     close();
   }
 
+  /// The box up with the keys in it before anything is typed; false while
+  /// the board takes no move. Up already, it keeps its words.
+  bool ask() {
+    if (!_takesMoves) return false;
+    open.value = true;
+    focus.requestFocus();
+    return true;
+  }
+
+  /// Whether the box has the keys and no words: the arrows have no caret to
+  /// move there and stay the board's.
+  bool get waits => focus.hasFocus && words.text.isEmpty;
+
+  /// Whether an F pressed now may be a move's first letter. The position is
+  /// not known while the last move is on its way to the board.
+  bool get mayStartWithF {
+    final position = _position;
+    return _takesMoves &&
+        position != null &&
+        (_settling || readTypedMove(position, 'f') is! NoMatch);
+  }
+
   /// [character] after the words, in the box, which it brings up.
   void type(String character) {
     if (_settling) {
@@ -154,7 +177,7 @@ final class MoveEntry {
 
   /// Whether [event] makes the F pressed just before it the first letter of
   /// a move (`f4`, `fxe5`) rather than the key that flips the board, which
-  /// [turnBack] undoes before the move is played on it.
+  /// [turnBack] calls off or undoes before the move is played on it.
   bool takesAfterF(KeyEvent event, {required VoidCallback turnBack}) {
     final position = _position;
     final letter = _characterOf(event);
@@ -405,7 +428,7 @@ class _MoveFieldState extends State<MoveField> with ListeningState<MoveField> {
     widget.entry._keyAt = event.timeStamp;
     if (_typed(event)) return KeyEventResult.handled;
     if (AppKey.playMove.accepts(event)) {
-      _enter(_words.text);
+      if (_words.text.isNotEmpty) _enter(_words.text);
     } else if (AppKey.clearMove.accepts(event)) {
       widget.entry.close();
     } else {
@@ -486,9 +509,10 @@ class _MoveFieldState extends State<MoveField> with ListeningState<MoveField> {
       LengthLimitingTextInputFormatter(_longestMove),
     ],
     style: monoText,
-    decoration: const InputDecoration(
+    decoration: InputDecoration(
       isDense: true,
-      contentPadding: EdgeInsets.symmetric(vertical: Space.xs),
+      hintText: AppKey.typeMove.label,
+      contentPadding: const EdgeInsets.symmetric(vertical: Space.xs),
       border: InputBorder.none,
       enabledBorder: InputBorder.none,
       focusedBorder: InputBorder.none,

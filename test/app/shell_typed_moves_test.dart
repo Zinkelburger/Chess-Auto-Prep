@@ -87,6 +87,9 @@ void main() {
 
   const refused = 'That move is not legal here.';
 
+  /// Longer than F waits for the next letter of a move.
+  const aWhile = Duration(milliseconds: 500);
+
   testWidgets('on Train a new move is not added to the repertoire; a '
       'new analysis tab takes it', (tester) async {
     await openKid(tester);
@@ -240,6 +243,7 @@ void main() {
       await key(tester, LogicalKeyboardKey.escape);
       expect(words(tester), isNull);
       await type(tester, 'f');
+      await tester.pump(aWhile);
       expect(w.session.flipped, isTrue, reason: 'the keys are back');
       expect(words(tester), isNull);
     });
@@ -248,17 +252,111 @@ void main() {
         'follows', (tester) async {
       await openKid(tester);
       await type(tester, 'f');
+      await tester.pump(aWhile);
       expect(w.session.flipped, isTrue);
       await type(tester, 'e5');
       expect(w.session.flipped, isTrue, reason: 'fe5 is no move here');
       expect(w.session.cursor.currentMove?.san, 'e5');
       await type(tester, 'f');
+      await tester.pump(aWhile);
       expect(w.session.flipped, isFalse);
       await type(tester, 'f');
+      await tester.pump(aWhile);
       expect(w.session.flipped, isTrue);
       await type(tester, '4');
       expect(w.session.cursor.currentMove?.san, 'f4');
       expect(w.session.flipped, isFalse, reason: 'that F was a letter');
+    });
+
+    testWidgets('an f pawn\'s move typed at a normal pace never turns the '
+        'board; another key after F turns it first', (tester) async {
+      await openKid(tester);
+      await type(tester, 'e5');
+      final turned = <bool>[];
+      void look() => turned.add(w.session.flipped);
+      w.session.anyChange.addListener(look);
+      await press(tester, 'f');
+      await tester.pump(const Duration(milliseconds: 250));
+      await type(tester, '4');
+      await tester.pump(aWhile);
+      w.session.anyChange.removeListener(look);
+      expect(w.session.cursor.currentMove?.san, 'f4');
+      expect(turned, everyElement(isFalse));
+
+      await press(tester, 'f');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      expect(w.session.flipped, isTrue);
+      expect(w.session.cursor.currentMove?.san, 'e5');
+      await tester.pump(aWhile);
+      expect(w.session.flipped, isTrue, reason: 'once');
+    });
+
+    testWidgets('F held down flips the board once', (tester) async {
+      await openKid(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyF, character: 'f');
+      for (var i = 0; i < 5; i++) {
+        await tester.sendKeyRepeatEvent(
+          LogicalKeyboardKey.keyF,
+          character: 'f',
+        );
+        await tester.pump(aWhile);
+      }
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyF);
+      await tester.pump(aWhile);
+      expect(w.session.flipped, isTrue);
+      expect(words(tester), isNull);
+    });
+
+    testWidgets('Tab goes to the move box, where F is a letter and the '
+        'arrows still step', (tester) async {
+      await openKid(tester);
+      await key(tester, LogicalKeyboardKey.tab);
+      expect(words(tester), '');
+      await key(tester, LogicalKeyboardKey.enter);
+      await key(tester, LogicalKeyboardKey.tab);
+      expect(words(tester), '', reason: 'still there, nothing to say');
+      expect(find.text('Specify the full move, such as Ngf3.'), findsNothing);
+      await type(tester, 'f');
+      await tester.pump(aWhile);
+      expect(words(tester), 'f');
+      expect(w.session.flipped, isFalse);
+      await type(tester, '5');
+      expect(w.session.cursor.currentMove?.san, 'f5');
+      expect(words(tester), isNull);
+
+      await key(tester, LogicalKeyboardKey.tab);
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      expect(w.session.cursor.value, const NodePath.root());
+      await key(tester, LogicalKeyboardKey.tab);
+      await key(tester, LogicalKeyboardKey.escape);
+      expect(words(tester), isNull);
+    });
+
+    testWidgets('Tab goes to the move box from a note, which keeps its words, '
+        'and from a search to the next control', (tester) async {
+      await openKid(tester);
+      final note = find.descendant(
+        of: find.byType(CommentField),
+        matching: find.byType(TextField),
+      );
+      await tester.tap(note.first);
+      await tester.pumpAndSettle();
+      await tester.enterText(note.first, 'Black fights for e4');
+      await key(tester, LogicalKeyboardKey.tab);
+      expect(words(tester), '');
+      await type(tester, 'c5');
+      expect(w.session.cursor.currentMove?.san, 'c5');
+      await w.saver.flush();
+      expect(kidOnDisk(), contains('Black fights for e4'));
+
+      final search = find.descendant(
+        of: find.byType(SearchField),
+        matching: find.byType(TextField),
+      );
+      await tester.tap(search.first);
+      await tester.pumpAndSettle();
+      await key(tester, LogicalKeyboardKey.tab);
+      expect(words(tester), isNull);
     });
 
     testWidgets('a press on the board puts the box away and is the board\'s', (

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../chess/pgn/analysis_board.dart';
 import '../../chess/pgn/comment_edits.dart' show isGlyph, isPositionGlyph;
 import '../../chess/pgn/comment_text.dart';
 import '../../chess/pgn/game_tree.dart';
@@ -10,21 +9,21 @@ import '../../ui/app_icons.dart';
 import '../../ui/app_keys.dart';
 import '../../ui/app_menu.dart';
 import '../../ui/listening_state.dart';
-import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../../ui/toggle_chip.dart';
-import '../../ui/tool_button.dart';
 import '../document/document_actions.dart';
 import '../document/document_saver.dart';
 import '../document/document_session.dart';
 import '../document/save_copy.dart';
 import '../document/session_results.dart';
 import 'comment_field.dart';
+import 'strip_buttons.dart';
 
 /// Everything about changing the document, under the moves, in two lines:
-/// Undo, the marks and what became of the words; then the note on the move
-/// the board is on, one line until it is typed in. What there is to answer —
-/// edits to save, a save that failed — has a line of its own over them.
+/// Undo, Redo and the marks; then the note on the move the board is on, one
+/// line until it is typed in. That a change is saved is not said: every change
+/// is. What there is to answer — edits held off the file, a save that failed —
+/// has a line of its own over them.
 /// Where the card has `Read | Edit` at its foot, that is what closes it,
 /// and the strip has no Done of its own.
 ///
@@ -33,10 +32,10 @@ import 'comment_field.dart';
 /// only when there is trouble to report — a save that failed, a
 /// file that changed on disk, a file this app may not write, an edit that
 /// was refused — because reading a file is not editing it and needs none of
-/// this on screen. Trouble shows the state line, the ways out and the
-/// reason; the glyphs and the field wait for editing. A file this app may
-/// not write is no trouble while edits are held: they stay unsaved either
-/// way, and Save offers the places they can go.
+/// this on screen. Trouble shows what happened and the ways out; the marks and
+/// the field wait for editing. A file this app may not write is no trouble
+/// where edits are held: they stay unsaved either way, and Save offers the
+/// places they can go.
 class EditStrip extends StatefulWidget {
   const EditStrip({
     super.key,
@@ -46,7 +45,7 @@ class EditStrip extends StatefulWidget {
     this.onSave,
     this.note = true,
     this.marks = true,
-    this.studyTools = false,
+    this.quizMarkers = false,
     this.done = true,
   });
 
@@ -58,7 +57,7 @@ class EditStrip extends StatefulWidget {
   /// Whether the strip has its marks and note at all; not under a tool that
   /// is not about the move on the board. What needs an answer still shows.
   final bool marks;
-  final bool studyTools;
+  final bool quizMarkers;
 
   /// Whether the strip has its own Done to close it.
   final bool done;
@@ -168,14 +167,16 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
         // refusal: Save offers a copy or a study instead.
         final holding =
             widget.session.holdsEdits && widget.session.readOnly != null;
-        final state = widget.saver.state;
+        // No file holds an analysis board, so no save of one can fail.
+        final state = widget.session.isScratch || holding
+            ? const Saved()
+            : widget.saver.state;
         final refusal = switch (widget.session.refusedEdit) {
           NotEditable() when holding => null,
           final refused => refused,
         };
-        final trouble =
-            (_trouble(state) && !holding) || refusal != null || _notice != null;
         final held = widget.session.hasHeldEdits;
+        final trouble = _trouble(state) || refusal != null || _notice != null;
         if (!editing && !trouble && !held) return const SizedBox.shrink();
         return Container(
           decoration: BoxDecoration(
@@ -183,33 +184,25 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
               top: BorderSide(color: Theme.of(context).dividerColor),
             ),
           ),
-          padding: const EdgeInsets.fromLTRB(
-            Space.m,
-            Space.s,
-            Space.m,
-            Space.s,
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.m,
+            vertical: Space.s,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (!editing || _asks(state)) _stateRow(state),
-              if (_waysOut(state) case final reload? when !holding)
-                _WaysOut(
-                  reload: reload,
-                  onReload: _reload,
-                  // The chapter on screen predates its file; a copy of it
-                  // could hold lines the file no longer has.
-                  onSaveCopy: state is DocumentFollowing ? null : _saveCopy,
-                ),
+              ..._saveTrouble(state),
               if (refusal != null) _Notice(_refusalNotice(refusal)),
               if (_notice case final notice?) _Notice(notice),
+              if (held) _heldRow(),
               if (editing) ...[
-                _toolRow(state, waits: waits),
+                if (trouble || held) const SizedBox(height: Space.s),
+                _toolRow(waits: waits),
                 _UnlessWaiting(
                   waits: waits,
                   child: _MoveNote(
                     session: widget.session,
-                    studyTools: widget.studyTools,
+                    quizMarkers: widget.quizMarkers,
                     note: widget.note,
                   ),
                 ),
@@ -221,83 +214,88 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
     );
   }
 
-  /// Whether the strip offers Save: edits are held off the file.
-  bool get _held => widget.session.hasHeldEdits || widget.session.holdsEdits;
-
-  /// Whether what became of the words needs an answer or a sentence, which
-  /// the end of the row of marks has no room for.
-  bool _asks(SaveState state) => _held || _trouble(state);
-
-  /// What became of the words, then what can be done about them: on one line,
-  /// or under each other in a pane too narrow for the words to be read beside
-  /// the buttons.
-  Widget _stateRow(SaveState state) => LayoutBuilder(
-    builder: (context, box) {
-      final after = _wayButtons(state);
-      if (after.isEmpty) return _stateWords(state);
-      if (box.maxWidth >=
-          MediaQuery.textScalerOf(context).scale(editStripBreak)) {
-        return Row(
-          children: [
-            Expanded(child: _stateWords(state)),
-            for (final button in after) ...[
-              const SizedBox(width: Space.s),
-              button,
-            ],
-          ],
-        );
-      }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _stateWords(state),
-          Wrap(spacing: Space.s, children: after),
-        ],
-      );
-    },
-  );
-
-  /// Undo and Redo, the marks, and at the end whether the words are saved;
-  /// in a pane too narrow for them all, under each other.
-  Widget _toolRow(SaveState state, {required bool waits}) {
-    final marks = _UnlessWaiting(
-      waits: waits,
-      child: _Marks(session: widget.session),
-    );
-    final said = _asks(state) ? null : _stateWords(state);
-    return LayoutBuilder(
-      builder: (context, box) =>
-          box.maxWidth >= MediaQuery.textScalerOf(context).scale(editToolsBreak)
-          ? Row(
-              children: [
-                if (widget.done) ...[
-                  _doneButton(),
-                  const SizedBox(width: Space.s),
-                ],
-                ..._stepButtons(),
-                const SizedBox(width: Space.s),
-                Expanded(child: marks),
-                ?said,
-              ],
-            )
-          : Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: Space.s,
-              children: [
-                if (widget.done) _doneButton(),
-                Row(mainAxisSize: MainAxisSize.min, children: _stepButtons()),
-                ?said,
-                marks,
-              ],
+  /// What went wrong with the save, and the ways out of it.
+  List<Widget> _saveTrouble(SaveState state) => [
+    if (_problem(state) case final problem?)
+      _Answer(
+        words: _Problem(problem, lost: state is! DocumentFollowing),
+        buttons: [
+          if (state is SaveFailed)
+            OutlinedButton(
+              onPressed: widget.session.retrySave,
+              child: const Text('Retry save'),
             ),
+        ],
+      ),
+    if (_waysOut(state) case final reload?)
+      _WaysOut(
+        reload: reload,
+        onReload: _reload,
+        // The chapter on screen predates its file; a copy of it
+        // could hold lines the file no longer has.
+        onSaveCopy: state is DocumentFollowing ? null : _saveCopy,
+      ),
+  ];
+
+  /// The edits that are not in the file, and the two things to do with them.
+  Widget _heldRow() {
+    final readOnly = widget.session.readOnly != null;
+    return _Answer(
+      words: _Notice(
+        readOnly
+            ? 'Unsaved changes · this file is read-only'
+            : 'Unsaved changes',
+      ),
+      buttons: [
+        TextButton(onPressed: _discard, child: const Text('Discard')),
+        Tooltip(
+          message: AppKey.save.tip(
+            readOnly ? 'Save as a copy or to a study' : 'Save to the file',
+          ),
+          child: FilledButton(
+            onPressed: widget.onSave ?? widget.session.keepHeld,
+            style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+            child: const Text('Save'),
+          ),
+        ),
+      ],
     );
   }
+
+  /// Undo and Redo, then the marks; in a pane too narrow for them all, under
+  /// each other.
+  Widget _toolRow({required bool waits}) => Wrap(
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: Space.s,
+    runSpacing: Space.s,
+    children: [
+      if (widget.done) _doneButton(),
+      StripGroup(
+        children: [
+          StripButton(
+            icon: AppIcons.undo,
+            tooltip: AppKey.undo.tip('Undo'),
+            onPressed: widget.session.canUndo ? _undo : null,
+          ),
+          StripButton(
+            icon: AppIcons.redo,
+            tooltip: AppKey.redo.tip('Redo'),
+            onPressed: widget.session.canRedo ? _redo : null,
+          ),
+        ],
+      ),
+      _UnlessWaiting(
+        waits: waits,
+        child: _Marks(session: widget.session),
+      ),
+    ],
+  );
 
   /// Save, while there is something to save, is the filled one.
   Widget _doneButton() {
     void close() => widget.editing.value = false;
     const compact = VisualDensity.compact;
-    return _held
+    return widget.session.hasHeldEdits
         ? OutlinedButton(
             onPressed: close,
             style: OutlinedButton.styleFrom(visualDensity: compact),
@@ -309,63 +307,42 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
             child: const Text('Done'),
           );
   }
+}
 
-  List<Widget> _stepButtons() => [
-    ToolButton(
-      icon: AppIcons.undo,
-      tooltip: AppKey.undo.tip('Undo'),
-      onPressed: widget.session.canUndo ? _undo : null,
-    ),
-    ToolButton(
-      icon: AppIcons.redo,
-      tooltip: AppKey.redo.tip('Redo'),
-      onPressed: widget.session.canRedo ? _redo : null,
-    ),
-  ];
+/// What there is to answer, then what can be done about it: on one line,
+/// or under each other in a pane too narrow for the words to be read beside
+/// the buttons.
+class _Answer extends StatelessWidget {
+  const _Answer({required this.words, required this.buttons});
 
-  Widget _stateWords(SaveState state) => switch (widget.session) {
-    // Nothing on it yet is nothing to save.
-    DocumentSession(isScratch: true, :final chapter?)
-        when isBlankBoard(chapter) =>
-      const SizedBox.shrink(),
-    DocumentSession(isScratch: true) => const _Notice('Not saved'),
-    DocumentSession(hasHeldEdits: true, readOnly: _?) => const _Notice(
-      'Unsaved changes · this file is read-only',
-    ),
-    DocumentSession(hasHeldEdits: true) => const _Notice('Unsaved changes'),
-    // Held edits are off the file, so there is nothing for the save
-    // line to report until one is made.
-    DocumentSession(holdsEdits: true) => const _Notice(
-      'Edits stay unsaved until you save them',
-    ),
-    _ => Semantics(liveRegion: true, child: _SaveLine(state: state)),
-  };
+  final Widget words;
+  final List<Widget> buttons;
 
-  List<Widget> _wayButtons(SaveState state) => [
-    if (state is SaveFailed)
-      OutlinedButton(
-        onPressed: widget.session.retrySave,
-        child: const Text('Retry save'),
-      ),
-    if (_held) ...[
-      TextButton(
-        onPressed: widget.session.hasHeldEdits ? _discard : null,
-        child: const Text('Discard'),
-      ),
-      Tooltip(
-        message: AppKey.save.tip(
-          widget.session.readOnly == null
-              ? 'Save to the file'
-              : 'Save as a copy or to a study',
-        ),
-        child: FilledButton(
-          onPressed: widget.onSave ?? widget.session.keepHeld,
-          style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
-          child: const Text('Save'),
-        ),
-      ),
-    ],
-  ];
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      if (buttons.isEmpty) return words;
+      if (box.maxWidth >=
+          MediaQuery.textScalerOf(context).scale(editStripBreak)) {
+        return Row(
+          children: [
+            Expanded(child: words),
+            for (final button in buttons) ...[
+              const SizedBox(width: Space.s),
+              button,
+            ],
+          ],
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          words,
+          Wrap(spacing: Space.s, children: buttons),
+        ],
+      );
+    },
+  );
 }
 
 bool _trouble(SaveState state) =>
@@ -397,20 +374,23 @@ class _UnlessWaiting extends StatelessWidget {
 class _MoveNote extends StatelessWidget {
   const _MoveNote({
     required this.session,
-    required this.studyTools,
+    required this.quizMarkers,
     required this.note,
   });
 
   final DocumentSession session;
-  final bool studyTools;
+  final bool quizMarkers;
   final bool note;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (studyTools && !session.cursor.value.isRoot)
-        _QuizControls(session: session),
+      if (quizMarkers && !session.cursor.value.isRoot)
+        Padding(
+          padding: const EdgeInsets.only(top: Space.s),
+          child: _QuizControls(session: session),
+        ),
       if (note)
         Padding(
           // Room for the field's name on its border while it is typed in.
@@ -440,42 +420,41 @@ String _refusalNotice(EditRefused refusal) => switch (refusal) {
         'file to edit it.',
 };
 
-/// The save state in words. Only a failure and a conflict take a colour:
-/// everything else is ordinary and reads as ordinary.
-class _SaveLine extends StatelessWidget {
-  const _SaveLine({required this.state});
+/// What went wrong with the save, in words; null while nothing did, which is
+/// not said. A file that opened to read has its reason in the refusal.
+String? _problem(SaveState state) => switch (state) {
+  Saved() || Saving() || Unsaved() || DocumentReadOnly() => null,
+  SaveFailed(:final detail) => failedWithDetail('Could not save.', detail),
+  SaveConflict() => 'The file changed on disk',
+  SaveStopped() =>
+    'The app tried to change a line you did not edit, so the save was '
+        'stopped. Nothing was written and nothing more will be: your '
+        'words are still on screen.',
+  DocumentFollowing() =>
+    'This chapter changed after it was shown. Reload to see what its '
+        'file holds.',
+};
 
-  final SaveState state;
+/// A problem with the save, which a screen reader says as it appears.
+class _Problem extends StatelessWidget {
+  const _Problem(this.text, {required this.lost});
+
+  final String text;
+
+  /// Whether words are at stake: a chapter behind its file lost nothing, it
+  /// only needs reading.
+  final bool lost;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Text(
-      switch (state) {
-        Saved() => 'Saved',
-        Saving() => 'Saving…',
-        Unsaved() => 'Unsaved',
-        SaveFailed(:final detail) => failedWithDetail(
-          'Could not save.',
-          detail,
+    return Semantics(
+      liveRegion: true,
+      child: Text(
+        text,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: lost ? theme.colorScheme.error : null,
         ),
-        SaveConflict() => 'The file changed on disk',
-        SaveStopped() =>
-          'The app tried to change a line you did not edit, so the save was '
-              'stopped. Nothing was written and nothing more will be: your '
-              'words are still on screen.',
-        // The sentence is on the notice below, where the store's own reason
-        // for it can be. Saying it twice reads as two problems.
-        DocumentReadOnly() => 'Read only',
-        DocumentFollowing() =>
-          'This chapter changed after it was shown. Reload to see what its '
-              'file holds.',
-      },
-      style: theme.textTheme.bodySmall?.copyWith(
-        // A chapter behind its file lost nothing; it only needs reading.
-        color: _trouble(state) && state is! DocumentFollowing
-            ? theme.colorScheme.error
-            : null,
       ),
     );
   }
@@ -559,25 +538,35 @@ class _Marks extends StatelessWidget {
       final onMove = chosen(isGlyph);
       final onPosition = chosen(isPositionGlyph);
       return Wrap(
+        spacing: Space.s,
+        runSpacing: Space.s,
         children: [
-          for (final nag in _onMove)
-            _GlyphButton(
-              glyph: nagGlyph(nag)!,
-              meaning: nagMeaning(nag)!,
-              selected: nagGlyph(nag) == onMove,
-              onPressed: nags == null
-                  ? null
-                  : () => _set(at, nag, taken: nagGlyph(nag) == onMove),
-            ),
+          StripGroup(
+            children: [
+              for (final nag in _onMove)
+                StripButton(
+                  glyph: nagGlyph(nag),
+                  tooltip: nagMeaning(nag)!,
+                  selected: nagGlyph(nag) == onMove,
+                  onPressed: nags == null
+                      ? null
+                      : () => _set(at, nag, taken: nagGlyph(nag) == onMove),
+                ),
+            ],
+          ),
           AppMenu(
-            builder: (context, menu, _) => _GlyphButton(
-              glyph: onPosition ?? '±',
-              meaning: 'Judge the position',
-              opens: true,
-              selected: onPosition != null,
-              onPressed: nags == null
-                  ? null
-                  : () => menu.isOpen ? menu.close() : menu.open(),
+            builder: (context, menu, _) => StripGroup(
+              children: [
+                StripButton(
+                  glyph: onPosition ?? '±',
+                  tooltip: 'Judge the position',
+                  opens: true,
+                  selected: onPosition != null,
+                  onPressed: nags == null
+                      ? null
+                      : () => menu.isOpen ? menu.close() : menu.open(),
+                ),
+              ],
             ),
             children: [
               for (final nag in _onPosition)
@@ -631,71 +620,6 @@ class _PositionEntry extends StatelessWidget {
         : null,
     child: Text(nagMeaning(nag)!),
   );
-}
-
-/// One mark, flat until it is the move's: then filled as every chosen thing.
-class _GlyphButton extends StatelessWidget {
-  const _GlyphButton({
-    required this.glyph,
-    required this.meaning,
-    required this.selected,
-    required this.onPressed,
-    this.opens = false,
-  });
-
-  final String glyph;
-
-  /// Whether it opens a menu of more.
-  final bool opens;
-  final String meaning;
-  final bool selected;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final ink = onPressed == null
-        ? Theme.of(context).disabledColor
-        : scheme.onSurface;
-    return Tooltip(
-      message: meaning,
-      child: Semantics(
-        button: true,
-        enabled: onPressed != null,
-        selected: selected,
-        child: Material(
-          color: selected ? scheme.surfaceContainerHigh : Colors.transparent,
-          borderRadius: BorderRadius.circular(paneTabRadius),
-          child: InkWell(
-            onTap: onPressed,
-            borderRadius: BorderRadius.circular(paneTabRadius),
-            hoverColor: hoverTint,
-            focusColor: hoverTint,
-            child: Container(
-              constraints: BoxConstraints(
-                minWidth:
-                    glyphButtonWidth +
-                    smallLineHeight * (textScaleOf(context) - 1),
-                minHeight:
-                    glyphButtonHeight +
-                    smallLineHeight * (textScaleOf(context) - 1),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: Space.xs),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(glyph, style: monoText.copyWith(color: ink)),
-                  if (opens)
-                    Icon(AppIcons.expanded, size: IconSize.menu, color: ink),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _QuizControls extends StatelessWidget {

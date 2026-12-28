@@ -220,6 +220,13 @@ class _ReadingCard extends StatelessWidget {
                   layout: layout,
                 ),
               ),
+              // The fork's moves go with the moves, over the strip, so that
+              // their empty line on Edit is room under the page.
+              if (!hooks.trainingTools)
+                _UnlessHidden(
+                  session: workspace.session,
+                  child: _forkLine(editing),
+                ),
               // However long the note, the strip leaves the panes over it
               // their least height and scrolls. It follows the panes: the
               // Notes tab takes the note from it.
@@ -236,8 +243,12 @@ class _ReadingCard extends StatelessWidget {
                   child: SingleChildScrollView(
                     child: ValueListenableBuilder(
                       valueListenable: _Changes(
-                        layout ?? tabs,
-                        () => (notes: view._notesUp, marks: view._marksBelong),
+                        Listenable.merge([layout ?? tabs, workspace.settings]),
+                        () => (
+                          notes: view._notesUp,
+                          marks: view._marksBelong,
+                          quiz: workspace.settings.value.quizMarkers,
+                        ),
                       ),
                       builder: (context, up, _) => EditStrip(
                         session: workspace.session,
@@ -246,7 +257,7 @@ class _ReadingCard extends StatelessWidget {
                         onSave: hooks.onSaveHeld,
                         note: !up.notes,
                         marks: up.marks,
-                        studyTools: hooks.studyTools,
+                        quizMarkers: hooks.studyTools && up.quiz,
                         done: !hooks.editSwitch,
                       ),
                     ),
@@ -261,20 +272,20 @@ class _ReadingCard extends StatelessWidget {
     );
   }
 
-  /// The most [_foot] takes: the fork's moves, and the arrows on two rows.
+  /// The most the fork's moves over the strip and [_foot] under it take: the
+  /// arrows may be on two rows.
   static double _footMost(BuildContext context) =>
       rowExtent(context, engineRowHeight) + 1 + 2 * navRowHeight;
 
-  /// The fork's moves and the row with the arrows. While part of the game is
-  /// hidden the arrows would walk into it.
+  /// The row with the arrows. While part of the game is hidden they would walk
+  /// into it.
   Widget _foot() {
-    final WorkspaceView(:workspace, :layout, :editing, :hooks) = view;
+    final WorkspaceView(:workspace, :layout, :hooks) = view;
     return _UnlessHidden(
       session: workspace.session,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!hooks.trainingTools) _forkLine(editing),
           const Divider(height: 1),
           NavRow(
             session: workspace.session,
@@ -417,8 +428,6 @@ class _VisibleBody extends StatelessWidget {
                     onPressed: hooks.onStudyLesson,
                     child: const Text('Reveal help and study'),
                   ),
-                  const SizedBox(height: Space.s),
-                  const Text('Your lesson stays ready to resume.'),
                 ],
               ],
             ),

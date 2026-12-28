@@ -225,9 +225,7 @@ class _SecretState extends State<_Secret>
     if (kept == null) return;
     setState(() {
       if (kept) _given = value;
-      _said = kept
-          ? (value.trim().isEmpty ? 'Signed out' : 'Saved')
-          : 'Not saved';
+      _said = kept ? null : 'Not saved';
     });
   }
 

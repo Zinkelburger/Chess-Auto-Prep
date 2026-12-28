@@ -372,6 +372,8 @@ void main() {
     expect(w.session.cursor.currentMove?.san, 'd4');
     final side = w.session.orientation;
     await key(tester, LogicalKeyboardKey.keyF);
+    // It may have been the first letter of a move.
+    await tester.pump(const Duration(milliseconds: 500));
     expect(w.session.orientation, isNot(side));
   });
 

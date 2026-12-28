@@ -64,7 +64,6 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final scale = textScaleOf(context);
     // The shape and the panel colour come from the theme's dialogs; the
     // window limits the size.
@@ -108,8 +107,13 @@ class _SettingsDialogState extends State<SettingsDialog> {
                     ],
                   ),
                 ),
-                const Divider(height: 1),
-                ..._saveStatus(theme),
+                if (widget.store.problem case final problem?) ...[
+                  const Divider(height: 1),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Space.l),
+                    child: ProblemLine(problem),
+                  ),
+                ],
               ],
             );
           },
@@ -117,25 +121,6 @@ class _SettingsDialogState extends State<SettingsDialog> {
       ),
     );
   }
-
-  List<Widget> _saveStatus(ThemeData theme) => [
-    if (widget.store.problem case final problem?)
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Space.l),
-        child: ProblemLine(problem),
-      )
-    else
-      Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: Space.l,
-          vertical: Space.s,
-        ),
-        child: Text(
-          'Changes save automatically',
-          style: theme.textTheme.labelSmall,
-        ),
-      ),
-  ];
 
   Widget _places(List<SettingGroup> groups) => ListView(
     padding: const EdgeInsets.symmetric(vertical: Space.s),
