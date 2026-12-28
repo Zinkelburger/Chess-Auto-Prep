@@ -444,7 +444,11 @@ moves of each game are counted.`
 
 **Analysis board** — a document no file holds (`DocumentSession.isScratch`,
 `lib/chess/pgn/analysis_board.dart`): moves, variations, comments, glyphs, undo
-and redo work as on a chapter; the strip says `Not saved`. The row of tabs' `+`
+and redo work as on a chapter; the strip says `Not in a file`. Each board in a tab
+is kept by the app a second after it changes (`BoardMemory`,
+`lib/app/board_memory.dart`) and is there at the next launch, in its place
+among the tabs, at its move and the same way up; its undo is not. Closing its
+tab forgets it, and one with nothing on it is not kept. The row of tabs' `+`
 opens an empty one. Ctrl+V (`Paste PGN or FEN`) puts a pasted PGN (first
 game, variations and comments kept; `Pasted the first of N games.` when
 there were more), bare moves or a FEN on a new analysis board from any mode

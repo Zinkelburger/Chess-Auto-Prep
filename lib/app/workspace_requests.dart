@@ -320,6 +320,7 @@ final class WorkspaceRequests extends ChangeNotifier {
           ? Mode.puzzlesName
           : _mode.boardName,
       path: source?.path,
+      board: onPage ? null : documents.boardUp,
       section: source?.section,
       game: source == null ? null : _session.game,
       player: _opened[Mode.players],
@@ -363,6 +364,7 @@ final class WorkspaceRequests extends ChangeNotifier {
 
   Future<void> _resumeFile(SavedPlace place, Mode mode) async {
     if (onPage) return documents.startBehind();
+    if (place.board case final id?) return documents.startOn(id, mode);
     final path = place.path;
     if (path == null) return documents.startEmpty(mode);
     final ticket = _nextRequest(mode);
