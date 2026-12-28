@@ -337,9 +337,14 @@ may be typed one after another, faster than the board shows them, and an Enter o
 Space within a second of the last letter only ends the move. Words no
 move is written as turn the box's outline red beside `That move is not legal
 here.`, and Enter on words that fit several says `Specify the full move, such as
-Ngf3.` F flips the board at once, as its tooltip says; when the next key within
-two seconds makes it an f pawn's move (`f4`, `fxe5`), the board turns back and
-the move is typed with its f. What is typed in a note, a search or any other
+Ngf3.` F flips the board: at once where no move starts with f, else after a third of a
+second without another letter, so `f4` or `fxe5` is typed with the board
+still. Finished within two seconds, a slower one turns the board back and is
+played all the same. Tab opens the box before anything is typed, from the
+board, a list or a note, which keeps its words; F is a letter there from the
+start, and the arrows still step while it is empty. In any other field Tab goes
+to the next control, as it does while the board takes no move, and Shift+Tab
+always goes to the one before. What is typed in a note, a search or any other
 field stays there; a click on the board ends it and the letters are moves again.
 In a lesson that asks for a move the letters are the move's, F too. Settings ▸
 Shortcuts lists it as `Play a move by typing it`.
@@ -444,7 +449,11 @@ moves of each game are counted.`
 
 **Analysis board** — a document no file holds (`DocumentSession.isScratch`,
 `lib/chess/pgn/analysis_board.dart`): moves, variations, comments, glyphs, undo
-and redo work as on a chapter; the strip says `Not saved`. The row of tabs' `+`
+and redo work as on a chapter; the strip says nothing of saving. Each board in a tab
+is kept by the app a second after it changes (`BoardMemory`,
+`lib/app/board_memory.dart`) and is there at the next launch, in its place
+among the tabs, at its move and the same way up; its undo is not. Closing its
+tab forgets it, and one with nothing on it is not kept. The row of tabs' `+`
 opens an empty one. Ctrl+V (`Paste PGN or FEN`) puts a pasted PGN (first
 game, variations and comments kept; `Pasted the first of N games.` when
 there were more), bare moves or a FEN on a new analysis board from any mode
@@ -522,7 +531,7 @@ In a low window the board gets smaller; the rows under it keep their width.
 Every binding is an `AppKey`: handlers bind it, tooltips name it and Settings ▸
 Shortcuts lists it. Board: ←/→, Home/End (also PgUp/PgDn), Enter (into the
 variation at the cursor), Esc (out of the variation, then the edit strip
-where there is no `Read | Edit`, then a sitting), F flip, Ctrl+Z undo,
+where there is no `Read | Edit`, then a sitting), F flip, Tab move box, Ctrl+Z undo,
 Ctrl+Shift+Z or Ctrl+Y redo, Ctrl+S save, Ctrl+Enter finish a comment,
 Shift+F10 or the Menu key for a move's or tab's menu. Window: Ctrl+,
 settings, Ctrl+O open, Ctrl+V paste (PGN or FEN), Ctrl+N Analysis tab,

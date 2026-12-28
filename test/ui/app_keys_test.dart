@@ -91,6 +91,7 @@ void main() {
         'leave': 'Esc once',
         'flip': 'F',
         'typeMove': '',
+        'moveBox': 'Tab',
         'undo': 'Ctrl+Z / Cmd+Z',
         'redo': 'Ctrl+Shift+Z / Ctrl+Y / Cmd+Shift+Z / Cmd+Y',
         'save': 'Ctrl+S / Cmd+S',

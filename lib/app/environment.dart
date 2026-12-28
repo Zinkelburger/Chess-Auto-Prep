@@ -27,6 +27,7 @@ import '../net/player_ratings.dart';
 import '../net/player_search.dart';
 import '../net/recent_games.dart';
 import '../net/remote_queue.dart';
+import '../storage/analysis_boards.dart';
 import '../storage/audit_store.dart';
 import '../storage/backup_history.dart';
 import '../storage/book_file.dart';
@@ -159,6 +160,7 @@ final class AppEnvironment {
     this.exportPgn,
     this.viewerPlaces,
     this.viewerDrafts,
+    this.analysisBoards,
     required this.setFullScreen,
     required this.bughouse,
     this.updates,
@@ -323,6 +325,7 @@ final class AppEnvironment {
       exportPgn: const PgnExport(),
       viewerPlaces: PreferencesViewerPlaces(documents: documents),
       viewerDrafts: ViewerDraftFiles(support, documents: documents),
+      analysisBoards: AnalysisBoardFiles(support),
       openingBook: _bundledOpeningBook,
       setFullScreen: setWindowFullScreen,
       bughouse: (
@@ -371,6 +374,9 @@ final class AppEnvironment {
   /// Where unsaved viewer edits are kept against a crash; none in a test
   /// that does not ask for them.
   final ViewerDrafts? viewerDrafts;
+
+  /// Where the analysis boards wait for the next launch; null keeps none.
+  final AnalysisBoards? analysisBoards;
 
   /// The file dialogs of Repertoires' import and of the PGN Viewer.
   final PgnFilePicker libraryPicker;

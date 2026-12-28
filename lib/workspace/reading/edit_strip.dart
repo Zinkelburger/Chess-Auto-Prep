@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../chess/pgn/analysis_board.dart';
 import '../../chess/pgn/comment_edits.dart' show isGlyph, isPositionGlyph;
 import '../../chess/pgn/comment_text.dart';
 import '../../chess/pgn/game_tree.dart';
@@ -324,11 +323,8 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
   ];
 
   Widget _stateWords(SaveState state) => switch (widget.session) {
-    // Nothing on it yet is nothing to save.
-    DocumentSession(isScratch: true, :final chapter?)
-        when isBlankBoard(chapter) =>
-      const SizedBox.shrink(),
-    DocumentSession(isScratch: true) => const _Notice('Not saved'),
+    // The app keeps it with its tab: there is nothing to save or to say.
+    DocumentSession(isScratch: true) => const SizedBox.shrink(),
     DocumentSession(hasHeldEdits: true, readOnly: _?) => const _Notice(
       'Unsaved changes · this file is read-only',
     ),
