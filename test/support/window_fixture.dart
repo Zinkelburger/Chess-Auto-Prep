@@ -26,6 +26,7 @@ import 'package:chess_auto_prep/net/lichess_login.dart';
 import 'package:chess_auto_prep/net/lichess_studies.dart';
 import 'package:chess_auto_prep/net/lichess_study_writes.dart';
 import 'package:chess_auto_prep/net/recent_games.dart';
+import 'package:chess_auto_prep/storage/analysis_boards.dart';
 import 'package:chess_auto_prep/storage/book_file.dart';
 import 'package:chess_auto_prep/storage/book_list.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
@@ -95,6 +96,7 @@ final class WindowFixture {
     this.tournaments,
     this.viewerPlaces,
     this.viewerDrafts,
+    this.analysisBoards,
     this.updates,
     this.exportText,
     this.settingRows,
@@ -142,6 +144,7 @@ final class WindowFixture {
 
   /// Where held viewer edits are checkpointed; none by default.
   final ViewerDrafts? viewerDrafts;
+  final AnalysisBoards? analysisBoards;
 
   /// The app's own updates; none unless the test gives them.
   final UpdateOutside? updates;
@@ -230,6 +233,7 @@ final class WindowFixture {
       recentFiles: ScriptedRecentFiles(),
       viewerPlaces: viewerPlaces,
       viewerDrafts: viewerDrafts,
+      analysisBoards: analysisBoards,
       updates: updates,
       exportText: exportText,
       fileImport: ScriptedImport(),

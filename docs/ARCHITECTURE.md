@@ -156,7 +156,8 @@ listing that books, training and repertoire indexes consume. A change during
 a read invalidates that read. Explicit refresh handles changes made outside
 this process. `DocumentTabs` (`app/document_tabs.dart`) keeps file tabs,
 cursors, viewer drafts with their save revisions, and temporary analysis
-boards; an analysis board never writes its source. It is the one row of tabs of
+boards, which `BoardMemory` keeps in files of the app's own for the next launch;
+an analysis board never writes its source. It is the one row of tabs of
 every mode: a mode's page has a tab too, under its `Mode`, which only leads to
 it, its state staying with the page's own owner. A tab stands for a document
 and not for a path: it follows the repository's events and the session's
